@@ -1,8 +1,11 @@
 # Jazz charts: chords by the bar
 
-A section shown as **chords only** (its lyrics hidden: `hideMode: 'lyrics'`) is drawn as a grid of bars, as a
-jazz chart is, in place of a line of chords. Designed; not built. This grows `<bar-group>`
-(`src/components/bar-group.ts`), which already lays out bars from a chart's own `|` markers; it is not a new view.
+**This replaces how a section shown as chords only (`hideMode: 'lyrics'`) is drawn.** Today that mode hides the
+`.lyrics` with CSS and leaves the line of chords spaced where the words were; only lines the author marked with `|` are
+laid out by bar (`<bar-group>`, `src/components/bar-group.ts`). Chords only becomes one renderer, the grid of bars
+below, the one the app already uses for marked bars, grown to do the rest. It is not an option beside the old way. The
+old chord-over-words layout is no longer used for this mode (`melody`, the notes, stays as the other way to show a wordless
+section). Designed; not built.
 
 ## Where the bars come from
 
@@ -12,7 +15,10 @@ jazz chart is, in place of a line of chords. Designed; not built. This grows `<b
    lead sheet (`cueMeasures`, `matchChart`), the bars are the score's measures: each has its chords with their beat
    (`ScoreMeasure.chords`), the barline, repeat signs, numbered endings, and the boxed section name. Preferred when both
    exist, because its bar lines are the real ones.
-3. Neither: the section keeps its plain line of chords. No dead end, no error.
+3. **Neither: one cell per chord, no barlines.** Each line of the chart is a row (its line breaks are the author's
+   phrases), each chord an equal-width cell, and no barline is drawn, because we do not know where the bars are. A
+   cell then means "a chord", not "a bar". The page's columns still apply, and a row longer than N wraps. No dead end,
+   no error, and nothing that suggests timing the chart does not have.
 
 Both feed one `Measure[][]` for the grid, extended with: the section letter, repeat start/end, ending label,
 a repeated bar (`%`) and, for a bar of several chords, each chord's beat.
@@ -70,4 +76,4 @@ on the cell edges) is part of the grid, in either notation.
 ## Not decided
 
 - Whether N is also a per-song choice.
-- How an annotation anchors to a bar (`docs/ANNOTATIONS.md`) rather than to a chord.
+- How an annotation anchors to a cell (`docs/ANNOTATIONS.md`): in chords only they are anchored to a lyric offset today (`has-annotation`).
