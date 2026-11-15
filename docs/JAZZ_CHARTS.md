@@ -7,21 +7,36 @@ below, the one the app already uses for marked bars, grown to do the rest. It is
 old chord-over-words layout is no longer used for this mode (`melody`, the notes, stays as the other way to show a wordless
 section). Designed; not built.
 
-## Where the bars come from
+## Where the bars come from: the chart's chords, the score's bars
 
-1. **The chart's own bars.** Lines made only of chords and `|`, `||`, `||:`, `:||` are bars today
-   (`_buildContentBlocks` in `song-section.ts`).
-2. **The song's score** (`docs/LEAD_SHEETS.md`). Where the chart has no bar markers and the section matches the
-   lead sheet (`cueMeasures`, `matchChart`), the bars are the score's measures: each has its chords with their beat
-   (`ScoreMeasure.chords`), the barline, repeat signs, numbered endings, and the boxed section name. Preferred when both
-   exist, because its bar lines are the real ones.
-3. **Neither: one cell per chord, no barlines.** Each line of the chart is a row (its line breaks are the author's
-   phrases), each chord an equal-width cell, and no barline is drawn, because we do not know where the bars are. A
-   cell then means "a chord", not "a bar". The page's columns still apply, and a row longer than N wraps. No dead end,
-   no error, and nothing that suggests timing the chart does not have.
+The two sources hold different halves of the answer, and the grid uses both:
 
-Both feed one `Measure[][]` for the grid, extended with: the section letter, repeat start/end, ending label,
-a repeated bar (`%`) and, for a bar of several chords, each chord's beat.
+- **The chart (ChordPro) has the chords**, spelled as the chart's author wants them (a lead sheet's text layer loses
+  flats and its symbols are the engraver's, `docs/LEAD_SHEETS.md`). It has the bars only where the author marked them,
+  which is mostly the instrumental sections. A sung section is lyrics with chords over them, and no timing: the reader
+  is assumed to know the melody.
+- **The score (MusicXML) has the bars**: the measures, which chords fall in which (`ScoreMeasure.chords`, with the beat),
+  the barlines, repeats, endings and the section names. It has to be matched to the chart's section first
+  (`matchChart`, `cueMeasures`: by the lyrics), and a verse the chart writes out twice is the sheet's one set of
+  measures played twice.
+
+So for a section shown as chords only:
+
+1. **Take the chart section's chords** in order, from its lines (chord-over-words included).
+2. **Take the matched measures from the score**, with their chords.
+3. **Align the two chord sequences** (normalised: root, quality, bass; not the spelling), the chart's chord for each
+   score chord. A chord in both is placed in the score's bar and beat and drawn as the chart spells it. Where they
+   disagree (the chart has a chord the sheet lacks, or the other way, or the sheet is one pass of a repeat and the
+   chart a differing second pass) the chart's chords win and the score's bar *lengths* still set the grid: an unmatched
+   chart chord goes in the bar of its neighbour.
+4. **A section whose chart has its own bars** (an instrumental) is drawn from them; the score only checks them.
+5. **No score, or no match: one cell per chord, no barlines.** Each chart line is a row (its breaks are the author's
+   phrases), each chord an equal-width cell. A cell then means "a chord", not "a bar", and nothing suggests timing the
+   chart does not have.
+
+The grid takes one `Measure[][]` whichever way it was made, extended with: the section letter, repeat start/end,
+ending label, a repeated bar and, for a bar of several chords, each chord's beat. Step 3 is the new piece (a pure
+function from a chart section and a slice of measures to bars) and the one to test hardest, on real songs.
 
 ## Layout
 
@@ -67,13 +82,14 @@ on the cell edges) is part of the grid, in either notation.
 
 ## Order of work
 
-1. Equal widths and the page-wide column count (the shared grid, N).
-2. Score as a second source of bars; the section matching.
-3. Letters, repeats, endings, `%`, split bars.
+1. The merge, as a pure function, tested against real songs (the chart's chords placed in the score's bars).
+2. The grid: equal widths and the page-wide column count (the shared grid, N); the cell-per-chord fallback.
+3. Letters, repeats, endings, `/`, the repeat symbol, split bars.
 4. A whole-song view (a chart with no lyrics at all).
 5. Later: the chord notation preference, for every rendering of a chord (above).
 
 ## Not decided
 
 - Whether N is also a per-song choice.
+- How well the two chord sequences line up on real songs: not measured yet; step 1 finds out.
 - How an annotation anchors to a cell (`docs/ANNOTATIONS.md`): in chords only they are anchored to a lyric offset today (`has-annotation`).
