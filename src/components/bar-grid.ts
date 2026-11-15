@@ -173,13 +173,6 @@ export class BarGrid extends LitElement implements Columned {
       text-align: center;
     }
 
-    .whole {
-      grid-column: 1 / -1;
-      color: var(--text-tertiary, #95a5a6);
-      text-align: center;
-      font-size: calc(var(--font-chords) * var(--bar-scale, 1));
-    }
-
     .chord sup.chord-extension {
       display: inline-block;
       font-size: calc(var(--font-chords) * var(--bar-scale, 1) * 0.75);
@@ -317,14 +310,9 @@ export class BarGrid extends LitElement implements Columned {
         }),
       ]
     } else {
-      // (the chord of the last bar goes on: after one chord, the repeat sign; after several, the last of them)
+      // (a bar with no chord of its own is the last chord going on, written again)
       const shows = emptyBarShows(this.bars, this.bars.indexOf(bar))
-      body =
-        shows === 'repeat'
-          ? [html`<span class="whole" aria-label="Same as the bar before">%</span>`]
-          : shows
-            ? [chordCell({ ...shows, beat: 0, how: 'exact' }, 0, units)]
-            : []
+      body = shows ? [chordCell({ ...shows, beat: 0, how: 'exact' }, 0, units)] : []
     }
     return html`<div class=${classes} style="--units: ${units}">
       ${bar.ending && bar.ending !== before?.ending ? html`<span class="ending">${bar.ending}.</span>` : nothing}${body}

@@ -120,8 +120,10 @@ What the app does (`carriedBeats`, `emptyBarShows`, `bar-grid.ts`):
 - A bar's chords are at their beats (`spreadChords` keeps two chords from sharing a beat). A chord on the second or the fourth beat
   has a slash on each beat since the chord before it (or since the bar began, if it is the first chord of the bar and not of
   the section); chords on beats 1 and 3 have none, and the second is in the middle.
-- A bar with **no chord of its own** after a bar of one chord is `%`. After a bar of several chords it is the last of them, held,
-  written as that chord: `%` would say all of them again, and the sheet meant the last one going on.
+- A bar with **no chord of its own** shows the last chord before it, written again. The sheet meant that chord going on; the
+  repeat sign (`%`) was tried and dropped: it means the whole bar before again, which is not the same after a bar of several
+  chords, and it is a sign to learn that a worship chart's reader may not know. If it comes back it comes with the proper
+  glyph (the SMuFL bar-repeat sign in a music font such as Petaluma), never a `%` typed in a text font.
 - A bar is never longer than about nine chord heights (`--bar-max`), however wide the page, and never narrower than the widest
   bar needs, so on a wide screen the line of bars is not as wide as the page.
 

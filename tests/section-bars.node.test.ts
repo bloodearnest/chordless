@@ -385,27 +385,20 @@ describe('carriedBeats: the slashes of a bar', () => {
 describe('emptyBarShows', () => {
   const chord = (text: string) => ({ beat: 0, text, how: 'exact' as const })
 
-  it('is the repeat sign after a bar of one chord, and after another repeat', () => {
-    assert.equal(emptyBarShows([{ chords: [chord('G')] }, { chords: [] }], 1), 'repeat')
-    assert.equal(
-      emptyBarShows([{ chords: [chord('G')] }, { chords: [] }, { chords: [] }], 2),
-      'repeat'
-    )
-  })
-
-  it('is the last chord, held, after a bar of several: a repeat sign would say all of them again', () => {
-    assert.equal(
-      emptyBarShows([{ chords: [chord('G'), chord('D')] }, { chords: [] }], 1)?.valueOf() !==
-        'repeat',
-      true
-    )
+  it('is the last chord before it, after a bar of one chord, of several, or after other empty bars', () => {
+    assert.deepEqual(emptyBarShows([{ chords: [chord('G')] }, { chords: [] }], 1), chord('G'))
     assert.deepEqual(
       emptyBarShows([{ chords: [chord('G'), chord('D')] }, { chords: [] }], 1),
       chord('D')
     )
+    assert.deepEqual(
+      emptyBarShows([{ chords: [chord('G')] }, { chords: [] }, { chords: [] }], 2),
+      chord('G')
+    )
   })
 
-  it('is nothing for the first bar', () => {
+  it('is nothing in the first bar, which has no chord before it', () => {
     assert.equal(emptyBarShows([{ chords: [] }], 0), null)
+    assert.equal(emptyBarShows([{ chords: [] }, { chords: [chord('C')] }], 0), null)
   })
 })

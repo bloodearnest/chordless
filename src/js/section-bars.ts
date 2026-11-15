@@ -255,18 +255,19 @@ export function carriedBeats(chords: { beat: number }[], firstBar: boolean): num
 }
 
 /**
- * What a bar with no chord of its own shows. After a bar of one chord it is a repeat of that bar (the sign for it). After a
- * bar of several it is the last of them held, written as that chord: a repeat sign would say all of them again. Nothing in the
- * first bar of a section.
+ * The chord a bar with none of its own shows: the last one before it, written again. The sheet meant that chord going on,
+ * and a repeat sign (`%`) would be the whole bar before again, which is not the same after a bar of several chords, and a
+ * sign to learn for no gain. Nothing in the first bar of a section, which has no chord before it.
  */
 export function emptyBarShows<T extends { chords: PlacedChord[] }>(
   bars: T[],
   index: number
-): PlacedChord | 'repeat' | null {
-  const before = bars[index - 1]
-  if (!before) return null
-  const last = before.chords[before.chords.length - 1]
-  return before.chords.length > 1 && last ? last : 'repeat'
+): PlacedChord | null {
+  for (let i = index - 1; i >= 0; i--) {
+    const last = bars[i]?.chords[(bars[i]?.chords.length ?? 0) - 1]
+    if (last) return last
+  }
+  return null
 }
 
 /** How a chart's chord came to be where it is in the bar */

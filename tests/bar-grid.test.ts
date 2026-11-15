@@ -87,9 +87,9 @@ describe('bar-grid', () => {
     expect(lefts[1]).to.be.greaterThan(lefts[0])
   })
 
-  it('shows a bar with no chord as the chord before it going on, and slashes for the beats before the first chord', async () => {
+  it('shows a bar with no chord as the chord before it again, and slashes for the beats before the first chord', async () => {
     const el = await show([bar([[0, 'G']]), bar([]), bar([[2, 'D']])])
-    expect(bars(el)[1].textContent?.trim()).to.equal('%')
+    expect(bars(el)[1].textContent?.trim()).to.equal('G')
     expect([...bars(el)[2].querySelectorAll('.carry')].map(c => c.textContent)).to.deep.equal([
       '/',
       '/',
@@ -195,7 +195,7 @@ describe('bar-grid', () => {
     expect(slashes).to.deep.equal([0, 2, 0])
   })
 
-  it('shows a bar with no chord after a bar of several as the last chord held, not as a repeat of both', async () => {
+  it('shows a bar with no chord after a bar of several as the last of them, again', async () => {
     const el = await show([
       bar([
         [0, 'G'],
@@ -206,7 +206,7 @@ describe('bar-grid', () => {
       bar([]),
     ])
     expect(bars(el)[1].textContent?.trim()).to.equal('D')
-    expect(bars(el)[3].textContent?.trim()).to.equal('%')
+    expect(bars(el)[3].textContent?.trim()).to.equal('C')
   })
 
   it('does not make a bar longer than about nine chord heights, however wide the page', async () => {
