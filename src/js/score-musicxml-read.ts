@@ -32,6 +32,75 @@ const numberOf = (e: El | undefined, fallback: number) => {
 
 const STEPS = ['C', 'D', 'E', 'F', 'G', 'A', 'B']
 
+/** What a `<kind>` is called when the file does not say (no `text`) */
+const KIND_NAMES: Record<string, string> = {
+  major: '',
+  minor: 'm',
+  augmented: 'aug',
+  diminished: 'dim',
+  dominant: '7',
+  'major-seventh': 'maj7',
+  'minor-seventh': 'm7',
+  'diminished-seventh': 'dim7',
+  'augmented-seventh': 'aug7',
+  'half-diminished': 'm7b5',
+  'major-minor': 'm(maj7)',
+  'major-sixth': '6',
+  'minor-sixth': 'm6',
+  'dominant-ninth': '9',
+  'major-ninth': 'maj9',
+  'minor-ninth': 'm9',
+  'dominant-11th': '11',
+  'dominant-13th': '13',
+  'suspended-second': 'sus2',
+  'suspended-fourth': 'sus',
+  power: '5',
+}
+
+/**
+ * What a `<kind>` says to put after the root. A file that writes `text` (ours, SongSelect's) means that text,
+ * whole. With `use-symbols="yes"` (a jazz lead sheet from a notation program) the kind is what a sign stands
+ * for (minor is "-", major seventh a triangle) and `text` is only the number after it, so `minor` with no text
+ * is "m", and `major-seventh` with the text "7" is "maj7". With neither, the kind's own name.
+ */
+function kindText(kind: El | undefined): string {
+  const name = textOf(kind)
+  const text = kind?.attrs.text
+  if (name === 'other' && text) return text
+  if (kind?.attrs['use-symbols'] === 'yes') {
+    if (name === 'half-diminished') return 'm7b5'
+    const sign: Record<string, string> = {
+      minor: 'm',
+      'minor-sixth': 'm',
+      'minor-seventh': 'm',
+      'minor-ninth': 'm',
+      diminished: 'dim',
+      'diminished-seventh': 'dim',
+      augmented: 'aug',
+      'augmented-seventh': 'aug',
+      'major-seventh': 'maj',
+      'major-ninth': 'maj',
+    }
+    // (a kind the file gives no number for is the whole name: a plain "minor" is "m")
+    return `${sign[name] ?? ''}${text ?? (sign[name] === undefined ? (KIND_NAMES[name] ?? '') : '')}`
+  }
+  return text ?? KIND_NAMES[name] ?? ''
+}
+
+/** The alterations a harmony adds to the chord ("b9", "#11"); an added or subtracted plain degree is in the text already */
+function alterations(h: El): string {
+  return kids(h, 'degree')
+    .flatMap(d => {
+      const type = textOf(child(d, 'degree-type'))
+      const alter = Math.round(numberOf(child(d, 'degree-alter'), 0))
+      if (type === 'subtract' || alter === 0) return []
+      return [
+        `${alter > 0 ? '#'.repeat(alter) : 'b'.repeat(-alter)}${textOf(child(d, 'degree-value'))}`,
+      ]
+    })
+    .join('')
+}
+
 /** The chord symbol a `<harmony>` writes: the root, what follows it, and the bass */
 function chordText(h: El): string {
   const kind = child(h, 'kind')
@@ -45,7 +114,8 @@ function chordText(h: El): string {
   const bass = child(h, 'bass')
   return (
     name(child(root ?? h, 'root-step'), child(root ?? h, 'root-alter')) +
-    (kind?.attrs.text ?? '') +
+    kindText(kind) +
+    alterations(h) +
     (bass ? `/${name(child(bass, 'bass-step'), child(bass, 'bass-alter'))}` : '')
   )
 }
@@ -167,7 +237,10 @@ export function readMusicXml(xml: string): Score | null {
         } else if (e.name === 'backup') {
           cursor -= numberOf(child(e, 'duration'), 0)
         } else if (e.name === 'harmony') {
-          chords.push({ start: cursor / divisions, text: chordText(e) })
+          // (an `<offset>` moves the chord from where its element sits, as a jazz lead sheet with only
+          // chord symbols does to place several in one bar)
+          const offset = numberOf(child(e, 'offset'), 0)
+          chords.push({ start: (cursor + offset) / divisions, text: chordText(e) })
         } else if (e.name === 'direction') {
           const sound = child(e, 'sound')
           if (sound?.attrs.tempo) tempo = Number(sound.attrs.tempo)

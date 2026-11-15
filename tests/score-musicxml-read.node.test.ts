@@ -155,6 +155,49 @@ describe('reading MusicXML written by another program', () => {
     )
   })
 
+  it('places a chord by its offset, for a bar of chord symbols alone', () => {
+    const melody = readMusicXml(
+      doc(`
+<measure number="1">
+  <harmony><root><root-step>C</root-step></root><kind>major</kind></harmony>
+  <harmony><root><root-step>E</root-step></root><kind>minor</kind><offset>2</offset></harmony>
+  <harmony><root><root-step>A</root-step></root><kind>minor</kind><offset>4</offset></harmony>
+  <note><rest measure="yes"/><duration>4</duration></note>
+</measure>`)
+    )
+    assert.deepEqual(
+      ((melody as Score).measures[0] as ScoreMeasure).chords.map(c => [c.start, c.text]),
+      [
+        [0, 'C'],
+        [2, 'Em'],
+        [4, 'Am'],
+      ]
+    )
+  })
+
+  it('reads the chord kinds of a jazz lead sheet that gives no text, or only the number after a symbol', () => {
+    const h = (step: string, kind: string, extra = '', alter = '') =>
+      `<harmony><root><root-step>${step}</root-step>${alter}</root>${kind}${extra}</harmony>`
+    const melody = readMusicXml(
+      doc(`
+<measure number="1">
+  ${h('B', '<kind use-symbols="yes">minor</kind>')}
+  ${h('C', '<kind text="7" use-symbols="yes">major-seventh</kind>')}
+  ${h('D', '<kind text="7" use-symbols="yes">diminished-seventh</kind>')}
+  ${h('E', '<kind use-symbols="yes">diminished</kind>')}
+  ${h('F', '<kind text="6" use-symbols="yes">minor-sixth</kind>')}
+  ${h('G', '<kind text="7">dominant</kind>', '<degree><degree-value>9</degree-value><degree-alter>-1</degree-alter><degree-type>add</degree-type></degree>')}
+  ${h('A', '<kind text="7sus">suspended-fourth</kind>', '<degree><degree-value>7</degree-value><degree-alter>0</degree-alter><degree-type>add</degree-type></degree>')}
+  ${h('B', '<kind></kind>', '', '<root-alter>-1</root-alter>')}
+  <note><rest measure="yes"/><duration>4</duration></note>
+</measure>`)
+    )
+    assert.deepEqual(
+      ((melody as Score).measures[0] as ScoreMeasure).chords.map(c => c.text),
+      ['Bm', 'Cmaj7', 'Ddim7', 'Edim', 'Fm6', 'G7b9', 'A7sus', 'Bb']
+    )
+  })
+
   it('reads chord symbols, a rehearsal mark, a tempo, a repeat and an ending', () => {
     const melody = readMusicXml(
       doc(`
