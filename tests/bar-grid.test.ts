@@ -172,4 +172,10 @@ describe('bar-grid', () => {
     const labels = [...(el.shadowRoot?.querySelectorAll('.ending') ?? [])].map(e => e.textContent)
     expect(labels).to.deep.equal(['1.', '2.'])
   })
+
+  it('draws no chord as a bar of rest: its own look, not a chord’s', async () => {
+    const el = await show([bar([[0, 'G']]), bar([[0, 'N.C.']])])
+    const chords = [...(el.shadowRoot?.querySelectorAll('.chord') ?? [])]
+    expect(chords.map(c => c.classList.contains('rest'))).to.deep.equal([false, true])
+  })
 })

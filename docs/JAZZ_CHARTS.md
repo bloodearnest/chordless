@@ -76,7 +76,10 @@ Read through the reader (`Moonlight Sonata (leadsheet)`, 69 measures, from a not
   sit over the barlines of the next. A bar of several chords splits its own cell by beat; a bar of one chord is the whole cell.
 - **A line ends at a double bar, a final bar and the end of a repeat, and a repeat's start begins one** (`barRows`), whatever the
   number of bars to a line: a sign like that is where the eye goes, and in the middle of a line it is lost.
-- **First and second time bars** are a bracket over the bars they cover, with the number at its left once (`has-ending`), from the
+- **No chord (`N.C.`) is a bar of rest**, and gets its place like a chord (it is one for the matching: `chordKey`), drawn muted
+  and in italics, not as a chord.
+- **First and second time bars** are shown only where the second time plays other chords than the first (`endingsDiffer`):
+  where they play the same, the bracket says nothing the chart needs, as the chart writes the section out again. They are a bracket over the bars they cover, with the number at its left once (`has-ending`), from the
   sheet's endings (`ScoreMeasure.ending`); the end of the first ending is a repeat's end, so it ends its line and the second
   starts the next. A chart section is one pass of the sheet (`matchChart`: the chart writes a verse out each time), so it shows the
   endings of the pass it is matched to. A chart's own `|` marks have no way to say an ending.

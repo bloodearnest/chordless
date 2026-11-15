@@ -10,6 +10,9 @@ import {
 import type { Placed, PlacedBar } from '../js/section-bars.ts'
 import './chord-display.ts'
 
+/** No chord: a bar of rest, drawn as one and not as a chord */
+const NO_CHORD = /^\(?N\.?C\.?\)?$/i
+
 /** Each beat is two columns, so a chord can sit on an off beat */
 const PER_BEAT = 2
 
@@ -134,6 +137,12 @@ export class BarGrid extends LitElement implements Columned {
       background: var(--chord-tint-bg, transparent);
       border-radius: 0.2em;
       box-shadow: 0 0 0 0.15em var(--chord-tint-bg, transparent);
+    }
+
+    .chord.rest {
+      color: var(--text-tertiary, #95a5a6);
+      font-style: italic;
+      font-weight: normal;
     }
 
     .chord.near {
@@ -269,7 +278,7 @@ export class BarGrid extends LitElement implements Columned {
               ? Math.min(units, Math.max(from + 1, Math.round(next.beat * PER_BEAT)))
               : units
             return html`<span
-              class=${classMap({ chord: true, [chord.how]: true })}
+              class=${classMap({ chord: true, [chord.how]: true, rest: NO_CHORD.test(chord.text) })}
               data-span=${to - from}
               style="grid-column: ${from + 1} / ${to + 1}"
               title=${HOW[chord.how]}

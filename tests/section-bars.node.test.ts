@@ -15,6 +15,13 @@ import {
 import { measure, melodyOf } from './score-build.ts'
 
 describe('chordKey', () => {
+  it('is one key for every way of writing no chord, and it is not a chord', () => {
+    assert.equal(chordKey('N.C.'), 'N.C.')
+    assert.equal(chordKey('NC'), 'N.C.')
+    assert.equal(chordKey('(N.C.)'), 'N.C.')
+    assert.notEqual(chordKey('N.C.'), chordKey('C'))
+  })
+
   it('treats the spellings of one chord as the same', () => {
     assert.equal(chordKey('Am7'), chordKey('A-7'))
     assert.equal(chordKey('Am7'), chordKey('Amin7'))
@@ -39,7 +46,7 @@ describe('chordKey', () => {
     assert.equal(chordKey('C', 2), chordKey('D'))
     assert.equal(chordKey('C/E', -1), chordKey('B/Eb'))
     assert.equal(chordKey('|'), null)
-    assert.equal(chordKey('N.C.'), null)
+    assert.equal(chordKey('.'), null)
     assert.equal(chordKey(''), null)
   })
 })
@@ -94,8 +101,8 @@ describe('the chords of a chart section and of bars', () => {
     ],
   }
 
-  it('leaves out segments with no chord, bar signs and no-chord', () => {
-    assert.deepEqual(chartChords(section), ['G', 'C/E'])
+  it('leaves out segments with no chord and bar signs, and keeps no-chord: it is a bar of rest', () => {
+    assert.deepEqual(chartChords(section), ['G', 'C/E', 'N.C.'])
   })
 
   it("reads the bars of a step in the order the sheet plays them, with the chords' beats", () => {
@@ -304,5 +311,39 @@ describe('placeChords between matches', () => {
     const bars = [bar('C'), bar('F'), bar('G'), bar('Dm'), bar('C'), bar('C'), bar('C')]
     const placed = placeChords(['C', 'C', 'C'], bars)
     assert.equal(placed.bars.length, 3)
+  })
+})
+
+describe('first and second time bars', () => {
+  const endings = (first: string, second: string) =>
+    melodyOf('T', [
+      measure(1, ['r:4'], { chords: [[0, 'G']], repeatStart: true }),
+      measure(2, ['r:4'], {
+        chords: [[0, first]],
+        ending: { label: '1', start: true, stop: true, closed: true },
+        barline: 'repeat-end',
+      }),
+      measure(3, ['r:4'], {
+        chords: [[0, second]],
+        ending: { label: '2', start: true, stop: true, closed: false },
+      }),
+    ])
+  const labels = (score: ReturnType<typeof endings>) => {
+    const steps = playSteps(score)
+    return steps.map(step => barsOf(score, step).map(b => b.ending))
+  }
+
+  it('are shown where the second time plays other chords than the first', () => {
+    assert.deepEqual(labels(endings('C', 'D')), [
+      [null, '1'],
+      [null, '2'],
+    ])
+  })
+
+  it('are left out where both play the same chords: the chart writes the section out again', () => {
+    assert.deepEqual(labels(endings('C', 'C')), [
+      [null, null],
+      [null, null],
+    ])
   })
 })

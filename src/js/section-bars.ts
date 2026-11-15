@@ -7,7 +7,13 @@
  */
 import type { ChartSection } from './data-types.ts'
 import type { Score, ScoreMeasure } from './score.ts'
-import { type ChartText, matchChart, type PlayStep, playSteps } from './score-structure.ts'
+import {
+  type ChartText,
+  matchChart,
+  type PlayStep,
+  playSteps,
+  sheetSections,
+} from './score-structure.ts'
 import { noteToSemitone, parseChord } from './transpose.ts'
 
 /** A chord in a bar, at a beat counted in quarter notes from the start of the bar */
@@ -30,8 +36,32 @@ export interface Bar {
   section: string | null
 }
 
+/**
+ * Whether the first and second time bars of a section of the sheet play different chords. If they play the same, the
+ * bracket says nothing a chart needs (the chart writes the section out again): only a second time that is not like the first
+ * is worth showing. With one ending only (the music goes on after the repeat) it is shown.
+ */
+function endingsDiffer(score: Score, from: number, to: number): boolean {
+  const groups = new Map<string, string[]>()
+  for (const m of score.measures.slice(from, to)) {
+    if (!m.ending) continue
+    const keys = groups.get(m.ending.label) ?? []
+    for (const c of m.chords) {
+      const key = chordKey(c.text)
+      if (key !== null && keys[keys.length - 1] !== key) keys.push(key)
+    }
+    groups.set(m.ending.label, keys)
+  }
+  if (groups.size < 2) return true
+  // (an ending with no chord of its own carries on the one before it: it differs from nothing)
+  const given = [...groups.values()].filter(keys => keys.length)
+  return given.some(keys => keys.join() !== (given[0] as string[]).join())
+}
+
 /** The bars of the measures a step of the song plays, in the order they are played */
 export function barsOf(score: Score, step: PlayStep): Bar[] {
+  const section = sheetSections(score)[step.section]
+  const endings = section ? endingsDiffer(score, section.from, section.to) : true
   return step.spans.flatMap(([from, to]) =>
     score.measures.slice(from, to).map((m, i) => ({
       measure: from + i,
@@ -40,7 +70,7 @@ export function barsOf(score: Score, step: PlayStep): Bar[] {
       beatType: m.beatType,
       barline: m.barline,
       repeatStart: m.repeatStart,
-      ending: m.ending?.label ?? null,
+      ending: endings ? (m.ending?.label ?? null) : null,
       section: m.section,
     }))
   )
@@ -68,10 +98,12 @@ function quality(extension: string): string {
 /**
  * What makes two chords the same chord: the root, the quality and the bass, whatever the spelling (`Eb` is
  * `D#`; `Am7`, `A-7` and `Amin7` agree; `Bbmaj7` and `BbΔ7` agree). `shift` moves the chord by that many
- * semitones first, for a lead sheet in another key than the chart. Null for what is not a chord (a rest, a
- * repeat sign, N.C.).
+ * semitones first, for a lead sheet in another key than the chart. "N.C." (no chord) is one, for the bar of rest it
+ * stands for; null for what is not (a bar sign, a held-beat dot).
  */
 export function chordKey(text: string, shift = 0): string | null {
+  // (no chord is a bar of rest, and gets its place like a chord: "N.C.", "NC", "(N.C.)")
+  if (/^\(?N\.?C\.?\)?$/i.test(text.trim())) return 'N.C.'
   const chord = parseChord(text.trim())
   if (!chord.isValid || chord.isSpecial || chord.root === null) return null
   const root = noteToSemitone(chord.root)
