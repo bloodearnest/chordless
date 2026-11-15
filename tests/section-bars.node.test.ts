@@ -152,6 +152,19 @@ describe('placeChords', () => {
     assert.equal(p.matched, 3)
   })
 
+  it('takes the place of a chord with the same root and another quality (E°7 for E7), and says it is near', () => {
+    const p = placeChords(
+      ['Eb', 'E°7'],
+      [
+        bar([
+          [0, 'Eb'],
+          [2, 'E7'],
+        ]),
+      ]
+    )
+    assert.deepEqual(shown(p), ['0:Eb:exact 2:E°7:near'])
+  })
+
   it('takes the score’s place for a chord the two spell differently, and says it is near', () => {
     const p = placeChords(['D/F#', 'Eb'], [bar([[0, 'D/G']]), bar([[0, 'Ebmaj7']])])
     assert.deepEqual(shown(p), ['0:D/F#:near', '0:Eb:near'])

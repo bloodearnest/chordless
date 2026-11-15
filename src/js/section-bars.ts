@@ -7,7 +7,7 @@
  */
 import type { ChartSection } from './data-types.ts'
 import type { Score, ScoreMeasure } from './score.ts'
-import type { PlayStep } from './score-structure.ts'
+import { type ChartText, matchChart, type PlayStep, playSteps } from './score-structure.ts'
 import { noteToSemitone, parseChord } from './transpose.ts'
 
 /** A chord in a bar, at a beat counted in quarter notes from the start of the bar */
@@ -78,7 +78,7 @@ export function chordKey(text: string, shift = 0): string | null {
   if (root < 0) return null
   const bass = chord.bass === null ? -1 : noteToSemitone(chord.bass)
   const at = (n: number) => (((n + shift) % 12) + 12) % 12
-  return `${at(root)}${quality(chord.extensions)}${bass < 0 ? '' : `/${at(bass)}`}`
+  return `${at(root)}:${quality(chord.extensions)}${bass < 0 ? '' : `/${at(bass)}`}`
 }
 
 /** The chord symbols of a chart's section, in order (not the bar signs and the dots) */
@@ -188,7 +188,7 @@ export interface Placement {
 /** The root, the quality and the bass of a chord key from `chordKey` */
 function partsOf(key: string): { root: string; bass: string } {
   const [head = '', bass = ''] = key.split('/')
-  return { root: /^\d+/.exec(head)?.[0] ?? '', bass }
+  return { root: head.split(':')[0] ?? '', bass }
 }
 
 const MATCH = { exact: 3, sameRootAndBass: 2, sameRoot: 1 }
@@ -293,4 +293,54 @@ export function placeChords(chart: string[], bars: Bar[], scoreShift = 0): Place
   }
   for (const bar of out) bar.chords.sort((a, b) => a.beat - b.beat)
   return { bars: out, matched, total: n }
+}
+
+/** The share of a section's chords the score must have a place for (exact or near) for it to be drawn as bars */
+export const MIN_PLACED = 0.6
+
+/** The semitone of a key's tonic ("Bb", "F#m"), or -1 */
+function tonic(key: string): number {
+  const m = /^([A-G][b#♭♯]?)/.exec(key.trim())
+  return m ? noteToSemitone(m[1] as string) : -1
+}
+
+/**
+ * The bars of every section of a chart, from the lead sheet: the chart's chords in the score's bars
+ * (`placeChords`), or null for a section that has none (the sheet has no part of its name or lyrics, or too few of
+ * its chords are in the sheet: `MIN_PLACED`), which then keeps the line of chords it has always had. The sheet's
+ * steps are matched to the chart's sections by the lyrics (`matchChart`). `scoreKey` is the key the lead sheet is
+ * in and `chartKey` the chart's, as the page shows it; chords are compared across the difference.
+ */
+export function sectionPlacements(
+  score: Score,
+  scoreKey: string,
+  chartKey: string,
+  sections: ChartSection[],
+  texts: ChartText[]
+): (Placement | null)[] {
+  const a = tonic(scoreKey)
+  const b = tonic(chartKey)
+  const shift = a >= 0 && b >= 0 ? b - a : 0
+  const steps = playSteps(score)
+  const found = matchChart(score, steps, texts)
+  // the nth step with a label is the nth section of that name
+  const seen = new Map<string, number>()
+  const bars = new Map<number, Bar[]>()
+  for (const { step, label } of found) {
+    if (label === null) continue
+    const of = texts.flatMap((t, i) => (t.label === label ? [i] : []))
+    const n = seen.get(label) ?? 0
+    seen.set(label, n + 1)
+    const at = of[Math.min(n, of.length - 1)]
+    if (at === undefined) continue
+    bars.set(at, [...(bars.get(at) ?? []), ...barsOf(score, step)])
+  }
+  return sections.map((section, i) => {
+    const mine = bars.get(i)
+    if (!mine) return null
+    const chords = chartChords(section)
+    if (!chords.length) return null
+    const placed = placeChords(chords, mine, shift)
+    return placed.matched / placed.total >= MIN_PLACED ? placed : null
+  })
 }

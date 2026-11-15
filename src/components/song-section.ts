@@ -16,6 +16,8 @@ import {
 } from '../js/utils/lyrics-normalizer.ts'
 import type { BarGroupData, Measure } from './bar-group.ts'
 import './bar-group.ts'
+import './bar-grid.ts'
+import type { Placement } from '../js/section-bars.ts'
 import { annotationStyles, renderAnnotations } from './chart-annotation.ts'
 import './chord-display.ts'
 import './icon.ts'
@@ -139,6 +141,8 @@ export class SongSection extends LitElement {
     /** How far up the instrument pitch moves the notes of the lead sheet (docs/PERSONAL_LAYER.md) */
     pitchUp: { type: Number, attribute: false },
     melodyMeasures: { attribute: false },
+    /** The chart's chords in the lead sheet's bars, for showing the section as chords only as a grid of bars (docs/JAZZ_CHARTS.md) */
+    placement: { attribute: false },
   }
 
   declare songIndex: number
@@ -159,6 +163,7 @@ export class SongSection extends LitElement {
   declare melodyKey: string
   declare pitchUp: number
   declare melodyMeasures: number[] | null
+  declare placement: Placement | null
 
   _wrapper: Ref<HTMLElement>
   _lines: ChartLine[] | undefined
@@ -663,6 +668,7 @@ export class SongSection extends LitElement {
     this.melodyKey = ''
     this.pitchUp = 0
     this.melodyMeasures = null
+    this.placement = null
   }
 
   /** The lead sheet has notes for this section, to show as music */
@@ -1006,6 +1012,17 @@ export class SongSection extends LitElement {
         .songKey=${transposeKeyName(this.displayKey || this.melodyKey, this.pitchUp)}
         .measures=${this.melodyMeasures}
       ></score-view>`
+    }
+    // Chords only, where the lead sheet has the bars: the chords by the bar (a section with no sheet keeps its line of chords)
+    if (this.hideMode === 'lyrics' && !this.editMode && this.placement?.bars.length) {
+      return html`<bar-grid
+        .bars=${this.placement.bars}
+        .displayAsNashville=${this.displayAsNashville}
+        .unicodeAccidentals=${this.unicodeAccidentals}
+        .displayKey=${this.displayKey}
+        .capo=${this.capo}
+        .capoKey=${this.capoKey}
+      ></bar-grid>`
     }
     if (!this._contentBlocks || this._contentBlocks.length === 0) {
       return nothing

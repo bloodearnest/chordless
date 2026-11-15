@@ -5,7 +5,7 @@ of bars from it.** Not every song has one, so the way chords only is drawn today
 hides the `.lyrics` with CSS and leaves the line of chords spaced where the words were, and lines the author marked
 with `|` are laid out by bar (`<bar-group>`, `src/components/bar-group.ts`). A song with no score, or a section that does
 not match its score, looks as it always has: the grid is only drawn where the bars are known, and it never makes up
-timing the chart does not have. (`melody`, the notes, stays as the other way to show a wordless section.) Designed; not built.
+timing the chart does not have. (`melody`, the notes, stays as the other way to show a wordless section.) Built as far as the grid and the placement (`bar-grid.ts`, `section-bars.ts`, `bar-columns.ts`); the rest of "Order of work" is still to do.
 
 ## Where the bars come from: the score's bars, the chart's chords
 
@@ -39,8 +39,8 @@ The grid takes one `Measure[][]` whichever way it was made, extended with: the s
 ending label, a repeated bar and, for a bar of several chords, each chord's beat and how it was placed.
 
 **Measured on 137 songs (a church's SongSelect export: chart and lead sheet PDF for each):** of 914 chart sections with chords, 829
-had a section of the sheet (85 did not); of those, a chord is placed (exact or near) for at least 60% in 772, 80% in 722 and 90% in
-662, and in 601 every chord found its place. Placed chords: 7,916 exact, 59 near, 614 inferred. Consecutive steps of the sheet
+had a section of the sheet (85 did not); of those, a chord is placed (exact or near) for at least 60% in 775, 80% in 730 and 90% in
+674, and in 618 every chord found its place. Placed chords: 7,913 exact, 93 near, 583 inferred. Consecutive steps of the sheet
 never matched one chart section, so no merging of steps is needed.
 
 ## What a real jazz lead sheet showed
@@ -64,11 +64,17 @@ Read through the reader (`Moonlight Sonata (leadsheet)`, 69 measures, from a not
 - **One set of columns for the page.** Every bar group on the page takes its columns from one shared grid
   (`subgrid`), so alignment holds across sections, not only inside a group. A section starts a new row; its last row
   may be short.
-- **Bars per line (N): 1, 2, 4 or 8.** Powers of two, so a four-bar phrase is never split across lines.
-  - The smart zoom chooses the text size as now; N is then the largest value for which N of the widest bar fit the width.
-  - The widest bar sets it for the whole page: one crowded bar (common in jazz, rare in worship) lowers N for every
-    group, so the columns stay aligned.
-  - A very narrow phone gets 2, a tablet 4 or 8. 8 only when the page's sections are long enough to fill it.
+- **Bars per line (N): 1, 2, 4 or 8.** Powers of two, so a four-bar phrase is never split across lines (`barLayout`,
+  `src/js/bar-columns.ts`).
+  - The widest bar sets it for the whole page: a bar needs room for its chords (a bar with chords on adjacent beats needs
+    more), and N is the most bars that fit. One crowded bar (common in jazz, rare in worship) lowers N for every group,
+    so the columns stay aligned.
+  - The chords may shrink to 80% of their size before N goes down a step: a bar of four chords on a phone is two bars to a
+    line at 87%, not one at full size. The text is never smaller than that; below it, fewer bars.
+  - A very narrow phone gets 2, a tablet 4 or 8; 8 only for sections long enough to fill it (not more than the smallest
+    power of two that holds the longest section).
+  - Each grid measures its widest bar **at full size** (the scale is put to 1 for the measure and back): a measure of
+    the chords as drawn would depend on the size it chose, and the page would never settle (a catch, in `test-catches.jsonl`).
 - Equal widths apply to every bar group, including charts that mark their bars by hand.
 
 ## Beats and repeats
