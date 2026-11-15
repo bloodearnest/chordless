@@ -16,6 +16,15 @@ import {
 } from '../js/section-bars.ts'
 import './chord-display.ts'
 
+/** Where a bar is in its line of bars */
+interface Place {
+  first: boolean
+  before: PlacedBar | undefined
+  rowStart: boolean
+  lineEnd: boolean
+  endings: boolean
+}
+
 /** No chord: a bar of rest, drawn as one and not as a chord */
 const NO_CHORD = /^\(?N\.?C\.?\)?$/i
 
@@ -66,21 +75,23 @@ export class BarGrid extends LitElement implements Columned {
       margin-bottom: 0.5rem;
     }
 
+    /* One grid of all the bars, in order: a line ends where the next bar is put in the first column. A change of the bars to a
+       line changes this style and nothing else, so no element is made again (a new chord is measured before it is drawn, and
+       the page would never settle). A bar is not longer than about nine chord heights, or the barlines are too far apart to
+       read as a line of bars: on a wide screen the bars stay that long, and the line is not as wide as the page. Never
+       narrower than the widest bar needs. */
     .grid {
-      display: flex;
-      flex-direction: column;
-      row-gap: 0.25rem;
-    }
-
-    /* A bar is not longer than about nine chord-heights, or the barlines are too far apart to read as a line of bars: on a wide
-       screen the bars stay that long, and the line is not as wide as the page. Never narrower than the widest bar needs. */
-    .row {
       display: grid;
       grid-template-columns: repeat(var(--bar-columns, 4), minmax(0, var(--bar-max)));
       justify-content: start;
+      row-gap: 0.25rem;
     }
 
-    .row.endings .bar {
+    .bar.row-start {
+      grid-column-start: 1;
+    }
+
+    .bar.row-endings {
       padding-top: 1.1em;
     }
 
@@ -207,7 +218,8 @@ export class BarGrid extends LitElement implements Columned {
 
   override connectedCallback(): void {
     super.connectedCallback()
-    this.resize = new ResizeObserver(() => this.report())
+    // (measured on the next frame, not in the observer: a new layout changes the size it observes, in the same frame)
+    this.resize = new ResizeObserver(() => requestAnimationFrame(() => void this.measure()))
     this.resize.observe(this)
   }
 
@@ -218,7 +230,18 @@ export class BarGrid extends LitElement implements Columned {
   }
 
   override updated(): void {
-    this.report()
+    void this.measure()
+  }
+
+  /** The chords are measured once they are drawn: a new `<chord-display>` has no width until it has rendered */
+  private async measure(): Promise<void> {
+    const drawn = [
+      ...this.renderRoot.querySelectorAll<HTMLElement & { updateComplete?: Promise<unknown> }>(
+        'chord-display'
+      ),
+    ]
+    await Promise.all(drawn.map(c => c.updateComplete))
+    if (this.isConnected) this.report()
   }
 
   /**
@@ -246,29 +269,31 @@ export class BarGrid extends LitElement implements Columned {
 
   override render() {
     if (!this.bars?.length) return nothing
-    const rows = barRows(this.bars, this.columns)
+    // (where each bar is in its line: the first of it, the last, the one before it, and whether the line has a first or second time bar)
+    const places = new Map<PlacedBar, Place>()
+    barRows(this.bars, this.columns).forEach((row, r) => {
+      row.forEach((bar, i) => {
+        places.set(bar, {
+          first: r === 0 && i === 0,
+          before: row[i - 1],
+          rowStart: i === 0,
+          lineEnd: i === row.length - 1,
+          endings: row.some(b => b.ending),
+        })
+      })
+    })
     return html`<div class="grid" style="--bar-columns: ${this.columns}; --bar-scale: ${this.scale}; --bar-max: max(${Math.ceil(this.minBar * this.scale)}px, calc(var(--font-chords, 1.2rem) * ${this.scale} * 9))">
-      ${rows.map(
-        (
-          row,
-          r
-        ) => html`<div class=${classMap({ row: true, endings: row.some(bar => bar.ending) })}>
-          ${row.map((bar, i) => this.renderBar(bar, r === 0 && i === 0, row[i - 1], i === row.length - 1))}
-        </div>`
-      )}
+      ${this.bars.map(bar => this.renderBar(bar, places.get(bar) as Place))}
     </div>`
   }
 
-  private renderBar(
-    bar: PlacedBar,
-    first: boolean,
-    before: PlacedBar | undefined,
-    lineEnd: boolean
-  ) {
+  private renderBar(bar: PlacedBar, { first, before, rowStart, lineEnd, endings }: Place) {
     const units = Math.max(1, Math.round(bar.beats * PER_BEAT))
     const classes = classMap({
       bar: true,
       'line-end': lineEnd,
+      'row-start': rowStart,
+      'row-endings': endings,
       'has-ending': !!bar.ending,
       'repeat-start': bar.repeatStart,
       'repeat-end': bar.barline === 'repeat-end',

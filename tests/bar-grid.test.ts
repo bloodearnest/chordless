@@ -154,9 +154,9 @@ describe('bar-grid', () => {
       bar([[0, 'Em']], { barline: 'repeat-end' }),
       bar([[0, 'A']]),
     ])
-    const rows = [...(el.shadowRoot?.querySelectorAll('.row') ?? [])].map(
-      r => r.querySelectorAll('.bar').length
-    )
+    // (a line is the bars with the same top)
+    const tops = bars(el).map(b => Math.round(b.getBoundingClientRect().top))
+    const rows = [...new Set(tops)].map(top => tops.filter(t => t === top).length)
     expect(rows).to.deep.equal([2, 2, 1])
   })
 
@@ -218,5 +218,57 @@ describe('bar-grid', () => {
     await new Promise(resolve => setTimeout(resolve, 50))
     const widths = bars(el).map(b => b.getBoundingClientRect().width)
     expect(Math.max(...widths)).to.be.at.most(20 * 9 + 2)
+  })
+
+  it('does not make its chords again when the bars to a line change: a new chord is measured before it is drawn', async () => {
+    const el = await fixture<BarGrid>(html`<bar-grid style="width: 800px"></bar-grid>`)
+    el.bars = Array.from({ length: 8 }, (_, i) =>
+      bar([[0, ['G', 'C', 'D', 'Em'][i % 4] as string]])
+    )
+    await el.updateComplete
+    await new Promise(resolve => setTimeout(resolve, 150))
+    const wide = el.columns
+    const before = [...(el.shadowRoot?.querySelectorAll('chord-display') ?? [])]
+    // (a narrow page: fewer bars to a line, so bars move to other lines)
+    el.style.width = '120px'
+    await new Promise(resolve => setTimeout(resolve, 300))
+    expect(el.columns).to.be.lessThan(wide)
+    const after = [...(el.shadowRoot?.querySelectorAll('chord-display') ?? [])]
+    expect(after).to.have.length(8)
+    expect(after.filter((chord, i) => chord !== before[i])).to.have.length(0)
+  })
+
+  it('settles with several grids on a page at the widths that made it flip: it measured chords it had not drawn yet', async () => {
+    const tight = () =>
+      Array.from({ length: 8 }, () =>
+        bar([
+          [0, 'Bb/C'],
+          [2, 'F/C'],
+        ])
+      )
+    for (const width of [360, 390, 420, 470]) {
+      const page = await fixture<HTMLElement>(
+        html`<div style="width: ${width}px"><bar-grid></bar-grid><bar-grid></bar-grid><bar-grid></bar-grid></div>`
+      )
+      const grids = [...page.querySelectorAll<BarGrid>('bar-grid')]
+      grids.forEach((grid, k) => {
+        grid.bars =
+          k === 1
+            ? tight()
+            : [
+                bar([[0, 'G']]),
+                bar([
+                  [0, 'Am'],
+                  [2, 'F'],
+                ]),
+                bar([[0, 'C']]),
+              ]
+      })
+      await Promise.all(grids.map(g => g.updateComplete))
+      await new Promise(resolve => setTimeout(resolve, 100))
+      const settled = grids.map(g => `${g.columns}@${g.scale}`).join()
+      await new Promise(resolve => setTimeout(resolve, 200))
+      expect(grids.map(g => `${g.columns}@${g.scale}`).join(), `at ${width}`).to.equal(settled)
+    }
   })
 })
