@@ -163,6 +163,44 @@ export function checkChords(chart: string[], score: string[], scoreShift = 0): C
 
 // ==================== The chart's chords, in the score's bars ====================
 
+/**
+ * A bar's chords by beat, with those that share a beat spread over the free beats after it, up to the next chord's or
+ * the bar's end: two chords on one beat would each get half of it, and the bar would need to be twice as wide to show
+ * them (the page's bars are all as wide as the widest needs). On whole beats where there are enough, else on half beats.
+ */
+export function spreadChords<T extends { beat: number }>(chords: T[], beats: number): T[] {
+  const sorted = [...chords].sort((a, b) => a.beat - b.beat) // (stable: the chart's order stays on one beat)
+  const out: T[] = []
+  for (let i = 0; i < sorted.length; ) {
+    const beat = (sorted[i] as T).beat
+    let j = i
+    while (j < sorted.length && Math.abs((sorted[j] as T).beat - beat) < 0.01) j++
+    const group = sorted.slice(i, j)
+    const end = j < sorted.length ? (sorted[j] as T).beat : beats
+    const room = Math.max(end - beat, 0)
+    group.forEach((chord, k) => {
+      if (group.length === 1 || room <= 0) {
+        out.push(chord)
+        return
+      }
+      const at =
+        room >= group.length
+          ? Math.round((k * room) / group.length)
+          : Math.round((k * room * 2) / group.length) / 2
+      out.push({ ...chord, beat: beat + at })
+    })
+    i = j
+  }
+  // (what could not be separated is moved on by a half beat, as far as the bar goes)
+  for (let k = 1; k < out.length; k++) {
+    const before = out[k - 1] as T
+    const here = out[k] as T
+    if (here.beat <= before.beat && before.beat + 0.5 < beats)
+      out[k] = { ...here, beat: before.beat + 0.5 }
+  }
+  return out
+}
+
 /** How a chart's chord came to be where it is in the bar */
 export type Placed = 'exact' | 'near' | 'inferred'
 
@@ -194,6 +232,8 @@ function partsOf(key: string): { root: string; bass: string } {
 const MATCH = { exact: 3, sameRootAndBass: 2, sameRoot: 1 }
 const MISMATCH = -2
 const GAP = -1
+/** A score chord between two that match, which the chart has not: a little, so that matches that are together win over matches far apart */
+const SKIP = -0.5
 
 /** How well two chords go together: 3 the same chord, 2 the same root and bass, 1 the same root, -2 not alike */
 function similarity(a: string, b: string, shift: number): number {
@@ -234,7 +274,7 @@ export function placeChords(chart: string[], bars: Bar[], scoreShift = 0): Place
       (best[i] as number[])[j] = Math.max(
         ((best[i - 1] as number[])[j - 1] as number) + sim(i - 1, j - 1),
         ((best[i - 1] as number[])[j] as number) + GAP,
-        (best[i] as number[])[j - 1] as number // (a score chord the chart does not have costs nothing)
+        ((best[i] as number[])[j - 1] as number) + SKIP // (leading and trailing score chords cost nothing: the walk starts at the best of the last row)
       )
   // trailing score chords are free too: start the walk back at the best column of the last row
   let j = 0
@@ -264,7 +304,6 @@ export function placeChords(chart: string[], bars: Bar[], scoreShift = 0): Place
   const keep = new Set(matchedAt)
   // (a chord before the first match is at the start of the first bar; one after the last, beside the last)
   let previous: { bar: number; beat: number } = { bar: 0, beat: -1 }
-  let run = 0
   for (let i = 0; i < n; i++) {
     const e =
       at[i] !== null && keep.has(i)
@@ -279,24 +318,78 @@ export function placeChords(chart: string[], bars: Bar[], scoreShift = 0): Place
         how,
       })
       previous = { bar: e.bar - first.bar, beat: e.beat }
-      run = 0
     } else {
-      // (beside the chord before it, a beat on for each, no later than the bar's last beat)
-      run++
+      // (on the beat of the chord before it: the bar's chords on one beat are spread out below)
       const bar = out[previous.bar] as PlacedBar
       bar.chords.push({
-        beat: Math.min(previous.beat + run, Math.max(0, bar.beats - 1)),
+        beat: Math.max(0, previous.beat),
         text: chords[i] as string,
         how: 'inferred',
       })
     }
   }
-  for (const bar of out) bar.chords.sort((a, b) => a.beat - b.beat)
+  for (const bar of out) bar.chords = spreadChords(bar.chords, bar.beats)
   return { bars: out, matched, total: n }
+}
+
+const BAR_MARKS = new Set(['|', '||', '||:', ':||'])
+
+/**
+ * The bars a chart's author marked in a section of bars and chords only (`[|][C]  [|][G]`, `[||:]`…`[:||]` for a repeat):
+ * the author's own, so they are drawn as they are and nothing is guessed from the lead sheet. A bar with several chords
+ * has them spread over its beats. Null for a section with no bar marks, or with words (that is not a section of bars).
+ */
+export function chartBars(section: ChartSection, time = ''): PlacedBar[] | null {
+  const [top, bottom] = time.split('/').map(Number)
+  const beats = top && top > 0 ? top : 4
+  const beatType = bottom && bottom > 0 ? bottom : 4
+  const tokens: string[] = []
+  for (const line of section.lines)
+    for (const segment of line.segments) {
+      if (segment.lyrics.trim()) return null
+      // (a `.` is a beat held, not a chord)
+      if (segment.chord && segment.chord !== '.') tokens.push(segment.chord)
+    }
+  if (!tokens.some(t => BAR_MARKS.has(t))) return null
+  const bars: PlacedBar[] = []
+  let chords: string[] = []
+  let repeatStart = false
+  const flush = (barline: PlacedBar['barline']) => {
+    if (!chords.length) return
+    bars.push({
+      measure: bars.length,
+      chords: spreadChords(
+        chords.map(text => ({ beat: 0, text, how: 'exact' as const })),
+        beats
+      ),
+      beats,
+      beatType,
+      barline,
+      repeatStart,
+      ending: null,
+      section: null,
+    })
+    chords = []
+    repeatStart = false
+  }
+  for (const token of tokens) {
+    if (token === '|') flush('single')
+    else if (token === '||') flush('double')
+    else if (token === ':||') flush('repeat-end')
+    else if (token === '||:') {
+      flush('single')
+      repeatStart = true
+    } else chords.push(token)
+  }
+  flush('single')
+  return bars.length ? bars : null
 }
 
 /** The share of a section's chords the score must have a place for (exact or near) for it to be drawn as bars */
 export const MIN_PLACED = 0.6
+
+/** The share a section's chords must have a place for where it was not matched to its part of the sheet by the lyrics: higher, as it is a guess */
+export const MIN_PLACED_ELSEWHERE = 0.8
 
 /** The semitone of a key's tonic ("Bb", "F#m"), or -1 */
 function tonic(key: string): number {
@@ -316,7 +409,8 @@ export function sectionPlacements(
   scoreKey: string,
   chartKey: string,
   sections: ChartSection[],
-  texts: ChartText[]
+  texts: ChartText[],
+  time = ''
 ): (Placement | null)[] {
   const a = tonic(scoreKey)
   const b = tonic(chartKey)
@@ -335,12 +429,31 @@ export function sectionPlacements(
     if (at === undefined) continue
     bars.set(at, [...(bars.get(at) ?? []), ...barsOf(score, step)])
   }
+  // Where the lyrics did not give a section its bars (a chorus the sheet writes once and the chart writes out each time, a
+  // part with no words), its chords are tried against every part of the sheet, and the whole of it: the best fit is kept
+  const whole = steps.flatMap(step => barsOf(score, step))
+  const parts = [...steps.map(step => barsOf(score, step)), whole]
   return sections.map((section, i) => {
-    const mine = bars.get(i)
-    if (!mine) return null
+    const marked = chartBars(section, time)
+    if (marked) {
+      const total = marked.reduce((n, b) => n + b.chords.length, 0)
+      return { bars: marked, matched: total, total }
+    }
     const chords = chartChords(section)
     if (!chords.length) return null
-    const placed = placeChords(chords, mine, shift)
-    return placed.matched / placed.total >= MIN_PLACED ? placed : null
+    const own = bars.get(i)
+    const first = own ? placeChords(chords, own, shift) : null
+    if (first && first.matched / first.total >= MIN_PLACED) return first
+    let best: Placement | null = null
+    for (const candidate of parts) {
+      const placed = placeChords(chords, candidate, shift)
+      if (
+        !best ||
+        placed.matched > best.matched ||
+        (placed.matched === best.matched && placed.bars.length < best.bars.length)
+      )
+        best = placed
+    }
+    return best && best.total > 0 && best.matched / best.total >= MIN_PLACED_ELSEWHERE ? best : null
   })
 }

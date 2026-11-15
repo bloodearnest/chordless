@@ -4,11 +4,13 @@ import type { ChartSection } from '../src/js/data-types.ts'
 import { playSteps } from '../src/js/score-structure.ts'
 import {
   barsOf,
+  chartBars,
   chartChords,
   checkChords,
   chordKey,
   placeChords,
   scoreChords,
+  spreadChords,
 } from '../src/js/section-bars.ts'
 import { measure, melodyOf } from './score-build.ts'
 
@@ -177,7 +179,7 @@ describe('placeChords', () => {
 
   it('puts a chord only the chart has beside the chord before it, marked inferred', () => {
     const p = placeChords(['G', 'Em', 'C'], [bar([[0, 'G']]), bar([[0, 'C']])])
-    assert.deepEqual(shown(p), ['0:G:exact 1:Em:inferred', '0:C:exact'])
+    assert.deepEqual(shown(p), ['0:G:exact 2:Em:inferred', '0:C:exact'])
     assert.equal(p.matched, 2)
     assert.equal(p.total, 3)
   })
@@ -198,5 +200,109 @@ describe('placeChords', () => {
   it('places nothing where nothing is alike', () => {
     const p = placeChords(['G', 'C'], [bar([[0, 'A']]), bar([[0, 'D']])])
     assert.deepEqual(p, { bars: [], matched: 0, total: 2 })
+  })
+})
+
+describe('spreadChords', () => {
+  const at = (beats: number[], bar = 4) =>
+    spreadChords(
+      beats.map((beat, i) => ({ beat, text: String(i) })),
+      bar
+    ).map(c => c.beat)
+
+  it('leaves chords on different beats where they are', () => {
+    assert.deepEqual(at([0, 2]), [0, 2])
+    assert.deepEqual(at([0, 1, 2, 3]), [0, 1, 2, 3])
+  })
+
+  it('spreads chords that share a beat over the beats after it, up to the next chord', () => {
+    assert.deepEqual(at([0, 0]), [0, 2])
+    assert.deepEqual(at([0, 0, 0]), [0, 1, 3])
+    assert.deepEqual(at([0, 0, 2]), [0, 1, 2])
+    assert.deepEqual(at([2, 2]), [2, 3])
+  })
+
+  it('uses half beats when there are more chords than beats', () => {
+    // (three chords with only the last beat and a half of the bar to share: on 2.5, 3 and 3.5)
+    assert.deepEqual(at([2.5, 2.5, 2.5]), [2.5, 3, 3.5])
+  })
+
+  it('keeps the chart’s order on one beat', () => {
+    const chords = spreadChords(
+      [
+        { beat: 0, text: 'a' },
+        { beat: 0, text: 'b' },
+      ],
+      4
+    )
+    assert.deepEqual(
+      chords.map(c => c.text),
+      ['a', 'b']
+    )
+  })
+})
+
+describe('chartBars', () => {
+  const line = (...chords: string[]) => ({ segments: chords.map(chord => ({ chord, lyrics: '' })) })
+  const section = (
+    ...lines: { segments: { chord: string; lyrics: string }[] }[]
+  ): ChartSection => ({
+    type: 'section',
+    label: 'Turnaround',
+    lines,
+  })
+  const shown = (bars: ReturnType<typeof chartBars>) =>
+    (bars ?? []).map(b => b.chords.map(c => `${c.beat}:${c.text}`).join(' '))
+
+  it('makes a bar of the chords between bar marks, and spreads several over its beats', () => {
+    const bars = chartBars(section(line('|', '(C)', '|', 'C', 'G', '|', 'Am', 'F', 'C', 'G', '|')))
+    assert.deepEqual(shown(bars), ['0:(C)', '0:C 2:G', '0:Am 1:F 2:C 3:G'])
+  })
+
+  it('reads a repeat and a double bar', () => {
+    const bars = chartBars(section(line('||:', 'Bb/C', '|', 'F/C', '||', 'C', ':||'))) ?? []
+    assert.equal(bars[0]?.repeatStart, true)
+    assert.equal(bars[1]?.barline, 'double')
+    assert.equal(bars[2]?.barline, 'repeat-end')
+    assert.equal(bars.length, 3)
+  })
+
+  it('takes the time signature for the beats of a bar, and ignores the held-beat dot', () => {
+    const bars = chartBars(section(line('|', 'G', 'D', '.', '|')), '6/8') ?? []
+    assert.equal(bars[0]?.beats, 6)
+    assert.deepEqual(shown(bars), ['0:G 3:D'])
+  })
+
+  it('is null for a section with no bar marks, or with words', () => {
+    assert.equal(chartBars(section(line('G', 'C'))), null)
+    assert.equal(
+      chartBars(
+        section({
+          segments: [
+            { chord: '|', lyrics: '' },
+            { chord: 'G', lyrics: 'Words' },
+          ],
+        })
+      ),
+      null
+    )
+  })
+})
+
+describe('placeChords between matches', () => {
+  it('prefers chords that are together to the same chords far apart', () => {
+    const bar = (text: string) => ({
+      measure: 0,
+      chords: [{ beat: 0, text }],
+      beats: 4,
+      beatType: 4,
+      barline: 'single' as const,
+      repeatStart: false,
+      ending: null,
+      section: null,
+    })
+    const bars = [bar('C'), bar('F'), bar('G'), bar('Dm'), bar('C'), bar('C'), bar('C')]
+    const placed = placeChords(['C', 'C', 'C'], bars)
+    assert.equal(placed.bars.length, 3)
   })
 })

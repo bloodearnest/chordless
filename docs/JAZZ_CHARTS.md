@@ -35,6 +35,19 @@ A section of the chart whose chord progression the sheet does not have is the on
 in chord is not one. Where the chart has its own bars (an instrumental) they are checked against the score's and the
 score's are drawn.
 
+**Where the lyrics did not give a section its part of the sheet** (a chorus the sheet writes once and the chart writes out each
+time, a part with no words), its chords are tried against every step of the sheet and the whole of it, and the best fit
+is kept if at least 80% of its chords are in it (`MIN_PLACED_ELSEWHERE`): a guess at which part it is, so it asks for more.
+Leading and trailing chords of the sheet cost nothing in the alignment, but skipping one between two matches costs a little, so
+matches that are together win over the same chords far apart.
+
+**A section the chart author barred** (`[|][C] [|][G]`, `[||:]`…`[:||]`, with no words) is drawn from those bars, as authored,
+with no guess from the sheet (`chartBars`): its bars are the author's. A bar of several chords has them spread over its beats.
+
+**Chords on one beat** (from the sheet, or an inferred chord placed on its neighbour's beat) are spread over the beats after
+it, up to the next chord or the bar's end (`spreadChords`); on one beat each would get half of it, and the page's bars would
+all have to be as wide as the one that needs the most.
+
 The grid takes one `Measure[][]` whichever way it was made, extended with: the section letter, repeat start/end,
 ending label, a repeated bar and, for a bar of several chords, each chord's beat and how it was placed.
 

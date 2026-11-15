@@ -180,7 +180,8 @@ export function songCues(
     found.key,
     String(parsed.metadata?.key ?? ''),
     parsed.sections,
-    texts
+    texts,
+    String(parsed.metadata?.time ?? '')
   )
   return measures.some(Boolean) || placements.some(Boolean)
     ? { melody: found.melody, key: found.key, measures, placements }
