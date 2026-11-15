@@ -33,6 +33,20 @@ The grid takes one `Measure[][]` whichever way it was made, extended with: the s
 ending label, a repeated bar and, for a bar of several chords, each chord's beat. Matching and validating are pure
 functions (a chart section and a slice of measures in; bars and a list of differences out), tested on real songs.
 
+## What a real jazz lead sheet showed
+
+Read through the reader (`Moonlight Sonata (leadsheet)`, 69 measures, from a notation program, not SongSelect):
+
+- Chords are placed by `<offset>` where a bar holds only chord symbols: the reader ignored it, so the chords of a bar
+  collapsed onto beat 0. Fixed.
+- `<kind use-symbols="yes">minor</kind>` with no `text` read as major, and `major-seventh` with the text "7" as a
+  dominant seventh: with `use-symbols` the kind is the quality and `text` only the number after it. `<degree>`
+  alterations (`b9`) were dropped. Fixed (`kindText`, `alterations` in `score-musicxml-read.ts`).
+- Bars with no chord at all are normal (the chord of the bar before goes on): the grid draws them as carried-on beats
+  (`/`), it does not leave them empty.
+- Not yet checked on a pair with a chart: the repo has no lead sheet next to its chart (the church export has charts
+  only), so how often the two agree (`checkChords`) is measured on songs from the user's own library, in step 1's last part.
+
 ## Layout
 
 - **Equal-width bars.** Width stands for time: a bar is the same width wherever it is, so the barlines of one row
