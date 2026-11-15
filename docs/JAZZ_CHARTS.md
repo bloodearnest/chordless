@@ -1,11 +1,11 @@
 # Jazz charts: chords by the bar
 
-**This replaces how a section shown as chords only (`hideMode: 'lyrics'`) is drawn.** Today that mode hides the
-`.lyrics` with CSS and leaves the line of chords spaced where the words were; only lines the author marked with `|` are
-laid out by bar (`<bar-group>`, `src/components/bar-group.ts`). Chords only becomes one renderer, the grid of bars
-below, the one the app already uses for marked bars, grown to do the rest. It is not an option beside the old way. The
-old chord-over-words layout is no longer used for this mode (`melody`, the notes, stays as the other way to show a wordless
-section). Designed; not built.
+**Where a song has a lead sheet (MusicXML), a section shown as chords only (`hideMode: 'lyrics'`) is drawn as a grid
+of bars from it.** Not every song has one, so the way chords only is drawn today stays as the fallback, unchanged: it
+hides the `.lyrics` with CSS and leaves the line of chords spaced where the words were, and lines the author marked
+with `|` are laid out by bar (`<bar-group>`, `src/components/bar-group.ts`). A song with no score, or a section that does
+not match its score, looks as it always has: the grid is only drawn where the bars are known, and it never makes up
+timing the chart does not have. (`melody`, the notes, stays as the other way to show a wordless section.) Designed; not built.
 
 ## Where the bars come from: the score, checked against the chart
 
@@ -25,9 +25,9 @@ So for a section shown as chords only:
    pass that differs from the first. **On a conflict the score's chord is the one drawn.** A difference is not shown
    as an error in live use; it is for whoever looks (see "Not decided").
 3. **A section whose chart has its own bars** (an instrumental) is checked the same way; the score's bars are drawn.
-4. **No score, or no match: one cell per chord, no barlines**, from the chart's chords. Each chart line is a row (its
-   breaks are the author's phrases), each chord an equal-width cell. A cell then means "a chord", not "a bar", and
-   nothing suggests timing the chart does not have.
+4. **No score, or no match: the current rendering, unchanged.** Marked bars (`|`) in a chart are a `bar-group` as now;
+   everything else is the line of chords as now. Where the chart's own bars are marked they are real bars, so that
+   `bar-group` takes the grid's equal widths and page-wide columns (below); a line of chords with no bars is left alone.
 
 The grid takes one `Measure[][]` whichever way it was made, extended with: the section letter, repeat start/end,
 ending label, a repeated bar and, for a bar of several chords, each chord's beat. Matching and validating are pure
