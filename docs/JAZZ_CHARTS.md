@@ -35,9 +35,17 @@ A section of the chart whose chord progression the sheet does not have is the on
 in chord is not one. Where the chart has its own bars (an instrumental) they are checked against the score's and the
 score's are drawn.
 
+**A section is placed in one part of the sheet, never several.** The steps the lyrics gave it are tried one at a time and the best
+kept (the sheet plays a section more than once, and a chart section's chords found in the first and again in the last would
+make a section of everything between: in "Joy" a Pre-Chorus got 17 bars, seven of them held `N.C.`). The chords are aligned
+from the end of the section, so that where the chart writes a second ending out in full (`(1.) C G N.C.` and `(2.) C G N.C.`)
+the first of them gets the bars. **A run of chords at the end that repeats the run before it is left out**: the sheet writes it
+once. **A placement with three or more inferred chords in one bar, or under 80% of the chords matched (90% where the lyrics did
+not place the section), is not drawn**: the old line of chords is better than bars that are not the song's (`tooMessy`).
+
 **Where the lyrics did not give a section its part of the sheet** (a chorus the sheet writes once and the chart writes out each
 time, a part with no words), its chords are tried against every step of the sheet and the whole of it, and the best fit
-is kept if at least 80% of its chords are in it (`MIN_PLACED_ELSEWHERE`): a guess at which part it is, so it asks for more.
+is kept if at least 90% of its chords are in it (`MIN_PLACED_ELSEWHERE`): a guess at which part it is, so it asks for more.
 Leading and trailing chords of the sheet cost nothing in the alignment, but skipping one between two matches costs a little, so
 matches that are together win over the same chords far apart.
 

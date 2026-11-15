@@ -402,3 +402,41 @@ describe('emptyBarShows', () => {
     assert.equal(emptyBarShows([{ chords: [] }, { chords: [chord('C')] }], 0), null)
   })
 })
+
+describe('placeChords where the chart writes a second ending out again', () => {
+  const bar = (chords: [number, string][]) => ({
+    measure: 0,
+    chords: chords.map(([beat, text]) => ({ beat, text })),
+    beats: 4,
+    beatType: 4,
+    barline: 'single' as const,
+    repeatStart: false,
+    ending: null,
+    section: null,
+  })
+
+  it('leaves out a run of chords that is the same as the one before it: the sheet writes it once', () => {
+    // (the chart: "C G N.C." for the first ending, and again for the second; the sheet has the bars once)
+    const placed = placeChords(
+      ['Dm', 'C', 'G', 'N.C.', 'C', 'G', 'N.C.'],
+      [
+        bar([[0, 'Dm']]),
+        bar([[0, 'C']]),
+        bar([
+          [0, 'G'],
+          [1, 'N.C.'],
+        ]),
+      ]
+    )
+    assert.equal(placed.bars.length, 3)
+    assert.equal(placed.total, 4)
+    assert.equal(placed.matched, 4)
+    assert.equal(placed.bars.flatMap(b => b.chords).filter(c => c.how === 'inferred').length, 0)
+  })
+
+  it('keeps a run after the last match that is not the same as the one before', () => {
+    const placed = placeChords(['C', 'G', 'Am', 'F'], [bar([[0, 'C']]), bar([[0, 'G']])])
+    assert.equal(placed.total, 4)
+    assert.equal(placed.bars.flatMap(b => b.chords).filter(c => c.how === 'inferred').length, 2)
+  })
+})
