@@ -8,8 +8,11 @@
 /** The counts a line can have, most first */
 const COLUMNS = [4, 2, 1] as const
 
-/** How small the chords may get, as a share of their size, before the page has fewer bars to a line instead */
+/** How small the chords may get, as a share of their size, to keep two bars to a line rather than one */
 export const MIN_SCALE = 0.8
+
+/** How small they may get to have more than two: only a little, so that a narrow screen has two bars of a good size and not four small ones */
+const MIN_SCALE_MORE = 0.9
 
 export interface BarLayout {
   /** Bars to a line */
@@ -34,7 +37,7 @@ export function barLayout(width: number, minBar: number, longest: number): BarLa
   for (const n of COLUMNS) {
     if (n > holds) continue
     const scale = shrink(width / (n * minBar))
-    if (scale >= MIN_SCALE) return { columns: n, scale }
+    if (scale >= (n === 2 ? MIN_SCALE : n > 2 ? MIN_SCALE_MORE : 0)) return { columns: n, scale }
   }
   return { columns: 1, scale: shrink(width / minBar) }
 }

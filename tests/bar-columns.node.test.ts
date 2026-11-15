@@ -10,6 +10,13 @@ describe('barLayout', () => {
     assert.deepEqual(barLayout(2400, 100, 16), { columns: 4, scale: 1 })
   })
 
+  it('keeps two bars of full size on a phone before four small ones', () => {
+    // (four bars of 120 need 480: the chords would shrink to 81% to fit 390, and two at full size are better)
+    assert.deepEqual(barLayout(390, 120, 16), { columns: 2, scale: 1 })
+    // (a hair under is fine: the barlines of four are worth 5% of the size)
+    assert.deepEqual(barLayout(470, 120, 16), { columns: 4, scale: 0.97 })
+  })
+
   it('shrinks the chords a little to keep two bars on a phone where one bar is tight', () => {
     // (a bar of chords on adjacent beats needs 204 pixels: two do not fit 390 at full size)
     const { columns, scale } = barLayout(390, 204, 16)
