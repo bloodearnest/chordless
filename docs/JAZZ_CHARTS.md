@@ -74,18 +74,23 @@ Read through the reader (`Moonlight Sonata (leadsheet)`, 69 measures, from a not
 
 - **Equal-width bars.** Width stands for time: a bar is the same width wherever it is, so the barlines of one row
   sit over the barlines of the next. A bar of several chords splits its own cell by beat; a bar of one chord is the whole cell.
+- **A line ends at a double bar, a final bar and the end of a repeat, and a repeat's start begins one** (`barRows`), whatever the
+  number of bars to a line: a sign like that is where the eye goes, and in the middle of a line it is lost.
+- **First and second time bars** are a bracket over the bars they cover, with the number at its left once (`has-ending`), from the
+  sheet's endings (`ScoreMeasure.ending`); the end of the first ending is a repeat's end, so it ends its line and the second
+  starts the next. A chart section is one pass of the sheet (`matchChart`: the chart writes a verse out each time), so it shows the
+  endings of the pass it is matched to. A chart's own `|` marks have no way to say an ending.
 - **One set of columns for the page.** Every bar group on the page takes its columns from one shared grid
   (`subgrid`), so alignment holds across sections, not only inside a group. A section starts a new row; its last row
   may be short.
-- **Bars per line (N): 1, 2, 4 or 8.** Powers of two, so a four-bar phrase is never split across lines (`barLayout`,
-  `src/js/bar-columns.ts`).
+- **Bars per line (N): 1, 2 or 4**, never more (8 was tried on a wide screen and looks wrong: too wide to read at a glance). Powers
+  of two, so a four-bar phrase is never split across lines (`barLayout`, `src/js/bar-columns.ts`).
   - The widest bar sets it for the whole page: a bar needs room for its chords (a bar with chords on adjacent beats needs
     more), and N is the most bars that fit. One crowded bar (common in jazz, rare in worship) lowers N for every group,
     so the columns stay aligned.
   - The chords may shrink to 80% of their size before N goes down a step: a bar of four chords on a phone is two bars to a
     line at 87%, not one at full size. The text is never smaller than that; below it, fewer bars.
-  - A very narrow phone gets 2, a tablet 4 or 8; 8 only for sections long enough to fill it (not more than the smallest
-    power of two that holds the longest section).
+  - A very narrow phone gets 2, anything wider 4; not more than the longest section has bars for.
   - Each grid measures its widest bar **at full size** (the scale is put to 1 for the measure and back): a measure of
     the chords as drawn would depend on the size it chose, and the page would never settle (a catch, in `test-catches.jsonl`).
 - Equal widths apply to every bar group, including charts that mark their bars by hand.

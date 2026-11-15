@@ -145,4 +145,31 @@ describe('bar-grid', () => {
     expect(`${el.columns}@${el.scale}`).to.equal(settled)
     expect(el.columns).to.be.lessThan(4)
   })
+
+  it('ends a line at a double bar or the end of a repeat, and starts one at the start of a repeat', async () => {
+    const el = await show([
+      bar([[0, 'G']]),
+      bar([[0, 'C']], { barline: 'double' }),
+      bar([[0, 'D']], { repeatStart: true }),
+      bar([[0, 'Em']], { barline: 'repeat-end' }),
+      bar([[0, 'A']]),
+    ])
+    const rows = [...(el.shadowRoot?.querySelectorAll('.row') ?? [])].map(
+      r => r.querySelectorAll('.bar').length
+    )
+    expect(rows).to.deep.equal([2, 2, 1])
+  })
+
+  it('draws a first and second time bracket over the bars it covers, with its number once', async () => {
+    const el = await show([
+      bar([[0, 'G']]),
+      bar([[0, 'C']], { ending: '1' }),
+      bar([[0, 'D']], { ending: '1', barline: 'repeat-end' }),
+      bar([[0, 'A']], { ending: '2' }),
+    ])
+    const covered = bars(el).map(b => b.classList.contains('has-ending'))
+    expect(covered).to.deep.equal([false, true, true, true])
+    const labels = [...(el.shadowRoot?.querySelectorAll('.ending') ?? [])].map(e => e.textContent)
+    expect(labels).to.deep.equal(['1.', '2.'])
+  })
 })

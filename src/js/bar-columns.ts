@@ -1,11 +1,12 @@
 /**
  * How many bars go on a line of a chart drawn as bars (docs/JAZZ_CHARTS.md, "Layout"): one number for the whole page, so
  * the barlines of one section are over those of the next. The bars are equal in width, because the width of a bar is
- * its time. 1, 2, 4 or 8, so that a four-bar phrase is never split over two lines.
+ * its time. 1, 2 or 4: more is too wide to read at a glance (8 was tried, on a wide screen, and looks wrong), and a four-bar
+ * phrase is never split over two lines.
  */
 
 /** The counts a line can have, most first */
-const COLUMNS = [8, 4, 2, 1] as const
+const COLUMNS = [4, 2, 1] as const
 
 /** How small the chords may get, as a share of their size, before the page has fewer bars to a line instead */
 export const MIN_SCALE = 0.8
@@ -20,20 +21,51 @@ export interface BarLayout {
 /**
  * The bars to a line and the size of the chords: the most bars that fit the width, which a line of the widest bar
  * (`minBar` pixels at full size, and it needs that much for its chords not to touch) fits if the chords shrink by no
- * more than `MIN_SCALE`; and not more than the longest section needs (a line of 8 for a section of four would be half
- * empty; one of 6 bars is a line of 8, the smallest power of two that holds it).
+ * more than `MIN_SCALE`; and not more than the longest section needs (a line of 4 for a section of two would be half
+ * empty).
  */
 /** A size of at most 1, to two places and rounded down: so a measure that is a hair different does not draw the chords again */
 const shrink = (scale: number) => Math.floor(Math.min(1, scale) * 100) / 100
 
 export function barLayout(width: number, minBar: number, longest: number): BarLayout {
-  const holds = [1, 2, 4, 8].find(n => n >= longest) ?? 8
+  const holds = [1, 2, 4].find(n => n >= longest) ?? 4
   for (const n of COLUMNS) {
     if (n > holds) continue
     const scale = shrink(width / (n * minBar))
     if (scale >= MIN_SCALE) return { columns: n, scale }
   }
   return { columns: 1, scale: shrink(width / minBar) }
+}
+
+/** What decides where a line of bars ends */
+export interface RowBar {
+  barline: string
+  repeatStart: boolean
+}
+
+/**
+ * The bars in lines: a line is as many bars as the page chose, and also ends after a double bar, a final bar and a
+ * repeat's end, and a repeat's start begins one: a sign like that is where the eye goes, and in the middle of a line it is
+ * lost.
+ */
+export function barRows<T extends RowBar>(bars: T[], columns: number): T[][] {
+  const rows: T[][] = []
+  let row: T[] = []
+  const ends = (bar: T) =>
+    bar.barline === 'double' || bar.barline === 'final' || bar.barline === 'repeat-end'
+  for (const bar of bars) {
+    if (row.length && (row.length >= columns || bar.repeatStart)) {
+      rows.push(row)
+      row = []
+    }
+    row.push(bar)
+    if (ends(bar)) {
+      rows.push(row)
+      row = []
+    }
+  }
+  if (row.length) rows.push(row)
+  return rows
 }
 
 /** What a bar grid on the page tells the others about itself */
