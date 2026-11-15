@@ -31,6 +31,18 @@ a repeated bar (`%`) and, for a bar of several chords, each chord's beat.
   - A very narrow phone gets 2, a tablet 4 or 8. 8 only when the page's sections are long enough to fill it.
 - Equal widths apply to every bar group, including charts that mark their bars by hand.
 
+## Beats and repeats
+
+- A bar has `beats` slots (4 in 4/4). A chord sits at its beat, so `Bb∆7 A-7` splits the cell in half and a bar of
+  one chord is the whole cell.
+- **`/` is a beat that carries on the previous chord.** Slots before a bar's first chord are drawn `/`: `| / / A/C#`
+  is two beats of the last bar's chord, then `A/C#` on beat 3. From a score the gap is read off the chords' beats; in a
+  hand-marked chart the author types `/` as a token in the bar.
+- **The repeat symbol (a slash between two dots) is a bar of the same chord as the one before.** From a score it is
+  drawn when a bar's chords equal the previous bar's; a hand-marked chart types `%`. With one chord in the previous bar
+  this is "repeat the chord"; with several it repeats all of them, as iReal does (to confirm).
+- Both need the parser to know `/` and `%` as tokens: they are neither chords nor bar markers now (`isBarMarker`).
+
 ## Notation
 
 The Real Book chord symbols the lead sheet already has (`-7`, `Δ7`, `ø`, raised extensions: `realBookQuality`,
