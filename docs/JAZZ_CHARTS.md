@@ -98,17 +98,36 @@ Read through the reader (`Moonlight Sonata (leadsheet)`, 69 measures, from a not
     the chords as drawn would depend on the size it chose, and the page would never settle (a catch, in `test-catches.jsonl`).
 - Equal widths apply to every bar group, including charts that mark their bars by hand.
 
-## Beats and repeats
+## Beats and repeats: the notation (researched)
 
-- A bar has `beats` slots (4 in 4/4). A chord sits at its beat, so `Bb∆7 A-7` splits the cell in half and a bar of
-  one chord is the whole cell.
-- **`/` is a beat that carries on the previous chord.** Slots before a bar's first chord are drawn `/`: `| / / A/C#`
-  is two beats of the last bar's chord, then `A/C#` on beat 3. From a score the gap is read off the chords' beats; in a
-  hand-marked chart the author types `/` as a token in the bar.
-- **The repeat symbol (a slash between two dots) is a bar of the same chord as the one before.** From a score it is
-  drawn when a bar's chords equal the previous bar's; a hand-marked chart types `%`. With one chord in the previous bar
-  this is "repeat the chord"; with several it repeats all of them, as iReal does (to confirm).
-- Both need the parser to know `/` and `%` as tokens: they are neither chords nor bar markers now (`isBarMarker`).
+What jazz charts do, from the iReal Pro layout conventions and the usual lead sheet practice (sources at the end of this section):
+
+- A bar is read as four spaces (the beats of 4/4). **One chord sits at the left of its bar.**
+- **Two chords with no slashes are on beats 1 and 3**: the second is in the middle. A chord on any other beat needs the beats
+  before it marked.
+- **A slash is a beat the chord before goes on for.** A chord that starts late in a bar has a slash on each beat before it:
+  `| / / A/C# |` is the last chord of the bar before held for two beats, then `A/C#` on the third. Between two chords in
+  one bar the same: `C / / G` is `C` on the first beat and `G` on the fourth. (Many charts use slashes more, one for every
+  beat; the iReal layout guidance is to use them only where needed, which is how the app draws them.)
+- **The one-bar repeat (`%`, a slash between two dots) means the bar before again**, and sits in the middle of its bar. A
+  two-bar repeat (`%%`) sits on the barline between the two bars it repeats, and is not drawn yet. The bar-repeat and the beat
+  slash look alike on the page (MusicXML keeps them apart: `measure-repeat`, `beat-repeat`, `slash`), but a bar of `%` means the
+  whole bar and a slash means a beat.
+- `N.C.` (no chord) is written in the bar like a chord; here it is a rest, muted and in italics.
+
+What the app does (`carriedBeats`, `emptyBarShows`, `bar-grid.ts`):
+
+- A bar's chords are at their beats (`spreadChords` keeps two chords from sharing a beat). A chord on the second or the fourth beat
+  has a slash on each beat since the chord before it (or since the bar began, if it is the first chord of the bar and not of
+  the section); chords on beats 1 and 3 have none, and the second is in the middle.
+- A bar with **no chord of its own** after a bar of one chord is `%`. After a bar of several chords it is the last of them, held,
+  written as that chord: `%` would say all of them again, and the sheet meant the last one going on.
+- A bar is never longer than about nine chord heights (`--bar-max`), however wide the page, and never narrower than the widest
+  bar needs, so on a wide screen the line of bars is not as wide as the page.
+
+Sources: the iReal Pro forum's layout conventions (forums.irealpro.com, "Bar Repeat Signs, Slash, N.C."), the iReal Pro editor
+help (technimo.helpshift.com), "Slash marks in leadsheets" (pianodiana.blogspot.com), the Chord chart article (Wikipedia),
+Impro-Visor's leadsheet notation, and the MusicXML `beat-repeat` and `measure-repeat` references (w3.org).
 
 ## Notation
 

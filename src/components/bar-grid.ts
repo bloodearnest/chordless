@@ -7,7 +7,13 @@ import {
   forgetGrid,
   reportSize,
 } from '../js/bar-columns.ts'
-import type { Placed, PlacedBar } from '../js/section-bars.ts'
+import {
+  carriedBeats,
+  emptyBarShows,
+  type Placed,
+  type PlacedBar,
+  type PlacedChord,
+} from '../js/section-bars.ts'
 import './chord-display.ts'
 
 /** No chord: a bar of rest, drawn as one and not as a chord */
@@ -39,6 +45,7 @@ export class BarGrid extends LitElement implements Columned {
     capoKey: { type: String, attribute: 'capo-key' },
     columns: { state: true },
     scale: { state: true },
+    minBar: { state: true },
   }
 
   declare bars: PlacedBar[]
@@ -49,6 +56,7 @@ export class BarGrid extends LitElement implements Columned {
   declare capoKey: string
   declare columns: number
   declare scale: number
+  declare minBar: number
 
   private resize: ResizeObserver | null = null
 
@@ -64,9 +72,12 @@ export class BarGrid extends LitElement implements Columned {
       row-gap: 0.25rem;
     }
 
+    /* A bar is not longer than about nine chord-heights, or the barlines are too far apart to read as a line of bars: on a wide
+       screen the bars stay that long, and the line is not as wide as the page. Never narrower than the widest bar needs. */
     .row {
       display: grid;
-      grid-template-columns: repeat(var(--bar-columns, 4), minmax(0, 1fr));
+      grid-template-columns: repeat(var(--bar-columns, 4), minmax(0, var(--bar-max)));
+      justify-content: start;
     }
 
     .row.endings .bar {
@@ -189,12 +200,16 @@ export class BarGrid extends LitElement implements Columned {
     this.capoKey = ''
     this.columns = 4
     this.scale = 1
+    this.minBar = 0
   }
 
   setLayout(layout: BarLayout): void {
-    if (layout.columns === this.columns && layout.scale === this.scale) return
+    const minBar = layout.minBar ?? 0
+    if (layout.columns === this.columns && layout.scale === this.scale && minBar === this.minBar)
+      return
     this.columns = layout.columns
     this.scale = layout.scale
+    this.minBar = minBar
   }
 
   override connectedCallback(): void {
@@ -239,7 +254,7 @@ export class BarGrid extends LitElement implements Columned {
   override render() {
     if (!this.bars?.length) return nothing
     const rows = barRows(this.bars, this.columns)
-    return html`<div class="grid" style="--bar-columns: ${this.columns}; --bar-scale: ${this.scale}">
+    return html`<div class="grid" style="--bar-columns: ${this.columns}; --bar-scale: ${this.scale}; --bar-max: max(${Math.ceil(this.minBar * this.scale)}px, calc(var(--font-chords, 1.2rem) * ${this.scale} * 9))">
       ${rows.map(
         (
           row,
@@ -267,48 +282,53 @@ export class BarGrid extends LitElement implements Columned {
       'double-end': bar.barline === 'double' || bar.barline === 'final',
     })
     const chords = [...bar.chords].sort((a, b) => a.beat - b.beat)
-    // (a bar the sheet gives no chord is the chord before it going on)
-    const body = chords.length
-      ? [
-          ...this.leadingBeats(chords[0]?.beat ?? 0, first),
-          ...chords.map((chord, k) => {
-            const from = Math.min(units - 1, Math.round(chord.beat * PER_BEAT))
-            const next = chords[k + 1]
-            const to = next
-              ? Math.min(units, Math.max(from + 1, Math.round(next.beat * PER_BEAT)))
-              : units
-            return html`<span
-              class=${classMap({ chord: true, [chord.how]: true, rest: NO_CHORD.test(chord.text) })}
-              data-span=${to - from}
-              style="grid-column: ${from + 1} / ${to + 1}"
-              title=${HOW[chord.how]}
-              ><chord-display
-                .chord=${chord.text}
-                .displayKey=${this.displayKey}
-                .displayAsNashville=${this.displayAsNashville}
-                .unicodeAccidentals=${this.unicodeAccidentals}
-                .capo=${this.capo}
-                .capoKey=${this.capoKey}
-              ></chord-display
-            ></span>`
-          }),
-        ]
-      : !first
-        ? [html`<span class="whole" aria-label="Same chord">%</span>`]
-        : []
+    const slashes = carriedBeats(chords, first)
+    const chordCell = (chord: PlacedChord, from: number, to: number) => html`<span
+      class=${classMap({ chord: true, [chord.how]: true, rest: NO_CHORD.test(chord.text) })}
+      data-span=${to - from}
+      style="grid-column: ${from + 1} / ${to + 1}"
+      title=${HOW[chord.how]}
+      ><chord-display
+        .chord=${chord.text}
+        .displayKey=${this.displayKey}
+        .displayAsNashville=${this.displayAsNashville}
+        .unicodeAccidentals=${this.unicodeAccidentals}
+        .capo=${this.capo}
+        .capoKey=${this.capoKey}
+      ></chord-display
+    ></span>`
+    let body: unknown[]
+    if (chords.length) {
+      body = [
+        ...slashes.map(
+          beat =>
+            html`<span class="carry" style="grid-column: ${beat * PER_BEAT + 1} / ${beat * PER_BEAT + 3}">/</span>`
+        ),
+        ...chords.map((chord, k) => {
+          const from = Math.min(units - 1, Math.round(chord.beat * PER_BEAT))
+          const next = chords[k + 1]
+          let to = next
+            ? Math.min(units, Math.max(from + 1, Math.round(next.beat * PER_BEAT)))
+            : units
+          // (a chord with slashes after it has the one beat of its own)
+          if (slashes.includes(Math.floor(chord.beat) + 1) && next)
+            to = Math.min(to, from + PER_BEAT)
+          return chordCell(chord, from, to)
+        }),
+      ]
+    } else {
+      // (the chord of the last bar goes on: after one chord, the repeat sign; after several, the last of them)
+      const shows = emptyBarShows(this.bars, this.bars.indexOf(bar))
+      body =
+        shows === 'repeat'
+          ? [html`<span class="whole" aria-label="Same as the bar before">%</span>`]
+          : shows
+            ? [chordCell({ ...shows, beat: 0, how: 'exact' }, 0, units)]
+            : []
+    }
     return html`<div class=${classes} style="--units: ${units}">
       ${bar.ending && bar.ending !== before?.ending ? html`<span class="ending">${bar.ending}.</span>` : nothing}${body}
     </div>`
-  }
-
-  /** A slash for each beat before the bar's first chord: the chord of the bar before goes on */
-  private leadingBeats(beat: number, first: boolean) {
-    if (first || beat < 1) return []
-    return Array.from(
-      { length: Math.floor(beat) },
-      (_, b) =>
-        html`<span class="carry" style="grid-column: ${b * PER_BEAT + 1} / ${b * PER_BEAT + 3}">/</span>`
-    )
   }
 }
 

@@ -16,6 +16,8 @@ export interface BarLayout {
   columns: number
   /** The size of the chords: 1, or a little less where a bar's chords would not otherwise fit */
   scale: number
+  /** What the widest bar of the page needs at full size, in pixels (set where the grids report): a bar is never narrower than that */
+  minBar?: number
 }
 
 /**
@@ -114,7 +116,8 @@ export function reportSize(grid: Columned, size: GridSize): void {
       Math.max(...all.map(g => g.minBar)),
       Math.max(...all.map(g => g.longest))
     )
-    for (const grid of grids.keys()) grid.setLayout(layout)
+    const minBar = Math.max(...all.map(g => g.minBar))
+    for (const grid of grids.keys()) grid.setLayout({ ...layout, minBar })
   })
 }
 

@@ -233,6 +233,42 @@ export function spreadChords<T extends { beat: number }>(chords: T[], beats: num
   return out
 }
 
+/**
+ * The beats of a bar that are written as a slash: the chord before goes on for that beat (docs/JAZZ_CHARTS.md,
+ * "Beats and repeats"). Before the bar's first chord, if it does not start on the first beat (`| / / A/C# |`: the chord of
+ * the bar before is held), and between two chords where the second is on the second or the fourth beat. Two chords on
+ * beats 1 and 3 have none: no slashes means the halves of the bar, so the second chord is in the middle. Not in the first
+ * bar of a section: there is no chord before it to hold.
+ */
+export function carriedBeats(chords: { beat: number }[], firstBar: boolean): number[] {
+  const sorted = [...chords].sort((a, b) => a.beat - b.beat)
+  const out: number[] = []
+  const first = sorted[0]
+  if (!first) return out
+  if (!firstBar) for (let beat = 0; beat < Math.floor(first.beat); beat++) out.push(beat)
+  sorted.forEach((chord, k) => {
+    const next = sorted[k + 1]
+    if (!next || !Number.isInteger(next.beat) || next.beat % 2 === 0) return
+    for (let beat = Math.floor(chord.beat) + 1; beat < next.beat; beat++) out.push(beat)
+  })
+  return out
+}
+
+/**
+ * What a bar with no chord of its own shows. After a bar of one chord it is a repeat of that bar (the sign for it). After a
+ * bar of several it is the last of them held, written as that chord: a repeat sign would say all of them again. Nothing in the
+ * first bar of a section.
+ */
+export function emptyBarShows<T extends { chords: PlacedChord[] }>(
+  bars: T[],
+  index: number
+): PlacedChord | 'repeat' | null {
+  const before = bars[index - 1]
+  if (!before) return null
+  const last = before.chords[before.chords.length - 1]
+  return before.chords.length > 1 && last ? last : 'repeat'
+}
+
 /** How a chart's chord came to be where it is in the bar */
 export type Placed = 'exact' | 'near' | 'inferred'
 

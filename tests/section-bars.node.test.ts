@@ -4,10 +4,12 @@ import type { ChartSection } from '../src/js/data-types.ts'
 import { playSteps } from '../src/js/score-structure.ts'
 import {
   barsOf,
+  carriedBeats,
   chartBars,
   chartChords,
   checkChords,
   chordKey,
+  emptyBarShows,
   placeChords,
   scoreChords,
   spreadChords,
@@ -345,5 +347,65 @@ describe('first and second time bars', () => {
       [null, null],
       [null, null],
     ])
+  })
+})
+
+describe('carriedBeats: the slashes of a bar', () => {
+  const at = (beats: number[], firstBar = false) =>
+    carriedBeats(
+      beats.map(beat => ({ beat })),
+      firstBar
+    )
+
+  it('has none for one chord on the first beat, or two on the first and third (the second is in the middle)', () => {
+    assert.deepEqual(at([0]), [])
+    assert.deepEqual(at([0, 2]), [])
+    assert.deepEqual(at([0, 1, 2, 3]), [])
+  })
+
+  it('has one for each beat before the first chord where the bar does not start on the first beat: the chord before goes on', () => {
+    assert.deepEqual(at([2]), [0, 1])
+    assert.deepEqual(at([1]), [0])
+    assert.deepEqual(at([3]), [0, 1, 2])
+  })
+
+  it('has one for each beat between two chords where the second is on the second or the fourth beat', () => {
+    assert.deepEqual(at([0, 3]), [1, 2])
+    assert.deepEqual(at([0, 1]), [])
+    assert.deepEqual(at([0, 2, 3]), [])
+    assert.deepEqual(at([2, 3]), [0, 1])
+  })
+
+  it('has none before the first chord of the first bar of a section: nothing is held', () => {
+    assert.deepEqual(at([2], true), [])
+    assert.deepEqual(at([0, 3], true), [1, 2])
+  })
+})
+
+describe('emptyBarShows', () => {
+  const chord = (text: string) => ({ beat: 0, text, how: 'exact' as const })
+
+  it('is the repeat sign after a bar of one chord, and after another repeat', () => {
+    assert.equal(emptyBarShows([{ chords: [chord('G')] }, { chords: [] }], 1), 'repeat')
+    assert.equal(
+      emptyBarShows([{ chords: [chord('G')] }, { chords: [] }, { chords: [] }], 2),
+      'repeat'
+    )
+  })
+
+  it('is the last chord, held, after a bar of several: a repeat sign would say all of them again', () => {
+    assert.equal(
+      emptyBarShows([{ chords: [chord('G'), chord('D')] }, { chords: [] }], 1)?.valueOf() !==
+        'repeat',
+      true
+    )
+    assert.deepEqual(
+      emptyBarShows([{ chords: [chord('G'), chord('D')] }, { chords: [] }], 1),
+      chord('D')
+    )
+  })
+
+  it('is nothing for the first bar', () => {
+    assert.equal(emptyBarShows([{ chords: [] }], 0), null)
   })
 })

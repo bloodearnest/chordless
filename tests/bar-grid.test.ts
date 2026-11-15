@@ -178,4 +178,45 @@ describe('bar-grid', () => {
     const chords = [...(el.shadowRoot?.querySelectorAll('.chord') ?? [])]
     expect(chords.map(c => c.classList.contains('rest'))).to.deep.equal([false, true])
   })
+
+  it('marks the beats before a chord on the second or fourth beat with a slash, and not the halves of a bar', async () => {
+    const el = await show([
+      bar([[0, 'C']]),
+      bar([
+        [0, 'G'],
+        [3, 'D'],
+      ]),
+      bar([
+        [0, 'Am'],
+        [2, 'F'],
+      ]),
+    ])
+    const slashes = bars(el).map(b => b.querySelectorAll('.carry').length)
+    expect(slashes).to.deep.equal([0, 2, 0])
+  })
+
+  it('shows a bar with no chord after a bar of several as the last chord held, not as a repeat of both', async () => {
+    const el = await show([
+      bar([
+        [0, 'G'],
+        [2, 'D'],
+      ]),
+      bar([]),
+      bar([[0, 'C']]),
+      bar([]),
+    ])
+    expect(bars(el)[1].textContent?.trim()).to.equal('D')
+    expect(bars(el)[3].textContent?.trim()).to.equal('%')
+  })
+
+  it('does not make a bar longer than about nine chord heights, however wide the page', async () => {
+    const el = await fixture<BarGrid>(
+      html`<bar-grid style="width: 2000px; --font-chords: 20px"></bar-grid>`
+    )
+    el.bars = [bar([[0, 'G']]), bar([[0, 'C']]), bar([[0, 'D']]), bar([[0, 'Em']])]
+    await el.updateComplete
+    await new Promise(resolve => setTimeout(resolve, 50))
+    const widths = bars(el).map(b => b.getBoundingClientRect().width)
+    expect(Math.max(...widths)).to.be.at.most(20 * 9 + 2)
+  })
 })
