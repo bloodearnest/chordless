@@ -45,17 +45,27 @@ a repeated bar (`%`) and, for a bar of several chords, each chord's beat.
 
 ## Notation
 
-The Real Book chord symbols the lead sheet already has (`-7`, `Δ7`, `ø`, raised extensions: `realBookQuality`,
-`realBookRun`, in Petaluma Script), done by `chord-display` so a hand-marked chart gets them too. Section letters in
-a box, the time signature at the start of a section, repeat brackets and endings drawn on the cell edges.
+**Chord notation is a preference of its own, for every rendering of a chord:** normal (`Am7`, `Bbmaj7`, `Bm7b5`) or
+Real Book (`A-7`, `BbΔ7`, `Bø7`, with the extension raised). It applies to chords over lyrics, to chords only, to the bar
+grid and to the lead sheet alike. It is not part of the grid, and it is not the same thing as the lead sheet's
+"Real Book style" (`docs/LEAD_SHEETS.md`), which also sets the handwritten music font and staff; that preference would
+keep the look and give up the symbols to the new one. A later step, not part of the grid.
+
+What the grid does now so that step is small: every chord it draws goes through `<chord-display>`, the one place that
+formats a chord, so the preference is read in one place and the grid never writes a symbol itself. Today the Real Book
+rules (`realBookQuality`, `realBookRun`) work on the lead sheet's SVG text only; the step moves them to a form `chord-display`
+can use too, and the lead sheet then reads the same preference.
+
+The grid's own look (section letters in a box, the time signature at the start of a section, repeat brackets and endings
+on the cell edges) is part of the grid, in either notation.
 
 ## Order of work
 
 1. Equal widths and the page-wide column count (the shared grid, N).
 2. Score as a second source of bars; the section matching.
 3. Letters, repeats, endings, `%`, split bars.
-4. Real Book chord styling.
-5. A whole-song view (a chart with no lyrics at all).
+4. A whole-song view (a chart with no lyrics at all).
+5. Later: the chord notation preference, for every rendering of a chord (above).
 
 ## Not decided
 
