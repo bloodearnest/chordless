@@ -60,10 +60,16 @@ export function playOrder(melody: Score): Played[] {
   const has = (m: ScoreMeasure | undefined, kind: string) =>
     !!m?.directions.some(d => d.kind === kind)
   const segnoAt = ms.findIndex(m => has(m, 'segno'))
+  // Where the coda is. A sheet that says "to Coda" (its own direction) says where it leaves, and the coda is the first sign
+  // after it: a coda is often a sign and its label ("Coda") on the bars that follow, and it starts at the first. A sheet that
+  // only has the sign twice (the one to leave at and the one to arrive at) has it in the last.
+  const leaveAt = ms.findIndex(m => has(m, 'to-coda'))
   let codaAt = -1
-  ms.forEach((m, i) => {
-    if (has(m, 'coda')) codaAt = i
-  })
+  if (leaveAt >= 0) codaAt = ms.findIndex((m, i) => i > leaveAt && has(m, 'coda'))
+  if (codaAt < 0)
+    ms.forEach((m, i) => {
+      if (has(m, 'coda')) codaAt = i
+    })
   let i = 0
   let pass = 1
   let start = 0

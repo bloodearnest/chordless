@@ -102,6 +102,19 @@ describe('the play order of a lead sheet', () => {
     assert.deepEqual(played(m), [0, 1, 2, 3, 1, 2, 4, 5])
   })
 
+  it('starts the coda at its first sign where the sign and its label are on bars that follow one another', () => {
+    // ("Joy": the whole-note bar has the sign, the bar after has the label "Coda"; the music goes on through both to the verse)
+    const m = melody([
+      { dirs: [{ kind: 'segno' }] },
+      { dirs: [{ kind: 'to-coda', time: 2 }] },
+      { dirs: [{ kind: 'da-segno', al: 'coda' }] },
+      { dirs: [{ kind: 'coda' }] },
+      { dirs: [{ kind: 'coda', text: 'Coda' }] },
+      {},
+    ])
+    assert.deepEqual(played(m), [0, 1, 2, 0, 1, 3, 4, 5])
+  })
+
   it('follows D.C. al Fine, and does not take the repeats again after a jump', () => {
     const m = melody([
       { repeatStart: true },

@@ -544,14 +544,19 @@ export function sectionPlacements(
   // make a section of everything between.
   const parts = steps.map(step => barsOf(score, step))
   const pairs = parts.slice(1).map((bars, k) => [...(parts[k] as Bar[]), ...bars])
+  // (the best is the one with the largest share of the chart's chords placed; a chart section that runs on over a jump is
+  // placed in the two steps, and one that does not, in the one: the second adds bars that are not its own and gains nothing)
+  const share = (p: Placement) => (p.total ? p.matched / p.total : 0)
   const bestOf = (chords: string[], candidates: Bar[][]): Placement | null => {
     let best: Placement | null = null
     for (const candidate of candidates) {
       const placed = placeChords(chords, candidate, shift)
       if (
         !best ||
-        placed.matched > best.matched ||
-        (placed.matched === best.matched && placed.bars.length < best.bars.length)
+        share(placed) > share(best) + 1e-9 ||
+        (Math.abs(share(placed) - share(best)) < 1e-9 &&
+          (placed.matched > best.matched ||
+            (placed.matched === best.matched && placed.bars.length < best.bars.length)))
       )
         best = placed
     }
@@ -566,7 +571,11 @@ export function sectionPlacements(
     const chords = chartChords(section)
     if (!chords.length) return null
     // (the steps the lyrics gave it, each alone; then, where they do not fit, every part of the sheet)
-    const mine = (matched.get(i) ?? []).map(k => parts[k] as Bar[])
+    // (a section of the chart can run on over a jump into the next step: a chorus that ends with the coda's bar)
+    const mine = (matched.get(i) ?? []).flatMap(k => [
+      parts[k] as Bar[],
+      ...(parts[k + 1] ? [[...(parts[k] as Bar[]), ...(parts[k + 1] as Bar[])]] : []),
+    ])
     const first = bestOf(chords, mine)
     if (first && first.total > 0 && first.matched / first.total >= MIN_PLACED && !tooMessy(first))
       return first

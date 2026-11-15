@@ -35,6 +35,13 @@ A section of the chart whose chord progression the sheet does not have is the on
 in chord is not one. Where the chart has its own bars (an instrumental) they are checked against the score's and the
 score's are drawn.
 
+**The order the sheet is played in matters, and jumps are followed** (`playOrder`, `docs/LEAD_SHEETS.md`, "Structure"): a repeat, a
+numbered ending, a D.S. or D.C. al Coda or Fine. A sheet that says "to Coda" says where it leaves, and the coda is the **first** sign
+after it: a coda is often a sign on one bar and its label ("Coda") on the next, and it starts at the first (before this the last
+was taken, and the coda's first bar was skipped: in "Joy" the whole-note `C` that the chart's Chorus 1a ends on). A chart
+section can run on over a jump, so a step and the one after it are tried as well as each step alone; the best is the one with the
+largest **share** of the chart's chords placed (the step alone where the second adds bars that are not the section's).
+
 **A section is placed in one part of the sheet, never several.** The steps the lyrics gave it are tried one at a time and the best
 kept (the sheet plays a section more than once, and a chart section's chords found in the first and again in the last would
 make a section of everything between: in "Joy" a Pre-Chorus got 17 bars, seven of them held `N.C.`). The chords are aligned
