@@ -15,6 +15,8 @@ describe('chordKey', () => {
     assert.equal(chordKey('Bdim7'), chordKey('B°7'))
     assert.equal(chordKey('C'), chordKey('Cmaj'))
     assert.equal(chordKey('Caug'), chordKey('C+'))
+    assert.equal(chordKey('G7+'), chordKey('Gaug7'))
+    assert.equal(chordKey('G7+'), chordKey('G+7'))
   })
 
   it('tells different chords apart', () => {

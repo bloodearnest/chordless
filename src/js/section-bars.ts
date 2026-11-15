@@ -60,7 +60,7 @@ function quality(extension: string): string {
     .replace(/^ø7?/, 'm7b5')
     .replace(/^°/, 'dim')
     .replace(/^o(?=\d|$)/, 'dim')
-  q = q.replace(/^\+/, 'aug')
+  q = q.replace(/^7\+/, 'aug7').replace(/^\+/, 'aug')
   q = q.replace(/^(min|mi|−|-)(?!aj)/, 'm')
   return q
 }
