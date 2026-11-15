@@ -50,16 +50,19 @@ describe('song-section', () => {
       expect(section.shadowRoot.querySelector('.chord-segment')).to.equal(null)
     })
 
-    it('keeps the line of chords with no bars, with the lyrics shown, or in edit mode', async () => {
+    it('shows them in edit mode too: it is where the section is set to chords only', async () => {
+      await setUp({ hideMode: 'lyrics', editMode: true })
+      section.placement = placement
+      await section.updateComplete
+      expect(section.shadowRoot.querySelector('bar-grid')).to.not.equal(null)
+    })
+
+    it('keeps the line of chords with no bars, or with the lyrics shown', async () => {
       await setUp({ hideMode: 'lyrics', editMode: false })
       await section.updateComplete
       expect(section.shadowRoot.querySelector('bar-grid')).to.equal(null)
       section.placement = placement
       section.hideMode = 'none'
-      await section.updateComplete
-      expect(section.shadowRoot.querySelector('bar-grid')).to.equal(null)
-      section.hideMode = 'lyrics'
-      section.editMode = true
       await section.updateComplete
       expect(section.shadowRoot.querySelector('bar-grid')).to.equal(null)
     })

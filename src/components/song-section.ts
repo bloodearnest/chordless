@@ -1014,7 +1014,7 @@ export class SongSection extends LitElement {
       ></score-view>`
     }
     // Chords only, where the lead sheet has the bars: the chords by the bar (a section with no sheet keeps its line of chords)
-    if (this.hideMode === 'lyrics' && !this.editMode && this.placement?.bars.length) {
+    if (this.hideMode === 'lyrics' && this.placement?.bars.length) {
       return html`<bar-grid
         .bars=${this.placement.bars}
         .displayAsNashville=${this.displayAsNashville}
