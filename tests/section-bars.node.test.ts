@@ -2,7 +2,14 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { ChartSection } from '../src/js/data-types.ts'
 import { playSteps } from '../src/js/score-structure.ts'
-import { barsOf, chartChords, checkChords, chordKey, scoreChords } from '../src/js/section-bars.ts'
+import {
+  barsOf,
+  chartChords,
+  checkChords,
+  chordKey,
+  placeChords,
+  scoreChords,
+} from '../src/js/section-bars.ts'
 import { measure, melodyOf } from './score-build.ts'
 
 describe('chordKey', () => {
@@ -113,5 +120,70 @@ describe('the chords of a chart section and of bars', () => {
     ])
     assert.equal(bars[1]?.ending, '1')
     assert.deepEqual(scoreChords(bars), ['G', 'C', 'D', 'Em'])
+  })
+})
+
+describe('placeChords', () => {
+  const bar = (chords: [number, string][]) => ({
+    measure: 0,
+    chords: chords.map(([beat, text]) => ({ beat, text })),
+    beats: 4,
+    beatType: 4,
+    barline: 'single' as const,
+    repeatStart: false,
+    ending: null,
+    section: null,
+  })
+  const shown = (p: ReturnType<typeof placeChords>) =>
+    p.bars.map(b => b.chords.map(c => `${c.beat}:${c.text}:${c.how}`).join(' '))
+
+  it('puts the chart’s chord where the score has it, in the chart’s spelling', () => {
+    const p = placeChords(
+      ['Dm', 'Bb', 'F'],
+      [
+        bar([[0, 'D-']]),
+        bar([
+          [0, 'Bb'],
+          [2, 'F'],
+        ]),
+      ]
+    )
+    assert.deepEqual(shown(p), ['0:Dm:exact', '0:Bb:exact 2:F:exact'])
+    assert.equal(p.matched, 3)
+  })
+
+  it('takes the score’s place for a chord the two spell differently, and says it is near', () => {
+    const p = placeChords(['D/F#', 'Eb'], [bar([[0, 'D/G']]), bar([[0, 'Ebmaj7']])])
+    assert.deepEqual(shown(p), ['0:D/F#:near', '0:Eb:near'])
+  })
+
+  it('leaves out a chord only the score has, and the bar carries on', () => {
+    const p = placeChords(['G', 'C'], [bar([[0, 'G']]), bar([[0, 'Em']]), bar([[0, 'C']])])
+    assert.deepEqual(shown(p), ['0:G:exact', '', '0:C:exact'])
+  })
+
+  it('puts a chord only the chart has beside the chord before it, marked inferred', () => {
+    const p = placeChords(['G', 'Em', 'C'], [bar([[0, 'G']]), bar([[0, 'C']])])
+    assert.deepEqual(shown(p), ['0:G:exact 1:Em:inferred', '0:C:exact'])
+    assert.equal(p.matched, 2)
+    assert.equal(p.total, 3)
+  })
+
+  it('runs the bars from the first chord placed to the last, when the sheet is longer than the section', () => {
+    const p = placeChords(
+      ['G', 'C'],
+      [bar([[0, 'A']]), bar([[0, 'G']]), bar([[0, 'C']]), bar([[0, 'D']])]
+    )
+    assert.deepEqual(shown(p), ['0:G:exact', '0:C:exact'])
+  })
+
+  it('compares a lead sheet in another key by the shift', () => {
+    const p = placeChords(['D', 'G'], [bar([[0, 'C']]), bar([[0, 'F']])], 2)
+    assert.deepEqual(shown(p), ['0:D:exact', '0:G:exact'])
+  })
+
+  it('places nothing where nothing is alike', () => {
+    const p = placeChords(['G', 'C'], [bar([[0, 'A']]), bar([[0, 'D']])])
+    assert.deepEqual(p, { bars: [], matched: 0, total: 2 })
   })
 })

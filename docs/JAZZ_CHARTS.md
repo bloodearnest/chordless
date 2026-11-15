@@ -7,31 +7,41 @@ with `|` are laid out by bar (`<bar-group>`, `src/components/bar-group.ts`). A s
 not match its score, looks as it always has: the grid is only drawn where the bars are known, and it never makes up
 timing the chart does not have. (`melody`, the notes, stays as the other way to show a wordless section.) Designed; not built.
 
-## Where the bars come from: the score, checked against the chart
+## Where the bars come from: the score's bars, the chart's chords
 
-Both sources hold the chords. Only the score holds the bars:
+Both sources hold the chords. Only the score holds the bars. **The chart's chords are what is drawn, so a section
+shows the same chords as the lyric view; the score says where the bars and beats are.**
 
 - **The score (MusicXML)** has the measures, the chords in each with their beat (`ScoreMeasure.chords`), the
-  barlines, repeats, endings and section names. It has to be matched to the chart's section first (`matchChart`,
-  `cueMeasures`: by the lyrics); a verse the chart writes out twice is the sheet's one set of measures played twice.
-- **The chart (ChordPro)** has the same chords, with bars only where the author marked them, mostly the instrumental
-  sections. A sung section is lyrics with chords over them and no timing: the reader is assumed to know the melody.
+  barlines, repeats, endings and section names. It has to be matched to the chart's section first (`matchChart`:
+  by the lyrics); a verse the chart writes out twice is the sheet's one set of measures played twice.
+- **The chart (ChordPro)** has the chords as its author spells them, with bars only where marked, mostly the
+  instrumental sections. A sung section is lyrics with chords over them and no timing.
 
-So for a section shown as chords only:
+The two often differ in what they say (a lead sheet is arranged on its own: `E7` where the chart has `E°7`, `D/G` for `D/F#`,
+`Ebmaj7` for `Eb`), so a chord is placed by a **fuzzy match**, not an exact one (`placeChords`):
 
-1. **Where the section matches the score, draw the score's measures and chords.** The score is the authority for both.
-2. **Validate against the chart.** Align the chart section's chords with the score's (normalised: root, quality, bass;
-   not the spelling) and note where they differ: a chord the chart has and the sheet lacks, or the reverse, or a second
-   pass that differs from the first. **On a conflict the score's chord is the one drawn.** A difference is not shown
-   as an error in live use; it is for whoever looks (see "Not decided").
-3. **A section whose chart has its own bars** (an instrumental) is checked the same way; the score's bars are drawn.
-4. **No score, or no match: the current rendering, unchanged.** Marked bars (`|`) in a chart are a `bar-group` as now;
-   everything else is the line of chords as now. Where the chart's own bars are marked they are real bars, so that
-   `bar-group` takes the grid's equal widths and page-wide columns (below); a line of chords with no bars is left alone.
+1. Align the chart section's chords with the score's, in order (Needleman-Wunsch): the same chord scores 3, the same root
+   and bass 2, the same root 1, a different root -2, and a gap -1. Score chords at either end are free, so a chart section that is a
+   part of the sheet's section finds its bars, and the bars run from the first chord placed to the last.
+2. A chart chord takes the bar and beat of the score chord it is aligned with: `exact` or `near`.
+3. A chart chord with none is `inferred`: beside the chord before it, a beat on for each. A score chord the chart lacks is
+   left out, and its beats carry on the chord before (`/`).
+4. **Too few matches: the current rendering.** A section whose chords are matched (exact or near) for under a threshold of
+   the chart's chords keeps the line of chords as it is today; it is never drawn as a grid it does not fit. No score, or no
+   match to the sheet's sections: the same.
+
+A section of the chart whose chord progression the sheet does not have is the only case with nothing to say; a difference
+in chord is not one. Where the chart has its own bars (an instrumental) they are checked against the score's and the
+score's are drawn.
 
 The grid takes one `Measure[][]` whichever way it was made, extended with: the section letter, repeat start/end,
-ending label, a repeated bar and, for a bar of several chords, each chord's beat. Matching and validating are pure
-functions (a chart section and a slice of measures in; bars and a list of differences out), tested on real songs.
+ending label, a repeated bar and, for a bar of several chords, each chord's beat and how it was placed.
+
+**Measured on 137 songs (a church's SongSelect export: chart and lead sheet PDF for each):** of 914 chart sections with chords, 829
+had a section of the sheet (85 did not); of those, a chord is placed (exact or near) for at least 60% in 772, 80% in 722 and 90% in
+662, and in 601 every chord found its place. Placed chords: 7,916 exact, 59 near, 614 inferred. Consecutive steps of the sheet
+never matched one chart section, so no merging of steps is needed.
 
 ## What a real jazz lead sheet showed
 
@@ -44,8 +54,8 @@ Read through the reader (`Moonlight Sonata (leadsheet)`, 69 measures, from a not
   alterations (`b9`) were dropped. Fixed (`kindText`, `alterations` in `score-musicxml-read.ts`).
 - Bars with no chord at all are normal (the chord of the bar before goes on): the grid draws them as carried-on beats
   (`/`), it does not leave them empty.
-- Not yet checked on a pair with a chart: the repo has no lead sheet next to its chart (the church export has charts
-  only), so how often the two agree (`checkChords`) is measured on songs from the user's own library, in step 1's last part.
+- The lead sheet PDFs read well: no unknown glyph in any chord of 137 sheets, and the differences against the chart that
+  were looked at on the printed page (`E7` against `E°7`, `D/G` against `D/F#`) are the sheet's own, not misreads.
 
 ## Layout
 
@@ -91,7 +101,7 @@ on the cell edges) is part of the grid, in either notation.
 
 ## Order of work
 
-1. Match and validate, as pure functions, tested against real songs (how often the chart and the score agree).
+1. Place the chart's chords in the score's bars (`placeChords`), tested on real songs (done: see the measurement above).
 2. The grid: equal widths and the page-wide column count (the shared grid, N); the cell-per-chord fallback.
 3. Letters, repeats, endings, `/`, the repeat symbol, split bars.
 4. A whole-song view (a chart with no lyrics at all).

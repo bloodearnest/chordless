@@ -160,3 +160,137 @@ export function checkChords(chart: string[], score: string[], scoreShift = 0): C
   }
   return { agree: !onlyChart.length && !onlyScore.length, matched, onlyChart, onlyScore }
 }
+
+// ==================== The chart's chords, in the score's bars ====================
+
+/** How a chart's chord came to be where it is in the bar */
+export type Placed = 'exact' | 'near' | 'inferred'
+
+export interface PlacedChord {
+  beat: number
+  /** The chart's chord, as the chart spells it: it is what the lyric view shows too */
+  text: string
+  /** `exact`: the score has the same chord there. `near`: the same root, or the same chord with another quality or bass. `inferred`: the score has none, so it goes beside its neighbours */
+  how: Placed
+}
+
+export interface PlacedBar extends Omit<Bar, 'chords'> {
+  chords: PlacedChord[]
+}
+
+export interface Placement {
+  bars: PlacedBar[]
+  /** Chart chords the score had a place for (exact or near), and all of them */
+  matched: number
+  total: number
+}
+
+/** The root, the quality and the bass of a chord key from `chordKey` */
+function partsOf(key: string): { root: string; bass: string } {
+  const [head = '', bass = ''] = key.split('/')
+  return { root: /^\d+/.exec(head)?.[0] ?? '', bass }
+}
+
+const MATCH = { exact: 3, sameRootAndBass: 2, sameRoot: 1 }
+const MISMATCH = -2
+const GAP = -1
+
+/** How well two chords go together: 3 the same chord, 2 the same root and bass, 1 the same root, -2 not alike */
+function similarity(a: string, b: string, shift: number): number {
+  const ka = chordKey(a)
+  const kb = chordKey(b, shift)
+  if (ka === null || kb === null) return MISMATCH
+  if (ka === kb) return MATCH.exact
+  const pa = partsOf(ka)
+  const pb = partsOf(kb)
+  if (pa.root !== pb.root) return MISMATCH
+  return pa.bass === pb.bass ? MATCH.sameRootAndBass : MATCH.sameRoot
+}
+
+/**
+ * The chart's chords in the score's bars: each chart chord goes where the score's best-matching chord is, in
+ * order (the chords of the two are aligned, with a gap costing less than a chord that is not alike), and is drawn as
+ * the chart spells it. The score's chords the chart lacks are left out (their beats carry on the chord before); a chart
+ * chord the score has nothing for is `inferred`, beside the chord before it. The score may be longer than the chart's
+ * section at either end (a section of the chart is a part of the sheet's): the bars run from the first chord placed to
+ * the last. `scoreShift` is the semitones from the lead sheet's key to the chart's.
+ */
+export function placeChords(chart: string[], bars: Bar[], scoreShift = 0): Placement {
+  const events = bars.flatMap((bar, bi) =>
+    bar.chords
+      .filter(c => chordKey(c.text) !== null)
+      .map(c => ({ bar: bi, beat: c.beat, text: c.text }))
+  )
+  const chords = chart.filter(c => chordKey(c) !== null)
+  const n = chords.length
+  const m = events.length
+  const best: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0))
+  // leading chart chords with nothing before them are gaps; leading score chords are free
+  for (let i = 1; i <= n; i++) (best[i] as number[])[0] = i * GAP
+  const sim = (i: number, j: number) =>
+    similarity(chords[i] as string, (events[j] as { text: string }).text, scoreShift)
+  for (let i = 1; i <= n; i++)
+    for (let j = 1; j <= m; j++)
+      (best[i] as number[])[j] = Math.max(
+        ((best[i - 1] as number[])[j - 1] as number) + sim(i - 1, j - 1),
+        ((best[i - 1] as number[])[j] as number) + GAP,
+        (best[i] as number[])[j - 1] as number // (a score chord the chart does not have costs nothing)
+      )
+  // trailing score chords are free too: start the walk back at the best column of the last row
+  let j = 0
+  for (let k = 0; k <= m; k++)
+    if (((best[n] as number[])[k] as number) > ((best[n] as number[])[j] as number)) j = k
+  const at: (number | null)[] = new Array<number | null>(n).fill(null)
+  for (let i = n; i > 0 && j >= 0; ) {
+    const here = (best[i] as number[])[j] as number
+    if (j > 0 && here === ((best[i - 1] as number[])[j - 1] as number) + sim(i - 1, j - 1)) {
+      at[i - 1] = j - 1
+      i--
+      j--
+    } else if (here === ((best[i - 1] as number[])[j] as number) + GAP) i--
+    else j--
+  }
+  const matchedAt = at.flatMap((e, i) =>
+    e !== null &&
+    similarity(chords[i] as string, (events[e] as { text: string }).text, scoreShift) > 0
+      ? [i]
+      : []
+  )
+  const matched = matchedAt.length
+  if (!matched) return { bars: [], matched: 0, total: n }
+  const first = events[at[matchedAt[0] as number] as number] as { bar: number }
+  const last = events[at[matchedAt[matchedAt.length - 1] as number] as number] as { bar: number }
+  const out: PlacedBar[] = bars.slice(first.bar, last.bar + 1).map(b => ({ ...b, chords: [] }))
+  const keep = new Set(matchedAt)
+  // (a chord before the first match is at the start of the first bar; one after the last, beside the last)
+  let previous: { bar: number; beat: number } = { bar: 0, beat: -1 }
+  let run = 0
+  for (let i = 0; i < n; i++) {
+    const e =
+      at[i] !== null && keep.has(i)
+        ? (events[at[i] as number] as { bar: number; beat: number; text: string })
+        : null
+    if (e) {
+      const how =
+        similarity(chords[i] as string, e.text, scoreShift) === MATCH.exact ? 'exact' : 'near'
+      ;(out[e.bar - first.bar] as PlacedBar).chords.push({
+        beat: e.beat,
+        text: chords[i] as string,
+        how,
+      })
+      previous = { bar: e.bar - first.bar, beat: e.beat }
+      run = 0
+    } else {
+      // (beside the chord before it, a beat on for each, no later than the bar's last beat)
+      run++
+      const bar = out[previous.bar] as PlacedBar
+      bar.chords.push({
+        beat: Math.min(previous.beat + run, Math.max(0, bar.beats - 1)),
+        text: chords[i] as string,
+        how: 'inferred',
+      })
+    }
+  }
+  for (const bar of out) bar.chords.sort((a, b) => a.beat - b.beat)
+  return { bars: out, matched, total: n }
+}
