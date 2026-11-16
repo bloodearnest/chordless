@@ -102,13 +102,13 @@ Read through the reader (`Moonlight Sonata (leadsheet)`, 69 measures, from a not
   sit over the barlines of the next. A bar of several chords splits its own cell by beat; a bar of one chord is the whole cell.
 - **A line ends at a double bar, a final bar and the end of a repeat, and a repeat's start begins one** (`barRows`), whatever the
   number of bars to a line: a sign like that is where the eye goes, and in the middle of a line it is lost.
-- **Barlines are drawn in a box of their own at the edge of a bar, flush with that edge** (`.bl`): the line a bar opens with
-  at its left (a single line, or a repeat's start), and the line a line ends with at the right of the last bar of the line (single,
-  double, final, the end of a repeat); the lines between bars are the left lines of the next. A single line and a double or a repeat
-  sign above it end at the same edge, and all are one grey. Every bar has the same padding at its sides, wide enough for the widest.
-  **A line that stops short of the right edge** (the last line of a section, or one a double bar ended) has its closing line start at the cell boundary and
-  go outward, not flush with its last bar's edge: its first line (the first of a double bar, the thin line of a final bar or a repeat sign) is exactly under the
-  single line above it. A full line's closing line is flush with the right edge, as the ones above are.
+- **Barlines are drawn in a box of their own at the edge of a bar, flush with it, and every line is at the RIGHT edge of the bar it closes** (`.bl`):
+  the line between two bars, and the double bar, final bar or repeat sign that ends a line. So they all end at the same place whatever kind they
+  are: the single line in the middle of a line and the double bar that ends the line below it (a short last line, say) are right-aligned to
+  the same edge, and the closing line of a full line is flush with the right edge as the others are. Only the **first bar of a line** has a line
+  at its left (what the line opens with: a single line, or a repeat's start), flush with that. (Tried first: every line left-aligned, the
+  closing line of a short line then 2 to 7 px off the line above; and a closing line anchored at the boundary going outward: its first
+  line lined up, its last did not.) All are one grey. Every bar has the same padding at its sides, wide enough for the widest.
   A double bar is two thin lines close together; a repeat sign a thick line, a thin one and two dots on the side of the bars that are
   repeated. (They are drawn in CSS. SMuFL has the glyphs, `barlineDouble` U+E031, `barlineFinal` U+E032, `repeatLeft` U+E040, `repeatRight` U+E041,
   in Petaluma and Bravura, but that is a music font to ship.)

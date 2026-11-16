@@ -25,8 +25,6 @@ interface Place {
   lineEnd: boolean
   /** The cells it takes: more than one for a bar that is too long for one */
   span: number
-  /** Its line ends before the right edge of the page's cells (the last line of a section, or one a double bar ended) */
-  short: boolean
 }
 
 /** The kinds of barline: how one is drawn is in the styles, and it is the same wherever it is */
@@ -143,9 +141,10 @@ export class BarGrid extends LitElement implements Columned {
       color: var(--text-secondary, #7f8c8d);
     }
 
-    /* A barline is drawn in a box of its own at the edge of a bar, and flush with that edge: the line a bar opens with at its left, the line a
-       line ends with at the right of the last: so a single line and a double or a repeat sign above it end at the same edge, and
-       all are the same grey. */
+    /* A barline is drawn in a box of its own at the edge of a bar, and flush with it. Every line is at the RIGHT edge of the bar it closes
+       (the line between two bars, and the double bar or the repeat sign that ends a line), so they all end at the same place whatever
+       kind they are: the single line in the middle of a line and the double bar that ends the line below it are right-aligned to the
+       same edge. Only the first bar of a line has a line at its left (what the line opens with), flush with that. All are the same grey. */
     .bl {
       --line: var(--text-secondary, #7f8c8d);
       position: absolute;
@@ -231,42 +230,6 @@ export class BarGrid extends LitElement implements Columned {
         2px 100%,
         4px 4px,
         4px 4px;
-    }
-
-    /* The last line of a section, or one a double bar ended, stops short of the right edge. Its closing line is not flush with the edge
-       of its last bar but starts at the boundary, as the single lines above it do, and goes outward: the first line of a double bar,
-       the thin line of a final bar or of a repeat sign is exactly under the line above. */
-    .bar.short-end .bl.right {
-      left: calc(100% - 12px);
-      right: auto;
-      width: 24px;
-    }
-
-    .bar.short-end .bl.right.single {
-      background-position: 12px 0;
-    }
-
-    .bar.short-end .bl.right.double {
-      background-position:
-        12px 0,
-        17px 0;
-    }
-
-    .bar.short-end .bl.right.final {
-      background-position:
-        12px 0,
-        17px 0;
-      background-size:
-        2px 100%,
-        5px 100%;
-    }
-
-    .bar.short-end .bl.right.repeat-end {
-      background-position:
-        17px 0,
-        12px 0,
-        4px 36%,
-        4px 64%;
     }
 
     .chord,
@@ -441,7 +404,6 @@ export class BarGrid extends LitElement implements Columned {
           rowStart: i === 0,
           lineEnd: i === line.length - 1,
           span: cells,
-          short: line.length * cells < this.columns,
         })
       })
     })
@@ -474,7 +436,7 @@ export class BarGrid extends LitElement implements Columned {
 
   private renderBar(
     bar: PlacedBar,
-    { first, rowStart, lineEnd, span, short }: Place,
+    { first, rowStart, lineEnd, span }: Place,
     fit: number,
     squeeze: number,
     sig: string
@@ -522,20 +484,19 @@ export class BarGrid extends LitElement implements Columned {
         ? [chordCell({ ...shows, beat: 0, how: 'exact', sheet: undefined }, 0, units)]
         : []
     }
-    // The left edge of a bar is the line between it and the one before; the first of a line has the line the line starts with,
-    // and the last of a line the line it ends with
+    // A bar has the line at its right edge: the one between it and the next, or the one its line ends with; the first of a line also has
+    // the line the line starts with, at its left
     const opening: BarLine = rowStart && bar.repeatStart ? 'repeat-start' : 'single'
     return html`<div
       class=${classMap({
         bar: true,
         'row-start': rowStart,
         'line-end': lineEnd,
-        'short-end': lineEnd && short,
         'opens-repeat': rowStart && bar.repeatStart,
       })}
       style="--units: ${units}; --span: ${span}; --bar-fit: ${fit}; --bar-squeeze: ${squeeze}"
     >
-      <i class="bl left ${opening}"></i>${sig ? html`<span class="sig"><span>${sig.split('/')[0]}</span><span>${sig.split('/')[1]}</span></span>` : nothing}${lineEnd ? html`<i class="bl right ${closing(bar)}"></i>` : nothing}${body}
+      ${rowStart ? html`<i class="bl left ${opening}"></i>` : nothing}${sig ? html`<span class="sig"><span>${sig.split('/')[0]}</span><span>${sig.split('/')[1]}</span></span>` : nothing}<i class="bl right ${lineEnd ? closing(bar) : 'single'}"></i>${body}
     </div>`
   }
 }

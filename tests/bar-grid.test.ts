@@ -132,13 +132,16 @@ describe('bar-grid', () => {
       bar([[0, 'D']], { barline: 'double' }),
     ])
     const [a, b, c] = bars(el)
-    expect(a.querySelector('.bl.left')?.classList.contains('repeat-start')).to.equal(true)
-    expect(b.querySelector('.bl.left')?.classList.contains('single')).to.equal(true)
-    expect(b.querySelector('.bl.right')?.classList.contains('repeat-end')).to.equal(true)
-    expect(c.querySelector('.bl.right')?.classList.contains('double')).to.equal(true)
+    // (the first bar of a line has the line it opens with at its left, and every bar the line it closes with at its right)
+    expect(a?.querySelector('.bl.left')?.classList.contains('repeat-start')).to.equal(true)
+    expect(a?.querySelector('.bl.right')?.classList.contains('single')).to.equal(true)
+    expect(b?.querySelector('.bl.left')).to.equal(null)
+    expect(b?.querySelector('.bl.right')?.classList.contains('repeat-end')).to.equal(true)
+    expect(c?.querySelector('.bl.left')?.classList.contains('single')).to.equal(true)
+    expect(c?.querySelector('.bl.right')?.classList.contains('double')).to.equal(true)
   })
 
-  it('has every barline flush with the edge of its bar, of whatever kind, and all in one colour', async () => {
+  it('has every barline flush with the edge of its bar, of whatever kind (right, but for the first of a line), and all in one colour', async () => {
     const el = await show(
       [
         bar([[0, 'G']], { repeatStart: true }),
@@ -152,17 +155,13 @@ describe('bar-grid', () => {
     )
     const lines = [...(el.shadowRoot?.querySelectorAll('.bl') ?? [])] as HTMLElement[]
     for (const line of lines) {
-      const bar = line.parentElement as HTMLElement
-      const barBox = bar.getBoundingClientRect()
+      const barBox = (line.parentElement as HTMLElement).getBoundingClientRect()
       const box = line.getBoundingClientRect()
-      if (line.classList.contains('left')) {
-        expect(Math.abs(box.left - barBox.left), line.className).to.be.lessThan(1)
-      } else if (bar.classList.contains('short-end')) {
-        // (a line that stops short: its closing line starts at the boundary, 12px into its box, as the lines above it do)
-        expect(Math.abs(box.left + 12 - barBox.right), line.className).to.be.lessThan(1)
-      } else {
-        expect(Math.abs(barBox.right - box.right), line.className).to.be.lessThan(1)
-      }
+      // (the line a bar closes with is flush with its right edge; the one a line opens with, at the first bar, flush with its left)
+      const gap = line.classList.contains('left')
+        ? box.left - barBox.left
+        : barBox.right - box.right
+      expect(Math.abs(gap), line.className).to.be.lessThan(1)
     }
     // (the bars of the lines are the same width, so the lines they start and end with are over one another)
     const lefts = bars(el)
@@ -505,31 +504,24 @@ describe('bar-grid', () => {
     expect(plainStart).to.be.lessThan((starts[0] as number) - 5)
   })
 
-  it('starts the closing line of a short last line at the boundary, under the single line above it', async () => {
-    const el = await show([
-      bar([[0, 'G']]),
-      bar([[0, 'C']]),
-      bar([[0, 'D']]),
-      bar([[0, 'Em']]),
-      bar([[0, 'A']], { barline: 'double' }),
-    ])
-    const all = bars(el)
-    const above = all[1].getBoundingClientRect().left // (the line between the first and second bar of the first line)
-    const closing = all[4].querySelector('.bl.right') as HTMLElement
-    // (the first line of the double bar is 12px into its box, where the boundary is)
-    expect(Math.abs(closing.getBoundingClientRect().left + 12 - above)).to.be.lessThan(1)
-    // (and it is the same for a final bar and for a repeat sign)
-    for (const barline of ['final', 'repeat-end'] as const) {
-      const other = await show([
+  it('right-aligns every barline, so the closing line of a short last line is under the single line in the middle of the line above', async () => {
+    for (const barline of ['single', 'double', 'final', 'repeat-end'] as const) {
+      const el = await show([
         bar([[0, 'G']]),
         bar([[0, 'C']]),
         bar([[0, 'D']]),
         bar([[0, 'Em']]),
         bar([[0, 'A']], { barline }),
       ])
-      const edge = (bars(other)[1] as HTMLElement).getBoundingClientRect().left
-      const line = (bars(other)[4] as HTMLElement).querySelector('.bl.right') as HTMLElement
-      expect(Math.abs(line.getBoundingClientRect().left + 12 - edge), barline).to.be.lessThan(1)
+      const all = bars(el)
+      // (the line after the first bar of the first line, in the middle of it, and the closing line of the one bar of the last line:
+      // both at the same boundary, and both right-aligned to it)
+      const middle = (all[0] as HTMLElement).querySelector('.bl.right') as HTMLElement
+      const closing = (all[4] as HTMLElement).querySelector('.bl.right') as HTMLElement
+      expect(
+        Math.abs(middle.getBoundingClientRect().right - closing.getBoundingClientRect().right),
+        barline
+      ).to.be.lessThan(1)
     }
   })
 
@@ -537,7 +529,6 @@ describe('bar-grid', () => {
     const el = await show([bar([[0, 'G']]), bar([[0, 'C']]), bar([[0, 'D']]), bar([[0, 'Em']])])
     const all = bars(el)
     const last = all[3]
-    expect(last.classList.contains('short-end')).to.equal(false)
     const line = last.querySelector('.bl.right') as HTMLElement
     expect(
       Math.abs(last.getBoundingClientRect().right - line.getBoundingClientRect().right)
