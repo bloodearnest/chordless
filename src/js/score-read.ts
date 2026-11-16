@@ -444,19 +444,22 @@ export function readScoreTrees(roots: El[], stats?: ReadStats): Score {
       walk(layer, 1, null)
     }
 
+    // A bar with a sung line is timed by it alone: cue notes there are an alternative melody (or an
+    // instrumental line) and say nothing of the bar's length. Only a bar of cue notes only is timed by them.
+    const sungVoices = voices.filter(v => v.some(e => !e.cue))
+    const timed = sungVoices.length ? sungVoices : voices
     const aligned =
-      voices.length > 1 && voices.every(v => v.every(e => xOf.has(e)))
-        ? alignVoices(voices, xOf)
+      timed.length > 1 && timed.every(v => v.every(e => xOf.has(e)))
+        ? alignVoices(timed, xOf)
         : null
     const voiceLengths = voices.map(v => end(v))
-    const total = Math.max(0, ...voiceLengths)
-    // The sung line has to add up; an instrumental one in cue size may stop short (the PDF draws no spacer rests) but not run over
-    const sung = voices.findIndex(v => v.some(e => !e.cue))
-    const main = aligned ?? voiceLengths[Math.max(0, sung)] ?? 0
+    const timedLengths = timed.map(v => end(v))
+    const total = Math.max(0, ...(sungVoices.length ? timedLengths : voiceLengths))
+    const main = aligned ?? timedLengths[0] ?? 0
     const full =
-      voiceLengths.length > 0 &&
+      timedLengths.length > 0 &&
       Math.abs(main - measureLen) < 1e-6 &&
-      voiceLengths.every(l => l <= measureLen + 1e-6)
+      timedLengths.every(l => l <= measureLen + 1e-6)
 
     // Chord symbols sit above the beat they belong to: the nearest head along the staff
     const placed = byClass(m, 'harm').flatMap(h => {

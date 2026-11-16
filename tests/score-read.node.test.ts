@@ -75,9 +75,23 @@ describe('lining up a cue line with the sung one', () => {
     const melody = readScoreSvg([svg])
     assert.equal(melody.measures[0]?.length, 4)
     assert.equal(melody.measures[0]?.full, true)
-    // a cue head a bar further along is not beside anything: it stays a place of its own
-    const far = svg.replace(/data-x="1830"/, 'data-x="2400"')
-    assert.notEqual(readScoreSvg([far]).measures[0]?.length, 4)
+  })
+
+  it('does not let a cue line that is an alternative melody time the bar: only a bar of cue notes only is timed by them', () => {
+    const head = (id: string, x: number, step: number, scale: number) =>
+      `<g id="${id}" class="note" data-x="${x}"><g class="notehead"><use xlink:href="#E0A4-x" transform="translate(${x}, ${3957 - step * 90}) scale(${scale}, ${scale})" /></g></g>`
+    const sung = [0, 1, 2, 3].map(i => head(`s${i}`, 1500 + i * 700, 4 + i, 0.72))
+    // cue quarters drawn well apart from the sung heads, a bar further along for the last
+    const cue = [head('c0', 1900, 3, 0.5), head('c1', 2300, 4, 0.5), head('c2', 5000, 5, 0.5)]
+    const svg = sheet('').replace(
+      '<g class="layer"></g>',
+      `<g class="layer">${sung.join('')}</g><g class="layer">${cue.join('')}</g>`
+    )
+    const m = readScoreSvg([svg]).measures[0]
+    assert.equal(m?.length, 4)
+    assert.equal(m?.full, true)
+    // the cue line keeps a timeline of its own
+    assert.equal(m?.voices[1]?.[0]?.start, 0)
   })
 })
 
