@@ -31,6 +31,8 @@ export interface BarLayout {
   scale: number
   /** The width of a cell, in pixels */
   cell: number
+  /** Whether a bar anywhere on the page shows a time signature: every bar has the gutter for one, so chords line up from section to section */
+  sig?: boolean
 }
 
 /**
@@ -149,6 +151,8 @@ export interface GridSize {
   width: number
   /** How many bars its longest section has */
   longest: number
+  /** Whether one of its bars shows a time signature */
+  sig: boolean
 }
 
 export interface Columned {
@@ -167,11 +171,13 @@ export function reportSize(grid: Columned, size: GridSize): void {
     needs: size.needs.map(n => Math.ceil(n / 8) * 8),
     width: Math.round(size.width),
     longest: size.longest,
+    sig: size.sig,
   }
   if (
     before &&
     before.width === now.width &&
     before.longest === now.longest &&
+    before.sig === now.sig &&
     before.needs.length === now.needs.length &&
     before.needs.every((n, i) => n === now.needs[i])
   )
@@ -183,11 +189,14 @@ export function reportSize(grid: Columned, size: GridSize): void {
     scheduled = false
     const all = [...grids.values()]
     if (!all.length) return
-    const layout = barLayout(
-      Math.min(...all.map(g => g.width)),
-      needsOf(all.flatMap(g => g.needs)),
-      Math.max(...all.map(g => g.longest))
-    )
+    const layout = {
+      ...barLayout(
+        Math.min(...all.map(g => g.width)),
+        needsOf(all.flatMap(g => g.needs)),
+        Math.max(...all.map(g => g.longest))
+      ),
+      sig: all.some(g => g.sig),
+    }
     for (const grid of grids.keys()) grid.setLayout(layout)
   })
 }

@@ -495,13 +495,14 @@ describe('bar-grid', () => {
     )
     expect(Math.abs((starts[0] as number) - (starts[1] as number))).to.be.lessThan(1)
     expect(Math.abs((starts[1] as number) - (starts[2] as number))).to.be.lessThan(1)
-    // (and there is none, in a section with no signature to show)
+    // (and so are the bars of another section of the page, that shows none: the chords line up from section to section)
     const plain = await show([bar([[0, 'C']], { meter: '4/4' }), bar([[0, 'G']], { meter: '4/4' })])
+    await new Promise(resolve => setTimeout(resolve, 100))
     const plainChord = (plain.shadowRoot as ShadowRoot).querySelector('.chord') as HTMLElement
     const plainStart =
       plainChord.getBoundingClientRect().left -
       (bars(plain)[0] as HTMLElement).getBoundingClientRect().left
-    expect(plainStart).to.be.lessThan((starts[0] as number) - 5)
+    expect(Math.abs(plainStart - (starts[0] as number))).to.be.lessThan(1)
   })
 
   it('right-aligns every barline, so the closing line of a short last line is under the single line in the middle of the line above', async () => {

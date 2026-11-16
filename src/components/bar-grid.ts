@@ -63,6 +63,7 @@ export class BarGrid extends LitElement implements Columned {
     scale: { state: true },
     cell: { state: true },
     needs: { state: true },
+    pageSig: { state: true },
   }
 
   declare bars: PlacedBar[]
@@ -78,6 +79,8 @@ export class BarGrid extends LitElement implements Columned {
   declare cell: number
   /** What each bar needs to show its chords without touching, at full size, in pixels */
   declare needs: number[]
+  /** Whether a bar anywhere on the page shows a time signature (the page's layout says) */
+  declare pageSig: boolean
 
   private resize: ResizeObserver | null = null
 
@@ -306,11 +309,18 @@ export class BarGrid extends LitElement implements Columned {
     this.scale = 1
     this.cell = 0
     this.needs = []
+    this.pageSig = false
   }
 
   setLayout(layout: BarLayout): void {
-    if (layout.columns === this.columns && layout.scale === this.scale && layout.cell === this.cell)
+    if (
+      layout.columns === this.columns &&
+      layout.scale === this.scale &&
+      layout.cell === this.cell &&
+      (layout.sig ?? false) === this.pageSig
+    )
       return
+    this.pageSig = layout.sig ?? false
     this.columns = layout.columns
     this.scale = layout.scale
     this.cell = layout.cell
@@ -382,16 +392,29 @@ export class BarGrid extends LitElement implements Columned {
       needs.some((n, i) => Math.ceil(n) !== Math.ceil(this.needs[i] ?? 0))
     )
       this.needs = needs
-    reportSize(this, { needs, width: this.clientWidth, longest: this.bars.length })
+    reportSize(this, {
+      needs,
+      width: this.clientWidth,
+      longest: this.bars.length,
+      sig: this.showsSig(),
+    })
+  }
+
+  /** The time signature a bar shows: where it is not that of the bar before, and for the first bar where it is not the song's */
+  private sigText(bar: PlacedBar): string {
+    const i = this.bars.indexOf(bar)
+    const before = this.bars[i - 1]?.meter ?? (this.meter || '4/4')
+    return bar.meter && bar.meter !== before ? bar.meter : ''
+  }
+
+  private showsSig(): boolean {
+    return !!this.bars?.some(bar => this.sigText(bar))
   }
 
   override render() {
     if (!this.bars?.length) return nothing
     const layout: BarLayout = { columns: this.columns, scale: this.scale, cell: this.cell }
     const at = new Map(this.bars.map((bar, i) => [bar, i]))
-    // (a bar shows its time signature where it is not that of the bar before, and for the first bar where it is not the song's)
-    const before = (bar: PlacedBar) =>
-      this.bars[(at.get(bar) as number) - 1]?.meter ?? (this.meter || '4/4')
     const need = (bar: PlacedBar) => this.needs[at.get(bar) as number] ?? 0
     // The section's bars take as many cells as the longest needs (one, or two): so its lines all have the same number of bars
     const span = this.cell ? Math.max(1, ...this.bars.map(bar => spanOf(need(bar), layout))) : 1
@@ -409,9 +432,9 @@ export class BarGrid extends LitElement implements Columned {
     })
     const em = 'var(--font-chords, 1.2rem)'
     // (a time signature is shown where it is not that of the bar before; a section that shows one anywhere has the gutter for it in every bar)
-    const sigOf = (bar: PlacedBar) => (bar.meter && bar.meter !== before(bar) ? bar.meter : '')
+    const sigOf = (bar: PlacedBar) => this.sigText(bar)
     return html`<div
-      class=${classMap({ grid: true, 'with-sig': this.bars.some(bar => sigOf(bar)) })}
+      class=${classMap({ grid: true, 'with-sig': this.pageSig || this.showsSig() })}
       style="--bar-columns: ${this.columns}; --bar-scale: ${this.scale}; --bar-pad: calc(${em} * 0.95); --bar-cell: ${this.cell}px"
     >
       ${this.bars.map(bar =>
