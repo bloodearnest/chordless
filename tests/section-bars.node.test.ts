@@ -285,6 +285,31 @@ describe('chartBars', () => {
     assert.equal(bars.length, 3)
   })
 
+  it('ends a repeat that comes right after a bar line: `[E] [|] [:||]` closes the bar before it, as a chart writes them', () => {
+    const bars =
+      chartBars(
+        section(
+          line('||:', 'E', '|', '|', 'B', '|'),
+          line('|', 'F#m7', '|', 'C#m7', 'A', '|', 'E', '|', ':||')
+        )
+      ) ?? []
+    assert.equal(bars.length, 5)
+    assert.equal(bars[0]?.repeatStart, true)
+    assert.equal(bars[4]?.barline, 'repeat-end')
+    assert.deepEqual(
+      bars.map(b => b.barline),
+      ['single', 'single', 'single', 'single', 'repeat-end']
+    )
+  })
+
+  it('makes a double bar of the bar before it where one follows a bar line', () => {
+    const bars = chartBars(section(line('|', 'G', '|', 'C', '|', '||'))) ?? []
+    assert.deepEqual(
+      bars.map(b => b.barline),
+      ['single', 'double']
+    )
+  })
+
   it('takes the time signature for the beats of a bar (in 6/8, two, of three eighths), and ignores the held-beat dot', () => {
     const six = chartBars(section(line('|', 'G', 'D', '.', '|')), '6/8') ?? []
     assert.equal(six[0]?.beats, 2)

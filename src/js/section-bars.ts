@@ -563,9 +563,15 @@ export function chartBars(section: ChartSection, time = ''): PlacedBar[] | null 
     repeatStart = false
   }
   for (const token of tokens) {
+    // (a double bar or the end of a repeat that comes straight after a bar line, `[E] [|] [:||]`, closes the bar that is already made)
+    const closeLast = (barline: PlacedBar['barline']) => {
+      const last = bars[bars.length - 1]
+      if (!chords.length && last) last.barline = barline
+      else flush(barline)
+    }
     if (token === '|') flush('single')
-    else if (token === '||') flush('double')
-    else if (token === ':||') flush('repeat-end')
+    else if (token === '||') closeLast('double')
+    else if (token === ':||') closeLast('repeat-end')
     else if (token === '||:') {
       flush('single')
       repeatStart = true
