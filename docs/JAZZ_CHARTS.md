@@ -102,28 +102,31 @@ Read through the reader (`Moonlight Sonata (leadsheet)`, 69 measures, from a not
   sit over the barlines of the next. A bar of several chords splits its own cell by beat; a bar of one chord is the whole cell.
 - **A line ends at a double bar, a final bar and the end of a repeat, and a repeat's start begins one** (`barRows`), whatever the
   number of bars to a line: a sign like that is where the eye goes, and in the middle of a line it is lost.
-- **Barlines are drawn over the edge between two bars**, centred on it, in a box of their own (`.bl`), and every bar has the same
-  padding at its sides, wide enough for a double bar or a repeat sign. So the barlines of every bar are on the same vertical lines
-  down the page, whatever kind they are, and they are all one colour (grey). A bar is drawn with the line a line opens with (a
-  repeat's start, or a single line) at its left, and the line a line ends with (single, double, final, the end of a repeat) at the
-  right of the last of the line; the lines between are single. A repeat sign is a thick line, a thin one and two dots on the side of the
-  bars that are repeated.
+- **Barlines are drawn in a box of their own at the edge of a bar, flush with that edge** (`.bl`): the line a bar opens with
+  at its left (a single line, or a repeat's start), and the line a line ends with at the right of the last bar of the line (single,
+  double, final, the end of a repeat); the lines between bars are the left lines of the next. A single line and a double or a repeat
+  sign above it end at the same edge, and all are one grey. Every bar has the same padding at its sides, wide enough for the widest.
+  A double bar is two thin lines close together; a repeat sign a thick line, a thin one and two dots on the side of the bars that are
+  repeated. (They are drawn in CSS. SMuFL has the glyphs, `barlineDouble` U+E031, `barlineFinal` U+E032, `repeatLeft` U+E040, `repeatRight` U+E041,
+  in Petaluma and Bravura, but that is a music font to ship.)
 - **No chord (`N.C.`) is a bar of rest**, and gets its place like a chord (it is one for the matching: `chordKey`), drawn muted
   and in italics, not as a chord.
 - **No first and second time bracket is drawn.** It was a line over the bars with a number, and said nothing a chart section needs:
   the section is one pass of the sheet (`matchChart`: the chart writes a verse out each time), so the chords it shows are those of the
   pass it was matched to. The sheet's endings are still in the bars' data (`Bar.ending`, `endingsDiffer`) for the day a second time that
   differs has to be said.
-- **Bars per line (N): 1, 2 or 4**, never more (8 was tried on a wide screen and looks wrong). Powers of two, so a four-bar phrase is
-  never split across lines (`barLayout`, `src/js/bar-columns.ts`). Not more than the longest section has bars for.
-- **How wide a bar is.** A bar is as wide as a typical bar needs (the 75th percentile of what the bars of the page need to show
-  their chords: most bars have one or two chords), and never less than five chord heights. A **crowded** bar (three chords, or a long
-  chord on the fourth beat, which has a quarter of the bar) does not make every bar wide: its chords are set smaller, as a chart
-  does, down to 60% (`MIN_BAR_SCALE`; `scaleOf` in `bar-grid.ts`). N is the most bars that fit, so that a typical bar is at 90% or more
-  and the most crowded at 60% or more. A narrow phone gets 4 where its bars are short, or 2.
-- **Each bar is measured at full size, on its own** (its scale is put to 1 for the measure and back, with no paint between): a measure
-  of the chords as drawn would depend on the size it chose, and the page would never settle (a catch, in `test-catches.jsonl`). The
-  grid waits for its chords to be drawn before it measures.
+- **Cells, and bars that take more than one.** A line is 4 cells (2 on a narrow screen, 1 on a very narrow one: `barLayout`; never more than 4,
+  8 was tried and looks wrong). A cell is as wide as a typical bar needs (the 75th percentile of what the bars of the page need to show their
+  chords: most bars have one or two), and never less than five chord heights. A bar takes one cell if its chords fit one, **two if
+  not, and four if not two** (`spanOf`), as iReal does with a bar that is too long. **A line with a bar of two cells is two lines of
+  two bars of two cells**, every bar of the line as wide as the widest, so the barlines are over those of the cells above and below
+  (`barLines`); a bar that needs the whole line is a line of its own, and its neighbours stay as they were. Nothing is made smaller for a
+  crowded bar and nothing is made wider for all of them: every chord on the page is the same size (it was tried, a crowded bar set
+  smaller as a chart does, and it looks wrong). Only a bar wider than a whole line has its chords fitted to it (`fitOf`, to 60%).
+  On a narrow screen the whole page's chords are a little smaller (to 88%) rather than have fewer cells.
+- **Each bar is measured at full size, on its own** (the page's scale and its own fit are put to 1 for the measure and back, with no paint
+  between): a measure of the chords as drawn would depend on the size it chose, and the page would never settle (a catch, in
+  `test-catches.jsonl`). The grid waits for its chords to be drawn before it measures.
 - Equal widths apply to every bar group, including charts that mark their bars by hand.
 
 ## Beats and repeats: the notation (researched)

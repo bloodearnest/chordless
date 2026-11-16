@@ -25,7 +25,7 @@ describe('bar-grid', () => {
     const el = await fixture<BarGrid>(html`<bar-grid style="width: 800px"></bar-grid>`)
     el.bars = bars
     await el.updateComplete
-    el.setLayout({ columns, barWidth: 180 })
+    el.setLayout({ columns, scale: 1, cell: 180 })
     await el.updateComplete
     return el
   }
@@ -138,7 +138,7 @@ describe('bar-grid', () => {
     expect(c.querySelector('.bl.right')?.classList.contains('double')).to.equal(true)
   })
 
-  it('has every barline on the vertical line of the edge between two bars, of whatever kind, and all in one colour', async () => {
+  it('has every barline flush with the edge of its bar, of whatever kind, and all in one colour', async () => {
     const el = await show(
       [
         bar([[0, 'G']], { repeatStart: true }),
@@ -154,8 +154,11 @@ describe('bar-grid', () => {
     for (const line of lines) {
       const barBox = (line.parentElement as HTMLElement).getBoundingClientRect()
       const box = line.getBoundingClientRect()
-      const edge = line.classList.contains('left') ? barBox.left : barBox.right
-      expect(Math.abs(box.left + box.width / 2 - edge), line.className).to.be.lessThan(1)
+      // (flush with the edge it is at: the line a bar opens with at its left, the one a line ends with at the right)
+      const gap = line.classList.contains('left')
+        ? box.left - barBox.left
+        : barBox.right - box.right
+      expect(Math.abs(gap), line.className).to.be.lessThan(1)
     }
     // (the bars of the lines are the same width, so the lines they start and end with are over one another)
     const lefts = bars(el)
@@ -182,9 +185,9 @@ describe('bar-grid', () => {
     el.bars = tight
     await el.updateComplete
     await new Promise(resolve => setTimeout(resolve, 100))
-    const settled = `${el.columns}@${el.barWidth}`
+    const settled = `${el.columns}@${el.cell}`
     await new Promise(resolve => setTimeout(resolve, 200))
-    expect(`${el.columns}@${el.barWidth}`).to.equal(settled)
+    expect(`${el.columns}@${el.cell}`).to.equal(settled)
     expect(el.columns).to.be.lessThan(4)
   })
 
@@ -310,9 +313,9 @@ describe('bar-grid', () => {
       })
       await Promise.all(grids.map(g => g.updateComplete))
       await new Promise(resolve => setTimeout(resolve, 100))
-      const settled = grids.map(g => `${g.columns}@${g.barWidth}`).join()
+      const settled = grids.map(g => `${g.columns}@${g.cell}`).join()
       await new Promise(resolve => setTimeout(resolve, 200))
-      expect(grids.map(g => `${g.columns}@${g.barWidth}`).join(), `at ${width}`).to.equal(settled)
+      expect(grids.map(g => `${g.columns}@${g.cell}`).join(), `at ${width}`).to.equal(settled)
     }
   })
 
@@ -340,5 +343,48 @@ describe('bar-grid', () => {
     expect(cells).to.have.length(4)
     const tops = new Set(cells.map(c => Math.round(c.getBoundingClientRect().top)))
     expect(tops.size).to.equal(1)
+  })
+
+  it('gives a bar that is too long for a cell two, and its line is two bars of two cells: no chord is made smaller', async () => {
+    const el = await fixture<BarGrid>(
+      html`<bar-grid style="width: 800px; --font-chords: 20px"></bar-grid>`
+    )
+    el.bars = [
+      bar([[0, 'G']]),
+      bar([
+        [0, 'D/F#'],
+        [2, 'Em7'],
+      ]),
+      bar([[0, 'C']]),
+      bar([[0, 'A']]),
+    ]
+    await el.updateComplete
+    await new Promise(resolve => setTimeout(resolve, 200))
+    const boxes = bars(el).map(b => b.getBoundingClientRect())
+    // (two lines of two bars: the first two bars side by side, the other two below them)
+    expect(Math.round(boxes[0].top)).to.equal(Math.round(boxes[1].top))
+    expect(Math.round(boxes[2].top)).to.equal(Math.round(boxes[3].top))
+    expect(boxes[2].top).to.be.greaterThan(boxes[0].top)
+    // (every bar is the same width, two cells, and the barlines are over one another)
+    expect(new Set(boxes.map(b => Math.round(b.width))).size).to.equal(1)
+    expect(Math.round(boxes[0].left)).to.equal(Math.round(boxes[2].left))
+    expect(Math.round(boxes[1].left)).to.equal(Math.round(boxes[3].left))
+    // (and every chord is the same size)
+    const sizes = new Set(
+      [...(el.shadowRoot?.querySelectorAll('.chord') ?? [])].map(c => getComputedStyle(c).fontSize)
+    )
+    expect(sizes.size).to.equal(1)
+  })
+
+  it('has the slash in bold: it is as thick as the chords', async () => {
+    const el = await show([
+      bar([[2, 'D']]),
+      bar([
+        [0, 'G'],
+        [3, 'D'],
+      ]),
+    ])
+    const slash = el.shadowRoot?.querySelector('.carry') as HTMLElement
+    expect(Number(getComputedStyle(slash).fontWeight)).to.be.at.least(600)
   })
 })

@@ -2,11 +2,12 @@ import { css, html, LitElement, nothing } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
 import {
   type BarLayout,
-  barRows,
+  barLines,
   type Columned,
+  fitOf,
   forgetGrid,
-  MIN_BAR_SCALE,
   reportSize,
+  spanOf,
 } from '../js/bar-columns.ts'
 import {
   carriedBeats,
@@ -21,6 +22,8 @@ interface Place {
   first: boolean
   rowStart: boolean
   lineEnd: boolean
+  /** The cells it takes: more than one for a bar that is too long for one */
+  span: number
 }
 
 /** The kinds of barline: how one is drawn is in the styles, and it is the same wherever it is */
@@ -54,9 +57,9 @@ export class BarGrid extends LitElement implements Columned {
     capo: { type: Number },
     capoKey: { type: String, attribute: 'capo-key' },
     columns: { state: true },
-    barWidth: { state: true },
+    scale: { state: true },
+    cell: { state: true },
     needs: { state: true },
-    floor: { state: true },
   }
 
   declare bars: PlacedBar[]
@@ -66,11 +69,11 @@ export class BarGrid extends LitElement implements Columned {
   declare capo: number
   declare capoKey: string
   declare columns: number
-  declare barWidth: number
+  declare scale: number
+  /** The width of a cell, in pixels */
+  declare cell: number
   /** What each bar needs to show its chords without touching, at full size, in pixels */
   declare needs: number[]
-  /** The least width a bar has, in pixels: a few chord heights */
-  declare floor: number
 
   private resize: ResizeObserver | null = null
 
@@ -82,22 +85,24 @@ export class BarGrid extends LitElement implements Columned {
 
     /* One grid of all the bars, in order: a line ends where the next bar is put in the first column. A change of the bars to a
        line changes this style and nothing else, so no element is made again (a new chord is measured before it is drawn, and
-       the page would never settle). Every bar is the same width, the width the widest bar of the page needs, and never less than
-       about five chord heights: a bar of one or two chords is not long. The padding at the sides keeps the first barline in view. */
+       the page would never settle). A cell is as wide as a typical bar needs, and never less than about five chord heights; a bar
+       that is too long for one takes two (or four), and its line is then two bars of two cells. */
     .grid {
       display: grid;
-      grid-template-columns: repeat(var(--bar-columns, 4), minmax(0, var(--bar-width)));
+      grid-template-columns: repeat(var(--bar-columns, 4), minmax(0, var(--bar-cell)));
       justify-content: start;
       row-gap: 0.25rem;
-      padding-inline: 12px;
+    }
+
+    .bar {
+      grid-column: span var(--span, 1);
     }
 
     .bar.row-start {
-      grid-column-start: 1;
+      grid-column: 1 / span var(--span, 1);
     }
 
-    /* The padding is the same in every bar, and wide enough for a barline that is a double or a repeat sign, so a chord never touches one
-       and every barline is on the same line down the page. */
+    /* The padding is the same in every bar, and wide enough for a barline that is a double or a repeat sign, so a chord never touches one. */
     .bar {
       position: relative;
       display: grid;
@@ -107,47 +112,56 @@ export class BarGrid extends LitElement implements Columned {
       padding: 0.15em var(--bar-pad);
     }
 
-    /* A barline is drawn over the edge between two bars, centred on it, in a box of its own: so the lines of every bar are
-       on the same vertical lines whatever kind they are, and they are all one colour. */
+    /* A barline is drawn in a box of its own at the edge of a bar, and flush with that edge: the line a bar opens with at its left, the line a
+       line ends with at the right of the last: so a single line and a double or a repeat sign above it end at the same edge, and
+       all are the same grey. */
     .bl {
       --line: var(--text-secondary, #7f8c8d);
       position: absolute;
       top: 0;
       bottom: 0;
-      width: 24px;
+      width: 22px;
       pointer-events: none;
       background-repeat: no-repeat;
     }
 
     .bl.left {
-      left: -12px;
+      left: 0;
     }
 
     .bl.right {
-      right: -12px;
+      right: 0;
     }
 
-    .bl.single {
+    .bl.left.single {
       background-image: linear-gradient(var(--line), var(--line));
-      background-position: 11px 0;
+      background-position: 0 0;
       background-size: 2px 100%;
     }
 
+    .bl.right.single {
+      background-image: linear-gradient(var(--line), var(--line));
+      background-position: 20px 0;
+      background-size: 2px 100%;
+    }
+
+    /* A double bar: two thin lines close together, not two single bars */
     .bl.double {
       background-image: linear-gradient(var(--line), var(--line)),
         linear-gradient(var(--line), var(--line));
       background-position:
-        8px 0,
-        14px 0;
+        15px 0,
+        20px 0;
       background-size: 2px 100%;
     }
 
+    /* The final bar: a thin line and a thick one */
     .bl.final {
       background-image: linear-gradient(var(--line), var(--line)),
         linear-gradient(var(--line), var(--line));
       background-position:
-        7px 0,
-        12px 0;
+        12px 0,
+        17px 0;
       background-size:
         2px 100%,
         5px 100%;
@@ -160,10 +174,10 @@ export class BarGrid extends LitElement implements Columned {
         radial-gradient(circle, var(--line) 1.7px, transparent 2px),
         radial-gradient(circle, var(--line) 1.7px, transparent 2px);
       background-position:
-        10px 0,
-        16px 0,
-        19px 36%,
-        19px 64%;
+        0 0,
+        6px 0,
+        11px 36%,
+        11px 64%;
       background-size:
         4px 100%,
         2px 100%,
@@ -177,10 +191,10 @@ export class BarGrid extends LitElement implements Columned {
         radial-gradient(circle, var(--line) 1.7px, transparent 2px),
         radial-gradient(circle, var(--line) 1.7px, transparent 2px);
       background-position:
-        10px 0,
-        6px 0,
-        1px 36%,
-        1px 64%;
+        18px 0,
+        14px 0,
+        7px 36%,
+        7px 64%;
       background-size:
         4px 100%,
         2px 100%,
@@ -192,7 +206,7 @@ export class BarGrid extends LitElement implements Columned {
     .carry {
       min-width: 0;
       white-space: nowrap;
-      font-size: calc(var(--font-chords, 1.2rem) * var(--bar-scale, 1));
+      font-size: calc(var(--font-chords, 1.2rem) * var(--bar-scale, 1) * var(--bar-fit, 1));
       line-height: 1.1em;
     }
 
@@ -231,11 +245,12 @@ export class BarGrid extends LitElement implements Columned {
     .carry {
       color: var(--text-tertiary, #95a5a6);
       text-align: left;
+      font-weight: 700;
     }
 
     .chord sup.chord-extension {
       display: inline-block;
-      font-size: calc(var(--font-chords, 1.2rem) * var(--bar-scale, 1) * 0.75);
+      font-size: calc(var(--font-chords, 1.2rem) * var(--bar-scale, 1) * var(--bar-fit, 1) * 0.75);
       line-height: 1;
       vertical-align: baseline;
       transform: translateY(-0.3em);
@@ -252,15 +267,17 @@ export class BarGrid extends LitElement implements Columned {
     this.capo = 0
     this.capoKey = ''
     this.columns = 4
-    this.barWidth = 0
+    this.scale = 1
+    this.cell = 0
     this.needs = []
-    this.floor = 0
   }
 
   setLayout(layout: BarLayout): void {
-    if (layout.columns === this.columns && layout.barWidth === this.barWidth) return
+    if (layout.columns === this.columns && layout.scale === this.scale && layout.cell === this.cell)
+      return
     this.columns = layout.columns
-    this.barWidth = layout.barWidth
+    this.scale = layout.scale
+    this.cell = layout.cell
   }
 
   override connectedCallback(): void {
@@ -297,11 +314,14 @@ export class BarGrid extends LitElement implements Columned {
    * between): a measure that depended on the size it chose could change that size, and so on without end.
    */
   private report(): void {
+    const grid = this.renderRoot.querySelector<HTMLElement>('.grid')
+    const page = grid?.style.getPropertyValue('--bar-scale') ?? ''
+    grid?.style.setProperty('--bar-scale', '1')
     const needs: number[] = []
     let font = 0
     for (const bar of this.renderRoot.querySelectorAll<HTMLElement>('.bar')) {
-      const drawn = bar.style.getPropertyValue('--bar-scale')
-      bar.style.setProperty('--bar-scale', '1')
+      const fit = bar.style.getPropertyValue('--bar-fit')
+      bar.style.setProperty('--bar-fit', '1')
       const units = Number(bar.style.getPropertyValue('--units')) || 1
       const pad = Number.parseFloat(getComputedStyle(bar).paddingLeft) || 0
       let need = 0
@@ -315,10 +335,9 @@ export class BarGrid extends LitElement implements Columned {
       }
       // (and never less than the floor: a bar of one short chord is as wide as that, and the page counts it so)
       needs.push(Math.max(need, Math.round(font * 5)))
-      if (drawn) bar.style.setProperty('--bar-scale', drawn)
+      if (fit) bar.style.setProperty('--bar-fit', fit)
     }
-    const floor = Math.round(font * 5)
-    if (floor !== this.floor) this.floor = floor
+    if (page) grid?.style.setProperty('--bar-scale', page)
     if (
       needs.length !== this.needs.length ||
       needs.some((n, i) => Math.ceil(n) !== Math.ceil(this.needs[i] ?? 0))
@@ -329,33 +348,32 @@ export class BarGrid extends LitElement implements Columned {
 
   override render() {
     if (!this.bars?.length) return nothing
-    // (where each bar is in its line: the first of the section, the first and the last of its line)
+    const layout: BarLayout = { columns: this.columns, scale: this.scale, cell: this.cell }
+    const at = new Map(this.bars.map((bar, i) => [bar, i]))
+    const need = (bar: PlacedBar) => this.needs[at.get(bar) as number] ?? 0
+    // (where each bar is in its line: the first of the section, the first and the last of its line, and the cells it takes)
     const places = new Map<PlacedBar, Place>()
-    barRows(this.bars, this.columns).forEach((row, r) => {
-      row.forEach((bar, i) => {
-        places.set(bar, {
-          first: r === 0 && i === 0,
-          rowStart: i === 0,
-          lineEnd: i === row.length - 1,
+    barLines(this.bars, this.columns, bar => (this.cell ? spanOf(need(bar), layout) : 1)).forEach(
+      (line, r) => {
+        line.forEach(({ bar, span }, i) => {
+          places.set(bar, {
+            first: r === 0 && i === 0,
+            rowStart: i === 0,
+            lineEnd: i === line.length - 1,
+            span,
+          })
         })
-      })
-    })
+      }
+    )
     const em = 'var(--font-chords, 1.2rem)'
     return html`<div
       class="grid"
-      style="--bar-columns: ${this.columns}; --bar-pad: calc(${em} * 0.75); --bar-width: max(${this.barWidth}px, calc(${em} * 5))"
+      style="--bar-columns: ${this.columns}; --bar-scale: ${this.scale}; --bar-pad: calc(${em} * 0.95); --bar-cell: ${this.cell}px"
     >
-      ${this.bars.map((bar, i) => this.renderBar(bar, places.get(bar) as Place, this.scaleOf(i)))}
+      ${this.bars.map(bar =>
+        this.renderBar(bar, places.get(bar) as Place, this.cell ? fitOf(need(bar), layout) : 1)
+      )}
     </div>`
-  }
-
-  /** The size of a bar's chords: full size, or smaller where it needs more than the bars have (never below `MIN_BAR_SCALE`) */
-  private scaleOf(index: number): number {
-    const need = this.needs[index] ?? 0
-    if (!need || !this.barWidth) return 1
-    const width = Math.max(this.barWidth, this.floor)
-    // (to two places and rounded down: a measure that is a hair different does not draw the chords again)
-    return Math.floor(Math.max(MIN_BAR_SCALE, Math.min(1, width / need)) * 100) / 100
   }
 
   /** What the hover says of a chord that was placed by the lead sheet's chord, or by none: what the lead sheet had */
@@ -366,7 +384,7 @@ export class BarGrid extends LitElement implements Columned {
     return ''
   }
 
-  private renderBar(bar: PlacedBar, { first, rowStart, lineEnd }: Place, scale: number) {
+  private renderBar(bar: PlacedBar, { first, rowStart, lineEnd, span }: Place, fit: number) {
     const units = Math.max(1, Math.round(bar.beats * PER_BEAT))
     const chords = [...bar.chords].sort((a, b) => a.beat - b.beat)
     const slashes = carriedBeats(chords, first)
@@ -415,7 +433,7 @@ export class BarGrid extends LitElement implements Columned {
     const opening: BarLine = rowStart && bar.repeatStart ? 'repeat-start' : 'single'
     return html`<div
       class=${classMap({ bar: true, 'row-start': rowStart, 'line-end': lineEnd })}
-      style="--units: ${units}; --bar-scale: ${scale}"
+      style="--units: ${units}; --span: ${span}; --bar-fit: ${fit}"
     >
       <i class="bl left ${opening}"></i>${lineEnd ? html`<i class="bl right ${closing(bar)}"></i>` : nothing}${body}
     </div>`

@@ -1,61 +1,76 @@
 /**
- * How many bars go on a line of a chart drawn as bars (docs/JAZZ_CHARTS.md, "Layout"), and how wide they are: one answer for the
- * whole page, so the barlines of one section are over those of the next. The bars are equal in width, because the width of a bar
- * is its time. 1, 2 or 4: more is too wide to read at a glance (8 was tried, on a wide screen, and looks wrong), and a four-bar
- * phrase is never split over two lines.
+ * How many cells go on a line of a chart drawn as bars (docs/JAZZ_CHARTS.md, "Layout"), and how wide a cell is: one answer for the
+ * whole page, so the barlines of one section are over those of the next. 1, 2 or 4 cells: more is too wide to read at a glance
+ * (8 was tried, and looks wrong), and a four-bar phrase is never split over two lines.
  *
- * A bar is as wide as a typical bar needs (most have one or two chords). A crowded bar (three chords, or a long chord on the
- * fourth beat) does not make every bar wide: its chords are set smaller, as a chart does, down to `MIN_BAR_SCALE`.
+ * A bar is a cell wide, if its chords fit one (most bars have one or two). A bar that does not fit takes two cells, or four,
+ * as a chart does (iReal's too long bar spans two cells): its line is then two bars of two cells, and the chords stay the size they
+ * are. Nothing is made smaller for a crowded bar, or made wider for all of them.
  */
 
-/** The counts a line can have, most first */
+/** The counts of cells a line can have, most first */
 const COLUMNS = [4, 2, 1] as const
 
-/** How small the chords of a crowded bar may get, as a share of their size */
-export const MIN_BAR_SCALE = 0.6
+/** How small the chords of the whole page may get, to have a count of cells: only a little, so a narrow screen has bars of a good size */
+const MIN_PAGE_SCALE = 0.88
 
-/** How small a typical bar's chords may get to have a count of bars (a bar of one or two chords is full size, or nearly) */
-const TYPICAL_SCALE = 0.9
-
-/** What the bars of the page need: the width of a typical one and of the most crowded, in pixels, at full size */
-export interface BarNeeds {
-  typical: number
-  max: number
-}
+/** How small the chords of a bar that is wider than a whole line may get (rare: five chords in a bar) */
+export const MIN_BAR_FIT = 0.6
 
 export interface BarLayout {
-  /** Bars to a line */
+  /** Cells to a line */
   columns: number
-  /** The width of each bar, in pixels (a bar is also never less than a few chord heights: the grid's style) */
-  barWidth: number
-}
-
-/** A percentile of the needs of all the bars of a page (to the whole pixel, so that a measure that is a hair different is the same) */
-export function needsOf(all: number[]): BarNeeds {
-  const needs = all.filter(n => n > 0).sort((a, b) => a - b)
-  if (!needs.length) return { typical: 0, max: 0 }
-  return {
-    typical: Math.ceil(needs[Math.floor((needs.length - 1) * 0.75)] as number),
-    max: Math.ceil(needs[needs.length - 1] as number),
-  }
+  /** The size of the chords on the page: 1, or a little less on a narrow screen */
+  scale: number
+  /** The width of a cell, in pixels */
+  cell: number
 }
 
 /**
- * The bars to a line and their width: the most that fit the width, so that a typical bar has its chords at about full size
- * (`TYPICAL_SCALE`) and the most crowded has them at no less than `MIN_BAR_SCALE`; and not more than the longest section has
- * (a line of 4 for a section of two would be half empty). A bar is as wide as a typical one needs, or as the most crowded
- * needs at its smallest, whichever is more, and never wider than the line has room for.
+ * What a typical bar needs, from what all the bars of the page do (the 75th percentile, to the whole pixel: most bars have one or two
+ * chords, and a few crowded ones should not make every bar wide)
  */
-export function barLayout(width: number, needs: BarNeeds, longest: number): BarLayout {
+export function needsOf(all: number[]): number {
+  const needs = all.filter(n => n > 0).sort((a, b) => a - b)
+  if (!needs.length) return 0
+  return Math.ceil(needs[Math.floor((needs.length - 1) * 0.75)] as number)
+}
+
+/**
+ * The cells to a line, their width and the size of the chords: the most cells that fit the width with a typical bar (`typical`
+ * pixels at full size) in each at about full size; and not more than the longest section has bars (a line of 4 for a section of
+ * two would be half empty). A cell is as wide as a typical bar needs, and never wider than the line has room for.
+ */
+export function barLayout(width: number, typical: number, longest: number): BarLayout {
   const holds = [1, 2, 4].find(n => n >= longest) ?? 4
-  const wanted = Math.max(needs.typical, needs.max * MIN_BAR_SCALE)
   for (const n of COLUMNS) {
     if (n > holds) continue
     const room = width / n
-    if (n === 1 || (room >= needs.typical * TYPICAL_SCALE && room >= needs.max * MIN_BAR_SCALE))
-      return { columns: n, barWidth: Math.floor(Math.min(room, wanted)) }
+    if (n === 1 || room >= typical * MIN_PAGE_SCALE) {
+      // (the scale to two places and rounded down: a measure that is a hair different does not draw the chords again)
+      const scale = typical ? Math.floor(Math.min(1, room / typical) * 100) / 100 : 1
+      return { columns: n, scale, cell: Math.floor(Math.min(room, typical || room)) }
+    }
   }
-  return { columns: 1, barWidth: Math.floor(Math.min(width, wanted)) }
+  return { columns: 1, scale: 1, cell: Math.floor(width) }
+}
+
+/** How many cells a bar takes: one, if its chords fit one, or two, or four (never more than a line) */
+export function spanOf(need: number, layout: BarLayout): number {
+  const wide = need * layout.scale
+  for (const span of [1, 2, 4]) {
+    if (span >= layout.columns) return layout.columns
+    if (wide <= span * layout.cell) return span
+  }
+  return layout.columns
+}
+
+/** The size of a bar's chords where it is wider than a whole line: smaller to fit it, to `MIN_BAR_FIT` */
+export function fitOf(need: number, layout: BarLayout): number {
+  const wide = need * layout.scale
+  const line = layout.columns * layout.cell
+  if (!wide || wide <= line) return 1
+  return Math.floor(Math.max(MIN_BAR_FIT, line / wide) * 100) / 100
 }
 
 /** What decides where a line of bars ends */
@@ -87,6 +102,45 @@ export function barRows<T extends RowBar>(bars: T[], columns: number): T[][] {
   }
   if (row.length) rows.push(row)
   return rows
+}
+
+/** A bar in its line: the bar, and the cells it takes */
+export interface Cell<T> {
+  bar: T
+  span: number
+}
+
+/**
+ * The bars in lines of cells. The lines are those of `barRows` (as many bars as there are cells, and a double bar or the end of a
+ * repeat ends one); a line with a bar that takes two cells is then two lines of two bars, each of two cells: as iReal does with a
+ * bar that is too long. Every bar of a line is as wide as the widest, so the barlines of the lines are over one another, on the
+ * lines of the cells. A bar that takes a whole line is a line of its own, and the bars on either side of it stay as they were.
+ */
+export function barLines<T extends RowBar>(
+  bars: T[],
+  columns: number,
+  spanOfBar: (bar: T) => number
+): Cell<T>[][] {
+  const out: Cell<T>[][] = []
+  const spread = (group: T[]) => {
+    if (!group.length) return
+    const span = Math.min(columns, Math.max(1, ...group.map(spanOfBar)))
+    const per = Math.max(1, Math.floor(columns / span))
+    for (let i = 0; i < group.length; i += per)
+      out.push(group.slice(i, i + per).map(bar => ({ bar, span })))
+  }
+  for (const row of barRows(bars, columns)) {
+    let group: T[] = []
+    for (const bar of row) {
+      if (columns > 1 && spanOfBar(bar) >= columns) {
+        spread(group)
+        group = []
+        out.push([{ bar, span: columns }])
+      } else group.push(bar)
+    }
+    spread(group)
+  }
+  return out
 }
 
 /** What a bar grid on the page tells the others about itself */
