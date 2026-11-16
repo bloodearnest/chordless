@@ -879,7 +879,19 @@ function placeText(
     const ys = [...new Set(ws.map(w => Math.round(w.r.y / 40) * 40))].sort((a, b) => a - b)
     const lyricYs = new Set<number>()
     let prev: number | null = null
+    // A row of chords for the system below, set between it and a system with no lyrics of its own, is not that system's lyrics: all
+    // its words are chords, and it is nearer the staff below than the staff above
+    const chordRow = (y: number) => {
+      const row = ws.filter(w => Math.round(w.r.y / 40) * 40 === y)
+      return row.every(
+        w =>
+          w.below &&
+          /^\(?[A-G][#b♯♭]?[\w+()#b♯♭°ø/-]*\)?$/.test(w.r.text) &&
+          (w.below.ys[0] as number) - w.r.y < w.r.y - bottomOf
+      )
+    }
     for (const y of ys) {
+      if (prev === null && chordRow(y)) break
       if (prev === null ? y - bottomOf <= 2000 : y - prev <= 640) {
         lyricYs.add(y)
         prev = y

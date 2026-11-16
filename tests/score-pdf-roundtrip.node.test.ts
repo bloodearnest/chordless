@@ -214,6 +214,19 @@ describe('a melody printed as SongSelect prints it and read back', () => {
     )
   })
 
+  it('keeps the chords of a system that follows one with no words: they are not that system’s lyrics', async () => {
+    // (an intro of rests, then a verse: the verse's row of chords sat near the intro's staff and was read as its words)
+    const intro = Array.from({ length: 12 }, (_, i) => m(i + 1, ['r:4'], { chords: [[0, 'G']] }))
+    const verse = Array.from({ length: 4 }, (_, i) =>
+      m(i + 13, ['C4:2:one', 'D4:2:two'], { chords: [[0, i % 2 ? 'C' : 'D']] })
+    )
+    const { read } = await throughPdf(melodyOf('Gap', [...intro, ...verse]))
+    assert.deepEqual(
+      read.measures.slice(8, 16).map(x => x.chords.map(c => c.text)),
+      [['G'], ['G'], ['G'], ['G'], ['D'], ['C'], ['D'], ['C']]
+    )
+  })
+
   it('reads a sheet of several pages as one melody', async () => {
     // (Verovio engraves a tall single page: two engravings are two pages of the one sheet)
     const measures = Array.from({ length: 24 }, (_, i) =>
