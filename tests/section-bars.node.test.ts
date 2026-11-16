@@ -26,6 +26,13 @@ describe('chordKey', () => {
     assert.notEqual(chordKey('N.C.'), chordKey('C'))
   })
 
+  it('matches a major triad over the bass a fifth below with the sus chord of the bass, as a sheet and a chart write the one chord: Eb/Bb and Bbsus', () => {
+    assert.equal(chordKey('Eb/Bb'), chordKey('Bbsus'))
+    assert.notEqual(chordKey('Eb/G'), chordKey('Gsus'))
+    // (the same inversion written the same way stays the same chord: C/G and C/G)
+    assert.equal(chordKey('C/G'), chordKey('C/G'))
+  })
+
   it('treats the spellings of one chord as the same', () => {
     assert.equal(chordKey('Am7'), chordKey('A-7'))
     assert.equal(chordKey('Am7'), chordKey('Amin7'))

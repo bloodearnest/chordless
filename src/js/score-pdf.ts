@@ -886,7 +886,7 @@ function placeText(
       return row.every(
         w =>
           w.below &&
-          /^\(?[A-G][#b♯♭]?[\w+()#b♯♭°ø/-]*\)?$/.test(w.r.text) &&
+          /^\(?[A-G][#b♯♭\ue000-\uf8ff]?[\w+()#b♯♭°ø/\ue000-\uf8ff-]*\)?$/.test(w.r.text) &&
           (w.below.ys[0] as number) - w.r.y < w.r.y - bottomOf
       )
     }

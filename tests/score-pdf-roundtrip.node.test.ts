@@ -218,12 +218,12 @@ describe('a melody printed as SongSelect prints it and read back', () => {
     // (an intro of rests, then a verse: the verse's row of chords sat near the intro's staff and was read as its words)
     const intro = Array.from({ length: 12 }, (_, i) => m(i + 1, ['r:4'], { chords: [[0, 'G']] }))
     const verse = Array.from({ length: 4 }, (_, i) =>
-      m(i + 13, ['C4:2:one', 'D4:2:two'], { chords: [[0, i % 2 ? 'C' : 'D']] })
+      m(i + 13, ['C4:2:one', 'D4:2:two'], { chords: [[0, i % 2 ? 'C#m' : 'D']] })
     )
     const { read } = await throughPdf(melodyOf('Gap', [...intro, ...verse]))
     assert.deepEqual(
       read.measures.slice(8, 16).map(x => x.chords.map(c => c.text)),
-      [['G'], ['G'], ['G'], ['G'], ['D'], ['C'], ['D'], ['C']]
+      [['G'], ['G'], ['G'], ['G'], ['D'], ['C#m'], ['D'], ['C#m']]
     )
   })
 

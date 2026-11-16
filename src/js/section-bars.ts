@@ -144,6 +144,9 @@ export function chordKey(text: string, shift = 0): string | null {
   if (root < 0) return null
   const bass = chord.bass === null ? -1 : noteToSemitone(chord.bass)
   const at = (n: number) => (((n + shift) % 12) + 12) % 12
+  // (a major triad over the bass a fifth below its root is the sus chord of that bass: Eb/Bb is Bbsus)
+  if (bass >= 0 && chord.extensions === '' && (((root - bass) % 12) + 12) % 12 === 5)
+    return `${at(bass)}:sus`
   return `${at(root)}:${quality(chord.extensions)}${bass < 0 ? '' : `/${at(bass)}`}`
 }
 
@@ -729,10 +732,17 @@ export function sectionPlacements(
     ])
     const late = laterEndings(section)
     let first = bestOf(chords, mine, late)
-    // (where the steps the lyrics gave it fit only near, and a part of the sheet elsewhere has all its chords: that is the place)
-    if (first && exactOf(first) < first.matched) {
+    // (where the steps the lyrics gave it do not take all its chords, or fit only near, and a part of the sheet elsewhere does better: that
+    // is the place. Two choruses with the same words, one written with a different ending, are told apart by their chords.)
+    if (first && (first.matched < first.total || exactOf(first) < first.matched)) {
       const other = bestOf(chords, [...parts, ...pairs], late)
-      if (other && share(other) >= share(first) - 1e-9 && exactOf(other) > exactOf(first))
+      // (not one that stretches over bars of one chord held: any chord is found in those)
+      if (
+        other &&
+        other.bars.length <= 2 * first.bars.length + 2 &&
+        (share(other) > share(first) + 1e-9 ||
+          (share(other) >= share(first) - 1e-9 && exactOf(other) > exactOf(first)))
+      )
         first = other
     }
     if (first && first.total > 0 && first.matched / first.total >= MIN_PLACED && !tooMessy(first))
