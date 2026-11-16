@@ -3,7 +3,7 @@ import { describe, it } from 'node:test'
 import { barLayout, barRows, needsOf } from '../src/js/bar-columns.ts'
 
 describe('needsOf', () => {
-  it('is the width of a typical bar (the 90th percentile) and of the most crowded', () => {
+  it('is the width of a typical bar (the 75th percentile) and of the most crowded', () => {
     assert.deepEqual(needsOf([100, 100, 100, 100, 100, 100, 100, 100, 100, 400]), {
       typical: 100,
       max: 400,
@@ -26,9 +26,9 @@ describe('barLayout', () => {
     assert.deepEqual(barLayout(2400, needs(99), 16), { columns: 4, barWidth: 99 })
   })
 
-  it('does not make every bar wide for one crowded bar: it has its chords smaller (to 70%)', () => {
-    // (a typical bar needs 99 and a crowded one 300: the bars are 210 wide and the crowded one has its chords at 70%)
-    assert.deepEqual(barLayout(900, needs(99, 300), 16), { columns: 4, barWidth: 210 })
+  it('does not make every bar wide for one crowded bar: it has its chords smaller (to 60%)', () => {
+    // (a typical bar needs 99 and a crowded one 300: the bars are 180 wide and the crowded one has its chords at 60%)
+    assert.deepEqual(barLayout(900, needs(99, 300), 16), { columns: 4, barWidth: 180 })
   })
 
   it('goes down to fewer bars where the crowded bar would be smaller than that', () => {

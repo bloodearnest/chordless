@@ -12,7 +12,7 @@
 const COLUMNS = [4, 2, 1] as const
 
 /** How small the chords of a crowded bar may get, as a share of their size */
-export const MIN_BAR_SCALE = 0.7
+export const MIN_BAR_SCALE = 0.6
 
 /** How small a typical bar's chords may get to have a count of bars (a bar of one or two chords is full size, or nearly) */
 const TYPICAL_SCALE = 0.9
@@ -35,7 +35,7 @@ export function needsOf(all: number[]): BarNeeds {
   const needs = all.filter(n => n > 0).sort((a, b) => a - b)
   if (!needs.length) return { typical: 0, max: 0 }
   return {
-    typical: Math.ceil(needs[Math.floor((needs.length - 1) * 0.9)] as number),
+    typical: Math.ceil(needs[Math.floor((needs.length - 1) * 0.75)] as number),
     max: Math.ceil(needs[needs.length - 1] as number),
   }
 }

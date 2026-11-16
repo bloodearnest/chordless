@@ -309,7 +309,7 @@ export class BarGrid extends LitElement implements Columned {
         const span = Number(chord.dataset.span) || 1
         const text = chord.querySelector('chord-display')?.getBoundingClientRect().width ?? 0
         font = Number.parseFloat(getComputedStyle(chord).fontSize) || font
-        const gap = 0.3 * font
+        const gap = 0.45 * font
         // (the space the chord is given is its share of the bar, so a bar must be as many times its width, and have its sides)
         need = Math.max(need, ((text + gap) * units) / span + 2 * pad)
       }

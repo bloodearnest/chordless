@@ -116,11 +116,11 @@ Read through the reader (`Moonlight Sonata (leadsheet)`, 69 measures, from a not
   differs has to be said.
 - **Bars per line (N): 1, 2 or 4**, never more (8 was tried on a wide screen and looks wrong). Powers of two, so a four-bar phrase is
   never split across lines (`barLayout`, `src/js/bar-columns.ts`). Not more than the longest section has bars for.
-- **How wide a bar is.** A bar is as wide as a typical bar needs (the 90th percentile of what the bars of the page need to show
+- **How wide a bar is.** A bar is as wide as a typical bar needs (the 75th percentile of what the bars of the page need to show
   their chords: most bars have one or two chords), and never less than five chord heights. A **crowded** bar (three chords, or a long
   chord on the fourth beat, which has a quarter of the bar) does not make every bar wide: its chords are set smaller, as a chart
-  does, down to 70% (`MIN_BAR_SCALE`; `scaleOf` in `bar-grid.ts`). N is the most bars that fit, so that a typical bar is at 90% or more
-  and the most crowded at 70% or more. A narrow phone gets 4 where its bars are short, or 2.
+  does, down to 60% (`MIN_BAR_SCALE`; `scaleOf` in `bar-grid.ts`). N is the most bars that fit, so that a typical bar is at 90% or more
+  and the most crowded at 60% or more. A narrow phone gets 4 where its bars are short, or 2.
 - **Each bar is measured at full size, on its own** (its scale is put to 1 for the measure and back, with no paint between): a measure
   of the chords as drawn would depend on the size it chose, and the page would never settle (a catch, in `test-catches.jsonl`). The
   grid waits for its chords to be drawn before it measures.
