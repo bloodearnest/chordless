@@ -115,15 +115,15 @@ Read through the reader (`Moonlight Sonata (leadsheet)`, 69 measures, from a not
   the section is one pass of the sheet (`matchChart`: the chart writes a verse out each time), so the chords it shows are those of the
   pass it was matched to. The sheet's endings are still in the bars' data (`Bar.ending`, `endingsDiffer`) for the day a second time that
   differs has to be said.
-- **Cells, and bars that take more than one.** A line is 4 cells (2 on a narrow screen, 1 on a very narrow one: `barLayout`; never more than 4,
+- **Cells, and a layout for each section.** A line is 4 cells (2 on a narrow screen, 1 on a very narrow one: `barLayout`; never more than 4,
   8 was tried and looks wrong). A cell is as wide as a typical bar needs (the 75th percentile of what the bars of the page need to show their
-  chords: most bars have one or two), and never less than five chord heights. A bar takes one cell if its chords fit one, **two if
-  not, and four if not two** (`spanOf`), as iReal does with a bar that is too long. **A line with a bar of two cells is two lines of
-  two bars of two cells**, every bar of the line as wide as the widest, so the barlines are over those of the cells above and below
-  (`barLines`); a bar that needs the whole line is a line of its own, and its neighbours stay as they were. Nothing is made smaller for a
-  crowded bar and nothing is made wider for all of them: every chord on the page is the same size (it was tried, a crowded bar set
-  smaller as a chart does, and it looks wrong). Only a bar wider than a whole line has its chords fitted to it (`fitOf`, to 60%).
-  On a narrow screen the whole page's chords are a little smaller (to 88%) rather than have fewer cells.
+  chords: most have one or two), and never less than five chord heights. A long chord is **squeezed across, and not up** (`squeezeOf`,
+  `transform: scaleX`, to 70% at the least), as iReal's narrow chords are: the same height as every other chord, narrower. A bar that needs more
+  than a cell even squeezed to 80% takes two (`spanOf`), and then **every bar of its section takes two, and the section has two bars to a line**
+  (`barLines`): not a different number on each line, which looks wrong. So each section has one layout, a double bar or the end of a repeat ends
+  a line wherever it falls, and the barlines of every section are on the lines of the same cells. Only a bar wider than two cells even
+  squeezed has its chords fitted smaller (`fitOf`, to 60%: five chords in a bar). On a narrow screen the whole page's chords are a
+  little smaller (to 88%) rather than have fewer cells.
 - **Each bar is measured at full size, on its own** (the page's scale and its own fit are put to 1 for the measure and back, with no paint
   between): a measure of the chords as drawn would depend on the size it chose, and the page would never settle (a catch, in
   `test-catches.jsonl`). The grid waits for its chords to be drawn before it measures.
@@ -148,6 +148,21 @@ Read through the reader (`Moonlight Sonata (leadsheet)`, 69 measures, from a not
   at the end of the line for the next bar. `meterSigns` (`score-read.ts`) tells them apart by where along the bar they are (first
   half: this bar's; second half: the next bar's). A score that was read before the fix keeps the wrong meter in its MusicXML until it
   is read again from its PDF.
+
+## What iReal Pro does (researched)
+
+- **Its grid is cells, not beats.** A bar is a number of cells (four by default); the author makes it narrower by deleting cells (a four-cell bar
+  becomes half as wide, so eight fit on a line) or wider by inserting them; a bar is never split over two lines. So iReal has bars of different
+  widths in a chart. Ours has cells of one width, and a section whose bars take two.
+- **Time signatures change playback, not the layout.** A 3/4 song still has bars of four cells; for 5/4 the advice is to keep four cells and
+  set the meter, with 3+2 as the default grouping. The signature is a label (stacked at the start of the bar in the chart); the bar is
+  not counted in its true beats. We count in the bar's own beats (3 slots in 3/4, 5 in 5/4), which is more exact and what a person
+  reading the chart wants; the label is the same.
+- **Long chords:** a Small/Normal chord font, a "narrow" button that squeezes chord symbols across, and shorter names (`X-7b5` is `Xø`).
+  We squeeze across; the shorter names are the chord notation preference (later, for every rendering of a chord).
+
+Sources: technimo.helpshift.com (insert, delete a measure, adjust bar size), the iReal Pro forum (time signature threads, "Using S/N
+small-normal to make chords fit", "Fitting chords"), jazzguitar.be ("iReal font size").
 
 ## Beats and repeats: the notation (researched)
 

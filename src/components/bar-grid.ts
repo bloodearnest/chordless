@@ -8,6 +8,7 @@ import {
   forgetGrid,
   reportSize,
   spanOf,
+  squeezeOf,
 } from '../js/bar-columns.ts'
 import {
   carriedBeats,
@@ -238,7 +239,12 @@ export class BarGrid extends LitElement implements Columned {
       font-family: var(--font-family-chords, 'Source Sans Pro', 'Segoe UI', sans-serif);
     }
 
+    /* A long chord is squeezed across and not up, as iReal's narrow chords are: the same height as the others, and only as narrow as
+       the bar makes it. */
     .chord chord-display {
+      display: inline-block;
+      transform: scaleX(var(--bar-squeeze, 1));
+      transform-origin: 0 50%;
       background: var(--chord-tint-bg, transparent);
       border-radius: 0.2em;
       box-shadow: 0 0 0 0.15em var(--chord-tint-bg, transparent);
@@ -344,7 +350,9 @@ export class BarGrid extends LitElement implements Columned {
     let font = 0
     for (const bar of this.renderRoot.querySelectorAll<HTMLElement>('.bar')) {
       const fit = bar.style.getPropertyValue('--bar-fit')
+      const squeeze = bar.style.getPropertyValue('--bar-squeeze')
       bar.style.setProperty('--bar-fit', '1')
+      bar.style.setProperty('--bar-squeeze', '1')
       const units = Number(bar.style.getPropertyValue('--units')) || 1
       const pad = Number.parseFloat(getComputedStyle(bar).paddingLeft) || 0
       let need = 0
@@ -359,6 +367,7 @@ export class BarGrid extends LitElement implements Columned {
       // (and never less than the floor: a bar of one short chord is as wide as that, and the page counts it so)
       needs.push(Math.max(need, Math.round(font * 5)))
       if (fit) bar.style.setProperty('--bar-fit', fit)
+      if (squeeze) bar.style.setProperty('--bar-squeeze', squeeze)
     }
     if (page) grid?.style.setProperty('--bar-scale', page)
     if (
@@ -377,20 +386,20 @@ export class BarGrid extends LitElement implements Columned {
     const before = (bar: PlacedBar) =>
       this.bars[(at.get(bar) as number) - 1]?.meter ?? (this.meter || '4/4')
     const need = (bar: PlacedBar) => this.needs[at.get(bar) as number] ?? 0
-    // (where each bar is in its line: the first of the section, the first and the last of its line, and the cells it takes)
+    // The section's bars take as many cells as the longest needs (one, or two): so its lines all have the same number of bars
+    const span = this.cell ? Math.max(1, ...this.bars.map(bar => spanOf(need(bar), layout))) : 1
+    // (where each bar is in its line: the first of the section, the first and the last of its line)
     const places = new Map<PlacedBar, Place>()
-    barLines(this.bars, this.columns, bar => (this.cell ? spanOf(need(bar), layout) : 1)).forEach(
-      (line, r) => {
-        line.forEach(({ bar, span }, i) => {
-          places.set(bar, {
-            first: r === 0 && i === 0,
-            rowStart: i === 0,
-            lineEnd: i === line.length - 1,
-            span,
-          })
+    barLines(this.bars, this.columns, span).forEach((line, r) => {
+      line.forEach(({ bar, span: cells }, i) => {
+        places.set(bar, {
+          first: r === 0 && i === 0,
+          rowStart: i === 0,
+          lineEnd: i === line.length - 1,
+          span: cells,
         })
-      }
-    )
+      })
+    })
     const em = 'var(--font-chords, 1.2rem)'
     return html`<div
       class="grid"
@@ -400,7 +409,8 @@ export class BarGrid extends LitElement implements Columned {
         this.renderBar(
           bar,
           places.get(bar) as Place,
-          this.cell ? fitOf(need(bar), layout) : 1,
+          this.cell ? fitOf(need(bar), layout, span) : 1,
+          this.cell ? squeezeOf(need(bar), layout, span) : 1,
           bar.meter && bar.meter !== before(bar) ? bar.meter : ''
         )
       )}
@@ -419,6 +429,7 @@ export class BarGrid extends LitElement implements Columned {
     bar: PlacedBar,
     { first, rowStart, lineEnd, span }: Place,
     fit: number,
+    squeeze: number,
     sig: string
   ) {
     const units = Math.max(1, Math.round(bar.beats * PER_BEAT))
@@ -469,7 +480,7 @@ export class BarGrid extends LitElement implements Columned {
     const opening: BarLine = rowStart && bar.repeatStart ? 'repeat-start' : 'single'
     return html`<div
       class=${classMap({ bar: true, 'row-start': rowStart, 'line-end': lineEnd, 'has-sig': !!sig })}
-      style="--units: ${units}; --span: ${span}; --bar-fit: ${fit}"
+      style="--units: ${units}; --span: ${span}; --bar-fit: ${fit}; --bar-squeeze: ${squeeze}"
     >
       <i class="bl left ${opening}"></i>${sig ? html`<span class="sig"><span>${sig.split('/')[0]}</span><span>${sig.split('/')[1]}</span></span>` : nothing}${lineEnd ? html`<i class="bl right ${closing(bar)}"></i>` : nothing}${body}
     </div>`

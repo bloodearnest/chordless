@@ -3,9 +3,10 @@
  * whole page, so the barlines of one section are over those of the next. 1, 2 or 4 cells: more is too wide to read at a glance
  * (8 was tried, and looks wrong), and a four-bar phrase is never split over two lines.
  *
- * A bar is a cell wide, if its chords fit one (most bars have one or two). A bar that does not fit takes two cells, or four,
- * as a chart does (iReal's too long bar spans two cells): its line is then two bars of two cells, and the chords stay the size they
- * are. Nothing is made smaller for a crowded bar, or made wider for all of them.
+ * A bar is a cell wide, if its chords fit one (most bars have one or two). A long chord is squeezed horizontally and not vertically, a
+ * little, to fit (as iReal's narrow chords are); if a bar is more than that, **the whole section** takes two cells to a bar and
+ * has two bars to a line, so every line of a section has the same number of bars, and the barlines are on the same lines. Nothing is
+ * made smaller, and nothing made wider for all of them.
  */
 
 /** The counts of cells a line can have, most first */
@@ -14,10 +15,13 @@ const COLUMNS = [4, 2, 1] as const
 /** How small the chords of the whole page may get, to have a count of cells: only a little, so a narrow screen has bars of a good size */
 const MIN_PAGE_SCALE = 0.88
 
-/** How much over the cells it has a bar may be and still have them: its chords have a gap round them that it can do without */
-const SLACK = 1.15
+/** How far a bar's chords may be squeezed, as a share of their width, before the bar takes another cell */
+const SQUEEZE_AT = 0.8
 
-/** How small the chords of a bar that is wider than a whole line may get (rare: five chords in a bar) */
+/** How far they may be squeezed at all (a chord is narrow, not crushed) */
+export const MIN_SQUEEZE = 0.7
+
+/** How small the chords of a bar that does not fit even so may get (rare: five chords in a bar) */
 export const MIN_BAR_FIT = 0.6
 
 export interface BarLayout {
@@ -58,24 +62,30 @@ export function barLayout(width: number, typical: number, longest: number): BarL
   return { columns: 1, scale: 1, cell: Math.floor(width) }
 }
 
-/** How many cells a bar takes: one, if its chords fit one, or two, or four (never more than a line) */
+/**
+ * How many cells a bar takes: one, if its chords fit one when squeezed a little, or else two (never more than a line, and never
+ * more than two: a bar that is more than that has its chords squeezed to fit, or in the end smaller)
+ */
 export function spanOf(need: number, layout: BarLayout): number {
   const wide = need * layout.scale
-  for (const span of [1, 2, 4]) {
-    if (span >= layout.columns) return layout.columns
-    // (a little over is fine: what a bar needs has a gap round each chord that it can do without, and a bar that is over by a hair
-    // would otherwise take the whole line, and its neighbours each a line of their own)
-    if (wide <= span * layout.cell * SLACK) return span
-  }
-  return layout.columns
+  if (layout.columns < 2 || wide * SQUEEZE_AT <= layout.cell) return 1
+  return 2
 }
 
-/** The size of a bar's chords where it is wider than a whole line: smaller to fit it, to `MIN_BAR_FIT` */
-export function fitOf(need: number, layout: BarLayout): number {
+/** How much a bar's chords are squeezed, horizontally: not at all if they fit the cells it has, else to fit them, to `MIN_SQUEEZE` */
+export function squeezeOf(need: number, layout: BarLayout, span: number): number {
   const wide = need * layout.scale
-  const line = layout.columns * layout.cell
-  if (!wide || wide <= line) return 1
-  return Math.floor(Math.max(MIN_BAR_FIT, line / wide) * 100) / 100
+  const room = span * layout.cell
+  if (!wide || wide <= room) return 1
+  return Math.floor(Math.max(MIN_SQUEEZE, room / wide) * 100) / 100
+}
+
+/** The size of a bar's chords where even squeezed they do not fit its cells: smaller, to `MIN_BAR_FIT` (rare) */
+export function fitOf(need: number, layout: BarLayout, span: number): number {
+  const wide = need * layout.scale * MIN_SQUEEZE
+  const room = span * layout.cell
+  if (!wide || wide <= room) return 1
+  return Math.floor(Math.max(MIN_BAR_FIT, room / wide) * 100) / 100
 }
 
 /** What decides where a line of bars ends */
@@ -116,34 +126,17 @@ export interface Cell<T> {
 }
 
 /**
- * The bars in lines of cells. The lines are those of `barRows` (as many bars as there are cells, and a double bar or the end of a
- * repeat ends one); a line with a bar that takes two cells is then two lines of two bars, each of two cells: as iReal does with a
- * bar that is too long. Every bar of a line is as wide as the widest, so the barlines of the lines are over one another, on the
- * lines of the cells. A bar that takes a whole line is a line of its own, and the bars on either side of it stay as they were.
+ * The bars in lines of cells, for a section: the lines are those of `barRows` (as many bars as there are cells, and a double bar or
+ * the end of a repeat ends one); with bars of `span` cells (two, for a section with a bar too long for one) a line is then
+ * split into lines of as many bars as there are room for, two of two cells. Every bar of the section is as wide as the others, so
+ * every line has the same number of bars and the barlines are over one another.
  */
-export function barLines<T extends RowBar>(
-  bars: T[],
-  columns: number,
-  spanOfBar: (bar: T) => number
-): Cell<T>[][] {
+export function barLines<T extends RowBar>(bars: T[], columns: number, span: number): Cell<T>[][] {
   const out: Cell<T>[][] = []
-  const spread = (group: T[]) => {
-    if (!group.length) return
-    const span = Math.min(columns, Math.max(1, ...group.map(spanOfBar)))
-    const per = Math.max(1, Math.floor(columns / span))
-    for (let i = 0; i < group.length; i += per)
-      out.push(group.slice(i, i + per).map(bar => ({ bar, span })))
-  }
+  const per = Math.max(1, Math.floor(columns / Math.max(1, span)))
   for (const row of barRows(bars, columns)) {
-    let group: T[] = []
-    for (const bar of row) {
-      if (columns > 1 && spanOfBar(bar) >= columns) {
-        spread(group)
-        group = []
-        out.push([{ bar, span: columns }])
-      } else group.push(bar)
-    }
-    spread(group)
+    for (let i = 0; i < row.length; i += per)
+      out.push(row.slice(i, i + per).map(bar => ({ bar, span })))
   }
   return out
 }

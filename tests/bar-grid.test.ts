@@ -438,4 +438,44 @@ describe('bar-grid', () => {
     // (3/4: two chords on the first and last beats are written out; 5/4: a slash on each beat between)
     expect(bars(el).map(b => b.querySelectorAll('.carry').length)).to.deep.equal([1, 2])
   })
+
+  it('gives every bar of a section two cells where one bar takes two, so every line of it has two bars', async () => {
+    const el = await fixture<BarGrid>(
+      html`<bar-grid style="width: 800px; --font-chords: 20px"></bar-grid>`
+    )
+    el.bars = [
+      bar([[0, 'G']]),
+      bar([
+        [0, 'D/F#'],
+        [2, 'Em7'],
+      ]),
+      bar([[0, 'C']]),
+      bar([[0, 'A']]),
+      bar([[0, 'E']]),
+      bar([[0, 'B']]),
+      bar([[0, 'F']]),
+      bar([[0, 'G']]),
+    ]
+    await el.updateComplete
+    await new Promise(resolve => setTimeout(resolve, 200))
+    const tops = bars(el).map(b => Math.round(b.getBoundingClientRect().top))
+    const perLine = [...new Set(tops)].map(top => tops.filter(t => t === top).length)
+    expect(perLine).to.deep.equal([2, 2, 2, 2])
+  })
+
+  it('squeezes a long chord across and not up: the same height, narrower', async () => {
+    const el = await show([
+      bar([
+        [0, 'G'],
+        [2, 'D'],
+      ]),
+    ])
+    const chord = el.shadowRoot?.querySelector('.chord chord-display') as HTMLElement
+    const normal = chord.getBoundingClientRect()
+    ;(bars(el)[0] as HTMLElement).style.setProperty('--bar-squeeze', '0.8')
+    const squeezed = chord.getBoundingClientRect()
+    expect(squeezed.width).to.be.lessThan(normal.width * 0.9)
+    expect(Math.round(squeezed.height)).to.equal(Math.round(normal.height))
+    expect(getComputedStyle(chord).transform).to.match(/^matrix\(0\.8, 0, 0, 1,/)
+  })
 })

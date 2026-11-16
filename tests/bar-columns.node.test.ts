@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { barLayout, barLines, barRows, fitOf, needsOf, spanOf } from '../src/js/bar-columns.ts'
+import {
+  barLayout,
+  barLines,
+  barRows,
+  fitOf,
+  needsOf,
+  spanOf,
+  squeezeOf,
+} from '../src/js/bar-columns.ts'
 
 describe('needsOf', () => {
   it('is the width of a typical bar: the 75th percentile, so a few crowded bars do not decide it', () => {
@@ -32,29 +40,37 @@ describe('barLayout', () => {
   })
 })
 
-describe('spanOf and fitOf: a bar that is too long for a cell', () => {
+describe('spanOf, squeezeOf and fitOf: a bar that is too long for a cell', () => {
   const layout = { columns: 4, scale: 1, cell: 100 }
 
-  it('takes one cell if its chords fit one, two if not, and four if not two', () => {
+  it('takes one cell if its chords fit one, squeezed a little (to 80%), and two if not: never more than two', () => {
     assert.equal(spanOf(99, layout), 1)
     assert.equal(spanOf(100, layout), 1)
-    assert.equal(spanOf(114, layout), 1)
-    assert.equal(spanOf(118, layout), 2)
-    assert.equal(spanOf(200, layout), 2)
-    assert.equal(spanOf(228, layout), 2)
-    assert.equal(spanOf(232, layout), 4)
+    assert.equal(spanOf(125, layout), 1)
+    assert.equal(spanOf(126, layout), 2)
+    assert.equal(spanOf(500, layout), 2)
   })
 
-  it('never takes more than a line: on a line of two cells, a long bar is the line', () => {
+  it('takes the whole line, if that is only one cell, or two', () => {
     assert.equal(spanOf(300, { columns: 2, scale: 1, cell: 100 }), 2)
     assert.equal(spanOf(300, { columns: 1, scale: 1, cell: 100 }), 1)
   })
 
-  it('has its chords at full size, unless it is wider than a whole line', () => {
-    assert.equal(fitOf(300, layout), 1)
-    assert.equal(fitOf(400, layout), 1)
-    assert.equal(fitOf(500, layout), 0.8)
-    assert.equal(fitOf(900, layout), 0.6)
+  it('has its chords squeezed across to fit its cells, and not at all where they fit', () => {
+    assert.equal(squeezeOf(100, layout, 1), 1)
+    assert.equal(squeezeOf(125, layout, 1), 0.8)
+    assert.equal(squeezeOf(200, layout, 2), 1)
+    assert.equal(squeezeOf(250, layout, 2), 0.8)
+  })
+
+  it('never squeezes a chord to less than 70%', () => {
+    assert.equal(squeezeOf(400, layout, 2), 0.7)
+  })
+
+  it('has its chords smaller only where even squeezed they do not fit: five chords in a bar', () => {
+    assert.equal(fitOf(250, layout, 2), 1)
+    assert.equal(fitOf(300, layout, 2), 0.95)
+    assert.equal(fitOf(900, layout, 2), 0.6)
   })
 })
 
@@ -62,30 +78,34 @@ describe('barLines', () => {
   const bar = (barline = 'single', repeatStart = false) => ({ barline, repeatStart })
   const shape = (lines: { span: number }[][]) => lines.map(l => `${l.length}x${l[0]?.span}`)
 
-  it('is the lines of the cells, a cell each, where all the bars fit one', () => {
+  it('is the lines of the cells, a cell each, in a section whose bars all fit one', () => {
     const bars = Array.from({ length: 6 }, () => bar())
-    assert.deepEqual(shape(barLines(bars, 4, () => 1)), ['4x1', '2x1'])
+    assert.deepEqual(shape(barLines(bars, 4, 1)), ['4x1', '2x1'])
   })
 
-  it('makes two lines of two bars of a line with a bar that takes two cells: all its bars are two cells', () => {
-    const bars = Array.from({ length: 8 }, () => bar())
-    const lines = barLines(bars, 4, b => (b === bars[2] ? 2 : 1))
-    assert.deepEqual(shape(lines), ['2x2', '2x2', '4x1'])
-    assert.equal(lines[1]?.[0]?.bar, bars[2])
-  })
-
-  it('makes a line of its own of a bar that takes four, and leaves the bars on either side of it as they were', () => {
-    const bars = Array.from({ length: 4 }, () => bar())
-    const lines = barLines(bars, 4, b => (b === bars[2] ? 4 : 1))
-    assert.deepEqual(shape(lines), ['2x1', '1x4', '1x1'])
-    assert.equal(lines[1]?.[0]?.bar, bars[2])
+  it('is lines of two bars of two cells for the whole section, where its bars take two: every line has the same number', () => {
+    const bars = Array.from({ length: 7 }, () => bar())
+    assert.deepEqual(shape(barLines(bars, 4, 2)), ['2x2', '2x2', '2x2', '1x2'])
   })
 
   it('keeps a double bar or a repeat at the end of its line, and splits only within a line', () => {
     const bars = [bar(), bar(), bar('double'), bar(), bar()]
-    const lines = barLines(bars, 4, b => (b === bars[1] ? 2 : 1))
-    assert.deepEqual(shape(lines), ['2x2', '1x2', '2x1'])
+    const lines = barLines(bars, 4, 2)
+    assert.deepEqual(shape(lines), ['2x2', '1x2', '2x2'])
     assert.equal(lines[1]?.[0]?.bar, bars[2])
+  })
+
+  it('is a line of a bar on a line of two cells, where the bars take two', () => {
+    assert.deepEqual(
+      shape(
+        barLines(
+          Array.from({ length: 3 }, () => bar()),
+          2,
+          2
+        )
+      ),
+      ['1x2', '1x2', '1x2']
+    )
   })
 })
 
