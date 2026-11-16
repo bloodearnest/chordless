@@ -444,18 +444,21 @@ export function readScoreTrees(roots: El[], stats?: ReadStats): Score {
       walk(layer, 1, null)
     }
 
-    // A bar with a sung line is timed by it alone: cue notes there are an alternative melody (or an
-    // instrumental line) and say nothing of the bar's length. Only a bar of cue notes only is timed by them.
+    // A bar whose sung line adds up is timed by it alone: cue notes there are an alternative melody (or an instrumental line) and
+    // say nothing of the bar's length. A sung line that stops short (a held note and a rest, the rest of the melody in cue size) is
+    // timed with the cue line that takes over from it, and a bar of cue notes only by them.
     const sungVoices = voices.filter(v => v.some(e => !e.cue))
-    const timed = sungVoices.length ? sungVoices : voices
+    const sungAdds =
+      sungVoices.length > 0 && sungVoices.some(v => Math.abs(end(v) - measureLen) < 1e-6)
+    const timed = sungAdds ? sungVoices : voices
     const aligned =
       timed.length > 1 && timed.every(v => v.every(e => xOf.has(e)))
         ? alignVoices(timed, xOf)
         : null
-    const voiceLengths = voices.map(v => end(v))
     const timedLengths = timed.map(v => end(v))
-    const total = Math.max(0, ...(sungVoices.length ? timedLengths : voiceLengths))
-    const main = aligned ?? timedLengths[0] ?? 0
+    const total = Math.max(0, ...timedLengths)
+    const sung = timed.findIndex(v => v.some(e => !e.cue))
+    const main = aligned ?? timedLengths[Math.max(0, sung)] ?? 0
     const full =
       timedLengths.length > 0 &&
       Math.abs(main - measureLen) < 1e-6 &&

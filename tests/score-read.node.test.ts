@@ -77,6 +77,19 @@ describe('lining up a cue line with the sung one', () => {
     assert.equal(melody.measures[0]?.full, true)
   })
 
+  it('does time the bar with the cue line that takes over, when the sung line stops short of the bar', () => {
+    const head = (id: string, x: number, step: number, scale: number) =>
+      `<g id="${id}" class="note" data-x="${x}"><g class="notehead"><use xlink:href="#E0A4-x" transform="translate(${x}, ${3957 - step * 90}) scale(${scale}, ${scale})" /></g></g>`
+    const cue = [0, 1, 2].map(i => head(`c${i}`, 2200 + i * 700, 3 + i, 0.5))
+    const svg = sheet('').replace(
+      '<g class="layer"></g>',
+      `<g class="layer">${head('s0', 1500, 4, 0.72)}</g><g class="layer">${cue.join('')}</g>`
+    )
+    const m = readScoreSvg([svg]).measures[0]
+    assert.equal(m?.length, 4)
+    assert.equal(m?.full, true)
+  })
+
   it('does not let a cue line that is an alternative melody time the bar: only a bar of cue notes only is timed by them', () => {
     const head = (id: string, x: number, step: number, scale: number) =>
       `<g id="${id}" class="note" data-x="${x}"><g class="notehead"><use xlink:href="#E0A4-x" transform="translate(${x}, ${3957 - step * 90}) scale(${scale}, ${scale})" /></g></g>`
