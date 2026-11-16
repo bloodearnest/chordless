@@ -193,6 +193,14 @@ describe('placeChords', () => {
     assert.equal(p.total, 3)
   })
 
+  it('keeps the bars after the last chord that hold it, up to the next bar with a chord of its own', () => {
+    const placed = placeChords(
+      ['G', 'C'],
+      [bar([[0, 'G']]), bar([[0, 'C']]), bar([]), bar([]), bar([[0, 'D']])]
+    )
+    assert.equal(placed.bars.length, 4)
+  })
+
   it('runs the bars from the first chord placed to the last, when the sheet is longer than the section', () => {
     const p = placeChords(
       ['G', 'C'],
@@ -299,20 +307,29 @@ describe('chartBars', () => {
 })
 
 describe('placeChords between matches', () => {
+  const bar = (text: string) => ({
+    measure: 0,
+    chords: [{ beat: 0, text }],
+    beats: 4,
+    beatType: 4,
+    barline: 'single' as const,
+    repeatStart: false,
+    ending: null,
+    section: null,
+  })
+
   it('prefers chords that are together to the same chords far apart', () => {
-    const bar = (text: string) => ({
-      measure: 0,
-      chords: [{ beat: 0, text }],
-      beats: 4,
-      beatType: 4,
-      barline: 'single' as const,
-      repeatStart: false,
-      ending: null,
-      section: null,
-    })
-    const bars = [bar('C'), bar('F'), bar('G'), bar('Dm'), bar('C'), bar('C'), bar('C')]
-    const placed = placeChords(['C', 'C', 'C'], bars)
-    assert.equal(placed.bars.length, 3)
+    // (C and G a long way apart at the start, and together at the end)
+    const bars = ['C', 'F', 'Bb', 'Eb', 'Dm', 'G', 'Am', 'C', 'G'].map(bar)
+    const placed = placeChords(['C', 'G'], bars)
+    assert.equal(placed.bars.length, 2)
+  })
+
+  it('places a chord written again and again as one, held: the bars with no chord of their own show it', () => {
+    const placed = placeChords(['N.C.', 'N.C.', 'N.C.', 'A', 'A'], [bar('N.C.'), bar('A')])
+    assert.equal(placed.total, 2)
+    assert.equal(placed.matched, 2)
+    assert.equal(placed.bars.length, 2)
   })
 })
 

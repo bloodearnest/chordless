@@ -339,7 +339,8 @@ function alignChords(chords: string[], events: string[], scoreShift: number): (n
   // trailing score chords are free too: start the walk back at the best column of the last row
   let j = 0
   for (let k = 0; k <= m; k++)
-    if (((best[n] as number[])[k] as number) > ((best[n] as number[])[j] as number)) j = k
+    // (>=: of equal fits the last column of the reversed run, which is the earliest event of the score)
+    if (((best[n] as number[])[k] as number) >= ((best[n] as number[])[j] as number)) j = k
   const at: (number | null)[] = new Array<number | null>(n).fill(null)
   for (let i = n; i > 0 && j >= 0; ) {
     const here = (best[i] as number[])[j] as number
@@ -367,7 +368,10 @@ export function placeChords(chart: string[], bars: Bar[], scoreShift = 0): Place
       .filter(c => chordKey(c.text) !== null)
       .map(c => ({ bar: bi, beat: c.beat, text: c.text }))
   )
-  const chords = chart.filter(c => chordKey(c) !== null)
+  // (the same chord again and again is that chord held: a chart writes it on each line or in each bar, a sheet once, and the
+  // bars the sheet gives no chord show it again, so one is placed)
+  const valid = chart.filter(c => chordKey(c) !== null)
+  const chords = valid.filter((c, i) => i === 0 || chordKey(c) !== chordKey(valid[i - 1] as string))
   const n = chords.length
   const m = events.length
   // (aligned from the end, so that where the chart writes a section out twice (a first and a second ending, the same) the
@@ -388,7 +392,20 @@ export function placeChords(chart: string[], bars: Bar[], scoreShift = 0): Place
   if (!matched) return { bars: [], matched: 0, total: n }
   const first = events[at[matchedAt[0] as number] as number] as { bar: number }
   const last = events[at[matchedAt[matchedAt.length - 1] as number] as number] as { bar: number }
-  const out: PlacedBar[] = bars.slice(first.bar, last.bar + 1).map(b => ({ ...b, chords: [] }))
+  const lastAt0 = matchedAt[matchedAt.length - 1] as number
+  // The bars after the last chord that have none of their own, or only that chord again, are the chord held (and a pickup into what comes next): part of
+  // the section, up to a bar with a chord, which is the next part's
+  const heldKey = chordKey(chords[lastAt0] as string)
+  let end = last.bar
+  while (
+    bars[end + 1] &&
+    (bars[end + 1] as Bar).chords.every(c => {
+      const key = chordKey(c.text, scoreShift)
+      return key === null || key === heldKey
+    })
+  )
+    end++
+  const out: PlacedBar[] = bars.slice(first.bar, end + 1).map(b => ({ ...b, chords: [] }))
   const keep = new Set(matchedAt)
   // A run of chords after the last one placed that is the same as the run before it is the chart writing a second ending
   // out again, which the sheet writes once: it has no bars of its own, and is left out

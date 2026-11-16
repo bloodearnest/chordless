@@ -75,6 +75,29 @@ describe('the play order of a lead sheet', () => {
     assert.equal(played(second).length, 4)
   })
 
+  it('goes back to the first pass after the last ending, so the next repeat is played twice too ("Praise": the intro, then the ending)', () => {
+    // (a repeat with a first and a second ending, then a part, then another repeat that is a bare one)
+    const m = melody([
+      { repeatStart: true },
+      { ending: '1', end: true },
+      { ending: '2' },
+      {},
+      { repeatStart: true },
+      { end: true },
+      {},
+    ])
+    const order = playOrder(m)
+    assert.deepEqual(
+      order.map(p => p.measure),
+      [0, 1, 0, 2, 3, 4, 5, 4, 5, 6]
+    )
+    // (the pass is 1 again for what follows the last ending, and the second repeat has its own first and second)
+    assert.deepEqual(
+      order.map(p => p.pass),
+      [1, 1, 2, 2, 1, 1, 1, 2, 2, 1]
+    )
+  })
+
   it('takes a repeat back to the top when no sign starts it', () => {
     assert.deepEqual(played(melody([{}, { end: true }, {}])), [0, 1, 0, 1, 2])
   })
