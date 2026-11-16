@@ -283,4 +283,18 @@ describe('bar-grid', () => {
       second.getBoundingClientRect().left
     expect(Math.abs(slashAt - chordAt)).to.be.lessThan(2)
   })
+
+  it('puts the chords and the slashes of a bar on one line: a chord before the slashes is not pushed below them', async () => {
+    // (C on the first beat, slashes on the second and third, G on the fourth: the slashes come first in the markup, in later columns)
+    const el = await show([
+      bar([
+        [0, 'C'],
+        [3, 'G'],
+      ]),
+    ])
+    const cells = [...(el.shadowRoot?.querySelectorAll('.chord, .carry') ?? [])]
+    expect(cells).to.have.length(4)
+    const tops = new Set(cells.map(c => Math.round(c.getBoundingClientRect().top)))
+    expect(tops.size).to.equal(1)
+  })
 })

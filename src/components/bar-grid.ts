@@ -306,7 +306,7 @@ export class BarGrid extends LitElement implements Columned {
     const chordCell = (chord: PlacedChord, from: number, to: number) => html`<span
       class=${classMap({ chord: true, [chord.how]: true, rest: NO_CHORD.test(chord.text) })}
       data-span=${to - from}
-      style="grid-column: ${from + 1} / ${to + 1}"
+      style="grid-column: ${from + 1} / ${to + 1}; grid-row: 1"
       title=${HOW[chord.how]}
       ><chord-display
         .chord=${chord.text}
@@ -322,7 +322,7 @@ export class BarGrid extends LitElement implements Columned {
       body = [
         ...slashes.map(
           beat =>
-            html`<span class="carry" style="grid-column: ${beat * PER_BEAT + 1} / ${beat * PER_BEAT + 3}">/</span>`
+            html`<span class="carry" style="grid-column: ${beat * PER_BEAT + 1} / ${beat * PER_BEAT + 3}; grid-row: 1">/</span>`
         ),
         ...chords.map((chord, k) => {
           const from = Math.min(units - 1, Math.round(chord.beat * PER_BEAT))
