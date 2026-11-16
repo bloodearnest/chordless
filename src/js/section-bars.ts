@@ -489,6 +489,7 @@ export function placeChords(
   }
   // (a chord before the first match is at the start of the first bar; one after the last, beside the last)
   let previous: { bar: number; beat: number } = { bar: 0, beat: -1 }
+  let skipped = 0
   for (let i = 0; i < n - dropped; i++) {
     const e =
       at[i] !== null && keep.has(i)
@@ -508,8 +509,18 @@ export function placeChords(
     } else {
       // (on the beat of the chord before it: the bar's chords on one beat are spread out below)
       const bar = out[previous.bar] as PlacedBar
+      const beat = Math.max(0, previous.beat)
+      // A chord the score has no place for, written before a chord that has one (the pickup of a second-time ending), on the beat of a
+      // chord that is there: it was played just before in the first-time ending, and is not crammed in beside it
+      if (
+        bar.chords.some(c => c.beat === beat && c.how !== 'inferred') &&
+        out.some(b => b.chords.some(c => c.text === chords[i]))
+      ) {
+        skipped++
+        continue
+      }
       bar.chords.push({
-        beat: Math.max(0, previous.beat),
+        beat,
         text: chords[i] as string,
         how: 'inferred',
       })
@@ -517,7 +528,7 @@ export function placeChords(
   }
   for (const bar of out) bar.chords = spreadChords(bar.chords, bar.beats)
   pairRepeats(out)
-  return { bars: out, matched, total: n - dropped }
+  return { bars: out, matched, total: n - dropped - skipped }
 }
 
 const BAR_MARKS = new Set(['|', '||', '||:', ':||'])

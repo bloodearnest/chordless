@@ -187,6 +187,22 @@ describe('placeChords', () => {
     assert.deepEqual(shown(p), ['0:G:exact', '', '0:C:exact'])
   })
 
+  it('leaves out a second-time ending’s pickup the score has no place for, rather than crammed in beside the chord on its beat', () => {
+    const p = placeChords(
+      ['G', 'D', 'Dsus', 'G', 'D'],
+      [
+        bar([[0, 'G']]),
+        bar([
+          [0, 'D'],
+          [3, 'Dsus'],
+        ]),
+        bar([[0, 'D']]),
+      ]
+    )
+    assert.deepEqual(shown(p), ['0:G:exact', '0:D:exact 3:Dsus:exact', '0:D:exact'])
+    assert.equal(p.total, 4)
+  })
+
   it('puts a chord only the chart has beside the chord before it, marked inferred', () => {
     const p = placeChords(['G', 'Em', 'C'], [bar([[0, 'G']]), bar([[0, 'C']])])
     assert.deepEqual(shown(p), ['0:G:exact 2:Em:inferred', '0:C:exact'])

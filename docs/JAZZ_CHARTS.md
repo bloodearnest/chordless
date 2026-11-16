@@ -146,11 +146,17 @@ Read through the reader (`Moonlight Sonata (leadsheet)`, 69 measures, from a not
 - **The bars are all the same width**, whatever their length: a 3/8 bar and a 6/8 bar are one cell each, with one and two beats
   in it. (Proportional to the music was the other way; equal is how a chart does it, and keeps the barlines on the cells.)
 - **The time signature is shown where it changes**: stacked, small and grey, against the barline at the start of the bar (after the dots of a repeat sign where the bar opens one), in a gutter of its own (`.sig`). A
-  section that shows a signature anywhere has the gutter in every bar of it, so the chords start at the same place whether or not a bar
+  page that shows a signature anywhere (in any section) has the gutter in every bar of it, reported to the page's layout like the cell size, so the chords start at the same place whether or not a bar
   shows one (a signature that took room from the first chord moved it). A bar shows its own if it is not that of the bar before; the first of a section if it is not the song's (the chart's `{time}`).
   Where the meter alternates every bar (3/4, 4/4, 3/4…) every bar shows one.
 - **"Written out" for other bars**: the plain cases are one chord on the first beat, and two on the first and the half of an even bar
   (`carriedBeats`). In 3/4 two chords on the first and last beat are `| Eb(4) / Fm |`; in 5/4 every beat between chords is a slash.
+- **Cue notes do not time a bar that has a sung line.** A cue line there is an alternative melody (Holy And Anointed One: a minim
+  and a rest sung, two crotchets and a minim in cue size): lining the two up by position made the bar longer than it is and put its
+  chords on the wrong beats. The bar is timed by the sung voices alone; a bar of cue notes only is timed by them.
+- **A chart chord with no place in the score, written before one that has**: a second-time ending's pickup (Ancient of Days: `G/A` before
+  the last `D`, which the sheet draws once, at the end of the bar before). If it would land on the beat of a chord that is there and the
+  chart has had it already, it is left out rather than crammed in beside it.
 - **The reader read a bar with two time signatures as one number** (`34/44`, `36/88`): a new meter at the start of a bar and the same sign
   at the end of the line for the next bar. `meterSigns` (`score-read.ts`) tells them apart by where along the bar they are (first
   half: this bar's; second half: the next bar's). A score that was read before the fix keeps the wrong meter in its MusicXML until it
