@@ -38,9 +38,11 @@ describe('spanOf and fitOf: a bar that is too long for a cell', () => {
   it('takes one cell if its chords fit one, two if not, and four if not two', () => {
     assert.equal(spanOf(99, layout), 1)
     assert.equal(spanOf(100, layout), 1)
-    assert.equal(spanOf(101, layout), 2)
+    assert.equal(spanOf(114, layout), 1)
+    assert.equal(spanOf(118, layout), 2)
     assert.equal(spanOf(200, layout), 2)
-    assert.equal(spanOf(300, layout), 4)
+    assert.equal(spanOf(228, layout), 2)
+    assert.equal(spanOf(232, layout), 4)
   })
 
   it('never takes more than a line: on a line of two cells, a long bar is the line', () => {

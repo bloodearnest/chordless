@@ -193,6 +193,7 @@ export class SongDisplay extends LitElement {
         .melodyKey=${this.cues?.key ?? ''}
         .melodyMeasures=${this.cues?.measures[index] ?? null}
         .placement=${this.cues?.placements[index] ?? null}
+        .time=${String(this.parsed?.metadata?.time ?? '')}
         song-index=${this.songIndex}
         section-index=${index}
         data-label=${section.label || ''}

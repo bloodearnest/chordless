@@ -387,4 +387,55 @@ describe('bar-grid', () => {
     const slash = el.shadowRoot?.querySelector('.carry') as HTMLElement
     expect(Number(getComputedStyle(slash).fontWeight)).to.be.at.least(600)
   })
+
+  it('shows a time signature where it changes, stacked at the start of the bar, and not in a bar with the same as the one before', async () => {
+    const el = await show([
+      bar([[0, 'C']], { meter: '4/4' }),
+      bar([[0, 'G']], { meter: '3/4', beats: 3 }),
+      bar([[0, 'D']], { meter: '3/4', beats: 3 }),
+      bar([[0, 'A']], { meter: '4/4' }),
+    ])
+    const sigs = bars(el).map(b =>
+      [...b.querySelectorAll('.sig span')].map(s => s.textContent).join('/')
+    )
+    // (the first bar is the song's: 4/4 unless it says otherwise)
+    expect(sigs).to.deep.equal(['', '3/4', '', '4/4'])
+  })
+
+  it('shows the time signature of the first bar where it is not the song’s', async () => {
+    const el = await fixture<BarGrid>(html`<bar-grid style="width: 800px" meter="6/8"></bar-grid>`)
+    el.bars = [
+      bar([[0, 'C']], { meter: '6/8', beats: 2 }),
+      bar([[0, 'G']], { meter: '3/8', beats: 1 }),
+    ]
+    await el.updateComplete
+    await new Promise(resolve => setTimeout(resolve, 100))
+    const sigs = bars(el).map(b =>
+      [...b.querySelectorAll('.sig span')].map(s => s.textContent).join('/')
+    )
+    expect(sigs).to.deep.equal(['', '3/8'])
+  })
+
+  it('counts a bar in its own beats: a bar of 3 has three slots, and 5 five', async () => {
+    const el = await show([
+      bar(
+        [
+          [0, 'C'],
+          [2, 'G'],
+        ],
+        { beats: 3 }
+      ),
+      bar(
+        [
+          [0, 'C'],
+          [3, 'G'],
+        ],
+        { beats: 5 }
+      ),
+    ])
+    const units = bars(el).map(b => b.style.getPropertyValue('--units'))
+    expect(units).to.deep.equal(['6', '10'])
+    // (3/4: two chords on the first and last beats are written out; 5/4: a slash on each beat between)
+    expect(bars(el).map(b => b.querySelectorAll('.carry').length)).to.deep.equal([1, 2])
+  })
 })

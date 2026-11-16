@@ -14,6 +14,9 @@ const COLUMNS = [4, 2, 1] as const
 /** How small the chords of the whole page may get, to have a count of cells: only a little, so a narrow screen has bars of a good size */
 const MIN_PAGE_SCALE = 0.88
 
+/** How much over the cells it has a bar may be and still have them: its chords have a gap round them that it can do without */
+const SLACK = 1.15
+
 /** How small the chords of a bar that is wider than a whole line may get (rare: five chords in a bar) */
 export const MIN_BAR_FIT = 0.6
 
@@ -60,7 +63,9 @@ export function spanOf(need: number, layout: BarLayout): number {
   const wide = need * layout.scale
   for (const span of [1, 2, 4]) {
     if (span >= layout.columns) return layout.columns
-    if (wide <= span * layout.cell) return span
+    // (a little over is fine: what a bar needs has a gap round each chord that it can do without, and a bar that is over by a hair
+    // would otherwise take the whole line, and its neighbours each a line of their own)
+    if (wide <= span * layout.cell * SLACK) return span
   }
   return layout.columns
 }

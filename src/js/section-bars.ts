@@ -27,13 +27,28 @@ export interface Bar {
   /** Index into the score's measures */
   measure: number
   chords: BarChord[]
+  /** The slots of the bar, the pulses it is counted in: 4 in 4/4, 3 in 3/4, 5 in 5/4, and in compound time the beats of three: 2 in 6/8, 1 in 3/8 */
   beats: number
   beatType: number
+  /** The bar's time signature as it is written ("6/8"), to show where it changes */
+  meter?: string
   barline: ScoreMeasure['barline']
   repeatStart: boolean
   ending: string | null
   /** The boxed section name that starts here */
   section: string | null
+}
+
+/**
+ * How a bar is counted. A bar of 4/4 has four beats; of 3/4, three; of 5/4, five. A bar in compound time is counted in the
+ * beats of three eighths (6/8 is two, 9/8 three, 12/8 four, 3/8 one): a chart puts a chord on one of those and not on an eighth.
+ * `perQuarter` is how many of its slots there are in a quarter note, to turn the places a score gives (in quarter notes) into them.
+ */
+export function pulsesOf(beats: number, beatType: number): { pulses: number; perQuarter: number } {
+  const compound = beatType === 8 && beats % 3 === 0
+  return compound
+    ? { pulses: beats / 3, perQuarter: 2 / 3 }
+    : { pulses: beats, perQuarter: beatType / 4 }
 }
 
 /**
@@ -63,21 +78,25 @@ export function barsOf(score: Score, step: PlayStep): Bar[] {
   const section = sheetSections(score)[step.section]
   const endings = section ? endingsDiffer(score, section.from, section.to) : true
   return step.spans.flatMap(([from, to]) =>
-    score.measures.slice(from, to).map((m, i) => ({
-      measure: from + i,
-      // (a score gives a chord's place in quarter notes, and a bar's beats are of its own unit: eighths in 6/8. A chart has a chord on
-      // a beat: one a little before or after it (2.75 for the fourth beat, a change that is anticipated) is on that beat)
-      chords: m.chords.map(c => ({
-        beat: Math.min(Math.max(0, Math.round(c.start * (m.beatType / 4))), m.beats - 1),
-        text: c.text,
-      })),
-      beats: m.beats,
-      beatType: m.beatType,
-      barline: m.barline,
-      repeatStart: m.repeatStart,
-      ending: endings ? (m.ending?.label ?? null) : null,
-      section: m.section,
-    }))
+    score.measures.slice(from, to).map((m, i) => {
+      const { pulses, perQuarter } = pulsesOf(m.beats, m.beatType)
+      return {
+        measure: from + i,
+        // (a score gives a chord's place in quarter notes, and a bar is counted in its own: eighths in 6/8 are pulses of three. A chart has a chord on
+        // a beat: one a little before or after it (2.75 for the fourth beat, a change that is anticipated) is on that beat)
+        chords: m.chords.map(c => ({
+          beat: Math.min(Math.max(0, Math.round(c.start * perQuarter)), pulses - 1),
+          text: c.text,
+        })),
+        beats: pulses,
+        beatType: m.beatType,
+        meter: `${m.beats}/${m.beatType}`,
+        barline: m.barline,
+        repeatStart: m.repeatStart,
+        ending: endings ? (m.ending?.label ?? null) : null,
+        section: m.section,
+      }
+    })
   )
 }
 
@@ -246,16 +265,16 @@ export function spreadChords<T extends { beat: number }>(chords: T[], beats: num
  * not on the first beat (`| / / A/C# |`: the last chord of the bar before is held). None after the last chord, which goes on to
  * the end of the bar. Not before the first chord of the first bar of a section: there is no chord before it to hold.
  */
-export function carriedBeats(chords: { beat: number }[], firstBar: boolean): number[] {
+export function carriedBeats(chords: { beat: number }[], firstBar: boolean, beats = 4): number[] {
   const sorted = [...chords].sort((a, b) => a.beat - b.beat)
   const out: number[] = []
   const first = sorted[0]
   if (!first) return out
-  // (a chord on the first beat, or two on the first and third, are the plain cases: no slashes means just that)
+  // (a chord on the first beat, or two on the first and the half of an even bar, are the plain cases: no slashes means just that)
   const plain =
     sorted.length === 1
       ? first.beat === 0
-      : sorted.length === 2 && first.beat === 0 && sorted[1]?.beat === 2
+      : sorted.length === 2 && first.beat === 0 && beats % 2 === 0 && sorted[1]?.beat === beats / 2
   if (!firstBar) for (let beat = 0; beat < Math.floor(first.beat); beat++) out.push(beat)
   if (plain) return out
   // (anything else is written out, so that the beats are plain: a slash on each beat between two chords that is not one of
@@ -482,8 +501,9 @@ const BAR_MARKS = new Set(['|', '||', '||:', ':||'])
  */
 export function chartBars(section: ChartSection, time = ''): PlacedBar[] | null {
   const [top, bottom] = time.split('/').map(Number)
-  const beats = top && top > 0 ? top : 4
+  const written = top && top > 0 ? top : 4
   const beatType = bottom && bottom > 0 ? bottom : 4
+  const beats = pulsesOf(written, beatType).pulses
   const tokens: string[] = []
   for (const line of section.lines)
     for (const segment of line.segments) {
@@ -505,6 +525,7 @@ export function chartBars(section: ChartSection, time = ''): PlacedBar[] | null 
       ),
       beats,
       beatType,
+      meter: `${written}/${beatType}`,
       barline,
       repeatStart,
       ending: null,

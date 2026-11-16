@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { readScoreSvg } from '../scripts/melody-xml.ts'
+import { meterSigns } from '../src/js/score-read.ts'
 
 /** One measure of 4/4 in the shape Verovio writes, drawn with the glyphs named, as a lead sheet's SVG is */
 function sheet(notes: string, key = ''): string {
@@ -77,5 +78,45 @@ describe('lining up a cue line with the sung one', () => {
     // a cue head a bar further along is not beside anything: it stays a place of its own
     const far = svg.replace(/data-x="1830"/, 'data-x="2400"')
     assert.notEqual(readScoreSvg([far]).measures[0]?.length, 4)
+  })
+})
+
+describe('the time signatures a bar draws', () => {
+  // (the glyphs of "3/4" and then "4/4" at the end of the line, as the PDF of Driven By Love draws them: the two signs far apart)
+  const sign = (top: string, bottom: string, x: number, y = 3427) => [
+    { code: top, x, y },
+    { code: bottom, x: x + 6, y: y + 360 },
+  ]
+
+  it('tells a new meter at the start of a bar from the sign of the next bar at its end, which were read as one: 34/44', () => {
+    const digits = [...sign('E083', 'E084', 13486), ...sign('E084', 'E084', 18620)]
+    assert.deepEqual(meterSigns(digits, 13300, 19000), { now: [3, 4], next: [4, 4] })
+  })
+
+  it('does so for a short bar, where both signs are near the end: 3/8 then 6/8, the second 15.6% from the end of the bar', () => {
+    const digits = [...sign('E083', 'E088', 16647, 5486), ...sign('E086', 'E088', 18623, 5486)]
+    assert.deepEqual(meterSigns(digits, 16567, 19002), { now: [3, 8], next: [6, 8] })
+  })
+
+  it('is the bar’s own for one sign at its start, and the next bar’s for one at its end', () => {
+    assert.deepEqual(meterSigns(sign('E086', 'E088', 7643), 7563, 9266), {
+      now: [6, 8],
+      next: null,
+    })
+    assert.deepEqual(meterSigns(sign('E084', 'E084', 9100), 7563, 9266), {
+      now: null,
+      next: [4, 4],
+    })
+  })
+
+  it('reads a number of two digits, and common and cut time', () => {
+    const twelve = [
+      { code: 'E081', x: 100, y: 1 },
+      { code: 'E082', x: 160, y: 1 },
+      { code: 'E088', x: 130, y: 2 },
+    ]
+    assert.deepEqual(meterSigns(twelve, 0, 1000), { now: [12, 8], next: null })
+    assert.deepEqual(meterSigns([{ code: 'E08A', x: 100, y: 1 }], 0, 1000).now, [4, 4])
+    assert.deepEqual(meterSigns([{ code: 'E08B', x: 100, y: 1 }], 0, 1000).now, [2, 2])
   })
 })

@@ -129,6 +129,26 @@ Read through the reader (`Moonlight Sonata (leadsheet)`, 69 measures, from a not
   `test-catches.jsonl`). The grid waits for its chords to be drawn before it measures.
 - Equal widths apply to every bar group, including charts that mark their bars by hand.
 
+## Odd bars: 3/4 among 4/4, 5/4, 6/8 and 3/8
+
+(Looked at on "Driven By Love", 4/4 with 3/4 bars among them, and "You've Already Won", 6/8 with 3/8 bars.)
+
+- **A bar is counted in its own beats** (`pulsesOf`): 4 in 4/4, 3 in 3/4, 5 in 5/4. A bar in compound time is counted in the beats of three
+  eighths: 6/8 is two, 9/8 three, 12/8 four, 3/8 one. A chart puts a chord on one of those and not on an eighth, and the slashes
+  are those beats (`| Db / Gb |` in 12/8, not eleven slashes). The sheet gives a chord's place in quarter notes; it is turned into
+  these beats and moved to the nearest one.
+- **The bars are all the same width**, whatever their length: a 3/8 bar and a 6/8 bar are one cell each, with one and two beats
+  in it. (Proportional to the music was the other way; equal is how a chart does it, and keeps the barlines on the cells.)
+- **The time signature is shown where it changes**: stacked, small and grey, at the start of the bar, which has the room for it
+  (`.sig`). A bar shows its own if it is not that of the bar before; the first of a section if it is not the song's (the chart's `{time}`).
+  Where the meter alternates every bar (3/4, 4/4, 3/4…) every bar shows one.
+- **"Written out" for other bars**: the plain cases are one chord on the first beat, and two on the first and the half of an even bar
+  (`carriedBeats`). In 3/4 two chords on the first and last beat are `| Eb(4) / Fm |`; in 5/4 every beat between chords is a slash.
+- **The reader read a bar with two time signatures as one number** (`34/44`, `36/88`): a new meter at the start of a bar and the same sign
+  at the end of the line for the next bar. `meterSigns` (`score-read.ts`) tells them apart by where along the bar they are (first
+  half: this bar's; second half: the next bar's). A score that was read before the fix keeps the wrong meter in its MusicXML until it
+  is read again from its PDF.
+
 ## Beats and repeats: the notation (researched)
 
 What jazz charts do, from the iReal Pro layout conventions and the usual lead sheet practice (sources at the end of this section):

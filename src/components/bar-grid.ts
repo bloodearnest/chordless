@@ -56,6 +56,8 @@ export class BarGrid extends LitElement implements Columned {
     displayKey: { type: String, attribute: 'display-key' },
     capo: { type: Number },
     capoKey: { type: String, attribute: 'capo-key' },
+    /** The time signature of the song ("4/4"): a bar shows its own where it is not that of the bar before */
+    meter: { type: String },
     columns: { state: true },
     scale: { state: true },
     cell: { state: true },
@@ -68,6 +70,7 @@ export class BarGrid extends LitElement implements Columned {
   declare displayKey: string
   declare capo: number
   declare capoKey: string
+  declare meter: string
   declare columns: number
   declare scale: number
   /** The width of a cell, in pixels */
@@ -115,6 +118,25 @@ export class BarGrid extends LitElement implements Columned {
     /* A barline is drawn in a box of its own at the edge of a bar, and flush with that edge: the line a bar opens with at its left, the line a
        line ends with at the right of the last: so a single line and a double or a repeat sign above it end at the same edge, and
        all are the same grey. */
+    /* A time signature where it changes: stacked, at the start of the bar, which has the room for it */
+    .bar.has-sig {
+      padding-left: calc(var(--bar-pad) + 0.9em * var(--bar-scale, 1));
+    }
+
+    .sig {
+      position: absolute;
+      left: var(--bar-pad);
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-size: calc(var(--font-chords, 1.2rem) * var(--bar-scale, 1) * 0.62);
+      font-weight: 700;
+      line-height: 0.95;
+      color: var(--text-secondary, #7f8c8d);
+    }
+
     .bl {
       --line: var(--text-secondary, #7f8c8d);
       position: absolute;
@@ -266,6 +288,7 @@ export class BarGrid extends LitElement implements Columned {
     this.displayKey = ''
     this.capo = 0
     this.capoKey = ''
+    this.meter = ''
     this.columns = 4
     this.scale = 1
     this.cell = 0
@@ -350,6 +373,9 @@ export class BarGrid extends LitElement implements Columned {
     if (!this.bars?.length) return nothing
     const layout: BarLayout = { columns: this.columns, scale: this.scale, cell: this.cell }
     const at = new Map(this.bars.map((bar, i) => [bar, i]))
+    // (a bar shows its time signature where it is not that of the bar before, and for the first bar where it is not the song's)
+    const before = (bar: PlacedBar) =>
+      this.bars[(at.get(bar) as number) - 1]?.meter ?? (this.meter || '4/4')
     const need = (bar: PlacedBar) => this.needs[at.get(bar) as number] ?? 0
     // (where each bar is in its line: the first of the section, the first and the last of its line, and the cells it takes)
     const places = new Map<PlacedBar, Place>()
@@ -371,7 +397,12 @@ export class BarGrid extends LitElement implements Columned {
       style="--bar-columns: ${this.columns}; --bar-scale: ${this.scale}; --bar-pad: calc(${em} * 0.95); --bar-cell: ${this.cell}px"
     >
       ${this.bars.map(bar =>
-        this.renderBar(bar, places.get(bar) as Place, this.cell ? fitOf(need(bar), layout) : 1)
+        this.renderBar(
+          bar,
+          places.get(bar) as Place,
+          this.cell ? fitOf(need(bar), layout) : 1,
+          bar.meter && bar.meter !== before(bar) ? bar.meter : ''
+        )
       )}
     </div>`
   }
@@ -384,10 +415,15 @@ export class BarGrid extends LitElement implements Columned {
     return ''
   }
 
-  private renderBar(bar: PlacedBar, { first, rowStart, lineEnd, span }: Place, fit: number) {
+  private renderBar(
+    bar: PlacedBar,
+    { first, rowStart, lineEnd, span }: Place,
+    fit: number,
+    sig: string
+  ) {
     const units = Math.max(1, Math.round(bar.beats * PER_BEAT))
     const chords = [...bar.chords].sort((a, b) => a.beat - b.beat)
-    const slashes = carriedBeats(chords, first)
+    const slashes = carriedBeats(chords, first, bar.beats)
     const chordCell = (chord: PlacedChord, from: number, to: number) => html`<span
       class=${classMap({ chord: true, [chord.how]: true, rest: NO_CHORD.test(chord.text) })}
       data-span=${to - from}
@@ -432,10 +468,10 @@ export class BarGrid extends LitElement implements Columned {
     // and the last of a line the line it ends with
     const opening: BarLine = rowStart && bar.repeatStart ? 'repeat-start' : 'single'
     return html`<div
-      class=${classMap({ bar: true, 'row-start': rowStart, 'line-end': lineEnd })}
+      class=${classMap({ bar: true, 'row-start': rowStart, 'line-end': lineEnd, 'has-sig': !!sig })}
       style="--units: ${units}; --span: ${span}; --bar-fit: ${fit}"
     >
-      <i class="bl left ${opening}"></i>${lineEnd ? html`<i class="bl right ${closing(bar)}"></i>` : nothing}${body}
+      <i class="bl left ${opening}"></i>${sig ? html`<span class="sig"><span>${sig.split('/')[0]}</span><span>${sig.split('/')[1]}</span></span>` : nothing}${lineEnd ? html`<i class="bl right ${closing(bar)}"></i>` : nothing}${body}
     </div>`
   }
 }

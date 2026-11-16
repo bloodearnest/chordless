@@ -143,6 +143,8 @@ export class SongSection extends LitElement {
     melodyMeasures: { attribute: false },
     /** The chart's chords in the lead sheet's bars, for showing the section as chords only as a grid of bars (docs/JAZZ_CHARTS.md) */
     placement: { attribute: false },
+    /** The song's time signature as its chart gives it ("4/4"), for the bars to show where it changes */
+    time: { type: String, attribute: false },
   }
 
   declare songIndex: number
@@ -164,6 +166,7 @@ export class SongSection extends LitElement {
   declare pitchUp: number
   declare melodyMeasures: number[] | null
   declare placement: Placement | null
+  declare time: string
 
   _wrapper: Ref<HTMLElement>
   _lines: ChartLine[] | undefined
@@ -669,6 +672,7 @@ export class SongSection extends LitElement {
     this.pitchUp = 0
     this.melodyMeasures = null
     this.placement = null
+    this.time = ''
   }
 
   /** The lead sheet has notes for this section, to show as music */
@@ -1017,6 +1021,7 @@ export class SongSection extends LitElement {
     if (this.hideMode === 'lyrics' && this.placement?.bars.length) {
       return html`<bar-grid
         .bars=${this.placement.bars}
+        .meter=${this.time}
         .displayAsNashville=${this.displayAsNashville}
         .unicodeAccidentals=${this.unicodeAccidentals}
         .displayKey=${this.displayKey}
