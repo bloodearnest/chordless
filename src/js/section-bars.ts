@@ -37,6 +37,8 @@ export interface Bar {
   ending: string | null
   /** The boxed section name that starts here */
   section: string | null
+  /** A pickup: the pulses at the start of the bar that are silent (the bar is short, and what is played is at its end) */
+  lead?: number
 }
 
 /**
@@ -80,18 +82,26 @@ export function barsOf(score: Score, step: PlayStep): Bar[] {
   return step.spans.flatMap(([from, to]) =>
     score.measures.slice(from, to).map((m, i) => {
       const { pulses, perQuarter } = pulsesOf(m.beats, m.beatType)
+      // A short bar that starts a run is a pickup: the music is at its end, and the beats before it are silent
+      const written = (m.beats * 4) / m.beatType
+      const lead =
+        i === 0 && m.length >= 1 && m.length < written - 1e-6
+          ? Math.round((written - m.length) * perQuarter)
+          : 0
       return {
         measure: from + i,
         // (a score gives a chord's place in quarter notes, and a bar is counted in its own: eighths in 6/8 are pulses of three. A chart has a chord on
         // a beat: one a little before or after it (2.75 for the fourth beat, a change that is anticipated) is on that beat)
         chords: m.chords.map(c => ({
-          beat: Math.min(Math.max(0, Math.round(c.start * perQuarter)), pulses - 1),
+          beat: Math.min(Math.max(0, Math.round(c.start * perQuarter) + lead), pulses - 1),
           text: c.text,
         })),
         beats: pulses,
         beatType: m.beatType,
         meter: `${m.beats}/${m.beatType}`,
-        barline: m.barline,
+        // (the double line after a pickup is the sheet's, for the section mark that follows it: the music carries on)
+        barline: lead > 0 && m.barline === 'double' ? 'single' : m.barline,
+        ...(lead > 0 ? { lead } : {}),
         repeatStart: m.repeatStart,
         ending: endings ? (m.ending?.label ?? null) : null,
         section: m.section,
@@ -526,7 +536,12 @@ export function placeChords(
       })
     }
   }
-  for (const bar of out) bar.chords = spreadChords(bar.chords, bar.beats)
+  for (const bar of out) {
+    bar.chords = spreadChords(bar.chords, bar.beats)
+    // (the silent beats of a pickup are no chord: shown as such)
+    if (bar.lead && bar.chords.length && (bar.chords[0] as PlacedChord).beat >= bar.lead)
+      bar.chords.unshift({ beat: 0, text: 'N.C.', how: 'exact' })
+  }
   pairRepeats(out)
   return { bars: out, matched, total: n - dropped - skipped }
 }
