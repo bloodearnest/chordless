@@ -271,4 +271,16 @@ describe('bar-grid', () => {
       expect(grids.map(g => `${g.columns}@${g.scale}`).join(), `at ${width}`).to.equal(settled)
     }
   })
+
+  it('starts a slash where a chord would, the same space after the barline', async () => {
+    const el = await show([bar([[0, 'E']]), bar([[2, 'D']])])
+    const [first, second] = bars(el)
+    const chordAt =
+      (first.querySelector('.chord') as HTMLElement).getBoundingClientRect().left -
+      first.getBoundingClientRect().left
+    const slashAt =
+      (second.querySelector('.carry') as HTMLElement).getBoundingClientRect().left -
+      second.getBoundingClientRect().left
+    expect(Math.abs(slashAt - chordAt)).to.be.lessThan(2)
+  })
 })

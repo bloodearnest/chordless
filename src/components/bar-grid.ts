@@ -179,9 +179,11 @@ export class BarGrid extends LitElement implements Columned {
       opacity: 0.75;
     }
 
+    /* A slash starts where a chord on that beat would: the same space after the barline, so the slashes of a bar and the
+       chord of the bar below it begin at the same place. */
     .carry {
       color: var(--text-tertiary, #95a5a6);
-      text-align: center;
+      text-align: left;
     }
 
     .chord sup.chord-extension {
