@@ -10,6 +10,7 @@ import {
   checkChords,
   chordKey,
   emptyBarShows,
+  laterEndings,
   pairRepeats,
   placeChords,
   scoreChords,
@@ -273,6 +274,24 @@ describe('spreadChords', () => {
       chords.map(c => c.text),
       ['a', 'b']
     )
+  })
+})
+
+describe('laterEndings', () => {
+  it('marks the chords of the second and later endings a chart writes out', () => {
+    const line = (lead: string, ...chords: string[]) => ({
+      segments: [{ chord: '', lyrics: lead }, ...chords.map(chord => ({ chord, lyrics: 'x' }))],
+    })
+    const section: ChartSection = {
+      type: 'section',
+      label: 'Chorus',
+      lines: [
+        line('Words ', 'G'),
+        line('(1st Ending) To ', 'B', 'E'),
+        line('(2nd Ending) To ', 'E', 'E2(no3)'),
+      ],
+    }
+    assert.deepEqual(laterEndings(section), [false, false, false, true, true])
   })
 })
 

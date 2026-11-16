@@ -154,6 +154,20 @@ export function chartChords(section: ChartSection): string[] {
   )
 }
 
+/**
+ * Which of `chartChords` a chart writes for a second or later time ending ("(2nd Ending) To You alone be-longs the [E2(no3)]praise"):
+ * the sheet draws the section once, with its first ending, and a chord of a later one that it has no bar for is left out
+ */
+export function laterEndings(section: ChartSection): boolean[] {
+  let later = false
+  return section.lines.flatMap(line => {
+    const lead = line.segments.map(s => s.lyrics).join('')
+    const mark = /^\s*\((\d+)(?:st|nd|rd|th)?\s+(?:and\s+\d+\w*\s+)?ending\)/i.exec(lead)
+    if (mark) later = Number(mark[1]) > 1
+    return line.segments.filter(s => s.chord && chordKey(s.chord) !== null).map(() => later)
+  })
+}
+
 /** The chord symbols of a section's bars, in order */
 export function scoreChords(bars: Bar[]): string[] {
   return bars.flatMap(b => b.chords.map(c => c.text).filter(c => chordKey(c) !== null))
@@ -438,7 +452,8 @@ export function placeChords(
   chart: string[],
   bars: Bar[],
   scoreShift = 0,
-  chartKey: string | null = null
+  chartKey: string | null = null,
+  later: boolean[] = []
 ): Placement {
   const events = bars.flatMap((bar, bi) =>
     bar.chords
@@ -447,8 +462,13 @@ export function placeChords(
   )
   // (the same chord again and again is that chord held: a chart writes it on each line or in each bar, a sheet once, and the
   // bars the sheet gives no chord show it again, so one is placed)
-  const valid = chart.filter(c => chordKey(c) !== null)
-  const chords = valid.filter((c, i) => i === 0 || chordKey(c) !== chordKey(valid[i - 1] as string))
+  const valid = chart.flatMap((c, i) =>
+    chordKey(c) !== null ? [{ c, late: later[i] === true }] : []
+  )
+  const kept = valid.filter(
+    (v, i) => i === 0 || chordKey(v.c) !== chordKey((valid[i - 1] as { c: string }).c)
+  )
+  const chords = kept.map(v => v.c)
   const n = chords.length
   const m = events.length
   // (aligned from the end, so that where the chart writes a section out twice (a first and a second ending, the same) the
@@ -518,6 +538,11 @@ export function placeChords(
       previous = { bar: e.bar - first.bar, beat: e.beat }
     } else {
       // (on the beat of the chord before it: the bar's chords on one beat are spread out below)
+      // (a chord of a second-time ending the sheet has no bar for is not drawn: it is not in the first pass the sheet writes)
+      if ((kept[i] as { late: boolean }).late) {
+        skipped++
+        continue
+      }
       const bar = out[previous.bar] as PlacedBar
       const beat = Math.max(0, previous.beat)
       // A chord the score has no place for, written before a chord that has one (the pickup of a second-time ending), on the beat of a
@@ -668,16 +693,21 @@ export function sectionPlacements(
   // (the best is the one with the largest share of the chart's chords placed; a chart section that runs on over a jump is
   // placed in the two steps, and one that does not, in the one: the second adds bars that are not its own and gains nothing)
   const share = (p: Placement) => (p.total ? p.matched / p.total : 0)
-  const bestOf = (chords: string[], candidates: Bar[][]): Placement | null => {
+  // (of the same share, the one whose chords are the sheet's own, not near ones)
+  const exactOf = (p: Placement) =>
+    p.bars.reduce((n, b) => n + b.chords.filter(c => c.how === 'exact').length, 0)
+  const bestOf = (chords: string[], candidates: Bar[][], late: boolean[]): Placement | null => {
     let best: Placement | null = null
     for (const candidate of candidates) {
-      const placed = placeChords(chords, candidate, shift, chartKey)
+      const placed = placeChords(chords, candidate, shift, chartKey, late)
       if (
         !best ||
         share(placed) > share(best) + 1e-9 ||
         (Math.abs(share(placed) - share(best)) < 1e-9 &&
           (placed.matched > best.matched ||
-            (placed.matched === best.matched && placed.bars.length < best.bars.length)))
+            (placed.matched === best.matched &&
+              (exactOf(placed) > exactOf(best) ||
+                (exactOf(placed) === exactOf(best) && placed.bars.length < best.bars.length)))))
       )
         best = placed
     }
@@ -697,10 +727,17 @@ export function sectionPlacements(
       parts[k] as Bar[],
       ...(parts[k + 1] ? [[...(parts[k] as Bar[]), ...(parts[k + 1] as Bar[])]] : []),
     ])
-    const first = bestOf(chords, mine)
+    const late = laterEndings(section)
+    let first = bestOf(chords, mine, late)
+    // (where the steps the lyrics gave it fit only near, and a part of the sheet elsewhere has all its chords: that is the place)
+    if (first && exactOf(first) < first.matched) {
+      const other = bestOf(chords, [...parts, ...pairs], late)
+      if (other && share(other) >= share(first) - 1e-9 && exactOf(other) > exactOf(first))
+        first = other
+    }
     if (first && first.total > 0 && first.matched / first.total >= MIN_PLACED && !tooMessy(first))
       return first
-    const best = bestOf(chords, [...parts, ...pairs])
+    const best = bestOf(chords, [...parts, ...pairs], late)
     return best &&
       best.total > 0 &&
       best.matched / best.total >= MIN_PLACED_ELSEWHERE &&
