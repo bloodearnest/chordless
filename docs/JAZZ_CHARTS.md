@@ -67,6 +67,15 @@ is kept if at least 90% of its chords are in it (`MIN_PLACED_ELSEWHERE`): a gues
 Leading and trailing chords of the sheet cost nothing in the alignment, but skipping one between two matches costs a little, so
 matches that are together win over the same chords far apart.
 
+**The lyrics are a hint, and the chords and the order decide.** Two choruses can have the same words and different chords (Still In
+Control's 1a and 1b), and the lyrics alone gave the second the first's bars. So where the part the lyrics point to does not take all
+a section's chords, or only near ones, the whole sheet is tried, and a better fit wins (but not one stretched over bars of one chord
+held, where any chord is found). The sections of a chart also run in the order the sheet is played: each section's candidates (every
+step, and every two that follow one another) are chosen together, as the best run in order, with a little extra for the step the
+lyrics gave; this decides only where the section's place alone is not perfect (`sectionPlacements`). Matching the words of each line
+to the sheet's, syllable by syllable, was considered and not needed: the chords and the order told every case found so far.
+A chord the two spell differently is one: a major triad over the bass a fifth below it is that bass with a sus (`Eb/Bb` is `Bbsus`).
+
 **A section the chart author barred** (`[|][C] [|][G]`, `[||:]`…`[:||]`, with no words) is drawn from those bars, as authored,
 with no guess from the sheet (`chartBars`): its bars are the author's. A bar of several chords has them spread over its beats.
 

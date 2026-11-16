@@ -716,6 +716,86 @@ export function sectionPlacements(
     }
     return best
   }
+  // The sections of a chart run in the order the sheet is played: each takes its place after the one before it. Two choruses with the
+  // same words (a first and a second ending written out as two) are told apart by where they are in the song, and by their chords.
+  // Each section's candidates are each step and each two that follow one another; the best run of them, in order, is chosen, with a
+  // little extra for the step the lyrics gave it. A section with none that fits in order is left to the choice it would have had alone.
+  interface Candidate {
+    first: number
+    last: number
+    placed: Placement
+    score: number
+  }
+  const candidatesOf = (i: number): Candidate[] => {
+    const section = sections[i] as ChartSection
+    if (chartBars(section, time)) return []
+    const chords = chartChords(section)
+    if (!chords.length) return []
+    const late = laterEndings(section)
+    const lyricSteps = new Set(matched.get(i) ?? [])
+    const out: Candidate[] = []
+    const consider = (first: number, last: number, bars: Bar[]) => {
+      const placed = placeChords(chords, bars, shift, chartKey, late)
+      if (!placed.total || share(placed) < MIN_PLACED_ELSEWHERE || tooMessy(placed)) return
+      // (a part stretched over bars that hold one chord finds any chord there, and is not a place)
+      const score =
+        share(placed) +
+        0.1 * (exactOf(placed) / placed.total) +
+        (lyricSteps.has(first) ? 0.15 : 0) -
+        (last > first ? 0.02 : 0) -
+        0.002 * Math.max(0, placed.bars.length - placed.total)
+      out.push({ first, last, placed, score })
+    }
+    parts.forEach((bars, k) => {
+      consider(k, k, bars)
+      if (pairs[k]) consider(k, k + 1, pairs[k] as Bar[])
+    })
+    return out
+  }
+  const all = sections.map((_, i) => candidatesOf(i))
+  // best[i][c]: the best total of sections 0..i with section i taking its candidate c (c = -1: none); each takes a place after the last one taken
+  const n = sections.length
+  const total: number[][] = []
+  const back: number[][] = []
+  for (let i = 0; i < n; i++) {
+    const cands = all[i] as Candidate[]
+    total.push(new Array<number>(cands.length + 1).fill(-Infinity))
+    back.push(new Array<number>(cands.length + 1).fill(-1))
+    for (let c = -1; c < cands.length; c++) {
+      const mine = c < 0 ? 0 : (cands[c] as Candidate).score
+      const from = c < 0 ? -1 : (cands[c] as Candidate).first
+      if (i === 0) {
+        total[i]![c + 1] = mine
+        continue
+      }
+      const before = all[i - 1] as Candidate[]
+      for (let d = -1; d < before.length; d++) {
+        const prev = total[i - 1]![d + 1] as number
+        // (a section with none leaves the one before it as the last taken)
+        const ok = c < 0 || d < 0 || (before[d] as Candidate).last < from
+        if (!ok) continue
+        // (when the one before it took none, the last taken is further back: followed through the none's own back link)
+        if (prev + mine > (total[i]![c + 1] as number)) {
+          total[i]![c + 1] = prev + mine
+          back[i]![c + 1] = d
+        }
+      }
+    }
+  }
+  // (a section with none lets later ones take any place after what was last taken: only exact when the none's are skipped over; the walk
+  // below checks the order along the chosen run, and a run that breaks it keeps the choices before the break)
+  const chosen: (Candidate | null)[] = new Array<Candidate | null>(n).fill(null)
+  if (n > 0) {
+    let c =
+      (total[n - 1] as number[]).reduce(
+        (best, v, k) => (v > (total[n - 1] as number[])[best] ? k : best),
+        0
+      ) - 1
+    for (let i = n - 1; i >= 0; i--) {
+      chosen[i] = c < 0 ? null : ((all[i] as Candidate[])[c] as Candidate)
+      c = (back[i] as number[])[c + 1] as number
+    }
+  }
   return sections.map((section, i) => {
     const marked = chartBars(section, time)
     if (marked) {
@@ -724,19 +804,18 @@ export function sectionPlacements(
     }
     const chords = chartChords(section)
     if (!chords.length) return null
-    // (the steps the lyrics gave it, each alone; then, where they do not fit, every part of the sheet)
-    // (a section of the chart can run on over a jump into the next step: a chorus that ends with the coda's bar)
+    // The place the lyrics point to, or failing that any place there is
+    const late = laterEndings(section)
     const mine = (matched.get(i) ?? []).flatMap(k => [
       parts[k] as Bar[],
       ...(parts[k + 1] ? [[...(parts[k] as Bar[]), ...(parts[k + 1] as Bar[])]] : []),
     ])
-    const late = laterEndings(section)
+    let alone: Placement | null = null
     let first = bestOf(chords, mine, late)
-    // (where the steps the lyrics gave it do not take all its chords, or fit only near, and a part of the sheet elsewhere does better: that
-    // is the place. Two choruses with the same words, one written with a different ending, are told apart by their chords.)
+    // (where the steps the lyrics gave it do not take all its chords, or fit only near, and a part of the sheet elsewhere does better, that
+    // is the place; not one that stretches over bars of one chord held, where any chord is found)
     if (first && (first.matched < first.total || exactOf(first) < first.matched)) {
       const other = bestOf(chords, [...parts, ...pairs], late)
-      // (not one that stretches over bars of one chord held: any chord is found in those)
       if (
         other &&
         other.bars.length <= 2 * first.bars.length + 2 &&
@@ -746,13 +825,27 @@ export function sectionPlacements(
         first = other
     }
     if (first && first.total > 0 && first.matched / first.total >= MIN_PLACED && !tooMessy(first))
-      return first
-    const best = bestOf(chords, [...parts, ...pairs], late)
-    return best &&
-      best.total > 0 &&
-      best.matched / best.total >= MIN_PLACED_ELSEWHERE &&
-      !tooMessy(best)
-      ? best
-      : null
+      alone = first
+    else {
+      const best = bestOf(chords, [...parts, ...pairs], late)
+      if (
+        best &&
+        best.total > 0 &&
+        best.matched / best.total >= MIN_PLACED_ELSEWHERE &&
+        !tooMessy(best)
+      )
+        alone = best
+    }
+    // Where that place has not all the chords, or only near ones, the place in order is taken if it is better
+    const inOrder = chosen[i]?.placed ?? null
+    if (
+      alone &&
+      inOrder &&
+      (alone.matched < alone.total || exactOf(alone) < alone.matched) &&
+      (share(inOrder) > share(alone) + 1e-9 ||
+        (share(inOrder) >= share(alone) - 1e-9 && exactOf(inOrder) > exactOf(alone)))
+    )
+      return inOrder
+    return alone ?? inOrder
   })
 }
