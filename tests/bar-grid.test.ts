@@ -152,13 +152,17 @@ describe('bar-grid', () => {
     )
     const lines = [...(el.shadowRoot?.querySelectorAll('.bl') ?? [])] as HTMLElement[]
     for (const line of lines) {
-      const barBox = (line.parentElement as HTMLElement).getBoundingClientRect()
+      const bar = line.parentElement as HTMLElement
+      const barBox = bar.getBoundingClientRect()
       const box = line.getBoundingClientRect()
-      // (flush with the edge it is at: the line a bar opens with at its left, the one a line ends with at the right)
-      const gap = line.classList.contains('left')
-        ? box.left - barBox.left
-        : barBox.right - box.right
-      expect(Math.abs(gap), line.className).to.be.lessThan(1)
+      if (line.classList.contains('left')) {
+        expect(Math.abs(box.left - barBox.left), line.className).to.be.lessThan(1)
+      } else if (bar.classList.contains('short-end')) {
+        // (a line that stops short: its closing line starts at the boundary, 12px into its box, as the lines above it do)
+        expect(Math.abs(box.left + 12 - barBox.right), line.className).to.be.lessThan(1)
+      } else {
+        expect(Math.abs(barBox.right - box.right), line.className).to.be.lessThan(1)
+      }
     }
     // (the bars of the lines are the same width, so the lines they start and end with are over one another)
     const lefts = bars(el)
@@ -499,5 +503,59 @@ describe('bar-grid', () => {
       plainChord.getBoundingClientRect().left -
       (bars(plain)[0] as HTMLElement).getBoundingClientRect().left
     expect(plainStart).to.be.lessThan((starts[0] as number) - 5)
+  })
+
+  it('starts the closing line of a short last line at the boundary, under the single line above it', async () => {
+    const el = await show([
+      bar([[0, 'G']]),
+      bar([[0, 'C']]),
+      bar([[0, 'D']]),
+      bar([[0, 'Em']]),
+      bar([[0, 'A']], { barline: 'double' }),
+    ])
+    const all = bars(el)
+    const above = all[1].getBoundingClientRect().left // (the line between the first and second bar of the first line)
+    const closing = all[4].querySelector('.bl.right') as HTMLElement
+    // (the first line of the double bar is 12px into its box, where the boundary is)
+    expect(Math.abs(closing.getBoundingClientRect().left + 12 - above)).to.be.lessThan(1)
+    // (and it is the same for a final bar and for a repeat sign)
+    for (const barline of ['final', 'repeat-end'] as const) {
+      const other = await show([
+        bar([[0, 'G']]),
+        bar([[0, 'C']]),
+        bar([[0, 'D']]),
+        bar([[0, 'Em']]),
+        bar([[0, 'A']], { barline }),
+      ])
+      const edge = (bars(other)[1] as HTMLElement).getBoundingClientRect().left
+      const line = (bars(other)[4] as HTMLElement).querySelector('.bl.right') as HTMLElement
+      expect(Math.abs(line.getBoundingClientRect().left + 12 - edge), barline).to.be.lessThan(1)
+    }
+  })
+
+  it('keeps the closing line of a full line flush with the right edge: the lines above it are too', async () => {
+    const el = await show([bar([[0, 'G']]), bar([[0, 'C']]), bar([[0, 'D']]), bar([[0, 'Em']])])
+    const all = bars(el)
+    const last = all[3]
+    expect(last.classList.contains('short-end')).to.equal(false)
+    const line = last.querySelector('.bl.right') as HTMLElement
+    expect(
+      Math.abs(last.getBoundingClientRect().right - line.getBoundingClientRect().right)
+    ).to.be.lessThan(1)
+  })
+
+  it('puts the time signature close to the barline, and after the dots of a repeat sign where the bar opens one', async () => {
+    const el = await show([
+      bar([[0, 'C']], { meter: '4/4' }),
+      bar([[0, 'G']], { meter: '3/4', beats: 3 }),
+      bar([[0, 'D']], { meter: '4/4', repeatStart: true }),
+    ])
+    const sigLeft = (b: HTMLElement) =>
+      (b.querySelector('.sig') as HTMLElement).getBoundingClientRect().left -
+      b.getBoundingClientRect().left
+    const [, plain, opens] = bars(el)
+    expect(sigLeft(plain)).to.be.lessThan(12)
+    // (the dots of a repeat sign are in the first 15 pixels)
+    expect(sigLeft(opens)).to.be.greaterThan(15)
   })
 })

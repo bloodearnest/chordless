@@ -10,6 +10,7 @@ import {
   checkChords,
   chordKey,
   emptyBarShows,
+  pairRepeats,
   placeChords,
   scoreChords,
   spreadChords,
@@ -556,5 +557,65 @@ describe('the beat a chord is on', () => {
 
   it('is never past the last beat of the bar', () => {
     assert.deepEqual(beatsOf(measure(1, ['r:4'], { chords: [[3.9, 'C']] })), [[3, 'C']])
+  })
+})
+
+describe('pairRepeats: the repeats of a section that have their partner in it', () => {
+  const bar = (repeatStart = false, barline: 'single' | 'double' | 'repeat-end' = 'single') => ({
+    repeatStart,
+    barline,
+  })
+  const shown = (bars: ReturnType<typeof bar>[]) =>
+    bars.map(
+      b =>
+        `${b.repeatStart ? '|:' : ''}${b.barline === 'repeat-end' ? ':|' : b.barline === 'double' ? '||' : '-'}`
+    )
+
+  it('keeps a start and the end that closes it', () => {
+    assert.deepEqual(shown(pairRepeats([bar(true), bar(), bar(false, 'repeat-end'), bar()])), [
+      '|:-',
+      '-',
+      ':|',
+      '-',
+    ])
+  })
+
+  it('makes a start with no end after it a plain line: the repeat ends in another section', () => {
+    assert.deepEqual(shown(pairRepeats([bar(true), bar(), bar()])), ['-', '-', '-'])
+  })
+
+  it('makes an end with no start before it the end of the section: a double bar', () => {
+    assert.deepEqual(shown(pairRepeats([bar(), bar(), bar(false, 'repeat-end')])), ['-', '-', '||'])
+  })
+
+  it('keeps two pairs, and drops the first of two starts that follow one another', () => {
+    assert.deepEqual(
+      shown(
+        pairRepeats([bar(true), bar(false, 'repeat-end'), bar(true), bar(false, 'repeat-end')])
+      ),
+      ['|:-', ':|', '|:-', ':|']
+    )
+    assert.deepEqual(shown(pairRepeats([bar(true), bar(true), bar(false, 'repeat-end')])), [
+      '-',
+      '|:-',
+      ':|',
+    ])
+  })
+
+  it('is applied to a placed section', () => {
+    const bars = [
+      { repeatStart: true, barline: 'single' as const },
+      { repeatStart: false, barline: 'single' as const },
+    ].map((b, i) => ({
+      measure: i,
+      chords: [{ beat: 0, text: i ? 'C' : 'G' }],
+      beats: 4,
+      beatType: 4,
+      ending: null,
+      section: null,
+      ...b,
+    }))
+    const placed = placeChords(['G', 'C'], bars)
+    assert.equal(placed.bars[0]?.repeatStart, false)
   })
 })

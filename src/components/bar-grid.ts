@@ -25,6 +25,8 @@ interface Place {
   lineEnd: boolean
   /** The cells it takes: more than one for a bar that is too long for one */
   span: number
+  /** Its line ends before the right edge of the page's cells (the last line of a section, or one a double bar ended) */
+  short: boolean
 }
 
 /** The kinds of barline: how one is drawn is in the styles, and it is the same wherever it is */
@@ -118,13 +120,18 @@ export class BarGrid extends LitElement implements Columned {
 
     /* A time signature has a place of its own at the start of a bar: a gutter the same in every bar of a section that has one anywhere, so
        the chords start at the same place in all of them, whether or not a bar shows a signature. */
+    .bar.opens-repeat .sig {
+      left: var(--bar-pad);
+    }
+
     .grid.with-sig .bar {
       padding-left: calc(var(--bar-pad) + 0.9em * var(--bar-scale, 1));
     }
 
+    /* The signature is close to the barline: its own place at the start of the bar, after a repeat sign's dots where the bar opens one */
     .sig {
       position: absolute;
-      left: var(--bar-pad);
+      left: 0.4em;
       top: 50%;
       transform: translateY(-50%);
       display: flex;
@@ -224,6 +231,42 @@ export class BarGrid extends LitElement implements Columned {
         2px 100%,
         4px 4px,
         4px 4px;
+    }
+
+    /* The last line of a section, or one a double bar ended, stops short of the right edge. Its closing line is not flush with the edge
+       of its last bar but starts at the boundary, as the single lines above it do, and goes outward: the first line of a double bar,
+       the thin line of a final bar or of a repeat sign is exactly under the line above. */
+    .bar.short-end .bl.right {
+      left: calc(100% - 12px);
+      right: auto;
+      width: 24px;
+    }
+
+    .bar.short-end .bl.right.single {
+      background-position: 12px 0;
+    }
+
+    .bar.short-end .bl.right.double {
+      background-position:
+        12px 0,
+        17px 0;
+    }
+
+    .bar.short-end .bl.right.final {
+      background-position:
+        12px 0,
+        17px 0;
+      background-size:
+        2px 100%,
+        5px 100%;
+    }
+
+    .bar.short-end .bl.right.repeat-end {
+      background-position:
+        17px 0,
+        12px 0,
+        4px 36%,
+        4px 64%;
     }
 
     .chord,
@@ -398,6 +441,7 @@ export class BarGrid extends LitElement implements Columned {
           rowStart: i === 0,
           lineEnd: i === line.length - 1,
           span: cells,
+          short: line.length * cells < this.columns,
         })
       })
     })
@@ -430,7 +474,7 @@ export class BarGrid extends LitElement implements Columned {
 
   private renderBar(
     bar: PlacedBar,
-    { first, rowStart, lineEnd, span }: Place,
+    { first, rowStart, lineEnd, span, short }: Place,
     fit: number,
     squeeze: number,
     sig: string
@@ -482,7 +526,13 @@ export class BarGrid extends LitElement implements Columned {
     // and the last of a line the line it ends with
     const opening: BarLine = rowStart && bar.repeatStart ? 'repeat-start' : 'single'
     return html`<div
-      class=${classMap({ bar: true, 'row-start': rowStart, 'line-end': lineEnd })}
+      class=${classMap({
+        bar: true,
+        'row-start': rowStart,
+        'line-end': lineEnd,
+        'short-end': lineEnd && short,
+        'opens-repeat': rowStart && bar.repeatStart,
+      })}
       style="--units: ${units}; --span: ${span}; --bar-fit: ${fit}; --bar-squeeze: ${squeeze}"
     >
       <i class="bl left ${opening}"></i>${sig ? html`<span class="sig"><span>${sig.split('/')[0]}</span><span>${sig.split('/')[1]}</span></span>` : nothing}${lineEnd ? html`<i class="bl right ${closing(bar)}"></i>` : nothing}${body}

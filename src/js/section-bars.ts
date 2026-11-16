@@ -303,6 +303,33 @@ export function emptyBarShows<T extends { chords: PlacedChord[] }>(
   return null
 }
 
+/**
+ * Keep the repeat signs of a section that have their partner in it. The sheet's repeats can run across sections (a repeat that opens
+ * the verse and closes at the end of the interlude), and a section is drawn on its own: a start with no end after it is a plain line, and
+ * an end with no start before it is the end of the section, a double bar. (The chart writes each pass out, so nothing is lost.)
+ * Changes the bars it is given.
+ */
+export function pairRepeats<T extends { repeatStart: boolean; barline: Bar['barline'] }>(
+  bars: T[]
+): T[] {
+  let open = -1
+  bars.forEach((bar, i) => {
+    if (bar.repeatStart) {
+      // (a start after a start: the first has no end)
+      const earlier = bars[open]
+      if (earlier) earlier.repeatStart = false
+      open = i
+    }
+    if (bar.barline === 'repeat-end') {
+      if (open >= 0) open = -1
+      else bar.barline = 'double'
+    }
+  })
+  const unmatched = bars[open]
+  if (unmatched) unmatched.repeatStart = false
+  return bars
+}
+
 /** How a chart's chord came to be where it is in the bar */
 export type Placed = 'exact' | 'near' | 'inferred'
 
@@ -489,6 +516,7 @@ export function placeChords(
     }
   }
   for (const bar of out) bar.chords = spreadChords(bar.chords, bar.beats)
+  pairRepeats(out)
   return { bars: out, matched, total: n - dropped }
 }
 

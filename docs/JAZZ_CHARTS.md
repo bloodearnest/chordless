@@ -106,9 +106,15 @@ Read through the reader (`Moonlight Sonata (leadsheet)`, 69 measures, from a not
   at its left (a single line, or a repeat's start), and the line a line ends with at the right of the last bar of the line (single,
   double, final, the end of a repeat); the lines between bars are the left lines of the next. A single line and a double or a repeat
   sign above it end at the same edge, and all are one grey. Every bar has the same padding at its sides, wide enough for the widest.
+  **A line that stops short of the right edge** (the last line of a section, or one a double bar ended) has its closing line start at the cell boundary and
+  go outward, not flush with its last bar's edge: its first line (the first of a double bar, the thin line of a final bar or a repeat sign) is exactly under the
+  single line above it. A full line's closing line is flush with the right edge, as the ones above are.
   A double bar is two thin lines close together; a repeat sign a thick line, a thin one and two dots on the side of the bars that are
   repeated. (They are drawn in CSS. SMuFL has the glyphs, `barlineDouble` U+E031, `barlineFinal` U+E032, `repeatLeft` U+E040, `repeatRight` U+E041,
   in Petaluma and Bravura, but that is a music font to ship.)
+- **A repeat sign is drawn only where its partner is in the section** (`pairRepeats`). The sheet's repeats can run across sections (one that opens
+  the verse and closes at the end of the interlude), and a section is drawn alone: a start with no end after it is a plain line, an end with no
+  start before it is a double bar. The chart writes each pass out, so nothing is lost. (A chart's own `|: :|` marks are kept as written.)
 - **No chord (`N.C.`) is a bar of rest**, and gets its place like a chord (it is one for the matching: `chordKey`), drawn muted
   and in italics, not as a chord.
 - **No first and second time bracket is drawn.** It was a line over the bars with a number, and said nothing a chart section needs:
@@ -139,7 +145,7 @@ Read through the reader (`Moonlight Sonata (leadsheet)`, 69 measures, from a not
   these beats and moved to the nearest one.
 - **The bars are all the same width**, whatever their length: a 3/8 bar and a 6/8 bar are one cell each, with one and two beats
   in it. (Proportional to the music was the other way; equal is how a chart does it, and keeps the barlines on the cells.)
-- **The time signature is shown where it changes**: stacked, small and grey, at the start of the bar, in a gutter of its own (`.sig`). A
+- **The time signature is shown where it changes**: stacked, small and grey, against the barline at the start of the bar (after the dots of a repeat sign where the bar opens one), in a gutter of its own (`.sig`). A
   section that shows a signature anywhere has the gutter in every bar of it, so the chords start at the same place whether or not a bar
   shows one (a signature that took room from the first chord moved it). A bar shows its own if it is not that of the bar before; the first of a section if it is not the song's (the chart's `{time}`).
   Where the meter alternates every bar (3/4, 4/4, 3/4…) every bar shows one.
