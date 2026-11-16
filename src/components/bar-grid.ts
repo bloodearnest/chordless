@@ -116,11 +116,9 @@ export class BarGrid extends LitElement implements Columned {
       padding: 0.15em var(--bar-pad);
     }
 
-    /* A barline is drawn in a box of its own at the edge of a bar, and flush with that edge: the line a bar opens with at its left, the line a
-       line ends with at the right of the last: so a single line and a double or a repeat sign above it end at the same edge, and
-       all are the same grey. */
-    /* A time signature where it changes: stacked, at the start of the bar, which has the room for it */
-    .bar.has-sig {
+    /* A time signature has a place of its own at the start of a bar: a gutter the same in every bar of a section that has one anywhere, so
+       the chords start at the same place in all of them, whether or not a bar shows a signature. */
+    .grid.with-sig .bar {
       padding-left: calc(var(--bar-pad) + 0.9em * var(--bar-scale, 1));
     }
 
@@ -138,6 +136,9 @@ export class BarGrid extends LitElement implements Columned {
       color: var(--text-secondary, #7f8c8d);
     }
 
+    /* A barline is drawn in a box of its own at the edge of a bar, and flush with that edge: the line a bar opens with at its left, the line a
+       line ends with at the right of the last: so a single line and a double or a repeat sign above it end at the same edge, and
+       all are the same grey. */
     .bl {
       --line: var(--text-secondary, #7f8c8d);
       position: absolute;
@@ -401,8 +402,10 @@ export class BarGrid extends LitElement implements Columned {
       })
     })
     const em = 'var(--font-chords, 1.2rem)'
+    // (a time signature is shown where it is not that of the bar before; a section that shows one anywhere has the gutter for it in every bar)
+    const sigOf = (bar: PlacedBar) => (bar.meter && bar.meter !== before(bar) ? bar.meter : '')
     return html`<div
-      class="grid"
+      class=${classMap({ grid: true, 'with-sig': this.bars.some(bar => sigOf(bar)) })}
       style="--bar-columns: ${this.columns}; --bar-scale: ${this.scale}; --bar-pad: calc(${em} * 0.95); --bar-cell: ${this.cell}px"
     >
       ${this.bars.map(bar =>
@@ -411,7 +414,7 @@ export class BarGrid extends LitElement implements Columned {
           places.get(bar) as Place,
           this.cell ? fitOf(need(bar), layout, span) : 1,
           this.cell ? squeezeOf(need(bar), layout, span) : 1,
-          bar.meter && bar.meter !== before(bar) ? bar.meter : ''
+          sigOf(bar)
         )
       )}
     </div>`
@@ -479,7 +482,7 @@ export class BarGrid extends LitElement implements Columned {
     // and the last of a line the line it ends with
     const opening: BarLine = rowStart && bar.repeatStart ? 'repeat-start' : 'single'
     return html`<div
-      class=${classMap({ bar: true, 'row-start': rowStart, 'line-end': lineEnd, 'has-sig': !!sig })}
+      class=${classMap({ bar: true, 'row-start': rowStart, 'line-end': lineEnd })}
       style="--units: ${units}; --span: ${span}; --bar-fit: ${fit}; --bar-squeeze: ${squeeze}"
     >
       <i class="bl left ${opening}"></i>${sig ? html`<span class="sig"><span>${sig.split('/')[0]}</span><span>${sig.split('/')[1]}</span></span>` : nothing}${lineEnd ? html`<i class="bl right ${closing(bar)}"></i>` : nothing}${body}

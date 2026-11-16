@@ -139,8 +139,9 @@ Read through the reader (`Moonlight Sonata (leadsheet)`, 69 measures, from a not
   these beats and moved to the nearest one.
 - **The bars are all the same width**, whatever their length: a 3/8 bar and a 6/8 bar are one cell each, with one and two beats
   in it. (Proportional to the music was the other way; equal is how a chart does it, and keeps the barlines on the cells.)
-- **The time signature is shown where it changes**: stacked, small and grey, at the start of the bar, which has the room for it
-  (`.sig`). A bar shows its own if it is not that of the bar before; the first of a section if it is not the song's (the chart's `{time}`).
+- **The time signature is shown where it changes**: stacked, small and grey, at the start of the bar, in a gutter of its own (`.sig`). A
+  section that shows a signature anywhere has the gutter in every bar of it, so the chords start at the same place whether or not a bar
+  shows one (a signature that took room from the first chord moved it). A bar shows its own if it is not that of the bar before; the first of a section if it is not the song's (the chart's `{time}`).
   Where the meter alternates every bar (3/4, 4/4, 3/4…) every bar shows one.
 - **"Written out" for other bars**: the plain cases are one chord on the first beat, and two on the first and the half of an even bar
   (`carriedBeats`). In 3/4 two chords on the first and last beat are `| Eb(4) / Fm |`; in 5/4 every beat between chords is a slash.

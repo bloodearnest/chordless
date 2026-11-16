@@ -478,4 +478,26 @@ describe('bar-grid', () => {
     expect(Math.round(squeezed.height)).to.equal(Math.round(normal.height))
     expect(getComputedStyle(chord).transform).to.match(/^matrix\(0\.8, 0, 0, 1,/)
   })
+
+  it('has the same space for a time signature in every bar of a section that shows one: the chords start at the same place', async () => {
+    const el = await show([
+      bar([[0, 'C']], { meter: '4/4' }),
+      bar([[0, 'G']], { meter: '3/4', beats: 3 }),
+      bar([[0, 'D']], { meter: '3/4', beats: 3 }),
+    ])
+    const starts = bars(el).map(
+      b =>
+        (b.querySelector('.chord') as HTMLElement).getBoundingClientRect().left -
+        b.getBoundingClientRect().left
+    )
+    expect(Math.abs((starts[0] as number) - (starts[1] as number))).to.be.lessThan(1)
+    expect(Math.abs((starts[1] as number) - (starts[2] as number))).to.be.lessThan(1)
+    // (and there is none, in a section with no signature to show)
+    const plain = await show([bar([[0, 'C']], { meter: '4/4' }), bar([[0, 'G']], { meter: '4/4' })])
+    const plainChord = (plain.shadowRoot as ShadowRoot).querySelector('.chord') as HTMLElement
+    const plainStart =
+      plainChord.getBoundingClientRect().left -
+      (bars(plain)[0] as HTMLElement).getBoundingClientRect().left
+    expect(plainStart).to.be.lessThan((starts[0] as number) - 5)
+  })
 })
