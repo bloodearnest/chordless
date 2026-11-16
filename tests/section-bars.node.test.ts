@@ -386,11 +386,18 @@ describe('carriedBeats: the slashes of a bar', () => {
     assert.deepEqual(at([3]), [0, 1, 2])
   })
 
-  it('has one for each beat between two chords where the second is on the second or the fourth beat', () => {
+  it('writes out every other bar, a slash on each beat between two chords that is not one of theirs', () => {
     assert.deepEqual(at([0, 3]), [1, 2])
     assert.deepEqual(at([0, 1]), [])
-    assert.deepEqual(at([0, 2, 3]), [])
+    assert.deepEqual(at([0, 2, 3]), [1])
+    assert.deepEqual(at([0, 1, 3]), [2])
     assert.deepEqual(at([2, 3]), [0, 1])
+    assert.deepEqual(at([0, 1, 2]), [])
+  })
+
+  it('has none after the last chord: it goes on to the end of the bar', () => {
+    assert.deepEqual(at([0, 1]), [])
+    assert.deepEqual(at([1], true), [])
   })
 
   it('has none before the first chord of the first bar of a section: nothing is held', () => {
@@ -455,5 +462,70 @@ describe('placeChords where the chart writes a second ending out again', () => {
     const placed = placeChords(['C', 'G', 'Am', 'F'], [bar([[0, 'C']]), bar([[0, 'G']])])
     assert.equal(placed.total, 4)
     assert.equal(placed.bars.flatMap(b => b.chords).filter(c => c.how === 'inferred').length, 2)
+  })
+})
+
+describe('the beat a chord is on', () => {
+  const beatsOf = (m: ReturnType<typeof measure>) => {
+    const score = melodyOf('T', [m])
+    const step = playSteps(score)[0]
+    assert.ok(step)
+    return barsOf(score, step)[0]?.chords.map(c => [c.beat, c.text])
+  }
+
+  it('is the nearest beat: a change a little before or after one (2.75 for the fourth beat) is on it', () => {
+    assert.deepEqual(
+      beatsOf(
+        measure(1, ['r:4'], {
+          chords: [
+            [0, 'D'],
+            [2.75, 'Em7'],
+          ],
+        })
+      ),
+      [
+        [0, 'D'],
+        [3, 'Em7'],
+      ]
+    )
+    assert.deepEqual(
+      beatsOf(
+        measure(1, ['r:4'], {
+          chords: [
+            [0, 'G'],
+            [1.25, 'C/G'],
+            [2, 'G'],
+          ],
+        })
+      ),
+      [
+        [0, 'G'],
+        [1, 'C/G'],
+        [2, 'G'],
+      ]
+    )
+  })
+
+  it('is in the unit of the bar: the sheet gives quarter notes, and a bar of 6/8 has six beats', () => {
+    assert.deepEqual(
+      beatsOf(
+        measure(1, ['r:3'], {
+          beats: 6,
+          beatType: 8,
+          chords: [
+            [0, 'G'],
+            [1.5, 'D'],
+          ],
+        })
+      ),
+      [
+        [0, 'G'],
+        [3, 'D'],
+      ]
+    )
+  })
+
+  it('is never past the last beat of the bar', () => {
+    assert.deepEqual(beatsOf(measure(1, ['r:4'], { chords: [[3.9, 'C']] })), [[3, 'C']])
   })
 })

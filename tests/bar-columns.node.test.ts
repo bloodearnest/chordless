@@ -1,45 +1,49 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { barLayout, barRows } from '../src/js/bar-columns.ts'
+import { barLayout, barRows, needsOf } from '../src/js/bar-columns.ts'
+
+describe('needsOf', () => {
+  it('is the width of a typical bar (the 90th percentile) and of the most crowded', () => {
+    assert.deepEqual(needsOf([100, 100, 100, 100, 100, 100, 100, 100, 100, 400]), {
+      typical: 100,
+      max: 400,
+    })
+    assert.deepEqual(needsOf([120]), { typical: 120, max: 120 })
+    assert.deepEqual(needsOf([]), { typical: 0, max: 0 })
+  })
+})
 
 describe('barLayout', () => {
-  it('is 2 bars on a narrow phone and 4 on anything wider, never more, for long sections, at full size', () => {
-    assert.deepEqual(barLayout(360, 150, 16), { columns: 2, scale: 1 })
-    assert.deepEqual(barLayout(640, 150, 16), { columns: 4, scale: 1 })
-    assert.deepEqual(barLayout(1200, 150, 16), { columns: 4, scale: 1 })
-    assert.deepEqual(barLayout(2400, 100, 16), { columns: 4, scale: 1 })
+  const needs = (typical: number, max = typical) => ({ typical, max })
+
+  it('is 4 bars on a phone, if its bars are short, and 2 where they would be too small', () => {
+    assert.deepEqual(barLayout(366, needs(99), 16), { columns: 4, barWidth: 91 })
+    assert.deepEqual(barLayout(300, needs(99), 16), { columns: 2, barWidth: 99 })
   })
 
-  it('keeps two bars of full size on a phone before four small ones', () => {
-    // (four bars of 120 need 480: the chords would shrink to 81% to fit 390, and two at full size are better)
-    assert.deepEqual(barLayout(390, 120, 16), { columns: 2, scale: 1 })
-    // (a hair under is fine: the barlines of four are worth 5% of the size)
-    assert.deepEqual(barLayout(470, 120, 16), { columns: 4, scale: 0.97 })
+  it('is 4 bars on anything wider, never more, with the width a typical bar needs', () => {
+    assert.deepEqual(barLayout(900, needs(99), 16), { columns: 4, barWidth: 99 })
+    assert.deepEqual(barLayout(2400, needs(99), 16), { columns: 4, barWidth: 99 })
   })
 
-  it('shrinks the chords a little to keep two bars on a phone where one bar is tight', () => {
-    // (a bar of chords on adjacent beats needs 204 pixels: two do not fit 390 at full size)
-    const { columns, scale } = barLayout(390, 204, 16)
-    assert.equal(columns, 2)
-    assert.ok(scale < 1 && scale >= 0.8)
+  it('does not make every bar wide for one crowded bar: it has its chords smaller (to 70%)', () => {
+    // (a typical bar needs 99 and a crowded one 300: the bars are 210 wide and the crowded one has its chords at 70%)
+    assert.deepEqual(barLayout(900, needs(99, 300), 16), { columns: 4, barWidth: 210 })
   })
 
-  it('goes down a column, not further down in size, where the chords would shrink too much', () => {
-    assert.deepEqual(barLayout(390, 300, 16), { columns: 1, scale: 1 })
-    assert.equal(barLayout(1200, 1000, 16).columns, 1)
-    // (four bars at a little under full size is better than two at full size)
-    assert.equal(barLayout(1200, 320, 16).columns, 4)
+  it('goes down to fewer bars where the crowded bar would be smaller than that', () => {
+    assert.equal(barLayout(700, needs(99, 400), 16).columns, 2)
+    assert.equal(barLayout(300, needs(160, 400), 16).columns, 1)
   })
 
   it('is not more than the longest section needs: 4 columns for two bars would leave a half-empty line', () => {
-    assert.equal(barLayout(1200, 150, 4).columns, 4)
-    assert.equal(barLayout(1200, 150, 2).columns, 2)
-    assert.equal(barLayout(1200, 150, 6).columns, 4)
+    assert.equal(barLayout(1200, needs(99), 4).columns, 4)
+    assert.equal(barLayout(1200, needs(99), 2).columns, 2)
+    assert.equal(barLayout(1200, needs(99), 6).columns, 4)
   })
 
-  it('is 1 where not even two bars fit, at the size that fits one', () => {
-    assert.deepEqual(barLayout(200, 150, 16), { columns: 1, scale: 1 })
-    assert.deepEqual(barLayout(100, 150, 16), { columns: 1, scale: 0.66 })
+  it('is 1 where not even two bars fit, at the width that fits', () => {
+    assert.deepEqual(barLayout(200, needs(250), 16), { columns: 1, barWidth: 200 })
   })
 })
 

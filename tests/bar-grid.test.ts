@@ -6,11 +6,11 @@ import type { PlacedBar, PlacedChord } from '../src/js/section-bars.ts'
 const { describe, it } = window
 
 const bar = (
-  chords: [number, string, PlacedChord['how']?][],
+  chords: [number, string, PlacedChord['how']?, string?][],
   over: Partial<PlacedBar> = {}
 ): PlacedBar => ({
   measure: 0,
-  chords: chords.map(([beat, text, how = 'exact']) => ({ beat, text, how })),
+  chords: chords.map(([beat, text, how = 'exact', sheet]) => ({ beat, text, how, sheet })),
   beats: 4,
   beatType: 4,
   barline: 'single',
@@ -25,7 +25,7 @@ describe('bar-grid', () => {
     const el = await fixture<BarGrid>(html`<bar-grid style="width: 800px"></bar-grid>`)
     el.bars = bars
     await el.updateComplete
-    el.setLayout({ columns, scale: 1 })
+    el.setLayout({ columns, barWidth: 180 })
     await el.updateComplete
     return el
   }
@@ -113,17 +113,59 @@ describe('bar-grid', () => {
     expect(chords[1].getAttribute('title')).to.contain('no chord')
   })
 
-  it('draws repeat signs, endings and a double bar', async () => {
+  it('says on hover what the lead sheet chord was: the one a near chord was placed by', async () => {
+    const el = await show([
+      bar([
+        [0, 'D/F#', 'near', 'D/G'],
+        [2, 'A', 'exact', 'A'],
+      ]),
+    ])
+    const [near, exact] = [...(el.shadowRoot?.querySelectorAll('.chord') ?? [])]
+    expect(near.getAttribute('title')).to.contain('D/G')
+    expect(exact.getAttribute('title') ?? '').to.equal('')
+  })
+
+  it('draws the barline a bar opens a line with, and the one it ends it with: a repeat sign, a double bar', async () => {
     const el = await show([
       bar([[0, 'G']], { repeatStart: true }),
       bar([[0, 'C']], { barline: 'repeat-end' }),
-      bar([[0, 'D']], { ending: '1', barline: 'double' }),
+      bar([[0, 'D']], { barline: 'double' }),
     ])
     const [a, b, c] = bars(el)
-    expect(a.classList.contains('repeat-start')).to.equal(true)
-    expect(b.classList.contains('repeat-end')).to.equal(true)
-    expect(c.classList.contains('double-end')).to.equal(true)
-    expect(c.querySelector('.ending')?.textContent).to.equal('1.')
+    expect(a.querySelector('.bl.left')?.classList.contains('repeat-start')).to.equal(true)
+    expect(b.querySelector('.bl.left')?.classList.contains('single')).to.equal(true)
+    expect(b.querySelector('.bl.right')?.classList.contains('repeat-end')).to.equal(true)
+    expect(c.querySelector('.bl.right')?.classList.contains('double')).to.equal(true)
+  })
+
+  it('has every barline on the vertical line of the edge between two bars, of whatever kind, and all in one colour', async () => {
+    const el = await show(
+      [
+        bar([[0, 'G']], { repeatStart: true }),
+        bar([[0, 'C']], { barline: 'repeat-end' }),
+        bar([[0, 'D']]),
+        bar([[0, 'Em']], { barline: 'double' }),
+        bar([[0, 'A']]),
+        bar([[0, 'B']], { barline: 'final' }),
+      ],
+      4
+    )
+    const lines = [...(el.shadowRoot?.querySelectorAll('.bl') ?? [])] as HTMLElement[]
+    for (const line of lines) {
+      const barBox = (line.parentElement as HTMLElement).getBoundingClientRect()
+      const box = line.getBoundingClientRect()
+      const edge = line.classList.contains('left') ? barBox.left : barBox.right
+      expect(Math.abs(box.left + box.width / 2 - edge), line.className).to.be.lessThan(1)
+    }
+    // (the bars of the lines are the same width, so the lines they start and end with are over one another)
+    const lefts = bars(el)
+      .filter(b => b.classList.contains('row-start'))
+      .map(b => Math.round(b.getBoundingClientRect().left))
+    expect(new Set(lefts).size).to.equal(1)
+    const colours = new Set(
+      lines.map(l => /rgb\([^)]*\)/.exec(getComputedStyle(l).backgroundImage)?.[0])
+    )
+    expect(colours.size).to.equal(1)
   })
 
   it('settles on a layout and stays there: measuring the chords after shrinking them does not shrink them again', async () => {
@@ -140,9 +182,9 @@ describe('bar-grid', () => {
     el.bars = tight
     await el.updateComplete
     await new Promise(resolve => setTimeout(resolve, 100))
-    const settled = `${el.columns}@${el.scale}`
+    const settled = `${el.columns}@${el.barWidth}`
     await new Promise(resolve => setTimeout(resolve, 200))
-    expect(`${el.columns}@${el.scale}`).to.equal(settled)
+    expect(`${el.columns}@${el.barWidth}`).to.equal(settled)
     expect(el.columns).to.be.lessThan(4)
   })
 
@@ -160,17 +202,13 @@ describe('bar-grid', () => {
     expect(rows).to.deep.equal([2, 2, 1])
   })
 
-  it('draws a first and second time bracket over the bars it covers, with its number once', async () => {
+  it('draws no first and second time bracket: it is a line over the bars that says nothing a chart section needs', async () => {
     const el = await show([
       bar([[0, 'G']]),
       bar([[0, 'C']], { ending: '1' }),
-      bar([[0, 'D']], { ending: '1', barline: 'repeat-end' }),
-      bar([[0, 'A']], { ending: '2' }),
+      bar([[0, 'D']], { ending: '1' }),
     ])
-    const covered = bars(el).map(b => b.classList.contains('has-ending'))
-    expect(covered).to.deep.equal([false, true, true, true])
-    const labels = [...(el.shadowRoot?.querySelectorAll('.ending') ?? [])].map(e => e.textContent)
-    expect(labels).to.deep.equal(['1.', '2.'])
+    expect(el.shadowRoot?.querySelector('.ending, .has-ending')).to.equal(null)
   })
 
   it('draws no chord as a bar of rest: its own look, not a chord’s', async () => {
@@ -179,7 +217,7 @@ describe('bar-grid', () => {
     expect(chords.map(c => c.classList.contains('rest'))).to.deep.equal([false, true])
   })
 
-  it('marks the beats before a chord on the second or fourth beat with a slash, and not the halves of a bar', async () => {
+  it('writes out the beats of a bar that has its chords anywhere but on the first, or the first and the third', async () => {
     const el = await show([
       bar([[0, 'C']]),
       bar([
@@ -190,9 +228,14 @@ describe('bar-grid', () => {
         [0, 'Am'],
         [2, 'F'],
       ]),
+      bar([
+        [0, 'A'],
+        [2, 'B'],
+        [3, 'C'],
+      ]),
     ])
     const slashes = bars(el).map(b => b.querySelectorAll('.carry').length)
-    expect(slashes).to.deep.equal([0, 2, 0])
+    expect(slashes).to.deep.equal([0, 2, 0, 1])
   })
 
   it('shows a bar with no chord after a bar of several as the last of them, again', async () => {
@@ -209,7 +252,7 @@ describe('bar-grid', () => {
     expect(bars(el)[3].textContent?.trim()).to.equal('C')
   })
 
-  it('does not make a bar longer than about nine chord heights, however wide the page', async () => {
+  it('does not make a bar longer than about five chord heights where its chords are short, however wide the page', async () => {
     const el = await fixture<BarGrid>(
       html`<bar-grid style="width: 2000px; --font-chords: 20px"></bar-grid>`
     )
@@ -217,7 +260,8 @@ describe('bar-grid', () => {
     await el.updateComplete
     await new Promise(resolve => setTimeout(resolve, 50))
     const widths = bars(el).map(b => b.getBoundingClientRect().width)
-    expect(Math.max(...widths)).to.be.at.most(20 * 9 + 2)
+    // (five chord heights, and the page counts a bar's width in steps of 8 pixels)
+    expect(Math.max(...widths)).to.be.at.most(20 * 5 + 8)
   })
 
   it('does not make its chords again when the bars to a line change: a new chord is measured before it is drawn', async () => {
@@ -266,9 +310,9 @@ describe('bar-grid', () => {
       })
       await Promise.all(grids.map(g => g.updateComplete))
       await new Promise(resolve => setTimeout(resolve, 100))
-      const settled = grids.map(g => `${g.columns}@${g.scale}`).join()
+      const settled = grids.map(g => `${g.columns}@${g.barWidth}`).join()
       await new Promise(resolve => setTimeout(resolve, 200))
-      expect(grids.map(g => `${g.columns}@${g.scale}`).join(), `at ${width}`).to.equal(settled)
+      expect(grids.map(g => `${g.columns}@${g.barWidth}`).join(), `at ${width}`).to.equal(settled)
     }
   })
 

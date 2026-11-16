@@ -14,7 +14,7 @@ import {
   playSteps,
   sheetSections,
 } from './score-structure.ts'
-import { noteToSemitone, parseChord } from './transpose.ts'
+import { noteToSemitone, parseChord, transposeChordBySemitones } from './transpose.ts'
 
 /** A chord in a bar, at a beat counted in quarter notes from the start of the bar */
 export interface BarChord {
@@ -65,7 +65,12 @@ export function barsOf(score: Score, step: PlayStep): Bar[] {
   return step.spans.flatMap(([from, to]) =>
     score.measures.slice(from, to).map((m, i) => ({
       measure: from + i,
-      chords: m.chords.map(c => ({ beat: c.start, text: c.text })),
+      // (a score gives a chord's place in quarter notes, and a bar's beats are of its own unit: eighths in 6/8. A chart has a chord on
+      // a beat: one a little before or after it (2.75 for the fourth beat, a change that is anticipated) is on that beat)
+      chords: m.chords.map(c => ({
+        beat: Math.min(Math.max(0, Math.round(c.start * (m.beatType / 4))), m.beats - 1),
+        text: c.text,
+      })),
       beats: m.beats,
       beatType: m.beatType,
       barline: m.barline,
@@ -235,20 +240,29 @@ export function spreadChords<T extends { beat: number }>(chords: T[], beats: num
 
 /**
  * The beats of a bar that are written as a slash: the chord before goes on for that beat (docs/JAZZ_CHARTS.md,
- * "Beats and repeats"). Before the bar's first chord, if it does not start on the first beat (`| / / A/C# |`: the chord of
- * the bar before is held), and between two chords where the second is on the second or the fourth beat. Two chords on
- * beats 1 and 3 have none: no slashes means the halves of the bar, so the second chord is in the middle. Not in the first
- * bar of a section: there is no chord before it to hold.
+ * "Beats and repeats"). A bar of one chord on the first beat, or of two on the first and the third (the second in the
+ * middle), has none: that is what no slashes means. Any other bar is written out, so that the beats are plain: a slash on each beat
+ * between two chords that is not one of theirs (`| D / / Em7 |`, `| A / B C |`), and before the bar's first chord if it is
+ * not on the first beat (`| / / A/C# |`: the last chord of the bar before is held). None after the last chord, which goes on to
+ * the end of the bar. Not before the first chord of the first bar of a section: there is no chord before it to hold.
  */
 export function carriedBeats(chords: { beat: number }[], firstBar: boolean): number[] {
   const sorted = [...chords].sort((a, b) => a.beat - b.beat)
   const out: number[] = []
   const first = sorted[0]
   if (!first) return out
+  // (a chord on the first beat, or two on the first and third, are the plain cases: no slashes means just that)
+  const plain =
+    sorted.length === 1
+      ? first.beat === 0
+      : sorted.length === 2 && first.beat === 0 && sorted[1]?.beat === 2
   if (!firstBar) for (let beat = 0; beat < Math.floor(first.beat); beat++) out.push(beat)
+  if (plain) return out
+  // (anything else is written out, so that the beats are plain: a slash on each beat between two chords that is not one of
+  // theirs. After the last chord there are none: it goes on to the end of the bar)
   sorted.forEach((chord, k) => {
     const next = sorted[k + 1]
-    if (!next || !Number.isInteger(next.beat) || next.beat % 2 === 0) return
+    if (!next) return
     for (let beat = Math.floor(chord.beat) + 1; beat < next.beat; beat++) out.push(beat)
   })
   return out
@@ -279,6 +293,8 @@ export interface PlacedChord {
   text: string
   /** `exact`: the score has the same chord there. `near`: the same root, or the same chord with another quality or bass. `inferred`: the score has none, so it goes beside its neighbours */
   how: Placed
+  /** The chord the lead sheet has there, as it spells it, for a chord that was placed by one (`exact` or `near`) */
+  sheet?: string
 }
 
 export interface PlacedBar extends Omit<Bar, 'chords'> {
@@ -362,7 +378,12 @@ function alignChords(chords: string[], events: string[], scoreShift: number): (n
  * section at either end (a section of the chart is a part of the sheet's): the bars run from the first chord placed to
  * the last. `scoreShift` is the semitones from the lead sheet's key to the chart's.
  */
-export function placeChords(chart: string[], bars: Bar[], scoreShift = 0): Placement {
+export function placeChords(
+  chart: string[],
+  bars: Bar[],
+  scoreShift = 0,
+  chartKey: string | null = null
+): Placement {
   const events = bars.flatMap((bar, bi) =>
     bar.chords
       .filter(c => chordKey(c.text) !== null)
@@ -434,6 +455,8 @@ export function placeChords(chart: string[], bars: Bar[], scoreShift = 0): Place
         beat: e.beat,
         text: chords[i] as string,
         how,
+        // (in the key of the chart, so that it reads as the chart's chords do)
+        sheet: scoreShift ? transposeChordBySemitones(e.text, scoreShift, chartKey).chord : e.text,
       })
       previous = { bar: e.bar - first.bar, beat: e.beat }
     } else {
@@ -567,7 +590,7 @@ export function sectionPlacements(
   const bestOf = (chords: string[], candidates: Bar[][]): Placement | null => {
     let best: Placement | null = null
     for (const candidate of candidates) {
-      const placed = placeChords(chords, candidate, shift)
+      const placed = placeChords(chords, candidate, shift, chartKey)
       if (
         !best ||
         share(placed) > share(best) + 1e-9 ||

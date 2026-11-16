@@ -1,45 +1,61 @@
 /**
- * How many bars go on a line of a chart drawn as bars (docs/JAZZ_CHARTS.md, "Layout"): one number for the whole page, so
- * the barlines of one section are over those of the next. The bars are equal in width, because the width of a bar is
- * its time. 1, 2 or 4: more is too wide to read at a glance (8 was tried, on a wide screen, and looks wrong), and a four-bar
+ * How many bars go on a line of a chart drawn as bars (docs/JAZZ_CHARTS.md, "Layout"), and how wide they are: one answer for the
+ * whole page, so the barlines of one section are over those of the next. The bars are equal in width, because the width of a bar
+ * is its time. 1, 2 or 4: more is too wide to read at a glance (8 was tried, on a wide screen, and looks wrong), and a four-bar
  * phrase is never split over two lines.
+ *
+ * A bar is as wide as a typical bar needs (most have one or two chords). A crowded bar (three chords, or a long chord on the
+ * fourth beat) does not make every bar wide: its chords are set smaller, as a chart does, down to `MIN_BAR_SCALE`.
  */
 
 /** The counts a line can have, most first */
 const COLUMNS = [4, 2, 1] as const
 
-/** How small the chords may get, as a share of their size, to keep two bars to a line rather than one */
-export const MIN_SCALE = 0.8
+/** How small the chords of a crowded bar may get, as a share of their size */
+export const MIN_BAR_SCALE = 0.7
 
-/** How small they may get to have more than two: only a little, so that a narrow screen has two bars of a good size and not four small ones */
-const MIN_SCALE_MORE = 0.9
+/** How small a typical bar's chords may get to have a count of bars (a bar of one or two chords is full size, or nearly) */
+const TYPICAL_SCALE = 0.9
+
+/** What the bars of the page need: the width of a typical one and of the most crowded, in pixels, at full size */
+export interface BarNeeds {
+  typical: number
+  max: number
+}
 
 export interface BarLayout {
   /** Bars to a line */
   columns: number
-  /** The size of the chords: 1, or a little less where a bar's chords would not otherwise fit */
-  scale: number
-  /** What the widest bar of the page needs at full size, in pixels (set where the grids report): a bar is never narrower than that */
-  minBar?: number
+  /** The width of each bar, in pixels (a bar is also never less than a few chord heights: the grid's style) */
+  barWidth: number
+}
+
+/** A percentile of the needs of all the bars of a page (to the whole pixel, so that a measure that is a hair different is the same) */
+export function needsOf(all: number[]): BarNeeds {
+  const needs = all.filter(n => n > 0).sort((a, b) => a - b)
+  if (!needs.length) return { typical: 0, max: 0 }
+  return {
+    typical: Math.ceil(needs[Math.floor((needs.length - 1) * 0.9)] as number),
+    max: Math.ceil(needs[needs.length - 1] as number),
+  }
 }
 
 /**
- * The bars to a line and the size of the chords: the most bars that fit the width, which a line of the widest bar
- * (`minBar` pixels at full size, and it needs that much for its chords not to touch) fits if the chords shrink by no
- * more than `MIN_SCALE`; and not more than the longest section needs (a line of 4 for a section of two would be half
- * empty).
+ * The bars to a line and their width: the most that fit the width, so that a typical bar has its chords at about full size
+ * (`TYPICAL_SCALE`) and the most crowded has them at no less than `MIN_BAR_SCALE`; and not more than the longest section has
+ * (a line of 4 for a section of two would be half empty). A bar is as wide as a typical one needs, or as the most crowded
+ * needs at its smallest, whichever is more, and never wider than the line has room for.
  */
-/** A size of at most 1, to two places and rounded down: so a measure that is a hair different does not draw the chords again */
-const shrink = (scale: number) => Math.floor(Math.min(1, scale) * 100) / 100
-
-export function barLayout(width: number, minBar: number, longest: number): BarLayout {
+export function barLayout(width: number, needs: BarNeeds, longest: number): BarLayout {
   const holds = [1, 2, 4].find(n => n >= longest) ?? 4
+  const wanted = Math.max(needs.typical, needs.max * MIN_BAR_SCALE)
   for (const n of COLUMNS) {
     if (n > holds) continue
-    const scale = shrink(width / (n * minBar))
-    if (scale >= (n === 2 ? MIN_SCALE : n > 2 ? MIN_SCALE_MORE : 0)) return { columns: n, scale }
+    const room = width / n
+    if (n === 1 || (room >= needs.typical * TYPICAL_SCALE && room >= needs.max * MIN_BAR_SCALE))
+      return { columns: n, barWidth: Math.floor(Math.min(room, wanted)) }
   }
-  return { columns: 1, scale: shrink(width / minBar) }
+  return { columns: 1, barWidth: Math.floor(Math.min(width, wanted)) }
 }
 
 /** What decides where a line of bars ends */
@@ -75,8 +91,8 @@ export function barRows<T extends RowBar>(bars: T[], columns: number): T[][] {
 
 /** What a bar grid on the page tells the others about itself */
 export interface GridSize {
-  /** The pixels the widest bar needs to show its chords without touching */
-  minBar: number
+  /** What each of the grid's bars needs to show its chords without touching, in pixels, at full size */
+  needs: number[]
   /** The width the grid has */
   width: number
   /** How many bars its longest section has */
@@ -84,27 +100,28 @@ export interface GridSize {
 }
 
 export interface Columned {
-  /** Called with the bars to a line and the size of the chords, when the page's change */
+  /** Called with the bars to a line and their width, when the page's change */
   setLayout(layout: BarLayout): void
 }
 
 const grids = new Map<Columned, GridSize>()
 let scheduled = false
 
-/** One grid's size, for the page's layout: the page's widest bar, its narrowest width, and its longest section */
+/** One grid's size, for the page's layout: what its bars need, its width, and its longest section */
 export function reportSize(grid: Columned, size: GridSize): void {
   const before = grids.get(grid)
   // (to whole steps: a grid draws again when its chords change size, and measures them again, and the measure is never exact)
   const now = {
-    minBar: Math.ceil(size.minBar / 8) * 8,
+    needs: size.needs.map(n => Math.ceil(n / 8) * 8),
     width: Math.round(size.width),
     longest: size.longest,
   }
   if (
     before &&
-    before.minBar === now.minBar &&
     before.width === now.width &&
-    before.longest === now.longest
+    before.longest === now.longest &&
+    before.needs.length === now.needs.length &&
+    before.needs.every((n, i) => n === now.needs[i])
   )
     return
   grids.set(grid, now)
@@ -116,11 +133,10 @@ export function reportSize(grid: Columned, size: GridSize): void {
     if (!all.length) return
     const layout = barLayout(
       Math.min(...all.map(g => g.width)),
-      Math.max(...all.map(g => g.minBar)),
+      needsOf(all.flatMap(g => g.needs)),
       Math.max(...all.map(g => g.longest))
     )
-    const minBar = Math.max(...all.map(g => g.minBar))
-    for (const grid of grids.keys()) grid.setLayout({ ...layout, minBar })
+    for (const grid of grids.keys()) grid.setLayout(layout)
   })
 }
 

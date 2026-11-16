@@ -102,26 +102,28 @@ Read through the reader (`Moonlight Sonata (leadsheet)`, 69 measures, from a not
   sit over the barlines of the next. A bar of several chords splits its own cell by beat; a bar of one chord is the whole cell.
 - **A line ends at a double bar, a final bar and the end of a repeat, and a repeat's start begins one** (`barRows`), whatever the
   number of bars to a line: a sign like that is where the eye goes, and in the middle of a line it is lost.
+- **Barlines are drawn over the edge between two bars**, centred on it, in a box of their own (`.bl`), and every bar has the same
+  padding at its sides, wide enough for a double bar or a repeat sign. So the barlines of every bar are on the same vertical lines
+  down the page, whatever kind they are, and they are all one colour (grey). A bar is drawn with the line a line opens with (a
+  repeat's start, or a single line) at its left, and the line a line ends with (single, double, final, the end of a repeat) at the
+  right of the last of the line; the lines between are single. A repeat sign is a thick line, a thin one and two dots on the side of the
+  bars that are repeated.
 - **No chord (`N.C.`) is a bar of rest**, and gets its place like a chord (it is one for the matching: `chordKey`), drawn muted
   and in italics, not as a chord.
-- **First and second time bars** are shown only where the second time plays other chords than the first (`endingsDiffer`):
-  where they play the same, the bracket says nothing the chart needs, as the chart writes the section out again. They are a bracket over the bars they cover, with the number at its left once (`has-ending`), from the
-  sheet's endings (`ScoreMeasure.ending`); the end of the first ending is a repeat's end, so it ends its line and the second
-  starts the next. A chart section is one pass of the sheet (`matchChart`: the chart writes a verse out each time), so it shows the
-  endings of the pass it is matched to. A chart's own `|` marks have no way to say an ending.
-- **One set of columns for the page.** Every bar group on the page takes its columns from one shared grid
-  (`subgrid`), so alignment holds across sections, not only inside a group. A section starts a new row; its last row
-  may be short.
-- **Bars per line (N): 1, 2 or 4**, never more (8 was tried on a wide screen and looks wrong: too wide to read at a glance). Powers
-  of two, so a four-bar phrase is never split across lines (`barLayout`, `src/js/bar-columns.ts`).
-  - The widest bar sets it for the whole page: a bar needs room for its chords (a bar with chords on adjacent beats needs
-    more), and N is the most bars that fit. One crowded bar (common in jazz, rare in worship) lowers N for every group,
-    so the columns stay aligned.
-  - The chords may shrink to 80% of their size before N goes down a step: a bar of four chords on a phone is two bars to a
-    line at 87%, not one at full size. The text is never smaller than that; below it, fewer bars.
-  - A very narrow phone gets 2, anything wider 4; not more than the longest section has bars for.
-  - Each grid measures its widest bar **at full size** (the scale is put to 1 for the measure and back): a measure of
-    the chords as drawn would depend on the size it chose, and the page would never settle (a catch, in `test-catches.jsonl`).
+- **No first and second time bracket is drawn.** It was a line over the bars with a number, and said nothing a chart section needs:
+  the section is one pass of the sheet (`matchChart`: the chart writes a verse out each time), so the chords it shows are those of the
+  pass it was matched to. The sheet's endings are still in the bars' data (`Bar.ending`, `endingsDiffer`) for the day a second time that
+  differs has to be said.
+- **Bars per line (N): 1, 2 or 4**, never more (8 was tried on a wide screen and looks wrong). Powers of two, so a four-bar phrase is
+  never split across lines (`barLayout`, `src/js/bar-columns.ts`). Not more than the longest section has bars for.
+- **How wide a bar is.** A bar is as wide as a typical bar needs (the 90th percentile of what the bars of the page need to show
+  their chords: most bars have one or two chords), and never less than five chord heights. A **crowded** bar (three chords, or a long
+  chord on the fourth beat, which has a quarter of the bar) does not make every bar wide: its chords are set smaller, as a chart
+  does, down to 70% (`MIN_BAR_SCALE`; `scaleOf` in `bar-grid.ts`). N is the most bars that fit, so that a typical bar is at 90% or more
+  and the most crowded at 70% or more. A narrow phone gets 4 where its bars are short, or 2.
+- **Each bar is measured at full size, on its own** (its scale is put to 1 for the measure and back, with no paint between): a measure
+  of the chords as drawn would depend on the size it chose, and the page would never settle (a catch, in `test-catches.jsonl`). The
+  grid waits for its chords to be drawn before it measures.
 - Equal widths apply to every bar group, including charts that mark their bars by hand.
 
 ## Beats and repeats: the notation (researched)
@@ -143,15 +145,19 @@ What jazz charts do, from the iReal Pro layout conventions and the usual lead sh
 
 What the app does (`carriedBeats`, `emptyBarShows`, `bar-grid.ts`):
 
-- A bar's chords are at their beats (`spreadChords` keeps two chords from sharing a beat). A chord on the second or the fourth beat
-  has a slash on each beat since the chord before it (or since the bar began, if it is the first chord of the bar and not of
-  the section); chords on beats 1 and 3 have none, and the second is in the middle.
+- A chord is on a beat: the sheet gives its place in quarter notes (and a change that is anticipated, 2.75 for the fourth beat, is
+  not on a beat), so it is moved to the nearest beat, and to the unit of the bar (`barsOf`: eighths in 6/8). `spreadChords` keeps two
+  chords from sharing a beat.
+- **A bar of one chord on the first beat, or of two on the first and the third, has no slashes** (the second chord is in the middle).
+  **Every other bar is written out**: a slash on each beat between two chords that is not one of theirs (`| D / / Em7 |`,
+  `| A / B C |`), and before the bar's first chord if it is not on the first beat (`| / / A/C# |`). None after the last chord, which
+  goes on to the end of the bar, and none before the first chord of the first bar of a section (`carriedBeats`).
+- The hover on a chord says how it was placed, and **which lead sheet chord it was placed by** (`PlacedChord.sheet`, in the key of the
+  chart): "The lead sheet has D/G here".
 - A bar with **no chord of its own** shows the last chord before it, written again. The sheet meant that chord going on; the
   repeat sign (`%`) was tried and dropped: it means the whole bar before again, which is not the same after a bar of several
   chords, and it is a sign to learn that a worship chart's reader may not know. If it comes back it comes with the proper
   glyph (the SMuFL bar-repeat sign in a music font such as Petaluma), never a `%` typed in a text font.
-- A bar is never longer than about nine chord heights (`--bar-max`), however wide the page, and never narrower than the widest
-  bar needs, so on a wide screen the line of bars is not as wide as the page.
 
 Sources: the iReal Pro forum's layout conventions (forums.irealpro.com, "Bar Repeat Signs, Slash, N.C."), the iReal Pro editor
 help (technimo.helpshift.com), "Slash marks in leadsheets" (pianodiana.blogspot.com), the Chord chart article (Wikipedia),
