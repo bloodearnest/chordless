@@ -130,6 +130,42 @@ describe('space-manager', () => {
     expect(has(el, 'team-membership-panel')).to.equal(false)
   })
 
+  it('resets a church’s team from Chordless, after asking, and tells the page the space is gone; a failure is shown and nothing is told', async () => {
+    const team = await space('Reset team', {
+      team: { id: 'space-rrrr1111', role: 'writer', churchId: 'church' },
+    })
+    const el = await page(team.id)
+    const reset: string[] = []
+    let fail = false
+    el.resetTeam = async space => {
+      reset.push(space.id)
+      if (fail) throw new Error('offline')
+      return { space, wasCurrent: true }
+    }
+    let wasCurrent: boolean | undefined
+    el.addEventListener(SpaceGoneEvent.type, event => {
+      wasCurrent = (event as SpaceGoneEvent).wasCurrent
+    })
+    const button = () =>
+      must(el.shadowRoot?.querySelector<HTMLButtonElement>('#reset-from-chordless'))
+    // (not asked: nothing happens)
+    button().click()
+    await answer(el, 'Reset this team from Chordless?', false)
+    expect(reset).to.deep.equal([])
+    button().click()
+    await answer(el, 'Reset this team from Chordless?', true)
+    await waitUntil(() => wasCurrent !== undefined)
+    expect(reset).to.deep.equal([team.id])
+    expect(wasCurrent).to.equal(true)
+    // (it cannot be done: said, and the page is not told it is gone)
+    wasCurrent = undefined
+    fail = true
+    button().click()
+    await answer(el, 'Reset this team from Chordless?', true)
+    await waitUntil(() => el._error !== '')
+    expect(wasCurrent).to.equal(undefined)
+  })
+
   it('has no sync button of its own: that is on the card', async () => {
     const mine = await space('Mine')
     const el = await page(mine.id)

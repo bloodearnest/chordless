@@ -6,6 +6,7 @@ import { loadMediaSettings } from '../js/media-settings.ts'
 import { getSpaceById } from '../js/space.ts'
 import { removeSpaceFromDevice } from '../js/space-deletion.ts'
 import { spaceKind, spaceRole } from '../js/space-label.ts'
+import { resetChurchTeam } from '../js/space-reset.ts'
 import { type SpaceSummary, summaryOf } from '../js/space-summary.ts'
 import { isTeamMember } from '../js/storage/space-storage.ts'
 import { t } from '../js/text.ts'
@@ -57,6 +58,9 @@ export class SpaceManager extends LitElement {
   declare _error: string
 
   _deleteModal: Ref<AppModal> = createRef()
+  _resetModal: Ref<AppModal> = createRef()
+  /** Reset a church's team (a test gives its own) */
+  resetTeam: typeof resetChurchTeam = resetChurchTeam
 
   static override styles = [
     panelStyles,
@@ -146,6 +150,20 @@ export class SpaceManager extends LitElement {
     }
   }
 
+  async _resetFromChordless(): Promise<void> {
+    const space = this._space as Space
+    if (!(await (this._resetModal.value as AppModal).ask())) return
+    this._error = ''
+    try {
+      const { wasCurrent } = await this.resetTeam(space)
+      // (the space that was here is gone, and a new one is in its place)
+      this.dispatchEvent(new SpaceGoneEvent(wasCurrent))
+    } catch (error) {
+      console.error('[SpaceManager] Failed to reset the team:', error)
+      this._error = whatToSay(error, t('space-reset-failed'))
+    }
+  }
+
   /** Read the space and what it holds again (it changed under the page: an import, or sharing ended) */
   _refresh(): Promise<void> {
     return this._load()
@@ -181,6 +199,16 @@ export class SpaceManager extends LitElement {
             : nothing
         }
 
+        ${
+          space.team?.churchId
+            ? html`<div class="panel danger-zone" id="reset-panel">
+                <h3>${t('space-reset-heading')}</h3>
+                <p>${t('space-reset-text')}</p>
+                <button class="btn danger" id="reset-from-chordless" @click=${this._resetFromChordless}>${t('space-reset-button')}</button>
+              </div>`
+            : nothing
+        }
+
         <div class="panel">
           <h3>${t('space-export-heading')}</h3>
           <p>
@@ -204,6 +232,13 @@ export class SpaceManager extends LitElement {
         </div>
 
       </div>
+      <app-modal
+        ${ref(this._resetModal)}
+        type="confirm"
+        heading=${t('space-reset-confirm-heading')}
+        confirm-label=${t('space-reset-confirm-button')}
+        message=${t('space-reset-confirm-message')}
+      ></app-modal>
       <app-modal
         ${ref(this._deleteModal)}
         type="confirm"
