@@ -8,9 +8,7 @@ import { trashMovedSpaceDriveFiles } from '../js/space-deletion.ts'
 import { spaceKind, spaceRole } from '../js/space-label.ts'
 import { ServerHasDataError } from '../js/space-move.ts'
 import { type SpaceSummary, summaryOf } from '../js/space-summary.ts'
-import { syncSpaceAfterAdoptionAnswer, syncSpaceNow } from '../js/space-sync.ts'
-import { isTeamMember } from '../js/storage/space-storage.ts'
-import { AdoptFolderError } from '../js/sync-manager.ts'
+import { syncSpaceNow } from '../js/space-sync.ts'
 import { t } from '../js/text.ts'
 import { formatBytes } from '../js/utils/bytes.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
@@ -34,22 +32,6 @@ export class SpaceDefaultEvent extends Event {
   constructor(spaceId: string) {
     super(SpaceDefaultEvent.type, { bubbles: true, composed: true })
     this.spaceId = spaceId
-  }
-}
-
-/** A person asked to connect (or reconnect) Google Drive, to sync a Personal space between their devices: the page does it */
-export class SpaceConnectDriveEvent extends Event {
-  static readonly type = 'space-card:connect-drive'
-  constructor() {
-    super(SpaceConnectDriveEvent.type, { bubbles: true, composed: true })
-  }
-}
-
-/** A person asked to disconnect Google Drive from the account, for every device: the page asks first, and does it */
-export class SpaceDisconnectDriveEvent extends Event {
-  static readonly type = 'space-card:disconnect-drive'
-  constructor() {
-    super(SpaceDisconnectDriveEvent.type, { bubbles: true, composed: true })
   }
 }
 
@@ -85,7 +67,6 @@ export class SpaceCard extends LitElement {
     isDefault: { type: Boolean },
     several: { type: Boolean },
     signIn: { attribute: false },
-    driveEmail: { attribute: false },
     _summary: { state: true },
     _syncing: { state: true },
     _progress: { state: true },
@@ -101,8 +82,6 @@ export class SpaceCard extends LitElement {
   declare several: boolean
   /** How the person is signed in, or null while that is not known yet */
   declare signIn: SignInState | null
-  /** The Google account the account's Drive is connected as, when it is (a Personal space syncs through it) */
-  declare driveEmail: string | null
   declare _summary: SpaceSummary | null
   declare _syncing: boolean
   declare _progress: string
@@ -149,7 +128,6 @@ export class SpaceCard extends LitElement {
   constructor() {
     super()
     this.signIn = null
-    this.driveEmail = null
     this._summary = null
     this._syncing = false
     this._progress = ''
@@ -175,14 +153,11 @@ export class SpaceCard extends LitElement {
     return !this.space.team
   }
 
-  /** Whether syncing can be done now: a team's member needs only a sign-in, everyone else Drive too */
+  /** Whether syncing can be done now: a space on Chordless, for someone signed in (one still on Drive moves first: Move) */
   get _canSync(): boolean {
-    if (onChordless(this.space)) return this.signIn === 'signed-in' || this.signIn === 'no-drive'
-    if (this.signIn === 'signed-in') return true
-    return this.signIn === 'no-drive' && isTeamMember(this.space)
+    return onChordless(this.space) && (this.signIn === 'signed-in' || this.signIn === 'no-drive')
   }
 
-  _adoptModal = createRef<AppModal>()
   _confirmModal = createRef<AppModal>()
 
   /** Move the space to the server (a test gives its own: the real one is of the device and the Worker) */
@@ -193,6 +168,9 @@ export class SpaceCard extends LitElement {
     progress?: (sent: number, total: number) => void
   ) => Promise<void> = async (spaceId, combine, progress) =>
     (await import('../js/space-data-runtime.ts')).moveSpaceToServerNow(spaceId, combine, progress)
+
+  /** Sync the space with Chordless (a test gives its own: the real one needs the account and the Worker) */
+  syncSpace: (space: Space) => Promise<string> = syncSpaceNow
 
   /** Keeps the screen on while a move runs, as it does for a setlist that is open (a test gives its own) */
   keepAwake: { hold(): void; letGo(): void } = wakeLock
@@ -310,38 +288,13 @@ export class SpaceCard extends LitElement {
     }
   }
 
-  /** Ask whether the folder an AdoptFolderError names should be used; true to use it */
-  async _askToAdopt(folder: { name: string }): Promise<boolean> {
-    const modal = this._adoptModal.value as AppModal
-    modal.heading = t('adopt-folder-heading')
-    modal.message = t('adopt-folder-message', { name: folder.name })
-    modal.confirmLabel = t('adopt-folder-use', { name: folder.name })
-    modal.cancelLabel = t('adopt-folder-new')
-    await this.updateComplete
-    await modal.updateComplete
-    return modal.ask()
-  }
-
   async _sync(): Promise<void> {
     if (this._syncing) return
     this._syncing = true
     this._error = ''
     this._progress = t('space-sync-starting')
-    const onProgress = (progress: { message: string }) => {
-      this._progress = progress.message
-    }
     try {
-      try {
-        this._syncedAt = await syncSpaceNow(this.space, onProgress)
-      } catch (error) {
-        if (!(error instanceof AdoptFolderError)) throw error
-        const use = await this._askToAdopt(error.folder)
-        this._syncedAt = await syncSpaceAfterAdoptionAnswer(
-          this.space,
-          use ? error.folder.ref : null,
-          onProgress
-        )
-      }
+      this._syncedAt = await this.syncSpace(this.space)
       this.dispatchEvent(new SpaceSyncedEvent())
       void this._loadSummary()
     } catch (error) {
@@ -417,11 +370,6 @@ export class SpaceCard extends LitElement {
             : nothing
         }
         ${
-          this._isPersonal && !this.space.server && this.signIn === 'signed-in' && this.driveEmail
-            ? html`<p class="line" id="drive-line">${t('space-drive-on', { email: this.driveEmail })}</p>`
-            : nothing
-        }
-        ${
           this._canDeleteDriveFiles
             ? html`<p class="line" id="drive-left-line">${t('space-drive-left')}</p>`
             : nothing
@@ -448,20 +396,6 @@ export class SpaceCard extends LitElement {
                 </button>`
               : nothing
           }
-          ${
-            this._isPersonal && !this.space.server && this.signIn === 'no-drive'
-              ? html`<button class="btn primary" id="connect-drive" @click=${() => this.dispatchEvent(new SpaceConnectDriveEvent())}>
-                  ${t('action-connect-drive')}
-                </button>`
-              : nothing
-          }
-          ${
-            this._isPersonal && !this.space.server && this.signIn === 'expired'
-              ? html`<button class="btn primary" id="reconnect-drive" @click=${() => this.dispatchEvent(new SpaceConnectDriveEvent())}>
-                  ${t('action-reconnect-drive')}
-                </button>`
-              : nothing
-          }
           <button class="btn" id="manage" @click=${() => this.dispatchEvent(new SpaceManageEvent(space.id))}>
             ${t('action-manage-users')}
           </button>
@@ -475,16 +409,8 @@ export class SpaceCard extends LitElement {
               </button>`
               : nothing
           }
-          ${
-            this._isPersonal && !this.space.server && this.signIn === 'signed-in'
-              ? html`<button class="btn" id="disconnect-drive" @click=${() => this.dispatchEvent(new SpaceDisconnectDriveEvent())}>
-                  ${t('action-disconnect-drive')}
-                </button>`
-              : nothing
-          }
         </div>
       </div>
-      <app-modal ${ref(this._adoptModal)} type="confirm" size="small"></app-modal>
       <app-modal ${ref(this._confirmModal)} type="confirm" size="small"></app-modal>
     `
   }

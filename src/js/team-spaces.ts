@@ -1,76 +1,12 @@
 /**
- * Sharing a space with a team, and joining one: what changes on this device
- * (docs/SPACES.md, "Setting up and joining a team space"). The Worker does the rest
- * (team-client.ts); the space's files are synced as any space's, by whichever backend
- * `storageFor` gives it.
+ * A team on this device, and syncing it (docs/CHURCH_TEAM_DESIGN.md): a team is a church's, and its files are Chordless's.
  */
 
-import { cleanLicence } from './ccli-licence.ts'
-import type { Person, Setlist, Space } from './data-types.ts'
-import { ChordlessDB } from './db.ts'
-import { isAuthenticated } from './google-auth.ts'
-import { resolvePerson } from './leaders.ts'
-import { createSpace, deleteSpace, getSpaceById, listSpaces, updateSpace } from './space.ts'
-import { storageFor } from './storage/space-storage.ts'
-import type { TeamStorage } from './storage/team-storage.ts'
-import type { ProgressCallback } from './sync/session.ts'
+import type { Space } from './data-types.ts'
+import { createSpace, getSpaceById, listSpaces, updateSpace } from './space.ts'
 import { trackSync } from './sync-status.ts'
-import { teamApi } from './team-client.ts'
 import type { TeamRole } from './team-roles.ts'
 import { t } from './text.ts'
-import { UserError } from './utils/errors.ts'
-
-/** What making a team space needs from Drive: a folder inside the one the person picked */
-export interface TeamFolders {
-  createTeamFolder(parentId: string, name: string): Promise<string>
-}
-
-/**
- * Make a team space (docs/SPACES.md, "Creating a team space"): a new folder named for the team
- * inside the parent the person picked, registered with the Worker, and a space of its own on this
- * device for it. A personal space is never turned into one. The Worker is told last but one and
- * the device last, so a failure leaves nothing here that has to be cleaned up; a folder made
- * and not registered is left in Drive for the person to delete.
- */
-export function createTeamSpace(
-  name: string,
-  parentId: string,
-  folders: TeamFolders,
-  options: { ccliLicence?: string } = {}
-): Promise<Space> {
-  return withMembershipLock(() => makeTeamSpace(name, parentId, folders, options))
-}
-
-async function makeTeamSpace(
-  name: string,
-  parentId: string,
-  folders: TeamFolders,
-  options: { ccliLicence?: string }
-): Promise<Space> {
-  const teamName = name.trim()
-  if (!teamName) throw new UserError(t('team-needs-name'))
-  if (!(await isAuthenticated())) throw new UserError(t('team-sign-in-first'))
-
-  const ccliLicence = cleanLicence(options.ccliLicence)
-  const rootRef = await folders.createTeamFolder(parentId, teamFolderName(teamName))
-  // (the Worker keeps the number with the team; this device keeps a copy to show)
-  const { spaceId, role } = await teamApi.createSpace({
-    rootRef,
-    name: teamName,
-    ...(ccliLicence ? { ccliLicence } : {}),
-  })
-  const space = await createSpace(await freeName(teamName))
-  return updateSpace(space.id, {
-    rootRef,
-    team: { id: spaceId, role },
-    ...(ccliLicence ? { ccliLicence } : {}),
-  })
-}
-
-/** The Drive folder's name: it says what it is, as it sits beside folders that are not Chordless's */
-function teamFolderName(teamName: string): string {
-  return `${teamName} Chordless`
-}
 
 /**
  * Run something that makes or finds team spaces on this device with nothing else doing so: joining,
@@ -89,18 +25,6 @@ async function freeName(wanted: string): Promise<string> {
     name = n === 1 ? `${wanted} (team)` : `${wanted} (team ${n})`
   }
   return name
-}
-
-/**
- * Join a team space with an invite's code. This device gets a space of its own for it, named as
- * the team calls it, whose files come through the Worker; nothing is synced yet.
- */
-export function joinSpace(
-  teamId: string,
-  code: string,
-  backend: Pick<TeamStorage, 'inspectRoot'>
-): Promise<Space> {
-  return withMembershipLock(() => joinTeamSpace(teamId, code, backend))
 }
 
 /**
@@ -125,22 +49,6 @@ export async function createLocalTeamSpace(team: {
       ...(team.churchId ? { churchId: team.churchId, followed: team.followed } : {}),
     },
     readOnly: team.role === 'reader',
-  })
-}
-
-async function joinTeamSpace(
-  teamId: string,
-  code: string,
-  backend: Pick<TeamStorage, 'inspectRoot'>
-): Promise<Space> {
-  const { spaceId, role } = await teamApi.join(teamId, code)
-  // (they are in the space now: if the Worker cannot say what it is called yet, it is just "Team")
-  const root = await backend.inspectRoot(spaceId).catch(() => null)
-  const space = await createSpace(await freeName(root?.name || 'Team'))
-  return updateSpace(space.id, {
-    rootRef: spaceId,
-    team: { id: spaceId, role },
-    readOnly: role === 'reader',
   })
 }
 
@@ -201,94 +109,20 @@ export function inviteSendLinks(
 }
 
 /**
- * Reach a team space's folder with this person's own Google sign-in again, after team-managed
- * storage (or when Google no longer honours the sign-in the space holds): they are its owner
+ * Bring a team's setlists into step with its church's: the first sync of a team just joined, so they are on this device before
+ * anyone is told it is ready. The team is not the one in use yet, so its own database is given to the sync. A team the Worker
+ * says has moved into its church (this device was away) is learnt of, and synced as the church's.
  */
-export async function returnToOwnSignIn(teamId: string): Promise<void> {
-  if (!(await isAuthenticated())) throw new UserError(t('team-sign-in-first'))
-  await teamApi.replaceCredential(teamId)
-}
-
-/** Stop sharing a space of this person's: the Worker forgets it, and it is theirs alone again */
-export async function stopSharing(spaceId: string): Promise<Space> {
-  const space = await getSpaceById(spaceId)
-  if (!space?.team) throw new Error('This space is not shared')
-  await teamApi.endSharing(space.team.id)
-  return updateSpace(spaceId, { team: undefined })
-}
-
-/**
- * Leave a team space this person joined. The Worker removes them, and the copy on this device
- * goes (it would never sync again): the caller starts the app afresh.
- */
-export async function leaveSpace(spaceId: string): Promise<void> {
-  const space = await getSpaceById(spaceId)
-  if (!space?.team) throw new Error('This space is not shared')
-  await teamApi.leave(space.team.id)
-  await deleteSpace(spaceId)
-}
-
-/** Someone a setlist names as its leader: who to suggest inviting */
-export interface Leader {
-  name: string
-  /** Their Google account, if the setlist has it (a leader typed in by name alone has none) */
-  email: string | null
-}
-
-/**
- * The people who lead these setlists, once each, for suggesting who to invite to a team space
- * (docs/SPACES.md, "Creating a team space"). Those with an email come first; `own` (the person
- * making the space) is left out, as are setlists with no leader.
- */
-export function leadersOf(setlists: Setlist[], people: Person[], own?: string | null): Leader[] {
-  const mine = own?.trim().toLowerCase()
-  const seen = new Set<string>()
-  const leaders: Leader[] = []
-  for (const setlist of setlists) {
-    const person = resolvePerson(people, setlist.leaderId)
-    if (!person || seen.has(person.id)) continue
-    seen.add(person.id)
-    if (mine && person.emails.includes(mine)) continue
-    leaders.push({ name: person.name, email: person.emails[0] ?? null })
-  }
-  return leaders.sort((a, b) => Number(Boolean(b.email)) - Number(Boolean(a.email)))
-}
-
-/**
- * Bring a team space's files into step with the team's: the first sync of a space just made or
- * joined, so the songs and setlists are on this device (for a member) or in the team's folder (for
- * the owner) before anyone is told it is ready. The space is not the one in use yet, so its own
- * database is given to the sync: left to itself the sync works on the space in use. It can be long
- * (every file comes through the Worker), so the sync's progress goes to `onProgress`.
- */
-export async function syncTeamSpace(space: Space, onProgress?: ProgressCallback): Promise<void> {
-  if (space.team?.churchId) {
-    const { syncSpaceDataFor } = await import('./space-data-runtime.ts')
-    return syncSpaceDataFor(space.id, { all: true })
-  }
-  const { SyncManager } = await import('./sync-manager.ts')
-  const db = new ChordlessDB(space.id)
-  await db.init()
+export async function syncTeamSpace(space: Space): Promise<void> {
+  const { syncSpaceDataFor } = await import('./space-data-runtime.ts')
   try {
-    const manager = await SyncManager.open(space.name, space.id, { db, storage: storageFor(space) })
-    await manager.init()
-    await trackSync(space.id, report =>
-      manager.sync(progress => {
-        report(progress)
-        onProgress?.(progress)
-      })
-    )
-    /* v8 ignore start -- needs a Drive sync the Worker refuses: the decision is `learnOfMove`, tested on its own */
+    await trackSync(space.id, () => syncSpaceDataFor(space.id, { all: true }))
+    /* v8 ignore start -- needs a Worker that refuses the old route: the decision is `learnOfMove`, tested on its own */
   } catch (error) {
-    // The team moved into its church while this device was away, and the device has not heard: it learns that now, and syncs the
-    // team as the church's (the person has the latest app: waiting for it to ask by itself would be a failure for nothing)
     const church = await learnOfMove(space, error)
     if (!church) throw error
-    db.db?.close()
-    return syncTeamSpace(church, onProgress)
+    return syncTeamSpace(church)
     /* v8 ignore stop */
-  } finally {
-    db.db?.close()
   }
 }
 
