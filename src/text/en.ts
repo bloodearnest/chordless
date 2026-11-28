@@ -316,6 +316,13 @@ confirm-drive-replace-message = For when another device has already synced this 
 
 # { $space } is the space.
 
+space-reset-heading = Reset from Chordless
+space-reset-text = Throw away this device's copy of the team and fetch it again from Chordless. For a device whose copy has gone wrong.
+space-reset-button = Reset from Chordless
+space-reset-confirm-heading = Reset this team from Chordless?
+space-reset-confirm-button = Reset
+space-reset-confirm-message = This device's copy of the team is deleted and fetched again. Anything changed here that has not synced yet is lost. It needs a connection, and can take a few minutes.
+space-reset-failed = The team could not be reset. Nothing was changed if you were offline: try again when you are back online.
 confirm-space-delete-heading = Delete from this device?
 confirm-space-delete-button = Delete
 # The question is these sentences, one after the other, with a space between: this, then the
