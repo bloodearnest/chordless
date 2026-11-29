@@ -1,6 +1,6 @@
 /**
  * `just clone-church`: one church from the latest backup (`just backup`), written into the LOCAL Cloudflare D1 database and R2
- * bucket that `just dev` runs against, so that it can be tried with its real songs, setlists, teams and people on this
+ * bucket that `just serve` runs against, so that it can be tried with its real songs, setlists, teams and people on this
  * computer (docs/BACKUP.md, "Trying the data locally"). It never touches the remote database or bucket: the target is always
  * the local simulation under .wrangler/state. Members are kept as they are (names and emails), but sessions, login codes and
  * Drive credentials are not copied. Run `just db-local` first, so the local database has its tables.
@@ -88,7 +88,7 @@ try {
     }
   }
   console.log(`  files in the bucket: ${objects}`)
-  console.log('Done. It is in the local database only (just dev).')
+  console.log('Done. It is in the local database only (just serve).')
 } finally {
   await dispose()
 }
