@@ -1,6 +1,6 @@
 # The church and teams screens, on the new storage
 
-**Status (2026-11-29): a plan, for approval. Nothing here is built except what is marked "done".**
+**Status (2026-11-29): the plan, with its four decisions made. Built so far: what is marked "done", and the library filter and home tabs in the PRs named below.**
 
 Everything is kept on Chordless now (docs/CENTRAL_STORAGE.md), so the screens can say what is true: you have **one
 Personal library**, and you are a member of **churches**. A church has one library, one list of people with church-wide
@@ -52,15 +52,21 @@ Still as it was, and what this plan changes:
 
 ### The home page
 
-- No "Show on my home page": every team of every church you are in is listed.
-- A **filter bar** over the setlists, as the library has one: **Personal** and one chip for each team, all on by default,
-  remembered **on this device**. A shared device can show one team without changing anyone's account.
+- No "Show on my home page": every team of every church you are in is there.
+- **Tabs, one for each team and the Personal space** (`home-tabs.ts`), the **default** leftmost and shown when the page is
+  made afresh. Only the tab's setlists are listed; going back to the page finds the tab as it was. Hidden with one place.
+  A new setlist starts in the tab in view.
+
+### The song library
+
+Its filter bar is by **church** (and Personal), not by team: a church's songs are the church's, whichever of its teams they come
+through. All on by default; what is left out is kept **on this device**.
 
 ### The default
 
-A person's choice of where new things go stays: the Personal library, or a team of a church (docs/DEVICE_LIBRARIES.md: "the
-default stays"). It is made on the team row of the church page, and on the Personal card, and shown where a new setlist or
-an import is made, with a way to pick another there. Where it is kept: this device, as `{ library, team? }`.
+The default says **which tab is shown first and leftmost** on the home page, **which team a song is imported to**, and **which
+team a new setlist is created in**, each with a way to pick another where it is made. It is a choice of this device, made on the
+team row of the church page and on the Personal card, as `{ library, team? }` (docs/DEVICE_LIBRARIES.md).
 
 ### Changes to a church are not made offline
 
@@ -76,8 +82,7 @@ church page). The word **space** leaves the screens; **Personal Space** stays as
 
 ## PRs, in order, each its own branch
 
-1. **The home page's team filter bar,** and "following" no longer read (the field stays in the Cloudflare D1 database and
-   the Worker's API until the D1 step). Small and independent, and what is missing now.
+1. **The library's filter by church** (#382) and **the home page's tabs** (#383), with "following" no longer read.
 2. **The church page** at `/account/church/<id>` from the church console's parts, with the offline rule; `/account/churches`
    goes to it (or lists the churches if there are several).
 3. **The Account page reshaped** as above: your churches as cards, no spaces list, no Make default (it moves to the team row
@@ -88,10 +93,9 @@ church page). The word **space** leaves the screens; **Personal Space** stays as
 Between 3 and 4, and independent of them: the libraries flag turned on (docs/DEVICE_LIBRARIES.md), so that the screens run
 on the libraries they describe.
 
-## Decisions
+## Decided (2026-11-29)
 
-1. **Following:** dropped completely (the plan above), or kept only to choose which filter chips start on, synced across
-   devices?
-2. **Filter memory:** per device (the plan), or per account?
-3. **Teams** as rows on the church page only. A team page could come later for a CCLI report for one team.
-4. **The default** stays, as the plan says (it was dropped in the first plan, and kept at your word since).
+1. **Following** is dropped: a team is a tab, and the library filters by church.
+2. **The filter's memory** is per device.
+3. **Teams** are rows on the church page; there is no team page for now (a team is its members and its setlists).
+4. **The default stays**, with the meaning above.
