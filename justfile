@@ -258,3 +258,9 @@ install-playwright:
     npm install
     @echo "Installing Chromium browser..."
     npx playwright install chromium
+
+# One church from the latest backup, written into the LOCAL database and bucket that `just dev` uses, so its real songs,
+# setlists, teams and people can be tried on this computer (docs/BACKUP.md, "Trying the data locally"). Never touches the
+# remote ones. Run `just db-local` first. Which church: `just clone-church --church "St Mark"` (not needed if there is one)
+clone-church *args:
+    node scripts/clone-church.ts {{args}}

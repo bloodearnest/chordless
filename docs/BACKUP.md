@@ -49,6 +49,25 @@ done
 
 (`wrangler r2 object put` sets no content type: put `--content-type application/json` for `*.json` and `audio/mpeg` for `*.mp3`.)
 
+## Trying the data locally
+
+`just clone-church` writes one church from the latest backup into the **local** Cloudflare D1 database and R2 bucket that
+`just dev` runs against (never the remote ones: it uses wrangler's local simulation, `.wrangler/state`), so its real songs,
+setlists, teams and people can be tried on this computer, on `localhost`, with no risk to the live church.
+
+    just db-local                              # once, and after a migration: makes the local tables
+    just backup                                # a fresh copy, if the last is old
+    just clone-church                          # the only church; or --church "St Mark" (a name or an id), --backup <dir>
+
+It copies the church, its library (songs, and the files behind them), its teams and their setlists, and its people: the
+members as they are, with their names and emails, and the roles. It does **not** copy sessions, login codes, the Drive
+credentials of accounts and teams, shares, or a member's own overlays and personal library. Run it again after a newer
+backup to refresh: the church's setlists and songs are cleared and written again, and the rest is updated.
+
+To sign in, use a Google account that is a member of the church, through the dev project's client (its consent screen's test
+users, docs/ENVIRONMENTS.md); a private window gives a second person. The people's emails are in the local database: it is on
+this computer only, like `.backups/`.
+
 ## Not yet
 
 - A copy somewhere that nothing on this computer or in the Cloudflare account can reach (a scheduled job to another provider,
