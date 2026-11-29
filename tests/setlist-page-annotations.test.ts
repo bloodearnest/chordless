@@ -102,6 +102,12 @@ describe('the setlist page: annotations', () => {
 
   const word = { place: 'text' as const, line: 0, offset: 9 }
 
+  /** Draw every song, as the page does those near the one in view */
+  async function drawAll() {
+    for (let index = 0; index < rig.page.songs.length; index++) await rig.page._drawSong(index)
+    await rig.flush()
+  }
+
   it('opens the editor on a word, and keeps an annotation as the user’s own, for this setlist, where it is drawn', async () => {
     const setlist = await rig.open(2)
     ask(word)
@@ -199,6 +205,24 @@ describe('the setlist page: annotations', () => {
     must(shownToast()?.action).run()
     await rig.flush()
     expect(shown()).to.deep.equal([{ text: 'softly', shared: false }])
+  })
+
+  it('puts nothing back with Undo once the setlist has been drawn again (a sync may have changed it)', async () => {
+    const setlist = await rig.open(1)
+    await make(word, 'softly')
+    ask({ place: 'text', line: 0, offset: 8, annotationId: firstAnnotationId() })
+    await inEditor(root => press(root, 'Delete'))
+    await waitUntil(() => shown().length === 0)
+    const undo = must(shownToast()?.action)
+
+    await rig.page.renderSetlist(setlist.id)
+    await drawAll()
+    undo.run()
+    await rig.flush()
+    expect(shown()).to.deep.equal([])
+    expect(
+      loadSetlistAnnotations(setlist.id, { songId: rig.songs[0].id, songUuid: rig.songs[0].uuid })
+    ).to.deep.equal([])
   })
 
   it('makes no annotation of nothing, and none when cancelled, and deletes one whose text is cleared', async () => {
@@ -326,6 +350,43 @@ describe('the setlist page: annotations', () => {
     await rig.page.renderSetlist(setlist.id)
     await rig.flush()
     expect(shown()).to.deep.equal([{ text: 'team', shared: true }])
+  })
+
+  it('keeps a song’s annotations with it when it is moved, and edits them where it is now', async () => {
+    const setlist = await rig.open(2)
+    await make({ place: 'title' }, 'team', root => choose(root, 'Everyone'))
+    await make({ place: 'song' }, 'mine')
+    await rig.page.moveSong(0, 1)
+    await drawAll()
+    // (as when edit mode ends: each display is given its song's annotations again)
+    rig.page.annotations.refreshAll()
+    await Promise.all([display(0).updateComplete, display(1).updateComplete])
+    expect(shown(0)).to.deep.equal([])
+    expect(shown(1).map(annotation => annotation.text)).to.have.members(['team', 'mine'])
+    const stored = must(await rig.db.getSetlist(setlist.id)).songs
+    expect(stored[0].annotations).to.equal(undefined)
+    expect(stored[1].annotations?.map(annotation => annotation.body)).to.deep.equal([
+      { kind: 'text', text: 'team' },
+    ])
+
+    // An edit after the move is the moved song's, and so is its Undo
+    await make({ place: 'song' }, 'later', () => {}, { song: 1 })
+    const id = must(annotationElements(1).find(each => each.textContent === 'team')).getAttribute(
+      'data-annotation-id'
+    ) as string
+    ask({ place: 'title', annotationId: id }, { song: 1 })
+    await inEditor(root => press(root, 'Delete'))
+    await waitUntil(() => shown(1).length === 2)
+    must(shownToast()?.action).run()
+    await rig.flush()
+    const again = must(await rig.db.getSetlist(setlist.id)).songs
+    expect(again[0].annotations).to.equal(undefined)
+    expect(again[1].annotations).to.have.length(1)
+
+    await rig.page.renderSetlist(setlist.id)
+    await drawAll()
+    expect(shown(0)).to.deep.equal([])
+    expect(shown(1).map(annotation => annotation.text)).to.have.members(['team', 'mine', 'later'])
   })
 
   it('lets the user share annotations unless the setlist was received, or they cannot edit the space', async () => {
