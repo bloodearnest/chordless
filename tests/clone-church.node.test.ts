@@ -184,6 +184,11 @@ test('writes tables in an order their keys allow, and each row replaces one with
   target.exec('PRAGMA foreign_keys = ON')
   for (const file of readdirSync(DIRECTORY).sort())
     target.exec(readFileSync(new URL(file, DIRECTORY), 'utf8'))
+  // (a Personal space moved to the local server holds a copy of a setlist under the same id, at another version)
+  target.exec("INSERT INTO accounts (account_id, created_at) VALUES ('me', 'x')")
+  target.exec(
+    "INSERT INTO setlists (setlist_id, account_id, date, time, type, name, created_at, modified_at, version) VALUES ('set-a', 'me', '2026-11-22', '', '', 'Mine', 'x', 'x', 7)"
+  )
   for (let round = 0; round < 2; round++) {
     for (const { sql, values } of clearOf(clone)) target.prepare(sql).run(...(values as string[]))
     for (const table of clone.tables)
