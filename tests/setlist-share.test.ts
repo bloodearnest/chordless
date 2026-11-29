@@ -140,7 +140,7 @@ describe('setlist-share', () => {
     )
     await new Promise(resolve => setTimeout(resolve, 50))
     await el.updateComplete
-    expect(text(el)).to.include('Move this space to Chordless')
+    expect(text(el)).to.include('Move this Personal Space to Chordless')
     expect(text(el)).to.not.include('Create share link')
     expect(el.shadowRoot?.querySelector('input')).to.equal(null)
   })

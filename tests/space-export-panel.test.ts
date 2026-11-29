@@ -124,7 +124,7 @@ describe('the export panel', () => {
   it('offers no pad sets when not signed in', async () => {
     const el = await mount()
     expect(el.shadowRoot?.querySelector('#include-pads')).to.equal(null)
-    expect(text(el)).to.contain('Export this space')
+    expect(text(el)).to.contain('Export these songs and setlists')
   })
 
   it('downloads an export of the current space, named by space and day', async () => {
@@ -364,7 +364,7 @@ describe('the export panel', () => {
       }
       try {
         button(el, 'reset-start').click()
-        await waitUntil(() => text(el).includes('Could not check the space.'), 'the failure')
+        await waitUntil(() => text(el).includes('Could not check what is here.'), 'the failure')
       } finally {
         ChordlessDB.prototype.getAllSongs = real
       }
