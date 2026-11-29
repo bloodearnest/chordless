@@ -1938,6 +1938,14 @@ google-in-use = That Google account is already used by another Chordless account
 google-sign-in-expired = Chordless's access to your Google Drive has expired. Reconnect Google Drive.
 setlist-not-found = That setlist is not on this device.
 
+# Moving a device to libraries (docs/DEVICE_LIBRARIES.md)
+library-sync-heading = Updating your library
+library-sync-message = Chordless is checking the songs and setlists on this device against the server. This happens once, after an update.
+library-sync-progress = Checking { $done } of { $total }…
+library-sync-skip = Skip for now
+library-sync-later = Your library is not checked against the server yet. It will be the next time you are online.
+library-sync-failed = Your library could not be checked against the server. Your songs and setlists are safe on this device, and it will try again.
+
 # D1 space data sync
 space-data-conflict = Another device changed the same details. Your later changes were kept.
 space-data-refused = This change is saved on this device, but could not be synced.

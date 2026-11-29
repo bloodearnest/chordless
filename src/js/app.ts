@@ -10,6 +10,7 @@ import { maybeShowFirstUseSetup } from './first-use.ts'
 import './install.ts'
 import { maybeAskName } from './account-name.ts'
 import { listenForLaunches } from './launch.ts'
+import { librariesOn } from './library-scope.ts'
 import { startMediaPlayer } from './media-player-loader.ts'
 import { setRouter } from './navigation.ts'
 import { ensurePersonalSpace } from './space.ts'
@@ -35,6 +36,11 @@ if (import.meta.env?.DEV) {
     .then(({ seedFromPreview }) => seedFromPreview())
     .catch(error => console.warn('[Preview] Could not seed from the export:', error))
 }
+
+// A device set to use libraries (docs/DEVICE_LIBRARIES.md) makes them, and checks them against the server, before any page
+// opens a space
+if (librariesOn())
+  await import('./library-start-app.ts').then(({ startLibrariesNow }) => startLibrariesNow())
 
 await router.start()
 
