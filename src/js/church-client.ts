@@ -89,10 +89,14 @@ export const churchClient = {
   removeMember: (id: string, account: string) =>
     call<void>(`${church(id)}/members/${encodeURIComponent(account)}`, 'DELETE'),
   invite: (id: string, teamId: string, email: string, role: MemberRole) =>
-    call<{ code: string; expiresAt: string }>(`${team(id, teamId)}/invites`, 'POST', {
-      email,
-      role,
-    }),
+    call<{ code: string; expiresAt: string; emailed?: boolean }>(
+      `${team(id, teamId)}/invites`,
+      'POST',
+      {
+        email,
+        role,
+      }
+    ),
   join: (teamId: string, code: string) =>
     call<{ churchId: string; teamId: string }>('/api/church-invites/join', 'POST', {
       teamId,

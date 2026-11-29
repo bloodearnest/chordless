@@ -4,12 +4,14 @@
  */
 import { toBase64Url } from '../../src/js/base64url.ts'
 import { isCountryCode } from '../../src/js/countries.ts'
+import type { MemberRole } from '../../src/js/team-roles.ts'
 import { ulid } from '../../src/js/ulid.ts'
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
 import { isRecord, jsonResponse, Refusal, readJson, refusing } from './http.ts'
 import { authenticate, type Identity, SESSION_PROVIDER, sessionProvider } from './identity.ts'
+import { sendInviteEmail } from './invite-email.ts'
 
 export const CHURCHES_PATH = '/api/churches'
 export const isChurchPath = (path: string) =>
@@ -58,7 +60,7 @@ export function handleChurch(request: Request, env: Env): Promise<Response> {
     if (resource === 'teams' && subresource === 'adopt')
       return adoptTeam(request, db, id, memberId, identity)
     if (resource === 'teams' && subresource === 'invites')
-      return createInvite(request, db, id, memberId, identity)
+      return createInvite(request, env, db, id, memberId, identity)
     if (resource === 'teams') return manageTeams(request, db, id, memberId, identity)
     if (!id && request.method === 'GET') {
       const { results } = await db
@@ -393,9 +395,14 @@ async function adoptTeam(
   return jsonResponse({ teamId: team, churchId: church, members: (members as { n: number }).n })
 }
 
-/** Create a one-use invite for a church team; the secret itself is never stored. */
+/**
+ * Create a one-use invite for a church team, and email it to the address it is for; the secret itself is never stored.
+ * The invite is made whether or not the mail goes (held back by a limit, or it could not be sent): the answer says
+ * which, and the admin passes the link on themselves.
+ */
 async function createInvite(
   request: Request,
+  env: Env,
   db: D1Db,
   church: string,
   team: string | undefined,
@@ -428,7 +435,29 @@ async function createInvite(
     )
     .run()
   if (!result.meta.changes) throw new Refusal(404, 'No such team')
-  return jsonResponse({ code, expiresAt: expires }, 201)
+  const named = await db
+    .prepare('SELECT name FROM teams WHERE space_id = ?')
+    .bind(team)
+    .first<{ name: string }>()
+  const emailed = await sendInviteEmail(
+    env,
+    {
+      origin: new URL(request.url).origin,
+      spaceId: team,
+      teamName: (named as { name: string }).name,
+      role: role as MemberRole,
+      to: email,
+      by: actor,
+      code,
+    },
+    now
+  )
+  if (emailed)
+    await db
+      .prepare('UPDATE team_invites SET emailed_at = ? WHERE space_id = ? AND id = ?')
+      .bind(now.toISOString(), team, hash)
+      .run()
+  return jsonResponse({ code, expiresAt: expires, emailed }, 201)
 }
 
 /** Redeem atomically: the invitation is consumed once and never changes an existing role. */
