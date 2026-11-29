@@ -31,6 +31,7 @@ describe('invite-join', () => {
     code: string,
     {
       os = 'other',
+      mac = false,
       standalone = false,
       signedIn = true,
       info = INVITE as ChurchInviteLookup | null,
@@ -38,6 +39,7 @@ describe('invite-join', () => {
       joinWith,
     }: {
       os?: JoinOs
+      mac?: boolean
       standalone?: boolean
       signedIn?: boolean
       info?: ChurchInviteLookup | null
@@ -51,7 +53,7 @@ describe('invite-join', () => {
     const copied: string[] = []
     const page = document.createElement('invite-join') as InviteJoin
     page.code = code
-    page.device = { os, inAppBrowser: null }
+    page.device = { os, inAppBrowser: null, separateApp: os === 'ios' || mac }
     page.standalone = standalone
     page.authenticated = async () => signedIn
     page.lookup =
@@ -240,6 +242,16 @@ describe('invite-join', () => {
       const { text } = await open('KXR7M2QD', { os: 'ios', standalone: true })
       await waitUntil(() => text().includes('Join Worship Team'), 'the button')
       expect(text()).not.to.contain('Where do you want to join')
+    })
+
+    it('asks in Safari on a Mac too, where an app in the Dock keeps its own data, and not in that app', async () => {
+      const { text, joined } = await open('KXR7M2QD', { mac: true })
+      await waitUntil(() => text().includes('Where do you want to join'), 'the question')
+      expect(text()).to.contain('Home Screen or Dock')
+      expect(joined).to.deep.equal([])
+      const inApp = await open('KXR7M2QD', { mac: true, standalone: true })
+      await waitUntil(() => inApp.text().includes('Join Worship Team'), 'the button')
+      expect(inApp.text()).not.to.contain('Where do you want to join')
     })
 
     it('does not ask anywhere else', async () => {

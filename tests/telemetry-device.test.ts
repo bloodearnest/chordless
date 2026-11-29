@@ -269,11 +269,35 @@ describe('joinDevice', () => {
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15'
 
   it('tells Android from iOS (an iPad sends a Mac’s string, and its touch points give it away) and the rest', () => {
-    expect(joinDevice(chromeAndroid, 5)).to.deep.equal({ os: 'android', inAppBrowser: null })
-    expect(joinDevice(safariIphone, 5)).to.deep.equal({ os: 'ios', inAppBrowser: null })
+    expect(joinDevice(chromeAndroid, 5)).to.deep.equal({
+      os: 'android',
+      inAppBrowser: null,
+      separateApp: false,
+    })
+    expect(joinDevice(safariIphone, 5)).to.deep.equal({
+      os: 'ios',
+      inAppBrowser: null,
+      separateApp: true,
+    })
     expect(joinDevice(macSafari, 5).os).to.equal('ios')
     expect(joinDevice(macSafari, 0).os).to.equal('other')
     expect(joinDevice('Mozilla/5.0 (X11; Linux x86_64) Chrome/120.0', 0).os).to.equal('other')
+  })
+
+  it('knows where an installed app keeps its own data: Safari on an iPhone, iPad or Mac, and no other browser', () => {
+    const chromeMac = macSafari.replace('Version/17.4 Safari', 'Chrome/120.0.6099.230 Safari')
+    const edgeMac = `${chromeMac} Edg/120.0.2210.91`
+    const firefoxMac =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:121.0) Gecko/20100101 Firefox/121.0'
+    expect(joinDevice(safariIphone, 5).separateApp).to.equal(true)
+    // (an iPad sends a Mac's string, and its touch points tell it apart)
+    expect(joinDevice(macSafari, 5).separateApp).to.equal(true)
+    expect(joinDevice(macSafari, 0).separateApp).to.equal(true)
+    for (const ua of [chromeMac, edgeMac, firefoxMac, chromeAndroid])
+      expect(joinDevice(ua, 0).separateApp, ua).to.equal(false)
+    expect(
+      joinDevice('Mozilla/5.0 (Windows NT 10.0) Chrome/120.0 Safari/537.36', 0).separateApp
+    ).to.equal(false)
   })
 
   it('knows a page that is inside another app’s browser, which Google does not sign anyone in through', () => {

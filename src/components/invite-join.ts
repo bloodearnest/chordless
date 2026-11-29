@@ -20,8 +20,8 @@ type State = 'enter' | 'looking' | 'invalid' | 'failed' | 'choose' | 'code' | 'r
  * them ("You are invited to join Worship Team at St Mary as a team member"), and then signs them in if they are not
  * and joins them.
  *
- * On an iPhone or iPad a link from Mail or Messages opens in Safari, never in Chordless installed on the Home Screen,
- * which keeps its own storage: someone who joins in Safari has joined there, and the app knows nothing of it. So
+ * On an iPhone, an iPad or a Mac's Safari a link from Mail or Messages opens in the browser, never in Chordless installed on
+ * the Home Screen or in the Dock, which keeps its own storage: someone who joins in Safari has joined there, and the app knows nothing of it. So
  * there it asks where they want to join, and "in the app" shows the code to type there, as the sign-in link's page does.
  */
 export class InviteJoin extends LitElement {
@@ -85,9 +85,9 @@ export class InviteJoin extends LitElement {
     if (this.code) void this._look(this.code)
   }
 
-  /** Whether the link opened in a browser on a device that may have the app installed beside it */
+  /** Whether the link opened in a browser whose installed app has data of its own, which this page would not reach */
   get _mayHaveApp(): boolean {
-    return this.device.os === 'ios' && !this.standalone
+    return this.device.separateApp && !this.standalone
   }
 
   async _look(typed: string): Promise<void> {
