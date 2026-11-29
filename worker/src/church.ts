@@ -178,7 +178,10 @@ export function handleChurch(request: Request, env: Env): Promise<Response> {
   })
 }
 
-/** Church-wide membership; the last active admin cannot remove or demote themselves. */
+/**
+ * Church-wide membership; the last active admin cannot remove or demote themselves. Anyone may leave the church themselves (a
+ * DELETE of their own membership); everything else is an admin's.
+ */
 async function manageMembers(
   request: Request,
   db: D1Db,
@@ -194,17 +197,19 @@ async function manageMembers(
     .first<{ role: string }>()
   if (!actor) throw new Refusal(404, 'No such church')
   if (!target && request.method === 'GET') {
-    // An admin sees an address where a person has no name (so an account is not left as an id); others see names only
+    // An admin sees an address where a person has no name (so an account is not left as an id); others see names only. `me` is
+    // the person asking, so the page can offer them to leave
     const { results } = await db
       .prepare(
-        'SELECT m.account_id AS id, a.name, m.role, m.joined_at AS joinedAt, CASE WHEN ? THEN (SELECT min(e.email) FROM account_emails e WHERE e.account_id = m.account_id) END AS email FROM church_members m JOIN accounts a ON a.account_id = m.account_id WHERE m.church_id = ? ORDER BY a.name, m.account_id'
+        'SELECT m.account_id AS id, a.name, m.role, m.joined_at AS joinedAt, CASE WHEN ? THEN (SELECT min(e.email) FROM account_emails e WHERE e.account_id = m.account_id) END AS email, m.account_id = ? AS me FROM church_members m JOIN accounts a ON a.account_id = m.account_id WHERE m.church_id = ? ORDER BY a.name, m.account_id'
       )
-      .bind(actor.role === 'admin' ? 1 : 0, church)
+      .bind(actor.role === 'admin' ? 1 : 0, account, church)
       .all()
     return jsonResponse(results)
   }
   if (!target || !['PUT', 'DELETE'].includes(request.method)) throw new Refusal(404, 'Not found')
-  if (actor.role !== 'admin') throw new Refusal(403, 'Only an admin can manage members')
+  const leaving = request.method === 'DELETE' && target === account
+  if (actor.role !== 'admin' && !leaving) throw new Refusal(403, 'Only an admin can manage members')
   const existing = await db
     .prepare('SELECT role FROM church_members WHERE church_id = ? AND account_id = ?')
     .bind(church, target)
@@ -217,9 +222,16 @@ async function manageMembers(
     " AND EXISTS (SELECT 1 FROM church_members a JOIN churches c ON c.church_id = a.church_id WHERE a.church_id = ? AND a.account_id = ? AND a.role = 'admin' AND c.ended_at IS NULL) AND (role <> 'admin' OR ? = 'admin' OR EXISTS (SELECT 1 FROM church_members other WHERE other.church_id = ? AND other.role = 'admin' AND other.account_id <> ?))"
   const mutation =
     request.method === 'DELETE'
-      ? db
-          .prepare(`DELETE FROM church_members WHERE church_id = ? AND account_id = ?${safeguard}`)
-          .bind(church, target, church, account, null, church, target)
+      ? actor.role === 'admin'
+        ? db
+            .prepare(
+              `DELETE FROM church_members WHERE church_id = ? AND account_id = ?${safeguard}`
+            )
+            .bind(church, target, church, account, null, church, target)
+        : // (a member who is not an admin leaves: only their own membership, and no one is left without an admin by it)
+          db
+            .prepare('DELETE FROM church_members WHERE church_id = ? AND account_id = ?')
+            .bind(church, target)
       : db
           .prepare(
             `UPDATE church_members SET role = ? WHERE church_id = ? AND account_id = ?${safeguard}`
