@@ -334,6 +334,8 @@ export interface ReceivedShare {
 }
 
 export interface Setlist {
+  /** In a church's library, the team the setlist belongs to (docs/DEVICE_LIBRARIES.md); none in a Personal one */
+  teamId?: string
   /** Unrecognised shared metadata retained across a round trip. */
   spaceDataBody?: Record<string, unknown>
   version?: number | null

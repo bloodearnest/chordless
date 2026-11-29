@@ -33,7 +33,8 @@ export class SpaceOutboxChangedEvent extends Event {
 }
 
 export interface SpaceDataState {
-  id: 'state'
+  /** `state`, or `team:<id>` for one team's setlists in a church's library: each stream of a library is its own row */
+  id: string
   enabled: boolean
   probing?: boolean
   checked?: boolean
@@ -41,8 +42,10 @@ export interface SpaceDataState {
   complete: boolean
   writableKinds?: SpaceRecordKind[]
 }
-const emptyState = (): SpaceDataState => ({
-  id: 'state',
+/** The row of `space_data` that holds where a stream stands: the space's, or one team's in a church's library */
+export const stateKey = (teamId?: string): string => (teamId ? `team:${teamId}` : 'state')
+const emptyState = (teamId?: string): SpaceDataState => ({
+  id: stateKey(teamId),
   enabled: false,
   etag: null,
   complete: false,
@@ -63,10 +66,12 @@ export async function queueSpaceChange(
   tx: IDBTransaction,
   kind: SpaceRecordKind,
   id: string,
-  next: unknown
+  next: unknown,
+  /** The team of a setlist's edit, in a church's library (docs/DEVICE_LIBRARIES.md) */
+  teamId?: string
 ): Promise<void> {
   const state: SpaceDataState | undefined = await requestResult(
-    tx.objectStore('space_data').get('state')
+    tx.objectStore('space_data').get(stateKey(teamId))
   )
   if (!state?.enabled && !state?.probing) return
   if (state.writableKinds && !state.writableKinds.includes(kind)) return
@@ -84,6 +89,7 @@ export async function queueSpaceChange(
   const entry: SpaceOutboxRecord = {
     id: ulid(),
     base,
+    ...(teamId ? { teamId } : {}),
     change: {
       kind,
       id,
@@ -198,6 +204,14 @@ export class SpaceDataStore {
   readonly #readKinds: SpaceRecordKind[]
   readonly #writeKinds: SpaceRecordKind[] | undefined
 
+  /** The team this store syncs the setlists of, in a church's library (none: the whole database) */
+  get #team(): string | undefined {
+    return this.#db.teamId
+  }
+
+  /** Whether an edit waiting to be sent is of this stream (an edit of a team's setlist is of that team's) */
+  #mine = (entry: SpaceOutboxRecord): boolean => entry.teamId === this.#team
+
   #tx(mode: IDBTransactionMode): IDBTransaction {
     if (!this.#db.db) throw new Error('Space database is not open')
     return this.#db.db.transaction(storeNames, mode)
@@ -205,8 +219,9 @@ export class SpaceDataStore {
 
   async state(): Promise<SpaceDataState> {
     return (
-      (await requestResult(this.#tx('readonly').objectStore('space_data').get('state'))) ??
-      emptyState()
+      (await requestResult(
+        this.#tx('readonly').objectStore('space_data').get(stateKey(this.#team))
+      )) ?? emptyState(this.#team)
     )
   }
 
@@ -214,7 +229,8 @@ export class SpaceDataStore {
   async probe({ onlyUnknown = false }: { onlyUnknown?: boolean } = {}): Promise<void> {
     const tx = this.#tx('readwrite')
     const store = tx.objectStore('space_data')
-    const state: SpaceDataState = (await requestResult(store.get('state'))) ?? emptyState()
+    const state: SpaceDataState =
+      (await requestResult(store.get(stateKey(this.#team)))) ?? emptyState(this.#team)
     if (!state.enabled && (!onlyUnknown || !state.checked))
       store.put({ ...state, probing: true, writableKinds: this.#writeKinds })
     await transactionDone(tx)
@@ -230,7 +246,8 @@ export class SpaceDataStore {
   ): Promise<void> {
     const tx = this.#tx('readwrite')
     const data = tx.objectStore('space_data')
-    const state: SpaceDataState = (await requestResult(data.get('state'))) ?? emptyState()
+    const state: SpaceDataState =
+      (await requestResult(data.get(stateKey(this.#team)))) ?? emptyState(this.#team)
     data.put({ ...state, probing: true, writableKinds: this.#writeKinds })
     const outbox = tx.objectStore('space_outbox')
     for (const current of await requestResult(tx.objectStore(SPACE_STORES.setlist).getAll())) {
@@ -253,15 +270,19 @@ export class SpaceDataStore {
 
   async notMoved(): Promise<void> {
     const tx = this.#tx('readwrite')
-    tx.objectStore('space_data').put({ ...emptyState(), checked: true })
-    tx.objectStore('space_outbox').clear()
+    tx.objectStore('space_data').put({ ...emptyState(this.#team), checked: true })
+    const outbox = tx.objectStore('space_outbox')
+    for (const entry of (await requestResult(outbox.getAll())) as SpaceOutboxRecord[])
+      if (this.#mine(entry)) outbox.delete(entry.id)
     await transactionDone(tx)
   }
 
   async pending(): Promise<SpaceOutboxRecord[]> {
     const tx = this.#tx('readwrite')
     const outbox = tx.objectStore('space_outbox')
-    const pending: SpaceOutboxRecord[] = await requestResult(outbox.getAll())
+    const pending: SpaceOutboxRecord[] = (
+      (await requestResult(outbox.getAll())) as SpaceOutboxRecord[]
+    ).filter(this.#mine)
     for (const [i, entry] of pending.entries()) {
       const repaired = await withSongUuids(tx, entry)
       if (repaired === entry) continue
@@ -316,7 +337,9 @@ export class SpaceDataStore {
         pending.filter(entry => entry.change.kind === kind).map(entry => entry.change.id)
       )
       const store = tx.objectStore(SPACE_STORES[kind])
-      const existing = await requestResult(store.getAll())
+      const existing = (await requestResult(store.getAll())).filter(
+        (current: { teamId?: string }) => kind !== 'setlist' || current.teamId === this.#team
+      )
       const incoming = new Set(records.map(record => recordId(kind, record)))
       for (const current of existing) {
         const id = kind === 'setlist' || kind === 'person' ? current.id : recordId(kind, current)
@@ -350,7 +373,8 @@ export class SpaceDataStore {
       }
     }
     const state: SpaceDataState =
-      (await requestResult(tx.objectStore('space_data').get('state'))) ?? emptyState()
+      (await requestResult(tx.objectStore('space_data').get(stateKey(this.#team)))) ??
+      emptyState(this.#team)
     tx.objectStore('space_data').put({
       ...state,
       enabled: true,
@@ -368,7 +392,10 @@ export class SpaceDataStore {
     const id = recordId(kind, record)
     const store = tx.objectStore(SPACE_STORES[kind])
     const previous = await requestResult(store.get(id))
-    store.put(localRecord(kind, record, previous))
+    const local = localRecord(kind, record, previous)
+    store.put(
+      kind === 'setlist' && this.#team ? { ...(local as Setlist), teamId: this.#team } : local
+    )
     if (kind === 'song') {
       const song = record as SpaceSong
       const local: SongRecord | undefined = await requestResult(tx.objectStore('songs').get(id))
@@ -429,7 +456,7 @@ export class SpaceDataStore {
       }
       // A queued edit can only exist after probe/apply wrote the checkpoint.
       const state = (await requestResult(
-        tx.objectStore('space_data').get('state')
+        tx.objectStore('space_data').get(stateKey(this.#team))
       )) as SpaceDataState
       tx.objectStore('space_data').put({ ...state, etag: null })
     } else if (result.status === 'conflict' && fresh) {
@@ -476,7 +503,9 @@ export class SpaceDataStore {
   async retryRefused(): Promise<void> {
     const tx = this.#tx('readwrite')
     const store = tx.objectStore('space_outbox')
-    const entries: SpaceOutboxRecord[] = await requestResult(store.getAll())
+    const entries = ((await requestResult(store.getAll())) as SpaceOutboxRecord[]).filter(
+      this.#mine
+    )
     for (const entry of entries) {
       const { refusal: _refusal, ...retry } = entry
       store.put(retry)
