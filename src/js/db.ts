@@ -1537,7 +1537,8 @@ export async function getCurrentDB(origin?: DataOrigin): Promise<ChordlessDB> {
 
 /** The database of a space, which need not be the current one (an import may go to another) */
 export async function openSpace(spaceId: string, origin?: DataOrigin): Promise<ChordlessDB> {
-  const db = new ChordlessDB(spaceId, origin)
+  const { libraryScopeOf } = await import('./library-scope.ts')
+  const db = new ChordlessDB(spaceId, origin, await libraryScopeOf(spaceId))
   await db.init()
   // A Team first opened offline must capture edits before its first server probe too.
   const { getSpaceById } = await import('./space.ts')
