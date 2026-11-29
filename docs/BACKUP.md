@@ -52,7 +52,7 @@ done
 ## Trying the data locally
 
 `just clone-church` writes one church from the latest backup into the **local** Cloudflare D1 database and R2 bucket that
-`just dev` runs against (never the remote ones: it uses wrangler's local simulation, `.wrangler/state`), so its real songs,
+`just serve` runs against (never the remote ones: it uses wrangler's local simulation, `.wrangler/state`), so its real songs,
 setlists, teams and people can be tried on this computer, on `localhost`, with no risk to the live church.
 
     just db-local                              # once, and after a migration: makes the local tables
