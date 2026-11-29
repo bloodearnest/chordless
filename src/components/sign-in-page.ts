@@ -12,8 +12,8 @@ type State = 'form' | 'working' | 'failed' | 'choose' | 'code'
 /**
  * Where the link in the sign-in email lands: /sign-in/<id> (docs/SPACES.md, "Signing in with an emailed code"). The
  * link signs in the browser that opens it, which is what the person wants unless they are signing in to an app
- * installed from that browser's Home Screen: on iOS such an app has storage of its own, apart from Safari's, and a
- * link from Mail opens in Safari, never in the app. So on iOS it asks first, and does not use the link up until
+ * installed from that browser's Home Screen or Dock: on iOS, and in Safari on a Mac, such an app has storage of its own,
+ * apart from Safari's, and a link from Mail opens in Safari, never in the app. So there it asks first, and does not use the link up until
  * told to: "sign in here", or "show me the code" to enter in the app (it is the same code that is in the email).
  * Anywhere else it signs in at once, and goes on to the page the person was on. A link that does not work (used,
  * replaced by a newer code, or three days old) says so and offers the form to ask for a new one. With no link it
@@ -70,8 +70,8 @@ export class SignInPage extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback()
     if (!this._linkId) return
-    // (an iPhone's installed app is not where Mail opens a link: ask before the link is used up)
-    if (this.device.os === 'ios' && !this.standalone) this._state = 'choose'
+    // (an installed app that keeps its own data is not where Mail opens a link: ask before the link is used up)
+    if (this.device.separateApp && !this.standalone) this._state = 'choose'
     else void this._signIn()
   }
 

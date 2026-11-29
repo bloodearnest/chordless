@@ -22,16 +22,17 @@ describe('sign-in-page', () => {
     linkId: string | undefined,
     {
       os = 'other',
+      mac = false,
       standalone = false,
       signIn = async () => '/songs',
-    }: { os?: JoinOs; standalone?: boolean; signIn?: SignInPage['signIn'] } = {}
+    }: { os?: JoinOs; mac?: boolean; standalone?: boolean; signIn?: SignInPage['signIn'] } = {}
   ) {
     const went: string[] = []
     const copied: string[] = []
     const peeked: string[] = []
     const page = document.createElement('sign-in-page') as SignInPage
     page.route = linkId ? { name: 'sign-in', linkId } : { name: 'sign-in' }
-    page.device = { os, inAppBrowser: null }
+    page.device = { os, inAppBrowser: null, separateApp: os === 'ios' || mac }
     page.standalone = standalone
     page.signIn = signIn
     page.peek = async id => {
@@ -83,6 +84,19 @@ describe('sign-in-page', () => {
       ?.querySelector('sign-in-form')
       ?.dispatchEvent(new Event('email-code:signed-in', { bubbles: true, composed: true }))
     expect(went).to.deep.equal(['/'])
+  })
+
+  describe('in Safari on a Mac', () => {
+    it('asks which to sign in, as on an iPhone, since an app in the Dock has its own sign-in', async () => {
+      const { text, went } = await open('abcdefghijklmnopqrstuv', { mac: true })
+      expect(text()).to.contain('Home Screen or Dock')
+      expect(went).to.deep.equal([])
+    })
+
+    it('signs in at once in the app in the Dock itself', async () => {
+      const { went } = await open('abcdefghijklmnopqrstuv', { mac: true, standalone: true })
+      await waitUntil(() => went.length === 1, 'to go on')
+    })
   })
 
   describe('on an iPhone or iPad', () => {

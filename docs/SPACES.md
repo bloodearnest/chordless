@@ -539,9 +539,10 @@ Built 2026-10-21 (`worker/src/team-admin.ts`, routes at its top):
   **The page** (`invite-join.ts`, at `/join/<code>`, and at `/join` with no code, where one is typed: linked from the welcome
   page and the Churches page, signed in or not) looks the code up before anyone has signed in and welcomes them ("You are
   invited to join Worship Team at St Mary as a team member"), shows the sign-in form with the invite's address filled in if they
-  are not signed in, and joins them with a button. On an iPhone or iPad in a browser it asks first, as the sign-in link's page
+  are not signed in, and joins them with a button. On an iPhone or iPad in a browser, or in Safari on a Mac (an app added to the Dock has its own storage; Chrome and
+  Edge share theirs with the apps they install, so nothing is asked there; `joinDevice().separateApp`), it asks first, as the sign-in link's page
   does: join in this browser, or "I use the installed app: show me the code", which shows (and copies) `KXR7-M2QD` to type
-  there, since a link from Mail opens in Safari and the installed app keeps its own storage. Only on iOS: an Android
+  there, since a link from Mail opens in Safari and the installed app keeps its own storage. Not elsewhere: an Android
   Home Screen app takes links itself. An admin invite says it is for one address, and a refusal for that says so.
   **Before signing in**, the page asks `POST /api/spaces/invite {spaceId, code}` (no token) what the
   invite is for: the team's name, the role, the address it was sent to and `google` (`gmail`; `workspace`, when
