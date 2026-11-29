@@ -7,7 +7,10 @@ export const PERSONAL_PREFERENCE_KEYS = [
   'enable_pitch',
   'pitch',
   'tuning',
+  // (the chord highlight of before, for both themes: read until a theme's chart colours are saved)
   'chord_tint',
+  'chart_colours_light',
+  'chart_colours_dark',
   'font_ui',
   'font_lyrics',
   'font_chords',

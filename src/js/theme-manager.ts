@@ -205,8 +205,8 @@ export class ThemeManager {
     // So native controls (checkboxes, selects, date pickers, scrollbars) match
     this.root.style.colorScheme = actualTheme
 
-    // The chord highlight depends on the theme (its pale or deep colour, and the chord text on it)
-    applyAppearance()
+    // The reader's chart colours are chosen for each theme (and a tint has a pale or deep colour)
+    applyAppearance(theme)
 
     // Store current theme preference (may be 'system')
     this._currentTheme = themeName

@@ -171,7 +171,7 @@ test.describe('Chord highlight and fonts', () => {
     const look = locator =>
       locator.evaluate(el => {
         const style = getComputedStyle(el)
-        return { background: style.backgroundColor, font: style.fontFamily }
+        return { background: style.backgroundColor, font: style.fontFamily, color: style.color }
       })
     const before = must(await chord.boundingBox())
     const plain = await look(chord)
@@ -181,7 +181,8 @@ test.describe('Chord highlight and fonts', () => {
         name,
         args,
       })
-    await set('setChordTint', 'yellow')
+    await set('setChartColours', 'light', { chord_tint: 'yellow' })
+    await set('setChartColours', 'dark', { chord_tint: 'yellow', lyrics: '#ff8800' })
     await expect.poll(async () => (await look(chord)).background).toBe('rgb(255, 244, 163)')
     expect((await look(lyrics)).background).toBe('rgba(0, 0, 0, 0)')
     // (the tint is a shadow: no chord moves or gets wider)
@@ -191,9 +192,12 @@ test.describe('Chord highlight and fonts', () => {
       (await import('/js/theme-manager.ts')).themeManager.setTheme('dark')
     )
     await expect.poll(async () => (await look(chord)).background).toBe('rgb(92, 82, 18)')
+    // (each theme has its own colours: the lyrics are the reader's in the dark, the theme's in the light)
+    await expect.poll(async () => (await look(lyrics)).color).toBe('rgb(255, 136, 0)')
 
-    await set('setChordTint', '')
+    await set('setChartColours', 'dark', {})
     await expect.poll(async () => (await look(chord)).background).toBe(plain.background)
+    expect((await look(lyrics)).color).not.toBe('rgb(255, 136, 0)')
 
     await set('setFontChoice', 'lyrics', 'serif')
     await expect.poll(async () => (await look(lyrics)).font).toContain('Georgia')

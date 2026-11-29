@@ -1,3 +1,10 @@
+import {
+  type ChartColours,
+  type ChartTheme,
+  chartColoursKey,
+  readChartColours,
+  writeChartColours,
+} from './chart-colours.ts'
 import { normalizePitch, type PitchId, pitchSemitones } from './instrument-pitch.ts'
 import { normalizeTuning, type Tuning } from './tuning.ts'
 
@@ -307,7 +314,25 @@ const textPreference = (key: string, none: string) =>
     blocked: none,
     changed: () => new AppearancePreferenceEvent(),
   })
-const chordTint = textPreference('chord_tint', '')
+// (until a theme's colours are first saved, its chord highlight is the one chosen for both before)
+const LEGACY_CHORD_TINT_KEY = 'chord_tint'
+const chartColours = (theme: ChartTheme) =>
+  definePreference<ChartColours>({
+    keys: [chartColoursKey(theme)],
+    read: ([stored]) =>
+      readChartColours(
+        stored ?? null,
+        theme,
+        stored == null ? localStorage.getItem(LEGACY_CHORD_TINT_KEY) : null
+      ),
+    write: writeChartColours,
+    blocked: {},
+    changed: () => new AppearancePreferenceEvent(),
+  })
+const chartColoursByTheme: Record<ChartTheme, ReturnType<typeof chartColours>> = {
+  light: chartColours('light'),
+  dark: chartColours('dark'),
+}
 const fontUi = textPreference('font_ui', 'default')
 const fontLyrics = textPreference('font_lyrics', 'default')
 const fontChords = textPreference('font_chords', 'default')
@@ -321,9 +346,10 @@ const setupDone = definePreference<boolean>({
   remember: false,
 })
 
-/** The tint behind chords: a preset's id, a #rrggbb colour, or '' for none */
-export const getChordTint = (): string => chordTint.get()
-export const setChordTint = (value: string) => chordTint.set(value)
+/** A theme's chart colours (chart-colours.ts): only what the reader has chosen */
+export const getChartColours = (theme: ChartTheme): ChartColours => chartColoursByTheme[theme].get()
+export const setChartColours = (theme: ChartTheme, colours: ChartColours) =>
+  chartColoursByTheme[theme].set(colours)
 
 /** The font for the UI, the lyrics or the chords: an id from fonts.ts */
 export const getFontChoice = (area: 'ui' | 'lyrics' | 'chords'): string =>
