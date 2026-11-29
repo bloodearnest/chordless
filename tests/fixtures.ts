@@ -6,8 +6,10 @@ import { makeEntry, makeSetlist, makeSong } from './builders.ts'
 const CANCELLED_IMPORT = /^(TypeError: )?Importing a module script failed|^Context is stopped$/
 
 // What Vite's client (the development server's, not the app's) throws in WebKit when the network
-// goes: its check that the server is back fails
-const OFFLINE_NOISE = /^TypeError: Load failed$|\/@vite\/client\.?$/
+// goes: its check that the server is back fails. And what WebKit says of a request the service worker could
+// not answer with the network gone (a module or a script the page asked for as it went offline)
+const OFFLINE_NOISE =
+  /^TypeError: Load failed$|\/@vite\/client\.?$|^Response served by service worker is an error$|^Cannot load \.$/
 
 /** The contexts a test took offline */
 const wentOffline = new WeakSet<BrowserContext>()
