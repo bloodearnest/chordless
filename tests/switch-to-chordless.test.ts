@@ -43,7 +43,7 @@ describe('a device follows an account that moved to Chordless', () => {
     expect(log).to.deep.equal(['asked', 'switching', 'move p', 'switched'])
   })
 
-  it('moves for setlists alone, or songs alone, and not for an account that holds nothing', async () => {
+  it('moves for setlists alone, or songs alone, saying so, and for an account that holds nothing, saying nothing', async () => {
     holds = { libraryId: 'lib', songs: 0, setlists: 3 }
     expect(await switchIfAccountMoved(personal, deps())).to.equal(true)
     forgetAsked()
@@ -51,12 +51,10 @@ describe('a device follows an account that moved to Chordless', () => {
     expect(await switchIfAccountMoved(personal, deps())).to.equal(true)
     forgetAsked()
     log = []
+    // (a new Personal space, never on Drive, for an account with nothing yet: it is made the account's, quietly)
     holds = { libraryId: null, songs: 0, setlists: 0 }
-    expect(await switchIfAccountMoved(personal, deps())).to.equal(false)
-    holds = { libraryId: 'lib', songs: 0, setlists: 0 }
-    forgetAsked()
-    expect(await switchIfAccountMoved(personal, deps())).to.equal(false)
-    expect(log).to.deep.equal(['asked', 'asked'])
+    expect(await switchIfAccountMoved(personal, deps())).to.equal(true)
+    expect(log).to.deep.equal(['asked', 'move p'])
   })
 
   it('moves a Personal space linked to a Drive folder by itself, without asking, and says it is leaving Drive', async () => {
@@ -85,15 +83,15 @@ describe('a device follows an account that moved to Chordless', () => {
     expect(log).to.deep.equal([])
   })
 
-  it('asks the Worker at most once in ten minutes about a space it found nothing for', async () => {
+  it('asks the Worker at most once in ten minutes about a space, however often it syncs', async () => {
     holds = { libraryId: null, songs: 0, setlists: 0 }
     await switchIfAccountMoved(personal, deps())
     clock += CHECK_EVERY_MS - 1
-    await switchIfAccountMoved(personal, deps())
-    expect(log).to.deep.equal(['asked'])
+    expect(await switchIfAccountMoved(personal, deps())).to.equal(false)
+    expect(log).to.deep.equal(['asked', 'move p'])
     clock += 2
     await switchIfAccountMoved(personal, deps())
-    expect(log).to.deep.equal(['asked', 'asked'])
+    expect(log).to.deep.equal(['asked', 'move p', 'asked', 'move p'])
   })
 
   it('asks again at the next sync when the move failed, and is not run twice at once', async () => {

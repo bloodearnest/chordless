@@ -27,7 +27,7 @@ export async function accountHolds(connection: WorkerConnection): Promise<Accoun
 }
 
 /** Why a space moves: it is linked to a Drive folder, which is no longer used; or another device of the account moved */
-export type SwitchReason = 'drive' | 'followed'
+export type SwitchReason = 'drive' | 'followed' | 'new'
 
 export interface SwitchDeps {
   now(): number
@@ -68,12 +68,12 @@ export function switchIfAccountMoved(
     let why: SwitchReason = 'drive'
     if (!space.rootRef) {
       const held = await deps.holds()
-      if (held.songs + held.setlists === 0) return false
-      why = 'followed'
+      // (an account with nothing yet, and a space that was never on Drive: it is made the account's, with nothing to say)
+      why = held.songs + held.setlists === 0 ? 'new' : 'followed'
     }
-    deps.switching(why)
+    if (why !== 'new') deps.switching(why)
     await deps.move(space.id)
-    deps.switched(why)
+    if (why !== 'new') deps.switched(why)
     return true
   })()
   running.set(space.id, run)

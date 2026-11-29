@@ -2,17 +2,15 @@ import { css, html, LitElement, nothing } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
 import type { Space } from '../js/data-types.ts'
 import type { SignInState } from '../js/google-auth.ts'
-import { formatSyncTime, lastSyncOf, recordSync } from '../js/last-sync.ts'
-import { getSpaceById, onChordless } from '../js/space.ts'
+import { formatSyncTime, lastSyncOf } from '../js/last-sync.ts'
+import { onChordless } from '../js/space.ts'
 import { trashMovedSpaceDriveFiles } from '../js/space-deletion.ts'
 import { spaceKind, spaceRole } from '../js/space-label.ts'
-import { ServerHasDataError } from '../js/space-move.ts'
 import { type SpaceSummary, summaryOf } from '../js/space-summary.ts'
 import { syncSpaceNow } from '../js/space-sync.ts'
 import { t } from '../js/text.ts'
 import { formatBytes } from '../js/utils/bytes.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
-import { wakeLock } from '../js/wake-lock.ts'
 import type { AppModal } from './app-modal.ts'
 import './app-modal.ts'
 import { buttonStyles, spinnerStyles } from './shared-styles.ts'
@@ -153,27 +151,18 @@ export class SpaceCard extends LitElement {
     return !this.space.team
   }
 
-  /** Whether syncing can be done now: a space on Chordless, for someone signed in (one still on Drive moves first: Move) */
+  /** Whether syncing can be done now: for someone signed in, a space on Chordless, or a Personal one that moves there by itself at its first sync */
   get _canSync(): boolean {
-    return onChordless(this.space) && (this.signIn === 'signed-in' || this.signIn === 'no-drive')
+    return (
+      (onChordless(this.space) || this._isPersonal) &&
+      (this.signIn === 'signed-in' || this.signIn === 'no-drive')
+    )
   }
 
   _confirmModal = createRef<AppModal>()
 
-  /** Move the space to the server (a test gives its own: the real one is of the device and the Worker) */
-  /* v8 ignore next 7 -- the real move needs the Worker and a session: its parts are tested in space-move.test.ts */
-  moveSpace: (
-    spaceId: string,
-    combine?: boolean,
-    progress?: (sent: number, total: number) => void
-  ) => Promise<void> = async (spaceId, combine, progress) =>
-    (await import('../js/space-data-runtime.ts')).moveSpaceToServerNow(spaceId, combine, progress)
-
   /** Sync the space with Chordless (a test gives its own: the real one needs the account and the Worker) */
   syncSpace: (space: Space) => Promise<string> = syncSpaceNow
-
-  /** Keeps the screen on while a move runs, as it does for a setlist that is open (a test gives its own) */
-  keepAwake: { hold(): void; letGo(): void } = wakeLock
 
   /** Put the Drive files a moved space left in the Drive bin (a test gives its own) */
   trashDriveFiles: (space: Space) => Promise<void> = trashMovedSpaceDriveFiles
@@ -189,78 +178,9 @@ export class SpaceCard extends LitElement {
     return modal.ask()
   }
 
-  /** A Personal space still on Drive, for someone signed in to Chordless: it can move to the server, for good */
-  get _canMove(): boolean {
-    return (
-      this._isPersonal &&
-      !this.space.server &&
-      (this.signIn === 'signed-in' || this.signIn === 'no-drive')
-    )
-  }
-
   /** A moved space whose old Drive files are still there, for someone who can reach Drive: they can be deleted */
   get _canDeleteDriveFiles(): boolean {
     return Boolean(this.space.server && this.space.rootRef && this.signIn === 'signed-in')
-  }
-
-  /** What a move says as songs are sent: how many of how many */
-  _moveProgress = (sent: number, total: number): void => {
-    this._progress = total ? t('space-move-progress', { sent, total }) : t('space-move-starting')
-  }
-
-  async _move(): Promise<void> {
-    if (this._syncing) return
-    const { id, name } = this.space
-    if (
-      !(await this._confirm(
-        t('space-move-heading', { name }),
-        t('space-move-message'),
-        t('action-move-to-server')
-      ))
-    )
-      return
-    this._syncing = true
-    this._error = ''
-    this._progress = t('space-move-starting')
-    // (a locked screen freezes the page, and the move waits until it is unlocked)
-    this.keepAwake.hold()
-    try {
-      try {
-        await this.moveSpace(id, false, this._moveProgress)
-      } catch (error) {
-        // the account has data of its own: nothing was changed, so ask whether to combine the two
-        if (!(error instanceof ServerHasDataError)) throw error
-        if (
-          !(await this._confirm(
-            t('space-combine-heading', { name }),
-            t('space-combine-message'),
-            t('action-combine-with-server')
-          ))
-        )
-          return
-        await this.moveSpace(id, true, this._moveProgress)
-      }
-      this._syncedAt = recordSync(id)
-      this.dispatchEvent(new SpaceSyncedEvent())
-      void this._loadSummary()
-    } catch (error) {
-      console.error('[SpaceCard] Move failed:', error)
-      if ((await getSpaceById(id))?.server) {
-        // (the space was marked as moved before its data went: what is left goes at the next sync, which is a button away)
-        this._error = t('space-move-interrupted')
-        this.dispatchEvent(new SpaceSyncedEvent())
-      } else {
-        this._error = failedWith(
-          error,
-          t('space-move-failed', { reason: errorMessage(error) }),
-          t('space-move-failed-plain')
-        )
-      }
-    } finally {
-      this.keepAwake.letGo()
-      this._syncing = false
-      this._progress = ''
-    }
   }
 
   async _deleteDriveFiles(): Promise<void> {
@@ -318,14 +238,7 @@ export class SpaceCard extends LitElement {
       case 'signed-out':
         return t('space-sync-sign-in')
       case 'expired':
-        return t(
-          this._isPersonal && !this.space.server
-            ? 'space-drive-reconnect'
-            : 'account-status-expired'
-        )
-      case 'no-drive':
-        if (this._isPersonal && !this.space.server) return t('space-drive-off')
-        break
+        return t('account-status-expired')
     }
     return this._syncedAt
       ? t('space-synced', { when: formatSyncTime(this._syncedAt) })
@@ -380,13 +293,6 @@ export class SpaceCard extends LitElement {
               ? html`<button class="btn primary" id="sync" ?disabled=${this._syncing} @click=${this._sync}>
                 ${t('action-sync')}
               </button>`
-              : nothing
-          }
-          ${
-            this._canMove
-              ? html`<button class="btn" id="move-to-server" ?disabled=${this._syncing} @click=${this._move}>
-                  ${t('action-move-to-server')}
-                </button>`
               : nothing
           }
           ${

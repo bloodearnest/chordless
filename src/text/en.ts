@@ -547,8 +547,6 @@ space-sync-failed = Sync failed: { $reason }
 # { $name } is the name of a folder in the person's Google Drive.
 # { $name } is the name of a folder in the person's Google Drive.
 space-sync-sign-in = Sign in to sync
-space-drive-off = Google Drive is not connected, so this space does not sync between your devices.
-space-drive-reconnect = Google Drive needs reconnecting to sync.
 # { $name } is a team that has become part of your church on Chordless: this device sends its songs and setlists to it, and stops using Google Drive for it.
 team-adopted = { $name } is now part of your church on Chordless. This device is sending its songs and setlists, and will not use Google Drive for it again.
 # Toasts, when your Personal space was moved to Chordless on another device and this device follows it by itself.
@@ -561,24 +559,13 @@ space-left-drive = Your Personal space is now kept on Chordless. Its Google Driv
 # The card of a Personal space that has been moved to Chordless: where it syncs now.
 space-server-on = Stored on Chordless
 # The card of a Personal space that has not been moved: the button that starts it, and the question it asks first.
-action-move-to-server = Move to Chordless
 # { $name } is the name of the space, the heading of the question to confirm moving it.
-space-move-heading = Move { $name } to Chordless?
-space-move-message = Its songs and setlists will be stored on Chordless, and synced between your devices from then on. It will not sync with Google Drive again, and this cannot be undone. Its files in Google Drive stay where they are until you delete them. Pad audio is not moved: add your pads again when you need them.
 # Shown on the card while a space is being moved.
-space-move-starting = Moving to Chordless… stay on this page until it is done.
 # { $sent } of { $total } songs have been sent to Chordless.
-space-move-progress = Moving to Chordless… { $sent } of { $total } songs sent. Stay on this page until it is done.
 # The account already has songs or setlists on Chordless: nothing has been moved yet, and this asks whether to combine.
 # { $name } is the name of the space.
-space-combine-heading = Combine { $name } with your Chordless account?
-space-combine-message = Your Chordless account already has songs or setlists. Moving this space will add its songs and setlists to them; nothing already on your account is removed. A song or setlist that is on both, such as one moved from another of your devices, is kept once, and a change made to it on both is settled the way any other change on two devices is. A song that was imported twice may show twice. This cannot be undone.
-action-combine-with-server = Combine and move
 # The move stopped part way (the connection dropped, or the phone was locked) after the space was marked as on Chordless: nothing is lost, and a sync sends what is left.
-space-move-interrupted = The move was interrupted. Nothing is lost: press Sync to finish it, and stay on this page until it is done.
 # { $reason } is what went wrong.
-space-move-failed = Could not move the space: { $reason }
-space-move-failed-plain = Could not move the space.
 # On the card of a moved space whose old files are still in Google Drive.
 space-drive-left = Its old files are still in Google Drive.
 action-delete-drive-files = Delete Google Drive files
