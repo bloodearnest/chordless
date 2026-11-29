@@ -1592,6 +1592,7 @@ home-create-submit = Create Setlist
 home-create-into = Create in
 home-current-upcoming = Current and upcoming
 home-history = Past setlists
+home-tabs-label = Setlists of
 
 setlist-go-live = Go live
 setlist-share = Share setlist

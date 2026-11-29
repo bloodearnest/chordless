@@ -1,6 +1,6 @@
 import { expect, openApp, seedSetlist, test } from './fixtures.ts'
 
-test('the home page shows the setlists of every space at once, and opens one of another space', {
+test('the home page has a tab for each space, the default first, and opens a setlist of another space', {
   tag: '@logic',
 }, async ({ page }) => {
   // Personal has the seeded setlist; a team has one of its own
@@ -18,18 +18,22 @@ test('the home page shows the setlists of every space at once, and opens one of 
   })
 
   await openApp(page, '/')
-  // Both spaces' setlists at once, with no tab to switch (the space is named on each row)
+  // A tab for each space, the default (the Team) first and shown: only its setlists
+  const tabs = page.getByRole('tablist', { name: 'Setlists of' })
+  await expect(tabs.getByRole('tab')).toHaveText(['Gateway Church', 'Personal'])
+  await expect(tabs.getByRole('tab', { name: 'Gateway Church' })).toHaveAttribute(
+    'aria-selected',
+    'true'
+  )
   await expect(page.locator('home-view')).toContainText('2031')
-  await expect(page.locator('home-view')).toContainText('Gateway Church')
-  await expect(page.locator('home-view')).toContainText('Personal')
-  await expect(
-    page.getByRole('tablist', { name: 'Where songs and setlists are kept' })
-  ).toHaveCount(0)
+  await tabs.getByRole('tab', { name: 'Personal' }).click()
+  await expect(page.locator('home-view')).not.toContainText('2031')
+  await tabs.getByRole('tab', { name: 'Gateway Church' }).click()
 
   // A setlist of the team opens from its id alone, in its own space.
-  const group = page.locator('setlist-group').filter({ hasText: 'Gateway Church' })
+  const group = page.locator('setlist-group').first()
   if ((await group.getAttribute('expanded')) === null) await group.getByRole('button').click()
-  await group.getByRole('link', { name: /Gateway Church/ }).click()
+  await group.getByRole('link').first().click()
   await expect(page).toHaveURL(/\/setlist\//)
   await expect(page.locator('body')).toContainText('Team set')
 })
