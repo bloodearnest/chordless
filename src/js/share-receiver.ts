@@ -440,8 +440,10 @@ export async function reloadShare(fileId: string, options: OpenShareOptions = {}
  */
 export async function ownSetlistFor(code: string): Promise<string | null> {
   const { id } = getCurrentSpace()
-  if (!id || !(await databaseExists(id))) return null
-  const db = new ChordlessDB(id)
+  if (!id) return null
+  const { libraryScopeOf, databaseNameOf } = await import('./library-scope.ts')
+  if (!(await databaseExists(await databaseNameOf(id)))) return null
+  const db = new ChordlessDB(id, 'local', await libraryScopeOf(id))
   try {
     await db.init()
     const setlists = await db.getAllSetlists()
@@ -498,8 +500,9 @@ export async function tidySharedWithMe({
     const ids = spaceIds ?? (await listSpaces()).map(space => space.id)
     const have = new Set<string>()
     for (const id of ids) {
-      if (!(await databaseExists(id))) continue
-      const spaceDb = new ChordlessDB(id)
+      const { libraryScopeOf, databaseNameOf } = await import('./library-scope.ts')
+      if (!(await databaseExists(await databaseNameOf(id)))) continue
+      const spaceDb = new ChordlessDB(id, 'local', await libraryScopeOf(id))
       try {
         await spaceDb.init()
         for (const setlist of await spaceDb.getAllSetlists()) {

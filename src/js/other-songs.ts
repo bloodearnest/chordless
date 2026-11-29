@@ -31,7 +31,8 @@ export async function withSource<T>(
   dbId: string,
   use: (db: ChordlessDB) => Promise<T>
 ): Promise<T> {
-  const db = new ChordlessDB(dbId)
+  const { libraryScopeOf } = await import('./library-scope.ts')
+  const db = new ChordlessDB(dbId, 'local', await libraryScopeOf(dbId))
   await db.init()
   try {
     return await use(db)

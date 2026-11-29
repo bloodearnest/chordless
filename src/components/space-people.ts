@@ -314,7 +314,8 @@ export class SpacePeople extends LitElement {
       const { file, person: stored } = await teamApi.nameSelf(teamId, person.id, name)
       if (!file) {
         const { ChordlessDB } = await import('../js/db.ts')
-        const synced = new ChordlessDB(db.spaceId, 'sync')
+        const { libraryScopeOf } = await import('../js/library-scope.ts')
+        const synced = new ChordlessDB(db.spaceId, 'sync', await libraryScopeOf(db.spaceId))
         await synced.init()
         try {
           await synced.savePeople([stored])
