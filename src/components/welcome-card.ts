@@ -199,6 +199,7 @@ export class WelcomeCard extends LitElement {
           </li>
           ${this._renderInstall()}
         </ol>
+        <p id="welcome-invite"><a href="/join">${t('invite-join-link')}</a></p>
       </section>
     `
   }

@@ -40,6 +40,13 @@ describe('welcome-card', () => {
   const make = () => fixture<WelcomeCard>(html`<welcome-card></welcome-card>`)
   const root = (card: WelcomeCard) => card.shadowRoot as ShadowRoot
 
+  it('has a way in for someone who was sent an invite code', async () => {
+    const card = await make()
+    const link = root(card).querySelector<HTMLAnchorElement>('#welcome-invite a')
+    expect(link?.getAttribute('href')).to.equal('/join')
+    expect(link?.textContent).to.contain('I have an invite code')
+  })
+
   it('adds the sample setlist and goes to it', async () => {
     window.fetch = (async (input: RequestInfo | URL) =>
       String(input) === '/samples/index.json'

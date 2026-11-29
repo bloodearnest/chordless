@@ -1832,6 +1832,33 @@ invite-message-admin = Open the link and sign in with { $email }: this invite on
 
     Then sign in with the Google account { $email }; the link works once, for a week.
 
+# The page an invite's link opens (/join/<code>), and where a code is typed (/join). { $team } is a team, { $church } its
+# church, { $role } the role with its article ("a worship leader"), { $email } the address the invite was sent to.
+invite-join-heading = Join with an invite
+invite-join-link = I have an invite code
+invite-join-enter = Enter the invite code from the email or message you were sent.
+invite-join-code-label = Invite code
+invite-join-continue = Continue
+invite-join-bad-code = That is not an invite code. It is 8 letters and numbers, such as KXR7-M2QD.
+invite-join-looking = Looking up your invite…
+invite-join-invalid = This invite has been used, has run out, or the code is not right. Check the code, or ask for a new invite.
+invite-join-failed = The invite could not be looked up: { $reason }
+invite-join-welcome = You are invited to join { $team } at { $church } as { $role }.
+invite-join-admin = This invite is for { $email }: sign in with that address to join.
+invite-join-choose = Where do you want to join? If you use Chordless as an app from your Home Screen, it keeps its own sign-in and songs, apart from this browser's, so join in the app with the code instead.
+invite-join-here = Join in this browser
+invite-join-app = I use the installed app: show me the code
+invite-join-code-intro = Enter this code in Chordless to join { $team }.
+invite-join-copied = The code is copied.
+invite-join-copy-by-hand = Copy the code by hand.
+invite-join-code-steps = Open Chordless from your Home Screen, choose "I have an invite code" (on the welcome page, or the Churches page under Account), and enter this code. It works once, so do not also join in this browser.
+invite-join-instead = Join in this browser instead
+invite-join-signin = Sign in to join:
+invite-join-button = Join { $team }
+invite-join-joining = Joining…
+invite-join-joined = You have joined { $team }.
+invite-join-other-address = This invite is for { $email }, not the address you are signed in with. Sign in with that address to join.
+
 ## Contact, and the usage reports
 
 contact-tell-heading = Tell us

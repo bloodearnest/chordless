@@ -39,8 +39,10 @@ export interface InviteEmailInput {
   code: string
 }
 
-/** The link that opens the invite: /join/<space id>/<code> */
+/** The link that opens the invite: /join/<code> for a short code, /join/<space id>/<code> for an older one's */
 export function inviteUrl(origin: string, spaceId: string, code: string): string {
+  // (a short code finds its team by itself: the link is just the code)
+  if (isShortInviteCode(code)) return `${origin}/join/${encodeURIComponent(code)}`
   return `${origin}/join/${encodeURIComponent(spaceId)}/${encodeURIComponent(code)}`
 }
 

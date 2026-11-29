@@ -666,7 +666,7 @@ test('a church team invite is emailed to its address with the link, and says whe
   assert.equal(sent[0].to, 'new@example.com')
   assert.equal(sent[0].replyTo, 'admin@example.com')
   assert.equal(sent[0].subject, 'Join St Mary Worship Team on Chordless')
-  assert.ok(sent[0].text.includes(`https://chordless.test/join/${team.id}/${made.code}`))
+  assert.ok(sent[0].text.includes(`https://chordless.test/join/${made.code}`))
   assert.match(
     String(
       sql
