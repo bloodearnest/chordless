@@ -4,6 +4,7 @@ import { DataChangeEvent } from './data-changes.ts'
 import { type ChordlessDB, openSpace } from './db.ts'
 import { getIdentityToken, isAuthenticated } from './google-auth.ts'
 import { syncLibrarySongs, syncPersonalLibrarySongs } from './library-song-sync.ts'
+import { handleLostLibrary, isLibraryLost } from './lost-library.ts'
 import { personFor } from './people.ts'
 import {
   getCurrentSpace,
@@ -23,7 +24,7 @@ import type { SpaceRecordKind } from './space-data-types.ts'
 import { moveToServer, serverSteps } from './space-move.ts'
 import { t } from './text.ts'
 import { toast } from './toast.ts'
-import { errorMessage } from './utils/errors.ts'
+import { errorMessage, UserError } from './utils/errors.ts'
 import type { WorkerConnection } from './worker-call.ts'
 
 /**
@@ -266,18 +267,28 @@ export async function syncSpaceDataFor(
     void creating.catch(() => controllers.delete(mode))
   }
   const sync = await creating
-  // (the songs go first: a setlist is refused for a song the library does not have)
-  if (space.server) {
-    await syncPersonalLibrarySongs(
-      space.server.libraryId,
-      await openSpace(spaceId, 'sync'),
-      connection,
-      { progress: options.progress }
-    )
-  } else if (space.team?.churchId) {
-    await syncLibrarySongs(teamId, await openSpace(spaceId, 'sync'), connection)
+  try {
+    // (the songs go first: a setlist is refused for a song the library does not have)
+    if (space.server) {
+      await syncPersonalLibrarySongs(
+        space.server.libraryId,
+        await openSpace(spaceId, 'sync'),
+        connection,
+        { progress: options.progress }
+      )
+    } else if (space.team?.churchId) {
+      await syncLibrarySongs(teamId, await openSpace(spaceId, 'sync'), connection)
+    }
+    await sync.sync(options)
+  } catch (error) {
+    // The Personal space was moved as another account, and this device is signed in as this one (lost-library.ts)
+    if (!(space.server && isLibraryLost(error))) throw error
+    const { lostLibraryDeps } = await import('./lost-library-ui.ts')
+    if (!(await handleLostLibrary(space, lostLibraryDeps)))
+      throw new UserError(t('space-library-lost'))
+    controllers.delete(mode)
+    return syncSpaceDataFor(spaceId, options)
   }
-  await sync.sync(options)
   failures.succeeded(spaceId)
   unsent.delete(spaceId)
   if (space.server) await syncOverlaysOf(spaceId, connection)
