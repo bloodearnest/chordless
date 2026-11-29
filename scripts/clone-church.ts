@@ -13,6 +13,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { fileURLToPath } from 'node:url'
 import { getPlatformProxy } from 'wrangler'
 import { chooseChurch, churchesOf, clearOf, cloneOf, insertOf } from './clone-church-lib.ts'
 
@@ -59,8 +60,10 @@ interface LocalD1 {
 interface LocalBucket {
   put(key: string, value: Uint8Array): Promise<unknown>
 }
+// (the dev server's root is src/, so the database and bucket it uses are in src/.wrangler/state/v3: `just db-local` makes the tables there)
 const { env, dispose } = await getPlatformProxy<{ DB: LocalD1; SONG_BUCKET: LocalBucket }>({
   environment: 'dev',
+  persist: { path: fileURLToPath(new URL('../src/.wrangler/state/v3', import.meta.url)) },
 })
 try {
   const tables = await env.DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()

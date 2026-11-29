@@ -122,9 +122,10 @@ serve:
 
 # Make the tables of the register of teams (migrations/) in the local database that `just serve` uses;
 # do it once, and again when a migration is added. Without them the Worker carries on and logs that the
-# register could not be written.
+# register could not be written. (The dev server's root is src/, so its local database is in src/.wrangler/state:
+# wrangler is told to use that one, not the .wrangler/state of the top level)
 db-local:
-    npx wrangler d1 migrations apply DB --local --env dev
+    npx wrangler d1 migrations apply DB --local --env dev --persist-to src/.wrangler/state
 
 # A copy of the register of teams' database (members' addresses and all) before a migration changes it:
 # run it before merging a pull request that adds a file to migrations/, as the deploy applies it by itself
