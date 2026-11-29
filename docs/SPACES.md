@@ -527,6 +527,15 @@ Built 2026-10-21 (`worker/src/team-admin.ts`, routes at its top):
   An invite never attaches a login to an existing account (a person on two logins is one account only
   when they proved both). The member is recorded by account, not by email. Unknown, used and expired
   codes all get the same answer. Someone already in the space keeps their role and uses nothing.
+  **A church team's invite has a short code** (2026-11-29, `src/js/invite-code.ts`, migration `0026`): 8 characters from an
+  alphabet with no 0/O or 1/I, shown as `KXR7-M2QD` (about 40 bits; used once, good for a week, kept only as a hash, and
+  found by that hash alone through the unique index `team_invites_by_code`, so a code typed with no team in the link can
+  be used). The email carries the link and the code, because a link opened in Safari does not reach an app installed on
+  an iPhone's Home Screen (iOS keeps their storage apart, and nothing lets a web page open the installed app), so the
+  invitee types the code there. `POST /api/church-invites/lookup {code}` (no sign-in) says what a code is for (team,
+  church, role, address); it and a join with no team in the request are limited per sender (`INVITE_LOOKUP`), since
+  both are ways to guess. Typed in any case, with or without spaces and dashes. Invites made before it have a long code
+  (128 bits, URL-safe text) and are used as they were, with their team in the link.
   **Before signing in**, the page asks `POST /api/spaces/invite {spaceId, code}` (no token) what the
   invite is for: the team's name, the role, the address it was sent to and `google` (`gmail`; `workspace`, when
   the domain's mail is Google's by a DNS-over-HTTPS MX lookup the Worker makes, `google-address.ts`;

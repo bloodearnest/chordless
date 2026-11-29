@@ -8,6 +8,7 @@
  * (the same limit as for sign-in codes, since bounces from addresses that do not exist hurt every mail Chordless sends).
  */
 
+import { isShortInviteCode, showInviteCode } from '../../src/js/invite-code.ts'
 import type { MemberRole } from '../../src/js/team-roles.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
@@ -55,6 +56,14 @@ export function inviteEmail({ origin, spaceId, teamName, role, to, by, code }: I
     '',
     link,
     '',
+    ...(isShortInviteCode(code)
+      ? [
+          'If the link opens somewhere else (Safari, when you use Chordless from your Home Screen), open Chordless and enter this invite code instead:',
+          '',
+          showInviteCode(code),
+          '',
+        ]
+      : []),
     role === 'admin'
       ? `An admin invite only works with this address, ${to}: sign in with it, by a code Chordless emails to ${to} or with a Google account that has it.`
       : `Sign in with your email address or a Google account: it does not have to be ${to}.`,

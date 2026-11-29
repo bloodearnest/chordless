@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
+import { mock, test } from 'node:test'
 import { handleChurch } from '../worker/src/church.ts'
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
@@ -701,4 +701,203 @@ test('a church team invite is emailed to its address with the link, and says whe
       ?.emailed_at,
     null
   )
+})
+
+test('an invite is a short code: looked up before signing in, joined with the code alone, and limited', async () => {
+  const { db, sql } = d1Db()
+  const sent: { text: string }[] = []
+  let allowed = true
+  let broken = false
+  const env = {
+    DB: db,
+    SESSION_SIGNING_KEY: key(),
+    GOOGLE_CLIENT_ID: 'test',
+    GOOGLE_CLIENT_SECRET: 'test',
+    JWE_ENCRYPTION_KEY: key(),
+    ASSETS: { fetch: async () => new Response() },
+    EMAIL: {
+      send: async (message: (typeof sent)[number]) => {
+        sent.push(message)
+        return { messageId: 'm' }
+      },
+    },
+    INVITE_LOOKUP: {
+      limit: async () => {
+        if (broken) throw new Error('the limit cannot be asked')
+        return { success: allowed }
+      },
+    },
+  } satisfies Env
+  const now = new Date().toISOString()
+  for (const id of ['admin', 'guest', 'other'])
+    sql.prepare('INSERT INTO accounts (account_id, created_at) VALUES (?, ?)').run(id, now)
+  const call = async (who: string | null, path: string, body?: unknown) =>
+    handleChurch(
+      new Request(`https://chordless.test${path}`, {
+        method: 'POST',
+        headers: who
+          ? {
+              Authorization: `Bearer ${await signAccessToken(
+                { accountId: who, sessionId: 's', email: `${who}@example.com` },
+                env
+              )}`,
+              'Content-Type': 'application/json',
+              'CF-Connecting-IP': '203.0.113.7',
+            }
+          : { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body ?? {}),
+      }),
+      env
+    )
+  const { id } = (await (
+    await call('admin', '/api/churches', { name: 'St Mary', country: 'GB', city: 'York' })
+  ).json()) as { id: string }
+  const [team] = (await (
+    await handleChurch(
+      new Request(`https://chordless.test/api/churches/${id}/teams`, {
+        headers: {
+          Authorization: `Bearer ${await signAccessToken(
+            { accountId: 'admin', sessionId: 's', email: 'admin@example.com' },
+            env
+          )}`,
+        },
+      }),
+      env
+    )
+  ).json()) as { id: string }[]
+  const path = `/api/churches/${id}/teams/${team.id}/invites`
+  const made = (await (
+    await call('admin', path, { email: 'guest@example.com', role: 'writer' })
+  ).json()) as { code: string }
+  assert.match(made.code, /^[A-HJ-NP-Z2-9]{8}$/)
+  // (the email says the code to type, as it is easy to read out)
+  assert.ok(sent[0].text.includes(`${made.code.slice(0, 4)}-${made.code.slice(4)}`))
+
+  // Looked up with no sign-in, by the code however it is typed: what it is for, and nothing else
+  for (const typed of [
+    made.code,
+    made.code.toLowerCase(),
+    `${made.code.slice(0, 4)}-${made.code.slice(4)}`,
+  ]) {
+    const found = await call(null, '/api/church-invites/lookup', { code: typed })
+    assert.equal(found.status, 200, typed)
+    assert.deepEqual(await found.json(), {
+      teamId: team.id,
+      role: 'writer',
+      email: 'guest@example.com',
+      teamName: 'St Mary Worship Team',
+      churchName: 'St Mary',
+    })
+  }
+  // (no code at all, or not text, is a bad request; text that is no code, or one that nothing was made for, is just not valid)
+  for (const code of ['', 12])
+    assert.equal((await call(null, '/api/church-invites/lookup', { code })).status, 400)
+  for (const code of ['NOTACODE', 'ABCDEFGH'])
+    assert.equal((await call(null, '/api/church-invites/lookup', { code })).status, 404)
+  assert.equal(
+    (await handleChurch(new Request('https://chordless.test/api/church-invites/lookup'), env))
+      .status,
+    404
+  )
+  // (a sender over the limit is refused before anything is looked up)
+  allowed = false
+  assert.equal((await call(null, '/api/church-invites/lookup', { code: made.code })).status, 429)
+  assert.equal((await call('guest', '/api/church-invites/join', { code: made.code })).status, 429)
+  allowed = true
+  // (a limit that cannot be asked is no reason to refuse)
+  broken = true
+  assert.equal((await call(null, '/api/church-invites/lookup', { code: made.code })).status, 200)
+  broken = false
+
+  // Joined with the code alone, typed any way: no team is given
+  assert.equal((await call('guest', '/api/church-invites/join', { code: 'WRONG234' })).status, 404)
+  const joined = await call('guest', '/api/church-invites/join', {
+    code: made.code.toLowerCase(),
+  })
+  assert.equal(joined.status, 200)
+  assert.deepEqual(await joined.json(), { churchId: id, teamId: team.id })
+  // (it was used up)
+  assert.equal((await call('other', '/api/church-invites/join', { code: made.code })).status, 404)
+  assert.equal((await call(null, '/api/church-invites/lookup', { code: made.code })).status, 404)
+})
+
+test('a code that is already an invite is made again, and an invite with a code that cannot be made is an error', async () => {
+  const { db, sql } = d1Db()
+  const env = {
+    DB: db,
+    SESSION_SIGNING_KEY: key(),
+    GOOGLE_CLIENT_ID: 'test',
+    GOOGLE_CLIENT_SECRET: 'test',
+    JWE_ENCRYPTION_KEY: key(),
+    ASSETS: { fetch: async () => new Response() },
+  } satisfies Env
+  sql
+    .prepare('INSERT INTO accounts (account_id, created_at) VALUES (?, ?)')
+    .run('admin', new Date().toISOString())
+  const token = await signAccessToken(
+    { accountId: 'admin', sessionId: 's', email: 'admin@example.com' },
+    env
+  )
+  const call = (method: string, path: string, body?: unknown) =>
+    handleChurch(
+      new Request(`https://chordless.test${path}`, {
+        method,
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+      env
+    )
+  const { id } = (await (
+    await call('POST', '/api/churches', { name: 'St Mary', country: 'GB', city: 'York' })
+  ).json()) as { id: string }
+  const [team] = (await (await call('GET', `/api/churches/${id}/teams`)).json()) as {
+    id: string
+  }[]
+  const path = `/api/churches/${id}/teams/${team.id}/invites`
+  const first = (await (
+    await call('POST', path, { email: 'a@example.com', role: 'reader' })
+  ).json()) as {
+    code: string
+  }
+  // (the next code made is the same as the first, then a different one)
+  const bytes = [...first.code].map(char => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'.indexOf(char))
+  const real = crypto.getRandomValues.bind(crypto)
+  let calls = 0
+  const stub = mock.method(crypto, 'getRandomValues', (array: Uint8Array<ArrayBuffer>) => {
+    calls++
+    if (calls === 1) {
+      array.set(bytes)
+      return array
+    }
+    return real(array)
+  })
+  try {
+    const second = (await (
+      await call('POST', path, { email: 'b@example.com', role: 'reader' })
+    ).json()) as { code: string }
+    assert.notEqual(second.code, first.code)
+    assert.ok(calls >= 2)
+    // (where there is no limit to ask, a code is looked up all the same)
+    assert.equal(
+      (
+        await handleChurch(
+          new Request('https://chordless.test/api/church-invites/lookup', {
+            method: 'POST',
+            body: JSON.stringify({ code: first.code }),
+          }),
+          env
+        )
+      ).status,
+      200
+    )
+    // (never a different one: the same five times is a failure, not a loop)
+    stub.mock.resetCalls()
+    stub.mock.mockImplementation((array: Uint8Array<ArrayBuffer>) => {
+      array.set(bytes)
+      return array
+    })
+    await assert.rejects(call('POST', path, { email: 'c@example.com', role: 'reader' }), /UNIQUE/)
+  } finally {
+    stub.mock.restore()
+  }
 })

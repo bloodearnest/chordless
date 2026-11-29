@@ -2,8 +2,8 @@
  * Church creation and settings, and the one-off move of an existing Drive-backed team into a church (`adoptTeam`,
  * docs/CENTRAL_STORAGE.md, step 8).
  */
-import { toBase64Url } from '../../src/js/base64url.ts'
 import { isCountryCode } from '../../src/js/countries.ts'
+import { newShortCode, normalizeInviteCode } from '../../src/js/invite-code.ts'
 import type { MemberRole } from '../../src/js/team-roles.ts'
 import { ulid } from '../../src/js/ulid.ts'
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
@@ -17,6 +17,7 @@ export const CHURCHES_PATH = '/api/churches'
 export const isChurchPath = (path: string) =>
   path === CHURCHES_PATH ||
   path === '/api/church-invites/join' ||
+  path === '/api/church-invites/lookup' ||
   /^\/api\/churches\/[A-Za-z0-9_-]+\/teams\/[A-Za-z0-9_-]+\/(?:invites|adopt)$/.test(path) ||
   /^\/api\/churches\/[A-Za-z0-9_-]+\/teams\/[A-Za-z0-9_-]+\/people\/[A-Za-z0-9_-]+$/.test(path) ||
   /^\/api\/churches\/[A-Za-z0-9_-]+(?:\/(?:members|teams)(?:\/[A-Za-z0-9_-]+)?)?$/.test(path)
@@ -36,11 +37,14 @@ function field(value: unknown, name: string, optional = false): string | null {
 export function handleChurch(request: Request, env: Env): Promise<Response> {
   const response = refusing(async () => {
     if (!env.DB) throw new Refusal(503, 'Churches are not available')
+    // (before anyone has signed in: the page asks what an invite is for, to welcome them and say what to do)
+    if (new URL(request.url).pathname === '/api/church-invites/lookup')
+      return lookupInvite(request, env, env.DB)
     const identity = await authenticate(request, [sessionProvider(env)])
     if (!identity || identity.provider !== SESSION_PROVIDER) throw new Refusal(401, 'Sign in first')
     const db = env.DB
     if (new URL(request.url).pathname === '/api/church-invites/join')
-      return joinChurch(request, db, identity)
+      return joinChurch(request, env, db, identity)
     const [id, resource, memberId, subresource, personId] = new URL(request.url).pathname
       .slice(CHURCHES_PATH.length + 1)
       .split('/')
@@ -414,26 +418,36 @@ async function createInvite(
   if (!['admin', 'writer', 'reader'].includes(String(role))) throw new Refusal(400, 'Invalid role')
   const email = field(body.email, 'email')?.toLowerCase()
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Refusal(400, 'Invalid email')
-  const code = toBase64Url(crypto.getRandomValues(new Uint8Array(16)))
-  const hash = await sha256Hex(code)
   const now = new Date()
   const expires = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString()
-  const result = await db
-    .prepare(
-      "INSERT INTO team_invites (space_id, id, email, role, created_by, created_at, expires_at) SELECT t.space_id, ?, ?, ?, ?, ?, ? FROM teams t JOIN churches c ON c.church_id = t.church_id JOIN church_members m ON m.church_id = c.church_id WHERE t.space_id = ? AND t.church_id = ? AND t.ended_at IS NULL AND c.ended_at IS NULL AND m.account_id = ? AND m.role = 'admin'"
-    )
-    .bind(
-      hash,
-      email,
-      role,
-      actor.email.toLowerCase(),
-      now.toISOString(),
-      expires,
-      team,
-      church,
-      actor.sub
-    )
-    .run()
+  const insert = db.prepare(
+    "INSERT INTO team_invites (space_id, id, email, role, created_by, created_at, expires_at) SELECT t.space_id, ?, ?, ?, ?, ?, ? FROM teams t JOIN churches c ON c.church_id = t.church_id JOIN church_members m ON m.church_id = c.church_id WHERE t.space_id = ? AND t.church_id = ? AND t.ended_at IS NULL AND c.ended_at IS NULL AND m.account_id = ? AND m.role = 'admin'"
+  )
+  let code = ''
+  let hash = ''
+  let result: { meta: { changes: number } } | undefined
+  // (a code is 40 bits and unique among the invites there are: one that is taken is made again)
+  for (let attempt = 0; !result; attempt++) {
+    code = newShortCode()
+    hash = await sha256Hex(code)
+    try {
+      result = await insert
+        .bind(
+          hash,
+          email,
+          role,
+          actor.email.toLowerCase(),
+          now.toISOString(),
+          expires,
+          team,
+          church,
+          actor.sub
+        )
+        .run()
+    } catch (error) {
+      if (attempt >= 4 || !/UNIQUE/i.test(String(error))) throw error
+    }
+  }
   if (!result.meta.changes) throw new Refusal(404, 'No such team')
   const named = await db
     .prepare('SELECT name FROM teams WHERE space_id = ?')
@@ -460,15 +474,64 @@ async function createInvite(
   return jsonResponse({ code, expiresAt: expires, emailed }, 201)
 }
 
+/** Whether this sender may look an invite up now (a limit that cannot be asked allows it) */
+async function allowInviteLookup(request: Request, env: Env): Promise<boolean> {
+  if (!env.INVITE_LOOKUP) return true
+  try {
+    const key = request.headers.get('CF-Connecting-IP') ?? 'unknown'
+    return (await env.INVITE_LOOKUP.limit({ key })).success !== false
+  } catch {
+    return true
+  }
+}
+
+/**
+ * POST /api/church-invites/lookup {code}: what an invite is for, before anyone has signed in, so the page can welcome
+ * them ("You are invited to join St Mary Worship Team as a team member") and say what to do. It tells whoever holds the
+ * code the team, the church, the role and the address the invite was sent to: the code is a secret meant for that
+ * person. A code that is not good is just that, whatever the reason; one of the wrong shape makes no query; and a
+ * sender's lookups are limited (docs/SECURITY.md).
+ */
+async function lookupInvite(request: Request, env: Env, db: D1Db): Promise<Response> {
+  if (request.method !== 'POST') throw new Refusal(404, 'Not found')
+  if (!(await allowInviteLookup(request, env)))
+    throw new Refusal(429, 'Too many tries: wait a minute')
+  const code = normalizeInviteCode(field((await readJson(request)).code, 'code') as string)
+  if (!code) throw new Refusal(404, 'This invite is not valid')
+  const found = await db
+    .prepare(
+      'SELECT i.space_id AS teamId, i.role, i.email, t.name AS teamName, c.name AS churchName FROM team_invites i JOIN teams t ON t.space_id = i.space_id JOIN churches c ON c.church_id = t.church_id WHERE i.id = ? AND i.expires_at > ? AND t.ended_at IS NULL AND c.ended_at IS NULL'
+    )
+    .bind(await sha256Hex(code), new Date().toISOString())
+    .first()
+  if (!found) throw new Refusal(404, 'This invite is not valid')
+  return jsonResponse(found)
+}
+
 /** Redeem atomically: the invitation is consumed once and never changes an existing role. */
-async function joinChurch(request: Request, db: D1Db, identity: Identity): Promise<Response> {
+async function joinChurch(
+  request: Request,
+  env: Env,
+  db: D1Db,
+  identity: Identity
+): Promise<Response> {
   if (request.method !== 'POST') throw new Refusal(404, 'Not found')
   const body = await readJson(request)
-  const team = field(body.teamId, 'team')
-  const code = field(body.code, 'code')
-  /* v8 ignore next -- required fields are either strings or have already raised a refusal */
-  if (!team || !code) throw new Refusal(400, 'Invalid invite')
+  const given = field(body.teamId, 'team', true)
+  const code = normalizeInviteCode(field(body.code, 'code') as string)
+  if (!code) throw new Refusal(404, 'Invalid or expired invitation')
   const hash = await sha256Hex(code)
+  // (a code on its own, typed in, is found by its hash: that is a way to guess, so it is limited as a lookup is)
+  if (!given && !(await allowInviteLookup(request, env)))
+    throw new Refusal(429, 'Too many tries: wait a minute')
+  const team =
+    given ??
+    (
+      await db.prepare('SELECT space_id FROM team_invites WHERE id = ?').bind(hash).first<{
+        space_id: string
+      }>()
+    )?.space_id
+  if (!team) throw new Refusal(404, 'Invalid or expired invitation')
   const now = new Date().toISOString()
   const invite = await db
     .prepare(
