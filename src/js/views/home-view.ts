@@ -1,5 +1,5 @@
 import { Task } from '@lit/task'
-import { html } from 'lit'
+import { html, nothing } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { repeat } from 'lit/directives/repeat.js'
 import '../../components/app-header.ts'
@@ -12,10 +12,12 @@ import type {
   SetlistDetailsSaveEvent,
 } from '../../components/setlist-details-form.ts'
 import '../../components/setlist-details-form.ts'
+import type { HomeTabSelectEvent } from '../../components/home-tabs.ts'
 import type { SetlistGroup, SetlistRow } from '../../components/setlist-group.ts'
 import '../../components/setlist-group.ts'
+import '../../components/home-tabs.ts'
 import '../../components/status-message.ts'
-import { listAllSetlists, openDefaultSpace, withSpace } from '../all-spaces.ts'
+import { openDefaultSpace, withSpace } from '../all-spaces.ts'
 import type { Person, Setlist, Space } from '../data-types.ts'
 import { watchData } from '../data-watcher.ts'
 import {
@@ -25,7 +27,7 @@ import {
   getNextSunday,
   openSpace,
 } from '../db.ts'
-import { importTargetOf } from '../default-space.ts'
+import { bySpaceAge, defaultSpaceOf, importTargetOf } from '../default-space.ts'
 import { emptySpaceKind } from '../empty-space-kind.ts'
 import { leaderName } from '../leaders.ts'
 import { goTo } from '../navigation.ts'
@@ -53,6 +55,14 @@ export interface SetlistYear {
 /** What the home page keeps of itself: which years are open, and the scroll */
 interface HomeViewState extends ViewState {
   expanded?: Record<string, boolean>
+  /** The tab that was shown (back to the page finds it as it was; a reload starts at the default) */
+  tab?: string
+}
+
+/** The places the home page has a tab for: the default first, then the others as they were made */
+export function homeTabOrder(spaces: Space[], chosen?: string | null): Space[] {
+  const first = defaultSpaceOf(spaces, chosen)
+  return [...(first ? [first] : []), ...spaces.filter(space => space !== first).sort(bySpaceAge)]
 }
 
 /**
@@ -62,15 +72,13 @@ interface HomeViewState extends ViewState {
 export function groupSetlistsByDate(
   setlists: Setlist[],
   today: string = toLocalDateString(new Date()),
-  people: Person[] | ((setlist: Setlist) => Person[]) = [],
-  spaceName: (setlist: Setlist) => string | undefined = () => undefined
+  people: Person[] = []
 ): SetlistYear[] {
   const row = (setlist: Setlist): SetlistRow => ({
     id: setlist.id,
     url: `/setlist/${setlist.id}`,
     displayName: setlistTitle(setlist, 'short'),
-    leader: leaderName(typeof people === 'function' ? people(setlist) : people, setlist.leaderId),
-    space: spaceName(setlist),
+    leader: leaderName(people, setlist.leaderId),
     type: setlist.type,
     songCount: Array.isArray(setlist.songs) ? setlist.songs.length : 0,
   })
@@ -143,43 +151,46 @@ export class HomeView extends PageView {
     return Boolean(this.route && 'shared' in this.route)
   }
 
+  /** The tab shown: its space's id (none until a tab is chosen, or restored: then the default's) */
+  #tab: string | undefined
+
   #groups = new Task(this, {
     task: async (): Promise<{
-      groups: SetlistYear[]
+      tabs: { space: Space; groups: SetlistYear[] }[]
       shared: SetlistYear[]
-      space?: Space
     }> => {
       if (this.#sharedOnly) {
-        return { groups: [], shared: sharedGroup(await listSharedWithMe().catch(() => [])) }
+        return { tabs: [], shared: sharedGroup(await listSharedWithMe().catch(() => [])) }
       }
       // Every space's setlists at once: no space is switched to (docs/CENTRAL_STORAGE.md, phase 0)
       // (a device's first visit makes its Personal space, as opening the current one used to)
       await ensureCurrentSpace()
-      const spaces = (await listSpaces()).filter(
-        space => !space.team?.churchId || space.team.followed !== false
+      const spaces = homeTabOrder(await listSpaces())
+      const today = toLocalDateString(new Date())
+      const tabs = await Promise.all(
+        spaces.map(async space => {
+          const { setlists, people } = await withSpace(space.id, async db => ({
+            setlists: await db.getAllSetlists(),
+            people: await db.getAllPeople(),
+          }))
+          return { space, groups: groupSetlistsByDate(setlists, today, people) }
+        })
       )
-      const entries = await listAllSetlists(spaces)
-      const people = new Map(
-        await Promise.all(
-          spaces.map(
-            async space => [space.id, await withSpace(space.id, db => db.getAllPeople())] as const
-          )
-        )
-      )
-      const where = new Map(entries.map(entry => [entry.setlist.id, entry.space]))
-      return {
-        space: importTargetOf(spaces),
-        groups: groupSetlistsByDate(
-          entries.map(entry => entry.setlist),
-          toLocalDateString(new Date()),
-          setlist => people.get(where.get(setlist.id)?.id ?? '') ?? [],
-          setlist => (spaces.length > 1 ? where.get(setlist.id)?.name : undefined)
-        ),
-        shared: sharedGroup(await listSharedWithMe().catch(() => [])),
-      }
+      return { tabs, shared: sharedGroup(await listSharedWithMe().catch(() => [])) }
     },
     args: () => [],
   })
+
+  /** The tab shown among these: the one chosen, or restored, or the first (the default) */
+  #shown<T extends { space: Space }>(tabs: T[]): T | undefined {
+    const wanted = this.#tab ?? this.restoredState?.tab
+    return tabs.find(tab => tab.space.id === wanted) ?? tabs[0]
+  }
+
+  #selectTab(event: HomeTabSelectEvent): void {
+    this.#tab = event.id
+    this.requestUpdate()
+  }
 
   /** Setlists were saved or removed (by a sync, another tab, or the page itself): show the list as it is now (the old one stays until then) */
   constructor() {
@@ -224,7 +235,9 @@ export class HomeView extends PageView {
       space => !space.readOnly && space.team?.role !== 'reader'
     )
     this.#targets = spaces.length > 1 ? spaces : []
-    this.#targetId = this.#targets.length ? (importTargetOf(spaces)?.id ?? '') : ''
+    // (a new setlist starts in the tab in view, if it can be written to, else where an import goes)
+    const inView = spaces.find(space => space.id === (this.#tab ?? this.restoredState?.tab))
+    this.#targetId = this.#targets.length ? ((inView ?? importTargetOf(spaces))?.id ?? '') : ''
     this.requestUpdate()
   }
 
@@ -299,32 +312,41 @@ export class HomeView extends PageView {
     for (const group of this.querySelectorAll<SetlistGroup>('setlist-group'))
       expanded[group.year] = group.expanded
     const scroll = this.querySelector('main')?.scrollTop
-    return { expanded, scroll }
+    return { expanded, scroll, tab: this.#tab ?? this.restoredState?.tab }
   }
 
   /**
-   * The setlists of the space, and those shared with the user below them. For someone
-   * with none of their own, the shared ones are all there is: they come first, in place of the
-   * welcome card, if there are any.
+   * The setlists of the tab in view (a team's, or the Personal space's), and those shared with the user below them. For
+   * someone with none of their own, the shared ones are all there is: they come first, in place of the welcome card, if there
+   * are any.
    */
   #renderGroups({
-    groups,
+    tabs,
     shared,
-    space,
   }: {
-    groups: SetlistYear[]
+    tabs: { space: Space; groups: SetlistYear[] }[]
     shared: SetlistYear[]
-    space?: Space
   }) {
+    const shown = this.#shown(tabs)
+    const groups = shown?.groups ?? []
+    const space = shown?.space
+    const strip =
+      tabs.length > 1
+        ? html`<home-tabs
+            .tabs=${tabs.map(tab => ({ id: tab.space.id, label: tab.space.name }))}
+            .selected=${shown?.space.id}
+            @home-tabs:select=${(event: HomeTabSelectEvent) => this.#selectTab(event)}
+          ></home-tabs>`
+        : nothing
     if (groups.length === 0 && shared.length === 0) {
       // A space that is a team's, or being fetched, is not a new user's: it says what it is
       if (space && emptySpaceKind(space) !== 'first-use') {
         void import('../../components/empty-space.ts')
-        return html`<empty-space .space=${space}></empty-space>`
+        return html`${strip}<empty-space .space=${space}></empty-space>`
       }
       // A new user's first sight: loaded only now, as most visits have setlists
       void import('../../components/welcome-card.ts')
-      return html`<welcome-card></welcome-card>`
+      return html`${strip}<welcome-card></welcome-card>`
     }
     const current = groups.filter(group => group.current)
     const history = groups.filter(group => !group.current)
@@ -339,6 +361,7 @@ export class HomeView extends PageView {
       ></setlist-group>`
       )
     return html`
+      ${strip}
       ${renderGroups(current)}
       ${
         history.length

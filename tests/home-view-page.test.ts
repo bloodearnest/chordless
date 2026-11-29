@@ -251,6 +251,100 @@ describe('the home view', () => {
     expect(view.querySelector('#create-setlist-button')).to.not.equal(null)
   })
 
+  describe('tabs, one for each team and the Personal space', () => {
+    const made: string[] = []
+    afterEach(async () => {
+      for (const id of made.splice(0)) await deleteSpace(id)
+      setDefaultSpaceId(null)
+    })
+
+    /** A team of a church on this device, with a setlist of its own */
+    async function team(
+      name: string,
+      setlistId: string,
+      extra: Partial<Parameters<typeof updateSpace>[1]> = {}
+    ) {
+      const space = await createSpace(`${name} ${crypto.randomUUID().slice(0, 8)}`)
+      made.push(space.id)
+      await updateSpace(space.id, {
+        team: { id: `t-${space.id}`, role: 'writer', churchId: 'church-1', followed: false },
+        ...extra,
+      })
+      const teamDb = await openSpace(space.id)
+      try {
+        await teamDb.saveSetlist(makeSetlist({ id: setlistId, date: '2001-05-06' }))
+      } finally {
+        teamDb.db?.close()
+      }
+      return space
+    }
+    const tabs = () =>
+      [...view.querySelectorAll('home-tabs')].flatMap(el => [
+        ...(el.shadowRoot?.querySelectorAll('[role="tab"]') ?? []),
+      ])
+    const labels = () => tabs().map(tab => tab.textContent?.trim())
+    const rows = () =>
+      [...view.querySelectorAll('setlist-group')].flatMap(group =>
+        (group as HTMLElement & { setlists: { id: string }[] }).setlists.map(s => s.id)
+      )
+
+    it('draws none for one space', async () => {
+      await db.saveSetlist(makeSetlist({ id: 'mine', date: '2001-03-04' }))
+      await open()
+      expect(tabs()).to.have.length(0)
+      expect(rows()).to.deep.equal(['mine'])
+    })
+
+    it('has a tab for each, the default first and shown, and a team that was not "followed" is there too', async () => {
+      await db.saveSetlist(makeSetlist({ id: 'mine', date: '2001-03-04' }))
+      const sunday = await team('Sunday', 'sunday-1')
+      const youth = await team('Youth', 'youth-1')
+      setDefaultSpaceId(youth.id)
+
+      await open()
+
+      expect(labels()[0]).to.contain('Youth')
+      expect(labels()).to.have.length(3)
+      expect(labels().some(label => label?.includes('Sunday'))).to.equal(true)
+      expect(tabs()[0].getAttribute('aria-selected')).to.equal('true')
+      // (only the setlists of the tab in view)
+      expect(rows()).to.deep.equal(['youth-1'])
+      expect(sunday.id).to.not.equal(youth.id)
+    })
+
+    it('shows another tab’s setlists when it is chosen, and keeps which for when it is come back to', async () => {
+      await db.saveSetlist(makeSetlist({ id: 'mine', date: '2001-03-04' }))
+      const sunday = await team('Sunday', 'sunday-1')
+      setDefaultSpaceId(sunday.id)
+      await open()
+      expect(rows()).to.deep.equal(['sunday-1'])
+
+      const personal = must(tabs().find(tab => tab.textContent?.includes('Home')))
+      ;(personal as HTMLElement).click()
+      await waitUntil(() => rows().includes('mine'), 'the Personal setlists')
+      expect(rows()).to.deep.equal(['mine'])
+      expect(view.captureViewState().tab).to.equal(spaceId)
+
+      view.remove()
+      await open({ tab: spaceId })
+      expect(rows()).to.deep.equal(['mine'])
+    })
+
+    it('starts a new setlist in the tab in view', async () => {
+      const sunday = await team('Sunday', 'sunday-1')
+      setDefaultSpaceId(sunday.id)
+      await open()
+      const personal = must(tabs().find(tab => tab.textContent?.includes('Home')))
+      ;(personal as HTMLElement).click()
+      await waitUntil(() => rows().length === 0 || !rows().includes('sunday-1'), 'the tab')
+
+      view.querySelector<HTMLButtonElement>('#create-setlist-button')?.click()
+      await waitUntil(() => modal().open === true)
+      const select = must(view.querySelector<HTMLSelectElement>('#create-setlist-space'))
+      expect(select.value).to.equal(spaceId)
+    })
+  })
+
   describe('creating a setlist', () => {
     it('opens a form with next Sunday’s service, led by the user', async () => {
       await open()

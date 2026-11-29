@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing'
 import type { Setlist } from '../src/js/data-types.ts'
 import { ROUTE_NAMES } from '../src/js/router.ts'
-import { groupSetlistsByDate } from '../src/js/views/home-view.ts'
+import { groupSetlistsByDate, homeTabOrder } from '../src/js/views/home-view.ts'
 import { views } from '../src/js/views/registry.ts'
 import { makeEntry, makeSetlist } from './builders.ts'
 import { must } from './must.ts'
@@ -82,5 +82,30 @@ describe('groupSetlistsByDate', () => {
 describe('the shell views', () => {
   it('are one for every route', () => {
     expect(Object.keys(views).sort()).to.deep.equal([...ROUTE_NAMES].sort())
+  })
+})
+
+describe('homeTabOrder', () => {
+  const space = (id: string, createdDate: string, team?: boolean) =>
+    ({
+      id,
+      name: id,
+      createdDate,
+      modifiedDate: createdDate,
+      ...(team ? { team: { id, role: 'writer' } } : {}),
+    }) as never
+
+  it('puts the default first and the others as they were made', () => {
+    const personal = space('p', '2026-01-01')
+    const sunday = space('s', '2026-02-01', true)
+    const youth = space('y', '2026-03-01', true)
+    expect(
+      homeTabOrder([youth, personal, sunday], 'y').map(each => (each as { id: string }).id)
+    ).to.deep.equal(['y', 'p', 's'])
+    // (with none chosen, the first Team is the default)
+    expect(
+      homeTabOrder([youth, personal, sunday]).map(each => (each as { id: string }).id)
+    ).to.deep.equal(['s', 'p', 'y'])
+    expect(homeTabOrder([])).to.deep.equal([])
   })
 })
