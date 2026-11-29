@@ -211,9 +211,10 @@ describe('church administration', () => {
     setInput(invite, 'email', 'sam@example.com')
     submit(invite)
     await waitUntil(() => element._invite !== '', 'invitation to be made')
-    expect(new URLSearchParams(new URL(element._invite).hash.slice(1)).get('code')).to.equal(
-      'secret'
-    )
+    expect(new URL(element._invite).pathname).to.match(/^\/join\/[^/]+\/secret$/)
+    await element.updateComplete
+    expect(element.shadowRoot?.querySelector('invite-send')).to.exist
+    expect(element.shadowRoot?.textContent).to.contain('sam@example.com')
   })
 
   it('shows a reader their teams and no administration controls, and no way to join one', async () => {

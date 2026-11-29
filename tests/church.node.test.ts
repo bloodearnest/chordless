@@ -616,3 +616,89 @@ test('an existing Drive team is adopted by a church: members carried over by rol
     []
   )
 })
+
+test('a church team invite is emailed to its address with the link, and says when it could not be', async () => {
+  const { db, sql } = d1Db()
+  const sent: { to: string; subject: string; text: string; replyTo?: string }[] = []
+  const env = {
+    DB: db,
+    SESSION_SIGNING_KEY: key(),
+    GOOGLE_CLIENT_ID: 'test',
+    GOOGLE_CLIENT_SECRET: 'test',
+    JWE_ENCRYPTION_KEY: key(),
+    ASSETS: { fetch: async () => new Response() },
+    EMAIL: {
+      send: async (message: (typeof sent)[number]) => {
+        sent.push(message)
+        return { messageId: 'm' }
+      },
+    },
+  } satisfies Env
+  sql
+    .prepare('INSERT INTO accounts (account_id, created_at) VALUES (?, ?)')
+    .run('admin', new Date().toISOString())
+  const call = async (method: string, path: string, body?: unknown, over: Partial<Env> = {}) =>
+    handleChurch(
+      new Request(`https://chordless.test${path}`, {
+        method,
+        headers: {
+          Authorization: `Bearer ${await signAccessToken(
+            { accountId: 'admin', sessionId: 's', email: 'admin@example.com' },
+            env
+          )}`,
+          'Content-Type': 'application/json',
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+      { ...env, ...over }
+    )
+  const { id } = (await (
+    await call('POST', '/api/churches', { name: 'St Mary', country: 'GB', city: 'York' })
+  ).json()) as { id: string }
+  const [team] = (await (await call('GET', `/api/churches/${id}/teams`)).json()) as { id: string }[]
+  const path = `/api/churches/${id}/teams/${team.id}/invites`
+
+  const made = (await (
+    await call('POST', path, { email: 'New@Example.com', role: 'writer' })
+  ).json()) as { code: string; emailed: boolean }
+  assert.equal(made.emailed, true)
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0].to, 'new@example.com')
+  assert.equal(sent[0].replyTo, 'admin@example.com')
+  assert.equal(sent[0].subject, 'Join St Mary Worship Team on Chordless')
+  assert.ok(sent[0].text.includes(`https://chordless.test/join/${team.id}/${made.code}`))
+  assert.match(
+    String(
+      sql
+        .prepare('SELECT emailed_at FROM team_invites WHERE space_id = ? AND email = ?')
+        .get(team.id, 'new@example.com')?.emailed_at
+    ),
+    /^\d{4}-\d\d-\d\dT/
+  )
+
+  // (mail that cannot be sent leaves the invite made, with its code, and says it was not emailed)
+  const failing = {
+    EMAIL: {
+      send: async () => {
+        throw new Error('down')
+      },
+    },
+  }
+  const held = await call('POST', path, { email: 'b@example.com', role: 'reader' }, failing)
+  assert.equal(held.status, 201)
+  assert.equal(((await held.json()) as { emailed: boolean }).emailed, false)
+  const unsent = await call(
+    'POST',
+    path,
+    { email: 'c@example.com', role: 'reader' },
+    {
+      EMAIL: undefined,
+    }
+  )
+  assert.equal(((await unsent.json()) as { emailed: boolean }).emailed, false)
+  assert.equal(
+    sql.prepare('SELECT emailed_at FROM team_invites WHERE email = ?').get('c@example.com')
+      ?.emailed_at,
+    null
+  )
+})

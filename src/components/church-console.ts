@@ -13,11 +13,13 @@ import { isAuthenticated } from '../js/google-auth.ts'
 import { teamApi } from '../js/team-client.ts'
 import { checkTeamMemberships } from '../js/team-memberships.ts'
 import type { MemberRole } from '../js/team-roles.ts'
+import { inviteLink } from '../js/team-spaces.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'
 import type { AppModal } from './app-modal.ts'
 import './app-modal.ts'
+import './invite-send.ts'
 import { buttonStyles, panelStyles } from './shared-styles.ts'
 
 const roleText: Record<MemberRole, string> = {
@@ -38,6 +40,7 @@ export class ChurchConsole extends LitElement {
     _signedIn: { state: true },
     _busy: { state: true },
     _invite: { state: true },
+    _made: { state: true },
     _joined: { state: true },
   }
   declare _churches: ChurchInfo[]
@@ -50,6 +53,8 @@ export class ChurchConsole extends LitElement {
   declare _signedIn: boolean
   declare _busy: boolean
   declare _invite: string
+  /** Who the invite just made is for, and whether Chordless emailed it */
+  declare _made: { email: string; role: MemberRole; teamName: string; emailed: boolean } | null
   declare _joined: boolean
   _confirm: Ref<AppModal> = createRef()
   api = churchClient
@@ -81,6 +86,7 @@ export class ChurchConsole extends LitElement {
     this._signedIn = false
     this._busy = false
     this._invite = ''
+    this._made = null
     this._joined = false
   }
   override connectedCallback() {
@@ -285,9 +291,13 @@ export class ChurchConsole extends LitElement {
     const role = String(values.get('role') ?? '') as MemberRole
     void this.run(async () => {
       const made = await this.api.invite(church.id, team, email, role)
-      const url = new URL('/account/churches', location.origin)
-      url.hash = new URLSearchParams({ team, code: made.code }).toString()
-      this._invite = url.toString()
+      this._invite = inviteLink(location.origin, team, made.code)
+      this._made = {
+        email: email.trim().toLowerCase(),
+        role,
+        teamName: this._teams.find(each => each.id === team)?.name ?? church.name,
+        emailed: made.emailed === true,
+      }
     })
   }
   async copyInvite() {
@@ -353,7 +363,7 @@ export class ChurchConsole extends LitElement {
         ${admin ? html`<form @submit=${(event: Event) => this.addTeam(event, church)}><label>${t('church-console-team-name')}<input name="team" required></label><button class="btn" ?disabled=${this._busy}>${t('church-console-team-add')}</button></form>` : nothing}</section>
         <section class="panel"><h2>${t('church-console-members')}</h2>${this._members.map(member => html`<div class="row"><span>${member.name ?? member.email ?? member.id}</span>${admin ? html`<select aria-label=${t('church-console-role')} @change=${(event: Event) => this.changeRole(church, member, event)}>${this.roles(member.role)}</select><button class="btn" @click=${() => this.removeMember(church, member)}>${t('church-console-remove')}</button>` : html`<span>${t(roleText[member.role])}</span>`}</div>`)}</section>
         ${admin && this._driveTeams.length ? html`<section class="panel" id="drive-teams"><h2>${t('church-console-drive-teams')}</h2><p>${t('church-console-drive-text')}</p>${this._driveTeams.map(drive => html`<div class="row"><span>${drive.name}</span><button class="btn" ?disabled=${this._busy} @click=${() => this.adopt(church, drive)}>${t('church-console-adopt', { church: church.name })}</button></div>`)}</section>` : nothing}
-        ${admin && this._teams.some(team => !team.archivedAt) ? html`<section class="panel"><h2>${t('church-console-invite')}</h2><form @submit=${(event: Event) => this.invite(event, church)}><label>${t('church-console-email')}<input name="email" type="email" required></label><label>${t('church-console-role')}<select name="role">${this.roles('reader')}</select></label><label>${t('church-console-invite-team')}<select name="team">${this._teams.filter(team => !team.archivedAt).map(team => html`<option value=${team.id}>${team.name}</option>`)}</select></label><button class="btn" ?disabled=${this._busy}>${t('church-console-invite-create')}</button></form>${this._invite ? html`<input readonly .value=${this._invite}><button class="btn" @click=${this.copyInvite}>${t('church-console-invite-copy')}</button>` : nothing}</section>` : nothing}`
+        ${admin && this._teams.some(team => !team.archivedAt) ? html`<section class="panel"><h2>${t('church-console-invite')}</h2><form @submit=${(event: Event) => this.invite(event, church)}><label>${t('church-console-email')}<input name="email" type="email" required></label><label>${t('church-console-role')}<select name="role">${this.roles('reader')}</select></label><label>${t('church-console-invite-team')}<select name="team">${this._teams.filter(team => !team.archivedAt).map(team => html`<option value=${team.id}>${team.name}</option>`)}</select></label><button class="btn" ?disabled=${this._busy}>${t('church-console-invite-create')}</button></form>${this._invite && this._made ? html`<p role="status">${t(this._made.emailed ? 'invite-emailed' : 'invite-not-emailed', { email: this._made.email })}</p><input readonly .value=${this._invite}><button class="btn" @click=${this.copyInvite}>${t('church-console-invite-copy')}</button><invite-send .teamName=${this._made.teamName} .role=${this._made.role} .email=${this._made.email} .url=${this._invite}></invite-send>` : nothing}</section>` : nothing}`
           : nothing
       }
       </div><app-modal ${ref(this._confirm)} type="confirm" size="small"></app-modal>`
