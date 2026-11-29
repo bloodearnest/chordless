@@ -536,6 +536,13 @@ Built 2026-10-21 (`worker/src/team-admin.ts`, routes at its top):
   church, role, address); it and a join with no team in the request are limited per sender (`INVITE_LOOKUP`), since
   both are ways to guess. Typed in any case, with or without spaces and dashes. Invites made before it have a long code
   (128 bits, URL-safe text) and are used as they were, with their team in the link.
+  **The page** (`invite-join.ts`, at `/join/<code>`, and at `/join` with no code, where one is typed: linked from the welcome
+  page and the Churches page, signed in or not) looks the code up before anyone has signed in and welcomes them ("You are
+  invited to join Worship Team at St Mary as a team member"), shows the sign-in form with the invite's address filled in if they
+  are not signed in, and joins them with a button. On an iPhone or iPad in a browser it asks first, as the sign-in link's page
+  does: join in this browser, or "I use the installed app: show me the code", which shows (and copies) `KXR7-M2QD` to type
+  there, since a link from Mail opens in Safari and the installed app keeps its own storage. Only on iOS: an Android
+  Home Screen app takes links itself. An admin invite says it is for one address, and a refusal for that says so.
   **Before signing in**, the page asks `POST /api/spaces/invite {spaceId, code}` (no token) what the
   invite is for: the team's name, the role, the address it was sent to and `google` (`gmail`; `workspace`, when
   the domain's mail is Google's by a DNS-over-HTTPS MX lookup the Worker makes, `google-address.ts`;

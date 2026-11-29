@@ -17,8 +17,9 @@
  *                                             storage and data); the id is this device's own for it
  *   { name: 'sign-in', linkId? }             /sign-in/<id>: the link in the sign-in email (a bare /sign-in
  *                                             is the form to ask for one)
- *   { name: 'join', teamId?, code? }         /join/<space id>/<code>: the invite link itself (an older
- *                                             one has them in its #fragment, which routes ignore)
+ *   { name: 'join', teamId?, code? }         /join/<code>: the invite link itself, a short code (/join alone is
+ *                                             where one is typed); /join/<space id>/<code> is an older one's
+ *                                             (older still has them in its #fragment, which routes ignore)
  *   { name: 'setlist', setlistId, songIndex, melody?: true } /setlist/<id> (the overview, songIndex -1)
  *                                             /setlist/<id>/song/<n>, and ?melody for the song's melody sheet
  *   { name: 'share', fileId, songIndex }     /s/<id> (a setlist shared by link, songIndex -1 for
@@ -91,6 +92,7 @@ const SONGS_SONG_PATH = /^\/songs\/([^/]+)$/
 const SETLIST_PATH = /^\/setlist\/([^/]+)$/
 const SETLIST_SONG_PATH = /^\/setlist\/([^/]+)\/song\/(\d+)$/
 const JOIN_PATH = /^\/join\/([^/]+)\/([^/]+)$/
+const JOIN_CODE_PATH = /^\/join\/([^/]+)$/
 const SPACE_PATH = /^\/account\/space\/([^/]+)$/
 const SIGN_IN_PATH = /^\/sign-in\/([^/]+)$/
 const SHARE_PATH = /^\/s\/([^/]+)$/
@@ -173,6 +175,8 @@ export function matchRoute(location: string | { pathname: string; search?: strin
 
   const join = path.match(JOIN_PATH)
   if (join) return { name: 'join', teamId: decode(join[1]), code: decode(join[2]) }
+  const joinCode = path.match(JOIN_CODE_PATH)
+  if (joinCode) return { name: 'join', code: decode(joinCode[1]) }
 
   const space = path.match(SPACE_PATH)
   if (space) return { name: 'space', spaceId: decode(space[1]) }
@@ -214,9 +218,9 @@ export function buildUrl(route: Route): string {
     case 'home':
       return 'shared' in route ? '/?shared' : '/'
     case 'join':
-      return route.teamId && route.code
-        ? `/join/${encodeURIComponent(route.teamId)}/${encodeURIComponent(route.code)}`
-        : '/join'
+      if (route.code && route.teamId)
+        return `/join/${encodeURIComponent(route.teamId)}/${encodeURIComponent(route.code)}`
+      return route.code ? `/join/${encodeURIComponent(route.code)}` : '/join'
     case 'space':
       return `/account/space/${encodeURIComponent(route.spaceId)}`
     case 'sign-in':

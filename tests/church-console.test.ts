@@ -211,8 +211,9 @@ describe('church administration', () => {
     setInput(invite, 'email', 'sam@example.com')
     submit(invite)
     await waitUntil(() => element._invite !== '', 'invitation to be made')
-    expect(new URL(element._invite).pathname).to.match(/^\/join\/[^/]+\/secret$/)
+    expect(new URL(element._invite).pathname).to.equal('/join/secret')
     await element.updateComplete
+    expect(element.shadowRoot?.querySelector('a[href="/join"]')).to.exist
     expect(element.shadowRoot?.querySelector('invite-send')).to.exist
     expect(element.shadowRoot?.textContent).to.contain('sam@example.com')
   })
@@ -531,6 +532,10 @@ describe('church administration', () => {
     await element.load()
     await element.updateComplete
     expect(element.shadowRoot?.textContent).to.contain('Sign in')
+    // (a code is typed with or without being signed in: the page it opens signs them in)
+    expect(element.shadowRoot?.querySelector('a[href="/join"]')?.textContent).to.contain(
+      'I have an invite code'
+    )
     element.authenticated = async () => {
       throw new Error('offline')
     }

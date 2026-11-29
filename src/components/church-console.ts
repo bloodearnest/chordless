@@ -13,7 +13,7 @@ import { isAuthenticated } from '../js/google-auth.ts'
 import { teamApi } from '../js/team-client.ts'
 import { checkTeamMemberships } from '../js/team-memberships.ts'
 import type { MemberRole } from '../js/team-roles.ts'
-import { inviteLink } from '../js/team-spaces.ts'
+import { inviteCodeLink } from '../js/team-spaces.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'
@@ -291,7 +291,7 @@ export class ChurchConsole extends LitElement {
     const role = String(values.get('role') ?? '') as MemberRole
     void this.run(async () => {
       const made = await this.api.invite(church.id, team, email, role)
-      this._invite = inviteLink(location.origin, team, made.code)
+      this._invite = inviteCodeLink(location.origin, made.code)
       this._made = {
         email: email.trim().toLowerCase(),
         role,
@@ -339,8 +339,9 @@ export class ChurchConsole extends LitElement {
     const query = new URLSearchParams(new URL(location.href).hash.slice(1))
     if (this._loading) return html`<p>${t('church-console-loading')}</p>`
     if (!this._signedIn)
-      return html`<p>${t('church-console-signin')}</p><a href="/account">${t('menu-account')}</a>`
+      return html`<p>${t('church-console-signin')}</p><a href="/account">${t('menu-account')}</a> <a href="/join">${t('invite-join-link')}</a>`
     return html`<div class="stack">
+      <p><a href="/join">${t('invite-join-link')}</a></p>
       ${query.has('team') && query.has('code') && !this._joined ? html`<section class="panel"><h2>${t('church-console-join')}</h2><button class="btn" ?disabled=${this._busy} @click=${this.join}>${t('church-console-join-button')}</button></section>` : nothing}
       ${this._joined ? html`<p role="status">${t('church-console-joined')}</p>` : nothing}
       <p>${t('church-console-setup')}</p>

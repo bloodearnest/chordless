@@ -1,7 +1,7 @@
 /** Authenticated church administration and invitation calls. */
 import { getIdentityToken } from './google-auth.ts'
 import type { MemberRole } from './team-roles.ts'
-import { callWorker, type WorkerCall } from './worker-call.ts'
+import { callWorker, TeamError, type WorkerCall } from './worker-call.ts'
 
 /** Team membership may have changed. */
 export class ChurchTeamsChangedEvent extends Event {
@@ -37,6 +37,15 @@ export interface ChurchMember {
   email?: string | null
   role: MemberRole
   joinedAt: string
+}
+/** What an invite is for, as the Worker says before anyone has signed in (`POST /api/church-invites/lookup`) */
+export interface ChurchInviteLookup {
+  teamId: string
+  teamName: string
+  churchName: string
+  role: MemberRole
+  /** The address the invite was sent to */
+  email: string
 }
 export type ChurchDetails = Pick<
   ChurchInfo,
@@ -97,6 +106,29 @@ export const churchClient = {
         role,
       }
     ),
+  /**
+   * What an invite's code is for, with no sign-in; null if it is not good (unknown, used, expired, or the team has
+   * ended). Other failures (offline, too many tries) throw.
+   */
+  async lookupInvite(code: string): Promise<ChurchInviteLookup | null> {
+    const response = await window.fetch('/api/church-invites/lookup', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code }),
+    })
+    if (response.status === 404) return null
+    if (!response.ok)
+      throw new TeamError(
+        response.status === 429
+          ? 'Too many tries: wait a minute'
+          : `Could not look the invite up (${response.status})`,
+        response.status
+      )
+    return (await response.json()) as ChurchInviteLookup
+  },
+  /** Join with a short code alone: the Worker finds the team from it */
+  joinWithCode: (code: string) =>
+    call<{ churchId: string; teamId: string }>('/api/church-invites/join', 'POST', { code }),
   join: (teamId: string, code: string) =>
     call<{ churchId: string; teamId: string }>('/api/church-invites/join', 'POST', {
       teamId,

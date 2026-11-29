@@ -83,6 +83,11 @@ export function inviteLink(origin: string, teamId: string, code: string): string
   return `${origin}/join/${encodeURIComponent(teamId)}/${encodeURIComponent(code)}`
 }
 
+/** The link to send someone a church team's invite: /join/<code>, the short code (the team is found from it) */
+export function inviteCodeLink(origin: string, code: string): string {
+  return `${origin}/join/${encodeURIComponent(code)}`
+}
+
 /**
  * What to say with an invite's link, to the person it is for. The address it was sent to is a label for a
  * team member or a worship leader: they sign in with their email address or any Google account. An **admin**
