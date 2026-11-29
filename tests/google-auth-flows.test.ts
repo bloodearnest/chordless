@@ -225,30 +225,19 @@ describe('google-auth: signing in', function () {
     const without = answer({ scope: 'openid email profile' })
     const withDrive = () => answer({ scope: `${DRIVE} openid email profile` })
 
-    it('asks for Drive with the sign-in, and for who they are alone when told not to', async () => {
-      await authorizeWithGoogle()
-      expect(requested?.scope).to.contain(DRIVE)
-      expect(requested?.prompt).to.equal('consent')
-
-      await authorizeWithGoogle({ drive: false })
-      expect(requested?.scope).to.equal('openid email profile')
-    })
-
-    it('keeps what Google granted, and signs in without Drive if its box was left unticked', async () => {
+    it('asks for who they are alone: no files', async () => {
       respondTo = () => without.clone()
       await authorizeWithGoogle()
+      expect(requested?.scope).to.equal('openid email profile')
+      expect(requested?.prompt).to.equal('consent')
       expect(worker.stored?.metadata.scope).to.equal('openid email profile')
       expect(await hasDriveAccess()).to.equal(false)
-
-      respondTo = withDrive
-      await authorizeWithGoogle()
-      expect(await hasDriveAccess()).to.equal(true)
     })
 
-    it('learns that the account has Drive from another device, when this sign-in did not ask for it', async () => {
+    it('learns that the account has Drive from another device, which this sign-in did not ask for', async () => {
       account = { drive: { email: 'ann@gmail.example' } }
       respondTo = () => without.clone()
-      await authorizeWithGoogle({ drive: false })
+      await authorizeWithGoogle()
       await settleSignIn()
       expect(await hasDriveAccess()).to.equal(true)
     })
@@ -265,7 +254,7 @@ describe('google-auth: signing in', function () {
 
     it('adds Drive to a sign-in without it: Drive alone, keeping what was granted, replacing the sign-in', async () => {
       respondTo = () => without.clone()
-      await authorizeWithGoogle({ drive: false })
+      await authorizeWithGoogle()
       expect(await hasDriveAccess()).to.equal(false)
 
       respondTo = withDrive
@@ -279,7 +268,7 @@ describe('google-auth: signing in', function () {
 
     it('says so when Google or the worker refuses to add Drive, and keeps the sign-in it has', async () => {
       respondTo = () => without.clone()
-      await authorizeWithGoogle({ drive: false })
+      await authorizeWithGoogle()
       codeResponse = { error: 'access_denied' }
       let message = ''
       await connectDrive().catch(error => {

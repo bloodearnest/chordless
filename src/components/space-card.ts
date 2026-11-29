@@ -178,10 +178,19 @@ export class SpaceCard extends LitElement {
     return modal.ask()
   }
 
-  /** A moved space whose old Drive files are still there, for someone who can reach Drive: they can be deleted */
+  /** A moved space whose old Drive files are still there: they can be deleted (Google is asked for Drive then, if it was not given) */
   get _canDeleteDriveFiles(): boolean {
-    return Boolean(this.space.server && this.space.rootRef && this.signIn === 'signed-in')
+    return Boolean(
+      this.space.server &&
+        this.space.rootRef &&
+        (this.signIn === 'signed-in' || this.signIn === 'no-drive')
+    )
   }
+
+  /** Ask Google for Drive, as a sign-in without it has none (a test gives its own: the real one opens Google's window) */
+  /* v8 ignore next 2 -- Google's own window */
+  connectDrive: () => Promise<unknown> = async () =>
+    (await import('../js/google-auth.ts')).connectDrive()
 
   async _deleteDriveFiles(): Promise<void> {
     if (this._syncing) return
@@ -196,6 +205,7 @@ export class SpaceCard extends LitElement {
       return
     this._error = ''
     try {
+      if (this.signIn === 'no-drive') await this.connectDrive()
       await this.trashDriveFiles(this.space)
       this.dispatchEvent(new SpaceSyncedEvent())
     } catch (error) {

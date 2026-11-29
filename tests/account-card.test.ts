@@ -353,11 +353,12 @@ describe('account-card', () => {
       expect(states).to.deep.equal(['signed-out', 'signed-in'])
     })
 
-    it('signs in when the Drive box was left unticked, and says so', async () => {
+    it('signs in with Google for who they are alone, with no word of Drive', async () => {
       await open()
       exchange = signedIn('openid email profile')
       googleButton().click()
-      await until(() => text().includes('Drive was not connected'), 'the sign-in to finish')
+      await until(() => text().includes('Signed in.'), 'the sign-in to finish')
+      expect(text()).to.not.contain('Drive')
       expect(card._state).to.equal('no-drive')
     })
 

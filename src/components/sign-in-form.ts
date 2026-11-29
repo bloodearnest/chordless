@@ -36,7 +36,7 @@ export class SignInForm extends LitElement {
   /** The email form is asking for the address (not for the code), so Google is still a way to carry on */
   declare _onAddressStep: boolean
 
-  /** Signs in with Google, Drive included (a test gives its own) */
+  /** Signs in with Google (a test gives its own) */
   google: () => Promise<unknown> = () => authorizeWithGoogle()
 
   constructor() {
