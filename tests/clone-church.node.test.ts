@@ -215,3 +215,19 @@ test('chooses a church by id or by part of its name, or the only one', () => {
   )
   assert.throws(() => cloneOf(database(), 'missing'), /No church/)
 })
+
+test('clears a church with many setlists a few ids at a time, as D1 binds at most 100 values to a statement', () => {
+  const sql = database()
+  for (let n = 0; n < 250; n++)
+    sql
+      .prepare(
+        "INSERT INTO setlists (setlist_id, space_id, date, time, type, name, created_at, modified_at) VALUES (?, 'team-a', '2026-11-22', '', '', 'Many', ?, ?)"
+      )
+      .run(`many-${n}`, T, T)
+
+  const statements = clearOf(cloneOf(sql, 'church-a'))
+
+  assert.ok(statements.every(statement => statement.values.length <= 90))
+  const byId = statements.filter(statement => statement.sql.includes('setlist_id'))
+  assert.equal(byId.flatMap(statement => statement.values).length, 251)
+})
