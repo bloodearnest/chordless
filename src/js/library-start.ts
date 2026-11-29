@@ -1,0 +1,95 @@
+/**
+ * Starting the app on libraries (docs/DEVICE_LIBRARIES.md, "Moving each device"): make the libraries from the spaces if they
+ * are not made, then check each one the move left waiting on a sync (`syncAfter`) against the server. Online, that is a
+ * blocking screen with Skip; offline, or signed out, or failed, the app opens at once with a note, and the library stays
+ * waiting, so the next start tries again. Nothing is ever lost by not waiting: the move copied everything.
+ */
+import type { Space } from './data-types.ts'
+import type { LibraryRecord, LibraryRegistry } from './libraries-db.ts'
+import type { MoveReport } from './library-move.ts'
+
+/** What starting needs of the rest of the app (a test gives its own) */
+export interface StartDeps {
+  spaces(): Promise<Space[]>
+  registry: LibraryRegistry
+  move(spaces: Space[], registry: LibraryRegistry): Promise<MoveReport>
+  /** The libraries are read again at the next open (the move made some) */
+  forget(): void
+  /** Whether there is a network and a sign-in: only then can the server be asked */
+  canSync(): Promise<boolean>
+  /** Check a library against the server: each of the spaces it was made from that has one */
+  syncSpace(spaceId: string): Promise<void>
+  /** The blocking screen: shown, told how far it has got, and hidden; `skipped` settles if the person chooses to go on */
+  screen: {
+    show(): void
+    progress(done: number, total: number): void
+    hide(): void
+    skipped: Promise<void>
+  }
+  /** What the app says without stopping (a toast) */
+  say(message: 'later' | 'failed'): void
+}
+
+/** Whether a library has anything on the server to be checked against: one of its spaces is a team's, or a Personal one that moved */
+const hasServer = (library: LibraryRecord, spaces: Space[]) =>
+  spaces.some(space => library.movedFrom.includes(space.id) && (space.team || space.server))
+
+/**
+ * @returns the libraries still waiting on a sync when the app goes on
+ */
+export async function startLibraries(deps: StartDeps): Promise<string[]> {
+  const spaces = await deps.spaces()
+  await deps.move(spaces, deps.registry)
+  deps.forget()
+  const waiting: LibraryRecord[] = []
+  for (const library of await deps.registry.listLibraries()) {
+    if (library.syncAfter !== 'pending') continue
+    // (a Personal space that was never signed in has nothing on the server to be checked against)
+    if (hasServer(library, spaces)) waiting.push(library)
+    else await deps.registry.syncDone(library.id)
+  }
+  if (waiting.length === 0) return []
+  if (!(await deps.canSync())) {
+    deps.say('later')
+    return waiting.map(library => library.id)
+  }
+
+  deps.screen.show()
+  let skipped = false
+  void deps.screen.skipped.then(() => {
+    skipped = true
+  })
+  const failed: string[] = []
+  const total = waiting.reduce((sum, library) => sum + library.movedFrom.length, 0)
+  let done = 0
+  try {
+    for (const library of waiting) {
+      let ok = true
+      for (const spaceId of library.movedFrom) {
+        deps.screen.progress(done, total)
+        const space = spaces.find(each => each.id === spaceId)
+        if (space && (space.team || space.server)) {
+          // (a failure, or the person choosing to go on, ends the wait: the sync carries on or is tried again)
+          const result = await Promise.race([
+            deps.syncSpace(spaceId).then(
+              () => 'ok' as const,
+              () => 'failed' as const
+            ),
+            deps.screen.skipped.then(() => 'skipped' as const),
+          ])
+          if (result === 'failed') ok = false
+          if (result === 'skipped') break
+        }
+        done++
+      }
+      if (skipped) break
+      if (ok) await deps.registry.syncDone(library.id)
+      else failed.push(library.id)
+    }
+  } finally {
+    deps.screen.hide()
+  }
+  if (failed.length) deps.say('failed')
+  const still = (await deps.registry.listLibraries()).filter(each => each.syncAfter === 'pending')
+  return still.map(library => library.id)
+}
