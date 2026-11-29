@@ -35,6 +35,8 @@ export interface ChurchMember {
   name: string | null
   /** An address, for an admin looking at a member with no name */
   email?: string | null
+  /** 1 for the person asking: the one who can leave */
+  me?: number
   role: MemberRole
   joinedAt: string
 }

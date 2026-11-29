@@ -901,3 +901,76 @@ test('a code that is already an invite is made again, and an invite with a code 
     stub.mock.restore()
   }
 })
+
+test('a member of a church leaves it themselves, and only themselves; the members list says who is asking', async () => {
+  const { db, sql } = d1Db()
+  const env = {
+    DB: db,
+    SESSION_SIGNING_KEY: key(),
+    GOOGLE_CLIENT_ID: 'test',
+    GOOGLE_CLIENT_SECRET: 'test',
+    JWE_ENCRYPTION_KEY: key(),
+    ASSETS: { fetch: async () => new Response() },
+  } satisfies Env
+  const now = new Date().toISOString()
+  for (const id of ['admin', 'writer', 'other'])
+    sql.prepare('INSERT INTO accounts (account_id, created_at) VALUES (?, ?)').run(id, now)
+  const call = async (who: string, method: string, path: string) =>
+    handleChurch(
+      new Request(`https://chordless.test${path}`, {
+        method,
+        headers: {
+          Authorization: `Bearer ${await signAccessToken({ accountId: who, sessionId: 's', email: `${who}@example.com` }, env)}`,
+        },
+      }),
+      env
+    )
+  sql
+    .prepare(
+      "INSERT INTO churches (church_id, name, country, city, created_at, updated_at) VALUES ('c', 'Church', 'GB', 'York', ?, ?)"
+    )
+    .run(now, now)
+  for (const [account, role] of [
+    ['admin', 'admin'],
+    ['writer', 'writer'],
+    ['other', 'reader'],
+  ])
+    sql
+      .prepare(
+        'INSERT INTO church_members (church_id, account_id, role, joined_at) VALUES (?, ?, ?, ?)'
+      )
+      .run('c', account, role, now)
+  sql
+    .prepare(
+      "INSERT INTO teams (space_id, name, owner_account_id, owner_email, owner_provider, owner_sub, created_at, updated_at, church_id) VALUES ('t', 'Team', 'admin', 'a@x.org', 'google', 's', ?, ?, 'c')"
+    )
+    .run(now, now)
+  sql.prepare("INSERT INTO followed_teams (account_id, space_id) VALUES ('writer', 't')").run()
+
+  const listed = async (who: string) =>
+    (await (await call(who, 'GET', '/api/churches/c/members')).json()) as {
+      id: string
+      me: number
+    }[]
+  assert.deepEqual(
+    (await listed('writer')).filter(member => member.me).map(member => member.id),
+    ['writer']
+  )
+
+  // (a member who is not an admin cannot remove another, or change a role)
+  assert.equal((await call('writer', 'DELETE', '/api/churches/c/members/other')).status, 403)
+  assert.equal((await call('writer', 'PUT', '/api/churches/c/members/other')).status, 403)
+  // ...but can leave, which takes them off the team they were on, and no one else
+  assert.equal((await call('writer', 'DELETE', '/api/churches/c/members/writer')).status, 204)
+  assert.equal(
+    sql.prepare("SELECT count(*) AS n FROM church_members WHERE church_id = 'c'").get()?.n,
+    2
+  )
+  assert.equal(
+    sql.prepare("SELECT count(*) AS n FROM followed_teams WHERE account_id = 'writer'").get()?.n,
+    0
+  )
+  assert.equal((await call('writer', 'GET', '/api/churches/c/members')).status, 404)
+  // (and the last admin still cannot)
+  assert.equal((await call('admin', 'DELETE', '/api/churches/c/members/admin')).status, 409)
+})
