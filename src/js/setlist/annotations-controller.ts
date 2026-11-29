@@ -40,8 +40,11 @@ export interface AnnotationsHost {
 
 export class AnnotationsController {
   #host: AnnotationsHost
-  /** By song index */
-  #sources: AnnotationSources[] = []
+  /**
+   * By song, not by its place: a song moved in the setlist takes its annotations with it, and
+   * an edit or a heal is written to the entry the song is in now
+   */
+  #sources = new Map<RuntimeSong, AnnotationSources>()
   #editor: AnnotationEditor | null = null
 
   constructor(host: AnnotationsHost) {
@@ -60,11 +63,15 @@ export class AnnotationsController {
   /** Read every song's annotations: those in the setlist (everyone's), and those on this device for it (the user's own) */
   async load(): Promise<void> {
     const { currentSetlist: setlist, currentSetlistId: id } = this.#host
-    this.#sources = await Promise.all(
-      this.#host.songs.map(async (_, index) => ({
-        shared: setlist?.songs[index]?.annotations ?? [],
-        private: loadSetlistAnnotations(id, this.#refOf(index)),
-      }))
+    const { songs } = this.#host
+    this.#sources = new Map(
+      songs.map((song, index) => [
+        song,
+        {
+          shared: setlist?.songs[index]?.annotations ?? [],
+          private: loadSetlistAnnotations(id, this.#refOf(index)),
+        },
+      ])
     )
     this.#healPrivate()
   }
@@ -76,11 +83,11 @@ export class AnnotationsController {
    */
   #healPrivate() {
     this.#host.songs.forEach((song, index) => {
-      const sources = this.#sources[index]
+      const sources = this.#sources.get(song)
       const healed =
         sources && song.parsed && healSources(song.parsed.sections, sources, ['private'])
       if (!healed) return
-      this.#sources[index] = healed
+      this.#sources.set(song, healed)
       saveSetlistAnnotations(
         this.#host.currentSetlistId,
         this.#refOf(index),
@@ -98,11 +105,11 @@ export class AnnotationsController {
   async healShared(): Promise<void> {
     if (!(await this.#host.canShare())) return
     for (const [index, song] of this.#host.songs.entries()) {
-      const sources = this.#sources[index]
+      const sources = this.#sources.get(song)
       const healed =
         sources && song.parsed && healSources(song.parsed.sections, sources, ['shared'])
       if (!healed) continue
-      this.#sources[index] = healed
+      this.#sources.set(song, healed)
       try {
         await this.#host.setAnnotations(index, healed.shared)
       } catch (error) {
@@ -114,7 +121,7 @@ export class AnnotationsController {
   /** The annotations to draw on a song: all of them */
   chartAnnotations(index: number): ChartAnnotations | null {
     const song = this.#host.songs[index]
-    const sources = this.#sources[index]
+    const sources = song && this.#sources.get(song)
     if (!song?.parsed || !sources) return null
     return annotationsBySection(song.parsed.sections, sources)
   }
@@ -143,7 +150,7 @@ export class AnnotationsController {
   async #edit(event: AnnotationRequestEvent) {
     const { songIndex: index } = event
     const song = this.#host.songs[index]
-    const sources = this.#sources[index]
+    const sources = song && this.#sources.get(song)
     if (!song || !sources) return
 
     const existing = event.annotationId
@@ -172,7 +179,7 @@ export class AnnotationsController {
     if (result.action === 'delete' || !result.text) {
       if (existing)
         await this.#apply(
-          index,
+          song,
           removeAnnotation(sources, annotation.id),
           t('toast-annotation-deleted'),
           sources
@@ -184,7 +191,7 @@ export class AnnotationsController {
       { ...annotation, body: { kind: 'text', text: result.text } },
       result.kind
     )
-    await this.#apply(index, next)
+    await this.#apply(song, next)
   }
 
   #anchorFor(event: AnnotationRequestEvent, song: RuntimeSong): ChartAnnotation['anchor'] {
@@ -220,14 +227,17 @@ export class AnnotationsController {
 
   /** Keep what changed (only the places that differ), show it, and for a deletion offer Undo */
   async #apply(
-    index: number,
+    song: RuntimeSong,
     next: AnnotationSources,
     deleted?: string,
     before?: AnnotationSources
   ) {
-    const previous = this.#sources[index] as AnnotationSources
+    // (where the song is now: an Undo can come after it has been moved; none once the setlist is drawn again)
+    const index = this.#host.songs.indexOf(song)
+    const previous = this.#sources.get(song)
+    if (index < 0 || !previous) return
     const changed = changedSources(previous, next)
-    this.#sources[index] = next
+    this.#sources.set(song, next)
     this.#refresh(index)
     try {
       if (changed.includes('private')) {
@@ -240,7 +250,7 @@ export class AnnotationsController {
       }
       if (changed.includes('shared')) await this.#host.setAnnotations(index, next.shared)
     } catch (error) {
-      this.#sources[index] = previous
+      this.#sources.set(song, previous)
       this.#refresh(index)
       toast(t('toast-annotation-save-failed'), {
         kind: 'error',
@@ -250,7 +260,7 @@ export class AnnotationsController {
     }
     if (deleted && before) {
       toast(deleted, {
-        action: { label: t('action-undo'), run: () => void this.#apply(index, before) },
+        action: { label: t('action-undo'), run: () => void this.#apply(song, before) },
       })
     }
   }
