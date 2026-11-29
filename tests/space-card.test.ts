@@ -18,7 +18,6 @@ import type { SignInState } from '../src/js/google-auth.ts'
 import { forgetSync, recordSync } from '../src/js/last-sync.ts'
 import { addChart } from '../src/js/song-utils.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
-import { ServerHasDataError } from '../src/js/space-move.ts'
 import { UserError } from '../src/js/utils/errors.ts'
 import { makeSetlist } from './builders.ts'
 import { installFakeAuthWorker } from './fake-auth-worker.ts'
@@ -197,7 +196,7 @@ describe('space-card', () => {
 
   it('has no Switch button: the space tabs switch', async () => {
     const el = await card('signed-in')
-    expect(order(el)).to.deep.equal(['move-to-server', 'manage', 'manage-data'])
+    expect(order(el)).to.deep.equal(['sync', 'manage', 'manage-data'])
   })
 
   it('says a Team is a Team, and what the person is in it', async () => {
@@ -222,18 +221,19 @@ describe('space-card', () => {
   describe('the line about syncing', () => {
     it('says what stands in the way', async () => {
       expect(text(await card('signed-out'))).to.contain('Sign in to sync')
-      expect(text(await card('expired'))).to.contain('Google Drive needs reconnecting to sync')
-      expect(text(await card('no-drive'))).to.contain('Google Drive is not connected')
+      expect(text(await card('expired'))).to.contain('Sign-in expired: reconnect to sync')
+      // (a Personal space does not need Google Drive: it syncs with Chordless)
+      expect(text(await card('no-drive'))).to.contain('Not synced yet')
       expect(text(await card(null))).to.not.contain('sync')
     })
 
-    it('offers no Sync until it can: only a space on Chordless syncs, and one still on Drive moves first', async () => {
+    it('offers no Sync until it can: for someone signed in, a space on Chordless or a Personal one', async () => {
       const moved = { ...space, server }
       for (const state of ['signed-out', 'expired', null] as const) {
         expect(button(await card(state, { space: moved }), 'sync')).to.equal(null)
       }
       expect(button(await card('signed-in', { space: moved }), 'sync')).to.not.equal(null)
-      expect(button(await card('signed-in'), 'sync')).to.equal(null)
+      expect(button(await card('signed-in'), 'sync')).to.not.equal(null)
     })
 
     it('lets a Team’s member sync with no Drive: the Team’s files come through Chordless', async () => {
@@ -326,212 +326,14 @@ describe('space-card', () => {
       return modal
     }
 
-    it('is offered on a Personal space still on Drive, to someone signed in, and on nothing else', async () => {
-      for (const state of ['signed-in', 'no-drive'] as const)
-        expect(button(await card(state), 'move-to-server')).to.not.equal(null)
+    it('has no Move button: a Personal space moves by itself at its first sync, and the Sync button is there for it', async () => {
+      for (const state of ['signed-in', 'no-drive'] as const) {
+        const el = await card(state)
+        expect(button(el, 'move-to-server')).to.equal(null)
+        expect(button(el, 'sync')).to.not.equal(null)
+      }
       for (const state of ['signed-out', 'expired', null] as const)
-        expect(button(await card(state), 'move-to-server')).to.equal(null)
-      const team = await make(`Team ${crypto.randomUUID().slice(0, 8)}`, {
-        team: { id: 'team-1', role: 'owner' },
-      })
-      expect(button(await card('signed-in', { space: team }), 'move-to-server')).to.equal(null)
-      const moved = await make(`Moved ${crypto.randomUUID().slice(0, 8)}`, { server })
-      expect(button(await card('signed-in', { space: moved }), 'move-to-server')).to.equal(null)
-    })
-
-    it('asks first, says it cannot be undone, and moves nothing if told no', async () => {
-      const el = await card('signed-in')
-      const moves: string[] = []
-      el.moveSpace = async id => {
-        moves.push(id)
-      }
-      must(button(el, 'move-to-server')).click()
-      const modal = await confirmWith(el, false)
-      expect(modal.heading).to.contain(space.name)
-      expect(modal.message).to.contain('cannot be undone')
-      expect(modal.message).to.contain('Pad audio is not moved')
-      await el.updateComplete
-      expect(moves).to.deep.equal([])
-      expect(text(el)).not.to.contain('Moving to Chordless')
-    })
-
-    it('does nothing while another sync, move or deletion is going', async () => {
-      const el = await card('signed-in', {
-        space: await make(`Busy ${crypto.randomUUID().slice(0, 8)}`, { server, rootRef: 'folder' }),
-      })
-      const calls: string[] = []
-      el.moveSpace = async () => {
-        calls.push('move')
-      }
-      el.trashDriveFiles = async () => {
-        calls.push('trash')
-      }
-      el._syncing = true
-      await el._move()
-      await el._deleteDriveFiles()
-      expect(calls).to.deep.equal([])
-    })
-
-    it('moves the space when told yes, says when, and tells the page', async () => {
-      const el = await card('signed-in')
-      const moves: string[] = []
-      let release: () => void = () => {}
-      const held = new Promise<void>(resolve => {
-        release = resolve
-      })
-      el.moveSpace = async id => {
-        moves.push(id)
-        await held
-      }
-      let told = 0
-      el.addEventListener(SpaceSyncedEvent.type, () => told++)
-      must(button(el, 'move-to-server')).click()
-      await confirmWith(el, true)
-      await waitUntil(() => moves.length === 1, 'the move', { timeout: 3000 })
-      await el.updateComplete
-      expect(text(el)).to.contain('Moving to Chordless')
-      expect(button(el, 'move-to-server')?.disabled).to.equal(true)
-      release()
-      await waitUntil(() => !el._syncing, undefined, { timeout: 3000 })
-      expect(moves).to.deep.equal([space.id])
-      expect(text(el)).to.contain('Synced Just now')
-      expect(told).to.equal(1)
-    })
-
-    it('keeps the screen on while it moves, and lets go however it ends', async () => {
-      const el = await card('signed-in')
-      const log: string[] = []
-      el.keepAwake = { hold: () => log.push('hold'), letGo: () => log.push('let go') }
-      // moved
-      el.moveSpace = async () => {}
-      must(button(el, 'move-to-server')).click()
-      await confirmWith(el, true)
-      await waitUntil(() => log.length === 2, 'the move', { timeout: 3000 })
-      expect(log).to.deep.equal(['hold', 'let go'])
-      // failed
-      log.length = 0
-      await waitUntil(() => !el._syncing, undefined, { timeout: 3000 })
-      el.moveSpace = async () => {
-        throw new UserError('offline')
-      }
-      must(button(el, 'move-to-server')).click()
-      await confirmWith(el, true)
-      await waitUntil(() => log.length === 2, 'the failed move', { timeout: 3000 })
-      expect(log).to.deep.equal(['hold', 'let go'])
-    })
-
-    it('says the move was interrupted, not that it failed, when the space was already marked as moved', async () => {
-      const el = await card('signed-in')
-      let told = 0
-      el.addEventListener(SpaceSyncedEvent.type, () => told++)
-      el.moveSpace = async () => {
-        // (the marking comes first in a move, and the data after: the connection dropped between)
-        await updateSpace(space.id, {
-          server: { libraryId: 'library', movedAt: '2026-11-26T00:00:00.000Z' },
-        })
-        throw new TypeError('Failed to fetch')
-      }
-      must(button(el, 'move-to-server')).click()
-      await confirmWith(el, true)
-      await waitUntil(() => el._error, 'the message', { timeout: 3000 })
-      expect(text(el)).to.contain('The move was interrupted')
-      expect(text(el)).to.contain('press Sync')
-      expect(text(el)).to.not.contain('Could not move')
-      expect(told).to.equal(1)
-    })
-
-    it('says how many songs have been sent as they go, and to stay on the page', async () => {
-      const el = await card('signed-in')
-      let finish: () => void = () => {}
-      let tell: (sent: number, total: number) => void = () => {}
-      el.moveSpace = (_id, _combine, progress) => {
-        tell = progress ?? (() => {})
-        return new Promise<void>(resolve => {
-          finish = resolve
-        })
-      }
-      must(button(el, 'move-to-server')).click()
-      await confirmWith(el, true)
-      await waitUntil(() => el._syncing, 'the move', { timeout: 3000 })
-      await el.updateComplete
-      expect(text(el)).to.contain('stay on this page')
-      tell(3, 97)
-      await el.updateComplete
-      expect(text(el)).to.contain('3 of 97 songs sent')
-      tell(0, 0)
-      await el.updateComplete
-      expect(text(el)).to.not.contain('songs sent')
-      finish()
-      await waitUntil(() => !el._syncing, undefined, { timeout: 3000 })
-    })
-
-    it('asks whether to combine when the account already has data, and moves with it if so', async function () {
-      this.timeout(8000)
-      const el = await card('signed-in')
-      const calls: Array<boolean | undefined> = []
-      el.moveSpace = async (_id, combine) => {
-        calls.push(combine)
-        if (!combine) throw new ServerHasDataError()
-      }
-      must(button(el, 'move-to-server')).click()
-      await confirmWith(el, true)
-      await waitUntil(
-        () => el._confirmModal.value?.heading.includes('Combine'),
-        'the second question',
-        { timeout: 3000 }
-      )
-      expect(el._confirmModal.value?.heading).to.contain('Combine')
-      await confirmWith(el, true)
-      await waitUntil(() => calls.length === 2 && !el._syncing, 'the combined move', {
-        timeout: 3000,
-      })
-      expect(calls).to.deep.equal([false, true])
-      expect(el._error).to.equal('')
-    })
-
-    it('moves nothing when the question to combine is declined', async function () {
-      this.timeout(8000)
-      const el = await card('signed-in')
-      const calls: Array<boolean | undefined> = []
-      el.moveSpace = async (_id, combine) => {
-        calls.push(combine)
-        throw new ServerHasDataError()
-      }
-      must(button(el, 'move-to-server')).click()
-      await confirmWith(el, true)
-      await waitUntil(
-        () => el._confirmModal.value?.heading.includes('Combine'),
-        'the second question',
-        { timeout: 3000 }
-      )
-      await confirmWith(el, false)
-      await waitUntil(() => !el._syncing, undefined, { timeout: 3000 })
-      expect(calls).to.deep.equal([false])
-      expect(el._error).to.equal('')
-      expect(button(el, 'move-to-server')?.disabled).to.equal(false)
-    })
-
-    it('says what went wrong, and can be tried again', async () => {
-      const el = await card('signed-in')
-      must(button(el, 'move-to-server')).click()
-      el.moveSpace = async () => {
-        throw new UserError('offline')
-      }
-      must(button(el, 'move-to-server')).click()
-      await confirmWith(el, true)
-      await waitUntil(() => text(el).includes('Could not move the space: offline'), undefined, {
-        timeout: 3000,
-      })
-      // (an error not written for people is not shown: the plain sentence, with the error in the log)
-      el.moveSpace = async () => {
-        throw new Error('internal detail')
-      }
-      must(button(el, 'move-to-server')).click()
-      await confirmWith(el, true)
-      await waitUntil(() => text(el).includes('Could not move the space.'), undefined, {
-        timeout: 3000,
-      })
-      expect(text(el)).not.to.contain('internal detail')
+        expect(button(await card(state), 'sync')).to.equal(null)
     })
 
     describe('a space that has moved', () => {
@@ -577,6 +379,17 @@ describe('space-card', () => {
         expect(button(await card('signed-in', { space: notMoved }), 'delete-drive-files')).to.equal(
           null
         )
+      })
+
+      it('does nothing while another sync or deletion is going', async () => {
+        const el = await card('signed-in', { space: moved })
+        const trashed: Space[] = []
+        el.trashDriveFiles = async which => {
+          trashed.push(which)
+        }
+        el._syncing = true
+        await el._deleteDriveFiles()
+        expect(trashed).to.deep.equal([])
       })
 
       it('asks first, and puts nothing in the Drive bin if told no', async () => {
