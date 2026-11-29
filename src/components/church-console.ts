@@ -10,7 +10,7 @@ import {
 } from '../js/church-client.ts'
 import { countryChoices, countryName, guessCountry } from '../js/countries.ts'
 import { isAuthenticated } from '../js/google-auth.ts'
-import { teamApi } from '../js/team-client.ts'
+import { goTo } from '../js/navigation.ts'
 import { checkTeamMemberships } from '../js/team-memberships.ts'
 import type { MemberRole } from '../js/team-roles.ts'
 import { inviteCodeLink } from '../js/team-spaces.ts'
@@ -28,13 +28,18 @@ const roleText: Record<MemberRole, string> = {
   admin: 'church-console-admin',
 }
 
-/** Church administration is separate from the live setlist. */
+/**
+ * Church administration, separate from the live setlist (docs/CHURCH_UI.md). With a `churchId` it is that church's page
+ * (/account/church/<id>): its details, teams, people and invites. With none it is the list of the person's churches, with where
+ * to make one. Changes need the server: they are refused, not queued, when offline.
+ */
 export class ChurchConsole extends LitElement {
   static override properties = {
+    churchId: { attribute: false },
+    _online: { state: true },
     _churches: { state: true },
     _selected: { state: true },
     _teams: { state: true },
-    _driveTeams: { state: true },
     _members: { state: true },
     _loading: { state: true },
     _signedIn: { state: true },
@@ -43,11 +48,13 @@ export class ChurchConsole extends LitElement {
     _made: { state: true },
     _joined: { state: true },
   }
+  /** The church this is the page of; none is the list of churches */
+  declare churchId: string
+  /** The network is there: changes to a church are made only then */
+  declare _online: boolean
   declare _churches: ChurchInfo[]
   declare _selected: string
   declare _teams: ChurchTeam[]
-  /** Teams of this person's that are still on Google Drive, which they may move into the church */
-  declare _driveTeams: { spaceId: string; name: string; role: string }[]
   declare _members: ChurchMember[]
   declare _loading: boolean
   declare _signedIn: boolean
@@ -58,9 +65,9 @@ export class ChurchConsole extends LitElement {
   declare _joined: boolean
   _confirm: Ref<AppModal> = createRef()
   api = churchClient
-  /** The teams the person is in that are still on Google Drive (a test gives its own) */
-  driveTeams: () => Promise<{ spaceId: string; name: string; role: string }[]> = () =>
-    teamApi.list()
+  /** Go to a page (a test gives its own) */
+  /* v8 ignore next -- a page change: the tests give their own */
+  go: (url: string) => void = url => void goTo(url)
   authenticated = isAuthenticated
   copyText = (text: string) => navigator.clipboard.writeText(text)
   static override styles = [
@@ -77,10 +84,11 @@ export class ChurchConsole extends LitElement {
   ]
   constructor() {
     super()
+    this.churchId = ''
+    this._online = navigator.onLine
     this._churches = []
     this._selected = ''
     this._teams = []
-    this._driveTeams = []
     this._members = []
     this._loading = true
     this._signedIn = false
@@ -91,7 +99,21 @@ export class ChurchConsole extends LitElement {
   }
   override connectedCallback() {
     super.connectedCallback()
+    window.addEventListener('online', this._network)
+    window.addEventListener('offline', this._network)
     void this.load()
+  }
+  override disconnectedCallback() {
+    window.removeEventListener('online', this._network)
+    window.removeEventListener('offline', this._network)
+    super.disconnectedCallback()
+  }
+  _network = () => {
+    this._online = navigator.onLine
+  }
+  /** Changes wait on the network, and on a change being made already */
+  get _locked(): boolean {
+    return this._busy || !this._online
   }
   get selected(): ChurchInfo | undefined {
     return this._churches.find(church => church.id === this._selected)
@@ -112,26 +134,23 @@ export class ChurchConsole extends LitElement {
   }
   async refresh() {
     this._churches = await this.api.list()
-    if (!this._churches.some(church => church.id === this._selected))
-      this._selected = this._churches[0]?.id ?? ''
+    // (a church's page is for that church; the list has none selected)
+    this._selected =
+      this.churchId && this._churches.some(church => church.id === this.churchId)
+        ? this.churchId
+        : ''
     await this.loadSelected()
   }
   async loadSelected() {
     if (!this._selected) {
       this._teams = []
-      this._driveTeams = []
       this._members = []
       return
     }
     const id = this._selected
     const [teams, members] = await Promise.all([this.api.teams(id), this.api.members(id)])
-    // (only an owner or admin of a Drive team may move it; a Worker that cannot say leaves the list empty)
-    const drive = (await this.driveTeams().catch(() => [])).filter(
-      each => each.role === 'owner' || each.role === 'admin'
-    )
     if (this._selected === id) {
       this._teams = teams
-      this._driveTeams = drive
       this._members = members
     }
   }
@@ -139,6 +158,11 @@ export class ChurchConsole extends LitElement {
   checkTeams: typeof checkTeamMemberships = checkTeamMemberships
   async run(work: () => Promise<void>) {
     if (this._busy) return
+    if (!navigator.onLine) {
+      // (a change is not queued: it is not made, and the person is told)
+      toast(t('church-console-offline'), { kind: 'error' })
+      return
+    }
     this._busy = true
     try {
       await work()
@@ -194,8 +218,8 @@ export class ChurchConsole extends LitElement {
           return
       }
       const made = await this.api.create(details)
-      this._selected = made.id
       form.reset()
+      this.go(`/account/church/${encodeURIComponent(made.id)}`)
     })
   }
   save(event: Event, church: ChurchInfo) {
@@ -226,7 +250,7 @@ export class ChurchConsole extends LitElement {
     const others = this._members.filter(member => !on.has(member.id))
     return html`<div class="row team-people">
       <span>${t('church-console-team-people')}</span>
-      ${here.map(member => html`<span>${label(member)} <button class="btn" ?disabled=${this._busy} @click=${() => void this.run(() => this.api.removeFromTeam(church.id, team.id, member.id))}>${t('church-console-team-person-remove')}</button></span>`)}
+      ${here.map(member => html`<span>${label(member)} <button class="btn" ?disabled=${this._locked} @click=${() => void this.run(() => this.api.removeFromTeam(church.id, team.id, member.id))}>${t('church-console-team-person-remove')}</button></span>`)}
       ${
         others.length
           ? html`<select aria-label=${t('church-console-team-person-add')} @change=${(
@@ -245,19 +269,6 @@ export class ChurchConsole extends LitElement {
     if (!(await this.confirm(t('church-console-confirm-delete', { name: team.name })))) return
     await this.run(() => this.api.deleteTeam(church.id, team.id))
   }
-  /** Move a team that is on Google Drive into the church, after asking: its members join the church, and each device sets it up */
-  async adopt(church: ChurchInfo, team: { spaceId: string; name: string }) {
-    if (
-      !(await this.confirm(
-        t('church-console-confirm-adopt', { team: team.name, church: church.name })
-      ))
-    )
-      return
-    await this.run(async () => {
-      await this.api.adopt(church.id, team.spaceId)
-      toast(t('church-console-adopted', { team: team.name }))
-    })
-  }
   /** Every country, by name in the person's language, with the chosen one (or, for a new church, the one their browser suggests) selected */
   countryOptions(chosen: string) {
     return html`<option value="" ?selected=${!chosen} disabled>${t('church-console-country-choose')}</option>${countryChoices(
@@ -275,6 +286,15 @@ export class ChurchConsole extends LitElement {
     )
       return
     await this.run(() => this.api.removeMember(church.id, member.id))
+  }
+  /** The person leaves the church themselves (an admin cannot if no other is: the Worker says so) */
+  async leave(church: ChurchInfo, member: ChurchMember) {
+    if (!(await this.confirm(t('church-console-confirm-leave', { name: church.name })))) return
+    await this.run(async () => {
+      await this.api.removeMember(church.id, member.id)
+      toast(t('church-console-left', { name: church.name }))
+      this.go('/account')
+    })
   }
   async changeRole(church: ChurchInfo, member: ChurchMember, event: Event) {
     const select = event.currentTarget as HTMLSelectElement
@@ -315,9 +335,9 @@ export class ChurchConsole extends LitElement {
     if (!team || !code) return
     void this.run(async () => {
       const joined = await this.api.join(team, code)
-      this._selected = joined.churchId
       this._joined = true
       history.replaceState(history.state, '', `${location.pathname}${location.search}`)
+      this.go(`/account/church/${encodeURIComponent(joined.churchId)}`)
     })
   }
   fields(church?: ChurchInfo) {
@@ -334,40 +354,45 @@ export class ChurchConsole extends LitElement {
     )
   }
   override render() {
-    const church = this.selected
-    const admin = church?.role === 'admin'
-    const query = new URLSearchParams(new URL(location.href).hash.slice(1))
     if (this._loading) return html`<p>${t('church-console-loading')}</p>`
     if (!this._signedIn)
       return html`<p>${t('church-console-signin')}</p><a href="/account">${t('menu-account')}</a> <a href="/join">${t('invite-join-link')}</a>`
     return html`<div class="stack">
-      <p><a href="/join">${t('invite-join-link')}</a></p>
-      ${query.has('team') && query.has('code') && !this._joined ? html`<section class="panel"><h2>${t('church-console-join')}</h2><button class="btn" ?disabled=${this._busy} @click=${this.join}>${t('church-console-join-button')}</button></section>` : nothing}
+      ${this._online ? nothing : html`<p role="status" id="offline-note">${t('church-console-offline')}</p>`}
+      ${this.churchId ? this.renderChurch() : this.renderList()}
+      </div><app-modal ${ref(this._confirm)} type="confirm" size="small"></app-modal>`
+  }
+
+  /** The person's churches, and where to make one */
+  renderList() {
+    const query = new URLSearchParams(new URL(location.href).hash.slice(1))
+    return html`<p><a href="/join">${t('invite-join-link')}</a></p>
+      ${query.has('team') && query.has('code') && !this._joined ? html`<section class="panel"><h2>${t('church-console-join')}</h2><button class="btn" ?disabled=${this._locked} @click=${this.join}>${t('church-console-join-button')}</button></section>` : nothing}
       ${this._joined ? html`<p role="status">${t('church-console-joined')}</p>` : nothing}
       <p>${t('church-console-setup')}</p>
-      <details class="panel"><summary>${t('church-console-new')}</summary><form @submit=${this.create}>${this.fields()}<button class="btn" ?disabled=${this._busy}>${t('church-console-create')}</button></form></details>
       ${
         this._churches.length
-          ? html`<label>${t('church-console-select')}<select .value=${this._selected} @change=${(
-              event: Event
-            ) => {
-              this._selected = (event.currentTarget as HTMLSelectElement).value
-              void this.loadSelected().catch(error => this.fail(error))
-            }}>${this._churches.map(item => html`<option value=${item.id} ?selected=${item.id === this._selected}>${item.name}</option>`)}</select></label>`
+          ? html`<section class="panel" id="churches"><h2>${t('church-console-churches')}</h2>${this._churches.map(church => html`<div class="row"><a href="/account/church/${encodeURIComponent(church.id)}">${church.name}</a><span>${t(roleText[church.role])}</span></div>`)}</section>`
           : nothing
       }
-      ${
-        church
-          ? html`<section class="panel"><h2>${church.name}</h2>${admin && !church.ccliLicence ? html`<p>${t('church-console-licence-missing')}</p>` : nothing}
-        ${admin ? html`<form @submit=${(event: Event) => this.save(event, church)}>${this.fields(church)}<button class="btn" ?disabled=${this._busy}>${t('church-console-save')}</button></form>` : html`<p>${church.city}, ${church.country}</p>${church.ccliLicence ? html`<p>${t('church-console-licence')}: ${church.ccliLicence}</p>` : nothing}`}</section>
-        <section class="panel"><h2>${t('church-console-teams')}</h2>${this._teams.map(team => html`<div class="row"><span>${team.name}</span>${admin ? html`<button class="btn" ?disabled=${this._busy} @click=${() => (team.archivedAt ? this.run(() => this.api.restoreTeam(church.id, team.id)) : this.archive(church, team))}>${t(team.archivedAt ? 'church-console-restore' : 'church-console-archive')}</button>` : nothing}${admin && team.archivedAt ? html`<button class="btn" ?disabled=${this._busy} @click=${() => this.deleteTeam(church, team)}>${t('church-console-delete')}</button>` : nothing}</div>${admin && !team.archivedAt ? this.teamPeople(church, team) : nothing}`)}
-        ${admin ? html`<form @submit=${(event: Event) => this.addTeam(event, church)}><label>${t('church-console-team-name')}<input name="team" required></label><button class="btn" ?disabled=${this._busy}>${t('church-console-team-add')}</button></form>` : nothing}</section>
-        <section class="panel"><h2>${t('church-console-members')}</h2>${this._members.map(member => html`<div class="row"><span>${member.name ?? member.email ?? member.id}</span>${admin ? html`<select aria-label=${t('church-console-role')} @change=${(event: Event) => this.changeRole(church, member, event)}>${this.roles(member.role)}</select><button class="btn" @click=${() => this.removeMember(church, member)}>${t('church-console-remove')}</button>` : html`<span>${t(roleText[member.role])}</span>`}</div>`)}</section>
-        ${admin && this._driveTeams.length ? html`<section class="panel" id="drive-teams"><h2>${t('church-console-drive-teams')}</h2><p>${t('church-console-drive-text')}</p>${this._driveTeams.map(drive => html`<div class="row"><span>${drive.name}</span><button class="btn" ?disabled=${this._busy} @click=${() => this.adopt(church, drive)}>${t('church-console-adopt', { church: church.name })}</button></div>`)}</section>` : nothing}
-        ${admin && this._teams.some(team => !team.archivedAt) ? html`<section class="panel"><h2>${t('church-console-invite')}</h2><form @submit=${(event: Event) => this.invite(event, church)}><label>${t('church-console-email')}<input name="email" type="email" required></label><label>${t('church-console-role')}<select name="role">${this.roles('reader')}</select></label><label>${t('church-console-invite-team')}<select name="team">${this._teams.filter(team => !team.archivedAt).map(team => html`<option value=${team.id}>${team.name}</option>`)}</select></label><button class="btn" ?disabled=${this._busy}>${t('church-console-invite-create')}</button></form>${this._invite && this._made ? html`<p role="status">${t(this._made.emailed ? 'invite-emailed' : 'invite-not-emailed', { email: this._made.email })}</p><input readonly .value=${this._invite}><button class="btn" @click=${this.copyInvite}>${t('church-console-invite-copy')}</button><invite-send .teamName=${this._made.teamName} .role=${this._made.role} .email=${this._made.email} .url=${this._invite}></invite-send>` : nothing}</section>` : nothing}`
-          : nothing
-      }
-      </div><app-modal ${ref(this._confirm)} type="confirm" size="small"></app-modal>`
+      <details class="panel"><summary>${t('church-console-new')}</summary><form @submit=${this.create}>${this.fields()}<button class="btn" ?disabled=${this._locked}>${t('church-console-create')}</button></form></details>`
+  }
+
+  /** One church: details and licence, teams, people, and inviting someone */
+  renderChurch() {
+    const church = this.selected
+    const admin = church?.role === 'admin'
+    const back = html`<p><a href="/account">${t('church-console-back')}</a></p>`
+    if (!church)
+      return html`${back}<p role="alert" id="church-missing">${t('church-console-missing')}</p>`
+    const me = this._members.find(member => member.me)
+    return html`${back}<section class="panel"><h2>${church.name}</h2>${admin && !church.ccliLicence ? html`<p>${t('church-console-licence-missing')}</p>` : nothing}
+        ${admin ? html`<form @submit=${(event: Event) => this.save(event, church)}>${this.fields(church)}<button class="btn" ?disabled=${this._locked}>${t('church-console-save')}</button></form>` : html`<p>${church.city}, ${church.country}</p>${church.ccliLicence ? html`<p>${t('church-console-licence')}: ${church.ccliLicence}</p>` : nothing}`}</section>
+        <section class="panel"><h2>${t('church-console-teams')}</h2>${this._teams.map(team => html`<div class="row"><span>${team.name}</span>${admin ? html`<button class="btn" ?disabled=${this._locked} @click=${() => (team.archivedAt ? this.run(() => this.api.restoreTeam(church.id, team.id)) : this.archive(church, team))}>${t(team.archivedAt ? 'church-console-restore' : 'church-console-archive')}</button>` : nothing}${admin && team.archivedAt ? html`<button class="btn" ?disabled=${this._locked} @click=${() => this.deleteTeam(church, team)}>${t('church-console-delete')}</button>` : nothing}</div>${admin && !team.archivedAt ? this.teamPeople(church, team) : nothing}`)}
+        ${admin ? html`<form @submit=${(event: Event) => this.addTeam(event, church)}><label>${t('church-console-team-name')}<input name="team" required></label><button class="btn" ?disabled=${this._locked}>${t('church-console-team-add')}</button></form>` : nothing}</section>
+        <section class="panel"><h2>${t('church-console-members')}</h2>${this._members.map(member => html`<div class="row"><span>${member.name ?? member.email ?? member.id}</span>${admin ? html`<select aria-label=${t('church-console-role')} ?disabled=${this._locked} @change=${(event: Event) => this.changeRole(church, member, event)}>${this.roles(member.role)}</select><button class="btn" ?disabled=${this._locked} @click=${() => this.removeMember(church, member)}>${t('church-console-remove')}</button>` : html`<span>${t(roleText[member.role])}</span>`}</div>`)}</section>
+        ${admin && this._teams.some(team => !team.archivedAt) ? html`<section class="panel"><h2>${t('church-console-invite')}</h2><form @submit=${(event: Event) => this.invite(event, church)}><label>${t('church-console-email')}<input name="email" type="email" required></label><label>${t('church-console-role')}<select name="role">${this.roles('reader')}</select></label><label>${t('church-console-invite-team')}<select name="team">${this._teams.filter(team => !team.archivedAt).map(team => html`<option value=${team.id}>${team.name}</option>`)}</select></label><button class="btn" ?disabled=${this._locked}>${t('church-console-invite-create')}</button></form>${this._invite && this._made ? html`<p role="status">${t(this._made.emailed ? 'invite-emailed' : 'invite-not-emailed', { email: this._made.email })}</p><input readonly .value=${this._invite}><button class="btn" @click=${this.copyInvite}>${t('church-console-invite-copy')}</button><invite-send .teamName=${this._made.teamName} .role=${this._made.role} .email=${this._made.email} .url=${this._invite}></invite-send>` : nothing}</section>` : nothing}
+        ${me ? html`<section class="panel"><button class="btn danger" id="leave-church" ?disabled=${this._locked} @click=${() => this.leave(church, me)}>${t('church-console-leave')}</button></section>` : nothing}`
   }
 }
 customElements.define('church-console', ChurchConsole)

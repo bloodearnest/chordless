@@ -53,6 +53,7 @@ describe('matchRoute', () => {
     ['/join#space-aaaa1111.abcdefghijklmnopqrstuv', { name: 'join' }],
     // A church team's invite is a short code, and the page finds its team from it
     ['/join/KXR7M2QD', { name: 'join', code: 'KXR7M2QD' }],
+    ['/account/church/c-1', { name: 'church', churchId: 'c-1' }],
     ['/account/space/abc-123', { name: 'space', spaceId: 'abc-123' }],
     ['/sign-in', { name: 'sign-in' }],
     ['/sign-in/abc_DEF-123', { name: 'sign-in', linkId: 'abc_DEF-123' }],
@@ -130,6 +131,7 @@ describe('buildUrl', () => {
     [{ name: 'import-song' }, '/import-song'],
     [{ name: 'join' }, '/join'],
     [{ name: 'join', code: 'KXR7M2QD' }, '/join/KXR7M2QD'],
+    [{ name: 'church', churchId: 'c 1' }, '/account/church/c%201'],
     [{ name: 'space', spaceId: 'abc 123' }, '/account/space/abc%20123'],
     [{ name: 'sign-in' }, '/sign-in'],
     [{ name: 'sign-in', linkId: 'abc_DEF-123' }, '/sign-in/abc_DEF-123'],

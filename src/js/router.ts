@@ -13,6 +13,7 @@
  *   { name: 'preferences' | 'account' | 'import-song' | 'import-setlist' | 'about' | 'contact' | 'speed-test' | 'media' }
  *                                             /account is Account and Teams (/storage still opens it);
  *                                             /join is a team space's invite link
+ *   { name: 'church', churchId }             /account/church/<id>: one church (its details, teams, people, invites)
  *   { name: 'space', spaceId }               /account/space/<id>: everything about one space (its people, licence,
  *                                             storage and data); the id is this device's own for it
  *   { name: 'sign-in', linkId? }             /sign-in/<id>: the link in the sign-in email (a bare /sign-in
@@ -46,6 +47,7 @@ export type Route =
   | { name: 'home'; shared: true }
   | { name: 'join'; teamId?: string; code?: string }
   | { name: 'sign-in'; linkId?: string }
+  | { name: 'church'; churchId: string }
   | { name: 'space'; spaceId: string }
   | { name: 'songs'; songUuid?: string; search?: string; melody?: true }
   | { name: 'setlist'; setlistId: string; songIndex: number; melody?: true }
@@ -84,6 +86,7 @@ export const ROUTE_NAMES: Route['name'][] = [
   ...Object.values(PAGES),
   'setlist',
   'share',
+  'church',
   'space',
   'not-found',
 ]
@@ -93,6 +96,7 @@ const SETLIST_PATH = /^\/setlist\/([^/]+)$/
 const SETLIST_SONG_PATH = /^\/setlist\/([^/]+)\/song\/(\d+)$/
 const JOIN_PATH = /^\/join\/([^/]+)\/([^/]+)$/
 const JOIN_CODE_PATH = /^\/join\/([^/]+)$/
+const CHURCH_PATH = /^\/account\/church\/([^/]+)$/
 const SPACE_PATH = /^\/account\/space\/([^/]+)$/
 const SIGN_IN_PATH = /^\/sign-in\/([^/]+)$/
 const SHARE_PATH = /^\/s\/([^/]+)$/
@@ -178,6 +182,9 @@ export function matchRoute(location: string | { pathname: string; search?: strin
   const joinCode = path.match(JOIN_CODE_PATH)
   if (joinCode) return { name: 'join', code: decode(joinCode[1]) }
 
+  const church = path.match(CHURCH_PATH)
+  if (church) return { name: 'church', churchId: decode(church[1]) }
+
   const space = path.match(SPACE_PATH)
   if (space) return { name: 'space', spaceId: decode(space[1]) }
 
@@ -221,6 +228,8 @@ export function buildUrl(route: Route): string {
       if (route.code && route.teamId)
         return `/join/${encodeURIComponent(route.teamId)}/${encodeURIComponent(route.code)}`
       return route.code ? `/join/${encodeURIComponent(route.code)}` : '/join'
+    case 'church':
+      return `/account/church/${encodeURIComponent(route.churchId)}`
     case 'space':
       return `/account/space/${encodeURIComponent(route.spaceId)}`
     case 'sign-in':
