@@ -553,6 +553,12 @@ team-adopted = { $name } is now part of your church on Chordless. This device is
 space-switching = Your Personal space has moved to Chordless on another device. Switching this device too…
 space-switched = This device now uses Chordless for your Personal space, like your other device.
 space-switch-failed = Could not switch this device to Chordless. It will try again.
+# A Personal space that was moved to Chordless as another account (docs/ACCOUNT.md)
+space-library-lost = This Personal space belongs to a different Chordless account than the one you are signed in as, so it cannot sync. Sign in as that account, or start a new Personal space from the Account page.
+space-library-lost-heading = This Personal space belongs to another account
+space-library-lost-message = The songs and setlists in { $name } on this device were synced with a different Chordless account than the one you are signed in as now, so they cannot be synced to this one. You can start a new, empty Personal space: what is in { $name } on this device is removed, and nothing of it is sent to this account. Or leave it, and sign in as the account it belongs to.
+space-library-lost-empty = Start an empty Personal space
+space-library-lost-later = Not now
 # Toasts, when a Personal space still kept in Google Drive moves to Chordless by itself, as Drive is no longer used to keep spaces.
 space-leaving-drive = Your Personal space is moving from Google Drive to Chordless. Keep this page open for a minute…
 space-left-drive = Your Personal space is now kept on Chordless. Its Google Drive files are left as they were.
