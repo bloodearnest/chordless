@@ -3,6 +3,7 @@ import type { ChurchConsole } from '../src/components/church-console.ts'
 import '../src/components/church-console.ts'
 import type { ChurchInfo, ChurchMember, ChurchTeam } from '../src/js/church-client.ts'
 import { must } from './must.ts'
+import { clearToasts, shownToast } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window
 const elements: ChurchConsole[] = []
@@ -10,12 +11,15 @@ afterEach(() => {
   for (const element of elements.splice(0)) element.remove()
 })
 
-function setup() {
+function setup(churchId = 'c') {
   const churches: ChurchInfo[] = []
   const teams: ChurchTeam[] = []
   const members: ChurchMember[] = []
   const checked: boolean[] = []
+  const visited: string[] = []
   const element = document.createElement('church-console')
+  element.churchId = churchId
+  element.go = url => void visited.push(url)
   elements.push(element)
   element.authenticated = async () => true
   element.checkTeams = async options => {
@@ -40,7 +44,7 @@ function setup() {
     invite: async () => ({ code: 'secret', expiresAt: '2026-12-01' }),
   }
   document.body.append(element)
-  return { element, churches, teams, members, checked }
+  return { element, churches, teams, members, checked, visited }
 }
 
 async function ready(element: ChurchConsole) {
@@ -55,98 +59,9 @@ function submit(form: HTMLFormElement) {
   form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
 }
 
-describe('moving a team on Google Drive into the church', () => {
-  it('offers an admin the teams they own or administer on Drive, and moves one after asking', async () => {
-    const { element, churches, teams, members } = setup()
-    churches.push({
-      id: 'church',
-      name: 'St Mary',
-      country: 'GB',
-      city: 'York',
-      postcode: null,
-      ccliLicence: null,
-      licences: {},
-      role: 'admin',
-    })
-    teams.push({ id: 'team', name: 'Own team', archivedAt: null, followed: 1 })
-    members.push({ id: 'admin', name: 'Pat', role: 'admin', joinedAt: '2026-11-22' })
-    const moved: [string, string][] = []
-    element.driveTeams = async () => [
-      { spaceId: 'drive-a', name: 'Morning', role: 'owner' },
-      { spaceId: 'drive-b', name: 'Evening', role: 'writer' },
-      { spaceId: 'drive-c', name: 'Band', role: 'admin' },
-    ]
-    element.api = {
-      ...element.api,
-      adopt: async (church, team) => {
-        moved.push([church, team])
-        return { teamId: team, churchId: church }
-      },
-    }
-    await ready(element)
-    const panel = must(element.shadowRoot?.querySelector('#drive-teams'))
-    expect([...panel.querySelectorAll('.row span')].map(each => each.textContent)).to.deep.equal([
-      'Morning',
-      'Band',
-    ])
-    // declined: nothing moves
-    const buttons = [...panel.querySelectorAll<HTMLButtonElement>('button')]
-    buttons[0].click()
-    const modal = must(element._confirm.value)
-    await waitUntil(() => modal.open, 'the question')
-    must(modal.shadowRoot?.querySelector<HTMLElement>('.modal-btn-cancel')).click()
-    await element.updateComplete
-    expect(moved).to.deep.equal([])
-    // confirmed: the church adopts it
-    buttons[1].click()
-    await waitUntil(() => modal.open, 'the question again')
-    expect(modal.message).to.contain('Band').and.to.contain('St Mary')
-    must(modal.shadowRoot?.querySelector<HTMLElement>('.modal-btn-confirm')).click()
-    await waitUntil(() => moved.length === 1, 'the move')
-    expect(moved).to.deep.equal([['church', 'drive-c']])
-  })
-
-  it('shows nothing for a member who is not an admin, or when the Worker cannot say which teams are on Drive', async () => {
-    const { element, churches, teams, members } = setup()
-    churches.push({
-      id: 'church',
-      name: 'St Mary',
-      country: 'GB',
-      city: 'York',
-      postcode: null,
-      ccliLicence: null,
-      licences: {},
-      role: 'writer',
-    })
-    teams.push({ id: 'team', name: 'Own team', archivedAt: null, followed: 1 })
-    members.push({ id: 'me', name: 'Pat', role: 'writer', joinedAt: '2026-11-22' })
-    element.driveTeams = async () => [{ spaceId: 'drive-a', name: 'Morning', role: 'owner' }]
-    await ready(element)
-    expect(element.shadowRoot?.querySelector('#drive-teams')).to.equal(null)
-    const second = setup()
-    second.churches.push({
-      id: 'church',
-      name: 'St Mary',
-      country: 'GB',
-      city: 'York',
-      postcode: null,
-      ccliLicence: null,
-      licences: {},
-      role: 'admin',
-    })
-    second.teams.push({ id: 'team', name: 'Own team', archivedAt: null, followed: 1 })
-    second.members.push({ id: 'me', name: 'Pat', role: 'admin', joinedAt: '2026-11-22' })
-    second.element.driveTeams = async () => {
-      throw new Error('offline')
-    }
-    await ready(second.element)
-    expect(second.element.shadowRoot?.querySelector('#drive-teams')).to.equal(null)
-  })
-})
-
 describe('the country of a church', () => {
   it('is chosen from a list of countries, named in the person’s language, with a prompt first', async () => {
-    const { element } = setup()
+    const { element } = setup('')
     await ready(element)
     const select = must(
       element.shadowRoot?.querySelector<HTMLSelectElement>('details form select[name="country"]')
@@ -166,7 +81,7 @@ describe('the country of a church', () => {
     const languages = Object.getOwnPropertyDescriptor(Navigator.prototype, 'languages')
     const asked = async (tags: string[]) => {
       Object.defineProperty(navigator, 'languages', { configurable: true, value: tags })
-      const { element } = setup()
+      const { element } = setup('')
       await ready(element)
       return must(
         element.shadowRoot?.querySelector<HTMLSelectElement>('details form select[name="country"]')
@@ -183,19 +98,21 @@ describe('the country of a church', () => {
 })
 
 describe('church administration', () => {
-  it('creates a church, shows its first team and invites someone to it', async () => {
-    const { element, churches, teams } = setup()
+  it('creates a church, goes to its page, shows its first team and invites someone to it', async () => {
+    const { element, churches, teams, visited } = setup('')
     await ready(element)
     const creation = must(element.shadowRoot?.querySelector<HTMLFormElement>('details form'))
     setInput(creation, 'name', 'St Mary')
     setInput(creation, 'country', 'GB')
     setInput(creation, 'city', 'York')
     submit(creation)
-    await waitUntil(
-      () => churches.length === 1 && element._teams.length === 1,
-      'church to be created'
-    )
+    await waitUntil(() => churches.length === 1 && visited.length === 1, 'church to be created')
+    expect(visited).to.deep.equal(['/account/church/church'])
+    // (the page of the church it went to)
+    element.churchId = 'church'
+    await element.load()
     await element.updateComplete
+    expect(element._teams).to.have.length(1)
     expect(element.shadowRoot?.textContent).to.contain('St Mary')
     expect(element.shadowRoot?.textContent).to.contain('Add your CCLI licence number')
     const form = must(
@@ -213,7 +130,7 @@ describe('church administration', () => {
     await waitUntil(() => element._invite !== '', 'invitation to be made')
     expect(new URL(element._invite).pathname).to.equal('/join/secret')
     await element.updateComplete
-    expect(element.shadowRoot?.querySelector('a[href="/join"]')).to.exist
+    expect(element.shadowRoot?.querySelector('a[href="/account"]')).to.exist
     expect(element.shadowRoot?.querySelector('invite-send')).to.exist
     expect(element.shadowRoot?.textContent).to.contain('sam@example.com')
   })
@@ -355,7 +272,7 @@ describe('church administration', () => {
   })
 
   it('warns about a matching licence and lets the person cancel', async () => {
-    const { element, churches } = setup()
+    const { element, churches } = setup('')
     element.api = {
       ...element.api,
       matches: async () => [{ name: 'St Mary', city: 'York', country: 'GB' }],
@@ -543,7 +460,7 @@ describe('church administration', () => {
     expect(element._loading).to.equal(false)
   })
 
-  it('handles empty form fields and switching between churches', async () => {
+  it('handles empty form fields', async () => {
     const { element, churches } = setup()
     const church = {
       name: 'Church',
@@ -555,6 +472,7 @@ describe('church administration', () => {
       role: 'reader' as const,
     }
     churches.push({ ...church, id: 'a' }, { ...church, id: 'b' })
+    element.churchId = 'a'
     await ready(element)
     const form = document.createElement('form')
     expect(element.details(form).name).to.equal('')
@@ -563,12 +481,6 @@ describe('church administration', () => {
     element.invite({ preventDefault() {}, currentTarget: form } as unknown as Event, churches[0])
     await waitUntil(() => !element._busy)
     element.join()
-    const selector = must(
-      element.shadowRoot?.querySelector<HTMLSelectElement>('select:not([name])')
-    )
-    selector.value = 'b'
-    selector.dispatchEvent(new Event('change'))
-    expect(element._selected).to.equal('b')
     const previous = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
     Object.defineProperty(navigator, 'clipboard', {
       configurable: true,
@@ -580,5 +492,121 @@ describe('church administration', () => {
       if (previous) Object.defineProperty(navigator, 'clipboard', previous)
       else Reflect.deleteProperty(navigator, 'clipboard')
     }
+  })
+})
+
+describe('the list of churches, and one church’s page', () => {
+  const church = (id: string, role: 'admin' | 'writer' | 'reader' = 'admin'): ChurchInfo => ({
+    id,
+    name: `Church ${id}`,
+    country: 'GB',
+    city: 'York',
+    postcode: null,
+    ccliLicence: '123',
+    licences: {},
+    role,
+  })
+
+  it('lists the churches, each linking to its own page, with where to make one', async () => {
+    const { element, churches } = setup('')
+    churches.push(church('a'), church('b', 'reader'))
+    await ready(element)
+    const links = [
+      ...(element.shadowRoot?.querySelectorAll<HTMLAnchorElement>('#churches a') ?? []),
+    ]
+    expect(links.map(link => link.getAttribute('href'))).to.deep.equal([
+      '/account/church/a',
+      '/account/church/b',
+    ])
+    expect(element.shadowRoot?.querySelector('details form')).to.exist
+    // (the details of a church are on its page, not in the list)
+    expect(element.shadowRoot?.querySelector('#churches input')).to.equal(null)
+  })
+
+  it('says so when the church is not one the person is a member of', async () => {
+    const { element, churches } = setup('gone')
+    churches.push(church('a'))
+    await ready(element)
+    expect(element.shadowRoot?.querySelector('#church-missing')).to.exist
+    expect(element.shadowRoot?.querySelector('a[href="/account"]')).to.exist
+  })
+
+  it('goes to the church it was joined to', async () => {
+    const { element, visited } = setup('')
+    element.api = { ...element.api, join: async () => ({ churchId: 'joined', teamId: 't' }) }
+    window.history.replaceState(null, '', '#team=t&code=secret')
+    try {
+      await ready(element)
+      element.join()
+      await waitUntil(() => visited.length === 1, 'the page of the church')
+      expect(visited).to.deep.equal(['/account/church/joined'])
+    } finally {
+      window.history.replaceState(null, '', location.pathname)
+    }
+  })
+
+  it('refuses a change when offline, and says so, rather than queueing it', async () => {
+    const { element, churches, teams } = setup('a')
+    churches.push(church('a'))
+    teams.push({ id: 't', name: 'Morning', archivedAt: null, followed: 1 })
+    await ready(element)
+    const online = Object.getOwnPropertyDescriptor(Navigator.prototype, 'onLine')
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false })
+    try {
+      window.dispatchEvent(new Event('offline'))
+      await element.updateComplete
+      expect(element.shadowRoot?.querySelector('#offline-note')?.textContent).to.contain(
+        'You need to be online'
+      )
+      const save = must(element.shadowRoot?.querySelector<HTMLButtonElement>('form button.btn'))
+      expect(save.disabled).to.equal(true)
+      let made = 0
+      await element.run(async () => void made++)
+      expect(made).to.equal(0)
+      expect(shownToast()?.message).to.contain('You need to be online')
+    } finally {
+      Reflect.deleteProperty(navigator, 'onLine')
+      if (online) Object.defineProperty(Navigator.prototype, 'onLine', online)
+      window.dispatchEvent(new Event('online'))
+      clearToasts()
+    }
+    await element.updateComplete
+    expect(element.shadowRoot?.querySelector('#offline-note')).to.equal(null)
+  })
+
+  it('lets a member leave the church after asking, and goes to the account', async () => {
+    const { element, churches, members, visited } = setup('a')
+    churches.push(church('a', 'writer'))
+    members.push(
+      { id: 'me', name: 'Pat', role: 'writer', joinedAt: '2026-11-22', me: 1 },
+      { id: 'other', name: 'Sam', role: 'admin', joinedAt: '2026-11-22', me: 0 }
+    )
+    const removed: string[] = []
+    element.api = {
+      ...element.api,
+      removeMember: async (_id, account) => void removed.push(account),
+    }
+    await ready(element)
+    const leave = must(element.shadowRoot?.querySelector<HTMLButtonElement>('#leave-church'))
+    const modal = must(element._confirm.value)
+    modal.ask = async () => false
+    leave.click()
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(removed).to.deep.equal([])
+    expect(visited).to.deep.equal([])
+    modal.ask = async () => true
+    leave.click()
+    await waitUntil(() => visited.length === 1, 'to go to the account')
+    expect(removed).to.deep.equal(['me'])
+    expect(visited).to.deep.equal(['/account'])
+    clearToasts()
+  })
+
+  it('offers no way to leave to someone who is not told they are a member (an older Worker)', async () => {
+    const { element, churches, members } = setup('a')
+    churches.push(church('a', 'writer'))
+    members.push({ id: 'me', name: 'Pat', role: 'writer', joinedAt: '2026-11-22' })
+    await ready(element)
+    expect(element.shadowRoot?.querySelector('#leave-church')).to.equal(null)
   })
 })

@@ -83,8 +83,10 @@ church page). The word **space** leaves the screens; **Personal Space** stays as
 ## PRs, in order, each its own branch
 
 1. **The library's filter by church** (#382) and **the home page's tabs** (#383), with "following" no longer read.
-2. **The church page** at `/account/church/<id>` from the church console's parts, with the offline rule; `/account/churches`
-   goes to it (or lists the churches if there are several).
+2. **The church page** at `/account/church/<id>` (built from the church console's parts, with the offline rule and Leave; the
+   Drive adoption section is gone); `/account/churches` is now the list of churches and where to make one, until the Account
+   page's cards replace it. A member can leave a church themselves (the Worker, a PR of its own). Not yet: pending invites
+   (the Worker does not list them), and the church's Data (export, remove from this device).
 3. **The Account page reshaped** as above: your churches as cards, no spaces list, no Make default (it moves to the team row
    and the Personal card), no Look for my teams. Old `/account/space/<team>` links go to the church page.
 4. **The words:** "space" out of `src/text/en.ts` and the screens (the code's names go with step 3 of

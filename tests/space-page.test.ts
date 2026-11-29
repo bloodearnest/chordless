@@ -73,7 +73,7 @@ describe('space-page', () => {
     expect(text(el)).to.contain('Worship leader')
     expect(text(el)).to.contain("on the church's page")
     expect(el.shadowRoot?.querySelector('#church-link')?.getAttribute('href')).to.equal(
-      '/account/churches'
+      '/account/church/church'
     )
     for (const section of [
       'people-list',

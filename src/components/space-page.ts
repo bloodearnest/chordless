@@ -96,7 +96,7 @@ export class SpacePage extends LitElement {
         // (a team's people, roles and licence are its church's, kept on Chordless)
         space.team
           ? html`<p id="church-team">${t('space-page-church')}</p>
-              <a class="btn" id="church-link" href="/account/churches">${t('space-page-church-link')}</a>`
+              <a class="btn" id="church-link" href="/account/church/${encodeURIComponent(space.team.churchId as string)}">${t('space-page-church-link')}</a>`
           : html`<people-list .space=${space}></people-list>`
       }
     </div>`
