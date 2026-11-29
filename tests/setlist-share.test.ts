@@ -436,6 +436,7 @@ describe('setlist-share', () => {
         share: { ...shared().share, fileId: file },
       }
       const { el } = await show(setlist)
+      el.hasDrive = async () => true
       const modal = must(el._stopModal.value)
       modal.ask = async () => false
       await press(el, /Stop sharing/)
@@ -447,6 +448,22 @@ describe('setlist-share', () => {
       expect(seen).to.have.length(1)
       expect((await db.getSetlist(setlist.id))?.share).to.equal(null)
       expect(must(drive?.files.get(file)).trashed).to.equal(true)
+    })
+
+    it('asks Google for Drive first, to end an old Drive link, when the sign-in has none', async () => {
+      const file = await createTeamFolder('root', 'Another old share')
+      const setlist = {
+        ...createSetlist({ date: '2099-10-11' }),
+        share: { ...shared().share, fileId: file },
+      }
+      const { el } = await show(setlist)
+      const steps: string[] = []
+      el.hasDrive = async () => false
+      el.connectDrive = async () => void steps.push('connect')
+      must(el._stopModal.value).ask = async () => true
+      await press(el, /Stop sharing/)
+      expect(steps).to.deep.equal(['connect'])
+      expect(setlist.share).to.equal(null)
     })
 
     it('copies the link, and shows it has', async () => {

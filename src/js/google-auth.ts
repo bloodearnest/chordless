@@ -6,8 +6,9 @@
  *
  * ## OAuth Authorization Flow
  *
- * 1. User clicks "Continue with Google" (the sign-in form) or "Connect Google Drive"
- * 2. GSI OAuth code client opens popup with scopes: drive.file, openid, email, profile
+ * 1. User clicks "Continue with Google" (the sign-in form), or presses something that needs Google Drive (deleting the files
+ *    a moved space left, ending an old Drive share link: `connectDrive`)
+ * 2. GSI OAuth code client opens popup with scopes: openid, email, profile (and drive.file for the Drive ones only)
  * 3. User authorizes, popup returns authorization code
  * 4. POST code to auth proxy /oauth/callback
  * 5. Auth proxy exchanges code for tokens (including ID token), joins the Google login to the person's account, issues a
@@ -62,7 +63,6 @@ type WorkerReply = AuthReply & { messageId?: string }
 export const GOOGLE_CLIENT_ID = import.meta.env?.VITE_GOOGLE_CLIENT_ID ?? ''
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file'
 const IDENTITY_SCOPES = 'openid email profile'
-const GOOGLE_SCOPES = `${DRIVE_SCOPE} ${IDENTITY_SCOPES}`
 
 // The worker serves the auth routes (/oauth/*, /session/*) on the same origin as
 // the app: wrangler dev locally, Tailscale serve/funnel, and production.
@@ -274,22 +274,19 @@ function signInWith({ scope, include_granted_scopes }: CodeRequest): Promise<Aut
 }
 
 /**
- * Sign in with Google, asking for Drive as well unless `drive` is false (someone who only wants to
- * join a team space has no use for it). Google's screen lets the Drive box be left unticked; the
- * sign-in then works without it, and `getSignInState()` says 'no-drive' until it is connected.
+ * Sign in with Google: who the person is, and no more. Chordless keeps the songs and setlists itself, so there is no use for
+ * the person's files; Drive is asked for only by the two things that still need it (`connectDrive`), at the moment they are
+ * pressed. `getSignInState()` says 'no-drive' until it is.
  */
-export async function authorizeWithGoogle({
-  drive = true,
-}: {
-  drive?: boolean
-} = {}): Promise<AuthorizeResult> {
+export async function authorizeWithGoogle(): Promise<AuthorizeResult> {
   await initGoogleAuth()
-  return signInWith({ scope: drive ? GOOGLE_SCOPES : IDENTITY_SCOPES })
+  return signInWith({ scope: IDENTITY_SCOPES })
 }
 
 /**
- * Add Google Drive to a sign-in that has none. Drive is asked for alone, so there is no box to
- * leave unticked, and what was granted before is kept. It replaces the stored sign-in.
+ * Add Google Drive to a sign-in that has none, for the two things that still need it: deleting the files a moved space left
+ * in Drive, and ending an old Drive share link. Drive is asked for alone, and what was granted before is kept. It replaces
+ * the stored sign-in.
  */
 export async function connectDrive(): Promise<AuthorizeResult> {
   await initGoogleAuth()

@@ -370,7 +370,11 @@ describe('space-card', () => {
         const clean = await card('signed-in', { space: none })
         expect(button(clean, 'delete-drive-files')).to.equal(null)
         expect(text(clean)).not.to.contain('old files')
-        expect(button(await card('no-drive', { space: moved }), 'delete-drive-files')).to.equal(
+        // (a sign-in without Drive offers it too: Google is asked for Drive when it is pressed)
+        expect(button(await card('no-drive', { space: moved }), 'delete-drive-files')).to.not.equal(
+          null
+        )
+        expect(button(await card('signed-out', { space: moved }), 'delete-drive-files')).to.equal(
           null
         )
         const notMoved = await make(`Drive ${crypto.randomUUID().slice(0, 8)}`, {
@@ -404,6 +408,28 @@ describe('space-card', () => {
         expect(modal.message).to.contain('Drive bin')
         await el.updateComplete
         expect(trashed).to.deep.equal([])
+      })
+
+      it('asks Google for Drive first when the sign-in has none, and only then puts the files in the bin', async () => {
+        const el = await card('no-drive', { space: moved })
+        const steps: string[] = []
+        el.connectDrive = async () => void steps.push('connect')
+        el.trashDriveFiles = async () => void steps.push('trash')
+        must(button(el, 'delete-drive-files')).click()
+        await confirmWith(el, true)
+        await waitUntil(() => steps.length === 2, 'the files', { timeout: 3000 })
+        expect(steps).to.deep.equal(['connect', 'trash'])
+      })
+
+      it('does not ask Google for Drive again when it was given', async () => {
+        const el = await card('signed-in', { space: moved })
+        const steps: string[] = []
+        el.connectDrive = async () => void steps.push('connect')
+        el.trashDriveFiles = async () => void steps.push('trash')
+        must(button(el, 'delete-drive-files')).click()
+        await confirmWith(el, true)
+        await waitUntil(() => steps.length === 1, 'the files', { timeout: 3000 })
+        expect(steps).to.deep.equal(['trash'])
       })
 
       it('puts the files in the Drive bin when told yes, and tells the page', async () => {

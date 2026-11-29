@@ -651,7 +651,6 @@ account-status-expired = Sign-in expired: reconnect to sync
 
 # What the card says after something was done. { $reason } is what went wrong.
 account-signed-in = Signed in.
-account-signed-in-no-drive = Signed in. Google Drive was not connected, so your own spaces will not sync yet.
 account-signin-failed = Signing in failed: { $reason }
 account-logged-out = Logged out on this device.
 account-logout-failed = Logging out failed: { $reason }

@@ -136,10 +136,7 @@ export class AccountCard extends LitElement {
   /** They signed in (by a code or Google, on the form): look again, and say so */
   async _signedInHere(): Promise<void> {
     await this.refresh()
-    this._message =
-      this._state === 'no-drive'
-        ? { text: t('account-signed-in-no-drive'), type: 'success' }
-        : { text: t('account-signed-in'), type: 'success' }
+    this._message = { text: t('account-signed-in'), type: 'success' }
   }
 
   async _logout(): Promise<void> {
