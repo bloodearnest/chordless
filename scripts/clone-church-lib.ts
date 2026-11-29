@@ -146,8 +146,10 @@ export function insertOf({
 }
 
 /**
- * What is cleared first when a clone is made again: the rows whose version may only move up by one (a setlist, a library's
- * song), which cannot be written over with the backup's. They hold nothing that refers to them, so nothing goes with them.
+ * What is cleared first: the rows whose version may only move up by one (a setlist, a library's song), which cannot be written
+ * over with the backup's. They hold nothing that refers to them, so nothing goes with them. A setlist is cleared by its team (a
+ * clone made before) and by its id: a Personal space that was moved to the local server holds copies of the same setlists
+ * under the same ids, and the clone's are the ones wanted.
  */
 export function clearOf(clone: Clone): { sql: string; values: string[] }[] {
   const column = (table: string, name: string) => [
@@ -159,6 +161,7 @@ export function clearOf(clone: Clone): { sql: string; values: string[] }[] {
       : []
   return [
     ...clearing('setlists', 'space_id', column('teams', 'space_id')),
+    ...clearing('setlists', 'setlist_id', column('setlists', 'setlist_id')),
     ...clearing('library_songs', 'library_id', column('libraries', 'library_id')),
   ]
 }
