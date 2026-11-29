@@ -82,6 +82,14 @@ when behavior changes. The current implementation calls its personal and Team wo
 the target model is churches with a shared library and teams, plus a personal space. Existing stored
 names and IDs must remain compatible during migration (`docs/CHURCH_TEAM_DESIGN.md`).
 
+## Two databases: say which
+
+There are two kinds of database, and "the database" alone is ambiguous. In code, comments, docs, commit
+messages and replies always call them the **local IndexedDB database** (the one in the browser on each
+device: `ChordlessDB`, `db.ts`) and the **Cloudflare D1 database** (the server's: `migrations/`, the
+Worker). Never "the device database" or "the server database" for one and a bare "the DB" for the other.
+Names of stores and tables say which they are in (an IndexedDB *store*, a D1 *table*).
+
 ## Tech Stack
 
 - we are using an offline first approach, with proper url navigation and page reload, handled by a service worker

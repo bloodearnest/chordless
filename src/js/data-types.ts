@@ -580,6 +580,8 @@ export interface SpaceOutboxRecord {
   id: string
   change: SpaceOp
   base: unknown
+  /** A setlist's team, when the edit was moved into a church's library (a deleted setlist has no record to say) */
+  teamId?: string
   /** A permanent refusal stays local and protects the record from snapshot replacement. */
   refusal?: { status: string; reason: string }
 }
