@@ -5,6 +5,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing'
 import { AccountStateEvent } from '../src/components/account-card.ts'
 import type { AccountPage } from '../src/components/account-page.ts'
+import type { ChurchCard } from '../src/components/church-card.ts'
 import '../src/components/account-page.ts'
 import type { AppModal } from '../src/components/app-modal.ts'
 import {
@@ -16,7 +17,6 @@ import {
 } from '../src/components/space-card.ts'
 import { SpaceGoneEvent } from '../src/components/space-manager.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
-import type { SignInState } from '../src/js/google-auth.ts'
 import {
   createSpace,
   deleteSpace,
@@ -79,52 +79,57 @@ describe('account-page', () => {
     expect(el.shadowRoot?.textContent).to.contain('invite link')
   })
 
-  it('shows the teams first, then the personal space with what it is for, then churches once signed in', async () => {
+  it('shows the personal space with what it is for, then a card for each church, and where to make or join one', async () => {
     const own = await space('Own')
     const el = await page()
+    const team = (id: string, name: string, extra: object) => ({
+      ...own,
+      id,
+      name,
+      team: { id: `t-${id}`, role: 'writer' as const, ...extra },
+    })
     el._spaces = [
       own,
-      { ...own, id: 'team-space-1', name: 'Morning', team: { id: 't-1', role: 'writer' } },
+      team('a1', 'Sunday', { churchId: 'c1', churchName: 'Gateway', followed: true }),
+      // (a team that was not "followed" is a team of the church all the same)
+      team('a2', 'Youth', { churchId: 'c1', churchName: 'Gateway', followed: false }),
+      team('b1', 'Events', { churchId: 'c2' }),
+      team('legacy', 'Old team', {}),
     ]
     await el.updateComplete
     const root = must(el.shadowRoot)
-    const sections = () => Array.from(root.querySelectorAll('section')).map(section => section.id)
-    expect(root.querySelector('#team-spaces space-card')).to.not.equal(null)
-    // (a church's team that is not followed is not one of the person's teams)
-    el._spaces = [
-      own,
-      {
-        ...own,
-        id: 'church-a-1',
-        name: 'Followed',
-        team: { id: 't-2', role: 'writer', churchId: 'c', followed: true },
-      },
-      {
-        ...own,
-        id: 'church-b-1',
-        name: 'Not followed',
-        team: { id: 't-3', role: 'writer', churchId: 'c', followed: false },
-      },
-    ]
-    await el.updateComplete
+    expect(Array.from(root.querySelectorAll('section')).map(section => section.id)).to.deep.equal([
+      'personal-spaces',
+      'churches-section',
+    ])
+    expect(root.querySelector('#personal-spaces .hint')?.textContent).to.contain('wedding')
+    // (one card for each church, with its teams: two teams of a church are one card)
+    const churches = Array.from(root.querySelectorAll<ChurchCard>('church-card'))
+    expect(churches.map(card => card.spaces.map(space => space.name))).to.deep.equal([
+      ['Sunday', 'Youth'],
+      ['Events'],
+    ])
+    // (a team on no church cannot sync, and is shown as a space)
     expect(
-      Array.from(root.querySelectorAll<SpaceCard>('#team-spaces space-card')).map(
+      Array.from(root.querySelectorAll<SpaceCard>('#churches-section space-card')).map(
         card => card.space.name
       )
-    ).to.deep.equal(['Followed'])
-    el._spaces = [
-      own,
-      { ...own, id: 'team-space-1', name: 'Morning', team: { id: 't-1', role: 'writer' } },
-    ]
-    await el.updateComplete
-    expect(root.querySelector('#personal-spaces .hint')?.textContent).to.contain('wedding')
-    expect(sections().slice(0, 2)).to.deep.equal(['team-spaces', 'personal-spaces'])
-    expect(root.querySelector('#churches-section')).to.equal(null)
+    ).to.deep.equal(['Old team'])
+    expect(root.querySelector('#no-churches')).to.equal(null)
+    expect(root.querySelector('a#join')?.getAttribute('href')).to.equal('/join')
+    // (making a church needs a sign-in)
+    expect(root.querySelector('a#make-church')).to.equal(null)
     el.dispatchEvent(new AccountStateEvent('no-drive'))
     await el.updateComplete
-    const church = root.querySelector<HTMLAnchorElement>('#churches-section a')
-    expect(church?.textContent).to.contain('Register an organisation or church')
-    expect(church?.getAttribute('href')).to.equal('/account/churches')
+    expect(root.querySelector('a#make-church')?.getAttribute('href')).to.equal('/account/churches')
+  })
+
+  it('says what to do when there is no church yet', async () => {
+    const el = await page()
+    el._spaces = [await space('Own')]
+    await el.updateComplete
+    expect(el.shadowRoot?.querySelector('#no-churches')?.textContent).to.contain('invite link')
+    expect(el.shadowRoot?.querySelector('church-card')).to.equal(null)
   })
 
   it('keeps the spaces in the order they were added, whichever is in use', async () => {
@@ -261,75 +266,7 @@ describe('account-page', () => {
     })
   })
 
-  describe('looking for the teams a person is in', () => {
-    const button = (el: AccountPage) =>
-      el.shadowRoot?.querySelector<HTMLButtonElement>('button#look-for-teams') ?? null
-    const message = (el: AccountPage) =>
-      el.shadowRoot?.querySelector('#look-message')?.textContent?.replace(/\s+/g, ' ') ?? ''
-    // (the account card tells the page how the sign-in stands, once it has asked: let it, then say)
-    const signedIn = async (el: AccountPage, state: SignInState = 'signed-in') => {
-      await nothingFor(100)
-      el.dispatchEvent(new AccountStateEvent(state))
-      await el.updateComplete
-    }
-
-    it('is offered only when signed in', async () => {
-      const el = await page()
-      await signedIn(el, 'signed-out')
-      expect(button(el)).to.equal(null)
-      await signedIn(el)
-      expect(button(el)).to.not.equal(null)
-    })
-
-    it('asks for the declined teams too, and says what it added', async () => {
-      const el = await page()
-      await signedIn(el)
-      const asked: unknown[] = []
-      const added = await space('Choir')
-      el.checkTeams = async options => {
-        asked.push(options)
-        return { added: [added], declined: [] }
-      }
-      must(button(el)).click()
-      await waitUntil(() => message(el).includes('Added'), 'the answer')
-      expect(asked).to.deep.equal([{ force: true, includeDeclined: true }])
-      expect(message(el)).to.contain(added.name)
-      expect(button(el)?.disabled).to.equal(false)
-    })
-
-    it('says so when there is nothing to add', async () => {
-      const el = await page()
-      await signedIn(el)
-      el.checkTeams = async () => ({ added: [], declined: [] })
-      must(button(el)).click()
-      await waitUntil(() => message(el).includes('Every team you are in'), 'the answer')
-    })
-
-    it('says so, and can be tried again, when it could not look', async () => {
-      const el = await page()
-      await signedIn(el)
-      el.checkTeams = () => Promise.reject(new Error('offline'))
-      must(button(el)).click()
-      await waitUntil(() => message(el).includes('Could not look for your teams.'))
-      expect(button(el)?.disabled).to.equal(false)
-    })
-
-    it('is held while it looks', async () => {
-      const el = await page()
-      await signedIn(el)
-      let finish = () => {}
-      el.checkTeams = () =>
-        new Promise(resolve => {
-          finish = () => resolve({ added: [], declined: [] })
-        })
-      must(button(el)).click()
-      await el.updateComplete
-      expect(button(el)?.disabled).to.equal(true)
-      expect(button(el)?.textContent).to.contain('Looking')
-      finish()
-      await waitUntil(() => button(el)?.disabled === false, 'it to be done')
-    })
-
+  describe('teams added by themselves', () => {
     it('lists the spaces again when teams were added by itself', async () => {
       const el = await page()
       const added = await space('Added')

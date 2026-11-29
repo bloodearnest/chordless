@@ -87,7 +87,7 @@ church page). The word **space** leaves the screens; **Personal Space** stays as
    Drive adoption section is gone); `/account/churches` is now the list of churches and where to make one, until the Account
    page's cards replace it. A member can leave a church themselves (the Worker, a PR of its own). Not yet: pending invites
    (the Worker does not list them), and the church's Data (export, remove from this device).
-3. **The Account page reshaped** as above: your churches as cards, no spaces list, no Make default (it moves to the team row
+3. **The Account page reshaped** (built: a card for each church with its teams, setlists, Sync and Open; no "Look for my teams"; the default on a team row and on the Personal card) as above: your churches as cards, no spaces list, no Make default (it moves to the team row
    and the Personal card), no Look for my teams. Old `/account/space/<team>` links go to the church page.
 4. **The words:** "space" out of `src/text/en.ts` and the screens (the code's names go with step 3 of
    docs/DEVICE_LIBRARIES.md).

@@ -624,20 +624,23 @@ space-delete-failed = Failed to delete it: { $reason }
 ## The Account and Teams page
 
 account-heading = Chordless Account
-account-teams-spaces-heading = Your teams
+church-card-setlists =
+    { $count ->
+        [one] { $count } setlist
+       *[other] { $count } setlists
+    }
+church-card-songs =
+    { $songs ->
+        [one] { $songs } song in its library, about { $size }
+       *[other] { $songs } songs in its library, about { $size }
+    }
+church-card-open = Open
+account-churches-your-heading = Your churches
+account-churches-none = You are not in a church yet. To join one, open the invite link its admin sent you, or make your own.
+account-churches-create = Make a church
 account-personal-heading = Personal space
 account-personal-hint = Your own library, just for you: try out Chordless, or keep songs and setlists for events that are not your church's, such as a wedding, a small group or a concert.
-account-churches-heading = Churches and organisations
-account-churches-hint = Register your organisation or church to share songs and setlists with its teams.
-account-teams-heading = Join or create a Team
-account-join-hint = To join a Team, open the invite link its admin sent you.
-account-teams-look = Look for my teams
-account-teams-looking = Looking…
-account-teams-look-hint = Teams you are in on another device are added by themselves; this looks now, and brings back any you took off this device.
 # { $names } is the Teams that were put on this device, a list.
-account-teams-added = Added { $names }.
-account-teams-all-here = Every team you are in is on this device.
-account-teams-look-failed = Could not look for your teams: { $reason }
 account-device-heading = This device
 
 account-logout = Log out
@@ -1692,7 +1695,6 @@ import-song-failed-plain = Failed to import the song.
 space-sync-failed-plain = Sync failed.
 welcome-sample-failed-plain = Could not add the sample setlist.
 
-account-teams-look-failed-plain = Could not look for your teams.
 import-songselect-failed-plain = Import from SongSelect failed.
 # { $reason } is what went wrong.
 share-failed = Couldn't do that: { $reason }
@@ -1977,7 +1979,6 @@ space-data-missing-song = The chart is not on this device yet.
 
 # Church administration
 church-console-title = Organisations and churches
-church-console-open = Register an organisation or church
 church-console-setup = Your church's teams share setlists and songs.
 church-console-churches = Your churches
 church-console-back = Back to your account
