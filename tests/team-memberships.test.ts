@@ -234,8 +234,22 @@ describe('teams on another device', () => {
     ]
     try {
       expect(await churchTeams()).to.deep.equal([
-        { spaceId: 'team', name: 'Morning', role: 'writer', churchId: 'church', followed: true },
-        { spaceId: 'old', name: 'Archived', role: 'writer', churchId: 'church', followed: false },
+        {
+          spaceId: 'team',
+          name: 'Morning',
+          role: 'writer',
+          churchId: 'church',
+          churchName: 'Church',
+          followed: true,
+        },
+        {
+          spaceId: 'old',
+          name: 'Archived',
+          role: 'writer',
+          churchId: 'church',
+          churchName: 'Church',
+          followed: false,
+        },
       ])
     } finally {
       churchClient.list = list

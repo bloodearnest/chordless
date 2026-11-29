@@ -59,6 +59,8 @@ export interface MyTeam {
   /** The team's folder in Drive: given to the owner only */
   rootRef?: string
   churchId?: string
+  /** The church's name */
+  churchName?: string
   followed?: boolean
 }
 
@@ -72,6 +74,7 @@ export async function churchTeams(): Promise<MyTeam[]> {
         name: team.name,
         role: church.role,
         churchId: church.id,
+        churchName: church.name,
         followed: Boolean(team.followed) && !team.archivedAt,
       }))
     )
@@ -189,6 +192,7 @@ export async function addMissingTeamSpaces(options: CheckOptions = {}): Promise<
               id: team.spaceId,
               role: team.role,
               churchId: team.churchId,
+              churchName: team.churchName,
               followed: team.followed,
             },
             readOnly: team.role === 'reader',

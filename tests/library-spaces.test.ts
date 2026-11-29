@@ -8,21 +8,22 @@ import {
   type LibrarySpaceFilter,
 } from '../src/components/library-space-filter.ts'
 import '../src/components/library-space-filter.ts'
-import type { SongWithContent } from '../src/js/data-types.ts'
+import type { SongWithContent, Space } from '../src/js/data-types.ts'
 import {
   filterByPlace,
   loadLeftOut,
   placeOf,
   placesOf,
   saveLeftOut,
+  spacePlaces,
 } from '../src/js/library-spaces.ts'
 import { must } from './must.ts'
 
 const { describe, it, afterEach } = window
 
 const names = new Map([
-  ['here', 'Here'],
-  ['there', 'There'],
+  ['here', { id: 'here', label: 'Here' }],
+  ['there', { id: 'there', label: 'There' }],
 ])
 const own = { id: 'a', spaceId: 'here' } as SongWithContent
 const theirs = { id: 'e', spaceId: 'there' } as SongWithContent
@@ -42,6 +43,29 @@ describe('library places', () => {
       id: 'gone',
       label: '',
     })
+  })
+
+  it('makes a place of each Personal space and of each church, whichever of its teams the songs come through', () => {
+    const space = (id: string, name: string, team?: Space['team']) =>
+      ({ id, name, createdDate: 'x', modifiedDate: 'x', team }) as Space
+    const places = spacePlaces([
+      space('p', 'Personal'),
+      space('a', 'Sunday', { id: 't1', role: 'writer', churchId: 'c1', churchName: 'Gateway' }),
+      space('b', 'Youth', { id: 't2', role: 'writer', churchId: 'c1', churchName: 'Gateway' }),
+      space('c', 'Events', { id: 't3', role: 'writer', churchId: 'c2' }),
+    ])
+    expect(places.get('p')).to.deep.equal({ id: 'p', label: 'Personal' })
+    // (two teams of a church are one place, named for the church)
+    expect(places.get('a')).to.equal(places.get('b'))
+    expect(places.get('a')).to.deep.equal({ id: 'church:c1', label: 'Gateway' })
+    // (a church whose name is not heard of yet is named for its team)
+    expect(places.get('c')).to.deep.equal({ id: 'church:c2', label: 'Events' })
+    const songs = [
+      { id: '1', spaceId: 'a' },
+      { id: '2', spaceId: 'b' },
+      { id: '3', spaceId: 'p' },
+    ] as SongWithContent[]
+    expect(placesOf(songs, places).map(place => place.id)).to.deep.equal(['church:c1', 'p'])
   })
 
   it('lists the places songs are in, each once, as they come', () => {

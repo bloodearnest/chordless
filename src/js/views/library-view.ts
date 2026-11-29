@@ -39,7 +39,14 @@ import { findSong, withSpace } from '../all-spaces.ts'
 import type { HideMode, ParsedChart, SectionState, SongWithContent } from '../data-types.ts'
 import { watchData } from '../data-watcher.ts'
 import { type ChordlessDB, openSpace } from '../db.ts'
-import { filterByPlace, loadLeftOut, placesOf, saveLeftOut } from '../library-spaces.ts'
+import {
+  filterByPlace,
+  type LibraryPlace,
+  loadLeftOut,
+  placesOf,
+  saveLeftOut,
+  spacePlaces,
+} from '../library-spaces.ts'
 import { goTo } from '../navigation.ts'
 import { withSongsFromElsewhere, withSpaceName } from '../other-songs.ts'
 import { getDevicePitchUp, PitchControlsEvent, PitchPreferenceEvent } from '../preferences.ts'
@@ -119,15 +126,15 @@ export class LibraryView extends PageView {
         )
       ).flat()
       const songs = withSongsFromElsewhere(own, [])
-      this.#spaceNames = new Map(spaces.map(space => [space.id, space.name]))
+      this.#spaceNames = spacePlaces(spaces)
       warmSearch(songs)
       return songs
     },
     args: () => [],
   })
 
-  /** The names of the spaces, for the filter bar (kept as the list is loaded) */
-  #spaceNames: ReadonlyMap<string, string> = new Map()
+  /** The place each space's songs are in, for the filter bar (kept as the list is loaded) */
+  #spaceNames: ReadonlyMap<string, LibraryPlace> = new Map()
 
   /** The database a song is in: its own space's */
   async #dbFor(song: SongWithContent): Promise<ChordlessDB> {

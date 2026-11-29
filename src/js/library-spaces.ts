@@ -1,10 +1,11 @@
 /**
- * Which spaces the library lists songs from. The library shows the songs of all of the device's
- * spaces (and "Shared with me"), each in its own space; a filter bar lets a person leave a place out
- * of the list. What was left out is kept in this browser, as the places to leave out rather than
- * the ones to keep, so a space made later is listed until it is left out.
+ * Which places the library lists songs from. The library shows the songs of all of the device's
+ * spaces (and "Shared with me"); a filter bar lets a person leave a place out of the list. A place is the Personal space, or
+ * a **church**: the songs are the church's, whichever of its teams they come through, so the teams of a church are one
+ * place. What was left out is kept in this browser, as the places to leave out rather than the ones to keep, so a place
+ * made later is listed until it is left out.
  */
-import type { SongWithContent } from './data-types.ts'
+import type { SongWithContent, Space } from './data-types.ts'
 
 const KEY = 'library-places-left-out'
 
@@ -14,17 +15,43 @@ export interface LibraryPlace {
   label: string
 }
 
-/** Where a song of the library list is kept: its own space, or the database it came from ("Shared with me") */
-export function placeOf(song: SongWithContent, names: ReadonlyMap<string, string>): LibraryPlace {
+/**
+ * The place each space's songs are in: its church, for a team of a church (named for the church, or, until the device has
+ * heard its name, the first team's), else the space itself
+ */
+export function spacePlaces(spaces: Space[]): ReadonlyMap<string, LibraryPlace> {
+  const churches = new Map<string, LibraryPlace>()
+  const places = new Map<string, LibraryPlace>()
+  for (const space of spaces) {
+    const churchId = space.team?.churchId
+    if (!churchId) {
+      places.set(space.id, { id: space.id, label: space.name })
+      continue
+    }
+    let church = churches.get(churchId)
+    if (!church) {
+      church = { id: `church:${churchId}`, label: space.team?.churchName || space.name }
+      churches.set(churchId, church)
+    }
+    places.set(space.id, church)
+  }
+  return places
+}
+
+/** Where a song of the library list is kept: its church or Personal space, or the database it came from ("Shared with me") */
+export function placeOf(
+  song: SongWithContent,
+  places: ReadonlyMap<string, LibraryPlace>
+): LibraryPlace {
   if (song.source) return { id: song.source.dbId, label: song.source.label }
   const id = song.spaceId ?? ''
-  return { id, label: names.get(id) ?? '' }
+  return places.get(id) ?? { id, label: '' }
 }
 
 /** The places the songs are in, each once, in the order they come */
 export function placesOf(
   songs: SongWithContent[],
-  names: ReadonlyMap<string, string>
+  names: ReadonlyMap<string, LibraryPlace>
 ): LibraryPlace[] {
   const places = new Map<string, LibraryPlace>()
   for (const song of songs) {
@@ -38,7 +65,7 @@ export function placesOf(
 export function filterByPlace(
   songs: SongWithContent[],
   leftOut: readonly string[],
-  names: ReadonlyMap<string, string>
+  names: ReadonlyMap<string, LibraryPlace>
 ): SongWithContent[] {
   if (leftOut.length === 0) return songs
   return songs.filter(song => !leftOut.includes(placeOf(song, names).id))

@@ -408,6 +408,8 @@ export interface TeamLink {
   role: TeamRole
   /** Church-backed teams use the D1 setlist API, not the legacy Drive team service. */
   churchId?: string
+  /** The church's name, as the Worker last said it: the library names a church's songs for it */
+  churchName?: string
   followed?: boolean
 }
 
