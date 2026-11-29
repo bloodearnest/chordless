@@ -145,6 +145,9 @@ export function insertOf({
   })
 }
 
+/** How many ids a statement that clears names (D1 binds at most 100 values to one) */
+const CLEAR_AT_A_TIME = 90
+
 /**
  * What is cleared first: the rows whose version may only move up by one (a setlist, a library's song), which cannot be written
  * over with the backup's. They hold nothing that refers to them, so nothing goes with them. A setlist is cleared by its team (a
@@ -155,10 +158,12 @@ export function clearOf(clone: Clone): { sql: string; values: string[] }[] {
   const column = (table: string, name: string) => [
     ...new Set(clone.tables.find(each => each.table === table)?.rows.map(row => String(row[name]))),
   ]
+  // (a statement may bind only 100 values on D1: a few at a time)
   const clearing = (table: string, name: string, ids: string[]) =>
-    ids.length
-      ? [{ sql: `DELETE FROM ${table} WHERE ${name} IN (${marks(ids)})`, values: ids }]
-      : []
+    Array.from({ length: Math.ceil(ids.length / CLEAR_AT_A_TIME) }, (_, at) => {
+      const some = ids.slice(at * CLEAR_AT_A_TIME, (at + 1) * CLEAR_AT_A_TIME)
+      return { sql: `DELETE FROM ${table} WHERE ${name} IN (${marks(some)})`, values: some }
+    })
   return [
     ...clearing('setlists', 'space_id', column('teams', 'space_id')),
     ...clearing('setlists', 'setlist_id', column('setlists', 'setlist_id')),
