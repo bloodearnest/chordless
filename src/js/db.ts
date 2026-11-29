@@ -219,24 +219,42 @@ export interface RemovedSetlist {
   local: SetlistLocalState
 }
 
+/**
+ * A handle on a library's local IndexedDB database rather than a space's own (docs/DEVICE_LIBRARIES.md): the database of
+ * `library`, and for a team of a church only that team's setlists (`teamId`: its setlists are read and written with it, and
+ * the songs and people are the library's, shared by every team's handle).
+ */
+export interface LibraryScope {
+  library?: string
+  teamId?: string
+}
+
 export class ChordlessDB {
   dbName: string
   spaceId: string
   db: IDBDatabase | null
   /** Who is writing through this handle: a sync's writes are what came from storage, not changes to send */
   readonly origin: DataOrigin
+  /** The team whose setlists this handle sees, in a church's library (none: every setlist of the database) */
+  readonly teamId: string | undefined
 
-  constructor(spaceId: string, origin: DataOrigin = 'local') {
+  constructor(spaceId: string, origin: DataOrigin = 'local', scope: LibraryScope = {}) {
     if (!spaceId) {
       throw new Error('spaceId is required for ChordlessDB')
     }
 
-    // Database name is just the space ID
+    // Database name is just the space ID (or the library's name)
     // This allows renaming spaces without database migration
-    this.dbName = spaceId
+    this.dbName = scope.library ?? spaceId
     this.spaceId = spaceId
     this.origin = origin
+    this.teamId = scope.teamId
     this.db = null
+  }
+
+  /** Whether a setlist is one this handle sees: all of them, unless it is of a team's */
+  #mine(setlist: Setlist | undefined): setlist is Setlist {
+    return Boolean(setlist) && (!this.teamId || (setlist as Setlist).teamId === this.teamId)
   }
 
   /** A write was committed: whoever shows or sends this data is told (data-changes.ts) */
@@ -256,7 +274,8 @@ export class ChordlessDB {
     id: string,
     next: unknown
   ): Promise<void> {
-    if (this.origin === 'local') await queueSpaceChange(tx, kind, id, next)
+    if (this.origin === 'local')
+      await queueSpaceChange(tx, kind, id, next, kind === 'setlist' ? this.teamId : undefined)
   }
 
   /** A transaction on some stores; the database must have been opened with init() */
@@ -452,6 +471,7 @@ export class ChordlessDB {
     const tx = this.#transaction(['setlists', 'song_index'], 'readwrite')
     const store = tx.objectStore('setlists')
     const stored = cloneForStorage(withNumericTempos(setlist)) as Setlist
+    if (this.teamId) stored.teamId = this.teamId
     // A page's copy of a setlist that was not in Drive yet has no link to its file: if a sync sent
     // it meanwhile, saving that copy as it is would drop the link, and the next sync would send
     // the setlist again as a second file. The link is the sync's (its own handle is a sync's)
@@ -485,10 +505,11 @@ export class ChordlessDB {
     const tx = this.#transaction(['setlists', 'song_index'], 'readwrite')
     const store = tx.objectStore('setlists')
     const current = (await requestResult(store.get(id))) as Setlist | undefined
-    if (!current) return undefined
+    if (!this.#mine(current)) return undefined
     const draft = cloneForStorage(current) as Setlist
     if (change(draft) === NO_CHANGE) return undefined
     const stored = cloneForStorage(withNumericTempos(draft)) as Setlist
+    if (this.teamId) stored.teamId = this.teamId
     await fillEntryMetadata(tx, stored)
     await this.#queue(tx, 'setlist', stored.id, stored)
     store.put(stored)
@@ -535,6 +556,7 @@ export class ChordlessDB {
     // Queue all puts in one transaction
     for (const setlist of setlists) {
       const stored = cloneForStorage(withNumericTempos(setlist)) as Setlist
+      if (this.teamId) stored.teamId = this.teamId
       await fillEntryMetadata(tx, stored)
       await this.#queue(tx, 'setlist', stored.id, stored)
       store.put(cloneForStorage(stored))
@@ -572,15 +594,15 @@ export class ChordlessDB {
     if (refreshMetadata) return this.refreshSetlistMetadata(id)
     const tx = this.#transaction(['setlists'], 'readonly')
     const store = tx.objectStore('setlists')
-    const request = store.get(id)
-    return requestResult(request)
+    const setlist = (await requestResult(store.get(id))) as Setlist | undefined
+    return this.#mine(setlist) ? setlist : undefined
   }
 
   async getAllSetlists(): Promise<Setlist[]> {
     const tx = this.#transaction(['setlists'], 'readonly')
     const store = tx.objectStore('setlists')
-    const request = store.getAll()
-    return requestResult(request)
+    const all = (await requestResult(store.getAll())) as Setlist[]
+    return this.teamId ? all.filter(setlist => this.#mine(setlist)) : all
   }
 
   async deleteSetlist(id: string): Promise<void> {
@@ -917,7 +939,8 @@ export class ChordlessDB {
     if (!songId) return []
 
     const tx = this.#transaction(['setlists', 'people'], 'readonly')
-    const setlists: Setlist[] = await requestResult(tx.objectStore('setlists').getAll())
+    const all: Setlist[] = await requestResult(tx.objectStore('setlists').getAll())
+    const setlists = this.teamId ? all.filter(setlist => this.#mine(setlist)) : all
     const people: Person[] = await requestResult(tx.objectStore('people').getAll())
     const appearances: SongUsage[] = []
     for (const setlist of setlists) {

@@ -107,6 +107,21 @@ so first (one PR, before this one):
 - The Drive sync, the Drive team service paths of the client, and the Drive records' fields go. "Delete Google
   Drive files" stays until the clean-up.
 
+## 2b in slices (each inert until the last, so each can be reviewed and merged on its own)
+
+The app's pages and sync are written for spaces (344 uses of `spaceId`). Rather than rewrite them at once, a **team's space
+stays a view** over its church's library for a while: a handle on the library's local IndexedDB database that sees one team's
+setlists. The pages need no change until step 3 removes the word.
+
+1. **A handle on a team** (`ChordlessDB(spaceId, origin, { library, teamId })`): opens the library's database, reads and
+   writes only that team's setlists (stamping `teamId`), and shares the songs and people. Built.
+2. **A stream for each team** (`stateKey`): each team's etag and "first read done" are a row of `space_data` of their own
+   (`team:<id>`), a team's read replaces only its own setlists, and its sync sends only its own edits. Built.
+3. **The registry decides** what a space is: `openSpace` opens the library's database with the team's scope for a space that
+   has moved, and the old database otherwise. Behind a flag that is off, so nothing changes until it is turned on.
+4. **The move at start**, with `syncAfter`: the move runs once, then the blocking sync screen (online) or the note (offline).
+5. **The flag on**, then the stores renamed (`outbox`, `sync_state`), and step 3 below.
+
 ## Order
 
 1. Drive out of the sync (above).
