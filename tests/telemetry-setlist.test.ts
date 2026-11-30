@@ -169,6 +169,21 @@ describe('how smoothly it ran', () => {
   const twoFrames = () =>
     new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
 
+  it('says how many songs were lead sheets, when any were, so that a setlist slowing with them shows', async () => {
+    startSetlistSession(opened())
+    await twoFrames()
+    songShown(song(0), 5, 3)
+    await twoFrames()
+    songShown(song(1), 5, 0)
+    await twoFrames()
+    endSetlistSession()
+    const [leave] = named('chordless.setlist.leave')
+    const stretches = String(leave.attributes['chordless.perf.by_song']).split(',')
+    // (the stretch of song 0 closes when song 1 is shown, with what was true while it was in view)
+    expect(stretches[1]).to.match(/^0:\d+\/\d+@5L3$/)
+    expect(stretches[2]).to.match(/^1:\d+\/\d+@5$/)
+  })
+
   it('says how the frames were on each song in turn, and how many songs were drawn, so that a slowing setlist shows', async () => {
     startSetlistSession(opened())
     // (the overview first, then songs: each stretch is the frames since the last change)
