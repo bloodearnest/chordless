@@ -59,7 +59,7 @@ export class SignInPage extends LitElement {
     .page { max-width: 600px; margin: 0 auto; padding: 2rem 1rem; }
     h2 { margin: 0 0 1rem; font-size: var(--font-ui); }
     .error { color: var(--color-danger, #e74c3c); }
-    .code { font-size: 2rem; letter-spacing: 0.3em; font-variant-numeric: tabular-nums; margin: 0.5rem 0; }
+    .code { font-size: 2rem; letter-spacing: 0.3em; font-variant-numeric: tabular-nums; margin: 0.5rem 0; user-select: all; }
     `,
   ]
 
@@ -85,22 +85,27 @@ export class SignInPage extends LitElement {
     }
   }
 
+  /** Copy the code, and say whether it was (the browser may refuse: the code is on the page, to copy by hand) */
+  async _copyCode(): Promise<void> {
+    try {
+      await this.copyText(this._code)
+      this._copied = true
+    } catch {
+      this._copied = false
+    }
+  }
+
   async _showCode(): Promise<void> {
     try {
       const { address, code } = await this.peek(this._linkId as string)
       this._address = address
       this._code = code
       this._state = 'code'
-      try {
-        await this.copyText(code)
-        this._copied = true
-      } catch {
-        // (the code is on the page, to copy by hand)
-        this._copied = false
-      }
     } catch {
       this._state = 'failed'
+      return
     }
+    await this._copyCode()
   }
 
   _signedIn = (): void => {
@@ -125,6 +130,9 @@ export class SignInPage extends LitElement {
           <p class="code" aria-label=${t('email-code-label')}>${this._code}</p>
           <p role="status">${this._copied ? t('email-link-copied') : t('email-link-copy-by-hand')}</p>
           <p>${t('email-link-code-steps')}</p>
+          <div class="actions">
+            <button class="btn primary" @click=${this._copyCode}>${t('email-link-copy-button')}</button>
+          </div>
         `
       case 'failed':
         return html`
