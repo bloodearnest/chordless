@@ -1,16 +1,21 @@
 /**
- * The email Worker: a leader's email forwarded to the import address is read and answered with a
- * link, /import-setlist#<the setlist>. Nothing is stored: the email is read in memory (the PDFs only
- * for their title, key, tempo and CCLI number) and what the link holds is those, the songs and the
- * leader's name and email. Never a PDF, never the body, never the To: or Cc: lists of other people.
+ * The email Worker: a leader's email forwarded to the import address is read, and the setlist found in it is
+ * held for the address it came from (email-imports.ts), for a week, until that person opens Chordless and makes it
+ * on the Import a Setlist page. The reply says what was found and links to that page. The email is read in
+ * memory (the PDFs only for their title, key, tempo and CCLI number) and what is held is those, the songs and the
+ * leader's name and email. Never a PDF, never the body, never the To: or Cc: lists of other people. Nothing is
+ * held for an email whose sender Cloudflare could not vouch for (email-sender.ts).
  *
  * The Cloudflare parts (the message, and the class that makes a reply) are passed in, so this can
  * be tested: see index.ts for where they come from, and docs/EMAIL_IMPORT.md for the set-up.
  */
-import { encodeImport } from '../../src/js/email-link.ts'
 import { readEmail } from '../../src/js/email-mime.ts'
-import { cleanSubject, importFromEmail } from '../../src/js/email-setlist.ts'
+import { cleanSubject, type ImportedSetlist, importFromEmail } from '../../src/js/email-setlist.ts'
 import { readPdfText } from '../../src/js/pdf-text.ts'
+import type { D1Db } from './d1.ts'
+import { holdImport } from './email-imports.ts'
+import { trustedSender } from './email-sender.ts'
+import { ownerOfAddress } from './team-state.ts'
 
 /** The part of Cloudflare's ForwardableEmailMessage used here */
 export interface IncomingEmail {
@@ -105,10 +110,35 @@ ${paragraphs.join('\n')}
 const paragraph = (html: string, extra = '') => `<p style="margin:0 0 .75rem;${extra}">${html}</p>`
 
 const FOOTNOTE =
-  'The charts are not kept: the link holds only the titles, keys and CCLI numbers, and your own device reads it.'
+  'The charts are not kept: Chordless keeps only the titles, keys and CCLI numbers, for a week or until you make the setlist.'
 
-/** What the reply says: the setlist found and the link, or why there isn't one */
-export async function answerFor(raw: ArrayBuffer, origin: string): Promise<Answer> {
+/** Where a setlist read from an email is kept until its sender makes it */
+export interface Keeper {
+  /** The address it came from, vouched for by its domain (DMARC) */
+  sender: string
+  /** Keep it for that address; says whether an account has the address yet */
+  hold(setlist: ImportedSetlist): Promise<{ account: boolean }>
+}
+
+/** A Keeper in D1, for an email whose sender can be trusted, or null */
+export function keeperFor(db: D1Db | undefined, raw: ArrayBuffer): Keeper | null {
+  const sender = trustedSender(raw)
+  if (!db || !sender) return null
+  return {
+    sender,
+    async hold(setlist) {
+      await holdImport(db, sender, setlist)
+      return { account: (await ownerOfAddress(db, sender)) !== null }
+    },
+  }
+}
+
+/** What the reply says: the setlist found and where it waits, or why there isn't one */
+export async function answerFor(
+  raw: ArrayBuffer,
+  origin: string,
+  keeper: Keeper | null
+): Promise<Answer> {
   try {
     const setlist = importFromEmail(await readEmail(raw, readPdfText))
     if (!setlist.songs.length && !setlist.unlisted.length) {
@@ -120,8 +150,22 @@ export async function answerFor(raw: ArrayBuffer, origin: string): Promise<Answe
         html: page('No songs found', [paragraph(words), paragraph(advice)]),
       }
     }
-    const link = `${origin}/import-setlist#${await encodeImport(setlist)}`
-    const shown = `${origin.replace(/^https?:\/\//, '')}/import-setlist#…`
+    if (!keeper) {
+      const words =
+        'Chordless could not confirm that this email came from your address, so it has not kept the setlist.'
+      const advice =
+        'Forward it again from your own email account, not through another service or a forwarding address.'
+      return {
+        text: `${words}\n\n${advice}\n`,
+        html: page('Could not confirm who sent this', [paragraph(words), paragraph(advice)]),
+      }
+    }
+    const { account } = await keeper.hold(setlist)
+    const link = `${origin}/import-setlist`
+    const shown = link.replace(/^https?:\/\//, '')
+    const waiting = account
+      ? `It is waiting in Chordless for ${keeper.sender}: open Chordless and go to Import a Setlist, or follow the link.`
+      : `It is waiting in Chordless for ${keeper.sender}. Sign in to Chordless with that address within a week, then go to Import a Setlist.`
     const leader = setlist.leader.name || setlist.leader.email
     const details: [string, string][] = [
       ['Setlist', setlist.name || '(no name)'],
@@ -146,7 +190,7 @@ export async function answerFor(raw: ArrayBuffer, origin: string): Promise<Answe
         ? ['', 'Attached, but not in the list:', ...setlist.unlisted.map(s => `- ${songLine(s)}`)]
         : []),
       '',
-      'Review them and make the setlist:',
+      waiting,
       link,
       '',
       FOOTNOTE,
@@ -173,9 +217,10 @@ export async function answerFor(raw: ArrayBuffer, origin: string): Promise<Answe
             list('ul', setlist.unlisted),
           ]
         : []),
+      paragraph(escapeHtml(waiting), 'margin-top:1rem'),
       paragraph(
         `<a href="${escapeHtml(link)}" style="display:inline-block;background:#1f3a68;color:#ffffff;text-decoration:none;padding:.6rem 1.1rem;border-radius:.4rem;font-weight:600">Review and create the setlist</a>`,
-        'margin-top:1rem'
+        ''
       ),
       paragraph(
         `<a href="${escapeHtml(link)}" style="color:#5b667a">${escapeHtml(shown)}</a>`,
@@ -187,7 +232,7 @@ export async function answerFor(raw: ArrayBuffer, origin: string): Promise<Answe
   } catch (error) {
     console.error('[email] could not read an email:', error)
     const words =
-      'Chordless could not read that email. Forward it again, or choose the .eml file on the Import a Setlist page.'
+      'Chordless could not read that email. Forward it again, with the song list in its body.'
     return { text: `${words}\n`, html: page('Could not read that email', [paragraph(words)]) }
   }
 }
@@ -224,7 +269,8 @@ export async function handleEmail(
   message: IncomingEmail,
   makeReply: MakeReply,
   origin: string,
-  limits: EmailLimits = {}
+  limits: EmailLimits = {},
+  db?: D1Db
 ): Promise<void> {
   if (message.rawSize > MAX_BYTES) return
   if (!(await allowed(message.from, limits))) {
@@ -232,7 +278,7 @@ export async function handleEmail(
     return
   }
   const raw = await new Response(message.raw).arrayBuffer()
-  const answer = await answerFor(raw, origin)
+  const answer = await answerFor(raw, origin, keeperFor(db, raw))
   // The subject of the email it came from, so a mail program puts the reply in its conversation
   const subject = `Re: ${cleanSubject(message.headers.get('Subject') ?? '') || 'your setlist'}`
   const messageId = message.headers.get('Message-ID')

@@ -245,9 +245,21 @@ ccli import
   - handle numbers on import (need to get an original key)
  - make it reuse open windows for import (maybe need to get the default app, not opened via import, to have the tag tag?)
  - email import is built (docs/EMAIL_IMPORT.md): the parser, the /import-setlist review page, the email Worker
-  with its rate limits, matching by CCLI number, title and words. Other ways in are not worth building: Share To
-  (email apps do not share an email to a web app), a pasted link (the reply's link opens the installed app), and
-  WhatsApp, which shares neither text messages nor a selection of them
+  with its rate limits, matching by CCLI number, title and words. The setlist waits on the server for the
+  sender's account (no link to carry it), so an iPhone's Home Screen app or a Safari Dock app finds it too. Other
+  ways in are not worth building: Share To (email apps do not share an email to a web app) and WhatsApp, which
+  shares neither text messages nor a selection of them
+- email import: remove the old `/import-setlist#<setlist>` links (decodeImport's fragment path, `launch.ts` and
+  `incoming-link.ts` for it, `email-link-for.ts` in the tests) a week after the held imports are deployed: no reply
+  has had one since
+- email import: a team picker on the review page (the song import's "Import into", shared), defaulting to the
+  default team
+- email import: an address that is not the account's (forwarded from a work address) cannot reach what it sent; let
+  an account add another address, proved by a code, if people need it
+- email import, if blocking proves painful: "Create without the missing songs" (their titles in the setlist's notes),
+  rather than placeholder songs in a setlist, which would be a special case everywhere a setlist entry goes
+- email import, later: a chart from an emailed PDF, only with a matching ChordPro file alongside; otherwise keep the
+  PDF as a lead sheet only (docs/LEAD_SHEETS.md), as a PDF may not be a parseable SongSelect one
 - email import, from surveying 61 real emails (tests/emails-private.node.test.ts): about half the
   charts have no CCLI number. They are old OnSong PDFs from before SongSelect, which people still
   use: a different version of the song, often under another title. So a chart with no CCLI number

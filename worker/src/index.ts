@@ -37,13 +37,14 @@ export default {
     if (env.DB) await removeEndedShares(env.DB)
   },
 
-  /** An email sent to the import address (Cloudflare Email Routing): answered with a link */
+  /** An email sent to the import address (Cloudflare Email Routing): its setlist held, and answered */
   async email(message: IncomingEmail, env: Env) {
     await handleEmail(
       message,
       (from, to, raw) => new EmailMessage(from, to, raw),
       env.APP_ORIGIN ?? 'https://chordless.app',
-      { perSender: env.EMAIL_PER_SENDER, overall: env.EMAIL_OVERALL }
+      { perSender: env.EMAIL_PER_SENDER, overall: env.EMAIL_OVERALL },
+      env.DB
     )
   },
 }

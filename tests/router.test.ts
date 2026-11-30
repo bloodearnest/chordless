@@ -57,6 +57,8 @@ describe('matchRoute', () => {
     ['/account/space/abc-123', { name: 'space', spaceId: 'abc-123' }],
     ['/sign-in', { name: 'sign-in' }],
     ['/sign-in/abc_DEF-123', { name: 'sign-in', linkId: 'abc_DEF-123' }],
+    ['/import-setlist', { name: 'import-setlist' }],
+    ['/import-setlist/01JXYZ', { name: 'import-setlist', importId: '01JXYZ' }],
     ['/media', { name: 'media' }],
     ['/speed-test', { name: 'speed-test' }],
 
@@ -135,6 +137,8 @@ describe('buildUrl', () => {
     [{ name: 'space', spaceId: 'abc 123' }, '/account/space/abc%20123'],
     [{ name: 'sign-in' }, '/sign-in'],
     [{ name: 'sign-in', linkId: 'abc_DEF-123' }, '/sign-in/abc_DEF-123'],
+    [{ name: 'import-setlist' }, '/import-setlist'],
+    [{ name: 'import-setlist', importId: '01 JX' }, '/import-setlist/01%20JX'],
     [
       { name: 'join', teamId: 'space-aaaa1111', code: 'abc_DEF-123' },
       '/join/space-aaaa1111/abc_DEF-123',

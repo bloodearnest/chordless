@@ -15,8 +15,10 @@ import { offerLink, takeLink } from '../src/js/incoming-link.ts'
 import { NEW_PERSON } from '../src/js/leaders.ts'
 import { setRouter } from '../src/js/navigation.ts'
 import { personFor } from '../src/js/people.ts'
+import { matchRoute, type Route } from '../src/js/router.ts'
 import { addChart, createSong } from '../src/js/song-utils.ts'
 import { createSpace, deleteSpace, getCurrentSpace, setCurrentSpace } from '../src/js/space.ts'
+import { TeamError } from '../src/js/worker-call.ts'
 import { makeEntry, makeImportedSong, makeSetlist } from './builders.ts'
 import { FakeAuthWorker, installFakeAuthWorker } from './fake-auth-worker.ts'
 import { must } from './must.ts'
@@ -49,10 +51,36 @@ describe('setlist-email-import', () => {
   let db: ChordlessDB
   let importer: SetlistEmailImport
   let visited: string[]
+  /** What the Worker holds for the account, by id, and what the page removed */
+  let held: Map<string, ImportedSetlist>
+  let removed: string[]
+  let user: { email: string } | null
+  const fakeImports = {
+    list: async () =>
+      [...held].map(([id, setlist]) => ({
+        id,
+        receivedAt: '2099-10-20T10:00:00.000Z',
+        name: setlist.name,
+        date: setlist.date,
+        songs: setlist.songs.length,
+      })),
+    get: async (id: string) => {
+      const setlist = held.get(id)
+      if (!setlist) throw new TeamError('That setlist is not waiting any more', 404)
+      return setlist
+    },
+    remove: async (id: string) => {
+      removed.push(id)
+      held.delete(id)
+    },
+  }
   const startUrl = window.location.pathname + window.location.search
 
   beforeEach(async () => {
     visited = []
+    held = new Map()
+    removed = []
+    user = null
     setRouter({
       navigate: async (url: string) => {
         visited.push(url)
@@ -86,10 +114,29 @@ describe('setlist-email-import', () => {
     return made.person
   }
 
-  async function open() {
+  /**
+   * The page at a route (/import-setlist by default), with the Worker's setlists from email faked. Its moves to
+   * another /import-setlist route are made, as the router would; `inSafari` is a browser whose installed app keeps
+   * its own data.
+   */
+  async function open(path = '/import-setlist', inSafari = false) {
+    // (it may move before the fixture has handed it over)
+    const go = async (url: string) => {
+      visited.push(url)
+      const page = document.querySelector<SetlistEmailImport>('setlist-email-import')
+      if (page && url.startsWith('/import-setlist')) page.route = matchRoute(url)
+    }
     importer = await fixture<SetlistEmailImport>(
-      html`<setlist-email-import></setlist-email-import>`
+      html`<setlist-email-import
+        .route=${matchRoute(path) as Route}
+        .imports=${fakeImports}
+        .signedInUser=${async () => user}
+        .go=${go}
+        .device=${{ os: inSafari ? 'ios' : 'other', inAppBrowser: null, separateApp: inSafari }}
+        .standalone=${false}
+      ></setlist-email-import>`
     )
+    await waitUntil(() => importer._state !== 'reading', 'the page to settle')
     return importer
   }
   /** Open it on an email to review */
@@ -198,6 +245,214 @@ describe('setlist-email-import', () => {
       sessionStorage.setItem(KEPT, JSON.stringify({ rows: [] }))
       await open()
       expect(importer._state).to.equal('pick')
+    })
+  })
+
+  describe('setlists waiting from email', () => {
+    it('asks a signed-out person to sign in with their address', async () => {
+      await open()
+      expect(importer._state).to.equal('pick')
+      expect(text()).to.contain('Sign in with the address you forward emails from')
+    })
+
+    it('says none is waiting', async () => {
+      user = { email: 'me@example.com' }
+      await open()
+      expect(text()).to.contain('No setlist from an email is waiting for me@example.com')
+    })
+
+    it('opens the only one at once, in place of the list', async () => {
+      user = { email: 'me@example.com' }
+      held.set('01ONE', email({ songs: [makeImportedSong('Alpha Song')] }))
+      await open()
+      await waitUntil(() => importer._state === 'review', 'the review')
+      expect(visited).to.deep.equal(['/import-setlist/01ONE'])
+      expect(importer._email?.songs[0]?.title).to.equal('Alpha Song')
+    })
+
+    it('lists them when there are more, each a link to its own', async () => {
+      user = { email: 'me@example.com' }
+      held.set('01ONE', email({ name: 'Sunday', songs: [makeImportedSong('Alpha Song')] }))
+      held.set('01TWO', email({ name: '', songs: [makeImportedSong('A'), makeImportedSong('B')] }))
+      await open()
+      const links = $$('.waiting a')
+      expect(links.map(link => link.getAttribute('href'))).to.deep.equal([
+        '/import-setlist/01ONE',
+        '/import-setlist/01TWO',
+      ])
+      expect(links[0]?.textContent).to.match(/Sunday · received .* · 1 song$/)
+      expect(links[1]?.textContent).to.match(/Setlist from an email · received .* · 2 songs$/)
+      expect(visited).to.deep.equal([])
+    })
+
+    it('says one is not waiting any more, and shows the rest', async () => {
+      user = { email: 'me@example.com' }
+      held.set('01TWO', email({ songs: [makeImportedSong('Alpha Song')] }))
+      await open('/import-setlist/01GONE')
+      expect(text()).to.contain('That setlist is not waiting any more')
+      expect($$('.waiting a')).to.have.length(1)
+    })
+
+    it('says so when the Worker cannot be asked', async () => {
+      user = { email: 'me@example.com' }
+      const list = fakeImports.list
+      fakeImports.list = async () => {
+        throw new Error('offline')
+      }
+      try {
+        await open()
+        expect(text()).to.contain('Could not look for setlists from email')
+      } finally {
+        fakeImports.list = list
+      }
+    })
+
+    it('is removed once the setlist is made, and goes to it', async () => {
+      await createSong(chart('Alpha Song', '111'), {})
+      user = { email: 'me@example.com' }
+      held.set('01ONE', email({ songs: [makeImportedSong('Alpha Song', { ccli: '111' })] }))
+      await open('/import-setlist/01ONE')
+      await waitUntil(() => importer._state === 'review', 'the review')
+      await importer._save()
+      expect(removed).to.deep.equal(['01ONE'])
+      expect(visited.at(-1)).to.match(/^\/setlist\//)
+    })
+
+    it('can be dismissed, which goes back to the list, and keeps a review in progress to itself', async () => {
+      user = { email: 'me@example.com' }
+      held.set('01ONE', email({ songs: [makeImportedSong('Alpha Song')] }))
+      held.set('01TWO', email({ songs: [makeImportedSong('Beta Song')] }))
+      await open('/import-setlist/01ONE')
+      await waitUntil(() => importer._state === 'review', 'the review')
+      expect(JSON.parse(sessionStorage.getItem(KEPT) ?? '{}').id).to.equal('01ONE')
+      button(/Dismiss/)?.click()
+      await waitUntil(() => importer._state === 'pick', 'the list')
+      expect(removed).to.deep.equal(['01ONE'])
+      expect(sessionStorage.getItem(KEPT)).to.equal(null)
+      expect($$('.waiting a').map(link => link.getAttribute('href'))).to.deep.equal([
+        '/import-setlist/01TWO',
+      ])
+    })
+
+    it('says so when it cannot be dismissed', async () => {
+      user = { email: 'me@example.com' }
+      held.set('01ONE', email({ songs: [makeImportedSong('Alpha Song')] }))
+      await open('/import-setlist/01ONE')
+      await waitUntil(() => importer._state === 'review', 'the review')
+      const remove = fakeImports.remove
+      fakeImports.remove = async () => {
+        throw new Error('offline')
+      }
+      try {
+        await importer._dismiss()
+        await importer.updateComplete
+        expect(text()).to.contain('Could not look for setlists from email')
+        expect(importer._state).to.equal('review')
+      } finally {
+        fakeImports.remove = remove
+      }
+    })
+
+    it('starts one over from the email as it came', async () => {
+      user = { email: 'me@example.com' }
+      held.set('01ONE', email({ songs: [makeImportedSong('Alpha Song')] }))
+      await open('/import-setlist/01ONE')
+      await waitUntil(() => importer._state === 'review', 'the review')
+      must(importer._rows[0]).notes = 'changed'
+      importer._keep()
+      importer._startAgain()
+      await waitUntil(() => importer._state === 'review', 'the review again')
+      expect(importer._rows[0]?.notes).to.equal('')
+    })
+
+    it('says why one could not be opened, when it is not that it has gone', async () => {
+      user = { email: 'me@example.com' }
+      const get = fakeImports.get
+      fakeImports.get = async () => {
+        throw new Error('offline')
+      }
+      try {
+        await open('/import-setlist/01ONE')
+        expect(text()).to.contain('Could not look for setlists from email')
+        expect(importer._shownId).to.equal(null)
+      } finally {
+        fakeImports.get = get
+      }
+    })
+
+    it('goes to the setlist made even when the import cannot be removed', async () => {
+      await createSong(chart('Alpha Song', '111'), {})
+      user = { email: 'me@example.com' }
+      held.set('01ONE', email({ songs: [makeImportedSong('Alpha Song', { ccli: '111' })] }))
+      await open('/import-setlist/01ONE')
+      await waitUntil(() => importer._state === 'review', 'the review')
+      const remove = fakeImports.remove
+      fakeImports.remove = async () => {
+        throw new Error('offline')
+      }
+      try {
+        await importer._save()
+        expect(visited.at(-1)).to.match(/^\/setlist\//)
+      } finally {
+        fakeImports.remove = remove
+      }
+    })
+
+    it('goes to the first page when a review kept from an old link cannot be shown', async () => {
+      sessionStorage.setItem(KEPT, JSON.stringify({ email: { name: 'Not a setlist' } }))
+      await open()
+      expect(importer._state).to.equal('pick')
+      expect(sessionStorage.getItem(KEPT)).to.equal(null)
+    })
+
+    it('asks each time when the browser keeps nothing', async () => {
+      const storage = Object.getPrototypeOf(localStorage) as Storage
+      const { getItem, setItem } = storage
+      storage.getItem = () => {
+        throw new Error('blocked')
+      }
+      storage.setItem = () => {
+        throw new Error('blocked')
+      }
+      try {
+        await open('/import-setlist', true)
+        expect(importer._state).to.equal('choose')
+        button(/Carry on in this browser/)?.click()
+        await waitUntil(() => importer._state === 'pick', 'the list')
+      } finally {
+        storage.getItem = getItem
+        storage.setItem = setItem
+      }
+    })
+
+    it('goes back to the list when the route does', async () => {
+      user = { email: 'me@example.com' }
+      held.set('01ONE', email({ songs: [makeImportedSong('Alpha Song')] }))
+      held.set('01TWO', email({ songs: [makeImportedSong('Beta Song')] }))
+      await open('/import-setlist/01ONE')
+      await waitUntil(() => importer._state === 'review', 'the review')
+      importer.route = matchRoute('/import-setlist')
+      await waitUntil(() => importer._state === 'pick', 'the list')
+      expect($$('.waiting a')).to.have.length(2)
+    })
+
+    it('in a browser whose app keeps its own data, says it is waiting in the app until told to carry on here', async () => {
+      user = { email: 'me@example.com' }
+      held.set('01ONE', email({ songs: [makeImportedSong('Alpha Song')] }))
+      localStorage.removeItem('chordless:email-import-in-browser')
+      try {
+        await open('/import-setlist', true)
+        expect(importer._state).to.equal('choose')
+        expect(text()).to.contain('open the app and go to Import a Setlist')
+        button(/Carry on in this browser/)?.click()
+        await waitUntil(() => importer._state === 'review', 'the review')
+        importer.remove()
+        // (asked once)
+        await open('/import-setlist', true)
+        expect(importer._state).to.not.equal('choose')
+      } finally {
+        localStorage.removeItem('chordless:email-import-in-browser')
+      }
     })
   })
 
@@ -342,8 +597,7 @@ describe('setlist-email-import', () => {
     it('starts over', async () => {
       await review(email())
       button(/Start over/)?.click()
-      await importer.updateComplete
-      expect(importer._state).to.equal('pick')
+      await waitUntil(() => importer._state === 'pick', 'the first page')
       expect(sessionStorage.getItem(KEPT)).to.equal(null)
     })
 

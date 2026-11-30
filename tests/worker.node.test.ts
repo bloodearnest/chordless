@@ -205,15 +205,55 @@ test('a share link is the app with a preview, and not for indexing', async () =>
   assert.ok(html.includes('id="view-outlet"'), 'it is still the app shell')
 })
 
+/** The migrations in migrations/, applied once to the harness's local D1 (each statement ends at its `;`, a trigger at its `END;`) */
+let migrated: Promise<unknown> | undefined
+const migrate = async (db: NonNullable<Env['DB']>) => {
+  const dir = new URL('../migrations/', import.meta.url)
+  for (const file of readdirSync(dir).sort()) {
+    const statements: string[] = []
+    let open = ''
+    for (const piece of readFileSync(new URL(file, dir), 'utf8')
+      .split('\n')
+      .filter(line => !line.trim().startsWith('--'))
+      .join('\n')
+      .split(';')) {
+      // (a trigger's body has `;` inside it: it ends at its `END`)
+      open = open ? `${open};${piece}` : piece
+      const text = open.trim()
+      if (/^CREATE\s+TRIGGER\b/i.test(text) && !/\bEND$/i.test(text)) continue
+      if (text) statements.push(text)
+      open = ''
+    }
+    await db.batch(statements.map(statement => db.prepare(statement)))
+  }
+}
+
+/** The harness's local D1, with the migrations applied */
+async function migratedDb() {
+  const env = await worker.getWorker<Env>().getEnv()
+  assert.ok(env.DB, 'wrangler.toml binds DB')
+  migrated ??= migrate(env.DB)
+  await migrated
+  return env.DB
+}
+
+/** Cloudflare's results, first in the message as Email Routing puts them */
+const PASSED = 'Authentication-Results: mx.cloudflare.net; spf=pass; dkim=pass; dmarc=pass\r\n'
+
 /** An email to the import address, with the Message-ID the runtime wants, as a real mail server gives */
-const emailTo = (subject: string, list: string[]) =>
-  worker.getWorker().email({
+const emailTo = async (subject: string, list: string[], vouched = true) => {
+  await migratedDb()
+  return worker.getWorker().email({
     from: 'sender@example.com',
     to: 'import@chordless.test',
     raw: new Response(
-      Buffer.concat([Buffer.from('Message-ID: <test-1@example.com>\r\n'), email(subject, list)])
+      Buffer.concat([
+        Buffer.from(`${vouched ? PASSED : ''}Message-ID: <test-1@example.com>\r\n`),
+        email(subject, list),
+      ])
     ).body as ReadableStream<Uint8Array>,
   })
+}
 
 /** The readable (text/plain) part of a reply message */
 function plainTextOf(raw: string) {
@@ -224,7 +264,7 @@ function plainTextOf(raw: string) {
   return Buffer.from(encoded.replace(/\s+/g, ''), 'base64').toString('utf8')
 }
 
-test('an email to the import address is answered in the real runtime, with a link, to the sender', async () => {
+test('an email to the import address is held for its sender in the real runtime, and answered', async () => {
   const result = await emailTo('Sunday 25th October', ['1. Alpha Song in G'])
 
   assert.equal(result.outcome, 'ok')
@@ -235,10 +275,24 @@ test('an email to the import address is answered in the real runtime, with a lin
   assert.match(reply.raw, /^Subject: Re: Sunday 25th October\r?$/m)
   assert.match(reply.raw, /^In-Reply-To: <test-1@example\.com>\r?$/m)
 
-  // The readable version holds the setlist and the link to review it
+  // The readable version holds the setlist and where it waits
   const text = plainTextOf(reply.raw)
   assert.match(text, /Alpha Song \(G\)/)
-  assert.match(text, /https:\/\/chordless\.app\/import-setlist#\S+/)
+  assert.match(text, /^https:\/\/chordless\.app\/import-setlist$/m)
+  // Held for the address in its From:, in D1
+  const held = await (await migratedDb())
+    .prepare('SELECT sender_email FROM email_imports')
+    .all<{ sender_email: string }>()
+  assert.ok(held.results.some(row => row.sender_email === 'one@example.com'))
+})
+
+test('an email Cloudflare did not vouch for is not held, and the sender is told', async () => {
+  const result = await emailTo('Sunday 25th October', ['1. Alpha Song in G'], false)
+  assert.equal(result.outcome, 'ok')
+  assert.match(
+    plainTextOf(result.replies[0].raw),
+    /could not confirm that this email came from you/
+  )
 })
 
 test('an email with no songs in it is answered with why, and no link', async () => {
@@ -254,29 +308,6 @@ test('an email with no songs in it is answered with why, and no link', async () 
 describe('a team space', () => {
   const ann = { provider: 'google', sub: 'g-1', email: 'ann@example.com' }
   const bob = { provider: 'google', sub: 'g-2', email: 'bob@example.com' }
-
-  /** The migrations in migrations/, applied once to the harness's local D1 (each statement ends at its `;`, a trigger at its `END;`) */
-  let migrated: Promise<unknown> | undefined
-  const migrate = async (db: NonNullable<Env['DB']>) => {
-    const dir = new URL('../migrations/', import.meta.url)
-    for (const file of readdirSync(dir).sort()) {
-      const statements: string[] = []
-      let open = ''
-      for (const piece of readFileSync(new URL(file, dir), 'utf8')
-        .split('\n')
-        .filter(line => !line.trim().startsWith('--'))
-        .join('\n')
-        .split(';')) {
-        // (a trigger's body has `;` inside it: it ends at its `END`)
-        open = open ? `${open};${piece}` : piece
-        const text = open.trim()
-        if (/^CREATE\s+TRIGGER\b/i.test(text) && !/\bEND$/i.test(text)) continue
-        if (text) statements.push(text)
-        open = ''
-      }
-      await db.batch(statements.map(statement => db.prepare(statement)))
-    }
-  }
 
   /** A space, through the database, with its live room told of changes as the Worker tells it */
   const inSpace = async <T>(name: string, use: (team: TeamSpaceApi) => Promise<T>) => {

@@ -5,6 +5,7 @@ import { repeat } from 'lit/directives/repeat.js'
 import '../../components/app-header.ts'
 import type { AppModal } from '../../components/app-modal.ts'
 import '../../components/app-modal.ts'
+import '../../components/email-imports-notice.ts'
 import '../../components/icon.ts'
 import type {
   SetlistDetailsForm,
@@ -399,6 +400,7 @@ export class HomeView extends PageView {
       </app-header>
 
       <main class="home-content">
+        <email-imports-notice></email-imports-notice>
         <div id="setlist-list" class="setlist-list">
           ${this.#groups.render({
             pending: () =>

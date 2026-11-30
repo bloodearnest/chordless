@@ -16,6 +16,8 @@
  *   { name: 'church', churchId }             /account/church/<id>: one church (its details, teams, people, invites)
  *   { name: 'space', spaceId }               /account/space/<id>: everything about one space (its people, licence,
  *                                             storage and data); the id is this device's own for it
+ *   { name: 'import-setlist', importId }     /import-setlist/<id>: one setlist read from an email, waiting to be
+ *                                             checked and made (/import-setlist alone lists them)
  *   { name: 'sign-in', linkId? }             /sign-in/<id>: the link in the sign-in email (a bare /sign-in
  *                                             is the form to ask for one)
  *   { name: 'join', teamId?, code? }         /join/<code>: the invite link itself, a short code (/join alone is
@@ -47,6 +49,7 @@ export type Route =
   | { name: 'home'; shared: true }
   | { name: 'join'; teamId?: string; code?: string }
   | { name: 'sign-in'; linkId?: string }
+  | { name: 'import-setlist'; importId: string }
   | { name: 'church'; churchId: string }
   | { name: 'space'; spaceId: string }
   | { name: 'songs'; songUuid?: string; search?: string; melody?: true }
@@ -99,6 +102,7 @@ const JOIN_CODE_PATH = /^\/join\/([^/]+)$/
 const CHURCH_PATH = /^\/account\/church\/([^/]+)$/
 const SPACE_PATH = /^\/account\/space\/([^/]+)$/
 const SIGN_IN_PATH = /^\/sign-in\/([^/]+)$/
+const IMPORT_SETLIST_PATH = /^\/import-setlist\/([^/]+)$/
 const SHARE_PATH = /^\/s\/([^/]+)$/
 const SHARE_SONG_PATH = /^\/s\/([^/]+)\/song\/(\d+)$/
 
@@ -191,6 +195,9 @@ export function matchRoute(location: string | { pathname: string; search?: strin
   const signIn = path.match(SIGN_IN_PATH)
   if (signIn) return { name: 'sign-in', linkId: decode(signIn[1]) }
 
+  const imported = path.match(IMPORT_SETLIST_PATH)
+  if (imported) return { name: 'import-setlist', importId: decode(imported[1]) }
+
   const shareSong = path.match(SHARE_SONG_PATH)
   if (shareSong) {
     return { name: 'share', fileId: decode(shareSong[1]), songIndex: Number(shareSong[2]) }
@@ -234,6 +241,10 @@ export function buildUrl(route: Route): string {
       return `/account/space/${encodeURIComponent(route.spaceId)}`
     case 'sign-in':
       return route.linkId ? `/sign-in/${encodeURIComponent(route.linkId)}` : '/sign-in'
+    case 'import-setlist':
+      return 'importId' in route
+        ? `/import-setlist/${encodeURIComponent(route.importId)}`
+        : '/import-setlist'
     default: {
       const path = PAGE_PATHS[route.name]
       if (!path) throw new Error(`Unknown route: ${route.name}`)

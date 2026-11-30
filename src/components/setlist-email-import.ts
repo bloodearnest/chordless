@@ -2,6 +2,7 @@ import { css, html, LitElement, nothing } from 'lit'
 import { openDefaultSpace } from '../js/all-spaces.ts'
 import type { Person, Setlist, SongWithContent } from '../js/data-types.ts'
 import { type ChordlessDB, determineSetlistType } from '../js/db.ts'
+import { emailImports, type WaitingImport } from '../js/email-imports.ts'
 import { decodeImport, IMPORT_ADDRESS } from '../js/email-link.ts'
 import { type ImportedSetlist, type ImportedSong, nearestSunday } from '../js/email-setlist.ts'
 import { type LibrarySong, matchLibrary, type SongMatch } from '../js/import-plan.ts'
@@ -16,6 +17,7 @@ import {
   updateImportedSetlist,
 } from '../js/import-setlist.ts'
 import { IncomingLinkEvent, takeLink } from '../js/incoming-link.ts'
+import { type JoinDevice, joinDevice } from '../js/join-device.ts'
 import {
   type LeaderMatch,
   leaderName,
@@ -23,7 +25,7 @@ import {
   normalizeEmail,
   resolveLeader,
 } from '../js/leaders.ts'
-import { goTo } from '../js/navigation.ts'
+import { type GoOptions, goTo } from '../js/navigation.ts'
 import { getSongsElsewhere } from '../js/other-songs.ts'
 import {
   getSignedInUser,
@@ -33,10 +35,12 @@ import {
   settleLeader,
 } from '../js/people.ts'
 import { rich } from '../js/rich-text.ts'
+import type { Route } from '../js/router.ts'
 import { isCcliNumber, songSelectLink } from '../js/songselect-link.ts'
 import { t } from '../js/text.ts'
 import { formatSetlistDate } from '../js/utils/date-utils.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
+import { TeamError } from '../js/worker-call.ts'
 import type { SetlistDetailsSaveEvent } from './setlist-details-form.ts'
 import './setlist-details-form.ts'
 import { buttonStyles } from './shared-styles.ts'
@@ -53,6 +57,9 @@ export class SetlistEmailImportedEvent extends Event {
 
 /** The reviewed email is kept here, so a reload or a trip to SongSelect does not lose it */
 const KEPT = 'chordless:email-import'
+
+/** Set once the person has said they use this browser, not an installed app, for setlists from email */
+const IN_BROWSER = 'chordless:email-import-in-browser'
 
 /** What the person decided about a row, as kept */
 interface Decisions {
@@ -73,15 +80,17 @@ interface Row {
   notes: string
 }
 
-/** The PDF reader is large: it is loaded only when a PDF is in the email */
-
 /**
  * SetlistEmailImport Component
  *
  * Makes a setlist from a leader's email. The email is forwarded to the import address, and the
- * Worker's reply holds a link with the songs it read from the text and the PDFs (email-link.ts):
- * no chart is imported from them. The page opens the link (or is given it by the installed
- * app: incoming-link.ts). Each song is matched to the library. One it lacks has to be imported
+ * Worker keeps the songs it read from the text and the PDFs for the address it came from
+ * (worker/src/email-imports.ts): no chart is imported from them. At /import-setlist the page lists
+ * the ones waiting for the signed-in account, and opens the only one at once; /import-setlist/<id>
+ * is one of them. In a browser whose installed app keeps data of its own (an iPhone's Home Screen,
+ * Safari's Dock), where the reply's link opens, it first says the setlist is waiting in the app.
+ * A link from before, with the setlist in its fragment, still opens (or is given it by the
+ * installed app: incoming-link.ts). Each song is matched to the library. One it lacks has to be imported
  * first, from SongSelect with the bookmarklet: it gets a link to the song's page (or a search for
  * its title, if the email gave no clear CCLI number), and the page looks again when the person
  * comes back. The setlist can't be made until every song in it is in the library, so a song can
@@ -92,7 +101,10 @@ interface Row {
  */
 export class SetlistEmailImport extends LitElement {
   static override properties = {
-    _state: { state: true }, // 'pick' | 'reading' | 'review' | 'saving'
+    route: { attribute: false },
+    _state: { state: true }, // 'choose' | 'pick' | 'reading' | 'review' | 'saving'
+    _waiting: { state: true },
+    _signedIn: { state: true },
     _error: { state: true },
     _email: { state: true },
     _rows: { state: true },
@@ -104,7 +116,12 @@ export class SetlistEmailImport extends LitElement {
     _keepIds: { state: true },
   }
 
-  declare _state: 'pick' | 'reading' | 'review' | 'saving'
+  declare route: Route | undefined
+  declare _state: 'choose' | 'pick' | 'reading' | 'review' | 'saving'
+  /** The setlists from email waiting for the account, once looked for */
+  declare _waiting: WaitingImport[]
+  /** The address signed in, '' if nobody is */
+  declare _signedIn: string
   declare _error: string
   declare _email: ImportedSetlist | null
   declare _rows: Row[]
@@ -117,6 +134,16 @@ export class SetlistEmailImport extends LitElement {
   /** Songs only the setlist has that the person keeps in an update */
   declare _keepIds: Set<string>
 
+  /** The device, and whether this is the installed app itself (a test gives its own) */
+  device: JoinDevice = joinDevice()
+  standalone: boolean = window.matchMedia('(display-mode: standalone)').matches
+  /** The Worker's setlists from email (a test gives its own) */
+  imports: Pick<typeof emailImports, 'list' | 'get' | 'remove'> = emailImports
+  signedInUser: () => Promise<{ email: string } | null> = getSignedInUser
+  go: (url: string, options?: GoOptions) => Promise<unknown> = goTo
+
+  /** The id of the waiting setlist shown, if it is one (not an old link's) */
+  _shownId: string | null = null
   _db: ChordlessDB | null = null
   /** The people there were when the email was opened, and who its leader is among them */
   _stored: Person[] = []
@@ -183,7 +210,17 @@ export class SetlistEmailImport extends LitElement {
     .match.none { color: var(--text-secondary, #5f6b6d); }
     .candidates { display: flex; flex-direction: column; gap: 0.15rem; margin: 0.25rem 0; }
     .hint { color: var(--text-secondary, #5f6b6d); font-size: 0.9em; }
-    input[type='file'] { display: block; margin: 1rem 0; }
+    .waiting { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+    .waiting a {
+      display: block;
+      padding: 0.75rem;
+      border: 2px solid var(--border-light, #ecf0f1);
+      border-radius: 10px;
+      color: inherit;
+      text-decoration: none;
+    }
+    .waiting a:hover, .waiting a:focus-visible { border-color: var(--primary-color, #3498db); }
+    .actions { display: flex; gap: 0.75rem; flex-wrap: wrap; margin: 1rem 0; }
     button.small {
       padding: 0.1rem 0.6rem;
       border: 1px solid var(--border-light, #ccc);
@@ -201,6 +238,8 @@ export class SetlistEmailImport extends LitElement {
   constructor() {
     super()
     this._state = 'pick'
+    this._waiting = []
+    this._signedIn = ''
     this._error = ''
     this._email = null
     this._rows = []
@@ -242,28 +281,163 @@ export class SetlistEmailImport extends LitElement {
     if (fragment.length > 1) void this._openLink(fragment)
   }
 
-  /** The email reviewed before a reload or a trip to SongSelect, if the person left one */
+  /** A change of route within the page: another waiting setlist, or back to the list of them */
+  override willUpdate(changed: Map<string, unknown>): void {
+    if (!changed.has('route') || changed.get('route') === undefined) return
+    const id = this._routeId()
+    if (id && id !== this._shownId) void this._openHeld(id)
+    else if (!id && this._shownId) {
+      this._shownId = null
+      this._email = null
+      void this._lookForWaiting(false)
+    }
+  }
+
+  _routeId(): string | null {
+    return this.route?.name === 'import-setlist' && 'importId' in this.route
+      ? this.route.importId
+      : null
+  }
+
+  /** What opens first: an old link, the waiting setlist in the address, a review kept from before a reload, or the list */
   async _restore(): Promise<void> {
     // The installed app is given the link's fragment (launch.ts); a tab keeps it in the address
     // biome-ignore lint/plugin: the setlist is the link's fragment (not a route)
     const fragment = takeLink('/import-setlist') ?? location.hash
     if (fragment.length > 1 && (await this._openLink(fragment))) return
+    const id = this._routeId()
+    if (id) return this._openHeld(id)
+    if (await this._restoreKept()) return
+    // (an installed app that keeps its own data is not where Mail opens a link: the setlist waits there too)
+    if (this.device.separateApp && !this.standalone && !this._inBrowserChosen()) {
+      this._state = 'choose'
+      return
+    }
+    await this._lookForWaiting()
+  }
+
+  /** What was kept of a review, if it was of the same email: a waiting one's id, or null for an old link's */
+  _readKept(
+    id: string | null
+  ): { email: ImportedSetlist; rows: Decisions[]; unlisted: Decisions[] } | null {
     try {
-      const text = sessionStorage.getItem(KEPT)
-      // Not the file picker, flashing up, while a review that was kept comes back
-      if (text) this._state = 'reading'
-      const kept = JSON.parse(text ?? 'null') as {
+      const kept = JSON.parse(sessionStorage.getItem(KEPT) ?? 'null') as {
+        id?: string | null
         email: ImportedSetlist
         rows: Decisions[]
         unlisted: Decisions[]
       } | null
-      if (kept?.email) await this._review(kept.email, kept.rows, kept.unlisted)
-      else if (this._state === 'reading') this._state = 'pick'
+      return kept?.email && (kept.id ?? null) === id ? kept : null
+    } catch {
+      // (what was kept cannot be read: it is no use to anyone)
+      this._forget()
+      return null
+    }
+  }
+
+  /** The review of an old link's email, before a reload */
+  async _restoreKept(): Promise<boolean> {
+    const kept = this._readKept(null)
+    if (!kept) return false
+    try {
+      // Not the instructions, flashing up, while a review that was kept comes back
+      this._state = 'reading'
+      await this._review(kept.email, kept.rows, kept.unlisted)
+      return true
     } catch (error) {
       console.warn('[EmailImport] Could not restore the email:', error)
       this._forget()
-      this._state = 'pick'
+      return false
     }
+  }
+
+  /** One of the setlists waiting, with what the person decided about it before a reload, if they did */
+  async _openHeld(id: string): Promise<void> {
+    this._state = 'reading'
+    this._shownId = id
+    this._error = ''
+    try {
+      const email = await this.imports.get(id)
+      const kept = this._readKept(id)
+      await this._review(email, kept?.rows, kept?.unlisted)
+    } catch (error) {
+      console.error('[EmailImport] Could not open a setlist from email:', error)
+      this._shownId = null
+      this._email = null
+      this._forget()
+      this._error =
+        error instanceof TeamError && error.status === 404
+          ? t('email-import-gone')
+          : failedWith(
+              error,
+              t('email-import-list-failed', { reason: errorMessage(error) }),
+              t('email-import-list-failed-plain')
+            )
+      await this._lookForWaiting(false)
+    }
+  }
+
+  /** The setlists waiting for the account; the only one is opened at once, unless `openOnly` is false */
+  async _lookForWaiting(openOnly = true): Promise<void> {
+    this._state = 'reading'
+    const user = await this.signedInUser()
+    this._signedIn = user?.email ?? ''
+    this._waiting = []
+    if (user) {
+      try {
+        this._waiting = await this.imports.list()
+      } catch (error) {
+        console.error('[EmailImport] Could not look for setlists from email:', error)
+        this._error = failedWith(
+          error,
+          t('email-import-list-failed', { reason: errorMessage(error) }),
+          t('email-import-list-failed-plain')
+        )
+      }
+    }
+    const [only] = this._waiting
+    if (openOnly && only && this._waiting.length === 1) {
+      await this.go(`/import-setlist/${encodeURIComponent(only.id)}`, { replace: true })
+      return
+    }
+    this._state = 'pick'
+  }
+
+  _inBrowserChosen(): boolean {
+    try {
+      return localStorage.getItem(IN_BROWSER) === '1'
+    } catch {
+      return false
+    }
+  }
+
+  /** The person uses this browser for it: the setlists are looked for here, and it is not asked again */
+  _carryOn = (): void => {
+    try {
+      localStorage.setItem(IN_BROWSER, '1')
+    } catch {
+      // (asked again next time)
+    }
+    void this._lookForWaiting()
+  }
+
+  /** Not wanted: it no longer waits */
+  _dismiss = async (): Promise<void> => {
+    const id = this._shownId
+    if (!id) return
+    try {
+      await this.imports.remove(id)
+    } catch (error) {
+      console.error('[EmailImport] Could not dismiss a setlist from email:', error)
+      this._error = failedWith(
+        error,
+        t('email-import-list-failed', { reason: errorMessage(error) }),
+        t('email-import-list-failed-plain')
+      )
+      return
+    }
+    this._forget()
+    await this.go('/import-setlist')
   }
 
   /**
@@ -272,6 +446,7 @@ export class SetlistEmailImport extends LitElement {
    */
   async _openLink(fragment: string): Promise<boolean> {
     this._state = 'reading'
+    this._shownId = null
     try {
       const email = await decodeImport(fragment)
       history.replaceState(history.state, '', location.pathname + location.search)
@@ -302,6 +477,7 @@ export class SetlistEmailImport extends LitElement {
       sessionStorage.setItem(
         KEPT,
         JSON.stringify({
+          id: this._shownId,
           email: this._email,
           rows: this._rows.map(decisions),
           unlisted: this._unlisted.map(decisions),
@@ -320,11 +496,15 @@ export class SetlistEmailImport extends LitElement {
     }
   }
 
-  /** Start again with another email */
+  /** Start again: the email as it came, with nothing decided (an old link's, another email) */
   _startAgain(): void {
     this._forget()
+    if (this._shownId) {
+      void this._openHeld(this._shownId)
+      return
+    }
     this._email = null
-    this._state = 'pick'
+    void this._lookForWaiting(false)
   }
 
   /** Show an email for review, with what the person had decided about it, if they had */
@@ -518,6 +698,12 @@ export class SetlistEmailImport extends LitElement {
         )
       }
       this._forget()
+      if (this._shownId) {
+        // Made: it no longer waits (if this fails, it is there to dismiss, and goes in a week)
+        await this.imports.remove(this._shownId).catch(error => {
+          console.warn('[EmailImport] Could not remove the setlist from email:', error)
+        })
+      }
       const url = `/setlist/${setlist.id}`
       if (this.dispatchEvent(new SetlistEmailImportedEvent(url))) goTo(url)
     } catch (error) {
@@ -532,18 +718,60 @@ export class SetlistEmailImport extends LitElement {
   }
 
   override render() {
-    return html`<div class="page">${this._state === 'review' || this._state === 'saving' ? this._renderReview() : this._renderPick()}</div>`
+    const page =
+      this._state === 'review' || this._state === 'saving'
+        ? this._renderReview()
+        : this._state === 'choose'
+          ? this._renderChoose()
+          : this._renderPick()
+    return html`<div class="page">${page}</div>`
+  }
+
+  /** In a browser whose installed app keeps its own data: the setlist is waiting in the app */
+  _renderChoose() {
+    return html`
+      <h2>${t('email-import-heading')}</h2>
+      <p>${t('email-import-choose')}</p>
+      <div class="actions">
+        <button class="btn" @click=${this._carryOn}>${t('email-import-here')}</button>
+      </div>
+    `
   }
 
   _renderPick() {
+    const reading = this._state === 'reading'
     return html`
       <h2>${t('email-import-heading')}</h2>
+      ${this._error ? html`<p class="status error" role="alert">❌ ${this._error}</p>` : nothing}
+      ${reading ? html`<p class="status" role="status">${t('email-import-reading')}</p>` : this._renderWaiting()}
       <p>
         ${rich('email-import-text', { address: IMPORT_ADDRESS }, { mail: words => html`<a href="mailto:${IMPORT_ADDRESS}">${words}</a>` })}
       </p>
       <p>${t('email-import-privacy')}</p>
-      ${this._error ? html`<p class="status error" role="alert">❌ ${this._error}</p>` : nothing}
-      ${this._state === 'reading' ? html`<p class="status" role="status">${t('email-import-reading')}</p>` : nothing}
+    `
+  }
+
+  /** The setlists waiting for the account, or why there are none to show */
+  _renderWaiting() {
+    if (!this._signedIn)
+      return html`<p class="notice" role="note">${t('email-import-signed-out')}</p>`
+    if (!this._waiting.length)
+      return html`<p class="status">${t('email-import-none-waiting', { email: this._signedIn })}</p>`
+    return html`
+      <h3>${t('email-import-waiting')}</h3>
+      <ul class="waiting" aria-label=${t('email-import-waiting')}>
+        ${this._waiting.map(
+          each =>
+            html`<li><a href="/import-setlist/${encodeURIComponent(each.id)}">${t(
+              'email-import-waiting-item',
+              {
+                name: each.name || t('email-import-untitled'),
+                received: formatSetlistDate(each.receivedAt.slice(0, 10), 'short'),
+                count: each.songs,
+              }
+            )}</a></li>`
+        )}
+      </ul>
     `
   }
 
@@ -554,7 +782,10 @@ export class SetlistEmailImport extends LitElement {
     const updating = this._updating()
     return html`
       <h2>${email.name || t('email-import-untitled')}</h2>
-      <p><button class="small" @click=${this._startAgain}>${t('email-import-start-over')}</button></p>
+      <p class="actions">
+        <button class="small" @click=${this._startAgain}>${t('email-import-start-over')}</button>
+        ${this._shownId ? html`<button class="small" @click=${this._dismiss}>${t('email-import-dismiss')}</button>` : nothing}
+      </p>
       ${this._error ? html`<p class="status error" role="alert">❌ ${this._error}</p>` : nothing}
       ${email.dateWarning ? html`<p class="notice" role="note">${t('email-import-date-warning', { warning: email.dateWarning })}</p>` : nothing}
       ${email.date ? nothing : html`<p class="notice" role="note">${t('email-import-no-date')}</p>`}
