@@ -7,9 +7,10 @@ const CANCELLED_IMPORT = /^(TypeError: )?Importing a module script failed|^Conte
 
 // What Vite's client (the development server's, not the app's) throws in WebKit when the network
 // goes: its check that the server is back fails. And what WebKit says of a request the service worker could
-// not answer with the network gone (a module or a script the page asked for as it went offline)
+// not answer with the network gone (a module or a script the page asked for as it went offline), and of a fetch
+// that was under way when it went ("…/api/share/<id>?fresh=1 due to access control checks.")
 const OFFLINE_NOISE =
-  /^TypeError: Load failed$|\/@vite\/client\.?$|^Response served by service worker is an error$|^Cannot load \.$/
+  /^TypeError: Load failed$|\/@vite\/client\.?$|^Response served by service worker is an error$|^Cannot load \.$|due to access control checks\.$/
 
 /** The contexts a test took offline */
 const wentOffline = new WeakSet<BrowserContext>()
