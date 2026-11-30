@@ -156,7 +156,7 @@ function closeStretch(open: Session): void {
   const measured = frames - open.marked.frames
   if (measured > 0) {
     const live = open.live === undefined ? '' : `@${open.live}`
-    // (`L4`: four songs were shown as lead sheets, which are not taken away: an engraved sheet is dear to draw again)
+    // (`L4`: four songs were shown as lead sheets, which are kept further out than lyrics: an engraved sheet is dear to draw again)
     const sheets = open.sheets > 0 ? `L${open.sheets}` : ''
     open.stretches.push(`${open.index}:${long - open.marked.long}/${measured}${live}${sheets}`)
   }

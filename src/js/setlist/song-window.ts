@@ -17,6 +17,14 @@ export const WINDOW_RADIUS = 2
  */
 export const KEEP_RADIUS = 4
 
+/**
+ * How much further a song shown as its lead sheet is kept than a song of lyrics, either side: drawing
+ * it again engraves the sheet again, which costs more than drawing lyrics, so only the ones that are well
+ * out of the way are taken away (docs/LAZY_SONGS.md). Not never: a setlist of sheets drawn and kept whole
+ * was slow towards its end.
+ */
+export const SHEET_KEEP_EXTRA = 2
+
 /** How long the row must have stopped scrolling before songs are drawn or taken away: a page that is moving is not changed */
 export const SCROLL_SETTLE_MS = 150
 

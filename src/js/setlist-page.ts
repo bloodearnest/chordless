@@ -93,7 +93,12 @@ import { buildRuntimeSongs, parseTempoMetadata, type RuntimeSong } from './setli
 import { isJump } from './setlist/scroll-distance.ts'
 import { SectionController } from './setlist/section-controller.ts'
 import { SetlistHeader } from './setlist/setlist-header.ts'
-import { SCROLL_SETTLE_MS, songsToDraw, songsToDrop } from './setlist/song-window.ts'
+import {
+  SCROLL_SETTLE_MS,
+  SHEET_KEEP_EXTRA,
+  songsToDraw,
+  songsToDrop,
+} from './setlist/song-window.ts'
 import { WindowTuner, windowLevel } from './setlist/window-tuner.ts'
 import { controlsSetlist } from './setlist-control.ts'
 import { getSongUserPrefs, setSongUserPref } from './song-user-prefs.ts'
@@ -791,8 +796,8 @@ export class SetlistPage {
    * it is about to be seen, and the ones it will swipe to one to a frame after it, nearest first,
    * so that no frame has to draw more than a song; and the ones far from it taken away, the furthest
    * first, one a frame after those (`_keepRadius`: more than are drawn ahead, so that going back and
-   * forth does not draw a song again and again; not one shown as its lead sheet, which is engraved
-   * again at a cost). What the last call left to do is dropped: the person has gone somewhere else.
+   * forth does not draw a song again and again; one shown as its lead sheet is kept `SHEET_KEEP_EXTRA`
+   * further, as it is engraved again at a cost). What the last call left to do is dropped: the person has gone somewhere else.
    * None of it while the page is being scrolled (`_rowScrolling`).
    */
   _drawAround(index: number): Promise<void> {
@@ -804,8 +809,10 @@ export class SetlistPage {
     const urgent = todo[0] === index ? todo.shift() : undefined
     const drawn = this.songs.map((_, place) => place).filter(place => this._songDrawn(place))
     this._drawQueue = todo
-    this._dropQueue = songsToDrop(drawn, index, this._keepRadius ?? this._window().keep).filter(
-      place => !this._melodyOn.has(place)
+    const keep = this._keepRadius ?? this._window().keep
+    // (a song shown as its lead sheet is kept further out: it is engraved again when it is drawn again)
+    this._dropQueue = songsToDrop(drawn, index, keep).filter(
+      place => !this._melodyOn.has(place) || Math.abs(place - index) > keep + SHEET_KEEP_EXTRA
     )
     this._drawNext()
     return urgent === undefined ? Promise.resolve() : this._drawSong(urgent)
@@ -1518,7 +1525,8 @@ export class SetlistPage {
     }
     this.header.showPitch()
     // (a song shown as its lead sheet is engraved again at the new pitch)
-    for (const index of this._melodyOn) void this.applyMelodyMode(index)
+    // (one that is not drawn is engraved when it is: not now, which would draw it)
+    for (const index of this._melodyOn) if (this._songDrawn(index)) void this.applyMelodyMode(index)
   }
 
   /** The overview's row for the instrument pitch: there when the pitch controls are on */

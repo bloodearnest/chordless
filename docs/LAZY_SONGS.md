@@ -56,7 +56,12 @@ the session; `chordless.perf.by_song`, below, can. So:
   drawn again, unless songs start at their top (Preferences), when there is nothing to put back. A page
   that is restored (`captureViewState`) has these too. Moving a song in the setlist forgets them: they
   are by place.
-- **A song shown as its lead sheet is not taken away:** drawing it again engraves the sheet again.
+- **A song shown as its lead sheet is kept further out** (`SHEET_KEEP_EXTRA`, 2 more either side than a song
+  of lyrics): drawing it again engraves the sheet again, which costs more, so going back and forth between
+  nearby songs does not. It is not kept for ever: a setlist of sheets drawn whole was slow towards its end
+  (`chordless.perf.by_song`, `L<n>`, in `docs/OBSERVABILITY.md`, says how many were sheets on each song).
+  It stays shown as its lead sheet (that is the song's, not what is drawn) and is engraved when it is drawn
+  again. A change of instrument pitch engraves again only the sheets that are drawn.
 - **Nothing is drawn or taken away while the page is being scrolled** (`_rowScrolling`, any `scroll`
   in the page): the queues wait until it has stopped for `SCROLL_SETTLE_MS` (150 ms). A song made in a row
   that is settling into a snap point, or in a page that is being scrolled to read, is what makes it stutter
