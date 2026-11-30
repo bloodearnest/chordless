@@ -72,7 +72,7 @@ export class InviteJoin extends LitElement {
     .page { max-width: 600px; margin: 0 auto; padding: 2rem 1rem; }
     h2 { margin: 0 0 1rem; font-size: var(--font-ui); }
     .error { color: var(--color-danger, #e74c3c); }
-    .code { font-size: 2rem; letter-spacing: 0.2em; font-variant-numeric: tabular-nums; margin: 0.5rem 0; }
+    .code { font-size: 2rem; letter-spacing: 0.2em; font-variant-numeric: tabular-nums; margin: 0.5rem 0; user-select: all; }
     form { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: end; }
     label { display: grid; gap: 0.25rem; }
     input { font: inherit; text-transform: uppercase; letter-spacing: 0.1em; }
@@ -123,15 +123,19 @@ export class InviteJoin extends LitElement {
     void this._look(typed)
   }
 
-  async _showCode(): Promise<void> {
-    this._state = 'code'
+  /** Copy the code, and say whether it was (the browser may refuse: the code is on the page, to copy by hand) */
+  async _copyCode(): Promise<void> {
     try {
       await this.copyText(showInviteCode(this.code))
       this._copied = true
     } catch {
-      // (the code is on the page, to copy by hand)
       this._copied = false
     }
+  }
+
+  async _showCode(): Promise<void> {
+    this._state = 'code'
+    await this._copyCode()
   }
 
   _signedInNow = (): void => {
@@ -202,6 +206,7 @@ export class InviteJoin extends LitElement {
           <p role="status">${this._copied ? t('invite-join-copied') : t('invite-join-copy-by-hand')}</p>
           <p>${t('invite-join-code-steps')}</p>
           <div class="actions">
+            <button class="btn primary" @click=${this._copyCode}>${t('invite-join-copy-button')}</button>
             <button class="btn" @click=${() => {
               this._state = 'ready'
             }}>${t('invite-join-instead')}</button>

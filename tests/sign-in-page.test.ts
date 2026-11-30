@@ -146,6 +146,21 @@ describe('sign-in-page', () => {
       expect(text()).to.contain('Copy the code by hand')
     })
 
+    it('has a button to copy the code again, which says so once it works after being refused', async () => {
+      const { page, copied, text, button } = await open('abcdefghijklmnopqrstuv', { os: 'ios' })
+      let allowed = false
+      page.copyText = async value => {
+        if (!allowed) throw new Error('not allowed')
+        copied.push(value)
+      }
+      button('installed app').click()
+      await waitUntil(() => text().includes('Copy the code by hand'), 'the refusal')
+      allowed = true
+      button('Copy the code').click()
+      await waitUntil(() => text().includes('The code is copied'), 'the copy')
+      expect(copied).to.deep.equal(['123456'])
+    })
+
     it('says so when the link has run out before the code was asked for', async () => {
       const { page, text, button } = await open('abcdefghijklmnopqrstuv', { os: 'ios' })
       page.peek = async () => {

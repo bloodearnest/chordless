@@ -238,6 +238,22 @@ describe('invite-join', () => {
       await waitUntil(() => text().includes('Copy the code by hand'), 'the message')
     })
 
+    it('has a button to copy the code again, which says so once it works after being refused', async () => {
+      const { page, copied, text, button } = await open('KXR7M2QD', { os: 'ios' })
+      let allowed = false
+      page.copyText = async value => {
+        if (!allowed) throw new Error('not allowed')
+        copied.push(value)
+      }
+      await waitUntil(() => text().includes('Where do you want to join'), 'the question')
+      button('I use the installed app').click()
+      await waitUntil(() => text().includes('Copy the code by hand'), 'the refusal')
+      allowed = true
+      button('Copy the code').click()
+      await waitUntil(() => text().includes('The code is copied'), 'the copy')
+      expect(copied).to.deep.equal(['KXR7-M2QD'])
+    })
+
     it('does not ask in the installed app itself, which is where it is to be joined', async () => {
       const { text } = await open('KXR7M2QD', { os: 'ios', standalone: true })
       await waitUntil(() => text().includes('Join Worship Team'), 'the button')
