@@ -31,6 +31,23 @@ To do that, you have to enter edit mode explicitly. This has several goals
 - common UI pattern for the app
 - edit mode UI can be more complex/cluttered, and the normal mode is simple and minimal, to maximise information.
 
+### UI is Lit components
+
+Everything the app shows is a Lit component (`src/components/`, and the views in `src/js/views/`).
+
+- What a component shows is in its `html` template and changes through its properties and state:
+  not by reaching in from outside (`querySelector` into another component, setting `hidden`,
+  `textContent` or classes on its parts). Code outside a component talks to it through properties,
+  methods and events.
+- No UI built by hand: no `document.createElement('div')` (or any plain element), `innerHTML`,
+  `outerHTML` or `insertAdjacentHTML`. A dialog, a note or a message is a component, or part of one's
+  template. Making a component and putting it on the page (`document.createElement('app-toast')`) is
+  fine.
+- `lint/no-hand-built-ui.grit` enforces the second rule (`just lint`). A plain element that is not UI
+  (a `<script>` to load, a link clicked to download) says why with a `// biome-ignore lint/plugin:`.
+  The places still built by hand are marked "not yet a Lit component" and listed in the TODO under
+  "ui": move them, do not add to them.
+
 ### Pragmatic, not dogmatic: be permissive in the moment
 
 Edit mode guards against *accidents*; it is not a rule about what users may do. People use the app
