@@ -278,7 +278,7 @@ confirm-setlist-move-message-drive = Moves { $title } from { $from } to { $to }.
 
 confirm-logout-heading = Log out of Google?
 confirm-logout-button = Log Out
-confirm-logout-message = This signs you out on this device only. Other devices stay signed in. Your songs stay on this device, and in any Team space.
+confirm-logout-message = This signs you out on this device only. Other devices stay signed in. Your songs and setlists stay on this device.
 
 confirm-share-stop-heading = Stop sharing?
 confirm-share-stop-button = Stop sharing
@@ -351,7 +351,7 @@ people-invites-none = No invites are waiting.
 people-heading-personal = People who lead setlists ({ $count })
 people-none-personal = Nobody leads a setlist here yet.
 people-hint-personal = Edit changes a person's name and addresses. Two spellings of one person are put right by merging one into the other.
-people-hint-read-personal = This space is view only, so the people cannot be changed.
+people-hint-read-personal = This library is view only, so the people cannot be changed.
 person-name-heading = Name
 person-name-aria = Name
 person-emails-heading = Email addresses
@@ -418,7 +418,7 @@ people-hint-read = You can see who is in the Team, and change your own name.
 # The other way to sign in, for someone with no Google account: Chordless emails a code to their address.
 sign-in-or = or
 sign-in-google = Continue with Google
-sign-in-google-note = Google also turns on syncing your Personal space between your devices, with your Google Drive.
+sign-in-google-note = Signing in with Google only tells Chordless who you are: it does not read or change your files.
 email-code-heading = Sign in
 email-code-address-label = Email
 email-code-send = Continue
@@ -550,18 +550,18 @@ space-sync-sign-in = Sign in to sync
 # { $name } is a team that has become part of your church on Chordless: this device sends its songs and setlists to it, and stops using Google Drive for it.
 team-adopted = { $name } is now part of your church on Chordless. This device is sending its songs and setlists, and will not use Google Drive for it again.
 # Toasts, when your Personal space was moved to Chordless on another device and this device follows it by itself.
-space-switching = Your Personal space has moved to Chordless on another device. Switching this device too…
-space-switched = This device now uses Chordless for your Personal space, like your other device.
+space-switching = Your Personal Space has moved to Chordless on another device. Switching this device too…
+space-switched = This device now uses Chordless for your Personal Space, like your other device.
 space-switch-failed = Could not switch this device to Chordless. It will try again.
 # A Personal space that was moved to Chordless as another account (docs/ACCOUNT.md)
-space-library-lost = This Personal space belongs to a different Chordless account than the one you are signed in as, so it cannot sync. Sign in as that account, or start a new Personal space from the Account page.
-space-library-lost-heading = This Personal space belongs to another account
-space-library-lost-message = The songs and setlists in { $name } on this device were synced with a different Chordless account than the one you are signed in as now, so they cannot be synced to this one. You can start a new, empty Personal space: what is in { $name } on this device is removed, and nothing of it is sent to this account. Or leave it, and sign in as the account it belongs to.
-space-library-lost-empty = Start an empty Personal space
+space-library-lost = This Personal Space belongs to a different Chordless account than the one you are signed in as, so it cannot sync. Sign in as that account, or start a new Personal Space from the Account page.
+space-library-lost-heading = This Personal Space belongs to another account
+space-library-lost-message = The songs and setlists in { $name } on this device were synced with a different Chordless account than the one you are signed in as now, so they cannot be synced to this one. You can start a new, empty Personal Space: what is in { $name } on this device is removed, and nothing of it is sent to this account. Or leave it, and sign in as the account it belongs to.
+space-library-lost-empty = Start an empty Personal Space
 space-library-lost-later = Not now
 # Toasts, when a Personal space still kept in Google Drive moves to Chordless by itself, as Drive is no longer used to keep spaces.
-space-leaving-drive = Your Personal space is moving from Google Drive to Chordless. Keep this page open for a minute…
-space-left-drive = Your Personal space is now kept on Chordless. Its Google Drive files are left as they were.
+space-leaving-drive = Your Personal Space is moving from Google Drive to Chordless. Keep this page open for a minute…
+space-left-drive = Your Personal Space is now kept on Chordless. Its Google Drive files are left as they were.
 # The card of a Personal space that has been moved to Chordless: where it syncs now.
 space-server-on = Stored on Chordless
 # The card of a Personal space that has not been moved: the button that starts it, and the question it asks first.
@@ -577,7 +577,7 @@ space-drive-left = Its old files are still in Google Drive.
 action-delete-drive-files = Delete Google Drive files
 # { $name } is the name of the space, the heading of the question to confirm.
 space-drive-delete-heading = Delete the Google Drive files of { $name }?
-space-drive-delete-message = Its folder in Google Drive, with everything in it (including pad audio and shared setlists), goes to your Drive bin, where it can be recovered for thirty days. The space stays on Chordless.
+space-drive-delete-message = Its folder in Google Drive, with everything in it (including pad audio and shared setlists), goes to your Drive bin, where it can be recovered for thirty days. Your songs and setlists stay on Chordless.
 space-drive-delete-confirm = Delete files
 # { $reason } is what went wrong.
 space-drive-delete-failed = Could not delete the files: { $reason }
@@ -609,14 +609,14 @@ space-data-heading = { $name }: data
 action-make-default = Make default
 
 # A page for a space that is not on this device (an old link, say).
-space-missing = This device has no such Personal space or Team. It may have been deleted.
+space-missing = This device has no such Personal Space or team. It may have been deleted.
 
 space-export-heading = Export and import
-space-export-text = Export this space's songs and setlists as a zip file. This can be used as a backup, or imported into another device if you do not have sync enabled. On import, it will only add what is missing.
+space-export-text = Export the songs and setlists here as a zip file. This can be used as a backup, or imported into another device. On import, it will only add what is missing.
 space-export-text-team = Export this Team's songs and setlists as a zip file, and import an export into it, on this device or another: it needs no Google account, and an import only adds what is missing.
 
 space-delete-heading = Delete from this device
-space-delete-text = Remove this space and its songs and setlists from this device. Its folder in Google Drive stays.
+space-delete-text = Remove it, and its songs and setlists, from this device. Its folder in Google Drive stays.
 space-delete-text-team = Remove this Team and its songs and setlists from this device. Its folder in Google Drive stays.
 space-delete-button = Delete…
 space-delete-failed = Failed to delete it: { $reason }
@@ -638,7 +638,7 @@ church-card-open = Open
 account-churches-your-heading = Your churches
 account-churches-none = You are not in a church yet. To join one, open the invite link its admin sent you, or make your own.
 account-churches-create = Make a church
-account-personal-heading = Personal space
+account-personal-heading = Personal Space
 account-personal-hint = Your own library, just for you: try out Chordless, or keep songs and setlists for events that are not your church's, such as a wedding, a small group or a concert.
 # { $names } is the Teams that were put on this device, a list.
 account-device-heading = This device
@@ -1376,8 +1376,8 @@ setlist-info-heading = Setlist info
 # { $title } is the setlist's name and date.
 setlist-info-edit = Edit: { $title }
 setlist-info-edit-label = Edit setlist details
-setlist-info-wrong-space = Added to the wrong space?
-setlist-info-move = Move to this space
+setlist-info-wrong-space = Added to the wrong place?
+setlist-info-move = Move to this place
 setlist-info-delete = Delete setlist
 # { $space } is the Team the setlist is in.
 setlist-info-delete-blocked = In { $space }, only the leader of a setlist or an admin can delete it.
@@ -1481,7 +1481,7 @@ when-years-ago =
 
 ## Exporting a space, and importing an export (a zip file of its songs and setlists)
 
-export-button = 📦 Export this space
+export-button = 📦 Export these songs and setlists
 export-exporting = Exporting…
 export-choose = 📥 Import a Chordless export…
 export-include-pads = Include my pad sets ({ $count }, about { $size })
@@ -1501,7 +1501,7 @@ export-also-pads-offline = Also upload its pad sets to Google Drive (connect wit
 export-importing = Importing…
 export-reset-start = Reset from this export…
 import-failed = Importing failed: { $reason }
-export-check-failed = Could not check the space: { $reason }
+export-check-failed = Could not check what is here: { $reason }
 
 # What an import did: the first clause, then each of the others that is so (a semicolon between, and a full stop at the end).
 export-imported = Imported into { $where }: { $songsAdded } charts and { $setlistsAdded } setlists added, { $songsSkipped } charts and { $setlistsSkipped } setlists were already there
@@ -1525,7 +1525,7 @@ export-reset-drive = They keep their place in Drive, so sync sends the changes a
 export-reset-newer = { $count } changed here after the file was made, and the file's version will replace it: { $labels }.
 # The same, with { $more } not named.
 export-reset-newer-more = { $count } changed here after the file was made, and the file's version will replace it: { $labels }, and { $more } more.
-export-first = 📦 Export this space first, as a backup
+export-first = 📦 Export first, as a backup
 export-resetting = Resetting…
 export-nothing = Nothing to change
 export-reset-button = Reset
@@ -1556,14 +1556,14 @@ title-account = Account and Teams - Chordless
 title-preferences = Preferences - Chordless
 title-import-songs = Import Songs - Chordless
 title-church = Church - Chordless
-title-space = Space - Chordless
+title-space = People - Chordless
 title-sign-in = Sign in - Chordless
 title-import-setlist = Import a Setlist - Chordless
 title-library = Song Library - Chordless
 title-about = About - Chordless
 title-contact = Contact - Chordless
 title-speed-test = Speed test - Chordless
-title-join = Join a team space - Chordless
+title-join = Join a team - Chordless
 title-media = Media player - Chordless
 
 page-loading = Loading...
@@ -1573,7 +1573,7 @@ page-not-found-link = Go to the setlists
 page-import-setlist = Import a Setlist
 page-sign-in = Sign in
 page-church = Church
-page-space = Space
+page-space = People
 page-media = Media player
 page-shared = Shared setlist
 page-load-failed = This page could not be loaded. Reload to try again.
@@ -1646,7 +1646,7 @@ export-read-failed = Couldn't read that file.
 
 ## Errors that are written for the person who reads them (thrown as a UserError)
 
-pads-space-unavailable = That pad set’s space is not available: pad sets are kept with a space, in its Google Drive folder or on Chordless
+pads-space-unavailable = That pad set’s library is not available: pad sets are kept with a library, on Chordless
 pads-no-file = Please select a pad set ZIP file.
 pads-no-name = Please provide a pad set name.
 # { $keys } is the notes a pad set lacks a sound for ("D, F#").
@@ -1678,7 +1678,7 @@ account-name-save-failed-plain = Saving your name failed.
 account-signin-failed-plain = Signing in failed.
 email-import-create-failed-plain = Could not create the setlist.
 email-import-link-failed-plain = Could not read that link.
-export-check-failed-plain = Could not check the space.
+export-check-failed-plain = Could not check what is here.
 export-failed-plain = Exporting failed.
 export-reset-failed-plain = Resetting failed.
 import-chart-failed-plain = Failed to read the chart.
@@ -1792,8 +1792,8 @@ share-checking = Checking whether it is shared…
 share-server-point-3 = It always shows the setlist as it is now, and is deleted two weeks after the setlist date.
 # { $date } is when the link stops working.
 share-server-ends = Ends after { $date }. It always shows the setlist as it is now.
-share-sign-in = Move this space to Chordless on the <account>Account and Teams page</account> to share this setlist by link.
-share-link-text = Make a link to this setlist for people outside your Chordless space, whether or not they use Chordless.
+share-sign-in = Move this Personal Space to Chordless on the <account>Account and Teams page</account> to share this setlist by link.
+share-link-text = Make a link to this setlist for people outside your church or team, whether or not they use Chordless.
 share-link-point-1 = They need no account or install, and can keep it on their phone.
 share-link-point-2 = They can read it, but not change it.
 share-link-point-3 = It updates when you change the setlist, and is deleted two weeks after the setlist date.
@@ -1924,19 +1924,19 @@ padup-upload = Upload pad set
 ## Joining a Team with an invite link (the rest of the page), a space's people, the tabs, the library's filter and a space's page
 
 people-reading = Reading…
-people-not-here = This space is not on this device.
+people-not-here = This library is not on this device.
 people-person-label = Person
 people-people-label = People
-people-leaders-text = The people who lead this space's setlists. Two spellings of one person are put right by merging one into the other.
+people-leaders-text = The people who lead setlists here. Two spellings of one person are put right by merging one into the other.
 # Added after the sentence above, with a space, for someone who may not change them.
 people-leaders-read-only = Only worship leaders can change them, and you can change your own name.
 people-nobody = Nobody leads a setlist here yet.
 
-filter-label = Spaces to search
-filter-spaces = Spaces:
+filter-label = Libraries to show
+filter-spaces = Libraries:
 
 space-back = ← Account and Teams
-space-page-missing = That space is not on this device.
+space-page-missing = That library is not on this device.
 # A church's team, on its page: its people, roles and licence are the church's, on the church's page (a link follows).
 space-page-church = This team belongs to its church. Its people, their roles and the CCLI licence are on the church's page.
 space-page-church-link = Open the church's page

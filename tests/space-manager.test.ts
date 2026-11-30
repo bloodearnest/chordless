@@ -98,7 +98,7 @@ describe('space-manager', () => {
 
   it('says there is no such space for an id this device does not have', async () => {
     const el = await page('no-such-space')
-    expect(text(el)).to.contain('no such Personal space or Team')
+    expect(text(el)).to.contain('no such Personal Space or team')
   })
 
   it('shows a Personal space: what it holds, export and import, and delete; no people and no Drive', async () => {

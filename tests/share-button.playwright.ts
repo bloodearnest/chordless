@@ -20,7 +20,9 @@ test.describe('The share button', () => {
     await expect(button).not.toHaveClass(/shared/)
 
     await button.click()
-    await expect(page.locator('setlist-share')).toContainText('Move this space to Chordless')
+    await expect(page.locator('setlist-share')).toContainText(
+      'Move this Personal Space to Chordless'
+    )
     await page.keyboard.press('Escape')
 
     await page.keyboard.press('ArrowRight')

@@ -71,7 +71,7 @@ describe('account-page', () => {
     await setCurrentSpace(first.id, first.name)
     const el = await page()
     expect(el.shadowRoot?.querySelector('account-card')).to.not.equal(null)
-    expect(el.shadowRoot?.querySelector('h2')?.textContent).to.equal('Personal space')
+    expect(el.shadowRoot?.querySelector('h2')?.textContent).to.equal('Personal Space')
     expect(cards(el).map(card => card.space.id)).to.include.members([first.id, second.id])
     // (a team is made by a church's admin, on the church's page: there is no Drive team to make here)
     expect(el.shadowRoot?.querySelector('a#create-team')).to.equal(null)

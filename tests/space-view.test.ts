@@ -12,7 +12,7 @@ describe('space-view', () => {
     const view = await fixture<SpaceView>(html`<space-view></space-view>`)
     view.route = { name: 'space', spaceId: 'abc' }
     await view.updateComplete
-    expect(view.querySelector('app-header')?.getAttribute('heading')).to.equal('Space')
+    expect(view.querySelector('app-header')?.getAttribute('heading')).to.equal('People')
     expect(view.querySelector('space-page')?.route).to.deep.equal({ name: 'space', spaceId: 'abc' })
   })
 })
