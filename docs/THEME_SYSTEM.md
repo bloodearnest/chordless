@@ -81,7 +81,8 @@ typeface (menus, buttons) is chosen with the theme and text size, in the same pa
   annotation of each kind), drawn with the page's own variables so it is what the charts show, and then a
   part each: Lyrics (colour, font), Chords (colour, highlight, font) and Annotations (a colour for each
   kind, highlight, font). A colour is a swatch that opens the device's picker, with a reset icon after
-  it while it is not the theme's; a highlight is None / Yellow / your own. "Reset all" puts back the
+  it (greyed while the colour is the theme's); a highlight is None, or a swatch that shows the default
+  (yellow) while there is none and turns it on when tapped. "Reset all" puts back the
   theme's colours and the default fonts. Each change applies at once. Colours are only the shown theme's:
   to change the other's, switch to it (the theme buttons are in the same panel).
 - `fonts.ts` has the choices: stacks of fonts a device already has, never downloaded, so they work offline.

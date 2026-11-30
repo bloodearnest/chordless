@@ -68,13 +68,12 @@ describe('chart-colours-dialog', () => {
     expect($<HTMLInputElement>(el, 'input[aria-label="Lyrics colour"]').value).to.equal(
       light['text-color']
     )
-    // (nothing to put back: the button is kept in its place, unseen)
+    // (nothing to put back: the button is there, and greyed)
     const back = $<HTMLButtonElement>(
       el,
       'button[aria-label="Back to the theme\'s colour for Chords"]'
     )
-    expect(back.hidden).to.equal(true)
-    expect(getComputedStyle(back).visibility).to.equal('hidden')
+    expect(back.disabled).to.equal(true)
     expect(el.shadowRoot?.querySelectorAll('.warning')).to.have.length(0)
     await expect(el).to.be.accessible(A11Y)
   })
@@ -87,7 +86,8 @@ describe('chart-colours-dialog', () => {
     expect(root.style.getPropertyValue('--lyrics-color')).to.equal('#884400')
 
     expect(
-      $<HTMLButtonElement>(el, 'button[aria-label="Back to the theme\'s colour for Lyrics"]').hidden
+      $<HTMLButtonElement>(el, 'button[aria-label="Back to the theme\'s colour for Lyrics"]')
+        .disabled
     ).to.equal(false)
     await press(el, "Back to the theme's colour for Lyrics")
     expect(getChartColours('light')).to.deep.equal({})

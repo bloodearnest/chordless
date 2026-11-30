@@ -290,7 +290,7 @@ export class ChartColoursDialog extends LitElement {
         border-radius: 4px;
       }
 
-      /* Back to the theme's: kept in its place while there is nothing to put back, so nothing moves */
+      /* Back to the theme's: always there, greyed while there is nothing to put back */
       .reset {
         display: inline-flex;
         align-items: center;
@@ -305,7 +305,7 @@ export class ChartColoursDialog extends LitElement {
         cursor: pointer;
       }
 
-      .reset:hover {
+      .reset:hover:not(:disabled) {
         background: var(--tint);
         color: var(--text-color);
       }
@@ -314,9 +314,10 @@ export class ChartColoursDialog extends LitElement {
         outline: 2px solid var(--focus-ring);
       }
 
-      .reset[hidden] {
-        display: inline-flex;
-        visibility: hidden;
+      .reset:disabled {
+        opacity: 0.35;
+        cursor: default;
+        background: none;
       }
 
       .tint-choice {
@@ -480,14 +481,14 @@ export class ChartColoursDialog extends LitElement {
     `
   }
 
-  /** The button that puts the theme's colour back (there, unseen, while it is the theme's) */
+  /** The button that puts the theme's colour back (always there; greyed while it is the theme's) */
   _renderReset(field: TextColour, chosen: boolean, part: string) {
     const label = t('colours-reset-label', { part })
     return html`
       <button
         class="reset"
         type="button"
-        ?hidden=${!chosen}
+        ?disabled=${!chosen}
         aria-label=${label}
         title=${label}
         @click=${() => this._set(field, undefined)}
