@@ -883,9 +883,8 @@ colours-sample-private = build slowly
 colours-sample-shared = all in
 colours-reset = Reset all
 colours-done = Done
-tint-none = None
 # { $part } is a highlight ("Chord highlight").
-tint-none-label = None for { $part }
+tint-off-label = Turn off { $part }
 
 font-heading = App font
 font-text = For menus, buttons and settings, from the fonts your device has. The chart's fonts are with its colours.

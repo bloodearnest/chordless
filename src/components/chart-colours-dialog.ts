@@ -205,12 +205,18 @@ export class ChartColoursDialog extends LitElement {
         font-size: var(--font-ui-small);
       }
 
+      /* A picker and its reset in two columns of the same widths on every row, so the pickers line
+         up; a font menu spans both */
       .row .controls {
-        display: flex;
+        display: grid;
+        grid-template-columns: auto 2.75rem;
         align-items: center;
         gap: 0.5rem;
-        flex-wrap: wrap;
-        justify-content: flex-end;
+        justify-self: end;
+      }
+
+      .row .controls.wide {
+        grid-template-columns: auto;
       }
 
       .row select {
@@ -318,29 +324,6 @@ export class ChartColoursDialog extends LitElement {
         opacity: 0.35;
         cursor: default;
         background: none;
-      }
-
-      .tint-choice {
-        box-sizing: border-box;
-        min-height: 2.75rem;
-        padding: 0 0.75rem;
-        border: 1px solid var(--border-color);
-        border-radius: 8px;
-        background: var(--bg-secondary);
-        color: var(--text-color);
-        font: inherit;
-        font-size: var(--font-ui-small);
-        cursor: pointer;
-      }
-
-      .tint-choice[aria-pressed='true'] {
-        border-color: var(--color-primary);
-        box-shadow: 0 0 0 1px var(--color-primary);
-      }
-
-      .tint-choice:focus-visible {
-        outline: 2px solid var(--focus-ring);
-        outline-offset: 2px;
       }
 
       .actions {
@@ -482,8 +465,7 @@ export class ChartColoursDialog extends LitElement {
   }
 
   /** The button that puts the theme's colour back (always there; greyed while it is the theme's) */
-  _renderReset(field: TextColour, chosen: boolean, part: string) {
-    const label = t('colours-reset-label', { part })
+  _renderReset(field: TextColour | Tint, chosen: boolean, label: string) {
     return html`
       <button
         class="reset"
@@ -513,7 +495,7 @@ export class ChartColoursDialog extends LitElement {
         <span class="name">${name}</span>
         <span class="controls">
           ${this._renderPicker(field, colour, !!chosen, t('colours-pick-label', { part }))}
-          ${this._renderReset(field, !!chosen, part)}
+          ${this._renderReset(field, !!chosen, t('colours-reset-label', { part }))}
         </span>
         ${
           hard
@@ -532,19 +514,11 @@ export class ChartColoursDialog extends LitElement {
   _renderTint(field: Tint) {
     const part = LABELS[field]()
     const tint = this._colours[field] ?? ''
+    // (no highlight is the default, so taking it off is the reset, as for a colour)
     return html`
       <div class="row" data-part=${field}>
         <span class="name">${t('colours-highlight')}</span>
         <span class="controls" role="group" aria-label=${part}>
-          <button
-            class="tint-choice"
-            type="button"
-            aria-pressed=${tint === ''}
-            aria-label=${t('tint-none-label', { part })}
-            @click=${() => this._set(field, undefined)}
-          >
-            ${t('tint-none')}
-          </button>
           ${this._renderPicker(
             field,
             tintBackground(tint || DEFAULT_TINT, this._theme) as string,
@@ -555,6 +529,7 @@ export class ChartColoursDialog extends LitElement {
               if (!tint) this._set(field, DEFAULT_TINT)
             }
           )}
+          ${this._renderReset(field, tint !== '', t('tint-off-label', { part }))}
         </span>
       </div>
     `
@@ -564,7 +539,7 @@ export class ChartColoursDialog extends LitElement {
     return html`
       <div class="row" data-part="font-${area}">
         <span class="name">${t('colours-font')}</span>
-        <span class="controls">
+        <span class="controls wide">
           <select
             class="field"
             aria-label=${t('font-picker-label', { area: part })}
