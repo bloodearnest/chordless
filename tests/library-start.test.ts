@@ -6,7 +6,7 @@ import { expect } from '@open-wc/testing'
 import type { Space } from '../src/js/data-types.ts'
 import { LibraryRegistry } from '../src/js/libraries-db.ts'
 import { libraryScreen } from '../src/js/library-screen.ts'
-import { type StartDeps, startLibraries } from '../src/js/library-start.ts'
+import { type StartDeps, type StartSummary, startLibraries } from '../src/js/library-start.ts'
 import { deleteDatabase, wait } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
@@ -25,6 +25,7 @@ describe('starting on libraries', () => {
   let log: string[]
   let skip: () => void
   let say: string[]
+  let reports: StartSummary[]
 
   beforeEach(async () => {
     name = `registry-${crypto.randomUUID().slice(0, 8)}`
@@ -32,6 +33,7 @@ describe('starting on libraries', () => {
     await registry.init()
     log = []
     say = []
+    reports = []
   })
   afterEach(async () => {
     registry.db?.close()
@@ -78,6 +80,7 @@ describe('starting on libraries', () => {
       },
       say: message => void say.push(message),
       lock: work => work(),
+      report: summary => void reports.push(summary),
       ...extra,
     }
   }
@@ -211,6 +214,93 @@ describe('starting on libraries', () => {
     expect(moves).to.have.length(2)
     expect(asked).to.deep.equal(['t1'])
     expect(await waitingOn()).to.deep.equal([])
+  })
+
+  describe('what is reported of how it went (counts and an outcome, never what a library holds)', () => {
+    const team = (id: string) =>
+      space(id, { team: { id: `t-${id}`, role: 'writer', churchId: '1' } })
+    const moves =
+      (moved: string[], already: string[] = [], skipped = 0) =>
+      async () => ({
+        moved,
+        already,
+        skipped: Array.from({ length: skipped }, () => ({ space: 'x', why: 'y' })),
+        droppedEdits: 2,
+        duplicateSongs: 3,
+      })
+
+    it('says nothing waited, and what was made', async () => {
+      await startLibraries(deps([space('p')], { move: moves(['personal'], ['church-1'], 1) }))
+      expect(reports).to.have.length(1)
+      expect(reports[0]).to.deep.include({
+        outcome: 'nothing',
+        moved: 1,
+        already: 1,
+        left: 1,
+        droppedEdits: 2,
+        duplicateSongs: 3,
+        waiting: 0,
+        checked: 0,
+        failed: 0,
+      })
+      expect(reports[0].ms).to.be.a('number')
+    })
+
+    it('says a library was checked', async () => {
+      await library('church-1', ['t1'])
+      await startLibraries(deps([team('t1')]))
+      expect(reports[0]).to.deep.include({ outcome: 'checked', waiting: 1, checked: 1, failed: 0 })
+    })
+
+    it('says it could not ask the server', async () => {
+      await library('church-1', ['t1'])
+      await startLibraries(deps([team('t1')], { canSync: async () => false }))
+      expect(reports[0]).to.deep.include({ outcome: 'later', waiting: 1, checked: 0 })
+    })
+
+    it('says a check failed', async () => {
+      await library('church-1', ['t1'])
+      await startLibraries(
+        deps([team('t1')], {
+          syncSpace: async () => {
+            throw new Error('offline')
+          },
+        })
+      )
+      expect(reports[0]).to.deep.include({ outcome: 'failed', waiting: 1, checked: 0, failed: 1 })
+    })
+
+    it('says the person went on', async () => {
+      await library('church-1', ['t1', 't2'])
+      await startLibraries(
+        deps([team('t1'), team('t2')], {
+          syncSpace: async () => {
+            skip()
+            await wait(50)
+          },
+        })
+      )
+      expect(reports[0].outcome).to.equal('skipped')
+    })
+
+    it('holds nothing but numbers and an outcome', async () => {
+      await library('church-1', ['t1'])
+      await startLibraries(deps([team('t1')]))
+      for (const [key, value] of Object.entries(reports[0]))
+        expect(['number', 'string'], key).to.include(typeof value)
+      expect(Object.keys(reports[0]).sort()).to.deep.equal([
+        'already',
+        'checked',
+        'droppedEdits',
+        'duplicateSongs',
+        'failed',
+        'left',
+        'moved',
+        'ms',
+        'outcome',
+        'waiting',
+      ])
+    })
   })
 
   it('leaves a library alone that is not waiting', async () => {
