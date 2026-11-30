@@ -35,8 +35,7 @@ and says so as soon as the upload is done; Drive makes the new version readable 
 Expect about 3 to 4 s from an edit to a recipient's screen, measured in two real browsers. **A team
 space** is as fast as the sync (the sender's push, then Drive's feed of changes, about 5 s behind a
 change when measured once, 2026-10-19, then the follower's pull): expect 5 to 10 s, and measure it when
-there are two accounts to. A follower fetches at once after a `changed` and again after each of
-`FOLLOW_UPS_MS`, for a change that Drive had not shown yet. If that is too slow for a team space, the
+there are two accounts to. A follower fetches once after a `changed` (the sender rings after the write is committed in D1, which is read-after-write on the primary; there were follow-up fetches for Drive's lag until 2026-11-30). If that is too slow for a team space, the
 way to faster is relaying the setlist itself, which needs a design for merging it (the first design of
 this document did; see "Decisions"). Both need the sender to reach Drive: a leader who is offline tells
 no one, where a relay would still have worked.
@@ -119,11 +118,11 @@ Durable Object named by the share file's id (`SHARE_ROOM`, migration v2).
 
   A team space's room is told after a
   `SyncPushedEvent` (a reader does not: only writers send); on a
-  `changed` it syncs, or fetches the share, at once and again after each of `FOLLOW_UPS_MS`; and on every
+  `changed` it syncs, or fetches the share, once; and on every
   (re)connect it does so once, to catch up on what it missed. A **recipient of a share** also fetches it
   every `SHARE_POLL_MS` (30 s) while live and on screen, whatever the channel says: a team space has the
   sync's minute tick for a "changed" that was missed, and a share has nothing else. (Found by the
-  two-browser test, where Drive was slower than the follow-ups once; the cost is one conditional request,
+  two-browser test, where Drive was slow once; the cost is one conditional request,
   a 304, every 30 s.)
 - **The dot** in the setlist's header (`#live-status`, `data-sync`, `live-sync-status.ts`): green when every
   channel is up, amber while connecting, hollow when not. Hollow loses nothing. It is shown on the overview

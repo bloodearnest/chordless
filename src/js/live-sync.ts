@@ -14,7 +14,7 @@ import { getCurrentDB } from './db.ts'
 import { getIdentityToken } from './google-auth.ts'
 import { getLive, LiveChangeEvent, type LiveState } from './live.ts'
 import { LiveChannel, type LiveChannelEvents, type LiveStatus } from './live-channel.ts'
-import { type Changed, FOLLOW_UPS_MS } from './live-protocol.ts'
+import type { Changed } from './live-protocol.ts'
 import { announceLiveSyncStatus } from './live-sync-status.ts'
 import { reloadShare } from './share-receiver.ts'
 import { getCurrentSpaceFull, SpaceChangeEvent } from './space.ts'
@@ -24,7 +24,7 @@ import { atLeast } from './team-roles.ts'
 /**
  * A recipient of a share fetches it this often while live, whatever the channel says: a team space has
  * the sync's minute tick as its fallback and a share has nothing else, so a "changed" that was missed
- * (the channel was down, or Drive had not shown the update by the last follow-up) is found by this
+ * (the channel was down, or a Drive link's copy at the edge was still the old one) is found by this
  */
 export const SHARE_POLL_MS = 30_000
 
@@ -121,7 +121,6 @@ export interface LiveSyncDeps {
 interface Joined {
   target: LiveTarget
   channel: LiveChannelLike
-  cancelFollowUps: (() => void)[]
   /** A recipient's slow poll */
   stopPoll: (() => void) | null
 }
@@ -199,7 +198,6 @@ export class LiveSync {
         // (what happened while it was down is found the same way: by fetching)
         connected: () => this.#fetch(joined.target),
       }),
-      cancelFollowUps: [],
       stopPoll: null,
     }
     this.#joined.set(target.key, joined)
@@ -213,7 +211,6 @@ export class LiveSync {
   }
 
   #leave(joined: Joined): void {
-    for (const cancel of joined.cancelFollowUps) cancel()
     joined.stopPoll?.()
     joined.channel.stop()
     this.#joined.delete(joined.target.key)
@@ -241,7 +238,7 @@ export class LiveSync {
     done.catch(error => console.warn('[LiveSync] Could not read what changed:', error))
   }
 
-  /** Another device says it changed something: read it now, and again as Drive catches up (a new word starts the times again) */
+  /** Another device says it changed something: read it now (the write is committed before it says so, so once is enough) */
   async #onChanged(joined: Joined, setlist?: Changed): Promise<void> {
     // (a setlist that is here at that version is not fetched again: it is the echo of what this device has, or of
     // what it already read. Only equal counts: a version that differs, even a lower one, is read, as a restore is)
@@ -250,10 +247,6 @@ export class LiveSync {
       if (has || !this.#joined.has(joined.target.key)) return
     }
     this.#fetch(joined.target)
-    for (const cancel of joined.cancelFollowUps) cancel()
-    joined.cancelFollowUps = FOLLOW_UPS_MS.map(ms =>
-      this.#deps.later(ms, () => this.#fetch(joined.target))
-    )
   }
 
   /** This device's changes are in the space: tell the others, if this person may (a reader's edits stay on the device) */
