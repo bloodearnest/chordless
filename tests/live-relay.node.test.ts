@@ -1,8 +1,8 @@
 /** The live channel's rules (worker/src/live-relay.ts), apart from the sockets that carry it */
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { CHANGED } from '../src/js/live-protocol.ts'
-import { judge, tokenFromProtocol } from '../worker/src/live-relay.ts'
+import { CHANGED, changedFrame, parseChanged } from '../src/js/live-protocol.ts'
+import { judge, judgeSender, tokenFromProtocol } from '../worker/src/live-relay.ts'
 
 describe('tokenFromProtocol', () => {
   test('is the second of the subprotocols a page asked for, after ours', () => {
@@ -47,5 +47,47 @@ describe('judge', () => {
     ]) {
       assert.equal((judge('writer', message) as { close: number }).close, 1003)
     }
+  })
+})
+
+describe('a setlist at its version', () => {
+  const frame = changedFrame({ setlist: '01HZ-abc_1', rev: 7 })
+
+  test('is relayed from a writer, and closes a reader that sends it', () => {
+    assert.equal(judge('writer', frame), 'relay')
+    assert.equal((judge('reader', frame) as { close: number }).close, 1008)
+  })
+
+  test('is read back as what it says, and the plain frame as plain', () => {
+    assert.deepEqual(parseChanged(frame), { setlist: '01HZ-abc_1', rev: 7 })
+    assert.equal(parseChanged(CHANGED), 'plain')
+  })
+
+  test('is nothing else: another shape, size or type is closed, not relayed', () => {
+    for (const message of [
+      '{"type":"changed","setlist":"a","rev":0}',
+      '{"type":"changed","setlist":"a","rev":1.5}',
+      '{"type":"changed","setlist":"a","rev":"1"}',
+      '{"type":"changed","setlist":"","rev":1}',
+      '{"type":"changed","setlist":"a b","rev":1}',
+      `{"type":"changed","setlist":"${'a'.repeat(65)}","rev":1}`,
+      '{"type":"changed","setlist":"a","rev":1,"title":"Amazing Grace"}',
+      '{"rev":1,"setlist":"a","type":"changed"}',
+      '{"type":"changed","setlist":"a"}',
+      '[]',
+      'null',
+    ]) {
+      assert.equal(parseChanged(message), null, message)
+      assert.equal((judge('writer', message) as { close: number }).close, 1003, message)
+    }
+  })
+})
+
+describe('a share’s room', () => {
+  test('relays the plain frame only: a share says nothing of a setlist’s version', () => {
+    assert.equal(judgeSender(true, CHANGED), 'relay')
+    const frame = changedFrame({ setlist: 'abc', rev: 2 })
+    assert.equal((judgeSender(true, frame) as { close: number }).close, 1003)
+    assert.equal((judgeSender(false, CHANGED) as { close: number }).close, 1008)
   })
 })

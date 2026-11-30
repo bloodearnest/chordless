@@ -9,8 +9,13 @@ spaces and roles are in [SPACES.md](SPACES.md); share links are in [SHARING.md](
 
 ## The idea: a trigger, not a channel for content
 
-The live channel carries **one word**: `changed`. A device that has just sent its changes to the
-space says it, and the other devices that are live run a sync *now* instead of at the next tick.
+The live channel carries **one word**: `changed`, which may add which setlist and the version number its
+write made, as `{"type":"changed","setlist":"<id>","rev":N}`: an opaque id and counter (D1's `setlists.version`),
+no content. A device that has just sent its changes to the space says it (one frame per setlist written, and a plain
+`changed` if anything else was sent too; a deletion is plain). A device that holds that setlist at exactly that
+`rev` does not fetch (it is its own echo, or already read): only equal skips, never "not older", so a restore that
+takes the version back is read. The Worker accepts those two shapes and nothing else, and relays what it checked;
+a share's room takes only the plain frame. The other devices that have the setlist open run a sync *now* instead of at the next tick.
 The content moves the way it always does (Drive, or the team service, through the sync), so:
 
 - Everything the sync already does applies unchanged: conflicts, the diff toast with Undo, a

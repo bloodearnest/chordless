@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing'
 import { LiveChangeEvent, type LiveState } from '../src/js/live.ts'
 import type { LiveChannelEvents, LiveStatus } from '../src/js/live-channel.ts'
-import { FOLLOW_UPS_MS } from '../src/js/live-protocol.ts'
+import { type Changed, FOLLOW_UPS_MS } from '../src/js/live-protocol.ts'
 import {
   AWAY_MS,
   type LiveChannelLike,
@@ -101,6 +101,7 @@ class FakeChannel implements LiveChannelLike {
   stopped = false
   retries = 0
   notified = 0
+  about: { setlists: Changed[]; other: boolean }[] = []
   target: LiveTarget
   events: LiveChannelEvents
   constructor(target: LiveTarget, events: LiveChannelEvents) {
@@ -116,7 +117,8 @@ class FakeChannel implements LiveChannelLike {
   retryNow() {
     this.retries++
   }
-  notify() {
+  notify(about: { setlists: Changed[]; other: boolean }) {
+    this.about.push(about)
     this.notified++
     return true
   }
@@ -139,6 +141,8 @@ function rig(initial: LiveTarget[] = [teamTarget()]) {
     targets: initial,
     visible: true,
     syncs: 0,
+    /** `setlist@rev` this device already has */
+    held: new Set<string>(),
     reloads: [] as string[],
     channels: [] as FakeChannel[],
     timers: [] as { ms: number; fn: () => void; cancelled: boolean }[],
@@ -160,6 +164,7 @@ function rig(initial: LiveTarget[] = [teamTarget()]) {
     syncSoon: async () => {
       state.syncs++
     },
+    holds: async (setlist, rev) => state.held.has(`${setlist}@${rev}`),
     reloadShare: async fileId => {
       state.reloads.push(fileId)
     },
@@ -332,6 +337,47 @@ describe('Live sync', () => {
   })
 
   describe('in a team space', () => {
+    it('does not fetch a setlist it already has at the version the others say, and does when it does not', async () => {
+      const { sync, state, settle, channel } = rig([teamTarget()])
+      sync.start()
+      await settle()
+      const before = state.syncs
+      state.held.add('abc@4')
+      channel().events.changed({ setlist: 'abc', rev: 4 })
+      await settle()
+      expect(state.syncs, 'held: the echo of what it has').to.equal(before)
+      expect(state.timers).to.have.length(0)
+
+      // (a version that differs is read, a lower one too: a restore goes back)
+      channel().events.changed({ setlist: 'abc', rev: 3 })
+      await settle()
+      expect(state.syncs).to.equal(before + 1)
+      expect(state.timers.map(timer => timer.ms)).to.deep.equal(FOLLOW_UPS_MS)
+      sync.stop()
+    })
+
+    it('fetches on a plain "changed", whatever it holds', async () => {
+      const { sync, state, settle, channel } = rig([teamTarget()])
+      sync.start()
+      await settle()
+      const before = state.syncs
+      state.held.add('abc@4')
+      channel().events.changed()
+      await settle()
+      expect(state.syncs).to.equal(before + 1)
+      sync.stop()
+    })
+
+    it('tells the others what it sent: the setlists with their versions, and whether anything else', async () => {
+      const { sync, state, win, settle } = rig([teamTarget()])
+      sync.start()
+      await settle()
+      const written = { setlists: [{ setlist: 'abc', rev: 2 }], other: false }
+      win.dispatchEvent(new SyncPushedEvent('team-1', written))
+      expect(state.channels[0].about).to.deep.equal([written])
+      sync.stop()
+    })
+
     it('syncs at once when another device says it changed something, and again as Drive’s feed catches up', async () => {
       const { sync, state, settle, channel } = rig()
       sync.start()
@@ -519,6 +565,7 @@ describe('Live sync', () => {
         throw new Error('no channel wanted')
       },
       syncSoon: async () => {},
+      holds: async () => false,
       reloadShare: async () => {},
       visible: () => true,
       later: () => () => {},

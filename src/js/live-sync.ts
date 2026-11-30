@@ -9,10 +9,12 @@
  * The rules are here with everything injected (`LiveSyncDeps`); `startLiveSync` gives them the real
  * ones. The page shows the channels' state as a dot in its header (live-sync-status.ts).
  */
+
+import { getCurrentDB } from './db.ts'
 import { getIdentityToken } from './google-auth.ts'
 import { getLive, LiveChangeEvent, type LiveState } from './live.ts'
 import { LiveChannel, type LiveChannelEvents, type LiveStatus } from './live-channel.ts'
-import { FOLLOW_UPS_MS } from './live-protocol.ts'
+import { type Changed, FOLLOW_UPS_MS } from './live-protocol.ts'
 import { announceLiveSyncStatus } from './live-sync-status.ts'
 import { reloadShare } from './share-receiver.ts'
 import { getCurrentSpaceFull, SpaceChangeEvent } from './space.ts'
@@ -95,7 +97,7 @@ export interface LiveChannelLike {
   start(): void
   stop(): void
   retryNow(): void
-  notify(): boolean
+  notify(about: { setlists: Changed[]; other: boolean }): boolean
 }
 
 export interface LiveSyncDeps {
@@ -106,6 +108,8 @@ export interface LiveSyncDeps {
   channel(target: LiveTarget, events: LiveChannelEvents): LiveChannelLike
   /** Sync the space in use now */
   syncSoon(): Promise<void>
+  /** Whether this device already has the setlist at that version (an opaque `rev`: equal or not, never older or newer) */
+  holds(setlist: string, rev: number): Promise<boolean>
   /** Fetch a received share again, as it is now */
   reloadShare(fileId: string): Promise<void>
   visible(): boolean
@@ -191,7 +195,7 @@ export class LiveSync {
       target,
       channel: this.#deps.channel(target, {
         status: () => this.#tell(),
-        changed: () => this.#onChanged(joined),
+        changed: setlist => void this.#onChanged(joined, setlist),
         // (what happened while it was down is found the same way: by fetching)
         connected: () => this.#fetch(joined.target),
       }),
@@ -236,7 +240,13 @@ export class LiveSync {
   }
 
   /** Another device says it changed something: read it now, and again as Drive catches up (a new word starts the times again) */
-  #onChanged(joined: Joined): void {
+  async #onChanged(joined: Joined, setlist?: Changed): Promise<void> {
+    // (a setlist that is here at that version is not fetched again: it is the echo of what this device has, or of
+    // what it already read. Only equal counts: a version that differs, even a lower one, is read, as a restore is)
+    if (setlist && joined.target.kind === 'team') {
+      const has = await this.#deps.holds(setlist.setlist, setlist.rev).catch(() => false)
+      if (has || !this.#joined.has(joined.target.key)) return
+    }
     this.#fetch(joined.target)
     for (const cancel of joined.cancelFollowUps) cancel()
     joined.cancelFollowUps = FOLLOW_UPS_MS.map(ms =>
@@ -246,10 +256,10 @@ export class LiveSync {
 
   /** This device's changes are in the space: tell the others, if this person may (a reader's edits stay on the device) */
   #onPushed = (event: Event): void => {
-    const { teamId } = event as SyncPushedEvent
+    const { teamId, written } = event as SyncPushedEvent
     for (const { target, channel } of this.#joined.values()) {
       if (target.kind === 'team' && target.canWrite && (!teamId || teamId === target.teamId))
-        channel.notify()
+        channel.notify(written)
     }
   }
 
@@ -327,6 +337,8 @@ export function startLiveSync(): LiveSync {
     targets: () => liveTargets(ownWorld),
     channel: realChannel,
     syncSoon: syncCurrentSpaceData,
+    holds: async (setlist, rev) =>
+      (await (await getCurrentDB()).getSetlist(setlist))?.version === rev,
     reloadShare,
     visible: () => document.visibilityState === 'visible',
     later: (ms, fn) => {

@@ -7,7 +7,7 @@
  */
 /* v8 ignore start -- needs `cloudflare:workers`: only workerd has it (worker.node.test.ts runs it there, unmeasured) */
 import { DurableObject, type DurableObjectState } from 'cloudflare:workers'
-import { CHANGED, LIVE_PROTOCOL, PING, PONG } from '../../src/js/live-protocol.ts'
+import { LIVE_PROTOCOL, PING, PONG } from '../../src/js/live-protocol.ts'
 import { roleIn } from './church-team-live.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
@@ -53,8 +53,8 @@ export class TeamRoom extends DurableObject<Env> {
       ws.close(verdict.close, verdict.reason)
       return
     }
-    // (the frame is not looked at again: only the one there is can get here)
-    for (const other of this.ctx.getWebSockets()) if (other !== ws) other.send(CHANGED)
+    // (what is relayed is what was checked: `judge` only lets a frame of one of the two shapes through)
+    for (const other of this.ctx.getWebSockets()) if (other !== ws) other.send(message)
   }
 
   webSocketClose(ws: WebSocket, code: number): void {

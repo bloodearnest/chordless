@@ -8,7 +8,14 @@ import {
   RETRY_FIRST_MS,
   RETRY_LAST_MS,
 } from '../src/js/live-channel.ts'
-import { CHANGED, LIVE_PROTOCOL, PING, PONG } from '../src/js/live-protocol.ts'
+import {
+  CHANGED,
+  type Changed,
+  changedFrame,
+  LIVE_PROTOCOL,
+  PING,
+  PONG,
+} from '../src/js/live-protocol.ts'
 
 const { describe, it } = window
 
@@ -42,6 +49,7 @@ function rig() {
     tokenFails: false,
     statuses: [] as LiveStatus[],
     changed: 0,
+    says: [] as (Changed | undefined)[],
     connected: 0,
   }
   const channel = new LiveChannel(
@@ -66,7 +74,10 @@ function rig() {
     },
     {
       status: status => world.statuses.push(status),
-      changed: () => world.changed++,
+      changed: setlist => {
+        world.changed++
+        world.says.push(setlist)
+      },
       connected: () => world.connected++,
     }
   )
@@ -134,6 +145,25 @@ describe('The live channel', () => {
     sockets[0].socket.emit('message', '{"type":"other"}')
     sockets[0].socket.emit('message', 'whatever')
     expect(world.changed).to.equal(1)
+  })
+
+  it('tells which setlist and version when the frame says, and ignores a frame that is not exactly that', async () => {
+    const { sockets, world } = await connected()
+    sockets[0].socket.emit('message', changedFrame({ setlist: 'abc', rev: 3 }))
+    sockets[0].socket.emit('message', '{"type":"changed","setlist":"abc","rev":0}')
+    sockets[0].socket.emit('message', '{"type":"changed","setlist":"abc","rev":3,"x":1}')
+    expect(world.says).to.deep.equal([{ setlist: 'abc', rev: 3 }])
+  })
+
+  it('sends a setlist at its version, and a plain "changed" for anything else that was sent', async () => {
+    const r = await connected()
+    expect(r.channel.notify({ setlists: [{ setlist: 'a', rev: 2 }], other: false })).to.equal(true)
+    expect(r.channel.notify({ setlists: [{ setlist: 'b', rev: 5 }], other: true })).to.equal(true)
+    expect(r.sockets[0].socket.sent).to.deep.equal([
+      changedFrame({ setlist: 'a', rev: 2 }),
+      CHANGED,
+      changedFrame({ setlist: 'b', rev: 5 }),
+    ])
   })
 
   it('sends "changed" when it is up, and says it could not when it is not', async () => {

@@ -137,6 +137,12 @@ export function personalDataTransport(
   }
 }
 
+/** What a sync sent that was accepted: the setlists, each at the version it was written at, and whether anything else */
+export interface Written {
+  setlists: { setlist: string; rev: number }[]
+  other: boolean
+}
+
 export class SpaceDataSync {
   #running: Promise<void> | null = null
   #again = false
@@ -146,7 +152,7 @@ export class SpaceDataSync {
   readonly #transport: SpaceDataTransport
   readonly #online: () => boolean
   readonly #notify: {
-    pushed?: () => void
+    pushed?: (written: Written) => void
     conflict?: () => void
     refused?: (reason: string) => void
   }
@@ -157,7 +163,7 @@ export class SpaceDataSync {
     transport: SpaceDataTransport
     online: () => boolean
     lock: <T>(work: () => Promise<T>) => Promise<T>
-    pushed?: () => void
+    pushed?: (written: Written) => void
     conflict?: () => void
     refused?: (reason: string) => void
   }) {
@@ -209,7 +215,7 @@ export class SpaceDataSync {
       if (!pending.length) break
       const results = await this.#transport.write(pending.map(entry => entry.change))
       if (results.length !== pending.length) throw new Error('Invalid space write response')
-      let pushed = false
+      const written: Written = { setlists: [], other: false }
       for (let i = 0; i < pending.length; i++) {
         const result = results[i]
         if (!['ok', 'conflict', 'missing', 'forbidden', 'invalid'].includes(result.status))
@@ -217,9 +223,15 @@ export class SpaceDataSync {
         const settled = await this.#store.settle(pending[i] as SpaceOutboxRecord, result)
         if (settled.conflict) this.#notify.conflict?.()
         if (settled.refusal) this.#notify.refused?.(settled.refusal)
-        pushed ||= result.status === 'ok'
+        if (result.status === 'ok') {
+          const { kind, id, op } = pending[i].change
+          // (a setlist put says its new version; a deletion, or any other kind, is just "something changed")
+          if (kind === 'setlist' && op === 'put')
+            written.setlists.push({ setlist: id, rev: result.version })
+          else written.other = true
+        }
       }
-      if (pushed) this.#notify.pushed?.()
+      if (written.setlists.length > 0 || written.other) this.#notify.pushed?.(written)
     }
     await this.#read(all)
   }

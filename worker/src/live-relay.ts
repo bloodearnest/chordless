@@ -5,7 +5,7 @@
  * travels by the sync, as always. The rules are here, apart from the Durable Object
  * (team-room.ts), which only holds the sockets.
  */
-import { CHANGED, LIVE_PROTOCOL } from '../../src/js/live-protocol.ts'
+import { CHANGED, LIVE_PROTOCOL, parseChanged } from '../../src/js/live-protocol.ts'
 import { atLeast, type TeamRole } from '../../src/js/team-roles.ts'
 import type { Identity } from './identity.ts'
 
@@ -38,14 +38,18 @@ export function shareSecretFromProtocol(header: string | null): { secret: string
 /** What to do with a message from a socket */
 export type Verdict = 'relay' | { close: number; reason: string }
 
-/** 1008: a message the socket may not send; 1003: one that is not the frame */
-export function judgeSender(canSend: boolean, message: string | ArrayBuffer): Verdict {
+/** 1008: a message the socket may not send; 1003: one that is not a frame (a share's room has the plain one only) */
+export function judgeSender(
+  canSend: boolean,
+  message: string | ArrayBuffer,
+  isFrame: (message: string | ArrayBuffer) => boolean = message => message === CHANGED
+): Verdict {
   if (!canSend) return { close: 1008, reason: 'Only the sender sends' }
-  if (message !== CHANGED) return { close: 1003, reason: 'Not a frame' }
+  if (!isFrame(message)) return { close: 1003, reason: 'Not a frame' }
   return 'relay'
 }
 
-/** A team space's socket: writers send, readers only listen */
+/** A team space's socket: writers send, readers only listen. A frame that says a setlist's version is relayed as it is */
 export function judge(role: TeamRole, message: string | ArrayBuffer): Verdict {
-  return judgeSender(atLeast(role, 'writer'), message)
+  return judgeSender(atLeast(role, 'writer'), message, message => parseChanged(message) !== null)
 }

@@ -7,7 +7,15 @@
  * The socket, the clock and the token are injected (`LiveChannelDeps`), so the rules are tested
  * without a network.
  */
-import { CHANGED, LIVE_PROTOCOL, PING, PONG } from './live-protocol.ts'
+import {
+  CHANGED,
+  type Changed,
+  changedFrame,
+  LIVE_PROTOCOL,
+  PING,
+  PONG,
+  parseChanged,
+} from './live-protocol.ts'
 
 /** Whether the socket is up (offline also covers "waiting to try again") */
 export type LiveStatus = 'connecting' | 'connected' | 'offline'
@@ -37,8 +45,8 @@ export interface LiveChannelDeps {
 
 export interface LiveChannelEvents {
   status(status: LiveStatus): void
-  /** Another device sent its changes to the space */
-  changed(): void
+  /** Another device sent changes, with the setlist and version if it said which */
+  changed(setlist?: Changed): void
   /** The socket came up (again): what was missed meanwhile is for a sync to find */
   connected(): void
 }
@@ -95,9 +103,11 @@ export class LiveChannel {
   }
 
   /** Tell the other devices this one sent changes; false if the socket is not up (they find it at their tick) */
-  notify(): boolean {
+  notify(about: { setlists: Changed[]; other: boolean } = { setlists: [], other: true }): boolean {
     if (this.#status !== 'connected' || !this.#socket) return false
-    this.#socket.send(CHANGED)
+    // (a plain "changed" for anything that is not a setlist's version, which a sync of the whole space finds)
+    if (about.other || about.setlists.length === 0) this.#socket.send(CHANGED)
+    for (const setlist of about.setlists) this.#socket.send(changedFrame(setlist))
     return true
   }
 
@@ -145,8 +155,9 @@ export class LiveChannel {
       if (data === PONG) {
         this.#cancelPong?.()
         this.#cancelPong = null
-      } else if (data === CHANGED) {
-        this.#events.changed()
+      } else {
+        const changed = parseChanged(data)
+        if (changed) this.#events.changed(changed === 'plain' ? undefined : changed)
       }
     })
     // (a refused or dropped socket gives an error and then a close, or a close alone: either is a loss)
