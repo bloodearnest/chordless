@@ -233,10 +233,15 @@ test('the melody sheet is engraved under the page policy, by a worker with a pol
   const melody = sampleRecord(song.uuid, 'G')
   await page.evaluate(
     async ({ chordpro, song, melody }) => {
-      // (the Personal library, once the start has moved the device onto libraries, else the space's own database)
-      const space = (await indexedDB.databases()).some(each => each.name === 'personal')
-        ? 'personal'
-        : (localStorage.getItem('current-space-id') as string)
+      // (the Personal library, once the start has moved the device onto libraries, else the space's own database: whichever the
+      // app has made, which it has not at once, and a database opened before it is made is made empty)
+      const own = localStorage.getItem('current-space-id') as string
+      let space = ''
+      for (let tries = 0; tries < 100 && !space; tries++) {
+        const names = (await indexedDB.databases()).map(each => each.name)
+        space = names.includes('personal') ? 'personal' : names.includes(own) ? own : ''
+        if (!space) await new Promise(resolve => setTimeout(resolve, 100))
+      }
       const db = await new Promise<IDBDatabase>((resolve, reject) => {
         const request = indexedDB.open(space)
         request.onsuccess = () => resolve(request.result)
