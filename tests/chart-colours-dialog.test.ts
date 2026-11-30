@@ -1,7 +1,12 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { ChartColoursDialog } from '../src/components/chart-colours-dialog.ts'
 import { applyAppearance } from '../src/js/appearance.ts'
-import { getChartColours, getFontChoice, setChartColours } from '../src/js/preferences.ts'
+import {
+  getChartColours,
+  getFontChoice,
+  setChartColours,
+  setFontChoice,
+} from '../src/js/preferences.ts'
 import { ThemeManager, themeManager } from '../src/js/theme-manager.ts'
 import { A11Y, suppressConsoleLogs } from './test-helpers.ts'
 import '../src/components/chart-colours-dialog.ts'
@@ -14,6 +19,7 @@ const KEYS = [
   'chord_tint',
   'chart_colours_light',
   'chart_colours_dark',
+  'font_ui',
   'font_lyrics',
   'font_chords',
   'font_annotations',
@@ -96,11 +102,11 @@ describe('chart-colours-dialog', () => {
 
   it('chooses a highlight for chords and for annotations each', async () => {
     const el = await show()
-    // (turning a highlight off is its reset: greyed while there is none)
-    const off = (part: string) =>
-      $<HTMLButtonElement>(el, `button[aria-label="Turn off ${part}"]`).disabled
+    // (None is pressed while there is no highlight)
+    const none = (part: string) =>
+      $<HTMLButtonElement>(el, `button[aria-label="None for ${part}"]`).getAttribute('aria-pressed')
     const swatch = (part: string) => $<HTMLInputElement>(el, `input[aria-label="${part} colour"]`)
-    expect(off('Chord highlight')).to.equal(true)
+    expect(none('Chord highlight')).to.equal('true')
     // (with no highlight, the swatch shows the default; a tap on it turns that on, in this theme's shade)
     expect(swatch('Chord highlight').value).to.equal('#fff4a3')
     swatch('Chord highlight').click()
@@ -112,12 +118,12 @@ describe('chart-colours-dialog', () => {
     })
     expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('#fff4a3')
     expect(root.style.getPropertyValue('--annotation-tint-bg')).to.equal('#ffe08a')
-    expect(off('Chord highlight')).to.equal(false)
+    expect(none('Chord highlight')).to.equal('false')
     // (a tap on a highlight already on changes nothing until a colour is picked)
     swatch('Annotation highlight').click()
     expect(getChartColours('light').annotation_tint).to.equal('#ffe08a')
 
-    await press(el, 'Turn off Chord highlight')
+    await press(el, 'None for Chord highlight')
     expect(getChartColours('light').chord_tint).to.equal(undefined)
     expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('')
 
@@ -126,27 +132,33 @@ describe('chart-colours-dialog', () => {
     expect(swatch('Chord highlight').value).to.equal('#5c5212')
   })
 
-  it('lines the pickers up, each with its reset beside it', async () => {
+  it('lines the pickers up, with each reset or None in the column after them', async () => {
     const el = await show()
     const lefts = [...(el.shadowRoot?.querySelectorAll<HTMLElement>('.colour') ?? [])].map(picker =>
       Math.round(picker.getBoundingClientRect().left)
     )
     expect(lefts).to.have.length(6)
     expect(new Set(lefts).size).to.equal(1)
-    const resets = [...(el.shadowRoot?.querySelectorAll<HTMLElement>('.reset') ?? [])].map(reset =>
-      Math.round(reset.getBoundingClientRect().left)
+    const centre = (box: DOMRect) => Math.round(box.left + box.width / 2)
+    const after = [...(el.shadowRoot?.querySelectorAll<HTMLElement>('.reset, .none') ?? [])].map(
+      button => centre(button.getBoundingClientRect())
     )
-    expect(resets).to.have.length(6)
-    expect(new Set(resets).size).to.equal(1)
+    expect(after).to.have.length(6)
+    expect(new Set(after).size).to.equal(1)
   })
 
   it('names the font each part has unless another is chosen', async () => {
     const el = await show()
     const first = (label: string) =>
       $<HTMLSelectElement>(el, `select[aria-label="${label}"]`).options[0]?.textContent?.trim()
-    expect(first('Lyrics font')).to.equal('App font (default)')
+    // (the lyrics follow the app's font, so their default is named after it)
+    expect(first('Lyrics font')).to.equal("Your device's own (default)")
     expect(first('Chords font')).to.equal('Clean sans (default)')
     expect(first('Annotations font')).to.equal('Handwriting (default)')
+
+    setFontChoice('ui', 'serif')
+    await el.updateComplete
+    expect(first('Lyrics font')).to.equal('Serif (default)')
   })
 
   it('chooses a font for the lyrics, the chords and annotations each, in both themes', async () => {

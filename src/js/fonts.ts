@@ -81,18 +81,23 @@ export const FONT_CHOICES: readonly FontChoice[] = [
 
 /**
  * What the default is called in each area: what the app uses there (the app's own typefaces are not
- * bundled, so this says what they are like, not a font's name)
+ * bundled, so this says what they are like, not a font's name). The lyrics follow the app's font.
  */
-const DEFAULT_NAMES: Record<FontArea, () => string> = {
+const DEFAULT_NAMES: Record<Exclude<FontArea, 'lyrics'>, () => string> = {
   ui: () => t('font-default-ui'),
-  lyrics: () => t('font-default-lyrics'),
   chords: () => t('font-default-chords'),
   annotations: () => t('font-default-annotations'),
 }
 
-/** A choice's name in an area's picker: the default says what it is there, and that it is the default */
-export function fontChoiceLabel(choice: FontChoice, area: FontArea): string {
-  return choice.label ?? t('font-default-named', { name: DEFAULT_NAMES[area]() })
+/**
+ * A choice's name in an area's picker: the default says what it is there, and that it is the default.
+ * For the lyrics that is the app's font, whichever is chosen (`appFont`, its id).
+ */
+export function fontChoiceLabel(choice: FontChoice, area: FontArea, appFont = 'default'): string {
+  if (choice.label) return choice.label
+  const app = FONT_CHOICES.find(other => other.id === appFont)?.label
+  const name = area === 'lyrics' ? (app ?? DEFAULT_NAMES.ui()) : DEFAULT_NAMES[area]()
+  return t('font-default-named', { name })
 }
 
 /** The id kept for a choice, 'default' for anything that is not one */

@@ -96,11 +96,14 @@ export class ChartColoursDialog extends LitElement {
     _theme: { state: true },
     _colours: { state: true },
     _fonts: { state: true },
+    _appFont: { state: true },
   }
 
   declare _theme: ChartTheme
   declare _colours: ChartColours
   declare _fonts: Record<ChartFont, string>
+  /** The app's font, which the lyrics follow unless they have their own */
+  declare _appFont: string
 
   _modal = createRef<AppModal>()
 
@@ -209,7 +212,7 @@ export class ChartColoursDialog extends LitElement {
          up; a font menu spans both */
       .row .controls {
         display: grid;
-        grid-template-columns: auto 2.75rem;
+        grid-template-columns: auto 3.75rem;
         align-items: center;
         gap: 0.5rem;
         justify-self: end;
@@ -298,6 +301,7 @@ export class ChartColoursDialog extends LitElement {
 
       /* Back to the theme's: always there, greyed while there is nothing to put back */
       .reset {
+        justify-self: center;
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -326,6 +330,31 @@ export class ChartColoursDialog extends LitElement {
         background: none;
       }
 
+      /* No highlight: in the reset's column, as wide as it is */
+      .none {
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 2.75rem;
+        padding: 0;
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        background: var(--bg-secondary);
+        color: var(--text-color);
+        font: inherit;
+        font-size: var(--font-ui-small);
+        cursor: pointer;
+      }
+
+      .none[aria-pressed='true'] {
+        border-color: var(--color-primary);
+        box-shadow: 0 0 0 1px var(--color-primary);
+      }
+
+      .none:focus-visible {
+        outline: 2px solid var(--focus-ring);
+        outline-offset: 2px;
+      }
+
       .actions {
         display: flex;
         gap: 0.5rem;
@@ -343,6 +372,7 @@ export class ChartColoursDialog extends LitElement {
     this._theme = shownTheme()
     this._colours = getChartColours(this._theme)
     this._fonts = this._readFonts()
+    this._appFont = normaliseFont(getFontChoice('ui'))
   }
 
   override connectedCallback() {
@@ -369,6 +399,7 @@ export class ChartColoursDialog extends LitElement {
     this._theme = shownTheme()
     this._colours = getChartColours(this._theme)
     this._fonts = this._readFonts()
+    this._appFont = normaliseFont(getFontChoice('ui'))
   }
 
   async show(): Promise<void> {
@@ -465,7 +496,7 @@ export class ChartColoursDialog extends LitElement {
   }
 
   /** The button that puts the theme's colour back (always there; greyed while it is the theme's) */
-  _renderReset(field: TextColour | Tint, chosen: boolean, label: string) {
+  _renderReset(field: TextColour, chosen: boolean, label: string) {
     return html`
       <button
         class="reset"
@@ -514,7 +545,6 @@ export class ChartColoursDialog extends LitElement {
   _renderTint(field: Tint) {
     const part = LABELS[field]()
     const tint = this._colours[field] ?? ''
-    // (no highlight is the default, so taking it off is the reset, as for a colour)
     return html`
       <div class="row" data-part=${field}>
         <span class="name">${t('colours-highlight')}</span>
@@ -529,7 +559,15 @@ export class ChartColoursDialog extends LitElement {
               if (!tint) this._set(field, DEFAULT_TINT)
             }
           )}
-          ${this._renderReset(field, tint !== '', t('tint-off-label', { part }))}
+          <button
+            class="none"
+            type="button"
+            aria-pressed=${tint === ''}
+            aria-label=${t('tint-none-label', { part })}
+            @click=${() => this._set(field, undefined)}
+          >
+            ${t('tint-none')}
+          </button>
         </span>
       </div>
     `
@@ -554,7 +592,7 @@ export class ChartColoursDialog extends LitElement {
                   title=${choice.note}
                   ?selected=${this._fonts[area] === choice.id}
                 >
-                  ${fontChoiceLabel(choice, area)}
+                  ${fontChoiceLabel(choice, area, this._appFont)}
                 </option>
               `
             )}

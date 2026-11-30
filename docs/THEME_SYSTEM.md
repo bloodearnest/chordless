@@ -82,9 +82,9 @@ typeface (menus, buttons) is chosen with the theme and text size, in the same pa
   part each: Lyrics (colour, font), Chords (colour, highlight, font) and Annotations (a colour for each
   kind, highlight, font). A colour is a swatch that opens the device's picker, with a reset icon after
   it (greyed while the colour is the theme's); a highlight is a swatch too, which shows the default
-  (yellow) while there is none and turns it on when tapped, and its reset turns it off (no highlight is
-  its default). The pickers and resets are in two columns of the same width on every row, so they line
-  up. "Reset all" puts back the
+  (yellow) while there is none and turns it on when tapped, and None beside it turns it off. The pickers
+  are in one column, and the resets and None buttons in the next, the same widths on every row, so they
+  line up. "Reset all" puts back the
   theme's colours and the default fonts. Each change applies at once. Colours are only the shown theme's:
   to change the other's, switch to it (the theme buttons are in the same panel).
 - `fonts.ts` has the choices: stacks of fonts a device already has, never downloaded, so they work offline.
