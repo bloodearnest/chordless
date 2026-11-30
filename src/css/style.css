@@ -1138,6 +1138,14 @@ body.edit-mode .key-selector:focus {
   }
 }
 
+/* Where there is none, a song that is drawn and is not the one in view or next to it is hidden instead, so
+   that it is not composited or painted (a scroller with its own layer and tiles, for each drawn song): it
+   keeps its place in the row, so the snap points do not move. The page sets `data-hide-far` on the row where
+   the browser lacks `content-visibility`, and `data-near` on the songs to paint (`_showNear`, setlist-page.ts). */
+.song-container[data-hide-far] .section[id^='song-']:not([data-near]) {
+  visibility: hidden;
+}
+
 .section > * {
   padding-left: 0 !important;
   margin-left: 0 !important;

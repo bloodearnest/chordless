@@ -94,6 +94,7 @@ import { isJump } from './setlist/scroll-distance.ts'
 import { SectionController } from './setlist/section-controller.ts'
 import { SetlistHeader } from './setlist/setlist-header.ts'
 import {
+  NEAR_RADIUS,
   SCROLL_SETTLE_MS,
   SHEET_KEEP_EXTRA,
   songsToDraw,
@@ -635,6 +636,8 @@ export class SetlistPage {
       const container = this._songContainer()
       // Clear container and append fragment
       container.textContent = ''
+      // (a browser with no `content-visibility` has the songs that are far from the one in view hidden: `_showNear`)
+      container.toggleAttribute('data-hide-far', !CSS.supports('content-visibility', 'auto'))
       const fragment = this.renderFullSetlist(songs)
       container.appendChild(fragment)
       // (the song to show is drawn now, before it is scrolled to; the ones near it follow)
@@ -803,6 +806,7 @@ export class SetlistPage {
   _drawAround(index: number): Promise<void> {
     // (a page that has been left draws nothing: its elements are gone, or going)
     if (this._disposed) return Promise.resolve()
+    this._showNear(index)
     const todo = songsToDraw(index, this.songs.length, this._window().ahead).filter(
       wanted => !this._songDrawn(wanted)
     )
@@ -821,6 +825,22 @@ export class SetlistPage {
   /** How far ahead songs are drawn and kept now: pinned in Preferences, or what the tuning has settled on */
   _window() {
     return windowLevel(getWindowSetting(), this._tuner.level)
+  }
+
+  /**
+   * Mark the songs next to song `index` (-1: the overview) as the ones that are painted (`data-near`), the
+   * others being hidden where the browser cannot skip them itself (`data-hide-far` on the row, `style.css`):
+   * a song that is drawn and off the screen is otherwise composited and painted, which is what iOS 17
+   * spends its time on as the later songs of a long setlist are swiped to. Done at once, before the
+   * scroll, so the song being swiped to is never hidden.
+   */
+  _showNear(index: number): void {
+    const near = new Set(songsToDraw(index, this.songs.length, NEAR_RADIUS))
+    for (const [place] of this.songs.entries()) {
+      this.root
+        .querySelector<HTMLElement>(`#song-${place}`)
+        ?.toggleAttribute('data-near', near.has(place))
+    }
   }
 
   /** One thing from the queues a frame, once the page has stopped scrolling: the draws first, then the drops */

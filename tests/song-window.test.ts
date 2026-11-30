@@ -2,6 +2,7 @@
 import { expect } from '@open-wc/testing'
 import {
   KEEP_RADIUS,
+  NEAR_RADIUS,
   SCROLL_SETTLE_MS,
   SHEET_KEEP_EXTRA,
   songsToDraw,
@@ -76,5 +77,8 @@ describe('songsToDrop', () => {
     expect(KEEP_RADIUS).to.be.greaterThan(WINDOW_RADIUS)
     expect(SCROLL_SETTLE_MS).to.be.greaterThan(0)
     expect(SHEET_KEEP_EXTRA).to.be.greaterThan(0)
+    // (the songs that are painted are among the ones that are drawn)
+    expect(NEAR_RADIUS).to.be.greaterThan(0)
+    expect(NEAR_RADIUS).to.be.at.most(WINDOW_RADIUS)
   })
 })
