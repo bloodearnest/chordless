@@ -71,6 +71,7 @@ import type { Score } from '../js/score.ts'
 import { SONGSELECT } from '../js/song-source.ts'
 import { ensureCurrentSpace, getSpaceById, isOneOfMine, listSpaces } from '../js/space.ts'
 import { noteLicence } from '../js/space-licence.ts'
+import { renderImportTarget } from './import-target.ts'
 import { songImportStyles } from './song-import-styles.ts'
 
 /** The import is done, and the page is about to go to url. Cancelable: preventDefault() stops the navigation (for tests) */
@@ -998,26 +999,12 @@ export class SongImport extends LitElement {
 
   /** Which space the songs go into (when there is a choice) */
   _renderSpacePicker() {
-    if (this._spaces.length < 2) return ''
-    return html`
-      <label class="space-picker">
-        ${t('import-into')}
-        <select
-          class="space"
-          .value=${this._spaceId}
-          ?disabled=${this._applied}
-          @change=${(event: Event) => this._chooseSpace((event.target as HTMLSelectElement).value)}
-        >
-          ${this._spaces.map(
-            space => html`
-              <option value=${space.id} ?selected=${space.id === this._spaceId}>
-                ${space.team ? t('import-space-team', { space: space.name }) : space.name}
-              </option>
-            `
-          )}
-        </select>
-      </label>
-    `
+    return renderImportTarget({
+      spaces: this._spaces,
+      value: this._spaceId,
+      disabled: this._applied,
+      choose: spaceId => this._chooseSpace(spaceId),
+    })
   }
 
   /**

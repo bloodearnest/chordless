@@ -1,7 +1,8 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { openDefaultSpace } from '../js/all-spaces.ts'
-import type { Person, Setlist, SongWithContent } from '../js/data-types.ts'
-import { type ChordlessDB, determineSetlistType } from '../js/db.ts'
+import type { Person, Setlist, SongWithContent, Space } from '../js/data-types.ts'
+import { type ChordlessDB, determineSetlistType, openSpace } from '../js/db.ts'
+import { importTargetOf } from '../js/default-space.ts'
 import { emailImports, type WaitingImport } from '../js/email-imports.ts'
 import { decodeImport, IMPORT_ADDRESS } from '../js/email-link.ts'
 import { type ImportedSetlist, type ImportedSong, nearestSunday } from '../js/email-setlist.ts'
@@ -37,12 +38,14 @@ import {
 import { rich } from '../js/rich-text.ts'
 import type { Route } from '../js/router.ts'
 import { isCcliNumber, songSelectLink } from '../js/songselect-link.ts'
+import { isOneOfMine, listSpaces } from '../js/space.ts'
 import { t } from '../js/text.ts'
 import { formatSetlistDate } from '../js/utils/date-utils.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
 import { TeamError } from '../js/worker-call.ts'
 import type { SetlistDetailsSaveEvent } from './setlist-details-form.ts'
 import './setlist-details-form.ts'
+import { renderImportTarget } from './import-target.ts'
 import { buttonStyles } from './shared-styles.ts'
 
 /** The setlist is made, and the page is about to go to url. Cancelable: preventDefault() stops the navigation (for tests) */
@@ -67,6 +70,24 @@ interface Decisions {
   pick: string
   key: string
   notes: string
+}
+
+const decisionsOf = ({ include, pick, key, notes }: Decisions): Decisions => ({
+  include,
+  pick,
+  key,
+  notes,
+})
+
+/** What was kept of a review, for a reload or a trip to SongSelect */
+interface Kept {
+  /** The waiting setlist's id, or null for an old link's */
+  id?: string | null
+  /** The space it goes into, if the person chose */
+  spaceId?: string
+  email: ImportedSetlist
+  rows: Decisions[]
+  unlisted: Decisions[]
 }
 
 /** A song of the email, and what the person has decided about it */
@@ -114,10 +135,15 @@ export class SetlistEmailImport extends LitElement {
     _sameDate: { state: true },
     _target: { state: true },
     _keepIds: { state: true },
+    _spaces: { state: true },
+    _spaceId: { state: true },
   }
 
   declare route: Route | undefined
   declare _state: 'choose' | 'pick' | 'reading' | 'review' | 'saving'
+  /** The spaces the setlist can go into, and the one it goes into ('' until it is worked out: the default) */
+  declare _spaces: Space[]
+  declare _spaceId: string
   /** The setlists from email waiting for the account, once looked for */
   declare _waiting: WaitingImport[]
   /** The address signed in, '' if nobody is */
@@ -221,6 +247,8 @@ export class SetlistEmailImport extends LitElement {
     }
     .waiting a:hover, .waiting a:focus-visible { border-color: var(--primary-color, #3498db); }
     .actions { display: flex; gap: 0.75rem; flex-wrap: wrap; margin: 1rem 0; }
+    .space-picker { display: block; margin: 0 0 1rem; }
+    .space-picker select { margin-left: 0.5rem; font: inherit; padding: 0.2rem 0.4rem; }
     button.small {
       padding: 0.1rem 0.6rem;
       border: 1px solid var(--border-light, #ccc);
@@ -240,6 +268,8 @@ export class SetlistEmailImport extends LitElement {
     this._state = 'pick'
     this._waiting = []
     this._signedIn = ''
+    this._spaces = []
+    this._spaceId = ''
     this._error = ''
     this._email = null
     this._rows = []
@@ -317,16 +347,9 @@ export class SetlistEmailImport extends LitElement {
   }
 
   /** What was kept of a review, if it was of the same email: a waiting one's id, or null for an old link's */
-  _readKept(
-    id: string | null
-  ): { email: ImportedSetlist; rows: Decisions[]; unlisted: Decisions[] } | null {
+  _readKept(id: string | null): Kept | null {
     try {
-      const kept = JSON.parse(sessionStorage.getItem(KEPT) ?? 'null') as {
-        id?: string | null
-        email: ImportedSetlist
-        rows: Decisions[]
-        unlisted: Decisions[]
-      } | null
+      const kept = JSON.parse(sessionStorage.getItem(KEPT) ?? 'null') as Kept | null
       return kept?.email && (kept.id ?? null) === id ? kept : null
     } catch {
       // (what was kept cannot be read: it is no use to anyone)
@@ -342,6 +365,7 @@ export class SetlistEmailImport extends LitElement {
     try {
       // Not the instructions, flashing up, while a review that was kept comes back
       this._state = 'reading'
+      this._spaceId = kept.spaceId ?? ''
       await this._review(kept.email, kept.rows, kept.unlisted)
       return true
     } catch (error) {
@@ -359,6 +383,7 @@ export class SetlistEmailImport extends LitElement {
     try {
       const email = await this.imports.get(id)
       const kept = this._readKept(id)
+      this._spaceId = kept?.spaceId ?? ''
       await this._review(email, kept?.rows, kept?.unlisted)
     } catch (error) {
       console.error('[EmailImport] Could not open a setlist from email:', error)
@@ -447,6 +472,7 @@ export class SetlistEmailImport extends LitElement {
   async _openLink(fragment: string): Promise<boolean> {
     this._state = 'reading'
     this._shownId = null
+    this._spaceId = ''
     try {
       const email = await decodeImport(fragment)
       history.replaceState(history.state, '', location.pathname + location.search)
@@ -467,21 +493,16 @@ export class SetlistEmailImport extends LitElement {
 
   _keep(): void {
     if (!this._email) return
-    const decisions = ({ include, pick, key, notes }: Row): Decisions => ({
-      include,
-      pick,
-      key,
-      notes,
-    })
     try {
       sessionStorage.setItem(
         KEPT,
         JSON.stringify({
           id: this._shownId,
+          spaceId: this._spaceId,
           email: this._email,
-          rows: this._rows.map(decisions),
-          unlisted: this._unlisted.map(decisions),
-        })
+          rows: this._rows.map(decisionsOf),
+          unlisted: this._unlisted.map(decisionsOf),
+        } satisfies Kept)
       )
     } catch {
       // Storage may be full or off: the review just won't survive a reload
@@ -507,9 +528,32 @@ export class SetlistEmailImport extends LitElement {
     void this._lookForWaiting(false)
   }
 
+  /**
+   * The database of the space the setlist goes into: the one chosen, or the default space (the first that can be
+   * written to: importTargetOf), as for a song imported
+   */
+  async _openTarget(): Promise<ChordlessDB> {
+    this._spaces = (await listSpaces()).filter(isOneOfMine)
+    if (!this._spaces.some(space => space.id === this._spaceId))
+      this._spaceId = importTargetOf(this._spaces)?.id ?? ''
+    /* v8 ignore next -- a device with no space at all: the tests always have some */
+    if (!this._spaceId) return openDefaultSpace()
+    return openSpace(this._spaceId)
+  }
+
+  /**
+   * Make it in another space: the songs are matched in that space's library (or copied in from another, as
+   * anywhere), and its people looked through for the leader. What was decided of each song is kept.
+   */
+  async _chooseSpace(spaceId: string): Promise<void> {
+    if (spaceId === this._spaceId || !this._email) return
+    this._spaceId = spaceId
+    await this._review(this._email, this._rows.map(decisionsOf), this._unlisted.map(decisionsOf))
+  }
+
   /** Show an email for review, with what the person had decided about it, if they had */
   async _review(email: ImportedSetlist, rows?: Decisions[], unlisted?: Decisions[]): Promise<void> {
-    const db = await openDefaultSpace()
+    const db = await this._openTarget()
     this._db = db
     this._elsewhere = await getSongsElsewhere(db.dbName)
     this._library = await libraryForMatching(db, this._lyrics, this._elsewhere)
@@ -786,6 +830,12 @@ export class SetlistEmailImport extends LitElement {
         <button class="small" @click=${this._startAgain}>${t('email-import-start-over')}</button>
         ${this._shownId ? html`<button class="small" @click=${this._dismiss}>${t('email-import-dismiss')}</button>` : nothing}
       </p>
+      ${renderImportTarget({
+        spaces: this._spaces,
+        value: this._spaceId,
+        disabled: this._state === 'saving',
+        choose: spaceId => this._chooseSpace(spaceId),
+      })}
       ${this._error ? html`<p class="status error" role="alert">❌ ${this._error}</p>` : nothing}
       ${email.dateWarning ? html`<p class="notice" role="note">${t('email-import-date-warning', { warning: email.dateWarning })}</p>` : nothing}
       ${email.date ? nothing : html`<p class="notice" role="note">${t('email-import-no-date')}</p>`}
