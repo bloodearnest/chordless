@@ -19,7 +19,8 @@ export class AboutView extends PageView {
           <a href="/contact">${t('footer-contact')}</a> ·
           <a href="/privacy.html" rel="external">${t('footer-privacy')}</a> ·
           <a href="/terms.html" rel="external">${t('footer-terms')}</a> ·
-          <a href="/licences.html" rel="external">${t('footer-licences')}</a>
+          <a href="/licences.html" rel="external">${t('footer-licences')}</a> ·
+          <a href="/ios-debugging.html" rel="external">${t('footer-ios-debugging')}</a>
         </p>
       </main>
     `
