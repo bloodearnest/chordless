@@ -132,6 +132,26 @@ describe('account-page', () => {
     expect(el.shadowRoot?.querySelector('church-card')).to.equal(null)
   })
 
+  it('does not mark a team of a church the person is not on as the default', async () => {
+    const own = await space('Own')
+    const theirs = await space('Theirs')
+    const { updateSpace } = await import('../src/js/space.ts')
+    await updateSpace(theirs.id, {
+      team: { id: 't-not-mine', role: 'writer', churchId: 'c', followed: false },
+    })
+    setDefaultSpaceId(theirs.id)
+    try {
+      const el = await page()
+      expect(el._defaultId).to.not.equal(theirs.id)
+      expect(el._defaultId).to.not.equal(null)
+      // (and the card of a church holds none of it)
+      expect(el.shadowRoot?.querySelector(`church-card`)).to.equal(null)
+      expect(own.id).to.not.equal(theirs.id)
+    } finally {
+      setDefaultSpaceId(null)
+    }
+  })
+
   it('keeps the spaces in the order they were added, whichever is in use', async () => {
     const first = await space('First')
     await nextTimestamp()

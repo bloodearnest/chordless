@@ -788,6 +788,27 @@ describe('song-import', () => {
       })
     })
 
+    it('does not offer a team of a church the person is not on, and sends nothing to it by default', async () => {
+      await withOtherSpace(async other => {
+        await updateSpace(other.id, {
+          team: { id: 't-not-mine', role: 'writer', churchId: 'c', followed: false },
+        })
+        setDefaultSpaceId(other.id)
+        try {
+          const element: any = await importer()
+          await element._spacesLoaded
+          await element.updateComplete
+          expect(element._spaces.map((space: { id: string }) => space.id)).to.not.include(other.id)
+          expect(element._spaceId).to.not.equal(other.id)
+          // (what arrives from outside goes to one of the person's, not to the default that is not theirs)
+          await element._useDefaultSpace()
+          expect(element._spaceId).to.not.equal(other.id)
+        } finally {
+          setDefaultSpaceId(null)
+        }
+      })
+    })
+
     it('sends what the SongSelect bookmarklet brings to the default space, unless one was chosen', async () => {
       await withOtherSpace(async (other, current) => {
         try {
