@@ -319,8 +319,6 @@ song screen and import (raised 2026-11-19)
   Maybe a fourth, lead sheet, later (undecided: the icon's quick access is liked; only if the header
   needs the room). Split the drop down visually into three groups: key / tuning / capo / tempo, then
   display options, then pads at the bottom. Hide the pads group when media play is not enabled
-- dyslexia colours: choose them separately for chords and for annotations. Move the colour choice behind a
-  modal so both can reuse it
 - annotations: only one on a whole song. Once there is one, hide its + button (they edit that one)
 - importing a song into a setlist: "Add to setlist" should let the user choose the key to add it in,
   instead of always the original key

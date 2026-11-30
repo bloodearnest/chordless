@@ -667,9 +667,8 @@ storage-footnote = Data stored on this device only.
 
 ## Preferences
 
-pref-appearance-heading = Appearance
 pref-behaviour-heading = Behaviour and options
-pref-accessibility-heading = Accessibility
+pref-accessibility-heading = Appearance and accessibility
 
 pref-play-heading = What do you play?
 pref-play-text = What each song shows when you open it, and which controls you get.
@@ -853,19 +852,39 @@ menu-media-player = Media Player
 menu-import = Import Songs
 menu-about = About
 
-## Highlight colours, fonts, theme and text size (Preferences > Accessibility and Appearance)
+## Theme, text size, chart colours and fonts (Preferences > Appearance and accessibility)
 
-tint-heading = Chord highlight
-tint-text = A coloured background behind the chords, not the words: some readers with dyslexia or visual stress find it easier. Pick whichever suits you.
-tint-group-label = Chord highlight colour
+colours-heading = Chart colours
+colours-text-light = Your own colours for the lyrics, chords and annotations, and a highlight behind chords or annotations (some readers with dyslexia or visual stress find it easier). These are for the light theme: the dark theme has its own.
+colours-text-dark = Your own colours for the lyrics, chords and annotations, and a highlight behind chords or annotations (some readers with dyslexia or visual stress find it easier). These are for the dark theme: the light theme has its own.
+colours-summary-label = Your chart colours
+colours-customise = Change colours
+colours-dialog-heading = Chart colours
+colours-editing-light = For the light theme. The dark theme keeps its own colours: switch to it to change them.
+colours-editing-dark = For the dark theme. The light theme keeps its own colours: switch to it to change them.
+colours-lyrics = Lyrics
+colours-chords = Chords
+colours-chord-tint = Chord highlight
+colours-annotation-private = Your own annotations
+colours-annotation-shared = Annotations for everyone
+colours-annotation-tint = Annotation highlight
+colours-default = Theme colour
+# { $part } is one of the parts above ("Lyrics").
+colours-default-label = Theme colour for { $part }
+colours-pick-label = { $part } colour
+# { $ratio } is the contrast against what is behind it ("2.1").
+colours-hard-to-read = Hard to read: { $ratio }:1 against what is behind it (4.5:1 or more reads well). Your choice is kept.
+colours-alike = These look like your own annotations. They are still told apart by the underline and the bullet.
+colours-sample-private = build slowly
+colours-sample-shared = all in
+colours-reset = Use the theme's colours
+colours-done = Done
 tint-none = None
-tint-none-label = No highlight
+# { $part } is a highlight ("Chord highlight").
+tint-none-label = None for { $part }
 # { $colour } is one of the colours below.
-tint-preset-label = { $colour } highlight
-tint-own = Your own
-tint-own-label = Your own highlight colour
-# { $ratio } is the contrast of the chords against the highlight ("7.2").
-tint-contrast = Chords read at { $ratio }:1 contrast
+tint-preset-label = { $colour } { $part }
+tint-own-label = { $part }: your own colour
 tint-yellow = Yellow
 
 font-heading = Fonts

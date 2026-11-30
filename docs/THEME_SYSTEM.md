@@ -53,7 +53,7 @@ semantic sizes derive from it: `--font-lyrics`, `--font-chords`, `--font-annotat
 ## Chart colours and fonts
 
 The theme keeps the brand: backgrounds, the header and the app's own text are always the theme's. What is
-read on a chart is the reader's to change (Preferences, Accessibility, `readability-settings.ts`): the
+read on a chart is the reader's to change (Preferences, "Appearance and accessibility", `readability-settings.ts`): the
 colour of the lyrics, the chords, private and shared annotations, a tint behind the chords and one behind
 annotations (never the lyrics), and a typeface for the app, the lyrics and the chords.
 
@@ -72,14 +72,19 @@ annotations (never the lyrics), and a typeface for the app, the lyrics and the c
 - **Contrast** (`chord-tint.ts`, `tintColours`): text in the theme's own colour on a tint keeps that colour
   if it has 4.5:1 (WCAG AA), otherwise it is a dark or light ink that does. A colour the reader chose is
   kept as it is: the settings say when it is hard to read, but the choice is theirs.
-- Private and shared annotations differ in more than colour (`docs/ANNOTATIONS.md`).
+- Private and shared annotations differ in more than colour (`docs/ANNOTATIONS.md`), and the dialog says
+  when the two colours are alike (`tooAlike`).
+- **Changing them:** the panel shows the shown theme's colours in a row and a button to
+  `chart-colours-dialog.ts`, which changes only that theme's: a sample verse with an annotation of each
+  kind (drawn with the page's own variables, so it is what the charts show), a colour picker and "Theme
+  colour" for each text, None / Yellow / your own for each tint, and "Use the theme's colours" for all of
+  them. Each change applies at once. To change the other theme's, switch to it (the theme buttons are in
+  the same panel).
 - `fonts.ts` has the choices: stacks of fonts a device already has, never downloaded, so they work offline.
   (A bundled face such as Atkinson Hyperlegible would be a dependency added to `package.json`.)
 - Chord styles read `var(--chord-tint-ink, var(--chord-color))` and put the tint on the `chord-display`
   inside `.chord`, so a chord that spills over the words after it is tinted too. A bar line and an invalid
   chord are not tinted.
-- The settings panel draws a sample verse in the light and the dark theme side by side, from
-  `ThemeManager.themes`, whichever theme is on.
 
 ## JavaScript
 

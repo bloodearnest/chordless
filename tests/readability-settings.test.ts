@@ -1,9 +1,10 @@
 import { expect, fixture, html } from '@open-wc/testing'
+import type { AppModal } from '../src/components/app-modal.ts'
 import type { ReadabilitySettings } from '../src/components/readability-settings.ts'
 import { applyAppearance } from '../src/js/appearance.ts'
 import { getChartColours, getFontChoice, setChartColours } from '../src/js/preferences.ts'
 import { ThemeManager, themeManager } from '../src/js/theme-manager.ts'
-import { suppressConsoleLogs } from './test-helpers.ts'
+import { A11Y, suppressConsoleLogs } from './test-helpers.ts'
 import '../src/components/readability-settings.ts'
 
 const { describe, it, beforeEach, afterEach } = window
@@ -18,7 +19,6 @@ const KEYS = [
   'font_lyrics',
   'font_chords',
 ]
-const tints = () => [getChartColours('light').chord_tint, getChartColours('dark').chord_tint]
 const reset = () => {
   for (const key of KEYS) localStorage.removeItem(key)
   themeManager.setTheme('light')
@@ -32,71 +32,57 @@ describe('readability-settings', () => {
   const show = () =>
     fixture<ReadabilitySettings>(html`<readability-settings></readability-settings>`)
   const root = document.documentElement
-  const swatch = (el: ReadabilitySettings, label: string) =>
-    el.shadowRoot?.querySelector(`[aria-label="${label}"]`) as HTMLButtonElement
   const select = (el: ReadabilitySettings, label: string) =>
     el.shadowRoot?.querySelector(`select[aria-label="${label}"]`) as HTMLSelectElement
-  const previews = (el: ReadabilitySettings) => [
-    ...(el.shadowRoot?.querySelectorAll<HTMLElement>('.preview') ?? []),
+  const chips = (el: ReadabilitySettings) => [
+    ...(el.shadowRoot?.querySelectorAll<HTMLElement>('.chips .chip') ?? []),
   ]
 
-  it('starts with no highlight, and the verse drawn in both themes', async () => {
+  it('shows the theme colours and no highlights, and opens the colours to change them', async () => {
     const el = await show()
-    expect(swatch(el, 'No highlight').getAttribute('aria-pressed')).to.equal('true')
-    expect(previews(el).map(p => p.dataset.theme)).to.deep.equal(['light', 'dark'])
-    expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('')
-    for (const preview of previews(el)) {
-      expect(preview.style.getPropertyValue('--pv-tint')).to.equal('')
-      expect(preview.textContent).to.not.contain('contrast')
-    }
-  })
-
-  it('shows a choice in the light and the dark theme at once, whichever is on', async () => {
-    const el = await show()
-    swatch(el, 'Yellow highlight').click()
-    await el.updateComplete
-    const [light, dark] = previews(el)
-    expect(light?.style.getPropertyValue('--pv-tint')).to.equal('#fff4a3')
-    expect(dark?.style.getPropertyValue('--pv-tint')).to.equal('#5c5212')
-    expect(light?.style.getPropertyValue('--pv-bg')).to.not.equal(
-      dark?.style.getPropertyValue('--pv-bg')
+    const shown = chips(el)
+    expect(shown).to.have.length(6)
+    expect(shown[1]?.style.getPropertyValue('--chip')).to.equal(
+      (ThemeManager.themes.light as Record<string, string>)['chord-color']
     )
-    expect(light?.textContent).to.match(/Chords read at \d+\.\d:1 contrast/)
+    expect(shown.slice(4).every(chip => chip.classList.contains('none'))).to.equal(true)
+    expect(el.shadowRoot?.textContent).to.contain('for the light theme')
+
+    const open = [...(el.shadowRoot?.querySelectorAll('button') ?? [])].find(
+      button => button.textContent?.trim() === 'Change colours'
+    ) as HTMLButtonElement
+    open.click()
+    const dialog = el.shadowRoot?.querySelector('chart-colours-dialog')
+    await dialog?.updateComplete
+    expect(dialog?.shadowRoot?.querySelector<AppModal>('app-modal')?.open).to.equal(true)
+    dialog?.shadowRoot?.querySelector<AppModal>('app-modal')?.close()
+    await expect(el).to.be.accessible(A11Y)
   })
 
-  it('tints the page at once, keeps the choice, and takes it off', async () => {
+  it('follows the colours of the theme on show', async () => {
     const el = await show()
-    swatch(el, 'Yellow highlight').click()
+    setChartColours('dark', { chords: '#ff00ff', chord_tint: 'yellow' })
     await el.updateComplete
-    expect(tints()).to.deep.equal(['yellow', 'yellow'])
-    expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('#fff4a3')
-    expect(root.style.getPropertyValue('--chord-tint-ink')).to.not.equal('')
-    expect(swatch(el, 'Yellow highlight').getAttribute('aria-pressed')).to.equal('true')
-
-    swatch(el, 'No highlight').click()
-    expect(tints()).to.deep.equal([undefined, undefined])
-    expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('')
-    expect(root.style.getPropertyValue('--chord-tint-ink')).to.equal('')
-  })
-
-  it('uses the other colour of a preset when the theme changes', async () => {
-    const el = await show()
-    swatch(el, 'Yellow highlight').click()
-    expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('#fff4a3')
+    expect(chips(el)[1]?.style.getPropertyValue('--chip')).to.not.equal('#ff00ff')
     themeManager.setTheme('dark')
-    expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('#5c5212')
-  })
-
-  it('takes a colour of the readers own', async () => {
-    const el = await show()
-    const picker = el.shadowRoot?.querySelector('input[type=color]') as HTMLInputElement
-    picker.value = '#ffe08a'
-    picker.dispatchEvent(new Event('input'))
     await el.updateComplete
-    expect(tints()).to.deep.equal(['#ffe08a', '#ffe08a'])
-    expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('#ffe08a')
+    expect(chips(el)[1]?.style.getPropertyValue('--chip')).to.equal('#ff00ff')
+    expect(chips(el)[4]?.style.getPropertyValue('--chip')).to.equal('#5c5212')
+    expect(el.shadowRoot?.textContent).to.contain('for the dark theme')
+  })
+
+  it('carries over a preset that has gone as its own colour in each theme', async () => {
+    localStorage.setItem('chord_tint', 'green')
+    applyAppearance()
+    expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('#d8f5d0')
     themeManager.setTheme('dark')
-    expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('#ffe08a')
+    expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('#1f5a2a')
+  })
+
+  it('carries over the chord highlight of before in both themes', () => {
+    localStorage.setItem('chord_tint', '#ffe08a')
+    expect(getChartColours('light').chord_tint).to.equal('#ffe08a')
+    expect(getChartColours('dark').chord_tint).to.equal('#ffe08a')
   })
 
   it('chooses a font for the app, lyrics and chords each', async () => {
@@ -127,29 +113,15 @@ describe('readability-settings', () => {
   })
 
   it('ignores a stored value that is not a choice', async () => {
-    localStorage.setItem('chord_tint', 'teal; color: red')
+    localStorage.setItem('chart_colours_light', '{"chord_tint":"teal; color: red","lyrics":"red"}')
     localStorage.setItem('font_chords', 'papyrus')
     applyAppearance()
     const el = await show()
-    expect(swatch(el, 'No highlight').getAttribute('aria-pressed')).to.equal('true')
+    expect(chips(el)[4]?.classList.contains('none')).to.equal(true)
     expect(select(el, 'Chords font').value).to.equal('default')
     expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('')
+    expect(root.style.getPropertyValue('--lyrics-color')).to.equal('')
     expect(root.style.getPropertyValue('--font-family-chords')).to.equal('')
-  })
-
-  it('follows a choice made elsewhere while on the page', async () => {
-    const el = await show()
-    setChartColours('light', { chord_tint: 'yellow' })
-    await el.updateComplete
-    expect(swatch(el, 'Yellow highlight').getAttribute('aria-pressed')).to.equal('true')
-  })
-
-  it('carries over a preset that has gone as its own colour in each theme', async () => {
-    localStorage.setItem('chord_tint', 'green')
-    applyAppearance()
-    expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('#d8f5d0')
-    themeManager.setTheme('dark')
-    expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('#1f5a2a')
   })
 
   it('puts the reader colours of the theme on show on the page, and the theme ones back', () => {

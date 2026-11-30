@@ -49,14 +49,15 @@ describe('app-preferences', () => {
     el.shadowRoot?.querySelector(selector) as T
 
   describe('the layout', () => {
-    it('has three panels: Appearance, Behaviour and options, and Accessibility last', async () => {
+    it('has two panels: Appearance and accessibility first, then Behaviour and options', async () => {
       const el = await show()
       const headings = [...(el.shadowRoot?.querySelectorAll('.panel > h3') ?? [])].map(
         h => h.textContent
       )
-      expect(headings).to.deep.equal(['Appearance', 'Behaviour and options', 'Accessibility'])
+      expect(headings).to.deep.equal(['Appearance and accessibility', 'Behaviour and options'])
       const panels = el.shadowRoot?.querySelectorAll('.panel')
-      expect(panels?.[2]?.querySelector('readability-settings')).to.not.equal(null)
+      expect(panels?.[0]?.querySelector('readability-settings')).to.not.equal(null)
+      expect(panels?.[0]?.querySelector('theme-settings')).to.not.equal(null)
     })
 
     it('has neither the annotations nor the usage reports', async () => {
