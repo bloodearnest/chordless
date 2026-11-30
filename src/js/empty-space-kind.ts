@@ -4,7 +4,8 @@
  * - `not-synced`: one in Google Drive, or a team's, never fetched, with nothing fetching it
  * - `empty`: one that has been fetched, or a team's, and has no setlists
  * - `first-use`: a space of a person who has not got going yet: nothing in Drive, never synced
- * Only the last is a new user's welcome; a team is not new because it has nothing yet.
+ * A Personal space that is `empty` or `first-use` has the welcome card (components/welcome-card.ts);
+ * a team is not new because it has nothing yet.
  */
 import type { Space } from './data-types.ts'
 import { lastSyncOf } from './last-sync.ts'

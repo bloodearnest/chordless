@@ -18,6 +18,7 @@ import '../../components/setlist-group.ts'
 import '../../components/home-tabs.ts'
 import '../../components/status-message.ts'
 import { openDefaultSpace, withSpace } from '../all-spaces.ts'
+import { CreateSetlistEvent } from '../create-setlist-event.ts'
 import type { Person, Setlist, Space } from '../data-types.ts'
 import { watchData } from '../data-watcher.ts'
 import {
@@ -210,10 +211,17 @@ export class HomeView extends PageView {
   override connectedCallback(): void {
     super.connectedCallback()
     window.addEventListener(SyncStatusEvent.type, this.#onSyncStatus)
+    this.addEventListener(CreateSetlistEvent.type, this.#onCreateSetlist)
+  }
+
+  /** An empty space's "Create a setlist": the same form as the + at the top */
+  #onCreateSetlist = (): void => {
+    void this.#openCreate()
   }
 
   override disconnectedCallback(): void {
     window.removeEventListener(SyncStatusEvent.type, this.#onSyncStatus)
+    this.removeEventListener(CreateSetlistEvent.type, this.#onCreateSetlist)
     super.disconnectedCallback()
   }
 
@@ -339,12 +347,13 @@ export class HomeView extends PageView {
           ></home-tabs>`
         : nothing
     if (groups.length === 0 && shared.length === 0) {
-      // A space that is a team's, or being fetched, is not a new user's: it says what it is
-      if (space && emptySpaceKind(space) !== 'first-use') {
+      // A team's, or one being fetched, says what it is; an empty Personal space has the welcome card
+      const kind = space && emptySpaceKind(space)
+      if (space && (space.team || kind === 'syncing' || kind === 'not-synced')) {
         void import('../../components/empty-space.ts')
         return html`${strip}<empty-space .space=${space}></empty-space>`
       }
-      // A new user's first sight: loaded only now, as most visits have setlists
+      // (a new user's first sight: loaded only now, as most visits have setlists)
       void import('../../components/welcome-card.ts')
       return html`${strip}<welcome-card></welcome-card>`
     }

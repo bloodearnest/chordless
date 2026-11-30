@@ -1,5 +1,6 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing'
 import type { WelcomeCard } from '../src/components/welcome-card.ts'
+import { CreateSetlistEvent } from '../src/js/create-setlist-event.ts'
 import { INSTALL_CHANGE_EVENT } from '../src/js/install.ts'
 import { setRouter } from '../src/js/navigation.ts'
 import { createSpace, deleteSpace, getCurrentSpace, setCurrentSpace } from '../src/js/space.ts'
@@ -37,8 +38,48 @@ describe('welcome-card', () => {
     if (before.id) await setCurrentSpace(before.id, before.name)
   })
 
-  const make = () => fixture<WelcomeCard>(html`<welcome-card></welcome-card>`)
+  const make = async (signedIn = false) => {
+    const card = document.createElement('welcome-card')
+    card.isSignedIn = async () => signedIn
+    await fixture(html`<div>${card}</div>`)
+    await waitUntil(
+      () => card.shadowRoot?.querySelector('section'),
+      'the card to know who is signed in'
+    )
+    return card
+  }
   const root = (card: WelcomeCard) => card.shadowRoot as ShadowRoot
+
+  it('welcomes someone not signed in, says what the Personal space is for, and asks them to sign in', async () => {
+    const card = await make(false)
+    expect(root(card).querySelector('h2')?.textContent).to.contain('Welcome to Chordless')
+    expect(root(card).querySelector('#welcome-personal')?.textContent).to.contain('Personal space')
+    expect(root(card).querySelector('#welcome-sign-in a')?.getAttribute('href')).to.equal(
+      '/account'
+    )
+  })
+
+  it('does not ask someone signed in to sign in, and names their Personal space', async () => {
+    const card = await make(true)
+    expect(root(card).querySelector('h2')?.textContent).to.contain('Your Personal space')
+    expect(root(card).querySelector('#welcome-personal')).to.not.equal(null)
+    expect(root(card).querySelector('#welcome-sign-in')).to.equal(null)
+  })
+
+  it('takes a failure to tell who is signed in as no one', async () => {
+    const card = document.createElement('welcome-card')
+    card.isSignedIn = () => Promise.reject(new Error('no service worker'))
+    await fixture(html`<div>${card}</div>`)
+    await waitUntil(() => root(card).querySelector('#welcome-sign-in'), 'the sign-in step')
+  })
+
+  it('asks the home page to create a setlist', async () => {
+    const card = await make(true)
+    let asked = 0
+    card.addEventListener(CreateSetlistEvent.type, () => asked++)
+    ;(root(card).querySelector('#welcome-create button') as HTMLButtonElement).click()
+    expect(asked).to.equal(1)
+  })
 
   it('has a way in for someone who was sent an invite code', async () => {
     const card = await make()
