@@ -24,6 +24,7 @@ export async function downloadBackup(
   const blob = await withSource(space.id, db =>
     createExport(db, space.name, pads, new Date(), includePersonal)
   )
+  // biome-ignore lint/plugin: a link that is clicked to download the file, never put on the page
   const link = document.createElement('a')
   link.href = URL.createObjectURL(blob)
   link.download = exportFileName(space.name)

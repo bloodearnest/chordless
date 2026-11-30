@@ -1,0 +1,23 @@
+language js
+
+// The UI is Lit components: what a page shows is in a component's html`` template, and changes
+// through its properties (CLAUDE.md, "UI is Lit components"). Code outside a template does not build
+// elements, or write markup, by hand. Making a component and putting it on the page
+// (document.createElement('app-toast')) is fine: its name has a hyphen. The few places that need a
+// plain element that is not UI (a <script> tag to load, a link to download from) say why, with a
+// biome-ignore.
+or {
+  `document.createElement($tag)` where {
+    $tag <: r"^['\"`][a-zA-Z0-9]+['\"`]$",
+    register_diagnostic(span=$tag, message="A plain element built by hand: put it in a Lit component's template: see CLAUDE.md, UI is Lit components", severity="error")
+  },
+  `$el.innerHTML = $_` where {
+    register_diagnostic(span=$el, message="Markup written by hand: put it in a Lit component's template: see CLAUDE.md, UI is Lit components", severity="error")
+  },
+  `$el.outerHTML = $_` where {
+    register_diagnostic(span=$el, message="Markup written by hand: put it in a Lit component's template: see CLAUDE.md, UI is Lit components", severity="error")
+  },
+  `$el.insertAdjacentHTML($...)` where {
+    register_diagnostic(span=$el, message="Markup written by hand: put it in a Lit component's template: see CLAUDE.md, UI is Lit components", severity="error")
+  }
+}

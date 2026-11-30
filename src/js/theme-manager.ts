@@ -238,6 +238,7 @@ export class ThemeManager {
     let faviconLink = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
 
     if (!faviconLink) {
+      // biome-ignore lint/plugin: the favicon's <link> in the document head, not UI
       faviconLink = document.createElement('link')
       faviconLink.rel = 'icon'
       faviconLink.type = 'image/svg+xml'

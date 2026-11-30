@@ -25,11 +25,14 @@ export function libraryScreen(): {
       modal.heading = t('library-sync-heading')
       modal.size = 'small'
       modal.hideCloseButton = true
+      // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
       const message = document.createElement('p')
       message.textContent = t('library-sync-message')
+      // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
       text = document.createElement('p')
       bar = document.createElement('progress-bar') as ProgressBar
       bar.label = t('library-sync-heading')
+      // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
       const button = document.createElement('button')
       button.className = 'btn'
       button.id = 'library-sync-skip'

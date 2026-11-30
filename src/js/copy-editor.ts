@@ -181,8 +181,10 @@ export async function editMessage(keys: string[], found?: Found): Promise<boolea
   }
   if (entries.length === 0) return false
 
+  // biome-ignore lint/plugin: dev only, never in a built app
   const dialog = document.createElement('dialog')
   dialog.className = 'copy-editor'
+  // biome-ignore lint/plugin: dev only, never in a built app
   dialog.innerHTML = `
     <style>${STYLE}</style>
     <form>
