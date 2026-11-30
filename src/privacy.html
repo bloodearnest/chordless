@@ -14,7 +14,7 @@
     <header class="doc-header"><a href="/">Chordless</a></header>
     <main class="doc">
       <h1>Privacy policy</h1>
-      <p class="updated">Last updated 23 November 2026</p>
+      <p class="updated">Last updated 30 November 2026</p>
 
       <p>
         Chordless (<a href="https://chordless.app/">chordless.app</a>) is a web app for arranging
@@ -26,11 +26,14 @@
       <ul>
         <li>Your songs and setlists live on your device so you can use them offline.</li>
         <li>
-          Church teams' setlists are also kept on Chordless's server and shared with church members.
-          Church libraries store song charts and MusicXML on Chordless's server and sync them to
-          members' devices for offline use.
-          Older Drive-backed spaces sync their songs and setlists with the Google Drive chosen for that
-          space (see <a href="#teams">Churches and Team spaces</a>).
+          When you sign in, they are also kept on Chordless's server, so they sync between your
+          devices: your own for you alone, and a church's teams' setlists and song library for its
+          members (see <a href="#teams">Churches and teams</a>). Chordless does not use your Google
+          Drive to keep them.
+        </li>
+        <li>
+          A link you make to a setlist lets anyone who has it read that setlist and its songs, until
+          it ends or you stop it (see <a href="#links">Share links</a>).
         </li>
         <li>We do not sell, share or use your data for advertising. There are no ads and no tracking across sites.</li>
         <li>
@@ -47,14 +50,15 @@
           <code>email</code> and <code>profile</code> scopes). They show who is signed in, and the
           email address names the leader of a setlist.
         </li>
-        <li>
-          <strong>Google Drive access limited to files Chordless creates or you open with it</strong>
-          (the <code>drive.file</code> scope). Chordless creates a "Chordless" folder in your Drive
-          and keeps your songs and setlists there, so they sync between your devices and are backed up.
-          It cannot see any other file in your Drive. If you share that folder with other people, it
-          can also list who has access, so you can pick a setlist leader from them.
-        </li>
       </ul>
+      <p>
+        That is all: signing in does not ask for access to your Google Drive or your files.
+        Earlier versions of Chordless kept songs and setlists in a "Chordless" folder in your Drive.
+        If you still have one, Chordless asks for Google Drive access (the <code>drive.file</code>
+        scope, which covers only files Chordless itself made) at the moment you ask it to delete
+        those files, or to end an old share link that was made in Drive, and not before. It cannot see
+        any other file in your Drive.
+      </p>
 
       <h2>Where your data is kept</h2>
       <ul>
@@ -65,8 +69,10 @@
           removes them.
         </li>
         <li>
-          <strong>In your Google Drive:</strong> the files in the "Chordless" folder. They belong to
-          you and are governed by Google's terms and privacy policy.
+          <strong>In your Google Drive:</strong> any files an earlier version of Chordless made in the
+          "Chordless" folder. They belong to you and are governed by Google's terms and privacy policy.
+          Chordless no longer reads or changes them, except to delete them or to end an old share
+          link when you ask it to.
         </li>
         <li>
           <strong>On Chordless's server:</strong> church teams' setlists, including their ordered
@@ -76,16 +82,25 @@
           membership before serving them. Your device keeps a copy for offline use. The PDFs
           a church song was imported from are also kept there, unchanged, as private objects, and
           Chordless reads the lead sheet's melody from the newest on the server; they are not
-          synced to devices, and only the church's members can fetch them. A person's own setlists, and the songs of their personal library, are kept there for them alone when they use it. Pad audio is not stored there.
-          Existing Drive-backed spaces remain in Drive until they are migrated.
+          synced to devices, and only the church's members can fetch them. A person's own setlists, and the songs of their Personal Space (their library), are kept there for them alone once they are signed in. Pad audio you add to a library is kept there too, as private objects that only that library's members (for your own, only you) can fetch. What you keep for yourself, such as your settings, your private annotations and the songs you added for yourself, is kept for you alone when you are signed in.
+        </li>
+        <li id="links">
+          <strong>Share links:</strong> when a leader makes a link to a setlist, Chordless keeps a note
+          that the link may be read. It keeps no copy: whoever has the link can read the setlist as it
+          is when they open it (its name, date, leader's name and songs, with their ChordPro charts and
+          lead sheets), without an account, until the link ends two weeks after the setlist's date or the
+          leader stops it. It does not show who made the setlist, or other people's accounts. Anyone
+          who has the link can pass it on, so share it only with people you are happy to have the
+          songs. Older share links made in Google Drive still open, through Chordless's server, until
+          their Drive files are deleted or the link ends.
         </li>
         <li>
           <strong>Sign-in:</strong> when you sign in, a small server component of Chordless, running
           on Cloudflare Workers, exchanges Google's sign-in code for tokens. It encrypts Google's
-          refresh token with a key only the server holds. When Google Drive is connected, the encrypted
-          token is kept with your Chordless account so your signed-in devices can sync. It is used
-          to obtain access to the Drive files Chordless is allowed to use, or to change who can open
-          a shared folder when you ask it to.
+          refresh token with a key only the server holds. If you connect Google Drive (to delete
+          the files an earlier version kept there, or to end an old share link), the encrypted
+          token is kept with your Chordless account. It is used only to reach those Drive files when
+          you ask it to.
         </li>
       </ul>
       <p>
@@ -94,7 +109,7 @@
         privacy policy</a>. Chordless does not use cookies.
       </p>
 
-      <h2 id="teams">Churches and Team spaces</h2>
+      <h2 id="teams">Churches and teams</h2>
       <p>
         A church has members and one or more teams. Chordless stores the church's name, location,
         licence details, members, roles and invitations. It stores each team's setlists, including
@@ -102,12 +117,10 @@
         members can read every team's setlists; worship leaders and admins can change them.
       </p>
       <p>
-        An older Drive-backed Team space is shared by several people. To run it, Chordless's server keeps, in a database,
-        the Team's name, who owns it, who its members are and their roles, the invitations that are
-        open, the ids of the files in the Team's Google Drive folder, and the owner's encrypted
-        Google sign-in (or a note that it uses Chordless's own service account to reach the Team's
-        shared drive). Its song charts and pads pass through to the Team's Google Drive. The server
-        can also hold setlist and song-index metadata for Teams that use D1 sync.
+        Teams that were once kept in Google Drive have moved into their churches. What the server
+        kept to run them then (the ids of the files in the Team's Drive folder, and the owner's
+        encrypted Google sign-in, or a note that it used Chordless's own service account) is no
+        longer used.
       </p>
       <p>
         When a Team stops sharing, the members, invitations, file ids and sign-in are deleted. What
@@ -150,8 +163,7 @@
       <ul>
         <li>
           <strong>What is in them:</strong> how long a sync or a sign-in refresh took and whether it
-          worked, how many calls it made to Google Drive and to Chordless's server and how many
-          failed, which page you were on, whether you were online, the setlist and song you had
+          worked, how many calls it made to Chordless's server and how many failed, which page you were on, whether you were online, the setlist and song you had
           open (their identifiers, dates and CCLI numbers), the browser and device type (whether it is a phone, tablet or
           computer, its screen and window size, whether it has a touch screen, and the browser's
           name and version), if you run the <a href="/speed-test">speed test</a> how long made-up
@@ -174,9 +186,9 @@
           and then deleted.
         </li>
         <li>
-          <strong>From Chordless's server:</strong> when you use it (signing in, team spaces,
+          <strong>From Chordless's server:</strong> when you use it (signing in, church teams,
           sharing), the server also reports each request it handles to Honeycomb, for the same 60
-          days: the address requested (which can contain the identifier of a space or a share), the
+          days: the address requested (which can contain the identifier of a team, a library or a share), the
           answer, how long it took, your approximate location (country, region and city, worked
           out from your IP address, which is not kept), your network, and your browser and device
           type. These are not covered by the switch below.
@@ -217,7 +229,8 @@
           Revoke Chordless's access to your Google account at
           <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.
         </li>
-        <li>Delete the "Chordless" folder in Google Drive to delete the data it holds there.</li>
+        <li>Delete the "Chordless" folder in Google Drive, if you have one, to delete the files an earlier version kept there.</li>
+        <li>Ask for your Chordless account, and what it holds on the server, to be deleted (see below).</li>
       </ul>
 
       <h2>Children</h2>
