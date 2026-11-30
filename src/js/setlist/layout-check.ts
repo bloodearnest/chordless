@@ -81,7 +81,7 @@ export function readLayout(root: HTMLElement, container: HTMLElement): LayoutRea
   if (!first || !target) return null
   const buttons = [
     ...(root.querySelector('app-header')?.shadowRoot?.querySelectorAll('.icon-button') ?? []),
-    ...root.querySelectorAll('.share-button, .live-button'),
+    ...root.querySelectorAll('.share-button, .live-status'),
   ]
   let buttonStretch = 0
   for (const button of buttons) {

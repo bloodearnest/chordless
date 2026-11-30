@@ -1,5 +1,5 @@
 /**
- * What the pages show of the live channel (docs/LIVE_SYNC.md): a dot on the live button. Apart from
+ * What the pages show of the live channel (docs/LIVE_SYNC.md): a dot in the setlist header. Apart from
  * live-sync.ts, which needs the sync and the sign-in, so that a page need not load them to listen.
  */
 import type { LiveStatus } from './live-channel.ts'

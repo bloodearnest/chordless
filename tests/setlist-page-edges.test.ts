@@ -287,7 +287,7 @@ describe('the setlist page: corners', () => {
     rig.page.showSong(0, true)
     for (const selector of [
       '#share-button',
-      '#live-button',
+      '#live-status',
       '#setlist-share',
       '#app-header',
       '#key-selector',
@@ -350,66 +350,49 @@ describe('the setlist page: corners', () => {
     expect(rig.page.songs.length).to.be.greaterThan(3)
   })
 
-  describe('going live from the header', () => {
+  describe('the live room and its dot in the header', () => {
     afterEach(() => {
-      localStorage.removeItem('live_state')
+      leaveLive()
       announceLiveSyncStatus(window, null)
     })
-    const button = () => must($<HTMLButtonElement>('#live-button'))
+    const dot = () => must($<HTMLElement>('#live-status'))
 
-    it('is on the overview, not on a song, and goes live on this setlist and leaves again', async () => {
+    it("joins the setlist's room when it is opened, and leaves it when the page is", async () => {
       const setlist = await rig.open()
-      expect(button().hidden).to.equal(false)
-      expect(button().getAttribute('aria-label')).to.equal('Go live')
-      expect(button().getAttribute('aria-pressed')).to.equal('false')
-      button().click()
       expect(getLive()?.url).to.equal(`/setlist/${setlist.id}`)
-      expect(button().classList.contains('live')).to.equal(true)
-      expect(button().getAttribute('aria-pressed')).to.equal('true')
-      expect(button().getAttribute('aria-label')).to.equal('Leave live')
+      rig.page.dispose()
+      expect(getLive()).to.equal(null)
+    })
+
+    it("does not leave a room that another setlist's page has taken over", async () => {
+      await rig.open()
+      goLive('/setlist/another', 'Other')
+      rig.page.dispose()
+      expect(getLive()?.url).to.equal('/setlist/another')
+    })
+
+    it('shows whether the channel is up, on the overview only, and nothing when there is none', async () => {
+      await rig.open()
+      expect(dot().hidden, 'no channel (not a team space)').to.equal(true)
+      announceLiveSyncStatus(window, 'connected')
+      expect(dot().hidden).to.equal(false)
+      expect(dot().dataset.sync).to.equal('connected')
+      expect(dot().getAttribute('aria-label')).to.equal('Changes from other devices arrive at once')
+      announceLiveSyncStatus(window, 'connecting')
+      expect(dot().getAttribute('aria-label')).to.equal('Reaching the other devices')
+      announceLiveSyncStatus(window, 'offline')
+      expect(dot().dataset.sync).to.equal('offline')
+      expect(dot().title).to.equal('Changes from other devices arrive within a minute')
 
       rig.page.showSong(0, true)
       await rig.page.header.show(rig.page.songs[0], true)
-      expect(button().hidden).to.equal(true)
+      expect(dot().hidden).to.equal(true)
       await rig.page.header.show(null, true)
-      expect(button().hidden).to.equal(false)
+      expect(dot().hidden).to.equal(false)
 
-      button().click()
-      expect(getLive()).to.equal(null)
-      expect(button().classList.contains('live')).to.equal(false)
-      expect(button().getAttribute('aria-label')).to.equal('Go live')
-    })
-
-    it('shows whether the live channel is up, only while this setlist is live', async () => {
-      const setlist = await rig.open()
-      announceLiveSyncStatus(window, 'connected')
-      expect(button().dataset.sync, 'not live').to.equal(undefined)
-
-      goLive(`/setlist/${setlist.id}`, 'Sunday')
-      expect(button().dataset.sync).to.equal('connected')
-      announceLiveSyncStatus(window, 'offline')
-      expect(button().dataset.sync).to.equal('offline')
       announceLiveSyncStatus(window, null)
-      expect(button().dataset.sync, 'no channel (not a team space)').to.equal(undefined)
-    })
-
-    it('offers to take over when another setlist is live, and keeps up with other windows', async () => {
-      await rig.open()
-      goLive('/setlist/another', 'Other')
-      expect(button().getAttribute('aria-label')).to.equal('Take over live here')
-      expect(button().classList.contains('live')).to.equal(false)
-      leaveLive()
-      expect(button().getAttribute('aria-label')).to.equal('Go live')
-    })
-
-    it('is live from the start when this setlist already is', async () => {
-      const first = await rig.open()
-      goLive(`/setlist/${first.id}`, 'Sunday')
-      rig.page.dispose()
-      rig.page = new SetlistPage({ root: rig.root, setlistId: first.id, db: rig.db })
-      await rig.page.start()
-      await rig.flush()
-      expect(button().classList.contains('live')).to.equal(true)
+      expect(dot().hidden).to.equal(true)
+      expect(dot().dataset.sync).to.equal(undefined)
     })
 
     it("keeps a share's key, which is in the link's fragment, with its address", async () => {
@@ -418,17 +401,16 @@ describe('the setlist page: corners', () => {
       history.replaceState(null, '', '#key=abc')
       try {
         rig.page._routeFor = index => ({ name: 'share', fileId: 'file 1', songIndex: index })
-        button().click()
-        expect(getLive()?.url).to.equal('/s/file%201#key=abc')
+        expect(rig.page.header.liveUrl()).to.equal('/s/file%201#key=abc')
       } finally {
         history.replaceState(null, '', original)
       }
     })
 
-    it('has nothing to update when the page has no live button', async () => {
+    it('has nothing to update when the page has no dot', async () => {
       await rig.open()
-      button().remove()
-      expect(() => goLive('/setlist/another', 'Other')).to.not.throw()
+      dot().remove()
+      expect(() => rig.page.header.refreshLive()).to.not.throw()
     })
   })
 })

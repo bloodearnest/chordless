@@ -1350,9 +1350,8 @@ body.edit-mode .key-selector:focus {
   background-color: rgba(255, 255, 255, 0.1);
 }
 
-/* Share and live buttons in the setlist's header, round icon buttons like the edit and info ones: share is lit while the setlist is shared, live is red while it is live */
-.share-button,
-.live-button {
+/* The share button in the setlist's header, a round icon button like the edit and info ones: lit while the setlist is shared */
+.share-button {
   background: none;
   border: 2px solid var(--header-text, white);
   color: var(--header-text, white);
@@ -1370,33 +1369,36 @@ body.edit-mode .key-selector:focus {
   transition: all 0.2s;
 }
 
-.share-button[hidden],
-.live-button[hidden] {
+.share-button[hidden] {
   display: none;
 }
 
-.share-button:hover,
-.live-button:hover {
+.share-button:hover {
   background-color: rgba(255, 255, 255, 0.2);
 }
 
-.live-button.live {
-  background-color: var(--color-danger);
-  border-color: var(--color-danger);
-  color: white;
-}
-
-/* While live on a team space: a dot for whether the other devices are reached at once (green), being
-   reached (amber), or only by the minute's sync (hollow). Nothing is lost when it is hollow. */
-.live-button[data-sync] {
+/* On a team's setlist (or a share): a dot for whether the other devices are reached at once (green),
+   being reached (amber), or only by the minute's sync (hollow). Nothing is lost when it is hollow. Not a button: there is nothing to press. */
+.live-status {
   position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--header-button, 2.5rem);
+  height: var(--header-button, 2.5rem);
+  flex-shrink: 0;
+  color: var(--header-text, white);
 }
 
-.live-button[data-sync]::after {
+.live-status[hidden] {
+  display: none;
+}
+
+.live-status::after {
   content: "";
   position: absolute;
-  right: -2px;
-  bottom: -2px;
+  right: 0;
+  bottom: 0;
   width: 0.7rem;
   height: 0.7rem;
   border-radius: 50%;
@@ -1404,11 +1406,11 @@ body.edit-mode .key-selector:focus {
   background: var(--color-success);
 }
 
-.live-button[data-sync="connecting"]::after {
+.live-status[data-sync="connecting"]::after {
   background: var(--color-warning);
 }
 
-.live-button[data-sync="offline"]::after {
+.live-status[data-sync="offline"]::after {
   background: transparent;
   border-color: var(--header-text, white);
 }

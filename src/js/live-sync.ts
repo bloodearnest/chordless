@@ -1,5 +1,5 @@
 /**
- * Live sync (docs/LIVE_SYNC.md): while this device is live, the channels it needs are up. On a team
+ * Live sync (docs/LIVE_SYNC.md): while a setlist is open, the channels it needs are up. On a team
  * space's setlist that is the space's channel: when this device has sent its changes it tells the
  * others, and when another does, this one syncs at once instead of at the next tick. A setlist that
  * is shared by link has a room too: the Worker says when what it shows has changed (share-notify.ts),
@@ -7,7 +7,7 @@
  * download, is what moves it, so all of their rules (conflicts, undo, the diff toast) apply as ever.
  *
  * The rules are here with everything injected (`LiveSyncDeps`); `startLiveSync` gives them the real
- * ones. The page shows the channels' state on the live button (live-sync-status.ts).
+ * ones. The page shows the channels' state as a dot in its header (live-sync-status.ts).
  */
 import { getIdentityToken } from './google-auth.ts'
 import { getLive, LiveChangeEvent, type LiveState } from './live.ts'
@@ -26,7 +26,14 @@ import { atLeast } from './team-roles.ts'
  */
 export const SHARE_POLL_MS = 30_000
 
-/** A channel this device joins while it is live, and what it is for */
+/**
+ * The channels are let go this long after the app goes out of sight (a phone in a pocket, another
+ * app): a socket in the background is dropped by the system anyway, and costs the battery. Coming
+ * back joins them again, and fetches once, as every connection does.
+ */
+export const AWAY_MS = 5 * 60_000
+
+/** A channel this device joins while a setlist is open, and what it is for */
 export type LiveTarget =
   /** The team space's: the devices of its members tell each other of changes, to sync at once */
   | { kind: 'team'; key: string; teamId: string; canWrite: boolean; church?: boolean }
@@ -120,6 +127,9 @@ export class LiveSync {
   #joined = new Map<string, Joined>()
   /** Counts the refreshes, so that a slow answer about the targets does not undo a later one */
   #refreshes = 0
+  /** The app has been out of sight for AWAY_MS: no channels */
+  #away = false
+  #cancelAway: (() => void) | null = null
 
   constructor(deps: LiveSyncDeps) {
     this.#deps = deps
@@ -131,7 +141,7 @@ export class LiveSync {
     win.addEventListener(SpaceChangeEvent.type, this.#refresh)
     win.addEventListener(SyncPushedEvent.type, this.#onPushed)
     win.addEventListener('online', this.#retry)
-    doc.addEventListener('visibilitychange', this.#retry)
+    doc.addEventListener('visibilitychange', this.#onVisibility)
     void this.#refresh()
   }
 
@@ -141,7 +151,8 @@ export class LiveSync {
     win.removeEventListener(SpaceChangeEvent.type, this.#refresh)
     win.removeEventListener(SyncPushedEvent.type, this.#onPushed)
     win.removeEventListener('online', this.#retry)
-    doc.removeEventListener('visibilitychange', this.#retry)
+    doc.removeEventListener('visibilitychange', this.#onVisibility)
+    this.#cancelAway?.()
     this.#refreshes++
     for (const joined of [...this.#joined.values()]) this.#leave(joined)
     this.#tell()
@@ -152,7 +163,7 @@ export class LiveSync {
     const refresh = ++this.#refreshes
     let targets: LiveTarget[]
     try {
-      targets = await this.#deps.targets()
+      targets = this.#away ? [] : await this.#deps.targets()
     } catch (error) {
       // (the database or the setlist could not be read: no channels, and the tick carries on)
       console.warn('[LiveSync] Could not tell what is live:', error)
@@ -242,6 +253,24 @@ export class LiveSync {
     }
   }
 
+  /** Out of sight for a while lets the channels go; in sight again joins them, or tries again now */
+  #onVisibility = (): void => {
+    if (this.#deps.visible()) {
+      this.#cancelAway?.()
+      this.#cancelAway = null
+      if (this.#away) {
+        this.#away = false
+        void this.#refresh()
+      } else this.#retry()
+    } else if (!this.#cancelAway) {
+      this.#cancelAway = this.#deps.later(AWAY_MS, () => {
+        this.#cancelAway = null
+        this.#away = true
+        void this.#refresh()
+      })
+    }
+  }
+
   #retry = (): void => {
     if (!this.#deps.visible()) return
     for (const { channel } of this.#joined.values()) channel.retryNow()
@@ -290,7 +319,7 @@ function realChannel(target: LiveTarget, events: LiveChannelEvents): LiveChannel
   )
 }
 
-/** Start the live channels for as long as this device is live */
+/** Start the live channels, for the setlist that is open */
 export function startLiveSync(): LiveSync {
   const sync = new LiveSync({
     win: window,

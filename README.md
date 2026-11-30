@@ -58,8 +58,8 @@ Apps used at live events need to be reliable and avoid disasters.
   foot pedals that send arrow keys all work.
 - **Edit mode for changes** cuts the chance of an accidental change while live.
   But changes are still possible when you need them.
-- **Live mode** syncs with other people on the same setlist, so everyone keeps up
-  with live changes, in a service or in rehearsal.
+- **Live updates**: changes other people make to a setlist you have open arrive in
+  seconds, in a service or in rehearsal, with nothing to switch on.
 - **Modal UI patterns** for most things, so you don't have to navigate away from
   the current song.
 - **Fully offline capable.** All data is stored on your device, and synced when

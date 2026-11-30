@@ -121,7 +121,7 @@ app's own modules, imported directly: there's no build step to test around.
   changes the history), and the runtime, tested with the real History API, shadow DOM and
   clicks (`app-router.test.ts`). Views are tested like components; `home-view.test.ts`
   also checks there is a view for every route.
-- **Live mode**: the state (`live.test.ts`: the record in localStorage, its events, another window's changes), and the header's button with what the setlist page does with it (`setlist-page-edges.test.ts`).
+- **The open setlist and its room**: the state (`live.test.ts`: in memory, its events), the header's dot with what the setlist page does with it (`setlist-page-edges.test.ts`), and when the channels are let go (`live-sync.test.ts`).
 - **Transposition** (`transpose.test.ts`) generates one test per case from a table, so a
   failure names the chord and key.
 - Shared setup is in `test-helpers.ts`: `deleteDatabase`, `uniqueName`, `TEST_SPACE`,
@@ -159,7 +159,7 @@ parallel, each in its own browser context.
 | File | Covers |
 | --- | --- |
 | `views.playwright.ts` | Moving between views in place: history, titles, the menu, leaving a setlist or the library cleanly, the media player carrying on |
-| `live-mode.playwright.ts` | Go live from the header, the screen following live across pages, leaving, reloading, taking over |
+| `live-mode.playwright.ts` | A setlist has no live button, holds the screen while open, and lets go on leaving |
 | `live.playwright.ts` | A setlist in use: moving between songs, scrolling, sections, reordering, deleting, keys |
 | `app.playwright.ts` | Themes, loading, display preferences, the menu, modals, the storage page |
 | `songs.playwright.ts` | The library, song and setlist info, importing, the bookmarklet page |

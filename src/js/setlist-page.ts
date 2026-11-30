@@ -43,7 +43,7 @@ import type {
 import { type ChordlessDB, getCurrentDB, NO_CHANGE, openSpace, type RemovedSetlist } from './db.ts'
 import { type PitchId, pitchSemitones } from './instrument-pitch.ts'
 import { leaderName, normalizeEmail, resolvePerson } from './leaders.ts'
-import { goLive, LiveChangeEvent, leaveLive } from './live.ts'
+import { goLive, leaveLive } from './live.ts'
 import { LiveSyncStatusEvent } from './live-sync-status.ts'
 import { goTo, setPageTitle } from './navigation.ts'
 import { preloadPadKey, preloadPadKeysForSongs } from './pad-set-service.ts'
@@ -299,6 +299,12 @@ export class SetlistPage {
     return this.db
   }
 
+  /** This setlist is open: join its room, so changes others make arrive at once (docs/LIVE_SYNC.md) */
+  _joinRoom(setlist: Setlist) {
+    goLive(this.header.liveUrl(), setlistTitle(setlist, 'short'))
+    this.header.refreshLive()
+  }
+
   async start() {
     // (before anything is shown: the header's buttons work as soon as it shows the setlist)
     this._listenToControls()
@@ -350,7 +356,6 @@ export class SetlistPage {
       signal,
     })
     window.addEventListener(PitchPreferenceEvent.type, () => this._applyPitch(), { signal })
-    window.addEventListener(LiveChangeEvent.type, this._onLiveChange, { signal })
     window.addEventListener(LiveSyncStatusEvent.type, this._onLiveChange, { signal })
   }
 
@@ -496,6 +501,7 @@ export class SetlistPage {
     if (this._disposed) return
     this._disposed = true
     this._abort.abort()
+    leaveLive(this.header.liveUrl())
     this.sectionObserver?.disconnect()
     clearTimeout(this._programmaticScrollTimeout)
     cancelAnimationFrame(this._drawFrame)
@@ -553,7 +559,7 @@ export class SetlistPage {
         this.currentSetlistId = setlistId
         this.currentSetlist = setlist
         this.header.refreshShare()
-        this.header.refreshLive()
+        this._joinRoom(setlist)
         this.overview.attach(null)
 
         // Update header to show setlist info
@@ -585,7 +591,7 @@ export class SetlistPage {
       this.currentSetlistId = setlistId
       this.currentSetlist = setlist
       this.header.refreshShare()
-      this.header.refreshLive()
+      this._joinRoom(setlist)
 
       // Kick off background pad caching for all keys in this setlist
       preloadPadKeysForSongs(this.songs)
@@ -926,20 +932,6 @@ export class SetlistPage {
   _listenToControls() {
     const { signal } = this._abort
     const $ = <T extends HTMLElement>(selector: string) => this.root.querySelector<T>(selector)
-
-    const live = $('#live-button')
-    live?.addEventListener(
-      'click',
-      () => {
-        if (live.getAttribute('aria-pressed') === 'true') {
-          leaveLive()
-          return
-        }
-        const title = this.currentSetlist ? setlistTitle(this.currentSetlist, 'short') : ''
-        goLive(this.header.liveUrl(), title)
-      },
-      { signal }
-    )
 
     const share = $('#share-button')
     const shareDialog = $<SetlistShare>('#setlist-share')

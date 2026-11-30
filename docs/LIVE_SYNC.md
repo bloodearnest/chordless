@@ -1,8 +1,9 @@
 # Live sync
 
-When someone changes a live setlist, the other people live on it see the change in seconds, not at
-the next 60 second tick. **Status: built (2026-10-26), not yet tried on real devices, so the speed
-below is an estimate.** Live mode itself (the device-local record, wake lock) is in
+When someone changes a setlist, the other people who have it open see the change in seconds, not at
+the next 60 second tick. There is nothing to switch on: opening a setlist joins its room (2026-11-30;
+before, a Go live button did). **Status: built (2026-10-26), not yet tried on real devices, so the speed
+below is an estimate.** What is open, and the wake lock, is in
 [LIVE_MODE.md](LIVE_MODE.md); the sync this speeds up is in [SYNC_ARCHITECTURE.md](SYNC_ARCHITECTURE.md);
 spaces and roles are in [SPACES.md](SPACES.md); share links are in [SHARING.md](SHARING.md).
 
@@ -119,8 +120,11 @@ Durable Object named by the share file's id (`SHARE_ROOM`, migration v2).
   sync's minute tick for a "changed" that was missed, and a share has nothing else. (Found by the
   two-browser test, where Drive was slower than the follow-ups once; the cost is one conditional request,
   a 304, every 30 s.)
-- **The dot** on the live button (`data-sync`, `live-sync-status.ts`): green when every channel is up,
-  amber while connecting, hollow when not. Hollow loses nothing. It is shown on the live setlist only.
+- **The dot** in the setlist's header (`#live-status`, `data-sync`, `live-sync-status.ts`): green when every
+  channel is up, amber while connecting, hollow when not. Hollow loses nothing. It is shown on the overview
+  of a setlist that has a room, and not otherwise (a Personal space has none). It is not a button.
+- **Out of sight.** The channels are let go `AWAY_MS` (5 minutes) after the app is hidden (the system drops a
+  background socket anyway, and it costs the battery) and joined again, with one fetch, when it is shown.
 
 ## Decisions
 
@@ -137,8 +141,9 @@ Durable Object named by the share file's id (`SHARE_ROOM`, migration v2).
 - **The proof in a subprotocol, not a ticket.** A ticket would need a Worker secret and a route; the
   header is as private as `Authorization` is on every other request.
 - **Per space, not per setlist.** A sync reads everything that changed anyway.
-- **Not a preference.** The channel opens only while the device is live on a setlist that has one,
-  and it only makes a sync happen sooner. A preference can be added if people want it.
+- **Not a preference, and no mode.** The channel opens while a setlist that has one is open and the app is in
+  sight, for anyone with the setlist, whatever their role: a writer's push rings it, and a reader only listens.
+  It only makes a sync happen sooner. A preference can be added if people want it.
 - **A setlist keeps no edits of a chart of its own.** A typo fixed, or a variant made, is the song's
   and syncs as one. (`chordproEdits`, which nothing wrote, was removed.)
 
