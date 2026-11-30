@@ -371,3 +371,19 @@ function deleteSpace(id) {
     }
   })
 }
+
+describe('isOneOfMine', () => {
+  it('is a Personal space, or a team the person is on, and not a church’s team they are not on', async () => {
+    const { isOneOfMine } = await import('../src/js/space.ts')
+    expect(isOneOfMine({})).to.equal(true)
+    expect(isOneOfMine({ team: { id: 't', role: 'owner' } })).to.equal(true)
+    expect(
+      isOneOfMine({ team: { id: 't', role: 'writer', churchId: 'c', followed: true } })
+    ).to.equal(true)
+    // (a team not yet told of: it is shown until the device hears it is not the person's)
+    expect(isOneOfMine({ team: { id: 't', role: 'writer', churchId: 'c' } })).to.equal(true)
+    expect(
+      isOneOfMine({ team: { id: 't', role: 'writer', churchId: 'c', followed: false } })
+    ).to.equal(false)
+  })
+})

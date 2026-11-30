@@ -69,7 +69,7 @@ import { goTo } from '../js/navigation.ts'
 import { describeSignature, noteName } from '../js/pitch.ts'
 import type { Score } from '../js/score.ts'
 import { SONGSELECT } from '../js/song-source.ts'
-import { ensureCurrentSpace, getSpaceById, listSpaces } from '../js/space.ts'
+import { ensureCurrentSpace, getSpaceById, isOneOfMine, listSpaces } from '../js/space.ts'
 import { noteLicence } from '../js/space-licence.ts'
 import { songImportStyles } from './song-import-styles.ts'
 
@@ -260,7 +260,7 @@ export class SongImport extends LitElement {
 
   /** The spaces to import into; it goes to the default space (docs/SPACES.md, "Presenting spaces") unless told otherwise */
   async _loadSpaces(): Promise<void> {
-    this._spaces = await listSpaces()
+    this._spaces = (await listSpaces()).filter(isOneOfMine)
     if (this._spaceId) return
     const target = importTargetOf(this._spaces)
     const spaceId = target?.id ?? (await ensureCurrentSpace()).id
@@ -276,7 +276,7 @@ export class SongImport extends LitElement {
   async _useDefaultSpace(): Promise<void> {
     await this._spacesLoaded
     if (this._spaceChosen || this._state === 'choices') return
-    const target = importTargetOf(await listSpaces())
+    const target = importTargetOf((await listSpaces()).filter(isOneOfMine))
     if (target && this._spaces.some(space => space.id === target.id)) this._spaceId = target.id
   }
 

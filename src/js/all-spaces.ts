@@ -7,7 +7,7 @@ import type { Setlist, SongWithContent, Space } from './data-types.ts'
 import { type ChordlessDB, openSpace } from './db.ts'
 import { defaultSpaceOf, importTargetOf } from './default-space.ts'
 import { getSongWithContent } from './song-utils.ts'
-import { ensureCurrentSpace, listSpaces } from './space.ts'
+import { ensureCurrentSpace, isOneOfMine, listSpaces } from './space.ts'
 
 /** Run something with a space's database open, and let go of it after (many spaces are read in turn) */
 export async function withSpace<T>(
@@ -81,7 +81,7 @@ export async function findSong(uuid: string, spaces?: Space[]): Promise<SpaceSon
  * that can be written to). A device with no space gets its first made.
  */
 export async function openDefaultSpace(): Promise<ChordlessDB> {
-  const target = importTargetOf(await listSpaces())
+  const target = importTargetOf((await listSpaces()).filter(isOneOfMine))
   /* v8 ignore next 2 -- a device with no space at all: the tests always have some */
   return openSpace((target ?? (await ensureCurrentSpace())).id)
 }

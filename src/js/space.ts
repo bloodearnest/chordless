@@ -391,3 +391,11 @@ export async function deleteSpace(spaceId: string): Promise<void> {
     localStorage.removeItem(SPACE_READ_ONLY_KEY)
   }
 }
+
+/**
+ * Whether a space is one of the person's: a Personal space, or a team they are on. A church's team that is on this device but
+ * that they are not on (from before an admin put people on teams, or one an admin can reach) is not theirs: it is not shown, not
+ * synced by itself, and not somewhere to put a new setlist.
+ */
+export const isOneOfMine = (space: Pick<Space, 'team'>): boolean =>
+  !space.team?.churchId || space.team.followed !== false

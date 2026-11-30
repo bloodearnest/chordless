@@ -267,7 +267,7 @@ describe('the home view', () => {
       const space = await createSpace(`${name} ${crypto.randomUUID().slice(0, 8)}`)
       made.push(space.id)
       await updateSpace(space.id, {
-        team: { id: `t-${space.id}`, role: 'writer', churchId: 'church-1', followed: false },
+        team: { id: `t-${space.id}`, role: 'writer', churchId: 'church-1', followed: true },
         ...extra,
       })
       const teamDb = await openSpace(space.id)
@@ -295,7 +295,7 @@ describe('the home view', () => {
       expect(rows()).to.deep.equal(['mine'])
     })
 
-    it('has a tab for each, the default first and shown, and a team that was not "followed" is there too', async () => {
+    it('has a tab for each, the default first and shown', async () => {
       await db.saveSetlist(makeSetlist({ id: 'mine', date: '2001-03-04' }))
       const sunday = await team('Sunday', 'sunday-1')
       const youth = await team('Youth', 'youth-1')
@@ -310,6 +310,29 @@ describe('the home view', () => {
       // (only the setlists of the tab in view)
       expect(rows()).to.deep.equal(['youth-1'])
       expect(sunday.id).to.not.equal(youth.id)
+    })
+
+    it('has no tab for a team of a church that the person is not on, and does not offer it for a new setlist', async () => {
+      await db.saveSetlist(makeSetlist({ id: 'mine', date: '2001-03-04' }))
+      const mine = await team('Sunday', 'sunday-1')
+      const theirs = await team('Youth', 'youth-1', {
+        team: { id: 't-theirs', role: 'writer', churchId: 'church-1', followed: false },
+      })
+      setDefaultSpaceId(theirs.id)
+
+      await open()
+
+      // (the default is one of the person's: a team they are not on is nobody's default)
+      expect(labels().some(label => label?.includes('Youth'))).to.equal(false)
+      expect(labels()[0]).to.contain('Sunday')
+      expect(rows()).to.deep.equal(['sunday-1'])
+      view.querySelector<HTMLButtonElement>('#create-setlist-button')?.click()
+      await waitUntil(() => modal().open === true)
+      const options = [
+        ...(view.querySelectorAll<HTMLOptionElement>('#create-setlist-space option') ?? []),
+      ]
+      expect(options.map(option => option.value)).to.not.include(theirs.id)
+      expect(options.map(option => option.value)).to.include(mine.id)
     })
 
     it('shows another tab’s setlists when it is chosen, and keeps which for when it is come back to', async () => {

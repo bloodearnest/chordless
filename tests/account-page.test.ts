@@ -91,7 +91,7 @@ describe('account-page', () => {
     el._spaces = [
       own,
       team('a1', 'Sunday', { churchId: 'c1', churchName: 'Gateway', followed: true }),
-      // (a team that was not "followed" is a team of the church all the same)
+      // (a team of the church that the person is not on is not shown)
       team('a2', 'Youth', { churchId: 'c1', churchName: 'Gateway', followed: false }),
       team('b1', 'Events', { churchId: 'c2' }),
       team('legacy', 'Old team', {}),
@@ -103,10 +103,10 @@ describe('account-page', () => {
       'churches-section',
     ])
     expect(root.querySelector('#personal-spaces .hint')?.textContent).to.contain('wedding')
-    // (one card for each church, with its teams: two teams of a church are one card)
+    // (one card for each church, with the teams the person is on)
     const churches = Array.from(root.querySelectorAll<ChurchCard>('church-card'))
     expect(churches.map(card => card.spaces.map(space => space.name))).to.deep.equal([
-      ['Sunday', 'Youth'],
+      ['Sunday'],
       ['Events'],
     ])
     // (a team on no church cannot sync, and is shown as a space)
