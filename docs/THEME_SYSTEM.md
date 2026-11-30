@@ -35,7 +35,11 @@ The variables (the full list, with both themes' values, is `ThemeManager.themes`
 - **Tints** (a wash of the current text colour, for rows and borders): `--tint-subtle`, `--tint`, `--tint-strong`,
   `--tint-border`.
 - **Type:** `--font-family-base`, `--font-family-lyrics`, `--font-family-chords`, `--font-family-annotation`, and the sizes below.
-- **Chord highlight:** `--chord-tint-bg` and `--chord-tint-ink`, set only while a tint is chosen (below).
+- **The reader's chart colours** (below): `--lyrics-color` (set only while chosen; lyrics read
+  `var(--lyrics-color, inherit)`), and the reader's colour in place of the theme's on `--chord-color`,
+  `--annotation-private-color` and `--annotation-shared-color` while chosen.
+- **Tints:** `--chord-tint-bg` and `--chord-tint-ink`; `--annotation-tint-bg`, `--annotation-tint-ink` (private) and
+  `--annotation-shared-tint-ink`, set only while a tint is chosen (below).
 
 ## Text size
 
@@ -46,18 +50,29 @@ semantic sizes derive from it: `--font-lyrics`, `--font-chords`, `--font-annotat
 `--font-ui-small`, `--font-icon`. Spacing that should keep the device's proportions is built on
 `--font-base-auto`, so a larger text setting does not eat the screen.
 
-## Chord highlight and fonts
+## Chart colours and fonts
 
-Preferences ("Chord Highlight and Fonts", `readability-settings.ts`) lets people put a tint behind the
-chords (never the lyrics) and choose a typeface for the app, the lyrics and the chords separately. The
-choices are stored on the device (`chord_tint`, `font_ui`, `font_lyrics`, `font_chords`:
-`preferences.ts`) and `applyAppearance()` (`appearance.ts`) puts them on `<html>` as the variables above,
-at once and without a reload. The theme manager calls it whenever it sets a theme, because a preset has a
-pale colour for the light theme and a deep one for the dark (a colour of the reader's own is used in
-both).
+The theme keeps the brand: backgrounds, the header and the app's own text are always the theme's. What is
+read on a chart is the reader's to change (Preferences, Accessibility, `readability-settings.ts`): the
+colour of the lyrics, the chords, private and shared annotations, a tint behind the chords and one behind
+annotations (never the lyrics), and a typeface for the app, the lyrics and the chords.
 
-- `chord-tint.ts` has the presets and the contrast rule: the chord text keeps the theme's chord colour if
-  it has 4.5:1 on the tint (WCAG AA), otherwise it is a dark or light ink that does.
+- **Colours are per theme** (`chart-colours.ts`): a JSON document for each, `chart_colours_light` and
+  `chart_colours_dark`, holding only what the reader chose; anything else is the theme's (a tint: none). A
+  colour that reads on the light paper rarely reads on the dark, so a choice in one theme does not touch
+  the other.
+- **The tint** is the one preset (yellow, a pale and a deep colour) or a colour of the reader's own. Before
+  there was a set per theme, one `chord_tint` was chosen for both, with more presets; until a theme's
+  colours are first saved, that is read in its place, and a preset that has gone becomes its own colour in
+  each theme (`LEGACY_TINTS`), so nobody's chart changes.
+- The choices are stored on the device (and synced as the person's: `PERSONAL_PREFERENCE_KEYS`), with
+  `font_ui`, `font_lyrics` and `font_chords` (`preferences.ts`). `applyAppearance()` (`appearance.ts`) puts
+  the shown theme's on `<html>` as the variables above, at once and without a reload. The theme manager
+  calls it whenever it sets a theme, with the theme's values, which a colour taken off goes back to.
+- **Contrast** (`chord-tint.ts`, `tintColours`): text in the theme's own colour on a tint keeps that colour
+  if it has 4.5:1 (WCAG AA), otherwise it is a dark or light ink that does. A colour the reader chose is
+  kept as it is: the settings say when it is hard to read, but the choice is theirs.
+- Private and shared annotations differ in more than colour (`docs/ANNOTATIONS.md`).
 - `fonts.ts` has the choices: stacks of fonts a device already has, never downloaded, so they work offline.
   (A bundled face such as Atkinson Hyperlegible would be a dependency added to `package.json`.)
 - Chord styles read `var(--chord-tint-ink, var(--chord-color))` and put the tint on the `chord-display`

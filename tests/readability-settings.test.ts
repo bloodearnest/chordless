@@ -1,8 +1,8 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { ReadabilitySettings } from '../src/components/readability-settings.ts'
 import { applyAppearance } from '../src/js/appearance.ts'
-import { getChordTint, getFontChoice } from '../src/js/preferences.ts'
-import { themeManager } from '../src/js/theme-manager.ts'
+import { getChartColours, getFontChoice, setChartColours } from '../src/js/preferences.ts'
+import { ThemeManager, themeManager } from '../src/js/theme-manager.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 import '../src/components/readability-settings.ts'
 
@@ -10,7 +10,15 @@ const { describe, it, beforeEach, afterEach } = window
 
 suppressConsoleLogs()
 
-const KEYS = ['chord_tint', 'font_ui', 'font_lyrics', 'font_chords']
+const KEYS = [
+  'chord_tint',
+  'chart_colours_light',
+  'chart_colours_dark',
+  'font_ui',
+  'font_lyrics',
+  'font_chords',
+]
+const tints = () => [getChartColours('light').chord_tint, getChartColours('dark').chord_tint]
 const reset = () => {
   for (const key of KEYS) localStorage.removeItem(key)
   themeManager.setTheme('light')
@@ -58,25 +66,25 @@ describe('readability-settings', () => {
 
   it('tints the page at once, keeps the choice, and takes it off', async () => {
     const el = await show()
-    swatch(el, 'Blue highlight').click()
+    swatch(el, 'Yellow highlight').click()
     await el.updateComplete
-    expect(getChordTint()).to.equal('blue')
-    expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('#d6ecff')
+    expect(tints()).to.deep.equal(['yellow', 'yellow'])
+    expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('#fff4a3')
     expect(root.style.getPropertyValue('--chord-tint-ink')).to.not.equal('')
-    expect(swatch(el, 'Blue highlight').getAttribute('aria-pressed')).to.equal('true')
+    expect(swatch(el, 'Yellow highlight').getAttribute('aria-pressed')).to.equal('true')
 
     swatch(el, 'No highlight').click()
-    expect(getChordTint()).to.equal('')
+    expect(tints()).to.deep.equal([undefined, undefined])
     expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('')
     expect(root.style.getPropertyValue('--chord-tint-ink')).to.equal('')
   })
 
   it('uses the other colour of a preset when the theme changes', async () => {
     const el = await show()
-    swatch(el, 'Green highlight').click()
-    expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('#d8f5d0')
+    swatch(el, 'Yellow highlight').click()
+    expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('#fff4a3')
     themeManager.setTheme('dark')
-    expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('#1f5a2a')
+    expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('#5c5212')
   })
 
   it('takes a colour of the readers own', async () => {
@@ -85,7 +93,7 @@ describe('readability-settings', () => {
     picker.value = '#ffe08a'
     picker.dispatchEvent(new Event('input'))
     await el.updateComplete
-    expect(getChordTint()).to.equal('#ffe08a')
+    expect(tints()).to.deep.equal(['#ffe08a', '#ffe08a'])
     expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('#ffe08a')
     themeManager.setTheme('dark')
     expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('#ffe08a')
@@ -131,9 +139,43 @@ describe('readability-settings', () => {
 
   it('follows a choice made elsewhere while on the page', async () => {
     const el = await show()
-    const { setChordTint } = await import('../src/js/preferences.ts')
-    setChordTint('pink')
+    setChartColours('light', { chord_tint: 'yellow' })
     await el.updateComplete
-    expect(swatch(el, 'Pink highlight').getAttribute('aria-pressed')).to.equal('true')
+    expect(swatch(el, 'Yellow highlight').getAttribute('aria-pressed')).to.equal('true')
+  })
+
+  it('carries over a preset that has gone as its own colour in each theme', async () => {
+    localStorage.setItem('chord_tint', 'green')
+    applyAppearance()
+    expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('#d8f5d0')
+    themeManager.setTheme('dark')
+    expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('#1f5a2a')
+  })
+
+  it('puts the reader colours of the theme on show on the page, and the theme ones back', () => {
+    const light = ThemeManager.themes.light as Record<string, string>
+    setChartColours('dark', { chords: '#ff00ff', lyrics: '#00ff00', annotation_tint: 'yellow' })
+    expect(root.style.getPropertyValue('--chord-color')).to.equal(light['chord-color'])
+    expect(root.style.getPropertyValue('--lyrics-color')).to.equal('')
+    expect(root.style.getPropertyValue('--annotation-tint-bg')).to.equal('')
+
+    themeManager.setTheme('dark')
+    expect(root.style.getPropertyValue('--chord-color')).to.equal('#ff00ff')
+    expect(root.style.getPropertyValue('--lyrics-color')).to.equal('#00ff00')
+    expect(root.style.getPropertyValue('--annotation-tint-bg')).to.equal('#5c5212')
+    expect(root.style.getPropertyValue('--annotation-tint-ink')).to.not.equal('')
+    expect(root.style.getPropertyValue('--annotation-shared-tint-ink')).to.not.equal('')
+
+    setChartColours('dark', { chord_tint: '#ffffff' })
+    const dark = ThemeManager.themes.dark as Record<string, string>
+    expect(root.style.getPropertyValue('--chord-color')).to.equal(dark['chord-color'])
+    expect(root.style.getPropertyValue('--lyrics-color')).to.equal('')
+    expect(root.style.getPropertyValue('--annotation-tint-bg')).to.equal('')
+    // (the theme's chord colour does not read on white, so an ink that does is used)
+    expect(root.style.getPropertyValue('--chord-tint-ink')).to.not.equal(dark['chord-color'])
+
+    setChartColours('dark', { chord_tint: '#ffffff', chords: '#eeeeee' })
+    // (a colour the reader chose is kept, however it reads)
+    expect(root.style.getPropertyValue('--chord-tint-ink')).to.equal('#eeeeee')
   })
 })

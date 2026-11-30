@@ -82,7 +82,7 @@ the space's export (docs/SPACES.md, "Export and import"). The export zip holds a
 person leaves "Include my own settings and annotations" ticked: for each exported setlist what the device
 keeps (capo, sections shown, tuning, pitch, private annotations) and the songs added for the person alone,
 the per-song settings of the space, and the settings that describe the person and not the device (what they
-play, the chart's tint and fonts: `PERSONAL_PREFERENCE_KEYS`). The theme, text size, screen and media settings
+play, the chart's colours, tints and fonts: `PERSONAL_PREFERENCE_KEYS`). The theme, text size, screen and media settings
 and the choice of spaces are the device's, and stay out. It is private: leave it off for a file to share.
 Importing puts it back **only where this device keeps nothing** (it never overwrites), setlist by setlist
 for those the space has, and the songs a person added are added again if the setlist lacks them.

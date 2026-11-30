@@ -87,7 +87,10 @@ Annotations are laid out with the chords, and spend no height where there are ch
 - Hidden and collapsed sections hide their annotations. Annotations are shown in lyrics-only and chords-only modes.
 
 Typed annotations use a bundled handwriting font. Private annotations are in a pencil colour, shared ones in a
-warm ink with a bullet.
+warm ink. The two never differ by colour alone (colour blindness, and a reader may choose their own colours for
+each, `docs/THEME_SYSTEM.md`): a shared one is heavier (600), underlined and has a bullet; a private one is
+lighter (400) and a little spaced. Italic is not used for either: it means an orphan. A tint the reader
+chooses goes behind both, as the chord highlight does (`annotationStyles` in `chart-annotation.ts`).
 
 ## Making annotations
 
