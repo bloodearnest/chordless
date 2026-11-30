@@ -226,6 +226,48 @@ describe('Live sync', () => {
     sync.stop()
   })
 
+  it('carries on when the fetch it asked for fails, with a warning and no unhandled rejection', async () => {
+    const r = rig([recipient])
+    const made: FakeChannel[] = []
+    const failing = new LiveSync({
+      win: r.win,
+      doc: r.doc,
+      targets: async () => [recipient],
+      channel: (target, events) => {
+        made.push(new FakeChannel(target, events))
+        return made[0]
+      },
+      syncSoon: async () => {},
+      holds: async () => false,
+      reloadShare: async () => {
+        throw new Error('Load failed')
+      },
+      visible: () => true,
+      later: () => () => {},
+      every: () => () => {},
+    })
+    const warned: unknown[][] = []
+    const warn = console.warn
+    console.warn = (...args) => warned.push(args)
+    const unhandled: Event[] = []
+    const listener = (event: Event) => unhandled.push(event)
+    window.addEventListener('unhandledrejection', listener)
+    try {
+      failing.start()
+      await r.settle()
+      // (the channel came up: what was missed is fetched)
+      made[0].events.connected()
+      await r.settle()
+      await r.settle()
+      expect(unhandled).to.have.length(0)
+    } finally {
+      window.removeEventListener('unhandledrejection', listener)
+      console.warn = warn
+      failing.stop()
+    }
+    expect(warned).to.have.length(1)
+  })
+
   describe('when the app goes out of sight', () => {
     const hide = (r: ReturnType<typeof rig>) => {
       r.state.visible = false
