@@ -33,6 +33,27 @@ export interface StartDeps {
    * (an installed app and a browser tab) starting at once would break each other's. The one that waits finds it done.
    */
   lock<T>(work: () => Promise<T>): Promise<T>
+  /** How the start went, for the app's anonymous reports: counts and an outcome, never what a library holds */
+  report(summary: StartSummary): void
+}
+
+/** What starting on libraries did (docs/OBSERVABILITY.md, `chordless.libraries.start`) */
+export interface StartSummary {
+  /** `nothing`: no library waited; `later`: it could not ask the server (offline, signed out); `checked`: every library was; `skipped`: the person went on; `failed`: a check failed */
+  outcome: 'nothing' | 'later' | 'checked' | 'skipped' | 'failed'
+  /** Libraries made now, and already made */
+  moved: number
+  already: number
+  /** Spaces left out of the move (a team never moved into its church, a second Personal space) */
+  left: number
+  /** Waiting edits dropped, and songs that more than one team held */
+  droppedEdits: number
+  duplicateSongs: number
+  /** Libraries that waited on the server's word, were checked, and failed to be */
+  waiting: number
+  checked: number
+  failed: number
+  ms: number
 }
 
 /** Whether a library has anything on the server to be checked against: one of its spaces is a team's, or a Personal one that moved */
@@ -47,8 +68,30 @@ export function startLibraries(deps: StartDeps): Promise<string[]> {
 }
 
 async function start(deps: StartDeps): Promise<string[]> {
+  const began = performance.now()
+  const summary: StartSummary = {
+    outcome: 'nothing',
+    moved: 0,
+    already: 0,
+    left: 0,
+    droppedEdits: 0,
+    duplicateSongs: 0,
+    waiting: 0,
+    checked: 0,
+    failed: 0,
+    ms: 0,
+  }
+  const finish = (outcome: StartSummary['outcome'], left: string[]): string[] => {
+    deps.report({ ...summary, outcome, ms: Math.round(performance.now() - began) })
+    return left
+  }
   const spaces = await deps.spaces()
-  await deps.move(spaces, deps.registry)
+  const moved = await deps.move(spaces, deps.registry)
+  summary.moved = moved.moved.length
+  summary.already = moved.already.length
+  summary.left = moved.skipped.length
+  summary.droppedEdits = moved.droppedEdits
+  summary.duplicateSongs = moved.duplicateSongs
   deps.forget()
   const waiting: LibraryRecord[] = []
   for (const library of await deps.registry.listLibraries()) {
@@ -57,10 +100,14 @@ async function start(deps: StartDeps): Promise<string[]> {
     if (hasServer(library, spaces)) waiting.push(library)
     else await deps.registry.syncDone(library.id)
   }
-  if (waiting.length === 0) return []
+  summary.waiting = waiting.length
+  if (waiting.length === 0) return finish('nothing', [])
   if (!(await deps.canSync())) {
     deps.say('later')
-    return waiting.map(library => library.id)
+    return finish(
+      'later',
+      waiting.map(library => library.id)
+    )
   }
 
   deps.screen.show()
@@ -92,13 +139,19 @@ async function start(deps: StartDeps): Promise<string[]> {
         done++
       }
       if (skipped) break
-      if (ok) await deps.registry.syncDone(library.id)
-      else failed.push(library.id)
+      if (ok) {
+        await deps.registry.syncDone(library.id)
+        summary.checked++
+      } else failed.push(library.id)
     }
   } finally {
     deps.screen.hide()
   }
   if (failed.length) deps.say('failed')
+  summary.failed = failed.length
   const still = (await deps.registry.listLibraries()).filter(each => each.syncAfter === 'pending')
-  return still.map(library => library.id)
+  return finish(
+    failed.length ? 'failed' : skipped ? 'skipped' : 'checked',
+    still.map(library => library.id)
+  )
 }

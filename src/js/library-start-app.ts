@@ -6,6 +6,7 @@
 import { isAuthenticated } from './google-auth.ts'
 import { LibraryRegistry } from './libraries-db.ts'
 import { forgetLibraries, librariesOn } from './library-scope.ts'
+import { recordSpan, reportError } from './telemetry/telemetry.ts'
 
 export async function startLibrariesNow(): Promise<void> {
   if (!librariesOn()) return
@@ -40,11 +41,25 @@ export async function startLibrariesNow(): Promise<void> {
       },
       screen: libraryScreen(),
       say: which => toast(t(which === 'later' ? 'library-sync-later' : 'library-sync-failed')),
+      report: summary =>
+        recordSpan('chordless.libraries.start', {
+          'chordless.libraries.outcome': summary.outcome,
+          'chordless.libraries.moved': summary.moved,
+          'chordless.libraries.already': summary.already,
+          'chordless.libraries.left': summary.left,
+          'chordless.libraries.dropped_edits': summary.droppedEdits,
+          'chordless.libraries.duplicate_songs': summary.duplicateSongs,
+          'chordless.libraries.waiting': summary.waiting,
+          'chordless.libraries.checked': summary.checked,
+          'chordless.libraries.failed': summary.failed,
+          'chordless.libraries.ms': summary.ms,
+        }),
       lock: work =>
         navigator.locks ? navigator.locks.request('chordless-libraries-start', work) : work(),
     })
   } catch (error) {
     console.warn('[Libraries] Could not start on libraries:', error)
+    reportError(error, { 'chordless.libraries.start': 'error' })
   }
 }
 /* v8 ignore stop */
