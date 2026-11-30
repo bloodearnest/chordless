@@ -638,7 +638,7 @@ church-card-open = Open
 account-churches-your-heading = Your churches
 account-churches-none = You are not in a church yet. To join one, open the invite link its admin sent you, or make your own.
 account-churches-create = Make a church
-account-personal-heading = Personal space
+account-personal-heading = Personal Space
 account-personal-hint = Your own library, just for you: try out Chordless, or keep songs and setlists for events that are not your church's, such as a wedding, a small group or a concert.
 # { $names } is the Teams that were put on this device, a list.
 account-device-heading = This device
