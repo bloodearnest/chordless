@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="How to record what an iPad or iPhone is doing when Chordless is slow, so it can be fixed"
+    />
+    <meta name="theme-color" content="#2c3e50" />
+    <link rel="icon" type="image/svg+xml" href="/icons/favicon-light.svg" />
+    <title>Debugging Chordless on an iPad or iPhone</title>
+    <link rel="stylesheet" href="/css/style.css" />
+    <link rel="stylesheet" href="/css/document.css" />
+  </head>
+  <body>
+    <header class="doc-header"><a href="/">Chordless</a></header>
+    <main class="doc">
+      <h1>Debugging Chordless on an iPad or iPhone</h1>
+      <p>
+        If Chordless is slow on your iPad or iPhone with a particular song or setlist, a recording
+        from the device itself shows what is going on. You do not need to understand it. You plug
+        the device into a Mac, press a button, use Chordless the way you were when it was slow,
+        press the button again, and send the file. It takes about 15 minutes the first time, most
+        of it one-off setup.
+      </p>
+
+      <h2>What you need</h2>
+      <ul>
+        <li>The iPad or iPhone that is slow, with Chordless on it and the problematic song or setlist.</li>
+        <li>A Mac with Safari, and the cable that charges the device.</li>
+      </ul>
+      <p>
+        <strong>No Mac?</strong> There is a simpler test with no cable. Open the
+        <a href="/speed-test">Speed test</a>, tap start and wait about a minute, then copy the
+        result and send it. It tells us less, but it helps.
+      </p>
+
+      <h2>Part 1: Set up (once)</h2>
+      <ol>
+        <li>
+          <strong>On the iPad or iPhone:</strong> open <strong>Settings</strong>, then
+          <strong>Safari</strong>, scroll to the bottom and tap <strong>Advanced</strong>. Switch on
+          <strong>Web Inspector</strong>. On iPadOS 18 or iOS 18 or newer, Safari is under
+          <strong>Settings</strong>, then <strong>Apps</strong>, then <strong>Safari</strong>.
+        </li>
+        <li>
+          <strong>On the Mac:</strong> open Safari. In the menu at the top of the screen choose
+          <strong>Safari</strong>, then <strong>Settings</strong>, then the
+          <strong>Advanced</strong> tab. Tick <strong>Show features for web developers</strong>. On
+          older Macs this says <strong>Show Develop menu in menu bar</strong>. Close the window. A
+          <strong>Develop</strong> menu now sits in the menu bar.
+        </li>
+        <li>
+          <strong>Connect them.</strong> Plug the device into the Mac with the cable and unlock it.
+          If it asks <em>Trust This Computer?</em>, tap <strong>Trust</strong> and enter its
+          passcode.
+        </li>
+      </ol>
+
+      <h2>Part 2: Record</h2>
+      <ol>
+        <li>
+          <strong>On the iPad or iPhone:</strong> open Chordless and open the problematic song or
+          setlist. For a setlist, start on its first song, not the overview. Keep the screen on and
+          unlocked. Chordless from the home screen icon is fine.
+        </li>
+        <li>
+          <strong>On the Mac:</strong> in Safari, open the <strong>Develop</strong> menu. Your
+          device's name is in the list. Point at it, then click the line that says
+          <strong>Chordless</strong> (it may show the song name or the web address). A window full
+          of tabs opens: that is the inspector. Click the <strong>Timelines</strong> tab near the
+          top.
+        </li>
+        <li>
+          In the list on the left, make sure <strong>JavaScript &amp; Events</strong>,
+          <strong>Layout &amp; Rendering</strong> and <strong>Memory</strong> are ticked. Click the
+          round <strong>Record</strong> button (a circle at the top left of the timeline). It turns
+          to a square or red while it records.
+        </li>
+        <li>
+          <strong>On the iPad or iPhone:</strong> use Chordless the way you would in a service when
+          it gets slow. For a setlist, swipe from the first song to the last, a few seconds on
+          each. For a single song, scroll through it. Take your time, and do not skip. Note the
+          song, or its number in the setlist, where it starts to feel slow.
+        </li>
+        <li>
+          <strong>On the Mac:</strong> when you reach the end, click the same button to stop. The
+          three timelines now show graphs.
+        </li>
+      </ol>
+
+      <h2>Part 3: Send it</h2>
+      <ol>
+        <li>
+          <strong>Save the recording as a file.</strong> With the recording showing in the
+          <strong>Timelines</strong> tab, click the <strong>Export</strong> button. It is in the bar
+          at the top of the inspector window, towards the right, and may show only an icon, so hover
+          over it until it says Export. In the save window choose <strong>Desktop</strong> and click
+          <strong>Save</strong>. A file ending in <code>.json</code> appears on your Desktop. If you
+          cannot find the button, click once in the middle of the timeline and press
+          <strong>Command</strong> <strong>S</strong>.
+        </li>
+        <li>
+          <strong>Send the file</strong> to whoever asked you for it, or through the
+          <a href="/contact">Contact</a> page, with a note of:
+          <ul>
+            <li>
+              Which device it is (for example, iPad Air or iPad 9th generation) and its iOS or
+              iPadOS version, if you know it (Settings, General, About).
+            </li>
+            <li>
+              The song (or its number in the setlist) where it started to feel slow, and whether it
+              is always the same song or setlist.
+            </li>
+            <li>Whether you used Chordless in Safari or from the home screen icon.</li>
+          </ul>
+          If the file is too big to attach, zip it first: right-click it and choose
+          <strong>Compress</strong>.
+        </li>
+      </ol>
+      <p>
+        The recording can include song titles and parts of the charts, because that is what is on
+        the screen. Send it only to the person who asked for it.
+      </p>
+
+      <h2>If something does not work</h2>
+      <ul>
+        <li>
+          <strong>The device is not in the Develop menu.</strong> Check it is unlocked and you
+          tapped Trust, and that Web Inspector is on in its Safari settings. Open Chordless on the
+          device first, then look at the Develop menu again. Try another cable or another port.
+        </li>
+        <li>
+          <strong>The device is listed but Chordless is not.</strong> Make sure Chordless is open
+          and on screen on the device, not in the background. Close the Develop menu and open it
+          again.
+        </li>
+        <li>
+          <strong>I cannot see the Timelines tab or the Record button.</strong> The inspector window
+          may be narrow. Drag its edge to make it wider.
+        </li>
+        <li>
+          <strong>It did not feel slow while I recorded.</strong> Send it anyway and say so. If you
+          can, swipe or scroll a little faster, as you would in a busy service, and go through it a
+          second time before you stop.
+        </li>
+        <li>
+          <strong>The file will not save, or I cannot find the Export button.</strong> Click each of
+          the three timelines in the list on the left, one at a time, and take a screenshot of each
+          (press <strong>Shift</strong> <strong>Command</strong> <strong>4</strong>, then drag over
+          the window). Send those instead. They show less than the file, but they still help.
+        </li>
+        <li>
+          <strong>The recording stopped or the inspector window closed.</strong> Start again from
+          step 2 of Part 2. Nothing on the device is changed or lost.
+        </li>
+      </ul>
+    </main>
+  </body>
+</html>

@@ -1606,6 +1606,7 @@ footer-contact = Contact
 footer-privacy = Privacy policy
 footer-terms = Terms of service
 footer-licences = Open source licences
+footer-ios-debugging = iOS Debugging
 
 about-heading = About Chordless
 about-blurb = Chordless shows the lyrics and chords of worship songs for church, as a setlist you can arrange and play from. Chords can be hidden or shown for each verse, the key can be changed, and one touch moves between songs. It works offline, and your songs are kept in your own Google Drive.
