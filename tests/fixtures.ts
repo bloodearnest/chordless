@@ -17,6 +17,15 @@ const OFFLINE_NOISE =
 /** The contexts a test took offline */
 const wentOffline = new WeakSet<BrowserContext>()
 
+/**
+ * For a test that leaves a page on purpose while its background fetch is under way: WebKit says of a fetch that was cut off
+ * ("…/api/share/<id>?fresh=1 due to access control checks.") what it says of one cut off by the network going, and the test has no
+ * way to wait for a fetch that the page makes of its own accord
+ */
+export function allowCutOffFetches(context: BrowserContext): void {
+  wentOffline.add(context)
+}
+
 export const test = base.extend<{ pageErrors: string[]; firstUse: boolean }>({
   // The first-use setup modal blocks the page, so every test starts with it answered. Tests of
   // the first visit itself opt out with test.use({ firstUse: true })
