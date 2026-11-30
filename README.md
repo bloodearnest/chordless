@@ -134,8 +134,8 @@ Use it for home practice, team rehearsal, or live.
   you choose is hard to read.
 - **Annotations you can tell apart without colour.** Your own notes and the team's differ in weight,
   underline and a bullet, not only in colour.
-- **Fonts.** A typeface for the app, the lyrics and the chords, each on its own (fonts your
-  device already has, so they work offline).
+- **Fonts.** A typeface for the app, the lyrics, the chords and annotations, each on its own
+  (fonts your device already has, so they work offline), set beside their colours.
 
 ### Your songs stay yours
 

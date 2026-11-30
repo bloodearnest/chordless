@@ -1,12 +1,12 @@
 /**
- * The typeface choices (Preferences, "Fonts"): for the chords, the lyrics and the rest of the app
- * (the UI), each on its own. They are the fonts a device already has, so they work offline and
+ * The typeface choices (Preferences): for the app (the UI, with the theme), and for the lyrics, the
+ * chords and annotations (with the chart colours), each on its own. The same in both themes. They are the fonts a device already has, so they work offline and
  * cost nothing to load; where one is missing the next in its list is used.
  */
 
 import { t } from './text.ts'
 
-export const FONT_AREAS = ['ui', 'lyrics', 'chords'] as const
+export const FONT_AREAS = ['ui', 'lyrics', 'chords', 'annotations'] as const
 export type FontArea = (typeof FONT_AREAS)[number]
 
 export interface FontChoice {

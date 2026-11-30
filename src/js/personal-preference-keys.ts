@@ -14,4 +14,5 @@ export const PERSONAL_PREFERENCE_KEYS = [
   'font_ui',
   'font_lyrics',
   'font_chords',
+  'font_annotations',
 ] as const

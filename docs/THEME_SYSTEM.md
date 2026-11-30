@@ -55,7 +55,8 @@ semantic sizes derive from it: `--font-lyrics`, `--font-chords`, `--font-annotat
 The theme keeps the brand: backgrounds, the header and the app's own text are always the theme's. What is
 read on a chart is the reader's to change (Preferences, "Appearance and accessibility", `readability-settings.ts`): the
 colour of the lyrics, the chords, private and shared annotations, a tint behind the chords and one behind
-annotations (never the lyrics), and a typeface for the app, the lyrics and the chords.
+annotations (never the lyrics), and a typeface for the lyrics, the chords and annotations. The app's own
+typeface (menus, buttons) is chosen with the theme and text size, in the same panel.
 
 - **Colours are per theme** (`chart-colours.ts`): a JSON document for each, `chart_colours_light` and
   `chart_colours_dark`, holding only what the reader chose; anything else is the theme's (a tint: none). A
@@ -66,7 +67,8 @@ annotations (never the lyrics), and a typeface for the app, the lyrics and the c
   colours are first saved, that is read in its place, and a preset that has gone becomes its own colour in
   each theme (`LEGACY_TINTS`), so nobody's chart changes.
 - The choices are stored on the device (and synced as the person's: `PERSONAL_PREFERENCE_KEYS`), with
-  `font_ui`, `font_lyrics` and `font_chords` (`preferences.ts`). `applyAppearance()` (`appearance.ts`) puts
+  `font_ui`, `font_lyrics`, `font_chords` and `font_annotations` (`preferences.ts`), which are the same in
+  both themes; "default" leaves the stylesheet's (for annotations, the handwriting). `applyAppearance()` (`appearance.ts`) puts
   the shown theme's on `<html>` as the variables above, at once and without a reload. The theme manager
   calls it whenever it sets a theme, with the theme's values, which a colour taken off goes back to.
 - **Contrast** (`chord-tint.ts`, `tintColours`): text in the theme's own colour on a tint keeps that colour
@@ -74,12 +76,14 @@ annotations (never the lyrics), and a typeface for the app, the lyrics and the c
   kept as it is: the settings say when it is hard to read, but the choice is theirs.
 - Private and shared annotations differ in more than colour (`docs/ANNOTATIONS.md`), and the dialog says
   when the two colours are alike (`tooAlike`).
-- **Changing them:** the panel shows the shown theme's colours in a row and a button to
-  `chart-colours-dialog.ts`, which changes only that theme's: a sample verse with an annotation of each
-  kind (drawn with the page's own variables, so it is what the charts show), a colour picker and "Theme
-  colour" for each text, None / Yellow / your own for each tint, and "Use the theme's colours" for all of
-  them. Each change applies at once. To change the other theme's, switch to it (the theme buttons are in
-  the same panel).
+- **Changing them:** the panel has the app font, then the shown theme's colours in a row and a button to
+  `chart-colours-dialog.ts`. It shows a section of a chart (a title, two lines of chords and lyrics, an
+  annotation of each kind), drawn with the page's own variables so it is what the charts show, and then a
+  part each: Lyrics (colour, font), Chords (colour, highlight, font) and Annotations (a colour for each
+  kind, highlight, font). A colour is a swatch that opens the device's picker, with a reset icon after
+  it while it is not the theme's; a highlight is None / Yellow / your own. "Reset all" puts back the
+  theme's colours and the default fonts. Each change applies at once. Colours are only the shown theme's:
+  to change the other's, switch to it (the theme buttons are in the same panel).
 - `fonts.ts` has the choices: stacks of fonts a device already has, never downloaded, so they work offline.
   (A bundled face such as Atkinson Hyperlegible would be a dependency added to `package.json`.)
 - Chord styles read `var(--chord-tint-ink, var(--chord-color))` and put the tint on the `chord-display`

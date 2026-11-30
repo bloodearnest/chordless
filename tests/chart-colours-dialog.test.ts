@@ -1,7 +1,7 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { ChartColoursDialog } from '../src/components/chart-colours-dialog.ts'
 import { applyAppearance } from '../src/js/appearance.ts'
-import { getChartColours, setChartColours } from '../src/js/preferences.ts'
+import { getChartColours, getFontChoice, setChartColours } from '../src/js/preferences.ts'
 import { ThemeManager, themeManager } from '../src/js/theme-manager.ts'
 import { A11Y, suppressConsoleLogs } from './test-helpers.ts'
 import '../src/components/chart-colours-dialog.ts'
@@ -10,7 +10,14 @@ const { describe, it, beforeEach, afterEach } = window
 
 suppressConsoleLogs()
 
-const KEYS = ['chord_tint', 'chart_colours_light', 'chart_colours_dark']
+const KEYS = [
+  'chord_tint',
+  'chart_colours_light',
+  'chart_colours_dark',
+  'font_lyrics',
+  'font_chords',
+  'font_annotations',
+]
 const reset = () => {
   for (const key of KEYS) localStorage.removeItem(key)
   themeManager.setTheme('light')
@@ -39,6 +46,12 @@ describe('chart-colours-dialog', () => {
     input.dispatchEvent(new Event('input'))
     await el.updateComplete
   }
+  const choose = async (el: ChartColoursDialog, label: string, value: string) => {
+    const select = $<HTMLSelectElement>(el, `select[aria-label="${label}"]`)
+    select.value = value
+    select.dispatchEvent(new Event('change'))
+    await el.updateComplete
+  }
   const press = async (el: ChartColoursDialog, label: string) => {
     $<HTMLButtonElement>(el, `button[aria-label="${label}"]`).click()
     await el.updateComplete
@@ -47,7 +60,7 @@ describe('chart-colours-dialog', () => {
   it('opens on the theme on show, with its colours, and is accessible', async () => {
     const el = await show()
     expect($<HTMLDialogElement>(el, 'app-modal')).to.exist
-    expect(el.shadowRoot?.textContent).to.contain('For the light theme')
+    expect(el.shadowRoot?.textContent).to.contain('Colours for the light theme')
     const light = ThemeManager.themes.light as Record<string, string>
     expect($<HTMLInputElement>(el, 'input[aria-label="Chords colour"]').value).to.equal(
       light['chord-color']
@@ -55,9 +68,13 @@ describe('chart-colours-dialog', () => {
     expect($<HTMLInputElement>(el, 'input[aria-label="Lyrics colour"]').value).to.equal(
       light['text-color']
     )
-    expect(
-      $<HTMLButtonElement>(el, 'button[aria-label="Theme colour for Chords"]').disabled
-    ).to.equal(true)
+    // (nothing to put back: the button is kept in its place, unseen)
+    const back = $<HTMLButtonElement>(
+      el,
+      'button[aria-label="Back to the theme\'s colour for Chords"]'
+    )
+    expect(back.hidden).to.equal(true)
+    expect(getComputedStyle(back).visibility).to.equal('hidden')
     expect(el.shadowRoot?.querySelectorAll('.warning')).to.have.length(0)
     await expect(el).to.be.accessible(A11Y)
   })
@@ -69,7 +86,10 @@ describe('chart-colours-dialog', () => {
     expect(getChartColours('dark')).to.deep.equal({})
     expect(root.style.getPropertyValue('--lyrics-color')).to.equal('#884400')
 
-    await press(el, 'Theme colour for Lyrics')
+    expect(
+      $<HTMLButtonElement>(el, 'button[aria-label="Back to the theme\'s colour for Lyrics"]').hidden
+    ).to.equal(false)
+    await press(el, "Back to the theme's colour for Lyrics")
     expect(getChartColours('light')).to.deep.equal({})
     expect(root.style.getPropertyValue('--lyrics-color')).to.equal('')
   })
@@ -93,6 +113,27 @@ describe('chart-colours-dialog', () => {
     await press(el, 'None for Chord highlight')
     expect(getChartColours('light').chord_tint).to.equal(undefined)
     expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('')
+  })
+
+  it('chooses a font for the lyrics, the chords and annotations each, in both themes', async () => {
+    const el = await show()
+    await choose(el, 'Lyrics font', 'clear')
+    await choose(el, 'Chords font', 'mono')
+    await choose(el, 'Annotations font', 'serif')
+    expect(getFontChoice('lyrics')).to.equal('clear')
+    expect(getFontChoice('ui')).to.equal('default')
+    expect(root.style.getPropertyValue('--font-family-lyrics')).to.contain('Verdana')
+    expect(root.style.getPropertyValue('--font-family-chords')).to.contain('monospace')
+    expect(root.style.getPropertyValue('--font-family-annotation')).to.contain('Georgia')
+    // (the preview draws in them)
+    const words = $<HTMLElement>(el, '.preview .words')
+    expect(getComputedStyle(words).fontFamily).to.contain('Verdana')
+    themeManager.setTheme('dark')
+    await el.updateComplete
+    expect($<HTMLSelectElement>(el, 'select[aria-label="Lyrics font"]').value).to.equal('clear')
+    await choose(el, 'Annotations font', 'default')
+    // (back to the handwriting of the stylesheet)
+    expect(root.style.getPropertyValue('--font-family-annotation')).to.equal('')
   })
 
   it('says when a chosen colour is hard to read, and keeps it', async () => {
@@ -120,15 +161,18 @@ describe('chart-colours-dialog', () => {
     const el = await show()
     const resetButton = () =>
       [...(el.shadowRoot?.querySelectorAll('button') ?? [])].find(
-        button => button.textContent?.trim() === "Use the theme's colours"
+        button => button.textContent?.trim() === 'Reset all'
       ) as HTMLButtonElement
     expect(resetButton().disabled).to.equal(true)
     await pick(el, 'Chords colour', '#aa0000')
     await press(el, 'Yellow Annotation highlight')
+    await choose(el, 'Annotations font', 'clear')
     expect(resetButton().disabled).to.equal(false)
     resetButton().click()
     await el.updateComplete
     expect(getChartColours('light')).to.deep.equal({})
+    expect(getFontChoice('annotations')).to.equal('default')
+    expect(root.style.getPropertyValue('--font-family-annotation')).to.equal('')
     expect(root.style.getPropertyValue('--annotation-tint-bg')).to.equal('')
   })
 
@@ -137,7 +181,7 @@ describe('chart-colours-dialog', () => {
     setChartColours('dark', { chords: '#ff00ff' })
     themeManager.setTheme('dark')
     await el.updateComplete
-    expect(el.shadowRoot?.textContent).to.contain('For the dark theme')
+    expect(el.shadowRoot?.textContent).to.contain('Colours for the dark theme')
     expect($<HTMLInputElement>(el, 'input[aria-label="Chords colour"]').value).to.equal('#ff00ff')
   })
 })

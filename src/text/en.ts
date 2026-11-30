@@ -854,30 +854,34 @@ menu-about = About
 
 ## Theme, text size, chart colours and fonts (Preferences > Appearance and accessibility)
 
-colours-heading = Chart colours
-colours-text-light = Your own colours for the lyrics, chords and annotations, and a highlight behind chords or annotations (some readers with dyslexia or visual stress find it easier). These are for the light theme: the dark theme has its own.
-colours-text-dark = Your own colours for the lyrics, chords and annotations, and a highlight behind chords or annotations (some readers with dyslexia or visual stress find it easier). These are for the dark theme: the light theme has its own.
+colours-heading = Chart colours and fonts
+colours-text-light = Your own colour and font for the lyrics, chords and annotations, and a highlight behind chords or annotations (some readers with dyslexia or visual stress find it easier). The colours are for the light theme: the dark theme has its own.
+colours-text-dark = Your own colour and font for the lyrics, chords and annotations, and a highlight behind chords or annotations (some readers with dyslexia or visual stress find it easier). The colours are for the dark theme: the light theme has its own.
 colours-summary-label = Your chart colours
-colours-customise = Change colours
-colours-dialog-heading = Chart colours
-colours-editing-light = For the light theme. The dark theme keeps its own colours: switch to it to change them.
-colours-editing-dark = For the dark theme. The light theme keeps its own colours: switch to it to change them.
+colours-customise = Change colours and fonts
+colours-dialog-heading = Chart colours and fonts
+colours-editing-light = Colours for the light theme: the dark theme keeps its own (switch to it to change them). Fonts are the same in both.
+colours-editing-dark = Colours for the dark theme: the light theme keeps its own (switch to it to change them). Fonts are the same in both.
 colours-lyrics = Lyrics
 colours-chords = Chords
+colours-annotations = Annotations
+colours-colour = Colour
+colours-highlight = Highlight
+colours-font = Font
 colours-chord-tint = Chord highlight
 colours-annotation-private = Your own annotations
 colours-annotation-shared = Annotations for everyone
 colours-annotation-tint = Annotation highlight
-colours-default = Theme colour
 # { $part } is one of the parts above ("Lyrics").
-colours-default-label = Theme colour for { $part }
 colours-pick-label = { $part } colour
+colours-reset-label = Back to the theme's colour for { $part }
 # { $ratio } is the contrast against what is behind it ("2.1").
 colours-hard-to-read = Hard to read: { $ratio }:1 against what is behind it (4.5:1 or more reads well). Your choice is kept.
 colours-alike = These look like your own annotations. They are still told apart by the underline and the bullet.
+colours-sample-section = Verse 1
 colours-sample-private = build slowly
 colours-sample-shared = all in
-colours-reset = Use the theme's colours
+colours-reset = Reset all
 colours-done = Done
 tint-none = None
 # { $part } is a highlight ("Chord highlight").
@@ -887,16 +891,10 @@ tint-preset-label = { $colour } { $part }
 tint-own-label = { $part }: your own colour
 tint-yellow = Yellow
 
-font-heading = Fonts
-font-text = A typeface for each part, from the fonts your device has. Saved on this device only.
+font-heading = App font
+font-text = For menus, buttons and settings, from the fonts your device has. The chart's fonts are with its colours.
 # { $area } is the part: App, Lyrics or Chords.
 font-picker-label = { $area } font
-font-area-ui = App
-font-area-ui-description = menus, buttons and settings
-font-area-lyrics = Lyrics
-font-area-lyrics-description = the words of the song
-font-area-chords = Chords
-font-area-chords-description = the chord names above the words
 font-default = Default
 font-default-note = the app's own
 font-clear = Clear sans

@@ -18,6 +18,7 @@ const KEYS = [
   'font_ui',
   'font_lyrics',
   'font_chords',
+  'font_annotations',
 ]
 const reset = () => {
   for (const key of KEYS) localStorage.removeItem(key)
@@ -49,7 +50,7 @@ describe('readability-settings', () => {
     expect(el.shadowRoot?.textContent).to.contain('for the light theme')
 
     const open = [...(el.shadowRoot?.querySelectorAll('button') ?? [])].find(
-      button => button.textContent?.trim() === 'Change colours'
+      button => button.textContent?.trim() === 'Change colours and fonts'
     ) as HTMLButtonElement
     open.click()
     const dialog = el.shadowRoot?.querySelector('chart-colours-dialog')
@@ -85,40 +86,29 @@ describe('readability-settings', () => {
     expect(getChartColours('dark').chord_tint).to.equal('#ffe08a')
   })
 
-  it('chooses a font for the app, lyrics and chords each', async () => {
+  it('chooses the app font, and leaves the chart fonts to the dialog', async () => {
     const el = await show()
-    const lyrics = select(el, 'Lyrics font')
-    lyrics.value = 'clear'
-    lyrics.dispatchEvent(new Event('change'))
-    expect(getFontChoice('lyrics')).to.equal('clear')
-    expect(getFontChoice('chords')).to.equal('default')
-    expect(getFontChoice('ui')).to.equal('default')
-    expect(root.style.getPropertyValue('--font-family-lyrics')).to.contain('Verdana')
-    expect(root.style.getPropertyValue('--font-family-chords')).to.equal('')
-    expect(root.style.getPropertyValue('--font-family-base')).to.equal('')
-
-    const chords = select(el, 'Chords font')
-    chords.value = 'mono'
-    chords.dispatchEvent(new Event('change'))
-    expect(root.style.getPropertyValue('--font-family-chords')).to.contain('monospace')
-
+    expect(select(el, 'Lyrics font')).to.equal(null)
     const app = select(el, 'App font')
     app.value = 'serif'
     app.dispatchEvent(new Event('change'))
+    expect(getFontChoice('ui')).to.equal('serif')
+    expect(getFontChoice('lyrics')).to.equal('default')
     expect(root.style.getPropertyValue('--font-family-base')).to.contain('Georgia')
-
-    lyrics.value = 'default'
-    lyrics.dispatchEvent(new Event('change'))
     expect(root.style.getPropertyValue('--font-family-lyrics')).to.equal('')
+    app.value = 'default'
+    app.dispatchEvent(new Event('change'))
+    expect(root.style.getPropertyValue('--font-family-base')).to.equal('')
   })
 
   it('ignores a stored value that is not a choice', async () => {
     localStorage.setItem('chart_colours_light', '{"chord_tint":"teal; color: red","lyrics":"red"}')
+    localStorage.setItem('font_ui', 'papyrus')
     localStorage.setItem('font_chords', 'papyrus')
     applyAppearance()
     const el = await show()
     expect(chips(el)[4]?.classList.contains('none')).to.equal(true)
-    expect(select(el, 'Chords font').value).to.equal('default')
+    expect(select(el, 'App font').value).to.equal('default')
     expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('')
     expect(root.style.getPropertyValue('--lyrics-color')).to.equal('')
     expect(root.style.getPropertyValue('--font-family-chords')).to.equal('')
