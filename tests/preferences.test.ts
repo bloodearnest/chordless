@@ -272,6 +272,30 @@ describe('preferences', () => {
     })
   })
 
+  describe('how far ahead songs are drawn', () => {
+    it('is automatic until a level is pinned, and a stored value that is not a level is automatic', async () => {
+      const preferences = await fresh()
+      expect(preferences.getWindowSetting()).to.equal('auto')
+      preferences.setWindowSetting(2)
+      expect(localStorage.getItem('setlist_window')).to.equal('2')
+      expect(preferences.getWindowSetting()).to.equal(2)
+      localStorage.setItem('setlist_window', '7')
+      expect(preferences.getWindowSetting()).to.equal('auto')
+      preferences.setWindowSetting('auto')
+      expect(preferences.getWindowSetting()).to.equal('auto')
+    })
+
+    it('keeps the level the tuning settled on, the widest until it has narrowed', async () => {
+      const preferences = await fresh()
+      expect(preferences.getLearnedWindowLevel()).to.equal(2)
+      preferences.setLearnedWindowLevel(0)
+      expect(preferences.getLearnedWindowLevel()).to.equal(0)
+      localStorage.setItem('setlist_window_learned', 'x')
+      expect(preferences.getLearnedWindowLevel()).to.equal(2)
+      localStorage.removeItem('setlist_window_learned')
+    })
+  })
+
   describe('keeping the screen awake', () => {
     it('is on unless turned off, and said on window when changed', async () => {
       const preferences = await fresh()

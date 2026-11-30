@@ -275,6 +275,26 @@ const scrollToTopOnSwipe = definePreference<boolean>({
   blocked: true,
 })
 
+// How far ahead of the song in view songs are drawn (docs/LAZY_SONGS.md): 'auto' lets the page tune it
+// to the device (what it settled on is kept below), or a level is pinned: 0 narrowest, 2 widest
+const windowSetting = definePreference<'auto' | 0 | 1 | 2>({
+  keys: ['setlist_window'],
+  read: ([stored]) =>
+    stored === '0' || stored === '1' || stored === '2' ? (Number(stored) as 0 | 1 | 2) : 'auto',
+  write: value => String(value),
+  blocked: 'auto',
+})
+
+// The level the page's tuning settled on for this device, so that a slow device does not learn it again
+// every time a setlist is opened (2, the widest, until it has had to step down)
+const learnedWindowLevel = definePreference<number>({
+  keys: ['setlist_window_learned'],
+  read: ([stored]) => (stored === '0' || stored === '1' ? Number(stored) : 2),
+  write: level => String(level),
+  blocked: 2,
+  remember: false,
+})
+
 const keepAwake = definePreference<boolean>({
   keys: ['keep_screen_awake'],
   read: ([stored]) => stored !== 'false',
@@ -443,6 +463,14 @@ export const setTuningPreference = (value: unknown) => tuning.set(normalizeTunin
 /** Whether a song is put back to its top once swiped away from: on unless the user turned it off */
 export const getScrollToTopOnSwipe = (): boolean => scrollToTopOnSwipe.get()
 export const setScrollToTopOnSwipe = (value: boolean) => scrollToTopOnSwipe.set(!!value)
+
+/** How far ahead songs are drawn: 'auto', or a pinned level (0 to 2) */
+export const getWindowSetting = (): 'auto' | 0 | 1 | 2 => windowSetting.get()
+export const setWindowSetting = (value: 'auto' | 0 | 1 | 2) => windowSetting.set(value)
+
+/** The level the tuning settled on for this device (0 to 2) */
+export const getLearnedWindowLevel = (): number => learnedWindowLevel.get()
+export const setLearnedWindowLevel = (level: number) => learnedWindowLevel.set(level)
 
 /** Whether to keep the screen awake while a setlist is open: on unless the user turned it off */
 export const getKeepAwakePreference = (): boolean => keepAwake.get()

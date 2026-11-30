@@ -14,6 +14,7 @@ import {
   getTuningPreference,
   getUseNashvilleNumbers,
   getUseUnicodeAccidentals,
+  getWindowSetting,
   KEEP_AWAKE_LIMITS,
   KeepAwakeLimitEvent,
   KeepAwakePreferenceEvent,
@@ -30,6 +31,7 @@ import {
   setTuningPreference,
   setUseNashvilleNumbers,
   setUseUnicodeAccidentals,
+  setWindowSetting,
 } from '../js/preferences.ts'
 import { t } from '../js/text.ts'
 import { TUNINGS, type Tuning } from '../js/tuning.ts'
@@ -48,6 +50,14 @@ import { renderStatus } from './status-view.ts'
 /** How the wake lock's state looks: the colour of its badge */
 type WakeLockLook = 'good' | 'warn' | 'bad' | 'idle' | 'none'
 
+/** The choices of how far ahead songs are drawn, with their messages */
+const WINDOW_CHOICES = [
+  ['auto', 'pref-window-auto'],
+  [0, 'pref-window-small'],
+  [1, 'pref-window-medium'],
+  [2, 'pref-window-large'],
+] as const
+
 export class AppPreferences extends LitElement {
   static override properties = {
     useNashville: { type: Boolean, attribute: false },
@@ -60,6 +70,7 @@ export class AppPreferences extends LitElement {
     pitchControls: { type: Boolean, attribute: false },
     pitch: { attribute: false },
     scrollToTop: { type: Boolean, attribute: false },
+    windowSetting: { attribute: false },
     keepAwake: { type: Boolean, attribute: false },
     keepAwakeMinutes: { type: Number, attribute: false },
   }
@@ -76,6 +87,7 @@ export class AppPreferences extends LitElement {
   declare pitchControls: boolean
   declare pitch: PitchId
   declare scrollToTop: boolean
+  declare windowSetting: 'auto' | 0 | 1 | 2
   declare keepAwake: boolean
   declare keepAwakeMinutes: number
 
@@ -235,6 +247,7 @@ export class AppPreferences extends LitElement {
     this.pitchControls = getPitchControlsPreference()
     this.pitch = getPitchPreference()
     this.scrollToTop = getScrollToTopOnSwipe()
+    this.windowSetting = getWindowSetting()
     this.keepAwake = getKeepAwakePreference()
     this.keepAwakeMinutes = getKeepAwakeMinutes()
   }
@@ -535,6 +548,24 @@ export class AppPreferences extends LitElement {
           </section>
 
           <section class="group">
+            <h4>${t('pref-window-heading')}</h4>
+            <p>${t('pref-window-text')}</p>
+            <label class="field" for="window-setting">
+              <span>${t('pref-window-label')}</span>
+              <select id="window-setting" name="window-setting" @change=${this._onWindowChange}>
+                ${WINDOW_CHOICES.map(
+                  ([
+                    value,
+                    message,
+                  ]) => html`<option value=${value} ?selected=${value === this.windowSetting}>
+                    ${t(message)}
+                  </option>`
+                )}
+              </select>
+            </label>
+          </section>
+
+          <section class="group">
             <h4>${t('pref-screen-heading')}</h4>
             <p>${t('pref-screen-text')}</p>
           <label class="toggle" for="toggle-keep-awake">
@@ -637,6 +668,13 @@ export class AppPreferences extends LitElement {
     const minutes = Number((event.currentTarget as HTMLSelectElement).value)
     this.keepAwakeMinutes = minutes
     setKeepAwakeMinutes(minutes)
+  }
+
+  _onWindowChange(event: Event): void {
+    const stored = (event.currentTarget as HTMLSelectElement).value
+    const value = stored === 'auto' ? 'auto' : (Number(stored) as 0 | 1 | 2)
+    this.windowSetting = value
+    setWindowSetting(value)
   }
 
   _onScrollToTopToggle(event: Event): void {

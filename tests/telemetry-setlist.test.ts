@@ -99,6 +99,14 @@ describe('opening a setlist', () => {
     expect(unknown.attributes).to.not.have.property('chordless.setlist.drawn')
   })
 
+  it('says how far ahead songs are drawn on the device, tuned or pinned, when that is known', () => {
+    startSetlistSession(opened({ window: 'auto:1' }))
+    startSetlistSession(opened())
+    const [known, unknown] = named('chordless.setlist.open')
+    expect(known.attributes['chordless.setlist.window']).to.equal('auto:1')
+    expect(unknown.attributes).to.not.have.property('chordless.setlist.window')
+  })
+
   it('says what drawing the setlist cost, when that is known', () => {
     startSetlistSession(opened({ firstPaintMs: 210.6, settledMs: 840.2, domElements: 5123 }))
     startSetlistSession(opened())

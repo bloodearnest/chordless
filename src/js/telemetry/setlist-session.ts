@@ -40,6 +40,8 @@ export interface SetlistOpened {
   domElements?: number
   /** How many songs were drawn at first: the ones near the one in view, not all (docs/LAZY_SONGS.md) */
   drawn?: number
+  /** How far ahead songs are drawn on this device: `auto:2` (tuned, at level 2) or `pinned:1` (docs/LAZY_SONGS.md) */
+  window?: string
 }
 
 /** The first seconds after opening, when the other songs are laid out behind the one in view */
@@ -127,6 +129,7 @@ export function startSetlistSession(opened: SetlistOpened): void {
       ? {}
       : { 'chordless.setlist.dom_elements': opened.domElements }),
     ...(opened.drawn === undefined ? {} : { 'chordless.setlist.drawn': opened.drawn }),
+    ...(opened.window === undefined ? {} : { 'chordless.setlist.window': opened.window }),
     'chordless.setlist.id': opened.setlistId,
     'chordless.setlist.date': opened.date,
     'chordless.setlist.songs': opened.songs,

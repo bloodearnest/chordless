@@ -21,6 +21,7 @@ const KEYS = [
   'pitch',
   'keep_screen_awake',
   'scroll_to_top_on_swipe',
+  'setlist_window',
   'keep_awake_minutes',
 ]
 
@@ -193,6 +194,19 @@ describe('app-preferences', () => {
         control<HTMLInputElement>(el, id).click()
         expect(localStorage.getItem(key), id).to.equal(value)
       }
+    })
+
+    it('keeps how far ahead songs are drawn, and puts back automatic', async () => {
+      const el = await show()
+      const select = control<HTMLSelectElement>(el, '#window-setting')
+      expect(select.value).to.equal('auto')
+      select.value = '0'
+      select.dispatchEvent(new Event('change'))
+      expect(localStorage.getItem('setlist_window')).to.equal('0')
+      expect(el.windowSetting).to.equal(0)
+      select.value = 'auto'
+      select.dispatchEvent(new Event('change'))
+      expect(el.windowSetting).to.equal('auto')
     })
 
     it('keeps the limit chosen', async () => {
