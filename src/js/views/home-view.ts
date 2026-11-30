@@ -33,7 +33,7 @@ import { leaderName } from '../leaders.ts'
 import { goTo } from '../navigation.ts'
 import { getSignedInUser, getSpacePeople, identifyMe, settleLeader } from '../people.ts'
 import { listSharedWithMe } from '../share-receiver.ts'
-import { ensureCurrentSpace, getSpaceById, listSpaces } from '../space.ts'
+import { ensureCurrentSpace, getSpaceById, isOneOfMine, listSpaces } from '../space.ts'
 import { SyncStatusEvent } from '../sync-status.ts'
 import { t } from '../text.ts'
 import { toast } from '../toast.ts'
@@ -165,7 +165,7 @@ export class HomeView extends PageView {
       // Every space's setlists at once: no space is switched to (docs/CENTRAL_STORAGE.md, phase 0)
       // (a device's first visit makes its Personal space, as opening the current one used to)
       await ensureCurrentSpace()
-      const spaces = homeTabOrder(await listSpaces())
+      const spaces = homeTabOrder((await listSpaces()).filter(isOneOfMine))
       const today = toLocalDateString(new Date())
       const tabs = await Promise.all(
         spaces.map(async space => {
@@ -232,7 +232,7 @@ export class HomeView extends PageView {
   /** The create form is opening: which spaces it can go to, starting at the default */
   async #loadTargets(): Promise<void> {
     const spaces = (await listSpaces()).filter(
-      space => !space.readOnly && space.team?.role !== 'reader'
+      space => isOneOfMine(space) && !space.readOnly && space.team?.role !== 'reader'
     )
     this.#targets = spaces.length > 1 ? spaces : []
     // (a new setlist starts in the tab in view, if it can be written to, else where an import goes)

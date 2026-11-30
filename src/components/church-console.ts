@@ -12,7 +12,7 @@ import { countryChoices, countryName, guessCountry } from '../js/countries.ts'
 import type { Space } from '../js/data-types.ts'
 import { isAuthenticated } from '../js/google-auth.ts'
 import { goTo } from '../js/navigation.ts'
-import { listSpaces } from '../js/space.ts'
+import { isOneOfMine, listSpaces } from '../js/space.ts'
 import { acceptTeam, checkTeamMemberships, TeamSpacesAddedEvent } from '../js/team-memberships.ts'
 import type { MemberRole } from '../js/team-roles.ts'
 import { inviteCodeLink } from '../js/team-spaces.ts'
@@ -186,7 +186,7 @@ export class ChurchConsole extends LitElement {
     if (this._selected === id) {
       this._teams = teams
       this._members = members
-      this._device = spaces.filter(space => space.team?.churchId === id)
+      this._device = spaces.filter(space => space.team?.churchId === id && isOneOfMine(space))
     }
   }
   /** Set this device up for the teams the person is in (a test gives its own) */

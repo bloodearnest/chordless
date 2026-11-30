@@ -4,7 +4,7 @@ import type { Space } from '../js/data-types.ts'
 import { defaultSpaceOf, setDefaultSpaceId } from '../js/default-space.ts'
 import type { SignInState } from '../js/google-auth.ts'
 import { goTo } from '../js/navigation.ts'
-import { listSpaces } from '../js/space.ts'
+import { isOneOfMine, listSpaces } from '../js/space.ts'
 import { TeamSpacesAddedEvent } from '../js/team-memberships.ts'
 import { t } from '../js/text.ts'
 import { AccountStateEvent } from './account-card.ts'
@@ -183,14 +183,14 @@ export class AccountPage extends LitElement {
   async load(): Promise<void> {
     const spaces = await listSpaces()
     spaces.sort((a, b) => a.createdDate.localeCompare(b.createdDate) || a.id.localeCompare(b.id))
-    this._defaultId = defaultSpaceOf(spaces)?.id ?? null
+    this._defaultId = defaultSpaceOf(spaces.filter(isOneOfMine))?.id ?? null
     this._spaces = spaces
   }
 
   /** The teams on this device, by church, in the order the churches were added */
   get _churches(): Space[][] {
     const byChurch = new Map<string, Space[]>()
-    for (const space of this._spaces) {
+    for (const space of this._spaces.filter(isOneOfMine)) {
       const id = space.team?.churchId
       if (id) byChurch.set(id, [...(byChurch.get(id) ?? []), space])
     }
