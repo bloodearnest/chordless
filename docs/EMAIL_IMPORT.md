@@ -11,23 +11,49 @@ Chordless makes a setlist from it. Two ways in, one review page.
 2. The email is read: the leader (the innermost forwarded sender), the date, the songs in order
    with keys and notes, and each PDF's title, key, tempo and CCLI number
    (`src/js/email-setlist.ts`, `email-mime.ts`, `pdf-text.ts`).
-3. The reply holds a link, `/import-setlist#<the setlist>`. The setlist is
-   deflated and base64url'd into the fragment (`src/js/email-link.ts`). A fragment is never sent to a
-   server, and the page checks it as untrusted: every field is validated and cut down.
-4. The review page (`src/components/setlist-email-import.ts`) matches each song to the library
+3. The setlist is **held** in the Cloudflare D1 database (`email_imports`, `worker/src/email-imports.ts`)
+   under the address the email came from, for a week or until it is made. The reply says what was found
+   and links to `/import-setlist`. Nothing is held for a sender Cloudflare could not vouch for (below).
+4. The **Import a Setlist page** (`/import-setlist`) lists what waits for the signed-in account: the
+   imports from any of its verified addresses (`account_emails`). The only one opens at once; each is
+   `/import-setlist/<id>`. An address with no account yet finds its imports once it signs in with it. The
+   setlists page links there when any are waiting (`src/components/email-imports-notice.ts`). The page
+   checks a held setlist as untrusted, as it does an old link's (`checkImport`, `src/js/email-link.ts`):
+   every field is validated and cut down. Once the setlist is made the import is removed; **Dismiss**
+   removes it unmade.
+5. The review page (`src/components/setlist-email-import.ts`) matches each song to the library
    (`src/js/import-plan.ts`): CCLI number, then title, then close titles, then a line of a song's
    words, the last two for the person to confirm. A song the library lacks links to SongSelect
    (`src/js/songselect-link.ts`) and must be imported with the bookmarklet first, or left out.
    Then **Create setlist**.
 
+**iOS and Safari on a Mac.** An app installed from the Home Screen or Dock keeps its own data and
+sign-in apart from Safari's, and a link from Mail opens in Safari, never the app. So the import is not
+in the link: it waits on the server for the account, and the app finds it by opening Import a Setlist.
+When the page opens in such a browser (`joinDevice().separateApp`, not standalone), it first says the
+setlist is waiting in the app, or to carry on in the browser (remembered for that browser, as a
+convenience). No code to copy is needed, unlike sign-in and invites.
+
+**Older links** (`/import-setlist#<the setlist>`, deflated and base64url'd into the fragment) still open
+until the last could have expired; then that path goes (TODO).
+
 **PDFs are never imported as charts**, and no placeholder songs are made. They are read for
-metadata only, and the Worker keeps nothing.
+metadata only, and the Worker keeps only what the reply lists.
 
 ## The Worker (`worker/src/email.ts`, `email()` in `worker/src/index.ts`)
 
-Reads the raw email in memory, answers the sender with the link (or why there is none), and stores
-nothing. The reply goes only to the envelope sender, threaded on their `Message-ID`. Emails over
+Reads the raw email in memory, holds the setlist for its sender, and answers them (or says why there is
+none). The reply goes only to the envelope sender, threaded on their `Message-ID`. Emails over
 25 MB are ignored. The link's origin is `APP_ORIGIN`, `https://chordless.app` when unset.
+
+**Who sent it** (`worker/src/email-sender.ts`). Email Routing checks SPF, DKIM and DMARC before the Worker
+runs, and puts its results first in the message, as an `Authentication-Results` field from
+`mx.cloudflare.net`. Only that first field is read (a sender can add fields of their own further down,
+and `headers.get` joins them all), and only `dmarc=pass` counts: SPF or DKIM alone can pass for another
+domain than the one in `From:`. The setlist is held under the `From:` address (the person who forwarded
+it, not the leader inside). Without a pass, the reply says it could not confirm the sender, and nothing
+is held. Cloudflare's `reply()` needs a DMARC pass too. An address keeps its newest 20; expired ones are
+swept when the next is held.
 
 ### Setting it up
 
@@ -38,7 +64,7 @@ Email Routing is on the domain, so it is Terraform, not `wrangler.toml`: `infra/
 The address is public: anyone who knows it can email it and get a reply to the address they sent from.
 The reply is short and goes only to the sender. Two rate limits (`EMAIL_PER_SENDER`, `EMAIL_OVERALL`, in
 `wrangler.toml`) drop an email over either without a reply; forged senders get round the first, hence the
-second. If abuse still happens, reply only to senders with a passing DKIM/SPF.
+second. Only a sender with a DMARC pass has anything held.
 
 ### Trying it locally
 
@@ -49,12 +75,15 @@ curl -X POST "http://localhost:8787/cdn-cgi/handler/email?from=you@example.com&t
   --data-binary @some.eml
 ```
 
-The `.eml` needs a `Message-ID` header. The reply is written under `dist/chordless/.wrangler/`.
+The `.eml` needs a `Message-ID` header, and, to be held, a first header
+`Authentication-Results: mx.cloudflare.net; dmarc=pass` (which local `wrangler dev` does not add) and a
+`From:` with an address signed in to the local app. The reply is written under `dist/chordless/.wrangler/`.
 
 ## Privacy
 
-The link holds titles, keys, CCLI numbers, the date, and the leader's name and email: never a PDF,
-the body, or the `To:`/`Cc:` lists. `src/privacy.html` says so.
+What is held (for a week, or until made or dismissed) is titles, keys, CCLI numbers, the date, the
+leader's name and email, and the address it came from: never a PDF, the body, or the `To:`/`Cc:` lists.
+`src/privacy.html` says so.
 
 ## A PDF shared to the app
 

@@ -1233,15 +1233,31 @@ import-bulk-apply = Import all with these choices
 origin-imported-by = Imported by { $user }
 origin-unknown = Importer unknown
 
-## Importing a setlist from an email (the page that opens from the link Chordless replies with)
+## Importing a setlist from an email (the page the reply Chordless sends links to, where the setlist waits)
 
 email-import-heading = Import a setlist from an email
 # <mail> is the address to forward to, as a link. { $address } is that address.
 email-import-text =
     Forward the email a worship leader sent, with the songs attached as PDFs, to <mail>{ $address }</mail>. Chordless will read the email and PDFs, attempt to determine the songs.
 
-    It will reply to your email with a link. When you open it, it will show a proposed setlist for you to check and import.
-email-import-privacy = Chordless doesn't import the PDFs from the email, just uses them to identify the songs. If you do not have the song imported, you will need to import it properly. The email and its charts are not kept.
+    It will reply to say what it found, and the setlist waits here for you to check and import, on any device you are signed in to with the address you forwarded it from.
+email-import-privacy = Chordless doesn't import the PDFs from the email, just uses them to identify the songs. If you do not have the song imported, you will need to import it properly. The email and its charts are not kept: only the titles, keys, date and leader, for a week or until you make the setlist.
+# Asked first when the page opens in a browser on an iPhone, an iPad, or Safari on a Mac, where an app installed from the Home Screen or Dock keeps its own data apart from the browser's.
+email-import-choose = If you use Chordless as an app from your Home Screen or Dock, open the app and go to Import a Setlist: the setlist is waiting for you there. The app keeps its own sign-in and setlists, apart from this browser's.
+email-import-here = Carry on in this browser
+email-import-waiting = Waiting for you
+# A setlist waiting: { $name } is its name, { $received } the day the email came, { $count } its number of songs.
+email-import-waiting-item =
+    { $name } · received { $received } · { $count ->
+        [one] 1 song
+       *[other] { $count } songs
+    }
+# { $email } is the address of the person signed in.
+email-import-none-waiting = No setlist from an email is waiting for { $email }.
+email-import-signed-out = Sign in with the address you forward emails from, and the setlists Chordless read from them are waiting here.
+email-import-gone = That setlist is not waiting any more: it was made, dismissed, or a week has passed.
+email-import-dismiss = Dismiss
+email-import-list-failed = Could not look for setlists from email: { $reason }
 email-import-reading = Reading the email…
 # { $reason } is what went wrong.
 email-import-link-failed = Could not read that link: { $reason }
@@ -1630,6 +1646,12 @@ home-create-into = Create in
 home-current-upcoming = Current and upcoming
 home-history = Past setlists
 home-tabs-label = Setlists of
+# A link to the Import a Setlist page, when setlists read from forwarded emails are waiting there. { $count } is how many.
+home-email-imports =
+    { $count ->
+        [one] A setlist from an email is waiting to be made
+       *[other] { $count } setlists from email are waiting to be made
+    }
 
 setlist-share = Share setlist
 songs-search = Search songs by title, artist, or lyrics...
@@ -1714,6 +1736,7 @@ account-name-save-failed-plain = Saving your name failed.
 account-signin-failed-plain = Signing in failed.
 email-import-create-failed-plain = Could not create the setlist.
 email-import-link-failed-plain = Could not read that link.
+email-import-list-failed-plain = Could not look for setlists from email.
 export-check-failed-plain = Could not check what is here.
 export-failed-plain = Exporting failed.
 export-reset-failed-plain = Resetting failed.
