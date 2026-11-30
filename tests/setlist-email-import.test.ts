@@ -665,11 +665,14 @@ describe('setlist-email-import', () => {
       expect(importer._missing()).to.have.length(0)
     })
 
-    it('starts over', async () => {
-      await review(email())
-      button(/Start over/)?.click()
-      await waitUntil(() => importer._state === 'pick', 'the first page')
-      expect(sessionStorage.getItem(KEPT)).to.equal(null)
+    it('is reset to what the email said', async () => {
+      await review(email({ songs: [makeImportedSong('Alpha Song', { key: 'G' })] }))
+      await change($('.song .key'), input => {
+        input.value = 'Bb'
+      })
+      button(/Reset to the email/)?.click()
+      await waitUntil(() => importer._rows[0]?.key === 'G', 'the email’s key')
+      expect(importer._state).to.equal('review')
     })
 
     it('has nothing to keep with no email, and does not mind storage being off', async () => {
