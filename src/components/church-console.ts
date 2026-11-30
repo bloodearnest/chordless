@@ -9,9 +9,11 @@ import {
   churchClient,
 } from '../js/church-client.ts'
 import { countryChoices, countryName, guessCountry } from '../js/countries.ts'
+import type { Space } from '../js/data-types.ts'
 import { isAuthenticated } from '../js/google-auth.ts'
 import { goTo } from '../js/navigation.ts'
-import { checkTeamMemberships } from '../js/team-memberships.ts'
+import { listSpaces } from '../js/space.ts'
+import { acceptTeam, checkTeamMemberships, TeamSpacesAddedEvent } from '../js/team-memberships.ts'
 import type { MemberRole } from '../js/team-roles.ts'
 import { inviteCodeLink } from '../js/team-spaces.ts'
 import { t } from '../js/text.ts'
@@ -20,6 +22,8 @@ import { errorMessage } from '../js/utils/errors.ts'
 import type { AppModal } from './app-modal.ts'
 import './app-modal.ts'
 import './invite-send.ts'
+import { SpaceGoneEvent } from './space-manager.ts'
+import './space-manager.ts'
 import { buttonStyles, panelStyles } from './shared-styles.ts'
 
 const roleText: Record<MemberRole, string> = {
@@ -41,6 +45,8 @@ export class ChurchConsole extends LitElement {
     _selected: { state: true },
     _teams: { state: true },
     _members: { state: true },
+    _device: { state: true },
+    _data: { state: true },
     _loading: { state: true },
     _signedIn: { state: true },
     _busy: { state: true },
@@ -56,6 +62,11 @@ export class ChurchConsole extends LitElement {
   declare _selected: string
   declare _teams: ChurchTeam[]
   declare _members: ChurchMember[]
+  /** The teams of this church that are on this device, each kept in a space of its own */
+  declare _device: Space[]
+  /** The team whose data is shown, while its dialogue is open */
+  declare _data: Space | null
+  _dataModal: Ref<AppModal> = createRef()
   declare _loading: boolean
   declare _signedIn: boolean
   declare _busy: boolean
@@ -65,6 +76,8 @@ export class ChurchConsole extends LitElement {
   declare _joined: boolean
   _confirm: Ref<AppModal> = createRef()
   api = churchClient
+  /** The spaces on this device (a test gives its own) */
+  deviceSpaces: () => Promise<Space[]> = listSpaces
   /** Go to a page (a test gives its own) */
   /* v8 ignore next -- a page change: the tests give their own */
   go: (url: string) => void = url => void goTo(url)
@@ -90,6 +103,8 @@ export class ChurchConsole extends LitElement {
     this._selected = ''
     this._teams = []
     this._members = []
+    this._device = []
+    this._data = null
     this._loading = true
     this._signedIn = false
     this._busy = false
@@ -100,13 +115,27 @@ export class ChurchConsole extends LitElement {
   override connectedCallback() {
     super.connectedCallback()
     window.addEventListener('online', this._network)
+    window.addEventListener(TeamSpacesAddedEvent.type, this._teamsAdded)
+    this.addEventListener(SpaceGoneEvent.type, this._gone)
     window.addEventListener('offline', this._network)
     void this.load()
   }
   override disconnectedCallback() {
     window.removeEventListener('online', this._network)
+    window.removeEventListener(TeamSpacesAddedEvent.type, this._teamsAdded)
+    this.removeEventListener(SpaceGoneEvent.type, this._gone)
     window.removeEventListener('offline', this._network)
     super.disconnectedCallback()
+  }
+  /** Teams were put on this device: list them */
+  _teamsAdded = (): void => {
+    void this.loadSelected().catch(error => this.fail(error))
+  }
+  /** A team was removed from this device: close its dialogue, and list what is left */
+  _gone = (): void => {
+    this._dataModal.value?.close()
+    this._data = null
+    void this.loadSelected().catch(error => this.fail(error))
   }
   _network = () => {
     this._online = navigator.onLine
@@ -145,13 +174,19 @@ export class ChurchConsole extends LitElement {
     if (!this._selected) {
       this._teams = []
       this._members = []
+      this._device = []
       return
     }
     const id = this._selected
-    const [teams, members] = await Promise.all([this.api.teams(id), this.api.members(id)])
+    const [teams, members, spaces] = await Promise.all([
+      this.api.teams(id),
+      this.api.members(id),
+      this.deviceSpaces(),
+    ])
     if (this._selected === id) {
       this._teams = teams
       this._members = members
+      this._device = spaces.filter(space => space.team?.churchId === id)
     }
   }
   /** Set this device up for the teams the person is in (a test gives its own) */
@@ -287,6 +322,22 @@ export class ChurchConsole extends LitElement {
       return
     await this.run(() => this.api.removeMember(church.id, member.id))
   }
+  /** A team's data (export, import, remove from this device) in a dialogue over the page */
+  async openData(space: Space) {
+    this._data = space
+    await this.updateComplete
+    this._dataModal.value?.show()
+  }
+  _dataClosed = (event: Event): void => {
+    // (not if it was opened again while it was closing: that is another team's)
+    if (event.target === this._dataModal.value && !this._dataModal.value.open) this._data = null
+  }
+  /** Put a team of the person's that is not on this device on it: it was taken off on purpose, or has not been heard of yet */
+  async addToDevice(team: ChurchTeam) {
+    acceptTeam(team.id)
+    // (a change is made on the server's side of nothing: what `run` does after it, asking which teams there are, puts the team back)
+    await this.run(async () => {})
+  }
   /** The person leaves the church themselves (an admin cannot if no other is: the Worker says so) */
   async leave(church: ChurchInfo, member: ChurchMember) {
     if (!(await this.confirm(t('church-console-confirm-leave', { name: church.name })))) return
@@ -378,6 +429,18 @@ export class ChurchConsole extends LitElement {
       <details class="panel"><summary>${t('church-console-new')}</summary><form @submit=${this.create}>${this.fields()}<button class="btn" ?disabled=${this._locked}>${t('church-console-create')}</button></form></details>`
   }
 
+  /** What is on this device: each team of the church that is (with its data), and the person's teams that are not */
+  renderDevice() {
+    const here = new Set(this._device.map(space => space.team?.id))
+    const away = this._teams.filter(team => team.followed && !team.archivedAt && !here.has(team.id))
+    if (this._device.length === 0 && away.length === 0) return nothing
+    return html`<section class="panel" id="on-device"><h2>${t('church-console-device')}</h2>
+      ${this._device.map(space => html`<div class="row" data-device=${space.id}><span>${space.name}</span><button class="btn manage-data" @click=${() => this.openData(space)}>${t('action-manage-data')}</button></div>`)}
+      ${away.map(team => html`<div class="row" data-away=${team.id}><span>${team.name}</span><span>${t('church-console-not-here')}</span><button class="btn add-to-device" ?disabled=${this._locked} @click=${() => this.addToDevice(team)}>${t('church-console-add-to-device')}</button></div>`)}
+      <app-modal ${ref(this._dataModal)} size="large" heading=${this._data ? t('space-data-heading', { name: this._data.name }) : ''} @app-modal:close=${this._dataClosed}>${this._data ? html`<space-manager .spaceId=${this._data.id}></space-manager>` : nothing}</app-modal>
+    </section>`
+  }
+
   /** One church: details and licence, teams, people, and inviting someone */
   renderChurch() {
     const church = this.selected
@@ -392,6 +455,7 @@ export class ChurchConsole extends LitElement {
         ${admin ? html`<form @submit=${(event: Event) => this.addTeam(event, church)}><label>${t('church-console-team-name')}<input name="team" required></label><button class="btn" ?disabled=${this._locked}>${t('church-console-team-add')}</button></form>` : nothing}</section>
         <section class="panel"><h2>${t('church-console-members')}</h2>${this._members.map(member => html`<div class="row"><span>${member.name ?? member.email ?? member.id}</span>${admin ? html`<select aria-label=${t('church-console-role')} ?disabled=${this._locked} @change=${(event: Event) => this.changeRole(church, member, event)}>${this.roles(member.role)}</select><button class="btn" ?disabled=${this._locked} @click=${() => this.removeMember(church, member)}>${t('church-console-remove')}</button>` : html`<span>${t(roleText[member.role])}</span>`}</div>`)}</section>
         ${admin && this._teams.some(team => !team.archivedAt) ? html`<section class="panel"><h2>${t('church-console-invite')}</h2><form @submit=${(event: Event) => this.invite(event, church)}><label>${t('church-console-email')}<input name="email" type="email" required></label><label>${t('church-console-role')}<select name="role">${this.roles('reader')}</select></label><label>${t('church-console-invite-team')}<select name="team">${this._teams.filter(team => !team.archivedAt).map(team => html`<option value=${team.id}>${team.name}</option>`)}</select></label><button class="btn" ?disabled=${this._locked}>${t('church-console-invite-create')}</button></form>${this._invite && this._made ? html`<p role="status">${t(this._made.emailed ? 'invite-emailed' : 'invite-not-emailed', { email: this._made.email })}</p><input readonly .value=${this._invite}><button class="btn" @click=${this.copyInvite}>${t('church-console-invite-copy')}</button><invite-send .teamName=${this._made.teamName} .role=${this._made.role} .email=${this._made.email} .url=${this._invite}></invite-send>` : nothing}</section>` : nothing}
+        ${this.renderDevice()}
         ${me ? html`<section class="panel"><button class="btn danger" id="leave-church" ?disabled=${this._locked} @click=${() => this.leave(church, me)}>${t('church-console-leave')}</button></section>` : nothing}`
   }
 }

@@ -1,7 +1,15 @@
 import { expect, waitUntil } from '@open-wc/testing'
 import type { ChurchConsole } from '../src/components/church-console.ts'
 import '../src/components/church-console.ts'
+import { SpaceGoneEvent } from '../src/components/space-manager.ts'
 import type { ChurchInfo, ChurchMember, ChurchTeam } from '../src/js/church-client.ts'
+import type { Space } from '../src/js/data-types.ts'
+import {
+  acceptTeam,
+  declinedTeams,
+  declineTeam,
+  TeamSpacesAddedEvent,
+} from '../src/js/team-memberships.ts'
 import { must } from './must.ts'
 import { clearToasts, shownToast } from './test-helpers.ts'
 
@@ -608,5 +616,104 @@ describe('the list of churches, and one church’s page', () => {
     members.push({ id: 'me', name: 'Pat', role: 'writer', joinedAt: '2026-11-22' })
     await ready(element)
     expect(element.shadowRoot?.querySelector('#leave-church')).to.equal(null)
+  })
+})
+
+describe('a church’s teams on this device', () => {
+  const church = (): ChurchInfo => ({
+    id: 'a',
+    name: 'Church',
+    country: 'GB',
+    city: 'York',
+    postcode: null,
+    ccliLicence: '123',
+    licences: {},
+    role: 'writer',
+  })
+  const space = (id: string, teamId: string, name: string) =>
+    ({
+      id,
+      name,
+      createdDate: 'x',
+      modifiedDate: 'x',
+      team: { id: teamId, role: 'writer', churchId: 'a' },
+    }) as Space
+
+  afterEach(() => acceptTeam('away'))
+
+  it('lists the teams that are here with their data, and the person’s teams that are not, to be added', async () => {
+    const { element, churches, teams } = setup('a')
+    churches.push(church())
+    teams.push(
+      { id: 'here', name: 'Morning', archivedAt: null, followed: 1 },
+      { id: 'away', name: 'Evening', archivedAt: null, followed: 1 },
+      // (a team that is not the person's, or is archived, is not theirs to add)
+      { id: 'other', name: 'Not mine', archivedAt: null, followed: 0 },
+      { id: 'old', name: 'Old', archivedAt: '2026-01-01', followed: 1 }
+    )
+    element.deviceSpaces = async () => [
+      space('s-here', 'here', 'Morning'),
+      { ...space('s-else', 'x', 'Elsewhere'), team: { id: 'x', role: 'writer', churchId: 'b' } },
+    ]
+    await ready(element)
+    const root = must(element.shadowRoot)
+    expect(root.querySelectorAll('[data-device]')).to.have.length(1)
+    expect(root.querySelector('[data-device] .manage-data')).to.exist
+    const away = [...root.querySelectorAll<HTMLElement>('[data-away]')]
+    expect(away.map(row => row.dataset.away)).to.deep.equal(['away'])
+    expect(away[0].textContent).to.contain('Not on this device')
+  })
+
+  it('shows nothing of the device when there is nothing here or to add', async () => {
+    const { element, churches } = setup('a')
+    churches.push(church())
+    element.deviceSpaces = async () => []
+    await ready(element)
+    expect(element.shadowRoot?.querySelector('#on-device')).to.equal(null)
+  })
+
+  it('puts a team that was taken off back, by asking which teams there are', async () => {
+    const { element, churches, teams, checked } = setup('a')
+    churches.push(church())
+    teams.push({ id: 'away', name: 'Evening', archivedAt: null, followed: 1 })
+    declineTeam('away')
+    await ready(element)
+    expect(declinedTeams()).to.include('away')
+    must(element.shadowRoot?.querySelector<HTMLButtonElement>('.add-to-device')).click()
+    await waitUntil(() => checked.length > 0 && !element._busy, 'the check')
+    expect(declinedTeams()).to.not.include('away')
+    expect(checked).to.deep.equal([true])
+  })
+
+  it('shows a team’s data in a dialogue, and closes it, and lists again, when the team is removed', async () => {
+    const { element, churches, teams } = setup('a')
+    churches.push(church())
+    teams.push({ id: 'here', name: 'Morning', archivedAt: null, followed: 1 })
+    let spaces = [space('s-here', 'here', 'Morning')]
+    element.deviceSpaces = async () => spaces
+    await ready(element)
+    must(element.shadowRoot?.querySelector<HTMLButtonElement>('.manage-data')).click()
+    await waitUntil(() => element._data !== null, 'the dialogue')
+    await element.updateComplete
+    expect(element.shadowRoot?.querySelector('space-manager')?.spaceId).to.equal('s-here')
+    expect(element._dataModal.value?.open).to.equal(true)
+
+    spaces = []
+    element.dispatchEvent(new SpaceGoneEvent())
+    await waitUntil(() => element._device.length === 0, 'the list again')
+    expect(element._data).to.equal(null)
+    // (closing it by hand forgets the team too, unless it was opened again)
+    element._dataClosed({ target: null } as unknown as Event)
+  })
+
+  it('lists again when teams were put on the device by itself', async () => {
+    const { element, churches } = setup('a')
+    churches.push(church())
+    let spaces: Space[] = []
+    element.deviceSpaces = async () => spaces
+    await ready(element)
+    spaces = [space('s-new', 'new', 'New')]
+    window.dispatchEvent(new TeamSpacesAddedEvent([]))
+    await waitUntil(() => element._device.length === 1, 'the team to be listed')
   })
 })
