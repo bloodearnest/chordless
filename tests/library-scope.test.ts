@@ -34,7 +34,7 @@ describe('which database a space is opened in', () => {
     registry = new LibraryRegistry(registryName)
     await registry.init()
     forgetLibraries(registry)
-    localStorage.removeItem('libraries')
+    localStorage.setItem('libraries', '0')
   })
 
   afterEach(async () => {

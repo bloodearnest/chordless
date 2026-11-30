@@ -118,9 +118,9 @@ setlists. The pages need no change until step 3 removes the word.
 2. **A stream for each team** (`stateKey`): each team's etag and "first read done" are a row of `space_data` of their own
    (`team:<id>`), a team's read replaces only its own setlists, and its sync sends only its own edits. Built.
 3. **The registry decides** what a space is: `openSpace` opens the library's database with the team's scope for a space that
-   has moved, and the old database otherwise. Behind a flag that is off, so nothing changes until it is turned on.
+   has moved, and the old database otherwise. Behind a flag, which is now on unless a device says not (`localStorage.libraries = '0'`, from the console): it stops the move and the reading, and leaves the old databases as they were, but whatever was edited on the libraries is not in them.
 4. **The move at start**, with `syncAfter`: the move runs once, then the blocking sync screen (online) or the note (offline).
-5. **The flag on**, then the stores renamed (`outbox`, `sync_state`), and step 3 below.
+5. **The flag on** (done: on unless `'0'`), then the stores renamed (`outbox`, `sync_state`), and step 3 below.
 
 ## Order
 

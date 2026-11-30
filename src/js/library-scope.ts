@@ -9,13 +9,13 @@ import { type LibraryRecord, LibraryRegistry } from './libraries-db.ts'
 
 const FLAG = 'libraries'
 
-/** Whether this device opens its spaces through libraries (set from the console while this is being built: `localStorage.libraries = '1'`) */
+/** Whether this device opens its spaces through libraries: on, unless this device is set off (`localStorage.libraries = '0'`, from the console) */
 export function librariesOn(): boolean {
   try {
-    return localStorage.getItem(FLAG) === '1'
+    return localStorage.getItem(FLAG) !== '0'
     /* v8 ignore next 3 -- storage that is blocked fails every way, and the page would not run */
   } catch {
-    return false
+    return true
   }
 }
 
