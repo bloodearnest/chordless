@@ -111,15 +111,19 @@ export class LibraryView extends PageView {
       // Every space's songs, each in its own space; what was received in shared setlists comes after,
       // for the ones no space has
       const spaces = await listSpaces()
+      // (with libraries on, a church's teams read one library: its songs are listed once)
+      const { onePerLibrary } = await import('../library-scope.ts')
+      const listed = await onePerLibrary(spaces)
+      const places = spacePlaces(spaces)
       const own = (
         await Promise.all(
-          spaces.map(async space =>
+          listed.map(async space =>
             withSpaceName(
               await withSpace(space.id, db =>
                 getLibrarySongs(db, { withLastUsage: true, allVariants: true })
               ),
-              spaces.length,
-              space.name,
+              listed.length,
+              places.get(space.id)?.label ?? space.name,
               space.id
             )
           )

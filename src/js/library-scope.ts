@@ -41,14 +41,16 @@ async function libraries(): Promise<LibraryRecord[]> {
 export async function libraryScopeOf(spaceId: string): Promise<LibraryScope> {
   if (!librariesOn()) return {}
   try {
-    const library = (await libraries()).find(each => each.movedFrom.includes(spaceId))
-    if (!library) return {}
+    const all = await libraries()
     const { getSpaceById } = await import('./space.ts')
     const team = (await getSpaceById(spaceId))?.team
-    return {
-      library: library.id,
-      ...(team?.churchId ? { teamId: team.id } : {}),
-    }
+    // A space the move was made from, or a team of a church whose library is made, joined after it: the church's songs are
+    // in the one library whichever team they are read through
+    const library =
+      all.find(each => each.movedFrom.includes(spaceId)) ??
+      (team?.churchId ? all.find(each => each.id === `church-${team.churchId}`) : undefined)
+    if (!library) return {}
+    return { library: library.id, ...(team?.churchId ? { teamId: team.id } : {}) }
   } catch (error) {
     // (no registry to read: the space is opened as it was)
     console.warn('[Libraries] Could not read the libraries:', error)
@@ -60,4 +62,41 @@ export async function libraryScopeOf(spaceId: string): Promise<LibraryScope> {
 /** The name of the local IndexedDB database a space is kept in */
 export async function databaseNameOf(spaceId: string): Promise<string> {
   return (await libraryScopeOf(spaceId)).library ?? spaceId
+}
+
+/**
+ * The spaces whose songs are listed, each library once: two teams of a church read the church's one library, so listing both
+ * would show every song twice
+ */
+export async function onePerLibrary<T extends { id: string }>(spaces: T[]): Promise<T[]> {
+  const seen = new Set<string>()
+  const kept: T[] = []
+  for (const space of spaces) {
+    const library = (await libraryScopeOf(space.id)).library
+    if (library) {
+      if (seen.has(library)) continue
+      seen.add(library)
+    }
+    kept.push(space)
+  }
+  return kept
+}
+
+/**
+ * A space is taken off this device: what it holds in a library goes with it (a team's setlists in its church's library, or
+ * everything in the Personal library), but not what its church's other teams share. Nothing for a space that is not kept in a
+ * library (its own database is deleted with it).
+ */
+export async function removeFromLibrary(spaceId: string): Promise<void> {
+  const scope = await libraryScopeOf(spaceId)
+  if (!scope.library) return
+  const { ChordlessDB } = await import('./db.ts')
+  const db = new ChordlessDB(spaceId, 'local', scope)
+  await db.init()
+  try {
+    if (scope.teamId) await db.removeTeamData()
+    else await db.clearAll()
+  } finally {
+    db.db?.close()
+  }
 }

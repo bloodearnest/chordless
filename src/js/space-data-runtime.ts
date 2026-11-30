@@ -274,16 +274,21 @@ export async function syncSpaceDataFor(
   }
   const sync = await creating
   try {
-    // (the songs go first: a setlist is refused for a song the library does not have)
+    // (the songs go first: a setlist is refused for a song the library does not have; teams of a church that read one library
+    // take turns, as two reading its songs at once would write them twice)
+    const songsOf = async (read: (db: ChordlessDB) => Promise<unknown>) => {
+      const db = await openSpace(spaceId, 'sync')
+      const turn = `chordless-library-songs-${db.dbName}`
+      await (navigator.locks ? navigator.locks.request(turn, () => read(db)) : read(db))
+    }
     if (space.server) {
-      await syncPersonalLibrarySongs(
-        space.server.libraryId,
-        await openSpace(spaceId, 'sync'),
-        connection,
-        { progress: options.progress }
+      await songsOf(db =>
+        syncPersonalLibrarySongs(space.server?.libraryId as string, db, connection, {
+          progress: options.progress,
+        })
       )
     } else if (space.team?.churchId) {
-      await syncLibrarySongs(teamId, await openSpace(spaceId, 'sync'), connection)
+      await songsOf(db => syncLibrarySongs(teamId, db, connection))
     }
     await sync.sync(options)
   } catch (error) {
