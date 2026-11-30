@@ -605,6 +605,32 @@ export class ChordlessDB {
     return this.teamId ? all.filter(setlist => this.#mine(setlist)) : all
   }
 
+  /**
+   * Forget this team's setlists in a church's library, as it is taken off this device: its setlists, this device's state of each,
+   * the edits of its setlists waiting to be sent, and where its sync stood. The songs and the people are the church's, shared by
+   * its other teams, and stay.
+   */
+  async removeTeamData(): Promise<void> {
+    const team = this.teamId
+    if (!team) return
+    const tx = this.#transaction(
+      ['setlists', 'setlist_local', 'space_outbox', 'space_data'],
+      'readwrite'
+    )
+    const setlists = tx.objectStore('setlists')
+    for (const setlist of (await requestResult(setlists.getAll())) as Setlist[]) {
+      if (setlist.teamId !== team) continue
+      setlists.delete(setlist.id)
+      tx.objectStore('setlist_local').delete(setlist.id)
+    }
+    const outbox = tx.objectStore('space_outbox')
+    for (const entry of (await requestResult(outbox.getAll())) as { id: string; teamId?: string }[])
+      if (entry.teamId === team) outbox.delete(entry.id)
+    tx.objectStore('space_data').delete(`team:${team}`)
+    await transactionDone(tx)
+    this.#changed('setlist', null)
+  }
+
   async deleteSetlist(id: string): Promise<void> {
     const tx = this.#transaction(['setlists'], 'readwrite')
     const store = tx.objectStore('setlists')

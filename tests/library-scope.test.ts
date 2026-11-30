@@ -3,10 +3,19 @@
  * the space has moved into a library.
  */
 import { expect } from '@open-wc/testing'
-import { openSpace } from '../src/js/db.ts'
+import { ChordlessDB, openSpace } from '../src/js/db.ts'
 import { LibraryRegistry } from '../src/js/libraries-db.ts'
-import { databaseNameOf, forgetLibraries, libraryScopeOf } from '../src/js/library-scope.ts'
+import {
+  databaseNameOf,
+  forgetLibraries,
+  libraryScopeOf,
+  onePerLibrary,
+  removeFromLibrary,
+} from '../src/js/library-scope.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
+import { removeSpaceFromDevice } from '../src/js/space-deletion.ts'
+import { makeSetlist } from './builders.ts'
+import { addSong } from './device-harness.ts'
 import { deleteDatabase, suppressConsoleLogs } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
@@ -119,5 +128,158 @@ describe('which database a space is opened in', () => {
       },
     } as unknown as LibraryRegistry)
     expect(await libraryScopeOf(space.id)).to.deep.equal({})
+  })
+})
+
+describe('libraries on, for a church with two teams', () => {
+  let registry: LibraryRegistry
+  let registryName: string
+  const spaces: string[] = []
+  const databases: string[] = []
+  const unique = () => crypto.randomUUID().slice(0, 8)
+
+  beforeEach(async () => {
+    registryName = `registry-${unique()}`
+    registry = new LibraryRegistry(registryName)
+    await registry.init()
+    forgetLibraries(registry)
+    localStorage.setItem('libraries', '1')
+  })
+
+  afterEach(async () => {
+    localStorage.removeItem('libraries')
+    registry.db?.close()
+    forgetLibraries(new LibraryRegistry(`unused-${unique()}`))
+    for (const id of spaces.splice(0)) await deleteSpace(id).catch(() => {})
+    for (const name of [registryName, ...databases.splice(0)]) await deleteDatabase(name)
+  })
+
+  async function team(name: string, teamId: string) {
+    const space = await createSpace(`${name} ${unique()}`)
+    spaces.push(space.id)
+    databases.push(space.id)
+    return updateSpace(space.id, { team: { id: teamId, role: 'writer', churchId: 'c1' } })
+  }
+  async function libraryOf(from: string[]) {
+    databases.push('church-c1')
+    await registry.putLibrary({
+      id: 'church-c1',
+      kind: 'church',
+      churchId: 'c1',
+      name: 'Church',
+      movedFrom: from,
+      movedAt: 'NOW',
+      syncAfter: 'done',
+    })
+    forgetLibraries(registry)
+  }
+  const handle = async (space: { id: string }, teamId: string) => {
+    const db = new ChordlessDB(space.id, 'local', { library: 'church-c1', teamId })
+    await db.init()
+    return db
+  }
+
+  it('puts a team joined after the move in the church’s library, with its own team', async () => {
+    const first = await team('Sunday', 't1')
+    await libraryOf([first.id])
+    const later = await team('Youth', 't2')
+    expect(await libraryScopeOf(later.id)).to.deep.equal({ library: 'church-c1', teamId: 't2' })
+  })
+
+  it('lists a library once, whichever of its teams reads it', async () => {
+    const first = await team('Sunday', 't1')
+    const second = await team('Youth', 't2')
+    const own = await createSpace(`Own ${unique()}`)
+    spaces.push(own.id)
+    databases.push(own.id)
+    await libraryOf([first.id, second.id])
+    const kept = await onePerLibrary([own, first, second])
+    expect(kept.map(space => space.id)).to.deep.equal([own.id, first.id])
+  })
+
+  it('takes a team off the device with its own setlists only: the church’s songs and its other teams stay', async () => {
+    const first = await team('Sunday', 't1')
+    const second = await team('Youth', 't2')
+    await libraryOf([first.id, second.id])
+    const one = await handle(first, 't1')
+    const two = await handle(second, 't2')
+    await addSong({ db: one }, { uuid: 'u1', title: 'One', content: '{title: One}\n[G]x' })
+    await one.saveSetlist(makeSetlist({ id: 'a' }))
+    await two.saveSetlist(makeSetlist({ id: 'b' }))
+    await one.saveLocalState({
+      setlistId: 'a',
+      padsEnabled: true,
+      padSound: null,
+      clickEnabled: true,
+      sectionVisibility: {},
+      lastUsedDate: 'x',
+    })
+    const state = (db: ChordlessDB, id: string) =>
+      db.db
+        ?.transaction(['space_data'], 'readwrite')
+        .objectStore('space_data')
+        .put({ id, enabled: true, etag: 'e', complete: true })
+    state(one, 'team:t1')
+    state(two, 'team:t2')
+    one.db?.close()
+    two.db?.close()
+
+    await removeSpaceFromDevice(first, async () => [second])
+
+    const after = await handle(second, 't2')
+    expect((await after.getAllSetlists()).map(setlist => setlist.id)).to.deep.equal(['b'])
+    expect((await after.getAllSongs()).map(song => song.uuid)).to.deep.equal(['u1'])
+    const keys = await new Promise<string[]>(resolve => {
+      const request = after.db
+        ?.transaction(['space_data'])
+        .objectStore('space_data')
+        .getAllKeys() as IDBRequest
+      request.onsuccess = () => resolve(request.result.map(String))
+    })
+    expect(keys).to.deep.equal(['team:t2'])
+    const whole = await handle(first, 't1')
+    expect(await whole.getAllSetlists()).to.deep.equal([])
+    after.db?.close()
+    whole.db?.close()
+  })
+
+  it('takes the Personal library’s contents with it, and leaves a space that is not in a library alone', async () => {
+    const own = await createSpace(`Own ${unique()}`)
+    spaces.push(own.id)
+    databases.push(own.id, 'personal')
+    await registry.putLibrary({
+      id: 'personal',
+      kind: 'personal',
+      name: 'Personal',
+      movedFrom: [own.id],
+      movedAt: 'NOW',
+      syncAfter: 'done',
+    })
+    forgetLibraries(registry)
+    const db = new ChordlessDB(own.id, 'local', { library: 'personal' })
+    await db.init()
+    await db.saveSetlist(makeSetlist({ id: 'mine' }))
+    db.db?.close()
+
+    await removeFromLibrary(own.id)
+
+    const after = new ChordlessDB(own.id, 'local', { library: 'personal' })
+    await after.init()
+    expect(await after.getAllSetlists()).to.deep.equal([])
+    after.db?.close()
+    // (a space with no library: nothing is done, its own database goes with it)
+    const loose = await createSpace(`Loose ${unique()}`)
+    spaces.push(loose.id)
+    await removeFromLibrary(loose.id)
+  })
+
+  it('does nothing to a handle that has no team', async () => {
+    const db = new ChordlessDB(`own-${unique()}`)
+    databases.push(db.dbName)
+    await db.init()
+    await db.saveSetlist(makeSetlist({ id: 'kept' }))
+    await db.removeTeamData()
+    expect((await db.getAllSetlists()).map(setlist => setlist.id)).to.deep.equal(['kept'])
+    db.db?.close()
   })
 })

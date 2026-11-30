@@ -57,6 +57,8 @@ export async function removeSpaceFromDevice(
   spacesHere: () => Promise<Space[]> = listSpaces
 ): Promise<{ wasCurrent: boolean }> {
   const wasCurrent = getCurrentSpace().id === space.id
+  // (what it holds in a library, with libraries on, goes with it)
+  await (await import('./library-scope.ts')).removeFromLibrary(space.id)
   await deleteSpace(space.id)
   // (taken off this device on purpose: asking which teams there are does not put it back)
   if (space.team) declineTeam(space.team.id)
