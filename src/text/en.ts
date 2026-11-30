@@ -894,9 +894,10 @@ font-picker-label = { $area } font
 # { $name } is what the app uses there unless another is chosen: one of the three below, or for the
 # lyrics the name of the app's font ("Serif").
 font-default-named = { $name } (default)
-font-default-ui = Your device's own
-font-default-chords = Clean sans
-font-default-annotations = Handwriting
+# The fonts the app asks for (style.css): System UI is the device's own interface font.
+font-default-ui = System UI
+font-default-chords = Source Sans Pro
+font-default-annotations = Caveat
 font-default-note = the app's own
 font-clear = Clear sans
 font-clear-note = wide, open letters (Verdana, Tahoma)

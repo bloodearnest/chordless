@@ -152,9 +152,9 @@ describe('chart-colours-dialog', () => {
     const first = (label: string) =>
       $<HTMLSelectElement>(el, `select[aria-label="${label}"]`).options[0]?.textContent?.trim()
     // (the lyrics follow the app's font, so their default is named after it)
-    expect(first('Lyrics font')).to.equal("Your device's own (default)")
-    expect(first('Chords font')).to.equal('Clean sans (default)')
-    expect(first('Annotations font')).to.equal('Handwriting (default)')
+    expect(first('Lyrics font')).to.equal('System UI (default)')
+    expect(first('Chords font')).to.equal('Source Sans Pro (default)')
+    expect(first('Annotations font')).to.equal('Caveat (default)')
 
     setFontChoice('ui', 'serif')
     await el.updateComplete

@@ -80,8 +80,8 @@ export const FONT_CHOICES: readonly FontChoice[] = [
 ]
 
 /**
- * What the default is called in each area: what the app uses there (the app's own typefaces are not
- * bundled, so this says what they are like, not a font's name). The lyrics follow the app's font.
+ * What the default is called in each area: the name of the font the app asks for there (style.css).
+ * The lyrics follow the app's font.
  */
 const DEFAULT_NAMES: Record<Exclude<FontArea, 'lyrics'>, () => string> = {
   ui: () => t('font-default-ui'),
