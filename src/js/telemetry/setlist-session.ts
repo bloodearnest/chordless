@@ -58,12 +58,14 @@ interface Session {
   frames: FrameMonitor
   /** The index of the song in view, -1 for the overview */
   index: number
-  /** What the frames were on each song, in order: `index:long/frames@songs drawn` (see `closeStretch`) */
+  /** What the frames were on each song, in order: `index:long/frames@songs drawn` and `L<n>` when n songs were lead sheets (see `closeStretch`) */
   stretches: string[]
   /** Where the frames stood when the last stretch closed */
   marked: { frames: number; long: number }
   /** How many songs were drawn at the last change, which the page says */
   live: number | undefined
+  /** How many songs were shown as their lead sheet at the last change, which the page says */
+  sheets: number
 }
 
 /** At most this many stretches go in the report, the last ones: a long service has more songs than a span is for */
@@ -103,6 +105,7 @@ export function startSetlistSession(opened: SetlistOpened): void {
     stretches: [],
     marked: { frames: 0, long: 0 },
     live: undefined,
+    sheets: 0,
   }
   session.frames.start()
   // (scroll does not bubble: captured, it is seen from any scroller)
@@ -142,7 +145,7 @@ export interface SongInView {
 
 /**
  * The frames since the last change belong to the song that was in view (the overview is -1): say
- * how many were long, of how many, and how many songs were drawn then. A page that slows towards
+ * how many were long, of how many, and how many songs were drawn then, and how many were lead sheets. A page that slows towards
  * the end of a long setlist shows in the order of these (a stretch with no frame measured is left out).
  */
 function closeStretch(open: Session): void {
@@ -150,16 +153,19 @@ function closeStretch(open: Session): void {
   const measured = frames - open.marked.frames
   if (measured > 0) {
     const live = open.live === undefined ? '' : `@${open.live}`
-    open.stretches.push(`${open.index}:${long - open.marked.long}/${measured}${live}`)
+    // (`L4`: four songs were shown as lead sheets, which are not taken away: an engraved sheet is dear to draw again)
+    const sheets = open.sheets > 0 ? `L${open.sheets}` : ''
+    open.stretches.push(`${open.index}:${long - open.marked.long}/${measured}${live}${sheets}`)
   }
   open.marked = { frames, long }
 }
 
 /**
  * The song in view changed (null: the overview, which is no song). Showing the same one again is not
- * a change. `drawn` is how many songs are drawn now, where the page says (docs/LAZY_SONGS.md).
+ * a change. `drawn` is how many songs are drawn now, where the page says (docs/LAZY_SONGS.md), and
+ * `sheets` how many of them are shown as their lead sheet.
  */
-export function songShown(song: SongInView | null, drawn?: number): void {
+export function songShown(song: SongInView | null, drawn?: number, sheets = 0): void {
   if (!session) return
   const index = song ? song.index : -1
   if (index !== session.index) {
@@ -167,6 +173,7 @@ export function songShown(song: SongInView | null, drawn?: number): void {
     if (song) session.songChanges++
   }
   if (drawn !== undefined) session.live = drawn
+  session.sheets = sheets
   session.index = index
   if (song) session.viewed.add(song.songId)
 }
