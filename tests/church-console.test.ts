@@ -664,6 +664,21 @@ describe('a church’s teams on this device', () => {
     expect(away[0].textContent).to.contain('Not on this device')
   })
 
+  it('does not list a team of the church that the person is not on', async () => {
+    const { element, churches } = setup('a')
+    churches.push(church())
+    element.deviceSpaces = async () => [
+      space('s-mine', 'mine', 'Mine'),
+      {
+        ...space('s-theirs', 'theirs', 'Theirs'),
+        team: { id: 'theirs', role: 'writer', churchId: 'a', followed: false },
+      },
+    ]
+    await ready(element)
+    const listed = [...(element.shadowRoot?.querySelectorAll<HTMLElement>('[data-device]') ?? [])]
+    expect(listed.map(row => row.dataset.device)).to.deep.equal(['s-mine'])
+  })
+
   it('shows nothing of the device when there is nothing here or to add', async () => {
     const { element, churches } = setup('a')
     churches.push(church())

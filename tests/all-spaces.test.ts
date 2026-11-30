@@ -85,6 +85,21 @@ describe('Setlists across spaces', () => {
     }
   })
 
+  it('does not send what no space was asked for to a team of a church the person is not on', async () => {
+    const { updateSpace } = await import('../src/js/space.ts')
+    await updateSpace(b.id, {
+      team: { id: 't-not-mine', role: 'writer', churchId: 'c', followed: false },
+    })
+    setDefaultSpaceId(b.id)
+    try {
+      const db = await openDefaultSpace()
+      expect(db.spaceId).to.not.equal(b.id)
+      db.db?.close()
+    } finally {
+      setDefaultSpaceId(null)
+    }
+  })
+
   it('finds a song by uuid in whichever space has it', async () => {
     const add = { variantLabel: 'Test', importSource: 'test', makeDefault: 'first' } as const
     const mine = await addChart(await openSpace(a.id), '{title: In A Song}\n{key: G}\n[G]Line', add)
