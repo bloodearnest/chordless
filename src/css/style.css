@@ -994,6 +994,7 @@ body.edit-mode .key-selector:focus {
 }
 
 .song-content .lyrics {
+  color: var(--lyrics-color, inherit);
   font-family: var(--font-family-lyrics);
   line-height: 1.4em;
   padding: 0;

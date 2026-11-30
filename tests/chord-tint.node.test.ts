@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
-  chordColours,
   contrastRatio,
   inkOn,
   luminance,
@@ -9,6 +8,7 @@ import {
   normaliseTint,
   TINT_PRESETS,
   tintBackground,
+  tintColours,
 } from '../src/js/chord-tint.ts'
 import { FONT_CHOICES, fontFamily, normaliseFont } from '../src/js/fonts.ts'
 
@@ -27,7 +27,9 @@ describe('contrast', () => {
 describe('normaliseTint', () => {
   it('keeps a preset, or a colour of six hex digits in lower case, and drops anything else', () => {
     assert.equal(normaliseTint('yellow'), 'yellow')
-    assert.equal(normaliseTint(' Cream '), 'cream')
+    assert.equal(normaliseTint(' Yellow '), 'yellow')
+    // (a preset that has gone is carried over by chart-colours.ts, not kept as one)
+    assert.equal(normaliseTint('cream'), '')
     assert.equal(normaliseTint('#FFE08A'), '#ffe08a')
     for (const bad of ['', null, undefined, 'teal', '#fff', 'red; background: url(x)']) {
       assert.equal(normaliseTint(bad), '')
@@ -76,7 +78,7 @@ describe('chord text on a tint', () => {
         ['light', LIGHT_CHORD],
         ['dark', DARK_CHORD],
       ] as const) {
-        const colours = chordColours(preset.id, theme, chord)
+        const colours = tintColours(preset.id, theme, chord)
         assert.ok(colours, `${preset.id} ${theme}`)
         assert.ok(
           contrastRatio(colours.ink, colours.background) >= MIN_CONTRAST,
@@ -118,8 +120,16 @@ describe('chord text on a tint', () => {
   })
 
   it('has no colours for no tint', () => {
-    assert.equal(chordColours('', 'light', LIGHT_CHORD), null)
-    assert.equal(chordColours('nonsense', 'dark', DARK_CHORD), null)
+    assert.equal(tintColours('', 'light', LIGHT_CHORD), null)
+    assert.equal(tintColours('nonsense', 'dark', DARK_CHORD), null)
+  })
+
+  it('keeps a colour the reader chose, even where it is hard to read', () => {
+    assert.deepEqual(tintColours('yellow', 'light', '#ffff00', true), {
+      background: '#fff4a3',
+      ink: '#ffff00',
+    })
+    assert.notEqual(tintColours('yellow', 'light', '#ffff00')?.ink, '#ffff00')
   })
 })
 

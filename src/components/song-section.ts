@@ -604,6 +604,7 @@ export class SongSection extends LitElement {
     }
 
     .song-section-wrapper .lyrics {
+      color: var(--lyrics-color, inherit);
       font-family: var(--font-family-lyrics, inherit);
       font-size: var(--font-lyrics);
       line-height: 1.4em;

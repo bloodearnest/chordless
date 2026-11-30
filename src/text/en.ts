@@ -876,11 +876,6 @@ tint-own-label = Your own highlight colour
 # { $ratio } is the contrast of the chords against the highlight ("7.2").
 tint-contrast = Chords read at { $ratio }:1 contrast
 tint-yellow = Yellow
-tint-cream = Cream
-tint-peach = Peach
-tint-pink = Pink
-tint-green = Green
-tint-blue = Blue
 
 font-heading = Fonts
 font-text = A typeface for each part, from the fonts your device has. Saved on this device only.

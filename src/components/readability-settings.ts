@@ -1,16 +1,17 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { styleMap } from 'lit/directives/style-map.js'
-import { chordColours, contrastRatio, normaliseTint, TINT_PRESETS } from '../js/chord-tint.ts'
+import { CHART_THEMES, type ChartTheme } from '../js/chart-colours.ts'
+import { contrastRatio, TINT_PRESETS, tintColours } from '../js/chord-tint.ts'
 import { FONT_AREAS, FONT_CHOICES, type FontArea, normaliseFont } from '../js/fonts.ts'
 import {
   AppearancePreferenceEvent,
-  getChordTint,
+  getChartColours,
   getFontChoice,
-  setChordTint,
+  setChartColours,
   setFontChoice,
 } from '../js/preferences.ts'
 import { t } from '../js/text.ts'
-import { ThemeManager } from '../js/theme-manager.ts'
+import { ThemeChangeEvent, ThemeManager } from '../js/theme-manager.ts'
 import { fieldStyles } from './shared-styles.ts'
 
 const AREA_LABELS: Record<FontArea, { label: string; description: string }> = {
@@ -68,11 +69,12 @@ const THEMES = ['light', 'dark'] as const
  */
 export class ReadabilitySettings extends LitElement {
   static override properties = {
-    _tint: { state: true },
+    _tints: { state: true },
     _fonts: { state: true },
   }
 
-  declare _tint: string
+  /** The chord highlight in each theme ('' for none) */
+  declare _tints: Record<ChartTheme, string>
   declare _fonts: Record<FontArea, string>
 
   static override styles = [
@@ -273,19 +275,21 @@ export class ReadabilitySettings extends LitElement {
 
   constructor() {
     super()
-    this._tint = normaliseTint(getChordTint())
+    this._tints = this._readTints()
     this._fonts = this._readFonts()
   }
 
   override connectedCallback() {
     super.connectedCallback()
     window.addEventListener(AppearancePreferenceEvent.type, this._onChange)
+    window.addEventListener(ThemeChangeEvent.type, this._onChange)
     this._read()
   }
 
   override disconnectedCallback() {
     super.disconnectedCallback()
     window.removeEventListener(AppearancePreferenceEvent.type, this._onChange)
+    window.removeEventListener(ThemeChangeEvent.type, this._onChange)
   }
 
   _readFonts(): Record<FontArea, string> {
@@ -294,15 +298,32 @@ export class ReadabilitySettings extends LitElement {
     ) as Record<FontArea, string>
   }
 
+  _readTints(): Record<ChartTheme, string> {
+    return Object.fromEntries(
+      CHART_THEMES.map(theme => [theme, getChartColours(theme).chord_tint ?? ''])
+    ) as Record<ChartTheme, string>
+  }
+
+  /** The highlight of the theme on show, which the swatches say */
+  get _tint(): string {
+    return this._tints[document.documentElement.style.colorScheme === 'dark' ? 'dark' : 'light']
+  }
+
   /** Follow a choice made elsewhere (another tab is not heard; this page's own changes are) */
   _read(): void {
-    this._tint = normaliseTint(getChordTint())
+    this._tints = this._readTints()
     this._fonts = this._readFonts()
   }
 
+  /** (one highlight for both themes, until the chart colours have a page of their own) */
   _chooseTint(tint: string): void {
-    this._tint = tint
-    setChordTint(tint)
+    this._tints = { light: tint, dark: tint }
+    for (const theme of CHART_THEMES) {
+      const colours = { ...getChartColours(theme) }
+      if (tint) colours.chord_tint = tint
+      else delete colours.chord_tint
+      setChartColours(theme, colours)
+    }
   }
 
   _chooseFont(area: FontArea, event: Event): void {
@@ -357,7 +378,7 @@ export class ReadabilitySettings extends LitElement {
   _renderPreview(theme: (typeof THEMES)[number]) {
     const colours = ThemeManager.themes[theme] as Record<string, string>
     const chord = colours['chord-color'] as string
-    const tinted = chordColours(this._tint, theme, chord)
+    const tinted = tintColours(this._tints[theme], theme, chord)
     const ratio = tinted ? contrastRatio(tinted.ink, tinted.background) : null
     return html`
       <div

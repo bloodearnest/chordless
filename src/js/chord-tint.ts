@@ -1,12 +1,11 @@
 /**
- * The tint behind chords (Preferences, "Chord highlight"): a coloured background for the chords
+ * A tint behind chords or annotations (Preferences, Accessibility): a coloured background for them
  * only, never the lyrics, which helps some readers with dyslexia or visual stress find them.
  *
- * The choice is kept as a preset's id ('yellow'), a colour of the reader's own ('#ffe08a') or
- * nothing (''). A preset has a pale colour for the light theme and a deep one for the dark; a colour
- * of the reader's own is used in both. Whatever is behind them, the chords stay readable: the
- * text is the theme's chord colour when that has enough contrast on the tint, otherwise the
- * nearest dark or light ink that does.
+ * A tint is a preset's id ('yellow'), a colour of the reader's own ('#ffe08a') or nothing (''),
+ * chosen for each theme (chart-colours.ts). A preset has a pale colour for the light theme and a deep
+ * one for the dark. Text in the theme's colour stays readable on it: it is that colour where it has
+ * enough contrast, otherwise the nearest dark or light ink that does.
  */
 
 import { t } from './text.ts'
@@ -32,46 +31,18 @@ export const TINT_PRESETS: readonly TintPreset[] = [
     light: '#fff4a3',
     dark: '#5c5212',
   },
-  {
-    id: 'cream',
-    get label() {
-      return t('tint-cream')
-    },
-    light: '#fbf1dc',
-    dark: '#4d4330',
-  },
-  {
-    id: 'peach',
-    get label() {
-      return t('tint-peach')
-    },
-    light: '#ffe3cc',
-    dark: '#6b4020',
-  },
-  {
-    id: 'pink',
-    get label() {
-      return t('tint-pink')
-    },
-    light: '#ffdfe9',
-    dark: '#6a2c44',
-  },
-  {
-    id: 'green',
-    get label() {
-      return t('tint-green')
-    },
-    light: '#d8f5d0',
-    dark: '#1f5a2a',
-  },
-  {
-    id: 'blue',
-    get label() {
-      return t('tint-blue')
-    },
-    light: '#d6ecff',
-    dark: '#1d4a6e',
-  },
+]
+
+/**
+ * Highlights that were presets once: a reader who chose one keeps its colours, as their own, in each
+ * theme (chart-colours.ts)
+ */
+export const LEGACY_TINTS: readonly Omit<TintPreset, 'label'>[] = [
+  { id: 'cream', light: '#fbf1dc', dark: '#4d4330' },
+  { id: 'peach', light: '#ffe3cc', dark: '#6b4020' },
+  { id: 'pink', light: '#ffdfe9', dark: '#6a2c44' },
+  { id: 'green', light: '#d8f5d0', dark: '#1f5a2a' },
+  { id: 'blue', light: '#d6ecff', dark: '#1d4a6e' },
 ]
 
 const HEX = /^#[0-9a-f]{6}$/i
@@ -130,12 +101,18 @@ export function inkOn(background: string, chordColour: string): string {
     : '#ffffff'
 }
 
-/** What chords look like in a theme: null for no tint */
-export function chordColours(
+/**
+ * What text on a tint looks like in a theme: null for no tint. Text in the theme's own colour becomes
+ * an ink that reads on the tint where it does not; a colour the reader chose is kept as it is (the
+ * settings say when it is hard to read, but the choice is theirs).
+ */
+export function tintColours(
   tint: string,
   theme: 'light' | 'dark',
-  chordColour: string
+  textColour: string,
+  chosen = false
 ): { background: string; ink: string } | null {
   const background = tintBackground(tint, theme)
-  return background ? { background, ink: inkOn(background, chordColour) } : null
+  if (!background) return null
+  return { background, ink: chosen ? textColour : inkOn(background, textColour) }
 }
