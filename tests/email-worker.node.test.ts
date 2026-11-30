@@ -1,11 +1,31 @@
 /**
- * The email Worker's answer (worker/src/email.ts): a link in reply, with no Cloudflare.
+ * The email Worker's answer (worker/src/email.ts): the setlist held for its sender, and a reply, with no Cloudflare.
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { decodeImport } from '../src/js/email-link.ts'
-import { answerFor, handleEmail, type IncomingEmail, replyMessage } from '../worker/src/email.ts'
+import type { ImportedSetlist } from '../src/js/email-setlist.ts'
+import {
+  answerFor,
+  handleEmail,
+  type IncomingEmail,
+  type Keeper,
+  replyMessage,
+} from '../worker/src/email.ts'
+import { d1Db } from './d1-db.ts'
 import { email } from './make-email.ts'
+
+/** A Keeper that remembers what it was given */
+const keeper = (account = true): Keeper & { held: ImportedSetlist[] } => ({
+  sender: 'one@example.com',
+  held: [],
+  async hold(setlist) {
+    this.held.push(setlist)
+    return { account }
+  },
+})
+
+/** Cloudflare's results, first in the message as Email Routing puts them */
+const PASSED = 'Authentication-Results: mx.cloudflare.net; spf=pass; dkim=pass; dmarc=pass\r\n'
 
 const PDF = {
   name: 'Brand New Song-chords-D.pdf',
@@ -43,14 +63,17 @@ const fakeIncoming = ({
   return message
 }
 
-test('an email with a list of songs is answered with a link that holds them', async () => {
+test('an email with a list of songs is held for its sender, and answered with where it waits', async () => {
+  const kept = keeper()
   const { text: body, html } = await answerFor(
     bytes(email('Sunday 25th October', ['1. Alpha Song in G', '2. Brand New Song in D'], [PDF])),
-    'https://chordless.test'
+    'https://chordless.test',
+    kept
   )
-  const link = body.match(/https:\/\/chordless\.test\/import-setlist#[\w-]+/)?.[0]
-  assert.ok(link, body)
-  const setlist = await decodeImport(new URL(link).hash)
+  assert.match(body, /^https:\/\/chordless\.test\/import-setlist$/m)
+  assert.match(body, /waiting in Chordless for one@example\.com: open Chordless/)
+  const [setlist] = kept.held
+  assert.ok(setlist)
   assert.deepEqual(
     setlist.songs.map(song => [song.title, song.key, song.ccli]),
     [
@@ -68,21 +91,44 @@ test('an email with a list of songs is answered with a link that holds them', as
     assert.match(version, /Alpha Song \(G\)/)
     assert.match(version, /Brand New Song \(D\)/)
   }
-  // The long link is behind words, with a short one to see
-  assert.match(
-    html,
-    /<a href="https:\/\/chordless\.test\/import-setlist#[\w-]+"[^>]*>Review and create/
+  assert.match(html, /<a href="https:\/\/chordless\.test\/import-setlist"[^>]*>Review and create/)
+  assert.match(html, />chordless\.test\/import-setlist<\/a>/)
+})
+
+test('an address with no account yet is told to sign in with it', async () => {
+  const { text, html } = await answerFor(
+    bytes(email('Sunday 25th October', ['1. Alpha Song in G'])),
+    'https://chordless.test',
+    keeper(false)
   )
-  assert.match(html, />chordless\.test\/import-setlist#…<\/a>/)
+  for (const version of [text, html])
+    assert.match(version, /Sign in to Chordless with that address/)
+})
+
+test('an email whose sender could not be vouched for is not held, and the reply says why', async () => {
+  const { text, html } = await answerFor(
+    bytes(email('Sunday 25th October', ['1. Alpha Song in G'])),
+    'https://chordless.test',
+    null
+  )
+  assert.match(text, /could not confirm that this email came from your address/)
+  assert.match(html, /Could not confirm who sent this/)
+  assert.ok(!text.includes('import-setlist'))
 })
 
 test('an email with no songs, or no email at all, is answered with why', async () => {
-  const none = await answerFor(bytes(email('Hello', [])), 'https://chordless.test')
+  const kept = keeper()
+  const none = await answerFor(bytes(email('Hello', [])), 'https://chordless.test', kept)
   assert.match(none.text, /could not find a list of songs/)
-  assert.ok(!none.text.includes('import-setlist#') && !none.html.includes('import-setlist#'))
-  const broken = await answerFor(new TextEncoder().encode('\u0000\u0001').buffer, 'https://x.test')
+  assert.ok(!none.text.includes('import-setlist') && !none.html.includes('import-setlist'))
+  const broken = await answerFor(
+    new TextEncoder().encode('\u0000\u0001').buffer,
+    'https://x.test',
+    kept
+  )
   assert.match(broken.text, /could not (find a list of songs|read that email)/)
-  assert.ok(!broken.text.includes('import-setlist#'))
+  assert.ok(!broken.text.includes('import-setlist'))
+  assert.equal(kept.held.length, 0)
 })
 
 test('the reply goes to the sender, in reply to their email', async () => {
@@ -174,7 +220,8 @@ test('an email over a rate limit is dropped with no reply, and a broken limit do
 test('the reply lists attached charts that are not in the list, songs with no key, and a date to check', async () => {
   const { text, html } = await answerFor(
     bytes(email('Sunday 7th Nov', ['1. Alpha & Co <b> in G', '2. Plain Song'], [PDF])),
-    'https://chordless.test'
+    'https://chordless.test',
+    keeper()
   )
   assert.match(text, /Date: 2026-11-08 \("Sunday 7th Nov" is a Saturday/)
   assert.match(text, /^1\. Alpha & Co <b> \(G\)$/m)
@@ -186,7 +233,11 @@ test('the reply lists attached charts that are not in the list, songs with no ke
 
 test('the reply says so when the email has no name, date or sender', async () => {
   const raw = ['MIME-Version: 1.0', 'Content-Type: text/plain', '', '1. Plain Song'].join('\r\n')
-  const { text } = await answerFor(new TextEncoder().encode(raw).buffer, 'https://chordless.test')
+  const { text } = await answerFor(
+    new TextEncoder().encode(raw).buffer,
+    'https://chordless.test',
+    keeper()
+  )
   assert.match(text, /Setlist: \(no name\)/)
   assert.match(text, /Date: none found: you will be asked/)
   assert.match(text, /Led by: not found/)
@@ -199,7 +250,7 @@ test('an email that cannot be read at all is answered with how to import it anot
     // (a buffer that has been handed over cannot be read)
     const gone = new ArrayBuffer(8)
     structuredClone(gone, { transfer: [gone] })
-    const { text, html } = await answerFor(gone, 'https://x.test')
+    const { text, html } = await answerFor(gone, 'https://x.test', keeper())
     assert.match(text, /could not read that email/)
     assert.match(html, /Could not read that email/)
   } finally {
@@ -218,4 +269,43 @@ test('a reply without a conversation to join, or from an address with no domain,
   })
   assert.match(text, /^Message-ID: <[\w-]+@chordless\.app>/m)
   assert.match(text, /^References: <abc@x\.test>\r?$/m)
+})
+
+test('an email Cloudflare vouches for is held in D1 for the address in its From:', async () => {
+  const { db, sql } = d1Db()
+  const raw = Buffer.concat([
+    Buffer.from(PASSED),
+    email('Sunday 25th October', ['1. Alpha Song in G']),
+  ])
+  const message = fakeIncoming({ raw })
+  let sent = ''
+  await handleEmail(
+    message,
+    (_from, _to, text) => {
+      sent = text
+      return {}
+    },
+    'https://chordless.test',
+    {},
+    db
+  )
+  const rows = sql.prepare('SELECT sender_email, body FROM email_imports').all() as {
+    sender_email: string
+    body: string
+  }[]
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0]?.sender_email, 'one@example.com', 'the From: of the email, in lower case')
+  assert.equal((JSON.parse(rows[0]?.body ?? '{}') as ImportedSetlist).songs[0]?.title, 'Alpha Song')
+  assert.ok(sent.length > 0)
+
+  // Without Cloudflare's pass first, nothing is kept
+  const unvouched = fakeIncoming({
+    raw: Buffer.concat([
+      Buffer.from('Authentication-Results: evil.test; dmarc=pass\r\n'),
+      email('Sunday 25th October', ['1. Alpha Song in G']),
+    ]),
+  })
+  await handleEmail(unvouched, () => ({}), 'https://chordless.test', {}, db)
+  assert.equal((sql.prepare('SELECT count(*) AS n FROM email_imports').get() as { n: number }).n, 1)
+  assert.equal(unvouched.replied, true, 'the sender is still told why')
 })

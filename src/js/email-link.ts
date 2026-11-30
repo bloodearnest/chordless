@@ -65,7 +65,7 @@ function song(value: unknown): ImportedSong {
 
 /** The setlist in a link's fragment, made safe: every field is checked and cut down. Throws if it isn't one. */
 export async function decodeImport(fragment: string): Promise<ImportedSetlist> {
-  let have: Record<string, unknown>
+  let have: unknown
   try {
     const bytes = await pipe(
       fromBase64Url(fragment.replace(/^#/, '')),
@@ -75,6 +75,15 @@ export async function decodeImport(fragment: string): Promise<ImportedSetlist> {
   } catch {
     throw new Error('That link is damaged or incomplete.')
   }
+  return checkImport(have)
+}
+
+/**
+ * A setlist read from an email, made safe: every field is checked and cut down, whether it came in a link or
+ * from the Worker (worker/src/email-imports.ts). Throws if it isn't one.
+ */
+export function checkImport(value: unknown): ImportedSetlist {
+  const have = value as Record<string, unknown> | null
   if (!have || typeof have !== 'object' || !Array.isArray(have.songs)) {
     throw new Error('That link does not hold a setlist.')
   }

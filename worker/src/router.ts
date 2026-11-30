@@ -8,6 +8,7 @@ import { ACCOUNT_PATH, handleAccount } from './account.ts'
 import { DRIVE_PATH, handleDrive } from './account-drive.ts'
 import { handleChurch, isChurchPath } from './church.ts'
 import { churchLivePath, handleChurchLive } from './church-team-live.ts'
+import { handleEmailImports, isEmailImportPath } from './email-imports.ts'
 import {
   handleEmailLink,
   handleEmailLinkPeek,
@@ -117,6 +118,9 @@ async function route(
 
     // The signed-in person's own library and setlists (the personal space on the server)
     if (isPersonalSetlistPath(path)) return await handlePersonalSetlists(request, env)
+
+    // Setlists read from forwarded emails, waiting for the account that sent them
+    if (isEmailImportPath(path)) return await handleEmailImports(request, env)
 
     if (isSharePath(path)) return await handleShares(request, env)
 
