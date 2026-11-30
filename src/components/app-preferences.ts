@@ -379,8 +379,9 @@ export class AppPreferences extends LitElement {
     return html`
       <div class="preferences-content">
         <div class="panel">
-          <h3>${t('pref-appearance-heading')}</h3>
+          <h3>${t('pref-accessibility-heading')}</h3>
           <theme-settings></theme-settings>
+          <readability-settings></readability-settings>
         </div>
 
         <div class="panel">
@@ -577,10 +578,6 @@ export class AppPreferences extends LitElement {
           </section>
         </div>
 
-        <div class="panel">
-          <h3>${t('pref-accessibility-heading')}</h3>
-          <readability-settings></readability-settings>
-        </div>
       </div>
     `
   }

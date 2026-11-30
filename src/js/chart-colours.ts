@@ -7,11 +7,9 @@
  * Kept on the device as a JSON document per theme (`chart_colours_light`, `chart_colours_dark`).
  */
 
-import { LEGACY_TINTS, normaliseTint } from './chord-tint.ts'
+import { contrastRatio, LEGACY_TINTS, MIN_CONTRAST, normaliseTint } from './chord-tint.ts'
 
 export type ChartTheme = 'light' | 'dark'
-
-export const CHART_THEMES: readonly ChartTheme[] = ['light', 'dark']
 
 /** The colours of text: a #rrggbb each, or absent for the theme's */
 export const TEXT_COLOURS = ['lyrics', 'chords', 'annotation_private', 'annotation_shared'] as const
@@ -89,4 +87,26 @@ export function legacyTint(stored: string | null | undefined, theme: ChartTheme)
 /** What is stored for a theme's colours (only the choices, in a fixed order) */
 export function writeChartColours(colours: ChartColours): string {
   return JSON.stringify(normaliseChartColours(colours))
+}
+
+/** Whether text in one #rrggbb colour reads on another (WCAG AA) */
+export const readsOn = (text: string, background: string): boolean =>
+  contrastRatio(text, background) >= MIN_CONTRAST
+
+/**
+ * Whether two colours are so near each other that they look the same (the "redmean" distance, a
+ * cheap stand-in for how far apart the eye sees them). The defaults are well apart; the shape of a
+ * shared annotation tells the two kinds apart even where the colours do not.
+ */
+export function tooAlike(a: string, b: string): boolean {
+  const rgb = (hex: string) => [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16))
+  const [r1, g1, b1] = rgb(a) as [number, number, number]
+  const [r2, g2, b2] = rgb(b) as [number, number, number]
+  const mean = (r1 + r2) / 2
+  const distance = Math.sqrt(
+    (2 + mean / 256) * (r1 - r2) ** 2 +
+      4 * (g1 - g2) ** 2 +
+      (2 + (255 - mean) / 256) * (b1 - b2) ** 2
+  )
+  return distance < 100
 }

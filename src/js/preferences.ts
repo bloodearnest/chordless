@@ -5,6 +5,7 @@ import {
   readChartColours,
   writeChartColours,
 } from './chart-colours.ts'
+import type { FontArea } from './fonts.ts'
 import { normalizePitch, type PitchId, pitchSemitones } from './instrument-pitch.ts'
 import { normalizeTuning, type Tuning } from './tuning.ts'
 
@@ -336,6 +337,7 @@ const chartColoursByTheme: Record<ChartTheme, ReturnType<typeof chartColours>> =
 const fontUi = textPreference('font_ui', 'default')
 const fontLyrics = textPreference('font_lyrics', 'default')
 const fontChords = textPreference('font_chords', 'default')
+const fontAnnotations = textPreference('font_annotations', 'default')
 
 const setupDone = definePreference<boolean>({
   keys: ['setup-done'],
@@ -352,10 +354,14 @@ export const setChartColours = (theme: ChartTheme, colours: ChartColours) =>
   chartColoursByTheme[theme].set(colours)
 
 /** The font for the UI, the lyrics or the chords: an id from fonts.ts */
-export const getFontChoice = (area: 'ui' | 'lyrics' | 'chords'): string =>
-  ({ ui: fontUi, lyrics: fontLyrics, chords: fontChords })[area].get()
-export const setFontChoice = (area: 'ui' | 'lyrics' | 'chords', id: string) =>
-  ({ ui: fontUi, lyrics: fontLyrics, chords: fontChords })[area].set(id)
+const fontChoices = {
+  ui: fontUi,
+  lyrics: fontLyrics,
+  chords: fontChords,
+  annotations: fontAnnotations,
+}
+export const getFontChoice = (area: FontArea): string => fontChoices[area].get()
+export const setFontChoice = (area: FontArea, id: string) => fontChoices[area].set(id)
 
 export const getUseNashvilleNumbers = (): boolean => nashville.get()
 export const setUseNashvilleNumbers = (value: boolean) => nashville.set(!!value)

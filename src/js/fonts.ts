@@ -1,17 +1,18 @@
 /**
- * The typeface choices (Preferences, "Fonts"): for the chords, the lyrics and the rest of the app
- * (the UI), each on its own. They are the fonts a device already has, so they work offline and
+ * The typeface choices (Preferences): for the app (the UI, with the theme), and for the lyrics, the
+ * chords and annotations (with the chart colours), each on its own. The same in both themes. They are the fonts a device already has, so they work offline and
  * cost nothing to load; where one is missing the next in its list is used.
  */
 
 import { t } from './text.ts'
 
-export const FONT_AREAS = ['ui', 'lyrics', 'chords'] as const
+export const FONT_AREAS = ['ui', 'lyrics', 'chords', 'annotations'] as const
 export type FontArea = (typeof FONT_AREAS)[number]
 
 export interface FontChoice {
   id: string
-  label: string
+  /** Its name in a picker (the default's depends on the area: `fontChoiceLabel`) */
+  label?: string
   /** What it is, for the picker */
   note: string
   /** The CSS font-family; null is the app's own for that area */
@@ -21,9 +22,6 @@ export interface FontChoice {
 export const FONT_CHOICES: readonly FontChoice[] = [
   {
     id: 'default',
-    get label() {
-      return t('font-default')
-    },
     get note() {
       return t('font-default-note')
     },
@@ -80,6 +78,27 @@ export const FONT_CHOICES: readonly FontChoice[] = [
     family: "ui-monospace, 'SF Mono', Menlo, Consolas, 'Courier New', monospace",
   },
 ]
+
+/**
+ * What the default is called in each area: the name of the font the app asks for there (style.css).
+ * The lyrics follow the app's font.
+ */
+const DEFAULT_NAMES: Record<Exclude<FontArea, 'lyrics'>, () => string> = {
+  ui: () => t('font-default-ui'),
+  chords: () => t('font-default-chords'),
+  annotations: () => t('font-default-annotations'),
+}
+
+/**
+ * A choice's name in an area's picker: the default says what it is there, and that it is the default.
+ * For the lyrics that is the app's font, whichever is chosen (`appFont`, its id).
+ */
+export function fontChoiceLabel(choice: FontChoice, area: FontArea, appFont = 'default'): string {
+  if (choice.label) return choice.label
+  const app = FONT_CHOICES.find(other => other.id === appFont)?.label
+  const name = area === 'lyrics' ? (app ?? DEFAULT_NAMES.ui()) : DEFAULT_NAMES[area]()
+  return t('font-default-named', { name })
+}
 
 /** The id kept for a choice, 'default' for anything that is not one */
 export function normaliseFont(stored: string | null | undefined): string {

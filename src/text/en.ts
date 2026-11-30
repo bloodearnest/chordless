@@ -676,9 +676,8 @@ storage-footnote = Data stored on this device only.
 
 ## Preferences
 
-pref-appearance-heading = Appearance
 pref-behaviour-heading = Behaviour and options
-pref-accessibility-heading = Accessibility
+pref-accessibility-heading = Appearance and accessibility
 
 pref-play-heading = What do you play?
 pref-play-text = What each song shows when you open it, and which controls you get.
@@ -862,32 +861,52 @@ menu-media-player = Media Player
 menu-import = Import Songs
 menu-about = About
 
-## Highlight colours, fonts, theme and text size (Preferences > Accessibility and Appearance)
+## Theme, text size, chart colours and fonts (Preferences > Appearance and accessibility)
 
-tint-heading = Chord highlight
-tint-text = A coloured background behind the chords, not the words: some readers with dyslexia or visual stress find it easier. Pick whichever suits you.
-tint-group-label = Chord highlight colour
+colours-heading = Chart colours and fonts
+colours-text-light = Your own colour and font for the lyrics, chords and annotations, and a highlight behind chords or annotations (some readers with dyslexia or visual stress find it easier). The colours are for the light theme: the dark theme has its own.
+colours-text-dark = Your own colour and font for the lyrics, chords and annotations, and a highlight behind chords or annotations (some readers with dyslexia or visual stress find it easier). The colours are for the dark theme: the light theme has its own.
+colours-summary-label = Your chart colours
+colours-customise = Change colours and fonts
+colours-dialog-heading = Chart colours and fonts
+colours-editing-light = Colours for the light theme: the dark theme keeps its own (switch to it to change them). Fonts are the same in both.
+colours-editing-dark = Colours for the dark theme: the light theme keeps its own (switch to it to change them). Fonts are the same in both.
+colours-lyrics = Lyrics
+colours-chords = Chords
+colours-annotations = Annotations
+colours-colour = Colour
+colours-highlight = Highlight
+colours-font = Font
+colours-chord-tint = Chord highlight
+colours-annotation-private = Your own annotations
+colours-annotation-shared = Annotations for everyone
+colours-annotation-tint = Annotation highlight
+# { $part } is one of the parts above ("Lyrics").
+colours-pick-label = { $part } colour
+colours-reset-label = Back to the theme's colour for { $part }
+# { $ratio } is the contrast against what is behind it ("2.1").
+colours-hard-to-read = Hard to read: { $ratio }:1 against what is behind it (4.5:1 or more reads well). Your choice is kept.
+colours-alike = These look like your own annotations. They are still told apart by the underline and the bullet.
+colours-sample-section = Verse 1
+colours-sample-private = build slowly
+colours-sample-shared = all in
+colours-reset = Reset all
+colours-done = Done
 tint-none = None
-tint-none-label = No highlight
-# { $colour } is one of the colours below.
-tint-preset-label = { $colour } highlight
-tint-own = Your own
-tint-own-label = Your own highlight colour
-# { $ratio } is the contrast of the chords against the highlight ("7.2").
-tint-contrast = Chords read at { $ratio }:1 contrast
-tint-yellow = Yellow
+# { $part } is a highlight ("Chord highlight").
+tint-none-label = None for { $part }
 
-font-heading = Fonts
-font-text = A typeface for each part, from the fonts your device has. Saved on this device only.
+font-heading = App font
+font-text = For menus, buttons and settings, from the fonts your device has. The chart's fonts are with its colours.
 # { $area } is the part: App, Lyrics or Chords.
 font-picker-label = { $area } font
-font-area-ui = App
-font-area-ui-description = menus, buttons and settings
-font-area-lyrics = Lyrics
-font-area-lyrics-description = the words of the song
-font-area-chords = Chords
-font-area-chords-description = the chord names above the words
-font-default = Default
+# { $name } is what the app uses there unless another is chosen: one of the three below, or for the
+# lyrics the name of the app's font ("Serif").
+font-default-named = { $name } (default)
+# The fonts the app asks for (style.css): System UI is the device's own interface font.
+font-default-ui = System UI
+font-default-chords = Source Sans Pro
+font-default-annotations = Caveat
 font-default-note = the app's own
 font-clear = Clear sans
 font-clear-note = wide, open letters (Verdana, Tahoma)

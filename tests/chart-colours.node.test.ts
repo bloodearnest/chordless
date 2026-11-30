@@ -5,6 +5,8 @@ import {
   legacyTint,
   normaliseChartColours,
   readChartColours,
+  readsOn,
+  tooAlike,
   writeChartColours,
 } from '../src/js/chart-colours.ts'
 import { LEGACY_TINTS } from '../src/js/chord-tint.ts'
@@ -53,5 +55,19 @@ describe('chart colours', () => {
       assert.equal(legacyTint(preset.id, 'dark'), preset.dark)
     }
     assert.equal(legacyTint(null, 'light'), '')
+  })
+})
+
+describe('readable and alike', () => {
+  it('reads at 4.5:1 or more', () => {
+    assert.equal(readsOn('#000000', '#ffffff'), true)
+    assert.equal(readsOn('#fafafa', '#ffffff'), false)
+  })
+
+  it('finds two colours alike only when they are near', () => {
+    assert.equal(tooAlike('#ff0000', '#ee1111'), true)
+    // (the themes' own pencil and ink)
+    assert.equal(tooAlike('#4f5b66', '#b8431f'), false)
+    assert.equal(tooAlike('#aab4c0', '#ff9f7a'), false)
   })
 })

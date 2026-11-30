@@ -21,6 +21,7 @@ import { AppearancePreferenceEvent, getChartColours, getFontChoice } from './pre
  *   --font-family-base                  the UI (the app's own unless chosen)
  *   --font-family-lyrics                the lyrics (follows the UI unless chosen)
  *   --font-family-chords                the chords (their own stack unless chosen)
+ *   --font-family-annotation            annotations (the handwriting unless chosen)
  *
  * The colours are chosen for each theme, so the theme manager calls this whenever it sets one (with
  * the theme's own values, which a colour taken off goes back to); a change of choice (Preferences) is
@@ -31,6 +32,7 @@ const FAMILY_VARIABLES: Record<FontArea, string> = {
   ui: '--font-family-base',
   lyrics: '--font-family-lyrics',
   chords: '--font-family-chords',
+  annotations: '--font-family-annotation',
 }
 
 /** The theme on show: the theme manager sets color-scheme to it */
