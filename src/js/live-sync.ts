@@ -235,8 +235,10 @@ export class LiveSync {
 
   /** Read what the channel is about: the space, or the share */
   #fetch(target: LiveTarget): void {
-    if (target.kind === 'team') void this.#deps.syncSoon()
-    else if (target.kind === 'share-recipient') void this.#deps.reloadShare(target.fileId)
+    // (a fetch that fails, or is cut off by the page being left, is not a failure of the page: the tick, or the next ring, finds it)
+    const done =
+      target.kind === 'team' ? this.#deps.syncSoon() : this.#deps.reloadShare(target.fileId)
+    done.catch(error => console.warn('[LiveSync] Could not read what changed:', error))
   }
 
   /** Another device says it changed something: read it now, and again as Drive catches up (a new word starts the times again) */
