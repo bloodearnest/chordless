@@ -1,4 +1,5 @@
 import { css, html, LitElement, nothing } from 'lit'
+import { CreateSetlistEvent } from '../js/create-setlist-event.ts'
 import {
   currentInstallMode,
   INSTALL_CHANGE_EVENT,
@@ -15,26 +16,40 @@ import './why-install.ts'
 /**
  * WelcomeCard
  *
- * What a new user sees on the home page instead of an empty list: what Chordless is, and the
- * next steps (try the samples, add songs, sign in, install it). The home page shows it only
- * while there are no setlists. How they read a song is asked once by <first-use-setup>.
+ * What the home page shows for a Personal space with no setlists: what the space is for, and the
+ * next steps (create a setlist, try the samples, add songs, install it). Someone not signed in is
+ * a new user: they are welcomed to Chordless, and asked to sign in. How they read a song is asked
+ * once by <first-use-setup>.
+ *
+ * @fires CreateSetlistEvent - "Create a setlist" was pressed (the home page opens its form)
  */
 export class WelcomeCard extends LitElement {
   static override properties = {
     _installMode: { state: true },
     _busy: { state: true },
     _error: { state: true },
+    _signedIn: { state: true },
   }
 
   declare _installMode: InstallMode
   declare _busy: boolean
   declare _error: string
+  /** Whether anyone is signed in on this device (none until known: the card waits for it, as it changes the heading) */
+  declare _signedIn: boolean | undefined
+
+  /** Whether anyone is signed in (a test gives its own) */
+  /* v8 ignore next 4 -- wiring to the sign-in kept by the service worker, which the Playwright tests run */
+  isSignedIn: () => Promise<boolean> = async () => {
+    const { getSignInState } = await import('../js/google-auth.ts')
+    return (await getSignInState()) !== 'signed-out'
+  }
 
   constructor() {
     super()
     this._installMode = currentInstallMode()
     this._busy = false
     this._error = ''
+    this._signedIn = undefined
   }
 
   static override styles = [
@@ -109,6 +124,11 @@ export class WelcomeCard extends LitElement {
   override connectedCallback() {
     super.connectedCallback()
     window.addEventListener(INSTALL_CHANGE_EVENT, this._refreshInstallMode)
+    void this.isSignedIn()
+      .catch(() => false)
+      .then(signedIn => {
+        this._signedIn = signedIn
+      })
   }
 
   override disconnectedCallback() {
@@ -170,16 +190,30 @@ export class WelcomeCard extends LitElement {
   }
 
   override render() {
+    if (this._signedIn === undefined) return nothing
+    const newUser = !this._signedIn
     return html`
       <section class="welcome" aria-labelledby="welcome-title">
-        <h2 id="welcome-title">${t('first-use-heading')}</h2>
-        <p class="lead">${t('welcome-lead')}</p>
+        <h2 id="welcome-title">
+          ${newUser ? t('first-use-heading') : t('welcome-personal-heading')}
+        </h2>
+        ${newUser ? html`<p class="lead">${t('welcome-lead')}</p>` : nothing}
+        <p class="lead" id="welcome-personal">${t('welcome-personal-text')}</p>
         <ol>
+          <li id="welcome-create">
+            <h3>${t('welcome-create-heading')}</h3>
+            <p>${t('welcome-create-text')}</p>
+            <div class="actions">
+              <button class="btn primary" @click=${() => this.dispatchEvent(new CreateSetlistEvent())}>
+                ${t('action-create-setlist')}
+              </button>
+            </div>
+          </li>
           <li id="welcome-samples">
             <h3>${t('welcome-samples-heading')}</h3>
             <p>${t('welcome-samples-text')}</p>
             <div class="actions">
-              <button class="btn primary" ?disabled=${this._busy} @click=${this._addSamples}>
+              <button class="btn" ?disabled=${this._busy} @click=${this._addSamples}>
                 ${t('welcome-samples-button')}
               </button>
             </div>
@@ -192,11 +226,15 @@ export class WelcomeCard extends LitElement {
               <a class="btn" href="/import-song">${t('welcome-songs-button')}</a>
             </div>
           </li>
-          <li id="welcome-sign-in">
-            <h3>${t('welcome-safe-heading')}</h3>
-            <p>${t('welcome-safe-text')}</p>
-            <div class="actions"><a class="btn" href="/account">${t('welcome-safe-button')}</a></div>
-          </li>
+          ${
+            newUser
+              ? html`<li id="welcome-sign-in">
+                  <h3>${t('welcome-safe-heading')}</h3>
+                  <p>${t('welcome-safe-text')}</p>
+                  <div class="actions"><a class="btn" href="/account">${t('welcome-safe-button')}</a></div>
+                </li>`
+              : nothing
+          }
           ${this._renderInstall()}
         </ol>
         <p id="welcome-invite"><a href="/join">${t('invite-join-link')}</a></p>

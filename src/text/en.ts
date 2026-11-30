@@ -477,7 +477,12 @@ status-space-getting-label = Getting { $space }'s songs and setlists
 status-space-not-fetched = { $space }'s songs and setlists have not been fetched yet.
 status-space-not-fetched-detail = They come from Google Drive. You need to be online and signed in.
 status-space-no-setlists = { $space } has no setlists yet.
-status-space-no-setlists-detail = Create the first with the + at the top.
+# A team with no setlists: what a team is for. { $space } is the team's name.
+status-team-no-setlists-detail = A team's setlists are shared with everyone in { $space }, so the band has the songs, in the keys they will be played, on their own devices. Create the first, and the others will see it.
+# The same, to someone who can read the team's setlists but not create them.
+status-team-no-setlists-reader = A team's setlists are shared with everyone in { $space }. When a leader creates one, it will be here.
+# The button on an empty space (a team, or the Personal space) that opens the form to create a setlist.
+action-create-setlist = Create a setlist
 action-get-them-now = Get them now
 action-getting-them = Getting them…
 
@@ -978,6 +983,14 @@ first-use-continue = Continue
 
 welcome-lead = Chordless shows the lyrics and chords of your worship songs, arranged into a setlist for each service. It works offline, so it is ready even when the wifi is not.
 
+# The heading of an empty Personal space, to someone signed in (someone who is not is welcomed with first-use-heading).
+welcome-personal-heading = Your Personal space
+# What the Personal space is for, under the heading.
+welcome-personal-text = Your Personal space is for your own songs and setlists: for practice, another band, or a church that does not use Chordless yet. Only you see them. Your church's setlists are in its teams.
+
+welcome-create-heading = Make a setlist
+welcome-create-text = Pick the date and the songs, and it is ready to play from.
+
 welcome-samples-heading = Try it
 welcome-samples-text = Add a sample setlist of four public-domain hymns, to see how it works.
 welcome-samples-button = Add a sample setlist
@@ -989,8 +1002,8 @@ welcome-songs-text = Import ChordPro files, or paste the text of a song. If your
 welcome-songs-button = Import songs
 
 welcome-safe-heading = Keep them safe
-welcome-safe-text = Sign in to keep your songs and setlists in your own Google Drive, and to share them between your devices.
-welcome-safe-button = Sign in and sync
+welcome-safe-text = Sign in to keep your songs and setlists safe with Chordless, on all your devices, and to join your church's teams.
+welcome-safe-button = Sign in
 
 welcome-install-heading = Install it
 welcome-install-text = Browsers can clear the saved data of a website that has not been used for a while: Safari does after about a week. An installed app is kept, and opens full screen, so your songs are there when you need them.

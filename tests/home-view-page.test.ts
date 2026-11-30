@@ -188,6 +188,47 @@ describe('the home view', () => {
       await waitUntil(() => emptyText().includes('has no setlists yet'), 'the empty team')
     })
 
+    const emptyRoot = () => must(view.querySelector('empty-space')?.shadowRoot)
+    const emptyDetail = () =>
+      emptyRoot().querySelector('status-message')?.getAttribute('detail') ?? ''
+
+    it('says what an empty team is for, and creates its first setlist from there', async () => {
+      await asTeam()
+      recordSync(spaceId)
+      await open()
+      await waitUntil(() =>
+        view.querySelector('empty-space')?.shadowRoot?.querySelector('status-message')
+      )
+      expect(emptyDetail()).to.contain('shared with everyone')
+      expect(emptyRoot().textContent).to.not.contain('Sign in')
+      ;(emptyRoot().querySelector('#create-first-setlist') as HTMLButtonElement).click()
+      await waitUntil(() => modal().open, 'the form to be shown')
+    })
+
+    it('offers a reader of an empty team no way to create a setlist', async () => {
+      await updateSpace(spaceId, {
+        team: { id: 'space-home1234', role: 'reader' },
+        rootRef: 'space-home1234',
+      })
+      recordSync(spaceId)
+      await open()
+      await waitUntil(() =>
+        view.querySelector('empty-space')?.shadowRoot?.querySelector('status-message')
+      )
+      expect(emptyDetail()).to.contain('When a leader creates one')
+      expect(emptyRoot().querySelector('#create-first-setlist')).to.equal(null)
+    })
+
+    it('shows the welcome card for a Personal space that has been fetched and has no setlists', async () => {
+      recordSync(spaceId)
+      await open()
+      expect(view.querySelector('empty-space')).to.equal(null)
+      const card = must(view.querySelector('welcome-card'))
+      await waitUntil(() => card.shadowRoot?.querySelector('#welcome-create button'), 'the card')
+      ;(must(card.shadowRoot).querySelector('#welcome-create button') as HTMLButtonElement).click()
+      await waitUntil(() => modal().open, 'the form to be shown')
+    })
+
     it('ignores the sync of another space', async () => {
       await open()
       const before = view.querySelector('welcome-card')

@@ -1,4 +1,5 @@
-import { html, LitElement } from 'lit'
+import { html, LitElement, nothing } from 'lit'
+import { CreateSetlistEvent } from '../js/create-setlist-event.ts'
 import type { Space } from '../js/data-types.ts'
 import { emptySpaceKind } from '../js/empty-space-kind.ts'
 import { SyncStatusEvent, syncRunning } from '../js/sync-status.ts'
@@ -6,21 +7,27 @@ import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'
 import './progress-bar.ts'
+import { buttonStyles } from './shared-styles.ts'
 import './status-message.ts'
 
 /**
  * EmptySpace
  *
- * The home page's answer for a space with no setlists that is not a new user's (the welcome card is
- * that): the files of a team being fetched, with how far that has got, a space not fetched yet with a
- * button to fetch it, or a space that has nothing in it. It follows the space's sync, so it changes
- * by itself when the sync ends (the page shows the setlists then).
+ * The home page's answer for a space with no setlists, other than a Personal space that has none (the
+ * welcome card is that): the files of a team being fetched, with how far that has got, a space not
+ * fetched yet with a button to fetch it, or a team that has nothing in it, saying what a team is for,
+ * with a button to create its first setlist for someone who can. It follows the space's sync, so it
+ * changes by itself when the sync ends (the page shows the setlists then).
+ *
+ * @fires CreateSetlistEvent - "Create a setlist" was pressed (the home page opens its form)
  */
 export class EmptySpace extends LitElement {
   static override properties = {
     space: { attribute: false },
     _busy: { state: true },
   }
+
+  static override styles = [buttonStyles]
 
   declare space: Space
   declare _busy: boolean
@@ -96,14 +103,34 @@ export class EmptySpace extends LitElement {
             </button>
           </status-message>
         `
-      default:
+      default: {
+        // (an empty team: an empty Personal space has the welcome card in its place)
+        const canWrite = !space.readOnly && space.team?.role !== 'reader'
         return html`
-          <status-message
-            state="info"
-            message=${t('status-space-no-setlists', { space: space.name })}
-            detail=${t('status-space-no-setlists-detail')}
-          ></status-message>
-        `
+            <status-message
+              state="info"
+              message=${t('status-space-no-setlists', { space: space.name })}
+              detail=${t(
+                canWrite ? 'status-team-no-setlists-detail' : 'status-team-no-setlists-reader',
+                {
+                  space: space.name,
+                }
+              )}
+            >
+              ${
+                canWrite
+                  ? html`<button
+                      class="btn primary"
+                      id="create-first-setlist"
+                      @click=${() => this.dispatchEvent(new CreateSetlistEvent())}
+                    >
+                      ${t('action-create-setlist')}
+                    </button>`
+                  : nothing
+              }
+            </status-message>
+          `
+      }
     }
   }
 }
