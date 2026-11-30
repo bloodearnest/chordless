@@ -249,4 +249,41 @@ describe('the setlist page keeps only the songs near the one in view', () => {
       expect(rig.page._swipeChecked).to.equal(false)
     })
   })
+
+  describe('marks in the timeline of a recording', () => {
+    /** What the page marked while `run` ran (console.timeStamp: Safari's Web Inspector shows them in a recording) */
+    const marks = async (run: () => Promise<void> | void) => {
+      const real = console.timeStamp
+      const seen: string[] = []
+      console.timeStamp = (label?: string) => {
+        seen.push(String(label))
+      }
+      try {
+        await run()
+      } finally {
+        console.timeStamp = real
+      }
+      return seen
+    }
+
+    it('says which song is in view, by its number in the setlist, and the overview', async () => {
+      await rig.open(4, {}, windowed)
+      const seen = await marks(() => {
+        rig.page.showSong(2, true)
+        rig.page.showOverview(true)
+      })
+      expect(seen).to.include('song 3')
+      expect(seen).to.include('overview')
+    })
+
+    it('says which song is drawn and which is taken away, by number', async () => {
+      await rig.open(4, {}, windowed)
+      await waitUntil(() => drawn().length === 2)
+      const seen = await marks(async () => {
+        await rig.page._drawSong(3)
+        rig.page._undrawSong(3)
+      })
+      expect(seen).to.deep.equal(['draw 4', 'drop 4'])
+    })
+  })
 })

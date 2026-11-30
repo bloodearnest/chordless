@@ -107,6 +107,12 @@ which: `settled`, `late`, `open`, `swipe`.
 
 ## How to tell whether it worked
 
+**On a device, in a recording** (Safari's Web Inspector, `/ios-debugging.html`): the page marks the timeline with
+`console.timeStamp`: `song N` when song N (by its number in the setlist, from 1) comes into view, `overview`,
+and `draw N` and `drop N` as a song is drawn or taken away. They show where in a recording each song was, so
+the frames and compositing before and after each can be told apart without screenshots (which slow the device).
+The call does nothing when no recording is running.
+
 `chordless.setlist.drawn` on the `chordless.setlist.open` span is how many songs were drawn at first
 (`chordless.setlist.songs` is how many there are). `chordless.setlist.first_paint_ms` and `.settled_ms`
 are now of what was drawn, not of the whole setlist, so they should stop growing with the setlist:

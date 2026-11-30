@@ -443,6 +443,10 @@ export class SetlistPage {
 
   /** What song is in view, for the session's reports (docs/OBSERVABILITY.md) */
   _reportSong() {
+    // (a mark in the timeline of Safari's Web Inspector, when someone records one for a slow device
+    // (`src/ios-debugging.html`): which song is in view, by its number in the setlist. A call that does nothing
+    // when no recording is on)
+    console.timeStamp(this.currentSongIndex >= 0 ? `song ${this.currentSongIndex + 1}` : 'overview')
     const song = this.currentSongIndex >= 0 ? this.songs[this.currentSongIndex] : null
     songShown(
       song && { songId: song.songId, index: song.songIndex },
@@ -746,6 +750,7 @@ export class SetlistPage {
     const section = this.root.querySelector<HTMLElement>(`#song-${index}`)
     const content = section?.querySelector<HTMLElement>('.song-content')
     if (!song?.parsed || !section || !content || this._songDrawn(index)) return
+    console.timeStamp(`draw ${index + 1}`)
     const display = this._makeSongDisplay(song, index)
     content.appendChild(display)
     if (song.missing) {
@@ -788,6 +793,7 @@ export class SetlistPage {
     if (section.scrollTop > 0 && !getScrollToTopOnSwipe()) {
       this._scrollsWhenDrawn.set(section.id, section.scrollTop)
     }
+    console.timeStamp(`drop ${index + 1}`)
     content.replaceChildren()
   }
 
