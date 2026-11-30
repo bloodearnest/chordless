@@ -11,9 +11,10 @@ place in the row, and only the songs near the one in view have their chart in it
 - **A place for every song.** `renderFullSetlist` makes a `div.section#song-N` for every song, with an
   empty `.song-content` in it. The row, the snap points, the section observer, the addresses and the
   overview are the same whatever is drawn.
-- **The window.** The song in view, and two either side (`WINDOW_RADIUS`, `js/setlist/song-window.ts`:
-  `songsToDraw(current, count)`, nearest first; the overview is before the first song, so it draws
-  the first two). A smaller setlist is drawn whole.
+- **The window.** The song in view, and some either side (`js/setlist/song-window.ts`:
+  `songsToDraw(current, count, radius)`, nearest first; the overview is before the first song, so it draws
+  the first `radius`). How many is the device's level (see "Tuned to the device"); `WINDOW_RADIUS` (2) and
+  `KEEP_RADIUS` (4) are the middle level. A smaller setlist is drawn whole.
 - **When it moves.** `_drawAround(index)` draws what is missing from the window. It is called when the
   page opens, and when the song in view changes:
   - `scrollToSection`, which every move made by the page goes through (a tap in the overview, the
@@ -61,6 +62,27 @@ the session; `chordless.perf.by_song`, below, can. So:
   that is settling into a snap point, or in a page that is being scrolled to read, is what makes it stutter
   (and the first swipe on the iPad stopped between two songs; the layout check below is for that).
   The song that is about to be seen is the exception: it is drawn at once, as before.
+
+## Tuned to the device
+
+A fast device can draw songs ahead without a long frame, and should draw further, so that a swipe never
+shows a song being drawn; a slow one should draw fewer. `js/setlist/window-tuner.ts` has three levels,
+`ahead/keep`: 1/2, 2/4 and 3/5 (never wider: a long setlist drawn whole was slow, which is memory, above).
+
+- **Starts wide, steps down.** A device with no history starts at the widest. The page measures the time
+  between the animation frames that come one after the other as songs are drawn (`_drawNext`: a gap of 50 ms
+  or more is a long frame, `LONG_FRAME_MS`, so a song was dear to draw). Three long frames among the last ten
+  songs drawn narrow it a level. (The frames of a page that is scrolling, or in the background, are not
+  counted: nothing is drawn while it scrolls, and a gap of a second is the page having been away.)
+- **Widens again slowly.** Sixty songs drawn with no long frame widen it a level, and each time it has had to
+  narrow, it takes twice as long to be trusted again (up to eight times).
+- **Kept for next time.** What it settled on is kept on the device (`setlist_window_learned`), so a slow
+  iPad does not learn it again at every opening.
+- **Pinned in Preferences.** "Drawing songs ahead": Automatic, or Few (1), Some (2), Many (3) songs either
+  side. A pinned level is not tuned and does not change what was learned.
+- It is only drawing that is measured, not scrolling or memory: a device that is smooth to draw on but
+  slow to scroll through a long setlist is not narrowed by this. `chordless.setlist.window` on the open
+  span (`auto:2`, `pinned:1`) and `chordless.perf.by_song` say whether it should have been.
 
 ## The layout checks
 

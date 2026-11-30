@@ -52,14 +52,17 @@ import { chosenMeId, getSignedInUser, getSpacePeople, identifyMe, settleLeader }
 import {
   CapoPreferenceEvent,
   getCapoPreference,
+  getLearnedWindowLevel,
   getPitchControlsPreference,
   getPitchPreference,
   getScrollToTopOnSwipe,
   getTelemetryPreference,
   getTuningPreference,
+  getWindowSetting,
   PitchControlsEvent,
   PitchPreferenceEvent,
   SectionDefaultsEvent,
+  setLearnedWindowLevel,
   TuningPreferenceEvent,
 } from './preferences.ts'
 import { buildUrl, type Route } from './router.ts'
@@ -90,7 +93,8 @@ import { buildRuntimeSongs, parseTempoMetadata, type RuntimeSong } from './setli
 import { isJump } from './setlist/scroll-distance.ts'
 import { SectionController } from './setlist/section-controller.ts'
 import { SetlistHeader } from './setlist/setlist-header.ts'
-import { KEEP_RADIUS, SCROLL_SETTLE_MS, songsToDraw, songsToDrop } from './setlist/song-window.ts'
+import { SCROLL_SETTLE_MS, songsToDraw, songsToDrop } from './setlist/song-window.ts'
+import { WindowTuner, windowLevel } from './setlist/window-tuner.ts'
 import { controlsSetlist } from './setlist-control.ts'
 import { getSongUserPrefs, setSongUserPref } from './song-user-prefs.ts'
 import { songSelectLink } from './songselect-link.ts'
@@ -198,8 +202,12 @@ export class SetlistPage {
   _drawWait?: ReturnType<typeof setTimeout>
   /** Until when the page is taken to be scrolling: songs are not drawn or taken away while it is */
   _scrollingUntil = 0
-  /** How far from the one in view a song is kept (the tests make it small) */
-  _keepRadius = KEEP_RADIUS
+  /** How far from the one in view a song is kept, where something sets it (the tests): else the window's level says */
+  _keepRadius: number | undefined = undefined
+  /** Tunes how far ahead songs are drawn to what this device can do (`getWindowSetting`: unless pinned) */
+  _tuner = new WindowTuner(getLearnedWindowLevel(), setLearnedWindowLevel)
+  /** When the last of a run of frames that drew songs was, to tell a long one: unset when the run stops */
+  _lastDrawFrame: number | undefined = undefined
   _layout?: LayoutWatcher
   _swipeChecked = false
   /** How many songs were drawn when the setlist was first shown, for the report of it opening */
@@ -421,6 +429,7 @@ export class SetlistPage {
       source: this._readOnly ? 'share' : 'library',
       openMs,
       ...drawn,
+      window: `${getWindowSetting() === 'auto' ? 'auto' : 'pinned'}:${getWindowSetting() === 'auto' ? this._tuner.level : getWindowSetting()}`,
       hasUnsent: hasUnsentChanges,
     })
     // (the page may already show a song: it was made with the route)
@@ -625,7 +634,7 @@ export class SetlistPage {
       container.appendChild(fragment)
       // (the song to show is drawn now, before it is scrolled to; the ones near it follow)
       const shown = shouldShowSongDirectly ? songIndex : -1
-      this._drawnAtOpen = songsToDraw(shown, songs.length).length
+      this._drawnAtOpen = songsToDraw(shown, songs.length, this._window().ahead).length
       void this._drawAround(shown)
       this.sections.applyAll(container)
 
@@ -789,31 +798,47 @@ export class SetlistPage {
   _drawAround(index: number): Promise<void> {
     // (a page that has been left draws nothing: its elements are gone, or going)
     if (this._disposed) return Promise.resolve()
-    const todo = songsToDraw(index, this.songs.length).filter(wanted => !this._songDrawn(wanted))
+    const todo = songsToDraw(index, this.songs.length, this._window().ahead).filter(
+      wanted => !this._songDrawn(wanted)
+    )
     const urgent = todo[0] === index ? todo.shift() : undefined
     const drawn = this.songs.map((_, place) => place).filter(place => this._songDrawn(place))
     this._drawQueue = todo
-    this._dropQueue = songsToDrop(drawn, index, this._keepRadius).filter(
+    this._dropQueue = songsToDrop(drawn, index, this._keepRadius ?? this._window().keep).filter(
       place => !this._melodyOn.has(place)
     )
     this._drawNext()
     return urgent === undefined ? Promise.resolve() : this._drawSong(urgent)
   }
 
+  /** How far ahead songs are drawn and kept now: pinned in Preferences, or what the tuning has settled on */
+  _window() {
+    return windowLevel(getWindowSetting(), this._tuner.level)
+  }
+
   /** One thing from the queues a frame, once the page has stopped scrolling: the draws first, then the drops */
   _drawNext(): void {
     cancelAnimationFrame(this._drawFrame)
     clearTimeout(this._drawWait)
-    if (this._drawQueue.length === 0 && this._dropQueue.length === 0) return
+    if (this._drawQueue.length === 0 && this._dropQueue.length === 0) {
+      this._lastDrawFrame = undefined
+      return
+    }
     // (a page that is moving is not changed: a swipe that is settling, or text that is being scrolled
     // to read, is not made to stutter by a song being made in it)
     const wait = this._scrollingUntil - performance.now()
     if (wait > 0) {
+      this._lastDrawFrame = undefined
       this._drawWait = setTimeout(() => this._drawNext(), wait)
       return
     }
     // (dispose() cancels the frame and the wait, and _drawAround does not ask for one after it)
-    this._drawFrame = requestAnimationFrame(() => {
+    this._drawFrame = requestAnimationFrame(now => {
+      // (frames that come one after the other as songs are drawn: a long gap is the song just drawn being dear)
+      if (this._lastDrawFrame !== undefined && !document.hidden && getWindowSetting() === 'auto') {
+        this._tuner.observe(now - this._lastDrawFrame)
+      }
+      this._lastDrawFrame = now
       const next = this._drawQueue.shift()
       if (next !== undefined) void this._drawSong(next)
       else {

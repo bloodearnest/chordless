@@ -7,6 +7,8 @@ test.describe('a setlist draws the songs near the one in view', () => {
     tag: '@logic',
   }, async ({ page }) => {
     await openApp(page, '/songs')
+    // (pinned at two songs ahead: the page's own tuning starts at three, which draws all of these at once)
+    await page.evaluate(() => localStorage.setItem('setlist_window', '1'))
     const url = await seedSetlist(page)
     await page.goto(url)
 

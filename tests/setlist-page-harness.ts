@@ -11,7 +11,7 @@ import '../src/components/song-section.ts'
 import type { Setlist } from '../src/js/data-types.ts'
 import { type ChordlessDB, getCurrentDB } from '../src/js/db.ts'
 import { setRouter } from '../src/js/navigation.ts'
-import { setCapoPreference } from '../src/js/preferences.ts'
+import { setCapoPreference, setWindowSetting } from '../src/js/preferences.ts'
 import { SetlistPage } from '../src/js/setlist-page.ts'
 import { setlistTemplate } from '../src/js/views/setlist-view.ts'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
@@ -81,7 +81,12 @@ export function useSetlistPage() {
   async function open(
     count = 3,
     overrides: Partial<Setlist> = {},
-    options: { songIndex?: number; readOnly?: boolean; windowed?: boolean } = {}
+    options: {
+      songIndex?: number
+      readOnly?: boolean
+      windowed?: boolean
+      window?: 'auto' | 0 | 1 | 2
+    } = {}
   ) {
     const setlist = makeSetlist({
       id: `setlist-${crypto.randomUUID()}`,
@@ -93,6 +98,9 @@ export function useSetlistPage() {
       ...overrides,
     })
     await rig.db.saveSetlist(setlist)
+    // (the window is pinned at two songs ahead, four kept, which the tests of it are written for: the
+    // page's own tuning, which starts wider, is in tests/setlist-page-tuning.test.ts)
+    setWindowSetting(options.window ?? 1)
     // (a page left running would go on listening to the document)
     rig.page?.dispose()
     rig.page = new SetlistPage({
@@ -157,6 +165,8 @@ export function useSetlistPage() {
     setCapoPreference(false)
     localStorage.removeItem('section_defaults')
     localStorage.removeItem(`song-prefs-${rig.db.spaceId}`)
+    localStorage.removeItem('setlist_window')
+    localStorage.removeItem('setlist_window_learned')
     document.body.classList.remove('edit-mode')
     document.body.removeAttribute('data-edit-mode')
     delete document.body.dataset.view

@@ -721,6 +721,13 @@ pref-real-book = Real Book style: handwritten notation and chords conventions (-
 pref-moving-heading = Moving between songs
 pref-scroll-top = Start each song at its top (off: find it where you left it)
 
+pref-window-heading = Drawing songs ahead
+pref-window-text = How many songs either side of the one you are on are ready before you swipe. Automatic starts wide and narrows if this device stutters; a long setlist drawn wide uses more memory.
+pref-window-label = Songs ready ahead
+pref-window-auto = Automatic
+pref-window-small = Few (1)
+pref-window-medium = Some (2)
+pref-window-large = Many (3)
 pref-screen-heading = Screen
 pref-screen-text = Keep the screen on while a setlist is open.
 pref-keep-awake = Keep the screen awake
