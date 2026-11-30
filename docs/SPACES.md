@@ -25,7 +25,7 @@ persisting or caching it: no KV, R2, D1, Durable Object or Cache API entry may h
 content. They hold only membership, roles, invites, the ids of the Drive files in a team's tree, a
 team's CCLI licence number and the log of who changed it, the register of teams (below), the owner's
 encrypted token blob, checksums, and, for the live channel, the hash of the secret a share's sender
-proved (LIVE_SYNC.md): its sockets carry one word, "changed", and never a setlist, chart or key. (Share
+proved (LIVE_SYNC.md): its sockets carry "changed" (which may name a setlist's id and version number), and never a setlist, chart or key. (Share
 links are the one exception: the Worker caches ciphertext it cannot read.)
 
 Churches using Chordless are expected to hold a CCLI licence, which covers sharing charts with the

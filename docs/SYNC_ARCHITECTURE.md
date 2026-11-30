@@ -21,7 +21,7 @@ git history if they are needed.
 - **A church's teams** share the church's library and keep their own setlists. A team's people and roles are the church's
   (the church page); the team's device copy syncs setlists, and a team that moved into its church is learnt of by a device
   that was away (`learnOfMove`, `team-memberships.ts`).
-- **Live:** the channel carries only "changed", never a setlist, chart or key (docs/LIVE_SYNC.md).
+- **Live:** the channel carries only "changed" (which may name a setlist's id and its version number), never a setlist, chart or key (docs/LIVE_SYNC.md).
 
 ## What is not synced
 

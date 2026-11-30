@@ -244,9 +244,13 @@ describe('D1 device data sync and outbox', () => {
         .then(() => undefined)
     let notices = 0
     let pushed = 0
+    let written: unknown
     await engine(store, server, () => true, {
       conflict: () => notices++,
-      pushed: () => pushed++,
+      pushed: sent => {
+        pushed++
+        written = sent
+      },
     }).sync()
     expect(server.data.setlists[0]).to.include({
       name: 'Mine',
@@ -256,7 +260,17 @@ describe('D1 device data sync and outbox', () => {
     })
     expect(notices).to.equal(1)
     expect(pushed).to.equal(1)
+    expect(written).to.deep.equal({ setlists: [{ setlist: 'setlist-1', rev: 3 }], other: false })
     expect(await store.pending()).to.deep.equal([])
+  })
+
+  it('says a deletion is "something changed", with no version of a setlist to name', async () => {
+    const { db, store } = await ready(spaceData([remote()]))
+    const server = new Server()
+    await db.deleteSetlist('setlist-1')
+    let written: unknown
+    await engine(store, server, () => true, { pushed: sent => (written = sent) }).sync()
+    expect(written).to.deep.equal({ setlists: [], other: true })
   })
 
   it('recovers a lost acknowledgement without duplicating a create', async () => {

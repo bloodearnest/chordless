@@ -18,6 +18,7 @@ import {
   personalDataTransport,
   SpaceDataSync,
   spaceDataTransport,
+  type Written,
 } from './space-data.ts'
 import { SpaceDataStore, SpaceOutboxChangedEvent } from './space-data-store.ts'
 import type { SpaceRecordKind } from './space-data-types.ts'
@@ -34,9 +35,12 @@ import type { WorkerConnection } from './worker-call.ts'
 export class SyncPushedEvent extends Event {
   static readonly type = 'sync:pushed'
   readonly teamId?: string
-  constructor(teamId?: string) {
+  /** What was sent: the setlists with their versions, and whether anything else (a song, a person) */
+  readonly written: Written
+  constructor(teamId?: string, written: Written = { setlists: [], other: true }) {
     super(SyncPushedEvent.type)
     this.teamId = teamId
+    this.written = written
   }
 }
 
@@ -250,7 +254,9 @@ export async function syncSpaceDataFor(
           : spaceDataTransport(teamId, connection, Boolean(space.team?.churchId)),
         lock: work => navigator.locks.request(`chordless-space-data-${spaceId}`, work),
         // (a Personal space has no live room: nothing tells other devices, which find it at their next sync)
-        pushed: personal ? undefined : () => window.dispatchEvent(new SyncPushedEvent(teamId)),
+        pushed: personal
+          ? undefined
+          : written => window.dispatchEvent(new SyncPushedEvent(teamId, written)),
         conflict: () => toast(t('space-data-conflict')),
         refused: reason =>
           toast(t('space-data-refused'), {
