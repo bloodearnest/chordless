@@ -238,6 +238,7 @@ describe('Live sync', () => {
         return made[0]
       },
       syncSoon: async () => {},
+      holds: async () => false,
       reloadShare: async () => {
         throw new Error('Load failed')
       },
