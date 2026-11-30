@@ -47,8 +47,8 @@ export function dmarcPassed(fields: { name: string; value: string }[]): boolean 
   if (!first) return false
   // authserv-id [version]; method=result [property=value ...]; ...
   const [id, ...results] = withoutComments(first.value).split(';')
-  if (!new RegExp(`^\\s*${CLOUDFLARE.replaceAll('.', '\\.')}(\\s|$)`, 'i').test(id as string))
-    return false
+  // (the id compared as text, not as a pattern: a dot in a pattern matches any character)
+  if ((id as string).trim().toLowerCase().split(/\s+/, 1)[0] !== CLOUDFLARE) return false
   return results.some(result => /^\s*dmarc\s*=\s*pass(\s|$)/i.test(result))
 }
 
