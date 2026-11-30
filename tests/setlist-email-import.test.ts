@@ -365,6 +365,66 @@ describe('setlist-email-import', () => {
       expect(importer._rows[0]?.notes).to.equal('')
     })
 
+    it('says why one could not be opened, when it is not that it has gone', async () => {
+      user = { email: 'me@example.com' }
+      const get = fakeImports.get
+      fakeImports.get = async () => {
+        throw new Error('offline')
+      }
+      try {
+        await open('/import-setlist/01ONE')
+        expect(text()).to.contain('Could not look for setlists from email')
+        expect(importer._shownId).to.equal(null)
+      } finally {
+        fakeImports.get = get
+      }
+    })
+
+    it('goes to the setlist made even when the import cannot be removed', async () => {
+      await createSong(chart('Alpha Song', '111'), {})
+      user = { email: 'me@example.com' }
+      held.set('01ONE', email({ songs: [makeImportedSong('Alpha Song', { ccli: '111' })] }))
+      await open('/import-setlist/01ONE')
+      await waitUntil(() => importer._state === 'review', 'the review')
+      const remove = fakeImports.remove
+      fakeImports.remove = async () => {
+        throw new Error('offline')
+      }
+      try {
+        await importer._save()
+        expect(visited.at(-1)).to.match(/^\/setlist\//)
+      } finally {
+        fakeImports.remove = remove
+      }
+    })
+
+    it('goes to the first page when a review kept from an old link cannot be shown', async () => {
+      sessionStorage.setItem(KEPT, JSON.stringify({ email: { name: 'Not a setlist' } }))
+      await open()
+      expect(importer._state).to.equal('pick')
+      expect(sessionStorage.getItem(KEPT)).to.equal(null)
+    })
+
+    it('asks each time when the browser keeps nothing', async () => {
+      const storage = Object.getPrototypeOf(localStorage) as Storage
+      const { getItem, setItem } = storage
+      storage.getItem = () => {
+        throw new Error('blocked')
+      }
+      storage.setItem = () => {
+        throw new Error('blocked')
+      }
+      try {
+        await open('/import-setlist', true)
+        expect(importer._state).to.equal('choose')
+        button(/Carry on in this browser/)?.click()
+        await waitUntil(() => importer._state === 'pick', 'the list')
+      } finally {
+        storage.getItem = getItem
+        storage.setItem = setItem
+      }
+    })
+
     it('goes back to the list when the route does', async () => {
       user = { email: 'me@example.com' }
       held.set('01ONE', email({ songs: [makeImportedSong('Alpha Song')] }))

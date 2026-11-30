@@ -45,9 +45,11 @@ const withoutComments = (value: string): string => {
 export function dmarcPassed(fields: { name: string; value: string }[]): boolean {
   const first = fields.find(field => field.name === 'authentication-results')
   if (!first) return false
+  // authserv-id [version]; method=result [property=value ...]; ...
   const [id, ...results] = withoutComments(first.value).split(';')
-  if (id?.trim().split(/\s+/)[0]?.toLowerCase() !== CLOUDFLARE) return false
-  return results.some(result => /^dmarc\s*=\s*pass$/i.test(result.trim().split(/\s+/)[0] ?? ''))
+  if (!new RegExp(`^\\s*${CLOUDFLARE.replaceAll('.', '\\.')}(\\s|$)`, 'i').test(id as string))
+    return false
+  return results.some(result => /^\s*dmarc\s*=\s*pass(\s|$)/i.test(result))
 }
 
 /** The address in a From: field ("Ann <ann@example.com>" or "ann@example.com"), lower case */

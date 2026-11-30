@@ -166,6 +166,30 @@ test('signed out, another kind of request, or no D1, is refused', async () => {
   assert.equal(response.status, 503)
 })
 
+test('a row that is not a whole setlist is listed with what it has', async () => {
+  const { sql, list } = setUp()
+  sql
+    .prepare(
+      'INSERT INTO email_imports (sender_email, import_id, body, created_at, expires_at) VALUES (?, ?, ?, ?, ?)'
+    )
+    .run(
+      'me@example.com',
+      '01JXYZ0000000000000000000A',
+      '{}',
+      '2026-11-30T10:00:00.000Z',
+      '2999-01-01T00:00:00.000Z'
+    )
+  assert.deepEqual(await list('me'), [
+    {
+      id: '01JXYZ0000000000000000000A',
+      receivedAt: '2026-11-30T10:00:00.000Z',
+      name: '',
+      date: '',
+      songs: 0,
+    },
+  ])
+})
+
 test('a setlist too big to keep is refused', async () => {
   const { db } = setUp()
   const big = setlist('x'.repeat(300 * 1024))

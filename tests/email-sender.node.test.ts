@@ -46,6 +46,16 @@ test('a sender is trusted only on Cloudflare’s first result passing DMARC', ()
   )
 })
 
+test('only Cloudflare’s own id counts, with a version or not, and only a result of pass', () => {
+  const passed = (value: string) => dmarcPassed([{ name: 'authentication-results', value }])
+  assert.equal(passed('mx.cloudflare.net 1; dmarc=pass'), true)
+  assert.equal(passed('mx.cloudflare.net;dmarc=pass header.from=example.com'), true)
+  assert.equal(passed('mxxcloudflarexnet; dmarc=pass'), false)
+  assert.equal(passed('mx.cloudflare.net.evil.test; dmarc=pass'), false)
+  assert.equal(passed('mx.cloudflare.net; dmarc=passed'), false)
+  assert.equal(passed('mx.cloudflare.net; spf=pass dmarc=pass'), false)
+})
+
 test('the header ends at the first empty line, and folded fields are one', () => {
   const fields = headerFields(message('Subject: one\r\n two', 'X: y'))
   assert.deepEqual(fields, [
