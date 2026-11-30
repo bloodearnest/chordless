@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing'
 import { LiveChangeEvent, type LiveState } from '../src/js/live.ts'
 import type { LiveChannelEvents, LiveStatus } from '../src/js/live-channel.ts'
-import { type Changed, FOLLOW_UPS_MS } from '../src/js/live-protocol.ts'
+import type { Changed } from '../src/js/live-protocol.ts'
 import {
   AWAY_MS,
   type LiveChannelLike,
@@ -388,13 +388,11 @@ describe('Live sync', () => {
       channel().events.changed({ setlist: 'abc', rev: 4 })
       await settle()
       expect(state.syncs, 'held: the echo of what it has').to.equal(before)
-      expect(state.timers).to.have.length(0)
 
       // (a version that differs is read, a lower one too: a restore goes back)
       channel().events.changed({ setlist: 'abc', rev: 3 })
       await settle()
       expect(state.syncs).to.equal(before + 1)
-      expect(state.timers.map(timer => timer.ms)).to.deep.equal(FOLLOW_UPS_MS)
       sync.stop()
     })
 
@@ -420,22 +418,18 @@ describe('Live sync', () => {
       sync.stop()
     })
 
-    it('syncs at once when another device says it changed something, and again as Drive’s feed catches up', async () => {
+    it('syncs once when another device says it changed something, with no second look', async () => {
       const { sync, state, settle, channel } = rig()
       sync.start()
       await settle()
 
       channel().events.changed()
       expect(state.syncs).to.equal(1)
-      expect(state.timers.map(timer => timer.ms)).to.deep.equal(FOLLOW_UPS_MS)
-      state.timers[0].fn()
-      expect(state.syncs).to.equal(2)
-      state.timers[1].fn()
-      expect(state.syncs).to.equal(3)
+      expect(state.timers.filter(timer => timer.ms !== AWAY_MS)).to.have.length(0)
       sync.stop()
     })
 
-    it('asks for one set of follow-ups, not one for each of a burst', async () => {
+    it('syncs for each of a burst of words, and sets no timers', async () => {
       const { sync, state, settle, channel } = rig()
       sync.start()
       await settle()
@@ -443,7 +437,7 @@ describe('Live sync', () => {
       channel().events.changed()
       channel().events.changed()
       expect(state.syncs).to.equal(3)
-      expect(state.timers.filter(timer => !timer.cancelled)).to.have.length(FOLLOW_UPS_MS.length)
+      expect(state.timers).to.have.length(0)
       sync.stop()
     })
 
@@ -474,7 +468,7 @@ describe('Live sync', () => {
   })
 
   describe('with a share', () => {
-    it('fetches the share again when told it changed, and once more after, and when it comes up', async () => {
+    it('fetches the share again when told it changed, and when it comes up', async () => {
       const { sync, state, settle, channel } = rig([recipient])
       sync.start()
       await settle()
@@ -483,8 +477,6 @@ describe('Live sync', () => {
       expect(state.reloads).to.deep.equal(['f2'])
       channel().events.changed()
       expect(state.reloads).to.deep.equal(['f2', 'f2'])
-      for (const timer of state.timers) timer.fn()
-      expect(state.reloads).to.have.length(2 + FOLLOW_UPS_MS.length)
       expect(state.syncs, 'a share is not the space').to.equal(0)
       sync.stop()
     })

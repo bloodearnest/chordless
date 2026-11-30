@@ -312,22 +312,19 @@ loses the *active* span across `await` (the TC39 AsyncContext proposal is not av
 live across any number of awaits, but a span or auto-instrumented fetch started after one has no
 implicit parent and becomes a root. zone.js is the usual answer and cannot follow native
 `async`/`await` (it needs code down-compiled to ES2015, against our Safari 17.4 floor). So parents are
-passed explicitly where we want children: the follow-up fetches of a live update (five at most) are
-child spans of `chordless.live.receive`, which we hold in a variable. The calls of a sync are children
+passed explicitly where we want children: the fetch of a live update is a child span of `chordless.live.receive`, which we hold in a variable. The calls of a sync are children
 of it by the same means: the sync runs one at a time, under a lock, so its span is a module variable
 that `timedFetch` reads (`telemetry.ts`), and makes active for the call.
 
 ## Live update latency
 
 `docs/LIVE_SYNC.md` lists "measuring the real latency" as undone. The socket carries `changed`
-(`src/js/live-protocol.ts`), and the content moves by a sync after it, with follow-up fetches at
-`FOLLOW_UPS_MS` when the first finds nothing. The follower's span, `chordless.live.receive`, records
+(`src/js/live-protocol.ts`), and the content moves by a sync after it (there were follow-up fetches for Drive's lag, removed
+2026-11-30). The follower's span, `chordless.live.receive`, records
 each leg:
 
 - On the follower's own clock (`performance.now()`, no protocol change): `chordless.live.sync_ms`
-  (`changed` received to the content applied), `chordless.live.attempt` (0 for the immediate fetch, 1 to
-  4 for the follow-up that found it) and `chordless.live.found`. The attempt answers whether the
-  follow-ups are needed and are enough. The leader's `chordless.live.publish_ms` is edit to `changed` sent.
+  (`changed` received to the content applied), and `chordless.live.found`. (There is one fetch now, so no attempt number.) The leader's `chordless.live.publish_ms` is edit to `changed` sent.
 - Across two devices: `changed` gains optional metadata, never content: `sentAt` and a `traceparent`
   (the follower's span has a **span link** to the leader's, the messaging shape), and the Durable
   Object adds `relayedAt` when it relays. The follower records `chordless.live.transit_ms`, split into
