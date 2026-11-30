@@ -1,6 +1,5 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
-import { styleMap } from 'lit/directives/style-map.js'
 import {
   type ChartColours,
   type ChartTheme,
@@ -10,8 +9,8 @@ import {
   type Tint,
   tooAlike,
 } from '../js/chart-colours.ts'
-import { contrastRatio, TINT_PRESETS, tintColours } from '../js/chord-tint.ts'
-import { FONT_CHOICES, type FontArea, normaliseFont } from '../js/fonts.ts'
+import { contrastRatio, DEFAULT_TINT, tintBackground, tintColours } from '../js/chord-tint.ts'
+import { FONT_CHOICES, type FontArea, fontChoiceLabel, normaliseFont } from '../js/fonts.ts'
 import {
   AppearancePreferenceEvent,
   getChartColours,
@@ -326,8 +325,8 @@ export class ChartColoursDialog extends LitElement {
         padding: 0 0.75rem;
         border: 1px solid var(--border-color);
         border-radius: 8px;
-        background: var(--chip, var(--bg-secondary));
-        color: var(--chip-ink, var(--text-color));
+        background: var(--bg-secondary);
+        color: var(--text-color);
         font: inherit;
         font-size: var(--font-ui-small);
         cursor: pointer;
@@ -460,13 +459,20 @@ export class ChartColoursDialog extends LitElement {
   }
 
   /** A colour: the swatch opens the device's picker */
-  _renderPicker(field: TextColour | Tint, value: string, chosen: boolean, label: string) {
+  _renderPicker(
+    field: TextColour | Tint,
+    value: string,
+    chosen: boolean,
+    label: string,
+    onOpen?: () => void
+  ) {
     return html`
       <label class="colour ${chosen ? 'on' : ''}">
         <input
           type="color"
           aria-label=${label}
           .value=${value}
+          @click=${() => onOpen?.()}
           @input=${(event: Event) => this._set(field, (event.target as HTMLInputElement).value)}
         />
         <app-icon name="edit" size="18"></app-icon>
@@ -525,7 +531,6 @@ export class ChartColoursDialog extends LitElement {
   _renderTint(field: Tint) {
     const part = LABELS[field]()
     const tint = this._colours[field] ?? ''
-    const custom = tint.startsWith('#')
     return html`
       <div class="row" data-part=${field}>
         <span class="name">${t('colours-highlight')}</span>
@@ -539,28 +544,15 @@ export class ChartColoursDialog extends LitElement {
           >
             ${t('tint-none')}
           </button>
-          ${TINT_PRESETS.map(
-            preset => html`
-              <button
-                class="tint-choice"
-                type="button"
-                aria-pressed=${tint === preset.id}
-                aria-label=${t('tint-preset-label', { colour: preset.label, part })}
-                style=${styleMap({
-                  '--chip': preset[this._theme],
-                  '--chip-ink': themeColour(this._theme, 'lyrics'),
-                })}
-                @click=${() => this._set(field, preset.id)}
-              >
-                ${preset.label}
-              </button>
-            `
-          )}
           ${this._renderPicker(
             field,
-            custom ? tint : (TINT_PRESETS[0]?.[this._theme] ?? '#ffe08a'),
-            custom,
-            t('tint-own-label', { part })
+            tintBackground(tint || DEFAULT_TINT, this._theme) as string,
+            tint !== '',
+            t('colours-pick-label', { part }),
+            // (the swatch shows the default highlight while there is none: a tap on it turns that on)
+            () => {
+              if (!tint) this._set(field, DEFAULT_TINT)
+            }
           )}
         </span>
       </div>
@@ -586,7 +578,7 @@ export class ChartColoursDialog extends LitElement {
                   title=${choice.note}
                   ?selected=${this._fonts[area] === choice.id}
                 >
-                  ${choice.label}
+                  ${fontChoiceLabel(choice, area)}
                 </option>
               `
             )}

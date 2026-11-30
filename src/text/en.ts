@@ -886,16 +886,17 @@ colours-done = Done
 tint-none = None
 # { $part } is a highlight ("Chord highlight").
 tint-none-label = None for { $part }
-# { $colour } is one of the colours below.
-tint-preset-label = { $colour } { $part }
-tint-own-label = { $part }: your own colour
-tint-yellow = Yellow
 
 font-heading = App font
 font-text = For menus, buttons and settings, from the fonts your device has. The chart's fonts are with its colours.
 # { $area } is the part: App, Lyrics or Chords.
 font-picker-label = { $area } font
-font-default = Default
+# { $name } is what the app uses there unless another is chosen (one of the four below).
+font-default-named = { $name } (default)
+font-default-ui = Your device's own
+font-default-lyrics = App font
+font-default-chords = Clean sans
+font-default-annotations = Handwriting
 font-default-note = the app's own
 font-clear = Clear sans
 font-clear-note = wide, open letters (Verdana, Tahoma)

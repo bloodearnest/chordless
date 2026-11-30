@@ -93,6 +93,7 @@ describe('readability-settings', () => {
     app.value = 'serif'
     app.dispatchEvent(new Event('change'))
     expect(getFontChoice('ui')).to.equal('serif')
+    expect(app.options[0]?.textContent?.trim()).to.equal("Your device's own (default)")
     expect(getFontChoice('lyrics')).to.equal('default')
     expect(root.style.getPropertyValue('--font-family-base')).to.contain('Georgia')
     expect(root.style.getPropertyValue('--font-family-lyrics')).to.equal('')

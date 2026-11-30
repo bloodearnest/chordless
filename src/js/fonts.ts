@@ -11,7 +11,8 @@ export type FontArea = (typeof FONT_AREAS)[number]
 
 export interface FontChoice {
   id: string
-  label: string
+  /** Its name in a picker (the default's depends on the area: `fontChoiceLabel`) */
+  label?: string
   /** What it is, for the picker */
   note: string
   /** The CSS font-family; null is the app's own for that area */
@@ -21,9 +22,6 @@ export interface FontChoice {
 export const FONT_CHOICES: readonly FontChoice[] = [
   {
     id: 'default',
-    get label() {
-      return t('font-default')
-    },
     get note() {
       return t('font-default-note')
     },
@@ -80,6 +78,22 @@ export const FONT_CHOICES: readonly FontChoice[] = [
     family: "ui-monospace, 'SF Mono', Menlo, Consolas, 'Courier New', monospace",
   },
 ]
+
+/**
+ * What the default is called in each area: what the app uses there (the app's own typefaces are not
+ * bundled, so this says what they are like, not a font's name)
+ */
+const DEFAULT_NAMES: Record<FontArea, () => string> = {
+  ui: () => t('font-default-ui'),
+  lyrics: () => t('font-default-lyrics'),
+  chords: () => t('font-default-chords'),
+  annotations: () => t('font-default-annotations'),
+}
+
+/** A choice's name in an area's picker: the default says what it is there, and that it is the default */
+export function fontChoiceLabel(choice: FontChoice, area: FontArea): string {
+  return choice.label ?? t('font-default-named', { name: DEFAULT_NAMES[area]() })
+}
 
 /** The id kept for a choice, 'default' for anything that is not one */
 export function normaliseFont(stored: string | null | undefined): string {

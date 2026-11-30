@@ -8,36 +8,29 @@
  * enough contrast, otherwise the nearest dark or light ink that does.
  */
 
-import { t } from './text.ts'
-
 /** The contrast WCAG asks of text (level AA) */
 export const MIN_CONTRAST = 4.5
 
 export interface TintPreset {
   id: string
-  label: string
   /** The background in the light theme */
   light: string
   /** The background in the dark theme */
   dark: string
 }
 
+/** The highlight there is unless a colour is chosen: pale in the light theme, deep in the dark */
+export const DEFAULT_TINT = 'yellow'
+
 export const TINT_PRESETS: readonly TintPreset[] = [
-  {
-    id: 'yellow',
-    get label() {
-      return t('tint-yellow')
-    },
-    light: '#fff4a3',
-    dark: '#5c5212',
-  },
+  { id: DEFAULT_TINT, light: '#fff4a3', dark: '#5c5212' },
 ]
 
 /**
  * Highlights that were presets once: a reader who chose one keeps its colours, as their own, in each
  * theme (chart-colours.ts)
  */
-export const LEGACY_TINTS: readonly Omit<TintPreset, 'label'>[] = [
+export const LEGACY_TINTS: readonly TintPreset[] = [
   { id: 'cream', light: '#fbf1dc', dark: '#4d4330' },
   { id: 'peach', light: '#ffe3cc', dark: '#6b4020' },
   { id: 'pink', light: '#ffdfe9', dark: '#6a2c44' },

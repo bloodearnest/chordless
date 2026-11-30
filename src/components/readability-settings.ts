@@ -3,7 +3,7 @@ import { createRef, ref } from 'lit/directives/ref.js'
 import { styleMap } from 'lit/directives/style-map.js'
 import { type ChartColours, type ChartTheme, TEXT_COLOURS } from '../js/chart-colours.ts'
 import { tintBackground } from '../js/chord-tint.ts'
-import { FONT_CHOICES, normaliseFont } from '../js/fonts.ts'
+import { FONT_CHOICES, fontChoiceLabel, normaliseFont } from '../js/fonts.ts'
 import {
   AppearancePreferenceEvent,
   getChartColours,
@@ -169,7 +169,7 @@ export class ReadabilitySettings extends LitElement {
         ${FONT_CHOICES.map(
           choice => html`
             <option value=${choice.id} title=${choice.note} ?selected=${this._appFont === choice.id}>
-              ${choice.label}
+              ${fontChoiceLabel(choice, 'ui')}
             </option>
           `
         )}

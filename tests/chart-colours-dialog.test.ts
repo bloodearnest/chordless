@@ -96,23 +96,42 @@ describe('chart-colours-dialog', () => {
 
   it('chooses a highlight for chords and for annotations each', async () => {
     const el = await show()
-    await press(el, 'Yellow Chord highlight')
-    await pick(el, 'Annotation highlight: your own colour', '#ffe08a')
+    const none = (part: string) =>
+      $<HTMLButtonElement>(el, `button[aria-label="None for ${part}"]`).getAttribute('aria-pressed')
+    const swatch = (part: string) => $<HTMLInputElement>(el, `input[aria-label="${part} colour"]`)
+    expect(none('Chord highlight')).to.equal('true')
+    // (with no highlight, the swatch shows the default; a tap on it turns that on, in this theme's shade)
+    expect(swatch('Chord highlight').value).to.equal('#fff4a3')
+    swatch('Chord highlight').click()
+    await el.updateComplete
+    await pick(el, 'Annotation highlight colour', '#ffe08a')
     expect(getChartColours('light')).to.deep.equal({
       chord_tint: 'yellow',
       annotation_tint: '#ffe08a',
     })
     expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('#fff4a3')
     expect(root.style.getPropertyValue('--annotation-tint-bg')).to.equal('#ffe08a')
-    expect(
-      $<HTMLButtonElement>(el, 'button[aria-label="Yellow Chord highlight"]').getAttribute(
-        'aria-pressed'
-      )
-    ).to.equal('true')
+    expect(none('Chord highlight')).to.equal('false')
+    // (a tap on a highlight already on changes nothing until a colour is picked)
+    swatch('Annotation highlight').click()
+    expect(getChartColours('light').annotation_tint).to.equal('#ffe08a')
 
     await press(el, 'None for Chord highlight')
     expect(getChartColours('light').chord_tint).to.equal(undefined)
     expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('')
+
+    themeManager.setTheme('dark')
+    await el.updateComplete
+    expect(swatch('Chord highlight').value).to.equal('#5c5212')
+  })
+
+  it('names the font each part has unless another is chosen', async () => {
+    const el = await show()
+    const first = (label: string) =>
+      $<HTMLSelectElement>(el, `select[aria-label="${label}"]`).options[0]?.textContent?.trim()
+    expect(first('Lyrics font')).to.equal('App font (default)')
+    expect(first('Chords font')).to.equal('Clean sans (default)')
+    expect(first('Annotations font')).to.equal('Handwriting (default)')
   })
 
   it('chooses a font for the lyrics, the chords and annotations each, in both themes', async () => {
@@ -145,7 +164,7 @@ describe('chart-colours-dialog', () => {
     // (on a highlight, it is the highlight it must read on)
     await pick(el, 'Chords colour', '#202020')
     expect(row(el, 'chords').querySelector('.warning')).to.equal(null)
-    await pick(el, 'Chord highlight: your own colour', '#101010')
+    await pick(el, 'Chord highlight colour', '#101010')
     expect(row(el, 'chords').querySelector('.warning')).to.not.equal(null)
     expect(root.style.getPropertyValue('--chord-tint-ink')).to.equal('#202020')
   })
@@ -165,7 +184,7 @@ describe('chart-colours-dialog', () => {
       ) as HTMLButtonElement
     expect(resetButton().disabled).to.equal(true)
     await pick(el, 'Chords colour', '#aa0000')
-    await press(el, 'Yellow Annotation highlight')
+    await pick(el, 'Annotation highlight colour', '#ffe08a')
     await choose(el, 'Annotations font', 'clear')
     expect(resetButton().disabled).to.equal(false)
     resetButton().click()
