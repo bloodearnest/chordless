@@ -8,8 +8,10 @@ import { LibraryRegistry } from '../src/js/libraries-db.ts'
 import {
   databaseNameOf,
   forgetLibraries,
+  holdLibraries,
   libraryScopeOf,
   onePerLibrary,
+  releaseLibraries,
   removeFromLibrary,
 } from '../src/js/library-scope.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
@@ -116,6 +118,29 @@ describe('which database a space is opened in', () => {
     const space = await made()
     expect(await libraryScopeOf(space.id)).to.deep.equal({})
     expect(await databaseNameOf(space.id)).to.equal(space.id)
+  })
+
+  it('waits while the move is being made, and then reads the library it made', async () => {
+    localStorage.setItem('libraries', '1')
+    const space = await made()
+    holdLibraries()
+    holdLibraries() // (twice is once)
+    try {
+      let answered = false
+      const scope = libraryScopeOf(space.id).then(each => {
+        answered = true
+        return each
+      })
+      await new Promise(resolve => setTimeout(resolve, 50))
+      expect(answered, 'a space opened mid-move would be written to its old database').to.equal(
+        false
+      )
+      await moved(space.id, 'personal', 'personal', [space.id])
+      releaseLibraries()
+      expect(await scope).to.deep.equal({ library: 'personal' })
+    } finally {
+      releaseLibraries()
+    }
   })
 
   it('is the space’s own when the libraries cannot be read', async () => {

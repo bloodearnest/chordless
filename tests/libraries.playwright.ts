@@ -9,10 +9,13 @@ import { expect, openApp, test } from './fixtures.ts'
 test('a church with two teams is moved into one library, and the pages read it', {
   tag: '@logic',
 }, async ({ page }) => {
+  // Two teams of one church, each with the church's one song (the same uuid) and a setlist of its own, laid out the old way.
+  // Libraries are on unless a device says not, so this device says not from its first load: a start still running while they are
+  // made would make the library from spaces half made
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem('laid-out')) localStorage.setItem('libraries', '0')
+  })
   await openApp(page, '/')
-  // Two teams of one church, each with the church's one song (the same uuid) and a setlist of its own, laid out the old way
-  // (libraries are on unless a device says not, so this device says not while they are made)
-  await page.evaluate(() => localStorage.setItem('libraries', '0'))
   const ids = await page.evaluate(async () => {
     const { createSpace, updateSpace } = await import('/js/space.ts')
     const { openSpace, createSetlist } = await import('/js/db.ts')
@@ -43,6 +46,7 @@ test('a church with two teams is moved into one library, and the pages read it',
 
   // Off no more, and the app started again: the move runs before any page opens a space
   await page.evaluate(() => {
+    sessionStorage.setItem('laid-out', '1')
     localStorage.removeItem('libraries')
   })
   await page.reload()
