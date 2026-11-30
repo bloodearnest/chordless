@@ -252,8 +252,6 @@ ccli import
 - email import: remove the old `/import-setlist#<setlist>` links (decodeImport's fragment path, `launch.ts` and
   `incoming-link.ts` for it, `email-link-for.ts` in the tests) a week after the held imports are deployed: no reply
   has had one since
-- email import: a team picker on the review page (the song import's "Import into", shared), defaulting to the
-  default team
 - email import: an address that is not the account's (forwarded from a work address) cannot reach what it sent; let
   an account add another address, proved by a code, if people need it
 - email import, if blocking proves painful: "Create without the missing songs" (their titles in the setlist's notes),

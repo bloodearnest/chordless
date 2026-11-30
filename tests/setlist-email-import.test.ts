@@ -8,7 +8,7 @@ import {
   type SetlistEmailImport,
   SetlistEmailImportedEvent,
 } from '../src/components/setlist-email-import.ts'
-import { type ChordlessDB, getCurrentDB } from '../src/js/db.ts'
+import { type ChordlessDB, getCurrentDB, openSpace } from '../src/js/db.ts'
 import { encodeImport } from '../src/js/email-link.ts'
 import type { ImportedSetlist } from '../src/js/email-setlist.ts'
 import { offerLink, takeLink } from '../src/js/incoming-link.ts'
@@ -245,6 +245,77 @@ describe('setlist-email-import', () => {
       sessionStorage.setItem(KEPT, JSON.stringify({ rows: [] }))
       await open()
       expect(importer._state).to.equal('pick')
+    })
+  })
+
+  describe('the space it goes into', () => {
+    let otherId = ''
+    afterEach(async () => {
+      if (otherId) await deleteSpace(otherId)
+      otherId = ''
+    })
+    const other = async () => {
+      otherId = (await createSpace(`Other ${crypto.randomUUID().slice(0, 8)}`)).id
+      return otherId
+    }
+
+    it('is the default space to start with', async () => {
+      await review(email({ songs: [makeImportedSong('Alpha Song')] }))
+      expect(importer._spaceId).to.equal(spaceId)
+      expect(importer._spaces.map(space => space.id)).to.include(spaceId)
+    })
+
+    it('can be another, keeping what was decided, and the setlist is made there', async () => {
+      await createSong(chart('Alpha Song', '111'), {})
+      const otherSpace = await other()
+      await review(email({ songs: [makeImportedSong('Alpha Song', { ccli: '111' })] }))
+      await change($('.song .key'), input => {
+        input.value = 'Bb'
+      })
+      const select = must($('select.space')) as HTMLSelectElement
+      expect([...select.options].map(option => option.value)).to.include.members([
+        spaceId,
+        otherSpace,
+      ])
+      select.value = otherSpace
+      select.dispatchEvent(new Event('change'))
+      await waitUntil(
+        () => importer._db?.dbName !== db.dbName && importer._state === 'review',
+        'the other space'
+      )
+      expect(importer._spaceId).to.equal(otherSpace)
+      expect(importer._rows[0]?.key).to.equal('Bb', 'what was decided is kept')
+      expect(JSON.parse(sessionStorage.getItem(KEPT) ?? '{}').spaceId).to.equal(otherSpace)
+      // (the song is the first space's: it is copied into this one with the setlist)
+      expect(importer._missing()).to.have.length(0)
+      await importer._chooseSpace(otherSpace)
+
+      await importer._save()
+      const there = await openSpace(otherSpace)
+      try {
+        const [made] = await there.getAllSetlists()
+        expect(made?.songs[0]?.key).to.equal('Bb')
+        expect(await db.getAllSetlists()).to.have.length(0, 'not in the first space')
+      } finally {
+        there.db?.close()
+      }
+    })
+
+    it('is the one chosen before a reload', async () => {
+      const otherSpace = await other()
+      sessionStorage.setItem(
+        KEPT,
+        JSON.stringify({
+          spaceId: otherSpace,
+          email: email({ songs: [makeImportedSong('Alpha Song')] }),
+          rows: [],
+          unlisted: [],
+        })
+      )
+      await open()
+      await waitUntil(() => importer._state === 'review', 'the review')
+      expect(importer._spaceId).to.equal(otherSpace)
+      importer._db?.db?.close()
     })
   })
 

@@ -21,7 +21,10 @@ Chordless makes a setlist from it. Two ways in, one review page.
    checks a held setlist as untrusted, as it does an old link's (`checkImport`, `src/js/email-link.ts`):
    every field is validated and cut down. Once the setlist is made the import is removed; **Dismiss**
    removes it unmade.
-5. The review page (`src/components/setlist-email-import.ts`) matches each song to the library
+5. The review page (`src/components/setlist-email-import.ts`) makes the setlist in the default space
+   (`importTargetOf`), or another of the person's spaces chosen in **Import into**, the song import's picker
+   (`src/components/import-target.ts`); choosing one matches the songs and the leader again there, keeping what
+   was decided of each song. It matches each song to that space's library
    (`src/js/import-plan.ts`): CCLI number, then title, then close titles, then a line of a song's
    words, the last two for the person to confirm. A song the library lacks links to SongSelect
    (`src/js/songselect-link.ts`) and must be imported with the bookmarklet first, or left out.
