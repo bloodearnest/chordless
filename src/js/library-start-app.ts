@@ -40,6 +40,8 @@ export async function startLibrariesNow(): Promise<void> {
       },
       screen: libraryScreen(),
       say: which => toast(t(which === 'later' ? 'library-sync-later' : 'library-sync-failed')),
+      lock: work =>
+        navigator.locks ? navigator.locks.request('chordless-libraries-start', work) : work(),
     })
   } catch (error) {
     console.warn('[Libraries] Could not start on libraries:', error)

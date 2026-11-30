@@ -28,6 +28,11 @@ export interface StartDeps {
   }
   /** What the app says without stopping (a toast) */
   say(message: 'later' | 'failed'): void
+  /**
+   * Run `work` with no other window of the app doing the same: the move deletes a library it is rebuilding, so two windows
+   * (an installed app and a browser tab) starting at once would break each other's. The one that waits finds it done.
+   */
+  lock<T>(work: () => Promise<T>): Promise<T>
 }
 
 /** Whether a library has anything on the server to be checked against: one of its spaces is a team's, or a Personal one that moved */
@@ -37,7 +42,11 @@ const hasServer = (library: LibraryRecord, spaces: Space[]) =>
 /**
  * @returns the libraries still waiting on a sync when the app goes on
  */
-export async function startLibraries(deps: StartDeps): Promise<string[]> {
+export function startLibraries(deps: StartDeps): Promise<string[]> {
+  return deps.lock(() => start(deps))
+}
+
+async function start(deps: StartDeps): Promise<string[]> {
   const spaces = await deps.spaces()
   await deps.move(spaces, deps.registry)
   deps.forget()

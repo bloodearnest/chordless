@@ -77,6 +77,7 @@ describe('starting on libraries', () => {
         skipped,
       },
       say: message => void say.push(message),
+      lock: work => work(),
       ...extra,
     }
   }
@@ -176,6 +177,39 @@ describe('starting on libraries', () => {
     await startLibraries(deps([space('t1', { team: { id: 'a', role: 'writer', churchId: '1' } })]))
 
     expect(log.filter(line => line.startsWith('sync'))).to.deep.equal(['sync t1'])
+    expect(await waitingOn()).to.deep.equal([])
+  })
+
+  it('is done by one window at a time: the second finds the first’s work done, and asks nothing again', async () => {
+    await library('church-1', ['t1'])
+    const spaces = [space('t1', { team: { id: 'a', role: 'writer', churchId: '1' } })]
+    // (a lock of the page's own: windows take turns)
+    let tail: Promise<unknown> = Promise.resolve()
+    const lock = <T>(work: () => Promise<T>): Promise<T> => {
+      const run = tail.then(work, work)
+      tail = run.catch(() => {})
+      return run
+    }
+    const moves: string[] = []
+    const asked: string[] = []
+    const both = () =>
+      deps(spaces, {
+        lock,
+        move: async () => {
+          moves.push('move')
+          await wait(20)
+          return { moved: [], already: [], skipped: [], droppedEdits: 0, duplicateSongs: 0 }
+        },
+        syncSpace: async id => void asked.push(id),
+      })
+
+    const [first, second] = await Promise.all([startLibraries(both()), startLibraries(both())])
+
+    expect(first).to.deep.equal([])
+    expect(second).to.deep.equal([])
+    // (each window made its move, one after the other; the library was checked against the server once)
+    expect(moves).to.have.length(2)
+    expect(asked).to.deep.equal(['t1'])
     expect(await waitingOn()).to.deep.equal([])
   })
 
