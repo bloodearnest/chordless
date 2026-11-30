@@ -143,66 +143,13 @@ describe('WakeLockController', () => {
     expect(locks[0].released).to.equal(true)
   })
 
-  describe('while live', () => {
-    const live = (on: boolean) =>
-      window.dispatchEvent(
-        new LiveChangeEvent(on ? { url: '/setlist/a', title: 'A', startedAt: 1 } : null)
-      )
-
-    it('holds a lock on any page, until live ends', async () => {
-      live(true)
-      await settle()
-      expect(controller.state).to.equal('active')
-      expect(controller.live).to.equal(true)
-      // (the app's own controller hears it too, so there may be a second lock)
-      expect(locks.length).to.be.greaterThan(0)
-
-      // A setlist opening and closing meanwhile does not drop it
-      controller.hold()
-      controller.letGo()
-      await settle()
-      expect(controller.state).to.equal('active')
-
-      live(false)
-      await settle()
-      expect(controller.state).to.equal('idle')
-      expect(controller.live).to.equal(false)
-      expect(locks.every(lock => lock.released)).to.equal(true)
-    })
-
-    it('is held from the start when the device was live already', async () => {
-      localStorage.setItem(
-        'live_state',
-        JSON.stringify({ url: '/setlist/a', title: 'A', startedAt: 1 })
-      )
-      const reloaded = new WakeLockController()
-      try {
-        await settle()
-        expect(reloaded.live).to.equal(true)
-        expect(reloaded.state).to.equal('active')
-      } finally {
-        reloaded.dispose()
-        localStorage.removeItem('live_state')
-      }
-    })
-
-    it('keeps to the setting: with the screen setting off it is not held', async () => {
-      setKeepAwakePreference(false)
-      live(true)
-      await settle()
-      expect(controller.state).to.equal('off')
-      expect(locks.length).to.equal(0)
-      live(false)
-    })
-
-    it('says why the device refused it', async () => {
-      refuse = 'NotAllowedError'
-      live(true)
-      await settle()
-      expect(controller.state).to.equal('failed')
-      expect(controller.error).to.equal('NotAllowedError')
-      live(false)
-    })
+  it('is not held by a setlist being open elsewhere in the app: only the views hold it', async () => {
+    // (a setlist's room being joined is not a reason to keep the screen on, on a page with no setlist)
+    window.dispatchEvent(new LiveChangeEvent({ url: '/setlist/a', title: 'A', startedAt: 1 }))
+    await settle()
+    expect(controller.state).to.equal('idle')
+    expect(locks.length).to.equal(0)
+    window.dispatchEvent(new LiveChangeEvent(null))
   })
 
   describe('with no one there', () => {

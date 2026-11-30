@@ -17,7 +17,6 @@ import type { Setlist } from '../data-types.ts'
 import { type ChordlessDB, SETLIST_TYPES } from '../db.ts'
 import { type PitchId, pitchShort } from '../instrument-pitch.ts'
 import { leaderName } from '../leaders.ts'
-import { getLive, isLiveSetlist } from '../live.ts'
 import { getLiveSyncStatus } from '../live-sync-status.ts'
 import { wantsMediaPlayer } from '../media-player-loader.ts'
 import { listPadSets } from '../pad-set-service.ts'
@@ -70,6 +69,8 @@ export class SetlistHeader {
   songForInfo: RuntimeSong | null = null
   /** The key the capo picker last worked from, for a song with none of its own */
   #capoKey = ''
+  /** The share button and the live dot are shown: on the overview only */
+  #buttonsShown = false
 
   constructor(host: HeaderHost) {
     this.host = host
@@ -262,39 +263,42 @@ export class SetlistHeader {
     this.showCurrentCapo()
   }
 
-  /** The share and live buttons: on the overview only. Share is lit while the setlist is shared */
+  /** The share button and the live dot: on the overview only. Share is lit while the setlist is shared */
   showButtons(show: boolean) {
     const { currentSetlist } = this.host
-    const live = this.#find('#live-button')
-    if (live) live.hidden = !show
+    this.#buttonsShown = show
+    this.refreshLive()
     const share = this.#find('#share-button')
     if (!share) return
     share.hidden = !show
     share.classList.toggle('shared', Boolean(currentSetlist?.share))
   }
 
-  /** Where this setlist is live: its URL, and for a share its key, which is in the fragment */
+  /** Where this setlist is: its URL, and for a share its key, which is in the fragment */
   liveUrl(): string {
     const route = this.host._routeFor(-1)
     // biome-ignore lint/plugin: the share key is the link's fragment
     return buildUrl(route) + (route.name === 'share' ? location.hash : '')
   }
 
-  /** The live button: red while this setlist is live, and what pressing it does */
+  /** The live dot: whether the other devices are reached at once (it is not there when there is no room to join) */
   refreshLive() {
-    const button = this.#find('#live-button')
-    if (!button) return
-    const live = getLive()
-    const here = isLiveSetlist(live, buildUrl(this.host._routeFor(-1)))
-    const label = t(here ? 'live-leave' : live ? 'live-take-over' : 'setlist-go-live')
-    button.classList.toggle('live', here)
-    button.setAttribute('aria-pressed', String(here))
-    button.setAttribute('aria-label', label)
-    button.title = label
-    // (the dot: whether the other devices are reached at once, while this one is live on a team space)
-    const sync = here ? getLiveSyncStatus() : null
-    if (sync) button.dataset.sync = sync
-    else delete button.dataset.sync
+    const dot = this.#find('#live-status')
+    if (!dot) return
+    const sync = getLiveSyncStatus()
+    dot.hidden = !this.#buttonsShown || !sync
+    if (sync) {
+      dot.dataset.sync = sync
+      const label = t(
+        sync === 'connected'
+          ? 'live-status-connected'
+          : sync === 'connecting'
+            ? 'live-status-connecting'
+            : 'live-status-offline'
+      )
+      dot.setAttribute('aria-label', label)
+      dot.title = label
+    } else delete dot.dataset.sync
   }
 
   /** Hand the share dialog the setlist */

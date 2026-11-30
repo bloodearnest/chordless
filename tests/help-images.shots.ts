@@ -45,7 +45,6 @@ test('the pictures of the setlist pages and the library', async ({ page }, testI
   await expect(header).toContainText(/Sun,? 11 Oct/)
   await page.evaluate(() => localStorage.setItem('enable_capo', 'true'))
   await shot(header.locator('.nav-menu-button'), 'header-menu')
-  await shot(page.locator('#live-button'), 'header-live')
   await shot(page.locator('#share-button'), 'header-share')
   await shot(header.locator('.edit-toggle'), 'header-edit')
   await shot(header.locator('.info-button'), 'header-info')

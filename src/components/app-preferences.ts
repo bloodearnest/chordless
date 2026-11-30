@@ -303,12 +303,8 @@ export class AppPreferences extends LitElement {
           label: t('wake-awake'),
           detail: t(
             this.keepAwakeMinutes === 0 || wakeLock.onMains
-              ? wakeLock.live
-                ? 'wake-awake-live'
-                : 'wake-awake-detail'
-              : wakeLock.live
-                ? 'wake-awake-live-limit'
-                : 'wake-awake-limit',
+              ? 'wake-awake-detail'
+              : 'wake-awake-limit',
             { limit: this._limitLabel(this.keepAwakeMinutes) }
           ),
         }

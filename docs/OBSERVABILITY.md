@@ -115,7 +115,7 @@ used; timings are attributes), user interaction spans (key and scroll activity a
 A session is a **setlist session**: opening a setlist starts it, leaving it or closing the tab ends it.
 There is no idle timeout and no engagement analysis: the app has no use for either. `session.id` is
 Honeycomb's special field (it drives their session views); it is a UUID made when a `SetlistPage`
-starts, and in live mode the live session's id, so a reload mid-service stays the same session. Spans
+starts, and for a setlist with a room (docs/LIVE_SYNC.md) one made from the device and the time it was opened. Spans
 outside a setlist have none. No span is held open for a session: length is a query, MIN to MAX of
 `time` grouped by `session.id`, and two short spans (`open`, `leave`) mark the ends. A tab that dies
 before `leave` loses that span's counters.

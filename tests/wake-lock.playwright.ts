@@ -31,19 +31,14 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
-/** This device goes live (or leaves), as another window of the browser would say */
-const setLive = (page, on: boolean) =>
-  page.evaluate(isLive => {
-    if (isLive) {
-      localStorage.setItem(
-        'live_state',
-        JSON.stringify({ url: '/setlist/seeded-setlist', title: 'Sunday', startedAt: Date.now() })
-      )
-    } else {
-      localStorage.removeItem('live_state')
-    }
-    window.dispatchEvent(new StorageEvent('storage', { key: 'live_state' }))
-  }, on)
+/** The Preferences modal over an open setlist, which holds the screen: its panel */
+async function preferencesOverSetlist(page) {
+  await seedSetlist(page)
+  await page.goto('/setlist/seeded-setlist')
+  await page.getByRole('button', { name: 'Navigation menu' }).click()
+  await page.locator('nav-menu').getByRole('button', { name: 'Preferences' }).click()
+  return page.locator('nav-menu app-preferences')
+}
 
 const log = page => page.evaluate(() => (window as unknown as { wakeLockLog: object }).wakeLockLog)
 
@@ -72,46 +67,45 @@ test('the library and the home page do not ask for the screen', { tag: '@logic' 
   expect(await log(page)).toMatchObject({ requested: 0 })
 })
 
-test('the Preferences panel shows the state, and keeps the screen awake while live', async ({
+test('the Preferences panel shows the state: ready on a page with no setlist, awake over one', async ({
   page,
 }) => {
   await openApp(page, '/preferences')
-  const panel = page.locator('app-preferences')
-  const status = panel.locator('#wake-lock-status')
-  await expect(status).toHaveAttribute('data-state', 'idle')
-  await expect(status).toContainText('Ready')
+  const idle = page.locator('app-preferences #wake-lock-status')
+  await expect(idle).toHaveAttribute('data-state', 'idle')
+  await expect(idle).toContainText('Ready')
 
-  // Live, it is held on this page, and let go when live ends
-  await setLive(page, true)
+  const panel = await preferencesOverSetlist(page)
+  const status = panel.locator('#wake-lock-status')
   await expect(status).toHaveAttribute('data-state', 'active')
   await expect(status).toHaveAttribute('data-look', 'good')
   await expect(status).toContainText('Awake')
   expect(await log(page)).toMatchObject({ requested: 1, released: 0 })
-  await setLive(page, false)
-  await expect(status).toHaveAttribute('data-state', 'idle')
-  expect(await log(page)).toMatchObject({ released: 1 })
 
-  // When the device refuses, it says so, and offers to ask again
-  await page.evaluate(() => {
+  await panel.getByRole('checkbox', { name: 'Keep the screen awake' }).uncheck()
+  await expect(panel.locator('#keep-awake-limit')).toBeDisabled()
+  await expect(status).toHaveAttribute('data-state', 'off')
+  expect(await log(page)).toMatchObject({ released: 1 })
+})
+
+test('when the device refuses, it says so, and offers to ask again', async ({ page }) => {
+  await page.addInitScript(() => {
     ;(window as unknown as { wakeLockLog: { refuse: boolean } }).wakeLockLog.refuse = true
   })
-  await setLive(page, true)
+  const panel = await preferencesOverSetlist(page)
+  const status = panel.locator('#wake-lock-status')
   await expect(status).toHaveAttribute('data-state', 'failed')
   await expect(status).toHaveAttribute('data-look', 'bad')
   // (what the browser called the refusal is for a developer: the page says what the device did)
   await expect(status).toContainText('The device refused it')
   await expect(status).not.toContainText('NotAllowedError')
   await expect(panel.getByRole('button', { name: 'Ask again' })).toBeVisible()
-
-  await panel.getByRole('checkbox', { name: 'Keep the screen awake' }).uncheck()
-  await expect(panel.locator('#keep-awake-limit')).toBeDisabled()
 })
 
 test('the longest time with no touch is chosen in Preferences, and is half an hour at first', async ({
   page,
 }) => {
-  await openApp(page, '/preferences')
-  const panel = page.locator('app-preferences')
+  const panel = await preferencesOverSetlist(page)
   const limit = panel.locator('#keep-awake-limit')
   await expect(limit).toHaveValue('30')
   await expect(limit.locator('option')).toHaveText([
@@ -123,7 +117,6 @@ test('the longest time with no touch is chosen in Preferences, and is half an ho
     'No limit',
   ])
 
-  await setLive(page, true)
   await expect(panel.locator('#wake-lock-status')).toContainText('30 minutes')
   await limit.selectOption('60')
   await expect(panel.locator('#wake-lock-status')).toContainText('1 hour')
@@ -133,11 +126,9 @@ test('the longest time with no touch is chosen in Preferences, and is half an ho
 })
 
 test('there is no time limit on mains power', async ({ page }) => {
-  await openApp(page, '/preferences')
-  const panel = page.locator('app-preferences')
+  const panel = await preferencesOverSetlist(page)
   const status = panel.locator('#wake-lock-status')
   await expect(panel.locator('#wake-power')).toContainText('On battery')
-  await setLive(page, true)
   await expect(status).toContainText('until there is no touch for 30 minutes')
 
   await page.evaluate(() => {

@@ -3,6 +3,7 @@ import { LiveChangeEvent, type LiveState } from '../src/js/live.ts'
 import type { LiveChannelEvents, LiveStatus } from '../src/js/live-channel.ts'
 import { FOLLOW_UPS_MS } from '../src/js/live-protocol.ts'
 import {
+  AWAY_MS,
   type LiveChannelLike,
   type LiveSpace,
   LiveSync,
@@ -218,6 +219,71 @@ describe('Live sync', () => {
     await settle()
     expect(channel().stopped).to.equal(true)
     sync.stop()
+  })
+
+  describe('when the app goes out of sight', () => {
+    const hide = (r: ReturnType<typeof rig>) => {
+      r.state.visible = false
+      r.doc.dispatchEvent(new Event('visibilitychange'))
+    }
+    const show = (r: ReturnType<typeof rig>) => {
+      r.state.visible = true
+      r.doc.dispatchEvent(new Event('visibilitychange'))
+    }
+
+    it('keeps the channels for a while, then lets them go, and joins them again on return', async () => {
+      const r = rig()
+      r.sync.start()
+      await r.settle()
+      hide(r)
+      const away = r.state.timers.find(timer => timer.ms === AWAY_MS)
+      expect(away, 'a timer for it').to.not.equal(undefined)
+      expect(r.channel().stopped).to.equal(false)
+
+      away?.fn()
+      await r.settle()
+      expect(r.channel().stopped).to.equal(true)
+      expect(getLiveSyncStatus()).to.equal(null)
+
+      show(r)
+      await r.settle()
+      expect(r.state.channels).to.have.length(2)
+      expect(r.channel().started).to.equal(true)
+      r.sync.stop()
+    })
+
+    it('keeps them when it comes back before then, and tries a dropped one again', async () => {
+      const r = rig()
+      r.sync.start()
+      await r.settle()
+      hide(r)
+      const away = r.state.timers.find(timer => timer.ms === AWAY_MS)
+      show(r)
+      expect(away?.cancelled).to.equal(true)
+      expect(r.channel().retries).to.equal(1)
+      expect(r.channel().stopped).to.equal(false)
+      r.sync.stop()
+    })
+
+    it('does not try a dropped channel again when the network is back but the app is out of sight', async () => {
+      const r = rig()
+      r.sync.start()
+      await r.settle()
+      r.state.visible = false
+      r.win.dispatchEvent(new Event('online'))
+      expect(r.channel().retries).to.equal(0)
+      r.sync.stop()
+    })
+
+    it('does not start a second wait when it goes out of sight again meanwhile', async () => {
+      const r = rig()
+      r.sync.start()
+      await r.settle()
+      hide(r)
+      hide(r)
+      expect(r.state.timers.filter(timer => timer.ms === AWAY_MS)).to.have.length(1)
+      r.sync.stop()
+    })
   })
 
   it('moves to the channels of another space when one is switched to, and stays when it is the same', async () => {

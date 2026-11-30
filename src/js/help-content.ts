@@ -64,11 +64,6 @@ const overview = (): HelpPage => ({
       heading: t('help-overview-while-you-are-playing-heading'),
       items: [
         {
-          image: 'header-live',
-          label: t('help-overview-while-you-are-playing-go-live-label'),
-          text: t('help-overview-while-you-are-playing-go-live-text'),
-        },
-        {
           image: 'overview-add-song',
           wide: true,
           label: t('help-overview-while-you-are-playing-add-song-label'),

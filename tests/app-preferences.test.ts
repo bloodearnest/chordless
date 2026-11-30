@@ -263,31 +263,21 @@ describe('app-preferences', () => {
     })
 
     it('says it is awake, with what applies: a limit on battery, none on mains or with no limit', async () => {
-      pretend(wakeLock, 'live', false)
       pretend(wakeLock, 'onMains', false)
       expect((await display('active')).detail).to.match(
         /awake, until there is no touch for 30 minutes\.$/
       )
-      restores.pop()
-      pretend(wakeLock, 'live', true)
-      expect((await display('active')).detail).to.contain(
-        'while you are live, until there is no touch'
-      )
     })
 
     it('has no limit to speak of on mains power', async () => {
-      pretend(wakeLock, 'live', false)
       pretend(wakeLock, 'onMains', true)
       expect((await display('active')).detail).to.equal('The screen is being kept awake.')
     })
 
     it('has no limit to speak of when there is none chosen', async () => {
       localStorage.setItem('keep_awake_minutes', '0')
-      pretend(wakeLock, 'live', true)
       pretend(wakeLock, 'onMains', false)
-      expect((await display('active')).detail).to.equal(
-        'The screen is being kept awake, on any page, while you are live.'
-      )
+      expect((await display('active')).detail).to.equal('The screen is being kept awake.')
     })
 
     it('says whether it is on mains power', async () => {
@@ -318,20 +308,16 @@ describe('app-preferences', () => {
       }
     })
 
-    it('is not offered when nothing was let go, live or not', async () => {
+    it('is not offered when nothing was let go', async () => {
       pretend(WakeLockController, 'supported', true)
       pretend(wakeLock, 'state', 'idle')
-      for (const live of [true, false]) {
-        pretend(wakeLock, 'live', live)
-        const el = await show()
-        expect(el._wakeLockAction()).to.equal(null)
-      }
+      const el = await show()
+      expect(el._wakeLockAction()).to.equal(null)
     })
 
     it('is not needed while a setlist holds it', async () => {
       pretend(WakeLockController, 'supported', true)
       pretend(wakeLock, 'state', 'active')
-      pretend(wakeLock, 'live', false)
       const el = await show()
       expect(el._wakeLockAction()).to.equal(null)
     })
