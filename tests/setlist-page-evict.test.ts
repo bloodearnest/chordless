@@ -77,17 +77,48 @@ describe('the setlist page keeps only the songs near the one in view', () => {
       expect(rig.page._scrollsWhenDrawn.has('song-3')).to.equal(false)
     })
 
-    it('does not take away a song shown as its lead sheet, which would be engraved again', async () => {
+    it('keeps a song shown as its lead sheet a little further out than lyrics, which would be engraved again', async () => {
       await rig.open(4, {}, windowed)
       await rig.drawAll()
       rig.page.applyMelodyMode = async () => {}
-      rig.page._melodyOn.add(3)
-      rig.page._keepRadius = 1
+      rig.page._melodyOn.add(2)
+      rig.page._keepRadius = 0
       void rig.page._drawAround(0)
-      await waitUntil(() => !rig.page._songDrawn(2), 'song 2 to be taken away')
+      await waitUntil(() => !rig.page._songDrawn(1), 'song 1 to be taken away')
       await rig.flush()
       await rig.flush()
-      expect(drawn()).to.deep.equal([0, 1, 3])
+      // (song 3 is further than the extra, song 2 is a lead sheet within it)
+      expect(drawn()).to.deep.equal([0, 2])
+    })
+
+    it('takes away a song shown as its lead sheet that is well out of the way, and engraves it again when it is drawn again', async () => {
+      await rig.open(4, {}, windowed)
+      await rig.drawAll()
+      const engraved: number[] = []
+      rig.page.applyMelodyMode = async (index: number) => {
+        engraved.push(index)
+      }
+      rig.page._melodyOn.add(3)
+      rig.page._keepRadius = 0
+      void rig.page._drawAround(0)
+      await waitUntil(() => !rig.page._songDrawn(3), 'song 3 to be taken away')
+      // (it is still shown as its lead sheet: that is the song's, not what is drawn)
+      expect(rig.page._melodyOn.has(3)).to.equal(true)
+      await rig.page._drawSong(3)
+      expect(engraved).to.include(3)
+    })
+
+    it('does not draw a lead sheet that was taken away when the pitch changes', async () => {
+      await rig.open(4, {}, windowed)
+      await waitUntil(() => drawn().length === 2)
+      const engraved: number[] = []
+      rig.page.applyMelodyMode = async (index: number) => {
+        engraved.push(index)
+      }
+      rig.page._melodyOn.add(3)
+      rig.page._applyPitch()
+      expect(engraved).to.deep.equal([])
+      expect(rig.page._songDrawn(3)).to.equal(false)
     })
 
     it('does not take away a song that is within the kept ones, so that going back does not draw it again', async () => {

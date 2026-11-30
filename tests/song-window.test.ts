@@ -3,6 +3,7 @@ import { expect } from '@open-wc/testing'
 import {
   KEEP_RADIUS,
   SCROLL_SETTLE_MS,
+  SHEET_KEEP_EXTRA,
   songsToDraw,
   songsToDrop,
   WINDOW_RADIUS,
@@ -74,5 +75,6 @@ describe('songsToDrop', () => {
   it('keeps more than it draws ahead, so that going back and forth does not draw a song again and again', () => {
     expect(KEEP_RADIUS).to.be.greaterThan(WINDOW_RADIUS)
     expect(SCROLL_SETTLE_MS).to.be.greaterThan(0)
+    expect(SHEET_KEEP_EXTRA).to.be.greaterThan(0)
   })
 })
