@@ -3,7 +3,11 @@
 import { DataChangeEvent } from './data-changes.ts'
 import { type ChordlessDB, openSpace } from './db.ts'
 import { getIdentityToken, isAuthenticated } from './google-auth.ts'
-import { syncLibrarySongs, syncPersonalLibrarySongs } from './library-song-sync.ts'
+import {
+  songsChangedHere,
+  syncLibrarySongs,
+  syncPersonalLibrarySongs,
+} from './library-song-sync.ts'
 import { handleLostLibrary, isLibraryLost } from './lost-library.ts'
 import { personFor } from './people.ts'
 import {
@@ -100,6 +104,9 @@ export class SpaceDataAutoSync {
   }
   #edited = (event: Event) => {
     const { change } = event as DataChangeEvent
+    // (what the next sync of a library's songs has to compare: library-song-sync.ts)
+    if (change.origin === 'local' && ['song', 'chart', 'score'].includes(change.kind))
+      songsChangedHere()
     if (
       change.origin === 'local' &&
       ['setlist', 'person', 'song', 'chart', 'score', 'pad-set'].includes(change.kind)

@@ -2,7 +2,7 @@
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env, SongBucket } from './env.ts'
-import { isRecord, jsonResponse, Refusal, readJson, refusing } from './http.ts'
+import { etagMatches, isRecord, jsonResponse, Refusal, readJson, refusing } from './http.ts'
 import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
 import { notifySongShares } from './share-notify.ts'
 
@@ -171,7 +171,13 @@ export function handleLibrarySongs(request: Request, env: Env): Promise<Response
         .prepare('SELECT * FROM library_songs WHERE library_id = ? ORDER BY title, song_uuid')
         .bind(libraryId)
         .all<SongRow>()
-      return jsonResponse({ songs: rows.results.map(song) }, 200)
+      // The app asks for this every minute: with its ETag, a library that has not changed is a 304 (and the app has
+      // nothing to compare: library-song-sync.ts)
+      const data = { songs: rows.results.map(song) }
+      const etag = `"${await sha256Hex(JSON.stringify(data))}"`
+      const headers = { ETag: etag }
+      if (etagMatches(request, etag)) return new Response(null, { status: 304, headers })
+      return Response.json(data, { headers })
     }
 
     if (songId && resource === 'bundle' && request.method === 'GET') {
