@@ -24,7 +24,9 @@ Chordless makes a setlist from it. Two ways in, one review page.
 5. The review page (`src/components/setlist-email-import.ts`) makes the setlist in the default space
    (`importTargetOf`), or another of the person's spaces chosen in **Import into**, the song import's picker
    (`src/components/import-target.ts`); choosing one matches the songs and the leader again there, keeping what
-   was decided of each song. It matches each song to that space's library
+   was decided of each song. A song another space has counts only as other spaces' songs do anywhere
+   (`src/js/other-songs.ts`): for a church's team, none but its church's own, never another church's or the person's
+   Personal ones; for a Personal space, the other spaces that are not a church's. It matches each song to that space's library
    (`src/js/import-plan.ts`): CCLI number, then title, then close titles, then a line of a song's
    words, the last two for the person to confirm. A song the library lacks links to SongSelect
    (`src/js/songselect-link.ts`) and must be imported with the bookmarklet first, or left out.

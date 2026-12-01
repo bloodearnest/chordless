@@ -577,10 +577,20 @@ export class SetlistEmailImport extends LitElement {
   }
 
   /** Show an email for review, with what the person had decided about it, if they had */
+  /**
+   * What other spaces' songs are looked through for, as the space the setlist goes into: by its space id, not
+   * its database's name, which is its library's once the device has moved into libraries. So a church team's
+   * setlist uses only its church's songs (other-songs.ts), never another church's or the person's own.
+   */
+  _elsewhereOf(db: ChordlessDB): string {
+    /* v8 ignore next -- a device with no space at all opens the default, by name: the tests always have some */
+    return this._spaceId || db.dbName
+  }
+
   async _review(email: ImportedSetlist, rows?: Decisions[], unlisted?: Decisions[]): Promise<void> {
     const db = await this._openTarget()
     this._db = db
-    this._elsewhere = await getSongsElsewhere(db.dbName)
+    this._elsewhere = await getSongsElsewhere(this._elsewhereOf(db))
     this._library = await libraryForMatching(db, this._lyrics, this._elsewhere)
     this._email = email
     const make = (songs: ImportedSong[], include: boolean, kept?: Decisions[]) =>
@@ -672,7 +682,7 @@ export class SetlistEmailImport extends LitElement {
   async _refresh(): Promise<void> {
     if (this._state !== 'review' || !this._db) return
     try {
-      this._elsewhere = await getSongsElsewhere(this._db.dbName)
+      this._elsewhere = await getSongsElsewhere(this._elsewhereOf(this._db))
       this._library = await libraryForMatching(this._db, this._lyrics, this._elsewhere)
     } catch (error) {
       console.warn('[EmailImport] Could not look at the library again:', error)
