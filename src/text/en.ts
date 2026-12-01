@@ -1309,6 +1309,10 @@ email-import-leader-new = The email's leader, “{ $label }”, is not one of yo
 # Added after one of the three above, with a space. { $email } is the address in the email.
 email-import-learns = { $email } is added to them, so the next email from it is matched by its address.
 email-import-new-person = A new person: { $label }
+# For a church's team, whose leaders are its worship leaders: the email's leader is not one of them (or not known).
+email-import-leader-not-member = The email's leader, “{ $label }”, is not one of this church's worship leaders. The setlist can name them, or be led by one who is.
+# The choice of leading by name only, for a church's team. { $label } is the email's leader.
+email-import-name-only = Just the name: { $label }
 
 # When the library already has a setlist for the date. { $date } is the date.
 email-import-same-date-label = A setlist for this date

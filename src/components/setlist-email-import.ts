@@ -145,6 +145,11 @@ export class SetlistEmailImport extends LitElement {
   /** The spaces the setlist can go into, and the one it goes into ('' until it is worked out: the default) */
   declare _spaces: Space[]
   declare _spaceId: string
+  /**
+   * Whether the setlist goes to a church's team, whose leaders are its worship leaders' accounts: then nobody is made or
+   * changed on this device, and a leader who is not one is named in words (`leaderName`), which the team syncs as it is
+   */
+  _inChurch = false
   /** The setlists from email waiting for the account, once looked for */
   declare _waiting: WaitingImport[]
   /** The address signed in, '' if nobody is */
@@ -604,7 +609,13 @@ export class SetlistEmailImport extends LitElement {
       })
     this._rows = make(email.songs, true, rows)
     this._unlisted = make(email.unlisted, false, unlisted)
-    const { people, me } = await getSpacePeople(db)
+    this._inChurch = Boolean(this._spaces.find(space => space.id === this._spaceId)?.team?.churchId)
+    const spacePeople = await getSpacePeople(db)
+    // (a church team's setlist may be led only by one of its worship leaders, or by a name)
+    const people = this._inChurch
+      ? spacePeople.people.filter(person => person.leaderEligible !== false)
+      : spacePeople.people
+    const me = people.find(person => person.id === spacePeople.me?.id)
     this._stored = people
     this._who = { name: email.leader.name.trim(), email: normalizeEmail(email.leader.email) }
     this._newLeader = newPerson(this._who)
@@ -645,10 +656,11 @@ export class SetlistEmailImport extends LitElement {
     let pending: Person[] = []
     let leaderId = choice
     if (choice === NEW_PERSON) {
+      // (for a church's team, only to show the name: it is not stored, and the setlist names them in words)
       const made = this._newLeader as Person
       leaderId = made.id
       pending = [made]
-    } else {
+    } else if (!this._inChurch) {
       const chosen = this._stored.find(each => each.id === choice)
       if (chosen && this._who.email && !chosen.emails.includes(this._who.email)) {
         pending = [
@@ -771,10 +783,17 @@ export class SetlistEmailImport extends LitElement {
           ...(details ?? this._setlist),
           leaderId: (details ?? this._setlist).leaderId ?? '',
         })
-        await this._db.savePeople(this._pendingPeople.filter(each => each.id === fields.leaderId))
+        const byName = this._inChurch && fields.leaderId === this._newLeader?.id
+        if (!this._inChurch) {
+          await this._db.savePeople(this._pendingPeople.filter(each => each.id === fields.leaderId))
+        }
         setlist = await createImportedSetlist(
           this._db,
-          { ...fields, createdBy: (await getSignedInUser())?.email },
+          {
+            ...fields,
+            ...(byName ? { leaderId: '', leaderName: this._newLeader?.name } : {}),
+            createdBy: (await getSignedInUser())?.email,
+          },
           reviewed
         )
       }
@@ -887,6 +906,7 @@ export class SetlistEmailImport extends LitElement {
         <setlist-details-form
           .setlist=${this._setlist}
           .people=${this._people}
+          .allowOtherLeader=${!this._inChurch}
           hide-actions
           auto-type
           @setlist-details-form:save=${this._create}
@@ -927,7 +947,9 @@ export class SetlistEmailImport extends LitElement {
     const isNew = this._newLeader?.id
     const chosen = this._setlist.leaderId === isNew ? NEW_PERSON : this._setlist.leaderId
     const learns =
-      email && chosen !== NEW_PERSON ? html` ${t('email-import-learns', { email })}` : nothing
+      email && chosen !== NEW_PERSON && !this._inChurch
+        ? html` ${t('email-import-learns', { email })}`
+        : nothing
     return html`
       <div class="notice leader-match" role="group" aria-label=${t('email-import-who-leads')}>
         <label for="leader-match">
@@ -940,14 +962,16 @@ export class SetlistEmailImport extends LitElement {
                 )
               : match.kind === 'suggest'
                 ? t('email-import-leader-suggest', { label })
-                : t('email-import-leader-new', { label })
+                : this._inChurch
+                  ? t('email-import-leader-not-member', { label })
+                  : t('email-import-leader-new', { label })
           }${learns}
         </label>
         <select
           id="leader-match"
           @change=${(event: Event) => this._chooseLeader((event.target as HTMLSelectElement).value)}
         >
-          <option value=${NEW_PERSON} ?selected=${chosen === NEW_PERSON}>${t('email-import-new-person', { label })}</option>
+          <option value=${NEW_PERSON} ?selected=${chosen === NEW_PERSON}>${t(this._inChurch ? 'email-import-name-only' : 'email-import-new-person', { label })}</option>
           ${this._stored.map(each => html`<option value=${each.id} ?selected=${chosen === each.id}>${each.name}</option>`)}
         </select>
       </div>
@@ -964,7 +988,7 @@ export class SetlistEmailImport extends LitElement {
           have =>
             html`<label>
               <input type="radio" name="target" .checked=${this._target === have.id} @change=${() => this._chooseTarget(have.id)} />
-              ${rich('email-import-update-target', { setlist: have.name || have.type }, { setlist: words => html`<a href="/setlist/${have.id}" target="_blank" rel="noopener">${words}</a>` })}${leaderName(this._people, have.leaderId) ? html` (${leaderName(this._people, have.leaderId)})` : nothing}
+              ${rich('email-import-update-target', { setlist: have.name || have.type }, { setlist: words => html`<a href="/setlist/${have.id}" target="_blank" rel="noopener">${words}</a>` })}${leaderName(this._people, have.leaderId, have.leaderName) ? html` (${leaderName(this._people, have.leaderId, have.leaderName)})` : nothing}
             </label>`
         )}
         <label>

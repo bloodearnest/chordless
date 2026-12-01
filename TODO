@@ -272,6 +272,9 @@ ccli import
   an account add another address, proved by a code, if people need it
 - email import, if blocking proves painful: "Create without the missing songs" (their titles in the setlist's notes),
   rather than placeholder songs in a setlist, which would be a special case everywhere a setlist entry goes
+- a church team's setlist led by a name in words (`leaderName`, as the email import makes): the details form has no
+  choice for it, so it shows as no leader there, and choosing none keeps the name; offer it as a choice ("Visiting
+  Vic (name only)") that can be removed
 - email import, later: a chart from an emailed PDF, only with a matching ChordPro file alongside; otherwise keep the
   PDF as a lead sheet only (docs/LEAD_SHEETS.md), as a PDF may not be a parseable SongSelect one
 - email import, from surveying 61 real emails (tests/emails-private.node.test.ts): about half the

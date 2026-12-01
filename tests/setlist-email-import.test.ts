@@ -352,6 +352,90 @@ describe('setlist-email-import', () => {
       }
     })
 
+    describe('a church’s team, whose leaders are its worship leaders', () => {
+      let teamId = ''
+      const pat = {
+        id: 'acct-pat',
+        name: 'Pat Leader',
+        emails: ['pat@example.com'],
+        leaderEligible: true,
+      }
+      const ann = {
+        id: 'acct-ann',
+        name: 'Ann Member',
+        emails: ['one@example.com'],
+        leaderEligible: false,
+      }
+      beforeEach(async () => {
+        const team = await createSpace(`Team ${crypto.randomUUID().slice(0, 8)}`)
+        teamId = team.id
+        await updateSpace(teamId, {
+          team: { id: teamId, role: 'writer', churchId: 'c-email', followed: true },
+        })
+        const there = await openSpace(teamId)
+        await there.savePeople(
+          [pat, ann].map(person => ({
+            ...person,
+            createdDate: '2026-01-01T00:00:00Z',
+            modifiedDate: '2026-01-01T00:00:00Z',
+          }))
+        )
+        there.db?.close()
+      })
+      afterEach(async () => {
+        importer?._db?.db?.close()
+        await deleteSpace(teamId)
+      })
+
+      const made = async () => {
+        const there = await openSpace(teamId)
+        try {
+          return { setlists: await there.getAllSetlists(), people: await there.getAllPeople() }
+        } finally {
+          there.db?.close()
+        }
+      }
+
+      it('names a leader who is not a worship leader in words, makes nobody, and offers no "Other…"', async () => {
+        // (the email's leader, one@example.com, is a member of the church, but not one who leads)
+        await review(email())
+        await importer._chooseSpace(teamId)
+        expect(importer._inChurch).to.equal(true)
+        expect(text()).to.contain("is not one of this church's worship leaders")
+        const choice = must($('#leader-match')) as HTMLSelectElement
+        expect([...choice.options].map(option => option.textContent?.trim())).to.deep.equal([
+          'Just the name: Leader One',
+          'Pat Leader',
+        ])
+        const form = importer.shadowRoot?.querySelector('setlist-details-form')
+        expect(form?.allowOtherLeader).to.equal(false)
+
+        await importer._save()
+        const { setlists, people } = await made()
+        expect(setlists).to.have.length(1)
+        expect(setlists[0]?.leaderId).to.equal(undefined)
+        expect(setlists[0]?.leaderName).to.equal('Leader One')
+        expect(people.map(person => [person.id, person.emails])).to.have.deep.members([
+          ['acct-pat', ['pat@example.com']],
+          ['acct-ann', ['one@example.com']],
+        ])
+      })
+
+      it('is led by a worship leader the email names, without learning an address for them', async () => {
+        await review(email({ leader: { name: 'Pat Leader', email: 'pat.other@example.com' } }))
+        await importer._chooseSpace(teamId)
+        expect(importer._setlist.leaderId).to.equal('acct-pat')
+        expect(text()).to.not.contain('is added to them')
+        await importer._save()
+        const { setlists, people } = await made()
+        expect(setlists[0]?.leaderId).to.equal('acct-pat')
+        expect(setlists[0]?.leaderName).to.equal(undefined)
+        expect(people.find(person => person.id === 'acct-pat')?.emails).to.deep.equal([
+          'pat@example.com',
+        ])
+      })
+    })
+
     it('is the one chosen before a reload', async () => {
       const otherSpace = await other()
       sessionStorage.setItem(
