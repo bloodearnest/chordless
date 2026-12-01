@@ -14,10 +14,11 @@ import type { SongModel } from './song-model.ts'
  *
  * Storage:
  * - Key/Tempo: Saved to canonical song in IndexedDB (shared across all users)
- * - Capo: Saved to song-user-prefs in localStorage (per-user, per-song)
+ * - Capo: not saved. A capo is chosen for a song in a setlist, not for the song: one set here is
+ *   a try-out, for as long as this model lasts
  * - Section visibility: Saved to song-user-prefs in localStorage (per-user, per-song)
  *
- * Priority for capo and sections:
+ * Priority for sections:
  * 1. Song-user-prefs (localStorage)
  * 2. App defaults
  */
@@ -110,19 +111,9 @@ export class LibrarySong implements SongModel {
     return this._song.originalTempo || this._song.tempo
   }
 
+  /** The capo being tried out (none unless one was set): never saved, see above */
   getCapo(): number {
-    // Return pending change if it exists
-    if (this._pendingChanges.capo !== null) {
-      return this._pendingChanges.capo
-    }
-
-    // Load from song-user-prefs
-    const prefs = getSongUserPrefs(this._song.id, this._spaceId)
-    if (prefs && prefs.capo !== undefined) {
-      return normalizeCapo(prefs.capo)
-    }
-
-    return 0
+    return this._pendingChanges.capo ?? 0
   }
 
   setCapo(capo: number | string): void {
@@ -174,12 +165,8 @@ export class LibrarySong implements SongModel {
       }
     }
 
-    // Save capo and section states to song-user-prefs
+    // Save section states to song-user-prefs (not the capo: see above)
     const prefsToSave: SongUserPrefs = {}
-
-    if (this._pendingChanges.capo !== null) {
-      prefsToSave.capo = this._pendingChanges.capo
-    }
 
     if (Object.keys(this._pendingChanges.sectionStates).length > 0) {
       // Merge with existing section defaults
@@ -198,11 +185,11 @@ export class LibrarySong implements SongModel {
       saveSongUserPrefs(this._song.id, this._spaceId, prefsToSave)
     }
 
-    // Clear pending changes
+    // Clear pending changes (the capo stays, being tried out)
     this._pendingChanges = {
       key: null,
       tempo: null,
-      capo: null,
+      capo: this._pendingChanges.capo,
       sectionStates: {},
     }
   }
@@ -212,7 +199,7 @@ export class LibrarySong implements SongModel {
     this._pendingChanges.key = this.getOriginalKey() ?? null
     this._pendingChanges.tempo = this.getOriginalTempo() ?? null
 
-    // Clear capo and section states from song-user-prefs
+    // Clear section states from song-user-prefs, and take the capo off
     clearSongUserPrefs(this._song.id, this._spaceId)
     this._pendingChanges.capo = 0
     this._pendingChanges.sectionStates = {}

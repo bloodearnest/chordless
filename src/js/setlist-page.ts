@@ -1430,38 +1430,6 @@ export class SetlistPage {
         if (song) song.currentCapo = normalizeCapo(capo)
       }
     }
-
-    // Apply capo defaults from song user prefs (for songs without explicit setlist override)
-    this._applyCapoDefaults()
-  }
-
-  async _applyCapoDefaults() {
-    if (!this._capoEnabled) return
-
-    this.songs.forEach((song, index) => {
-      // Skip if capo already set by setlist state (highest priority)
-      if (song.currentCapo !== undefined && song.currentCapo !== 0) {
-        return
-      }
-
-      // Get song user prefs
-      const songUserPrefs = getSongUserPrefs(song.songId, this._database().spaceId)
-      if (!songUserPrefs || songUserPrefs.capo === undefined) {
-        return
-      }
-
-      // Only apply song prefs capo if using canonical key
-      const setlistSongEntry = this.currentSetlist?.songs?.[index]
-      if (!setlistSongEntry) return
-
-      // Check if setlist key matches what the user's prefs are based on
-      // We need to compare against the canonical song's current key
-      // The song user prefs capo is based on the canonical key at the time they set it
-      if (setlistSongEntry.key === song.currentKey) {
-        // Key hasn't been changed from canonical, apply user's preferred capo
-        song.currentCapo = normalizeCapo(songUserPrefs.capo)
-      }
-    })
   }
 
   /** How the guitar is tuned now: the setlist's, or the device's, when the capo and tuning controls are on */

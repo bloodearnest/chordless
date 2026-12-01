@@ -1,7 +1,7 @@
 /**
  * What a person keeps for themselves, synced through their account (docs/PERSONAL_LAYER.md, docs/CENTRAL_STORAGE.md
  * step 5): the overlay of each setlist (its state and private annotations, the songs added for oneself), of each
- * song (the capo, sections and pad set chosen for it) and the settings that describe the person, as
+ * song (the sections and pad set chosen for it: a capo is the setlist's, in its state) and the settings that describe the person, as
  * `personal-layer.ts` lists them for an export. The media player's state is not here, nor is anything of the device.
  *
  * Nothing watches what the page writes. Each sync reads what this device keeps and sets it against what it last
@@ -13,6 +13,7 @@
 import type { SetlistEntry } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import { PERSONAL_PREFERENCE_KEYS } from './personal-preference-keys.ts'
+import { withoutCapo } from './song-user-prefs.ts'
 import { sha256Hex } from './utils/bytes.ts'
 import { callWorker, TeamError, type WorkerConnection } from './worker-call.ts'
 
@@ -90,7 +91,9 @@ async function collect({ db, storage = localStorage }: OverlayInput): Promise<Ma
     const uuids = songUuids(await db.getAllSongs())
     for (const [songId, kept] of Object.entries(prefs)) {
       const uuid = uuids.get(songId)
-      if (uuid && isRecord(kept) && Object.keys(kept).length > 0) await add(`song:${uuid}`, kept)
+      // (not a capo kept for the song before: a capo is the setlist's, song-user-prefs.ts)
+      const body = isRecord(kept) ? withoutCapo(kept) : {}
+      if (uuid && Object.keys(body).length > 0) await add(`song:${uuid}`, body)
     }
   }
 
@@ -149,6 +152,19 @@ async function take(
   return true
 }
 
+/**
+ * The document without a capo kept for a song by a build from before a capo was the setlist's alone
+ * (song-user-prefs.ts): a song with nothing else is taken out
+ */
+function withoutSongCapos(document: Document): Document {
+  const songs: Document['songs'] = {}
+  for (const [id, body] of Object.entries(document.songs)) {
+    const kept = withoutCapo(body)
+    if (Object.keys(kept).length > 0) songs[id] = kept
+  }
+  return { ...document, songs }
+}
+
 /** The document's items by key: `preferences`, `setlist:<id>` and `song:<uuid>` */
 function itemsOf(document: Document): Map<ItemKey, Record<string, unknown>> {
   const items = new Map<ItemKey, Record<string, unknown>>()
@@ -190,9 +206,11 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
     const remote = (await (
       await callWorker({ path: '/api/account/overlays' }, connection)
     ).json()) as Remote
-    const there = itemsOf(remote.body)
+    const document = withoutSongCapos(structuredClone(remote.body))
+    // (a document with a song's capo in it is written again without)
+    const cleaned = JSON.stringify(document) !== JSON.stringify(remote.body)
+    const there = itemsOf(document)
     const local = await collect(input)
-    const document = structuredClone(remote.body)
     const pushed: [ItemKey, string | null][] = []
     let taken = 0
 
@@ -215,7 +233,7 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
       }
     }
 
-    if (!pushed.length) {
+    if (!pushed.length && !cleaned) {
       storage.setItem(snapshotKey(db.spaceId), JSON.stringify(seen))
       return { ...report, taken: report.taken + taken }
     }

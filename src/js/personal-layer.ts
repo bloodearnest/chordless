@@ -14,7 +14,7 @@ import { PERSONAL_PREFERENCE_KEYS } from './personal-preference-keys.ts'
 export interface PersonalLayer {
   /** For each setlist: what the device kept for it (as stored) and the songs added for the person alone */
   setlists: Record<string, { state?: unknown; local?: SetlistEntry[] }>
-  /** What the person set for each song of the space (capo, sections, the click, the pad set) */
+  /** What the person set for each song of the space (sections, the click, the pad set) */
   songPrefs: Record<string, unknown>
   /** The person's settings, by key, as stored */
   preferences: Record<string, string>

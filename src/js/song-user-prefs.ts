@@ -1,9 +1,13 @@
 /**
  * Song User Preferences Module
  *
- * Manages per-user, per-song preferences that are NOT synced.
- * These are personal defaults for capo, section visibility, and the media player (double
- * click, pad set).
+ * Manages per-user, per-song preferences, kept on the device (and synced as the person's own:
+ * overlay-sync.ts). These are personal defaults for section visibility and the media player
+ * (double click, pad set).
+ *
+ * Not the capo: a capo is chosen for a song in a setlist (setlist/local-state.ts), and the next
+ * time the song is played it may need none. A capo kept here before is no longer read, and goes
+ * when the song's preferences are next saved or synced (`withoutCapo`).
  *
  * Storage: localStorage per space
  * Key format: 'song-prefs-${spaceId}'
@@ -11,7 +15,6 @@
  * Structure:
  * {
  *   "song-id-1": {
- *     capo: 2,
  *     sectionDefaults: {
  *       "0": { hideMode: 'none', isCollapsed: false, isHidden: false },
  *       "1": { hideMode: 'chords', isCollapsed: false, isHidden: false }
@@ -24,7 +27,6 @@ import type { SectionState } from './data-types.ts'
 
 /** One song's preferences, by section index */
 export interface SongUserPrefs {
-  capo?: number
   sectionDefaults?: Record<string, SectionState>
   /** The click twice per beat: true or false is this song's own choice; absent, by its tempo */
   doubleClick?: boolean
@@ -34,6 +36,22 @@ export interface SongUserPrefs {
 
 /** What the media player takes from a song's preferences */
 export type SongMediaPrefs = Pick<SongUserPrefs, 'doubleClick' | 'padSetId'>
+
+/** A song's preferences as stored, without the capo once kept among them (see above) */
+export function withoutCapo<T extends object>(prefs: T): Omit<T, 'capo'> {
+  const { capo: _, ...rest } = prefs as T & { capo?: unknown }
+  return rest
+}
+
+/** Each song's preferences as stored, without capos; a song left with none is dropped */
+function songsWithoutCapos(all: Record<string, object>): Record<string, SongUserPrefs> {
+  const songs: Record<string, SongUserPrefs> = {}
+  for (const [songId, prefs] of Object.entries(all)) {
+    const kept = withoutCapo(prefs)
+    if (Object.keys(kept).length > 0) songs[songId] = kept
+  }
+  return songs
+}
 
 /**
  * Get user preferences for a specific song
@@ -47,7 +65,7 @@ export function getSongUserPrefs(songId: string, spaceId: string): SongUserPrefs
   try {
     const key = `song-prefs-${spaceId}`
     const allPrefs = JSON.parse(localStorage.getItem(key) || '{}')
-    return allPrefs[songId] || null
+    return songsWithoutCapos(allPrefs)[songId] ?? null
   } catch (error) {
     console.error('[SongUserPrefs] Error loading preferences:', error)
     return null
@@ -70,10 +88,10 @@ export function saveSongUserPrefs(songId: string, spaceId: string, prefs: SongUs
     const allPrefs = JSON.parse(localStorage.getItem(key) || '{}')
 
     // Merge with existing prefs
-    allPrefs[songId] = {
+    allPrefs[songId] = withoutCapo({
       ...allPrefs[songId],
       ...prefs,
-    }
+    })
 
     localStorage.setItem(key, JSON.stringify(allPrefs))
   } catch (error) {
@@ -138,7 +156,7 @@ export function getAllSongUserPrefs(spaceId: string): Record<string, SongUserPre
 
   try {
     const key = `song-prefs-${spaceId}`
-    return JSON.parse(localStorage.getItem(key) || '{}')
+    return songsWithoutCapos(JSON.parse(localStorage.getItem(key) || '{}'))
   } catch (error) {
     console.error('[SongUserPrefs] Error loading all preferences:', error)
     return {}

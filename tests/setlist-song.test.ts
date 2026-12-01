@@ -210,61 +210,32 @@ describe('SetlistSong', () => {
       expect(song.getCapo()).to.equal(0)
     })
 
-    it('loads capo from song-user-prefs when keys match', () => {
-      // Set song-user-prefs
-      const key = `song-prefs-${spaceId}`
-      localStorage.setItem(
-        key,
-        JSON.stringify({
-          'ccli-12345': { capo: 2 },
-        })
-      )
-
-      const song = new SetlistSong(setlist.songs[0], canonicalSong, setlist.id, db, spaceId)
-      expect(song.getCapo()).to.equal(2)
-    })
-
-    it('does NOT load capo from song-user-prefs when keys do not match', () => {
-      // Change setlist key to A (different from canonical G)
+    it('never uses a capo kept for the song itself, in its own key or another', () => {
+      localStorage.setItem(`song-prefs-${spaceId}`, JSON.stringify({ 'ccli-12345': { capo: 2 } }))
+      const own = new SetlistSong(setlist.songs[0], canonicalSong, setlist.id, db, spaceId)
+      expect(own.getCapo()).to.equal(0)
       setlist.songs[0].key = 'A'
-
-      // Set song-user-prefs with capo
-      const key = `song-prefs-${spaceId}`
-      localStorage.setItem(
-        key,
-        JSON.stringify({
-          'ccli-12345': { capo: 2 },
-        })
-      )
-
-      const song = new SetlistSong(setlist.songs[0], canonicalSong, setlist.id, db, spaceId)
-      expect(song.getCapo()).to.equal(0) // Should ignore user prefs because key doesn't match
+      const other = new SetlistSong(setlist.songs[0], canonicalSong, setlist.id, db, spaceId)
+      expect(other.getCapo()).to.equal(0)
     })
 
-    it('setlist localStorage overrides song-user-prefs', () => {
-      // Set song-user-prefs
-      const prefsKey = `song-prefs-${spaceId}`
+    it('uses the capo kept for the song in this setlist', () => {
       localStorage.setItem(
-        prefsKey,
-        JSON.stringify({
-          'ccli-12345': { capo: 2 },
-        })
+        `state-${setlist.id}`,
+        JSON.stringify({ sectionState: {}, capoValues: { 0: 3 } })
       )
-
-      // Set setlist state
-      const stateKey = `state-${setlist.id}`
-      localStorage.setItem(
-        stateKey,
-        JSON.stringify({
-          sectionState: {},
-          capoValues: {
-            0: 3, // Song at index 0 has capo 3
-          },
-        })
-      )
-
       const song = new SetlistSong(setlist.songs[0], canonicalSong, setlist.id, db, spaceId, 0)
-      expect(song.getCapo()).to.equal(3) // Should use setlist state, not user prefs
+      expect(song.getCapo()).to.equal(3)
+    })
+
+    it('does not use a capo kept for the same song in another setlist', () => {
+      localStorage.setItem(
+        `state-another-setlist`,
+        JSON.stringify({ v: 2, sections: {}, capos: { [canonicalSong.uuid]: 5, 'ccli-12345': 5 } })
+      )
+      const song = new SetlistSong(setlist.songs[0], canonicalSong, setlist.id, db, spaceId, 0)
+      expect(song.getCapo()).to.equal(0)
+      localStorage.removeItem('state-another-setlist')
     })
 
     it('allows setting capo', () => {
