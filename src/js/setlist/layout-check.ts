@@ -13,6 +13,8 @@
  */
 import { recordSpan } from '../telemetry/telemetry.ts'
 
+const round = (value: number) => Math.round(value * 10) / 10
+
 /** Pixels the numbers may differ by before they are said to disagree (fractions of a pixel are layout's rounding) */
 const TOLERANCE = 1.5
 /** How far from square a button may be: a hairline of border rounding, not a stretched circle */
@@ -35,6 +37,8 @@ export interface LayoutReading {
   snapOffset: number
   /** The most a header button is from square, as the fraction its width is over its height (0: all square) */
   buttonStretch: number
+  /** Which button that is, and its size: `share-button 56x40` (empty when all are square) */
+  buttonWorst: string
 }
 
 /** What does not agree, by the names the reports use */
@@ -84,11 +88,17 @@ export function readLayout(root: HTMLElement, container: HTMLElement): LayoutRea
     ...root.querySelectorAll('.share-button, .live-status'),
   ]
   let buttonStretch = 0
+  let buttonWorst = ''
   for (const button of buttons) {
     const { width, height } = button.getBoundingClientRect()
     // (one that is not shown has no size: nothing to say of it)
-    if (width > 0 && height > 0)
-      buttonStretch = Math.max(buttonStretch, Math.abs(width / height - 1))
+    if (width > 0 && height > 0) {
+      const stretch = Math.abs(width / height - 1)
+      if (stretch > buttonStretch) {
+        buttonStretch = stretch
+        buttonWorst = `${button.className.toString().trim().replace(/\s+/g, '.')} ${round(width)}x${round(height)}`
+      }
+    }
   }
   return {
     innerWidth: window.innerWidth,
@@ -98,6 +108,7 @@ export function readLayout(root: HTMLElement, container: HTMLElement): LayoutRea
     sectionWidth: first.getBoundingClientRect().width,
     snapOffset: target.distance,
     buttonStretch,
+    buttonWorst,
   }
 }
 
@@ -109,8 +120,6 @@ export function snapToNearest(container: HTMLElement): boolean {
   container.scrollTo({ left: target.start, behavior: 'instant' })
   return true
 }
-
-const round = (value: number) => Math.round(value * 10) / 10
 
 export interface LayoutWatch {
   root: HTMLElement
@@ -178,6 +187,9 @@ export function watchLayout({
       'chordless.layout.section_width': round(before.sectionWidth),
       'chordless.layout.snap_offset': round(before.snapOffset),
       'chordless.layout.button_stretch': round(before.buttonStretch * 100) / 100,
+      // (whole percent too: the first reports had no stretch, and a column of 0s kept it from showing a fraction)
+      'chordless.layout.button_stretch_pct': Math.round(before.buttonStretch * 100),
+      'chordless.layout.button_worst': before.buttonWorst,
     })
   }
   const resized = () => {
