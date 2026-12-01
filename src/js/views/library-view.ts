@@ -478,8 +478,8 @@ export class LibraryView extends PageView {
   // ==================== Key ====================
 
   #updateKeySelector(selectedKey: string): void {
-    const keySelector = this.#keySelector.value
-    if (!keySelector) return
+    // (the template always has the key picker)
+    const keySelector = this.#keySelector.value as KeySelector
     keySelector.value = selectedKey
     keySelector.keys = getAvailableKeys(selectedKey)
     keySelector.originalKey = (this.#song?.originalKey || this.#parsed?.metadata?.key) as string
