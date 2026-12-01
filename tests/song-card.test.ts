@@ -195,6 +195,18 @@ describe('song-card', () => {
       const button = must(picker.shadowRoot?.querySelector('.picker-button'))
       expect(getComputedStyle(button).pointerEvents).to.equal('none')
     })
+
+    it('puts the edit controls under the title on a phone, and beside it on a wide screen', async () => {
+      const card = await show({ song: song(), variant: 'setlist', editMode: true })
+      const title = must(part(card, 'title'))
+      const controls = must(card.shadowRoot?.querySelector('.edit-controls'))
+      card.style.width = '380px'
+      expect(controls.getBoundingClientRect().top).to.be.at.least(
+        title.getBoundingClientRect().bottom
+      )
+      card.style.width = '900px'
+      expect(controls.getBoundingClientRect().top).to.be.below(title.getBoundingClientRect().bottom)
+    })
   })
 
   describe('when it was last played', () => {

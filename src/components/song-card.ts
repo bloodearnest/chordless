@@ -416,6 +416,29 @@ export class SongCard extends LitElement {
     :host([variant='setlist']) .card-content {
       padding: 1.2rem 1.5rem;
     }
+
+    /* A setlist's card is as wide as its column: the edit controls are measured against that */
+    :host([variant='setlist']) {
+      container-type: inline-size;
+    }
+
+    /* On a narrow card (a phone) the controls would cover the title, so they go in a row under it */
+    @container (max-width: 40rem) {
+      :host([variant='setlist'][edit-mode]) .edit-controls {
+        position: static;
+        justify-content: space-between;
+        border-top: 1px solid var(--border-light, #ecf0f1);
+        box-shadow: none;
+      }
+
+      :host([variant='setlist'][edit-mode]) .delete-button {
+        margin: 0.5rem;
+      }
+
+      :host([variant='setlist'][edit-mode]) .drag-handle {
+        align-self: stretch;
+      }
+    }
   `
 
   constructor() {
