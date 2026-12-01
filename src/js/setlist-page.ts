@@ -998,7 +998,7 @@ export class SetlistPage {
           void this._database()
             .getAllPeople()
             .then(people => {
-              shareDialog.leader = leaderName(people, setlist.leaderId)
+              shareDialog.leader = leaderName(people, setlist.leaderId, setlist.leaderName)
             })
         },
         { signal }
@@ -1262,8 +1262,12 @@ export class SetlistPage {
       const { leaderId, ...fields } = await settleLeader(this._database(), changes)
       setlist = await this.editSetlist(stored => {
         Object.assign(stored, fields)
-        if (leaderId) stored.leaderId = leaderId
-        else delete stored.leaderId
+        // (a leader chosen replaces one named in words: never both, or the server refuses the setlist. With none
+        // chosen the name stays, as the form has no choice for it)
+        if (leaderId) {
+          stored.leaderId = leaderId
+          delete stored.leaderName
+        } else delete stored.leaderId
       })
     } catch (error) {
       console.error('[SetlistInfo] Failed to save setlist details:', error)

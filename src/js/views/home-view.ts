@@ -79,7 +79,7 @@ export function groupSetlistsByDate(
     id: setlist.id,
     url: `/setlist/${setlist.id}`,
     displayName: setlistTitle(setlist, 'short'),
-    leader: leaderName(people, setlist.leaderId),
+    leader: leaderName(people, setlist.leaderId, setlist.leaderName),
     type: setlist.type,
     songCount: Array.isArray(setlist.songs) ? setlist.songs.length : 0,
   })

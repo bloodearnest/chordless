@@ -84,6 +84,12 @@ describe('resolvePerson and leaderName', () => {
     assert.equal(leaderName([c], undefined), '')
   })
 
+  it('is the name in words a setlist has for a leader who is not one of the people', () => {
+    assert.equal(leaderName([c], undefined, ' Visiting Vic '), 'Visiting Vic')
+    assert.equal(leaderName([c], 'c', 'Visiting Vic'), 'C', 'a person known comes first')
+    assert.equal(leaderName([c], undefined, null), '')
+  })
+
   it('stops at a merge into a person who is not there, and at a loop', () => {
     const lost = person({ id: 'lost', name: 'Lost', mergedInto: 'gone' })
     assert.equal(resolvePerson([lost], 'lost'), lost)

@@ -256,7 +256,7 @@ export class SetlistInfoDialog extends LitElement {
             : html`
               <setlist-info
                 .setlist=${this._setlist}
-                .leader=${leaderName(this.people, this._setlist?.leaderId)}
+                .leader=${leaderName(this.people, this._setlist?.leaderId, this._setlist?.leaderName)}
               ></setlist-info>
               ${this.readonlyReason ? html`<p class="readonly-reason">${this.readonlyReason}</p>` : ''}
             `
