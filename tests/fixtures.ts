@@ -3,7 +3,9 @@ import { type BrowserContext, test as base, expect } from '@playwright/test'
 import type { ChordProRecord, SongInput } from '../src/js/data-types.ts'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
 
-const CANCELLED_IMPORT = /^(TypeError: )?Importing a module script failed|^Context is stopped$/
+// (and a fetch still under way, which WebKit reports as "…/api/share/<id>?fresh=1 due to access control checks.")
+const CANCELLED_IMPORT =
+  /^(TypeError: )?Importing a module script failed|^Context is stopped$|due to access control checks\.$/
 
 // What Vite's client (the development server's, not the app's) throws in WebKit when the network
 // goes: its check that the server is back fails. And what WebKit says of a request the service worker could
