@@ -1,10 +1,10 @@
 /**
  * What the speed test measures (docs/SPEED_TEST.md): how big the page is, when it has drawn, and how
- * smoothly it scrolls. The page's own telemetry (docs/OBSERVABILITY.md) counts elements in the page
+ * smoothly its frames came. The page's own telemetry (docs/OBSERVABILITY.md) counts elements in the page
  * and each song's shadow root and no deeper; this goes into every shadow root, so a page made of
  * components is counted whole.
  */
-import { afterPaint, LONG_FRAME_MS } from '../telemetry/frames.ts'
+import { LONG_FRAME_MS } from '../telemetry/frames.ts'
 
 /** How big a piece of page is */
 export interface TreeCount {
@@ -57,35 +57,6 @@ export async function settle(root: ParentNode): Promise<void> {
   }
 }
 
-/** What drawing a piece of page cost, in ms from when it was asked for */
-export interface DrawTimes {
-  /** Just the building of it: what the call itself took before the browser could do anything */
-  buildMs: number
-  /** Until the browser had painted after it (null: no frame came, as the page was hidden) */
-  firstPaintMs: number | null
-  /** Until every component had rendered, and the browser had painted after that */
-  settledMs: number | null
-}
-
-/** Draw something, and time it until it is on the screen */
-export async function timeDrawing(
-  stage: ParentNode,
-  draw: () => void,
-  timeoutMs?: number
-): Promise<DrawTimes> {
-  const start = performance.now()
-  draw()
-  const buildMs = performance.now() - start
-  const first = await afterPaint(timeoutMs)
-  await settle(stage)
-  const settled = await afterPaint(timeoutMs)
-  return {
-    buildMs,
-    firstPaintMs: first === null ? null : first - start,
-    settledMs: settled === null ? null : settled - start,
-  }
-}
-
 /** How smoothly something ran, from the time between its frames */
 export interface FrameSummary {
   frames: number
@@ -109,6 +80,29 @@ export function summariseFrames(gaps: number[]): FrameSummary {
     worstMs: sorted[sorted.length - 1] as number,
     medianMs: percentile(sorted, 0.5),
     p95Ms: percentile(sorted, 0.95),
+  }
+}
+
+/**
+ * Note the time between frames from now until `stop()`, whatever happens on the page meanwhile (a song is moved to and
+ * drawn). The first frame has nothing before it to be measured against; a hidden page's frames are not counted.
+ */
+export function recordFrames(): { stop(): FrameSummary } {
+  const gaps: number[] = []
+  let last: number | null = null
+  let stopped = false
+  const frame = (now: number): void => {
+    if (stopped) return
+    if (last !== null && !document.hidden) gaps.push(now - last)
+    last = now
+    requestAnimationFrame(frame)
+  }
+  requestAnimationFrame(frame)
+  return {
+    stop() {
+      stopped = true
+      return summariseFrames(gaps)
+    },
   }
 }
 

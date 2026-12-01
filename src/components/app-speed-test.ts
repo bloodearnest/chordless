@@ -1,85 +1,65 @@
-import { css, html, LitElement } from 'lit'
+import { css, html, LitElement, nothing } from 'lit'
 import { appUpdate } from '../js/app-update.ts'
 import { emailBody, emailLink, type SupportInfo } from '../js/contact.ts'
+import type { Setlist } from '../js/data-types.ts'
+import { getCurrentDB } from '../js/db.ts'
 import { getTelemetryPreference } from '../js/preferences.ts'
 import { rich } from '../js/rich-text.ts'
-import { deviceFacts, type LowPower, speedTestReport } from '../js/speed-test/report.ts'
+import type { LowPower } from '../js/speed-test/report.ts'
 import {
-  type Progress,
+  type FinishedTest,
   runSpeedTest,
-  SCROLL_MS,
-  SIZES,
-  type SpeedTestOutcome,
-} from '../js/speed-test/runner.ts'
-import {
-  recordSpeedTest,
-  recordSpeedTestFailure,
-  type SpeedTestRun,
-} from '../js/speed-test/telemetry.ts'
-import type { VariantId } from '../js/speed-test/variants.ts'
+  type SpeedTestRequest,
+  takeFinishedTest,
+} from '../js/speed-test/setlist-run-app.ts'
 import { deviceDetails } from '../js/telemetry/device.ts'
 import { supportId } from '../js/telemetry/ids.ts'
 import { t } from '../js/text.ts'
+import { setlistTitle } from '../js/utils/date-utils.ts'
 import { buttonStyles, fieldStyles, panelStyles } from './shared-styles.ts'
 
 const SUBJECT = 'Chordless speed test'
 
-type State = 'idle' | 'running' | 'done' | 'failed'
-
-/** What is being timed, in words */
-function what(variant: VariantId, songs: number): string {
-  switch (variant) {
-    case 'real':
-      return t('speed-test-what-real', { count: songs })
-    case 'lyrics':
-      return t('speed-test-what-lyrics', { count: songs })
-    case 'light':
-      return t('speed-test-what-light', { count: songs })
-    case 'plain':
-      return t('speed-test-what-plain', { count: songs })
-  }
-}
-
 /**
  * AppSpeedTest (docs/SPEED_TEST.md)
  *
- * Times how long made-up songs take to draw on this device, four ways, and says what it found: as
- * anonymous usage reports to Honeycomb, with the app's other reports and by the same switch
- * (js/speed-test/telemetry.ts), and as a report to copy or send. It aims to tell us where the time
- * goes on a device that feels slow, which only the device can say.
+ * The speed test's page: the person chooses one of their setlists, and the test runs through it on the setlist's own
+ * page (js/speed-test/setlist-run-app.ts), then brings them back here to what it found: sent as anonymous usage reports
+ * to Honeycomb, with the app's other reports and by the same switch (js/speed-test/telemetry.ts), and as a report to copy
+ * or send. It aims to tell us where the time goes on a device that feels slow, which only the device can say.
  */
 export class AppSpeedTest extends LitElement {
   static override properties = {
-    _state: { state: true },
-    _progress: { state: true },
-    _report: { state: true },
+    _setlists: { state: true },
+    _finished: { state: true },
     _note: { state: true },
     _lowPower: { state: true },
-    _sent: { state: true },
     _version: { state: true },
     _copied: { state: true },
-    _failure: { state: true },
-    /** The setlist sizes to time, and how long to scroll each (the usual ones; tests make them small) */
-    sizes: { attribute: false },
-    scrollMs: { attribute: false },
+    _starting: { state: true },
+    /** How many times through, and how long a song is scrolled at most (the usual ones; tests make them small) */
+    passes: { attribute: false },
+    maxScrollMs: { attribute: false },
+    runTest: { attribute: false },
   }
 
-  declare _state: State
-  declare _progress: Progress | null
-  declare _report: string
+  /** The current space's setlists, newest first (null while they are read) */
+  declare _setlists: Setlist[] | null
+  /** The test that has ended, which this page shows */
+  declare _finished: FinishedTest | null
   declare _note: string
   declare _lowPower: LowPower
-  declare _sent: boolean
   declare _version: string
   declare _copied: boolean
-  declare _failure: string
-  declare sizes: number[]
-  declare scrollMs: number
+  /** A test has been asked for: the setlist is being opened */
+  declare _starting: boolean
+  declare passes: number | undefined
+  declare maxScrollMs: number | undefined
+  /** What runs the test (the app's: tests give their own, to stay on this page) */
+  declare runTest: (request: SpeedTestRequest) => Promise<FinishedTest>
 
   /** How long "Copied" stays on the button */
   static copiedMs = 2000
-
-  #abort: AbortController | null = null
 
   static override styles = [
     panelStyles,
@@ -129,85 +109,40 @@ export class AppSpeedTest extends LitElement {
         display: inline-block;
       }
 
-      .progress {
-        font-size: var(--font-ui);
-        margin: 0 0 1rem;
-      }
-
-      /* What is timed is drawn here, on the screen: a page that is not painted is not timed */
-      .stage {
-        height: 60vh;
-        overflow-y: auto;
-        padding: 0.5rem 1rem;
-        border: 1px solid var(--panel-border, transparent);
-        border-radius: 8px;
-      }
-
-      .stage[hidden] {
-        display: none;
-      }
-
-      /* The plain way of drawing a song: the song section's own rules for a line, with no component */
-      .plain-section {
-        margin: 0.5rem 0;
-      }
-
-      .plain-song {
-        margin-bottom: 1rem;
-      }
-
-      .chord-unit {
-        display: inline-flex;
-      }
-
-      .chord-segment {
-        display: inline-flex;
+      .setlists {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
         flex-direction: column;
-        white-space: pre-wrap;
+        gap: 0.5rem;
       }
 
-      .chord {
-        color: var(--chord-tint-ink, var(--chord-color, #1d6a9c));
-        font-weight: bold;
-        font-size: var(--font-chords);
-        line-height: 1.1em;
-        padding-right: 0.25em;
-        font-family: var(--font-family-chords, 'Source Sans Pro', 'Segoe UI', sans-serif);
-        display: inline-block;
-        white-space: nowrap;
-      }
-
-      .chord-empty {
-        visibility: hidden;
-      }
-
-      .lyrics {
-        color: var(--lyrics-color, inherit);
-        font-family: var(--font-family-lyrics, inherit);
-        font-size: var(--font-lyrics);
-        line-height: 1.4em;
-        overflow-wrap: break-word;
+      .setlists .btn {
+        width: 100%;
+        text-align: left;
       }
     `,
   ]
 
   constructor() {
     super()
-    this._state = 'idle'
-    this._progress = null
-    this._report = ''
+    this._setlists = null
+    this._finished = null
     this._note = ''
     this._lowPower = 'unknown'
-    this._sent = false
     this._version = ''
     this._copied = false
-    this._failure = ''
-    this.sizes = SIZES
-    this.scrollMs = SCROLL_MS
+    this._starting = false
+    this.passes = undefined
+    this.maxScrollMs = undefined
+    this.runTest = runSpeedTest
   }
 
   override connectedCallback() {
     super.connectedCallback()
+    // (a test that has just ended came back here: what it found is shown)
+    this._finished = takeFinishedTest()
     void appUpdate
       .runningVersion()
       .then(running => {
@@ -216,12 +151,18 @@ export class AppSpeedTest extends LitElement {
       .catch(() => {
         // (no version to give: the report says it is unknown)
       })
+    void this._loadSetlists()
   }
 
-  /** Leaving the page ends the test: what it draws is nothing to leave running */
-  override disconnectedCallback() {
-    super.disconnectedCallback()
-    this.#abort?.abort()
+  async _loadSetlists(): Promise<void> {
+    try {
+      const setlists = await (await getCurrentDB()).getAllSetlists()
+      this._setlists = setlists.toSorted((a, b) => b.date.localeCompare(a.date))
+    } catch (error) {
+      // (none to offer, as in a space with none)
+      console.warn('[Speed test] Could not read the setlists:', error)
+      this._setlists = []
+    }
   }
 
   _info(): SupportInfo {
@@ -234,57 +175,23 @@ export class AppSpeedTest extends LitElement {
     }
   }
 
-  async _start(): Promise<void> {
-    if (this._state === 'running') return
-    this.#abort = new AbortController()
-    this._state = 'running'
-    this._failure = ''
-    this._sent = false
-    this._progress = null
-    const facts = deviceFacts()
-    const run: SpeedTestRun = { id: crypto.randomUUID(), lowPower: this._lowPower, facts }
-    // (the stage is shown once this has rendered, and it has to be seen to be timed)
-    await this.updateComplete
-    const stage = this.renderRoot.querySelector<HTMLElement>('.stage')
-    /* v8 ignore next -- the stage is in every render */
-    if (!stage) return
-    stage.scrollIntoView({ block: 'start' })
-    const when = new Date()
-    let outcome: SpeedTestOutcome
-    try {
-      outcome = await runSpeedTest(stage, {
-        signal: this.#abort.signal,
-        sizes: this.sizes,
-        scrollMs: this.scrollMs,
-        onProgress: progress => {
-          this._progress = progress
-        },
-      })
-    } catch (error) {
-      this._failure = error instanceof Error ? error.message : String(error)
-      recordSpeedTestFailure(error, run)
-      this._state = 'failed'
-      return
-    }
-    this._report = speedTestReport({
-      info: this._info(),
-      facts,
+  /** Run the test on a setlist: this page is left for the setlist's, and the test comes back to it */
+  _start(setlist: Setlist): Promise<FinishedTest> {
+    this._starting = true
+    const request: SpeedTestRequest = {
+      setlistId: setlist.id,
       lowPower: this._lowPower,
-      outcome,
       note: this._note,
-      when,
-    })
-    this._sent = recordSpeedTest(outcome, run)
-    this._state = 'done'
+      info: this._info(),
+      passes: this.passes,
+      maxScrollMs: this.maxScrollMs,
+    }
+    return this.runTest(request)
   }
 
-  _stop(): void {
-    this.#abort?.abort()
-  }
-
-  async _copy(): Promise<void> {
+  async _copy(report: string): Promise<void> {
     try {
-      await navigator.clipboard.writeText(this._report)
+      await navigator.clipboard.writeText(report)
       this._copied = true
       setTimeout(() => {
         this._copied = false
@@ -331,59 +238,63 @@ export class AppSpeedTest extends LitElement {
           .value=${this._note}
           @input=${this._onNote}
         ></textarea>
-        ${this._state === 'failed' ? html`<p id="speed-test-failed">${t('speed-test-failed', { reason: this._failure })}</p>` : ''}
-        <div class="actions">
-          <button type="button" id="speed-test-start" class="btn primary" @click=${this._start}>
-            ${this._state === 'done' ? t('speed-test-again') : t('speed-test-start')}
-          </button>
-        </div>
       </div>
     `
   }
 
-  _renderProgress() {
-    const progress = this._progress
+  _renderSetlists() {
+    const setlists = this._setlists
     return html`
       <div class="panel">
-        <p class="progress" id="speed-test-progress" role="status" aria-live="polite">
-          ${
-            progress
-              ? t('speed-test-progress', {
-                  done: progress.done + 1,
-                  total: progress.total,
-                  what: what(progress.variant, progress.songs),
-                })
-              : t('speed-test-starting')
-          }
-        </p>
-        <div class="actions">
-          <button type="button" id="speed-test-stop" class="btn" @click=${this._stop}>
-            ${t('speed-test-stop')}
-          </button>
-        </div>
+        <h3>${t('speed-test-setlists-heading')}</h3>
+        ${
+          setlists === null
+            ? html`<p>${t('speed-test-setlists-loading')}</p>`
+            : setlists.length === 0
+              ? html`<p id="speed-test-no-setlists">${t('speed-test-setlists-none')}</p>`
+              : html`<ul class="setlists" id="speed-test-setlists">
+                ${setlists.map(
+                  setlist => html`<li>
+                    <button
+                      type="button"
+                      class="btn"
+                      ?disabled=${this._starting}
+                      @click=${() => this._start(setlist)}
+                    >
+                      ${setlistTitle(setlist)}
+                    </button>
+                  </li>`
+                )}
+              </ul>`
+        }
       </div>
     `
   }
 
-  _renderReport() {
+  _renderReport(finished: FinishedTest) {
+    if (finished.failure) {
+      return html`<div class="panel">
+        <p id="speed-test-failed">${t('speed-test-failed', { reason: finished.failure })}</p>
+      </div>`
+    }
     const link = emailLink(
       SUBJECT,
-      emailBody('', this._report),
+      emailBody('', finished.report),
       typeof navigator.share === 'function'
     )
     return html`
       <div class="panel">
         <h3>${t('speed-test-done-heading')}</h3>
         <p id="speed-test-sent">
-          ${this._sent ? t('speed-test-sent') : t('speed-test-not-sent')}
+          ${finished.sent ? t('speed-test-sent') : t('speed-test-not-sent')}
         </p>
         <p>${t('speed-test-done-text')}</p>
-        <pre id="speed-test-report">${this._report}</pre>
+        <pre id="speed-test-report">${finished.report}</pre>
         <div class="actions">
           <a id="speed-test-send" class="btn primary" href=${link} target="_blank" rel="noopener">
             ${t('speed-test-write')}
           </a>
-          <button type="button" id="speed-test-copy" class="btn" @click=${this._copy}>
+          <button type="button" id="speed-test-copy" class="btn" @click=${() => this._copy(finished.report)}>
             ${this._copied ? t('storage-copied') : t('speed-test-copy')}
           </button>
         </div>
@@ -392,12 +303,10 @@ export class AppSpeedTest extends LitElement {
   }
 
   override render() {
-    const running = this._state === 'running'
     return html`
       <div class="speed-test-content">
-        ${running ? this._renderProgress() : this._renderIntro()}
-        <div class="stage" ?hidden=${!running}></div>
-        ${this._state === 'done' ? this._renderReport() : ''}
+        ${this._finished ? this._renderReport(this._finished) : nothing}
+        ${this._renderIntro()} ${this._renderSetlists()}
       </div>
     `
   }

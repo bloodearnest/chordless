@@ -1,16 +1,16 @@
 /**
- * What the speed test sends to Honeycomb (docs/SPEED_TEST.md, docs/OBSERVABILITY.md): a span for each
- * timing, with the numbers as attributes, so that "where does the time go on an old iPad?" is a query
- * across every device that has run it. It goes with the app's other usage reports, by the same switch:
- * with reports off nothing is sent, and the page says so. The device's own id, its browser, screen and
- * the rest are on every span already (baseline.ts). The made-up songs are all it has measured: no song
- * of anyone's is here, and what the person wrote in the note is not, as it could say anything.
+ * What the speed test sends to Honeycomb (docs/SPEED_TEST.md, docs/OBSERVABILITY.md): a span for each song of each pass,
+ * with the numbers as attributes, so that "which songs are slow on that iPad, and do they get slower?" is a query. It
+ * goes with the app's other usage reports, by the same switch: with reports off nothing is sent, and the page says so.
+ * The device's own id, its browser, screen and the rest are on every span already (baseline.ts). A song is its place in
+ * the setlist: no title or chart is sent, and what the person wrote in the note is not, as it could say anything.
  */
 import { getTelemetryPreference } from '../preferences.ts'
 import { recordSpan } from '../telemetry/telemetry.ts'
+import type { FrameSummary } from './measure.ts'
 import type { LowPower, SpeedTestFacts } from './report.ts'
 import { REPORT_VERSION } from './report.ts'
-import type { RunResult, SpeedTestOutcome } from './runner.ts'
+import type { SetlistRunOutcome, SongTiming } from './setlist-run.ts'
 
 const PREFIX = 'chordless.speedtest.'
 
@@ -23,35 +23,41 @@ export interface SpeedTestRun {
 
 const round = (value: number): number => Math.round(value)
 
-function resultAttributes(
-  result: RunResult,
+const framesOf = (name: string, summary: FrameSummary) => ({
+  [`${PREFIX}${name}_frames`]: summary.frames,
+  [`${PREFIX}${name}_long_frames`]: summary.long,
+  [`${PREFIX}${name}_worst_ms`]: round(summary.worstMs),
+  [`${PREFIX}${name}_median_ms`]: round(summary.medianMs),
+  [`${PREFIX}${name}_p95_ms`]: round(summary.p95Ms),
+})
+
+function songAttributes(
+  song: SongTiming,
   order: number,
-  outcome: SpeedTestOutcome,
+  outcome: SetlistRunOutcome,
   run: SpeedTestRun
 ) {
-  const { scroll } = result
   return {
     [`${PREFIX}id`]: run.id,
     [`${PREFIX}outcome`]: 'ok',
     [`${PREFIX}report_version`]: REPORT_VERSION,
-    [`${PREFIX}variant`]: result.variant,
-    [`${PREFIX}songs`]: result.songs,
-    // (the place in the run: a device that warms up, or gets hot, is slower later)
+    [`${PREFIX}songs`]: outcome.songs,
+    [`${PREFIX}passes`]: outcome.passes,
+    [`${PREFIX}pass`]: song.pass,
+    [`${PREFIX}song_index`]: song.index,
+    // (the place in the run: a page that has been running longer, or a device that has got hot, is slower later)
     [`${PREFIX}order`]: order,
-    [`${PREFIX}build_ms`]: round(result.buildMs),
+    [`${PREFIX}charted`]: song.charted,
     // (left off when no frame came, as the setlist's own are: a hidden page)
-    ...(result.firstPaintMs === null
-      ? {}
-      : { [`${PREFIX}first_paint_ms`]: round(result.firstPaintMs) }),
-    ...(result.settledMs === null ? {} : { [`${PREFIX}settled_ms`]: round(result.settledMs) }),
-    [`${PREFIX}elements`]: result.elements,
-    [`${PREFIX}shadow_roots`]: result.shadowRoots,
-    [`${PREFIX}components`]: result.components,
-    [`${PREFIX}scroll_frames`]: scroll.frames,
-    [`${PREFIX}scroll_long_frames`]: scroll.long,
-    [`${PREFIX}scroll_worst_ms`]: round(scroll.worstMs),
-    [`${PREFIX}scroll_median_ms`]: round(scroll.medianMs),
-    [`${PREFIX}scroll_p95_ms`]: round(scroll.p95Ms),
+    ...(song.drawMs === null ? {} : { [`${PREFIX}draw_ms`]: round(song.drawMs) }),
+    ...(outcome.openMs === null ? {} : { [`${PREFIX}open_ms`]: round(outcome.openMs) }),
+    ...framesOf('move', song.move),
+    ...framesOf('scroll', song.scroll),
+    [`${PREFIX}screens`]: song.screens,
+    [`${PREFIX}sync_writes`]: song.syncWrites,
+    [`${PREFIX}elements`]: song.elements,
+    [`${PREFIX}shadow_roots`]: song.shadowRoots,
+    ...(song.heapMb === null ? {} : { [`${PREFIX}heap_mb`]: song.heapMb }),
     [`${PREFIX}hidden`]: outcome.hidden,
     [`${PREFIX}stopped`]: outcome.stopped,
     [`${PREFIX}total_ms`]: round(outcome.durationMs),
@@ -64,13 +70,13 @@ function resultAttributes(
 }
 
 /**
- * Send a finished test: a span for each timing. Says whether it was sent, which is whether reports
- * are on (the person is told, so that they can send the results another way if they are not).
+ * Send a finished test: a span for each song of each pass. Says whether it was sent, which is whether reports are on
+ * (the person is told, so that they can send the results another way if they are not).
  */
-export function recordSpeedTest(outcome: SpeedTestOutcome, run: SpeedTestRun): boolean {
+export function recordSpeedTest(outcome: SetlistRunOutcome, run: SpeedTestRun): boolean {
   if (!getTelemetryPreference()) return false
-  outcome.results.forEach((result, order) => {
-    recordSpan(`${PREFIX}run`, resultAttributes(result, order, outcome, run))
+  outcome.results.forEach((song, order) => {
+    recordSpan(`${PREFIX}song`, songAttributes(song, order, outcome, run))
   })
   return true
 }

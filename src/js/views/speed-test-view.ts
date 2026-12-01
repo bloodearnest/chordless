@@ -4,7 +4,7 @@ import '../../components/app-header.ts'
 import '../../components/app-speed-test.ts'
 import { PageView } from './page-view.ts'
 
-/** The Speed test page: times made-up songs on this device and gives a report to send (docs/SPEED_TEST.md) */
+/** The Speed test page: runs through one of the person's setlists on this device, and gives a report to send (docs/SPEED_TEST.md) */
 export class SpeedTestView extends PageView {
   override render() {
     return html`
