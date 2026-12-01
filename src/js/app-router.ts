@@ -344,7 +344,8 @@ export class AppRouter {
       try {
         view = await entry.load(route)
       } catch (error) {
-        console.error(`[AppRouter] Failed to load the ${route.name} view:`, error)
+        // (the route's name is not put in the message: it comes from the URL, and would be read as a format string)
+        console.error('[AppRouter] Failed to load a view:', route.name, error)
         view = this.#errorView(route, error)
         // A page left open across a new version asks for files that version replaced: a reload
         // gets the new ones (once, so a network that is down is not a loop). The error shows meanwhile.

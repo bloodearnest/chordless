@@ -1,114 +1,101 @@
 # The speed test
 
-`/speed-test` times made-up songs on the device it is opened on, and gives a report to copy or send. It
-is for a device that feels slow, which only the device can describe: an old iPad is the case it was
-made for (iOS 17 has no `content-visibility`, so every song of a setlist is laid out at once).
+`/speed-test` runs through one of the person's own setlists on the device it is opened on, as they would use it, like
+a game's benchmark, and gives a report to copy or send. It is for a device that feels slow, which only the device can
+describe: an old iPad is the case it was made for. It is linked from the Contact page, and is a page of the app like any
+other (`docs/ROUTING.md`).
 
-It is linked from the Contact page, and is a page of the app like any other (`docs/ROUTING.md`).
+It replaced (2 December 2026) a test of made-up songs drawn four ways in a box on the speed test page, which measured
+the cost of the components but not what the person feels: their own charts, the setlist page's drawing of the songs
+near the one in view, a sync, and a page that has been running a while. What that test found is below, as history.
+Unlike a Web Inspector trace, which can only be taken of a Safari tab, this runs in the installed app too.
 
 ## What it does
 
-It draws a setlist of made-up songs (`js/speed-test/chart.ts`: four sections of six lines, eight
-words to a line and a chord over every other word, the same on every device and every run) in a
-scrolling stage on the page, four ways (`js/speed-test/variants.ts`), at 5, 16 and 32 songs:
+The page lists the setlists of the current space, newest first. Choosing one (`js/speed-test/setlist-run-app.ts`)
+opens it on its own page, as the person would, with a small banner at the bottom that says how far it has got. Then
+(`js/speed-test/setlist-run.ts`), for each song in turn:
 
-| Way | What it is | What comparing it shows |
-| --- | --- | --- |
-| `real` | `song-display`, `song-section` and `chord-display`, as a setlist is drawn | the whole cost |
-| `lyrics` | the same components, with no chords | what the chords cost: each chord is a component of its own |
-| `light` | the real components, with each `song-section` in its song's shadow root and none of its own | what a shadow root for each section costs (one root a song, not one a section) |
-| `plain` | the same words and chords as ordinary elements, with no custom element or shadow root | what the text costs by itself, with none of the components' |
+1. **Move to it**: the song's route, as the app moves to a song (a slide to a neighbour, `scrollToSection`). The frames
+   are noted from then until the row has arrived at the song, its chart is drawn (the page draws the songs near the one
+   in view, `docs/LAZY_SONGS.md`) and every component in it has rendered, and the browser has painted: `drawMs`, and the
+   frames of the move.
+2. **Scroll it to its end**, at a flick's speed (1200 px a second, `scrollDown`), or for 15 s at most: the frames of the
+   scroll. Then it is put back at its top.
 
-Real against plain says whether the components are the cost; real against lyrics says whether it is
-the chords; real against light says whether it is the sections' shadow roots. (`light` turns on
-`SongSection.renderInLightDom` while its songs make their sections, and gives each song's root the
-sections' styles with `:host` as the section element; the app never sets it. Report version 2 has it.) If plain is as slow, the answer is to draw less (only the songs near the one in view),
-not to change how a song is built.
+And then the whole setlist again. A song slow both times is slow for what it is; one slow only the second time is slow
+for how long the page had been running (memory, or something that grows). For each song of each pass it also notes how
+tall the song is (in screens), how many elements and shadow roots the whole setlist page has (does the page grow?), what
+a sync wrote meanwhile (`data:change` events of origin `sync`), and the JavaScript heap where the browser says (not
+Safari).
 
-Each timing (`js/speed-test/runner.ts`, `measure.ts`) gives:
+Frames are summarised as the page's own report does (`js/speed-test/measure.ts`, `js/telemetry/frames.ts`): how many,
+how many long (50 ms or more), the worst, the median and the 95th percentile. The median shows the device's refresh rate
+(8 ms at 120 Hz; 33 ms under Low Power Mode).
 
-- `buildMs`: the call that puts the songs in the page.
-- `firstPaintMs`: until the browser had painted after it. The page's own report has the same measure
-  for a real setlist (`chordless.setlist.first_paint_ms`, `docs/OBSERVABILITY.md`).
-- `settledMs`: until every component under the page had rendered (a song makes its sections, a
-  section its chords: each is waited for), and the browser had painted after that.
-- the size of the page: elements, shadow roots and components, counted inside every shadow root.
-  (The page's `chordless.setlist.dom_elements` counts the page and each song's shadow root and no
-  deeper, so it is smaller than the page is.)
-- how smoothly it scrolls: the stage is scrolled at a flick's speed (1200 px a second) for 2.5 s, and
-  the gaps between `requestAnimationFrame` callbacks are summarised: frames, long ones (50 ms or
-  more, as `js/telemetry/frames.ts` counts them), the worst, the median and the 95th percentile. The
-  median shows the device's refresh rate (8 ms at 120 Hz; 33 ms under Low Power Mode).
+A touch or a key press anywhere stops it, and it comes back with what it had. It moves the page by replacing the history
+entry, so the speed test page it comes back to is where back leaves from, as before. The live channel does not follow a
+leader's song (`docs/LIVE_SYNC.md`), so nobody else's page moves with it. Nothing is saved: each song is left at its
+top, as the app leaves one that is moved on from.
 
-A first drawing of one song is not timed (the first is slower than the rest for reasons that are not
-the page's). The songs are made before the clock starts, and the page says what is next before each
-timing begins, so neither is in a timing. The run takes about a minute on a slow device; it can be
-stopped, and gives what it had. Leaving the page ends it.
+A page cannot make a real finger swipe: it scrolls as the app's own code does. Drawing, painting, compositing, a sync
+and memory are the same as in use; how WebKit runs a finger's flick may not be.
 
-If the page is hidden while it runs (the screen locks, another app comes in front) a browser makes
-no frames, and the numbers are wrong: the report says so.
+If the page is hidden while it runs (the screen locks, another app comes in front) a browser makes no frames, and the
+numbers are wrong: the report says so.
 
 ## What it says
 
-`js/speed-test/report.ts` makes plain text: the Contact page's details (the Support ID, the version,
-the device, the browser, the user agent: `js/contact.ts`), then the cores, reduced motion, whether
-there is a service worker and the theme, when it ran and for how long, what the person wrote about the device
-(a box for anything else, and a choice for Low Power Mode, which a page cannot see), and a line for each timing.
-The wording of the report is in code, as the Contact page's is: it is for us to read. A line is
-for a timing, so a report that stopped early is shorter.
+`js/speed-test/report.ts` makes plain text: the Contact page's details (the Support ID, the version, the device, the
+browser, the user agent: `js/contact.ts`), then the cores, reduced motion, whether there is a service worker and the
+theme, when it ran and for how long, what the person wrote about the device (a box for anything else, and a choice for
+Low Power Mode, which a page cannot see), the setlist's size and how long it took to open, and then each pass: a line
+for the pass (its long frames, and its worst), and a line for each song. A song is said by its place in the setlist,
+never its title. The wording of the report is in code, as the Contact page's is: it is for us to read.
 
-The person can send it by copying it or by starting an email (`emailBody`, `emailLink`: the same as the
-Contact page).
+The person can send it by copying it or by starting an email (`emailBody`, `emailLink`: the same as the Contact page).
 
 ## What goes to Honeycomb
 
-When a test ends, each timing is sent as a span, `chordless.speedtest.run` (`js/speed-test/telemetry.ts`,
-through `recordSpan`), with the numbers as attributes. They go with the app's other usage reports and
-by the same switch: **with usage reports off nothing is sent**, the page says so before the test and
-after it, and the report is still there to copy or email. Reports are on unless a person turns them
-off (`docs/OBSERVABILITY.md`, Identity), so by default the timings reach us without anyone sending
-anything, under the device's id: that is what makes "how does this run on an old iPad?" a query across
-every device that has run it, rather than a message from each.
+When a test ends, each song of each pass is sent as a span, `chordless.speedtest.song` (`js/speed-test/telemetry.ts`,
+through `recordSpan`), with the numbers as attributes. They go with the app's other usage reports and by the same
+switch: **with usage reports off nothing is sent**, the page says so before the test and after it, and the report is
+still there to copy or email. Reports are on unless a person turns them off (`docs/OBSERVABILITY.md`, Identity).
 
-Each span has the same attribute names, so that Honeycomb can break down by them (an id, or a
-variant or a size, is a value, never part of a name): `chordless.speedtest.id` (one per test, shared
-by its spans), `.variant`, `.songs`, `.order` (its place in the run: a device that gets hot is slower
-later), `.build_ms`, `.first_paint_ms`, `.settled_ms` (both left off if no frame came), `.elements`,
-`.shadow_roots`, `.components`, `.scroll_frames`, `.scroll_long_frames`, `.scroll_worst_ms`,
-`.scroll_median_ms`, `.scroll_p95_ms`, `.hidden`, `.stopped`, `.total_ms`, `.cores`,
-`.reduced_motion`, `.controlled` (a service worker has the page), `.theme` (`light`, `dark` or
-`unknown`: the theme the page was drawn in), `.low_power` (`on`, `off` or
-`unknown`: what the person said, as a page cannot see it), `.outcome` and `.report_version`. The
-browser, OS, screen, pixel ratio, display mode and device id are on every span already
-(`baseline.ts`). A test that cannot finish is one span with `.outcome` `error`, and the error's class
-and message (`.error`, `.error_message`), as the app's other errors are.
+Each span has the same attribute names, so that Honeycomb can break down by them: `chordless.speedtest.id` (one per
+test, shared by its spans), `.report_version` (3), `.songs`, `.passes`, `.pass`, `.song_index`, `.order` (its place in
+the run), `.charted`, `.draw_ms` and `.open_ms` (left off if no frame came), the move's and the scroll's frames
+(`.move_frames`, `.move_long_frames`, `.move_worst_ms`, `.move_median_ms`, `.move_p95_ms`, and the same for `scroll_`),
+`.screens`, `.sync_writes`, `.elements`, `.shadow_roots`, `.heap_mb` (where the browser says), `.hidden`, `.stopped`,
+`.total_ms`, `.cores`, `.reduced_motion`, `.controlled` (a service worker has the page), `.theme`, `.low_power` (what
+the person said) and `.outcome`. The browser, OS, screen, pixel ratio, display mode and device id are on every span
+already (`baseline.ts`). A test that cannot finish is one span, `chordless.speedtest.run`, with `.outcome` `error`, and
+the error's class and message (`.error`, `.error_message`), as the app's other errors are. (Report versions 1 and 2 were
+the made-up songs' test: `chordless.speedtest.run` spans with a `.variant`.)
 
-- "Where does the time go on an iPad?" is `P50(chordless.speedtest.settled_ms)` and
-  `P95(chordless.speedtest.scroll_long_frames)` by `chordless.speedtest.variant` and
-  `chordless.speedtest.songs`, where `os.name` is `iPadOS`.
-- "Is it the components?" is the same for `real` against `plain`. "Is it the chords?" is `real`
-  against `lyrics`.
-- A device's own tests are `device.id` (the Support ID is its first eight characters).
+- "Which songs are slow on that iPad?" is `SUM(chordless.speedtest.scroll_long_frames)` by `.song_index` and `.pass`,
+  where `device.id` is the device's (its Support ID is the first eight characters).
+- "Does it get slower the longer the page runs?" is the same by `.pass`, or `.order`; and `MAX(.elements)` by `.order`.
 
-**What is not sent:** what the person writes in the note box (it could say anything: it is only in the
-report they copy or email), and anything of a song. The songs are made up, so no title, lyric or
-chord of anyone's has been in the test. The Support ID is in the report, and the device id is on
-every span, as it is for every report.
+**What is not sent:** what the person writes in the note box (it could say anything: it is only in the report they copy
+or email), and anything of a song but its place in the setlist: no title, lyric or chord.
 
 ## Where it is
 
 | | |
 | --- | --- |
-| `src/js/speed-test/chart.ts` | the made-up songs |
-| `src/js/speed-test/variants.ts` | the four ways of drawing them |
-| `src/js/speed-test/measure.ts` | counting a page, waiting for its components, timing a drawing, scrolling, summarising frames |
-| `src/js/speed-test/runner.ts` | running every size and way, in order, with progress and stopping |
+| `src/js/speed-test/setlist-run.ts` | the run through a setlist, on whatever page it is given |
+| `src/js/speed-test/setlist-run-app.ts` | the app's side: opening the setlist, the banner, stopping, coming back |
+| `src/js/speed-test/measure.ts` | counting a page, waiting for its components, noting frames, scrolling, summarising frames |
 | `src/js/speed-test/report.ts` | the report, and what the device says of itself |
 | `src/js/speed-test/telemetry.ts` | the spans sent to Honeycomb |
-| `src/components/app-speed-test.ts`, `src/js/views/speed-test-view.ts` | the page |
-| `tests/speed-test.test.ts`, `tests/speed-test-telemetry.test.ts`, `tests/app-speed-test.test.ts` | tests (small sizes: a setlist of one or two songs) |
+| `src/components/app-speed-test.ts`, `src/components/speed-test-banner.ts`, `src/js/views/speed-test-view.ts` | the page, and the banner over the setlist |
+| `tests/speed-test.test.ts`, `tests/speed-test-app.test.ts`, `tests/speed-test-telemetry.test.ts`, `tests/app-speed-test.test.ts` | unit tests, on a page that is laid out as the setlist's (`tests/fake-setlist-page.ts`) |
+| `tests/speed-test.playwright.ts` | the test on the real setlist page |
 
 ## What it found
+
+(The made-up songs' test, before 2 December 2026: songs drawn all at once in a box, four ways.)
 
 The first run on the iPad that made this (iPadOS 17, Safari, the installed app, Low Power Mode on, 4
 cores, 27 November 2026), settled time and the scroll's median frame:
@@ -165,6 +152,11 @@ it, has one root a song; compare it with `real` on the iPad. WebKit shares a sty
 shadow trees with the same styles (since 2021, bug 225187), so what costs is not known: a Web
 Inspector timeline would say whether it is style recalculation.
 
+**It was not the shadow roots.** The `light` way ran on the iPad on 1 December (Low Power Mode off): 16 songs took
+3,165 ms with 16 shadow roots, against `real`'s 3,162 ms with 80; 32 songs 11,277 ms with 32, against 11,538 ms with 160.
+A fifth of the roots made no difference, so the sections keep theirs. What costs is in what the components render, and
+with only the songs near the one in view drawn (`docs/LAZY_SONGS.md`), little of it is paid at once.
+
 Tapping a song from the overview slid the row across every song before it (`behavior: 'smooth'`, and
 the row's own `scroll-behavior`), drawing each as it went: a very jerky slide on that iPad. A move
 to a neighbour is still slid to; a longer one is a jump (`js/setlist/scroll-distance.ts`).
@@ -194,8 +186,9 @@ song is scrolled, with no slower compositing on the later songs.
 
 ## Reading a report
 
-On a device that is slow, look first at `real` against `plain` at the same size, then `real` against
-`lyrics`. Then the page's size (`elements`, `shadow roots`, `components`), and the scrolling: a high
-share of long frames with a median near the refresh rate is a device that is mostly fine and
-sometimes drops frames; a median over 30 ms is a device that is throttled (Low Power Mode) or
-overloaded by everything it has open or by browser extensions that run on every page.
+Look first at the line for each pass. If the second pass has many more long frames than the first, the page slows down
+the longer it runs: compare the elements, shadow roots and heap from song to song (does the page grow?), and look for
+syncs. If both passes are slow on the same songs, it is those songs: how tall they are, a lead sheet, annotations. Then
+the frames: a median near the refresh rate with a few long frames is a device that is mostly fine and sometimes drops
+one; a median over 30 ms is a device that is throttled (Low Power Mode) or overloaded by what it has open. A long move
+to a song is its drawing; a long scroll is its painting.

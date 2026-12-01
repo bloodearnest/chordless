@@ -1,12 +1,12 @@
 /**
  * What the speed test sends to Honeycomb (src/js/speed-test/telemetry.ts, docs/SPEED_TEST.md): a span
- * for each timing, only while usage reports are on, and nothing a person typed.
+ * for each song of each pass, only while usage reports are on, and nothing a person typed or a song's title.
  */
 import { expect } from '@open-wc/testing'
 import { trace } from '@opentelemetry/api'
 import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace'
 import { setTelemetryPreference } from '../src/js/preferences.ts'
-import type { RunResult, SpeedTestOutcome } from '../src/js/speed-test/runner.ts'
+import type { SetlistRunOutcome, SongTiming } from '../src/js/speed-test/setlist-run.ts'
 import {
   recordSpeedTest,
   recordSpeedTestFailure,
@@ -34,20 +34,33 @@ afterEach(() => {
   localStorage.clear()
 })
 
-const result = (overrides: Partial<RunResult> = {}): RunResult => ({
-  variant: 'real',
-  songs: 16,
-  buildMs: 120.4,
-  firstPaintMs: 3564.2,
-  settledMs: 3772.9,
-  elements: 8120,
-  shadowRoots: 65,
-  components: 1585,
-  scroll: { frames: 150, long: 12, worstMs: 210.4, medianMs: 16.7, p95Ms: 83.3 },
+const frames = (long: number) => ({
+  frames: 120,
+  long,
+  worstMs: 210.4,
+  medianMs: 16.7,
+  p95Ms: 83.3,
+})
+
+const song = (overrides: Partial<SongTiming> = {}): SongTiming => ({
+  pass: 1,
+  index: 0,
+  charted: true,
+  drawMs: 140.4,
+  move: frames(1),
+  scroll: frames(12),
+  screens: 3.2,
+  syncWrites: 0,
+  elements: 5200,
+  shadowRoots: 22,
+  heapMb: null,
   ...overrides,
 })
 
-const outcome = (results: RunResult[], overrides: Partial<SpeedTestOutcome> = {}) => ({
+const outcome = (results: SongTiming[], overrides: Partial<SetlistRunOutcome> = {}) => ({
+  songs: 16,
+  passes: 2,
+  openMs: 480.6,
   results,
   stopped: false,
   hidden: false,
@@ -64,75 +77,70 @@ const run: SpeedTestRun = {
 const spans = () => exporter.getFinishedSpans()
 
 describe('sending a speed test', () => {
-  it('makes a span for each timing, with the same attribute names on each', () => {
+  it('makes a span for each song of each pass, with the same attribute names on each', () => {
     setTelemetryPreference(true)
     const sent = recordSpeedTest(
-      outcome([result(), result({ variant: 'plain', songs: 5, components: 0, shadowRoots: 0 })]),
+      outcome([song(), song({ pass: 2, index: 3, heapMb: 48, syncWrites: 316, charted: false })]),
       run
     )
     expect(sent).to.equal(true)
-    expect(spans().map(span => span.name)).to.deep.equal([
-      'chordless.speedtest.run',
-      'chordless.speedtest.run',
-    ])
     const [first, second] = spans()
-    expect(first?.attributes).to.include({
+    expect(first?.name).to.equal('chordless.speedtest.song')
+    expect(first?.attributes).to.deep.include({
       'chordless.speedtest.id': 'run-1',
       'chordless.speedtest.outcome': 'ok',
-      'chordless.speedtest.variant': 'real',
+      'chordless.speedtest.report_version': 3,
       'chordless.speedtest.songs': 16,
+      'chordless.speedtest.passes': 2,
+      'chordless.speedtest.pass': 1,
+      'chordless.speedtest.song_index': 0,
       'chordless.speedtest.order': 0,
-      'chordless.speedtest.build_ms': 120,
-      'chordless.speedtest.first_paint_ms': 3564,
-      'chordless.speedtest.settled_ms': 3773,
-      'chordless.speedtest.elements': 8120,
-      'chordless.speedtest.shadow_roots': 65,
-      'chordless.speedtest.components': 1585,
-      'chordless.speedtest.scroll_frames': 150,
+      'chordless.speedtest.charted': true,
+      'chordless.speedtest.draw_ms': 140,
+      'chordless.speedtest.open_ms': 481,
+      'chordless.speedtest.move_frames': 120,
+      'chordless.speedtest.move_long_frames': 1,
       'chordless.speedtest.scroll_long_frames': 12,
       'chordless.speedtest.scroll_worst_ms': 210,
       'chordless.speedtest.scroll_median_ms': 17,
       'chordless.speedtest.scroll_p95_ms': 83,
+      'chordless.speedtest.screens': 3.2,
+      'chordless.speedtest.sync_writes': 0,
+      'chordless.speedtest.elements': 5200,
+      'chordless.speedtest.shadow_roots': 22,
       'chordless.speedtest.hidden': false,
       'chordless.speedtest.stopped': false,
-      'chordless.speedtest.total_ms': 48_400,
+      'chordless.speedtest.total_ms': 48400,
       'chordless.speedtest.cores': 6,
       'chordless.speedtest.reduced_motion': false,
       'chordless.speedtest.controlled': true,
       'chordless.speedtest.low_power': 'on',
       'chordless.speedtest.theme': 'light',
     })
-    // (the second is the same shape, for what it timed: the place in the run says which came when)
-    expect(second?.attributes).to.include({
-      'chordless.speedtest.id': 'run-1',
-      'chordless.speedtest.variant': 'plain',
-      'chordless.speedtest.songs': 5,
+    expect(first?.attributes).to.not.have.property('chordless.speedtest.heap_mb')
+    expect(second?.attributes).to.deep.include({
+      'chordless.speedtest.pass': 2,
+      'chordless.speedtest.song_index': 3,
       'chordless.speedtest.order': 1,
-      'chordless.speedtest.components': 0,
+      'chordless.speedtest.heap_mb': 48,
+      'chordless.speedtest.sync_writes': 316,
+      'chordless.speedtest.charted': false,
     })
-    expect(
-      Object.keys(first?.attributes ?? {})
-        .filter(key => key.startsWith('chordless.speedtest.'))
-        .sort()
-    ).to.deep.equal(
-      Object.keys(second?.attributes ?? {})
-        .filter(key => key.startsWith('chordless.speedtest.'))
-        .sort()
+    expect(Object.keys(second?.attributes ?? {}).sort()).to.deep.equal(
+      [...Object.keys(first?.attributes ?? {}), 'chordless.speedtest.heap_mb'].sort()
     )
   })
 
-  it('leaves out a paint that did not come, as the page’s own measures do, and says if it was hidden or stopped', () => {
+  it('leaves out a time that did not come, as the page’s own measures do, and says if it was hidden or stopped', () => {
     setTelemetryPreference(true)
     recordSpeedTest(
-      outcome([result({ firstPaintMs: null, settledMs: null })], { hidden: true, stopped: true }),
+      outcome([song({ drawMs: null })], { openMs: null, hidden: true, stopped: true }),
       run
     )
-    const [span] = spans()
-    expect(span?.attributes).to.not.have.any.keys(
-      'chordless.speedtest.first_paint_ms',
-      'chordless.speedtest.settled_ms'
-    )
-    expect(span?.attributes).to.include({
+    const attributes = spans()[0]?.attributes
+    expect(attributes).to.not.have.property('chordless.speedtest.draw_ms')
+    expect(attributes).to.not.have.property('chordless.speedtest.open_ms')
+    expect(attributes).to.include({
       'chordless.speedtest.hidden': true,
       'chordless.speedtest.stopped': true,
     })
@@ -140,16 +148,17 @@ describe('sending a speed test', () => {
 
   it('sends nothing, and says so, while usage reports are off', () => {
     setTelemetryPreference(false)
-    expect(recordSpeedTest(outcome([result()]), run)).to.equal(false)
+    expect(recordSpeedTest(outcome([song()]), run)).to.equal(false)
     expect(recordSpeedTestFailure(new Error('no'), run)).to.equal(false)
     expect(spans()).to.have.length(0)
   })
 
   it('has nothing of anyone’s in it: no note, no title, no lyric', () => {
     setTelemetryPreference(true)
-    recordSpeedTest(outcome([result()]), run)
-    const text = JSON.stringify(spans().map(span => span.attributes))
-    expect(text).to.not.match(/note|title|lyric|Test song/i)
+    recordSpeedTest(outcome([song()]), run)
+    // (what is sent, not what it is called: the names all say chordless)
+    const text = JSON.stringify(spans().map(span => Object.values(span.attributes)))
+    expect(text).to.not.match(/note|title|lyric|chord/i)
   })
 })
 
