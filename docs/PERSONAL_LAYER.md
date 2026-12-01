@@ -125,8 +125,13 @@ who chose lyrics only a singer, anyone else "Other".
 **Guitarist.** Two things move the shapes, and they add:
 - **Tuning**, for a guitar tuned down: standard, or down from E♭ standard (-1) to B standard (-5). A device default
   ("I always tune down"), and one for **this setlist** ("tuned down tonight") that wins over it.
-- **Capo**, per song, 0 to 11, as now. It is added to the tuning, and the song's header shows the total, so
-  it is clear what is being applied: tuned to E♭ standard with a capo 2 plays as a capo 1.
+- **Capo**, for a song in a setlist, 0 to 11. It is added to the tuning, and the song's header shows the total, so
+  it is clear what is being applied: tuned to E♭ standard with a capo 2 plays as a capo 1. A capo belongs to
+  the song in that setlist only, never to the song: the next time it is played (another setlist, another key)
+  it may need none, so a capo chosen in one setlist is never used in another. On a song opened from the
+  library a capo is a try-out, gone when the song is closed. (Until 2026-12 a song had a capo of its own,
+  used in any setlist; one kept then is ignored, and dropped from the device and the server at the next
+  save or sync.)
 
 **Transposing instrument.** The **instrument pitch**: Concert, B♭, E♭ or F (for the chords: a B♭ horn
 reads up a whole step, an E♭ up a sixth, an F up a fifth). A device default ("I play alto sax"), one for
@@ -179,7 +184,7 @@ What is built and will change:
   on the entry: never in Drive, a share or an export, and put back after a pull). A setlist whose leader
   cannot be found is its creator's (`createdBy`), here and in the Worker's delete rule.
   The read-only reset path (toast, "differs from official" button, revert) is removed.
-- Capo (per song, 0 to 11), the guitar tuning (device default, and per setlist), section display and
+- Capo (for a song in a setlist, 0 to 11), the guitar tuning (device default, and per setlist), section display and
   private annotations are in the personal layer. The first-use setup and Preferences ask "What do you
   play?" (#193). The transposing instrument's pitch moves the chords and the lead sheet's notes.
 - "Everyone" annotations are for those who control the setlist; the rest have "Just me".

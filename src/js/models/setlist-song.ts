@@ -7,7 +7,6 @@ import {
   sameSong,
   saveSetlistLocalState,
 } from '../setlist/local-state.ts'
-import { getSongUserPrefs } from '../song-user-prefs.ts'
 import { normalizeCapo } from '../utils/capo.ts'
 import type { SongModel } from './song-model.ts'
 
@@ -23,11 +22,9 @@ interface PendingChanges {
  *
  * Storage:
  * - Key/Tempo: Explicit snapshots in setlist entry (IndexedDB, synced)
- * - Capo: Setlist localStorage → song-user-prefs (conditional) → 0 (see setlist/local-state.ts,
- *   which also keeps the section states: those are the setlist page's own)
- *
- * Conditional capo inheritance:
- * - Only applies song-user-prefs capo if setlist entry key === canonical song key
+ * - Capo: Setlist localStorage, else 0 (see setlist/local-state.ts, which also keeps the section
+ *   states: those are the setlist page's own). A capo is for the song in this setlist only: one
+ *   chosen for it in another setlist, or on its library page, is never used here.
  */
 export class SetlistSong implements SongModel {
   _songEntry: SetlistEntry
@@ -131,23 +128,9 @@ export class SetlistSong implements SongModel {
       return this._pendingChanges.capo
     }
 
-    // Priority 1: Setlist localStorage
+    // The capo this device kept for the song in this setlist, else none
     const kept = loadSongCapo(this._setlistId, this._songEntry, this._songIndex)
-    if (kept !== undefined) return normalizeCapo(kept)
-
-    // Priority 2: Song-user-prefs (conditional on key match)
-    const currentKey = this.getKey()
-    const canonicalKey = this._canonical.key
-
-    if (currentKey === canonicalKey) {
-      const prefs = getSongUserPrefs(this._songEntry.songId, this._spaceId)
-      if (prefs && prefs.capo !== undefined) {
-        return normalizeCapo(prefs.capo)
-      }
-    }
-
-    // Default
-    return 0
+    return kept === undefined ? 0 : normalizeCapo(kept)
   }
 
   setCapo(capo: number | string): void {

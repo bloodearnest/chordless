@@ -279,34 +279,18 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       expect(rig.page.sections.states).to.deep.equal({})
     })
 
-    it('uses the capo the user prefers for a song, in the key it is in, unless one is set', async () => {
+    it('never gives a song a capo kept for the song itself, in its own key or another', async () => {
       setCapoPreference(true)
-      await rig.open()
-      saveSongUserPrefs(rig.page.songs[0].songId, rig.db.spaceId, { capo: 3 })
-      saveSongUserPrefs(rig.page.songs[1].songId, rig.db.spaceId, { capo: 5 })
-      saveSongUserPrefs(rig.page.songs[2].songId, rig.db.spaceId, { capo: 2 })
-      rig.page.songs.forEach(song => {
-        song.currentCapo = 0
-      })
-      rig.page.songs[1].currentCapo = 4
-      must(rig.page.currentSetlist).songs[2].key = 'A'
-      await rig.page._applyCapoDefaults()
-      expect(rig.page.songs.map(song => song.currentCapo)).to.deep.equal([3, 4, 0])
-    })
-
-    it('uses no prefs when the capo is off, or the song has none, or the setlist lost its entry', async () => {
-      await rig.open()
-      await rig.page._applyCapoDefaults()
-      setCapoPreference(true)
-      rig.page._capoEnabled = true
-      rig.page.songs.forEach(song => {
-        song.currentCapo = 0
-      })
-      saveSongUserPrefs(rig.page.songs[0].songId, rig.db.spaceId, { doubleClick: true })
-      saveSongUserPrefs(rig.page.songs[2].songId, rig.db.spaceId, { capo: 3 })
-      must(rig.page.currentSetlist).songs.splice(2, 1)
-      await rig.page._applyCapoDefaults()
-      expect(rig.page.songs.map(song => song.currentCapo)).to.deep.equal([0, 0, 0])
+      const prefs = `song-prefs-${rig.db.spaceId}`
+      // (Delta is in D, played here in G: the others in their own key)
+      const kept = Object.fromEntries(rig.songs.map(song => [song.id, { capo: 4 }]))
+      localStorage.setItem(prefs, JSON.stringify(kept))
+      try {
+        await rig.open(4)
+        expect(rig.page.songs.map(song => song.currentCapo)).to.deep.equal([0, 0, 0, 0])
+      } finally {
+        localStorage.removeItem(prefs)
+      }
     })
 
     it('saves the sections and the capos', async () => {

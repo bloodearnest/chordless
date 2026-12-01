@@ -77,7 +77,7 @@ async function device(server: Server) {
 }
 
 describe('syncing what a person keeps for themselves', () => {
-  it('sends a setlist’s state, a song’s settings and the person’s own settings, and nothing the device keeps for itself', async () => {
+  it('sends a setlist’s state, a song’s settings and the person’s own settings, and nothing the device keeps for itself, nor a capo kept for a song', async () => {
     const server = new Server()
     const one = await device(server)
     one.storage.setItem('state-set', JSON.stringify({ capo: 2, annotations: ['a'] }))
@@ -91,7 +91,7 @@ describe('syncing what a person keeps for themselves', () => {
     expect(server.body).to.deep.equal({
       settings: { musician_type: 'guitarist' },
       setlists: { set: { state: { capo: 2, annotations: ['a'] } } },
-      songs: { 'uuid-song': { capo: 3, padSetId: 'SET1' } },
+      songs: { 'uuid-song': { padSetId: 'SET1' } },
     })
     expect(server.calls).to.deep.equal(['GET /api/account/overlays', 'PUT /api/account/overlays'])
   })
@@ -118,7 +118,7 @@ describe('syncing what a person keeps for themselves', () => {
     one.storage.setItem('tuning', '-1')
     one.storage.setItem(
       `song-prefs-${one.db.spaceId}`,
-      JSON.stringify({ 'title-song': { capo: 5 } })
+      JSON.stringify({ 'title-song': { padSetId: 'P5' } })
     )
     await one.sync()
     const two = await device(server)
@@ -126,7 +126,7 @@ describe('syncing what a person keeps for themselves', () => {
     expect(JSON.parse(two.storage.getItem('state-set') ?? '')).to.deep.equal({ capo: 2 })
     expect(two.storage.getItem('tuning')).to.equal('-1')
     expect(JSON.parse(two.storage.getItem(`song-prefs-${two.db.spaceId}`) ?? '')).to.deep.equal({
-      'title-song': { capo: 5 },
+      'title-song': { padSetId: 'P5' },
     })
     // and a later change by the first arrives at the second
     one.storage.setItem('state-set', JSON.stringify({ capo: 7 }))
@@ -242,7 +242,7 @@ describe('syncing what a person keeps for themselves', () => {
     const server = new Server()
     const one = await device(server)
     server.set('setlists', 'other', { state: { capo: 1 } })
-    server.set('songs', 'other', { capo: 1 })
+    server.set('songs', 'other', { padSetId: 'P1' })
     expect(await one.sync()).to.deep.equal({ sent: 0, taken: 0 })
     expect(one.storage.getItem('state-other')).to.equal(null)
   })
@@ -264,7 +264,8 @@ describe('syncing what a person keeps for themselves', () => {
     one.storage.setItem('state-set', '{not json')
     one.storage.setItem(
       `song-prefs-${one.db.spaceId}`,
-      JSON.stringify({ 'title-two': { capo: 1 } })
+      // (and a song's settings that are not settings at all are not sent)
+      JSON.stringify({ 'title-two': { padSetId: 'P1' }, 'title-song': 'not settings' })
     )
     expect(await one.sync()).to.deep.equal({ sent: 1, taken: 0 })
     expect(Object.keys(server.body.songs)).to.deep.equal(['uuid-main'])
@@ -272,16 +273,37 @@ describe('syncing what a person keeps for themselves', () => {
     const two = await device(server)
     two.storage.setItem(
       `song-prefs-${two.db.spaceId}`,
-      JSON.stringify({ 'title-song': { capo: 8 } })
+      JSON.stringify({ 'title-song': { padSetId: 'P8' } })
     )
     await two.db.saveSong(
       makeSong({ uuid: 'uuid-main', id: 'title-two', chordproFileId: 'chordpro-two' })
     )
     await two.sync()
     expect(JSON.parse(two.storage.getItem(`song-prefs-${two.db.spaceId}`) ?? '')).to.deep.equal({
-      'title-song': { capo: 8 },
-      'title-two': { capo: 1 },
+      'title-song': { padSetId: 'P8' },
+      'title-two': { padSetId: 'P1' },
     })
+  })
+
+  it('takes no capo kept for a song, and takes one sent before off the server', async () => {
+    const server = new Server()
+    const one = await device(server)
+    const prefs = `song-prefs-${one.db.spaceId}`
+    // (sent by a build from before a capo was the setlist’s alone)
+    server.set('songs', 'uuid-song', { capo: 4 })
+    expect(await one.sync()).to.deep.equal({ sent: 0, taken: 0 })
+    expect(one.storage.getItem(prefs)).to.equal(null)
+    expect(server.body.songs).to.deep.equal({})
+    // and one kept with other settings goes, the others stay
+    server.set('songs', 'uuid-song', { capo: 4, padSetId: 'P1' })
+    expect(await one.sync()).to.deep.equal({ sent: 0, taken: 1 })
+    expect(JSON.parse(one.storage.getItem(prefs) ?? '')).to.deep.equal({
+      'title-song': { padSetId: 'P1' },
+    })
+    expect(server.body.songs).to.deep.equal({ 'uuid-song': { padSetId: 'P1' } })
+    server.calls.length = 0
+    expect(await one.sync()).to.deep.equal({ sent: 0, taken: 0 })
+    expect(server.calls).to.deep.equal(['GET /api/account/overlays'])
   })
 
   it('takes an overlay with nothing in it as nothing kept', async () => {

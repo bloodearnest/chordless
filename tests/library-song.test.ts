@@ -289,40 +289,23 @@ describe('LibrarySong', () => {
       expect(song.getCapo()).to.equal(2)
     })
 
-    it('persists capo to song-user-prefs localStorage', async () => {
+    it('does not save a capo: it is tried out, and kept only while the song is open', async () => {
       song.setCapo(2)
       await song.save()
-
-      const key = `song-prefs-${spaceId}`
-      const prefs = JSON.parse(must(localStorage.getItem(key)))
-      expect(prefs['ccli-12345'].capo).to.equal(2)
+      expect(song.getCapo()).to.equal(2)
+      expect(localStorage.getItem(`song-prefs-${spaceId}`)).to.equal(null)
     })
 
-    it('loads capo from song-user-prefs', async () => {
-      // Save capo preference
-      const key = `song-prefs-${spaceId}`
-      localStorage.setItem(
-        key,
-        JSON.stringify({
-          'ccli-12345': { capo: 3 },
-        })
-      )
+    it('does not read a capo kept for the song before', async () => {
+      localStorage.setItem(`song-prefs-${spaceId}`, JSON.stringify({ 'ccli-12345': { capo: 3 } }))
+      const again = new LibrarySong(song._song, db, spaceId)
+      expect(again.getCapo()).to.equal(0)
+    })
 
-      // Create new instance
-      const fullSong = await db.getSong(song.uuid)
-      const chordpro = await db.getChordPro(fullSong.chordproFileId)
-      const parsedContent = parser.parse(chordpro.content)
-
-      const song2 = new LibrarySong(
-        {
-          ...fullSong,
-          parsed: parsedContent,
-        },
-        db,
-        spaceId
-      )
-
-      expect(song2.getCapo()).to.equal(3)
+    it('takes the capo off when the song is reset', async () => {
+      song.setCapo(5)
+      await song.reset()
+      expect(song.getCapo()).to.equal(0)
     })
   })
 
@@ -451,13 +434,13 @@ describe('LibrarySong, with little recorded about the song', () => {
     expect(bare({ key: 'A', originalKey: 'G' }).getOriginalKey()).to.equal('G')
   })
 
-  it('adds a section’s state to what was saved for the song, even if that was only a capo', async () => {
-    saveSongUserPrefs('title-x', spaceId, { capo: 2 })
+  it('adds a section’s state to what was saved for the song', async () => {
+    saveSongUserPrefs('title-x', spaceId, { padSetId: 'warm' })
     const song = bare()
     song.setSectionState(1, { hideMode: 'chords' })
     await song.save()
     const prefs = getSongUserPrefs('title-x', spaceId)
-    expect(prefs?.capo).to.equal(2)
+    expect(prefs?.padSetId).to.equal('warm')
     expect(prefs?.sectionDefaults?.[1]).to.include({ hideMode: 'chords' })
   })
 
