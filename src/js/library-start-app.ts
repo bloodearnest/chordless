@@ -5,7 +5,7 @@
  */
 import { isAuthenticated } from './google-auth.ts'
 import { LibraryRegistry } from './libraries-db.ts'
-import { forgetLibraries, librariesOn } from './library-scope.ts'
+import { forgetLibraries, librariesOn, releaseLibraries } from './library-scope.ts'
 import { recordSpan, reportError } from './telemetry/telemetry.ts'
 
 export async function startLibrariesNow(): Promise<void> {
@@ -33,7 +33,10 @@ export async function startLibrariesNow(): Promise<void> {
       spaces: listSpaces,
       registry,
       move: moveToLibraries,
-      forget: () => forgetLibraries(),
+      forget: () => {
+        forgetLibraries()
+        releaseLibraries()
+      },
       canSync: async () => navigator.onLine && (await isAuthenticated()),
       syncSpace: async id => {
         const { syncSpaceDataFor } = await import('./space-data-runtime.ts')
@@ -60,6 +63,9 @@ export async function startLibrariesNow(): Promise<void> {
   } catch (error) {
     console.warn('[Libraries] Could not start on libraries:', error)
     reportError(error, { 'chordless.libraries.start': 'error' })
+  } finally {
+    // (whatever happened, the app goes on: a space must not wait for a move that is not coming)
+    releaseLibraries()
   }
 }
 /* v8 ignore stop */

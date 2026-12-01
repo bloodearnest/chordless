@@ -9,14 +9,35 @@ import { type LibraryRecord, LibraryRegistry } from './libraries-db.ts'
 
 const FLAG = 'libraries'
 
-/** Whether this device opens its spaces through libraries (set from the console while this is being built: `localStorage.libraries = '1'`) */
+/** Whether this device opens its spaces through libraries: on, unless this device is set off (`localStorage.libraries = '0'`, from the console) */
 export function librariesOn(): boolean {
   try {
-    return localStorage.getItem(FLAG) === '1'
+    return localStorage.getItem(FLAG) !== '0'
     /* v8 ignore next 3 -- storage that is blocked fails every way, and the page would not run */
   } catch {
-    return false
+    return true
   }
+}
+
+// Held from the app's start until the move has been made: a space opened before it would be written to its old database after
+// the copy was taken, and what was written then would be left behind (everything reads the library once it is made)
+type Held = { promise: Promise<void>; resolve: () => void }
+let held: Held | undefined
+
+/** From now, no space is opened until `releaseLibraries`: the move is about to be made */
+export function holdLibraries(): void {
+  if (held) return
+  const next = {} as Held
+  next.promise = new Promise<void>(resolve => {
+    next.resolve = resolve
+  })
+  held = next
+}
+
+/** The move is made (or will not be): spaces are opened, in their libraries if they have moved */
+export function releaseLibraries(): void {
+  held?.resolve()
+  held = undefined
 }
 
 let registry: LibraryRegistry | undefined
@@ -40,6 +61,7 @@ async function libraries(): Promise<LibraryRecord[]> {
 /** The scope to open a space with: none (its own database) unless the flag is on and the space has moved into a library */
 export async function libraryScopeOf(spaceId: string): Promise<LibraryScope> {
   if (!librariesOn()) return {}
+  await held?.promise
   try {
     const all = await libraries()
     const { getSpaceById } = await import('./space.ts')

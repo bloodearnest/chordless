@@ -6,7 +6,7 @@ import type { BrowserContext, Page } from '@playwright/test'
 import { buildShareBundle } from '../src/js/share-bundle.ts'
 import { encryptBundle, generateShareKey, shareUrl } from '../src/js/share-crypto.ts'
 import { makeEntry } from './builders.ts'
-import { expect, seedSetlist, test } from './fixtures.ts'
+import { allowCutOffFetches, expect, seedSetlist, test } from './fixtures.ts'
 
 const FILE = 'abcdefghijklmnop1234'
 
@@ -210,6 +210,8 @@ test.describe('A setlist shared by link', () => {
     context,
     page,
   }) => {
+    // (the home page asks again, in the background, whether each share still stands, and this test goes from page to page)
+    allowCutOffFetches(context)
     const key = generateShareKey()
     await serveShare(context, key)
     await openLink(page, key)

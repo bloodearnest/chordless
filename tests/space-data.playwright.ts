@@ -5,6 +5,8 @@ test('D1 metadata sends after the local commit without a debounce and replays of
   page,
   context,
 }) => {
+  // (A team with no church, made from a space on the page: not a thing on a device on libraries, whose teams come from churches)
+  await page.addInitScript(() => localStorage.setItem('libraries', '0'))
   await seedSong(page, { setlistId: 'd1-service' })
   const initial: SpaceSetlist = {
     setlistId: 'd1-service',
