@@ -1265,7 +1265,8 @@ email-import-create-failed = Could not create the setlist: { $reason }
 
 # The heading of the review, for an email with no subject.
 email-import-untitled = Setlist from an email
-email-import-start-over = Start over
+# Undoes every choice made on the review (keys, notes, songs left out, which song each is), back to what the email said.
+email-import-reset = Reset to the email
 # { $warning } is why the date is doubtful ("Sunday 12 October is a Saturday", from the email).
 email-import-date-warning = { $warning }. Check the date below.
 email-import-no-date = The email gave no date: check the one below (the nearest Sunday).

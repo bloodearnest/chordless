@@ -198,20 +198,45 @@ export class SetlistEmailImport extends LitElement {
       color: var(--text-color);
     }
     .page { max-width: 700px; margin: 0 auto; padding: 2rem 1rem; }
-    h2 { margin: 0 0 1rem; font-size: var(--font-ui); }
-    h3 { margin: 1.5rem 0 0.5rem; font-size: var(--font-ui-small); }
+    h2 { margin: 0 0 1rem; font-size: calc(var(--font-ui) * 1.3); }
+    h3 { margin: 1.5rem 0 0.75rem; font-size: calc(var(--font-ui) * 1.1); }
     .status { color: var(--text-secondary, #5f6b6d); }
     .status.error { color: var(--color-danger, #e74c3c); }
+    /* Something to check: the warning colour, tinted, over the page's own (so in either theme) */
     .notice {
-      background: #fff3cd;
-      color: #1a1a1a;
-      border: 2px solid #ffc107;
+      background: color-mix(in srgb, var(--color-warning, #f39c12) 14%, transparent);
+      color: var(--text-color);
+      border: 2px solid var(--color-warning, #f39c12);
       border-radius: 8px;
       padding: 0.75rem 1rem;
       margin: 0 0 1rem;
+      min-width: 0;
     }
-    fieldset.notice label { display: block; margin: 0.35rem 0; }
-    fieldset.notice legend { padding: 0 0.25rem; font-weight: 600; }
+    .songs ~ .notice { margin-top: 1rem; }
+    .notice a { color: inherit; text-decoration-thickness: 2px; text-decoration-color: var(--color-warning, #f39c12); }
+    .notice label { display: block; margin: 0.35rem 0; }
+    /* (a fieldset's legend sits on its border unless it floats: inside the box, as the other notices' words are) */
+    fieldset.notice legend { float: left; width: 100%; padding: 0; margin: 0 0 0.25rem; font-weight: 600; }
+    fieldset.notice legend + * { clear: both; }
+    input[type='radio'], input[type='checkbox'] { accent-color: var(--button-bg, #2477ad); }
+    /* The page's own fields, as the setlist form's below */
+    select,
+    input[type='text'] {
+      box-sizing: border-box;
+      max-width: 100%;
+      padding: 0.4rem 0.6rem;
+      border: 2px solid var(--border-light, #e0e0e0);
+      border-radius: 6px;
+      font: inherit;
+      background-color: var(--bg-tertiary, white);
+      color: var(--text-color);
+    }
+    select:focus,
+    input[type='text']:focus {
+      outline: none;
+      border-color: var(--button-bg, #2477ad);
+    }
+    .leader-match select { display: block; margin-top: 0.5rem; width: 100%; }
     .changes ul { margin: 0 0 0.75rem; padding-left: 1.25rem; }
     .changes li { margin: 0.25rem 0; }
     .changes .hint { color: var(--text-secondary, #5f6b6d); font-size: var(--font-ui-small); }
@@ -229,7 +254,6 @@ export class SetlistEmailImport extends LitElement {
     .song .title { font-weight: 600; }
     .song .listed { color: var(--text-secondary, #5f6b6d); font-size: 0.85em; }
     .song .fields { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.25rem; }
-    .song .fields input[type='text'] { font: inherit; padding: 0.2rem 0.4rem; }
     .song .key { width: 4.5rem; }
     .song .note { flex: 1; min-width: 10rem; }
     .match.ok { color: var(--color-success, #27ae60); }
@@ -245,10 +269,10 @@ export class SetlistEmailImport extends LitElement {
       color: inherit;
       text-decoration: none;
     }
-    .waiting a:hover, .waiting a:focus-visible { border-color: var(--primary-color, #3498db); }
+    .waiting a:hover, .waiting a:focus-visible { border-color: var(--button-bg, #2477ad); }
     .actions { display: flex; gap: 0.75rem; flex-wrap: wrap; margin: 1rem 0; }
-    .space-picker { display: block; margin: 0 0 1rem; }
-    .space-picker select { margin-left: 0.5rem; font: inherit; padding: 0.2rem 0.4rem; }
+    .space-picker { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin: 0 0 1rem; font-weight: 600; }
+    .space-picker select { flex: 1; min-width: 12rem; font-weight: normal; }
     button.small {
       padding: 0.1rem 0.6rem;
       border: 1px solid var(--border-light, #ccc);
@@ -517,15 +541,16 @@ export class SetlistEmailImport extends LitElement {
     }
   }
 
-  /** Start again: the email as it came, with nothing decided (an old link's, another email) */
+  /** Reset to the email: the setlist as it came, with nothing decided, in the default space */
   _startAgain(): void {
     this._forget()
+    this._spaceId = ''
     if (this._shownId) {
       void this._openHeld(this._shownId)
       return
     }
-    this._email = null
-    void this._lookForWaiting(false)
+    // (an old link's: the email is all there is of it)
+    if (this._email) void this._review(this._email)
   }
 
   /**
@@ -827,7 +852,7 @@ export class SetlistEmailImport extends LitElement {
     return html`
       <h2>${email.name || t('email-import-untitled')}</h2>
       <p class="actions">
-        <button class="small" @click=${this._startAgain}>${t('email-import-start-over')}</button>
+        <button class="small" @click=${this._startAgain}>${t('email-import-reset')}</button>
         ${this._shownId ? html`<button class="small" @click=${this._dismiss}>${t('email-import-dismiss')}</button>` : nothing}
       </p>
       ${renderImportTarget({
