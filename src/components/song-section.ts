@@ -328,14 +328,21 @@ export class SongSection extends LitElement {
       gap: 0.2rem;
       align-items: center;
       margin-left: auto;
-      opacity: 0;
-      pointer-events: none;
       transition: opacity 0.25s ease-in-out;
     }
 
-    :host([edit-mode]) .song-section-wrapper .section-controls {
-      opacity: 1;
-      pointer-events: auto;
+    /* Outside edit mode the controls are not in the page at all. Hidden with opacity they were still
+       drawn, one on every section of every song, and an iPad on iOS 17 repainted them over and over
+       as a song was scrolled, slowing down on later songs (docs/SPEED_TEST.md, "A trace of a slow
+       iPad"). They fade in with edit mode (@starting-style: from Safari 17.5; on 17.4 they appear) */
+    :host(:not([edit-mode])) .song-section-wrapper .section-controls {
+      display: none;
+    }
+
+    @starting-style {
+      :host([edit-mode]) .song-section-wrapper .section-controls {
+        opacity: 0;
+      }
     }
 
     .song-section-wrapper.section-collapsed .section-content,

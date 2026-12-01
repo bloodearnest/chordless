@@ -169,6 +169,29 @@ Tapping a song from the overview slid the row across every song before it (`beha
 the row's own `scroll-behavior`), drawing each as it went: a very jerky slide on that iPad. A move
 to a neighbour is still slid to; a longer one is a jump (`js/setlist/scroll-distance.ts`).
 
+## A trace of a slow iPad
+
+A Web Inspector timeline from a person's iPad on iOS 17.7 (1 December 2026, 136 s): a sixteen-song
+setlist played through, each song scrolled, which grew laggy on the later songs. The page's
+`console.timeStamp` marks (`song N`, `draw N`, `drop N`) divide it by song. What it showed:
+
+- Not style or layout: each song's drawing took 4 to 30 ms of style and about 10 of layout, and the
+  time on a song (4 to 10 s) 20 to 60 ms of style. With only the songs near the one in view drawn,
+  the shadow roots are about as many on every song, so their cost could not grow along the setlist.
+- Painting: each song painted 1 to 2 gigapixels on a screen of 1.3 megapixels, about five screens'
+  worth a frame as it was scrolled; one frame had 2,002 paints of the same 383 by 55 box, at dozens
+  of heights in two columns. That is the size and place of a section's show controls
+  (`.section-controls`, right-aligned, with a shadow), which were on every section of every song
+  hidden only by `opacity: 0`.
+- Compositing: on songs 11 and 12 a frame's composite went from a median of 0.1 ms to 3 and 8 (a 90th
+  percentile of 22 and 31 ms), with 32 and 43 frames over 50 ms, whose main thread was nearly idle.
+- Smaller: a sync every few songs (about 1,000 IndexedDB events, 200 ms of script), and garbage
+  collections of up to 167 ms.
+
+The show controls are now left out of the page outside edit mode (`display: none`). **That they were
+the cost is a hypothesis**: a trace of the same kind on the same iPad should paint far less while a
+song is scrolled, with no slower compositing on the later songs.
+
 ## Reading a report
 
 On a device that is slow, look first at `real` against `plain` at the same size, then `real` against

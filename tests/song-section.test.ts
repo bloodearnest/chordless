@@ -41,6 +41,16 @@ describe('song-section', () => {
     expect(getComputedStyle(pill).backdropFilter).to.equal('none')
   })
 
+  it('leaves its show controls out of the page outside edit mode, so that they are not drawn on every section, and shows them in it', async () => {
+    await setUp({ editMode: false })
+    const controls = () => getComputedStyle(section.shadowRoot.querySelector('.section-controls'))
+    expect(controls().display).to.equal('none')
+    section.editMode = true
+    await section.updateComplete
+    expect(controls().display).to.equal('flex')
+    expect(controls().pointerEvents).to.equal('auto')
+  })
+
   it('shows no note when there is none', async () => {
     await setUp()
     expect(section.shadowRoot.querySelector('.section-note')).to.equal(null)
@@ -107,6 +117,8 @@ describe('song-section', () => {
     // buttons (nested-interactive); restructuring it is in the TODO
     const a11y = { ignoredRules: [...A11Y.ignoredRules, 'nested-interactive'] }
     await setUp({ editMode: true })
+    // (the show controls fade in: their contrast is the one they end at)
+    await Promise.all(section.shadowRoot.getAnimations().map(animation => animation.finished))
     await expect(section).to.be.accessible(a11y)
     section.editMode = false
     await section.updateComplete
