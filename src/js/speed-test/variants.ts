@@ -5,13 +5,18 @@
  * - `real`: as Chordless draws a setlist: a `song-display` for each song, a `song-section` for each
  *   section, a `chord-display` for each chord. Lit components, each with a shadow root of its own.
  * - `lyrics`: the same components, with the chords left off the songs: the cost of the chords.
+ * - `light`: the real components, with each `song-section` in its song's shadow root and no shadow
+ *   root of its own (one root a song, not one a section): what the sections' roots cost.
  * - `plain`: the same words and chords as ordinary elements, with the same sizes and layout, and no
  *   custom elements at all: the cost of the text itself, with none of the components'.
  */
 import '../../components/song-display.ts'
+import type { CSSResult } from 'lit'
+import type { SongDisplay } from '../../components/song-display.ts'
+import { SongSection } from '../../components/song-section.ts'
 import type { ChartLine, ParsedChart } from '../data-types.ts'
 
-export type VariantId = 'real' | 'lyrics' | 'plain'
+export type VariantId = 'real' | 'lyrics' | 'light' | 'plain'
 
 export interface Variant {
   id: VariantId
@@ -21,15 +26,53 @@ export interface Variant {
   draw(stage: HTMLElement, charts: ParsedChart[]): void
 }
 
-function drawComponents(stage: HTMLElement, charts: ParsedChart[]): void {
+function drawComponents(stage: HTMLElement, charts: ParsedChart[]): SongDisplay[] {
   const songs = document.createDocumentFragment()
-  charts.forEach((parsed, index) => {
+  const made = charts.map((parsed, index) => {
     const song = document.createElement('song-display')
     song.songIndex = index
     song.parsed = parsed
     songs.append(song)
+    return song
   })
   stage.append(songs)
+  return made
+}
+
+let lightStyles: CSSStyleSheet | undefined
+
+/**
+ * song-section's styles for a section with no shadow root of its own, in its song's root: what
+ * `:host` matched is the section element (all its `:host(...)` rules are a compound selector, such as
+ * `:host([edit-mode])`)
+ */
+export function sectionStylesInLightDom(): CSSStyleSheet {
+  if (lightStyles) return lightStyles
+  const text = [SongSection.styles]
+    .flat(Number.POSITIVE_INFINITY)
+    .map(style => (style as CSSResult).cssText)
+    .join('\n')
+    .replace(/:host\(((?:[^()]|\([^()]*\))*)\)/g, 'song-section$1')
+    .replace(/:host\b/g, 'song-section')
+  lightStyles = new CSSStyleSheet()
+  lightStyles.replaceSync(text)
+  return lightStyles
+}
+
+/**
+ * The real components, with the sections in their song's shadow root: the switch is on while the songs
+ * make their sections (in their first render), and off again once they have
+ */
+function drawLight(stage: HTMLElement, charts: ParsedChart[]): void {
+  SongSection.renderInLightDom = true
+  const songs = drawComponents(stage, charts)
+  for (const song of songs) {
+    const root = song.shadowRoot
+    if (root) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sectionStylesInLightDom()]
+  }
+  void Promise.allSettled(songs.map(song => song.updateComplete)).then(() => {
+    SongSection.renderInLightDom = false
+  })
 }
 
 function element(tag: string, className: string, text?: string): HTMLElement {
@@ -73,9 +116,10 @@ function drawPlain(stage: HTMLElement, charts: ParsedChart[]): void {
   stage.append(songs)
 }
 
-/** The three, in the order they are timed */
+/** The four, in the order they are timed */
 export const VARIANTS: Variant[] = [
   { id: 'real', chords: true, draw: drawComponents },
   { id: 'lyrics', chords: false, draw: drawComponents },
+  { id: 'light', chords: true, draw: drawLight },
   { id: 'plain', chords: true, draw: drawPlain },
 ]

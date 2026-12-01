@@ -1941,7 +1941,7 @@ contact-copy = Copy the details
 # The heading of the page, and of the link to it on the Contact page.
 speed-test-page = Speed test
 speed-test-heading = Is Chordless slow on this device?
-speed-test-intro = This draws made-up songs three different ways and times each one, which shows where the time goes. It takes about a minute. Keep this page open and the screen on, and do not run it during a service: the page is busy while it runs.
+speed-test-intro = This draws made-up songs four different ways and times each one, which shows where the time goes. It takes about a minute. Keep this page open and the screen on, and do not run it during a service: the page is busy while it runs.
 # <privacy> is a link to the privacy page, where the reports are turned off.
 speed-test-private-on = When it finishes, the timings are sent to us with the app's anonymous usage reports, under your Support ID. The songs are made up, so nothing of yours is in them. You can turn the reports off on the <privacy>privacy page</privacy>, and nothing is sent.
 # <privacy> is a link to the privacy page, where the reports are turned on.
@@ -1960,6 +1960,7 @@ speed-test-progress = Timing { $done } of { $total }: { $what }
 # { $count } is how many songs.
 speed-test-what-real = { $count } songs, as Chordless draws them
 speed-test-what-lyrics = { $count } songs with no chords
+speed-test-what-light = { $count } songs, with lighter sections
 speed-test-what-plain = { $count } songs as plain elements
 # { $reason } is what went wrong, as the browser says it.
 speed-test-failed = The test could not finish: { $reason }

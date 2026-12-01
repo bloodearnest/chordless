@@ -9,12 +9,13 @@ import type { RunResult, SpeedTestOutcome } from './runner.ts'
 import type { VariantId } from './variants.ts'
 
 /** Said in the report if the way it is written changes, so that reports can be read by the version */
-export const REPORT_VERSION = 1
+export const REPORT_VERSION = 2
 
 /** What each way of drawing is, as the report says it (for us to read: the words stay in code, as the Contact page's details do) */
 const VARIANT_NAMES: Record<VariantId, string> = {
   real: 'Real: as Chordless draws a setlist, with chords',
   lyrics: 'Lyrics: the same components with no chords',
+  light: 'Light: the same components, the sections with no shadow root of their own',
   plain: 'Plain: the same words and chords as ordinary elements, with no components',
 }
 

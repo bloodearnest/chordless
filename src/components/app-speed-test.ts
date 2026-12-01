@@ -33,6 +33,8 @@ function what(variant: VariantId, songs: number): string {
       return t('speed-test-what-real', { count: songs })
     case 'lyrics':
       return t('speed-test-what-lyrics', { count: songs })
+    case 'light':
+      return t('speed-test-what-light', { count: songs })
     case 'plain':
       return t('speed-test-what-plain', { count: songs })
   }
@@ -41,7 +43,7 @@ function what(variant: VariantId, songs: number): string {
 /**
  * AppSpeedTest (docs/SPEED_TEST.md)
  *
- * Times how long made-up songs take to draw on this device, three ways, and says what it found: as
+ * Times how long made-up songs take to draw on this device, four ways, and says what it found: as
  * anonymous usage reports to Honeycomb, with the app's other reports and by the same switch
  * (js/speed-test/telemetry.ts), and as a report to copy or send. It aims to tell us where the time
  * goes on a device that feels slow, which only the device can say.
