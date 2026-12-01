@@ -43,6 +43,7 @@ const reading = (overrides: Partial<LayoutReading> = {}): LayoutReading => ({
   sectionWidth: 1024,
   snapOffset: 0,
   buttonStretch: 0,
+  buttonWorst: '',
   ...overrides,
 })
 
@@ -94,6 +95,7 @@ describe('readLayout', () => {
     expect(read?.sectionWidth).to.equal(300)
     expect(read?.snapOffset).to.equal(0)
     expect(read?.buttonStretch).to.equal(0)
+    expect(read?.buttonWorst).to.equal('')
   })
 
   it('sees songs wider than the row, a row stopped between two, and a stretched button', () => {
@@ -103,6 +105,8 @@ describe('readLayout', () => {
     expect(read?.sectionWidth).to.equal(450)
     expect(read?.snapOffset).to.equal(200)
     expect(read?.buttonStretch).to.be.closeTo(0.3, 0.001)
+    // (which button, and how big, so that a report says what is stretched and by how much)
+    expect(read?.buttonWorst).to.match(/^share-button 52x40$/)
     expect(layoutProblems(read as LayoutReading)).to.have.members([
       'section_width',
       'off_snap',
@@ -213,6 +217,9 @@ describe('watchLayout', () => {
     expect(String(settled.attributes['chordless.layout.problems'])).to.not.include('off_snap')
     expect(String(settled.attributes['chordless.layout.still'])).to.include('section_width')
     expect(String(settled.attributes['chordless.layout.still'])).to.include('button_shape')
+    // (and which button, how big, and how stretched in whole percent, as a fraction was lost in a column of 0s)
+    expect(settled.attributes['chordless.layout.button_worst']).to.equal('share-button 52x40')
+    expect(settled.attributes['chordless.layout.button_stretch_pct']).to.equal(30)
     expect(row.scrollLeft).to.equal(200)
   })
 
