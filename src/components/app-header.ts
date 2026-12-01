@@ -4,6 +4,7 @@ import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import { AppUpdateChangeEvent, appUpdate } from '../js/app-update.ts'
 import { t } from '../js/text.ts'
 import { sleep } from '../js/utils/sleep.ts'
+import { WaitingImportsEvent, waitingImports } from '../js/waiting-imports.ts'
 import './icon.ts'
 
 /** The menu button was pressed; trigger is the button, to open the menu under */
@@ -94,6 +95,7 @@ export class AppHeader extends LitElement {
     tucked: { type: Boolean, reflect: true },
     _slottedControls: { state: true }, // whether anything is in the controls slot
     _updateReady: { state: true }, // whether a new version of the app is waiting
+    _waiting: { state: true }, // how many setlists from email wait to be made
   }
 
   declare heading: string
@@ -111,6 +113,7 @@ export class AppHeader extends LitElement {
   declare tucked: boolean
   declare _slottedControls: boolean
   declare _updateReady: boolean
+  declare _waiting: number
 
   _title: Ref<HTMLElement>
   _previousTitle: string
@@ -211,7 +214,7 @@ export class AppHeader extends LitElement {
       min-height: 44px;
     }
 
-    /* A new version of the app is ready: a dot on the menu button's corner, which takes no room */
+    /* A new version of the app is ready, or a setlist from email waits: a dot on the menu button's corner, which takes no room */
     .update-dot {
       position: absolute;
       top: 6px;
@@ -471,6 +474,7 @@ export class AppHeader extends LitElement {
     this.tucked = false
     this._slottedControls = false
     this._updateReady = appUpdate.ready
+    this._waiting = waitingImports.waiting.length
     this._previousTitle = ''
     this._animating = false
     this._instant = false
@@ -482,18 +486,25 @@ export class AppHeader extends LitElement {
   override connectedCallback() {
     super.connectedCallback()
     window.addEventListener(AppUpdateChangeEvent.type, this._onUpdateChange)
+    window.addEventListener(WaitingImportsEvent.type, this._onWaiting)
     this._updateReady = appUpdate.ready
+    this._waiting = waitingImports.waiting.length
     // Initialize display title
     this._commitTitle()
   }
 
   override disconnectedCallback() {
     window.removeEventListener(AppUpdateChangeEvent.type, this._onUpdateChange)
+    window.removeEventListener(WaitingImportsEvent.type, this._onWaiting)
     super.disconnectedCallback()
   }
 
   _onUpdateChange = (event: AppUpdateChangeEvent): void => {
     this._updateReady = event.ready
+  }
+
+  _onWaiting = (event: WaitingImportsEvent): void => {
+    this._waiting = event.waiting.length
   }
 
   override willUpdate(changedProperties: PropertyValues<this>): void {
@@ -586,10 +597,10 @@ export class AppHeader extends LitElement {
             class="nav-menu-button"
             part="nav-button"
             @click=${this._handleNavMenuClick}
-            aria-label=${this._updateReady ? t('menu-label-update') : t('menu-label')}
+            aria-label=${this._updateReady ? t('menu-label-update') : this._waiting ? t('menu-label-waiting') : t('menu-label')}
           >
             <app-icon name="menu" size="24"></app-icon>
-            ${this._updateReady ? html`<span class="update-dot" aria-hidden="true"></span>` : ''}
+            ${this._updateReady || this._waiting ? html`<span class="update-dot" aria-hidden="true"></span>` : ''}
           </button>
           <div class="title" part="title" ${ref(this._title)}>
             ${this.showLogo ? html`<img src="/icons/favicon-light.svg" alt="" class="logo" />` : ''}

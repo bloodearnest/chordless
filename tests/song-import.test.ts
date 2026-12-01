@@ -12,6 +12,7 @@ import {
   setCurrentSpace,
   updateSpace,
 } from '../src/js/space.ts'
+import { WaitingImportsEvent } from '../src/js/waiting-imports.ts'
 import { makeEntry, makeSetlist } from './builders.ts'
 import { must } from './must.ts'
 import { $, chart, importer, said, text, unique, waitFor } from './song-import-helpers.ts'
@@ -68,6 +69,18 @@ describe('song-import', () => {
     expect(await said(element)).to.contain('Paste ChordPro')
     expect(await said(element)).to.contain('Import from SongSelect')
     await expect(element).to.be.accessible(A11Y)
+  })
+
+  it('says on the email choice how many setlists from email are waiting', async () => {
+    const element: any = await importer()
+    expect($(element, '.choice .waiting')).to.equal(null)
+    const waiting = (id: string) => ({ id, receivedAt: '', name: 'Sunday', date: '', songs: 3 })
+    window.dispatchEvent(new WaitingImportsEvent([waiting('01ONE')]))
+    await element.updateComplete
+    expect($(element, '.choice .waiting').textContent).to.equal('1 waiting to be made')
+    window.dispatchEvent(new WaitingImportsEvent([]))
+    await element.updateComplete
+    expect($(element, '.choice .waiting')).to.equal(null)
   })
 
   it('shows a failed SongSelect download, and ignores messages from other sites', async () => {

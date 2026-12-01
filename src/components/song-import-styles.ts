@@ -397,6 +397,18 @@ export const songImportStyles = [
       color: var(--text-secondary, #5f6b6d);
     }
 
+    /* Setlists from email waiting to be made: the menu's mark, on the choice that leads to them */
+    .choice .waiting {
+      display: inline-block;
+      margin-top: 0.4rem;
+      padding: 0.1rem 0.6rem;
+      border-radius: 999px;
+      font-size: var(--font-ui-small);
+      font-weight: 600;
+      background: color-mix(in srgb, var(--update-dot, #f39c12) 22%, transparent);
+      border: 1px solid var(--update-dot, #f39c12);
+    }
+
     .setlist-picker {
       display: flex;
       gap: 0.5rem;

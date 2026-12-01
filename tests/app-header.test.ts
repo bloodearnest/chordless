@@ -7,6 +7,7 @@ import {
   MelodyToggleEvent,
 } from '../src/components/app-header.ts'
 import { AppUpdateChangeEvent } from '../src/js/app-update.ts'
+import { WaitingImportsEvent } from '../src/js/waiting-imports.ts'
 import { nothingFor, wait } from './test-helpers.ts'
 import '../src/components/app-header.ts'
 
@@ -190,6 +191,21 @@ describe('app-header', () => {
       )
       header.remove()
       window.dispatchEvent(new AppUpdateChangeEvent(false))
+    })
+
+    it('shows the dot while a setlist from email is waiting', async () => {
+      const header = await fixture<AppHeader>(html`<app-header heading="Page"></app-header>`)
+      const waiting = { id: '01ONE', receivedAt: '', name: 'Sunday', date: '', songs: 3 }
+      window.dispatchEvent(new WaitingImportsEvent([waiting]))
+      await header.updateComplete
+      expect(header.shadowRoot?.querySelector('.update-dot')).to.not.equal(null)
+      expect(button(header, '.nav-menu-button')?.getAttribute('aria-label')).to.contain(
+        'setlist from email'
+      )
+      window.dispatchEvent(new WaitingImportsEvent([]))
+      await header.updateComplete
+      expect(header.shadowRoot?.querySelector('.update-dot')).to.equal(null)
+      header.remove()
     })
   })
 })

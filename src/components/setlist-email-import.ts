@@ -42,6 +42,7 @@ import { isOneOfMine, listSpaces } from '../js/space.ts'
 import { t } from '../js/text.ts'
 import { formatSetlistDate } from '../js/utils/date-utils.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
+import { waitingImports } from '../js/waiting-imports.ts'
 import { TeamError } from '../js/worker-call.ts'
 import type { SetlistDetailsSaveEvent } from './setlist-details-form.ts'
 import './setlist-details-form.ts'
@@ -485,6 +486,7 @@ export class SetlistEmailImport extends LitElement {
       )
       return
     }
+    waitingImports.gone(id)
     this._forget()
     await this.go('/import-setlist')
   }
@@ -769,9 +771,13 @@ export class SetlistEmailImport extends LitElement {
       this._forget()
       if (this._shownId) {
         // Made: it no longer waits (if this fails, it is there to dismiss, and goes in a week)
-        await this.imports.remove(this._shownId).catch(error => {
-          console.warn('[EmailImport] Could not remove the setlist from email:', error)
-        })
+        const id = this._shownId
+        await this.imports.remove(id).then(
+          () => waitingImports.gone(id),
+          error => {
+            console.warn('[EmailImport] Could not remove the setlist from email:', error)
+          }
+        )
       }
       const url = `/setlist/${setlist.id}`
       if (this.dispatchEvent(new SetlistEmailImportedEvent(url))) goTo(url)

@@ -71,6 +71,7 @@ import type { Score } from '../js/score.ts'
 import { SONGSELECT } from '../js/song-source.ts'
 import { ensureCurrentSpace, getSpaceById, isOneOfMine, listSpaces } from '../js/space.ts'
 import { noteLicence } from '../js/space-licence.ts'
+import { WaitingImportsEvent, waitingImports } from '../js/waiting-imports.ts'
 import { renderImportTarget } from './import-target.ts'
 import { songImportStyles } from './song-import-styles.ts'
 
@@ -160,6 +161,7 @@ export class SongImport extends LitElement {
     _askWho: { state: true },
     _spaces: { state: true }, // the spaces an import can go to
     _spaceId: { state: true }, // the one it goes to
+    _waiting: { state: true }, // how many setlists from email wait to be made
     _newSetlist: { state: true },
     _low: { state: true }, // the notes the range pickers are on
     _high: { state: true },
@@ -182,6 +184,7 @@ export class SongImport extends LitElement {
   declare _askWho: boolean
   declare _spaces: Space[]
   declare _spaceId: string
+  declare _waiting: number
   /** Whether the person chose where the songs go (the default does not override that) */
   _spaceChosen = false
   /** Once the spaces are known */
@@ -235,6 +238,7 @@ export class SongImport extends LitElement {
     this._askWho = false
     this._spaces = []
     this._spaceId = ''
+    this._waiting = waitingImports.waiting.length
     this._newSetlist = null
     this._onMessage = this._onMessage.bind(this)
   }
@@ -243,6 +247,8 @@ export class SongImport extends LitElement {
     super.connectedCallback()
     window.addEventListener('message', this._onMessage)
     window.addEventListener(IncomingSongsEvent.type, this._onIncoming)
+    window.addEventListener(WaitingImportsEvent.type, this._onWaiting)
+    this._waiting = waitingImports.waiting.length
     this._signalReady()
     this._spacesLoaded = this._loadSpaces()
     // Files the system opened with Chordless, or something another app shared to it
@@ -253,6 +259,11 @@ export class SongImport extends LitElement {
     super.disconnectedCallback()
     window.removeEventListener('message', this._onMessage)
     window.removeEventListener(IncomingSongsEvent.type, this._onIncoming)
+    window.removeEventListener(WaitingImportsEvent.type, this._onWaiting)
+  }
+
+  _onWaiting = (event: WaitingImportsEvent): void => {
+    this._waiting = event.waiting.length
   }
 
   _onIncoming = (): void => {
@@ -1055,6 +1066,7 @@ export class SongImport extends LitElement {
           <span class="content">
             <span class="title">${t('import-email')}</span>
             <span class="subtitle">${t('import-email-text')}</span>
+            ${this._waiting ? html`<span class="waiting">${t('import-email-waiting', { count: this._waiting })}</span>` : ''}
           </span>
         </a>
       </div>

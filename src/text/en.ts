@@ -32,6 +32,13 @@ toast-setlist-move-failed = Couldn't move the setlist.
 # { $title } is the setlist, { $space } the space it went to.
 toast-setlist-moved = Moved { $title } to { $space }.
 
+# A setlist read from an email the person forwarded is waiting for them to check and make, seen for the
+# first time on this device. { $name } is its name (the email's subject). The message offers Open.
+toast-email-import-waiting = A setlist from your email is waiting: { $name }
+# The same, for more than one at once. { $count } is how many.
+toast-email-imports-waiting = { $count } setlists from your email are waiting
+toast-email-import-open = Open
+
 # A change to the setlist's name, date or notes could not be saved.
 toast-setlist-details-failed = Couldn't save the setlist details. They are as they were.
 
@@ -868,6 +875,12 @@ menu-preferences = Preferences
 menu-account = Account and Teams
 menu-media-player = Media Player
 menu-import = Import Songs
+# In the menu while setlists read from the person's emails wait to be made. { $count } is how many.
+menu-email-imports =
+    { $count ->
+        [one] A setlist from your email
+       *[other] { $count } setlists from your email
+    }
 menu-about = About
 
 ## Theme, text size, chart colours and fonts (Preferences > Appearance and accessibility)
@@ -1164,6 +1177,12 @@ import-paste = Paste ChordPro
 import-button = Import
 import-email = Import a Setlist from an Email
 import-email-text = Forward a leader's email to Chordless
+# On that choice, when setlists from the person's emails are waiting. { $count } is how many.
+import-email-waiting =
+    { $count ->
+        [one] 1 waiting to be made
+       *[other] { $count } waiting to be made
+    }
 import-songselect = Import from SongSelect (CCLI) with a bookmarklet
 
 import-add-to-setlist = Add to Setlist
@@ -1339,6 +1358,7 @@ email-import-add = Add { $title }
 ## The header, the pickers for key, capo, instrument and tuning, and a song's settings
 
 menu-label-update = Navigation menu, update ready
+menu-label-waiting = Navigation menu, a setlist from email is waiting
 header-edit-toggle = Toggle edit mode
 header-info = Information
 
@@ -1647,13 +1667,6 @@ home-create-into = Create in
 home-current-upcoming = Current and upcoming
 home-history = Past setlists
 home-tabs-label = Setlists of
-# A link to the Import a Setlist page, when setlists read from forwarded emails are waiting there. { $count } is how many.
-home-email-imports =
-    { $count ->
-        [one] A setlist from an email is waiting to be made
-       *[other] { $count } setlists from email are waiting to be made
-    }
-
 setlist-share = Share setlist
 songs-search = Search songs by title, artist, or lyrics...
 songs-search-start = Start typing to search songs...
