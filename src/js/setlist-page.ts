@@ -314,7 +314,7 @@ export class SetlistPage {
 
   /** This setlist is open: join its room, so changes others make arrive at once (docs/LIVE_SYNC.md) */
   _joinRoom(setlist: Setlist) {
-    goLive(this.header.liveUrl(), setlistTitle(setlist, 'short'))
+    goLive(this.header.liveUrl(), setlistTitle(setlist, 'short'), this._database().spaceId)
     this.header.refreshLive()
   }
 

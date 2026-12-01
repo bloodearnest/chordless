@@ -19,8 +19,14 @@ import { SyncPushedEvent } from '../src/js/space-data-runtime.ts'
 
 const { describe, it } = window
 
-const live = (url: string): LiveState => ({ url, title: 'Sunday', startedAt: 0 })
+const live = (url: string, spaceId: string | null = 'space-1'): LiveState => ({
+  url,
+  title: 'Sunday',
+  spaceId,
+  startedAt: 0,
+})
 const team = (over: Partial<LiveSpace> = {}): LiveSpace => ({
+  spaceId: 'space-1',
   teamId: 'team-1',
   canWrite: true,
   readOnly: false,
@@ -46,7 +52,7 @@ describe('Which channels a device needs', () => {
   it('is the team space’s when the live setlist is one of its own', async () => {
     const targets = await liveTargets(world().w)
     expect(targets).to.deep.equal([
-      { kind: 'team', key: 'team:team-1', teamId: 'team-1', canWrite: true },
+      { kind: 'team', key: 'team:team-1', spaceId: 'space-1', teamId: 'team-1', canWrite: true },
     ])
   })
 
@@ -55,6 +61,7 @@ describe('Which channels a device needs', () => {
     expect(target).to.deep.equal({
       kind: 'team',
       key: 'team:team-1',
+      spaceId: 'space-1',
       teamId: 'team-1',
       canWrite: true,
       church: true,
@@ -63,12 +70,39 @@ describe('Which channels a device needs', () => {
   })
 
   it("joins a Drive team's room and a share's at their own paths", () => {
-    expect(livePath({ kind: 'team', key: 'team:t 1', teamId: 't 1', canWrite: false })).to.equal(
-      '/api/space/t%201/live'
-    )
+    expect(
+      livePath({
+        kind: 'team',
+        key: 'team:t 1',
+        spaceId: 's',
+        teamId: 't 1',
+        canWrite: false,
+      })
+    ).to.equal('/api/space/t%201/live')
     expect(livePath({ kind: 'share-recipient', key: 'receive:f', fileId: 'f' })).to.equal(
       '/api/share/f/live'
     )
+  })
+
+  it('asks for the space the setlist is in, not the one the app was last in', async () => {
+    const asked: string[] = []
+    const targets = await liveTargets(
+      world({
+        live: () => live('/setlist/abc', 'space-9'),
+        space: async spaceId => {
+          asked.push(spaceId)
+          return team({ spaceId, teamId: 'team-9' })
+        },
+      }).w
+    )
+    expect(asked).to.deep.equal(['space-9'])
+    expect(targets).to.deep.equal([
+      { kind: 'team', key: 'team:team-9', spaceId: 'space-9', teamId: 'team-9', canWrite: true },
+    ])
+  })
+
+  it('is none for an own setlist that is not known to be in a space', async () => {
+    expect(await liveTargets(world({ live: () => live('/setlist/abc', null) }).w)).to.deep.equal([])
   })
 
   it('is none for an own setlist in a space that is not a team’s, with no share', async () => {
@@ -126,6 +160,7 @@ class FakeChannel implements LiveChannelLike {
 
 const teamTarget = (over: Partial<Extract<LiveTarget, { kind: 'team' }>> = {}): LiveTarget => ({
   kind: 'team',
+  spaceId: 'space-1',
   key: 'team:team-1',
   teamId: 'team-1',
   canWrite: true,
@@ -141,6 +176,8 @@ function rig(initial: LiveTarget[] = [teamTarget()]) {
     targets: initial,
     visible: true,
     syncs: 0,
+    /** The spaces synced, in order */
+    synced: [] as string[],
     /** `setlist@rev` this device already has */
     held: new Set<string>(),
     reloads: [] as string[],
@@ -161,10 +198,11 @@ function rig(initial: LiveTarget[] = [teamTarget()]) {
       state.channels.push(channel)
       return channel
     },
-    syncSoon: async () => {
+    syncSoon: async spaceId => {
+      state.synced.push(spaceId)
       state.syncs++
     },
-    holds: async (setlist, rev) => state.held.has(`${setlist}@${rev}`),
+    holds: async (spaceId, setlist, rev) => state.held.has(`${spaceId}/${setlist}@${rev}`),
     reloadShare: async fileId => {
       state.reloads.push(fileId)
     },
@@ -384,7 +422,7 @@ describe('Live sync', () => {
       sync.start()
       await settle()
       const before = state.syncs
-      state.held.add('abc@4')
+      state.held.add('space-1/abc@4')
       channel().events.changed({ setlist: 'abc', rev: 4 })
       await settle()
       expect(state.syncs, 'held: the echo of what it has').to.equal(before)
@@ -396,12 +434,27 @@ describe('Live sync', () => {
       sync.stop()
     })
 
+    it('syncs the space the room is for, not another, and looks for the setlist in it', async () => {
+      const { sync, state, settle, channel } = rig([teamTarget({ spaceId: 'space-7' })])
+      sync.start()
+      await settle()
+      state.held.add('space-1/abc@4')
+      channel().events.changed({ setlist: 'abc', rev: 4 })
+      await settle()
+      expect(state.synced, 'held in another space only').to.deep.equal(['space-7'])
+      state.held.add('space-7/abc@5')
+      channel().events.changed({ setlist: 'abc', rev: 5 })
+      await settle()
+      expect(state.synced, 'held in its own').to.deep.equal(['space-7'])
+      sync.stop()
+    })
+
     it('fetches on a plain "changed", whatever it holds', async () => {
       const { sync, state, settle, channel } = rig([teamTarget()])
       sync.start()
       await settle()
       const before = state.syncs
-      state.held.add('abc@4')
+      state.held.add('space-1/abc@4')
       channel().events.changed()
       await settle()
       expect(state.syncs).to.equal(before + 1)

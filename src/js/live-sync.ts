@@ -10,15 +10,15 @@
  * ones. The page shows the channels' state as a dot in its header (live-sync-status.ts).
  */
 
-import { getCurrentDB } from './db.ts'
+import { withSpace } from './all-spaces.ts'
 import { getIdentityToken } from './google-auth.ts'
 import { getLive, LiveChangeEvent, type LiveState } from './live.ts'
 import { LiveChannel, type LiveChannelEvents, type LiveStatus } from './live-channel.ts'
 import type { Changed } from './live-protocol.ts'
 import { announceLiveSyncStatus } from './live-sync-status.ts'
 import { reloadShare } from './share-receiver.ts'
-import { getCurrentSpaceFull, SpaceChangeEvent } from './space.ts'
-import { SyncPushedEvent, syncCurrentSpaceData } from './space-data-runtime.ts'
+import { getSpaceById, SpaceChangeEvent } from './space.ts'
+import { SyncPushedEvent, syncSpaceDataFor } from './space-data-runtime.ts'
 import { atLeast } from './team-roles.ts'
 
 /**
@@ -38,12 +38,22 @@ export const AWAY_MS = 5 * 60_000
 /** A channel this device joins while a setlist is open, and what it is for */
 export type LiveTarget =
   /** The team space's: the devices of its members tell each other of changes, to sync at once */
-  | { kind: 'team'; key: string; teamId: string; canWrite: boolean; church?: boolean }
+  | {
+      kind: 'team'
+      key: string
+      /** The space it is for: what is synced when the room says something changed */
+      spaceId: string
+      teamId: string
+      canWrite: boolean
+      church?: boolean
+    }
   /** A share's room, as a recipient: fetch the share again when it is said to have been updated */
   | { kind: 'share-recipient'; key: string; fileId: string }
 
 /** The team space in use, if it is one this person may join the channel of */
 export interface LiveSpace {
+  /** The space this is, on this device */
+  spaceId: string
   /** The space's id at the Worker */
   teamId: string
   /** Whether this person may tell the others (a reader only listens) */
@@ -57,8 +67,8 @@ export interface LiveSpace {
 /** What finds the channels the live setlist needs; injected so that the rules are tested apart from the database */
 export interface LiveWorld {
   live(): LiveState | null
-  /** The team space in use, or null if it is not a team's */
-  space(): Promise<LiveSpace | null>
+  /** A space of this device, as its team (null if it is not a team's, or is not here) */
+  space(spaceId: string): Promise<LiveSpace | null>
 }
 
 /** `/setlist/<id>` is one of the space's; `/s/<fileId>` is one received by link. Anything after is a song in it, or a link's fragment */
@@ -76,13 +86,14 @@ export async function liveTargets(world: LiveWorld): Promise<LiveTarget[]> {
     return [{ kind: 'share-recipient', key: `receive:${fileId}`, fileId }]
   }
 
-  if (!OWN.test(live.url)) return []
+  if (!OWN.test(live.url) || !live.spaceId) return []
   const targets: LiveTarget[] = []
-  const space = await world.space()
+  const space = await world.space(live.spaceId)
   if (space) {
     targets.push({
       kind: 'team',
       key: `team:${space.teamId}`,
+      spaceId: space.spaceId,
       teamId: space.teamId,
       canWrite: space.canWrite,
       ...(space.church ? { church: true } : {}),
@@ -106,10 +117,10 @@ export interface LiveSyncDeps {
   /** The channels needed now */
   targets(): Promise<LiveTarget[]>
   channel(target: LiveTarget, events: LiveChannelEvents): LiveChannelLike
-  /** Sync the space in use now */
-  syncSoon(): Promise<void>
-  /** Whether this device already has the setlist at that version (an opaque `rev`: equal or not, never older or newer) */
-  holds(setlist: string, rev: number): Promise<boolean>
+  /** Sync a space now */
+  syncSoon(spaceId: string): Promise<void>
+  /** Whether this device already has the setlist, in that space, at that version (an opaque `rev`: equal or not, never older or newer) */
+  holds(spaceId: string, setlist: string, rev: number): Promise<boolean>
   /** Fetch a received share again, as it is now */
   reloadShare(fileId: string): Promise<void>
   visible(): boolean
@@ -234,7 +245,9 @@ export class LiveSync {
   #fetch(target: LiveTarget): void {
     // (a fetch that fails, or is cut off by the page being left, is not a failure of the page: the tick, or the next ring, finds it)
     const done =
-      target.kind === 'team' ? this.#deps.syncSoon() : this.#deps.reloadShare(target.fileId)
+      target.kind === 'team'
+        ? this.#deps.syncSoon(target.spaceId)
+        : this.#deps.reloadShare(target.fileId)
     done.catch(error => console.warn('[LiveSync] Could not read what changed:', error))
   }
 
@@ -243,7 +256,9 @@ export class LiveSync {
     // (a setlist that is here at that version is not fetched again: it is the echo of what this device has, or of
     // what it already read. Only equal counts: a version that differs, even a lower one, is read, as a restore is)
     if (setlist && joined.target.kind === 'team') {
-      const has = await this.#deps.holds(setlist.setlist, setlist.rev).catch(() => false)
+      const has = await this.#deps
+        .holds(joined.target.spaceId, setlist.setlist, setlist.rev)
+        .catch(() => false)
       if (has || !this.#joined.has(joined.target.key)) return
     }
     this.#fetch(joined.target)
@@ -292,10 +307,11 @@ export function livePath(target: LiveTarget): string {
 /* v8 ignore start -- wiring to the real socket, clock, database and sign-in: the Playwright tests run the app */
 const ownWorld: LiveWorld = {
   live: getLive,
-  async space() {
-    const space = await getCurrentSpaceFull()
-    if (!space.team) return null
+  async space(spaceId) {
+    const space = await getSpaceById(spaceId)
+    if (!space?.team) return null
     return {
+      spaceId: space.id,
       teamId: space.team.id,
       canWrite: atLeast(space.team.role, 'writer') && !space.readOnly,
       church: Boolean(space.team.churchId),
@@ -331,9 +347,9 @@ export function startLiveSync(): LiveSync {
     doc: document,
     targets: () => liveTargets(ownWorld),
     channel: realChannel,
-    syncSoon: syncCurrentSpaceData,
-    holds: async (setlist, rev) =>
-      (await (await getCurrentDB()).getSetlist(setlist))?.version === rev,
+    syncSoon: syncSpaceDataFor,
+    holds: async (spaceId, setlist, rev) =>
+      (await withSpace(spaceId, db => db.getSetlist(setlist)))?.version === rev,
     reloadShare,
     visible: () => document.visibilityState === 'visible',
     later: (ms, fn) => {

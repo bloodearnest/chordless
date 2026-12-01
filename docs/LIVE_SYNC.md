@@ -103,7 +103,7 @@ Durable Object named by the share file's id (`SHARE_ROOM`, migration v2).
 ## The client (`src/js`)
 
 - **The sync** (`space-data-runtime.ts`, the Chordless sync, since Drive's was removed) gives
-  `syncCurrentSpaceData()`, which syncs the space in use now, and `SyncPushedEvent`, sent on `window`
+  `syncSpaceDataFor(spaceId)`, which syncs a space now, and `SyncPushedEvent`, sent on `window`
   when a sync sent changes made on this device. A failed sync leaves the change to the next one. That
   is what the channel waits for before it tells the others.
 - **`LiveChannel`** (`live-channel.ts`): one socket, with a new token for each connection (which also
@@ -111,8 +111,10 @@ Durable Object named by the share file's id (`SHARE_ROOM`, migration v2).
   once when the device comes back online or the app is shown.
 - **`LiveSync`** (`live-sync.ts`, started by `app.ts`): it lives with the app, not a page, so
   moving about while live keeps the channels. `liveTargets` says which are wanted, from the live
-  record's URL and the space in use:
-  - `/setlist/<id>` in a team space: the space's channel.
+  record's URL and the space the setlist is in (`LiveState.spaceId`, set by the page from its own database, never
+  the space the app was last in):
+  - `/setlist/<id>` in a team space: that space's channel. A rung room syncs that space, and looks for the setlist
+    in it.
   - `/s/<fileId>` (received by link): the share's room, as a listener.
   - anything else, or nothing live: none.
 
