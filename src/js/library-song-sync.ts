@@ -1,7 +1,7 @@
 /** Church library charts sync as one versioned ChordPro/MusicXML bundle. PDFs stay out of this path. */
 import type { ChordProRecord, ScoreRecord, SongRecord } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
-import { normalizeTitle, parseTempo } from './db.ts'
+import { NO_CHANGE, normalizeTitle, parseTempo } from './db.ts'
 import { ChordProParser } from './parser.ts'
 import { chartFields } from './song-utils.ts'
 import type { SpaceSong } from './space-data-types.ts'
@@ -82,14 +82,26 @@ function remoteMetadataFields(song: SpaceSong) {
 
 const metadataHash = (value: ReturnType<typeof metadata>) => sha256Hex(JSON.stringify(value))
 
+/**
+ * Record the library's version of a song that this device has as it is. A song that already says so is left alone: a
+ * write would rewrite its search index and tell every page and tab it changed, for every song of the library, at every
+ * sync (`known` is the song as this sync read it, and spares the database a transaction)
+ */
 async function saveVersion(
   db: ChordlessDB,
   id: string,
   version: number,
   hash: string,
-  sharedMetadataHash: string
+  sharedMetadataHash: string,
+  known?: SongRecord
 ) {
+  const isSaved = (song: SongRecord) =>
+    song.version === version &&
+    song.libraryHash === hash &&
+    song.libraryMetadataHash === sharedMetadataHash
+  if (known && isSaved(known)) return
   await db.updateSong(id, song => {
+    if (isSaved(song)) return NO_CHANGE
     song.version = version
     song.libraryHash = hash
     song.libraryMetadataHash = sharedMetadataHash
@@ -318,7 +330,7 @@ async function syncLibrarySongsNow(
     const serverMetaHash = await metadataHash(remoteMetadata(server))
     const baseMetaHash = song.libraryMetadataHash
     if (localHash === server.contentHash && localMetaHash === serverMetaHash) {
-      await saveVersion(db, id, server.version, server.contentHash, serverMetaHash)
+      await saveVersion(db, id, server.version, server.contentHash, serverMetaHash, song)
       continue
     }
     if (localHash === server.contentHash) {

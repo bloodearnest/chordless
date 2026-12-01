@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { ScoreRecord, SongRecord } from '../src/js/data-types.ts'
-import type { ChordlessDB } from '../src/js/db.ts'
+import { type ChordlessDB, NO_CHANGE } from '../src/js/db.ts'
 import {
   LibrarySongSyncConflict,
   syncLibrarySongs,
@@ -70,6 +70,8 @@ test('library song sync reconciles offline charts, metadata and conflicts withou
   let invalidIndex = false
   let invalidBundle = false
   let disappearOnRead = false
+  /** How many times the song was written: a song the sync finds as it is must not be */
+  let songWrites = 0
   const db = {
     async getAllSongs() {
       if (insertDuringList) {
@@ -100,7 +102,8 @@ test('library song sync reconciles offline charts, metadata and conflicts withou
     async updateSong(id: string, change: (song: SongRecord) => unknown) {
       if (!localSong || localSong.uuid !== id) return undefined
       const draft = { ...localSong }
-      change(draft)
+      if (change(draft) === NO_CHANGE) return undefined
+      songWrites++
       localSong = draft
       return draft
     },
@@ -185,8 +188,14 @@ test('library song sync reconciles offline charts, metadata and conflicts withou
   await assert.rejects(syncLibrarySongs('team-1', db, connection), /invalid song index/)
   invalidIndex = false
 
+  const writesBefore = songWrites
   await syncLibrarySongs('team-1', db, connection)
   assert.equal(central.song?.version, 1, 'an unchanged bundle and metadata are a no-op')
+  assert.equal(
+    songWrites,
+    writesBefore,
+    'a song that already has the library version is not written again'
+  )
   assert.ok(localSong)
   localSong = { ...localSong, key: 'A', modifiedDate: new Date().toISOString() }
   await syncLibrarySongs('team-1', db, connection)
