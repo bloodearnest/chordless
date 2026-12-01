@@ -14,6 +14,11 @@ syncs that library on its own (`/api/teams/<team>/library/songs`, `library-song-
 two copies of its library on the device: downloaded twice, synced twice, listed twice in the library, and an edit in
 one reaches the other only by way of the server.
 
+A sync of a library's songs (every minute, while the app is open) asks with the ETag of the index it last compared in
+full. When the library is as it was (a 304) and no song, chart or lead sheet has been written on the device since, it
+stops there: the songs are read and hashed only on the first sync of a page, after the library changes, and after an
+edit here (`songsChangedHere`, from the app's data changes). It used to read, hash and rewrite every song each time.
+
 This changes the device to keep what the server keeps: **one database per library**, with each setlist marked with
 the team it belongs to. A team is no longer a database, only a label on setlists (and a name, and who is in it).
 "Space" then names nothing in the code; **Personal Space** stays as what the person's own library is called on screen.

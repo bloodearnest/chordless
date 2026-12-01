@@ -4,6 +4,7 @@ import type { ScoreRecord, SongRecord } from '../src/js/data-types.ts'
 import { type ChordlessDB, NO_CHANGE } from '../src/js/db.ts'
 import {
   LibrarySongSyncConflict,
+  songsChangedHere,
   syncLibrarySongs,
   syncPersonalLibrarySongs,
 } from '../src/js/library-song-sync.ts'
@@ -445,4 +446,70 @@ test("a Personal space reads its songs from the person's own library", async () 
     },
   })
   assert.deepEqual(paths, ['/api/libraries/library%201/songs'])
+})
+
+/** A library with nothing to compare, that answers with an ETag; and what the sync asked of it and of the database */
+function quietLibrary() {
+  const asked: (string | null)[] = []
+  let read = 0
+  let onRead = () => {}
+  const db = {
+    async getAllSongs() {
+      read++
+      onRead()
+      return []
+    },
+  } as unknown as ChordlessDB
+  const connection: WorkerConnection = {
+    token: async () => 'token',
+    origin: 'https://example.test',
+    async fetch(_input, init) {
+      const tag = new Headers(init?.headers).get('If-None-Match')
+      asked.push(tag)
+      // (as the Worker answers, its ETag made weak by Cloudflare's compression)
+      if (tag === 'W/"v1"') return new Response(null, { status: 304, headers: { ETag: 'W/"v1"' } })
+      return Response.json({ songs: [] }, { headers: { ETag: 'W/"v1"' } })
+    },
+  }
+  return {
+    db,
+    connection,
+    asked,
+    reads: () => read,
+    whileReading: (run: () => void) => {
+      onRead = run
+    },
+  }
+}
+
+test('a library that has not changed, with no song changed here, is a 304 and its songs are not read', async () => {
+  songsChangedHere()
+  const library = quietLibrary()
+  await syncLibrarySongs('quiet-team', library.db, library.connection)
+  await syncLibrarySongs('quiet-team', library.db, library.connection)
+  await syncLibrarySongs('quiet-team', library.db, library.connection)
+  assert.deepEqual(library.asked, [null, 'W/"v1"', 'W/"v1"'])
+  assert.equal(library.reads(), 1, 'the songs are compared once, at the first sync')
+
+  // A song, chart or lead sheet written here: the next sync compares them all
+  songsChangedHere()
+  await syncLibrarySongs('quiet-team', library.db, library.connection)
+  assert.equal(library.asked.at(-1), null)
+  assert.equal(library.reads(), 2)
+  await syncLibrarySongs('quiet-team', library.db, library.connection)
+  assert.equal(library.reads(), 2)
+})
+
+test('a song changed here while a sync compares them is compared again at the next', async () => {
+  songsChangedHere()
+  const library = quietLibrary()
+  // (written after the pass read the songs: it may not have seen it)
+  library.whileReading(() => songsChangedHere())
+  await syncLibrarySongs('raced-team', library.db, library.connection)
+  library.whileReading(() => {})
+  await syncLibrarySongs('raced-team', library.db, library.connection)
+  assert.deepEqual(library.asked, [null, null])
+  assert.equal(library.reads(), 2)
+  await syncLibrarySongs('raced-team', library.db, library.connection)
+  assert.equal(library.reads(), 2)
 })

@@ -1,5 +1,7 @@
 import { expect } from '@open-wc/testing'
 import { type DataChange, DataChangeEvent } from '../src/js/data-changes.ts'
+import type { ChordlessDB } from '../src/js/db.ts'
+import { songsChangedHere, syncLibrarySongs } from '../src/js/library-song-sync.ts'
 import {
   BackgroundSyncFailures,
   isNetworkFailure,
@@ -86,6 +88,54 @@ describe('space-data automatic delivery', () => {
     const after = sent.length
     win.dispatchEvent(new SpaceOutboxChangedEvent('stopped'))
     expect(sent.length).to.equal(after)
+  })
+
+  it("makes the next sync compare a library's songs after a song, chart or lead sheet is written here, and only then", async () => {
+    const win = new EventTarget()
+    const auto = new SpaceDataAutoSync({
+      win,
+      doc: new EventTarget(),
+      current: () => null,
+      visible: () => false,
+      run: () => {},
+      every: () => () => {},
+    })
+    auto.start()
+    const asked: (string | null)[] = []
+    const db = { getAllSongs: async () => [] } as unknown as ChordlessDB
+    const connection = {
+      token: async () => 'token',
+      origin: location.origin,
+      async fetch(_input: RequestInfo | URL, init?: RequestInit) {
+        const tag = new Headers(init?.headers).get('If-None-Match')
+        asked.push(tag)
+        if (tag === '"v1"') return new Response(null, { status: 304, headers: { ETag: '"v1"' } })
+        return Response.json({ songs: [] }, { headers: { ETag: '"v1"' } })
+      },
+    }
+    const sync = () => syncLibrarySongs('runtime-team', db, connection)
+    songsChangedHere()
+    await sync()
+    const change: DataChange = {
+      spaceId: 'space',
+      kind: 'chart',
+      ids: ['chart'],
+      origin: 'sync',
+      remote: false,
+    }
+    // (what a sync wrote, or a setlist, leaves the songs as they were compared)
+    win.dispatchEvent(new DataChangeEvent(change))
+    win.dispatchEvent(new DataChangeEvent({ ...change, kind: 'setlist', origin: 'local' }))
+    await sync()
+    expect(asked).to.deep.equal([null, '"v1"'])
+    for (const kind of ['song', 'chart', 'score'] as const) {
+      win.dispatchEvent(new DataChangeEvent({ ...change, kind, origin: 'local' }))
+      await sync()
+      expect(asked.at(-1), kind).to.equal(null)
+      await sync()
+      expect(asked.at(-1), kind).to.equal('"v1"')
+    }
+    auto.stop()
   })
 })
 

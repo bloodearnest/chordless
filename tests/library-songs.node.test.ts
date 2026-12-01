@@ -188,6 +188,19 @@ test('library song bundles are private, versioned and stored under their library
   )
   assert.equal(index.status, 200)
   assert.equal(index.headers.get('cache-control'), 'private, no-store')
+  // An unchanged library is a 304 for the ETag the app has, weak or strong (Cloudflare makes it weak)
+  const etag = index.headers.get('ETag') as string
+  assert.match(etag, /^"[a-f0-9]{64}"$/)
+  const asking = async (tag: string) => {
+    const conditional = await request('reader', 'GET', '/api/teams/team-a/library/songs')
+    conditional.headers.set('If-None-Match', tag)
+    return handleLibrarySongs(conditional, env)
+  }
+  const notModified = await asking(`W/${etag}`)
+  assert.equal(notModified.status, 304)
+  assert.equal(notModified.headers.get('ETag'), etag)
+  assert.equal(notModified.headers.get('cache-control'), 'private, no-store')
+  assert.equal((await asking('"something else"')).status, 200)
   // the songs are the church's, so a team being archived does not stop a device's songs syncing
   sql.prepare("UPDATE teams SET ended_at = '2026-11-01' WHERE space_id = 'team-a'").run()
   assert.equal(

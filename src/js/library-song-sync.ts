@@ -257,6 +257,22 @@ async function inParallel<T>(
   if (failed) throw failure
 }
 
+/**
+ * The ETag of each library's song index when this page last compared all its songs with it, and found nothing it could
+ * not settle. A sync asks with it: a 304 (the library is as it was) with no song, chart or lead sheet written here since
+ * (`songsChangedHere`) leaves nothing to compare, and the songs are not read or hashed at all. The first sync of a page
+ * compares in full, so what was written while the app was closed is found.
+ */
+const compared = new Map<string, string>()
+/** Counts the songs changed here, so that a pass that a change raced does not record its ETag */
+let changes = 0
+
+/** A song, a chart or a lead sheet was written on this device (not by a sync): the next sync compares every song */
+export function songsChangedHere(): void {
+  changes++
+  compared.clear()
+}
+
 /** The syncs of each library that are running or waiting, newest last: one goes at a time (see `syncLibrarySongsAt`) */
 const running = new Map<string, Promise<unknown>>()
 
@@ -299,7 +315,18 @@ async function syncLibrarySongsNow(
   { progress }: SongSyncOptions,
   second = false
 ): Promise<void> {
-  const response = await callWorker({ path: root }, connection)
+  const changesBefore = changes
+  const known = compared.get(root)
+  const response = await callWorker(
+    {
+      path: root,
+      headers: known ? { 'If-None-Match': known } : undefined,
+      allowNotModified: true,
+    },
+    connection
+  )
+  if (response.status === 304) return
+  compared.delete(root)
   const index = (await response.json()) as SongIndex
   if (!Array.isArray(index.songs)) throw new Error('The library returned an invalid song index')
   const remote = new Map(index.songs.map(song => [song.songUuid, song]))
@@ -418,7 +445,11 @@ async function syncLibrarySongsNow(
   })
   if (conflict) throw new LibrarySongSyncConflict()
   // (songs that were the church's already are downloaded in place of this device's own, once more through)
-  if (merged && !second) await syncLibrarySongsNow(root, db, connection, {}, true)
+  if (merged && !second) return syncLibrarySongsNow(root, db, connection, {}, true)
+  // (a song this pass sent or merged changed the library, and its ETag with it: the next sync is a 200, and compares once
+  // more to find nothing. One changed here while the pass ran may have been read before it: it is compared next time)
+  const etag = response.headers.get('ETag')
+  if (etag && changes === changesBefore) compared.set(root, etag)
 }
 
 async function upload(
