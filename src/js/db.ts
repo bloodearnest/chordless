@@ -20,6 +20,7 @@ import { recordSpan } from './telemetry/telemetry.ts'
 import { t } from './text.ts'
 import { ulid } from './ulid.ts'
 import { parseLocalDate, toLocalDateString } from './utils/date-utils.ts'
+import { UserError } from './utils/errors.ts'
 import { requestResult, transactionDone } from './utils/idb.ts'
 import { ensurePersistentStorage } from './utils/persistence.ts'
 
@@ -237,6 +238,11 @@ export class ChordlessDB {
   readonly origin: DataOrigin
   /** The team whose setlists this handle sees, in a church's library (none: every setlist of the database) */
   readonly teamId: string | undefined
+  /**
+   * A church team's: its people are the church's administration, changed on Chordless first (the church console) and
+   * only ever read here, from what a sync brings. Set by openSpace.
+   */
+  churchAdmin = false
 
   constructor(spaceId: string, origin: DataOrigin = 'local', scope: LibraryScope = {}) {
     if (!spaceId) {
@@ -653,8 +659,14 @@ export class ChordlessDB {
   }
 
   /** Save people, each as given (a person already stored is replaced) */
+  /** A church's people are not written on a device, except as a sync brings them */
+  #refuseChurchPeople(): void {
+    if (this.churchAdmin && this.origin !== 'sync') throw new UserError(t('people-church-online'))
+  }
+
   async savePeople(people: Person[]): Promise<void> {
     if (people.length === 0) return
+    this.#refuseChurchPeople()
     const tx = this.#transaction(['people'], 'readwrite')
     const store = tx.objectStore('people')
     for (const person of people) {
@@ -675,6 +687,7 @@ export class ChordlessDB {
    */
   async addPeople(people: Person[]): Promise<Person[]> {
     if (people.length === 0) return []
+    this.#refuseChurchPeople()
     const tx = this.#transaction(['people'], 'readwrite')
     const store = tx.objectStore('people')
     const added: Person[] = []
@@ -1569,6 +1582,7 @@ export async function openSpace(spaceId: string, origin?: DataOrigin): Promise<C
   // A Team first opened offline must capture edits before its first server probe too.
   const { getSpaceById } = await import('./space.ts')
   const team = (await getSpaceById(spaceId))?.team
+  db.churchAdmin = Boolean(team?.churchId)
   if (team)
     await new SpaceDataStore(
       db,

@@ -1,6 +1,12 @@
 /** Atomic server data application, queued changes and acknowledgements for space-data sync. */
 import { announceDataChange } from './data-changes.ts'
-import type { Setlist, SongIndexRecord, SongRecord, SpaceOutboxRecord } from './data-types.ts'
+import type {
+  Person,
+  Setlist,
+  SongIndexRecord,
+  SongRecord,
+  SpaceOutboxRecord,
+} from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import { mergeSpaceRecord } from './space-data-merge.ts'
 import {
@@ -511,6 +517,54 @@ export class SpaceDataStore {
       store.put(retry)
     }
     await transactionDone(tx)
+  }
+
+  /**
+   * Before a church team's changes are sent: what the team cannot write is no change of this device's to send, and a
+   * setlist's leader is one the server takes. A church's people, members and teams are its administration, changed on
+   * Chordless first and only ever read here (docs/CENTRAL_STORAGE.md), so a person, song or pad set waiting to go is
+   * dropped (the next read then puts the church's people back as they are). A setlist waiting to go whose leader is
+   * not one of the church's worship leaders (`leaders`, by id) is led by their name in words instead, here and in what
+   * is sent, and goes again if it had been refused for it. Devices that made such a leader before this was enforced are
+   * mended by it.
+   */
+  async tidyForChurch(leaders: Set<string>): Promise<void> {
+    const writable = this.#writeKinds ?? [...kinds]
+    const tx = this.#tx('readwrite')
+    const outbox = tx.objectStore('space_outbox')
+    const people = new Map(
+      ((await requestResult(tx.objectStore('people').getAll())) as Person[]).map(person => [
+        person.id,
+        person.name,
+      ])
+    )
+    let changed = false
+    for (const entry of ((await requestResult(outbox.getAll())) as SpaceOutboxRecord[]).filter(
+      this.#mine
+    )) {
+      const { change } = entry
+      if (!writable.includes(change.kind)) {
+        outbox.delete(entry.id)
+        changed = true
+        continue
+      }
+      if (change.kind !== 'setlist' || change.op !== 'put') continue
+      const record = change.record as SpaceSetlist
+      if (!record.leaderId || leaders.has(record.leaderId)) continue
+      const leaderName = people.get(record.leaderId)?.trim() || record.leaderName || null
+      const mended: SpaceSetlist = { ...record, leaderId: null, leaderName }
+      const { refusal: _refusal, ...waiting } = entry
+      outbox.put({ ...waiting, change: { ...change, record: mended } })
+      const setlists = tx.objectStore(SPACE_STORES.setlist)
+      const stored = (await requestResult(setlists.get(record.setlistId))) as Setlist | undefined
+      if (stored && stored.leaderId === record.leaderId) {
+        const { leaderId: _leaderId, ...rest } = stored
+        setlists.put({ ...rest, ...(leaderName ? { leaderName } : {}) })
+      }
+      changed = true
+    }
+    await transactionDone(tx)
+    if (changed) this.#changed('setlist')
   }
 
   async padSets(): Promise<SpacePadSet[]> {

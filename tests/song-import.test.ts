@@ -71,6 +71,25 @@ describe('song-import', () => {
     await expect(element).to.be.accessible(A11Y)
   })
 
+  it('offers nothing to import while offline, and is back when online', async () => {
+    const element: any = await importer()
+    const online = Object.getOwnPropertyDescriptor(Navigator.prototype, 'onLine')
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false })
+    try {
+      window.dispatchEvent(new Event('offline'))
+      await element.updateComplete
+      expect($(element, '#import-offline')?.textContent).to.contain("You're offline")
+      expect($(element, '.choice')).to.equal(null)
+    } finally {
+      delete (navigator as unknown as Record<string, unknown>).onLine
+      if (online) Object.defineProperty(Navigator.prototype, 'onLine', online)
+    }
+    window.dispatchEvent(new Event('online'))
+    await element.updateComplete
+    expect($(element, '#import-offline')).to.equal(null)
+    expect($(element, '.choice')).to.not.equal(null)
+  })
+
   it('says on the email choice how many setlists from email are waiting', async () => {
     const element: any = await importer()
     expect($(element, '.choice .waiting')).to.equal(null)

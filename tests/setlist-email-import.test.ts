@@ -372,7 +372,8 @@ describe('setlist-email-import', () => {
         await updateSpace(teamId, {
           team: { id: teamId, role: 'writer', churchId: 'c-email', followed: true },
         })
-        const there = await openSpace(teamId)
+        // (as a sync brings them: a church's people are not written on a device otherwise)
+        const there = await openSpace(teamId, 'sync')
         await there.savePeople(
           [pat, ann].map(person => ({
             ...person,

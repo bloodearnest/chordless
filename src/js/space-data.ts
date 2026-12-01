@@ -157,12 +157,15 @@ export class SpaceDataSync {
     refused?: (reason: string) => void
   }
   readonly #lock: <T>(work: () => Promise<T>) => Promise<T>
+  readonly #beforeSend: (() => Promise<void>) | undefined
 
   constructor(options: {
     store: SpaceDataStore
     transport: SpaceDataTransport
     online: () => boolean
     lock: <T>(work: () => Promise<T>) => Promise<T>
+    /** Run before what is waiting is sent: a church team's makes it what the server takes (tidyForChurch) */
+    beforeSend?: () => Promise<void>
     pushed?: (written: Written) => void
     conflict?: () => void
     refused?: (reason: string) => void
@@ -171,6 +174,7 @@ export class SpaceDataSync {
     this.#transport = options.transport
     this.#online = options.online
     this.#lock = options.lock
+    this.#beforeSend = options.beforeSend
     this.#notify = options
   }
 
@@ -209,6 +213,7 @@ export class SpaceDataSync {
       if (!(await this.#read(true))) return
     }
     if (retry) await this.#store.retryRefused()
+    await this.#beforeSend?.()
     // Bounded work, including conflicts and edits saved during a request; the next tick retries contention.
     for (let pass = 0; pass < 10 && this.#online(); pass++) {
       const pending = (await this.#store.pending()).filter(entry => !entry.refusal).slice(0, 100)

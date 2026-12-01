@@ -350,6 +350,8 @@ invite-not-emailed = The invite could not be emailed, so send the link to { $ema
 
 ## A Team's list of people
 
+# Something tried to add or change a person in a church's team on this device: a church's people are changed in its console, online.
+people-church-online = A church's people are changed on Chordless, in the church's page, while online.
 people-heading = Members ({ $count })
 people-invites-heading = Invites ({ $count })
 people-invites-none = No invites are waiting.
@@ -1177,6 +1179,8 @@ import-paste = Paste ChordPro
 import-button = Import
 import-email = Import a Setlist from an Email
 import-email-text = Forward a leader's email to Chordless
+# Import Songs with no connection: importing finds songs on SongSelect and keeps them on Chordless.
+import-offline = You're offline. Importing songs needs a connection, to SongSelect and to Chordless: it's here again when you're back online.
 # On that choice, when setlists from the person's emails are waiting. { $count } is how many.
 import-email-waiting =
     { $count ->
