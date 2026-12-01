@@ -72,6 +72,8 @@ test('library song sync reconciles offline charts, metadata and conflicts withou
   let disappearOnRead = false
   /** How many times the song was written: a song the sync finds as it is must not be */
   let songWrites = 0
+  /** The list the sync reads is from before the song was given its version: the database has it now */
+  let staleList = false
   const db = {
     async getAllSongs() {
       if (insertDuringList) {
@@ -84,6 +86,7 @@ test('library song sync reconciles offline charts, metadata and conflicts withou
         }
         return []
       }
+      if (staleList && localSong) return [{ ...localSong, version: null }]
       return localSong ? [{ ...localSong }] : []
     },
     async getSong(id: string) {
@@ -196,6 +199,10 @@ test('library song sync reconciles offline charts, metadata and conflicts withou
     writesBefore,
     'a song that already has the library version is not written again'
   )
+  staleList = true
+  await syncLibrarySongs('team-1', db, connection)
+  staleList = false
+  assert.equal(songWrites, writesBefore, 'nor when only the copy the sync read was out of date')
   assert.ok(localSong)
   localSong = { ...localSong, key: 'A', modifiedDate: new Date().toISOString() }
   await syncLibrarySongs('team-1', db, connection)
