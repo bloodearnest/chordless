@@ -13,13 +13,22 @@ import { encodeImport } from '../src/js/email-link.ts'
 import type { ImportedSetlist } from '../src/js/email-setlist.ts'
 import { offerLink, takeLink } from '../src/js/incoming-link.ts'
 import { NEW_PERSON } from '../src/js/leaders.ts'
+import { LibraryRegistry } from '../src/js/libraries-db.ts'
+import { forgetLibraries } from '../src/js/library-scope.ts'
 import { setRouter } from '../src/js/navigation.ts'
 import { personFor } from '../src/js/people.ts'
 import { matchRoute, type Route } from '../src/js/router.ts'
 import { addChart, createSong } from '../src/js/song-utils.ts'
-import { createSpace, deleteSpace, getCurrentSpace, setCurrentSpace } from '../src/js/space.ts'
+import {
+  createSpace,
+  deleteSpace,
+  getCurrentSpace,
+  setCurrentSpace,
+  updateSpace,
+} from '../src/js/space.ts'
 import { TeamError } from '../src/js/worker-call.ts'
 import { makeEntry, makeImportedSong, makeSetlist } from './builders.ts'
+import { addSong } from './device-harness.ts'
 import { FakeAuthWorker, installFakeAuthWorker } from './fake-auth-worker.ts'
 import { must } from './must.ts'
 import { deleteDatabase, nothingFor, suppressConsoleLogs } from './test-helpers.ts'
@@ -298,6 +307,48 @@ describe('setlist-email-import', () => {
         expect(await db.getAllSetlists()).to.have.length(0, 'not in the first space')
       } finally {
         there.db?.close()
+      }
+    })
+
+    it('for a church’s team in its library, uses only the church’s songs, not the person’s own', async () => {
+      const registryName = `registry-${crypto.randomUUID().slice(0, 8)}`
+      const registry = new LibraryRegistry(registryName)
+      await registry.init()
+      const churchId = `c-${crypto.randomUUID().slice(0, 8)}`
+      const team = await createSpace(`Team ${crypto.randomUUID().slice(0, 8)}`)
+      await updateSpace(team.id, {
+        team: { id: team.id, role: 'writer', churchId, followed: true },
+      })
+      const personal = await other()
+      const mine = await openSpace(personal)
+      await addSong(
+        { db: mine },
+        { uuid: 'own-song', title: 'Alpha Song', content: chart('Alpha Song', '111') }
+      )
+      mine.db?.close()
+      await registry.putLibrary({
+        id: `church-${churchId}`,
+        kind: 'church',
+        name: 'Church',
+        movedFrom: [team.id],
+        movedAt: 'NOW',
+        syncAfter: 'pending',
+      })
+      forgetLibraries(registry)
+      localStorage.setItem('libraries', '1')
+      try {
+        await review(email({ songs: [makeImportedSong('Alpha Song', { ccli: '111' })] }))
+        await importer._chooseSpace(team.id)
+        expect(importer._db?.dbName).to.equal(`church-${churchId}`)
+        expect(importer._elsewhere.map(song => song.title)).to.not.include('Alpha Song')
+        expect(importer._missing()).to.have.length(1, 'it has to be imported into the church')
+      } finally {
+        localStorage.removeItem('libraries')
+        importer._db?.db?.close()
+        registry.db?.close()
+        forgetLibraries(new LibraryRegistry(`unused-${crypto.randomUUID().slice(0, 8)}`))
+        await deleteSpace(team.id)
+        for (const name of [registryName, `church-${churchId}`, team.id]) await deleteDatabase(name)
       }
     })
 
