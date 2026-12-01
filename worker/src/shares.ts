@@ -17,7 +17,7 @@
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
-import { jsonResponse, Refusal, readJson, refusing } from './http.ts'
+import { etagMatches, jsonResponse, Refusal, readJson, refusing } from './http.ts'
 import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
 
 const PATH = /^\/api\/shares(?:\/(sh_[A-Za-z0-9_-]{22}))?$/
@@ -185,8 +185,7 @@ export function handleShares(request: Request, env: Env): Promise<Response> {
         'Cache-Control': 'no-cache',
         'X-Robots-Tag': 'noindex, nofollow',
       }
-      if (request.headers.get('If-None-Match') === etag)
-        return new Response(null, { status: 304, headers })
+      if (etagMatches(request, etag)) return new Response(null, { status: 304, headers })
       return Response.json({ shareId, expiresAt: ends, ...body }, { headers })
     }
 

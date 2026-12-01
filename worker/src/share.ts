@@ -12,6 +12,7 @@
 
 import { trace } from '@opentelemetry/api'
 import { toHex } from '../../src/js/utils/bytes.ts'
+import { etagMatches } from './http.ts'
 import { tracedFetch } from './trace.ts'
 
 /** A file id as Drive makes them, and nothing that could change the URL we fetch */
@@ -176,7 +177,7 @@ export async function handleShareDownload(
   // Revalidate each time: the worker's cache is what keeps Drive quiet, not the browser's
   const headers = new Headers({ 'Cache-Control': 'no-cache' })
   if (etag) headers.set('ETag', etag)
-  if (answer.status === 200 && etag && request.headers.get('If-None-Match') === etag) {
+  if (answer.status === 200 && etag && etagMatches(request, etag)) {
     note({ 'chordless.share.result': 'not_modified' })
     return new Response(null, { status: 304, headers })
   }

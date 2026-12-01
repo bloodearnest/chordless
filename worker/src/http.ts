@@ -26,6 +26,20 @@ export function isCrossOrigin(request: Request, url: URL) {
   return site !== null && site !== 'same-origin' && site !== 'none'
 }
 
+/**
+ * Whether a request's If-None-Match names this ETag, compared as HTTP says (RFC 9110, 13.1.2): weakly, so
+ * `W/"x"` matches `"x"`. Cloudflare makes an ETag weak when it compresses the answer, so the browser keeps
+ * and sends back the weak one; an exact comparison never matched, and every unchanged answer was sent in
+ * full. The header can list several, or be `*`.
+ */
+export function etagMatches(request: Request, etag: string): boolean {
+  const asked = request.headers.get('If-None-Match')
+  if (!asked) return false
+  if (asked.trim() === '*') return true
+  const opaque = (tag: string) => tag.trim().replace(/^W\//, '')
+  return asked.split(',').some(tag => opaque(tag) === opaque(etag))
+}
+
 /** A JSON answer */
 export function jsonResponse(data: unknown, status = 200) {
   return Response.json(data, { status })

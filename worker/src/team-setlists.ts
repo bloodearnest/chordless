@@ -3,7 +3,7 @@ import type { SpaceOp, SpaceOpResult, SpaceSetlist } from '../../src/js/space-da
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
-import { isRecord, jsonResponse, Refusal, readJson, refusing } from './http.ts'
+import { etagMatches, isRecord, jsonResponse, Refusal, readJson, refusing } from './http.ts'
 import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
 import { changedSetlists, notifySetlistShares } from './share-notify.ts'
 import { Invalid, parseSetlist } from './space-data.ts'
@@ -129,8 +129,7 @@ export function handleTeamSetlists(request: Request, env: Env): Promise<Response
       }
       const etag = `"${await sha256Hex(JSON.stringify(data))}"`
       const headers = { ETag: etag, 'Cache-Control': 'private, no-cache' }
-      if (request.headers.get('If-None-Match') === etag)
-        return new Response(null, { status: 304, headers })
+      if (etagMatches(request, etag)) return new Response(null, { status: 304, headers })
       return Response.json(data, { headers })
     }
     if (resource === 'batch' && request.method === 'POST') {

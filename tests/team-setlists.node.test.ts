@@ -227,6 +227,10 @@ test('church setlists enforce membership, library ownership and versions', async
   const cached = await req('reader', 'GET', `/api/teams/${team}/data`)
   cached.headers.set('If-None-Match', etag)
   assert.equal((await handleTeamSetlists(cached, env)).status, 304)
+  // (the ETag as the browser keeps it once Cloudflare has compressed the answer: weak)
+  const weak = await req('reader', 'GET', `/api/teams/${team}/data`)
+  weak.headers.set('If-None-Match', `W/${etag}`)
+  assert.equal((await handleTeamSetlists(weak, env)).status, 304)
   const data = (await response.json()) as { setlists: (typeof record)[] }
   assert.deepEqual(data.setlists[0].songs, [song])
   assert.equal((await batch('admin', put(1, { ...record, name: 'Changed' }))).status, 'ok')
