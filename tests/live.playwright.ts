@@ -188,6 +188,46 @@ test.describe('Editing a setlist', () => {
     await expect(cards.nth(2)).toContainText(ALPHA)
   })
 
+  test.describe('on a touch screen', () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 412, height: 800 } })
+
+    test('a song dragged by a finger moves, and the one after it can be too', async ({
+      page,
+      browserName,
+    }) => {
+      test.skip(browserName !== 'chromium', 'touches are sent through Chromium’s DevTools protocol')
+      await page.goto(await seedSetlist(page))
+      const cards = page.locator('setlist-overview song-card')
+      await expect(cards).toHaveCount(3)
+      await enterEditMode(page)
+      const cdp = await page.context().newCDPSession(page)
+
+      /** Hold the card's handle, move down to the bottom of another card, and lift */
+      async function touchDrag(from: number, to: number) {
+        const handle = must(await cards.nth(from).locator('.drag-handle').boundingBox())
+        const target = must(await cards.nth(to).boundingBox())
+        const x = handle.x + handle.width / 2
+        const startY = handle.y + handle.height / 2
+        const endY = target.y + target.height - 2
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchStart',
+          touchPoints: [{ x, y: startY }],
+        })
+        for (let step = 1; step <= 20; step++) {
+          const y = startY + ((endY - startY) * step) / 20
+          await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] })
+        }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      }
+
+      await touchDrag(0, 2)
+      await expect(cards.nth(2)).toContainText(ALPHA)
+      await touchDrag(0, 1)
+      await expect(cards.nth(1)).toContainText(BRAVO)
+      await expect.poll(() => storedOrder(page)).toEqual([CHARLIE, BRAVO, ALPHA].map(uuid))
+    })
+  })
+
   test('adding a song from the library puts it at the end of the setlist, and saves it', async ({
     page,
   }) => {

@@ -191,9 +191,10 @@ export class OverviewReorder {
       },
       pointercancel: event => {
         if (event.pointerId !== this.#drag.pointerId) return
-        // For touch/pen, pointercancel fires when global handlers take over - ignore it
-        // For mouse, cancel the drag
-        if (event.pointerType === 'mouse') this.#cancelDrag()
+        // The browser has taken the pointer (on a phone, a scroll or a long press it has
+        // claimed): nothing more comes from it, not even its pointerup, so the drag is put back.
+        // (Left going, it would never end, and every handle after it would be refused.)
+        this.#cancelDrag()
       },
     }
     for (const [type, handler] of Object.entries(this.#pointerHandlers)) {
@@ -239,6 +240,14 @@ export class OverviewReorder {
 
     // Prevent the click from bubbling
     event.stopPropagation()
+
+    // The card is sent the pointer's moves and its pointerup wherever it goes, so a touch is not
+    // lost if what is under it changes (on a touch screen it is held by the handle it came down on)
+    try {
+      card.setPointerCapture(event.pointerId)
+    } catch {
+      // (a pointer that has already gone up: its pointerup says the drag is over)
+    }
 
     // Store pointer info
     this.#drag.button = card
@@ -390,23 +399,26 @@ export class OverviewReorder {
     document.body.style.userSelect = ''
     this.#clearIndicators(this.#cards())
 
-    // Reorder if position changed
-    if (
-      startIndex !== null &&
-      targetIndex !== null &&
-      targetIndex !== startIndex &&
-      targetIndex !== startIndex + 1
-    ) {
-      // The index it ends up at, once it has left its old place
-      const newIndex = targetIndex > startIndex ? targetIndex - 1 : targetIndex
-      await this.#onMove(startIndex, newIndex)
-      moved = true
-    }
-
     // Cancel any pending animation frame
     if (drag.rafId) cancelAnimationFrame(drag.rafId)
 
-    this.#drag = OverviewReorder.#idle()
+    try {
+      // Reorder if position changed
+      if (
+        startIndex !== null &&
+        targetIndex !== null &&
+        targetIndex !== startIndex &&
+        targetIndex !== startIndex + 1
+      ) {
+        // The index it ends up at, once it has left its old place
+        const newIndex = targetIndex > startIndex ? targetIndex - 1 : targetIndex
+        await this.#onMove(startIndex, newIndex)
+        moved = true
+      }
+    } finally {
+      // (a move that failed still ends the drag: the next one must not be refused)
+      this.#drag = OverviewReorder.#idle()
+    }
 
     // The overview was drawn anew with the new order: listen to its cards
     if (moved && this.#isEnabled()) this.enable()

@@ -282,10 +282,43 @@ describe('OverviewReorder', () => {
     expect(moves).to.deep.equal([])
   })
 
-  it('ignores the cancelling of a touch drag, which comes as the page takes over', async () => {
-    handle(0).dispatchEvent(pointer('pointerdown', { clientY: 5, pointerType: 'touch' }))
-    document.dispatchEvent(pointer('pointercancel', { pointerType: 'touch' }))
-    expect(reorder.isDragging).to.equal(true)
+  it('puts back a touch drag the browser cancels, and the next drag works', async () => {
+    // (a pointer the browser does not have: it cannot be captured, and the drag goes on without)
+    const touch = { pointerType: 'touch', pointerId: 7 }
+    handle(0).dispatchEvent(pointer('pointerdown', { ...touch, clientY: 5 }))
+    document.dispatchEvent(pointer('pointermove', { ...touch, clientY: 400 }))
+    document.dispatchEvent(pointer('pointercancel', touch))
+    await nextFrame()
+    expect(reorder.isDragging).to.equal(false)
+    expect(card(0).classList.contains('dragging')).to.equal(false)
+    expect(root.querySelector('.drag-over-above, .drag-over-below')).to.equal(null)
+    expect(moves).to.deep.equal([])
+
+    await drag(0, 400)
+    expect(moves).to.deep.equal([[0, 3]])
+  })
+
+  it('ends the drag when the move fails, so the next one is not refused', async () => {
     reorder.disable()
+    let fail = true
+    reorder = new OverviewReorder({
+      root,
+      isEnabled: () => true,
+      onMove: async (from, to) => {
+        if (fail) throw new Error('could not save')
+        moves.push([from, to])
+      },
+    })
+    reorder.enable()
+    const failed = new Promise(resolve =>
+      window.addEventListener('unhandledrejection', resolve, { once: true })
+    )
+    await drag(0, 400)
+    ;((await failed) as PromiseRejectionEvent).preventDefault()
+    expect(reorder.isDragging).to.equal(false)
+
+    fail = false
+    await drag(0, 400)
+    expect(moves).to.deep.equal([[0, 3]])
   })
 })
