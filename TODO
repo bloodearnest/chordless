@@ -77,18 +77,18 @@ help
   and wrapped in a 90% wide modal
 
 ui (Lit components: CLAUDE.md, "UI is Lit components"; each hand-built place is marked "not yet a Lit component")
-- lost-library-ui.ts and library-screen.ts build their app-modal's contents by hand: make each a small
-  component (a lost-library dialog, a library-sync screen) with the words and buttons in its template
 - the setlist page (setlist-page.ts, SetlistPage and its helpers in src/js/setlist/) is a plain class
   that drives setlist-view's DOM by hand (about 100 querySelector/hidden/textContent/classList uses).
   Move it into Lit in steps, each its own PR: the header (SetlistHeader sets hidden and aria-label on
   app-header's parts: make them app-header properties), the missing-song note in _drawSong, the
   #overview and #song-N wrappers of renderFullSetlist (render them from setlist-view's template), then
   the section and edit-mode state. Plan it first: this is the live page, keep swipe/scroll behaviour
-- song-view-manager.ts clears its container with innerHTML and wraps song-display in a div by hand: put
-  the wrapper in library-view's template
-- library-view.ts writes textContent into its own rendered header (#library-song-meta-header): make the
-  meta line part of the template, from state
+- a song's content (song-display, and the score-view of its lead sheet beside it) is put together by hand in
+  both the library and the setlist: song-view-manager.ts (innerHTML, a .song-content div), score-shown.ts
+  (lyrics or sheet switched with style.display and hidden), and both pages reach into song-display's
+  shadow root for its song-section elements to set and read their state. Make it one <song-content>
+  component (chart, key, sheet, section states and edit mode in; section changes out as events), used
+  by both pages: the first step of moving the setlist page
 - the grit rule cannot see a component's parts being changed from outside (querySelector then hidden,
   textContent, classList): consider a second rule for that once the setlist page is moved
 
