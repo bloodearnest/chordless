@@ -36,6 +36,13 @@ Chordless makes a setlist from it. Two ways in, one review page.
    (`src/js/songselect-link.ts`) and must be imported with the bookmarklet first, or left out.
    Then **Create setlist**.
 
+**The leader, so the setlist always syncs.** In a Personal space (or an older team) the email's leader is
+found among the space's people, or made one, as anywhere. A **church's team** is led only by its worship
+leaders' accounts, which the Worker checks: there the email's leader is matched only among them, nobody is
+made or given an address on the device, "Other…" is not offered, and a leader who is not one of them is
+**just the name** (`Setlist.leaderName`), which the Worker takes for a team's setlist. Choosing a leader later
+replaces the name. Whatever is chosen, the setlist can sync.
+
 **iOS and Safari on a Mac.** An app installed from the Home Screen or Dock keeps its own data and
 sign-in apart from Safari's, and a link from Mail opens in Safari, never the app. So the import is not
 in the link: it waits on the server for the account, and the app finds it by opening Import a Setlist.

@@ -27,6 +27,16 @@ describe('ChordlessDB', () => {
     expect('createdBy' in createSetlist({ leaderId: 'leader-1' })).to.equal(false)
   })
 
+  it('creates a setlist led by a name in words, never beside a person', () => {
+    const named = createSetlist({ leaderId: '', leaderName: ' Visiting Vic ' })
+    expect(named.leaderName).to.equal('Visiting Vic')
+    expect('leaderId' in named).to.equal(false)
+    const both = createSetlist({ leaderId: 'leader-1', leaderName: 'Visiting Vic' })
+    expect(both.leaderId).to.equal('leader-1')
+    expect('leaderName' in both).to.equal(false)
+    expect('leaderName' in createSetlist({ leaderName: '  ' })).to.equal(false)
+  })
+
   it('saves and retrieves setlist', async () => {
     const spaceName = `TEST-${uniqueName()}`
     db = new ChordlessDB(spaceName)

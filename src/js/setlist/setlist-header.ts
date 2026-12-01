@@ -171,7 +171,7 @@ export class SetlistHeader {
     const people = await this.host._database().getAllPeople()
     // (the page may have moved on, or the setlist been edited, while the people were read)
     if (this.host.currentSetlist === setlist && this.host.currentSongIndex < 0) {
-      appHeader.subheader = say(leaderName(people, setlist.leaderId))
+      appHeader.subheader = say(leaderName(people, setlist.leaderId, setlist.leaderName))
     }
   }
 

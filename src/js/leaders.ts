@@ -64,9 +64,16 @@ export function resolvePerson(people: Person[], id: string | null | undefined): 
   return person?.deleted ? undefined : person
 }
 
-/** A leader's name for showing; empty if the setlist has none, or the person is not known (yet) */
-export function leaderName(people: Person[], id: string | null | undefined): string {
-  return resolvePerson(people, id)?.name ?? ''
+/**
+ * A leader's name for showing: the person's, or the name in words a setlist has for a leader who is not one of the
+ * people (`Setlist.leaderName`); empty if it has neither, or the person is not known (yet)
+ */
+export function leaderName(
+  people: Person[],
+  id: string | null | undefined,
+  named?: string | null
+): string {
+  return resolvePerson(people, id)?.name ?? named?.trim() ?? ''
 }
 
 /**

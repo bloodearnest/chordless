@@ -981,7 +981,7 @@ export class ChordlessDB {
           setlistId: setlist.id,
           setlistDate: setlist.date,
           setlistName: setlist.name,
-          leader: leaderName(people, setlist.leaderId),
+          leader: leaderName(people, setlist.leaderId, setlist.leaderName),
           type: setlist.type,
           playedInKey: song.key,
           order: index,
@@ -1627,6 +1627,7 @@ export function createSetlist({
   type,
   name,
   leaderId,
+  leaderName,
   createdBy,
 }: {
   date?: string | Date
@@ -1634,6 +1635,8 @@ export function createSetlist({
   type?: string
   name?: string
   leaderId?: string | null
+  /** A leader named in words, who is not a person of the space (a church team's leader with no account); never beside `leaderId` */
+  leaderName?: string | null
   /** Who made it (see Setlist.createdBy) */
   createdBy?: string
 } = {}): Setlist {
@@ -1646,7 +1649,7 @@ export function createSetlist({
     time: time || '10:30',
     type: type || determineSetlistType(dateString, name),
     name: name || '',
-    ...(leaderId ? { leaderId } : {}),
+    ...(leaderId ? { leaderId } : leaderName?.trim() ? { leaderName: leaderName.trim() } : {}),
     ...(createdBy ? { createdBy } : {}),
     songs: [],
     createdDate: new Date().toISOString(),
