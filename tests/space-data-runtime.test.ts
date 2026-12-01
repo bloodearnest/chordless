@@ -2,12 +2,14 @@ import { expect } from '@open-wc/testing'
 import { type DataChange, DataChangeEvent } from '../src/js/data-changes.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
 import { songsChangedHere, syncLibrarySongs } from '../src/js/library-song-sync.ts'
+import { SpaceChangeEvent } from '../src/js/space.ts'
 import {
   BackgroundSyncFailures,
   isNetworkFailure,
   NETWORK_FAILURES_BEFORE_TOAST,
   NETWORK_FAILURES_SPAN_MS,
   SpaceDataAutoSync,
+  type SyncTrigger,
 } from '../src/js/space-data-runtime.ts'
 import { SpaceOutboxChangedEvent } from '../src/js/space-data-store.ts'
 
@@ -30,6 +32,38 @@ describe('space-data automatic delivery', () => {
     auto.start()
     await Promise.resolve()
     expect(sent).to.deep.equal(['current', 'other'])
+    auto.stop()
+  })
+  it('says what started each sync: the app opening, an edit, the timer, coming back, the network', async () => {
+    const win = new EventTarget()
+    const doc = new EventTarget()
+    const started: string[] = []
+    let tick = () => {}
+    const auto = new SpaceDataAutoSync({
+      win,
+      doc,
+      current: () => 'current',
+      visible: () => true,
+      run: (id: string, trigger: SyncTrigger) => started.push(`${id}:${trigger}`),
+      every: fn => {
+        tick = fn
+        return () => {}
+      },
+    })
+    auto.start()
+    win.dispatchEvent(new SpaceOutboxChangedEvent('other'))
+    tick()
+    doc.dispatchEvent(new Event('visibilitychange'))
+    win.dispatchEvent(new Event('online'))
+    win.dispatchEvent(new SpaceChangeEvent('current'))
+    expect(started).to.deep.equal([
+      'current:resume',
+      'other:edit',
+      'current:tick',
+      'current:resume',
+      'current:online',
+      'current:other',
+    ])
     auto.stop()
   })
   it('sends committed edits immediately, including another space and another tab, without a debounce', () => {

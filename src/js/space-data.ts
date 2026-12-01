@@ -2,6 +2,7 @@
 import type { SpaceOutboxRecord } from './data-types.ts'
 import type { SpaceDataStore } from './space-data-store.ts'
 import type { SpaceData, SpaceOp, SpaceOpResult, SpaceSetlist } from './space-data-types.ts'
+import { phase } from './telemetry/telemetry.ts'
 import { callWorker, TeamError, type WorkerConnection } from './worker-call.ts'
 
 export type SpaceDataResponse =
@@ -215,30 +216,32 @@ export class SpaceDataSync {
     if (retry) await this.#store.retryRefused()
     await this.#beforeSend?.()
     // Bounded work, including conflicts and edits saved during a request; the next tick retries contention.
-    for (let pass = 0; pass < 10 && this.#online(); pass++) {
-      const pending = (await this.#store.pending()).filter(entry => !entry.refusal).slice(0, 100)
-      if (!pending.length) break
-      const results = await this.#transport.write(pending.map(entry => entry.change))
-      if (results.length !== pending.length) throw new Error('Invalid space write response')
-      const written: Written = { setlists: [], other: false }
-      for (let i = 0; i < pending.length; i++) {
-        const result = results[i]
-        if (!['ok', 'conflict', 'missing', 'forbidden', 'invalid'].includes(result.status))
-          throw new Error('Invalid space write result')
-        const settled = await this.#store.settle(pending[i] as SpaceOutboxRecord, result)
-        if (settled.conflict) this.#notify.conflict?.()
-        if (settled.refusal) this.#notify.refused?.(settled.refusal)
-        if (result.status === 'ok') {
-          const { kind, id, op } = pending[i].change
-          // (a setlist put says its new version; a deletion, or any other kind, is just "something changed")
-          if (kind === 'setlist' && op === 'put')
-            written.setlists.push({ setlist: id, rev: result.version })
-          else written.other = true
+    await phase('chordless.sync.push', {}, async () => {
+      for (let pass = 0; pass < 10 && this.#online(); pass++) {
+        const pending = (await this.#store.pending()).filter(entry => !entry.refusal).slice(0, 100)
+        if (!pending.length) break
+        const results = await this.#transport.write(pending.map(entry => entry.change))
+        if (results.length !== pending.length) throw new Error('Invalid space write response')
+        const written: Written = { setlists: [], other: false }
+        for (let i = 0; i < pending.length; i++) {
+          const result = results[i]
+          if (!['ok', 'conflict', 'missing', 'forbidden', 'invalid'].includes(result.status))
+            throw new Error('Invalid space write result')
+          const settled = await this.#store.settle(pending[i] as SpaceOutboxRecord, result)
+          if (settled.conflict) this.#notify.conflict?.()
+          if (settled.refusal) this.#notify.refused?.(settled.refusal)
+          if (result.status === 'ok') {
+            const { kind, id, op } = pending[i].change
+            // (a setlist put says its new version; a deletion, or any other kind, is just "something changed")
+            if (kind === 'setlist' && op === 'put')
+              written.setlists.push({ setlist: id, rev: result.version })
+            else written.other = true
+          }
         }
+        if (written.setlists.length > 0 || written.other) this.#notify.pushed?.(written)
       }
-      if (written.setlists.length > 0 || written.other) this.#notify.pushed?.(written)
-    }
-    await this.#read(all)
+    })
+    await phase('chordless.sync.pull', {}, () => this.#read(all))
   }
 
   async #read(all: boolean): Promise<boolean> {

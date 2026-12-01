@@ -18,6 +18,6 @@ import { UserError } from './utils/errors.ts'
 export async function syncSpaceNow(space: Space): Promise<string> {
   if (!(await isAuthenticated())) throw new UserError(t('space-sync-sign-in'))
   const { syncSpaceDataFor } = await import('./space-data-runtime.ts')
-  await syncSpaceDataFor(space.id, { all: true })
+  await syncSpaceDataFor(space.id, { all: true, trigger: 'manual' })
   return recordSync(space.id)
 }

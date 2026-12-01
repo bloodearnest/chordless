@@ -27,6 +27,7 @@ import {
 import { SpaceDataStore, SpaceOutboxChangedEvent } from './space-data-store.ts'
 import type { SpaceRecordKind } from './space-data-types.ts'
 import { moveToServer, serverSteps } from './space-move.ts'
+import { phase, tally, traced } from './telemetry/telemetry.ts'
 import { t } from './text.ts'
 import { toast } from './toast.ts'
 import { errorMessage, UserError } from './utils/errors.ts'
@@ -62,13 +63,20 @@ export function hasUnsentChanges(): boolean {
   return unsent.size > 0
 }
 
+/**
+ * What started a sync, as the sync's span says (docs/OBSERVABILITY.md): `manual` (a button), `tick` (the
+ * minute timer), `resume` (the app opened or came back), `online`, `edit` (a change made here), `live`
+ * (another device said it changed something), or `other`
+ */
+export type SyncTrigger = 'manual' | 'tick' | 'resume' | 'online' | 'edit' | 'live' | 'other'
+
 export class SpaceDataAutoSync {
   readonly #deps: {
     win: EventTarget
     doc: EventTarget
     current: () => string | null
     visible: () => boolean
-    run: (spaceId: string) => void
+    run: (spaceId: string, trigger: SyncTrigger) => void
     followed?: () => Promise<string[]>
     every: (fn: () => void) => () => void
   }
@@ -78,29 +86,34 @@ export class SpaceDataAutoSync {
     doc: EventTarget
     current: () => string | null
     visible: () => boolean
-    run: (spaceId: string) => void
+    run: (spaceId: string, trigger: SyncTrigger) => void
     followed?: () => Promise<string[]>
     every: (fn: () => void) => () => void
   }) {
     this.#deps = deps
   }
-  #send = () => {
+  #send = (trigger: SyncTrigger) => {
     const id = this.#deps.current()
-    if (id) this.#deps.run(id)
+    if (id) this.#deps.run(id, trigger)
     void this.#deps
       .followed?.()
       .then(ids => {
-        for (const followed of ids) if (followed !== id) this.#deps.run(followed)
+        for (const followed of ids) if (followed !== id) this.#deps.run(followed, trigger)
       })
       .catch(error => console.warn('[Team sync] Could not list followed teams:', error))
   }
   #resume = () => {
-    if (this.#deps.visible()) this.#send()
+    if (this.#deps.visible()) this.#send('resume')
   }
+  #tick = () => {
+    if (this.#deps.visible()) this.#send('tick')
+  }
+  #online = () => this.#send('online')
+  #spaceChanged = () => this.#send('other')
   #queued = (event: Event) => {
     const { spaceId } = event as SpaceOutboxChangedEvent
     unsent.add(spaceId)
-    this.#deps.run(spaceId)
+    this.#deps.run(spaceId, 'edit')
   }
   #edited = (event: Event) => {
     const { change } = event as DataChangeEvent
@@ -111,24 +124,24 @@ export class SpaceDataAutoSync {
       change.origin === 'local' &&
       ['setlist', 'person', 'song', 'chart', 'score', 'pad-set'].includes(change.kind)
     )
-      this.#deps.run(change.spaceId)
+      this.#deps.run(change.spaceId, 'edit')
   }
   start(): void {
     const { win, doc } = this.#deps
     win.addEventListener(DataChangeEvent.type, this.#edited)
     win.addEventListener(SpaceOutboxChangedEvent.type, this.#queued)
-    win.addEventListener('online', this.#send)
-    win.addEventListener(SpaceChangeEvent.type, this.#send)
+    win.addEventListener('online', this.#online)
+    win.addEventListener(SpaceChangeEvent.type, this.#spaceChanged)
     doc.addEventListener('visibilitychange', this.#resume)
-    this.#cancel = this.#deps.every(this.#resume)
-    this.#send()
+    this.#cancel = this.#deps.every(this.#tick)
+    this.#send('resume')
   }
   stop(): void {
     const { win, doc } = this.#deps
     win.removeEventListener(DataChangeEvent.type, this.#edited)
     win.removeEventListener(SpaceOutboxChangedEvent.type, this.#queued)
-    win.removeEventListener('online', this.#send)
-    win.removeEventListener(SpaceChangeEvent.type, this.#send)
+    win.removeEventListener('online', this.#online)
+    win.removeEventListener(SpaceChangeEvent.type, this.#spaceChanged)
     doc.removeEventListener('visibilitychange', this.#resume)
     this.#cancel?.()
     this.#cancel = null
@@ -227,6 +240,8 @@ export async function syncSpaceDataFor(
   options: {
     all?: boolean
     retryRefused?: boolean
+    /** What started it, for the sync's span (default `other`) */
+    trigger?: SyncTrigger
     /** Told how many songs have been sent, as a move sends them */
     progress?: (sent: number, total: number) => void
   } = {}
@@ -272,7 +287,14 @@ export async function syncSpaceDataFor(
         transport: personal
           ? personalDataTransport(connection, leadersOf(db))
           : spaceDataTransport(teamId, connection, Boolean(space.team?.churchId)),
-        lock: work => navigator.locks.request(`chordless-space-data-${spaceId}`, work),
+        lock: work => {
+          const asked = performance.now()
+          return navigator.locks.request(`chordless-space-data-${spaceId}`, () => {
+            // (another sync of this space, or another tab's, may have been ahead of this one)
+            tally('chordless.sync.lock_wait_ms', Math.round(performance.now() - asked))
+            return work()
+          })
+        },
         // (a Personal space has no live room: nothing tells other devices, which find it at their next sync)
         pushed: personal
           ? undefined
@@ -301,16 +323,33 @@ export async function syncSpaceDataFor(
       const turn = `chordless-library-songs-${db.dbName}`
       await (navigator.locks ? navigator.locks.request(turn, () => read(db)) : read(db))
     }
-    if (space.server) {
-      await songsOf(db =>
-        syncPersonalLibrarySongs(space.server?.libraryId as string, db, connection, {
-          progress: options.progress,
-        })
-      )
-    } else if (space.team?.churchId) {
-      await songsOf(db => syncLibrarySongs(teamId, db, connection))
-    }
-    await sync.sync(options)
+    await inSyncSpan(
+      {
+        'chordless.sync.trigger': options.trigger ?? 'other',
+        'chordless.sync.operation': options.all ? 'Sync' : 'Incremental sync',
+        'chordless.sync.space_kind': personal
+          ? 'personal'
+          : space.team?.churchId
+            ? 'church'
+            : 'team',
+      },
+      async () => {
+        if (space.server) {
+          await phase('chordless.sync.songs', {}, () =>
+            songsOf(db =>
+              syncPersonalLibrarySongs(space.server?.libraryId as string, db, connection, {
+                progress: options.progress,
+              })
+            )
+          )
+        } else if (space.team?.churchId) {
+          await phase('chordless.sync.songs', {}, () =>
+            songsOf(db => syncLibrarySongs(teamId, db, connection))
+          )
+        }
+        await sync.sync(options)
+      }
+    )
   } catch (error) {
     // The Personal space was moved as another account, and this device is signed in as this one (lost-library.ts)
     if (!(space.server && isLibraryLost(error))) throw error
@@ -323,6 +362,23 @@ export async function syncSpaceDataFor(
   failures.succeeded(spaceId)
   unsent.delete(spaceId)
   if (space.server) await syncOverlaysOf(spaceId, connection)
+}
+
+/** Whether a sync's span is open: the calls are counted on one at a time (telemetry.ts), so a second sync running meanwhile makes none */
+let syncSpanOpen = false
+
+/** Run a sync in a `chordless.sync.run` span, its calls counted on it, unless another sync's is open */
+async function inSyncSpan<T>(
+  attributes: Record<string, string>,
+  work: () => Promise<T>
+): Promise<T> {
+  if (syncSpanOpen) return work()
+  syncSpanOpen = true
+  try {
+    return await traced('chordless.sync.run', attributes, work, { trackCalls: true })
+  } finally {
+    syncSpanOpen = false
+  }
 }
 
 /** What the person keeps for themselves goes with their space: a failure here is not one of the space's data */
@@ -373,9 +429,9 @@ export async function syncCurrentSpaceData(): Promise<void> {
 }
 
 /** Network failures retain the outbox; ticks, reconnect, and an explicit retry can send it later. */
-function send(spaceId = getCurrentSpace().id ?? undefined): void {
+function send(spaceId: string | undefined, trigger: SyncTrigger): void {
   if (!spaceId) return
-  void syncSpaceDataFor(spaceId).catch(error => {
+  void syncSpaceDataFor(spaceId, { trigger }).catch(error => {
     const reason = failures.failed(spaceId, error)
     if (reason === null) return
     toast(t('space-data-refused'), {
@@ -395,7 +451,7 @@ export function startSpaceDataSync(): () => void {
     doc: document,
     current: () => getCurrentSpace().id,
     visible: () => document.visibilityState === 'visible',
-    run: id => send(id),
+    run: (id, trigger) => send(id, trigger),
     followed: async () =>
       (await listSpaces())
         .filter(space => space.team?.churchId && space.team.followed)
