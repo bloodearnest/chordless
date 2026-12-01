@@ -1,4 +1,4 @@
-// The first-use setup modal: asked once, on whatever page the user arrives at
+// The first-use setup modal: asked once, on the home page
 import { expect, openApp, seedSong, test } from './fixtures.ts'
 
 test.use({ firstUse: true })
@@ -65,7 +65,7 @@ test('Escape closes it, as a skip', async ({ page }) => {
 
 test('a user who already has songs is not asked', { tag: '@logic' }, async ({ page }) => {
   await seedSong(page)
-  await page.reload()
+  await page.goto('/')
   await expect.poll(async () => (await stored(page)).done).toBe('1')
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })

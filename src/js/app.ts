@@ -6,7 +6,7 @@
 import '../components/nav-menu.ts'
 import { AppRouter, RouteChangeEvent } from './app-router.ts'
 import { appUpdate } from './app-update.ts'
-import { maybeShowFirstUseSetup } from './first-use.ts'
+import { startFirstUseSetup } from './first-use.ts'
 import './install.ts'
 import { maybeAskName } from './account-name.ts'
 import { listenForLaunches } from './launch.ts'
@@ -51,8 +51,8 @@ if (librariesOn()) {
 
 await router.start()
 
-// The one-time question of how they read a song, on whatever page they arrive at
-void maybeShowFirstUseSetup()
+// The one-time question of how they read a song, on the home page (now, or once they reach it)
+startFirstUseSetup()
 // Someone signed in with no name is asked for one (once a visit): a Google sign-in need not say one, an emailed code never does
 void maybeAskName()
 // Someone who joined a Team and nothing else is given a Personal space now (not on the page of their first invite)
