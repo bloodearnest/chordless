@@ -168,7 +168,8 @@ export async function answerFor(
       : `It is waiting in Chordless for ${keeper.sender}. Sign in to Chordless with that address within a week, then go to Import a Setlist.`
     const leader = setlist.leader.name || setlist.leader.email
     const details: [string, string][] = [
-      ['Setlist', setlist.name || '(no name)'],
+      // (which email it was: the setlist is not named after it)
+      ['Subject', setlist.name || '(none)'],
       [
         'Date',
         setlist.date

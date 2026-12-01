@@ -695,6 +695,17 @@ describe('setlist-email-import', () => {
       )
     })
 
+    it('has no name, whatever the email’s subject, so its type is the day’s', async () => {
+      // (2099-10-25 is a Sunday)
+      await review(email({ name: 'Encounter' }))
+      expect(importer._setlist).to.include({ name: '', type: 'Church Service' })
+      // (the subject still says which email it was)
+      expect(text()).to.contain('Encounter')
+      // (a Wednesday)
+      await review(email({ name: 'Encounter', date: '2099-10-21' }))
+      expect(importer._setlist.type).to.equal('Prayer Meeting')
+    })
+
     it('says what is doubtful about the email', async () => {
       await review(email({ dateWarning: 'Its weekday is wrong', date: '', orderFromList: false }))
       expect(text()).to.contain('Its weekday is wrong. Check the date below.')
@@ -1039,7 +1050,8 @@ describe('setlist-email-import', () => {
       await ready()
       await importer._save()
       await waitUntil(() => visited.length === 1, 'the page to go to the setlist')
-      expect((await db.getAllSetlists())[0].name).to.equal('Sunday 25th October')
+      // (no name: the subject is not the setlist's; a Sunday's is that day's service)
+      expect((await db.getAllSetlists())[0]).to.include({ name: '', type: 'Church Service' })
     })
 
     it('is made without a leader when the page worked out none', async () => {
