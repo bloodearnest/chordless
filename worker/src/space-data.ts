@@ -33,7 +33,7 @@ import type {
 import { atLeast, type TeamRole } from '../../src/js/team-roles.ts'
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db, D1Statement } from './d1.ts'
-import { answering, isRecord, jsonResponse, Refusal, readJson } from './http.ts'
+import { answering, etagMatches, isRecord, jsonResponse, Refusal, readJson } from './http.ts'
 import type { Identity } from './identity.ts'
 
 /** Who is asking, and what they are in the space */
@@ -854,7 +854,7 @@ export async function dataResponse(
 ): Promise<Response> {
   const from = new URL(request.url).searchParams.get('all') === '1' ? null : defaultFrom(now)
   const etag = await etagOf(db, spaceId, from)
-  if (request.headers.get('If-None-Match') === etag) {
+  if (etagMatches(request, etag)) {
     return new Response(null, { status: 304, headers: { ETag: etag } })
   }
   const body = JSON.stringify(await readSpaceData(db, spaceId, from))
