@@ -3,6 +3,7 @@
  * starting the space again (removing what it holds here, and forgetting where its sync stood).
  */
 import { expect } from '@open-wc/testing'
+import { LostLibraryChoiceEvent } from '../src/components/lost-library-dialog.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { forgetLost, handleLostLibrary, isLibraryLost } from '../src/js/lost-library.ts'
 import { askLostLibrary, lostLibraryDeps } from '../src/js/lost-library-ui.ts'
@@ -61,20 +62,42 @@ describe('a Personal space whose library is another account’s', () => {
   })
 
   it('asks in a dialogue with two ways, and Esc is not now', async () => {
+    const dialog = async () => {
+      const shown = document.querySelector('lost-library-dialog')
+      if (!shown) throw new Error('no dialog')
+      await shown.updateComplete
+      return shown
+    }
     for (const [id, choice] of [
       ['lost-library-empty', 'empty'],
       ['lost-library-later', 'later'],
     ] as const) {
       const answer = askLostLibrary({ name: 'Personal' })
-      const modal = document.querySelector('app-modal') as HTMLElement
-      expect(modal.textContent).to.contain('Personal')
-      ;(modal.querySelector(`#${id}`) as HTMLButtonElement).click()
+      const root = (await dialog()).shadowRoot as ShadowRoot
+      expect(root.textContent).to.contain('Personal')
+      ;(root.querySelector(`#${id}`) as HTMLButtonElement).click()
       expect(await answer).to.equal(choice)
-      expect(document.querySelector('app-modal')).to.equal(null)
+      expect(document.querySelector('lost-library-dialog')).to.equal(null)
     }
     const escaped = askLostLibrary({ name: 'Personal' })
-    document.querySelector('app-modal')?.dispatchEvent(new Event('app-modal:close'))
+    ;(await dialog()).shadowRoot?.querySelector('app-modal')?.close()
     expect(await escaped).to.equal('later')
+    expect(document.querySelector('lost-library-dialog')).to.equal(null)
+  })
+
+  it('says its choice once: closing it after a button says nothing more', async () => {
+    const dialog = document.createElement('lost-library-dialog')
+    const choices: string[] = []
+    dialog.addEventListener(LostLibraryChoiceEvent.type, event =>
+      choices.push((event as LostLibraryChoiceEvent).choice)
+    )
+    document.body.append(dialog)
+    await dialog.updateComplete
+    const root = dialog.shadowRoot as ShadowRoot
+    ;(root.querySelector('#lost-library-empty') as HTMLButtonElement).click()
+    root.querySelector('app-modal')?.close()
+    expect(choices).to.deep.equal(['empty'])
+    dialog.remove()
   })
 
   it('starts again: what the space held is removed, what its sync knew is forgotten, and it is not on the server', async () => {

@@ -11,8 +11,9 @@
 import { Task } from '@lit/task'
 import type { PropertyValues } from 'lit'
 import { html } from 'lit'
+import { classMap } from 'lit/directives/class-map.js'
 import { createRef, ref } from 'lit/directives/ref.js'
-import type { AppHeader } from '../../components/app-header.ts'
+import { styleMap } from 'lit/directives/style-map.js'
 import { t } from '../text.ts'
 import '../../components/app-header.ts'
 import type { AppModal } from '../../components/app-modal.ts'
@@ -71,6 +72,10 @@ export class LibraryView extends PageView {
     _search: { state: true },
     _heading: { state: true },
     _leftOut: { state: true },
+    _songOpen: { state: true },
+    _meta: { state: true },
+    _editing: { state: true },
+    _melody: { state: true },
   }
 
   declare _search: string
@@ -78,12 +83,21 @@ export class LibraryView extends PageView {
   /** Where the open song is from, if not this space's library */
   /** The ids of the spaces whose songs are left out of the list */
   declare _leftOut: string[]
+  /** A song is open: the header shows its controls */
+  declare _songOpen: boolean
+  /** The open song's tempo and time, for the header */
+  declare _meta: string
+  /** Edit mode is on */
+  declare _editing: boolean
+  /** The header's melody button: shown (for an open song), whether the song has a melody, and whether the sheet is shown */
+  declare _melody: { shown: boolean; unavailable: boolean; on: boolean }
 
   #libraryList = createRef<HTMLElement>()
   #songView = createRef<HTMLElement>()
   #content = createRef<HTMLElement>()
   #infoDialog = createRef<SongInfoDialog>()
   #resetModal = createRef<AppModal>()
+  #keySelector = createRef<KeySelector>()
 
   // The open song
   #openUuid: string | null = null
@@ -97,6 +111,10 @@ export class LibraryView extends PageView {
     this._search = ''
     this._heading = t('menu-library')
     this._leftOut = loadLeftOut()
+    this._songOpen = false
+    this._meta = ''
+    this._editing = isEditMode()
+    this._melody = { shown: false, unavailable: false, on: false }
     // Songs, their charts or the setlists using them were written (by the page, a sync, another
     // tab): the list is as it is now (the old one stays until then)
     watchData(this, ['song', 'chart', 'setlist'], () => void this.#songs.run())
@@ -198,9 +216,8 @@ export class LibraryView extends PageView {
   /** Show the open song as what its mode says: the lyrics, or the melody sheet in the key it is shown in; and the button for it */
   async #applyMelody(): Promise<void> {
     const song = this.#song
-    const header = this.querySelector<AppHeader>('#library-app-header')
     const content = this.#content.value?.querySelector<HTMLElement>('.song-content')
-    if (!song || !header) return
+    if (!song) return
     const found = scoreWithKey(
       await (await this.#dbFor(song)).getScore(song.uuid),
       song.originalKey
@@ -208,10 +225,8 @@ export class LibraryView extends PageView {
     // (the song may have changed while this was read)
     if (this.#song !== song) return
     if (this.#content.value) attachCues(this.#content.value, found)
-    header.showMelodyToggle = true
-    header.melodyUnavailable = !found
     if (!found) this.#melodyOn = false
-    header.melodyMode = this.#melodyOn
+    this._melody = { shown: true, unavailable: !found, on: this.#melodyOn }
     if (!content) return
     // (a horn player reads the notes at their pitch: the device's, docs/PERSONAL_LAYER.md)
     await showScore(
@@ -342,28 +357,6 @@ export class LibraryView extends PageView {
 
   // ==================== Header controls ====================
 
-  /** The header's controls for a song, which are hidden until one is open */
-  #control<T extends HTMLElement = HTMLElement>(id: string): T | null {
-    return this.querySelector<T>(`#${id}`)
-  }
-
-  #display(id: string, value: string): void {
-    const element = this.#control(id)
-    if (element) element.style.display = value
-  }
-
-  #showSongControls(show: boolean): void {
-    this.#display('library-key-selector', show ? '' : 'none')
-    this.#display('library-song-meta-header', show ? 'flex' : 'none')
-    this.#showResetButton(show && this.#editMode)
-  }
-
-  /** The reset button is for edit mode, with a song open: it fades in with the page's CSS */
-  #showResetButton(show: boolean): void {
-    this.#display('library-reset-button', show ? '' : 'none')
-    this.#control('library-reset-button')?.classList.toggle('fade-in', show)
-  }
-
   // ==================== Single song ====================
 
   async #viewSong(song: SongWithContent): Promise<void> {
@@ -379,14 +372,12 @@ export class LibraryView extends PageView {
     this.#key = parsed.metadata.key
     this._heading = parsed.metadata.title || 'Untitled'
 
-    this.#showSongControls(true)
-    if (parsed.metadata.key) this.#updateKeySelector(parsed.metadata.key)
-
+    this._songOpen = true
     const meta: string[] = []
     if (parsed.metadata.tempo) meta.push(`${parsed.metadata.tempo} BPM`)
     if (parsed.metadata.time) meta.push(parsed.metadata.time)
-    const metaHeader = this.#control('library-song-meta-header')
-    if (metaHeader) metaHeader.textContent = meta.join(' • ')
+    this._meta = meta.join(' • ')
+    if (parsed.metadata.key) this.#updateKeySelector(parsed.metadata.key)
 
     await this.#renderSong(parsed, song)
 
@@ -396,17 +387,12 @@ export class LibraryView extends PageView {
   #closeSong(): void {
     this.#openUuid = null
     this.#scrollTo(this.#libraryList.value)
-    this.#showSongControls(false)
+    this._songOpen = false
     this._heading = t('menu-library')
     this.#setEditMode(false)
     this.#song = null
     this.#melodyOn = false
-    const header = this.querySelector<AppHeader>('#library-app-header')
-    if (header) {
-      header.showMelodyToggle = false
-      header.melodyUnavailable = false
-      header.melodyMode = false
-    }
+    this._melody = { shown: false, unavailable: false, on: false }
   }
 
   /** Render a (possibly transposed) chart into the song view, and set its sections up */
@@ -431,12 +417,8 @@ export class LibraryView extends PageView {
   }
 
   #setEditMode(on: boolean): void {
-    const header = this.querySelector<AppHeader>('#library-app-header')
     setBodyEditMode(on)
-    if (header) header.editMode = on
-    const keySelector = this.#control<KeySelector>('library-key-selector')
-    if (keySelector) keySelector.editMode = on
-    this.#showResetButton(on && this.#song !== null)
+    this._editing = on
     this.#sections().forEach(section => {
       section.editMode = on
     })
@@ -496,7 +478,8 @@ export class LibraryView extends PageView {
   // ==================== Key ====================
 
   #updateKeySelector(selectedKey: string): void {
-    const keySelector = this.#control<KeySelector>('library-key-selector') as KeySelector
+    const keySelector = this.#keySelector.value
+    if (!keySelector) return
     keySelector.value = selectedKey
     keySelector.keys = getAvailableKeys(selectedKey)
     keySelector.originalKey = (this.#song?.originalKey || this.#parsed?.metadata?.key) as string
@@ -507,8 +490,6 @@ export class LibraryView extends PageView {
     keySelector.showRangeOf(metadata, metadata?.key as string, async () =>
       (await this.#dbFor(song)).getScore(song.uuid)
     )
-    // The key is saved with the song, which a user who can only read can't change
-    keySelector.editMode = this.#editMode
   }
 
   async #changeKey(newKey: string): Promise<void> {
@@ -626,7 +607,7 @@ export class LibraryView extends PageView {
     if (!metadata || this.#song?.id !== event.songId) return
     if (event.value) metadata.x_chordless_range = event.value
     else delete metadata.x_chordless_range
-    const keySelector = this.#control<KeySelector>('library-key-selector')
+    const keySelector = this.#keySelector.value
     if (keySelector?.value && keySelector.value !== '-') this.#updateKeySelector(keySelector.value)
   }
 
@@ -668,10 +649,15 @@ export class LibraryView extends PageView {
   }
 
   override render() {
+    const resetShown = this._songOpen && this._editing
     return html`
       <app-header
         id="library-app-header"
         .heading=${this._heading}
+        .editMode=${this._editing}
+        .showMelodyToggle=${this._melody.shown}
+        .melodyUnavailable=${this._melody.unavailable}
+        .melodyMode=${this._melody.on}
         show-edit-toggle
         show-info-button
         @app-header:edit-mode-toggle=${() => this.#toggleEditMode()}
@@ -680,21 +666,27 @@ export class LibraryView extends PageView {
       >
         <div slot="controls" class="header-controls-slot">
           <button
-            class="reset-button edit-mode-control"
+            class=${classMap({ 'reset-button': true, 'edit-mode-control': true, 'fade-in': resetShown })}
             id="library-reset-button"
             aria-label=${t('settings-reset-label')}
-            style="display: none"
+            style=${styleMap({ display: resetShown ? null : 'none' })}
             @click=${() => this.#reset()}
           >
             ↺
           </button>
           <key-selector
+            ${ref(this.#keySelector)}
             id="library-key-selector"
             label=${t('selector-key')}
-            style="display: none"
+            style=${styleMap({ display: this._songOpen ? null : 'none' })}
+            .editMode=${this._editing}
             @key-selector:change=${(event: KeyChangeEvent) => this.#changeKey(event.value)}
           ></key-selector>
-          <div class="song-meta-compact" id="library-song-meta-header" style="display: none"></div>
+          <div
+            class="song-meta-compact"
+            id="library-song-meta-header"
+            style=${styleMap({ display: this._songOpen ? 'flex' : 'none' })}
+          >${this._meta}</div>
         </div>
       </app-header>
 
