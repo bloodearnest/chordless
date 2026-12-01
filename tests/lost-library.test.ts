@@ -3,6 +3,7 @@
  * starting the space again (removing what it holds here, and forgetting where its sync stood).
  */
 import { expect } from '@open-wc/testing'
+import { LostLibraryChoiceEvent } from '../src/components/lost-library-dialog.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { forgetLost, handleLostLibrary, isLibraryLost } from '../src/js/lost-library.ts'
 import { askLostLibrary, lostLibraryDeps } from '../src/js/lost-library-ui.ts'
@@ -82,6 +83,21 @@ describe('a Personal space whose library is another account’s', () => {
     ;(await dialog()).shadowRoot?.querySelector('app-modal')?.close()
     expect(await escaped).to.equal('later')
     expect(document.querySelector('lost-library-dialog')).to.equal(null)
+  })
+
+  it('says its choice once: closing it after a button says nothing more', async () => {
+    const dialog = document.createElement('lost-library-dialog')
+    const choices: string[] = []
+    dialog.addEventListener(LostLibraryChoiceEvent.type, event =>
+      choices.push((event as LostLibraryChoiceEvent).choice)
+    )
+    document.body.append(dialog)
+    await dialog.updateComplete
+    const root = dialog.shadowRoot as ShadowRoot
+    ;(root.querySelector('#lost-library-empty') as HTMLButtonElement).click()
+    root.querySelector('app-modal')?.close()
+    expect(choices).to.deep.equal(['empty'])
+    dialog.remove()
   })
 
   it('starts again: what the space held is removed, what its sync knew is forgotten, and it is not on the server', async () => {
