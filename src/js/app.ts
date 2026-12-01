@@ -66,6 +66,8 @@ import('./share-receiver.ts').then(({ tidySharedWithMe }) => tidySharedWithMe())
 // The teams the person is in that this device has not set up (a second device, a new browser)
 import('./team-memberships.ts').then(({ watchTeamMemberships }) => watchTeamMemberships())
 void appUpdate.start()
+// Setlists from the person's emails, waiting to be made: told of with a toast and the menu (docs/EMAIL_IMPORT.md)
+import('./waiting-imports.ts').then(({ waitingImports }) => waitingImports.start())
 // The heavy files the worker did not install (the PDF reader, Verovio): fetched once the page is idle, for offline
 import('./precache-deferred.ts').then(({ startDeferredPrecache }) =>
   startDeferredPrecache(navigator.serviceWorker)

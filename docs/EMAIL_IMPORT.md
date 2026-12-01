@@ -16,8 +16,12 @@ Chordless makes a setlist from it. Two ways in, one review page.
    and links to `/import-setlist`. Nothing is held for a sender Cloudflare could not vouch for (below).
 4. The **Import a Setlist page** (`/import-setlist`) lists what waits for the signed-in account: the
    imports from any of its verified addresses (`account_emails`). The only one opens at once; each is
-   `/import-setlist/<id>`. An address with no account yet finds its imports once it signs in with it. The
-   setlists page links there when any are waiting (`src/components/email-imports-notice.ts`). The page
+   `/import-setlist/<id>`. An address with no account yet finds its imports once it signs in with it.
+   **The app says when one is waiting** (`src/js/waiting-imports.ts`): it asks the Worker when it starts,
+   whenever it comes back to the foreground (as it does when the person switches from Mail), and when it goes
+   online. A toast tells of each one the first time this device sees it, with **Open**; while any wait, the
+   menu button has the update's dot and the menu an item for them, and Import Songs' "Import a Setlist" choice
+   says how many. On iOS that is how a person who forwarded the email finds it in the installed app. The page
    checks a held setlist as untrusted, as it does an old link's (`checkImport`, `src/js/email-link.ts`):
    every field is validated and cut down. Once the setlist is made the import is removed; **Dismiss**
    removes it unmade.

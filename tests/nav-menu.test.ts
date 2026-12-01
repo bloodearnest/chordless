@@ -8,6 +8,7 @@ import {
 } from '../src/components/nav-menu.ts'
 import { AppUpdateChangeEvent, appUpdate } from '../src/js/app-update.ts'
 import { provideRoute } from '../src/js/route-context.ts'
+import { WaitingImportsEvent } from '../src/js/waiting-imports.ts'
 import { A11Y, settle } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window
@@ -294,6 +295,20 @@ describe('nav-menu', () => {
       menu.shadowRoot.querySelector('.update-item').click()
       expect(applied).to.equal(1)
     })
+  })
+
+  it('links to the setlists from email while any are waiting, saying how many', async () => {
+    const menu = await setUp('<nav-menu></nav-menu>')
+    const item = () => menu.shadowRoot.querySelector('[part~="waiting-item"]')
+    expect(item()).to.equal(null)
+    const waiting = (id: string) => ({ id, receivedAt: '', name: 'Sunday', date: '', songs: 3 })
+    window.dispatchEvent(new WaitingImportsEvent([waiting('01ONE'), waiting('01TWO')]))
+    await menu.updateComplete
+    expect(item()?.getAttribute('href')).to.equal('/import-setlist')
+    expect(item()?.textContent).to.contain('2 setlists from your email')
+    window.dispatchEvent(new WaitingImportsEvent([]))
+    await menu.updateComplete
+    expect(item()).to.equal(null)
   })
 
   it('is positioned under the button it is shown from', async () => {

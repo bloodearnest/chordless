@@ -3,6 +3,7 @@ import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import { AppUpdateChangeEvent, appUpdate } from '../js/app-update.ts'
 import { t } from '../js/text.ts'
+import { WaitingImportsEvent, waitingImports } from '../js/waiting-imports.ts'
 import type { AppModal } from './app-modal.ts'
 import './app-modal.ts'
 import './icon.ts'
@@ -81,6 +82,7 @@ export class NavMenu extends LitElement {
     // Preferences are only rendered once first opened: they load pad sets from Drive
     _preferencesOpened: { state: true },
     _updateReady: { state: true }, // whether a new version of the app is waiting
+    _waiting: { state: true }, // how many setlists from email wait to be made
     _helpPage: { state: true }, // the help for the page being shown, if there is some
   }
 
@@ -93,6 +95,7 @@ export class NavMenu extends LitElement {
   declare setlistTitle: string
   declare _preferencesOpened: boolean
   declare _updateReady: boolean
+  declare _waiting: number
   declare _helpPage: HelpPage | undefined
 
   _popup: DialogPopup
@@ -219,6 +222,7 @@ export class NavMenu extends LitElement {
     this.triggerButton = null
     this.songs = []
     this._updateReady = appUpdate.ready
+    this._waiting = waitingImports.waiting.length
     this.showOverviewLink = false
     this.setlistTitle = 'Setlist'
     // The menu outlives the views: close it when the view changes. (Not for a move within
@@ -244,7 +248,9 @@ export class NavMenu extends LitElement {
   override connectedCallback() {
     super.connectedCallback()
     window.addEventListener(AppUpdateChangeEvent.type, this._onUpdateChange)
+    window.addEventListener(WaitingImportsEvent.type, this._onWaiting)
     this._updateReady = appUpdate.ready
+    this._waiting = waitingImports.waiting.length
     // Open from the trigger button, or from an app-header's menu button
     this._onRootClick = this._onRootClick.bind(this)
     this._onNavMenuClick = this._onNavMenuClick.bind(this)
@@ -257,8 +263,13 @@ export class NavMenu extends LitElement {
     this._updateReady = event.ready
   }
 
+  _onWaiting = (event: WaitingImportsEvent): void => {
+    this._waiting = event.waiting.length
+  }
+
   override disconnectedCallback() {
     window.removeEventListener(AppUpdateChangeEvent.type, this._onUpdateChange)
+    window.removeEventListener(WaitingImportsEvent.type, this._onWaiting)
     super.disconnectedCallback()
     this._root?.removeEventListener('click', this._onRootClick)
     this._root?.removeEventListener(HeaderMenuClickEvent.type, this._onNavMenuClick)
@@ -307,6 +318,16 @@ export class NavMenu extends LitElement {
                   <app-icon name="refresh" size="20" class="nav-icon"></app-icon>
                   <span>${t('menu-update-ready')}</span>
                 </button>
+              `
+              : ''
+          }
+          ${
+            this._waiting
+              ? html`
+                <a href="/import-setlist" class="nav-menu-item update-item" part="nav-item waiting-item">
+                  <app-icon name="upload" size="20" class="nav-icon"></app-icon>
+                  <span>${t('menu-email-imports', { count: this._waiting })}</span>
+                </a>
               `
               : ''
           }
