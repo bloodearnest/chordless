@@ -61,20 +61,27 @@ describe('a Personal space whose library is another account’s', () => {
   })
 
   it('asks in a dialogue with two ways, and Esc is not now', async () => {
+    const dialog = async () => {
+      const shown = document.querySelector('lost-library-dialog')
+      if (!shown) throw new Error('no dialog')
+      await shown.updateComplete
+      return shown
+    }
     for (const [id, choice] of [
       ['lost-library-empty', 'empty'],
       ['lost-library-later', 'later'],
     ] as const) {
       const answer = askLostLibrary({ name: 'Personal' })
-      const modal = document.querySelector('app-modal') as HTMLElement
-      expect(modal.textContent).to.contain('Personal')
-      ;(modal.querySelector(`#${id}`) as HTMLButtonElement).click()
+      const root = (await dialog()).shadowRoot as ShadowRoot
+      expect(root.textContent).to.contain('Personal')
+      ;(root.querySelector(`#${id}`) as HTMLButtonElement).click()
       expect(await answer).to.equal(choice)
-      expect(document.querySelector('app-modal')).to.equal(null)
+      expect(document.querySelector('lost-library-dialog')).to.equal(null)
     }
     const escaped = askLostLibrary({ name: 'Personal' })
-    document.querySelector('app-modal')?.dispatchEvent(new Event('app-modal:close'))
+    ;(await dialog()).shadowRoot?.querySelector('app-modal')?.close()
     expect(await escaped).to.equal('later')
+    expect(document.querySelector('lost-library-dialog')).to.equal(null)
   })
 
   it('starts again: what the space held is removed, what its sync knew is forgotten, and it is not on the server', async () => {

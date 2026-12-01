@@ -320,18 +320,33 @@ describe('the screen of the first check', () => {
     const screen = libraryScreen()
     screen.show()
     screen.progress(0, 2)
-    const modal = document.querySelector('app-modal') as HTMLElement
-    expect(modal.textContent).to.contain('Checking 1 of 2')
-    expect(modal.querySelector('progress-bar')).to.not.equal(null)
+    const shown = document.querySelector('library-sync-screen')
+    if (!shown) throw new Error('no screen')
+    await shown.updateComplete
+    const root = shown.shadowRoot as ShadowRoot
+    expect(root.textContent).to.contain('Checking 1 of 2')
+    const bar = root.querySelector('progress-bar')
+    expect(bar?.current).to.equal(0)
+    expect(bar?.total).to.equal(2)
     let skipped = false
     void screen.skipped.then(() => {
       skipped = true
     })
-    ;(modal.querySelector('#library-sync-skip') as HTMLButtonElement).click()
+    ;(root.querySelector('#library-sync-skip') as HTMLButtonElement).click()
     await wait(0)
     expect(skipped).to.equal(true)
     screen.hide()
-    expect(document.querySelector('app-modal')).to.equal(null)
+    expect(document.querySelector('library-sync-screen')).to.equal(null)
+  })
+
+  it('is skipped by Esc too', async () => {
+    const screen = libraryScreen()
+    screen.show()
+    const shown = document.querySelector('library-sync-screen')
+    await shown?.updateComplete
+    shown?.shadowRoot?.querySelector('app-modal')?.close()
+    await screen.skipped
+    screen.hide()
   })
 
   it('can be hidden before it is shown, or told nothing', () => {
