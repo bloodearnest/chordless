@@ -5,6 +5,7 @@ import { NO_CHANGE, normalizeTitle, parseTempo } from './db.ts'
 import { ChordProParser } from './parser.ts'
 import { chartFields } from './song-utils.ts'
 import type { SpaceSong } from './space-data-types.ts'
+import { tally } from './telemetry/telemetry.ts'
 import { t } from './text.ts'
 import { ulid } from './ulid.ts'
 import { sha256Hex } from './utils/bytes.ts'
@@ -116,6 +117,7 @@ async function download(
   preserveMetadata = false,
   expectedLocalMetadataHash?: string
 ) {
+  tally('chordless.sync.songs_down')
   const { song: remote, bundle } = response
   if (
     bundle.format !== 1 ||
@@ -290,14 +292,16 @@ async function syncLibrarySongsAt(
   options: SongSyncOptions = {}
 ): Promise<void> {
   const previous = running.get(root) ?? Promise.resolve()
+  const asked = performance.now()
   const turn = previous
     .catch(() => {})
     /* v8 ignore next 7 -- Web Locks is the browser's, for a second tab; Node has none, and the queue above is what the tests hold */
     .then(() =>
       navigator.locks
-        ? navigator.locks.request(`chordless-library-songs-${root}`, () =>
-            syncLibrarySongsNow(root, db, connection, options)
-          )
+        ? navigator.locks.request(`chordless-library-songs-${root}`, () => {
+            tally('chordless.sync.songs_wait_ms', Math.round(performance.now() - asked))
+            return syncLibrarySongsNow(root, db, connection, options)
+          })
         : syncLibrarySongsNow(root, db, connection, options)
     )
   running.set(root, turn)
@@ -317,6 +321,7 @@ async function syncLibrarySongsNow(
 ): Promise<void> {
   const changesBefore = changes
   const known = compared.get(root)
+  const indexStarted = performance.now()
   const response = await callWorker(
     {
       path: root,
@@ -325,13 +330,21 @@ async function syncLibrarySongsNow(
     },
     connection
   )
-  if (response.status === 304) return
+  if (response.status === 304) {
+    // (nothing new: no song is read, which is what a sync with nothing to do should cost)
+    tally('chordless.sync.songs_index_ms', Math.round(performance.now() - indexStarted))
+    tally('chordless.sync.songs_not_modified')
+    return
+  }
   compared.delete(root)
   const index = (await response.json()) as SongIndex
   if (!Array.isArray(index.songs)) throw new Error('The library returned an invalid song index')
   const remote = new Map(index.songs.map(song => [song.songUuid, song]))
   const local = new Map((await db.getAllSongs()).map(song => [song.uuid, song]))
   let conflict = false
+  // (what this device spends on the songs itself, apart from the calls: the numbers a slow sync is looked at by)
+  tally('chordless.sync.songs_index_ms', Math.round(performance.now() - indexStarted))
+  tally('chordless.sync.songs_compared', remote.size)
 
   for (const [id, server] of remote) {
     const song = local.get(id)
@@ -343,8 +356,10 @@ async function syncLibrarySongsNow(
       await download(db, (await result.json()) as BundleResponse)
       continue
     }
+    const localStarted = performance.now()
     const bundle = await localBundle(db, song)
     if (!bundle) {
+      tally('chordless.sync.songs_local_ms', Math.round(performance.now() - localStarted))
       const result = await callWorker(
         { path: `${root}/${encodeURIComponent(id)}/bundle` },
         connection
@@ -355,6 +370,7 @@ async function syncLibrarySongsNow(
     const localHash = await bundleHash(bundle)
     const localMetaHash = await metadataHash(metadata(song))
     const serverMetaHash = await metadataHash(remoteMetadata(server))
+    tally('chordless.sync.songs_local_ms', Math.round(performance.now() - localStarted))
     const baseMetaHash = song.libraryMetadataHash
     if (localHash === server.contentHash && localMetaHash === serverMetaHash) {
       await saveVersion(db, id, server.version, server.contentHash, serverMetaHash, song)
@@ -431,11 +447,13 @@ async function syncLibrarySongsNow(
   }
 
   const toSend: [SongRecord, SongBundle][] = []
+  const sendStarted = performance.now()
   for (const [id, song] of local) {
     if (remote.has(id)) continue
     const bundle = await localBundle(db, song)
     if (bundle) toSend.push([song, bundle])
   }
+  tally('chordless.sync.songs_local_ms', Math.round(performance.now() - sendStarted))
   let sent = 0
   let merged = false
   progress?.(sent, toSend.length)
@@ -460,6 +478,7 @@ async function upload(
   baseVersion: number | null,
   connection: WorkerConnection
 ): Promise<boolean> {
+  tally('chordless.sync.songs_up')
   const id = snapshot.uuid
   try {
     const response = await callWorker(

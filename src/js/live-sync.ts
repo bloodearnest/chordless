@@ -347,7 +347,7 @@ export function startLiveSync(): LiveSync {
     doc: document,
     targets: () => liveTargets(ownWorld),
     channel: realChannel,
-    syncSoon: syncSpaceDataFor,
+    syncSoon: spaceId => syncSpaceDataFor(spaceId, { trigger: 'live' }),
     holds: async (spaceId, setlist, rev) =>
       (await withSpace(spaceId, db => db.getSetlist(setlist)))?.version === rev,
     reloadShare,
