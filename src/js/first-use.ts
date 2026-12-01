@@ -1,23 +1,59 @@
+import { RouteChangeEvent } from './app-router.ts'
 import { getCurrentDB } from './db.ts'
 import { hasStoredMusicianType, isSetupDone, markSetupDone } from './preferences.ts'
-import { matchRoute } from './router.ts'
-import { hasCurrentSpace } from './space.ts'
+import { matchRoute, type Route } from './router.ts'
 
 /**
- * Ask the first-use setup question, once, on whatever page the user arrives at. Someone who has
- * already chosen a musician type, or has songs or setlists (they were here before this question
- * existed), is not asked.
+ * The first-use setup is asked on the setlists home page only. Someone who follows a link (an
+ * invite, a sign-in email, a setlist read from an email, a share) lands on a page with something
+ * to do, which on an iPhone or iPad may be to open the installed app instead: a welcome on top of
+ * that would hide it. They are asked when they first reach home.
  */
-export async function maybeShowFirstUseSetup(): Promise<void> {
-  if (isSetupDone()) return
-  // Someone whose first contact is an invite has no space yet, and must not be given a Personal
-  // one by this: they are asked once they are in the team (or on a later page, if the join fails)
-  if (!hasCurrentSpace() && matchRoute(window.location).name === 'join') return
+export const asksFirstUse = (route: Route): boolean =>
+  route.name === 'home' && !('shared' in route && route.shared)
+
+let pending: Promise<void> | null = null
+/** The question being asked (it removes itself once answered) */
+let asking: HTMLElement | null = null
+
+/**
+ * Ask the first-use setup question, once, if this is the home page. Someone who has already chosen
+ * a musician type, or has songs or setlists (they were here before this question existed), is not
+ * asked.
+ */
+export function maybeShowFirstUseSetup(): Promise<void> {
+  // (a route change while the songs are being counted must not ask twice)
+  pending ??= ask().finally(() => {
+    pending = null
+  })
+  return pending
+}
+
+async function ask(): Promise<void> {
+  if (isSetupDone() || asking?.isConnected) return
+  if (!asksFirstUse(matchRoute(window.location))) return
   if (hasStoredMusicianType()) return markSetupDone()
   const db = await getCurrentDB()
   const [songs, setlists] = await Promise.all([db.getAllSongs(), db.getAllSetlists()])
   if (songs.length > 0 || setlists.length > 0) return markSetupDone()
 
   await import('../components/first-use-setup.ts')
-  document.body.append(document.createElement('first-use-setup'))
+  asking = document.createElement('first-use-setup')
+  document.body.append(asking)
+}
+
+/**
+ * Ask now, if this is the home page, or as soon as the user reaches it.
+ * @returns a function that stops listening for the home page
+ */
+export function startFirstUseSetup(): () => void {
+  const stop = () => document.removeEventListener(RouteChangeEvent.type, onRoute)
+  const onRoute = (event: Event) => {
+    if (isSetupDone()) return stop()
+    if (asksFirstUse((event as RouteChangeEvent).route)) void maybeShowFirstUseSetup()
+  }
+  if (isSetupDone()) return stop
+  document.addEventListener(RouteChangeEvent.type, onRoute)
+  void maybeShowFirstUseSetup()
+  return stop
 }

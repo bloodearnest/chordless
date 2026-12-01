@@ -73,19 +73,16 @@ test.describe('A setlist shared by link', () => {
   test.describe('on the first visit', () => {
     test.use({ firstUse: true })
 
-    test('a visitor is asked what they play, then sees the setlist', async ({ context, page }) => {
+    test('a visitor is not asked what they play over the setlist they were sent', async ({
+      context,
+      page,
+    }) => {
       const key = generateShareKey()
       await serveShare(context, key)
 
       await openLink(page, key)
-      const modal = page.getByRole('dialog', { name: 'Welcome to Chordless' })
-      await expect(modal).toBeVisible()
-      const setup = page.locator('first-use-setup')
-      await setup.getByRole('radio', { name: /^I sing/ }).check()
-      await setup.getByRole('button', { name: 'Continue' }).click()
-
       await expect(page.locator('setlist-overview')).toContainText('Amazing Grace')
-      expect(await page.evaluate(() => localStorage.getItem('musician_type'))).toBe('singer')
+      await expect(page.getByRole('dialog', { name: 'Welcome to Chordless' })).toHaveCount(0)
     })
   })
 
