@@ -90,10 +90,11 @@ describe('app-speed-test', () => {
     this.timeout(25000)
     const element = await open()
     await finish(element)
-    // (one song at each of the three ways)
+    // (one song at each of the four ways)
     expect(sent().map(span => span.attributes['chordless.speedtest.variant'])).to.deep.equal([
       'real',
       'lyrics',
+      'light',
       'plain',
     ])
     expect(new Set(sent().map(span => span.attributes['chordless.speedtest.id'])).size).to.equal(1)
@@ -249,8 +250,8 @@ describe('app-speed-test', () => {
     await waitUntil(() => element._state === 'running')
     await element._start()
     await first
-    // (one song at each of the three ways, once)
-    expect(sent()).to.have.length(3)
+    // (one song at each of the four ways, once)
+    expect(sent()).to.have.length(4)
   })
 
   it('says what went wrong when it was not an error that was thrown', async () => {

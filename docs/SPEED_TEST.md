@@ -10,16 +10,19 @@ It is linked from the Contact page, and is a page of the app like any other (`do
 
 It draws a setlist of made-up songs (`js/speed-test/chart.ts`: four sections of six lines, eight
 words to a line and a chord over every other word, the same on every device and every run) in a
-scrolling stage on the page, three ways (`js/speed-test/variants.ts`), at 5, 16 and 32 songs:
+scrolling stage on the page, four ways (`js/speed-test/variants.ts`), at 5, 16 and 32 songs:
 
 | Way | What it is | What comparing it shows |
 | --- | --- | --- |
 | `real` | `song-display`, `song-section` and `chord-display`, as a setlist is drawn | the whole cost |
 | `lyrics` | the same components, with no chords | what the chords cost: each chord is a component of its own |
+| `light` | the real components, with each `song-section` in its song's shadow root and none of its own | what a shadow root for each section costs (one root a song, not one a section) |
 | `plain` | the same words and chords as ordinary elements, with no custom element or shadow root | what the text costs by itself, with none of the components' |
 
 Real against plain says whether the components are the cost; real against lyrics says whether it is
-the chords. If plain is as slow, the answer is to draw less (only the songs near the one in view),
+the chords; real against light says whether it is the sections' shadow roots. (`light` turns on
+`SongSection.renderInLightDom` while its songs make their sections, and gives each song's root the
+sections' styles with `:host` as the section element; the app never sets it. Report version 2 has it.) If plain is as slow, the answer is to draw less (only the songs near the one in view),
 not to change how a song is built.
 
 Each timing (`js/speed-test/runner.ts`, `measure.ts`) gives:
@@ -97,7 +100,7 @@ every span, as it is for every report.
 | | |
 | --- | --- |
 | `src/js/speed-test/chart.ts` | the made-up songs |
-| `src/js/speed-test/variants.ts` | the three ways of drawing them |
+| `src/js/speed-test/variants.ts` | the four ways of drawing them |
 | `src/js/speed-test/measure.ts` | counting a page, waiting for its components, timing a drawing, scrolling, summarising frames |
 | `src/js/speed-test/runner.ts` | running every size and way, in order, with progress and stopping |
 | `src/js/speed-test/report.ts` | the report, and what the device says of itself |
@@ -142,6 +145,25 @@ median scroll frame of 647 and 663 ms), so the blur was **not** the cost as the 
 person did say scrolling in a real setlist was much better afterwards, which the test (it scrolls the
 whole page, not one song in a setlist) cannot confirm. What is left is the cost of drawing every
 song at once, which grows faster than the setlist.
+
+What the components cost, from the runs in Honeycomb (27 and 28 November, the iPad with Low Power
+Mode off; `chordless.speedtest.shadow_roots` and `.components`):
+
+| Songs | Shadow roots (real and lyrics) | Real (1,616 components at 16) | Lyrics (80 components at 16) |
+| --- | --- | --- | --- |
+| 5 | 25 | 694 ms | 595 ms |
+| 16 | 80 | 3371 ms | 3028 ms |
+| 32 | 160 | 12637 ms | 12003 ms |
+
+`chord-display` is a Lit component with no shadow root (it renders into its section's), so real has
+twenty times the components of lyrics and the same shadow roots: the 1,536 chords cost about 340 ms
+between them. The time follows the shadow roots (one a song and one a section), and grows as their
+square (twice the roots, four times the time); nearly all of it is before the first paint (the build
+call itself is under 10 ms). The Android phone grew in step with the setlist (625 and 1,038 ms for real
+at 16 and 32). **That it is the sections' shadow roots is a hypothesis**: the `light` way, added to test
+it, has one root a song; compare it with `real` on the iPad. WebKit shares a style resolver between
+shadow trees with the same styles (since 2021, bug 225187), so what costs is not known: a Web
+Inspector timeline would say whether it is style recalculation.
 
 Tapping a song from the overview slid the row across every song before it (`behavior: 'smooth'`, and
 the row's own `scroll-behavior`), drawing each as it went: a very jerky slide on that iPad. A move

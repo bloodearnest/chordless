@@ -825,6 +825,18 @@ export class SongSection extends LitElement {
     cancelAnimationFrame(this.#annotationFrame)
   }
 
+  /**
+   * The speed test's `light` way of drawing only (docs/SPEED_TEST.md): a section made while this is
+   * on renders into its song's shadow root, with no shadow root of its own, to measure what a root for
+   * each section costs on WebKit. The test turns it off as soon as its sections are made; the app
+   * never sets it.
+   */
+  static renderInLightDom = false
+
+  override createRenderRoot() {
+    return SongSection.renderInLightDom ? this : super.createRenderRoot()
+  }
+
   /** @inheritdoc */
   override connectedCallback() {
     super.connectedCallback()

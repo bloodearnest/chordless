@@ -1,5 +1,6 @@
 /** The speed test (docs/SPEED_TEST.md): the songs it draws, what it measures, and the report it makes */
 import { expect } from '@open-wc/testing'
+import { SongSection } from '../src/components/song-section.ts'
 import { syntheticChart, syntheticSetlist } from '../src/js/speed-test/chart.ts'
 import {
   countTree,
@@ -10,7 +11,7 @@ import {
 } from '../src/js/speed-test/measure.ts'
 import { deviceFacts, speedTestReport } from '../src/js/speed-test/report.ts'
 import { type Progress, type RunResult, runSpeedTest } from '../src/js/speed-test/runner.ts'
-import { VARIANTS } from '../src/js/speed-test/variants.ts'
+import { sectionStylesInLightDom, VARIANTS } from '../src/js/speed-test/variants.ts'
 import type { DeviceDetails } from '../src/js/telemetry/device.ts'
 
 const { describe, it, afterEach } = window
@@ -176,8 +177,46 @@ describe('the ways of drawing', () => {
     expect(root.querySelector('.lyrics')?.textContent).to.match(/\w+ $/)
   })
 
-  it('are three, each timed in this order', () => {
-    expect(VARIANTS.map(variant => variant.id)).to.deep.equal(['real', 'lyrics', 'plain'])
+  it('draw the light one with the real components, and a shadow root for each song but none for its sections', async () => {
+    const root = stage()
+    const light = VARIANTS.find(variant => variant.id === 'light')
+    light?.draw(root, charts(true))
+    await settle(root)
+    const count = countTree(root)
+    expect(count.components).to.equal(2 * (1 + 4 + 96))
+    expect(count.shadowRoots).to.equal(2)
+    const section = root.querySelector('song-display')?.shadowRoot?.querySelector('song-section')
+    expect(section?.shadowRoot).to.equal(null)
+    expect(section?.querySelector('.song-section-wrapper')).to.not.equal(null)
+    // (the switch is off again once the songs have made their sections: the app's are as they were)
+    expect(SongSection.renderInLightDom).to.equal(false)
+  })
+
+  it('draw the light one the same size as the real one: the sections have their styles', async () => {
+    const drawn = async (id: string) => {
+      const root = stage()
+      VARIANTS.find(variant => variant.id === id)?.draw(root, charts(true))
+      await settle(root)
+      const song = root.querySelector('song-display')
+      const section = song?.shadowRoot?.querySelector('song-section')
+      const wrapper = (section?.shadowRoot ?? section)?.querySelector('.song-section-wrapper')
+      return [song?.getBoundingClientRect().height, wrapper?.getBoundingClientRect().height]
+    }
+    const real = await drawn('real')
+    expect(real[0]).to.be.above(0)
+    expect(await drawn('light')).to.deep.equal(real)
+  })
+
+  it('give the light sections their own styles, with :host as the section element', () => {
+    const text = [...sectionStylesInLightDom().cssRules].map(rule => rule.cssText).join('\n')
+    expect(text).to.not.contain(':host')
+    expect(text).to.contain('song-section[edit-mode] .song-section-wrapper')
+    expect(text).to.contain('song-section:not([edit-mode])')
+    expect(sectionStylesInLightDom()).to.equal(sectionStylesInLightDom())
+  })
+
+  it('are four, each timed in this order', () => {
+    expect(VARIANTS.map(variant => variant.id)).to.deep.equal(['real', 'lyrics', 'light', 'plain'])
   })
 })
 
@@ -253,13 +292,15 @@ describe('runSpeedTest', () => {
     expect(outcome.results.map(result => [result.songs, result.variant])).to.deep.equal([
       [1, 'real'],
       [1, 'lyrics'],
+      [1, 'light'],
       [1, 'plain'],
       [2, 'real'],
       [2, 'lyrics'],
+      [2, 'light'],
       [2, 'plain'],
     ])
     expect(seen.map(progress => [progress.done, progress.total])).to.deep.equal(
-      [0, 1, 2, 3, 4, 5].map(done => [done, 6])
+      [0, 1, 2, 3, 4, 5, 6, 7].map(done => [done, 8])
     )
     expect(outcome.stopped).to.equal(false)
     expect(outcome.hidden).to.equal(false)
@@ -375,7 +416,7 @@ describe('speedTestReport', () => {
       when,
     })
     const lines = report.split('\n')
-    expect(lines[0]).to.equal('Chordless speed test (report version 1)')
+    expect(lines[0]).to.equal('Chordless speed test (report version 2)')
     expect(report).to.contain('Support ID: 6144007e')
     expect(report).to.contain('Version: 7d3c35fbfb62')
     expect(report).to.contain('Device: tablet, coarse pointer, 5 touch points')
