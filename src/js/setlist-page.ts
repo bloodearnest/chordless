@@ -754,8 +754,10 @@ export class SetlistPage {
     const display = this._makeSongDisplay(song, index)
     content.appendChild(display)
     if (song.missing) {
+      // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
       const note = document.createElement('p')
       note.textContent = t('space-data-missing-song')
+      // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
       const link = document.createElement('a')
       link.href = songSelectLink({ title: song.title, ccli: song.ccliNumber ?? null })
       link.target = '_blank'
@@ -872,10 +874,12 @@ export class SetlistPage {
     const fragment = document.createDocumentFragment()
 
     // Create overview section rendered by Lit component
+    // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
     const overview = document.createElement('div')
     overview.id = 'overview'
     overview.className = 'section'
 
+    // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
     const songContentWrapper = document.createElement('div')
     songContentWrapper.className = 'song-content'
 
@@ -887,11 +891,13 @@ export class SetlistPage {
 
     // A place in the row for every song, with the chart of those near the one in view
     songs.forEach((song, index) => {
+      // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
       const songElement = document.createElement('div')
       songElement.classList.add('section')
       songElement.id = `song-${index}`
       // (its chart is put in when it is near the one in view: _drawAround)
       if (song.parsed) {
+        // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
         const songContent = document.createElement('div')
         songContent.className = 'song-content'
         songElement.appendChild(songContent)

@@ -147,6 +147,7 @@ export function initGoogleAuth(): Promise<void> {
     }
 
     // Load GSI script
+    // biome-ignore lint/plugin: a <script> tag that loads Google's sign-in library, not UI
     const script = document.createElement('script')
     script.src = 'https://accounts.google.com/gsi/client'
     script.async = true

@@ -129,6 +129,7 @@ function sessionStorageIfAvailable(): Storage | null {
 }
 
 function defaultErrorView(): ShownView {
+  // biome-ignore lint/plugin: the last resort when a view's own code did not load: a plain element that needs no component
   const view = document.createElement('div')
   view.setAttribute('role', 'alert')
   view.textContent = t('page-load-failed')

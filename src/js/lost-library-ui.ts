@@ -16,6 +16,7 @@ export function askLostLibrary(space: Pick<Space, 'name'>): Promise<LostChoice> 
     const modal = document.createElement('app-modal') as AppModal
     modal.heading = t('space-library-lost-heading')
     modal.size = 'small'
+    // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
     const message = document.createElement('p')
     message.textContent = t('space-library-lost-message', { name: space.name })
     modal.append(message)
@@ -27,6 +28,7 @@ export function askLostLibrary(space: Pick<Space, 'name'>): Promise<LostChoice> 
       ['empty', 'lost-library-empty', t('space-library-lost-empty'), true],
       ['later', 'lost-library-later', t('space-library-lost-later'), false],
     ] as const) {
+      // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
       const button = document.createElement('button')
       button.className = primary ? 'btn danger' : 'btn'
       button.id = id

@@ -35,8 +35,10 @@ export async function renderSongView(
 ): Promise<SongDisplay> {
   const { songIndex = 0, capo = 0, sheet = null } = options
 
+  // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
   container.innerHTML = ''
 
+  // biome-ignore lint/plugin: built by hand, not yet a Lit component (TODO, "ui")
   const songContent = document.createElement('div')
   songContent.className = 'song-content'
 

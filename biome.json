@@ -208,6 +208,10 @@
   },
   "plugins": [
     {
+      "path": "lint/no-hand-built-ui.grit",
+      "includes": ["**/src/components/**", "**/src/js/**", "!**/*.test.ts"]
+    },
+    {
       "path": "lint/no-page-navigation.grit",
       "includes": ["**/src/components/**", "**/src/js/**"]
     },
