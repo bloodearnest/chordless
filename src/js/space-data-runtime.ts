@@ -190,6 +190,15 @@ const PERSONAL: { readKinds: SpaceRecordKind[]; writeKinds: SpaceRecordKind[] } 
   readKinds: ['setlist'],
   writeKinds: ['setlist'],
 }
+/** A church's worship leaders, by id: the people the server says may lead (a person made on a device never is one) */
+async function churchLeaders(db: ChordlessDB): Promise<Set<string>> {
+  return new Set(
+    (await db.getAllPeople())
+      .filter(person => person.leaderEligible === true && !person.deleted)
+      .map(person => person.id)
+  )
+}
+
 /** A Personal space's leaders, for the server, which names them: the space's people (people.ts) */
 function leadersOf(db: ChordlessDB): LeaderNames {
   return {
@@ -239,15 +248,19 @@ export async function syncSpaceDataFor(
   if (!creating) {
     creating = (async () => {
       const db = await openSpace(spaceId, 'sync')
+      const church = Boolean(space.team?.churchId)
+      const store = new SpaceDataStore(
+        db,
+        personal
+          ? PERSONAL
+          : church
+            ? { readKinds: ['setlist', 'person'], writeKinds: ['setlist'] }
+            : {}
+      )
       return new SpaceDataSync({
-        store: new SpaceDataStore(
-          db,
-          personal
-            ? PERSONAL
-            : space.team?.churchId
-              ? { readKinds: ['setlist', 'person'], writeKinds: ['setlist'] }
-              : {}
-        ),
+        store,
+        // (a church's administration is the server's: what is sent is only what it takes, led by a worship leader or a name)
+        beforeSend: church ? async () => store.tidyForChurch(await churchLeaders(db)) : undefined,
         online: () => navigator.onLine,
         transport: personal
           ? personalDataTransport(connection, leadersOf(db))

@@ -587,6 +587,136 @@ describe('space-data retries and record kinds', () => {
     await store.retryRefused()
   })
 
+  describe('a church team’s, whose people are its administration', () => {
+    const CHURCH = { readKinds: ['setlist', 'person'], writeKinds: ['setlist'] } as const
+    // (as the server sends a church's people, and as one was made on a device)
+    const pat = {
+      personId: 'acct-pat',
+      name: 'Pat Leader',
+      emails: [],
+      teamMember: null,
+      mergedInto: null,
+      version: 1,
+      modifiedAt: '2026-01-01T00:00:00Z',
+      leaderEligible: true,
+    }
+    const vic = {
+      id: 'local-vic',
+      name: 'Visiting Vic',
+      emails: [],
+      createdDate: '2026-01-01T00:00:00Z',
+      modifiedDate: '2026-01-01T00:00:00Z',
+    }
+
+    it('drops what it cannot send, and sends a leader who is not a worship leader as a name, again if refused', async () => {
+      const db = await open()
+      const store = new SpaceDataStore(db, {
+        readKinds: [...CHURCH.readKinds],
+        writeKinds: [...CHURCH.writeKinds],
+      })
+      await store.apply({ ...spaceData([remote()]), people: [pat] }, 'etag-1')
+      // (as a device did before this was enforced: a person made here, and a setlist led by them, refused)
+      await db.savePeople([vic])
+      await db.updateSetlist('setlist-1', row => {
+        row.leaderId = 'local-vic'
+      })
+      const sent = must((await store.pending()).find(each => each.change.kind === 'setlist'))
+      await store.settle(sent, { status: 'invalid', error: 'The leader is not a worship leader' })
+
+      await store.tidyForChurch(new Set(['acct-pat']))
+      const pending = await store.pending()
+      expect(pending.map(each => each.change.kind)).to.deep.equal(['setlist'])
+      const [waiting] = pending
+      expect(waiting?.refusal).to.equal(undefined)
+      expect(waiting?.change.record).to.include({ leaderId: null, leaderName: 'Visiting Vic' })
+      const stored = must(await db.getSetlist('setlist-1'))
+      expect(stored.leaderName).to.equal('Visiting Vic')
+      expect('leaderId' in stored).to.equal(false)
+
+      // The person made here goes at the next read: the church's people are the server's
+      await store.apply({ ...spaceData([remote()]), people: [pat] }, 'etag-2')
+      expect((await db.getAllPeople()).map(person => person.id)).to.deep.equal(['acct-pat'])
+    })
+
+    it('drops a person waiting to be sent from before the team said what it can write', async () => {
+      const db = await open()
+      const store = new SpaceDataStore(db, {
+        readKinds: [...CHURCH.readKinds],
+        writeKinds: [...CHURCH.writeKinds],
+      })
+      await store.apply({ ...spaceData([remote()]), people: [pat] }, 'etag-1')
+      const tx = must(db.db).transaction(['space_outbox'], 'readwrite')
+      tx.objectStore('space_outbox').put({
+        id: 'old-entry',
+        base: null,
+        change: { kind: 'person', id: 'local-vic', op: 'put', baseVersion: null, record: vic },
+      })
+      await transactionDone(tx)
+      // (the queue as it is kept: what is listed to send already leaves out what the team cannot write)
+      const queued = async () => {
+        const read = must(db.db).transaction(['space_outbox']).objectStore('space_outbox').getAll()
+        await new Promise(resolve => {
+          read.onsuccess = resolve
+        })
+        return (read.result as { id: string }[]).map(each => each.id)
+      }
+      expect(await queued()).to.include('old-entry')
+      await store.tidyForChurch(new Set(['acct-pat']))
+      expect(await queued()).to.not.include('old-entry')
+    })
+
+    it('leaves a setlist led by a worship leader, or by nobody, as it is', async () => {
+      const db = await open()
+      const store = new SpaceDataStore(db, {
+        readKinds: [...CHURCH.readKinds],
+        writeKinds: [...CHURCH.writeKinds],
+      })
+      await store.apply(
+        { ...spaceData([remote(), remote({ setlistId: 'setlist-2' })]), people: [pat] },
+        'e'
+      )
+      await db.updateSetlist('setlist-1', row => {
+        row.leaderId = 'acct-pat'
+      })
+      await db.updateSetlist('setlist-2', row => {
+        row.name = 'No leader'
+      })
+      const before = await store.pending()
+      await store.tidyForChurch(new Set(['acct-pat']))
+      expect(await store.pending()).to.deep.equal(before)
+    })
+
+    it('is tidied before every send', async () => {
+      const db = await open()
+      const store = new SpaceDataStore(db, {
+        readKinds: [...CHURCH.readKinds],
+        writeKinds: [...CHURCH.writeKinds],
+      })
+      await store.apply({ ...spaceData([remote()]), people: [pat] }, 'etag-1')
+      await db.savePeople([vic])
+      await db.updateSetlist('setlist-1', row => {
+        row.leaderId = 'local-vic'
+      })
+      const server = new Server()
+      server.data = { ...spaceData([remote()]), people: [pat] }
+      let tidied = 0
+      await new SpaceDataSync({
+        store,
+        transport: server,
+        online: () => true,
+        lock: work => work(),
+        beforeSend: async () => {
+          tidied++
+          await store.tidyForChurch(new Set(['acct-pat']))
+        },
+      }).sync()
+      expect(tidied).to.equal(1)
+      const ops = server.writes.flat()
+      expect(ops.map(op => op.kind)).to.deep.equal(['setlist'])
+      expect(ops[0]?.record).to.include({ leaderId: null, leaderName: 'Visiting Vic' })
+    })
+  })
+
   it('retains a reader’s local changes while still incorporating later shared fields', async () => {
     const { db, store } = await ready(spaceData([remote()]))
     await db.updateSetlist('setlist-1', row => {

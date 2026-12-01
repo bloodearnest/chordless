@@ -20,6 +20,11 @@ D1 holds the church's name, CCLI licence information and other records needed to
 
 Church membership grants access to its library and all teams’ setlists. Church-wide roles determine who may change shared data; followed teams control homepage visibility. The Worker checks authorization before reading or changing R2 objects; knowing an object key is insufficient. Local edits remain possible offline, including for someone who cannot write shared changes back.
 
+**Administration online, setlists offline.** Two kinds of change, kept apart:
+
+- **A church's administration** (its people, members, roles, teams and invites) is changed on Chordless first: the church console (`churchClient`) asks the Worker, and the device keeps only what a sync then brings. A device may cache it, but never writes it: a church team's database refuses to save a person except from a sync (`ChordlessDB.churchAdmin`), and before each send a church team's queue drops anything it cannot write (`SpaceDataStore.tidyForChurch`). Offline, these features are off (the console refuses, and says so). **Importing songs** is online only for the same reason: it talks to SongSelect and Chordless (Import Songs says so offline).
+- **Setlists** are offline first: created and edited on the device, queued, and sent when there is a connection. What is sent is always what the server takes: a church team's setlist is led by one of its worship leaders (an account the server marks `leaderEligible`) or by a name in words (`leaderName`), never by a person made on a device, so a setlist edited offline can always sync.
+
 ## Song content and immutable PDFs
 
 D1 retains the song index and existing song identities. R2 stores chart content needed in live use, which devices sync for offline use. A fresh device reads the index and retrieves available content. A missing file remains visible as missing without deleting its index entry.
