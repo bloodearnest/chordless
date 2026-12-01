@@ -161,6 +161,7 @@ export class SongImport extends LitElement {
     _askWho: { state: true },
     _spaces: { state: true }, // the spaces an import can go to
     _spaceId: { state: true }, // the one it goes to
+    _online: { state: true }, // importing talks to SongSelect and Chordless: not offline
     _waiting: { state: true }, // how many setlists from email wait to be made
     _newSetlist: { state: true },
     _low: { state: true }, // the notes the range pickers are on
@@ -184,6 +185,7 @@ export class SongImport extends LitElement {
   declare _askWho: boolean
   declare _spaces: Space[]
   declare _spaceId: string
+  declare _online: boolean
   declare _waiting: number
   /** Whether the person chose where the songs go (the default does not override that) */
   _spaceChosen = false
@@ -238,6 +240,7 @@ export class SongImport extends LitElement {
     this._askWho = false
     this._spaces = []
     this._spaceId = ''
+    this._online = navigator.onLine
     this._waiting = waitingImports.waiting.length
     this._newSetlist = null
     this._onMessage = this._onMessage.bind(this)
@@ -248,6 +251,9 @@ export class SongImport extends LitElement {
     window.addEventListener('message', this._onMessage)
     window.addEventListener(IncomingSongsEvent.type, this._onIncoming)
     window.addEventListener(WaitingImportsEvent.type, this._onWaiting)
+    window.addEventListener('online', this._onNetwork)
+    window.addEventListener('offline', this._onNetwork)
+    this._online = navigator.onLine
     this._waiting = waitingImports.waiting.length
     this._signalReady()
     this._spacesLoaded = this._loadSpaces()
@@ -260,6 +266,12 @@ export class SongImport extends LitElement {
     window.removeEventListener('message', this._onMessage)
     window.removeEventListener(IncomingSongsEvent.type, this._onIncoming)
     window.removeEventListener(WaitingImportsEvent.type, this._onWaiting)
+    window.removeEventListener('online', this._onNetwork)
+    window.removeEventListener('offline', this._onNetwork)
+  }
+
+  _onNetwork = (): void => {
+    this._online = navigator.onLine
   }
 
   _onWaiting = (event: WaitingImportsEvent): void => {
@@ -972,6 +984,9 @@ export class SongImport extends LitElement {
   }
 
   _renderState() {
+    // (importing finds songs on SongSelect and keeps them on Chordless: with no connection there is nothing to do here)
+    if (this._state === 'pick' && !this._online)
+      return html`<p class="status" role="status" id="import-offline">${t('import-offline')}</p>`
     if (this._state === 'pick') return this._renderPick()
     const several = this._imports.length > 1
     const unresolved = this._imports.filter(item => isUnresolved(item))
@@ -995,6 +1010,7 @@ export class SongImport extends LitElement {
                 .people=${this._people}
                 .meId=${this._meId}
                 .askWho=${this._askWho}
+                .allowOtherLeader=${!this._spaces.find(space => space.id === this._spaceId)?.team?.churchId}
                 submit-label=${several ? t('import-create-add-many') : t('import-create-add-one')}
                 auto-type
                 @setlist-details-form:identify=${this._identify}

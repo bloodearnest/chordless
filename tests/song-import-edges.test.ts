@@ -938,6 +938,22 @@ describe('song-import: corners', () => {
     expect($(element, 'select').textContent).to.contain(setlist.name)
   })
 
+  it('offers "Other…" for a leader in a space of the person’s own, and not in a church’s team', async () => {
+    const element = await importer()
+    await element.receive({ chordproText: chart(unique('Fresh')), source: 'paste' })
+    await element.updateComplete
+    await element._openNewSetlist()
+    const form = () => element.shadowRoot.querySelector('setlist-details-form')
+    expect(form().allowOtherLeader).to.equal(true)
+    element._spaces = element._spaces.map((space: { id: string }) =>
+      space.id === element._spaceId
+        ? { ...space, team: { id: space.id, role: 'writer', churchId: 'c-1' } }
+        : space
+    )
+    await element.updateComplete
+    expect(form().allowOtherLeader).to.equal(false)
+  })
+
   it('opens the new setlist form for a user nobody knows, and a failed save of it is shown', async () => {
     const element = await importer()
     await element.receive({ chordproText: chart(unique('Fresh')), source: 'paste' })
