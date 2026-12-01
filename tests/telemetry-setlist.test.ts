@@ -132,7 +132,7 @@ describe('opening a setlist', () => {
   })
 
   it('keeps one session across a reload while live, so a service is one session', () => {
-    goLive('/setlist/setlist-1', 'Sunday', 1_790_000_000_000)
+    goLive('/setlist/setlist-1', 'Sunday', 'space-1', 1_790_000_000_000)
     startSetlistSession(opened())
     const first = String(baselineAttributes()['session.id'])
     expect(first).to.match(/-live-1790000000000$/)

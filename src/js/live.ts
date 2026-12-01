@@ -11,6 +11,8 @@ export interface LiveState {
   url: string
   /** The setlist's name, to say what is open */
   title: string
+  /** The space the setlist is in (its room is that space's team's); none for a share, which is not in one */
+  spaceId: string | null
   startedAt: number
 }
 
@@ -40,10 +42,15 @@ export function isLiveSetlist(live: LiveState | null, path: string): boolean {
 }
 
 /** A setlist is open: join its room, leaving any other's */
-export function goLive(url: string, title: string, now = Date.now()): LiveState {
+export function goLive(
+  url: string,
+  title: string,
+  spaceId: string | null = null,
+  now = Date.now()
+): LiveState {
   // (a page that shows its setlist again, as it does when it is edited, is not a new one)
-  if (current && current.url === url) return current
-  current = { url, title, startedAt: now }
+  if (current && current.url === url && current.spaceId === spaceId) return current
+  current = { url, title, spaceId, startedAt: now }
   window.dispatchEvent(new LiveChangeEvent(current))
   return current
 }

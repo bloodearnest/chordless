@@ -145,7 +145,9 @@ describe('WakeLockController', () => {
 
   it('is not held by a setlist being open elsewhere in the app: only the views hold it', async () => {
     // (a setlist's room being joined is not a reason to keep the screen on, on a page with no setlist)
-    window.dispatchEvent(new LiveChangeEvent({ url: '/setlist/a', title: 'A', startedAt: 1 }))
+    window.dispatchEvent(
+      new LiveChangeEvent({ url: '/setlist/a', title: 'A', spaceId: 'space-1', startedAt: 1 })
+    )
     await settle()
     expect(controller.state).to.equal('idle')
     expect(locks.length).to.equal(0)

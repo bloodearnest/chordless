@@ -21,8 +21,10 @@ describe('the setlist that is open (live.ts)', () => {
   })
 
   it('is the setlist opened, and is said on window', () => {
-    const lives = heard(() => goLive('/setlist/sunday', 'Sunday AM', 1000))
-    expect(lives).to.deep.equal([{ url: '/setlist/sunday', title: 'Sunday AM', startedAt: 1000 }])
+    const lives = heard(() => goLive('/setlist/sunday', 'Sunday AM', 'space-1', 1000))
+    expect(lives).to.deep.equal([
+      { url: '/setlist/sunday', title: 'Sunday AM', spaceId: 'space-1', startedAt: 1000 },
+    ])
     expect(getLive()).to.deep.equal(lives[0])
   })
 
@@ -38,9 +40,15 @@ describe('the setlist that is open (live.ts)', () => {
   })
 
   it('says nothing when the same setlist is shown again', () => {
-    const first = goLive('/setlist/a', 'A', 1)
-    expect(heard(() => goLive('/setlist/a', 'A', 2))).to.deep.equal([])
+    const first = goLive('/setlist/a', 'A', 'space-1', 1)
+    expect(heard(() => goLive('/setlist/a', 'A', 'space-1', 2))).to.deep.equal([])
     expect(getLive()).to.equal(first)
+  })
+
+  it('is said again when the same setlist is shown from another space', () => {
+    goLive('/setlist/a', 'A', 'space-1', 1)
+    expect(heard(() => goLive('/setlist/a', 'A', 'space-2', 2))).to.have.length(1)
+    expect(getLive()?.spaceId).to.equal('space-2')
   })
 
   it('is left when the setlist is closed', () => {
@@ -62,7 +70,7 @@ describe('the setlist that is open (live.ts)', () => {
   })
 
   describe('isLiveSetlist', () => {
-    const live = { url: '/setlist/a', title: 'A', startedAt: 1 }
+    const live = { url: '/setlist/a', title: 'A', spaceId: 'space-1', startedAt: 1 }
     it('is the setlist and its songs', () => {
       expect(isLiveSetlist(live, '/setlist/a')).to.equal(true)
       expect(isLiveSetlist(live, '/setlist/a/song/3')).to.equal(true)
@@ -72,7 +80,7 @@ describe('the setlist that is open (live.ts)', () => {
       expect(isLiveSetlist(null, '/setlist/a')).to.equal(false)
     })
     it("ignores a share's key when comparing", () => {
-      const share = { url: '/s/file1#key=abc', title: 'S', startedAt: 1 }
+      const share = { url: '/s/file1#key=abc', title: 'S', spaceId: null, startedAt: 1 }
       expect(isLiveSetlist(share, '/s/file1/song/2')).to.equal(true)
       expect(isLiveSetlist(share, '/s/file2')).to.equal(false)
     })
