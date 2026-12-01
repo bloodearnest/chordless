@@ -867,10 +867,10 @@ export class SetlistEmailImport extends LitElement {
     const updating = this._updating()
     return html`
       <h2>${email.name || t('email-import-untitled')}</h2>
-      <p class="actions">
-        <button class="small" @click=${this._startAgain}>${t('email-import-reset')}</button>
-        ${this._shownId ? html`<button class="small" @click=${this._dismiss}>${t('email-import-dismiss')}</button>` : nothing}
-      </p>
+      <div class="actions">
+        <button class="btn" @click=${this._startAgain}>${t('email-import-reset')}</button>
+        ${this._shownId ? html`<button class="btn" @click=${this._dismiss}>${t('email-import-dismiss')}</button>` : nothing}
+      </div>
       ${renderImportTarget({
         spaces: this._spaces,
         value: this._spaceId,
