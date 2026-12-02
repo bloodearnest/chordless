@@ -175,6 +175,19 @@ async function route(
       return env.ASSETS.fetch(request)
     }
 
+    // A built file (hashed, so cached for good: public/_headers). One that is not there is not the app shell: the
+    // host answers it with the shell (200, HTML), and the headers for /assets/ made that "immutable", so a browser
+    // that asked for a file before it was there (a deploy going out) kept the shell under a script's name for a
+    // year, and the app was blank until its site data was cleared. It is a 404, and never kept.
+    if (path.startsWith('/assets/') && !path.endsWith('.html')) {
+      const file = await env.ASSETS.fetch(request)
+      if (!file.headers.get('Content-Type')?.includes('text/html')) return file
+      return new Response('Not Found', {
+        status: 404,
+        headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' },
+      })
+    }
+
     // Not an API route — delegate to static assets (SPA fallback handles unknown paths)
     return env.ASSETS.fetch(request)
   } catch (error) {

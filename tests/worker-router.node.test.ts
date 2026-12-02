@@ -97,6 +97,31 @@ test('the API answers the app itself, and tools that send neither header', async
   }
 })
 
+test('a built file that is not there is a 404 that is never kept, not the app shell', async () => {
+  const { send } = setup()
+  // (the fake assets answer the shell for anything but a script, as the host does for a file it has not got)
+  for (const path of ['/assets/gone-abc123.css', '/assets/gone-abc123.woff2']) {
+    for (const method of ['GET', 'HEAD']) {
+      const response = await send(path, { method })
+      assert.equal(response.status, 404, `${method} ${path}`)
+      assert.equal(response.headers.get('cache-control'), 'no-store', `${method} ${path}`)
+      assert.ok(!response.headers.get('content-type')?.includes('html'), `${method} ${path}`)
+    }
+  }
+})
+
+test('a built file that is there is served as it is, and the pages are not touched', async () => {
+  const { send } = setup()
+  const script = await send('/assets/index-abc123.js')
+  assert.equal(script.status, 200)
+  assert.equal(await script.text(), 'console.log(1)')
+  for (const path of ['/', '/setlist/abc', '/assets/page.html']) {
+    const page = await send(path)
+    assert.equal(page.status, 200, path)
+    assert.ok(page.headers.get('content-type')?.includes('html'), path)
+  }
+})
+
 test('church library song API paths reach the Worker handler', async () => {
   const { send } = setup()
   const response = await send('/api/teams/team-a/library/songs')

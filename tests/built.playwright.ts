@@ -192,6 +192,25 @@ test('hashed files can be cached for good, the page and the worker are revalidat
   )
 })
 
+test('a built file that is not there is a 404 that is never kept, not the app shell', {
+  tag: '@logic',
+}, async ({ request }) => {
+  // The host answers a path it has no file for with the app shell, and the headers for /assets/ made that
+  // "immutable": a browser that asked for a file before a deploy had it kept the shell as the script
+  for (const path of ['/assets/gone-abc123.js', '/assets/gone-abc123.css']) {
+    const response = await request.get(path, {
+      headers: { 'Sec-Fetch-Mode': 'cors', 'Sec-Fetch-Dest': 'script' },
+    })
+    expect(response.status(), path).toBe(404)
+    expect(response.headers()['cache-control'], path).toBe('no-store')
+    expect(response.headers()['content-type'], path).not.toContain('html')
+  }
+  // (and the deep link of a page is still the app)
+  const page = await request.get('/setlist/abc', { headers: { 'Sec-Fetch-Mode': 'navigate' } })
+  expect(page.status()).toBe(200)
+  expect(page.headers()['content-type']).toContain('html')
+})
+
 test('robots.txt is a text file, not the app shell', { tag: '@logic' }, async ({ request }) => {
   const response = await request.get('/robots.txt')
   expect(response.headers()['content-type']).toContain('text/plain')

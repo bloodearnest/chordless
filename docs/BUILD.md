@@ -63,6 +63,16 @@ needs are unusual:
   source maps, `_headers` and the iOS startup images.
   Pad audio, and other things fetched while running, go in `runtime-v1` and `padsets-cache-v1`, which survive
   an update.
+- **A built file that is not there is a 404, never the app shell.** The host (`not_found_handling =
+  "single-page-application"`) answers a path it has no file for with the shell: 200, HTML. For `/assets/*`, whose
+  headers say "immutable, one year" (`public/_headers`), that made a browser (and Cloudflare's edge) keep the shell
+  under a script's name: a phone that asked for chunks while a deploy was going out was left with a blank page,
+  `Failed to load module script ... MIME type of "text/html"`, that clearing the service worker and Cache Storage did not
+  mend (the HTTP cache has it), 2026-12-01. So `/assets/*` goes through the Worker first (`run_worker_first`), which
+  turns an HTML answer for a path that is not a page into a 404 with `no-store`
+  (`worker/src/router.ts`; tests: `worker-router.node.test.ts`, and `built.playwright.ts` against the real host). The
+  service worker, too, fails its install if a precached file is not the file (it used `cache.addAll`, which keeps any 200),
+  does not serve one it finds kept, and does not keep one from the network.
 
 In dev the precache is empty and the worker caches what it sees, as it always did, so the
 dev server can't show the production behaviour. `tests/built.playwright.ts` (the `built`
