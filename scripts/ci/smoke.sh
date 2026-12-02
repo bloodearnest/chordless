@@ -8,6 +8,8 @@ cd "$(dirname "$0")/../.." || exit 1
 
 expected=${1:?the hash the deploy shipped}
 site=${2:-https://chordless.app}
+# How long the files of the app may take to be served everywhere after a deploy (SMOKE_FILES_WAIT, seconds)
+FILES_WAIT=${SMOKE_FILES_WAIT:-120}
 
 for _ in $(seq 1 24); do
   live=$(scripts/ci/live-hash.sh "$site")
@@ -69,20 +71,40 @@ else
   export -f check_file
   export site
   problems=$(grep . <<<"$files" | xargs -P 8 -I{} bash -c 'check_file {}')
+  # A deploy takes a moment to reach every location (as the hash above waits for): on 2026-12-02 two files of 238 were
+  # 404 for the runner for the first seconds after a deploy, and a good build was rolled back. So the ones that are not
+  # the file are asked for again, for up to two minutes, and only a file that never comes fails. (The service worker
+  # and the Worker now keep such a moment from doing harm, docs/BUILD.md: a failed install is tried again.)
+  waited=0
+  while [ -n "$problems" ] && [ "$waited" -lt "$FILES_WAIT" ]; do
+    sleep 10
+    waited=$((waited + 10))
+    problems=$(cut -d: -f1 <<<"$problems" | xargs -P 8 -I{} bash -c 'check_file {}')
+  done
   if [ -n "$problems" ]; then
-    echo "Files of the app that are not the file:" >&2
+    echo "Files of the app that are not the file, after ${waited}s:" >&2
     echo "$problems" | head -20 >&2
     status=1
   else
     echo "All $count files of the app are the files."
+    [ "$waited" -gt 0 ] && echo "::warning::Some files of the app were not served for the first ${waited}s after the deploy (a deploy reaching every location): a person who opened the app then had a broken page for that long"
   fi
 fi
 # A file that is not there is a 404 that is not kept. Not the app shell with a year of "immutable":
 # a browser (and the edge) kept that under the script's name (docs/BUILD.md)
 missing="/assets/smoke-missing-$RANDOM$RANDOM.js"
-headers=$(curl -sS --max-time 20 -D - -o /dev/null -H 'Sec-Fetch-Mode: cors' -H 'Sec-Fetch-Dest: script' "$site$missing" | tr -d '\r')
-if ! grep -qE '^HTTP/[0-9.]+ 404' <<<"$headers" || ! grep -qiE '^cache-control:.*no-store' <<<"$headers" || grep -qiE '^content-type:.*html' <<<"$headers"; then
-  echo "$site$missing is not a 404 that is kept out of caches:" >&2
+missing_ok() {
+  headers=$(curl -sS --max-time 20 -D - -o /dev/null -H 'Sec-Fetch-Mode: cors' -H 'Sec-Fetch-Dest: script' "$site$missing" | tr -d '\r')
+  grep -qE '^HTTP/[0-9.]+ 404' <<<"$headers" && grep -qiE '^cache-control:.*no-store' <<<"$headers" && ! grep -qiE '^content-type:.*html' <<<"$headers"
+}
+# (the same wait: a location that has not got the new Worker yet answers the old way)
+waited=0
+until missing_ok || [ "$waited" -ge "$FILES_WAIT" ]; do
+  sleep 10
+  waited=$((waited + 10))
+done
+if ! missing_ok; then
+  echo "$site$missing is not a 404 that is kept out of caches, after ${waited}s:" >&2
   head -8 <<<"$headers" >&2
   status=1
 fi
