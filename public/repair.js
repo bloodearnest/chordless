@@ -56,6 +56,66 @@
     $('#repair-result').textContent = text
   }
 
+  /**
+   * One span to the Worker's telemetry route, unless the person has turned reports off (as boot.js does): how a
+   * repair went, so that it is known whether they mend what they are for. No content and no id.
+   */
+  function report(name, attributes, isError) {
+    try {
+      const setting = localStorage.getItem('telemetry')
+      if (setting === 'false' || setting === '0') return
+      const hex = length => {
+        let text = ''
+        for (let i = 0; i < length; i++) text += Math.floor(Math.random() * 16).toString(16)
+        return text
+      }
+      const now = `${Date.now()}000000`
+      const list = Object.keys(attributes).map(key => ({
+        key,
+        value:
+          typeof attributes[key] === 'boolean'
+            ? { boolValue: attributes[key] }
+            : typeof attributes[key] === 'number'
+              ? { intValue: attributes[key] }
+              : { stringValue: String(attributes[key]) },
+      }))
+      const body = {
+        resourceSpans: [
+          {
+            resource: {
+              attributes: [{ key: 'service.name', value: { stringValue: 'chordless-web' } }],
+            },
+            scopeSpans: [
+              {
+                scope: { name: 'chordless-repair' },
+                spans: [
+                  {
+                    traceId: hex(32),
+                    spanId: hex(16),
+                    name,
+                    kind: 1,
+                    startTimeUnixNano: now,
+                    endTimeUnixNano: now,
+                    attributes: list,
+                    status: isError
+                      ? { code: 2, message: 'The repair did not finish' }
+                      : { code: 1 },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }
+      navigator.sendBeacon(
+        '/api/otlp/v1/traces',
+        new Blob([JSON.stringify(body)], { type: 'application/json' })
+      )
+    } catch (_error) {
+      // (a report that cannot be sent is not a problem the person has)
+    }
+  }
+
   function isHtml(response) {
     return /text\/html/i.test(response.headers.get('Content-Type') || '')
   }
@@ -153,6 +213,11 @@
       record('network', 'done')
     } catch (error) {
       record('network', 'failed', error.message)
+      report(
+        'chordless.repair.finished',
+        { 'chordless.repair.outcome': 'no-connection', 'chordless.repair.auto': auto },
+        true
+      )
       stop(
         'Chordless could not be reached, so nothing was changed. Connect to the internet and try again.'
       )
@@ -232,6 +297,16 @@
       step('files', 'failed', error.message)
     }
 
+    report(
+      'chordless.repair.finished',
+      {
+        'chordless.repair.outcome': problems.length ? 'problems' : 'repaired',
+        'chordless.repair.problems': problems.length,
+        'chordless.repair.first_problem': problems[0] || '',
+        'chordless.repair.auto': auto,
+      },
+      problems.length > 0
+    )
     if (problems.length) {
       $('#repair-problems').textContent = problems.slice(0, 20).join('\n')
       stop(

@@ -1,6 +1,7 @@
 // The production build (npm run build, served by vite preview): what the dev server can't show.
 
 import { readdirSync, readFileSync } from 'node:fs'
+import { redact } from '../worker/src/telemetry.ts'
 import { makeSong } from './builders.ts'
 import { linkFor } from './email-link-for.ts'
 import { expect, test, waitForServiceWorker } from './fixtures.ts'
@@ -243,7 +244,52 @@ async function keepSomething(page: import('@playwright/test').Page) {
   })
 }
 
+type Reported = { name: string; attributes: Record<string, unknown> }
+
+/**
+ * The reports the page sends to the Worker's telemetry route with `sendBeacon`, as the Worker keeps them
+ * (`redact`). Taken in the page, as the body of a beacon's request cannot always be read, and it holds across the
+ * repair page loading itself again (the function is the test's, and stays). Call it before the first page.
+ */
+async function captureReports(page: import('@playwright/test').Page): Promise<Reported[]> {
+  const reports: Reported[] = []
+  await page.exposeFunction('chordlessTestReport', (text: string) => {
+    const kept = must(redact(JSON.parse(text))) as {
+      resourceSpans: {
+        scopeSpans: {
+          spans: { name: string; attributes: { key: string; value: Record<string, unknown> }[] }[]
+        }[]
+      }[]
+    }
+    const span = kept.resourceSpans[0].scopeSpans[0].spans[0]
+    reports.push({
+      name: span.name,
+      attributes: Object.fromEntries(
+        span.attributes.map(each => [each.key, Object.values(each.value)[0]])
+      ),
+    })
+  })
+  await page.addInitScript(() => {
+    const send = navigator.sendBeacon.bind(navigator)
+    navigator.sendBeacon = (url, data) => {
+      if (String(url).endsWith('/api/otlp/v1/traces') && data instanceof Blob) {
+        void data
+          .text()
+          .then(text =>
+            (window as never as Record<string, (text: string) => void>).chordlessTestReport(text)
+          )
+      }
+      return send(url, data)
+    }
+  })
+  return reports
+}
+
+const isReport = (request: import('@playwright/test').Request) =>
+  request.method() === 'POST' && request.url().endsWith('/api/otlp/v1/traces')
+
 test('the repair page fetches the app again and keeps what the person has', async ({ page }) => {
+  const reports = await captureReports(page)
   await page.goto('/')
   await waitForServiceWorker(page)
   await keepSomething(page)
@@ -251,6 +297,10 @@ test('the repair page fetches the app again and keeps what the person has', asyn
   await page.goto('/repair.html')
   await page.click('#repair-start')
   await expect(page.locator('#repair-result')).not.toHaveText('', { timeout: 30_000 })
+  // How it went is reported (the Worker keeps all of it)
+  await expect
+    .poll(() => reports.find(each => each.name === 'chordless.repair.finished')?.attributes)
+    .toMatchObject({ 'chordless.repair.outcome': 'repaired', 'chordless.repair.problems': 0 })
   // (every file the worker precaches was the file: the list it reads is the worker's own)
   await expect(page.locator('#repair-problems')).toHaveText('')
   await expect(page.locator('#repair-result')).toContainText('Repaired')
@@ -358,10 +408,46 @@ test('an app that still does not start says so and offers the repair, and is not
     // (the repair was done: as the repair page leaves it)
     () => sessionStorage.setItem('chordless-auto-repair', '1')
   )
+  const reports = await captureReports(page)
   await page.goto('/')
   await expect(page.locator('#boot-failed')).toBeVisible({ timeout: 10_000 })
   await expect(page.locator('#boot-failed a')).toHaveAttribute('href', '/repair.html')
   expect(new URL(page.url()).pathname).toBe('/')
+  // It is said that it happened, and what did not load (the Worker keeps all of it)
+  await expect.poll(() => reports.length).toBe(1)
+  expect(reports[0].name).toBe('chordless.boot.failed')
+  expect(reports[0].attributes).toMatchObject({
+    'chordless.boot.reason': 'script-error',
+    'chordless.boot.repair': 'already-done',
+    'chordless.boot.online': true,
+  })
+  expect(reports[0].attributes['chordless.boot.failed_path']).toMatch(
+    /^\/assets\/index-[\w-]+\.js$/
+  )
+  await context.close()
+})
+
+test('an app that did not start says nothing when reports are turned off', async ({
+  browser,
+  baseURL,
+}) => {
+  const { context, page } = await visitWithBrokenEntry(
+    browser,
+    baseURL as string,
+    () => 'html',
+    () => {
+      sessionStorage.setItem('chordless-auto-repair', '1')
+      localStorage.setItem('telemetry', 'false')
+    }
+  )
+  const reports: string[] = []
+  page.on('request', request => {
+    if (isReport(request)) reports.push(request.url())
+  })
+  await page.goto('/')
+  await expect(page.locator('#boot-failed')).toBeVisible({ timeout: 10_000 })
+  await page.waitForTimeout(1000)
+  expect(reports).toEqual([])
   await context.close()
 })
 

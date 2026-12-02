@@ -57,6 +57,26 @@ the About panel, is in the catalogue as usual. `tests/built.playwright.ts` cover
 still fails (message, no loop), the one that is only slow (no redirect, the message goes), the repair with no connection (nothing
 changed), and that the repair keeps what the person has.
 
+## Knowing it happened: the reports
+
+The app's telemetry (`docs/OBSERVABILITY.md`) is a module, so a page that did not start was never heard of: on 2026-12-01
+Honeycomb showed healthy sessions while one phone was blank. So the two classic scripts send a report each, with
+`sendBeacon` to the Worker's telemetry route (`/api/otlp/v1/traces`, which still limits, redacts and forwards it):
+
+- `chordless.boot.failed` (`boot.js`), once per page, when the page has not started: `chordless.boot.reason`
+  (`script-error` or `slow`), `chordless.boot.failed_path` (the first script or style that did not load), `chordless.boot.repair`
+  (`sent`, `already-done`, `offline` or `none`), `chordless.boot.online`, and `user_agent.original`. A `slow` start is not an error
+  status: it is how often a start takes more than 12 seconds.
+- `chordless.repair.finished` (`repair.js`): `chordless.repair.outcome` (`repaired`, `problems` or `no-connection`),
+  `chordless.repair.problems`, `chordless.repair.first_problem` (a path and a status) and `chordless.repair.auto`: whether
+  the repairs work.
+
+Neither has an id, content, or anything of the person's. Both follow Preferences' telemetry switch (read from localStorage as
+`preferences.ts` does: off when it says `false` or `0`, or when storage cannot be read). In Honeycomb, `chordless.boot.failed`
+by `chordless.boot.failed_path` shows which file, and `chordless.repair.finished` by outcome whether the repair fixed it. A
+trigger on `chordless.boot.failed` with `chordless.boot.reason = script-error` is what would have noticed the 2026-12-01 outage
+(not made yet: Honeycomb's triggers are Terraform, `infra/honeycomb/`).
+
 ## Telling a person
 
 "Open chordless.app/repair.html in your browser, press Repair now, wait for it to say Repaired. Your songs and setlists are

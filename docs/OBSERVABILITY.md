@@ -141,6 +141,13 @@ Anonymous, and re-identifiable only when the user gives the id to us.
 - The privacy text (`src/privacy.html`) says what is sent, that signed-in use can be linked across
   devices, and for how long Honeycomb keeps it (set per dataset in Terraform).
 
+## Reports from a page that did not start
+
+The page's SDK is a module: a page whose scripts did not load never sends anything, and was invisible. `public/boot.js` and
+`public/repair.js` (classic scripts, no SDK) send one span each with `sendBeacon` to the same route: `chordless.boot.failed` and
+`chordless.repair.finished`, with no session id, no device id and nothing of the person's. They follow the same Preferences switch.
+What is in them and what to query is in `docs/RECOVERY.md`.
+
 ## The Worker route
 
 **Built** (`worker/src/telemetry.ts`, tested in `tests/telemetry.node.test.ts`), `POST /api/otlp/v1/traces`. It is
