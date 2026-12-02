@@ -8,11 +8,19 @@
  * sent or took (a hash for each item, kept beside), and sends what changed here and takes what changed
  * elsewhere. An item changed in both places keeps what is here, which is the person's latest act on this device and is
  * sent over the other. An item the server no longer shows (the person left the church) is kept here and left alone.
- * A page that is open reads its state when it loads, so what arrives shows at the next load.
+ *
+ * An item this device has never sent or taken, which it keeps and the server has too (a device wiped and set up again,
+ * which wrote a setlist's state before its first sync of what the person keeps), is neither sent over what is there nor
+ * replaced: the two are put together (`combined`), the annotations of both kept, and what both have is this device's.
+ *
+ * A church team's space syncs only its setlists' overlays (`only: 'setlists'`): the songs' and the person's settings
+ * are their Personal space's to sync, as the songs of a church are shared by its teams and would be sent by each.
+ * A page that is open is told when a setlist's state is taken (`SetlistStateTakenEvent`), to show it.
  */
 import type { SetlistEntry } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import { PERSONAL_PREFERENCE_KEYS } from './personal-preference-keys.ts'
+import { SetlistStateTakenEvent } from './setlist/local-state.ts'
 import { withoutCapo } from './song-user-prefs.ts'
 import { sha256Hex } from './utils/bytes.ts'
 import { callWorker, TeamError, type WorkerConnection } from './worker-call.ts'
@@ -68,10 +76,19 @@ export interface OverlayInput {
   db: ChordlessDB
   connection: WorkerConnection
   storage?: KeyValues
+  /** Only the setlists' overlays: a church team's space (see the top) */
+  only?: 'setlists'
 }
 
+/** Whether a sync deals with an item */
+const deals = ({ only }: OverlayInput, key: ItemKey) => !only || key.startsWith('setlist:')
+
 /** What this device keeps for the space, by item: nothing for an item it keeps nothing of */
-async function collect({ db, storage = localStorage }: OverlayInput): Promise<Map<ItemKey, Local>> {
+async function collect({
+  db,
+  storage = localStorage,
+  only,
+}: OverlayInput): Promise<Map<ItemKey, Local>> {
   const items = new Map<ItemKey, Local>()
   const add = async (key: ItemKey, body: Record<string, unknown>) =>
     items.set(key, { body, hash: await sha256Hex(JSON.stringify(body)) })
@@ -86,6 +103,7 @@ async function collect({ db, storage = localStorage }: OverlayInput): Promise<Ma
     })
   }
 
+  if (only) return items
   const prefs = readJson(storage, songPrefsKey(db.spaceId))
   if (isRecord(prefs)) {
     const uuids = songUuids(await db.getAllSongs())
@@ -124,8 +142,11 @@ async function take(
     const setlist = await db.getSetlist(id)
     // (a setlist this device has not received yet: its overlay is taken when it has)
     if (!setlist) return false
+    const before = storage.getItem(stateKey(id))
     if (body.state === undefined) storage.removeItem(stateKey(id))
     else storage.setItem(stateKey(id), JSON.stringify(body.state))
+    if (storage.getItem(stateKey(id)) !== before)
+      globalThis.dispatchEvent?.(new SetlistStateTakenEvent(id))
     const local = Array.isArray(body.local) ? (body.local as SetlistEntry[]) : []
     const kept = setlist.songs.filter(entry => !entry.local)
     const same =
@@ -185,6 +206,32 @@ function place(document: Document, key: ItemKey, body: Record<string, unknown> |
   }
 }
 
+/** An array of things each with an id (annotations): put together by id */
+const byId = (value: unknown): value is { id: string; modified?: unknown }[] =>
+  Array.isArray(value) && value.every(each => isRecord(each) && typeof each.id === 'string')
+
+/**
+ * Two versions of an item, neither seen before by this device, put together: what is in either, the things with ids
+ * (annotations) of both (the one changed later where both have it), and this device's where the two differ otherwise
+ */
+function combined(there: unknown, here: unknown): unknown {
+  if (isRecord(there) && isRecord(here)) {
+    const both: Record<string, unknown> = { ...there }
+    for (const [key, value] of Object.entries(here))
+      both[key] = key in there ? combined(there[key], value) : value
+    return both
+  }
+  if (byId(there) && byId(here)) {
+    const all = new Map(there.map(each => [each.id, each]))
+    for (const each of here) {
+      const other = all.get(each.id)
+      all.set(each.id, other && String(other.modified) > String(each.modified) ? other : each)
+    }
+    return [...all.values()]
+  }
+  return here
+}
+
 const hashOf = (body: Record<string, unknown>) => sha256Hex(JSON.stringify(body))
 
 /** What a sync did */
@@ -196,7 +243,7 @@ export interface OverlaySyncReport {
 /** The most times a sync goes again, when another device wrote first */
 const ATTEMPTS = 3
 
-/** Sync what the person keeps for themselves for a moved Personal space (see the top) */
+/** Sync what the person keeps for themselves, for a moved Personal space or a church team's (see the top) */
 export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncReport> {
   const { db, connection, storage = localStorage } = input
   const seen = loadSnapshot(storage, db.spaceId)
@@ -213,22 +260,48 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
     const local = await collect(input)
     const pushed: [ItemKey, string | null][] = []
     let taken = 0
+    /** Items taken here, and those put together (with what was there, and what was here): read once, after */
+    const takenKeys: ItemKey[] = []
+    const together = new Map<ItemKey, { remoteHash: string | null; hereHash: string }>()
 
     for (const key of new Set([...there.keys(), ...local.keys(), ...Object.keys(seen)])) {
+      if (!deals(input, key)) continue
       const here = local.get(key)
       const remoteBody = there.get(key)
       const before = seen[key] ?? null
       const remoteHash = remoteBody ? await hashOf(remoteBody) : null
-      if ((here?.hash ?? null) !== before) {
+      if (here && remoteBody && before === null) {
+        // (kept here and there, and never sent or taken: the two put together, here and, if it differs, there)
+        if (here.hash !== remoteHash)
+          await take(input, key, combined(remoteBody, here.body) as Record<string, unknown>)
+        together.set(key, { remoteHash, hereHash: here.hash })
+      } else if ((here?.hash ?? null) !== before) {
         // changed here (or never sent): it goes over what is there, or takes it away
         place(document, key, here?.body ?? null)
         pushed.push([key, here?.hash ?? null])
       } else if (remoteHash !== before) {
         // changed elsewhere, and not here: take it (what the server stopped showing is kept here, and forgotten)
         if (!remoteBody) delete seen[key]
-        else if (await take(input, key, remoteBody)) {
-          seen[key] = (await collect(input)).get(key)?.hash ?? ''
-          taken++
+        else if (await take(input, key, remoteBody)) takenKeys.push(key)
+      }
+    }
+
+    if (takenKeys.length || together.size) {
+      const now = await collect(input)
+      for (const key of takenKeys) {
+        seen[key] = now.get(key)?.hash ?? ''
+        taken++
+      }
+      for (const [key, { remoteHash, hereHash }] of together) {
+        const item = now.get(key)
+        /* v8 ignore next -- what was kept here is still kept: taking a document of both leaves something */
+        if (!item) continue
+        if (item.hash !== hereHash) taken++
+        if (item.hash === remoteHash) seen[key] = item.hash
+        else {
+          // (what this device had more than what was there: it goes)
+          place(document, key, item.body)
+          pushed.push([key, item.hash])
         }
       }
     }

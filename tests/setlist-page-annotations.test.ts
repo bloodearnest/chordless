@@ -8,8 +8,12 @@ import type { AnnotationEditor } from '../src/components/annotation-editor.ts'
 import type { SongDisplay } from '../src/components/song-display.ts'
 import { AnnotationRequestEvent, type SongSection } from '../src/components/song-section.ts'
 import type { ChartAnnotation, SharedChartAnnotation } from '../src/js/data-types.ts'
-import { loadSetlistAnnotations, saveSetlistAnnotations } from '../src/js/setlist/local-state.ts'
-import { makeEntry } from './builders.ts'
+import {
+  loadSetlistAnnotations,
+  SetlistStateTakenEvent,
+  saveSetlistAnnotations,
+} from '../src/js/setlist/local-state.ts'
+import { makeAnnotation, makeEntry } from './builders.ts'
 import { must, useSetlistPage } from './setlist-page-harness.ts'
 import { clearToasts, shownToast } from './test-helpers.ts'
 
@@ -350,6 +354,41 @@ describe('the setlist page: annotations', () => {
     await rig.page.renderSetlist(setlist.id)
     await rig.flush()
     expect(shown()).to.deep.equal([{ text: 'team', shared: true }])
+  })
+
+  it('shows the user’s own annotations taken from another of their devices, staying on the song in view', async () => {
+    const setlist = await rig.open(2, {}, { songIndex: 1 })
+    const second = must(setlist.songs[1])
+    await drawAll()
+    expect(shown(1)).to.deep.equal([])
+    // (what the sync takes: another setlist's says nothing to this page)
+    saveSetlistAnnotations(setlist.id, second, [makeAnnotation('mine')], setlist.songs)
+    window.dispatchEvent(new SetlistStateTakenEvent('another'))
+    await rig.flush()
+    expect(shown(1)).to.deep.equal([])
+    const moves: number[] = []
+    const navigateTo = rig.page.navigateTo.bind(rig.page)
+    rig.page.navigateTo = (index, options) => {
+      moves.push(index)
+      return navigateTo(index, options)
+    }
+    window.dispatchEvent(new SetlistStateTakenEvent(setlist.id))
+    await waitUntil(() => moves.length > 0, 'the setlist is drawn again')
+    await drawAll()
+    expect(shown(1)).to.deep.equal([{ text: 'mine', shared: false }])
+    expect(moves[0]).to.equal(1)
+  })
+
+  it('stays on the overview when the user’s own state is taken there', async () => {
+    const setlist = await rig.open(2)
+    const moves: number[] = []
+    const navigateTo = rig.page.navigateTo.bind(rig.page)
+    rig.page.navigateTo = (index, options) => {
+      moves.push(index)
+      return navigateTo(index, options)
+    }
+    await rig.page.showTakenState(setlist.id)
+    expect(moves).to.deep.equal([-1])
   })
 
   it('keeps a song’s annotations with it when it is moved, and edits them where it is now', async () => {

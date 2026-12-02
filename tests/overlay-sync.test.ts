@@ -1,6 +1,7 @@
 import { expect } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
 import { syncOverlays } from '../src/js/overlay-sync.ts'
+import { SetlistStateTakenEvent } from '../src/js/setlist/local-state.ts'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
 import { deleteDatabase } from './test-helpers.ts'
 
@@ -60,7 +61,7 @@ afterEach(async () => {
 })
 
 /** A device: its own database and browser storage, on the same server */
-async function device(server: Server) {
+async function device(server: Server, only?: 'setlists') {
   const db = new ChordlessDB(`test-overlay-${crypto.randomUUID()}`)
   await db.init()
   handles.push(db)
@@ -72,6 +73,7 @@ async function device(server: Server) {
       db,
       storage,
       connection: { token: async () => 't', origin: 'https://chordless.test', fetch: server.fetch },
+      only,
     })
   return { db, storage, sync }
 }
@@ -315,6 +317,120 @@ describe('syncing what a person keeps for themselves', () => {
     server.set('setlists', 'set', {})
     expect(await one.sync()).to.deep.equal({ sent: 0, taken: 1 })
     expect(one.storage.getItem('state-set')).to.equal(null)
+  })
+
+  it('keeps the annotations on the server when a device set up again wrote the setlist’s state before its first sync', async () => {
+    const server = new Server()
+    const one = await device(server)
+    const note = { id: 'n1', modified: '2026-11-01T00:00:00Z', text: 'drop out' }
+    one.storage.setItem(
+      'state-set',
+      JSON.stringify({
+        v: 2,
+        sections: { 'uuid-song': { 0: 'hidden' } },
+        annotations: { 'uuid-song': [note] },
+      })
+    )
+    await one.sync()
+    // (the device wiped and set up again: the page kept the setlist's state before anything was taken)
+    const again = await device(server)
+    again.storage.setItem(
+      'state-set',
+      JSON.stringify({ v: 2, sections: {}, capos: { 'uuid-song': 2 } })
+    )
+    const told: string[] = []
+    const listen = (event: SetlistStateTakenEvent) => told.push(event.setlistId)
+    window.addEventListener(SetlistStateTakenEvent.type, listen)
+    try {
+      expect(await again.sync()).to.deep.equal({ sent: 1, taken: 1 })
+    } finally {
+      window.removeEventListener(SetlistStateTakenEvent.type, listen)
+    }
+    const both = {
+      v: 2,
+      sections: { 'uuid-song': { 0: 'hidden' } },
+      annotations: { 'uuid-song': [note] },
+      capos: { 'uuid-song': 2 },
+    }
+    expect(JSON.parse(again.storage.getItem('state-set') ?? '')).to.deep.equal(both)
+    expect(server.body.setlists).to.deep.equal({ set: { state: both } })
+    expect(told).to.deep.equal(['set'])
+    // and it is settled: nothing goes again, and the first device takes the capo
+    server.calls.length = 0
+    expect(await again.sync()).to.deep.equal({ sent: 0, taken: 0 })
+    expect(server.calls).to.deep.equal(['GET /api/account/overlays'])
+    expect(await one.sync()).to.deep.equal({ sent: 0, taken: 1 })
+    expect(JSON.parse(one.storage.getItem('state-set') ?? '')).to.deep.equal(both)
+  })
+
+  it('keeps the annotations of two devices that each kept some before either synced, the later where both changed one', async () => {
+    const server = new Server()
+    const one = await device(server)
+    const two = await device(server)
+    const at = (modified: string, text: string) => ({ id: text.slice(0, 1), modified, text })
+    one.storage.setItem(
+      'state-set',
+      JSON.stringify({
+        annotations: { 'uuid-song': [at('2026-11-02', 'a new'), at('2026-11-01', 'b')] },
+      })
+    )
+    two.storage.setItem(
+      'state-set',
+      JSON.stringify({
+        annotations: { 'uuid-song': [at('2026-11-01', 'a old'), at('2026-11-01', 'c')] },
+      })
+    )
+    await one.sync()
+    expect(await two.sync()).to.deep.equal({ sent: 1, taken: 1 })
+    expect(server.body.setlists).to.deep.equal({
+      set: {
+        state: {
+          annotations: {
+            'uuid-song': [at('2026-11-02', 'a new'), at('2026-11-01', 'b'), at('2026-11-01', 'c')],
+          },
+        },
+      },
+    })
+  })
+
+  it('takes what is there, sending nothing, when a device set up again keeps nothing more than it', async () => {
+    const server = new Server()
+    const one = await device(server)
+    one.storage.setItem('state-set', JSON.stringify({ capo: 2, sections: { x: 1 } }))
+    await one.sync()
+    const again = await device(server)
+    again.storage.setItem('state-set', JSON.stringify({ sections: {} }))
+    expect(await again.sync()).to.deep.equal({ sent: 0, taken: 1 })
+    expect(JSON.parse(again.storage.getItem('state-set') ?? '')).to.deep.equal({
+      capo: 2,
+      sections: { x: 1 },
+    })
+    // (the same as is there: nothing is taken or sent)
+    const same = await device(server)
+    same.storage.setItem('state-set', JSON.stringify({ capo: 2, sections: { x: 1 } }))
+    expect(await same.sync()).to.deep.equal({ sent: 0, taken: 0 })
+  })
+
+  it('syncs only the setlists’ overlays for a church team’s space, leaving the songs’ and the settings alone', async () => {
+    const server = new Server()
+    server.set('songs', 'uuid-song', { padSetId: 'P1' })
+    server.body.settings = { pitch: 'Bb' }
+    server.set('setlists', 'set', { state: { capo: 3 } })
+    const team = await device(server, 'setlists')
+    team.storage.setItem(
+      `song-prefs-${team.db.spaceId}`,
+      JSON.stringify({ 'title-song': { padSetId: 'P9' } })
+    )
+    team.storage.setItem('pitch', 'F')
+    expect(await team.sync()).to.deep.equal({ sent: 0, taken: 1 })
+    expect(JSON.parse(team.storage.getItem('state-set') ?? '')).to.deep.equal({ capo: 3 })
+    expect(team.storage.getItem('pitch')).to.equal('F')
+    expect(server.body.songs).to.deep.equal({ 'uuid-song': { padSetId: 'P1' } })
+    expect(server.body.settings).to.deep.equal({ pitch: 'Bb' })
+    team.storage.setItem('state-set', JSON.stringify({ capo: 5 }))
+    expect(await team.sync()).to.deep.equal({ sent: 1, taken: 0 })
+    expect(server.body.setlists).to.deep.equal({ set: { state: { capo: 5 } } })
+    expect(server.body.settings).to.deep.equal({ pitch: 'Bb' })
   })
 
   it('sends a great many items in one write', async () => {

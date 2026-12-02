@@ -82,6 +82,7 @@ import {
   loadSetlistTuning,
   loadSongPitches,
   renumberSongs,
+  SetlistStateTakenEvent,
   sameSong,
   saveSetlistLocalState,
   saveSetlistPitch,
@@ -2084,6 +2085,27 @@ export class SetlistPage {
         }
       },
       { signal: this._abort.signal }
+    )
+    // (what the person keeps for this setlist, their own annotations among it, came from another of their devices)
+    window.addEventListener(
+      SetlistStateTakenEvent.type,
+      ({ setlistId }) => {
+        if (setlistId === this.currentSetlistId) void this.showTakenState(setlistId)
+      },
+      { signal: this._abort.signal }
+    )
+  }
+
+  /** Draw the setlist again with the state that was taken for it, staying on the song being viewed */
+  async showTakenState(id: string) {
+    const viewing = this.songs[this.currentSongIndex]?._setlistEntry.songId
+    await this.renderSetlist(id, -1, viewing)
+    /* v8 ignore next -- the view can be left while it is drawn: the guard every draw here has */
+    if (this._disposed) return
+    // (none, from the overview: it stays there)
+    this.navigateTo(
+      this.songs.findIndex(song => song._setlistEntry.songId === viewing),
+      { replace: true }
     )
   }
 

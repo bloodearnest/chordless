@@ -26,7 +26,8 @@ team is adopted first or whether devices follow together. A chart that differs, 
 it is (a variant); merging those is for a person to do.
 
 Not done by the move, on purpose: pads are not carried (they are uploaded again to the church's library), the existing Drive share links end (make new ones), and
-a member's private annotations and capo stay on their device until church-team overlays sync.
+a member's private annotations and capo stay on their device until their next sync, which sends them to their account
+(church teams' overlays sync like a Personal space's).
 
 ## Before
 
