@@ -93,7 +93,8 @@ binding = "ASSETS"
 # Paths the worker handles before static assets. API routes must be listed:
 # otherwise the SPA fallback answers them (POST -> 405) and the worker never runs.
 # /dev is listed so the worker can hide the dev-only pages in production.
-run_worker_first = ["/oauth/*", "/session/*", "/api/*", "/s/*", "/dev", "/dev/*"]
+# /assets/* is listed so a built file that is not there is a 404, not the app shell kept for a year (router.ts).
+run_worker_first = ["/oauth/*", "/session/*", "/api/*", "/s/*", "/dev", "/dev/*", "/assets/*"]
 
 # One Durable Object per team space (worker/src/team-room.ts): the space's live channel
 # (docs/LIVE_SYNC.md), WebSockets that carry one word, "changed". It keeps no storage: the space itself
