@@ -264,7 +264,9 @@ describe('createSetlistSongModel', () => {
       originalKey: 'G',
       currentKey: 'G',
       currentCapo: 3,
-      metadata: { tempo: 100 },
+      currentBPM: 100,
+      // (the tempo it was last drawn with, which a tempo changed since does not go back to)
+      metadata: { tempo: 80 },
     } as unknown as RuntimeSong
     const model = createSetlistSongModel(
       runtimeSong,

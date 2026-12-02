@@ -423,6 +423,15 @@ describe('the setlist page: sections, key, tempo and capo', () => {
   })
 
   describe('the tempo', () => {
+    it('is kept when the key is changed after it', async () => {
+      const setlist = await rig.open()
+      rig.page.showSong(0, true)
+      await rig.page.handleBPMChange(120)
+      await rig.page.handleKeyChange('A')
+      expect(rig.page.songs[0].currentBPM).to.equal(120)
+      expect(must(await rig.db.getSetlist(setlist.id)).songs[0].tempo).to.equal(120)
+    })
+
     it('is changed from the settings, saved, and shown', async () => {
       const setlist = await rig.open()
       rig.page.showSong(0, true)
@@ -602,6 +611,17 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       expect(rig.page.sections.states[0]).to.equal(undefined)
     })
 
+    it('puts the tempo back to the song’s own, and saves it, after the song was drawn again at the setlist’s', async () => {
+      const setlist = await rig.open()
+      rig.page.showSong(0, true)
+      await rig.page.handleBPMChange(120)
+      // (drawn again: what the song was drawn with is now the setlist's tempo, not its own)
+      await rig.page.handleKeyChange('A')
+      await rig.page.resetCurrentSong()
+      expect(rig.page.songs[0].currentBPM).to.equal(90)
+      expect(must(await rig.db.getSetlist(setlist.id)).songs[0].tempo).to.equal(90)
+    })
+
     it('shows the key again when it was right already', async () => {
       await rig.open()
       rig.page.showSong(0, true)
@@ -613,9 +633,9 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       await rig.open()
       rig.page.showSong(0, true)
       await setReadOnly()
-      rig.page.songs[0].currentBPM = 111
+      await rig.page.handleBPMChange(111)
       await rig.page.resetCurrentSong()
-      expect(rig.page.songs[0].currentBPM).to.equal(rig.page.songs[0].metadata.tempo)
+      expect(rig.page.songs[0].currentBPM).to.equal(90)
       rig.page.songs[0].originalKey = null
       await rig.page.resetCurrentSong()
     })

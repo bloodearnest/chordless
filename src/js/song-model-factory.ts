@@ -58,8 +58,10 @@ export function createSetlistSongModel(
     model.setKey(runtimeSong.currentKey)
   }
 
-  if (runtimeSong.metadata?.tempo && runtimeSong.metadata.tempo !== setlistEntry.tempo) {
-    model.setTempo(runtimeSong.metadata.tempo)
+  // (the tempo it is played at: metadata.tempo is the one it was last drawn with, which a
+  // tempo changed since would put back)
+  if (runtimeSong.currentBPM && runtimeSong.currentBPM !== setlistEntry.tempo) {
+    model.setTempo(runtimeSong.currentBPM)
   }
 
   if (runtimeSong.currentCapo !== undefined && runtimeSong.currentCapo !== 0) {
