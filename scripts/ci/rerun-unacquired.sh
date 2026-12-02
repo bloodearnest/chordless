@@ -28,11 +28,12 @@ fi
 
 jobs=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" --paginate) || { say "Could not list the jobs: not re-running."; exit 0; }
 
-# The jobs that failed or were cancelled, other than the one that only adds the others up. A job with
-# no runner has "-" for it: `read` takes a tab as white space, so an empty field would be skipped
+# The jobs that failed or were cancelled, other than the one that only adds the others up. A job that was
+# never given a runner has "" for it once it is over (null only while it waits), so either is "-": `read`
+# takes a tab as white space, and an empty field would be skipped, moving the name into the runner's place
 failed=$(jq -r '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled")
   | select(.name | test("(^|/ )ci-ok$") | not)
-  | [.id, .conclusion, (.runner_name // "-"), .name] | @tsv' <<<"$jobs")
+  | [.id, .conclusion, (if (.runner_name // "") == "" then "-" else .runner_name end), .name] | @tsv' <<<"$jobs")
 
 if [ -z "$failed" ]; then
   say "No job failed or was cancelled but ci-ok: nothing to re-run."
