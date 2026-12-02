@@ -487,6 +487,14 @@ export class AppAbout extends LitElement {
         </div>
 
         <div class="panel">
+          <h3>${t('about-repair-heading')}</h3>
+          <p>${t('about-repair-text')}</p>
+          <div class="actions">
+            <a class="btn" id="repair-link" href="/repair.html" rel="external">${t('about-repair-link')}</a>
+          </div>
+        </div>
+
+        <div class="panel">
           <h3>${t('about-launch-heading')}</h3>
           ${renderStatus(launch, { id: 'launch-status', state: launch.state })}
         </div>

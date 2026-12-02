@@ -49,3 +49,74 @@ if ('serviceWorker' in navigator && !window.chordlessBelowFloor) {
       console.error('Service Worker registration failed:', error)
     })
 }
+// If the app has not started: a script of it that did not load (a page of HTML kept as one, 2026-12-01) leaves
+// a blank page or a header with no menu, and nothing in the page to say so. The repair page (repair.html,
+// docs/RECOVERY.md) fetches the app's own files again and touches none of what the person has.
+// - A script or a style that fails to load, before the app has started: once per visit, with a network, the
+//   person is sent there to do it by itself (it brings them back). If that was done and the app still does
+//   not start, the message below says so and offers it.
+// - A start that is only slow (a venue's wifi, a first visit) is not sent anywhere: after a while the
+//   message is shown, with the same offer, and goes again if the app does start.
+// Never once the app has started (a live setlist must not be sent anywhere), and never below the floor
+// (floor.js has its own message).
+;(() => {
+  var AUTO_KEY = 'chordless-auto-repair'
+  var WAIT_MS = window.chordlessBootWaitMs || 12000
+  var redirected = false
+
+  function stored() {
+    try {
+      return sessionStorage.getItem(AUTO_KEY) === '1'
+    } catch (_error) {
+      return false
+    }
+  }
+
+  function message(shown) {
+    var box = document.getElementById('boot-failed')
+    if (box) box.hidden = !shown
+    var reload = document.getElementById('boot-failed-reload')
+    if (reload) {
+      reload.onclick = () => {
+        location.reload()
+      }
+    }
+  }
+
+  /** `evidence`: something of the app did not load (not only that it has not started yet) */
+  function failed(evidence) {
+    if (window.chordlessBooted || window.chordlessBelowFloor) return
+    if (evidence && !redirected && !stored() && navigator.onLine !== false) {
+      redirected = true
+      try {
+        sessionStorage.setItem(AUTO_KEY, '1')
+        return location.replace('/repair.html?auto=1')
+      } catch (_error) {
+        // (then it cannot be told it has been done: say so, rather than send again and again)
+      }
+    }
+    message(true)
+  }
+
+  window.addEventListener(
+    'error',
+    event => {
+      var target = event.target
+      var tag = target && target !== window && target.tagName
+      if (tag === 'SCRIPT' || tag === 'LINK') setTimeout(failed, 1500, true)
+    },
+    true
+  )
+  setTimeout(failed, WAIT_MS, false)
+  var check = setInterval(() => {
+    if (!window.chordlessBooted) return
+    clearInterval(check)
+    message(false)
+    try {
+      // (so a later visit that goes wrong may be repaired once again)
+      sessionStorage.removeItem(AUTO_KEY)
+    } catch (_error) {
+      // (nothing kept)
+    }
+  }, 1000)
+})()

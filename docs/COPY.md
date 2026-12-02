@@ -128,3 +128,7 @@ the support details in Contact, and the Worker's emails.
 
 New messages go in the catalogue, not in a template. Keep what only the developer needs (an error's
 text, a version number) in a toast's `details` or the console, not in the message.
+
+Written in the page, on purpose: what is shown when the app itself has not started (`public/floor.js`, `src/repair.html` and
+`public/repair.js`, and the `#boot-failed` message in `src/index.html`). The catalogue is loaded by the app, and these are for the
+time it is not there (`docs/RECOVERY.md`).

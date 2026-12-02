@@ -518,6 +518,9 @@ pad-error-none = No pad set yet: upload one in Storage
 
 about-update-none-label = No updates here
 about-update-none-detail = This browser isn't keeping the app's files, so every visit loads the latest.
+about-repair-heading = Repair
+about-repair-text = If Chordless shows a blank page, or a header with no menu, it can fetch its own files again. Your songs and setlists are not touched.
+about-repair-link = Repair Chordless
 
 ## Who someone is in a Team (these are also in sentences: "as a worship leader")
 

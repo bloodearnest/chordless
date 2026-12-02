@@ -68,6 +68,9 @@ test('the files it caches are the files the build made', { tag: '@logic' }, asyn
   // The lazily loaded views and their code
   expect(cached.filter(path => /\/assets\/.*-view-.*\.js$/.test(path)).length).toBeGreaterThan(5)
   expect(cached).not.toContain('/service-worker.js')
+  // (the repair page is for when what the worker kept is wrong: it is always the network's)
+  expect(cached).not.toContain('/repair.html')
+  expect(cached).not.toContain('/repair.js')
   // The heavy files (the PDF reader, Verovio, the Help pictures) are not part of the first
   // visit's download: the page asks for them once it is idle (the test below)
   expect(cached.filter(path => /pdfjs|verovio/.test(path))).toEqual([])
@@ -125,7 +128,13 @@ test('the privacy, terms, licences and Google account pages are styled under the
   page.on('console', message => {
     if (/Refused to/.test(message.text())) refused.push(message.text())
   })
-  for (const path of ['/privacy.html', '/terms.html', '/licences.html', '/ios-debugging.html']) {
+  for (const path of [
+    '/privacy.html',
+    '/terms.html',
+    '/licences.html',
+    '/ios-debugging.html',
+    '/repair.html',
+  ]) {
     await page.goto(path)
     await expect(page.locator('.doc h1'), path).toBeVisible()
     // The app's own theme reached it: the header's colour, not the browser's default (transparent)
@@ -209,6 +218,173 @@ test('a built file that is not there is a 404 that is never kept, not the app sh
   const page = await request.get('/setlist/abc', { headers: { 'Sec-Fetch-Mode': 'navigate' } })
   expect(page.status()).toBe(200)
   expect(page.headers()['content-type']).toContain('html')
+})
+
+// ---- The app that does not start, and the repair page (docs/RECOVERY.md) ----
+
+/** What the app keeps for the person, so a test can see a repair leave it alone */
+async function keepSomething(page: import('@playwright/test').Page) {
+  await page.evaluate(async () => {
+    localStorage.setItem('repair-test-setting', 'mine')
+    await new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open('repair-test-db', 1)
+      open.onupgradeneeded = () => open.result.createObjectStore('kept')
+      open.onsuccess = () => {
+        const tx = open.result.transaction('kept', 'readwrite')
+        tx.objectStore('kept').put('mine', 'song')
+        tx.oncomplete = () => {
+          open.result.close()
+          resolve()
+        }
+      }
+      open.onerror = () => reject(open.error)
+    })
+    await (await caches.open('padsets-cache-v1')).put('/pad-sets/x', new Response('a pad'))
+  })
+}
+
+test('the repair page fetches the app again and keeps what the person has', async ({ page }) => {
+  await page.goto('/')
+  await waitForServiceWorker(page)
+  await keepSomething(page)
+
+  await page.goto('/repair.html')
+  await page.click('#repair-start')
+  await expect(page.locator('#repair-result')).not.toHaveText('', { timeout: 30_000 })
+  // (every file the worker precaches was the file: the list it reads is the worker's own)
+  await expect(page.locator('#repair-problems')).toHaveText('')
+  await expect(page.locator('#repair-result')).toContainText('Repaired')
+  for (const name of ['network', 'worker', 'caches', 'files']) {
+    await expect(page.locator(`[data-step="${name}"]`), name).toHaveAttribute('data-state', 'done')
+  }
+
+  const after = await page.evaluate(async () => ({
+    workers: (await navigator.serviceWorker.getRegistrations()).length,
+    caches: await caches.keys(),
+    setting: localStorage.getItem('repair-test-setting'),
+    song: await new Promise(resolve => {
+      const open = indexedDB.open('repair-test-db')
+      open.onsuccess = () => {
+        const get = open.result.transaction('kept').objectStore('kept').get('song')
+        get.onsuccess = () => resolve(get.result)
+      }
+    }),
+  }))
+  expect(after.workers).toBe(0)
+  expect(after.caches.filter(name => /^cache-/.test(name))).toEqual([])
+  expect(after.caches).toContain('padsets-cache-v1')
+  expect(after.setting).toBe('mine')
+  expect(after.song).toBe('mine')
+
+  // and the app starts again from it
+  await page.goto('/')
+  await expect(page.locator('home-view')).toBeVisible()
+})
+
+test('the repair page changes nothing when there is no connection', async ({ page, context }) => {
+  await page.goto('/')
+  await waitForServiceWorker(page)
+  await page.goto('/repair.html')
+  await context.setOffline(true)
+  try {
+    await page.click('#repair-start')
+    await expect(page.locator('[data-step="network"]')).toHaveAttribute('data-state', 'failed')
+    await expect(page.locator('#repair-result')).toContainText('nothing was changed')
+  } finally {
+    await context.setOffline(false)
+  }
+  const kept = await page.evaluate(async () => ({
+    workers: (await navigator.serviceWorker.getRegistrations()).length,
+    caches: (await caches.keys()).filter(name => /^cache-/.test(name)).length,
+  }))
+  expect(kept.workers).toBe(1)
+  expect(kept.caches).toBe(1)
+})
+
+test('the About page offers the repair page', async ({ page }) => {
+  await page.goto('/about')
+  await expect(page.locator('#repair-link')).toHaveAttribute('href', '/repair.html')
+})
+
+/** A visit with no service worker, whose first script of the app is whatever `answer` says */
+async function visitWithBrokenEntry(
+  browser: import('@playwright/test').Browser,
+  baseURL: string,
+  answer: (count: number) => 'html' | 'slow' | 'real',
+  before?: () => void
+) {
+  const context = await browser.newContext({ baseURL, serviceWorkers: 'block' })
+  const page = await context.newPage()
+  if (before) await page.addInitScript(before)
+  let count = 0
+  await context.route('**/assets/index-*.js', async route => {
+    const what = answer(count++)
+    if (what === 'html') {
+      await route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html>' })
+    } else {
+      if (what === 'slow') await new Promise(resolve => setTimeout(resolve, 3000))
+      await route.continue()
+    }
+  })
+  return { context, page }
+}
+
+test('an app whose script did not load is repaired by itself, once, and starts', async ({
+  browser,
+  baseURL,
+}) => {
+  const { context, page } = await visitWithBrokenEntry(browser, baseURL as string, n =>
+    n === 0 ? 'html' : 'real'
+  )
+  await page.goto('/')
+  await page.waitForURL('**/repair.html?auto=1', { timeout: 15_000 })
+  // (it goes back by itself, and the app starts)
+  await page.waitForFunction(() => window.chordlessBooted === true, undefined, {
+    timeout: 45_000,
+  })
+  expect(new URL(page.url()).pathname).toBe('/')
+  await expect(page.locator('#boot-failed')).toBeHidden()
+  await context.close()
+})
+
+test('an app that still does not start says so and offers the repair, and is not sent again', async ({
+  browser,
+  baseURL,
+}) => {
+  const { context, page } = await visitWithBrokenEntry(
+    browser,
+    baseURL as string,
+    () => 'html',
+    // (the repair was done: as the repair page leaves it)
+    () => sessionStorage.setItem('chordless-auto-repair', '1')
+  )
+  await page.goto('/')
+  await expect(page.locator('#boot-failed')).toBeVisible({ timeout: 10_000 })
+  await expect(page.locator('#boot-failed a')).toHaveAttribute('href', '/repair.html')
+  expect(new URL(page.url()).pathname).toBe('/')
+  await context.close()
+})
+
+test('an app that is only slow to start is not sent anywhere, and the message goes when it starts', async ({
+  browser,
+  baseURL,
+}) => {
+  const { context, page } = await visitWithBrokenEntry(
+    browser,
+    baseURL as string,
+    () => 'slow',
+    () => {
+      ;(window as unknown as { chordlessBootWaitMs: number }).chordlessBootWaitMs = 500
+    }
+  )
+  await page.goto('/')
+  await expect(page.locator('#boot-failed')).toBeVisible({ timeout: 5000 })
+  expect(new URL(page.url()).pathname).toBe('/')
+  await page.waitForFunction(() => window.chordlessBooted === true, undefined, {
+    timeout: 30_000,
+  })
+  await expect(page.locator('#boot-failed')).toBeHidden({ timeout: 5000 })
+  await context.close()
 })
 
 test('robots.txt is a text file, not the app shell', { tag: '@logic' }, async ({ request }) => {
