@@ -93,7 +93,7 @@ unguessable, expiring link, served through the Worker. Never send whole charts o
 
 D1 keeps accounts, membership, roles, invites, the retained church register, library and setlist
 metadata, checksums and references to stored content. Source PDFs remain immutable and outside routine
-device sync. The live channel carries only "changed", which may name a setlist's opaque id and its version number (`rev`), never a setlist, chart or key. Honeycomb may keep
+device sync. The live channel carries only "changed", which may name a setlist's opaque id and its version number (`rev`), a leader's "go to song N" and, so that devices can be counted, which setlist's opaque id a device has open: never a setlist, chart or key. Honeycomb may keep
 fragments of titles or lyrics for its 60-day retention (`docs/OBSERVABILITY.md`). Update privacy copy
 when behavior changes. The current implementation calls its personal and Team workspaces **spaces**;
 the target model is churches with a shared library and teams, plus a personal space. Existing stored

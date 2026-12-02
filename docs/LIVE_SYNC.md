@@ -200,9 +200,24 @@ through Vite's port reaches the Worker's route (a bad token gets its 401). A dep
 
 A second word on the channel, from a writer of a team's room only: `{"type":"goto","setlist":"<id>","song":N}`
 (`song` is a position counted from 0, never a title or key). The Worker relays it as it checks it (`parseGoto`);
-a share's room does not take it. The header's live icon is grey while the channel is down, filled while it is up;
-on a song, for a writer, pressing it sends the others to that song. A device with that setlist open navigates there
-(`LiveFollowEvent`). It sends nothing when the channel is down, and says so in a toast.
+a share's room does not take it. On a song, for a writer, pressing the header's live icon sends the others to that
+song. A device with that setlist open navigates there (`LiveFollowEvent`). It sends nothing when the channel is down,
+and says so in a toast.
+
+## Counting the devices that have a setlist open
+
+A device that opens a setlist tells the room which: `{"type":"open","setlist":"<id>"}` (an opaque id, as `changed`
+already carries; any member may send it, a reader too, and it is counted, never relayed). The room keeps the id in the
+socket's attachment (so it survives hibernation, and no storage) and tells the devices on that setlist, and on the one a
+device left, how many there are: `{"type":"here","setlist":"<id>","n":N}`, including the receiver, sent when a device
+opens a setlist or a socket closes (`countOn`, `team-room.ts`). A device counts devices, not people (a phone and a
+desktop are 2), and a socket that went away without closing is counted until the ping finds it. The count is only shown:
+nothing depends on it. The header's live icon:
+
+- **grey**: not connected (or still connecting);
+- **a blue radio symbol, no circle**: connected, and this person can only receive;
+- **a blue circle with a white symbol**: connected, and this person is a leader (a writer). When other devices have the
+  setlist open, their number is on it (9+ at most), and the tooltip says it.
 
 ## Not done
 

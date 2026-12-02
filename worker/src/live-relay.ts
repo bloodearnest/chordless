@@ -5,7 +5,13 @@
  * travels by the sync, as always. The rules are here, apart from the Durable Object
  * (team-room.ts), which only holds the sockets.
  */
-import { CHANGED, LIVE_PROTOCOL, parseChanged, parseGoto } from '../../src/js/live-protocol.ts'
+import {
+  CHANGED,
+  LIVE_PROTOCOL,
+  parseChanged,
+  parseGoto,
+  parseOpen,
+} from '../../src/js/live-protocol.ts'
 import { atLeast, type TeamRole } from '../../src/js/team-roles.ts'
 import type { Identity } from './identity.ts'
 
@@ -13,7 +19,11 @@ import type { Identity } from './identity.ts'
  * What the Durable Object keeps with each socket (its attachment): which account, in which space,
  * and nothing else (no email: the sockets of someone are found by their account)
  */
-export type LiveAttachment = Pick<Identity, 'provider' | 'sub'> & { spaceId: string }
+export type LiveAttachment = Pick<Identity, 'provider' | 'sub'> & {
+  spaceId: string
+  /** The setlist this device has open, once it has said (an opaque id): what the room counts devices by */
+  setlist?: string
+}
 
 /**
  * The ID token a page sent, from `Sec-WebSocket-Protocol: chordless, <token>`. A browser cannot set
@@ -36,24 +46,41 @@ export function shareSecretFromProtocol(header: string | null): { secret: string
 }
 
 /** What to do with a message from a socket */
-export type Verdict = 'relay' | { close: number; reason: string }
+export type Verdict = SenderVerdict | { open: string }
+
+/** What to do with a message from a socket that is judged as a sender only */
+export type SenderVerdict = 'relay' | { close: number; reason: string }
 
 /** 1008: a message the socket may not send; 1003: one that is not a frame (a share's room has the plain one only) */
 export function judgeSender(
   canSend: boolean,
   message: string | ArrayBuffer,
   isFrame: (message: string | ArrayBuffer) => boolean = message => message === CHANGED
-): Verdict {
+): SenderVerdict {
   if (!canSend) return { close: 1008, reason: 'Only the sender sends' }
   if (!isFrame(message)) return { close: 1003, reason: 'Not a frame' }
   return 'relay'
 }
 
-/** A team space's socket: writers send, readers only listen. A frame that says a setlist's version, or where a leader has everyone go, is relayed as it is */
+/**
+ * A team space's socket. A frame that says which setlist the device has open is taken from any member (a reader
+ * too: it is counted, not relayed). Otherwise writers send and readers only listen: a frame that says a setlist's
+ * version, or where a leader has everyone go, is relayed as it is.
+ */
 export function judge(role: TeamRole, message: string | ArrayBuffer): Verdict {
+  const open = parseOpen(message)
+  if (open !== null) return { open }
   return judgeSender(
     atLeast(role, 'writer'),
     message,
     message => parseChanged(message) !== null || parseGoto(message) !== null
   )
+}
+
+/** How many of a room's sockets have this setlist open */
+export function countOn(
+  sockets: readonly Pick<LiveAttachment, 'setlist'>[],
+  setlist: string
+): number {
+  return sockets.filter(socket => socket.setlist === setlist).length
 }

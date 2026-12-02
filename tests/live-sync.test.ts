@@ -15,6 +15,7 @@ import {
 } from '../src/js/live-sync.ts'
 import {
   getLiveSyncCanLead,
+  getLiveSyncOthers,
   getLiveSyncStatus,
   LiveFollowEvent,
   LiveSyncStatusEvent,
@@ -58,7 +59,14 @@ describe('Which channels a device needs', () => {
   it('is the team space’s when the live setlist is one of its own', async () => {
     const targets = await liveTargets(world().w)
     expect(targets).to.deep.equal([
-      { kind: 'team', key: 'team:team-1', spaceId: 'space-1', teamId: 'team-1', canWrite: true },
+      {
+        kind: 'team',
+        key: 'team:team-1',
+        spaceId: 'space-1',
+        teamId: 'team-1',
+        canWrite: true,
+        setlistId: 'abc',
+      },
     ])
   })
 
@@ -71,6 +79,7 @@ describe('Which channels a device needs', () => {
       teamId: 'team-1',
       canWrite: true,
       church: true,
+      setlistId: 'abc',
     })
     expect(livePath(target)).to.equal('/api/teams/team-1/live')
   })
@@ -103,7 +112,14 @@ describe('Which channels a device needs', () => {
     )
     expect(asked).to.deep.equal(['space-9'])
     expect(targets).to.deep.equal([
-      { kind: 'team', key: 'team:team-9', spaceId: 'space-9', teamId: 'team-9', canWrite: true },
+      {
+        kind: 'team',
+        key: 'team:team-9',
+        spaceId: 'space-9',
+        teamId: 'team-9',
+        canWrite: true,
+        setlistId: 'abc',
+      },
     ])
   })
 
@@ -142,6 +158,7 @@ class FakeChannel implements LiveChannelLike {
   retries = 0
   notified = 0
   gotos: { setlist: string; song: number }[] = []
+  opened: string[] = []
   about: { setlists: Changed[]; other: boolean }[] = []
   target: LiveTarget
   events: LiveChannelEvents
@@ -157,6 +174,10 @@ class FakeChannel implements LiveChannelLike {
   }
   retryNow() {
     this.retries++
+  }
+  sendOpen(setlist: string) {
+    this.opened.push(setlist)
+    return true
   }
   sendGoto(place: { setlist: string; song: number }) {
     this.gotos.push(place)
@@ -725,6 +746,61 @@ describe('A leader moving everyone to a song', () => {
     await r.settle()
     r.state.channels[0].events.goto({ setlist: 'abc', song: 4 })
     expect(seen).to.deep.equal([{ setlist: 'abc', song: 4 }])
+    r.sync.stop()
+  })
+})
+
+describe('Counting the devices that have the setlist open', () => {
+  const connect = async (target = teamTarget({ setlistId: 'abc' })) => {
+    const r = rig([target])
+    r.sync.start()
+    await r.settle()
+    const channel = r.state.channels[0]
+    channel.status = 'connected'
+    channel.events.status('connected')
+    return { ...r, channel }
+  }
+
+  it('says which setlist is open when the channel comes up', async () => {
+    const r = await connect()
+    r.channel.events.connected()
+    expect(r.channel.opened).to.deep.equal(['abc'])
+    r.sync.stop()
+  })
+
+  it('says the new setlist when another is opened in the same space, and forgets the old count', async () => {
+    const r = await connect()
+    r.channel.events.here({ setlist: 'abc', n: 3 })
+    expect(getLiveSyncOthers()).to.equal(2)
+    r.state.targets = [teamTarget({ setlistId: 'def' })]
+    r.win.dispatchEvent(new LiveChangeEvent(live('/setlist/def')))
+    await r.settle()
+    expect(r.channel.opened).to.deep.equal(['def'])
+    expect(getLiveSyncOthers()).to.equal(0)
+    r.sync.stop()
+  })
+
+  it('counts the others, not this device, and only for the setlist that is open', async () => {
+    const r = await connect()
+    r.channel.events.here({ setlist: 'abc', n: 1 })
+    expect(getLiveSyncOthers()).to.equal(0)
+    r.channel.events.here({ setlist: 'other', n: 5 })
+    expect(getLiveSyncOthers()).to.equal(0)
+    r.channel.events.here({ setlist: 'abc', n: 4 })
+    expect(getLiveSyncOthers()).to.equal(3)
+    r.sync.stop()
+  })
+
+  it('counts none while the channel is down, and starts again when it is back', async () => {
+    const r = await connect()
+    r.channel.events.here({ setlist: 'abc', n: 4 })
+    r.channel.status = 'offline'
+    r.channel.events.status('offline')
+    expect(getLiveSyncOthers()).to.equal(0)
+    r.channel.status = 'connected'
+    r.channel.events.connected()
+    r.channel.events.status('connected')
+    expect(getLiveSyncOthers(), 'until the room says').to.equal(0)
     r.sync.stop()
   })
 })
