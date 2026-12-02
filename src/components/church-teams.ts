@@ -2,22 +2,30 @@ import { css, html, LitElement, nothing } from 'lit'
 import type { ChurchTeam } from '../js/church-client.ts'
 import { t } from '../js/text.ts'
 import { buttonStyles, panelStyles } from './shared-styles.ts'
+import type { TeamColourChangeEvent } from './team-colour-picker.ts'
+import './team-colour-picker.ts'
 
-/** An admin asked for a team to be added (`name`), archived, brought back or deleted for good (`team`) */
+/**
+ * An admin asked for a team to be added (`name`), archived, brought back or deleted for good (`team`), or for its colour to be
+ * set (`colour`, a `#rrggbb`) or cleared (null)
+ */
 export class ChurchTeamEvent extends Event {
   static readonly type = 'church-teams:request'
-  readonly action: 'add' | 'archive' | 'restore' | 'delete'
+  readonly action: 'add' | 'archive' | 'restore' | 'delete' | 'colour'
   readonly team: ChurchTeam | null
   readonly name: string
+  readonly colour: string | null
   constructor(
-    action: 'add' | 'archive' | 'restore' | 'delete',
+    action: 'add' | 'archive' | 'restore' | 'delete' | 'colour',
     team: ChurchTeam | null,
-    name = ''
+    name = '',
+    colour: string | null = null
   ) {
     super(ChurchTeamEvent.type, { bubbles: true, composed: true })
     this.action = action
     this.team = team
     this.name = name
+    this.colour = colour
   }
 }
 
@@ -56,6 +64,7 @@ export class ChurchTeams extends LitElement {
       li:first-child { border-top: none; }
       .name { font-weight: 600; overflow-wrap: anywhere; }
       .count { grid-column: 1; opacity: 0.7; font-size: var(--font-ui-small); }
+      team-colour-picker { grid-column: 1 / -1; }
       .actions { grid-column: 2; grid-row: 1 / span 2; display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: flex-end; }
       .btn { min-height: 2.75rem; padding: 0.5rem 1rem; }
       details { margin-top: 0.75rem; }
@@ -86,8 +95,13 @@ export class ChurchTeams extends LitElement {
     this.locked = false
   }
 
-  _ask(action: ChurchTeamEvent['action'], team: ChurchTeam | null, name = '') {
-    this.dispatchEvent(new ChurchTeamEvent(action, team, name))
+  _ask(
+    action: ChurchTeamEvent['action'],
+    team: ChurchTeam | null,
+    name = '',
+    colour: string | null = null
+  ) {
+    this.dispatchEvent(new ChurchTeamEvent(action, team, name, colour))
   }
 
   _add(event: Event) {
@@ -102,6 +116,11 @@ export class ChurchTeams extends LitElement {
     const archived = Boolean(team.archivedAt)
     return html`<li data-team=${team.id}>
       <span class="name">${team.name}</span>
+      ${
+        this.admin && !archived
+          ? html`<team-colour-picker team-name=${team.name} .colour=${team.colour ?? ''} ?disabled=${this.locked} @team-colour:change=${(event: TeamColourChangeEvent) => this._ask('colour', team, '', event.colour)}></team-colour-picker>`
+          : nothing
+      }
       ${team.people ? html`<span class="count">${t('church-teams-count', { count: team.people.length })}</span>` : nothing}
       ${
         this.admin

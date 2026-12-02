@@ -28,6 +28,8 @@ export interface ChurchTeam {
   archivedAt: string | null
   /** Whether the team is the person's: one they are on, or any team to an admin (the stored name for it) */
   followed: number
+  /** The colour (`#rrggbb`) an admin chose for its setlists' tags; none until one is chosen */
+  colour?: string | null
   /** The accounts on the team, shown to an admin */
   people?: string[]
 }
@@ -81,6 +83,9 @@ export const churchClient = {
   /** Delete an archived team for good, with what it holds */
   deleteTeam: (id: string, teamId: string) => call<void>(`${team(id, teamId)}?permanent`, 'DELETE'),
   restoreTeam: (id: string, teamId: string) => call<void>(team(id, teamId), 'PUT'),
+  /** An admin chooses the colour of a team's setlists' tags, or clears it (null) so that each device takes the palette's next */
+  setTeamColour: (id: string, teamId: string, colour: string | null) =>
+    call<void>(`${team(id, teamId)}/colour`, 'PUT', { colour }),
   /** An admin puts a member of the church on a team, or takes them off it */
   addToTeam: (id: string, teamId: string, account: string) =>
     call<void>(`${team(id, teamId)}/people/${encodeURIComponent(account)}`, 'PUT'),

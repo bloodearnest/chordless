@@ -40,6 +40,7 @@ export async function createLocalTeamSpace(team: {
   churchId?: string
   churchName?: string
   followed?: boolean
+  colour?: string
 }): Promise<Space> {
   const space = await createSpace(await freeName(team.name || 'Team'))
   return updateSpace(space.id, {
@@ -56,6 +57,7 @@ export async function createLocalTeamSpace(team: {
         : {}),
     },
     readOnly: team.role === 'reader',
+    ...(team.colour ? { colour: team.colour } : {}),
   })
 }
 

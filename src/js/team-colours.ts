@@ -6,6 +6,8 @@
  * The colour is only ever a tint and a dot beside the team's name: the name is always shown as
  * text, so nobody depends on telling colours apart.
  */
+
+import { isColour } from './colour.ts'
 import type { Space } from './data-types.ts'
 import { bySpaceAge } from './default-space.ts'
 
@@ -23,10 +25,6 @@ export const TEAM_COLOURS = [
 
 /** The colour of the setlists received by link: none of a team's */
 export const SHARED_COLOUR = '#6b7280'
-
-/** A colour as `#rrggbb`, which is all the picker offers (anything else a stored value holds is ignored) */
-export const isColour = (value: unknown): value is string =>
-  typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
 
 /** Each space's colour: the one it was given, else the palette in the order the spaces were made */
 export function teamColours(spaces: Space[]): Map<string, string> {
