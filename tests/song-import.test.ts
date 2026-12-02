@@ -1,15 +1,15 @@
 import { expect } from '@open-wc/testing'
 import { SongImportedEvent } from '../src/components/song-import.ts'
+import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import type { SongRecord } from '../src/js/data-types.ts'
-import { createSetlist, getCurrentDB, openSpace } from '../src/js/db.ts'
-import { setDefaultSpaceId } from '../src/js/default-space.ts'
+import { createSetlist, openSpace } from '../src/js/db.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import { addChart, createSong } from '../src/js/song-utils.ts'
 import {
   createSpace,
   deleteSpace,
-  ensureCurrentSpace,
+  ensureDefaultSpace,
   getSpaceById,
-  setCurrentSpace,
   updateSpace,
 } from '../src/js/space.ts'
 import { WaitingImportsEvent } from '../src/js/waiting-imports.ts'
@@ -59,7 +59,7 @@ describe('song-import', () => {
   }
 
   async function songTitled(title: string) {
-    const db = await getCurrentDB()
+    const db = await openDefaultSpace()
     return (await db.getAllSongs()).find(song => song.title === title)
   }
 
@@ -184,7 +184,7 @@ describe('song-import', () => {
   it('adds a song already in the library to an existing setlist, keeping its chart', async () => {
     const title = unique('Existing')
     const existing = await createSong(chart(title, '[G]Original'))
-    const db = await getCurrentDB()
+    const db = await openDefaultSpace()
     const setlist = createSetlist({ date: '2099-01-01', name: unique('Setlist') })
     await db.saveSetlist(setlist)
 
@@ -213,7 +213,7 @@ describe('song-import', () => {
     await choose(element, 'update')
     await waitFor(() => !text(element).includes('already exists in your library'))
 
-    const db = await getCurrentDB()
+    const db = await openDefaultSpace()
     const song = must(await db.getSong(existing.uuid))
     expect(must(await db.getChordPro(song.chordproFileId)).content).to.contain('[A]Imported')
   })
@@ -238,7 +238,7 @@ describe('song-import', () => {
     await waitFor(() => $(element, '.choices'))
     expect($(element, '.songs').textContent).to.contain('updated')
 
-    const db = await getCurrentDB()
+    const db = await openDefaultSpace()
     const song = must(await db.getSong(existing.uuid))
     expect(must(await db.getChordPro(song.chordproFileId)).content).to.contain('[A]Updated')
   })
@@ -249,7 +249,7 @@ describe('song-import', () => {
     const fromSongSelect = (title: string, body = '[C]Hello') =>
       `${chart(title, body)}\n\nCCLI Song # ${++ccliNumber}\n© 2020 A Publisher\nFor use solely with the SongSelect® Terms of Use. All rights reserved. www.ccli.com\nCCLI License # 471102`
     const sourceOf = async (uuid: string) =>
-      must(await (await getCurrentDB()).getSong(uuid)).importSource
+      must(await (await openDefaultSpace()).getSong(uuid)).importSource
 
     it('is SongSelect for a download chosen as a file, which carries SongSelect’s material', async () => {
       const element: any = await importer()
@@ -259,7 +259,7 @@ describe('song-import', () => {
     })
 
     it('gives a space with no CCLI licence number the first one a SongSelect chart carries, and keeps it', async () => {
-      const { id } = await ensureCurrentSpace()
+      const { id } = await ensureDefaultSpace()
       await updateSpace(id, { ccliLicence: undefined })
       const element: any = await importer()
       await element.importFiles([file('a.cho', fromSongSelect(unique('Licensed')))])
@@ -273,7 +273,7 @@ describe('song-import', () => {
     })
 
     it('leaves a space without a licence number when the chart is not from SongSelect', async () => {
-      const { id } = await ensureCurrentSpace()
+      const { id } = await ensureDefaultSpace()
       await updateSpace(id, { ccliLicence: undefined })
       const element: any = await importer()
       await element.importFiles([file('c.cho', chart(unique('Typed')))])
@@ -429,7 +429,7 @@ describe('song-import', () => {
       chart(title, `[${chord}]Amazing grace how sweet`)
 
     const chartOf = async (uuid: string) => {
-      const db = await getCurrentDB()
+      const db = await openDefaultSpace()
       return must(await db.getChordPro(must(await db.getSong(uuid)).chordproFileId)).content
     }
     const picks = (element: any) => element._imports.map((item: any) => item.pick)
@@ -479,7 +479,7 @@ describe('song-import', () => {
     it('makes the new key the song’s own, and keeps the setlists in the keys they had it in', async () => {
       const title = unique('Setlists keep their key')
       const song = await createSong(inKey(title, 'C', ['C', 'F']))
-      const db = await getCurrentDB()
+      const db = await openDefaultSpace()
       const setlist = makeSetlist({
         id: `keeps-${crypto.randomUUID().slice(0, 8)}`,
         songs: [
@@ -581,7 +581,7 @@ describe('song-import', () => {
       $(element, '.apply-all').click()
       await waitFor(() => $(element, '.choices'))
       for (const title of titles) {
-        const [existing] = await (await getCurrentDB()).findSongByNormalizedTitle(
+        const [existing] = await (await openDefaultSpace()).findSongByNormalizedTitle(
           title.toLowerCase().replace(/[^a-z0-9]/g, '')
         )
         expect(await chartOf(existing.uuid)).to.contain('[D]Amazing grace')
@@ -669,7 +669,7 @@ describe('song-import', () => {
       // (it is done a moment after the results are shown)
       await waitFor(() => text(element).includes('It has been updated.'))
       expect($(element, '.duplicate')).to.equal(null)
-      const db = await getCurrentDB()
+      const db = await openDefaultSpace()
       expect(must(await db.getSong(song.uuid)).key).to.equal('D')
       expect(
         must(await db.getChordPro(must(await db.getSong(song.uuid)).chordproFileId)).content
@@ -714,7 +714,7 @@ describe('song-import', () => {
       await waitFor(() => $(element, '.choices'))
       expect($(element, '.songs, h2').textContent).to.contain(title)
 
-      const db = await getCurrentDB()
+      const db = await openDefaultSpace()
       const variants = (await db.getAllSongs()).filter(song => song.title === title)
       expect(variants).to.have.length(2)
       const original = must(variants.find(song => song.isDefault))
@@ -738,7 +738,7 @@ describe('song-import', () => {
       $(element, '.apply').click()
       await waitFor(() => $(element, '.choices'))
 
-      const db = await getCurrentDB()
+      const db = await openDefaultSpace()
       const variants = (await db.getAllSongs()).filter(song => song.title === title)
       expect(variants).to.have.length(2)
       expect(must(await db.getSong(existing.uuid)).isDefault).to.equal(true)
@@ -771,11 +771,12 @@ describe('song-import', () => {
   })
 
   describe('the space it imports into', () => {
-    /** Another space for the test, which is gone, and the current space back, afterwards */
+    /** Another space for the test, which is gone, and the default space as it was, afterwards */
     async function withOtherSpace(
       test: (other: { id: string; name: string }, current: string) => Promise<void>
     ) {
-      const current = await ensureCurrentSpace()
+      const chosenBefore = getDefaultSpaceId()
+      const current = await ensureDefaultSpace()
       const other = await createSpace(unique('Other space'))
       // (the space is given something, so the comparison below has a chart to find)
       const db = await openSpace(other.id)
@@ -788,7 +789,7 @@ describe('song-import', () => {
       try {
         await test(other, current.id)
       } finally {
-        await setCurrentSpace(current.id, current.name)
+        setDefaultSpaceId(chosenBefore)
         await deleteSpace(other.id)
       }
     }
@@ -817,6 +818,16 @@ describe('song-import', () => {
         expect(element._spaceId).to.equal(current)
         expect($(element, '.space').value).to.equal(current)
         await expect(element).to.be.accessible(A11Y)
+      })
+    })
+
+    it('keeps the space already chosen when the spaces are read again', async () => {
+      await withOtherSpace(async other => {
+        const element: any = await importer()
+        await element._spacesLoaded
+        await element._chooseSpace(other.id)
+        await element._loadSpaces()
+        expect(element._spaceId).to.equal(other.id)
       })
     })
 
@@ -935,19 +946,19 @@ describe('song-import', () => {
         $(element, '.library-only').click()
         expect(await url).to.contain('/songs')
         // (the song is found in its own space from its id)
-        expect((await ensureCurrentSpace()).id).to.equal(current)
+        expect((await ensureDefaultSpace()).id).to.equal(current)
         expect(current).to.not.equal(other.id)
       })
     })
 
     it('stays in the same space when importing into it', async () => {
-      const current = await ensureCurrentSpace()
+      const current = await ensureDefaultSpace()
       const element: any = await importer()
       await paste(element, chart(unique('Here')))
       const url = finished(element)
       $(element, '.library-only').click()
       await url
-      expect((await ensureCurrentSpace()).id).to.equal(current.id)
+      expect((await ensureDefaultSpace()).id).to.equal(current.id)
     })
   })
 })

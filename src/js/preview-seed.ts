@@ -7,7 +7,7 @@
  * the site's data brings the seed back.
  */
 import { type ChordlessDB, openSpace } from './db.ts'
-import { ensureCurrentSpace, ensurePersonalSpace, listSpaces } from './space.ts'
+import { ensureDefaultSpace, ensurePersonalSpace, listSpaces } from './space.ts'
 import { importIntoSpace, readExport } from './space-export.ts'
 
 export const SEED_URL = '/__preview-seed.zip'
@@ -48,7 +48,7 @@ export async function seedIfEmpty(
 async function personalSpaceId(): Promise<string> {
   let spaces = await listSpaces()
   if (spaces.length === 0) {
-    await ensureCurrentSpace()
+    await ensureDefaultSpace()
   } else {
     await ensurePersonalSpace(spaces)
   }

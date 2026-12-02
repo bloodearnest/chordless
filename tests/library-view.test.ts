@@ -15,7 +15,8 @@ import {
   SectionToggleEvent,
   type SongSection,
 } from '../src/components/song-section.ts'
-import { type ChordlessDB, getCurrentDB } from '../src/js/db.ts'
+import { openDefaultSpace } from '../src/js/all-spaces.ts'
+import type { ChordlessDB } from '../src/js/db.ts'
 import { setRouter } from '../src/js/navigation.ts'
 import { setPitchControlsPreference, setPitchPreference } from '../src/js/preferences.ts'
 import { getSongUserPrefs } from '../src/js/song-user-prefs.ts'
@@ -87,7 +88,7 @@ describe('the library view, with a song open', function () {
     )
 
   before(async () => {
-    db = await getCurrentDB()
+    db = await openDefaultSpace()
     const id = crypto.randomUUID()
     song = { uuid: `song-${id}`, id: `title-library-view-${id}` }
     await db.saveChordPro({

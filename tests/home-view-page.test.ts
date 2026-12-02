@@ -1,4 +1,5 @@
 /** The home page as it is shown: the setlists, the welcome card, and creating a setlist */
+
 import { expect, waitUntil } from '@open-wc/testing'
 import type { AppModal } from '../src/components/app-modal.ts'
 import type { SetlistDetailsForm } from '../src/components/setlist-details-form.ts'
@@ -6,19 +7,13 @@ import {
   SetlistDetailsIdentifyEvent,
   SetlistDetailsSaveEvent,
 } from '../src/components/setlist-details-form.ts'
+import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import { announceDataChange } from '../src/js/data-changes.ts'
-import { type ChordlessDB, getCurrentDB, openSpace } from '../src/js/db.ts'
-import { setDefaultSpaceId } from '../src/js/default-space.ts'
+import { type ChordlessDB, openSpace } from '../src/js/db.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import { forgetSync, recordSync } from '../src/js/last-sync.ts'
 import { setRouter } from '../src/js/navigation.ts'
-import {
-  createSpace,
-  deleteSpace,
-  getCurrentSpace,
-  setCurrentSpace,
-  setSpaceReadOnly,
-  updateSpace,
-} from '../src/js/space.ts'
+import { createSpace, deleteSpace, setSpaceReadOnly, updateSpace } from '../src/js/space.ts'
 import { SyncStatusEvent, trackSync } from '../src/js/sync-status.ts'
 import '../src/js/views/home-view.ts'
 import { type HomeView, sharedGroup } from '../src/js/views/home-view.ts'
@@ -55,7 +50,7 @@ describe('sharedGroup', () => {
 })
 
 describe('the home view', () => {
-  let before: { id: string | null; name: string }
+  let before: string | null
   let spaceId: string
   let db: ChordlessDB
   let outlet: HTMLElement
@@ -70,11 +65,11 @@ describe('the home view', () => {
         return true
       },
     })
-    before = getCurrentSpace()
+    before = getDefaultSpaceId()
     const space = await createSpace(`Home ${crypto.randomUUID().slice(0, 8)}`)
     spaceId = space.id
-    await setCurrentSpace(space.id, space.name)
-    db = await getCurrentDB()
+    setDefaultSpaceId(space.id)
+    db = await openDefaultSpace()
     outlet = document.createElement('div')
     document.body.append(outlet)
   })
@@ -86,7 +81,7 @@ describe('the home view', () => {
     clearToasts()
     await setSpaceReadOnly(spaceId, false)
     await deleteSpace(spaceId)
-    if (before.id) await setCurrentSpace(before.id, before.name)
+    setDefaultSpaceId(before)
   })
 
   async function open(

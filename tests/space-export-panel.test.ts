@@ -4,18 +4,14 @@ import {
   type SpaceExportPanel,
   SpaceImportedEvent,
 } from '../src/components/space-export-panel.ts'
-import { ChordlessDB, getCurrentDB } from '../src/js/db.ts'
+import { openDefaultSpace } from '../src/js/all-spaces.ts'
+import { ChordlessDB } from '../src/js/db.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import { PAD_FILE_KEYS } from '../src/js/pad-keys.ts'
 import { setPadSources, uploadPadSet } from '../src/js/pad-set-service.ts'
 import { scoreRecord } from '../src/js/score-record.ts'
 import { addChart, hashText } from '../src/js/song-utils.ts'
-import {
-  createSpace,
-  deleteSpace,
-  getCurrentSpace,
-  getSpaceById,
-  setCurrentSpace,
-} from '../src/js/space.ts'
+import { createSpace, deleteSpace, getSpaceById } from '../src/js/space.ts'
 import { createExport } from '../src/js/space-export.ts'
 import { makeEntry, makeSetlist } from './builders.ts'
 import { installFakeDrive } from './fake-drive.ts'
@@ -34,7 +30,7 @@ const ADD = { variantLabel: 'Original', importSource: 'test', makeDefault: 'firs
 const PAD_CACHE_NAME = 'padsets-cache-v1'
 
 describe('the export panel', () => {
-  let before: { id: string | null; name: string }
+  let before: string | null
   let spaceId: string
   let drive: ReturnType<typeof installFakeDrive>
   let realClick: typeof HTMLAnchorElement.prototype.click
@@ -42,10 +38,10 @@ describe('the export panel', () => {
 
   beforeEach(async () => {
     drive = installFakeDrive()
-    before = getCurrentSpace()
+    before = getDefaultSpaceId()
     const space = await createSpace(`Export ${crypto.randomUUID().slice(0, 8)}`)
     spaceId = space.id
-    await setCurrentSpace(space.id, space.name)
+    setDefaultSpaceId(space.id)
     downloads = []
     realClick = HTMLAnchorElement.prototype.click
     HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
@@ -64,7 +60,7 @@ describe('the export panel', () => {
     localStorage.removeItem('padset-cache-state')
     localStorage.removeItem('padset-selection')
     await deleteSpace(spaceId)
-    if (before.id) await setCurrentSpace(before.id, before.name)
+    setDefaultSpaceId(before)
   })
 
   /** The panel for the space made for the test (signed in means pad sets are on offer too) */
@@ -128,7 +124,7 @@ describe('the export panel', () => {
   })
 
   it('downloads an export of the current space, named by space and day', async () => {
-    const db = await getCurrentDB()
+    const db = await openDefaultSpace()
     await addChart(db, ALPHA, ADD)
     const el = await mount()
     button(el, 'export-space').click()
@@ -141,7 +137,7 @@ describe('the export panel', () => {
   })
 
   it('says why an export could not be made', async () => {
-    const db = await getCurrentDB()
+    const db = await openDefaultSpace()
     const real = Object.getPrototypeOf(db).getAllSongs
     Object.getPrototypeOf(db).getAllSongs = () => Promise.reject(new Error('disk full'))
     try {
@@ -165,7 +161,7 @@ describe('the export panel', () => {
     button(el, 'import').click()
     await waitUntil(() => text(el).includes('Imported into Export'), 'the import')
     expect(text(el)).to.contain('1 charts and 1 setlists added')
-    const db = await getCurrentDB()
+    const db = await openDefaultSpace()
     expect(await db.getAllSongs()).to.have.length(1)
     expect(must(await db.getSetlist('set-9')).songs[0]?.key).to.equal('A')
 
@@ -224,7 +220,7 @@ describe('the export panel', () => {
     button(el, 'import').click()
     await waitUntil(() => text(el).includes('Imported into Export'), 'the import')
     expect(text(el)).to.contain('; 1 lead sheet added')
-    expect(await (await getCurrentDB()).getAllScores()).to.have.length(1)
+    expect(await (await openDefaultSpace()).getAllScores()).to.have.length(1)
   })
 
   describe('reset from an export', () => {
@@ -237,7 +233,7 @@ describe('the export panel', () => {
       await waitUntil(() => text(el).includes('Import this export'), 'the question')
       button(el, 'import').click()
       await waitUntil(() => text(el).includes('Imported into Export'), 'the import')
-      const db = await getCurrentDB()
+      const db = await openDefaultSpace()
       const song = must((await db.getAllSongs())[0])
       const chart = (content: string) =>
         db.saveChordPro({ id: song.chordproFileId, content, contentHash: hashText(content) })
@@ -430,7 +426,7 @@ describe('the export panel', () => {
       expect(await there.getAllSetlists()).to.have.length(1)
       there.db?.close()
       // (the space in use is untouched)
-      expect(await (await getCurrentDB()).getAllSetlists()).to.have.length(0)
+      expect(await (await openDefaultSpace()).getAllSetlists()).to.have.length(0)
     } finally {
       await deleteSpace(other.id)
     }
@@ -459,7 +455,7 @@ describe('the export panel', () => {
     const el = await mount()
     await choose(el, await exportOf('Elsewhere'))
     await waitUntil(() => text(el).includes('Import this export'), 'the question')
-    const db = await getCurrentDB()
+    const db = await openDefaultSpace()
     const real = Object.getPrototypeOf(db).saveSong
     Object.getPrototypeOf(db).saveSong = () => Promise.reject(new Error('disk full'))
     try {

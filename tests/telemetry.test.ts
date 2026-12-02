@@ -431,6 +431,22 @@ describe('what every span gets as it starts', () => {
     await stampSpans.forceFlush()
     await stampSpans.shutdown()
   })
+
+  it('takes nothing from a parent that records nothing, and does not fail on it', () => {
+    const set: Record<string, unknown> = {}
+    const span = {
+      setAttributes: () => undefined,
+      setAttribute: (key: string, value: unknown) => {
+        set[key] = value
+      },
+    }
+    const parent = trace.setSpan(
+      ROOT_CONTEXT,
+      trace.wrapSpanContext({ traceId: SAMPLED_ID, spanId: '1'.repeat(16), traceFlags: 1 })
+    )
+    stampSpans.onStart(span as never, parent)
+    expect(set).to.deep.equal({})
+  })
 })
 
 describe('phase', () => {

@@ -69,7 +69,7 @@ import { goTo } from '../js/navigation.ts'
 import { describeSignature, noteName } from '../js/pitch.ts'
 import type { Score } from '../js/score.ts'
 import { SONGSELECT } from '../js/song-source.ts'
-import { ensureCurrentSpace, getSpaceById, isOneOfMine, listSpaces } from '../js/space.ts'
+import { ensureDefaultSpace, getSpaceById, isOneOfMine, listSpaces } from '../js/space.ts'
 import { noteLicence } from '../js/space-licence.ts'
 import { WaitingImportsEvent, waitingImports } from '../js/waiting-imports.ts'
 import { renderImportTarget } from './import-target.ts'
@@ -287,7 +287,7 @@ export class SongImport extends LitElement {
     this._spaces = (await listSpaces()).filter(isOneOfMine)
     if (this._spaceId) return
     const target = importTargetOf(this._spaces)
-    const spaceId = target?.id ?? (await ensureCurrentSpace()).id
+    const spaceId = target?.id ?? (await ensureDefaultSpace()).id
     // A choice made while the fallback space was loading wins over initialization.
     if (!this._spaceId) this._spaceId = spaceId
   }
@@ -306,7 +306,7 @@ export class SongImport extends LitElement {
 
   /** The database of the space being imported into */
   async _targetDB(): Promise<ChordlessDB> {
-    if (!this._spaceId) this._spaceId = (await ensureCurrentSpace()).id
+    if (!this._spaceId) this._spaceId = (await ensureDefaultSpace()).id
     return openSpace(this._spaceId)
   }
 

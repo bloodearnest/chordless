@@ -17,8 +17,9 @@ import { LiveChannel, type LiveChannelEvents, type LiveStatus } from './live-cha
 import type { Changed, Goto } from './live-protocol.ts'
 import { announceLiveSyncStatus, LiveFollowEvent, setLeadSender } from './live-sync-status.ts'
 import { reloadShare } from './share-receiver.ts'
-import { getSpaceById, SpaceChangeEvent } from './space.ts'
+import { getSpaceById } from './space.ts'
 import { SyncPushedEvent, syncSpaceDataFor } from './space-data-runtime.ts'
+import { TeamSpacesAddedEvent } from './team-memberships.ts'
 import { atLeast } from './team-roles.ts'
 
 /**
@@ -50,7 +51,7 @@ export type LiveTarget =
   /** A share's room, as a recipient: fetch the share again when it is said to have been updated */
   | { kind: 'share-recipient'; key: string; fileId: string }
 
-/** The team space in use, if it is one this person may join the channel of */
+/** A team space this person may join the channel of */
 export interface LiveSpace {
   /** The space this is, on this device */
   spaceId: string
@@ -153,7 +154,7 @@ export class LiveSync {
   start(): void {
     const { win, doc } = this.#deps
     win.addEventListener(LiveChangeEvent.type, this.#refresh)
-    win.addEventListener(SpaceChangeEvent.type, this.#refresh)
+    win.addEventListener(TeamSpacesAddedEvent.type, this.#refresh)
     win.addEventListener(SyncPushedEvent.type, this.#onPushed)
     win.addEventListener('online', this.#retry)
     doc.addEventListener('visibilitychange', this.#onVisibility)
@@ -164,7 +165,7 @@ export class LiveSync {
   stop(): void {
     const { win, doc } = this.#deps
     win.removeEventListener(LiveChangeEvent.type, this.#refresh)
-    win.removeEventListener(SpaceChangeEvent.type, this.#refresh)
+    win.removeEventListener(TeamSpacesAddedEvent.type, this.#refresh)
     win.removeEventListener(SyncPushedEvent.type, this.#onPushed)
     win.removeEventListener('online', this.#retry)
     doc.removeEventListener('visibilitychange', this.#onVisibility)

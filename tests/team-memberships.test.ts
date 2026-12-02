@@ -4,18 +4,12 @@
  * purpose is not put back by itself, and nothing is done when the Worker cannot be asked. The
  * Worker's answer and the first sync are given by the test.
  */
+
 import { expect, waitUntil } from '@open-wc/testing'
 import { churchClient } from '../src/js/church-client.ts'
 import type { Space } from '../src/js/data-types.ts'
-import {
-  createSpace,
-  deleteSpace,
-  getCurrentSpace,
-  getSpaceById,
-  listSpaces,
-  setCurrentSpace,
-  updateSpace,
-} from '../src/js/space.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
+import { createSpace, deleteSpace, getSpaceById, listSpaces, updateSpace } from '../src/js/space.ts'
 import { removeSpaceFromDevice } from '../src/js/space-deletion.ts'
 import {
   acceptTeam,
@@ -37,7 +31,7 @@ suppressConsoleLogs()
 
 describe('teams on another device', () => {
   let made: string[]
-  let before: { id: string | null; name: string }
+  let before: string | null
   let synced: string[]
 
   const unique = (base: string) => `${base} ${crypto.randomUUID().slice(0, 8)}`
@@ -51,7 +45,7 @@ describe('teams on another device', () => {
   beforeEach(() => {
     made = []
     synced = []
-    before = getCurrentSpace()
+    before = getDefaultSpaceId()
     localStorage.removeItem('declined-team-spaces')
   })
 
@@ -62,7 +56,7 @@ describe('teams on another device', () => {
       }
     }
     localStorage.removeItem('declined-team-spaces')
-    if (before.id) await setCurrentSpace(before.id, before.name)
+    setDefaultSpaceId(before)
   })
 
   const team = (role: MyTeam['role'], extra: Partial<MyTeam> = {}): MyTeam => {
@@ -347,33 +341,6 @@ describe('teams on another device', () => {
     })
     expect(added).to.have.length(1)
     expect(await teamSpaces([writer.spaceId])).to.have.length(1)
-  })
-
-  it('makes the first team the space in use when the device has none', async () => {
-    const was = {
-      id: localStorage.getItem('current-space-id'),
-      name: localStorage.getItem('current-space-name'),
-    }
-    localStorage.removeItem('current-space-id')
-    try {
-      const writer = team('writer')
-      const { added } = await check([writer, team('reader')])
-      expect(getCurrentSpace().id).to.equal(must(added[0]).id)
-    } finally {
-      if (was.id) localStorage.setItem('current-space-id', was.id)
-      if (was.name) localStorage.setItem('current-space-name', was.name)
-    }
-  })
-
-  it('leaves the space in use alone when there is one', async () => {
-    const current = await createSpace(unique('Mine'))
-    await setCurrentSpace(current.id, current.name)
-    try {
-      await check([team('writer')])
-      expect(getCurrentSpace().id).to.equal(current.id)
-    } finally {
-      await deleteSpace(current.id)
-    }
   })
 
   it('waits for a join or a new team in progress, so a half-made space is not made twice', async () => {

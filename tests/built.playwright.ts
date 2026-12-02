@@ -516,10 +516,22 @@ test('the melody sheet is engraved under the page policy, by a worker with a pol
     async ({ chordpro, song, melody }) => {
       // (the Personal library, once the start has moved the device onto libraries, else the space's own database: whichever the
       // app has made, which it has not at once, and a database opened before it is made is made empty)
-      const own = localStorage.getItem('current-space-id') as string
+      // (the first space of the device's own: its metadata is in the 'spaces' database, once the app has made it)
+      const firstSpace = () =>
+        new Promise<string>(resolve => {
+          const open = indexedDB.open('spaces')
+          open.onsuccess = () => {
+            const all = open.result.transaction('spaces').objectStore('spaces').getAll()
+            all.onsuccess = () => {
+              open.result.close()
+              resolve(all.result.find(each => !each.team)?.id ?? '')
+            }
+          }
+        })
       let space = ''
       for (let tries = 0; tries < 100 && !space; tries++) {
         const names = (await indexedDB.databases()).map(each => each.name)
+        const own = names.includes('spaces') ? await firstSpace() : ''
         space = names.includes('personal') ? 'personal' : names.includes(own) ? own : ''
         if (!space) await new Promise(resolve => setTimeout(resolve, 100))
       }

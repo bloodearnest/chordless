@@ -13,9 +13,10 @@ const FROM_PARENT = ['SampleRate', 'chordless.sync.trigger', 'chordless.sync.ope
 export const stampSpans: SpanProcessor = {
   onStart: (span, parentContext) => {
     span.setAttributes(baselineAttributes())
+    // (a parent that records nothing, such as one carried in by a `traceparent`, has no attributes to give)
     const parent = trace.getSpan(parentContext) as ReadableSpan | undefined
     for (const key of FROM_PARENT) {
-      const value = parent?.attributes[key]
+      const value = parent?.attributes?.[key]
       if (value !== undefined) span.setAttribute(key, value)
     }
   },

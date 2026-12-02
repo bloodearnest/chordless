@@ -2,7 +2,6 @@ import { expect } from '@open-wc/testing'
 import { type DataChange, DataChangeEvent } from '../src/js/data-changes.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
 import { songsChangedHere, syncLibrarySongs } from '../src/js/library-song-sync.ts'
-import { SpaceChangeEvent } from '../src/js/space.ts'
 import {
   BackgroundSyncFailures,
   isNetworkFailure,
@@ -12,20 +11,23 @@ import {
   type SyncTrigger,
 } from '../src/js/space-data-runtime.ts'
 import { SpaceOutboxChangedEvent } from '../src/js/space-data-store.ts'
+import { TeamSpacesAddedEvent } from '../src/js/team-memberships.ts'
 
 const { describe, it } = window
 
+/** What the sync was told to run, once the spaces to sync have been listed */
+const listed = () => new Promise(resolve => setTimeout(resolve, 0))
+
 describe('space-data automatic delivery', () => {
-  it('also refreshes followed teams when the app resumes', async () => {
+  it('refreshes every space when the app resumes', async () => {
     const win = new EventTarget()
     const doc = new EventTarget()
     const sent: string[] = []
     const auto = new SpaceDataAutoSync({
       win,
       doc,
-      current: () => 'current',
       visible: () => true,
-      followed: async () => ['current', 'other'],
+      spaces: async () => ['current', 'other'],
       run: id => sent.push(id),
       every: () => () => {},
     })
@@ -42,7 +44,7 @@ describe('space-data automatic delivery', () => {
     const auto = new SpaceDataAutoSync({
       win,
       doc,
-      current: () => 'current',
+      spaces: async () => ['current'],
       visible: () => true,
       run: (id: string, trigger: SyncTrigger) => started.push(`${id}:${trigger}`),
       every: fn => {
@@ -51,11 +53,16 @@ describe('space-data automatic delivery', () => {
       },
     })
     auto.start()
+    await listed()
     win.dispatchEvent(new SpaceOutboxChangedEvent('other'))
     tick()
+    await listed()
     doc.dispatchEvent(new Event('visibilitychange'))
+    await listed()
     win.dispatchEvent(new Event('online'))
-    win.dispatchEvent(new SpaceChangeEvent('current'))
+    await listed()
+    win.dispatchEvent(new TeamSpacesAddedEvent([]))
+    await listed()
     expect(started).to.deep.equal([
       'current:resume',
       'other:edit',
@@ -66,18 +73,18 @@ describe('space-data automatic delivery', () => {
     ])
     auto.stop()
   })
-  it('sends committed edits immediately, including another space and another tab, without a debounce', () => {
+  it('sends committed edits immediately, including another space and another tab, without a debounce', async () => {
     const win = new EventTarget()
     const doc = new EventTarget()
     const sent: string[] = []
     let tick = () => {}
     let visible = true
-    let current: string | null = 'current'
+    let spaces: string[] = ['current']
     let stopped = false
     const auto = new SpaceDataAutoSync({
       win,
       doc,
-      current: () => current,
+      spaces: async () => spaces,
       visible: () => visible,
       run: id => sent.push(id),
       every: fn => {
@@ -88,6 +95,7 @@ describe('space-data automatic delivery', () => {
       },
     })
     auto.start()
+    await listed()
     expect(sent).to.deep.equal(['current'])
     win.dispatchEvent(new SpaceOutboxChangedEvent('other'))
     expect(sent).to.deep.equal(['current', 'other'])
@@ -109,14 +117,17 @@ describe('space-data automatic delivery', () => {
     visible = false
     tick()
     doc.dispatchEvent(new Event('visibilitychange'))
+    await listed()
     expect(sent.length).to.equal(afterLocalChanges)
     win.dispatchEvent(new Event('online'))
+    await listed()
     expect(sent.at(-1)).to.equal('current')
     visible = true
     tick()
     doc.dispatchEvent(new Event('visibilitychange'))
-    current = null
+    spaces = []
     tick()
+    await listed()
     auto.stop()
     expect(stopped).to.equal(true)
     const after = sent.length
@@ -129,7 +140,7 @@ describe('space-data automatic delivery', () => {
     const auto = new SpaceDataAutoSync({
       win,
       doc: new EventTarget(),
-      current: () => null,
+      spaces: async () => [],
       visible: () => false,
       run: () => {},
       every: () => () => {},

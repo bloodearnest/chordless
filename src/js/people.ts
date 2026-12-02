@@ -1,5 +1,5 @@
 /**
- * The people of the current space, who can lead its setlists (docs/IDENTITIES.md). A setlist's
+ * The people of a space, who can lead its setlists (docs/IDENTITIES.md). A setlist's
  * leader is a person's id (`leaderId`); the people are stored with the space.
  */
 
@@ -16,7 +16,7 @@ import {
   normalizeEmail,
   resolvePerson,
 } from './leaders.ts'
-import { getCurrentSpaceFull, getSpaceById } from './space.ts'
+import { getSpaceById } from './space.ts'
 import { ulid } from './ulid.ts'
 
 /** The signed-in Google account, or null if not signed in */
@@ -154,7 +154,7 @@ export async function getSpacePeople(
   }
   // (two devices that each made the person for a member before they synced made two: they are joined first)
   await dedupePeople(db)
-  const [user, space] = await Promise.all([getSignedInUser(), getCurrentSpaceFull()])
+  const [user, space] = await Promise.all([getSignedInUser(), getSpaceById(db.spaceId)])
   let people = await db.getAllPeople()
   const changed = new Map<string, Person>()
   const keep = (made: NonNullable<ReturnType<typeof personFor>>): Person => {

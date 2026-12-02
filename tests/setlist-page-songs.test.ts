@@ -26,7 +26,7 @@ import {
 } from '../src/js/preferences.ts'
 import { loadSetlistLocalState } from '../src/js/setlist/local-state.ts'
 import { getSongUserPrefs, saveSongUserPrefs } from '../src/js/song-user-prefs.ts'
-import { getCurrentSpace, setSpaceReadOnly } from '../src/js/space.ts'
+import { setSpaceReadOnly } from '../src/js/space.ts'
 import { chartOf, must, useSetlistPage } from './setlist-page-harness.ts'
 import { nothingFor, settle } from './test-helpers.ts'
 
@@ -37,14 +37,13 @@ describe('the setlist page: sections, key, tempo and capo', () => {
   const { $ } = rig
 
   afterEach(async () => {
-    const { id } = getCurrentSpace()
-    if (id) await setSpaceReadOnly(id, false)
+    if (rig.db) await setSpaceReadOnly(rig.db.spaceId, false)
     localStorage.removeItem(`state-${rig.page?.currentSetlistId}`)
   })
 
   const section = (song: number, index: number) => must(rig.page.sections.find(song, index))
   const popover = () => must($<SongSettingsPopover>('#song-settings-popover'))
-  const setReadOnly = async () => setSpaceReadOnly(must(getCurrentSpace().id), true)
+  const setReadOnly = async () => setSpaceReadOnly(rig.db.spaceId, true)
 
   it('keeps an indexed song in the setlist and offers its SongSelect link when the chart is absent', async () => {
     const original = rig.db

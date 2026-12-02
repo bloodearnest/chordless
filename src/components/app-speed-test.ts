@@ -164,9 +164,9 @@ export class AppSpeedTest extends LitElement {
     void this._loadSpaces()
   }
 
-  /** The spaces as the home page has its tabs: the default first, then the others as they were made */
-  async _loadSpaces(): Promise<void> {
-    const spaces = await listSpaces()
+  /** The spaces as the home page has its tabs: the default first, then the others as they were made (they may be given, for a test) */
+  async _loadSpaces(known?: Space[]): Promise<void> {
+    const spaces = known ?? (await listSpaces())
     const first = defaultSpaceOf(spaces)
     this._spaces = [
       ...(first ? [first] : []),

@@ -1,12 +1,11 @@
 /**
  * What a page that shows stored records does about a change to them (docs/STATE.md): runs a
  * function, once the writes have stopped for a moment, when a write of a kind it shows was
- * committed in the space in use, by whoever (the page itself, a sync, another tab). A page is then
+ * committed in any of the device's spaces, by whoever (the page itself, a sync, another tab). A page is then
  * one declaration of what it shows, not a load plus a refresh wired to each writer.
  */
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
 import { type DataChange, DataChangeEvent, type DataKind } from './data-changes.ts'
-import { getCurrentSpace } from './space.ts'
 
 /** A sync saves a song and its chart one after the other: they are one change to a page */
 export const QUIET_MS = 150
@@ -42,8 +41,6 @@ class DataWatcher implements ReactiveController {
 
   #heard = ({ change }: DataChangeEvent): void => {
     if (!this.#kinds.includes(change.kind)) return
-    const { id } = getCurrentSpace()
-    if (id && change.spaceId !== id) return
     this.#pending.push(change)
     clearTimeout(this.#timer)
     this.#timer = setTimeout(() => {
@@ -54,7 +51,7 @@ class DataWatcher implements ReactiveController {
   }
 }
 
-/** Run `onChange` when writes of these kinds are committed in the space in use (the host's life is the watch's) */
+/** Run `onChange` when writes of these kinds are committed in any of the device's spaces (the host's life is the watch's) */
 export function watchData(
   host: ReactiveControllerHost,
   kinds: DataKind[],

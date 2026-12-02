@@ -19,7 +19,7 @@ const church = (id: string): Space =>
 describe('resetting a church’s team on this device', () => {
   beforeEach(() => localStorage.removeItem('declined-team-spaces'))
 
-  it('asks the server first, takes the team off, sets it up again, and keeps it the one in use', async () => {
+  it('asks the server first, takes the team off, and sets it up again', async () => {
     const calls: string[] = []
     const old = church('team-r1')
     const fresh = church('team-r1')
@@ -29,21 +29,14 @@ describe('resetting a church’s team on this device', () => {
         calls.push(`remove ${space.id}`)
         // (taking it off declines it, as it does)
         declineTeam('team-r1')
-        return { wasCurrent: true }
       },
       setUp: async () => {
         calls.push(`set up (declined: ${declinedTeams().join(',') || 'none'})`)
         return { added: [church('team-other'), fresh] }
       },
-      setCurrent: async space => void calls.push(`current ${space.id}`),
     })
-    expect(calls).to.deep.equal([
-      'ask church',
-      `remove ${old.id}`,
-      'set up (declined: none)',
-      `current ${fresh.id}`,
-    ])
-    expect(result).to.deep.equal({ space: fresh, wasCurrent: true })
+    expect(calls).to.deep.equal(['ask church', `remove ${old.id}`, 'set up (declined: none)'])
+    expect(result).to.deep.equal({ space: fresh })
   })
 
   it('does not touch the team when the server cannot be reached, and says so', async () => {
@@ -56,7 +49,6 @@ describe('resetting a church’s team on this device', () => {
         },
         remove: async () => {
           removed = true
-          return { wasCurrent: false }
         },
       })
     } catch (error) {
@@ -66,26 +58,23 @@ describe('resetting a church’s team on this device', () => {
     expect(removed).to.equal(false)
   })
 
-  it('says so when the team is not set up again, and leaves the one in use alone if it was not', async () => {
+  it('says so when the team is not set up again', async () => {
     let failure: unknown
     try {
       await resetChurchTeam(church('team-r3'), {
         reachable: async () => {},
-        remove: async () => ({ wasCurrent: false }),
+        remove: async () => {},
         setUp: async () => ({ added: [] }),
       })
     } catch (error) {
       failure = error
     }
     expect(String(failure)).to.contain('not set up again')
-    const current: string[] = []
     await resetChurchTeam(church('team-r4'), {
       reachable: async () => {},
-      remove: async () => ({ wasCurrent: false }),
+      remove: async () => {},
       setUp: async () => ({ added: [church('team-r4')] }),
-      setCurrent: async space => void current.push(space.id),
     })
-    expect(current).to.deep.equal([])
   })
 
   it('is only for a church’s team', async () => {

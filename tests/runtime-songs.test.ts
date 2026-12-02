@@ -1,6 +1,7 @@
 import { expect } from '@open-wc/testing'
+import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import type { SetlistEntry, TempoInput } from '../src/js/data-types.ts'
-import { ChordlessDB, getCurrentDB } from '../src/js/db.ts'
+import { ChordlessDB } from '../src/js/db.ts'
 import { ChordProParser } from '../src/js/parser.ts'
 import {
   buildRuntimeSongs,
@@ -41,7 +42,7 @@ describe('buildRuntimeSongs', () => {
   suppressConsoleLogs()
 
   before(async () => {
-    db = await getCurrentDB()
+    db = await openDefaultSpace()
     parser = new ChordProParser()
   })
 

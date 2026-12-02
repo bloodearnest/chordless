@@ -29,7 +29,7 @@ import {
   SongResetClickEvent,
   type SongSettingsPopover,
 } from '../components/song-settings-popover.ts'
-import { findSetlistSpace } from './all-spaces.ts'
+import { findSetlistSpace, openDefaultSpace } from './all-spaces.ts'
 import { canShareAnnotations, withAnnotations } from './annotations/store.ts'
 import { DoubleClickToggleEvent, SongChangeEvent } from './app-events.ts'
 import { DataChangeEvent, touches } from './data-changes.ts'
@@ -40,7 +40,7 @@ import type {
   SongWithContent,
   Space,
 } from './data-types.ts'
-import { type ChordlessDB, getCurrentDB, NO_CHANGE, openSpace, type RemovedSetlist } from './db.ts'
+import { type ChordlessDB, NO_CHANGE, openSpace, type RemovedSetlist } from './db.ts'
 import { type PitchId, pitchSemitones } from './instrument-pitch.ts'
 import { leaderName, normalizeEmail, resolvePerson } from './leaders.ts'
 import { goLive, leaveLive } from './live.ts'
@@ -103,7 +103,7 @@ import { WindowTuner, windowLevel } from './setlist/window-tuner.ts'
 import { controlsSetlist } from './setlist-control.ts'
 import { getSongUserPrefs, setSongUserPref } from './song-user-prefs.ts'
 import { songSelectLink } from './songselect-link.ts'
-import { getCurrentSpaceFull, getSpaceById, listSpaces, syncsBack } from './space.ts'
+import { ensureDefaultSpace, getSpaceById, listSpaces, syncsBack } from './space.ts'
 import { hasUnsentChanges } from './space-data-runtime.ts'
 import { transferSetlists } from './space-transfer.ts'
 import { describeSetlistChange } from './sync/setlist-diff.ts'
@@ -303,7 +303,7 @@ export class SetlistPage {
   /** The space the setlist is in */
   async _space(): Promise<Space> {
     /* v8 ignore next -- the setlist's database is a space's, which is kept */
-    return (await getSpaceById(this.spaceId())) ?? (await getCurrentSpaceFull())
+    return (await getSpaceById(this.spaceId())) ?? (await ensureDefaultSpace())
   }
 
   /** The space's database; start() opens it */
@@ -325,7 +325,7 @@ export class SetlistPage {
     if (!this.db) {
       const space = await findSetlistSpace(this._setlistId)
       /* v8 ignore next 2 -- a setlist that is in no space is shown as not found, by the page */
-      this.db = space ? await openSpace(space.id) : await getCurrentDB()
+      this.db = space ? await openSpace(space.id) : await openDefaultSpace()
     }
 
     await this.renderSetlist(this._setlistId, this._initialSongIndex)

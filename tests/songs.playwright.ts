@@ -317,8 +317,8 @@ test.describe('Song info', () => {
     // Saved: still there after a reload
     await page.reload()
     const saved = await page.evaluate(async () => {
-      const { getCurrentDB } = await import('/js/db.ts')
-      const db = await getCurrentDB()
+      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const db = await openDefaultSpace()
       const setlist = await db.getSetlist('edit-test-setlist')
       const leader = (await db.getAllPeople()).find(person => person.id === setlist?.leaderId)
       return { ...setlist, leaderName: leader?.name }
@@ -364,8 +364,8 @@ test.describe('Song info', () => {
   }, async ({ page }) => {
     await seedSong(page, { setlistId: 'drive-test-setlist' })
     await page.evaluate(async () => {
-      const { getCurrentDB } = await import('/js/db.ts')
-      const db = await getCurrentDB()
+      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const db = await openDefaultSpace()
       const setlist = await db.getSetlist('drive-test-setlist')
       if (setlist) await db.saveSetlist({ ...setlist, fileRef: 'drive-file-1' })
     })
@@ -407,8 +407,8 @@ test.describe('Song info', () => {
     await expect(dialog.locator('setlist-info')).toContainText('Ann')
     const saved = must(
       await page.evaluate(async () => {
-        const { getCurrentDB } = await import('/js/db.ts')
-        return (await getCurrentDB()).getSetlist('cancel-test-setlist')
+        const { openDefaultSpace } = await import('/js/all-spaces.ts')
+        return (await openDefaultSpace()).getSetlist('cancel-test-setlist')
       })
     )
     expect(saved.leaderId).toBe('ann-leader')

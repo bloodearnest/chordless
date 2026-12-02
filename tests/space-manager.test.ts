@@ -12,14 +12,7 @@ import type { Space } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { forgetSync } from '../src/js/last-sync.ts'
 import { addChart } from '../src/js/song-utils.ts'
-import {
-  createSpace,
-  deleteSpace,
-  getCurrentSpace,
-  getSpaceById,
-  setCurrentSpace,
-  updateSpace,
-} from '../src/js/space.ts'
+import { createSpace, deleteSpace, getSpaceById, updateSpace } from '../src/js/space.ts'
 import { SpaceDB } from '../src/js/space-db.ts'
 import { makeSetlist } from './builders.ts'
 import { installFakeAuthWorker } from './fake-auth-worker.ts'
@@ -34,14 +27,12 @@ suppressConsoleLogs()
 describe('space-manager', () => {
   let drive: ReturnType<typeof installFakeDrive>
   let uninstallWorker: () => void
-  let before: { id: string | null; name: string }
   let gone: number
   const made: string[] = []
 
   beforeEach(() => {
     drive = installFakeDrive()
     ;({ uninstall: uninstallWorker } = installFakeAuthWorker())
-    before = getCurrentSpace()
     gone = 0
   })
 
@@ -52,7 +43,6 @@ describe('space-manager', () => {
       forgetSync(id)
       await deleteSpace(id).catch(() => {})
     }
-    if (before.id) await setCurrentSpace(before.id, before.name)
   })
 
   async function space(name: string, updates: Partial<Space> = {}): Promise<Space> {
@@ -103,8 +93,6 @@ describe('space-manager', () => {
 
   it('shows a Personal space: what it holds, export and import, and delete; no people and no Drive', async () => {
     const mine = await space('Mine')
-    const other = await space('Other')
-    await setCurrentSpace(other.id, other.name)
     const el = await page(mine.id)
     expect(labels(el)).to.deep.equal(['Personal'])
     expect(text(el)).to.match(/1 song · 0 setlists · about \d+ B/)
@@ -140,11 +128,11 @@ describe('space-manager', () => {
     el.resetTeam = async space => {
       reset.push(space.id)
       if (fail) throw new Error('offline')
-      return { space, wasCurrent: true }
+      return { space }
     }
-    let wasCurrent: boolean | undefined
-    el.addEventListener(SpaceGoneEvent.type, event => {
-      wasCurrent = (event as SpaceGoneEvent).wasCurrent
+    let told = false
+    el.addEventListener(SpaceGoneEvent.type, () => {
+      told = true
     })
     const button = () =>
       must(el.shadowRoot?.querySelector<HTMLButtonElement>('#reset-from-chordless'))
@@ -154,16 +142,15 @@ describe('space-manager', () => {
     expect(reset).to.deep.equal([])
     button().click()
     await answer(el, 'Reset this team from Chordless?', true)
-    await waitUntil(() => wasCurrent !== undefined)
+    await waitUntil(() => told)
     expect(reset).to.deep.equal([team.id])
-    expect(wasCurrent).to.equal(true)
     // (it cannot be done: said, and the page is not told it is gone)
-    wasCurrent = undefined
+    told = false
     fail = true
     button().click()
     await answer(el, 'Reset this team from Chordless?', true)
     await waitUntil(() => el._error !== '')
-    expect(wasCurrent).to.equal(undefined)
+    expect(told).to.equal(false)
   })
 
   it('has no sync button of its own: that is on the card', async () => {
@@ -195,50 +182,10 @@ describe('space-manager', () => {
     }
   })
 
-  describe('the space in use', () => {
-    it('can be deleted when it is the one in use: another is taken, and the page is told', async () => {
-      const mine = await space('Mine')
-      const other = await space('Other')
-      await setCurrentSpace(mine.id, mine.name)
-      const el = await page(mine.id)
-      const button = must(el.shadowRoot?.querySelector<HTMLButtonElement>('#delete'))
-      expect(button.disabled).to.equal(false)
-
-      let wasCurrent: boolean | undefined
-      el.addEventListener(SpaceGoneEvent.type, event => {
-        wasCurrent = (event as SpaceGoneEvent).wasCurrent
-      })
-      button.click()
-      const modal = await answer(el, 'Delete from this device?', true)
-      expect(modal.message).to.not.contain('It is the one you are in')
-      await waitUntil(() => wasCurrent !== undefined)
-      expect(wasCurrent).to.equal(true)
-      expect(await getSpaceById(mine.id)).to.equal(undefined)
-      expect(getCurrentSpace().id).to.not.equal(mine.id)
-      expect(await getSpaceById(other.id)).to.not.equal(undefined)
-    })
-
-    it('says a space not in use was not', async () => {
-      const mine = await space('Mine')
-      const other = await space('Other')
-      await setCurrentSpace(other.id, other.name)
-      const el = await page(mine.id)
-      let wasCurrent: boolean | undefined
-      el.addEventListener(SpaceGoneEvent.type, event => {
-        wasCurrent = (event as SpaceGoneEvent).wasCurrent
-      })
-      must(el.shadowRoot?.querySelector<HTMLButtonElement>('#delete')).click()
-      await answer(el, 'Delete from this device?', true)
-      await waitUntil(() => wasCurrent !== undefined)
-      expect(wasCurrent).to.equal(false)
-    })
-  })
-
   describe('deleting from this device', () => {
     it('asks first, saying Drive is not touched, then deletes only that one and says it is gone', async () => {
       const mine = await space('Mine')
       const other = await space('Other')
-      await setCurrentSpace(other.id, other.name)
       const el = await page(mine.id)
       must(el.shadowRoot?.querySelector<HTMLButtonElement>('#delete')).click()
       const modal = await answer(el, 'Delete from this device?', true)

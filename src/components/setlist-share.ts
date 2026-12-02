@@ -14,7 +14,7 @@ import {
 import { type ListedSong, songListHtml, songListText } from '../js/setlist/song-list-text.ts'
 import { shareUrl } from '../js/share-crypto.ts'
 import { stopShare } from '../js/share-manager.ts'
-import { getCurrentSpace, getSpaceById, onChordless } from '../js/space.ts'
+import { getSpaceById, onChordless, syncsBack } from '../js/space.ts'
 import { workerConnection } from '../js/storage/space-storage.ts'
 import { t } from '../js/text.ts'
 import { formatSetlistDate, setlistTitle } from '../js/utils/date-utils.ts'
@@ -236,7 +236,9 @@ export class SetlistShare extends LitElement {
 
   /** Whether the setlist's space is stored on Chordless: the dialog says nothing of how to share until it is known */
   async _askSpace() {
-    const space = await getSpaceById(this.db?.spaceId ?? getCurrentSpace().id)
+    const space = await getSpaceById(this.db?.spaceId ?? null)
+    // (a reader's setlist is not linked from: the link would send changes back that are not sent)
+    if (space) this.linkable = syncsBack(space)
     this._moved = onChordless(space)
     this._knowsSpace = true
   }
@@ -278,7 +280,7 @@ export class SetlistShare extends LitElement {
 
   override async connectedCallback() {
     super.connectedCallback()
-    // (a page gives the database after this; a dialog that is not given one is of the current space)
+    // (a page gives the database after this; a dialog that is not given one has no space)
     if (!this.db) void this._askSpace()
   }
 

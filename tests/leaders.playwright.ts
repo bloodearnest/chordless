@@ -10,8 +10,8 @@ test.describe('Leaders', () => {
     // Ann leads one setlist; "Ann S." (with an address) leads another
     await seedSong(page, { setlistId: 'by-ann' })
     await page.evaluate(async () => {
-      const { getCurrentDB } = await import('/js/db.ts')
-      const db = await getCurrentDB()
+      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const db = await openDefaultSpace()
       const now = new Date().toISOString()
       await db.savePeople([
         { id: 'ann-s', name: 'Ann S.', emails: ['ann@example.com'], modifiedDate: now },
@@ -46,8 +46,8 @@ test.describe('Leaders', () => {
   }, async ({ page }) => {
     await seedSong(page, { setlistId: 'by-ann' })
     await page.evaluate(async () => {
-      const { getCurrentDB } = await import('/js/db.ts')
-      const db = await getCurrentDB()
+      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const db = await openDefaultSpace()
       await db.savePeople([
         { id: 'vic', name: 'Visiting Vic', emails: [], modifiedDate: new Date().toISOString() },
       ])

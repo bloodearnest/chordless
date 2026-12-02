@@ -1,7 +1,7 @@
 import { css, html, LitElement, nothing } from 'lit'
+import { openDefaultSpace } from '../js/all-spaces.ts'
 import type { SongRecord } from '../js/data-types.ts'
 import type { ChordlessDB } from '../js/db.ts'
-import { getCurrentDB } from '../js/db.ts'
 import { describeOrigin } from '../js/song-source.ts'
 import {
   deleteOnlyVersion,
@@ -36,7 +36,7 @@ export class SongVersionsChangedEvent extends Event {
  * can be merged into this one as a variant of it.
  *
  * Usage:
- *   <song-versions .songId=${song.id}></song-versions>   (the current space's database, or `db`)
+ *   <song-versions .songId=${song.id}></song-versions>   (the default space's database, or `db`)
  *
  * Events:
  * @fires SongVersionsChangedEvent after any change
@@ -162,7 +162,7 @@ export class SongVersions extends LitElement {
   }
 
   async _database(): Promise<ChordlessDB> {
-    return this.db ?? (await getCurrentDB())
+    return this.db ?? (await openDefaultSpace())
   }
 
   async _load(): Promise<void> {

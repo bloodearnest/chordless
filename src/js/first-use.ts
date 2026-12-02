@@ -1,5 +1,5 @@
+import { openDefaultSpace } from './all-spaces.ts'
 import { RouteChangeEvent } from './app-router.ts'
-import { getCurrentDB } from './db.ts'
 import { hasStoredMusicianType, isSetupDone, markSetupDone } from './preferences.ts'
 import { matchRoute, type Route } from './router.ts'
 
@@ -33,7 +33,7 @@ async function ask(): Promise<void> {
   if (isSetupDone() || asking?.isConnected) return
   if (!asksFirstUse(matchRoute(window.location))) return
   if (hasStoredMusicianType()) return markSetupDone()
-  const db = await getCurrentDB()
+  const db = await openDefaultSpace()
   const [songs, setlists] = await Promise.all([db.getAllSongs(), db.getAllSetlists()])
   if (songs.length > 0 || setlists.length > 0) return markSetupDone()
 

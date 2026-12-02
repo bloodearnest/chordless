@@ -8,7 +8,6 @@
  */
 import { churchClient } from './church-client.ts'
 import type { Space } from './data-types.ts'
-import { setCurrentSpace } from './space.ts'
 import { removeSpaceFromDevice } from './space-deletion.ts'
 import { acceptTeam, checkTeamMemberships } from './team-memberships.ts'
 
@@ -16,10 +15,9 @@ import { acceptTeam, checkTeamMemberships } from './team-memberships.ts'
 export interface ResetDeps {
   /** Ask the church for its teams: fails when the server cannot be reached */
   reachable?: (churchId: string) => Promise<unknown>
-  remove?: (space: Space) => Promise<{ wasCurrent: boolean }>
+  remove?: (space: Space) => Promise<void>
   /** Set the person's teams up on this device again */
   setUp?: () => Promise<{ added: Space[] }>
-  setCurrent?: (space: Space) => Promise<void>
 }
 
 /* v8 ignore start -- the real ones need the device's database and the Worker: the rule below is what the tests hold */
@@ -27,29 +25,27 @@ const real: Required<ResetDeps> = {
   reachable: churchId => churchClient.teams(churchId),
   remove: space => removeSpaceFromDevice(space),
   setUp: () => checkTeamMemberships({ force: true }),
-  setCurrent: async space => void (await setCurrentSpace(space.id, space.name)),
 }
 /* v8 ignore stop */
 
 /**
  * Reset a church's team on this device.
- * @returns the team's new space, and whether the one it replaced was the one in use
+ * @returns the team's new space
  * @throws if the server cannot be reached (nothing is changed), or the team is not set up again (it can be, by asking for the teams)
  */
 export async function resetChurchTeam(
   space: Space,
   deps: ResetDeps = {}
-): Promise<{ space: Space; wasCurrent: boolean }> {
-  const { reachable, remove, setUp, setCurrent } = { ...real, ...deps }
+): Promise<{ space: Space }> {
+  const { reachable, remove, setUp } = { ...real, ...deps }
   const team = space.team
   if (!team?.churchId) throw new Error('Not a church’s team')
   await reachable(team.churchId)
-  const { wasCurrent } = await remove(space)
+  await remove(space)
   // (taken off on purpose: this is the one time it is put back by itself)
   acceptTeam(team.id)
   const { added } = await setUp()
   const again = added.find(each => each.team?.id === team.id)
   if (!again) throw new Error('The team was not set up again')
-  if (wasCurrent) await setCurrent(again)
-  return { space: again, wasCurrent }
+  return { space: again }
 }

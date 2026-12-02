@@ -5,11 +5,13 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing'
 import type { SongImport } from '../src/components/song-import.ts'
 import { SongImportedEvent } from '../src/components/song-import.ts'
-import { type ChordlessDB, getCurrentDB } from '../src/js/db.ts'
+import { openDefaultSpace } from '../src/js/all-spaces.ts'
+import type { ChordlessDB } from '../src/js/db.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import { offerIncoming, takeIncoming } from '../src/js/incoming-songs.ts'
 import { setRouter } from '../src/js/navigation.ts'
 import { createSong } from '../src/js/song-utils.ts'
-import { createSpace, deleteSpace, getCurrentSpace, setCurrentSpace } from '../src/js/space.ts'
+import { createSpace, deleteSpace } from '../src/js/space.ts'
 import { must } from './must.ts'
 import { nothingFor, suppressConsoleLogs } from './test-helpers.ts'
 import '../src/components/song-import.ts'
@@ -22,7 +24,7 @@ const chart = (title: string, body = '[C]Hello there') => `{title: ${title}}\n{k
 const file = (name: string, content: string, type = '') => new File([content], name, { type })
 
 describe('song-import: songs that arrive', () => {
-  let before: { id: string | null; name: string }
+  let before: string | null
   let spaceId: string
   let db: ChordlessDB
   let importer: SongImport
@@ -36,11 +38,11 @@ describe('song-import: songs that arrive', () => {
         return true
       },
     })
-    before = getCurrentSpace()
+    before = getDefaultSpaceId()
     const space = await createSpace(`Import ${crypto.randomUUID().slice(0, 8)}`)
     spaceId = space.id
-    await setCurrentSpace(space.id, space.name)
-    db = await getCurrentDB()
+    setDefaultSpaceId(space.id)
+    db = await openDefaultSpace()
   })
 
   afterEach(async () => {
@@ -49,7 +51,7 @@ describe('song-import: songs that arrive', () => {
     setRouter(null)
     db.db?.close()
     await deleteSpace(spaceId)
-    if (before.id) await setCurrentSpace(before.id, before.name)
+    setDefaultSpaceId(before)
   })
 
   async function open() {

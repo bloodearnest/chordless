@@ -1,7 +1,8 @@
 import { expect, waitUntil } from '@open-wc/testing'
+import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import '../src/components/app-modal.ts'
 import type { SongWithContent } from '../src/js/data-types.ts'
-import { type ChordlessDB, getCurrentDB } from '../src/js/db.ts'
+import type { ChordlessDB } from '../src/js/db.ts'
 import { AddSongModal } from '../src/js/setlist/add-song-modal.ts'
 import { createSong } from '../src/js/song-utils.ts'
 import { settle, suppressConsoleLogs } from './test-helpers.ts'
@@ -30,7 +31,7 @@ describe('AddSongModal', () => {
   suppressConsoleLogs()
 
   beforeEach(async () => {
-    db = await getCurrentDB()
+    db = await openDefaultSpace()
     root = document.createElement('div')
     root.innerHTML = `
       <app-modal id="add-song-modal" size="fullscreen">

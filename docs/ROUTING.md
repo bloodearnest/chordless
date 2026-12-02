@@ -38,8 +38,8 @@ URLs are paths; the router doesn't use `#hashes` (a lint rule forbids them).
 
 To move from code, use `goTo(url)` (`js/navigation.ts`), not `location`. Links in markup
 (`<a href="/songs">`) need nothing: the router follows them. `goTo(url, { fresh: true })` makes the
-view afresh even when the route is the one shown: for after the space it reads has changed
-(`switchSpace`), as the app does not reload for that.
+view afresh even when the route is the one shown: for after the data it reads has changed
+(a space removed, say), as the app does not reload for that.
 
 ## Views
 

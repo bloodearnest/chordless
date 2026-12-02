@@ -24,9 +24,9 @@ test('a song with a melody can be shown as its sheet, and back to its lyrics', a
   })
   await seedSong(page, { setlistId: 'melody-setlist' })
   await page.evaluate(async xml => {
-    const { getCurrentDB } = await import('/js/db.ts')
+    const { openDefaultSpace } = await import('/js/all-spaces.ts')
     const { scoreRecord } = await import('/js/score-record.ts')
-    await (await getCurrentDB()).saveScore(scoreRecord('info-test-song', xml, 'G'))
+    await (await openDefaultSpace()).saveScore(scoreRecord('info-test-song', xml, 'G'))
   }, MUSIC_XML)
   await page.goto('/setlist/melody-setlist/song/0')
   await page.reload()
@@ -63,9 +63,9 @@ test('in a dark theme the sheet has the whole page below the header, in its dimm
   await seedSong(page, { setlistId: 'melody-setlist' })
   await page.evaluate(async xml => {
     localStorage.setItem('theme', 'dark')
-    const { getCurrentDB } = await import('/js/db.ts')
+    const { openDefaultSpace } = await import('/js/all-spaces.ts')
     const { scoreRecord } = await import('/js/score-record.ts')
-    await (await getCurrentDB()).saveScore(scoreRecord('info-test-song', xml, 'G'))
+    await (await openDefaultSpace()).saveScore(scoreRecord('info-test-song', xml, 'G'))
   }, MUSIC_XML)
   await page.goto('/setlist/melody-setlist/song/0?melody')
   await page.reload()
@@ -90,9 +90,9 @@ test('in a dark theme the sheet has the whole page below the header, in its dimm
 test('the library shows a song as its sheet too, in its own key', async ({ page }) => {
   await seedSong(page)
   await page.evaluate(async xml => {
-    const { getCurrentDB } = await import('/js/db.ts')
+    const { openDefaultSpace } = await import('/js/all-spaces.ts')
     const { scoreRecord } = await import('/js/score-record.ts')
-    await (await getCurrentDB()).saveScore(scoreRecord('info-test-song', xml, 'G'))
+    await (await openDefaultSpace()).saveScore(scoreRecord('info-test-song', xml, 'G'))
   }, MUSIC_XML)
   await page.goto('/songs/info-test-song')
   await page.reload()
@@ -138,9 +138,9 @@ test('an instrumental part shows chords by default, and melody when chosen', asy
   })
   await seedSong(page, { setlistId: 'melody-setlist' })
   await page.evaluate(async xml => {
-    const { getCurrentDB } = await import('/js/db.ts')
+    const { openDefaultSpace } = await import('/js/all-spaces.ts')
     const { scoreRecord } = await import('/js/score-record.ts')
-    const db = await getCurrentDB()
+    const db = await openDefaultSpace()
     await db.saveChordPro({
       id: 'chordpro-info-test',
       content:

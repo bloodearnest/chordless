@@ -45,8 +45,6 @@ export class AccountPage extends LitElement {
   /** The default space (docs/SPACES.md, "Presenting spaces") */
   declare _defaultId: string | null
   declare _signIn: SignInState | null
-  /** Shows the space once it is the one in use (a test gives its own; by default the home page, afresh) */
-  show: (() => unknown) | undefined = undefined
   /** Moves on to another page (a test gives its own) */
   go: (url: string) => unknown = goTo
 
@@ -162,13 +160,11 @@ export class AccountPage extends LitElement {
     if (event.target === this._dataModal.value && !this._dataModal.value.open) this._data = null
   }
 
-  /** A space was deleted from this device: the dialogue closes, and the app starts afresh if it was in use */
-  _onGone = (event: Event): void => {
+  /** A space was deleted from this device: the dialogue closes, and the list is read again */
+  _onGone = (): void => {
     this._dataModal.value?.close()
     this._data = null
     void this.load()
-    if (!(event as SpaceGoneEvent).wasCurrent) return
-    void (this.show ? this.show() : goTo('/', { fresh: true }))
   }
 
   /** A space's users are on its own page */

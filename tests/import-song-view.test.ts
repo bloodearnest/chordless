@@ -1,11 +1,6 @@
 import { expect } from '@open-wc/testing'
-import {
-  createSpace,
-  deleteSpace,
-  getCurrentSpace,
-  setCurrentSpace,
-  setSpaceReadOnly,
-} from '../src/js/space.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
+import { createSpace, deleteSpace, setSpaceReadOnly } from '../src/js/space.ts'
 import '../src/js/views/import-song-view.ts'
 import type { ImportSongView } from '../src/js/views/import-song-view.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
@@ -15,21 +10,21 @@ const { describe, it, beforeEach, afterEach } = window
 suppressConsoleLogs()
 
 describe('the import song view', () => {
-  let before: { id: string | null; name: string }
+  let before: string | null
   let spaceId: string
   let view: ImportSongView
 
   beforeEach(async () => {
-    before = getCurrentSpace()
+    before = getDefaultSpaceId()
     const space = await createSpace(`Import ${crypto.randomUUID().slice(0, 8)}`)
     spaceId = space.id
-    await setCurrentSpace(space.id, space.name)
+    setDefaultSpaceId(space.id)
   })
 
   afterEach(async () => {
     view?.remove()
     await deleteSpace(spaceId)
-    if (before.id) await setCurrentSpace(before.id, before.name)
+    setDefaultSpaceId(before)
   })
 
   async function show() {

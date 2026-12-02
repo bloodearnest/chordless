@@ -4,16 +4,12 @@ import {
   SetlistShare,
   SetlistShareChangeEvent,
 } from '../src/components/setlist-share.ts'
-import { type ChordlessDB, createSetlist, getCurrentDB } from '../src/js/db.ts'
+import { openDefaultSpace } from '../src/js/all-spaces.ts'
+import { type ChordlessDB, createSetlist } from '../src/js/db.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import { createTeamFolder } from '../src/js/drive-api.ts'
 import { generateShareKey, setlistCode } from '../src/js/share-crypto.ts'
-import {
-  createSpace,
-  deleteSpace,
-  getCurrentSpace,
-  setCurrentSpace,
-  updateSpace,
-} from '../src/js/space.ts'
+import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import '../src/components/setlist-share.ts'
 import { installFakeDrive } from './fake-drive.ts'
 import { must } from './must.ts'
@@ -146,7 +142,7 @@ describe('setlist-share', () => {
   })
 
   describe('making, updating and stopping a share', () => {
-    let before: { id: string | null; name: string }
+    let before: string | null
     let spaceId: string
     let db: ChordlessDB
     const realOnLine = Object.getOwnPropertyDescriptor(Navigator.prototype, 'onLine')
@@ -154,11 +150,11 @@ describe('setlist-share', () => {
 
     beforeEach(async () => {
       drive = installFakeDrive()
-      before = getCurrentSpace()
+      before = getDefaultSpaceId()
       const space = await createSpace(`Share ${crypto.randomUUID().slice(0, 8)}`)
       spaceId = space.id
-      await setCurrentSpace(space.id, space.name)
-      db = await getCurrentDB()
+      setDefaultSpaceId(space.id)
+      db = await openDefaultSpace()
     })
 
     afterEach(async () => {
@@ -168,7 +164,7 @@ describe('setlist-share', () => {
       delete (navigator as { clipboard?: unknown }).clipboard
       db.db?.close()
       await deleteSpace(spaceId)
-      if (before.id) await setCurrentSpace(before.id, before.name)
+      setDefaultSpaceId(before)
     })
 
     async function show(setlist = createSetlist({ date: '2099-10-11' })) {
@@ -401,6 +397,7 @@ describe('setlist-share', () => {
       const setlist = createSetlist({ date: '2099-10-11' })
       const el = document.createElement('setlist-share') as SetlistShare
       el.setlist = setlist
+      el.db = await openDefaultSpace()
       document.body.append(el)
       try {
         await el.updateComplete

@@ -13,13 +13,7 @@
 import { ChurchTeamsChangedEvent, churchClient } from './church-client.ts'
 import { announceDataChange } from './data-changes.ts'
 import type { Space } from './data-types.ts'
-import {
-  hasCurrentSpace,
-  listSpaces,
-  SpaceChangeEvent,
-  setCurrentSpace,
-  updateSpace,
-} from './space.ts'
+import { listSpaces, updateSpace } from './space.ts'
 import { seedTeamAdoption, sendAdopted } from './team-adoption.ts'
 import { teamApi } from './team-client.ts'
 import type { TeamRole } from './team-roles.ts'
@@ -135,8 +129,7 @@ export interface MembershipReport {
 /**
  * Make a space on this device for each team the person is in that it does not have, and bring a
  * known team's role up to date. A team space is made as joining makes it (named as the team calls
- * it, or with "(team)" added if the name is taken), its first files are fetched, and if the device
- * has no space in use the first one made is. Anything that cannot be reached leaves the device as
+ * it, or with "(team)" added if the name is taken); its first files are fetched. Anything that cannot be reached leaves the device as
  * it was: the next check tries again.
  */
 export async function addMissingTeamSpaces(options: CheckOptions = {}): Promise<MembershipReport> {
@@ -239,11 +232,6 @@ export async function addMissingTeamSpaces(options: CheckOptions = {}): Promise<
       console.warn('[TeamMemberships] Could not send an adopted team:', error)
     )
   report.added = adds
-  const first = adds.find(space => !space.team?.churchId || space.team.followed)
-  if (first && !hasCurrentSpace()) {
-    await setCurrentSpace(first.id, first.name)
-    window.dispatchEvent(new SpaceChangeEvent(first.id))
-  }
   if (adds.length > 0) window.dispatchEvent(new TeamSpacesAddedEvent(adds))
   return report
 }

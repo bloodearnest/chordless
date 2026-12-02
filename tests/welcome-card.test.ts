@@ -1,9 +1,10 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing'
 import type { WelcomeCard } from '../src/components/welcome-card.ts'
 import { CreateSetlistEvent } from '../src/js/create-setlist-event.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import { INSTALL_CHANGE_EVENT } from '../src/js/install.ts'
 import { setRouter } from '../src/js/navigation.ts'
-import { createSpace, deleteSpace, getCurrentSpace, setCurrentSpace } from '../src/js/space.ts'
+import { createSpace, deleteSpace } from '../src/js/space.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 import '../src/components/welcome-card.ts'
 
@@ -13,7 +14,7 @@ suppressConsoleLogs()
 
 describe('welcome-card', () => {
   const realFetch = window.fetch
-  let before: { id: string | null; name: string }
+  let before: string | null
   let spaceId: string
   let visited: string[]
 
@@ -25,17 +26,17 @@ describe('welcome-card', () => {
         return true
       },
     })
-    before = getCurrentSpace()
+    before = getDefaultSpaceId()
     const space = await createSpace(`Welcome ${crypto.randomUUID().slice(0, 8)}`)
     spaceId = space.id
-    await setCurrentSpace(space.id, space.name)
+    setDefaultSpaceId(space.id)
   })
 
   afterEach(async () => {
     window.fetch = realFetch
     setRouter(null)
     await deleteSpace(spaceId)
-    if (before.id) await setCurrentSpace(before.id, before.name)
+    setDefaultSpaceId(before)
   })
 
   const make = async (signedIn = false) => {

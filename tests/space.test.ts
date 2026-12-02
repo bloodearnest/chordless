@@ -1,19 +1,15 @@
 import { expect } from '@open-wc/testing'
-import { setRouter } from '../src/js/navigation.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import {
   createSpace,
   deleteSpace as deleteSpaceAndData,
-  ensureCurrentSpace,
+  ensureDefaultSpace,
   ensurePersonalSpace,
-  getCurrentSpace,
-  getCurrentSpaceFull,
+  forgetCurrentSpaceKeys,
+  getOrCreateDefaultSpace,
   getSpaceByName,
   listSpaces,
-  migrateLegacyKeys,
   renameSpace,
-  SpaceChangeEvent,
-  setCurrentSpace,
-  switchSpace,
 } from '../src/js/space.ts'
 import { SpaceDB } from '../src/js/space-db.ts'
 import { must } from './must.ts'
@@ -23,32 +19,19 @@ const { describe, it, beforeEach, afterEach } = window
 
 suppressConsoleLogs()
 
-// Other test files, run alongside these, use the current space's
-// database: put it back after each test that changes it
-const KEYS = ['current-space-id', 'current-space-name']
-let saved
-beforeEach(() => {
-  saved = KEYS.map(key => localStorage.getItem(key))
-})
-afterEach(() => {
-  KEYS.forEach((key, i) => {
-    if (saved[i] === null) localStorage.removeItem(key)
-    else localStorage.setItem(key, saved[i])
-  })
-})
-
-describe('ensureCurrentSpace', () => {
+describe('the default space, made on a first visit', () => {
   beforeEach(async () => {
-    // As on a first visit: no current space, and no default one yet
-    localStorage.removeItem('current-space-id')
-    localStorage.removeItem('current-space-name')
+    // As on a first visit: no default one yet
     for (const space of await listSpaces()) {
       if (space.name === 'Personal') await deleteSpace(space.id)
     }
   })
 
   it('creates the default space once when called twice at the same time', async () => {
-    const [first, second] = await Promise.all([ensureCurrentSpace(), ensureCurrentSpace()])
+    const [first, second] = await Promise.all([
+      getOrCreateDefaultSpace(),
+      getOrCreateDefaultSpace(),
+    ])
     expect(first.name).to.equal('Personal')
     expect(second.id).to.equal(first.id)
     const personal = (await listSpaces()).filter(space => space.name === 'Personal')
@@ -56,7 +39,7 @@ describe('ensureCurrentSpace', () => {
   })
 
   it('refuses a name already in use with a ConstraintError, not a bare null', async () => {
-    const { name } = await ensureCurrentSpace()
+    const { name } = await getOrCreateDefaultSpace()
     let error: Error | null = null
     try {
       await createSpace(name)
@@ -87,11 +70,9 @@ describe('ensurePersonalSpace', () => {
     expect(await getSpaceByName('Personal')).to.equal(undefined)
   })
 
-  it('makes a Personal space, not the current one, for a device that has only Teams', async () => {
-    const before = getCurrentSpace()
+  it('makes a Personal space for a device that has only Teams', async () => {
     await ensurePersonalSpace([space({ name: 'Choir', team })])
     expect(await getSpaceByName('Personal')).to.not.equal(undefined)
-    expect(getCurrentSpace()).to.deep.equal(before)
   })
 
   it('makes nothing when the person has a space of their own, whatever it is called', async () => {
@@ -107,62 +88,41 @@ describe('ensurePersonalSpace', () => {
   })
 })
 
-describe('a device from before spaces were called spaces', () => {
-  const LEGACY = [
+describe('what the current space left in the browser', () => {
+  const KEYS = [
+    'current-space-id',
+    'current-space-name',
+    'current-space-read-only',
     'current-organisation-id',
     'current-organisation-name',
     'current-organisation-read-only',
   ]
 
-  afterEach(() => {
-    for (const key of LEGACY) localStorage.removeItem(key)
-    localStorage.removeItem('current-space-read-only')
-  })
-
-  it('has its current space moved to the new keys', () => {
-    localStorage.setItem('current-organisation-id', 'old-id')
-    localStorage.setItem('current-organisation-name', 'Old Church')
-    localStorage.setItem('current-organisation-read-only', '1')
-    migrateLegacyKeys()
-    expect(getCurrentSpace()).to.deep.equal({ id: 'old-id', name: 'Old Church' })
-    expect(localStorage.getItem('current-space-read-only')).to.equal('1')
-    for (const key of LEGACY) expect(localStorage.getItem(key), key).to.equal(null)
-  })
-
-  it('keeps a value already under the new key', () => {
-    localStorage.setItem('current-space-id', 'new-id')
-    localStorage.setItem('current-organisation-id', 'old-id')
-    migrateLegacyKeys()
-    expect(getCurrentSpace().id).to.equal('new-id')
-    expect(localStorage.getItem('current-organisation-id')).to.equal(null)
+  it('is forgotten: nothing reads it any more', () => {
+    for (const key of KEYS) localStorage.setItem(key, 'x')
+    forgetCurrentSpaceKeys()
+    for (const key of KEYS) expect(localStorage.getItem(key), key).to.equal(null)
   })
 })
 
-describe('the current space', () => {
+describe('finding a space', () => {
   const unique = name => `${name} ${crypto.randomUUID().slice(0, 8)}`
 
-  it('is remembered with its name, fetched when not given', async () => {
-    const space = await createSpace(unique('Church'))
-    await setCurrentSpace(space.id, space.name)
-    expect(getCurrentSpace()).to.deep.equal({ id: space.id, name: space.name })
-
-    const other = await createSpace(unique('Other'))
-    await setCurrentSpace(other.id)
-    expect(getCurrentSpace()).to.deep.equal({ id: other.id, name: other.name })
-  })
-
-  it('is found by name', async () => {
+  it('is by name', async () => {
     const space = await createSpace(unique('Named'))
     expect(must(await getSpaceByName(space.name)).id).to.equal(space.id)
     expect(await getSpaceByName(unique('Nobody'))).to.equal(undefined)
   })
 
-  it('falls back to the default space when the remembered one is gone', async () => {
-    localStorage.setItem('current-space-id', 'deleted-space')
-    localStorage.setItem('current-space-name', 'Deleted')
-    const space = await getCurrentSpaceFull()
-    expect(space.name).to.equal('Personal')
-    expect(getCurrentSpace()).to.deep.equal({ id: space.id, name: 'Personal' })
+  it('gives the default space chosen, for what no space was asked for', async () => {
+    const before = getDefaultSpaceId()
+    const space = await createSpace(unique('Chosen'))
+    setDefaultSpaceId(space.id)
+    try {
+      expect((await ensureDefaultSpace()).id).to.equal(space.id)
+    } finally {
+      setDefaultSpaceId(before)
+    }
   })
 })
 
@@ -173,25 +133,21 @@ describe('creating the default space beside another page', () => {
   })
 
   it('reads back the one the other page made, when the name is taken', async () => {
-    localStorage.removeItem('current-space-id')
-    const { id } = await ensureCurrentSpace()
-    localStorage.removeItem('current-space-id')
+    const { id } = await getOrCreateDefaultSpace()
     // The first look finds nothing (the other page had not made it yet); making it is refused
     let looks = 0
     SpaceDB.prototype.getSpaceByName = function (name) {
       return looks++ === 0 ? Promise.resolve(undefined) : realByName.call(this, name)
     }
-    expect((await ensureCurrentSpace()).id).to.equal(id)
+    expect((await getOrCreateDefaultSpace()).id).to.equal(id)
   })
 
   it('gives up when the name is taken and then cannot be found', async () => {
-    localStorage.removeItem('current-space-id')
-    await ensureCurrentSpace()
-    localStorage.removeItem('current-space-id')
+    await getOrCreateDefaultSpace()
     SpaceDB.prototype.getSpaceByName = () => Promise.resolve(undefined)
     let error: Error | null = null
     try {
-      await ensureCurrentSpace()
+      await getOrCreateDefaultSpace()
     } catch (caught) {
       error = caught as Error
     }
@@ -199,14 +155,13 @@ describe('creating the default space beside another page', () => {
   })
 
   it('passes on any other failure', async () => {
-    localStorage.removeItem('current-space-id')
     const realCreate = SpaceDB.prototype.createSpace
     SpaceDB.prototype.getSpaceByName = () => Promise.resolve(undefined)
     SpaceDB.prototype.createSpace = () => Promise.reject(new Error('disk full'))
     try {
       let message = ''
       try {
-        await ensureCurrentSpace()
+        await getOrCreateDefaultSpace()
       } catch (caught) {
         message = (caught as Error).message
       }
@@ -217,107 +172,15 @@ describe('creating the default space beside another page', () => {
   })
 })
 
-describe('keeping the current space when it cannot be read', () => {
-  const realGet = SpaceDB.prototype.getSpace
-  afterEach(() => {
-    SpaceDB.prototype.getSpace = realGet
-  })
-
-  it('still remembers it', async () => {
-    SpaceDB.prototype.getSpace = () => Promise.reject(new Error('unreadable'))
-    await setCurrentSpace('some-id', 'Some name')
-    expect(getCurrentSpace()).to.deep.equal({ id: 'some-id', name: 'Some name' })
-  })
-})
-
-describe('switching space', () => {
-  const unique = name => `${name} ${crypto.randomUUID().slice(0, 8)}`
-
-  it('makes it the current one, with its name, and shows it', async () => {
-    const space = await createSpace(unique('Switch'))
-    let shown = 0
-    await switchSpace(space.id, () => shown++)
-    expect(getCurrentSpace()).to.deep.equal({ id: space.id, name: space.name })
-    expect(shown).to.equal(1)
-  })
-
-  it('shows the home page afresh, through the router, unless told otherwise', async () => {
-    const space = await createSpace(unique('Switch'))
-    const visited: [string, unknown][] = []
-    setRouter({
-      navigate: async (url: string, options?: unknown) => {
-        visited.push([url, options])
-        return true
-      },
-    })
-    try {
-      await switchSpace(space.id)
-    } finally {
-      setRouter(null)
-    }
-    expect(visited).to.deep.equal([['/', { fresh: true }]])
-  })
-
-  it('tells the window when the space in use changes, and not when it stays', async () => {
-    const one = await createSpace(unique('Change'))
-    const two = await createSpace(unique('Change'))
-    await setCurrentSpace(one.id)
-    const told: string[] = []
-    const listener = (event: Event) => told.push((event as SpaceChangeEvent).spaceId)
-    window.addEventListener(SpaceChangeEvent.type, listener)
-    try {
-      await setCurrentSpace(one.id)
-      expect(told).to.deep.equal([])
-      await setCurrentSpace(two.id)
-      expect(told).to.deep.equal([two.id])
-    } finally {
-      window.removeEventListener(SpaceChangeEvent.type, listener)
-    }
-  })
-
-  it('switches to one it has no record of, too', async () => {
-    let shown = 0
-    await switchSpace('unknown-id', () => shown++)
-    expect(getCurrentSpace().id).to.equal('unknown-id')
-    expect(shown).to.equal(1)
-  })
-
-  it('still switches when the space cannot be read', async () => {
-    const realGet = SpaceDB.prototype.getSpace
-    let calls = 0
-    SpaceDB.prototype.getSpace = function (id) {
-      return calls++ === 0 ? Promise.reject(new Error('unreadable')) : realGet.call(this, id)
-    }
-    try {
-      let shown = 0
-      await switchSpace('another-id', () => shown++)
-      expect(getCurrentSpace().id).to.equal('another-id')
-      expect(shown).to.equal(1)
-    } finally {
-      SpaceDB.prototype.getSpace = realGet
-    }
-  })
-})
-
 describe('renaming a space', () => {
   const unique = name => `${name} ${crypto.randomUUID().slice(0, 8)}`
 
-  it('keeps its id, and the remembered name if it is the current one', async () => {
+  it('keeps its id', async () => {
     const space = await createSpace(unique('Before'))
-    await setCurrentSpace(space.id, space.name)
     const after = unique('After')
     const renamed = await renameSpace(space.id, after)
     expect(renamed.id).to.equal(space.id)
     expect(renamed.name).to.equal(after)
-    expect(getCurrentSpace().name).to.equal(after)
-  })
-
-  it('leaves the remembered name when it is not the current one', async () => {
-    const current = await createSpace(unique('Current'))
-    await setCurrentSpace(current.id, current.name)
-    const other = await createSpace(unique('Other'))
-    await renameSpace(other.id, unique('Renamed'))
-    expect(getCurrentSpace().name).to.equal(current.name)
   })
 
   it('may be given its own name again', async () => {

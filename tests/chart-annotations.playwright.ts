@@ -165,8 +165,8 @@ test.describe('Annotations on a chart', () => {
     const fix = (change: string) =>
       page.evaluate(
         async change => {
-          const { getCurrentDB } = await import('/js/db.ts')
-          const db = await getCurrentDB()
+          const { openDefaultSpace } = await import('/js/all-spaces.ts')
+          const db = await openDefaultSpace()
           const chart = await db.getChordPro('chordpro-info-test')
           if (!chart) throw new Error('no chart')
           const [from, to] = JSON.parse(change)
@@ -201,8 +201,8 @@ test.describe('Annotations on a chart', () => {
   }) => {
     await openSong(page)
     await page.evaluate(async () => {
-      const { getCurrentDB } = await import('/js/db.ts')
-      const db = await getCurrentDB()
+      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const db = await openDefaultSpace()
       const chart = await db.getChordPro('chordpro-info-test')
       if (!chart) throw new Error('no chart')
       await db.saveChordPro({

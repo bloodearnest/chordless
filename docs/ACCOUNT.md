@@ -173,9 +173,8 @@ the sign-in backup (download, import), which were for fixing a sign-in and are n
   Manage Users It is shown to every member, not only those who manage
   people, because leaving is there and any member can see who is in the Team; the controls inside follow the role.
 - **There is no Switch** (removed 2026-11-20): the Setlists and Library pages show every space, and
-  a setlist or song opens in its own space (docs/SPACES.md, "Space tabs"). Creating or joining a Team
-  still makes it the space in use afterwards, because sync follows the space in use until it syncs every
-  space (docs/CENTRAL_STORAGE.md, phase 0).
+  a setlist or song opens in its own space (docs/SPACES.md, "Space tabs"). There is no space in use
+  (removed 2026-12-02): sync goes to every space on the device.
 - **Signed out disables nothing that works without an account.** The Personal space, export, import
   and deleting from the device all work. Sync is not offered, and **Delete everywhere** is disabled
   (it needs Drive); a card's line says "Sign in to sync".
@@ -209,7 +208,7 @@ Gateway Church  [Team] [Worship leader]
 It works for any space on the device, not only the one in use (nothing is switched to manage it): the first sync takes the
 space's own database, export and delete need only that, and the people and invite calls need only the team id. Every
 destructive action asks first (CLAUDE.md: friction, not prohibition). Deleting the space (from Manage Data) closes its dialogue, and the person leaving the
-Team goes back to the list (to the home page, afresh, if it was the one in use: `SpaceGoneEvent.wasCurrent`).
+Team goes back to the list.
 
 - **Google Drive** (a Team's is "Team copy"): **Reset from Google Drive** replaces this device's songs
   and setlists with Drive's, after saying what it will lose. Syncing itself is the card's. When the
@@ -276,9 +275,8 @@ invite row's "Emailed 2 days ago" is `team_invites.emailed_at` (migration `0007`
 
 ## Deleting a space
 
-Two ways, both in the Manage Data dialogue of the space's card, and **both work on any space, the one in use included**: it is not a
-reason to refuse. The one in use is replaced by another (or none: Personal is made again when the app
-needs one), and the page starts again in it, as a switch does (`SpaceGoneEvent.wasCurrent`). The old
+Two ways, both in the Manage Data dialogue of the space's card, and **both work on any space**: it is not a
+reason to refuse. If none is left, Personal is made again when the app needs one. The old
 rule "switch to another first" was about an open database connection, which the app already lets go of.
 
 - **Delete from this device** removes the space's database here and leaves its Drive folder alone. A

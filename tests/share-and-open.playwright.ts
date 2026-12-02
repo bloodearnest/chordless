@@ -107,9 +107,9 @@ const sharePdf = (page: Page, name: string, lines: string[]) =>
 test('a PDF chart shared to the app finds its song in the library', async ({ page }) => {
   await openApp(page, '/')
   await page.evaluate(async () => {
-    const { getCurrentDB } = await import('/js/db.ts')
+    const { openDefaultSpace } = await import('/js/all-spaces.ts')
     const { createSong } = await import('/js/song-utils.ts')
-    await getCurrentDB() // opens the library the song is saved to
+    await openDefaultSpace() // opens the library the song is saved to
     await createSong('{title: Great Is He}\n{key: D}\n[D]Words here', { title: 'Great Is He' })
   })
   await sharePdf(page, 'Great Is He - G.pdf', ['Great Is He', 'Key of G'])
@@ -121,8 +121,8 @@ test('a PDF chart shared to the app finds its song in the library', async ({ pag
   await page.getByRole('button', { name: /Create & Add Song/ }).click()
   await page.waitForURL(/\/setlist\//)
   const keys = await page.evaluate(async () => {
-    const { getCurrentDB } = await import('/js/db.ts')
-    const setlists = await (await getCurrentDB()).getAllSetlists()
+    const { openDefaultSpace } = await import('/js/all-spaces.ts')
+    const setlists = await (await openDefaultSpace()).getAllSetlists()
     return setlists.flatMap(setlist => setlist.songs.map(song => song.key))
   })
   expect(keys).toEqual(['G'])

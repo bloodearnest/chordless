@@ -171,6 +171,13 @@ describe('app-speed-test', () => {
     expect(part(element, '#speed-test-no-setlists')?.textContent).to.contain('no setlists here')
   })
 
+  it('offers no setlists on a device with no space', async () => {
+    const { element } = await open()
+    await element._loadSpaces([])
+    expect(element._spaces).to.deep.equal([])
+    expect(element._setlists).to.deep.equal([])
+  })
+
   it('offers none when the setlists cannot be read', async () => {
     const real = ChordlessDB.prototype.getAllSetlists
     ChordlessDB.prototype.getAllSetlists = async () => {
