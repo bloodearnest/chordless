@@ -196,9 +196,17 @@ the page's attempt hangs up, the dot stays hollow, and the tick carries on. **`j
 the Worker is `wrangler dev` in its own process and Vite proxies to it (BUILD.md). Checked: an upgrade
 through Vite's port reaches the Worker's route (a bad token gets its 401). A deploy passes them too.
 
+## Moving everyone to a song
+
+A second word on the channel, from a writer of a team's room only: `{"type":"goto","setlist":"<id>","song":N}`
+(`song` is a position counted from 0, never a title or key). The Worker relays it as it checks it (`parseGoto`);
+a share's room does not take it. The header's live icon is grey while the channel is down, filled while it is up;
+on a song, for a writer, pressing it sends the others to that song. A device with that setlist open navigates there
+(`LiveFollowEvent`). It sends nothing when the channel is down, and says so in a toast.
+
 ## Not done
 
-- Following the leader's current song or section (it would be a second word on the channel).
+- Following the leader's section within a song (the song is built: see "Moving everyone to a song").
 - Revoking a share closes no sockets: its room is only idle (a ping carries nothing).
 - A non-leader writer who edits a live setlist pushes to Drive on the tick, as today.
 - A test identity provider and fake Drive for a two-browser end-to-end test.

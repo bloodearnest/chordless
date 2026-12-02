@@ -13,7 +13,13 @@ import {
   liveTargets,
   SHARE_POLL_MS,
 } from '../src/js/live-sync.ts'
-import { getLiveSyncStatus, LiveSyncStatusEvent } from '../src/js/live-sync-status.ts'
+import {
+  getLiveSyncCanLead,
+  getLiveSyncStatus,
+  LiveFollowEvent,
+  LiveSyncStatusEvent,
+  leadFollowers,
+} from '../src/js/live-sync-status.ts'
 import { SpaceChangeEvent } from '../src/js/space.ts'
 import { SyncPushedEvent } from '../src/js/space-data-runtime.ts'
 
@@ -135,6 +141,7 @@ class FakeChannel implements LiveChannelLike {
   stopped = false
   retries = 0
   notified = 0
+  gotos: { setlist: string; song: number }[] = []
   about: { setlists: Changed[]; other: boolean }[] = []
   target: LiveTarget
   events: LiveChannelEvents
@@ -150,6 +157,10 @@ class FakeChannel implements LiveChannelLike {
   }
   retryNow() {
     this.retries++
+  }
+  sendGoto(place: { setlist: string; song: number }) {
+    this.gotos.push(place)
+    return true
   }
   notify(about: { setlists: Changed[]; other: boolean }) {
     this.about.push(about)
@@ -678,5 +689,42 @@ describe('Live sync', () => {
     win.dispatchEvent(new LiveChangeEvent(null))
     await settle()
     expect(state.channels).to.have.length(0)
+  })
+})
+
+describe('A leader moving everyone to a song', () => {
+  it('sends through the channel of a writer, and not of a reader', async () => {
+    const writer = rig([teamTarget()])
+    writer.sync.start()
+    await writer.settle()
+    writer.state.channels[0].status = 'connected'
+    writer.state.channels[0].events.status('connected')
+    expect(getLiveSyncCanLead()).to.equal(true)
+    expect(leadFollowers({ setlist: 'abc', song: 1 })).to.equal(true)
+    expect(writer.state.channels[0].gotos).to.deep.equal([{ setlist: 'abc', song: 1 }])
+    writer.sync.stop()
+    expect(leadFollowers({ setlist: 'abc', song: 1 })).to.equal(false)
+
+    const reader = rig([teamTarget({ canWrite: false })])
+    reader.sync.start()
+    await reader.settle()
+    reader.state.channels[0].status = 'connected'
+    reader.state.channels[0].events.status('connected')
+    expect(getLiveSyncCanLead()).to.equal(false)
+    expect(leadFollowers({ setlist: 'abc', song: 1 })).to.equal(false)
+    reader.sync.stop()
+  })
+
+  it('tells the page when another device leads', async () => {
+    const r = rig([teamTarget({ canWrite: false })])
+    const seen: unknown[] = []
+    r.win.addEventListener(LiveFollowEvent.type, event =>
+      seen.push((event as LiveFollowEvent).place)
+    )
+    r.sync.start()
+    await r.settle()
+    r.state.channels[0].events.goto({ setlist: 'abc', song: 4 })
+    expect(seen).to.deep.equal([{ setlist: 'abc', song: 4 }])
+    r.sync.stop()
   })
 })

@@ -51,6 +51,7 @@ function rig() {
     changed: 0,
     says: [] as (Changed | undefined)[],
     connected: 0,
+    gotos: [] as { setlist: string; song: number }[],
   }
   const channel = new LiveChannel(
     {
@@ -78,6 +79,7 @@ function rig() {
         world.changed++
         world.says.push(setlist)
       },
+      goto: place => world.gotos.push(place),
       connected: () => world.connected++,
     }
   )
@@ -105,6 +107,23 @@ async function connected() {
   return r
 }
 
+describe('The live channel, leading', () => {
+  it('sends a goto frame when up, and says false when it is not', async () => {
+    const down = rig()
+    expect(down.channel.sendGoto({ setlist: 'abc', song: 2 })).to.equal(false)
+    const up = await connected()
+    expect(up.channel.sendGoto({ setlist: 'abc', song: 2 })).to.equal(true)
+    expect(up.sockets[0].socket.sent).to.deep.equal(['{"type":"goto","setlist":"abc","song":2}'])
+  })
+
+  it('tells of a goto frame from another device, and ignores junk', async () => {
+    const r = await connected()
+    r.sockets[0].socket.emit('message', '{"type":"goto","setlist":"abc","song":3}')
+    r.sockets[0].socket.emit('message', '{"type":"goto","setlist":"abc","song":-1}')
+    expect(r.world.gotos).to.deep.equal([{ setlist: 'abc', song: 3 }])
+  })
+})
+
 describe('The live channel', () => {
   it('connects with the subprotocol and a fresh ID token, and says when it is up', async () => {
     const r = rig()
@@ -131,7 +150,7 @@ describe('The live channel', () => {
         later: () => () => {},
         random: () => 0,
       },
-      { status: () => {}, changed: () => {}, connected: () => {} }
+      { status: () => {}, changed: () => {}, goto: () => {}, connected: () => {} }
     )
     channel.start()
     await new Promise(resolve => setTimeout(resolve, 0))

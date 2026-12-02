@@ -1377,42 +1377,40 @@ body.edit-mode .key-selector:focus {
   background-color: rgba(255, 255, 255, 0.2);
 }
 
-/* On a team's setlist (or a share): a dot for whether the other devices are reached at once (green),
-   being reached (amber), or only by the minute's sync (hollow). Nothing is lost when it is hollow. Not a button: there is nothing to press. */
+/* On a team's setlist (or a share): grey while the other devices are only reached by the minute's sync (or
+   being reached), filled once they are reached at once. Nothing is lost when it is grey. For a leader on a song it is
+   a button: it moves everyone to that song. */
 .live-status {
-  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   width: var(--header-button, 2.5rem);
   height: var(--header-button, 2.5rem);
   flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
   color: var(--header-text, white);
+  opacity: 0.45;
+  cursor: default;
 }
 
 .live-status[hidden] {
   display: none;
 }
 
-.live-status::after {
-  content: "";
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 50%;
-  border: 2px solid var(--header-bg, #2c3e50);
-  background: var(--color-success);
+.live-status[data-sync="connected"] {
+  opacity: 1;
+  background-color: var(--button-bg, #3498db);
 }
 
-.live-status[data-sync="connecting"]::after {
-  background: var(--color-warning);
+.live-status[data-lead="true"] {
+  cursor: pointer;
 }
 
-.live-status[data-sync="offline"]::after {
-  background: transparent;
-  border-color: var(--header-text, white);
+.live-status[data-lead="true"]:hover {
+  filter: brightness(1.15);
 }
 
 .share-button.shared {

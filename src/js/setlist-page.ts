@@ -44,7 +44,7 @@ import { type ChordlessDB, getCurrentDB, NO_CHANGE, openSpace, type RemovedSetli
 import { type PitchId, pitchSemitones } from './instrument-pitch.ts'
 import { leaderName, normalizeEmail, resolvePerson } from './leaders.ts'
 import { goLive, leaveLive } from './live.ts'
-import { LiveSyncStatusEvent } from './live-sync-status.ts'
+import { getLiveSyncCanLead, LiveFollowEvent, LiveSyncStatusEvent } from './live-sync-status.ts'
 import { goTo, setPageTitle } from './navigation.ts'
 import { preloadPadKey, preloadPadKeysForSongs } from './pad-set-service.ts'
 import { ChordProParser } from './parser.ts'
@@ -370,6 +370,15 @@ export class SetlistPage {
     })
     window.addEventListener(PitchPreferenceEvent.type, () => this._applyPitch(), { signal })
     window.addEventListener(LiveSyncStatusEvent.type, this._onLiveChange, { signal })
+    // (a leader sent everyone to a song of this setlist)
+    window.addEventListener(
+      LiveFollowEvent.type,
+      ({ place }) => {
+        if (place.setlist === this.currentSetlist?.id && place.song < this.songs.length)
+          this.navigateTo(place.song, { replace: this.currentSongIndex >= 0 })
+      },
+      { signal }
+    )
   }
 
   /** How many of the setlist's songs have a lead sheet in this space (what a song with none shows is a greyed-out button), for the report of it opening */
@@ -980,6 +989,15 @@ export class SetlistPage {
   _listenToControls() {
     const { signal } = this._abort
     const $ = <T extends HTMLElement>(selector: string) => this.root.querySelector<T>(selector)
+
+    $('#live-status')?.addEventListener(
+      'click',
+      () => {
+        if (getLiveSyncCanLead() && this.currentSongIndex >= 0 && !this.header.leadToSong())
+          toast(t('live-lead-failed'), { kind: 'error' })
+      },
+      { signal }
+    )
 
     const share = $('#share-button')
     const shareDialog = $<SetlistShare>('#setlist-share')

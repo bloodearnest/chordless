@@ -1,7 +1,13 @@
 /** The live channel's rules (worker/src/live-relay.ts), apart from the sockets that carry it */
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { CHANGED, changedFrame, parseChanged } from '../src/js/live-protocol.ts'
+import {
+  CHANGED,
+  changedFrame,
+  gotoFrame,
+  parseChanged,
+  parseGoto,
+} from '../src/js/live-protocol.ts'
 import { judge, judgeSender, tokenFromProtocol } from '../worker/src/live-relay.ts'
 
 describe('tokenFromProtocol', () => {
@@ -80,6 +86,33 @@ describe('a setlist at its version', () => {
       assert.equal(parseChanged(message), null, message)
       assert.equal((judge('writer', message) as { close: number }).close, 1003, message)
     }
+  })
+})
+
+describe('a goto frame', () => {
+  const frame = gotoFrame({ setlist: 'abc', song: 3 })
+
+  test('is relayed from a writer, closes a reader, and reads back', () => {
+    assert.equal(judge('writer', frame), 'relay')
+    assert.equal((judge('reader', frame) as { close: number }).close, 1008)
+    assert.deepEqual(parseGoto(frame), { setlist: 'abc', song: 3 })
+  })
+
+  test('is nothing else: another shape is closed, and a share’s room does not take it', () => {
+    for (const message of [
+      '{"type":"goto","setlist":"abc","song":-1}',
+      '{"type":"goto","setlist":"abc","song":1000}',
+      '{"type":"goto","setlist":"abc","song":1.5}',
+      '{"type":"goto","setlist":"abc","song":1,"title":"x"}',
+      '{"song":1,"setlist":"abc","type":"goto"}',
+      '{"type":"goto","setlist":"a b","song":1}',
+      '[]',
+      'nope',
+    ]) {
+      assert.equal(parseGoto(message), null, message)
+      assert.equal((judge('writer', message) as { close: number }).close, 1003, message)
+    }
+    assert.equal((judgeSender(true, frame) as { close: number }).close, 1003)
   })
 })
 
