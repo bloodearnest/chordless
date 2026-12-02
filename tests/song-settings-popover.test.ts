@@ -127,7 +127,9 @@ describe('song-settings-popover', () => {
     const el = await show()
     let resets = 0
     el.addEventListener(SongResetClickEvent.type, () => resets++)
-    button(el, 'Reset song').click()
+    const reset = el.shadowRoot?.querySelector('.reset-button') as HTMLButtonElement
+    expect(reset.textContent?.trim()).to.equal('Reset to Defaults')
+    reset.click()
     expect(resets).to.equal(1)
   })
 
