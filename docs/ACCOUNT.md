@@ -74,8 +74,8 @@ device needs only a sign-in (an emailed code, or Google) to sync, and never a se
   Someone who signed in by email connects Drive once, from the Personal space, with the same popup.
 - **Used by** `getAccessToken()` (`src/js/google-auth.ts`): it asks `POST /api/account/drive/token` with the session, the Worker
   decrypts the blob and asks Google for an access token (an hour), and the page then talks to Drive itself, as before. The
-  Worker handles no song. `404 not_connected` is "no Drive" (state `no-drive`); `401 invalid_grant` or `invalid_blob` is
-  `SignInExpiredError`, and **Reconnect** on any one device mends it for all.
+  Worker handles no song. `404 not_connected` is "no Drive" (`getDriveState()`: `not-connected`); `401 invalid_grant` or `invalid_blob` is
+  `DriveExpiredError` (`needs-reconnecting`), and connecting Drive again on any one device mends it for all. Neither touches the sign-in.
 - **Disconnect** (`DELETE /api/account/drive`, the button that was **Disable**): the Worker revokes the grant at Google and forgets
   the blob, for every device. It stays signed in. A Team the person owns and keeps in their own Drive holds a copy of the same
   grant (`team_credentials`), so then only the account's row is forgotten and the grant is left at Google (`revoked: false`; the
@@ -92,7 +92,7 @@ device needs only a sign-in (an emailed code, or Google) to sync, and never a se
   session out) and `adopt` stay for as long as a device might still hold a blob.
 - The device keeps `metadata.drive` (whether the account has Drive, as the Worker last said: `GET /api/account` has `drive:
   {email}`), asked after a sign-in and corrected by the token route. The Personal card's three kinds of state follow: connected,
-  not connected (`no-drive`), expired.
+  not connected (`not-connected`), needs reconnecting (`needs-reconnecting`).
 
 ## The page
 

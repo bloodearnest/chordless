@@ -2,16 +2,17 @@ import { expect } from '@open-wc/testing'
 import { type AuthMetadata, deleteBlob, type StoredUser, storeBlob } from '../src/js/auth-db.ts'
 import {
   confirmSession,
+  DriveExpiredError,
   disconnectDrive,
   type EmailCodeError,
   getAccessToken,
   getCurrentUserInfo,
+  getDriveState,
   getSignInState,
   hasDriveAccess,
   isAuthenticated,
   logout,
   peekSignInLink,
-  SignInExpiredError,
   sessionHasEnded,
   signInWithEmail,
   signInWithLink,
@@ -106,24 +107,31 @@ describe('google-auth', () => {
     new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
   describe('getSignInState', () => {
-    it('is signed out with no sign-in', async () => {
+    it('is signed out with no sign-in, and signed in with one, whatever its Drive', async () => {
       expect(await getSignInState()).to.equal('signed-out')
+      for (const drive of [true, false]) {
+        signIn({ drive, access_token: 'old', expires_at: inFromNow(-MINUTE) })
+        respondTo = () => json({ error: 'invalid_grant' }, 401)
+        expect(await getSignInState()).to.equal('signed-in')
+      }
+      expect(fetches, 'Drive is not asked about').to.have.length(0)
     })
+  })
 
-    it('is signed in while the token is good, or can be had from the Worker', async () => {
-      signIn({ drive: true, access_token: 'good', expires_at: inFromNow(30 * MINUTE) })
-      expect(await getSignInState()).to.equal('signed-in')
-      signIn({ drive: true, access_token: 'old', expires_at: inFromNow(-MINUTE) })
-      respondTo = () => json({ access_token: 'fresh', expires_in: 3600 })
-      expect(await getSignInState()).to.equal('signed-in')
-    })
-
-    it('is no-drive while the account has no Drive connected, and signed in once it has', async () => {
+  describe('getDriveState', () => {
+    it('is not connected with no sign-in, or an account with no Drive', async () => {
+      expect(await getDriveState()).to.equal('not-connected')
       signIn({ drive: false, access_token: 'good', expires_at: inFromNow(30 * MINUTE) })
       respondTo = () => json({ error: 'not_connected' }, 404)
-      expect(await getSignInState()).to.equal('no-drive')
+      expect(await getDriveState()).to.equal('not-connected')
+    })
+
+    it('is connected while the token is good, or can be had from the Worker', async () => {
       signIn({ drive: true, access_token: 'good', expires_at: inFromNow(30 * MINUTE) })
-      expect(await getSignInState()).to.equal('signed-in')
+      expect(await getDriveState()).to.equal('connected')
+      signIn({ drive: true, access_token: 'old', expires_at: inFromNow(-MINUTE) })
+      respondTo = () => json({ access_token: 'fresh', expires_in: 3600 })
+      expect(await getDriveState()).to.equal('connected')
     })
 
     it('says a device from before has Drive by the scope of its own blob, until the blob is moved', async () => {
@@ -168,31 +176,32 @@ describe('google-auth', () => {
       expect(await hasDriveAccess()).to.equal(false)
     })
 
-    it('is expired for a device from before whose blob the Worker can no longer read, and still without Drive otherwise', async () => {
+    it('needs reconnecting for a device from before whose blob the Worker can no longer read, and is not connected otherwise', async () => {
       signIn(
         { access_token: 'old', expires_at: inFromNow(-MINUTE), scope: 'openid email' },
         'a-blob'
       )
       respondTo = () => json({ error: 'invalid_blob' }, 401)
-      expect(await getSignInState()).to.equal('expired')
+      expect(await getDriveState()).to.equal('needs-reconnecting')
       respondTo = () => json({}, 500)
-      expect(await getSignInState()).to.equal('no-drive')
+      expect(await getDriveState()).to.equal('not-connected')
     })
 
     it('does not ask the Worker for a token when the account has no Drive, which cannot have expired', async () => {
       signIn({ drive: false })
-      expect(await getSignInState()).to.equal('no-drive')
+      expect(await getDriveState()).to.equal('not-connected')
       expect(fetches).to.have.length(0)
     })
 
-    it('is expired only when Google refuses the sign-in, or the Worker cannot read it', async () => {
+    it('needs reconnecting only when Google refuses it, or the Worker cannot read it, and the person stays signed in', async () => {
       signIn({ drive: true, access_token: 'old', expires_at: inFromNow(-MINUTE) })
       respondTo = () => json({ error: 'invalid_grant' }, 401)
-      expect(await getSignInState()).to.equal('expired')
-      respondTo = () => json({ error: 'invalid_blob' }, 401)
-      expect(await getSignInState()).to.equal('expired')
-      respondTo = () => json({}, 500)
+      expect(await getDriveState()).to.equal('needs-reconnecting')
       expect(await getSignInState()).to.equal('signed-in')
+      respondTo = () => json({ error: 'invalid_blob' }, 401)
+      expect(await getDriveState()).to.equal('needs-reconnecting')
+      respondTo = () => json({}, 500)
+      expect(await getDriveState()).to.equal('connected')
     })
   })
 
@@ -330,8 +339,9 @@ describe('google-auth', () => {
       // (the session is the cookie the answer set: the device keeps no token of its own)
       expect(stored.metadata.session).to.equal(undefined)
       expect(stored.metadata.user?.email).to.equal('ann@example.com')
-      expect(await getSignInState()).to.equal('no-drive')
+      expect(await getSignInState()).to.equal('signed-in')
       respondTo = () => json({ error: 'not_connected' }, 404)
+      expect(await getDriveState()).to.equal('not-connected')
       let error: Error | null = null
       await getAccessToken().catch(e => {
         error = e
@@ -585,7 +595,7 @@ describe('google-auth', () => {
         await getAccessToken().catch(e => {
           error = e
         })
-        expect(error).to.be.instanceOf(SignInExpiredError)
+        expect(error).to.be.instanceOf(DriveExpiredError)
       })
     })
 
@@ -605,7 +615,7 @@ describe('google-auth', () => {
         error = e
       })
 
-      expect(error).to.be.instanceOf(SignInExpiredError)
+      expect(error).to.be.instanceOf(DriveExpiredError)
       expect(JSON.stringify(worker.stored)).to.equal(before)
     })
 
@@ -616,7 +626,7 @@ describe('google-auth', () => {
       await getAccessToken().catch(e => {
         error = e
       })
-      expect(error).to.not.be.instanceOf(SignInExpiredError)
+      expect(error).to.not.be.instanceOf(DriveExpiredError)
       expect((error as Error | null)?.message).to.equal('Missing blob')
     })
 
@@ -713,7 +723,8 @@ describe('google-auth', () => {
       expect(stored.metadata.access_token).to.equal(undefined)
       expect(stored.metadata.drive).to.equal(false)
       expect(await isAuthenticated()).to.equal(true)
-      expect(await getSignInState()).to.equal('no-drive')
+      expect(await getSignInState()).to.equal('signed-in')
+      expect(await getDriveState()).to.equal('not-connected')
       expect(fetches[0].url).to.equal('/api/account/drive')
     })
 

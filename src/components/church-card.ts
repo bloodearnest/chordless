@@ -125,7 +125,7 @@ export class ChurchCard extends LitElement {
 
   /** Whether syncing can be done now: the person is signed in */
   get _canSync(): boolean {
-    return this.signIn === 'signed-in' || this.signIn === 'no-drive'
+    return this.signIn === 'signed-in'
   }
 
   async _sync(): Promise<void> {
@@ -153,7 +153,6 @@ export class ChurchCard extends LitElement {
   _syncLine(): string {
     if (this.signIn === null) return ''
     if (this.signIn === 'signed-out') return t('space-sync-sign-in')
-    if (this.signIn === 'expired') return t('account-status-expired')
     return this._syncedAt
       ? t('space-synced', { when: formatSyncTime(this._syncedAt) })
       : t('space-not-synced')

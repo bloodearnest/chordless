@@ -152,7 +152,7 @@ request that adds one is merged:
 
 `chordless.db.open` is one span, only when an open is **upgraded**, **blocked** or **failed** (the many plain opens
 are not worth the spans): `chordless.db.outcome` (`upgraded`, `blocked`, `failed`, `cleared` and `too_old`: below the floor,
-with a sign-in and without), `.old_version` (when there was one), `.sign_in` (`too_old`: where the sign-in stood), `.new_version`, `.open_ms`, and for a failure `.error` (the DOMException's name: `VersionError`,
+with a sign-in and without), `.old_version` (when there was one), `.drive` (`too_old`: where the account's Google Drive stood; until 2026-12-02 `.sign_in`), `.new_version`, `.open_ms`, and for a failure `.error` (the DOMException's name: `VersionError`,
 `AbortError`, ...) and `.error_message`. Every browser span carries `chordless.db.version`, the version of the database
 last opened, so how far the devices have been upgraded is a query (COUNT_DISTINCT `device.id` by
 `chordless.db.version`), and a smeared rollout can be seen to finish. See `docs/OBSERVABILITY.md`.

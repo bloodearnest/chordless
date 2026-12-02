@@ -113,13 +113,11 @@ describe('church-card', () => {
     const one = await team('Sunday', 0)
     for (const [state, said] of [
       ['signed-out', 'Sign in to sync'],
-      ['expired', 'Sign-in expired'],
       ['signed-in', 'Not synced yet'],
-      ['no-drive', 'Not synced yet'],
     ] as const) {
       const el = await card([one], state)
       expect(text(el)).to.contain(said)
-      expect(button(el, 'sync') === null).to.equal(state === 'signed-out' || state === 'expired')
+      expect(button(el, 'sync') === null).to.equal(state === 'signed-out')
     }
     expect(text(await card([one], null))).to.not.contain('sync')
     recordSync(one.id)

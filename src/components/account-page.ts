@@ -194,7 +194,7 @@ export class AccountPage extends LitElement {
   }
 
   override render() {
-    const signedIn = this._signIn === 'signed-in' || this._signIn === 'no-drive'
+    const signedIn = this._signIn === 'signed-in'
     const churches = this._churches
     // (a team that is on no church cannot sync: it is still shown, for what it holds)
     const others = this._spaces.filter(space => space.team && !space.team.churchId)

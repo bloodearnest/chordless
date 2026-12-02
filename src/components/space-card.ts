@@ -1,7 +1,7 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
 import type { Space } from '../js/data-types.ts'
-import type { SignInState } from '../js/google-auth.ts'
+import type { DriveState, SignInState } from '../js/google-auth.ts'
 import { formatSyncTime, lastSyncOf } from '../js/last-sync.ts'
 import { onChordless } from '../js/space.ts'
 import { trashMovedSpaceDriveFiles } from '../js/space-deletion.ts'
@@ -152,10 +152,7 @@ export class SpaceCard extends LitElement {
 
   /** Whether syncing can be done now: for someone signed in, a space on Chordless, or a Personal one that moves there by itself at its first sync */
   get _canSync(): boolean {
-    return (
-      (onChordless(this.space) || this._isPersonal) &&
-      (this.signIn === 'signed-in' || this.signIn === 'no-drive')
-    )
+    return (onChordless(this.space) || this._isPersonal) && this.signIn === 'signed-in'
   }
 
   _confirmModal = createRef<AppModal>()
@@ -179,12 +176,13 @@ export class SpaceCard extends LitElement {
 
   /** A moved space whose old Drive files are still there: they can be deleted (Google is asked for Drive then, if it was not given) */
   get _canDeleteDriveFiles(): boolean {
-    return Boolean(
-      this.space.server &&
-        this.space.rootRef &&
-        (this.signIn === 'signed-in' || this.signIn === 'no-drive')
-    )
+    return Boolean(this.space.server && this.space.rootRef && this.signIn === 'signed-in')
   }
+
+  /** The account's Drive connection, asked when its files are to be deleted (a test gives its own) */
+  /* v8 ignore next 2 -- the real account's: getDriveState is tested in google-auth.test.ts */
+  driveState: () => Promise<DriveState> = async () =>
+    (await import('../js/google-auth.ts')).getDriveState()
 
   /** Ask Google for Drive, as a sign-in without it has none (a test gives its own: the real one opens Google's window) */
   /* v8 ignore next 2 -- Google's own window */
@@ -204,7 +202,8 @@ export class SpaceCard extends LitElement {
       return
     this._error = ''
     try {
-      if (this.signIn === 'no-drive') await this.connectDrive()
+      // (no Drive, or Google no longer honours it: Google is asked for it, in its own window)
+      if ((await this.driveState()) !== 'connected') await this.connectDrive()
       await this.trashDriveFiles(this.space)
       this.dispatchEvent(new SpaceSyncedEvent())
     } catch (error) {
@@ -246,8 +245,6 @@ export class SpaceCard extends LitElement {
         return ''
       case 'signed-out':
         return t('space-sync-sign-in')
-      case 'expired':
-        return t('account-status-expired')
     }
     return this._syncedAt
       ? t('space-synced', { when: formatSyncTime(this._syncedAt) })

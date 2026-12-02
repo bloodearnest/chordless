@@ -1,7 +1,7 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import type { Space } from '../js/data-types.ts'
-import type { SignInState } from '../js/google-auth.ts'
+import type { DriveState } from '../js/google-auth.ts'
 import { loadMediaSettings } from '../js/media-settings.ts'
 import { getSpaceById } from '../js/space.ts'
 import { removeSpaceFromDevice } from '../js/space-deletion.ts'
@@ -41,7 +41,7 @@ export class SpaceManager extends LitElement {
     spaceId: { type: String },
     _space: { state: true },
     _summary: { state: true },
-    _signIn: { state: true },
+    _drive: { state: true },
     _missing: { state: true },
     _error: { state: true },
   }
@@ -50,7 +50,7 @@ export class SpaceManager extends LitElement {
   declare spaceId: string
   declare _space: Space | null
   declare _summary: SpaceSummary | null
-  declare _signIn: SignInState | null
+  declare _drive: DriveState | null
   declare _missing: boolean
   declare _error: string
 
@@ -97,7 +97,7 @@ export class SpaceManager extends LitElement {
     this.spaceId = ''
     this._space = null
     this._summary = null
-    this._signIn = null
+    this._drive = null
     this._missing = false
     this._error = ''
   }
@@ -112,8 +112,8 @@ export class SpaceManager extends LitElement {
   }
 
   async _load(): Promise<void> {
-    const { getSignInState } = await import('../js/google-auth.ts')
-    this._signIn = await getSignInState()
+    const { getDriveState } = await import('../js/google-auth.ts')
+    this._drive = await getDriveState()
     const space = await getSpaceById(this.spaceId)
     this._missing = !space
     this._space = space ?? null
@@ -122,7 +122,7 @@ export class SpaceManager extends LitElement {
 
   /** Signed in with Google Drive: an export can take the pad audio kept there */
   get _signedInWithDrive(): boolean {
-    return this._signIn === 'signed-in'
+    return this._drive === 'connected'
   }
 
   async _delete(): Promise<void> {

@@ -275,7 +275,7 @@ function signInWith({ scope, include_granted_scopes }: CodeRequest): Promise<Aut
 /**
  * Sign in with Google: who the person is, and no more. Chordless keeps the songs and setlists itself, so there is no use for
  * the person's files; Drive is asked for only by the two things that still need it (`connectDrive`), at the moment they are
- * pressed. `getSignInState()` says 'no-drive' until it is.
+ * pressed. `getDriveState()` says 'not-connected' until it is.
  */
 export async function authorizeWithGoogle(): Promise<AuthorizeResult> {
   await initGoogleAuth()
@@ -362,7 +362,7 @@ export async function startEmailSignIn(address: string, next?: string): Promise<
 
 /**
  * Sign in with the code that was emailed. The sign-in is a Chordless session and nothing else (no Google
- * blob, so no Drive): `getSignInState()` says 'no-drive' until Google is connected.
+ * blob, so no Drive): `getDriveState()` says 'not-connected' until Google is connected.
  */
 export async function signInWithEmail(address: string, code: string): Promise<void> {
   const response = await fetch(`${AUTH_PROXY_URL}/session/email/verify`, {
@@ -472,35 +472,43 @@ async function setDrive(drive: boolean): Promise<void> {
   }
 }
 
-/** Google no longer honours the stored sign-in (it expired or was revoked): sign in again */
-export class SignInExpiredError extends Error {
+/** Google no longer honours the account's Drive connection (it expired or was revoked): connect Drive again. The person stays signed in */
+export class DriveExpiredError extends Error {
   /** What the Worker said: Google refused the token, or the Worker could not read the blob */
   readonly reason: 'invalid_grant' | 'invalid_blob'
   constructor(reason: 'invalid_grant' | 'invalid_blob' = 'invalid_grant') {
     super(t('google-sign-in-expired'))
-    this.name = 'SignInExpiredError'
+    this.name = 'DriveExpiredError'
     this.reason = reason
   }
 }
 
-/**
- * Where the sign-in stands: there is none ('signed-out'), it works ('signed-in'), it works but has
- * no Google Drive ('no-drive'), or it is stored but Google refuses it ('expired'). Only Google
- * saying so makes it expired: with no network, or any other failure, it is taken to work, as the
- * access token may well still be good.
- */
-export type SignInState = 'signed-out' | 'signed-in' | 'no-drive' | 'expired'
+/** Whether this device is signed in to Chordless: only the Worker ends it (`confirmSession`), never Google */
+export type SignInState = 'signed-out' | 'signed-in'
 
 export async function getSignInState(): Promise<SignInState> {
-  if (!(await isAuthenticated())) return 'signed-out'
-  const state = (await hasDriveAccess()) ? 'signed-in' : 'no-drive'
+  return (await isAuthenticated()) ? 'signed-in' : 'signed-out'
+}
+
+/**
+ * The account's Google Drive connection, which only Drive's own features need (deleting the Drive files a moved space
+ * left, ending an old Drive share link): `needs-reconnecting` only when Google refuses it, or the Worker cannot read it;
+ * with no network, or any other failure, it is taken to work, as the access token may well still be good. It never
+ * affects being signed in, or syncing.
+ */
+export type DriveState = 'connected' | 'not-connected' | 'needs-reconnecting'
+
+export async function getDriveState(): Promise<DriveState> {
+  if (!(await isAuthenticated())) return 'not-connected'
+  const connected = await hasDriveAccess()
   // (an account with no Drive has no credential that could have expired, unless this device still holds its own blob)
-  if (state === 'no-drive' && !(await getStoredBlob())?.blob) return state
+  if (!connected && !(await getStoredBlob())?.blob) return 'not-connected'
   try {
     await getAccessToken()
-    return state
+    return connected ? 'connected' : 'not-connected'
   } catch (error) {
-    return error instanceof SignInExpiredError ? 'expired' : state
+    if (error instanceof DriveExpiredError) return 'needs-reconnecting'
+    return connected ? 'connected' : 'not-connected'
   }
 }
 
@@ -523,7 +531,7 @@ export async function isAuthenticated(): Promise<boolean> {
  * it is about to end.
  *
  * @returns Valid access token
- * @throws If not signed in, if the account has no Drive, or `SignInExpiredError` if Google no longer honours the connection
+ * @throws If not signed in, if the account has no Drive, or `DriveExpiredError` if Google no longer honours the connection
  */
 export async function getAccessToken(): Promise<string> {
   const response = await sendToServiceWorker('GET_BLOB')
@@ -550,7 +558,7 @@ export async function getAccessToken(): Promise<string> {
 
 /**
  * A new Drive access token, made by the Worker from the account's credential, and kept. 404 means the account has none
- * (nothing is thrown that says so but an Error, as for a sign-in with no Drive); Google refusing is `SignInExpiredError`.
+ * (nothing is thrown that says so but an Error, as for a sign-in with no Drive); Google refusing is `DriveExpiredError`.
  */
 function driveTokenFromWorker(): Promise<AuthMetadata & { access_token: string }> {
   return traced('chordless.auth.refresh', {}, async span => {
@@ -565,7 +573,7 @@ function driveTokenFromWorker(): Promise<AuthMetadata & { access_token: string }
       const refused = error.error === 'invalid_grant' || error.error === 'invalid_blob'
       if (response.status === 401 && refused) {
         span.setAttribute('chordless.auth.refused', error.error)
-        throw new SignInExpiredError(error.error)
+        throw new DriveExpiredError(error.error)
       }
       throw new Error(error.error || 'Failed to get a Google Drive access token')
     }
@@ -587,7 +595,7 @@ function driveTokenFromWorker(): Promise<AuthMetadata & { access_token: string }
 /**
  * A device that signed in before the Worker kept the Google credential has its own blob: it is sent to the account (which keeps
  * it unless another device has connected since) and forgotten here, once. It throws when that cannot be done (offline, say), and
- * the blob stays to be sent next time: `SignInExpiredError` if the Worker can no longer read it, since Google has to be
+ * the blob stays to be sent next time: `DriveExpiredError` if the Worker can no longer read it, since Google has to be
  * connected again.
  */
 async function adoptLocalBlob(blob: string): Promise<void> {
@@ -599,7 +607,7 @@ async function adoptLocalBlob(blob: string): Promise<void> {
   if (!response.ok) {
     const error = await response.json().catch(() => ({}))
     if (response.status === 401 && error.error === 'invalid_blob') {
-      throw new SignInExpiredError('invalid_blob')
+      throw new DriveExpiredError('invalid_blob')
     }
     throw new Error(error.error || 'Failed to move the Google sign-in to the account')
   }
