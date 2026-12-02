@@ -18,6 +18,7 @@ import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
 import { jsonResponse, readJson, refusing } from './http.ts'
+import { withSessionCookie } from './session-cookie.ts'
 import { issueSession } from './session-tokens.ts'
 import { accountOf } from './team-state.ts'
 import { annotateRequest } from './trace.ts'
@@ -255,7 +256,11 @@ export function handleEmailVerify(
     const accountId = await accountOfMailbox(env.DB, address, now)
     const session = await issueSession(env.DB, env, { accountId, email: address }, now)
     annotateRequest({ 'chordless.auth.email_result': 'signed_in' })
-    return jsonResponse({ ...session, email: address })
+    return withSessionCookie(
+      jsonResponse({ ...session, email: address }),
+      request,
+      session.refresh_token
+    )
   })
 }
 
@@ -305,7 +310,11 @@ export function handleEmailLink(
     const accountId = await accountOfMailbox(env.DB, row.address, now)
     const session = await issueSession(env.DB, env, { accountId, email: row.address }, now)
     annotateRequest({ 'chordless.auth.email_result': 'link_signed_in' })
-    return jsonResponse({ ...session, email: row.address, next: row.next ?? '/' })
+    return withSessionCookie(
+      jsonResponse({ ...session, email: row.address, next: row.next ?? '/' }),
+      request,
+      session.refresh_token
+    )
   })
 }
 

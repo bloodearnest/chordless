@@ -640,6 +640,27 @@ export async function getIdentityToken(): Promise<string> {
   })
 }
 
+/**
+ * Ask the Worker to set the session cookie again for another 400 days (docs/SPACES.md, "Sign-in model"): the app
+ * does it each time it starts. A device signed in from before the cookie sends its refresh token, which the cookie
+ * then holds. Offline, or a failure of the Worker's, leaves things as they were; so, for now, does `signed_out`: the
+ * page still renews its own token, and finds out from that.
+ */
+export async function keepSessionCookie(): Promise<void> {
+  const stored = await getStoredBlob()
+  if (!stored) return
+  const refresh_token = stored.metadata.session?.refresh_token
+  await traced('chordless.auth.cookie', {}, async span => {
+    const send = timedFetch('worker', undefined, () => span)
+    const response = await send(`${AUTH_PROXY_URL}/session/cookie`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(refresh_token ? { refresh_token } : {}),
+    })
+    span.setAttribute('chordless.auth.cookie_status', response.status)
+  }).catch(() => undefined)
+}
+
 /** Whether this session's access token still has time to be used */
 function sessionFresh(session: StoredSession | undefined): session is StoredSession {
   return !!session && Date.parse(session.expires_at) - Date.now() > TOKEN_EXPIRY_BUFFER_MS

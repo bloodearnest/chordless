@@ -1,14 +1,16 @@
 /**
  * `GET /api/space/<id>/live` with `Upgrade: websocket`: a device going live joins its space's live
- * channel (live-relay.ts, docs/LIVE_SYNC.md). It is asked as every team route is: the ID token is
- * checked before the database or any live room is touched, then the role, and a stranger and a space that is
- * not there get the same answer (docs/SECURITY.md). The token comes in the subprotocol, since a
- * browser cannot set `Authorization` on a WebSocket and a URL gets logged.
+ * channel (live-relay.ts, docs/LIVE_SYNC.md). It is asked as every team route is: who is asking is
+ * checked before any live room is touched, then the role, and a stranger and a space that is not there get
+ * the same answer (docs/SECURITY.md). Who is asking is the session cookie, which the browser sends with the
+ * upgrade; a page from before the cookie sends its token in the subprotocol, since a browser cannot set
+ * `Authorization` on a WebSocket and a URL gets logged.
  */
 
 import { LIVE_PROTOCOL } from '../../src/js/live-protocol.ts'
 import { jsonResponse } from './http.ts'
 import { tokenFromProtocol } from './live-relay.ts'
+import { cookieHeaders } from './session-cookie.ts'
 import { type AdminContext, SPACE_ID } from './team-admin.ts'
 import { refusal, teamSpacePath } from './team-api.ts'
 
@@ -32,12 +34,15 @@ export async function handleLive(
     return jsonResponse({ error: 'This is a live socket' }, 426)
   }
   const token = tokenFromProtocol(request.headers.get('Sec-WebSocket-Protocol'))
-  // (the same request, with the token where identify looks for it)
-  const identity =
-    token &&
-    (await admin.identify(
-      new Request(request.url, { headers: { Authorization: `Bearer ${token}` } })
-    ))
+  // (the session cookie, or from a page from before it the token, where identify looks for it)
+  const identity = await admin.identify(
+    new Request(request.url, {
+      headers: {
+        ...cookieHeaders(request),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    })
+  )
   if (!identity) return refusal('unauthenticated')
   const room = admin.room(spaceId)
   const role = await room.roleOf(identity)

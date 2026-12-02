@@ -9,6 +9,7 @@ import {
   getSignInState,
   hasDriveAccess,
   isAuthenticated,
+  keepSessionCookie,
   logout,
   peekSignInLink,
   SignInExpiredError,
@@ -265,6 +266,33 @@ describe('google-auth', () => {
         error = e
       })
       expect((error as Error | null)?.message).to.equal('Sessions are not set up')
+    })
+  })
+
+  describe('keepSessionCookie', () => {
+    it('asks for the cookie again, sending the refresh token of a device from before it', async () => {
+      signIn({})
+      respondTo = () => json({ signed_in: true })
+      await keepSessionCookie()
+      expect(fetches).to.deep.equal([{ url: '/session/cookie', body: { refresh_token: 'id.r' } }])
+    })
+
+    it('sends nothing but the cookie for a device with no session of its own', async () => {
+      signIn({}, 'a-blob')
+      respondTo = () => json({ signed_in: true })
+      await keepSessionCookie()
+      expect(fetches).to.deep.equal([{ url: '/session/cookie', body: {} }])
+    })
+
+    it('asks nothing when no one is signed in, and leaves the sign-in as it was when it fails', async () => {
+      await keepSessionCookie()
+      expect(fetches).to.deep.equal([])
+      signIn({})
+      respondTo = () => {
+        throw new TypeError('Failed to fetch')
+      }
+      await keepSessionCookie()
+      expect(worker.stored?.metadata.session?.refresh_token).to.equal('id.r')
     })
   })
 

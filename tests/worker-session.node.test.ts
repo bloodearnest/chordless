@@ -21,13 +21,16 @@ import {
 } from '../worker/src/email-login.ts'
 import type { Env } from '../worker/src/env.ts'
 import type { GoogleApi } from '../worker/src/google-auth.ts'
+import { handleRequest } from '../worker/src/router.ts'
 import {
   handleOAuthCallback,
+  handleSessionCookie,
   handleSessionLogout,
   handleSessionToken,
   handleSessionUpgrade,
 } from '../worker/src/session.ts'
 import {
+  lookupSession,
   refreshSession,
   revokeSession,
   signAccessToken,
@@ -1394,5 +1397,206 @@ describe('the account', () => {
       NOW
     )
     assert.equal((await ask(e, 'GET', mine.token)).body.name, 'Ann G')
+  })
+})
+
+describe('the session cookie', () => {
+  const NOW = new Date('2026-11-16T12:00:00.000Z')
+  const day = 24 * 60 * 60 * 1000
+  const later = (ms: number) => new Date(NOW.getTime() + ms)
+  const withDb = () => {
+    const { db, sql } = d1Db()
+    return { sql, env: { ...env, DB: db } satisfies Env }
+  }
+  type Tokens = { access_token: string; refresh_token: string; expires_in: number }
+  const NAME = '__Host-chordless_session'
+  const cookieOf = (response: Response) => response.headers.get('Set-Cookie') ?? ''
+  const cookieValue = (response: Response) =>
+    new RegExp(`^${NAME}=([^;]*)`).exec(cookieOf(response))?.[1]
+  const withCookie = (path: string, value: string, body: unknown = {}, method = 'POST') =>
+    new Request(`https://chordless.test${path}`, {
+      method,
+      headers: { 'Content-Type': 'application/json', Cookie: `other=1; ${NAME}=${value}` },
+      body: method === 'GET' ? undefined : JSON.stringify(body),
+    })
+  const signedIn = async (e: Env) => {
+    const { google } = fakeGoogle()
+    const response = await handleOAuthCallback(
+      post('/oauth/callback', { code: 'c', redirect_uri: 'https://chordless.test' }),
+      e,
+      google,
+      NOW
+    )
+    return { response, session: (await bodyOf(response)).session as Tokens }
+  }
+
+  test('is set at sign-in: the refresh token, for the whole origin, HttpOnly, SameSite=Strict, 400 days', async () => {
+    const { env: e } = withDb()
+    const { response, session } = await signedIn(e)
+    assert.equal(
+      cookieOf(response),
+      `${NAME}=${session.refresh_token}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=34560000`
+    )
+  })
+
+  test('has no prefix and is not Secure over plain http (development on localhost)', async () => {
+    const { env: e } = withDb()
+    const { session } = await signedIn(e)
+    const answer = await handleSessionCookie(
+      new Request('http://localhost:5173/session/cookie', {
+        method: 'POST',
+        body: JSON.stringify({ refresh_token: session.refresh_token }),
+      }),
+      e,
+      NOW
+    )
+    assert.equal(
+      cookieOf(answer),
+      `chordless_session=${session.refresh_token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=34560000`
+    )
+  })
+
+  test('is set by every way of signing in, and by renewing a token from before', async () => {
+    const { env: e } = withDb()
+    const blob = await encryptBlob(blobData(), e)
+    const upgraded = await handleSessionUpgrade(post('/session/upgrade', { blob }), e, NOW)
+    const tokens = (await bodyOf(upgraded.clone())) as Tokens
+    assert.equal(cookieValue(upgraded), tokens.refresh_token)
+    const renewed = await handleSessionToken(
+      post('/session/token', { refresh_token: tokens.refresh_token }),
+      e,
+      later(1000)
+    )
+    assert.equal(cookieValue(renewed), tokens.refresh_token)
+  })
+
+  test('says who is asking, with no Authorization header', async () => {
+    const { env: e } = withDb()
+    const { session } = await signedIn(e)
+    const answer = await handleAccount(
+      withCookie('/api/account', session.refresh_token, {}, 'GET'),
+      e
+    )
+    assert.equal(answer.status, 200)
+    const nobody = await handleAccount(withCookie('/api/account', 'garbage', {}, 'GET'), e)
+    assert.equal(nobody.status, 401)
+  })
+
+  test('is set again by /session/cookie, and a refresh token from before is swapped for it, as often as asked', async () => {
+    const { env: e } = withDb()
+    const { session } = await signedIn(e)
+    const again = await handleSessionCookie(
+      withCookie('/session/cookie', session.refresh_token),
+      e,
+      NOW
+    )
+    assert.equal(again.status, 200)
+    assert.equal(cookieValue(again), session.refresh_token)
+    for (const at of [1000, 2000]) {
+      const swapped = await handleSessionCookie(
+        post('/session/cookie', { refresh_token: session.refresh_token }),
+        e,
+        later(at)
+      )
+      assert.equal(swapped.status, 200)
+      assert.equal(cookieValue(swapped), session.refresh_token)
+    }
+  })
+
+  test('is removed, and the page told it is signed out, when neither the cookie nor a token is good', async () => {
+    const { env: e } = withDb()
+    const { session } = await signedIn(e)
+    await revokeSession(e.DB, session.refresh_token, NOW)
+    for (const request of [
+      withCookie('/session/cookie', session.refresh_token),
+      post('/session/cookie', { refresh_token: session.refresh_token }),
+      post('/session/cookie', {}),
+    ]) {
+      const answer = await handleSessionCookie(request, e, later(1000))
+      assert.equal(answer.status, 401)
+      assert.equal((await bodyOf(answer)).error, 'signed_out')
+      assert.match(cookieOf(answer), /^__Host-chordless_session=; .*Max-Age=0$/)
+    }
+  })
+
+  test('ends at sign-out, by the cookie alone, and is removed', async () => {
+    const { env: e } = withDb()
+    const { session } = await signedIn(e)
+    const out = await handleSessionLogout(withCookie('/session/logout', session.refresh_token), e)
+    assert.equal(out.status, 200)
+    assert.match(cookieOf(out), /Max-Age=0$/)
+    assert.equal(await lookupSession(e.DB, session.refresh_token, later(1000)), null)
+  })
+
+  test('costs one read a request: its last use is written at most once a day, and moves its end on', async () => {
+    const { env: e, sql } = withDb()
+    const { session } = await signedIn(e)
+    const row = () =>
+      sql.prepare('SELECT last_used_at, expires_at FROM sessions').get() as {
+        last_used_at: string
+        expires_at: string
+      }
+    assert.ok(await lookupSession(e.DB, session.refresh_token, later(day / 2)))
+    assert.equal(row().last_used_at, NOW.toISOString())
+    assert.ok(await lookupSession(e.DB, session.refresh_token, later(day)))
+    assert.equal(row().last_used_at, later(day).toISOString())
+    assert.equal(row().expires_at, later(day + 400 * day).toISOString())
+  })
+
+  test('is looked up only for its own secret, or the one before it of a session from when tokens were replaced', async () => {
+    const { env: e, sql } = withDb()
+    const { session } = await signedIn(e)
+    const [id, secret] = session.refresh_token.split('.')
+    assert.equal(await lookupSession(e.DB, `${id}.${'x'.repeat(43)}`, NOW), null)
+    sql
+      .prepare(
+        'UPDATE sessions SET previous_hash = token_hash, token_hash = ? WHERE session_id = ?'
+      )
+      .run(await sha256Hex('w'.repeat(43)), id)
+    assert.equal((await lookupSession(e.DB, `${id}.${secret}`, NOW))?.sessionId, id)
+  })
+
+  test('is set again with no body, and ended with none, through the router', async () => {
+    const { env: e } = withDb()
+    const { session } = await signedIn(e)
+    const cache = { match: async () => undefined, put: async () => {} }
+    const bare = (path: string) =>
+      new Request(`https://chordless.test${path}`, {
+        method: 'POST',
+        headers: { Cookie: `${NAME}=${session.refresh_token}` },
+      })
+    const again = await handleRequest(bare('/session/cookie'), e, { waitUntil() {} }, cache)
+    assert.equal(again.status, 200)
+    assert.equal(cookieValue(again), session.refresh_token)
+    const out = await handleSessionLogout(bare('/session/logout'), e)
+    assert.equal(out.status, 200)
+    assert.equal(await lookupSession(e.DB, session.refresh_token, NOW), null)
+  })
+
+  test('links Google to the account it is the session of', async () => {
+    const { env: e, sql } = withDb()
+    const { session } = await signedIn(e)
+    const { google } = fakeGoogle({
+      exchangeCode: async () => ({
+        refresh_token: REFRESH_TOKEN,
+        access_token: 'access-1',
+        expires_in: 3600,
+        scope: 'openid email',
+        id_token: 'id-token',
+        claims: { email: 'second@example.com', sub: 'sub-2', email_verified: true },
+      }),
+    } as never)
+    const linked = await handleOAuthCallback(
+      withCookie('/oauth/callback', session.refresh_token, {
+        code: 'c',
+        redirect_uri: 'https://chordless.test',
+      }),
+      e,
+      google,
+      NOW
+    )
+    assert.equal(linked.status, 200)
+    const accounts = sql.prepare('SELECT DISTINCT account_id FROM account_identities').all()
+    assert.equal(accounts.length, 1)
   })
 })

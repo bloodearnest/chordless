@@ -76,6 +76,11 @@ The Worker's span for `/api/account/drive/token` (until 2026-11-19, `/session/re
 "why did this sign-in expire?" is a query: `chordless.auth.refresh_result` (`ok`, `invalid_grant`,
 `invalid_blob`), `chordless.auth.google_description` (Google's own words, e.g. "Token has been expired
 or revoked."), `chordless.auth.blob_age_days` (since the person signed in) and `chordless.auth.blob_kid`.
+The session's own routes say what became of it in `chordless.auth.session_result`: `issued` (a sign-in),
+`upgraded`, `refreshed` or `invalid` (`/session/token`), and, for `/session/cookie`, which the app asks each time it
+starts (its span is `chordless.auth.cookie`, with `chordless.auth.cookie_status`), `cookie_set` (the cookie was
+good, and is set again), `swapped` (a refresh token from before the cookie became it) or `signed_out`. "Why was
+this device signed out?" starts at `chordless.auth.session_result` in (`invalid`, `signed_out`) by `user_agent.original`.
 The Worker's span for an invite says what it was for, never who: `chordless.invite.found` (`yes`, `no`),
 `.role`, `.google_kind` (`gmail`, `workspace`, `other`, `unknown`, on the lookup the page makes before sign-in),
 `.dns_ms` (the MX question) and, on a join, `.joined_as_other` (`yes` when the account's address was not the

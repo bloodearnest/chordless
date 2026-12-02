@@ -227,6 +227,49 @@ export async function refreshSession(
   }
 }
 
+/** How often a session that is in use has its last use written (and its end moved on): at most once a day */
+export const TOUCH_EVERY_MS = 24 * 60 * 60 * 1000
+
+/**
+ * The session a refresh token (the session cookie's value) belongs to, if it is good: not unknown, ended or
+ * revoked, and its secret. Reading it does not change the token. Its last use is written, and its end moved on
+ * by `REFRESH_TTL_MS`, at most once a day, so a request costs one D1 read.
+ */
+export async function lookupSession(
+  db: D1Db,
+  refreshToken: string,
+  now: Date = new Date()
+): Promise<SessionClaims | null> {
+  const given = parts(refreshToken)
+  if (!given) return null
+  const row = await db
+    .prepare(
+      `SELECT session_id, account_id, email, token_hash, previous_hash, last_used_at, expires_at, revoked_at
+        FROM sessions WHERE session_id = ?`
+    )
+    .bind(given.sessionId)
+    .first<SessionRow & { last_used_at: string }>()
+  if (!row || row.revoked_at || row.expires_at <= now.toISOString()) return null
+  const hash = await sha256Hex(given.secret)
+  if (
+    !same(hash, row.token_hash) &&
+    !(row.previous_hash !== null && same(hash, row.previous_hash))
+  ) {
+    return null
+  }
+  if (now.getTime() - Date.parse(row.last_used_at) >= TOUCH_EVERY_MS) {
+    await db
+      .prepare('UPDATE sessions SET last_used_at = ?, expires_at = ? WHERE session_id = ?')
+      .bind(
+        now.toISOString(),
+        new Date(now.getTime() + REFRESH_TTL_MS).toISOString(),
+        row.session_id
+      )
+      .run()
+  }
+  return { accountId: row.account_id, sessionId: row.session_id, email: row.email }
+}
+
 /** End a session by its refresh token (signing out); false for one that is not good (nothing to end) */
 export async function revokeSession(
   db: D1Db,

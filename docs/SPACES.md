@@ -225,8 +225,16 @@ The Worker keeps no per-user state (a team's members are the team's, in D1).
   `POST /session/token`, under a Web Lock so one tab at a time renews it).
   The refresh token is not replaced when it is used, so sending it again is harmless: a device whose answer
   was lost (iOS stops an installed app soon after it goes to the background) is not signed out. Only a 401
-  `invalid_session` signs the page out; any other failure leaves it signed in. A session ends after 400 days unused, at sign-out
-  (`/session/logout` with the refresh token) or by revoking it. The Worker side is
+  `invalid_session` signs the page out; any other failure leaves it signed in. **The session cookie** holds the same
+  refresh token (`worker/src/session-cookie.ts`): `__Host-chordless_session` (no prefix and no `Secure` over plain
+  `http` on localhost), `HttpOnly`, `SameSite=Strict`, 400 days. Every sign-in sets it, so do `/session/token` and
+  `/session/upgrade`, and the app asks for it again each time it starts (`POST /session/cookie`, which a device
+  from before the cookie sends its refresh token to; 401 `signed_out` if neither is good). The Worker takes the
+  cookie before a bearer (`authenticate`, `sessionProvider(env).fromCookie`), looked up in D1 (`lookupSession`,
+  which writes the last use at most once a day); so do the live sockets. The API refuses a request from another
+  origin (`isCrossOrigin`), the live sockets included. The page still sends its access token until the cookie
+  is everywhere. A session ends after 400 days unused, at sign-out
+  (`/session/logout` with the refresh token or the cookie, which it removes) or by revoking it. The Worker side is
   `worker/src/session-tokens.ts` and `identity.ts` (`sessionProvider`): an `Identity` from a session is
   `{provider: 'chordless', sub: <account id>, email}`, and `accountOf` returns it as it is. Google stays the
   proof at sign-in and the **storage credential** (the account's blob, at the Worker, gives Drive's access token: `/api/account/drive/token`):
