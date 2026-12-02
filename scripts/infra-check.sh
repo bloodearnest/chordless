@@ -72,6 +72,11 @@ case "${1:-}" in
           if [ -z "${HONEYCOMB_KEY_ID:-}" ] || [ -z "${HONEYCOMB_KEY_SECRET:-}" ]; then
             echo "skipping $name (no HONEYCOMB_KEY_ID and HONEYCOMB_KEY_SECRET)"; continue
           fi;;
+        honeycomb-alerts)
+          # (not in CI yet, and its own key: infra/honeycomb makes it, and where it goes is not in the repository)
+          if [ -z "${HONEYCOMB_API_KEY:-}" ] || [ -z "${TF_VAR_alert_email:-}" ]; then
+            echo "skipping $name (no HONEYCOMB_API_KEY and TF_VAR_alert_email)"; continue
+          fi;;
         github)
           if [ -z "${GITHUB_TOKEN:-}" ]; then
             GITHUB_TOKEN=$(gh auth token 2>/dev/null) || {

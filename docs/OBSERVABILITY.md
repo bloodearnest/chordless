@@ -146,7 +146,8 @@ Anonymous, and re-identifiable only when the user gives the id to us.
 The page's SDK is a module: a page whose scripts did not load never sends anything, and was invisible. `public/boot.js` and
 `public/repair.js` (classic scripts, no SDK) send one span each with `sendBeacon` to the same route: `chordless.boot.failed` and
 `chordless.repair.finished`, with no session id, no device id and nothing of the person's. They follow the same Preferences switch.
-What is in them and what to query is in `docs/RECOVERY.md`.
+What is in them and what to query is in `docs/RECOVERY.md`, which also says what alerts on them
+(`infra/honeycomb-alerts/`, the one place triggers are made so far).
 
 ## The Worker route
 

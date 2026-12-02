@@ -3,7 +3,8 @@
 # That is all for now. NOT here:
 # - Datasets: the first span makes one (the key may create datasets).
 # - SLOs and triggers: they need a configuration key for the environment, which is not the
-#   management key this stack uses, and a dataset to exist first.
+#   management key this stack uses, and a dataset to exist first. The triggers are in infra/honeycomb-alerts,
+#   and this stack makes the key it uses (`prod_alerts`).
 # - The key's value on the Worker: by hand, `wrangler secret put OTLP_HEADERS` (infra/README.md), as
 #   with every Worker secret. The value is in this stack's state (an ingest key can only send
 #   events, which is why that is accepted), and is shown by `terraform output -raw`.
@@ -72,6 +73,28 @@ resource "honeycombio_api_key" "dev_ingest" {
   permissions {
     create_datasets = true
   }
+}
+
+# What infra/honeycomb-alerts authenticates with (as HONEYCOMB_API_KEY): it makes triggers, and the
+# recipients and queries they need, in production, and does nothing else. Its value is in this state, as the
+# ingest keys' are.
+resource "honeycombio_api_key" "prod_alerts" {
+  name           = "chordless-prod alerts"
+  type           = "configuration"
+  environment_id = honeycombio_environment.prod.id
+
+  permissions {
+    manage_triggers   = true
+    manage_recipients = true
+    manage_queries    = true
+    run_queries       = true
+  }
+}
+
+output "prod_alerts_key" {
+  description = "For infra/honeycomb-alerts, as HONEYCOMB_API_KEY"
+  value       = honeycombio_api_key.prod_alerts.key
+  sensitive   = true
 }
 
 output "prod_ingest_key" {

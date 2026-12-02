@@ -73,9 +73,12 @@ Honeycomb showed healthy sessions while one phone was blank. So the two classic 
 
 Neither has an id, content, or anything of the person's. Both follow Preferences' telemetry switch (read from localStorage as
 `preferences.ts` does: off when it says `false` or `0`, or when storage cannot be read). In Honeycomb, `chordless.boot.failed`
-by `chordless.boot.failed_path` shows which file, and `chordless.repair.finished` by outcome whether the repair fixed it. A
-trigger on `chordless.boot.failed` with `chordless.boot.reason = script-error` is what would have noticed the 2026-12-01 outage
-(not made yet: Honeycomb's triggers are Terraform, `infra/honeycomb/`).
+by `chordless.boot.failed_path` shows which file, and `chordless.repair.finished` by outcome whether the repair fixed it. Two
+triggers (`infra/honeycomb-alerts/`, by email) watch them: three `chordless.boot.failed` errors in half an hour (a page whose
+own files did not load, which is what would have noticed the 2026-12-01 outage; one can be a browser extension), and three
+`chordless.repair.finished` errors in an hour (a repair that did not mend it). `slow` starts are not errors, so they are not in
+the first. Both are on the `error` field, not the new `chordless.*` columns, as Honeycomb refuses a trigger on a column it
+has not met.
 
 ## Telling a person
 
