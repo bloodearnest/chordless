@@ -85,11 +85,12 @@ interface FakeJob {
 const NOT_ACQUIRED =
   'The job was not acquired by Runner of type hosted even after multiple attempts'
 const SUPERSEDED = 'Canceling since a higher priority waiting request for ci-CI-204 exists'
+// (a job that was never given a runner has "" for one once it is over, as GitHub lists it, not null)
 const macOS = (note = NOT_ACQUIRED): FakeJob => ({
   id: 7,
   name: 'End to end (macOS, WebKit)',
   conclusion: 'cancelled',
-  runner_name: null,
+  runner_name: '',
   note,
 })
 const ciOk: FakeJob = {
@@ -162,6 +163,12 @@ test('re-runs the failed jobs of a run whose only failure is a job that was neve
   const { out, reran } = rerunFor([passed, macOS(), ciOk])
   assert.deepEqual(reran, ['run rerun 123 --failed'])
   assert.match(out, /never given a runner/)
+})
+
+test('reads a job with no runner the same whether GitHub lists it as "" or null', () => {
+  assert.deepEqual(rerunFor([passed, { ...macOS(), runner_name: null }, ciOk]).reran, [
+    'run rerun 123 --failed',
+  ])
 })
 
 test('does the same for a deploy run, where the jobs are named for the workflow that called them', () => {

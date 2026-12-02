@@ -48,7 +48,7 @@ while :; do
     def mine: .name | test("(^|/ )" + $title + "$");
     (([.jobs[] | select(mine)] | first | .name // $title) | sub($title + "$"; "")) as $prefix
     | [.jobs[] | select(.name | startswith($prefix)) | select(mine | not) | select(.name | test("(^|/ )ci-ok$") | not)] as $jobs
-    | ($jobs | map(select(.status != "completed" and .status != "in_progress" and .runner_name == null))) as $waiting
+    | ($jobs | map(select(.status != "completed" and .status != "in_progress" and (.runner_name // "") == ""))) as $waiting
     | ($jobs | map(select(.status == "in_progress"))) as $running
     | ($jobs | map(select(.status == "completed" and .conclusion != "success" and .conclusion != "skipped"))) as $bad
     | [ (if ($waiting | length) == 0 then "idle"
