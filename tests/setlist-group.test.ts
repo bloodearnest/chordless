@@ -8,15 +8,15 @@ describe('setlist-group', () => {
   const rows = (group: SetlistGroup) =>
     Array.from(group.shadowRoot?.querySelectorAll<HTMLAnchorElement>('.setlist-button') ?? [])
 
-  it('lists its setlists under the year, each linking to the setlist', async () => {
-    const group = await fixture<SetlistGroup>(html`<setlist-group year="2026"></setlist-group>`)
+  it('lists its setlists under the heading, each linking to the setlist', async () => {
+    const group = await fixture<SetlistGroup>(html`<setlist-group heading="2026"></setlist-group>`)
     group.setlists = [
       { id: 'a', name: 'Harvest', songCount: 3 },
       { id: 'b', displayName: '25 Oct - Harvest', name: 'x', url: '/setlist/custom', songCount: 1 },
     ] as SetlistGroup['setlists']
     await group.updateComplete
 
-    expect(group.shadowRoot?.querySelector('.year-header')?.textContent?.trim()).to.equal('2026')
+    expect(group.shadowRoot?.querySelector('.group-header')?.textContent?.trim()).to.equal('2026')
     expect(rows(group).map(row => row.getAttribute('href'))).to.deep.equal([
       '/setlist/a',
       '/setlist/custom',
@@ -31,7 +31,7 @@ describe('setlist-group', () => {
   })
 
   it('names the leader under a setlist that has one', async () => {
-    const group = await fixture<SetlistGroup>(html`<setlist-group year="2026"></setlist-group>`)
+    const group = await fixture<SetlistGroup>(html`<setlist-group heading="2026"></setlist-group>`)
     group.setlists = [
       { id: 'a', name: 'Harvest', leader: 'Ann' },
       { id: 'b', name: 'Advent', leader: '' },
@@ -44,7 +44,7 @@ describe('setlist-group', () => {
   })
 
   it('names the space of a setlist when it is told, after the leader and type', async () => {
-    const group = await fixture<SetlistGroup>(html`<setlist-group year="2026"></setlist-group>`)
+    const group = await fixture<SetlistGroup>(html`<setlist-group heading="2026"></setlist-group>`)
     group.setlists = [
       { id: 'a', name: 'Harvest', leader: 'Ann', type: 'Church Service', space: 'Gateway' },
       { id: 'b', name: 'Advent' },
@@ -59,7 +59,7 @@ describe('setlist-group', () => {
   })
 
   it('names the type of service, unless it is Other', async () => {
-    const group = await fixture<SetlistGroup>(html`<setlist-group year="2026"></setlist-group>`)
+    const group = await fixture<SetlistGroup>(html`<setlist-group heading="2026"></setlist-group>`)
     group.setlists = [
       { id: 'a', type: 'Church Service', leader: 'Ann' },
       { id: 'b', type: 'Event' },
@@ -73,7 +73,7 @@ describe('setlist-group', () => {
   })
 
   it('counts the songs itself when it is not told how many, and says 0 for none', async () => {
-    const group = await fixture<SetlistGroup>(html`<setlist-group year="2026"></setlist-group>`)
+    const group = await fixture<SetlistGroup>(html`<setlist-group heading="2026"></setlist-group>`)
     group.setlists = [
       { id: 'a', songs: [{}, {}] },
       { id: 'b' },
@@ -88,9 +88,9 @@ describe('setlist-group', () => {
     ])
   })
 
-  it('opens and closes when the year is pressed', async () => {
-    const group = await fixture<SetlistGroup>(html`<setlist-group year="2026"></setlist-group>`)
-    const header = group.shadowRoot?.querySelector('.year-header') as HTMLButtonElement
+  it('opens and closes when the heading is pressed', async () => {
+    const group = await fixture<SetlistGroup>(html`<setlist-group heading="2026"></setlist-group>`)
+    const header = group.shadowRoot?.querySelector('.group-header') as HTMLButtonElement
     expect(header.getAttribute('aria-expanded')).to.equal('false')
     header.click()
     await group.updateComplete

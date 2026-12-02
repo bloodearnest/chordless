@@ -1,10 +1,9 @@
 import { expect } from '@open-wc/testing'
 import type { Setlist } from '../src/js/data-types.ts'
 import { ROUTE_NAMES } from '../src/js/router.ts'
-import { groupSetlistsByDate, homeTabOrder } from '../src/js/views/home-view.ts'
+import { groupSetlistsByMonth, homeTabOrder, setlistRow } from '../src/js/views/home-view.ts'
 import { views } from '../src/js/views/registry.ts'
 import { makeEntry, makeSetlist } from './builders.ts'
-import { must } from './must.ts'
 
 const { describe, it } = window
 
@@ -16,66 +15,107 @@ const setlist = (id: string, date: string, songs: string[] = []) =>
     songs: songs.map((songId, order) => makeEntry({ songId, order })),
   })
 
-describe('groupSetlistsByDate', () => {
-  const setlists = [
-    setlist('a', '2025-03-02', ['x', 'y']),
-    setlist('b', '2026-01-04'),
-    setlist('c', '2026-06-14', ['z']),
-    setlist('d', '2025-12-21'),
-  ]
+describe('groupSetlistsByMonth', () => {
+  const today = '2026-03-10'
+  const rows = (...dates: string[]) =>
+    dates.map((date, at) => setlistRow(setlist(`s${at}`, date, ['x'])))
+  const ids = (group: { setlists: { id: string }[] }) => group.setlists.map(item => item.id)
 
-  const today = '2026-03-01'
-
-  it('puts today and future setlists first, then past years newest first', () => {
-    const groups = groupSetlistsByDate([...setlists, setlist('today', today)], today)
-    expect(groups.map(group => group.year)).to.deep.equal(['Current and upcoming', '2026', '2025'])
-    expect(groups[0].setlists.map(item => item.id)).to.deep.equal(['c', 'today'])
+  it('puts today and the future first, then the past by month, newest first', () => {
+    const groups = groupSetlistsByMonth(
+      rows('2026-03-10', '2026-06-14', '2026-02-01', '2025-12-21', '2026-03-01'),
+      today
+    )
+    expect(groups.map(group => group.key)).to.deep.equal([
+      'upcoming',
+      '2026-03',
+      '2026-02',
+      '2025-12',
+    ])
+    expect(ids(groups[0])).to.deep.equal(['s1', 's0'])
   })
 
-  it('lists future and past setlists newest first within their groups', () => {
-    const [upcoming, group2026, group2025] = groupSetlistsByDate(setlists, today)
-    expect(upcoming.setlists.map(item => item.id)).to.deep.equal(['c'])
-    expect(group2026.setlists.map(item => item.id)).to.deep.equal(['b'])
-    expect(group2025.setlists.map(item => item.id)).to.deep.equal(['d', 'a'])
+  it('lists setlists newest first within a group', () => {
+    const [, march] = groupSetlistsByMonth(
+      rows('2026-03-01', '2026-03-08', '2026-03-05', '2026-03-10'),
+      today
+    )
+    expect(march.setlists.map(item => item.date)).to.deep.equal([
+      '2026-03-08',
+      '2026-03-05',
+      '2026-03-01',
+    ])
   })
 
-  it('opens the current group and collapses every past year, including this year', () => {
-    const groups = groupSetlistsByDate(setlists, today)
+  it('opens the upcoming group, this month and the one before, and no older month', () => {
+    const groups = groupSetlistsByMonth(
+      rows('2026-04-05', '2026-03-01', '2026-02-01', '2026-01-04'),
+      today
+    )
+    expect(groups.map(group => group.expanded)).to.deep.equal([true, true, true, false])
+  })
+
+  it('counts January as the month before February, across the year', () => {
+    const groups = groupSetlistsByMonth(
+      rows('2026-01-04', '2025-12-21', '2025-11-30'),
+      '2026-02-10'
+    )
     expect(groups.map(group => group.expanded)).to.deep.equal([true, false, false])
+    const dec = groupSetlistsByMonth(rows('2025-12-21', '2025-11-30'), '2026-01-10')
+    expect(dec.map(group => group.expanded)).to.deep.equal([true, false])
   })
 
+  it('names a month for people', () => {
+    const [march] = groupSetlistsByMonth(rows('2026-03-01'), today)
+    expect(march.heading).to.match(/2026/)
+  })
+
+  it('files a setlist with no usable date last', () => {
+    const groups = groupSetlistsByMonth(rows('someday', '2026-03-01'), today)
+    expect(groups.map(group => group.key)).to.deep.equal(['2026-03', 'unknown'])
+    expect(groups[1].expanded).to.equal(false)
+  })
+
+  it('files a row with no date at all with the ones with no usable date', () => {
+    const groups = groupSetlistsByMonth([{ id: 'x' }, ...rows('2026-03-01')], today)
+    expect(groups.map(group => group.key)).to.deep.equal(['2026-03', 'unknown'])
+    expect(ids(groups[1])).to.deep.equal(['x'])
+  })
+
+  it('has no groups for no setlists', () => {
+    expect(groupSetlistsByMonth([], today)).to.deep.equal([])
+  })
+})
+
+describe('setlistRow', () => {
   it('names each setlist’s leader, as merged', () => {
     const people = [
       { id: 'ann', name: 'Ann', emails: [], modifiedDate: 'then', mergedInto: 'anne' },
       { id: 'anne', name: 'Anne', emails: [], modifiedDate: 'then' },
     ]
     const led = { ...setlist('l', '2026-02-01'), leaderId: 'ann' }
-    const [group] = groupSetlistsByDate([led, setlist('n', '2026-01-01')], today, people)
-    expect(group.setlists.map(entry => entry.leader)).to.deep.equal(['Anne', ''])
+    expect(setlistRow(led, people).leader).to.equal('Anne')
+    expect(setlistRow(setlist('n', '2026-01-01'), people).leader).to.equal('')
   })
 
-  it('gives each setlist its link and song count', () => {
-    const item = must(
-      groupSetlistsByDate(setlists, today)[2].setlists.find(entry => entry.id === 'a')
-    )
+  it('gives the setlist its link, date and song count, and its place’s tag if it has one', () => {
+    const item = setlistRow(setlist('a', '2025-03-02', ['x', 'y']), [], {
+      name: 'Youth',
+      colour: '#112233',
+    })
     expect(item.url).to.equal('/setlist/a')
+    expect(item.date).to.equal('2025-03-02')
     expect(item.songCount).to.equal(2)
+    expect(item.space).to.equal('Youth')
+    expect(item.spaceColour).to.equal('#112233')
     expect(item.displayName).to.be.a('string').and.not.equal('')
+    expect(setlistRow(setlist('b', '2025-03-02')).space).to.equal(undefined)
   })
 
   it('counts no songs for a setlist without a song list', () => {
     // (an old or damaged record: the type says there is always a list)
     const noSongs = { ...setlist('e', '2026-02-01'), songs: undefined } as unknown as Setlist
-    expect(groupSetlistsByDate([noSongs], today)[0].setlists[0].songCount).to.equal(0)
-  })
-
-  it('files a setlist with no usable date under Unknown', () => {
-    const groups = groupSetlistsByDate([setlist('f', 'someday')], today)
-    expect(groups.map(group => group.year)).to.deep.equal(['Unknown'])
-  })
-
-  it('has no groups for no setlists', () => {
-    expect(groupSetlistsByDate([], today)).to.deep.equal([])
+    expect(setlistRow(noSongs).songCount).to.equal(0)
   })
 })
 

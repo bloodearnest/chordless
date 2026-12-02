@@ -1,4 +1,5 @@
 import { css, html, LitElement } from 'lit'
+import { styleMap } from 'lit/directives/style-map.js'
 import { SETLIST_TYPES } from '../js/db.ts'
 
 /** A setlist as the home page lists it */
@@ -8,8 +9,12 @@ export interface SetlistRow {
   displayName?: string
   /** Who leads it, if known */
   leader?: string
-  /** The space it is in, named when the device has more than one */
+  /** The date it is for (`YYYY-MM-DD`), when it has one */
+  date?: string
+  /** The place it is in (a team, the Personal space, or Shared), named when the device has more than one */
   space?: string
+  /** The colour of that place's tag */
+  spaceColour?: string
   /** The kind of service, if it is not the catch-all "Other" */
   type?: string
   url?: string
@@ -20,22 +25,22 @@ export interface SetlistRow {
 /**
  * SetlistGroup component
  *
- * Displays a collapsible list of setlists for a specific year.
+ * Displays a collapsible list of setlists under one heading: a month, or the upcoming ones.
  */
 export class SetlistGroup extends LitElement {
   static override properties = {
-    year: { type: String },
+    heading: { type: String },
     setlists: { type: Array, attribute: false },
     expanded: { type: Boolean, reflect: true },
   }
 
-  declare year: string
+  declare heading: string
   declare setlists: SetlistRow[]
   declare expanded: boolean
 
   constructor() {
     super()
-    this.year = ''
+    this.heading = ''
     this.setlists = []
     this.expanded = false
   }
@@ -45,14 +50,14 @@ export class SetlistGroup extends LitElement {
       display: block;
     }
 
-    .year-section {
+    .group-section {
       border: 2px solid var(--border-light, #ecf0f1);
       border-radius: 8px;
       overflow: hidden;
       background: var(--bg-secondary, #ffffff);
     }
 
-    .year-header {
+    .group-header {
       width: 100%;
       padding: 1rem 2rem;
       background-color: var(--header-bg, #2c3e50);
@@ -68,26 +73,26 @@ export class SetlistGroup extends LitElement {
       min-height: 70px;
     }
 
-    .year-header:hover {
+    .group-header:hover {
       filter: brightness(1.1);
     }
 
-    .year-header::after {
+    .group-header::after {
       content: '▼';
       margin-left: auto;
       transition: transform 0.3s;
     }
 
-    :host([expanded]) .year-header::after {
+    :host([expanded]) .group-header::after {
       transform: rotate(-180deg);
     }
 
-    .year-list {
+    .group-list {
       display: none;
       flex-direction: column;
     }
 
-    :host([expanded]) .year-list {
+    :host([expanded]) .group-list {
       display: flex;
     }
 
@@ -129,6 +134,16 @@ export class SetlistGroup extends LitElement {
       color: var(--text-secondary, #5f6b6d);
     }
 
+    .setlist-space {
+      display: inline-block;
+      padding: 0 0.5rem;
+      border-radius: 1rem;
+      border-left: 0.6rem solid var(--tag, currentColor);
+      background: color-mix(in srgb, var(--tag, transparent) 14%, var(--bg-secondary, white));
+      color: var(--text-color, #2c3e50);
+      font-weight: 600;
+    }
+
     .setlist-song-count {
       font-size: var(--font-ui-small);
       color: var(--text-secondary, #5f6b6d);
@@ -154,7 +169,11 @@ export class SetlistGroup extends LitElement {
     const meta = [
       setlist.leader ? html`<span class="setlist-leader">${setlist.leader}</span>` : '',
       type ? html`<span class="setlist-type">${type}</span>` : '',
-      setlist.space ? html`<span class="setlist-space">${setlist.space}</span>` : '',
+      setlist.space
+        ? html`<span class="setlist-space" style=${styleMap({ '--tag': setlist.spaceColour ?? '' })}
+            >${setlist.space}</span
+          >`
+        : '',
     ].filter(Boolean)
     for (let at = meta.length - 1; at > 0; at--) meta.splice(at, 0, html` · `)
 
@@ -171,15 +190,15 @@ export class SetlistGroup extends LitElement {
 
   override render() {
     return html`
-      <div class="year-section">
+      <div class="group-section">
         <button
-          class="year-header"
+          class="group-header"
           @click=${this.toggleExpand}
           aria-expanded=${this.expanded ? 'true' : 'false'}
         >
-          ${this.year}
+          ${this.heading}
         </button>
-        <div class="year-list">${this.setlists.map(setlist => this._renderSetlistRow(setlist))}</div>
+        <div class="group-list">${this.setlists.map(setlist => this._renderSetlistRow(setlist))}</div>
       </div>
     `
   }

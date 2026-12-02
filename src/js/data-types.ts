@@ -442,6 +442,8 @@ export interface Space {
    * never checked: nothing is blocked for lack of it. Kept on this device only for now.
    */
   ccliLicence?: string
+  /** The colour (`#rrggbb`) the space's setlists are tagged with on the home page; none takes the next of the palette. Kept on this device only for now. */
+  colour?: string
 }
 
 /**
