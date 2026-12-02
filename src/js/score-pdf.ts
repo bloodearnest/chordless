@@ -1076,8 +1076,11 @@ function attachSyllables(syls: Syl[], notes: { x: number; el: El; cue: boolean }
     const ss = words.filter(s => s.row === row).sort((p, q) => p.x0 - q.x0)
     // a syllable starts a little left of its head: its first letter is under the head's left edge
     const LEFT = 150
+    // (the first words of a verse are pushed right by its number, "1.", and a word cannot start left of the end of it)
+    const number = syls.find(s => s.row === row && /^\d+\.$/.test(s.text))
+    const floor = number ? number.x1 : -Infinity
     const cost = (i: number, j: number) =>
-      Math.abs((ss[i] as Syl).x0 - ((sung[j] as (typeof sung)[number]).x - LEFT))
+      Math.abs((ss[i] as Syl).x0 - Math.max((sung[j] as (typeof sung)[number]).x - LEFT, floor))
     // best[i][j]: the least cost of placing the first i syllables among the first j heads
     const best: number[][] = Array.from({ length: ss.length + 1 }, () =>
       new Array<number>(sung.length + 1).fill(Infinity)
