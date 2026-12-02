@@ -95,11 +95,11 @@ describe('team spaces on this device', () => {
       expect(await teamApi.root('team')).to.deep.equal(root)
     })
 
-    it('are called with the Google ID token, and the answer is what they say', async () => {
+    it('are called with no token (the session cookie goes by itself), and the answer is what they say', async () => {
       routes['POST /api/spaces'] = () => json({ spaceId: 'space-12345678', role: 'owner' })
       const answer = await teamApi.createSpace({ rootRef: 'folder', name: 'Church' })
       expect(answer).to.deep.equal({ spaceId: 'space-12345678', role: 'owner' })
-      expect(requests[0].headers.get('Authorization')).to.equal(`Bearer ${ID_TOKEN}`)
+      expect(requests[0].headers.get('Authorization')).to.equal(null)
       expect(requests[0].headers.get('Content-Type')).to.equal('application/json')
       expect(requests[0].body).to.deep.equal({ rootRef: 'folder', name: 'Church' })
     })

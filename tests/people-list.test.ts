@@ -333,9 +333,9 @@ describe('people-list', () => {
       )
       select.value = 'writer'
       select.dispatchEvent(new Event('change'))
-      await until(() => calls.some(call => call.key.startsWith('PUT')), 'the role to be set')
+      const reads = () => calls.filter(call => call.key === `GET /api/space/${TEAM}/members`)
+      await until(() => reads().length === 2, 'the people to be read again')
       expect(calls.find(call => call.key.startsWith('PUT'))?.body).to.deep.equal({ role: 'writer' })
-      expect(calls.filter(call => call.key === `GET /api/space/${TEAM}/members`)).to.have.length(2)
     })
 
     it('says what the Worker said when it refuses', async () => {

@@ -72,7 +72,7 @@ async function device(server: Server, only?: 'setlists') {
     syncOverlays({
       db,
       storage,
-      connection: { token: async () => 't', origin: 'https://chordless.test', fetch: server.fetch },
+      connection: { origin: 'https://chordless.test', fetch: server.fetch },
       only,
     })
   return { db, storage, sync }

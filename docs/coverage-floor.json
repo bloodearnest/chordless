@@ -87,11 +87,6 @@
     "branches": 2,
     "functions": 0
   },
-  "src/js/storage/space-storage.ts": {
-    "lines": 0,
-    "branches": 0,
-    "functions": 1
-  },
   "src/js/sync/person-hash.ts": {
     "lines": 0,
     "branches": 1,
@@ -118,11 +113,6 @@
     "branches": 0,
     "functions": 0,
     "unloaded": 16
-  },
-  "src/js/worker-call.ts": {
-    "lines": 0,
-    "branches": 1,
-    "functions": 0
   },
   "src/js/xml.ts": {
     "lines": 0,

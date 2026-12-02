@@ -12,9 +12,11 @@
  * 3. User authorizes, popup returns authorization code
  * 4. POST code to auth proxy /oauth/callback
  * 5. Auth proxy exchanges code for tokens (including ID token), joins the Google login to the person's account, issues a
- *    Chordless session, and keeps the refresh token for the account, encrypted (D1 `account_drive`: docs/ACCOUNT.md,
- *    "Google Drive"); the page is sent the session and a short-lived Drive access token, and never the refresh token
- * 6. Store the session + metadata in Service Worker IndexedDB
+ *    Chordless session as the session cookie, and keeps Google's refresh token for the account, encrypted (D1
+ *    `account_drive`: docs/ACCOUNT.md, "Google Drive"); the page is sent a short-lived Drive access token, and never
+ *    Google's refresh token
+ * 6. Store who signed in, and the Drive token, in Service Worker IndexedDB (the session is the cookie: the page holds no
+ *    token of Chordless's; `confirmSession`)
  *
  * ## Direct Drive API Access
  *
@@ -22,7 +24,7 @@
  * When the access token expires:
  *
  * 1. Client detects token expiry (checked with 5 minute buffer)
- * 2. Client calls POST /api/account/drive/token with its session
+ * 2. Client calls POST /api/account/drive/token (the session cookie says who it is)
  * 3. Auth proxy decrypts the account's blob, uses the refresh token to get a new access token
  * 4. Client stores new access token in Service Worker
  * 5. Client retries Drive API call with new token
@@ -32,7 +34,7 @@
  */
 
 import { cachedAccount, forgetAccount, loadAccount } from './account-info.ts'
-import type { AuthMetadata, StoredBlob, StoredSession, StoredUser } from './auth-db.ts'
+import type { AuthMetadata, StoredBlob, StoredUser } from './auth-db.ts'
 import {
   type AuthMessageData,
   type AuthMessageType,
@@ -201,14 +203,11 @@ function signInWith({ scope, include_granted_scopes }: CodeRequest): Promise<Aut
           }
 
           // Exchange auth code for encrypted blob via auth proxy
-          // (signed in already, by an emailed code: Google is connected to that account, not made another)
-          const session = (await getStoredBlob())?.metadata.session
+          // (signed in already, by an emailed code: the session cookie goes with it, and Google is connected to that
+          // account, not made another)
           const blobResponse = await fetch(`${AUTH_PROXY_URL}/oauth/callback`, {
             method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              ...(session ? { Authorization: `Bearer ${session.access_token}` } : {}),
-            },
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ code: response.code, redirect_uri: window.location.origin }),
           })
 
@@ -236,7 +235,6 @@ function signInWith({ scope, include_granted_scopes }: CodeRequest): Promise<Aut
             access_token,
             expires_at: new Date(Date.now() + expires_in * 1000).toISOString(),
             user: normalizedUser,
-            session: sessionFrom(newSession),
             drive: typeof scope === 'string' ? scope.includes(DRIVE_SCOPE) : undefined,
           }
 
@@ -419,7 +417,6 @@ async function keepEmailSession(
     blob: '',
     metadata: {
       scope: '',
-      session: sessionFrom(body),
       user: {
         name: null,
         email: String(body.email ?? address),
@@ -558,10 +555,7 @@ export async function getAccessToken(): Promise<string> {
 function driveTokenFromWorker(): Promise<AuthMetadata & { access_token: string }> {
   return traced('chordless.auth.refresh', {}, async span => {
     const send = timedFetch('worker', undefined, () => span)
-    const response = await send(`${AUTH_PROXY_URL}/api/account/drive/token`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${await getIdentityToken()}` },
-    })
+    const response = await send(`${AUTH_PROXY_URL}/api/account/drive/token`, { method: 'POST' })
     if (!response.ok) {
       const error = await response.json().catch(() => ({}))
       if (response.status === 404 && error.error === 'not_connected') {
@@ -599,10 +593,7 @@ function driveTokenFromWorker(): Promise<AuthMetadata & { access_token: string }
 async function adoptLocalBlob(blob: string): Promise<void> {
   const response = await fetch(`${AUTH_PROXY_URL}/api/account/drive/adopt`, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${await getIdentityToken()}`,
-    },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ blob }),
   })
   if (!response.ok) {
@@ -621,108 +612,74 @@ async function adoptLocalBlob(blob: string): Promise<void> {
 }
 
 /**
- * Get a valid Chordless access token for the team space API and the live channel, which take it as
- * proof of who is asking (worker/src/identity.ts). It never shows anything: it is renewed with the
- * session's refresh token, which each renewal replaces, so one tab at a time does it (a lock).
- * A device signed in before sessions got a session from its blob, with no sign-in.
- *
- * @throws If not signed in, or `SignInExpiredError` if the sign-in has to be made again
+ * Whether this device is still signed in, asked of the Worker (docs/SPACES.md, "Sign-in model"): the app asks
+ * each time it starts, and again when the Worker refuses a call as from no one. The answer sets the session
+ * cookie again for another 400 days. A device signed in from before the cookie sends its refresh token, which the
+ * cookie then holds, and the device stops keeping it; one from before sessions sends its Google blob to
+ * `/session/upgrade`, which proves who it is. `signed-out` only when the Worker says so: the device then
+ * forgets the sign-in, and says so. Offline, or a failure of the Worker's, is `unknown`, and changes nothing.
  */
-export async function getIdentityToken(): Promise<string> {
+export async function confirmSession(): Promise<'signed-in' | 'signed-out' | 'unknown'> {
   const stored = await getStoredBlob()
-  if (!stored) throw new Error('Not authenticated - please authorize first')
-  if (sessionFresh(stored.metadata.session)) return stored.metadata.session.access_token
-  return withSessionLock(async () => {
-    // (another tab may have renewed it while this one waited)
-    const current = (await getStoredBlob()) ?? stored
-    if (sessionFresh(current.metadata.session)) return current.metadata.session.access_token
-    return (await renewSession(current)).access_token
-  })
-}
-
-/**
- * Ask the Worker to set the session cookie again for another 400 days (docs/SPACES.md, "Sign-in model"): the app
- * does it each time it starts. A device signed in from before the cookie sends its refresh token, which the cookie
- * then holds. Offline, or a failure of the Worker's, leaves things as they were; so, for now, does `signed_out`: the
- * page still renews its own token, and finds out from that.
- */
-export async function keepSessionCookie(): Promise<void> {
-  const stored = await getStoredBlob()
-  if (!stored) return
+  if (!stored) return 'signed-out'
   const refresh_token = stored.metadata.session?.refresh_token
-  await traced('chordless.auth.cookie', {}, async span => {
-    const send = timedFetch('worker', undefined, () => span)
-    const response = await send(`${AUTH_PROXY_URL}/session/cookie`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(refresh_token ? { refresh_token } : {}),
+  let status: number
+  try {
+    status = await traced('chordless.auth.cookie', {}, async span => {
+      const send = timedFetch('worker', undefined, () => span)
+      const response = await send(`${AUTH_PROXY_URL}/session/cookie`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(refresh_token ? { refresh_token } : {}),
+      })
+      span.setAttribute('chordless.auth.cookie_status', response.status)
+      return response.status
     })
-    span.setAttribute('chordless.auth.cookie_status', response.status)
-  }).catch(() => undefined)
-}
-
-/** Whether this session's access token still has time to be used */
-function sessionFresh(session: StoredSession | undefined): session is StoredSession {
-  return !!session && Date.parse(session.expires_at) - Date.now() > TOKEN_EXPIRY_BUFFER_MS
-}
-
-/** The Worker's tokens, as kept */
-function sessionFrom(tokens: {
-  access_token: string
-  refresh_token: string
-  expires_in: number
-}): StoredSession {
-  return {
-    access_token: tokens.access_token,
-    refresh_token: tokens.refresh_token,
-    expires_at: new Date(Date.now() + tokens.expires_in * 1000).toISOString(),
+  } catch {
+    return 'unknown'
   }
-}
-
-/** One at a time across tabs and the worker, where the browser has locks (a refresh token is single use) */
-function withSessionLock<T>(run: () => Promise<T>): Promise<T> {
-  return navigator.locks ? navigator.locks.request('chordless-session', run) : run()
-}
-
-/** A new session: by the refresh token, or (none, or it is no longer good) from the blob */
-async function renewSession(stored: StoredBlob): Promise<StoredSession> {
-  const post = async (path: string, body: object) =>
-    fetch(`${AUTH_PROXY_URL}${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
-  let response: Response | undefined
-  if (stored.metadata.session) {
-    response = await post('/session/token', {
-      refresh_token: stored.metadata.session.refresh_token,
-    })
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({}))
-      // (only the Worker saying the session has ended signs out: a failure of its own, or of the network, does not)
-      if (!(response.status === 401 && error.error === 'invalid_session')) {
-        throw new Error(error.error || 'Failed to renew the session')
-      }
+  // (a device signed in before sessions holds only its Google blob, which still proves who it is: the session it gets
+  // from it is set as the cookie)
+  if (status === 401 && stored.blob) {
+    try {
+      status = (
+        await fetch(`${AUTH_PROXY_URL}/session/upgrade`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ blob: stored.blob }),
+        })
+      ).status
+    } catch {
+      return 'unknown'
     }
   }
-  // (an emailed code's sign-in has no blob to start again from: signing in again is the only way)
-  if (!response?.ok && !stored.blob) throw new SignInExpiredError('invalid_blob')
-  if (!response?.ok) {
-    // (no session yet, or it ended or was revoked: the blob still proves who this is)
-    response = await post('/session/upgrade', { blob: stored.blob })
+  if (status === 401) {
+    await signedOutHere()
+    return 'signed-out'
   }
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}))
-    if (response.status === 401 && error.error === 'invalid_blob') {
-      throw new SignInExpiredError('invalid_blob')
-    }
-    throw new Error(error.error || 'Failed to start a session')
+  if (status !== 200) return 'unknown'
+  // (the cookie holds it now: the device keeps no token of its own)
+  const latest = await getStoredBlob()
+  if (latest?.metadata.session) {
+    const { session: _kept, ...metadata } = latest.metadata
+    await storeSignIn(latest.blob, metadata)
   }
-  const session = sessionFrom(await response.json())
-  // (kept on what is stored now, not what was read before: a new access token must not undo another's)
-  const latest = (await getStoredBlob()) ?? stored
-  await storeSignIn(latest.blob, { ...latest.metadata, session })
-  return session
+  return 'signed-in'
+}
+
+/** Whether the Worker says the session has ended (it refused a call as from no one): see `confirmSession` */
+export async function sessionHasEnded(): Promise<boolean> {
+  return (await confirmSession()) === 'signed-out'
+}
+
+/** The Worker has ended the session: the device forgets the sign-in, and says so, with the way to sign in again */
+async function signedOutHere(): Promise<void> {
+  forgetAccount()
+  await sendToServiceWorker('DELETE_BLOB')
+  const [{ toast }, { goTo }] = await Promise.all([import('./toast.ts'), import('./navigation.ts')])
+  toast(t('session-ended'), {
+    action: { label: t('session-ended-sign-in'), run: () => void goTo('/sign-in') },
+  })
 }
 
 /** A token this close to its end is replaced before it is used */
@@ -800,19 +757,17 @@ export async function storeSignIn(blob: string, metadata: AuthMetadata): Promise
  */
 export async function logout(): Promise<void> {
   forgetAccount()
-  // (the session ends at the Worker too, if it can be reached; the device is signed out whatever happens)
+  // (the session ends at the Worker too, by its cookie, if it can be reached; the device is signed out whatever happens)
   const session = (await getStoredBlob())?.metadata.session
-  if (session) {
-    fetch(`${AUTH_PROXY_URL}/session/logout`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh_token: session.refresh_token }),
-      signal: AbortSignal.timeout(10_000),
-    }).catch(
-      /* v8 ignore next -- offline: the session ends by itself, after 400 days unused */
-      () => {}
-    )
-  }
+  fetch(`${AUTH_PROXY_URL}/session/logout`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(session ? { refresh_token: session.refresh_token } : {}),
+    signal: AbortSignal.timeout(10_000),
+  }).catch(
+    /* v8 ignore next -- offline: the session ends by itself, after 400 days unused */
+    () => {}
+  )
   const response = await sendToServiceWorker('DELETE_BLOB')
   if (!response.success) throw new Error(response.error || 'Failed to delete the sign-in')
 }
@@ -825,7 +780,6 @@ export async function logout(): Promise<void> {
 export async function disconnectDrive(): Promise<{ revoked: boolean }> {
   const response = await fetch(`${AUTH_PROXY_URL}/api/account/drive`, {
     method: 'DELETE',
-    headers: { Authorization: `Bearer ${await getIdentityToken()}` },
   })
   const body = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(body.error || 'Failed to disconnect Google Drive')

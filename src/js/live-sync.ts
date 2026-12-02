@@ -11,7 +11,6 @@
  */
 
 import { withSpace } from './all-spaces.ts'
-import { getIdentityToken } from './google-auth.ts'
 import { getLive, LiveChangeEvent, type LiveState } from './live.ts'
 import { LiveChannel, type LiveChannelEvents, type LiveStatus } from './live-channel.ts'
 import type { Changed, Goto } from './live-protocol.ts'
@@ -346,7 +345,8 @@ function realChannel(target: LiveTarget, events: LiveChannelEvents): LiveChannel
         url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
         return new WebSocket(url, protocols)
       },
-      token: async () => (target.kind === 'team' ? getIdentityToken() : null),
+      // (a team member is known by the session cookie, which goes with the upgrade; a share's listener needs nothing)
+      token: async () => null,
       later: (ms, fn) => {
         const id = setTimeout(fn, ms)
         return () => clearTimeout(id)

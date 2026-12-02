@@ -1,27 +1,20 @@
 /**
  * The Worker's team space routes, as the page calls them (worker/src/team-admin.ts): making a
- * space, joining one with an invite, and looking after its people. Each call carries the signed-in
- * person's Google ID token (`getIdentityToken`); the files themselves go through `TeamStorage`.
+ * space, joining one with an invite, and looking after its people. Each call carries the session cookie
+ * (`workerConnection`); the files themselves go through `TeamStorage`.
  */
 
 import type { TeamLicence } from './ccli-licence.ts'
 import type { Person } from './data-types.ts'
-import { getIdentityToken } from './google-auth.ts'
 import { localRecord } from './space-data-records.ts'
 import type { SpacePerson } from './space-data-types.ts'
+import { workerConnection } from './storage/space-storage.ts'
 import type { RootInfo, StoredFile } from './storage/types.ts'
 import type { InviteInfo, MemberRole, TeamMember, TeamRole } from './team-roles.ts'
 import { callWorker, TeamError, type WorkerCall } from './worker-call.ts'
 
 async function call<T>(method: WorkerCall['method'], path: string, body?: unknown): Promise<T> {
-  const response = await callWorker(
-    { method, path, body },
-    {
-      token: getIdentityToken,
-      origin: location.origin,
-      fetch: (input, init) => window.fetch(input, init),
-    }
-  )
+  const response = await callWorker({ method, path, body }, workerConnection())
   return response.status === 204 ? (undefined as T) : response.json()
 }
 

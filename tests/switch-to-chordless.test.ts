@@ -121,7 +121,6 @@ describe('a device follows an account that moved to Chordless', () => {
   it('asks the Worker what the account holds', async () => {
     const seen: string[] = []
     const answer = await accountHolds({
-      token: async () => 't',
       origin: 'https://chordless.test',
       fetch: (async (input: RequestInfo | URL) => {
         seen.push(new URL(String(input)).pathname)

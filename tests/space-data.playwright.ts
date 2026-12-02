@@ -33,6 +33,8 @@ test('D1 metadata sends after the local commit without a debounce and replays of
     const realFetch = window.fetch.bind(window)
     window.fetch = async (input, init) => {
       const url = new URL(input instanceof Request ? input.url : String(input), location.href)
+      // (the made-up session below is one the Worker would not know: the app's check of it at start says it is good)
+      if (url.pathname === '/session/cookie') return Response.json({ signed_in: true })
       if (!url.pathname.startsWith('/api/space/wire-team/')) return realFetch(input, init)
       if (url.pathname.endsWith('/batch')) {
         const { ops } = JSON.parse(String(init?.body))

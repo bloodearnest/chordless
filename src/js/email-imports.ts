@@ -4,7 +4,7 @@
  */
 import { checkImport } from './email-link.ts'
 import type { ImportedSetlist } from './email-setlist.ts'
-import { getIdentityToken } from './google-auth.ts'
+import { workerConnection } from './storage/space-storage.ts'
 import { callWorker, type WorkerCall } from './worker-call.ts'
 
 /** One waiting, as listed */
@@ -19,14 +19,7 @@ export interface WaitingImport {
 }
 
 async function call(path: string, method: WorkerCall['method'] = 'GET'): Promise<unknown> {
-  const response = await callWorker(
-    { path, method },
-    {
-      token: getIdentityToken,
-      origin: location.origin,
-      fetch: (input, init) => window.fetch(input, init),
-    }
-  )
+  const response = await callWorker({ path, method }, workerConnection())
   return response.json()
 }
 

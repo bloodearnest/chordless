@@ -2043,6 +2043,8 @@ add-song-add-failed = Couldn't add the song.
 google-script-offline = Couldn't load Google sign-in. Are you offline?
 google-in-use = That Google account is already used by another Chordless account.
 google-sign-in-expired = Chordless's access to your Google Drive has expired. Reconnect Google Drive.
+session-ended = You've been signed out of Chordless. Your songs and setlists are still on this device.
+session-ended-sign-in = Sign in
 setlist-not-found = That setlist is not on this device.
 
 # Moving a device to libraries (docs/DEVICE_LIBRARIES.md)

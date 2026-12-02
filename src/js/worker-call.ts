@@ -1,8 +1,8 @@
 /**
- * A call to the Worker's team routes (worker/src/team-routes.ts), as the page makes them: the
- * signed-in person's Google ID token as `Authorization: Bearer`, a JSON body if there is one, and
- * an answer that is not a success thrown as a `TeamError` with the reason the Worker gave.
- * `teamApi` (team-client.ts) and `TeamStorage` (storage/team-storage.ts) both call through this.
+ * A call to the Worker's routes, as the page makes them: who is asking is the session cookie, which the browser
+ * sends by itself; a JSON body if there is one; and an answer that is not a success thrown as a `TeamError` with
+ * the reason the Worker gave. A refusal as from no one (401) asks whether the session has ended
+ * (`connection.signedOut`), and if it has, is a `SignedOutError`.
  */
 
 /** An answer from the Worker that was not a success, with its HTTP status */
@@ -21,6 +21,7 @@ export class TeamError extends UserError {
 }
 
 import { timedFetch } from './telemetry/telemetry.ts'
+import { t } from './text.ts'
 import { UserError } from './utils/errors.ts'
 
 export interface WorkerCall {
@@ -34,12 +35,22 @@ export interface WorkerCall {
   body?: unknown
 }
 
+/** A 401 from the Worker, and the Worker says the session has ended: this device is signed out now */
+export class SignedOutError extends TeamError {
+  constructor() {
+    super(t('session-ended'), 401)
+    this.name = 'SignedOutError'
+  }
+}
+
 export interface WorkerConnection {
-  /** The person's ID token for the Worker (docs/SPACES.md, "Setting up and joining") */
-  token: () => Promise<string>
   /** Where the Worker is: the page's own origin */
   origin: string
   fetch: typeof fetch
+  /** Whether this device is signed in (`isAuthenticated`): if not, a call is not made, as it would be refused */
+  signedIn?: () => Promise<boolean>
+  /** Asked when the Worker refuses a call as from no one: whether the session has ended (`sessionHasEnded`) */
+  signedOut?: () => Promise<boolean>
 }
 
 /** The reason the Worker gave for a refusal (`{error}`), or the status text if it gave none */
@@ -55,17 +66,19 @@ async function reasonOf(response: Response): Promise<string> {
 
 /**
  * Make a call to the Worker. Resolves with the response when it is a success; throws a
- * `TeamError` when it is not. `describe` may add to the reason (it is given the token sent).
+ * `TeamError` when it is not. `describe` may add to the reason.
  */
 export async function callWorker(
   { method = 'GET', path, query, body, headers: extraHeaders, allowNotModified }: WorkerCall,
   connection: WorkerConnection,
-  describe?: (reason: string, status: number, token: string) => string
+  describe?: (reason: string, status: number) => string
 ): Promise<Response> {
+  if (connection.signedIn && !(await connection.signedIn())) {
+    throw new Error('Not authenticated - please authorize first')
+  }
   const url = new URL(path, connection.origin)
   for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, value)
-  const token = await connection.token()
-  const headers: Record<string, string> = { ...extraHeaders, Authorization: `Bearer ${token}` }
+  const headers: Record<string, string> = { ...extraHeaders }
   const raw = body instanceof Blob
   if (body !== undefined) headers['Content-Type'] = raw ? body.type : 'application/json'
   // (a span for the call, with its traceparent: the Worker's span is its child)
@@ -75,6 +88,8 @@ export async function callWorker(
     body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
   })
   if (response.ok || (allowNotModified && response.status === 304)) return response
+  // (the answer is read first: it is not left open while the session is asked about)
   const reason = await reasonOf(response)
-  throw new TeamError(describe ? describe(reason, response.status, token) : reason, response.status)
+  if (response.status === 401 && (await connection.signedOut?.())) throw new SignedOutError()
+  throw new TeamError(describe ? describe(reason, response.status) : reason, response.status)
 }

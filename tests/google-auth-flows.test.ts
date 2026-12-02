@@ -10,6 +10,7 @@ import {
   getCurrentUserInfo,
   hasDriveAccess,
   initGoogleAuth,
+  isAuthenticated,
 } from '../src/js/google-auth.ts'
 import { type FakeAuthWorker, installFakeAuthWorker } from './fake-auth-worker.ts'
 import { settleSignIn, suppressConsoleLogs } from './test-helpers.ts'
@@ -135,7 +136,7 @@ describe('google-auth: signing in', function () {
   })
 
   describe('authorizing', () => {
-    it('exchanges the code at the Worker, and keeps the session, with the expiry and the ID token, and no Google credential', async () => {
+    it('exchanges the code at the Worker, and keeps the expiry and the ID token, and no Google credential or session token', async () => {
       respondTo = () => answer({ blob: 'blob-1', id_token: 'idt' })
       const result = await authorizeWithGoogle()
       await waitUntil(() => fetches[0].url === '/oauth/callback')
@@ -147,7 +148,8 @@ describe('google-auth: signing in', function () {
       expect(result).to.include({ access_token: 'tok' })
       expect(result).to.not.have.property('blob')
       expect(worker.stored?.blob, 'the Worker keeps the credential for the account').to.equal('')
-      expect(worker.stored?.metadata.session?.access_token).to.equal('session-access')
+      // (the session is the cookie the answer set)
+      expect(worker.stored?.metadata.session).to.equal(undefined)
       expect(worker.stored?.metadata.id_token).to.equal('idt')
       expect(new Date(worker.stored?.metadata.expires_at ?? 0).getTime()).to.be.greaterThan(
         Date.now()
@@ -275,9 +277,7 @@ describe('google-auth: signing in', function () {
         message = error.message
       })
       expect(message).to.equal('access_denied')
-      expect(worker.stored?.metadata.session?.access_token, 'still signed in').to.equal(
-        'session-access'
-      )
+      expect(await isAuthenticated(), 'still signed in').to.equal(true)
     })
 
     it('counts a sign-in made before the scope was kept as having Drive, and none as not', async () => {

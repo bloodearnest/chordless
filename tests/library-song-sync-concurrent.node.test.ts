@@ -59,7 +59,6 @@ test('a second sync of a library waits for the first, and finds nothing left to 
   let puts = 0
   let refused = 0
   const connection: WorkerConnection = {
-    token: async () => 't',
     origin: 'https://example.test',
     async fetch(input, init) {
       const path = new URL(String(input)).pathname
@@ -120,7 +119,6 @@ test('a sync that fails does not stop the next one from running', async () => {
   } as unknown as ChordlessDB
   let calls = 0
   const connection: WorkerConnection = {
-    token: async () => 't',
     origin: 'https://example.test',
     async fetch() {
       calls++
@@ -163,7 +161,6 @@ function fixture(count: number, refuse: (id: string) => boolean = () => false) {
   } as unknown as ChordlessDB
   const stats = { inFlight: 0, peak: 0, sent: [] as string[] }
   const connection: WorkerConnection = {
-    token: async () => 't',
     origin: 'https://example.test',
     async fetch(input, init) {
       if (init?.method !== 'PUT') return Response.json({ songs: [] })
@@ -301,7 +298,6 @@ test('a song the church already has, under another id, is taken in place of this
   } as unknown as ChordlessDB
   let putTo = ''
   const connection: WorkerConnection = {
-    token: async () => 't',
     origin: 'https://example.test',
     async fetch(input, init) {
       const path = new URL(String(input)).pathname

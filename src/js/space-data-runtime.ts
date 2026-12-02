@@ -2,7 +2,7 @@
 
 import { DataChangeEvent } from './data-changes.ts'
 import { type ChordlessDB, openSpace } from './db.ts'
-import { getIdentityToken, isAuthenticated } from './google-auth.ts'
+import { isAuthenticated } from './google-auth.ts'
 import {
   songsChangedHere,
   syncLibrarySongs,
@@ -21,6 +21,7 @@ import {
 import { SpaceDataStore, SpaceOutboxChangedEvent } from './space-data-store.ts'
 import type { SpaceRecordKind } from './space-data-types.ts'
 import { moveToServer, serverSteps } from './space-move.ts'
+import { workerConnection } from './storage/space-storage.ts'
 import { TeamSpacesAddedEvent } from './team-memberships.ts'
 import { phase, tally, traced } from './telemetry/telemetry.ts'
 import { t } from './text.ts'
@@ -249,11 +250,7 @@ export async function syncSpaceDataFor(
   }
   // A Team's, or a Personal space's that has moved to the server (space.server)
   if (!(space?.team || space?.server) || !(await isAuthenticated())) return
-  const connection = {
-    token: getIdentityToken,
-    origin: location.origin,
-    fetch: (input: RequestInfo | URL, init?: RequestInit) => window.fetch(input, init),
-  }
+  const connection = workerConnection()
   const personal = !space.team
   const teamId = space.team?.id ?? space.id
   // (a team that has become a church's is synced another way: a controller made for it before is not the one for it now)
@@ -401,11 +398,7 @@ export async function moveSpaceToServerNow(
   const space = await getSpaceById(spaceId)
   if (!space || space.team || space.server)
     throw new Error('Only a Personal space on Drive can move')
-  const server = serverSteps({
-    token: getIdentityToken,
-    origin: location.origin,
-    fetch: (input, init) => window.fetch(input, init),
-  })
+  const server = serverSteps(workerConnection())
   await moveToServer(
     {
       ...server,
