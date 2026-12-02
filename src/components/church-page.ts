@@ -237,6 +237,8 @@ export class ChurchPage extends LitElement {
       void this.run(async () => {
         await this.api.addTeam(church.id, event.name)
       })
+    } else if (team && event.action === 'colour') {
+      void this.run(() => this.api.setTeamColour(church.id, team.id, event.colour))
     } else if (team && event.action === 'restore') {
       void this.run(() => this.api.restoreTeam(church.id, team.id))
     } else if (team && event.action === 'archive') {

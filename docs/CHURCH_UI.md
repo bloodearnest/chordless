@@ -66,8 +66,12 @@ export it, import it or take it off, is on the About page (by Personal and by ch
 - **Chips over the list** (`home-filter.ts`): All, then one for each team and the Personal space (the default first), and
   Shared with me when there is any. A chip narrows the list to that place; a second tap goes back to All. Going back to the
   page finds the chip and how many months were loaded as they were. Hidden with one place, with no tags.
-- **A team's colour** is `Space.colour` (`#rrggbb`), kept on this device only for now; a space with none takes the next colour
-  of the palette (`team-colours.ts`) in the order the spaces were made. (There is no picker yet: TODO.) A new setlist starts in the place chosen by the chip.
+- **A team's colour** is chosen by a **church admin**, on the church page beside the team's name (`team-colour-picker.ts`, in `church-teams.ts`: the
+  palette of `team-colours.ts`, the chosen one pressed, a second press takes it back). It is `teams.colour` in the Cloudflare D1
+  database (`PUT /api/churches/<id>/teams/<team>/colour`, admins only, not for an archived team), the same on every device: the
+  Worker's list of teams carries it, and each device keeps it as `Space.colour` in the local IndexedDB database at the next
+  check of the teams. A team with none, and the Personal space, take the next colour of the palette in the order the spaces were
+  made on that device. A new setlist starts in the place chosen by the chip.
 
 ### The song library
 
