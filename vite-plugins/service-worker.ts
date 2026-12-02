@@ -18,12 +18,15 @@ import { build, type Plugin } from 'vite'
 
 const FILE = 'service-worker.js'
 // Never cached ahead of use: the worker itself, Cloudflare's asset filter and headers file (which it
-// reads and does not serve), source maps, and the iOS startup images (iOS reads them itself when
+// reads and does not serve), the repair page (it must be the network's), source maps, and the iOS startup images (iOS reads them itself when
 // the app is launched from the home screen)
 const NEVER_CACHED = (path: string) =>
   path === FILE ||
   path === '.assetsignore' ||
   path === '_headers' ||
+  // The repair page and its script are for when what the worker kept is wrong: always the network's
+  path === 'repair.html' ||
+  path === 'repair.js' ||
   path.endsWith('.map') ||
   path.startsWith('icons/splash/')
 

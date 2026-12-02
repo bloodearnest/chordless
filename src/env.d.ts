@@ -36,3 +36,9 @@ declare module 'verovio/esm' {
   }
   export function enableLogToBuffer(value: number, module: unknown): void
 }
+
+// Set by the app when it has started (js/app.ts), for public/boot.js, which sends someone who has had a blank
+// page to the repair page if it has not been set by the time it waits for (docs/RECOVERY.md)
+interface Window {
+  chordlessBooted?: boolean
+}

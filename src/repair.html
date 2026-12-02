@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Fetch Chordless's own files again, when the app does not start or shows a blank page"
+    />
+    <meta name="theme-color" content="#2c3e50" />
+    <link rel="icon" type="image/svg+xml" href="/icons/favicon-light.svg" />
+    <title>Repair Chordless</title>
+    <link rel="stylesheet" href="/css/style.css" />
+    <link rel="stylesheet" href="/css/document.css" />
+  </head>
+  <body>
+    <!--
+      A plain page that needs nothing of the app (no modules, no service worker, no Lit): it is for the
+      time the app does not start. It is not in the precache and the service worker lets it through to the
+      network, so it is always this version's. Its words are here, as the privacy and terms pages' are, and
+      the script (repair.js) only changes the state of the steps below. See docs/RECOVERY.md.
+    -->
+    <header class="doc-header"><a href="/">Chordless</a></header>
+    <main class="doc">
+      <h1>Repair Chordless</h1>
+      <p>
+        Use this if Chordless shows a blank page, a header with no menu, or says it did not start.
+        It stops the app's helper (its service worker), clears the copies of its own files that this
+        device saved, and fetches them again.
+      </p>
+      <p>
+        <strong>Your songs, setlists and settings are not touched.</strong> Pad sets you downloaded
+        and anything shared to Chordless that you have not opened yet are kept too. You need to be
+        online: if you are not, nothing is changed.
+      </p>
+
+      <p>
+        <button class="btn primary" type="button" id="repair-start">Repair now</button>
+      </p>
+
+      <ol id="repair-steps">
+        <li data-step="network">
+          Check the connection: <span class="state">waiting</span> <span class="detail"></span>
+        </li>
+        <li data-step="worker">
+          Stop the helper: <span class="state">waiting</span> <span class="detail"></span>
+        </li>
+        <li data-step="caches">
+          Clear the saved copies: <span class="state">waiting</span> <span class="detail"></span>
+        </li>
+        <li data-step="files">
+          Fetch the files again: <span class="state">waiting</span> <span class="detail"></span>
+        </li>
+      </ol>
+
+      <p id="repair-result" role="status"></p>
+      <pre id="repair-problems"></pre>
+      <p id="repair-open" hidden><a class="btn primary" href="/">Open Chordless</a></p>
+
+      <noscript>
+        <p>
+          This page needs JavaScript. Without it, clear this site's data in the browser's settings
+          instead (that also clears what Chordless kept on this device, so check your setlists are in
+          your account first).
+        </p>
+      </noscript>
+    </main>
+    <script src="/repair.js"></script>
+  </body>
+</html>

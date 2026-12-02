@@ -50,6 +50,8 @@ if (librariesOn()) {
 }
 
 await router.start()
+// The page started: boot.js stops waiting for it (and does not send anyone to the repair page)
+window.chordlessBooted = true
 
 // The one-time question of how they read a song, on the home page (now, or once they reach it)
 startFirstUseSetup()

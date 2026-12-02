@@ -76,6 +76,28 @@
     <!-- Tells screen readers about the page when the view changes -->
     <div id="route-announcer" class="visually-hidden" aria-live="polite"></div>
 
+    <!--
+      Shown by boot.js when the app did not start (even after repairing), so it is here, in the page, with no
+      script of the app's and no component to show it. Like floor.js and the boot shell above, its words are
+      not in the catalogue: nothing that could show them has loaded (docs/RECOVERY.md).
+    -->
+    <div
+      id="boot-failed"
+      role="alert"
+      hidden
+      style="font: 18px/1.5 system-ui, sans-serif; max-width: 32rem; margin: 3rem auto; padding: 0 1rem; position: relative; z-index: 10; background: Canvas; color: CanvasText"
+    >
+      <h1 style="font-size: 1.5rem">Chordless did not start</h1>
+      <p>
+        Something the app needs did not load. Your songs and setlists are kept on this device.
+        Repairing fetches the app's files again and changes nothing of yours.
+      </p>
+      <p>
+        <a href="/repair.html" rel="external" style="font: inherit; padding: 0.5rem 1rem; min-height: 44px; display: inline-block">Repair Chordless</a>
+        <button type="button" id="boot-failed-reload" style="font: inherit; padding: 0.5rem 1rem; min-height: 44px">Reload</button>
+      </p>
+    </div>
+
     <script src="/floor.js"></script>
     <script src="/boot.js"></script>
 
