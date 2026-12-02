@@ -12,10 +12,10 @@ import type {
   SetlistDetailsSaveEvent,
 } from '../../components/setlist-details-form.ts'
 import '../../components/setlist-details-form.ts'
-import type { HomeTabSelectEvent } from '../../components/home-tabs.ts'
+import type { HomeChip, HomeFilterEvent } from '../../components/home-filter.ts'
 import type { SetlistGroup, SetlistRow } from '../../components/setlist-group.ts'
 import '../../components/setlist-group.ts'
-import '../../components/home-tabs.ts'
+import '../../components/home-filter.ts'
 import '../../components/status-message.ts'
 import { openDefaultSpace, withSpace } from '../all-spaces.ts'
 import { CreateSetlistEvent } from '../create-setlist-event.ts'
@@ -36,109 +36,139 @@ import { getSignedInUser, getSpacePeople, identifyMe, settleLeader } from '../pe
 import { listSharedWithMe } from '../share-receiver.ts'
 import { ensureDefaultSpace, getSpaceById, isOneOfMine, listSpaces } from '../space.ts'
 import { SyncStatusEvent } from '../sync-status.ts'
+import { SHARED_COLOUR, teamColours } from '../team-colours.ts'
 import { t } from '../text.ts'
 import { toast } from '../toast.ts'
 import { setlistTitle, toLocalDateString } from '../utils/date-utils.ts'
 import { errorMessage } from '../utils/errors.ts'
 import { PageView, type ViewState } from './page-view.ts'
 
-/** The heading of the group of setlists received by link (its "year", as the home page groups them) */
-export const SHARED_GROUP = 'Shared with me'
+/** The place a setlist received by link is filed under, in the chips and on its tag (it is no team's) */
+export const SHARED_ID = 'shared'
 
-/** One group of setlists, for a <setlist-group> */
-export interface SetlistYear {
-  year: string
+/** One group of setlists, for a <setlist-group>: the upcoming ones, or one month */
+export interface SetlistMonth {
+  /** `YYYY-MM`, `upcoming` or `unknown`: what is kept of the group between visits */
+  key: string
+  heading: string
   expanded: boolean
   setlists: SetlistRow[]
   current?: boolean
 }
 
-/** What the home page keeps of itself: which years are open, and the scroll */
+/** What the home page keeps of itself: which groups were changed, how many months were reached, the filter and the scroll */
 interface HomeViewState extends ViewState {
   expanded?: Record<string, boolean>
-  /** The tab that was shown (back to the page finds it as it was; a reload starts at the default) */
-  tab?: string
+  /** How many months of the past had been loaded (back to the page finds them as they were) */
+  months?: number
+  /** The chip that was chosen, if one was (back to the page finds it as it was; a reload starts at All) */
+  filter?: string
 }
 
-/** The places the home page has a tab for: the default first, then the others as they were made */
+/** The months of the past that are open and loaded at first: this one and the last */
+const OPEN_MONTHS = 2
+/** How many more months a scroll to the end of the list loads */
+const MORE_MONTHS = 3
+
+/** The places the home page has a chip for: the default first, then the others as they were made */
 export function homeTabOrder(spaces: Space[], chosen?: string | null): Space[] {
   const first = defaultSpaceOf(spaces, chosen)
   return [...(first ? [first] : []), ...spaces.filter(space => space !== first).sort(bySpaceAge)]
 }
 
-/**
- * Today and future setlists first, newest first; past setlists by year,
- * newest first, with every past year initially collapsed.
- */
-export function groupSetlistsByDate(
-  setlists: Setlist[],
-  today: string = toLocalDateString(new Date()),
-  people: Person[] = []
-): SetlistYear[] {
-  const row = (setlist: Setlist): SetlistRow => ({
+/** `YYYY-MM` of a date, or none for one that is not a date */
+const monthOf = (date: string): string | undefined => date.match(/^(\d{4}-\d{2})-\d{2}$/)?.[1]
+
+/** `YYYY-MM` of the month before `month` */
+function monthBefore(month: string): string {
+  const [year, at] = month.split('-').map(Number)
+  return at === 1 ? `${year - 1}-12` : `${year}-${String(at - 1).padStart(2, '0')}`
+}
+
+/** "March 2026" (the local language's) for `YYYY-MM` */
+const monthHeading = (month: string): string =>
+  new Date(Number(month.slice(0, 4)), Number(month.slice(5)) - 1, 1).toLocaleDateString(undefined, {
+    month: 'long',
+    year: 'numeric',
+  })
+
+/** A setlist as the home page lists it. `place` is the tag (a team's name), left out when there is only one place */
+export function setlistRow(
+  setlist: Setlist,
+  people: Person[] = [],
+  place?: { name: string; colour: string }
+): SetlistRow {
+  return {
     id: setlist.id,
     url: `/setlist/${setlist.id}`,
     displayName: setlistTitle(setlist, 'short'),
     leader: leaderName(people, setlist.leaderId, setlist.leaderName),
     type: setlist.type,
+    date: setlist.date,
     songCount: Array.isArray(setlist.songs) ? setlist.songs.length : 0,
-  })
-  const upcoming: Setlist[] = []
-  const byYear = new Map<string, Setlist[]>()
-  for (const setlist of setlists) {
-    if (/^\d{4}-\d{2}-\d{2}$/.test(setlist.date) && setlist.date >= today) {
-      upcoming.push(setlist)
-      continue
-    }
-    const year = setlist.date.match(/^(\d{4})/)?.[1] ?? 'Unknown'
-    const inYear = byYear.get(year) ?? []
-    inYear.push(setlist)
-    byYear.set(year, inYear)
+    ...(place ? { space: place.name, spaceColour: place.colour } : {}),
   }
+}
 
-  const history = [...byYear.keys()]
-    .sort((a, b) => Number(b) - Number(a))
-    .map(year => ({
-      year,
-      expanded: false,
-      setlists: (byYear.get(year) as Setlist[])
-        .sort((a, b) => b.date.localeCompare(a.date))
-        .map(row),
+/** A setlist received by link, as the home page lists it: it opens at its link */
+export function sharedRow(setlist: Setlist, place?: { name: string; colour: string }): SetlistRow {
+  return {
+    ...setlistRow(setlist, [], place),
+    url: `/s/${encodeURIComponent(setlist.received?.fileId ?? '')}`,
+    leader: setlist.received?.leaderName?.trim() ?? '',
+  }
+}
+
+/**
+ * Every place's setlists as one list, newest first: today's and future ones first, then the past by month, newest first.
+ * The last two months (this one and the one before) are open, the rest are not. A setlist with no usable date comes last.
+ */
+export function groupSetlistsByMonth(
+  rows: SetlistRow[],
+  today: string = toLocalDateString(new Date())
+): SetlistMonth[] {
+  const newestFirst = (a: SetlistRow, b: SetlistRow) => (b.date ?? '').localeCompare(a.date ?? '')
+  const upcoming: SetlistRow[] = []
+  const unknown: SetlistRow[] = []
+  const byMonth = new Map<string, SetlistRow[]>()
+  for (const row of rows) {
+    const month = monthOf(row.date ?? '')
+    if (!month) unknown.push(row)
+    else if ((row.date as string) >= today) upcoming.push(row)
+    else byMonth.set(month, [...(byMonth.get(month) ?? []), row])
+  }
+  const thisMonth = today.slice(0, 7)
+  const open = new Set([thisMonth, monthBefore(thisMonth)])
+  const months: SetlistMonth[] = [...byMonth.keys()]
+    .sort()
+    .reverse()
+    .map(key => ({
+      key,
+      heading: monthHeading(key),
+      expanded: open.has(key),
+      setlists: (byMonth.get(key) as SetlistRow[]).sort(newestFirst),
     }))
-  return upcoming.length
-    ? [
-        {
-          year: t('home-current-upcoming'),
-          expanded: true,
-          current: true,
-          setlists: upcoming.sort((a, b) => b.date.localeCompare(a.date)).map(row),
-        },
-        ...history,
-      ]
-    : history
+  return [
+    ...(upcoming.length
+      ? [
+          {
+            key: 'upcoming',
+            heading: t('home-current-upcoming'),
+            expanded: true,
+            current: true,
+            setlists: upcoming.sort(newestFirst),
+          },
+        ]
+      : []),
+    ...months,
+    ...(unknown.length
+      ? [{ key: 'unknown', heading: t('home-month-unknown'), expanded: false, setlists: unknown }]
+      : []),
+  ]
 }
 
 /** The leader a new setlist starts with: the person using the app, if they are one of the space's people */
 const leaderOf = (me: Person | null | undefined): string => me?.id || ''
-
-/** The setlists received by link, as one group for <setlist-group>: they open at their link */
-export function sharedGroup(setlists: Setlist[]): SetlistYear[] {
-  if (setlists.length === 0) return []
-  return [
-    {
-      year: SHARED_GROUP,
-      expanded: true,
-      setlists: setlists.map(setlist => ({
-        id: setlist.id,
-        url: `/s/${encodeURIComponent(setlist.received?.fileId ?? '')}`,
-        displayName: setlistTitle(setlist, 'short'),
-        leader: setlist.received?.leaderName?.trim() ?? '',
-        type: setlist.type,
-        songCount: Array.isArray(setlist.songs) ? setlist.songs.length : 0,
-      })),
-    },
-  ]
-}
 
 /** The home page: the setlists, and a button to create one */
 export class HomeView extends PageView {
@@ -147,49 +177,81 @@ export class HomeView extends PageView {
   #modal = createRef<AppModal>()
   #form = createRef<SetlistDetailsForm>()
 
-  /** The Shared tab was chosen (/?shared): the page shows what was shared with the user, in place of the space's setlists */
+  /** The Shared chip was chosen by the address (/?shared): the page shows what was shared with the user, in place of the teams' */
   get #sharedOnly(): boolean {
     return Boolean(this.route && 'shared' in this.route)
   }
 
-  /** The tab shown: its space's id (none until a tab is chosen, or restored: then the default's) */
-  #tab: string | undefined
+  /** The chip chosen: a space's id, or `shared`; none is All (a reload starts at All, going back finds it as it was) */
+  #chosen: string | undefined
+
+  /** How many months of the past are loaded: a scroll to the end of the list loads more */
+  #months = OPEN_MONTHS
+
+  #more = new IntersectionObserver(entries => {
+    if (entries.some(entry => entry.isIntersecting)) {
+      this.#months += MORE_MONTHS
+      this.requestUpdate()
+    }
+  })
+  #end = createRef<HTMLElement>()
 
   #groups = new Task(this, {
     task: async (): Promise<{
-      tabs: { space: Space; groups: SetlistYear[] }[]
-      shared: SetlistYear[]
+      spaces: Space[]
+      colours: Map<string, string>
+      /** Every setlist of every place, with the space it is in (none for those received by link) */
+      entries: { spaceId?: string; row: SetlistRow }[]
     }> => {
+      const shared = await listSharedWithMe().catch(() => [])
       if (this.#sharedOnly) {
-        return { tabs: [], shared: sharedGroup(await listSharedWithMe().catch(() => [])) }
+        return {
+          spaces: [],
+          colours: new Map(),
+          entries: shared.map(setlist => ({ row: sharedRow(setlist) })),
+        }
       }
       // Every space's setlists at once: no space is switched to (docs/CENTRAL_STORAGE.md, phase 0)
       // (a device's first visit makes its Personal space, as opening the default one used to)
       await ensureDefaultSpace()
       const spaces = homeTabOrder((await listSpaces()).filter(isOneOfMine))
-      const today = toLocalDateString(new Date())
-      const tabs = await Promise.all(
-        spaces.map(async space => {
-          const { setlists, people } = await withSpace(space.id, async db => ({
-            setlists: await db.getAllSetlists(),
-            people: await db.getAllPeople(),
-          }))
-          return { space, groups: groupSetlistsByDate(setlists, today, people) }
+      const colours = teamColours(spaces)
+      const entries: { spaceId?: string; row: SetlistRow }[] = (
+        await Promise.all(
+          spaces.map(async space => {
+            const { setlists, people } = await withSpace(space.id, async db => ({
+              setlists: await db.getAllSetlists(),
+              people: await db.getAllPeople(),
+            }))
+            return setlists.map(setlist => ({
+              spaceId: space.id,
+              row: setlistRow(setlist, people, {
+                name: space.name,
+                colour: colours.get(space.id) as string,
+              }),
+            }))
+          })
+        )
+      ).flat()
+      for (const setlist of shared) {
+        entries.push({
+          spaceId: undefined,
+          row: sharedRow(setlist, { name: t('home-shared'), colour: SHARED_COLOUR }),
         })
-      )
-      return { tabs, shared: sharedGroup(await listSharedWithMe().catch(() => [])) }
+      }
+      return { spaces, colours, entries }
     },
     args: () => [],
   })
 
-  /** The tab shown among these: the one chosen, or restored, or the first (the default) */
-  #shown<T extends { space: Space }>(tabs: T[]): T | undefined {
-    const wanted = this.#tab ?? this.restoredState?.tab
-    return tabs.find(tab => tab.space.id === wanted) ?? tabs[0]
+  /** The chip chosen, or restored (a place that is gone from the device is All) */
+  #filter(places: string[]): string {
+    const wanted = this.#sharedOnly ? SHARED_ID : (this.#chosen ?? this.restoredState?.filter ?? '')
+    return places.includes(wanted) ? wanted : ''
   }
 
-  #selectTab(event: HomeTabSelectEvent): void {
-    this.#tab = event.id
+  #choose(event: HomeFilterEvent): void {
+    this.#chosen = event.id
     this.requestUpdate()
   }
 
@@ -220,6 +282,7 @@ export class HomeView extends PageView {
   }
 
   override disconnectedCallback(): void {
+    this.#more.disconnect()
     window.removeEventListener(SyncStatusEvent.type, this.#onSyncStatus)
     this.removeEventListener(CreateSetlistEvent.type, this.#onCreateSetlist)
     super.disconnectedCallback()
@@ -243,8 +306,8 @@ export class HomeView extends PageView {
       space => isOneOfMine(space) && !space.readOnly && space.team?.role !== 'reader'
     )
     this.#targets = spaces.length > 1 ? spaces : []
-    // (a new setlist starts in the tab in view, if it can be written to, else where an import goes)
-    const inView = spaces.find(space => space.id === (this.#tab ?? this.restoredState?.tab))
+    // (a new setlist starts in the place chosen, if there is one, if it can be written to, else where an import goes)
+    const inView = spaces.find(space => space.id === (this.#chosen ?? this.restoredState?.filter))
     this.#targetId = this.#targets.length ? ((inView ?? importTargetOf(spaces))?.id ?? '') : ''
     this.requestUpdate()
   }
@@ -314,40 +377,71 @@ export class HomeView extends PageView {
     }
   }
 
-  /** The years left open (the user may have opened or closed them), and the scroll */
+  /** The groups changed from how they start (opened or closed), how many months are loaded, the chip chosen and the scroll */
   override captureViewState(): HomeViewState {
     const expanded: Record<string, boolean> = {}
     for (const group of this.querySelectorAll<SetlistGroup>('setlist-group'))
-      expanded[group.year] = group.expanded
+      expanded[group.dataset.key as string] = group.expanded
     const scroll = this.querySelector('main')?.scrollTop
-    return { expanded, scroll, tab: this.#tab ?? this.restoredState?.tab }
+    return {
+      expanded,
+      scroll,
+      months: this.#months,
+      filter: this.#chosen ?? this.restoredState?.filter,
+    }
+  }
+
+  override willUpdate(changed: Map<PropertyKey, unknown>): void {
+    super.willUpdate(changed)
+    // (going back finds the months that were loaded, so the scroll has the list to land in)
+    if (changed.has('restoredState') && this.restoredState?.months)
+      this.#months = Math.max(this.#months, this.restoredState.months)
+  }
+
+  /** Watch the end of the list: when it comes into view, the months before are loaded (a new look at it, as it may still be in view) */
+  override updated(changed: Map<PropertyKey, unknown>): void {
+    super.updated(changed)
+    this.#more.disconnect()
+    if (this.#end.value) this.#more.observe(this.#end.value)
   }
 
   /**
-   * The setlists of the tab in view (a team's, or the Personal space's), and those shared with the user below them. For
-   * someone with none of their own, the shared ones are all there is: they come first, in place of the welcome card, if there
-   * are any.
+   * The setlists of every place, newest first, with a tag for the place of each; the chips narrow them to one. For someone
+   * with none of their own, the shared ones are all there is: they are the list, in place of the welcome card, if there are any.
    */
   #renderGroups({
-    tabs,
-    shared,
+    spaces,
+    colours,
+    entries,
   }: {
-    tabs: { space: Space; groups: SetlistYear[] }[]
-    shared: SetlistYear[]
+    spaces: Space[]
+    colours: Map<string, string>
+    entries: { spaceId?: string; row: SetlistRow }[]
   }) {
-    const shown = this.#shown(tabs)
-    const groups = shown?.groups ?? []
-    const space = shown?.space
-    const strip =
-      tabs.length > 1
-        ? html`<home-tabs
-            .tabs=${tabs.map(tab => ({ id: tab.space.id, label: tab.space.name }))}
-            .selected=${shown?.space.id}
-            @home-tabs:select=${(event: HomeTabSelectEvent) => this.#selectTab(event)}
-          ></home-tabs>`
-        : nothing
-    if (groups.length === 0 && shared.length === 0) {
+    const hasShared = entries.some(entry => !entry.spaceId)
+    const chips: HomeChip[] = spaces.map(space => ({
+      id: space.id,
+      label: space.name,
+      colour: colours.get(space.id) as string,
+    }))
+    if (hasShared && spaces.length)
+      chips.push({ id: SHARED_ID, label: t('home-shared'), colour: SHARED_COLOUR })
+    const filter = this.#filter(chips.map(chip => chip.id))
+    const strip = html`<home-filter
+      .chips=${chips}
+      .selected=${filter}
+      @home-filter:select=${(event: HomeFilterEvent) => this.#choose(event)}
+    ></home-filter>`
+    // (one place has nothing to tell apart: no tags)
+    const shown = entries
+      .filter(
+        entry => !filter || (filter === SHARED_ID ? !entry.spaceId : entry.spaceId === filter)
+      )
+      .map(entry => (chips.length < 2 ? { ...entry.row, space: undefined } : entry.row))
+    if (shown.length === 0) {
       // A team's, or one being fetched, says what it is; an empty Personal space has the welcome card
+      const space =
+        spaces.find(each => each.id === filter) ?? (spaces.length === 1 ? spaces[0] : undefined)
       const kind = space && emptySpaceKind(space)
       if (space && (space.team || kind === 'syncing' || kind === 'not-synced')) {
         void import('../../components/empty-space.ts')
@@ -357,30 +451,29 @@ export class HomeView extends PageView {
       void import('../../components/welcome-card.ts')
       return html`${strip}<welcome-card></welcome-card>`
     }
-    const current = groups.filter(group => group.current)
-    const history = groups.filter(group => !group.current)
-    const renderGroups = (items: SetlistYear[]) =>
+    const groups = groupSetlistsByMonth(shown)
+    const upcoming = groups.filter(group => group.current)
+    const months = groups.filter(group => !group.current && group.key !== 'unknown')
+    const unknown = groups.filter(group => group.key === 'unknown')
+    const loaded = months.slice(0, this.#months)
+    const atEnd = loaded.length === months.length
+    const renderGroups = (items: SetlistMonth[]) =>
       repeat(
         items,
-        group => group.year,
+        group => group.key,
         group => html`<setlist-group
-        .year=${group.year}
-        .setlists=${group.setlists}
-        .expanded=${this.restoredState?.expanded?.[group.year] ?? group.expanded}
-      ></setlist-group>`
+          data-key=${group.key}
+          .heading=${group.heading}
+          .setlists=${group.setlists}
+          .expanded=${this.restoredState?.expanded?.[group.key] ?? group.expanded}
+        ></setlist-group>`
       )
     return html`
       ${strip}
-      ${renderGroups(current)}
-      ${
-        history.length
-          ? html`<section class="history-groups" aria-label=${t('home-history')}>
-            <h2>${t('home-history')}</h2>
-            ${renderGroups(history)}
-          </section>`
-          : ''
-      }
-      ${renderGroups(shared)}
+      ${renderGroups(upcoming)}
+      ${renderGroups(loaded)}
+      ${renderGroups(atEnd ? unknown : [])}
+      ${atEnd ? nothing : html`<p class="more" ${ref(this.#end)}>${t('home-more-loading')}</p>`}
     `
   }
 

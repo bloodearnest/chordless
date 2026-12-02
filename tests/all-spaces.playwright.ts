@@ -1,6 +1,6 @@
 import { expect, openApp, seedSetlist, test } from './fixtures.ts'
 
-test('the home page has a tab for each space, the default first, and opens a setlist of another space', {
+test('the home page lists every space’s setlists with a chip for each space, and opens a setlist of another space', {
   tag: '@logic',
 }, async ({ page }) => {
   // Personal has the seeded setlist; a team has one of its own
@@ -18,17 +18,16 @@ test('the home page has a tab for each space, the default first, and opens a set
   })
 
   await openApp(page, '/')
-  // A tab for each space, the default (the Team) first and shown: only its setlists
-  const tabs = page.getByRole('tablist', { name: 'Setlists of' })
-  await expect(tabs.getByRole('tab')).toHaveText(['Gateway Church', 'Personal'])
-  await expect(tabs.getByRole('tab', { name: 'Gateway Church' })).toHaveAttribute(
-    'aria-selected',
-    'true'
-  )
+  // All the setlists at once, each tagged with its space, and a chip for each space after All
+  const chips = page.getByRole('group', { name: 'Show setlists of' })
+  await expect(chips.getByRole('button')).toHaveText(['All', 'Gateway Church', 'Personal'])
+  await expect(chips.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.locator('home-view')).toContainText('2031')
-  await tabs.getByRole('tab', { name: 'Personal' }).click()
+  await expect(page.locator('home-view')).toContainText('Personal')
+  await chips.getByRole('button', { name: 'Personal' }).click()
   await expect(page.locator('home-view')).not.toContainText('2031')
-  await tabs.getByRole('tab', { name: 'Gateway Church' }).click()
+  await chips.getByRole('button', { name: 'Gateway Church' }).click()
+  await expect(page.locator('home-view')).toContainText('2031')
 
   // A setlist of the team opens from its id alone, in its own space.
   const group = page.locator('setlist-group').first()

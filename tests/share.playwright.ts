@@ -218,6 +218,7 @@ test.describe('A setlist shared by link', () => {
     const group = page.locator('setlist-group', { hasText: 'Shared with me' })
     await expect(group).toContainText('Ann Smith')
     await expect(page.locator('welcome-card')).toHaveCount(0)
+    if ((await group.getAttribute('expanded')) === null) await group.getByRole('button').click()
     await group.getByRole('link').first().click()
     await expect(page).toHaveURL(/\/s\/abcdefghijklmnop1234(#.*)?$/)
     await expect(page.locator('setlist-overview')).toContainText('Be Still')
