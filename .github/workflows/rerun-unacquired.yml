@@ -1,13 +1,16 @@
-# Re-run a CI or Deploy run whose only failure is a job GitHub never gave a runner (macOS runners are at
+# Re-run a CI run whose only failure is a job GitHub never gave a runner (macOS runners are at
 # times short of capacity), or one that the watchdog (ci.yml, "Watch for a runner") cancelled because it was
 # only waiting for one: scripts/ci/rerun-unacquired.sh decides, and docs/CI.md ("A job that never gets a
 # runner") says why. It runs on the default branch's copy of this file and checks out nothing
 # from the run it looks at, so a pull request cannot change what it does.
 name: Rerun when no runner was acquired
 
+# Not Deploy: a deploy does not run the macOS and Windows jobs (slow-e2e: skip), the only ones that wait
+# for a runner, so there is never anything to re-run there, and every deploy would add a run of this to the list.
+# GitHub cannot filter workflow_run by conclusion: each CI run that finishes makes one, "skipped" when it passed
 on:
   workflow_run:
-    workflows: [CI, Deploy]
+    workflows: [CI]
     types: [completed]
 
 permissions: {}

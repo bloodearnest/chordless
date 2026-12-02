@@ -85,7 +85,7 @@ says nothing of the code: on 2026-11-16 three of the day's attempts were lost to
 Over the 43 macOS attempts before that, 38 passed, none failed a test, and one was a capacity cancel (the
 others were superseded by a newer push, or by hand).
 
-When a CI or Deploy run ends in failure, `rerun-unacquired.yml` runs `scripts/ci/rerun-unacquired.sh`, which
+When a CI run ends in failure, `rerun-unacquired.yml` runs `scripts/ci/rerun-unacquired.sh`, which
 re-runs the failed jobs (`gh run rerun --failed`) **only if every job that failed or was cancelled, apart from
 `ci-ok`, had no runner and carries that annotation**. It leaves alone:
 
@@ -125,7 +125,12 @@ runs will show it), and whether the text of a cancel by the workflow's token is 
 It checks out only the default branch and takes nothing from the run but its numbers and commit SHA, in `env`
 (zizmor's `dangerous-triggers` is ignored for this one file, in `.github/zizmor.yml`, for that reason). It
 always exits 0: it must never be what fails a run. The cases are tested in `tests/flaky-summary.node.test.ts`
-with a fake `gh`. A Deploy run it re-runs deploys, if it is still the newest commit (the deploy step checks).
+with a fake `gh`.
+
+It listens to CI only, not Deploy: a deploy does not run the macOS and Windows jobs, so it never has a job
+waiting for a runner, and listening to it only added a run of this workflow for every deploy. GitHub cannot
+filter `workflow_run` by conclusion, so every CI run that finishes still makes one: "skipped" when the run
+passed, and "success" when it looked and found nothing to re-run (a real failure, or a newer push).
 
 **Done 2026-11-23, when it did outlast this:** the macOS job is advisory (`e2e-macos`, not in `ci-ok`), and a deploy does not run it. The watchdog and the re-run still retry it, so its result usually arrives, but nothing waits for it. Not done, and the other options: an Intel macOS runner (`macos-15-intel`, a
 separate pool, slower), or macOS only on `main` with Linux WebKit on pull requests (loses the real Safari
