@@ -61,6 +61,11 @@ describe('song-card', () => {
       expect(text(card, '.meta')).to.equal('Key: E BPM: 61')
     })
 
+    it('shows a setlist song in the key and at the tempo it is played in, not the chart’s', async () => {
+      const card = await show({ song: song({ currentKey: 'A', currentBPM: 120 }) })
+      expect(text(card, '.meta')).to.equal('Key: A BPM: 120 Time: 3/4')
+    })
+
     it('leaves the artist out in a setlist, and for a song with none', async () => {
       const inSetlist = await show({ song: song(), variant: 'setlist' })
       expect(part(inSetlist, 'artist')).to.equal(null)

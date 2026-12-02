@@ -337,10 +337,14 @@ describe('the setlist page: corners', () => {
     song.sourceText = '{title: Waltz}\n{time: 6/8}\n\n{comment: Verse}\n[G]La la'
     song.metadata = {} as never
     must(rig.page.currentSetlist).songs[0].tempo = null
+    song.currentBPM = null
     await rig.page.reRenderSong(0)
     expect(song.metadata?.tempoNote).to.equal('1/8')
-    song.metadata.tempo = null as never
+    expect(song.currentBPM).to.equal(null)
+    // (a library song with no tempo of its own: reset leaves it with none)
+    song._canonicalSong = { ...must(song._canonicalSong), tempo: null, originalTempo: null }
     await rig.page.resetCurrentSong()
+    expect(song.currentBPM).to.equal(null)
     const library = must(await getSongWithContent(rig.songs[3].uuid, rig.db))
     await rig.page.addSongToSetlist({
       ...library,

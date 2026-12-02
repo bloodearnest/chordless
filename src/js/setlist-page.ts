@@ -1736,6 +1736,7 @@ export class SetlistPage {
 
     song.currentBPM = newValue
     await this._saveSongSetting(song, model => model.setTempo(newValue), { bpm: newValue })
+    this.overview.refreshSongs()
     this._tellMediaPlayer()
   }
 
@@ -1783,8 +1784,13 @@ export class SetlistPage {
 
     const originalKey = song.originalKey
 
-    // Reset BPM to original (the setlist's tempo is for those who control it to change)
-    if (this.mayChangeSong(song)) song.currentBPM = song.metadata.tempo
+    // Put the tempo back to the song's own, the library song's or else its chart's, and save it
+    // (the setlist's tempo is for those who control it to change: handleBPMChange asks). Not
+    // song.metadata.tempo: once the song has been drawn again, that is the setlist's tempo.
+    const originalBPM =
+      (await this._songModel(song)).getOriginalTempo() ||
+      parseTempoMetadata(this.parser.parse(song.sourceText).metadata.tempo).bpm
+    if (originalBPM) await this.handleBPMChange(originalBPM)
 
     // Reset capo to 0 (using handleCapoChange to update all displays)
     if (this._capoEnabled && song.currentCapo !== 0) {
@@ -1813,11 +1819,12 @@ export class SetlistPage {
       console.warn('[resetCurrentSong] No original key found in metadata!')
     }
 
-    // The tempo was put back above without going through handleBPMChange, so show it (the key
-    // reset does not), in the settings too, and tell the media player so the click follows
+    // Show the tempo (the key reset does not), in the settings too, and tell the media player so
+    // the click follows
     this.header.showMetadata({ bpm: song.currentBPM || null })
     this.header.showSongSettings()
     this.dispatchSongChange(song)
+    this.overview.refreshSongs()
 
     // Save state
     this.saveState()
