@@ -156,6 +156,9 @@ export class AppModal extends LitElement {
 
     .modal-title {
       flex: 1;
+      /* a long unbroken name wraps, and cannot make the dialog wider than the window */
+      min-width: 0;
+      overflow-wrap: anywhere;
       font-size: calc(var(--font-base) * 0.95);
       font-weight: 600;
       color: inherit;

@@ -1,6 +1,6 @@
 /** One church's page (church-view.ts): it is the church the route names */
 import { expect, waitUntil } from '@open-wc/testing'
-import type { ChurchConsole } from '../src/components/church-console.ts'
+import type { ChurchPage } from '../src/components/church-page.ts'
 import '../src/js/views/church-view.ts'
 import type { ChurchView } from '../src/js/views/church-view.ts'
 import { must } from './must.ts'
@@ -16,17 +16,17 @@ describe('the church view', () => {
     view.route = route
     document.body.append(view)
     await view.updateComplete
-    await waitUntil(() => view?.querySelector('church-console'), 'the console')
-    return must(view.querySelector<ChurchConsole>('church-console'))
+    await waitUntil(() => view?.querySelector('church-page'), 'the page')
+    return must(view.querySelector<ChurchPage>('church-page'))
   }
 
   it('is the page of the church the route names', async () => {
-    const console = await open({ name: 'church', churchId: 'church-7' })
-    expect(console.churchId).to.equal('church-7')
+    const page = await open({ name: 'church', churchId: 'church-7' })
+    expect(page.churchId).to.equal('church-7')
   })
 
-  it('is the list of churches for any other route', async () => {
-    const console = await open({ name: 'account' })
-    expect(console.churchId).to.equal('')
+  it('is the page of no church for any other route', async () => {
+    const page = await open({ name: 'account' })
+    expect(page.churchId).to.equal('')
   })
 })

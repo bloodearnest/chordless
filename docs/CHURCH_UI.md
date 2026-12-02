@@ -1,6 +1,6 @@
 # The church and teams screens, on the new storage
 
-**Status (2026-11-29): the plan, with its four decisions made. Built so far: what is marked "done", and the library filter and home tabs in the PRs named below.**
+**Status (2026-12-03): the plan, with its decisions made (the first four on 2026-11-29, the church page's on 2026-12-03). Built so far: what is marked "done", and the library filter and home tabs in the PRs named below.**
 
 Everything is kept on Chordless now (docs/CENTRAL_STORAGE.md), so the screens can say what is true: you have **one
 Personal library**, and you are a member of **churches**. A church has one library, one list of people with church-wide
@@ -40,15 +40,21 @@ Still as it was, and what this plan changes:
 
 ### `/account/church/<id>` (Church page; replaces the church console and a team's own page)
 
-- **Details and licence:** name, country, town, postcode, CCLI number. Admins edit; others read. A quiet reminder to admins
-  while there is no CCLI number.
-- **Teams:** rows. Admins add, rename and archive; archived teams are in a collapsed group, restorable or deletable. Each row
-  has **Default for new setlists** (see below).
-- **People:** one list with church roles (Member, Worship leader, Admin) and who is on which team (an admin puts people on
-  teams: #353), and pending invites. **Invite someone:** email, role, team; Chordless emails it, and the link can be copied.
-  This is the only way to invite.
-- **Data:** export, and remove this church from this device.
+The page is about **who is in the church and which teams they are on**, and nothing else (built: `church-page.ts` and the parts
+it is made of). It is made to be used on a narrow phone (320px), a phone, and a tablet either way up: each part lays itself
+out by its own width (a container query), so nothing runs off the side and every control is at least 44px.
+
+- **Heading:** the church's name and the person's role, with the place and CCLI number under it. An admin has **Edit details**,
+  which opens a dialog (it is not a common thing to do), and a quiet reminder while there is no CCLI number.
+- **Teams:** a row for each, with how many people are on it. Admins add and archive; archived teams are in a collapsed group,
+  restorable or deletable (after asking). There is no default control here: the default is on the Account page's cards.
+- **People:** one table of name, church role (Member, Worship leader, Admin) and the teams each is on. Narrow, it is a card for
+  each person. An admin's **Edit** opens a dialog for the person's role and teams, with Remove from church (after asking), and
+  **Invite someone** opens a dialog for the address, the role and **one or more teams**.
 - **Leave this church.** The last admin cannot leave without appointing another.
+
+There is nothing about the device on this page: a church's teams are all on every device, and what is stored here, and how to
+export it, import it or take it off, is on the About page (by Personal and by church, not by team).
 
 ### The home page
 
@@ -83,10 +89,19 @@ church page). The word **space** leaves the screens; **Personal Space** stays as
 ## PRs, in order, each its own branch
 
 1. **The library's filter by church** (#382) and **the home page's tabs** (#383), with "following" no longer read.
-2. **The church page** at `/account/church/<id>` (built from the church console's parts, with the offline rule and Leave; the
-   Drive adoption section is gone); `/account/churches` is now the list of churches and where to make one, until the Account
-   page's cards replace it. A member can leave a church themselves (the Worker, a PR of its own). Not yet: pending invites
-   (the Worker does not list them), and the church's Data (export, remove from this device).
+2. **The church page** at `/account/church/<id>` (built twice: from the church console's parts, with the offline rule and Leave; and
+   then laid out around people, as above, in its own components). `/account/churches` is the list of churches and where
+   to make one. A member can leave a church themselves (the Worker, a PR of its own). Still to do, each its own PR:
+   - **An invitation to several teams.** The dialog sends one invitation for each team ticked until then. One invitation holds
+     its teams as a JSON document on its row (docs/SCHEMA_RULES.md: nothing looks invitations up by team): `church_invites`
+     (the code's hash as its key, `church_id` with a cascading foreign key, `teams` a JSON array of team ids), made by a
+     migration that copies the invitations not yet run out from `team_invites` and leaves that table for the Drive retirement
+     to drop. Joining puts the person on every team of it that is still live; making an invitation deletes the ones that have
+     run out (accepted ones are deleted when they are accepted). Pending invitations are then listed in the people table.
+   - **Data on the About page**: the total for the device and the app's own files (exact), and for Personal and each church the
+     songs in the library, the setlists of all its teams and an approximate size (summed from what is stored, taken when the
+     section opens; browsers report no size per local IndexedDB database), with pads and media counted apart. Each has
+     Export, Import and Remove from this device.
 3. **The Account page reshaped** (built: a card for each church with its teams, setlists, Sync and Open; no "Look for my teams"; the default on a team row and on the Personal card) as above: your churches as cards, no spaces list, no Make default (it moves to the team row
    and the Personal card), no Look for my teams. Old `/account/space/<team>` links go to the church page.
 4. **The words:** "space" out of `src/text/en.ts` and the screens (the code's names go with step 3 of
