@@ -388,6 +388,14 @@ describe('space-people', () => {
       own.value = '  Anne Lee '
       own.dispatchEvent(new Event('change'))
       await settled()
+      // (on a slow runner the answer can come after a fixed wait: wait for what it shows)
+      await waitUntil(
+        () =>
+          $$('.person').some(
+            each => each.querySelector<HTMLInputElement>('.name')?.value === 'Anne Lee'
+          ),
+        'the new name to be shown'
+      )
 
       expect(calls).to.have.length(1)
       expect(calls[0].path).to.equal('/api/space/team-1/people/ann/name')
