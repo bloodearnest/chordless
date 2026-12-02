@@ -9,43 +9,40 @@ import {
 } from '../src/components/setlist-details-form.ts'
 import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import { announceDataChange } from '../src/js/data-changes.ts'
-import { type ChordlessDB, openSpace } from '../src/js/db.ts'
+import { ChordlessDB, openSpace } from '../src/js/db.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import { forgetSync, recordSync } from '../src/js/last-sync.ts'
 import { setRouter } from '../src/js/navigation.ts'
+import { SHARED_DB_ID } from '../src/js/share-receiver.ts'
 import { createSpace, deleteSpace, setSpaceReadOnly, updateSpace } from '../src/js/space.ts'
 import { SyncStatusEvent, trackSync } from '../src/js/sync-status.ts'
+import { toLocalDateString } from '../src/js/utils/date-utils.ts'
 import '../src/js/views/home-view.ts'
-import { type HomeView, sharedGroup } from '../src/js/views/home-view.ts'
+import { type HomeView, sharedRow } from '../src/js/views/home-view.ts'
 import { makeSetlist } from './builders.ts'
 import { FakeAuthWorker, installFakeAuthWorker } from './fake-auth-worker.ts'
 import { must } from './must.ts'
-import { clearToasts, shownToast, suppressConsoleLogs } from './test-helpers.ts'
+import { clearToasts, deleteDatabase, shownToast, suppressConsoleLogs } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 
 suppressConsoleLogs()
 
-describe('sharedGroup', () => {
-  it('is no group for no setlists', () => {
-    expect(sharedGroup([])).to.deep.equal([])
-  })
-
+describe('sharedRow', () => {
   it('opens each setlist at its link, naming its leader', () => {
-    const [group] = sharedGroup([
+    const a = sharedRow(
       makeSetlist({
         id: 'a',
         date: '2026-10-25',
         received: { fileId: 'file/1', leaderName: 'Ann' },
-      } as never),
-      makeSetlist({ id: 'b', date: '2026-10-18', songs: undefined } as never),
-    ])
-    expect(group.expanded).to.equal(true)
-    expect(group.setlists[0].url).to.equal('/s/file%2F1')
-    expect(group.setlists[0].leader).to.equal('Ann')
-    expect(group.setlists[1].url).to.equal('/s/')
-    expect(group.setlists[1].leader).to.equal('')
-    expect(group.setlists[1].songCount).to.equal(0)
+      } as never)
+    )
+    const b = sharedRow(makeSetlist({ id: 'b', date: '2026-10-18', songs: undefined } as never))
+    expect(a.url).to.equal('/s/file%2F1')
+    expect(a.leader).to.equal('Ann')
+    expect(b.url).to.equal('/s/')
+    expect(b.leader).to.equal('')
+    expect(b.songCount).to.equal(0)
   })
 })
 
@@ -233,40 +230,70 @@ describe('the home view', () => {
     })
   })
 
-  it('shows current and upcoming setlists before collapsed past years, remembering which were opened', async () => {
+  const groups = () =>
+    [...view.querySelectorAll('setlist-group')] as Array<
+      HTMLElement & { heading: string; expanded: boolean }
+    >
+
+  it('shows current and upcoming setlists before the months, the older ones closed, remembering which were opened', async () => {
     await db.saveSetlist(makeSetlist({ id: 'now', date: '2099-01-04' }))
     await db.saveSetlist(makeSetlist({ id: 'earlier', date: '2002-01-04' }))
     await db.saveSetlist(makeSetlist({ id: 'old', date: '2001-03-04' }))
     await open()
-    const groups = [...view.querySelectorAll('setlist-group')] as Array<
-      HTMLElement & { year: string; expanded: boolean }
-    >
-    expect(groups.map(group => group.year)).to.deep.equal(['Current and upcoming', '2002', '2001'])
-    expect(groups.map(group => group.expanded)).to.deep.equal([true, false, false])
-    expect(view.querySelector('.history-groups h2')?.textContent).to.equal('Past setlists')
+    expect(groups().map(group => group.dataset.key)).to.deep.equal([
+      'upcoming',
+      '2002-01',
+      '2001-03',
+    ])
+    expect(groups()[0].heading).to.equal('Current and upcoming')
+    expect(groups().map(group => group.expanded)).to.deep.equal([true, false, false])
     view.remove()
 
-    await open({ expanded: { '2001': true, 'Current and upcoming': false } })
-    const again = [...view.querySelectorAll('setlist-group')] as Array<
-      HTMLElement & { expanded: boolean }
-    >
-    expect(again.map(group => group.expanded)).to.deep.equal([false, false, true])
+    await open({ expanded: { '2001-03': true, upcoming: false } })
+    expect(groups().map(group => group.expanded)).to.deep.equal([false, false, true])
   })
 
-  it('shows no history heading when every setlist is upcoming', async () => {
-    await db.saveSetlist(makeSetlist({ id: 'future', date: '2099-01-04' }))
+  it('opens the months of the last two calendar months', async () => {
+    const now = new Date()
+    const thisMonth = toLocalDateString(now).slice(0, 8)
+    await db.saveSetlist(makeSetlist({ id: 'recent', date: `${thisMonth}01` }))
+    await db.saveSetlist(makeSetlist({ id: 'old', date: '2001-03-04' }))
     await open()
-    expect([...view.querySelectorAll('setlist-group')].map(group => group.year)).to.deep.equal([
-      'Current and upcoming',
-    ])
-    expect(view.querySelector('.history-groups')).to.equal(null)
+    expect(groups().map(group => group.expanded)).to.deep.equal([true, false])
   })
 
-  it('keeps which years are open, and the scroll, for when it is come back to', async () => {
+  it('loads the months before as the end of the list is reached, and remembers how many', async () => {
+    for (let month = 1; month <= 12; month++)
+      await db.saveSetlist(
+        makeSetlist({ id: `m${month}`, date: `2001-${String(month).padStart(2, '0')}-04` })
+      )
+    await open()
+    expect(groups().length).to.be.at.least(2)
+    // (scrolling to the end of the list, as a person does, until there is no more)
+    await waitUntil(() => {
+      view.querySelector('.more')?.scrollIntoView()
+      return groups().length === 12
+    }, 'every month to load')
+    expect(view.querySelector('.more')).to.equal(null)
+    expect(view.captureViewState().months).to.be.at.least(12)
+
+    view.remove()
+    await open({ months: 12 })
+    expect(groups()).to.have.length(12)
+  })
+
+  it('files a setlist with no date under its own group at the end', async () => {
+    await db.saveSetlist(makeSetlist({ id: 'dated', date: '2001-03-04' }))
+    await db.saveSetlist(makeSetlist({ id: 'undated', date: 'someday' }))
+    await open()
+    expect(groups().map(group => group.dataset.key)).to.deep.equal(['2001-03', 'unknown'])
+  })
+
+  it('keeps which groups were changed, and the scroll, for when it is come back to', async () => {
     await db.saveSetlist(makeSetlist({ id: 'a', date: '2001-03-04' }))
     await open()
     const state = view.captureViewState()
-    expect(state.expanded).to.deep.equal({ '2001': false })
+    expect(state.expanded).to.deep.equal({ '2001-03': false })
     expect(state).to.have.property('scroll')
   })
 
@@ -287,7 +314,7 @@ describe('the home view', () => {
     expect(view.querySelector('#create-setlist-button')).to.not.equal(null)
   })
 
-  describe('tabs, one for each team and the Personal space', () => {
+  describe('chips, one for each team and the Personal space, and all their setlists in one list', () => {
     const made: string[] = []
     afterEach(async () => {
       for (const id of made.splice(0)) await deleteSpace(id)
@@ -314,24 +341,31 @@ describe('the home view', () => {
       }
       return space
     }
-    const tabs = () =>
-      [...view.querySelectorAll('home-tabs')].flatMap(el => [
-        ...(el.shadowRoot?.querySelectorAll('[role="tab"]') ?? []),
+    const chips = () =>
+      [...view.querySelectorAll('home-filter')].flatMap(el => [
+        ...(el.shadowRoot?.querySelectorAll('button') ?? []),
       ])
-    const labels = () => tabs().map(tab => tab.textContent?.trim())
+    const labels = () => chips().map(chip => chip.textContent?.trim())
     const rows = () =>
       [...view.querySelectorAll('setlist-group')].flatMap(group =>
         (group as HTMLElement & { setlists: { id: string }[] }).setlists.map(s => s.id)
       )
+    const tags = () =>
+      [...view.querySelectorAll('setlist-group')].flatMap(group =>
+        [...(group.shadowRoot?.querySelectorAll('.setlist-space') ?? [])].map(tag =>
+          tag.textContent?.trim()
+        )
+      )
 
-    it('draws none for one space', async () => {
+    it('draws no chips and no tags for one space', async () => {
       await db.saveSetlist(makeSetlist({ id: 'mine', date: '2001-03-04' }))
       await open()
-      expect(tabs()).to.have.length(0)
+      expect(chips()).to.have.length(0)
+      expect(tags()).to.have.length(0)
       expect(rows()).to.deep.equal(['mine'])
     })
 
-    it('has a tab for each, the default first and shown', async () => {
+    it('lists every place’s setlists together, each tagged with its place, with a chip for each place after All', async () => {
       await db.saveSetlist(makeSetlist({ id: 'mine', date: '2001-03-04' }))
       const sunday = await team('Sunday', 'sunday-1')
       const youth = await team('Youth', 'youth-1')
@@ -339,16 +373,63 @@ describe('the home view', () => {
 
       await open()
 
-      expect(labels()[0]).to.contain('Youth')
-      expect(labels()).to.have.length(3)
+      expect(labels()[0]).to.equal('All')
+      expect(labels()[1]).to.contain('Youth')
+      expect(labels()).to.have.length(4)
       expect(labels().some(label => label?.includes('Sunday'))).to.equal(true)
-      expect(tabs()[0].getAttribute('aria-selected')).to.equal('true')
-      // (only the setlists of the tab in view)
-      expect(rows()).to.deep.equal(['youth-1'])
+      expect(chips()[0].getAttribute('aria-pressed')).to.equal('true')
+      expect(rows()).to.have.members(['mine', 'sunday-1', 'youth-1'])
+      expect(tags()).to.have.length(3)
+      expect(tags().some(tag => tag?.includes('Youth'))).to.equal(true)
       expect(sunday.id).to.not.equal(youth.id)
     })
 
-    it('has no tab for a team of a church that the person is not on, and does not offer it for a new setlist', async () => {
+    /** A setlist received by link, as it is kept on the device */
+    async function received(id: string) {
+      const shared = new ChordlessDB(SHARED_DB_ID)
+      await shared.init()
+      try {
+        await shared.saveSetlist(
+          makeSetlist({
+            id,
+            date: '2001-07-08',
+            received: { fileId: `file-${id}`, key: 'k', etag: 'e', expires: '2099-01-01' },
+          } as never)
+        )
+      } finally {
+        shared.db?.close()
+      }
+    }
+
+    it('lists what was shared with the person among the rest, tagged Shared, with a chip of its own', async () => {
+      await received('theirs')
+      await db.saveSetlist(makeSetlist({ id: 'mine', date: '2001-03-04' }))
+      await team('Sunday', 'sunday-1')
+      try {
+        await open()
+        expect(rows()).to.have.members(['mine', 'sunday-1', 'theirs'])
+        expect(tags().some(tag => tag === 'Shared with me')).to.equal(true)
+        must(chips().find(chip => chip.textContent?.includes('Shared'))).click()
+        await waitUntil(() => rows().length === 1, 'the Shared setlists')
+        expect(rows()).to.deep.equal(['theirs'])
+        expect(view.captureViewState().filter).to.equal('shared')
+      } finally {
+        await deleteDatabase(SHARED_DB_ID)
+      }
+    })
+
+    it('shows only what was shared when opened as /?shared', async () => {
+      await received('theirs')
+      await db.saveSetlist(makeSetlist({ id: 'mine', date: '2001-03-04' }))
+      try {
+        await open(undefined, { name: 'home', shared: true })
+        expect(rows()).to.deep.equal(['theirs'])
+      } finally {
+        await deleteDatabase(SHARED_DB_ID)
+      }
+    })
+
+    it('has no chip for a team of a church that the person is not on, and does not offer it for a new setlist', async () => {
       await db.saveSetlist(makeSetlist({ id: 'mine', date: '2001-03-04' }))
       const mine = await team('Sunday', 'sunday-1')
       const theirs = await team('Youth', 'youth-1', {
@@ -358,10 +439,9 @@ describe('the home view', () => {
 
       await open()
 
-      // (the default is one of the person's: a team they are not on is nobody's default)
       expect(labels().some(label => label?.includes('Youth'))).to.equal(false)
-      expect(labels()[0]).to.contain('Sunday')
-      expect(rows()).to.deep.equal(['sunday-1'])
+      expect(labels()[1]).to.contain('Sunday')
+      expect(rows()).to.have.members(['mine', 'sunday-1'])
       view.querySelector<HTMLButtonElement>('#create-setlist-button')?.click()
       await waitUntil(() => modal().open === true)
       const options = [
@@ -371,31 +451,33 @@ describe('the home view', () => {
       expect(options.map(option => option.value)).to.include(mine.id)
     })
 
-    it('shows another tab’s setlists when it is chosen, and keeps which for when it is come back to', async () => {
+    it('shows one place’s setlists when its chip is chosen, goes back to All on a second tap, and keeps which for when it is come back to', async () => {
       await db.saveSetlist(makeSetlist({ id: 'mine', date: '2001-03-04' }))
       const sunday = await team('Sunday', 'sunday-1')
       setDefaultSpaceId(sunday.id)
       await open()
-      expect(rows()).to.deep.equal(['sunday-1'])
+      expect(rows()).to.have.members(['mine', 'sunday-1'])
 
-      const personal = must(tabs().find(tab => tab.textContent?.includes('Home')))
-      ;(personal as HTMLElement).click()
-      await waitUntil(() => rows().includes('mine'), 'the Personal setlists')
+      const personal = must(chips().find(chip => chip.textContent?.includes('Home')))
+      personal.click()
+      await waitUntil(() => rows().length === 1, 'the Personal setlists')
       expect(rows()).to.deep.equal(['mine'])
-      expect(view.captureViewState().tab).to.equal(spaceId)
+      expect(view.captureViewState().filter).to.equal(spaceId)
 
       view.remove()
-      await open({ tab: spaceId })
+      await open({ filter: spaceId })
       expect(rows()).to.deep.equal(['mine'])
+
+      must(chips().find(chip => chip.textContent?.includes('Home'))).click()
+      await waitUntil(() => rows().length === 2, 'All')
     })
 
-    it('starts a new setlist in the tab in view', async () => {
+    it('starts a new setlist in the place chosen', async () => {
       const sunday = await team('Sunday', 'sunday-1')
       setDefaultSpaceId(sunday.id)
       await open()
-      const personal = must(tabs().find(tab => tab.textContent?.includes('Home')))
-      ;(personal as HTMLElement).click()
-      await waitUntil(() => rows().length === 0 || !rows().includes('sunday-1'), 'the tab')
+      must(chips().find(chip => chip.textContent?.includes('Home'))).click()
+      await waitUntil(() => !rows().includes('sunday-1'), 'the chip')
 
       view.querySelector<HTMLButtonElement>('#create-setlist-button')?.click()
       await waitUntil(() => modal().open === true)

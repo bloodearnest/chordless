@@ -366,19 +366,16 @@ body:not([data-view='setlist']) media-player:not([active]) {
 .setlist-list {
   display: flex;
   flex-direction: column;
-  gap: 2rem;
+  gap: 1rem;
   max-width: 800px;
   margin: 0 auto;
 }
 
-.history-groups {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.history-groups h2 {
+.setlist-list .more {
   margin: 0;
+  padding: 1rem;
+  text-align: center;
+  color: var(--text-secondary, #5f6b6d);
 }
 
 /* Year sections */

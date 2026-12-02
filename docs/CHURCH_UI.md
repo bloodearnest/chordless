@@ -59,9 +59,19 @@ export it, import it or take it off, is on the About page (by Personal and by ch
 ### The home page
 
 - No "Show on my home page": every team of every church you are in is there.
-- **Tabs, one for each team and the Personal space** (`home-tabs.ts`), the **default** leftmost and shown when the page is
-  made afresh. Only the tab's setlists are listed; going back to the page finds the tab as it was. Hidden with one place.
-  A new setlist starts in the tab in view.
+- **One list of every place's setlists** (`setlist-group.ts`), newest first, each tagged with its team (or the Personal space, or
+  Shared with me) in that place's colour. The name is always text; the colour is a tint and a mark beside it, never the only
+  sign. Today's and future setlists come first, then the past **by month**: this month and the last are open, the earlier
+  months are closed and load as the list is scrolled to its end. Setlists with no usable date come last.
+- **Chips over the list** (`home-filter.ts`): All, then one for each team and the Personal space (the default first), and
+  Shared with me when there is any. A chip narrows the list to that place; a second tap goes back to All. Going back to the
+  page finds the chip and how many months were loaded as they were. Hidden with one place, with no tags.
+- **A team's colour** is chosen by a **church admin**, on the church page beside the team's name (`team-colour-picker.ts`, in `church-teams.ts`: the
+  palette of `team-colours.ts`, the chosen one pressed, a second press takes it back). It is `teams.colour` in the Cloudflare D1
+  database (`PUT /api/churches/<id>/teams/<team>/colour`, admins only, not for an archived team), the same on every device: the
+  Worker's list of teams carries it, and each device keeps it as `Space.colour` in the local IndexedDB database at the next
+  check of the teams. A team with none, and the Personal space, take the next colour of the palette in the order the spaces were
+  made on that device. A new setlist starts in the place chosen by the chip.
 
 ### The song library
 
@@ -88,12 +98,12 @@ church page). The word **space** leaves the screens; **Personal Space** stays as
 
 ## PRs, in order, each its own branch
 
-1. **The library's filter by church** (#382) and **the home page's tabs** (#383), with "following" no longer read.
+1. **The library's filter by church** (#382) and **the home page's tabs** (#383, since replaced by one list with chips), with "following" no longer read.
 2. **The church page** at `/account/church/<id>` (built twice: from the church console's parts, with the offline rule and Leave; and
    then laid out around people, as above, in its own components). `/account/churches` is the list of churches and where
    to make one. A member can leave a church themselves (the Worker, a PR of its own). Then, each its own PR:
    - **An invitation to several teams** (built: one invitation holds its teams as a JSON document on its row, docs/SCHEMA_RULES.md,
-     in `church_invites`, migration `0028`; docs/SPACES.md, "An invitation to several teams"). The invite dialog's team
+     in `church_invites`, migration `0029`; docs/SPACES.md, "An invitation to several teams"). The invite dialog's team
      checklist makes one invitation and shows its one link. Still to do: pending invitations listed in the people table,
      which the Worker has no way to list yet.
    - **Data on the About page**: the total for the device and the app's own files (exact), and for Personal and each church the

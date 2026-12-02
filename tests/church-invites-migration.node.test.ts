@@ -1,5 +1,5 @@
 /**
- * 0028_church_invites.sql, on rows as the code before it wrote them (docs/SCHEMA_RULES.md, "A migration"): the invitations
+ * 0029_church_invites.sql, on rows as the code before it wrote them (docs/SCHEMA_RULES.md, "A migration"): the invitations
  * there are in `team_invites` are deleted, not carried over, and the new table holds what its checks allow.
  */
 import assert from 'node:assert/strict'
@@ -10,13 +10,13 @@ import { test } from 'node:test'
 const MIGRATIONS = new URL('../migrations/', import.meta.url)
 const T = '2026-11-01T00:00:00.000Z'
 
-/** The database as it was before 0028, with an account, a church with two teams, and one team of no church (a Drive one) */
+/** The database as it was before 0029, with an account, a church with two teams, and one team of no church (a Drive one) */
 function before(): DatabaseSync {
   const sql = new DatabaseSync(':memory:')
   sql.exec('PRAGMA foreign_keys = ON')
   for (const file of readdirSync(MIGRATIONS)
     .sort()
-    .filter(name => name < '0028'))
+    .filter(name => name < '0029'))
     sql.exec(readFileSync(new URL(file, MIGRATIONS), 'utf8'))
   sql.exec(`INSERT INTO accounts (account_id, name, created_at) VALUES ('a1', 'Ann', '${T}')`)
   sql.exec(`INSERT INTO churches (church_id, name, country, city, created_at, updated_at)
@@ -36,7 +36,7 @@ function before(): DatabaseSync {
   return sql
 }
 const migrate = (sql: DatabaseSync) =>
-  sql.exec(readFileSync(new URL('0028_church_invites.sql', MIGRATIONS), 'utf8'))
+  sql.exec(readFileSync(new URL('0029_church_invites.sql', MIGRATIONS), 'utf8'))
 const count = (sql: DatabaseSync, table: string) =>
   (sql.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n
 

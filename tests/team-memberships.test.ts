@@ -95,6 +95,17 @@ describe('teams on another device', () => {
     expect(must(await getSpaceById(id)).readOnly).to.equal(true)
   })
 
+  it('keeps the colour an admin chose for a church team, and drops it when the admin clears it', async () => {
+    const member = team('writer', { churchId: 'church', followed: true, colour: '#d0661f' })
+    const { added } = await check([member])
+    const id = must(added[0]).id
+    expect(must(await getSpaceById(id)).colour).to.equal('#d0661f')
+    await check([{ ...member, colour: '#2f8f5b' }])
+    expect(must(await getSpaceById(id)).colour).to.equal('#2f8f5b')
+    await check([{ ...member, colour: undefined }])
+    expect(must(await getSpaceById(id)).colour).to.equal(undefined)
+  })
+
   it('does not set up a church team the person does not follow, until they do', async () => {
     const other = team('writer', { churchId: 'church', followed: false })
     expect((await check([other])).added).to.have.length(0)

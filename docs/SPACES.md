@@ -550,7 +550,7 @@ Built 2026-10-21 (`worker/src/team-admin.ts`, routes at its top):
   does: join in this browser, or "I use the installed app: show me the code", which shows (and copies) `KXR7-M2QD` to type
   there, since a link from Mail opens in Safari and the installed app keeps its own storage. Not elsewhere: an Android
   Home Screen app takes links itself. An admin invite says it is for one address, and a refusal for that says so.
-  **An invitation to several teams** (2026-12-03, migration `0028`, `church_invites`): a church's invitation is one row of the
+  **An invitation to several teams** (2026-12-03, migration `0029`, `church_invites`): a church's invitation is one row of the
   church, not of a team: one code, one address, one role, and the teams a JSON array in the row (nothing looks an invitation
   up by team, `docs/SCHEMA_RULES.md`). An admin of the church makes it onto one or more of its live teams (`POST
   /api/churches/<id>/invites {email, role, teams}`; the route of one team still makes one of one); the email names them all;

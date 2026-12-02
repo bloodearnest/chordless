@@ -74,6 +74,7 @@ function setup(role: 'admin' | 'writer' | 'reader' = 'admin') {
     },
     archiveTeam: async (_id, id) => void calls.push(`archive ${id}`),
     restoreTeam: async (_id, id) => void calls.push(`restore ${id}`),
+    setTeamColour: async (_id, id, colour) => void calls.push(`colour ${id} ${colour}`),
     deleteTeam: async (_id, id) => void calls.push(`delete ${id}`),
     addToTeam: async (_id, id, account) => void calls.push(`on ${id} ${account}`),
     removeFromTeam: async (_id, id, account) => void calls.push(`off ${id} ${account}`),
@@ -211,6 +212,40 @@ describe('a church’s teams', () => {
     )
     await element.updateComplete
     expect(element._teams.map(each => each.name)).to.include('Evening')
+  })
+
+  it('lets an admin choose a team’s colour, and take the choice back, and shows no picker to anyone else', async () => {
+    const { element, teams, calls } = setup()
+    teams.push({ ...team('t', 'Morning'), colour: '#d0661f' })
+    await ready(element)
+    const root = () => must(part<ChurchTeams>(element, 'church-teams').shadowRoot)
+    const picker = () => root().querySelector('team-colour-picker')
+    const swatches = () => [...(picker()?.shadowRoot?.querySelectorAll('button') ?? [])]
+    expect(
+      swatches().filter(swatch => swatch.getAttribute('aria-pressed') === 'true')
+    ).to.have.length(1)
+
+    swatches()[2].click()
+    await waitUntil(
+      () => calls.includes('colour t #2f8f5b') && !element._busy,
+      'the colour to be set'
+    )
+    swatches()
+      .find(swatch => swatch.getAttribute('aria-pressed') === 'true')
+      ?.click()
+    await waitUntil(
+      () => calls.includes('colour t null') && !element._busy,
+      'the colour to be cleared'
+    )
+
+    const other = setup('writer')
+    other.teams.push(team('t', 'Morning'))
+    await ready(other.element)
+    expect(
+      must(part<ChurchTeams>(other.element, 'church-teams').shadowRoot).querySelector(
+        'team-colour-picker'
+      )
+    ).to.equal(null)
   })
 
   it('archives a team after asking, and does nothing if the person does not confirm', async () => {

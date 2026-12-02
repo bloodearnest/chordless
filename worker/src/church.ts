@@ -2,6 +2,7 @@
  * Church creation and settings, and the one-off move of an existing Drive-backed team into a church (`adoptTeam`,
  * docs/CENTRAL_STORAGE.md, step 8).
  */
+import { isColour } from '../../src/js/colour.ts'
 import { isCountryCode } from '../../src/js/countries.ts'
 import { newShortCode, normalizeInviteCode } from '../../src/js/invite-code.ts'
 import type { MemberRole } from '../../src/js/team-roles.ts'
@@ -20,7 +21,7 @@ export const isChurchPath = (path: string) =>
   path === '/api/church-invites/join' ||
   path === '/api/church-invites/lookup' ||
   /^\/api\/churches\/[A-Za-z0-9_-]+\/invites$/.test(path) ||
-  /^\/api\/churches\/[A-Za-z0-9_-]+\/teams\/[A-Za-z0-9_-]+\/(?:invites|adopt)$/.test(path) ||
+  /^\/api\/churches\/[A-Za-z0-9_-]+\/teams\/[A-Za-z0-9_-]+\/(?:invites|adopt|colour)$/.test(path) ||
   /^\/api\/churches\/[A-Za-z0-9_-]+\/teams\/[A-Za-z0-9_-]+\/people\/[A-Za-z0-9_-]+$/.test(path) ||
   /^\/api\/churches\/[A-Za-z0-9_-]+(?:\/(?:members|teams)(?:\/[A-Za-z0-9_-]+)?)?$/.test(path)
 
@@ -63,6 +64,8 @@ export function handleChurch(request: Request, env: Env): Promise<Response> {
     if (resource === 'members') return manageMembers(request, db, id, memberId, identity.sub)
     if (resource === 'teams' && subresource === 'people')
       return teamPerson(request, db, id, memberId, personId, identity.sub)
+    if (resource === 'teams' && subresource === 'colour')
+      return setTeamColour(request, db, id, memberId, identity.sub)
     if (resource === 'teams' && subresource === 'adopt')
       return adoptTeam(request, db, id, memberId, identity)
     if (resource === 'invites') return createInvite(request, env, db, id, undefined, identity)
@@ -278,7 +281,7 @@ async function manageTeams(
       .prepare(
         // `followed` is what the stored name is: whether the team is the person's, which it is for a team they are on, and for every
         // team to an admin (who runs the church). Who is on a team is shown to an admin only.
-        'SELECT t.space_id AS id, t.name, t.ended_at AS archivedAt, (? OR EXISTS (SELECT 1 FROM followed_teams f WHERE f.space_id = t.space_id AND f.account_id = ?)) AS followed, CASE WHEN ? THEN (SELECT json_group_array(f.account_id) FROM followed_teams f WHERE f.space_id = t.space_id) END AS people FROM teams t WHERE t.church_id = ? ORDER BY t.name, t.space_id'
+        'SELECT t.space_id AS id, t.name, t.colour, t.ended_at AS archivedAt, (? OR EXISTS (SELECT 1 FROM followed_teams f WHERE f.space_id = t.space_id AND f.account_id = ?)) AS followed, CASE WHEN ? THEN (SELECT json_group_array(f.account_id) FROM followed_teams f WHERE f.space_id = t.space_id) END AS people FROM teams t WHERE t.church_id = ? ORDER BY t.name, t.space_id'
       )
       .bind(actor.role === 'admin' ? 1 : 0, identity.sub, actor.role === 'admin' ? 1 : 0, church)
       .all<{ people: string | null }>()
@@ -629,6 +632,38 @@ async function joinChurch(
     teamId: teams[0].id,
     teams: teams.map(team => team.id),
   })
+}
+
+/**
+ * An admin chooses the colour a team's setlists are tagged with, or clears it (`{ colour: null }`, back to the palette's next).
+ * A colour is `#rrggbb`, kept lower case. Only an admin of the church, and not for an archived team or an ended church.
+ */
+async function setTeamColour(
+  request: Request,
+  db: D1Db,
+  church: string,
+  team: string | undefined,
+  account: string
+): Promise<Response> {
+  if (request.method !== 'PUT') throw new Refusal(404, 'Not found')
+  const { colour } = await readJson(request)
+  if (colour !== null && !(typeof colour === 'string' && isColour(colour)))
+    throw new Refusal(400, 'Invalid colour')
+  const result = await db
+    .prepare(
+      "UPDATE teams SET colour = ?, updated_at = ? WHERE space_id = ? AND church_id = ? AND ended_at IS NULL AND EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND m.role = 'admin' AND c.ended_at IS NULL)"
+    )
+    .bind(
+      colour === null ? null : (colour as string).toLowerCase(),
+      new Date().toISOString(),
+      team,
+      church,
+      church,
+      account
+    )
+    .run()
+  if (!result.meta.changes) throw new Refusal(404, 'No such team')
+  return new Response(null, { status: 204 })
 }
 
 /** An admin puts a member of the church on a team, or takes them off (a person does not choose their teams) */

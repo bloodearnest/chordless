@@ -442,6 +442,11 @@ export interface Space {
    * never checked: nothing is blocked for lack of it. Kept on this device only for now.
    */
   ccliLicence?: string
+  /**
+   * The colour (`#rrggbb`) the space's setlists are tagged with on the home page; none takes the next of the palette. A church
+   * team's is the one an admin chose, as the Worker last said it (`teams.colour`); it is read-only here.
+   */
+  colour?: string
 }
 
 /**

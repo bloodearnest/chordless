@@ -83,14 +83,14 @@ test('a church with two teams is moved into one library, and the pages read it',
   expect(databases).toContain(ids.sunday)
   expect(databases).toContain(ids.youth)
 
-  // Home: a tab for each team, each with its own setlists only
+  // Home: every team's setlists in one list, and a chip for each team that narrows it to that team's
   await openApp(page, '/')
-  const tabs = page.getByRole('tablist', { name: 'Setlists of' })
-  await expect(tabs.getByRole('tab', { name: 'Sunday' })).toBeVisible()
+  const chips = page.getByRole('group', { name: 'Show setlists of' })
+  await expect(chips.getByRole('button', { name: 'Sunday' })).toBeVisible()
   await expect(page.locator('home-view')).toContainText('2031')
   await expect(page.locator('home-view')).toContainText('Sunday set')
-  await expect(page.locator('home-view')).not.toContainText('Youth set')
-  await tabs.getByRole('tab', { name: 'Youth' }).click()
+  await expect(page.locator('home-view')).toContainText('Youth set')
+  await chips.getByRole('button', { name: 'Youth' }).click()
   await expect(page.locator('home-view')).toContainText('Youth set')
   await expect(page.locator('home-view')).not.toContainText('Sunday set')
 
@@ -123,5 +123,6 @@ test('a church with two teams is moved into one library, and the pages read it',
   await page.goto('/')
   await page.reload()
   await expect(page.locator('home-view')).toContainText('Sunday set')
-  await expect(page.locator('home-view')).not.toContainText('Youth set')
+  await expect(page.locator('home-view')).toContainText('Youth set')
+  await expect(page.locator('home-view')).toContainText('Youth, added')
 })

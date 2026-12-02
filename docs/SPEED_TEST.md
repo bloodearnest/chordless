@@ -13,7 +13,7 @@ Unlike a Web Inspector trace, which can only be taken of a Safari tab, this runs
 ## What it does
 
 The page asks whose setlists (each of the device's spaces, its Teams and its Personal space, the default first, as the
-home page has its tabs: a slow setlist could be in any of them), and lists that space's setlists, newest first. Choosing one (`js/speed-test/setlist-run-app.ts`)
+home page has its chips: a slow setlist could be in any of them), and lists that space's setlists, newest first. Choosing one (`js/speed-test/setlist-run-app.ts`)
 opens it on its own page, as the person would, with a small banner at the bottom that says how far it has got. Then
 (`js/speed-test/setlist-run.ts`), for each song in turn:
 

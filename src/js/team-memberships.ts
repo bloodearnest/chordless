@@ -56,6 +56,8 @@ export interface MyTeam {
   /** The church's name */
   churchName?: string
   followed?: boolean
+  /** The colour an admin chose for the team's setlists' tags */
+  colour?: string
 }
 
 /** Church membership grants access to all teams; only followed teams appear on the home page. */
@@ -70,6 +72,7 @@ export async function churchTeams(): Promise<MyTeam[]> {
         churchId: church.id,
         churchName: church.name,
         followed: Boolean(team.followed) && !team.archivedAt,
+        ...(team.colour ? { colour: team.colour } : {}),
       }))
     )
   )
@@ -189,6 +192,8 @@ export async function addMissingTeamSpaces(options: CheckOptions = {}): Promise<
               followed: team.followed,
             },
             readOnly: team.role === 'reader',
+            // (the church's colour, as it is now: an admin may have changed it, or cleared it)
+            colour: team.colour,
           })
           if (space.team.followed !== team.followed)
             announceDataChange({ spaceId: space.id, kind: 'setlist', ids: null, origin: 'sync' })
