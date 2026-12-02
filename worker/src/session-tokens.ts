@@ -4,10 +4,13 @@
  *
  * - An **access token**: a short-lived JWT, signed with `SESSION_SIGNING_KEY` and checked without a database
  *   read. Its subject is the account.
- * - A **refresh token**, `<session id>.<secret>`, which makes the next pair. Only a hash of the secret is
- *   kept (the `sessions` table, migration 0004), and it is **replaced each time it is used**. One that is
- *   presented again after it was replaced is a stolen copy, or a device that lost an answer: within a few
- *   seconds it is taken for the second (and replaced again); after that the whole session is ended.
+ * - A **refresh token**, `<session id>.<secret>`, which makes the next access token. Only a hash of the secret
+ *   is kept (the D1 `sessions` table, migration 0004). It is **not replaced** when it is used: a device that
+ *   lost an answer (iOS stops an installed app a few seconds after it goes to the background) must not be
+ *   signed out for sending it again. It lasts until it goes unused for `REFRESH_TTL_MS`, or is revoked.
+ *   (It was once replaced at each use, and a replaced one presented again ended the session: that signed
+ *   people out. A session from then may still hold its last two secrets: either is accepted, and the one
+ *   used becomes the only one.)
  *
  * Nothing here knows how the person signed in: the routes that do (session.ts) call it with an account.
  */
@@ -21,10 +24,11 @@ export const SESSION_ISSUER = 'chordless'
 const AUDIENCE = 'chordless'
 /** How long an access token lasts, which is also the longest a revoked session is still believed */
 export const ACCESS_TTL_SECONDS = 15 * 60
-/** A session that is not used for this long ends (the clock restarts at each use: it is a sliding window) */
-export const REFRESH_TTL_MS = 90 * 24 * 60 * 60 * 1000
-/** A replaced refresh token presented again within this long is a retry, not theft */
-export const RETRY_GRACE_MS = 30_000
+/**
+ * A session that is not used for this long ends (the clock restarts at each use: it is a sliding window).
+ * 400 days: the longest a browser keeps a cookie (Chrome's limit), which the session will move to.
+ */
+export const REFRESH_TTL_MS = 400 * 24 * 60 * 60 * 1000
 
 /** How long a revoked session's row is kept */
 export const REVOKED_KEPT_MS = 30 * 24 * 60 * 60 * 1000
@@ -98,7 +102,6 @@ interface SessionRow {
   email: string
   token_hash: string
   previous_hash: string | null
-  rotated_at: string | null
   expires_at: string
   revoked_at: string | null
 }
@@ -171,28 +174,27 @@ export async function issueSession(
   )
 }
 
-/** What `rotateSession` says */
-export type Rotation =
+/** What `refreshSession` says */
+export type Refresh =
   | { ok: true; tokens: SessionTokens; accountId: string; email: string }
-  | { ok: false; why: 'invalid' | 'reused' }
+  | { ok: false; why: 'invalid' }
 
 /**
- * Use a refresh token: the next pair, and the one presented is no longer good. An unknown, ended or revoked
- * session, or a secret that is not its, is `invalid`. A secret that was replaced: within the grace it was a
- * retry, and is answered like the first (and replaced again); after it the session is revoked and the answer
- * is `reused`, so that a copy that was taken stops working for both the thief and the owner, who signs in again.
+ * Use a refresh token: a new access token, and the same refresh token, whose session now lasts another
+ * `REFRESH_TTL_MS`. An unknown, ended or revoked session, or a secret that is not its, is `invalid`. The same
+ * token may be used any number of times, at once or days apart: nothing it does can sign a device out.
  */
-export async function rotateSession(
+export async function refreshSession(
   db: D1Db,
   env: SessionKey,
   refreshToken: string,
   now: Date = new Date()
-): Promise<Rotation> {
+): Promise<Refresh> {
   const given = parts(refreshToken)
   if (!given) return { ok: false, why: 'invalid' }
   const row = await db
     .prepare(
-      `SELECT session_id, account_id, email, token_hash, previous_hash, rotated_at, expires_at, revoked_at
+      `SELECT session_id, account_id, email, token_hash, previous_hash, expires_at, revoked_at
         FROM sessions WHERE session_id = ?`
     )
     .bind(given.sessionId)
@@ -204,34 +206,14 @@ export async function rotateSession(
   const current = same(hash, row.token_hash)
   const previous = row.previous_hash !== null && same(hash, row.previous_hash)
   if (!current && !previous) return { ok: false, why: 'invalid' }
-  if (
-    previous &&
-    (row.rotated_at === null || now.getTime() - Date.parse(row.rotated_at) > RETRY_GRACE_MS)
-  ) {
-    await db
-      .prepare('UPDATE sessions SET revoked_at = ? WHERE session_id = ?')
-      .bind(at, row.session_id)
-      .run()
-    return { ok: false, why: 'reused' }
-  }
-
-  const secret = newSecret()
-  // (only if it is still as it was read: two uses at once make one new pair, and the other is told it was not)
-  const changed = await db
+  // (a session from when tokens were replaced: the one this device holds becomes its only one, whichever it is)
+  await db
     .prepare(
-      `UPDATE sessions SET previous_hash = token_hash, token_hash = ?, rotated_at = ?, last_used_at = ?, expires_at = ?
-        WHERE session_id = ? AND token_hash = ? AND revoked_at IS NULL`
+      `UPDATE sessions SET token_hash = ?, previous_hash = NULL, rotated_at = NULL, last_used_at = ?, expires_at = ?
+        WHERE session_id = ? AND revoked_at IS NULL`
     )
-    .bind(
-      await sha256Hex(secret),
-      at,
-      at,
-      new Date(now.getTime() + REFRESH_TTL_MS).toISOString(),
-      row.session_id,
-      row.token_hash
-    )
+    .bind(hash, at, new Date(now.getTime() + REFRESH_TTL_MS).toISOString(), row.session_id)
     .run()
-  if (changed.meta.changes === 0) return { ok: false, why: 'invalid' }
   return {
     ok: true,
     accountId: row.account_id,
@@ -239,7 +221,7 @@ export async function rotateSession(
     tokens: await pair(
       env,
       { accountId: row.account_id, sessionId: row.session_id, email: row.email },
-      secret,
+      given.secret,
       now
     ),
   }

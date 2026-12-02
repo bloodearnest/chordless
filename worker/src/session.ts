@@ -14,8 +14,8 @@ import { type GoogleApi, realGoogle } from './google-auth.ts'
 import { jsonResponse, Refusal, readJson, refusing } from './http.ts'
 import {
   issueSession,
+  refreshSession,
   revokeSession,
-  rotateSession,
   type SessionTokens,
   verifyAccessToken,
 } from './session-tokens.ts'
@@ -259,8 +259,8 @@ function sessionsOf(env: Env): D1Db & { signing: true } {
 /**
  * POST /session/token
  *
- * The next pair of tokens for a refresh token (which is then spent: docs/SECURITY.md). 401 `invalid_session`
- * if it is not good (unknown, ended, revoked, or already used), and the page signs in again.
+ * A new access token for a refresh token, which stays the same and can be sent again (docs/SECURITY.md).
+ * 401 `invalid_session` if it is not good (unknown, ended or revoked), and the page signs in again.
  *
  * Request body: { refresh_token: string }
  * Response: { access_token, refresh_token, expires_in }
@@ -275,8 +275,8 @@ export function handleSessionToken(
     const refreshToken = textField(body, 'refresh_token')
     if (!refreshToken) return jsonResponse({ error: 'Missing refresh_token' }, 400)
     const db = sessionsOf(env)
-    const result = await rotateSession(db, env, refreshToken, now)
-    annotateRequest({ 'chordless.auth.session_result': result.ok ? 'rotated' : result.why })
+    const result = await refreshSession(db, env, refreshToken, now)
+    annotateRequest({ 'chordless.auth.session_result': result.ok ? 'refreshed' : result.why })
     if (!result.ok) return jsonResponse({ error: 'invalid_session', reason: result.why }, 401)
     return jsonResponse(result.tokens)
   })
