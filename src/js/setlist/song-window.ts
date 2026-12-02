@@ -18,6 +18,13 @@ export const WINDOW_RADIUS = 2
 export const KEEP_RADIUS = 4
 
 /**
+ * How many songs either side of the one in view are painted, where the browser has no `content-visibility`
+ * to skip the ones off the screen (Safari before 18: docs/LAZY_SONGS.md, "Not painted"): the one it
+ * swipes to, and back. A song further out is drawn and ready, and hidden.
+ */
+export const NEAR_RADIUS = 1
+
+/**
  * How much further a song shown as its lead sheet is kept than a song of lyrics, either side: drawing
  * it again engraves the sheet again, which costs more than drawing lyrics, so only the ones that are well
  * out of the way are taken away (docs/LAZY_SONGS.md). Not never: a setlist of sheets drawn and kept whole
