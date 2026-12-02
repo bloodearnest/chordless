@@ -125,9 +125,13 @@ export class OverviewController {
     )
   }
 
-  /** The songs changed (moved, re-rendered): show them */
+  /**
+   * The songs changed (moved, re-rendered, a key or tempo changed): show them. The page changes its
+   * songs in place, and a <song-card> is drawn again only when it is given another object than the
+   * one it has (Lit compares by identity), so each card is given a copy of its song.
+   */
   refreshSongs() {
-    if (this.component) this.component.songs = [...this.host.songs]
+    if (this.component) this.component.songs = this.host.songs.map(song => ({ ...song }))
   }
 
   toggleEditMode() {

@@ -1736,6 +1736,7 @@ export class SetlistPage {
 
     song.currentBPM = newValue
     await this._saveSongSetting(song, model => model.setTempo(newValue), { bpm: newValue })
+    this.overview.refreshSongs()
     this._tellMediaPlayer()
   }
 
@@ -1818,6 +1819,7 @@ export class SetlistPage {
     this.header.showMetadata({ bpm: song.currentBPM || null })
     this.header.showSongSettings()
     this.dispatchSongChange(song)
+    this.overview.refreshSongs()
 
     // Save state
     this.saveState()

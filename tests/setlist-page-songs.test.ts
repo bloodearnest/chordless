@@ -344,6 +344,24 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       expect(dispatched[0]).to.equal('A')
     })
 
+    it('is shown on the overview’s card, with the tempo, once changed on the song', async () => {
+      await rig.open()
+      rig.page.showSong(0, true)
+      const meta = () =>
+        rig.root
+          .querySelector('setlist-overview song-card')
+          ?.shadowRoot?.querySelector('.meta')
+          ?.textContent?.replace(/\s+/g, ' ')
+      await rig.page.handleKeyChange('A')
+      await rig.page.handleBPMChange(120)
+      await waitUntil(
+        () => meta()?.includes('Key: A BPM: 120'),
+        'the card shows the new key and tempo'
+      )
+      await rig.page.resetCurrentSong()
+      await waitUntil(() => meta()?.includes('Key: G BPM: 90'), 'the card shows them put back')
+    })
+
     it('is changed by a user who can only read too, but not with no song, or with no key', async () => {
       await rig.open()
       rig.page.showSong(0, true)

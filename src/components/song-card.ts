@@ -32,6 +32,8 @@ export interface SongCardSong {
   /** In a setlist: the key it is in, and the key the chart was written in */
   currentKey?: string
   originalKey?: string | null
+  /** In a setlist: the tempo it is played at, where it has been changed from the chart's */
+  currentBPM?: number | null
   lastUsageInfo?: { date: string; leader: string; key: string | null }
   /** Another version of the song has been played, and this one has not */
   playedInOtherVersion?: boolean
@@ -586,13 +588,16 @@ export class SongCard extends LitElement {
 
     const items: string[] = []
 
-    if (metadata.key) {
-      items.push(`Key: ${metadata.key}`)
+    // (a setlist's song is shown in the key and at the tempo it is played in)
+    const key = this.song?.currentKey || metadata.key
+    if (key) {
+      items.push(`Key: ${key}`)
     }
 
-    if (metadata.tempo) {
+    const tempo = this._tempo()
+    if (tempo) {
       // (a chart may say "61 bpm": the unit is in the label)
-      items.push(`BPM: ${String(metadata.tempo).replace(/\s*bpm$/i, '')}`)
+      items.push(`BPM: ${String(tempo).replace(/\s*bpm$/i, '')}`)
     }
 
     if (metadata.timeSignature) {
@@ -600,6 +605,11 @@ export class SongCard extends LitElement {
     }
 
     return items.join('   ')
+  }
+
+  /** The tempo the song is played at: a setlist's, or the chart's */
+  _tempo() {
+    return this.song?.currentBPM || this.song?.metadata?.tempo
   }
 
   _formatArtist(artistString: string) {
@@ -675,7 +685,7 @@ export class SongCard extends LitElement {
   /** In a setlist, the tempo can be changed too: a number box, which a touch screen gives a number pad */
   _renderBpmEdit() {
     if (this.variant !== 'setlist') return ''
-    const tempo = Number(this.song?.metadata?.tempo)
+    const tempo = Number(this._tempo())
     return html`
       <label class="bpm-edit" @click=${(e: Event) => e.stopPropagation()}>
         ${t('player-bpm')}
@@ -696,7 +706,8 @@ export class SongCard extends LitElement {
     const bpm = Math.round(input.valueAsNumber)
     // Anything else (empty, out of range) goes back to what the song has
     if (!(bpm >= BPM_MIN && bpm <= BPM_MAX)) {
-      input.value = Number(this.song?.metadata?.tempo) > 0 ? String(this.song?.metadata?.tempo) : ''
+      const tempo = Number(this._tempo())
+      input.value = tempo > 0 ? String(tempo) : ''
       return
     }
     this.dispatchEvent(new SongCardBpmChangeEvent(bpm))
