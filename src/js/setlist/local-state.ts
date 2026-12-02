@@ -46,6 +46,22 @@ interface StoredState {
 
 const keyFor = (setlistId: string | null) => `state-${setlistId}`
 
+/** A setlist's state was taken from another of the person's devices (overlay-sync.ts): a page showing it reads it again */
+export class SetlistStateTakenEvent extends Event {
+  static readonly type = 'setlist:state-taken'
+  readonly setlistId: string
+  constructor(setlistId: string) {
+    super(SetlistStateTakenEvent.type)
+    this.setlistId = setlistId
+  }
+}
+
+declare global {
+  interface WindowEventMap {
+    [SetlistStateTakenEvent.type]: SetlistStateTakenEvent
+  }
+}
+
 /**
  * Whether two entries of a setlist are the same song. An older entry named the song by its id alone, and is given the
  * uuid when it is saved (db.ts, `fillEntryMetadata`), so a copy taken before then, with no uuid, is the same song.

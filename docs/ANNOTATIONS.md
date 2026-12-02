@@ -9,7 +9,9 @@ An annotation belongs to **one song in one setlist**: it is for a specific arran
 day, so it is never kept for the song as a whole or shown in another setlist. It has a body, an
 anchor (where on the song it sits), and one choice: who sees it.
 
-- **Just me** (the default): kept on this device, in the setlist's local state.
+- **Just me** (the default): kept on this device, in the setlist's local state, and synced privately through the
+  person's own account to their other devices (`overlay-sync.ts`: a moved Personal space's setlists and a church team's),
+  so a device wiped and set up again gets them back.
 - **Everyone**: kept in the setlist's entry for the song (`SetlistEntry.annotations`), so it syncs, is
   hashed and is exported with the setlist, and everyone who has the setlist sees it.
 
@@ -33,7 +35,8 @@ any width, zoom or device.
 
 Anchors do not use chords, so transposing, Nashville numbers, a capo or hidden chords cannot move an
 annotation. The snapshot holds a line of lyrics: it is kept only where the annotation is kept (the
-user's browser, their own Drive, a share link), never by Chordless's own servers.
+user's browser, a setlist, a share link, and for the user's own the account's private overlays in the
+Cloudflare D1 database).
 
 ## Following edits to the chart
 
@@ -126,7 +129,9 @@ scales with the font on that musician's own devices.
 - A reader whose setlist is reset to the leader's is told "<song>: annotations changed" (`describeSetlistChange`).
 - Share links carry the shared annotations (`ShareSong.annotations`, only when a song has some, so older shares
   keep their hash). A receiver keeps the well formed text annotations (`annotations/validate.ts`) and leaves out
-  the rest. Private annotations and drawings never leave the device.
+  the rest. Private annotations go to no one else: they sync only to the person's own devices, through their
+  account (`overlay-sync.ts`). A device that has never synced a setlist's overlay, and has some of its own (set up
+  again, and written before the first sync), keeps both: the annotations of each, by id, the later where both have one.
 - The export zip carries shared annotations (they are in the setlist JSON); private annotations are not
   exported, like section visibility.
 - A setlist is one file and a conflict is "Drive wins" (`SYNC_ARCHITECTURE.md`). Only the people who
