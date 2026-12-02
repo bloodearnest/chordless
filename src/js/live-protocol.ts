@@ -48,6 +48,36 @@ export function parseChanged(data: unknown): Changed | 'plain' | null {
   return changedFrame(frame) === data ? frame : null
 }
 
+/** Where a leader has everyone go: a place in the setlist (an opaque position, never a song's title or key) */
+export interface Goto {
+  setlist: string
+  /** Position in the setlist, counted from 0 */
+  song: number
+}
+
+/** The frame that says "everyone to this song of the setlist" */
+export function gotoFrame({ setlist, song }: Goto): string {
+  return JSON.stringify({ type: 'goto', setlist, song })
+}
+
+/** What a "goto" frame is, or null for anything else (as `parseChanged`: only the one way of writing it is accepted) */
+export function parseGoto(data: unknown): Goto | null {
+  if (typeof data !== 'string' || data.length > 200) return null
+  let value: unknown
+  try {
+    value = JSON.parse(data)
+  } catch {
+    return null
+  }
+  if (typeof value !== 'object' || value === null) return null
+  const { type, setlist, song, ...rest } = value as Record<string, unknown>
+  if (type !== 'goto' || Object.keys(rest).length > 0) return null
+  if (typeof setlist !== 'string' || !SETLIST_ID.test(setlist)) return null
+  if (typeof song !== 'number' || !Number.isSafeInteger(song) || song < 0 || song > 999) return null
+  const frame = { setlist, song }
+  return gotoFrame(frame) === data ? frame : null
+}
+
 /** Sent now and then by the page; the Durable Object answers `PONG` without waking (hibernation) */
 export const PING = 'ping'
 export const PONG = 'pong'

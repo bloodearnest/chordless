@@ -40,16 +40,16 @@ export function setlistTemplate({
         ?show-edit-toggle=${editable}
         show-info-button
       >
-        <span
+        <button
           slot="tools"
           class="live-status"
           id="live-status"
-          role="img"
           aria-label=${t('live-status-connecting')}
+          aria-disabled="true"
           hidden
         >
           <app-icon name="radio" size="24"></app-icon>
-        </span>
+        </button>
         ${
           shareable
             ? html`<button

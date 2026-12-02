@@ -14,8 +14,8 @@ import { withSpace } from './all-spaces.ts'
 import { getIdentityToken } from './google-auth.ts'
 import { getLive, LiveChangeEvent, type LiveState } from './live.ts'
 import { LiveChannel, type LiveChannelEvents, type LiveStatus } from './live-channel.ts'
-import type { Changed } from './live-protocol.ts'
-import { announceLiveSyncStatus } from './live-sync-status.ts'
+import type { Changed, Goto } from './live-protocol.ts'
+import { announceLiveSyncStatus, LiveFollowEvent, setLeadSender } from './live-sync-status.ts'
 import { reloadShare } from './share-receiver.ts'
 import { getSpaceById, SpaceChangeEvent } from './space.ts'
 import { SyncPushedEvent, syncSpaceDataFor } from './space-data-runtime.ts'
@@ -109,6 +109,7 @@ export interface LiveChannelLike {
   stop(): void
   retryNow(): void
   notify(about: { setlists: Changed[]; other: boolean }): boolean
+  sendGoto(place: Goto): boolean
 }
 
 export interface LiveSyncDeps {
@@ -156,6 +157,7 @@ export class LiveSync {
     win.addEventListener(SyncPushedEvent.type, this.#onPushed)
     win.addEventListener('online', this.#retry)
     doc.addEventListener('visibilitychange', this.#onVisibility)
+    setLeadSender(this.#lead)
     void this.#refresh()
   }
 
@@ -166,6 +168,7 @@ export class LiveSync {
     win.removeEventListener(SyncPushedEvent.type, this.#onPushed)
     win.removeEventListener('online', this.#retry)
     doc.removeEventListener('visibilitychange', this.#onVisibility)
+    setLeadSender(null)
     this.#cancelAway?.()
     this.#refreshes++
     for (const joined of [...this.#joined.values()]) this.#leave(joined)
@@ -206,6 +209,7 @@ export class LiveSync {
       channel: this.#deps.channel(target, {
         status: () => this.#tell(),
         changed: setlist => void this.#onChanged(joined, setlist),
+        goto: place => this.#deps.win.dispatchEvent(new LiveFollowEvent(place)),
         // (what happened while it was down is found the same way: by fetching)
         connected: () => this.#fetch(joined.target),
       }),
@@ -238,7 +242,19 @@ export class LiveSync {
           : states.includes('connecting')
             ? 'connecting'
             : 'offline'
-    announceLiveSyncStatus(this.#deps.win, status)
+    const canLead = [...this.#joined.values()].some(
+      ({ target }) => target.kind === 'team' && target.canWrite
+    )
+    announceLiveSyncStatus(this.#deps.win, status, canLead)
+  }
+
+  /** A leader sends everyone to a song: through each team channel they may write to (there is one) */
+  #lead = (place: Goto): boolean => {
+    let sent = false
+    for (const { target, channel } of this.#joined.values()) {
+      if (target.kind === 'team' && target.canWrite && channel.sendGoto(place)) sent = true
+    }
+    return sent
   }
 
   /** Read what the channel is about: the space, or the share */

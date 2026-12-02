@@ -11,10 +11,13 @@ import {
   CHANGED,
   type Changed,
   changedFrame,
+  type Goto,
+  gotoFrame,
   LIVE_PROTOCOL,
   PING,
   PONG,
   parseChanged,
+  parseGoto,
 } from './live-protocol.ts'
 
 /** Whether the socket is up (offline also covers "waiting to try again") */
@@ -47,6 +50,8 @@ export interface LiveChannelEvents {
   status(status: LiveStatus): void
   /** Another device sent changes, with the setlist and version if it said which */
   changed(setlist?: Changed): void
+  /** A leader sent everyone to a song */
+  goto(place: Goto): void
   /** The socket came up (again): what was missed meanwhile is for a sync to find */
   connected(): void
 }
@@ -111,6 +116,13 @@ export class LiveChannel {
     return true
   }
 
+  /** Tell the other devices to go to a song; false if the socket is not up */
+  sendGoto(place: Goto): boolean {
+    if (this.#status !== 'connected' || !this.#socket) return false
+    this.#socket.send(gotoFrame(place))
+    return true
+  }
+
   #set(status: LiveStatus): void {
     if (status === this.#status) return
     this.#status = status
@@ -158,6 +170,10 @@ export class LiveChannel {
       } else {
         const changed = parseChanged(data)
         if (changed) this.#events.changed(changed === 'plain' ? undefined : changed)
+        else {
+          const place = parseGoto(data)
+          if (place) this.#events.goto(place)
+        }
       }
     })
     // (a refused or dropped socket gives an error and then a close, or a close alone: either is a loss)

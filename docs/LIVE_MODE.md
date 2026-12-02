@@ -44,6 +44,5 @@ here takes an option away: see "be permissive in the moment" in [CLAUDE.md](../C
 
 ## Not done
 
-- Following the leader's place in the setlist (which song, where in it). If it comes, it is opt-in and separate:
-  the room only says "changed", and following someone is a different thing from being kept up to date.
+- Following the leader's place within a song. Moving everyone to a song is built (LIVE_SYNC.md); it is pressed by the leader, not automatic.
 - A leader's own devices on a Personal space have no room: the sync's tick carries them.

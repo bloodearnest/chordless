@@ -8,7 +8,11 @@ import { SongSettingsClickEvent } from '../src/components/musical-metadata-displ
 import { SongSelectEvent } from '../src/components/song-list.ts'
 import type { SongSettingsPopover } from '../src/components/song-settings-popover.ts'
 import { getLive, goLive, leaveLive } from '../src/js/live.ts'
-import { announceLiveSyncStatus } from '../src/js/live-sync-status.ts'
+import {
+  announceLiveSyncStatus,
+  LiveFollowEvent,
+  setLeadSender,
+} from '../src/js/live-sync-status.ts'
 import { setCapoPreference } from '../src/js/preferences.ts'
 import { SetlistPage } from '../src/js/setlist-page.ts'
 import { getSongWithContent } from '../src/js/song-utils.ts'
@@ -364,6 +368,34 @@ describe('the setlist page: corners', () => {
       expect(getLive()).to.equal(null)
     })
 
+    it('is a button for a leader on a song, which sends everyone there', async () => {
+      await rig.open()
+      const sent: unknown[] = []
+      setLeadSender(place => {
+        sent.push(place)
+        return true
+      })
+      announceLiveSyncStatus(window, 'connected', true)
+      rig.page.showSong(1, true)
+      await rig.page.header.show(rig.page.songs[1], true)
+      expect(dot().dataset.lead).to.equal('true')
+      expect(dot().getAttribute('aria-label')).to.equal('Move everyone to this song')
+      dot().click()
+      expect(sent).to.deep.equal([{ setlist: rig.page.currentSetlist?.id, song: 1 }])
+      rig.page.currentSongIndex = -1
+      await rig.page.header.show(null, true)
+      expect(dot().dataset.lead, 'nothing to lead from on the overview').to.equal(undefined)
+      setLeadSender(null)
+    })
+
+    it('follows a leader to the song, only for its own setlist', async () => {
+      await rig.open()
+      const id = rig.page.currentSetlist?.id ?? ''
+      window.dispatchEvent(new LiveFollowEvent({ setlist: 'another', song: 1 }))
+      window.dispatchEvent(new LiveFollowEvent({ setlist: id, song: 999 }))
+      expect(window.location.pathname).not.to.contain('/song/')
+    })
+
     it("does not leave a room that another setlist's page has taken over", async () => {
       await rig.open()
       goLive('/setlist/another', 'Other')
@@ -371,7 +403,7 @@ describe('the setlist page: corners', () => {
       expect(getLive()?.url).to.equal('/setlist/another')
     })
 
-    it('shows whether the channel is up, on the overview only, and nothing when there is none', async () => {
+    it('shows whether the channel is up, on the overview and a song, and nothing when there is none', async () => {
       await rig.open()
       expect(dot().hidden, 'no channel (not a team space)').to.equal(true)
       announceLiveSyncStatus(window, 'connected')
@@ -386,7 +418,8 @@ describe('the setlist page: corners', () => {
 
       rig.page.showSong(0, true)
       await rig.page.header.show(rig.page.songs[0], true)
-      expect(dot().hidden).to.equal(true)
+      expect(dot().hidden).to.equal(false)
+      expect(dot().dataset.lead, 'a reader has nothing to press').to.equal(undefined)
       await rig.page.header.show(null, true)
       expect(dot().hidden).to.equal(false)
 

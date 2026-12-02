@@ -17,7 +17,7 @@ import type { Setlist } from '../data-types.ts'
 import { type ChordlessDB, SETLIST_TYPES } from '../db.ts'
 import { type PitchId, pitchShort } from '../instrument-pitch.ts'
 import { leaderName } from '../leaders.ts'
-import { getLiveSyncStatus } from '../live-sync-status.ts'
+import { getLiveSyncCanLead, getLiveSyncStatus, leadFollowers } from '../live-sync-status.ts'
 import { wantsMediaPlayer } from '../media-player-loader.ts'
 import { listPadSets } from '../pad-set-service.ts'
 import { buildUrl, type Route } from '../router.ts'
@@ -69,9 +69,6 @@ export class SetlistHeader {
   songForInfo: RuntimeSong | null = null
   /** The key the capo picker last worked from, for a song with none of its own */
   #capoKey = ''
-  /** The share button and the live dot are shown: on the overview only */
-  #buttonsShown = false
-
   constructor(host: HeaderHost) {
     this.host = host
   }
@@ -263,10 +260,9 @@ export class SetlistHeader {
     this.showCurrentCapo()
   }
 
-  /** The share button and the live dot: on the overview only. Share is lit while the setlist is shared */
+  /** The share button: on the overview only. Share is lit while the setlist is shared */
   showButtons(show: boolean) {
     const { currentSetlist } = this.host
-    this.#buttonsShown = show
     this.refreshLive()
     const share = this.#find('#share-button')
     if (!share) return
@@ -281,24 +277,46 @@ export class SetlistHeader {
     return buildUrl(route) + (route.name === 'share' ? location.hash : '')
   }
 
-  /** The live dot: whether the other devices are reached at once (it is not there when there is no room to join) */
+  /**
+   * The live icon: grey while the other devices are only reached by the minute's sync, filled once they are
+   * reached at once (it is not there when there is no room to join). A leader (a writer on a team's setlist)
+   * can press it on a song to move everyone to that song.
+   */
   refreshLive() {
-    const dot = this.#find('#live-status')
-    if (!dot) return
+    const icon = this.#find('#live-status')
+    if (!icon) return
     const sync = getLiveSyncStatus()
-    dot.hidden = !this.#buttonsShown || !sync
-    if (sync) {
-      dot.dataset.sync = sync
-      const label = t(
-        sync === 'connected'
-          ? 'live-status-connected'
-          : sync === 'connecting'
-            ? 'live-status-connecting'
-            : 'live-status-offline'
-      )
-      dot.setAttribute('aria-label', label)
-      dot.title = label
-    } else delete dot.dataset.sync
+    icon.hidden = !sync
+    if (!sync) {
+      delete icon.dataset.sync
+      delete icon.dataset.lead
+      return
+    }
+    icon.dataset.sync = sync
+    const lead = getLiveSyncCanLead() && this.#song !== null
+    if (lead) icon.dataset.lead = 'true'
+    else delete icon.dataset.lead
+    const label = lead
+      ? t('live-status-lead')
+      : t(
+          sync === 'connected'
+            ? 'live-status-connected'
+            : sync === 'connecting'
+              ? 'live-status-connecting'
+              : 'live-status-offline'
+        )
+    icon.setAttribute('aria-label', label)
+    icon.title = label
+    icon.setAttribute('aria-disabled', String(!lead))
+  }
+
+  /** The live icon was pressed on a song, by a leader (the page checks): send everyone to the song being viewed */
+  leadToSong(): boolean {
+    const { currentSetlist } = this.host
+    const index = this.host.currentSongIndex
+    /* v8 ignore next -- a song is shown only when the setlist is there */
+    if (!currentSetlist) return false
+    return leadFollowers({ setlist: currentSetlist.id, song: index })
   }
 
   /** Hand the share dialog the setlist */

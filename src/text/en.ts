@@ -2025,10 +2025,12 @@ space-page-missing = That library is not on this device.
 space-page-church = This team belongs to its church. Its people, their roles and the CCLI licence are on the church's page.
 space-page-church-link = Open the church's page
 
-# The dot in a setlist's header: whether changes other devices make arrive at once
+# The icon in a setlist's header: grey or filled for whether changes other devices make arrive at once; a leader presses it to move everyone to the song
 live-status-connected = Changes from other devices arrive at once
 live-status-connecting = Reaching the other devices
 live-status-offline = Changes from other devices arrive within a minute
+live-status-lead = Move everyone to this song
+live-lead-failed = Could not reach the other devices
 annotation-shared-title = Shared with everyone
 annotation-private-title = Just you
 card-last-played = Last played { $when }

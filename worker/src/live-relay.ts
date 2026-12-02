@@ -5,7 +5,7 @@
  * travels by the sync, as always. The rules are here, apart from the Durable Object
  * (team-room.ts), which only holds the sockets.
  */
-import { CHANGED, LIVE_PROTOCOL, parseChanged } from '../../src/js/live-protocol.ts'
+import { CHANGED, LIVE_PROTOCOL, parseChanged, parseGoto } from '../../src/js/live-protocol.ts'
 import { atLeast, type TeamRole } from '../../src/js/team-roles.ts'
 import type { Identity } from './identity.ts'
 
@@ -49,7 +49,11 @@ export function judgeSender(
   return 'relay'
 }
 
-/** A team space's socket: writers send, readers only listen. A frame that says a setlist's version is relayed as it is */
+/** A team space's socket: writers send, readers only listen. A frame that says a setlist's version, or where a leader has everyone go, is relayed as it is */
 export function judge(role: TeamRole, message: string | ArrayBuffer): Verdict {
-  return judgeSender(atLeast(role, 'writer'), message, message => parseChanged(message) !== null)
+  return judgeSender(
+    atLeast(role, 'writer'),
+    message,
+    message => parseChanged(message) !== null || parseGoto(message) !== null
+  )
 }
