@@ -1952,7 +1952,7 @@ contact-copy = Copy the details
 # The heading of the page, and of the link to it on the Contact page.
 speed-test-page = Speed test
 speed-test-heading = Is Chordless slow on this device?
-speed-test-intro = This runs through one of your setlists as you would use it: each song in turn, moved to and scrolled to its end, and then the whole setlist again. It times how smoothly it goes, which shows us where it is slow. Choose a setlist below. A long one takes a few minutes. Keep the screen on, and do not run it during a service. Touch the screen to stop it.
+speed-test-intro = This runs through one of your setlists as you would use it: each song in turn, moved to and scrolled to its end, and then the whole setlist again. It times how smoothly it goes, which shows us where it is slow. Choose a team, then one of its setlists. A long one takes a few minutes. Keep the screen on, and do not run it during a service. Touch the screen to stop it.
 # <privacy> is a link to the privacy page, where the reports are turned off.
 speed-test-private-on = When it finishes, the timings are sent to us with the app's anonymous usage reports, under your Support ID. They say which song only by its place in the setlist (song 3, say), and nothing of its title, words or chords. You can turn the reports off on the <privacy>privacy page</privacy>, and nothing is sent.
 # <privacy> is a link to the privacy page, where the reports are turned on.
@@ -1963,8 +1963,10 @@ speed-test-low-power-on = Yes, it is on
 speed-test-low-power-off = No, it is off
 speed-test-note-label = Anything else we should know? (The battery is low, a lot of apps are open, which songs feel slow.) This is not in the usage reports: it is only in the results you copy or email.
 speed-test-setlists-heading = Choose a setlist to test with
+# Above the list of the person's spaces (their Teams and Personal space), when they have more than one.
+speed-test-space-label = Whose setlists
 speed-test-setlists-loading = Finding your setlists…
-speed-test-setlists-none = There are no setlists in this space to test with.
+speed-test-setlists-none = There are no setlists here to test with.
 # Over the setlist while the test runs. { $song } of { $songs } is the song being timed; { $pass } of { $passes } is which time through the setlist.
 speed-test-running = Speed test: song { $song } of { $songs }, round { $pass } of { $passes }.
 speed-test-opening = Speed test: opening the setlist.

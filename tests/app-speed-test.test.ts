@@ -4,10 +4,13 @@
  */
 import { expect, fixture, html, waitUntil } from '@open-wc/testing'
 import { AppSpeedTest } from '../src/components/app-speed-test.ts'
+import { withSpace } from '../src/js/all-spaces.ts'
 import { appUpdate } from '../src/js/app-update.ts'
-import { ChordlessDB, createSetlist, getCurrentDB } from '../src/js/db.ts'
+import type { Space } from '../src/js/data-types.ts'
+import { ChordlessDB, createSetlist } from '../src/js/db.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import { setTelemetryPreference } from '../src/js/preferences.ts'
-import { createSpace, deleteSpace, getCurrentSpace, setCurrentSpace } from '../src/js/space.ts'
+import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import {
   type FinishedTest,
   runSpeedTest,
@@ -24,26 +27,37 @@ const { describe, it, beforeEach, afterEach } = window
 suppressConsoleLogs()
 
 describe('app-speed-test', () => {
-  let before: ReturnType<typeof getCurrentSpace>
-  let spaceId: string
+  let before: string | null
+  /** The default space, and another: a slow setlist could be in either */
+  let home: Space
+  let other: Space
 
   beforeEach(async () => {
     setTelemetryPreference(true)
     takeFinishedTest()
-    before = getCurrentSpace()
-    const space = await createSpace(`Speed ${crypto.randomUUID().slice(0, 8)}`)
-    spaceId = space.id
-    await setCurrentSpace(space.id, space.name)
+    before = getDefaultSpaceId()
+    const tag = crypto.randomUUID().slice(0, 8)
+    home = await createSpace(`Home ${tag}`)
+    // (a Team, as most of a church's setlists are in)
+    other = await updateSpace((await createSpace(`Other ${tag}`)).id, {
+      team: { id: `team-${tag}`, role: 'reader' },
+    })
+    setDefaultSpaceId(home.id)
   })
 
   afterEach(async () => {
-    await deleteSpace(spaceId)
-    if (before.id) await setCurrentSpace(before.id, before.name)
+    await deleteSpace(home.id)
+    await deleteSpace(other.id)
+    setDefaultSpaceId(before)
   })
 
-  async function addSetlists(...setlists: { date: string; name: string }[]): Promise<void> {
-    const db = await getCurrentDB()
-    for (const setlist of setlists) await db.saveSetlist(createSetlist(setlist))
+  async function addSetlists(
+    space: Space,
+    ...setlists: { date: string; name: string }[]
+  ): Promise<void> {
+    await withSpace(space.id, async db => {
+      for (const setlist of setlists) await db.saveSetlist(createSetlist(setlist))
+    })
   }
 
   /** The page, with a test that stays on it: what it was asked for is noted */
@@ -96,6 +110,7 @@ describe('app-speed-test', () => {
 
   it('says what it does and what is sent, and lists the setlists of the space, newest first', async () => {
     await addSetlists(
+      home,
       { date: '2026-11-01', name: 'Older' },
       { date: '2026-12-06', name: 'Newest' },
       { date: '2026-11-22', name: 'Middle' }
@@ -114,9 +129,46 @@ describe('app-speed-test', () => {
     expect(part(element, '#speed-test-report')).to.equal(null)
   })
 
+  it('offers each space, starting on the default, and the setlists of the one chosen', async () => {
+    await addSetlists(home, { date: '2026-12-06', name: 'At home' })
+    await addSetlists(other, { date: '2026-12-13', name: 'Elsewhere' })
+    const { element } = await open()
+    const select = part(element, '#speed-test-space') as HTMLSelectElement
+    expect(select.value).to.equal(home.id)
+    const offered = [...select.options].map(option => option.value)
+    expect(offered[0]).to.equal(home.id)
+    expect(offered).to.include(other.id)
+    // (a Team is said to be one, as the imports say it)
+    const named = (id: string) =>
+      [...select.options].find(option => option.value === id)?.textContent?.trim()
+    expect(named(home.id)).to.equal(home.name)
+    expect(named(other.id)).to.equal(`${other.name} (Team)`)
+    expect(buttons(element).map(button => button.textContent)).to.satisfy((titles: string[]) =>
+      titles.some(title => title.includes('At home'))
+    )
+    select.value = other.id
+    select.dispatchEvent(new Event('change'))
+    await waitUntil(() =>
+      buttons(element).some(button => button.textContent?.includes('Elsewhere'))
+    )
+    expect(buttons(element).some(button => button.textContent?.includes('At home'))).to.equal(false)
+  })
+
+  it('shows only the setlists of the space chosen last, when the first is still being read', async () => {
+    await addSetlists(home, { date: '2026-12-06', name: 'At home' })
+    await addSetlists(other, { date: '2026-12-13', name: 'Elsewhere' })
+    const { element } = await open()
+    const first = element._choose(home.id)
+    const last = element._choose(other.id)
+    await Promise.all([first, last])
+    await element.updateComplete
+    expect(element._spaceId).to.equal(other.id)
+    expect(element._setlists?.map(setlist => setlist.name)).to.deep.equal(['Elsewhere'])
+  })
+
   it('says when the space has no setlists to test with', async () => {
     const { element } = await open()
-    expect(part(element, '#speed-test-no-setlists')?.textContent).to.contain('no setlists')
+    expect(part(element, '#speed-test-no-setlists')?.textContent).to.contain('no setlists here')
   })
 
   it('offers none when the setlists cannot be read', async () => {
@@ -133,7 +185,7 @@ describe('app-speed-test', () => {
   })
 
   it('runs the test on the setlist chosen, with what the person said, and not twice', async () => {
-    await addSetlists({ date: '2026-12-06', name: 'Sunday' })
+    await addSetlists(home, { date: '2026-12-06', name: 'Sunday' })
     const { element, asked } = await open()
     const select = part(element, '#speed-test-low-power') as HTMLSelectElement
     select.value = 'on'
