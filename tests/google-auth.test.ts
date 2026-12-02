@@ -1,26 +1,34 @@
 import { expect } from '@open-wc/testing'
 import { type AuthMetadata, deleteBlob, type StoredUser, storeBlob } from '../src/js/auth-db.ts'
 import {
+  confirmSession,
   disconnectDrive,
   type EmailCodeError,
   getAccessToken,
   getCurrentUserInfo,
-  getIdentityToken,
   getSignInState,
   hasDriveAccess,
   isAuthenticated,
-  keepSessionCookie,
   logout,
   peekSignInLink,
   SignInExpiredError,
+  sessionHasEnded,
   signInWithEmail,
   signInWithLink,
   startEmailSignIn,
   storeSignIn,
 } from '../src/js/google-auth.ts'
+import { setRouter } from '../src/js/navigation.ts'
+import { t } from '../src/js/text.ts'
 import { type FakeAuthWorker, installFakeAuthWorker } from './fake-auth-worker.ts'
 import { must } from './must.ts'
-import { deleteDatabase, settleSignIn, suppressConsoleLogs } from './test-helpers.ts'
+import {
+  clearToasts,
+  deleteDatabase,
+  settleSignIn,
+  shownToast,
+  suppressConsoleLogs,
+} from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 
@@ -188,111 +196,60 @@ describe('google-auth', () => {
     })
   })
 
-  describe('getIdentityToken', () => {
-    const session = (over: object = {}) => ({
-      access_token: 'access-1',
-      refresh_token: 'id.secret-1',
-      expires_at: inFromNow(10 * MINUTE),
-      ...over,
-    })
-    const tokens = (n: number) => ({
-      access_token: `access-${n}`,
-      refresh_token: `id.secret-${n}`,
-      expires_in: 900,
-    })
-
-    it('says so when nobody is signed in', async () => {
-      let error: Error | null = null
-      await getIdentityToken().catch(e => {
-        error = e
-      })
-      expect((error as Error | null)?.message).to.include('Not authenticated')
-    })
-
-    it('gives the session’s access token while it has more than five minutes left, with no request', async () => {
-      signIn({ session: session() })
-      expect(await getIdentityToken()).to.equal('access-1')
-      expect(fetches).to.have.length(0)
-    })
-
-    it('renews it with the refresh token, and keeps the next one with the sign-in', async () => {
-      signIn({ access_token: 'drive', session: session({ expires_at: inFromNow(MINUTE) }) })
-      respondTo = () => json(tokens(2))
-
-      expect(await getIdentityToken()).to.equal('access-2')
-
-      expect(fetches.map(each => each.url)).to.deep.equal(['/session/token'])
-      expect(fetches[0].body).to.deep.equal({ refresh_token: 'id.secret-1' })
-      const stored = must(worker.stored).metadata
-      expect(stored.session?.refresh_token).to.equal('id.secret-2')
-      expect(stored.access_token).to.equal('drive')
-    })
-
-    it('gets a session from the blob, silently, for a sign-in made before sessions', async () => {
-      signIn({ access_token: 'drive' }, 'the-blob')
-      respondTo = () => json(tokens(1))
-
-      expect(await getIdentityToken()).to.equal('access-1')
-
-      expect(fetches.map(each => each.url)).to.deep.equal(['/session/upgrade'])
-      expect(fetches[0].body).to.deep.equal({ blob: 'the-blob' })
-      expect(must(worker.stored).metadata.session?.refresh_token).to.equal('id.secret-1')
-    })
-
-    it('falls back to the blob when the session has ended or was revoked', async () => {
-      signIn({ session: session({ expires_at: inFromNow(-MINUTE) }) }, 'the-blob')
-      respondTo = url =>
-        url === '/session/token' ? json({ error: 'invalid_session' }, 401) : json(tokens(3))
-
-      expect(await getIdentityToken()).to.equal('access-3')
-      expect(fetches.map(each => each.url)).to.deep.equal(['/session/token', '/session/upgrade'])
-    })
-
-    it('says the sign-in has expired when the Worker cannot read the blob', async () => {
-      signIn({}, 'old-blob')
-      respondTo = () => json({ error: 'invalid_blob' }, 401)
-      let error: unknown
-      await getIdentityToken().catch(e => {
-        error = e
-      })
-      expect(error).to.be.instanceOf(SignInExpiredError)
-    })
-
-    it('fails with the Worker’s own words for any other refusal', async () => {
-      signIn({}, 'a-blob')
-      respondTo = () => json({ error: 'Sessions are not set up' }, 503)
-      let error: Error | null = null
-      await getIdentityToken().catch(e => {
-        error = e
-      })
-      expect((error as Error | null)?.message).to.equal('Sessions are not set up')
-    })
-  })
-
-  describe('keepSessionCookie', () => {
-    it('asks for the cookie again, sending the refresh token of a device from before it', async () => {
+  describe('confirmSession', () => {
+    it('asks for the cookie again, sending the refresh token of a device from before it, which it then forgets', async () => {
       signIn({})
       respondTo = () => json({ signed_in: true })
-      await keepSessionCookie()
+      expect(await confirmSession()).to.equal('signed-in')
       expect(fetches).to.deep.equal([{ url: '/session/cookie', body: { refresh_token: 'id.r' } }])
+      expect(worker.stored?.metadata.session).to.equal(undefined)
     })
 
-    it('sends nothing but the cookie for a device with no session of its own', async () => {
+    it('sends nothing but the cookie for a device that keeps no token', async () => {
       signIn({}, 'a-blob')
       respondTo = () => json({ signed_in: true })
-      await keepSessionCookie()
+      expect(await confirmSession()).to.equal('signed-in')
       expect(fetches).to.deep.equal([{ url: '/session/cookie', body: {} }])
     })
 
-    it('asks nothing when no one is signed in, and leaves the sign-in as it was when it fails', async () => {
-      await keepSessionCookie()
+    it('is signed out, asking nothing, when no one is signed in here', async () => {
+      expect(await confirmSession()).to.equal('signed-out')
       expect(fetches).to.deep.equal([])
+    })
+
+    it('changes nothing when it is offline, or the Worker fails', async () => {
       signIn({})
       respondTo = () => {
         throw new TypeError('Failed to fetch')
       }
-      await keepSessionCookie()
+      expect(await confirmSession()).to.equal('unknown')
+      respondTo = () => json({ error: 'Sessions are not set up' }, 503)
+      expect(await confirmSession()).to.equal('unknown')
       expect(worker.stored?.metadata.session?.refresh_token).to.equal('id.r')
+    })
+
+    it('signs this device out when the Worker says the session has ended, and offers to sign in again', async () => {
+      signIn({}, 'a-blob')
+      respondTo = () => json({ error: 'signed_out' }, 401)
+      const went: string[] = []
+      setRouter({
+        navigate: async url => {
+          went.push(url)
+          return true
+        },
+      })
+      try {
+        expect(await sessionHasEnded()).to.equal(true)
+        expect(worker.stored).to.equal(undefined)
+        expect(await isAuthenticated()).to.equal(false)
+        const shown = must(shownToast())
+        expect(shown.message).to.equal(t('session-ended'))
+        must(shown.action).run()
+        expect(went).to.deep.equal(['/sign-in'])
+      } finally {
+        setRouter(null)
+        clearToasts()
+      }
     })
   })
 
@@ -334,7 +291,7 @@ describe('google-auth', () => {
       expect(await hasDriveAccess()).to.equal(true)
     })
 
-    it('keeps the session, with no Google blob, and is signed in without Drive', async () => {
+    it('is signed in by the cookie alone, with no Google blob, and without Drive', async () => {
       respondTo = () =>
         json({
           access_token: 'a1',
@@ -345,10 +302,10 @@ describe('google-auth', () => {
       await signInWithEmail('ann@example.com', '123456')
       const stored = must(worker.stored)
       expect(stored.blob).to.equal('')
-      expect(stored.metadata.session?.refresh_token).to.equal('id.secret')
+      // (the session is the cookie the answer set: the device keeps no token of its own)
+      expect(stored.metadata.session).to.equal(undefined)
       expect(stored.metadata.user?.email).to.equal('ann@example.com')
       expect(await getSignInState()).to.equal('no-drive')
-      expect(await getIdentityToken()).to.equal('a1')
       respondTo = () => json({ error: 'not_connected' }, 404)
       let error: Error | null = null
       await getAccessToken().catch(e => {
@@ -419,47 +376,6 @@ describe('google-auth', () => {
       expect(worker.stored).to.equal(undefined)
     })
 
-    it('has to sign in again when the session ends: there is no blob to start from', async () => {
-      worker.stored = {
-        blob: '',
-        metadata: {
-          session: { access_token: 'a', refresh_token: 'r', expires_at: inFromNow(-MINUTE) },
-        },
-        updated_at: new Date().toISOString(),
-      }
-      respondTo = () => json({ error: 'invalid_session' }, 401)
-      let error: unknown
-      await getIdentityToken().catch(e => {
-        error = e
-      })
-      expect(error).to.be.instanceOf(SignInExpiredError)
-    })
-
-    it('stays signed in when renewing fails for any other reason', async () => {
-      const kept = {
-        blob: '',
-        metadata: {
-          session: { access_token: 'a', refresh_token: 'r', expires_at: inFromNow(-MINUTE) },
-        },
-        updated_at: new Date().toISOString(),
-      }
-      for (const [answer, status] of [
-        [{ error: 'Sessions are not set up' }, 503],
-        [{}, 500],
-        [{ error: 'something else' }, 401],
-      ] as const) {
-        worker.stored = structuredClone(kept)
-        respondTo = () => json(answer, status)
-        let error: unknown
-        await getIdentityToken().catch(e => {
-          error = e
-        })
-        expect(error, `${status}`).to.be.instanceOf(Error)
-        expect(error, `${status}`).not.to.be.instanceOf(SignInExpiredError)
-        expect(worker.stored?.metadata.session?.refresh_token).to.equal('r')
-      }
-    })
-
     it('ends the session at the Worker at sign-out, with or without Google', async () => {
       worker.stored = {
         blob: '',
@@ -473,6 +389,10 @@ describe('google-auth', () => {
       expect(fetches.map(each => each.url)).to.include('/session/logout')
       expect(fetches.at(-1)?.body).to.deep.equal({ refresh_token: 'r' })
       expect(worker.stored).to.equal(undefined)
+      // (a device that keeps no token ends it by its cookie)
+      signIn({}, 'a-blob')
+      await logout()
+      expect(fetches.at(-1)).to.deep.equal({ url: '/session/logout', body: {} })
     })
   })
 
@@ -737,7 +657,8 @@ describe('google-auth', () => {
 
       expect(worker.stored).to.equal(undefined)
       expect(await isAuthenticated()).to.equal(false)
-      expect(fetches, 'other devices keep their sign-in').to.have.length(0)
+      // (only this device's session ends, by its cookie: other devices keep their sign-in)
+      expect(fetches).to.deep.equal([{ url: '/session/logout', body: {} }])
     })
 
     it('disconnects Drive from the account: the Worker is told, the session stays, and Drive is no longer had', async () => {

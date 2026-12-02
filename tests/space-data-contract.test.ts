@@ -29,11 +29,10 @@ describe('space data through HTTP and real D1', function () {
     const requests: Request[] = []
     const transport = spaceDataTransport(team, {
       origin: 'https://chordless.test',
-      token: async () => 'account',
       fetch: (async (input, init) => {
         const request = new Request(String(input), init)
         requests.push(request)
-        expect(request.headers.get('Authorization')).to.equal('Bearer account')
+        expect(request.headers.get('Authorization')).to.equal(null)
         const rest = new URL(request.url).pathname.slice(`/api/space/${team}`.length)
         return must(await handleSpaceData(request, team, rest, d1, actor))
       }) as typeof fetch,

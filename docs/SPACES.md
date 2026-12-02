@@ -215,25 +215,25 @@ The Worker keeps no per-user state (a team's members are the team's, in D1).
   stay on the device and are sent after reconnecting.
 - **Scope:** `drive.file openid email profile`. Drive access is limited to files the app created
   (or the user picked with the Picker).
-- **Who is asking the Worker: a Chordless session (2026-11-16).** Proof of who someone is is the Worker's own,
-  not Google's. A sign-in with Google (`/oauth/callback`) or a device that is signed in from before
-  (`POST /session/upgrade {blob}`: the blob already proves who it is, so there is no popup) ends with a
-  session for the person's *account* (`accountOf`): a short-lived **access token** (HS256 JWT, 15 minutes,
-  signed with `SESSION_SIGNING_KEY`, issuer and audience `chordless`, `sub` the account id) and a **refresh
-  token** (`<session id>.<256 random bits>`, kept only as a hash in D1 `sessions`, migration `0004`). The page
-  sends the access token as `Authorization: Bearer` (`getIdentityToken()`, which renews it with
-  `POST /session/token`, under a Web Lock so one tab at a time renews it).
-  The refresh token is not replaced when it is used, so sending it again is harmless: a device whose answer
-  was lost (iOS stops an installed app soon after it goes to the background) is not signed out. Only a 401
-  `invalid_session` signs the page out; any other failure leaves it signed in. **The session cookie** holds the same
-  refresh token (`worker/src/session-cookie.ts`): `__Host-chordless_session` (no prefix and no `Secure` over plain
-  `http` on localhost), `HttpOnly`, `SameSite=Strict`, 400 days. Every sign-in sets it, so do `/session/token` and
-  `/session/upgrade`, and the app asks for it again each time it starts (`POST /session/cookie`, which a device
-  from before the cookie sends its refresh token to; 401 `signed_out` if neither is good). The Worker takes the
-  cookie before a bearer (`authenticate`, `sessionProvider(env).fromCookie`), looked up in D1 (`lookupSession`,
-  which writes the last use at most once a day); so do the live sockets. The API refuses a request from another
-  origin (`isCrossOrigin`), the live sockets included. The page still sends its access token until the cookie
-  is everywhere. A session ends after 400 days unused, at sign-out
+- **Who is asking the Worker: a Chordless session (2026-11-16), held as a cookie (2026-12-02).** Proof of who
+  someone is is the Worker's own, not Google's. Every sign-in (Google at `/oauth/callback`, an emailed code or link)
+  makes a session for the person's *account* (`accountOf`), whose **refresh token** (`<session id>.<256 random
+  bits>`, kept only as a hash in D1 `sessions`, migration `0004`) is the value of **the session cookie**
+  (`worker/src/session-cookie.ts`): `__Host-chordless_session` (no prefix and no `Secure` over plain `http` on
+  localhost), `HttpOnly`, `SameSite=Strict`, 400 days. The browser sends it with every call to the Worker and with the
+  live sockets' upgrade; **the page holds no token** (`workerConnection()`, `src/js/storage/space-storage.ts`). The
+  Worker looks it up in D1 (`authenticate`, `sessionProvider(env).fromCookie`, `lookupSession`, which writes the last
+  use at most once a day), and refuses any request to the API from another origin (`isCrossOrigin`), the live sockets
+  included. The token is never replaced, so nothing can be lost between the Worker and the page (iOS stops an
+  installed app soon after it goes to the background). Each time the app starts it asks `POST /session/cookie`
+  (`confirmSession`), which sets the cookie again for 400 days; a device from before the cookie sends the refresh
+  token it kept, which becomes the cookie, and then forgets it. **Signed out** is only the Worker's word: a call
+  refused as from no one (401) asks `/session/cookie` again, and only its 401 `signed_out` signs the device out (it
+  forgets the sign-in and says "You've been signed out", with Sign in; nothing is deleted). Offline, or a failure of
+  the Worker's, changes nothing. Pages from before the cookie still send a short-lived **access token** (HS256 JWT,
+  15 minutes, `SESSION_SIGNING_KEY`, issuer and audience `chordless`, `sub` the account id) as `Authorization:
+  Bearer`, renewed at `POST /session/token`, and `POST /session/upgrade {blob}` still makes a session for a device
+  with a Google blob from before sessions; both set the cookie too, and go once no page sends them. A session ends after 400 days unused, at sign-out
   (`/session/logout` with the refresh token or the cookie, which it removes) or by revoking it. The Worker side is
   `worker/src/session-tokens.ts` and `identity.ts` (`sessionProvider`): an `Identity` from a session is
   `{provider: 'chordless', sub: <account id>, email}`, and `accountOf` returns it as it is. Google stays the

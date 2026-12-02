@@ -1,5 +1,6 @@
 /** Authenticated church administration and invitation calls. */
-import { getIdentityToken } from './google-auth.ts'
+
+import { workerConnection } from './storage/space-storage.ts'
 import type { MemberRole } from './team-roles.ts'
 import { callWorker, TeamError, type WorkerCall } from './worker-call.ts'
 
@@ -59,14 +60,7 @@ async function call<T>(
   method: WorkerCall['method'] = 'GET',
   body?: unknown
 ): Promise<T> {
-  const response = await callWorker(
-    { path, method, body },
-    {
-      token: getIdentityToken,
-      origin: location.origin,
-      fetch: (input, init) => window.fetch(input, init),
-    }
-  )
+  const response = await callWorker({ path, method, body }, workerConnection())
   return response.status === 204 ? (undefined as T) : response.json()
 }
 const church = (id: string) => `/api/churches/${encodeURIComponent(id)}`

@@ -51,7 +51,7 @@ it('lists, reads and removes the setlists waiting, with the signed-in session', 
       'GET /api/email-imports/01ONE',
       'DELETE /api/email-imports/01ONE',
     ])
-    expect(calls.every(call => call.auth?.startsWith('Bearer '))).to.equal(true)
+    expect(calls.every(call => call.auth === null)).to.equal(true)
   } finally {
     window.fetch = original
     uninstall()

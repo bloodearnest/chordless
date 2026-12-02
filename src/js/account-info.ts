@@ -53,13 +53,10 @@ export function forgetAccount(): void {
 }
 
 async function call(method: 'GET' | 'PUT', body?: object): Promise<AccountInfo> {
-  const { getIdentityToken } = await import('./google-auth.ts')
+  // (who is asking is the session cookie, which goes by itself)
   const response = await fetch('/api/account', {
     method,
-    headers: {
-      Authorization: `Bearer ${await getIdentityToken()}`,
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
-    },
+    headers: body ? { 'Content-Type': 'application/json' } : {},
     body: body ? JSON.stringify(body) : undefined,
   })
   const answer = await response.json().catch(() => ({}))

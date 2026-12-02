@@ -64,9 +64,7 @@ describe('account-info', () => {
 
   it('reads the account with the session, and keeps it for the next time', async () => {
     expect(await loadAccount()).to.deep.equal(info)
-    expect(calls).to.deep.equal([
-      { method: 'GET', authorization: 'Bearer access-1', body: undefined },
-    ])
+    expect(calls).to.deep.equal([{ method: 'GET', authorization: null, body: undefined }])
     expect(cachedAccount()).to.deep.equal(info)
   })
 
@@ -85,7 +83,7 @@ describe('account-info', () => {
     expect(saved.name).to.equal('Ann Leigh')
     expect(calls[0]).to.deep.equal({
       method: 'PUT',
-      authorization: 'Bearer access-1',
+      authorization: null,
       body: { name: 'Ann Leigh' },
     })
     expect(cachedAccount()?.name).to.equal('Ann Leigh')

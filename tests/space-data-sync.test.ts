@@ -483,7 +483,6 @@ describe('space-data HTTP transport', () => {
     const requests: { url: string; init: RequestInit }[] = []
     const transport = spaceDataTransport('team/id', {
       origin: 'https://chordless.test',
-      token: async () => 'account-token',
       fetch: (async (input, init) => {
         requests.push({ url: String(input), init: init ?? {} })
         if (init?.method === 'POST')
@@ -493,9 +492,7 @@ describe('space-data HTTP transport', () => {
     })
     expect(await transport.read({ all: true, etag: 'tag' })).to.deep.equal({ unchanged: true })
     expect(requests[0].url).to.equal('https://chordless.test/api/space/team%2Fid/data?all=1')
-    expect(new Headers(requests[0].init.headers).get('Authorization')).to.equal(
-      'Bearer account-token'
-    )
+    expect(new Headers(requests[0].init.headers).get('Authorization')).to.equal(null)
     expect(new Headers(requests[0].init.headers).get('If-None-Match')).to.equal('tag')
     expect(
       await transport.write([{ kind: 'setlist', op: 'delete', id: 'setlist-1', baseVersion: 1 }])
@@ -1012,7 +1009,6 @@ describe('space-data record round trips and malformed replies', () => {
     let response = Response.json({ error: 'not_moved' }, { status: 409 })
     const transport = spaceDataTransport('team', {
       origin: 'https://chordless.test',
-      token: async () => 'account',
       fetch: (async () => response) as typeof fetch,
     })
     expect(await transport.read({ all: false, etag: null })).to.deep.equal({ moved: false })

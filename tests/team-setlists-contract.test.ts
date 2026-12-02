@@ -55,9 +55,12 @@ it('syncs a church team between devices, preserving offline edits and local song
     team,
     {
       origin: 'https://chordless.test',
-      token: async () => token,
-      fetch: (async (input, init) =>
-        handleTeamSetlists(new Request(String(input), init), env)) as typeof fetch,
+      // (the browser sends the session cookie by itself: here, the Worker is told who it is as a page from before did)
+      fetch: (async (input, init) => {
+        const request = new Request(String(input), init)
+        request.headers.set('Authorization', `Bearer ${token}`)
+        return handleTeamSetlists(request, env)
+      }) as typeof fetch,
     },
     true
   )

@@ -149,7 +149,6 @@ describe('space-data automatic delivery', () => {
     const asked: (string | null)[] = []
     const db = { getAllSongs: async () => [] } as unknown as ChordlessDB
     const connection = {
-      token: async () => 'token',
       origin: location.origin,
       async fetch(_input: RequestInfo | URL, init?: RequestInit) {
         const tag = new Headers(init?.headers).get('If-None-Match')

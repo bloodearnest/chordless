@@ -12,7 +12,6 @@ const { describe, it } = window
 function worker(answer: (call: string, body: string) => Response) {
   const calls: string[] = []
   const connection = {
-    token: async () => 'token',
     origin: 'https://chordless.test',
     fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input))

@@ -226,7 +226,6 @@ describe('setlist-share', () => {
         await db.saveSetlist(setlist)
         const el = await fixture<SetlistShare>(html`<setlist-share></setlist-share>`)
         el.connection = () => ({
-          token: async () => 'token',
           origin: location.origin,
           fetch: server.fetch,
         })
@@ -251,7 +250,6 @@ describe('setlist-share', () => {
         await db.saveSetlist(setlist)
         const el = await fixture<SetlistShare>(html`<setlist-share></setlist-share>`)
         el.connection = () => ({
-          token: async () => 'token',
           origin: location.origin,
           fetch: server.fetch,
         })
@@ -317,7 +315,6 @@ describe('setlist-share', () => {
         const fetch = server.fetch
         let first = true
         el.connection = () => ({
-          token: async () => 't',
           origin: location.origin,
           fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
             if (init?.method === 'POST' && first) {
@@ -349,7 +346,6 @@ describe('setlist-share', () => {
         const el = await fixture<SetlistShare>(html`<setlist-share></setlist-share>`)
         let asked = 0
         el.connection = () => ({
-          token: async () => 't',
           origin: location.origin,
           fetch: (async () => {
             asked++

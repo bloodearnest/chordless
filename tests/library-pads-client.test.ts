@@ -20,7 +20,6 @@ function pads(
   const seen: Seen[] = []
   const storage = new LibraryPads(
     {
-      token: async () => 'token',
       origin: 'https://chordless.test',
       fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
         const headers = new Headers(init?.headers)
@@ -56,7 +55,7 @@ describe('a moved space’s pads, through the Worker', () => {
       'POST /api/libraries/lib%201/pads',
     ])
     expect(seen[1].body).to.equal('{"name":"Warm"}')
-    expect(seen[0].auth).to.equal('Bearer token')
+    expect(seen[0].auth).to.equal(null)
   })
 
   it('lists a set’s files, and none for a set that is not there', async () => {

@@ -123,7 +123,6 @@ test('library song sync reconciles offline charts, metadata and conflicts withou
   } as unknown as ChordlessDB
 
   const connection: WorkerConnection = {
-    token: async () => 'token',
     origin: 'https://example.test',
     async fetch(input, init) {
       const path = new URL(String(input)).pathname
@@ -438,7 +437,6 @@ test("a Personal space reads its songs from the person's own library", async () 
   const paths: string[] = []
   const db = { getAllSongs: async () => [] } as unknown as ChordlessDB
   await syncPersonalLibrarySongs('library 1', db, {
-    token: async () => 'token',
     origin: 'https://example.test',
     async fetch(input) {
       paths.push(new URL(String(input)).pathname)
@@ -461,7 +459,6 @@ function quietLibrary() {
     },
   } as unknown as ChordlessDB
   const connection: WorkerConnection = {
-    token: async () => 'token',
     origin: 'https://example.test',
     async fetch(_input, init) {
       const tag = new Headers(init?.headers).get('If-None-Match')

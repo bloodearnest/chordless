@@ -89,7 +89,6 @@ describe('moving a Personal space to the server', () => {
 
 describe('what the server is asked for a move', () => {
   const connection = (answer: (url: URL, init?: RequestInit) => Response) => ({
-    token: async () => 'token',
     origin: 'https://chordless.test',
     fetch: (async (input: RequestInfo | URL, init?: RequestInit) =>
       answer(new URL(String(input)), init)) as typeof fetch,
@@ -136,7 +135,6 @@ describe('the Personal space on the server, as the device sends and reads it', (
     const seen: (string | null)[] = []
     const transport = personalDataTransport(
       {
-        token: async () => 't',
         origin: 'https://chordless.test',
         fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
           const headers = new Headers(init?.headers)
@@ -160,7 +158,6 @@ describe('the Personal space on the server, as the device sends and reads it', (
     let answer: unknown = { results: [{ status: 'ok', version: 1 }] }
     const transport = personalDataTransport(
       {
-        token: async () => 't',
         origin: 'https://chordless.test',
         fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
           expect(new URL(String(input)).pathname).to.equal('/api/account/setlists/batch')
@@ -193,7 +190,6 @@ describe('the leaders of a Personal space, told to the server by name', () => {
   const serverSays = (response: unknown) =>
     personalDataTransport(
       {
-        token: async () => 't',
         origin: 'https://chordless.test',
         fetch: (async (_input: RequestInfo | URL, init?: RequestInit) => {
           if (init?.method === 'POST') sent.push(JSON.parse(String(init.body)))
