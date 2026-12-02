@@ -2077,9 +2077,6 @@ church-console-churches = Your churches
 church-console-back = Back to your account
 church-console-missing = You are not a member of this church, or it is not there any more.
 church-console-offline = You need to be online to change the church.
-church-console-device = On this device
-church-console-not-here = Not on this device
-church-console-add-to-device = Add to this device
 church-console-leave = Leave this church
 church-console-confirm-leave = Leave { $name }? You will no longer see its teams, setlists and songs on this device. An admin can invite you again.
 church-console-left = You have left { $name }.
@@ -2108,15 +2105,9 @@ church-console-team-add = Add team
 church-console-archive = Archive
 church-console-restore = Restore
 church-console-delete = Delete
-church-console-team-people = People on this team
-church-console-team-person-add = Add a person…
-church-console-team-person-remove = Remove
-church-console-members = Members
-church-console-remove = Remove
 church-console-invite = Invite someone
 church-console-email = Email address
 church-console-role = Role
-church-console-invite-team = Team
 church-console-invite-create = Create invitation
 church-console-invite-copy = Copy invitation link
 church-console-invite-copied = Invitation link copied.
@@ -2128,9 +2119,37 @@ church-console-confirm-heading = Please confirm
 church-console-confirm-delete = Delete { $name } for good? Its setlists are deleted with it, and this cannot be undone. The church's songs are kept.
 church-console-confirm-archive = Archive { $name }? Its setlist history will be kept.
 church-console-confirm-remove = Remove { $name } from the church?
-church-console-confirm-role = Change this person's role?
 church-console-confirm = Confirm
 church-console-admin = Admin
+church-page-details = Edit details
+# { $number } is the church's CCLI licence number.
+church-page-ccli = CCLI licence { $number }
+church-page-details-heading = Church details
+church-people-heading = People
+church-people-name = Name
+church-people-actions = Actions
+# After a name, for the person looking at the page
+church-people-you = (you)
+church-people-no-team = No team
+church-people-edit = Edit
+# { $name } is the person the button is for (said by a screen reader).
+church-people-edit-named = Edit { $name }
+church-people-invite = Invite someone
+church-people-save = Save
+church-person-remove = Remove from church
+church-person-no-teams = The church has no teams yet.
+# { $count } is how many people are on a team.
+church-teams-count =
+    { $count ->
+        [one] { $count } person
+       *[other] { $count } people
+    }
+# { $count } is how many teams are archived.
+church-teams-archived = Archived teams ({ $count })
+church-invite-teams = Teams
+church-invite-all-teams = All teams
+church-invite-pick-team = Choose at least one team.
+church-invite-another = Invite someone else
 church-console-writer = Worship leader
 church-console-reader = Church member
 `
