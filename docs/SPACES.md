@@ -550,6 +550,14 @@ Built 2026-10-21 (`worker/src/team-admin.ts`, routes at its top):
   does: join in this browser, or "I use the installed app: show me the code", which shows (and copies) `KXR7-M2QD` to type
   there, since a link from Mail opens in Safari and the installed app keeps its own storage. Not elsewhere: an Android
   Home Screen app takes links itself. An admin invite says it is for one address, and a refusal for that says so.
+  **An invitation to several teams** (2026-12-03, migration `0028`, `church_invites`): a church's invitation is one row of the
+  church, not of a team: one code, one address, one role, and the teams a JSON array in the row (nothing looks an invitation
+  up by team, `docs/SCHEMA_RULES.md`). An admin of the church makes it onto one or more of its live teams (`POST
+  /api/churches/<id>/invites {email, role, teams}`; the route of one team still makes one of one); the email names them all;
+  the lookup names them (`teams`, with the first as `teamId` and `teamName` for a page from before) and the join puts the
+  person on every one that is still live, and uses the invitation up. Someone who is a member already is put on the teams
+  too, with the role they have, and uses it up. Making an invitation deletes the ones that have run out. The invitations of
+  `team_invites` were deleted by the migration, and the table stays for the Drive teams' own code until it goes.
   **Before signing in**, the page asks `POST /api/spaces/invite {spaceId, code}` (no token) what the
   invite is for: the team's name, the role, the address it was sent to and `google` (`gmail`; `workspace`, when
   the domain's mail is Google's by a DNS-over-HTTPS MX lookup the Worker makes, `google-address.ts`;

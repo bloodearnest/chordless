@@ -1,6 +1,7 @@
 import { expect } from '@open-wc/testing'
 import { churchClient } from '../src/js/church-client.ts'
 import { installFakeAuthWorker, sessionFor } from './fake-auth-worker.ts'
+import { must } from './must.ts'
 
 const { it } = window
 
@@ -51,11 +52,15 @@ it('sends church administration calls with the signed-in session', async () => {
     await churchClient.removeFromTeam('c', 't', 'a')
     await churchClient.setRole('c', 'a', 'writer')
     await churchClient.removeMember('c', 'a')
-    await churchClient.invite('c', 't', 'a@example.com', 'reader')
+    await churchClient.invite('c', ['t', 'u'], 'a@example.com', 'reader')
     await churchClient.join('t', 'secret')
     expect(
       calls.find(call => call.path.endsWith('/members/a') && call.method === 'PUT')?.body
     ).to.deep.equal({ role: 'writer' })
+    // (one invitation for the church, with its teams in it)
+    const invite = must(calls.find(call => call.path.endsWith('/churches/c/invites')))
+    expect(invite.method).to.equal('POST')
+    expect(invite.body).to.deep.equal({ email: 'a@example.com', role: 'reader', teams: ['t', 'u'] })
     expect(calls.at(-1)?.body).to.deep.equal({ teamId: 't', code: 'secret' })
   } finally {
     window.fetch = original

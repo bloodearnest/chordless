@@ -670,8 +670,8 @@ test('a church team invite is emailed to its address with the link, and says whe
   assert.match(
     String(
       sql
-        .prepare('SELECT emailed_at FROM team_invites WHERE space_id = ? AND email = ?')
-        .get(team.id, 'new@example.com')?.emailed_at
+        .prepare('SELECT emailed_at FROM church_invites WHERE church_id = ? AND email = ?')
+        .get(id, 'new@example.com')?.emailed_at
     ),
     /^\d{4}-\d\d-\d\dT/
   )
@@ -697,7 +697,7 @@ test('a church team invite is emailed to its address with the link, and says whe
   )
   assert.equal(((await unsent.json()) as { emailed: boolean }).emailed, false)
   assert.equal(
-    sql.prepare('SELECT emailed_at FROM team_invites WHERE email = ?').get('c@example.com')
+    sql.prepare('SELECT emailed_at FROM church_invites WHERE email = ?').get('c@example.com')
       ?.emailed_at,
     null
   )
@@ -786,6 +786,7 @@ test('an invite is a short code: looked up before signing in, joined with the co
       role: 'writer',
       email: 'guest@example.com',
       teamName: 'St Mary Worship Team',
+      teams: [{ id: team.id, name: 'St Mary Worship Team' }],
       churchName: 'St Mary',
     })
   }
@@ -815,7 +816,7 @@ test('an invite is a short code: looked up before signing in, joined with the co
     code: made.code.toLowerCase(),
   })
   assert.equal(joined.status, 200)
-  assert.deepEqual(await joined.json(), { churchId: id, teamId: team.id })
+  assert.deepEqual(await joined.json(), { churchId: id, teamId: team.id, teams: [team.id] })
   // (it was used up)
   assert.equal((await call('other', '/api/church-invites/join', { code: made.code })).status, 404)
   assert.equal((await call(null, '/api/church-invites/lookup', { code: made.code })).status, 404)

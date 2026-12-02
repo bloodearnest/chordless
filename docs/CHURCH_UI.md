@@ -91,13 +91,11 @@ church page). The word **space** leaves the screens; **Personal Space** stays as
 1. **The library's filter by church** (#382) and **the home page's tabs** (#383), with "following" no longer read.
 2. **The church page** at `/account/church/<id>` (built twice: from the church console's parts, with the offline rule and Leave; and
    then laid out around people, as above, in its own components). `/account/churches` is the list of churches and where
-   to make one. A member can leave a church themselves (the Worker, a PR of its own). Still to do, each its own PR:
-   - **An invitation to several teams.** The dialog sends one invitation for each team ticked until then. One invitation holds
-     its teams as a JSON document on its row (docs/SCHEMA_RULES.md: nothing looks invitations up by team): `church_invites`
-     (the code's hash as its key, `church_id` with a cascading foreign key, `teams` a JSON array of team ids), made by a
-     migration that copies the invitations not yet run out from `team_invites` and leaves that table for the Drive retirement
-     to drop. Joining puts the person on every team of it that is still live; making an invitation deletes the ones that have
-     run out (accepted ones are deleted when they are accepted). Pending invitations are then listed in the people table.
+   to make one. A member can leave a church themselves (the Worker, a PR of its own). Then, each its own PR:
+   - **An invitation to several teams** (built: one invitation holds its teams as a JSON document on its row, docs/SCHEMA_RULES.md,
+     in `church_invites`, migration `0028`; docs/SPACES.md, "An invitation to several teams"). The invite dialog's team
+     checklist makes one invitation and shows its one link. Still to do: pending invitations listed in the people table,
+     which the Worker has no way to list yet.
    - **Data on the About page**: the total for the device and the app's own files (exact), and for Personal and each church the
      songs in the library, the setlists of all its teams and an approximate size (summed from what is stored, taken when the
      section opens; browsers report no size per local IndexedDB database), with pads and media counted apart. Each has

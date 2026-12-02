@@ -79,9 +79,13 @@ function setup(role: 'admin' | 'writer' | 'reader' = 'admin') {
     removeFromTeam: async (_id, id, account) => void calls.push(`off ${id} ${account}`),
     setRole: async (_id, account, role) => void calls.push(`role ${account} ${role}`),
     removeMember: async (_id, account) => void calls.push(`remove ${account}`),
-    invite: async (_id, id, email) => {
-      calls.push(`invite ${id} ${email}`)
-      return { code: `code-${id}`, expiresAt: '2026-12-01', emailed: id === 'a' }
+    invite: async (_id, teams, email, role) => {
+      calls.push(`invite ${teams.join('+')} ${email} ${role}`)
+      return {
+        code: `code-${teams.join('-')}`,
+        expiresAt: '2026-12-01',
+        emailed: teams.includes('a'),
+      }
     },
   }
   element.confirm = async () => true
@@ -499,25 +503,36 @@ describe('inviting someone', () => {
     expect(calls).to.deep.equal([])
   })
 
-  it('invites to each team that is ticked, and shows each link to copy or send', async () => {
+  it('makes one invitation for the teams that are ticked, and shows its link to copy or send', async () => {
     const { element, dialog, calls } = await opened()
     const form = fill(dialog, ' Sam@Example.com ')
     for (const box of boxes(dialog)) box.checked = true
     must(form.querySelector<HTMLSelectElement>('select[name="role"]')).value = 'writer'
     submit(form)
-    await waitUntil(() => dialog.made.length === 2 && !element._busy, 'the invitations')
-    expect(calls).to.deep.equal(['invite a sam@example.com', 'invite b sam@example.com'])
+    await waitUntil(() => dialog.made.length === 1 && !element._busy, 'the invitation')
+    // (one invitation, with all the teams in it, however many were ticked)
+    expect(calls).to.deep.equal(['invite a+b sam@example.com writer'])
     await dialog.updateComplete
     const shown = [...(dialog.shadowRoot?.querySelectorAll('.invite') ?? [])]
-    expect(shown).to.have.length(2)
-    expect(shown[0].textContent).to.contain('Team a')
-    // (the one Chordless emailed, and the one it could not)
+    expect(shown).to.have.length(1)
+    expect(shown[0].textContent).to.contain('Team a and Team b')
     expect(shown[0].textContent).to.contain('We have emailed the invite')
-    expect(shown[1].textContent).to.contain('could not be emailed')
     expect(must(shown[0].querySelector<HTMLInputElement>('input.link')).value).to.contain(
-      '/join/code-a'
+      '/join/code-a-b'
     )
-    expect(dialog.shadowRoot?.querySelectorAll('invite-send')).to.have.length(2)
+    expect(dialog.shadowRoot?.querySelectorAll('invite-send')).to.have.length(1)
+  })
+
+  it('says what was not emailed, as such', async () => {
+    const { element, dialog } = await opened()
+    const form = fill(dialog, 'sam@example.com')
+    boxes(dialog)[1].checked = true
+    submit(form)
+    await waitUntil(() => dialog.made.length === 1 && !element._busy, 'the invitation')
+    await dialog.updateComplete
+    expect(dialog.shadowRoot?.querySelector('.invite')?.textContent).to.contain(
+      'could not be emailed'
+    )
   })
 
   it('copies a link, and says so, and says when it could not', async () => {
@@ -551,20 +566,21 @@ describe('inviting someone', () => {
     ).to.equal('')
   })
 
-  it('shows the invitations made before one failed', async () => {
+  it('says so, and shows no link, when the invitation could not be made', async () => {
     const { element, dialog } = await opened()
     element.api = {
       ...element.api,
-      invite: async (_id, id) => {
-        if (id === 'b') throw new Error('too many invitations')
-        return { code: 'first', expiresAt: '2026-12-01' }
+      invite: async () => {
+        throw new Error('too many invitations')
       },
     }
     const form = fill(dialog, 'sam@example.com')
     for (const box of boxes(dialog)) box.checked = true
     submit(form)
-    await waitUntil(() => dialog.made.length === 1, 'the invitation that was made')
-    expect(shownToast()?.kind).to.equal('error')
+    await waitUntil(() => shownToast()?.kind === 'error', 'the failure')
+    await dialog.updateComplete
+    expect(dialog.made).to.have.length(0)
+    expect(dialog.shadowRoot?.querySelector('form')).to.exist
   })
 })
 
