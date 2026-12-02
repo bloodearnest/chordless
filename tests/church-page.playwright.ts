@@ -61,7 +61,7 @@ async function showChurch(page, role = 'admin') {
               { id: 'a1', name: 'Ben Smith', me: 1, role: 'admin', joinedAt: '2025-01-01' },
               {
                 id: 'a2',
-                name: 'Ruth Adams-Featherstonehaugh',
+                name: 'Ruth Adams-Featherstonehaugh-Cholmondeley-Featherstonehaugh',
                 role: 'writer',
                 joinedAt: '2025-02-01',
               },

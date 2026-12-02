@@ -51,7 +51,7 @@ export class ChurchPersonDialog extends LitElement {
       }
       fieldset { border: 1px solid var(--panel-border, rgb(128 128 128 / 0.35)); border-radius: 4px; margin: 0; padding: 0.5rem 0.75rem; display: flex; flex-direction: column; }
       legend { padding: 0 0.25rem; }
-      fieldset label { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; }
+      fieldset label { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; overflow-wrap: anywhere; }
       fieldset input[type='checkbox'] { width: 1.25rem; height: 1.25rem; flex: none; }
       .none { opacity: 0.7; margin: 0.5rem 0; }
       .buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: space-between; }
