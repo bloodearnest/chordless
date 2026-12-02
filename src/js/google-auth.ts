@@ -615,7 +615,8 @@ async function adoptLocalBlob(blob: string): Promise<void> {
  * Whether this device is still signed in, asked of the Worker (docs/SPACES.md, "Sign-in model"): the app asks
  * each time it starts, and again when the Worker refuses a call as from no one. The answer sets the session
  * cookie again for another 400 days. A device signed in from before the cookie sends its refresh token, which the
- * cookie then holds, and the device stops keeping it. `signed-out` only when the Worker says so: the device then
+ * cookie then holds, and the device stops keeping it; one from before sessions sends its Google blob to
+ * `/session/upgrade`, which proves who it is. `signed-out` only when the Worker says so: the device then
  * forgets the sign-in, and says so. Offline, or a failure of the Worker's, is `unknown`, and changes nothing.
  */
 export async function confirmSession(): Promise<'signed-in' | 'signed-out' | 'unknown'> {
@@ -636,6 +637,21 @@ export async function confirmSession(): Promise<'signed-in' | 'signed-out' | 'un
     })
   } catch {
     return 'unknown'
+  }
+  // (a device signed in before sessions holds only its Google blob, which still proves who it is: the session it gets
+  // from it is set as the cookie)
+  if (status === 401 && stored.blob) {
+    try {
+      status = (
+        await fetch(`${AUTH_PROXY_URL}/session/upgrade`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ blob: stored.blob }),
+        })
+      ).status
+    } catch {
+      return 'unknown'
+    }
   }
   if (status === 401) {
     await signedOutHere()
