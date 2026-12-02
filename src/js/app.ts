@@ -70,6 +70,8 @@ else setTimeout(startMediaPlayer, 1000)
 import('./storage-survival.ts').then(({ launchReport }) => launchReport()).catch(() => undefined)
 // Anonymous usage reports, if they are on (docs/OBSERVABILITY.md): the SDK loads now the page is idle
 import('./telemetry/start.ts').then(({ initTelemetry }) => initTelemetry())
+// The session cookie, set again for another 400 days (and swapped for the refresh token of a device from before it)
+import('./google-auth.ts').then(({ keepSessionCookie }) => keepSessionCookie())
 // Setlists shared by link are kept only until they end (their songs stay)
 import('./share-receiver.ts').then(({ tidySharedWithMe }) => tidySharedWithMe())
 // The teams the person is in that this device has not set up (a second device, a new browser)
