@@ -120,7 +120,7 @@ test.describe('Reloads on purpose, while offline', () => {
     }
   })
 
-  test('switching space, then restarting, with no network', async ({
+  test('going to the home page afresh, then restarting, with no network', async ({
     page,
     context,
     browserName,
@@ -129,7 +129,7 @@ test.describe('Reloads on purpose, while offline', () => {
     // on timing, and WebKit under load is slower than Chromium: offline use is tested on the
     // build, in built.playwright.ts, which runs on WebKit too)
     test.skip(browserName === 'webkit', 'Offline use is tested on the build')
-    // (a switch shows the home page, whose module the dev server's worker has only if it was opened)
+    // (going there afresh shows the home page, whose module the dev server's worker has only if it was opened)
     await seedSetlist(page, { setlistId: 'offline-reload-setlist' })
     await page.goto('/')
     await waitForSW(page)
@@ -140,8 +140,8 @@ test.describe('Reloads on purpose, while offline', () => {
     await context.setOffline(true)
     try {
       await page.evaluate(async () => {
-        const { getCurrentSpace, switchSpace } = await import('/js/space.ts')
-        await switchSpace(getCurrentSpace().id as string)
+        const { goTo } = await import('/js/navigation.ts')
+        await goTo('/', { fresh: true })
       })
       // (the home page, made afresh: no page load)
       await expect(page.locator('home-view')).toBeVisible()

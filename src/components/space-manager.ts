@@ -18,15 +18,12 @@ import { buttonStyles, panelStyles } from './shared-styles.ts'
 import './space-export-panel.ts'
 
 /**
- * The space is gone from this device (deleted): whoever shows this can close it. If it was the one in
- * use the app has another now (or none), and the page should start again in it.
+ * The space is gone from this device (deleted): whoever shows this can close it.
  */
 export class SpaceGoneEvent extends Event {
   static readonly type = 'space-manager:gone'
-  readonly wasCurrent: boolean
-  constructor(wasCurrent = false) {
+  constructor() {
     super(SpaceGoneEvent.type, { bubbles: true, composed: true })
-    this.wasCurrent = wasCurrent
   }
 }
 
@@ -142,8 +139,8 @@ export class SpaceManager extends LitElement {
     if (!(await modal.ask())) return
     this._error = ''
     try {
-      const { wasCurrent } = await removeSpaceFromDevice(space)
-      this.dispatchEvent(new SpaceGoneEvent(wasCurrent))
+      await removeSpaceFromDevice(space)
+      this.dispatchEvent(new SpaceGoneEvent())
     } catch (error) {
       console.error('[SpaceManager] Failed to delete the space:', error)
       this._error = whatToSay(error, t('error-something'))
@@ -155,9 +152,9 @@ export class SpaceManager extends LitElement {
     if (!(await (this._resetModal.value as AppModal).ask())) return
     this._error = ''
     try {
-      const { wasCurrent } = await this.resetTeam(space)
+      await this.resetTeam(space)
       // (the space that was here is gone, and a new one is in its place)
-      this.dispatchEvent(new SpaceGoneEvent(wasCurrent))
+      this.dispatchEvent(new SpaceGoneEvent())
     } catch (error) {
       console.error('[SpaceManager] Failed to reset the team:', error)
       this._error = whatToSay(error, t('space-reset-failed'))

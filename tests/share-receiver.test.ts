@@ -1,6 +1,7 @@
 import { expect } from '@open-wc/testing'
 import { type DataChange, DataChangeEvent } from '../src/js/data-changes.ts'
 import { ChordlessDB, createSetlist } from '../src/js/db.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import { buildShareBundle } from '../src/js/share-bundle.ts'
 import { encryptBundle, generateShareKey, setlistCode } from '../src/js/share-crypto.ts'
 import {
@@ -15,7 +16,7 @@ import {
   shareSetlistId,
   tidySharedWithMe,
 } from '../src/js/share-receiver.ts'
-import { createSpace, deleteSpace, getCurrentSpace, setCurrentSpace } from '../src/js/space.ts'
+import { createSpace, deleteSpace } from '../src/js/space.ts'
 import { makeEntry } from './builders.ts'
 import { must } from './must.ts'
 import { deleteDatabase, suppressConsoleLogs } from './test-helpers.ts'
@@ -345,7 +346,7 @@ describe('Receiving a share link', () => {
 
   describe('finding the setlist a link is of in the space', () => {
     let spaceId: string
-    let before: { id: string | null; name: string }
+    let before: string | null
 
     afterEach(async () => {
       if (spaceId) {
@@ -353,14 +354,14 @@ describe('Receiving a share link', () => {
         await deleteDatabase(spaceId)
         spaceId = ''
       }
-      if (before?.id) await setCurrentSpace(before.id, before.name)
+      setDefaultSpaceId(before)
     })
 
     async function spaceWith(setlistId: string) {
-      before = getCurrentSpace()
+      before = getDefaultSpaceId()
       const space = await createSpace(`Share ${crypto.randomUUID().slice(0, 8)}`)
       spaceId = space.id
-      await setCurrentSpace(space.id, space.name)
+      setDefaultSpaceId(space.id)
       const db = new ChordlessDB(space.id)
       await db.init()
       await db.saveSetlist({ ...createSetlist({ date: '2026-10-11' }), id: setlistId })
@@ -375,10 +376,10 @@ describe('Receiving a share link', () => {
     })
 
     it('gives nothing when the space has no database yet', async () => {
-      before = getCurrentSpace()
+      before = getDefaultSpaceId()
       const space = await createSpace(`Share ${crypto.randomUUID().slice(0, 8)}`)
       spaceId = space.id
-      await setCurrentSpace(space.id, space.name)
+      setDefaultSpaceId(space.id)
       expect(await ownSetlistFor('abcdef')).to.equal(null)
     })
 

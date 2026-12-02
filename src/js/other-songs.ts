@@ -1,7 +1,7 @@
 /**
  * Songs in this device's other databases: the songs of the other spaces on the device (what was received in a share is not here: it
  * stays inside the share). They can be found and read
- * from the current space's library, and added to it (copied; nothing is moved or
+ * from a space's library, and added to it (copied; nothing is moved or
  * deleted, and what is in another database stays there).
  */
 
@@ -13,7 +13,7 @@ import { getSpaceById, listSpaces } from './space.ts'
 import { t } from './text.ts'
 import { UserError } from './utils/errors.ts'
 
-/** The databases other than the current space's that may hold songs (what was received in a share is not one: it stays in its share) */
+/** The databases other than the space's that may hold songs (what was received in a share is not one: it stays in its share) */
 async function otherSources(currentDbId: string): Promise<SongSource[]> {
   const sources: SongSource[] = []
   if ((await getSpaceById(currentDbId))?.team?.churchId) return sources

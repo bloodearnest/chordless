@@ -3,13 +3,15 @@
  * setlist saved in the space's database under names of their own. Call `useSetlistPage()`
  * inside a describe; read `rig.page`, `rig.root`, `rig.visited` and the rest as properties of it.
  */
+
 import { render } from 'lit'
+import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import '../src/components/app-modal.ts'
 import '../src/components/nav-menu.ts'
 import '../src/components/song-display.ts'
 import '../src/components/song-section.ts'
 import type { Setlist } from '../src/js/data-types.ts'
-import { type ChordlessDB, getCurrentDB } from '../src/js/db.ts'
+import type { ChordlessDB } from '../src/js/db.ts'
 import { setRouter } from '../src/js/navigation.ts'
 import { setCapoPreference, setWindowSetting } from '../src/js/preferences.ts'
 import { SetlistPage } from '../src/js/setlist-page.ts'
@@ -126,7 +128,7 @@ export function useSetlistPage() {
   }
 
   before(async () => {
-    rig.db = await getCurrentDB()
+    rig.db = await openDefaultSpace()
     run = crypto.randomUUID()
     rig.songs = [
       await saveSong('Alpha'),

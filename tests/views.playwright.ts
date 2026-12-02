@@ -349,8 +349,8 @@ test.describe('Coming back to a view', () => {
   test('the home page keeps the years that were opened', { tag: '@logic' }, async ({ page }) => {
     await seedSong(page, { setlistId: 'recent-setlist' })
     await page.evaluate(async () => {
-      const { getCurrentDB } = await import('/js/db.ts')
-      const db = await getCurrentDB()
+      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const db = await openDefaultSpace()
       const now = new Date().toISOString()
       await db.saveSetlist({
         id: 'old-setlist',
@@ -420,8 +420,8 @@ test.describe('Coming back to a view', () => {
   }, async ({ page }) => {
     await seedSong(page, { setlistId: 'recent-setlist' })
     await page.evaluate(async () => {
-      const { getCurrentDB } = await import('/js/db.ts')
-      const db = await getCurrentDB()
+      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const db = await openDefaultSpace()
       const now = new Date().toISOString()
       await db.saveSetlist({
         id: 'old-setlist',

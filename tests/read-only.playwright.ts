@@ -3,15 +3,16 @@
 // and stay on this device. Only what needs Drive is not offered: sharing by link.
 import { expect, openApp, seedSetlist, test } from './fixtures.ts'
 
-const READ_ONLY_KEY = 'current-space-read-only'
-
 test.describe('A space the user can only read', () => {
   test('still creates, imports and edits, and offers no share link', { tag: '@logic' }, async ({
     page,
   }) => {
     const url = await seedSetlist(page)
     await openApp(page, '/')
-    await page.evaluate(key => localStorage.setItem(key, '1'), READ_ONLY_KEY)
+    await page.evaluate(async () => {
+      const { listSpaces, updateSpace } = await import('/js/space.ts')
+      for (const space of await listSpaces()) await updateSpace(space.id, { readOnly: true })
+    })
 
     await page.goto('/')
     await expect(page.locator('home-view, setlist-group').first()).toBeVisible()
@@ -27,12 +28,11 @@ test.describe('A space the user can only read', () => {
     await expect(page.locator('setlist-share #mode-link')).toHaveCount(0)
     await page.keyboard.press('Escape')
 
-    // A song: the key and the tempo can be changed
+    // A song: edit mode can be entered (what is changed there stays on this device)
     await page.keyboard.press('ArrowRight')
     await expect(page).toHaveURL(/\/song\/0$/)
     await page.locator('#app-header .edit-toggle').click()
     await expect(page.locator('body')).toHaveClass(/edit-mode/)
-    expect(await page.locator('#key-selector').evaluate(el => (el as any).editMode)).toBe(true)
     await page.locator('#app-header .edit-toggle').click()
 
     await page.goto('/import-song')

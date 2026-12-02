@@ -249,7 +249,7 @@ describe('libraries on, for a church with two teams', () => {
     one.db?.close()
     two.db?.close()
 
-    await removeSpaceFromDevice(first, async () => [second])
+    await removeSpaceFromDevice(first)
 
     const after = await handle(second, 't2')
     expect((await after.getAllSetlists()).map(setlist => setlist.id)).to.deep.equal(['b'])

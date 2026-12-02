@@ -72,8 +72,8 @@ test('a song the library lacks must be imported from SongSelect first, then the 
   await expect(page).toHaveURL(/\/setlist\/[0-9A-Za-z-]+$/)
 
   const result = await page.evaluate(async () => {
-    const { getCurrentDB } = await import('/js/db.ts')
-    const db = await getCurrentDB()
+    const { openDefaultSpace } = await import('/js/all-spaces.ts')
+    const db = await openDefaultSpace()
     const setlist = (await db.getAllSetlists()).find(have => have.date === '2026-10-25')
     if (!setlist) return null
     const entries: { title?: string; key: string | null; tempo: number | null }[] = []

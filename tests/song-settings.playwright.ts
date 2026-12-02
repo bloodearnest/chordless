@@ -60,8 +60,8 @@ test.describe('Song settings', () => {
     await seedSong(page, { setlistId: 'bpm-test-setlist' })
     // Give the library song a tempo of its own
     await page.evaluate(async () => {
-      const { getCurrentDB } = await import('/js/db.ts')
-      const db = await getCurrentDB()
+      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const db = await openDefaultSpace()
       const chart = (await db.getChordPro('chordpro-info-test')) as ChordProRecord
       await db.saveChordPro({
         ...chart,
@@ -147,8 +147,8 @@ test.describe('Song settings', () => {
     await seedSong(page, { setlistId: 'reset-all-setlist' })
     await page.evaluate(async () => {
       localStorage.setItem('enable_capo', 'true')
-      const { getCurrentDB } = await import('/js/db.ts')
-      const db = await getCurrentDB()
+      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const db = await openDefaultSpace()
       const chart = (await db.getChordPro('chordpro-info-test')) as ChordProRecord
       await db.saveChordPro({
         ...chart,

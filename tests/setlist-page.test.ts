@@ -11,6 +11,7 @@ import { expect, waitUntil } from '@open-wc/testing'
 import { render } from 'lit'
 import type { MusicalMetadataDisplay } from '../src/components/musical-metadata-display.ts'
 import type { SongDisplay } from '../src/components/song-display.ts'
+import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import '../src/components/song-display.ts'
 import '../src/components/song-section.ts'
 import { EditModeToggleEvent } from '../src/components/app-header.ts'
@@ -20,7 +21,7 @@ import { OverviewPitchChangeEvent } from '../src/components/setlist-overview.ts'
 import { TuningChangeEvent } from '../src/components/tuning-selector.ts'
 import { SongChangeEvent } from '../src/js/app-events.ts'
 import type { Setlist, SongWithContent } from '../src/js/data-types.ts'
-import { ChordlessDB, getCurrentDB } from '../src/js/db.ts'
+import { ChordlessDB } from '../src/js/db.ts'
 import { setRouter } from '../src/js/navigation.ts'
 import {
   CapoPreferenceEvent,
@@ -129,7 +130,7 @@ describe('the setlist page', () => {
     Array.from(root.querySelectorAll('.section[id^="song-"]'), section => section.id)
 
   before(async () => {
-    db = await getCurrentDB()
+    db = await openDefaultSpace()
     run = crypto.randomUUID()
     songs = [
       await saveSong('Alpha'),

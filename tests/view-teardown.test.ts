@@ -4,9 +4,11 @@
  * in the shell's menu. Each view is mounted and unmounted a few times, and the
  * app must look as it did before.
  */
+
 import { expect, waitUntil } from '@open-wc/testing'
+import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import '../src/components/nav-menu.ts'
-import { getCurrentDB } from '../src/js/db.ts'
+
 import { setRouter } from '../src/js/navigation.ts'
 import type { Route } from '../src/js/router.ts'
 import '../src/js/views/home-view.ts'
@@ -128,7 +130,7 @@ describe('views leave nothing behind', () => {
 
   before(async () => {
     // A song, and a setlist of it, for the views that show them
-    const db = await getCurrentDB()
+    const db = await openDefaultSpace()
     const id = crypto.randomUUID()
     const songId = `title-teardown-${id}`
     await db.saveChordPro({
@@ -156,7 +158,7 @@ describe('views leave nothing behind', () => {
   })
 
   after(async () => {
-    const db = await getCurrentDB()
+    const db = await openDefaultSpace()
     await db.deleteSetlist?.(seeded.setlistId)
   })
 

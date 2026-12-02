@@ -8,6 +8,7 @@
  * leaves nothing to commit. tests/help-images.node.test.ts checks that every picture the help
  * names is there, and tests/help.playwright.ts that the help shows the one for the theme.
  */
+
 import { mkdirSync } from 'node:fs'
 import { enterEditMode, expect, seedSetlist, test } from './fixtures.ts'
 
@@ -67,8 +68,8 @@ test('the pictures of the setlist pages and the library', async ({ page }, testI
 
   // ---- A song: one with a tempo and a time signature, and a capo, so the header shows them all
   await page.evaluate(async () => {
-    const { getCurrentDB } = await import('/js/db.ts')
-    const db = await getCurrentDB()
+    const { openDefaultSpace } = await import('/js/all-spaces.ts')
+    const db = await openDefaultSpace()
     const chordpro = await db.getChordPro('chordpro-alphasong')
     if (!chordpro) throw new Error('no chordpro')
     chordpro.content = chordpro.content.replace('{key: G}', '{key: G}\n{tempo: 120}\n{time: 4/4}')

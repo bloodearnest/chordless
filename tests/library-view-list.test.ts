@@ -3,23 +3,20 @@
  * song of another database, and the small controls. (The song itself, once open, is in
  * library-view.test.ts.)
  */
+
 import { expect, waitUntil } from '@open-wc/testing'
 import type { LitElement } from 'lit'
 import type { AppHeader } from '../src/components/app-header.ts'
 import { SongSelectEvent } from '../src/components/song-list.ts'
 import { SongVersionsChangedEvent } from '../src/components/song-versions.ts'
-import { ChordlessDB, getCurrentDB } from '../src/js/db.ts'
+import { openDefaultSpace } from '../src/js/all-spaces.ts'
+import { ChordlessDB } from '../src/js/db.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import { setRouter } from '../src/js/navigation.ts'
 import type { Route } from '../src/js/router.ts'
 import { SHARED_DB_ID } from '../src/js/share-receiver.ts'
 import { addChart } from '../src/js/song-utils.ts'
-import {
-  createSpace,
-  deleteSpace,
-  getCurrentSpace,
-  setCurrentSpace,
-  setSpaceReadOnly,
-} from '../src/js/space.ts'
+import { createSpace, deleteSpace, setSpaceReadOnly } from '../src/js/space.ts'
 import { LibraryView } from '../src/js/views/library-view.ts'
 import { must } from './must.ts'
 import { deleteDatabase, nothingFor, suppressConsoleLogs, wait } from './test-helpers.ts'
@@ -34,7 +31,7 @@ const BETA = '{title: Beta Song}\n{key: D}\n\n{comment: Verse}\n[D]Beta words'
 const ADD = { variantLabel: 'Test', importSource: 'test', makeDefault: 'first' } as const
 
 describe('the library view', () => {
-  let before: { id: string | null; name: string }
+  let before: string | null
   let spaceId: string
   let db: ChordlessDB
   let outlet: HTMLElement
@@ -54,11 +51,11 @@ describe('the library view', () => {
         return true
       },
     })
-    before = getCurrentSpace()
+    before = getDefaultSpaceId()
     const space = await createSpace(`Library ${crypto.randomUUID().slice(0, 8)}`)
     spaceId = space.id
-    await setCurrentSpace(space.id, space.name)
-    db = await getCurrentDB()
+    setDefaultSpaceId(space.id)
+    db = await openDefaultSpace()
     outlet = document.createElement('div')
     document.body.append(outlet)
   })
@@ -73,7 +70,7 @@ describe('the library view', () => {
     db.db?.close()
     await deleteDatabase(SHARED_DB_ID)
     await deleteSpace(spaceId)
-    if (before.id) await setCurrentSpace(before.id, before.name)
+    setDefaultSpaceId(before)
   })
 
   async function open(

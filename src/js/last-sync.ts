@@ -1,18 +1,14 @@
 /**
- * When a space last synced, kept on this device for each space (the one before there were several
- * kept a single time, which the space in use still reads until it syncs).
+ * When a space last synced, kept on this device for each space.
  */
 
-import { getCurrentSpace } from './space.ts'
 import { t } from './text.ts'
 
-const LEGACY_KEY = 'last-sync-time'
-const key = (spaceId: string) => `${LEGACY_KEY}:${spaceId}`
+const key = (spaceId: string) => `last-sync-time:${spaceId}`
 
 /** ISO time of the space's last sync on this device, if it has had one */
 export function lastSyncOf(spaceId: string): string | null {
-  const legacy = spaceId === getCurrentSpace().id ? localStorage.getItem(LEGACY_KEY) : null
-  return localStorage.getItem(key(spaceId)) ?? legacy
+  return localStorage.getItem(key(spaceId))
 }
 
 /** Note that the space has just synced; returns the time */

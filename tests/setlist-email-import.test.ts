@@ -3,12 +3,15 @@
  * setlist it makes or the one it updates. (The whole thing, in a browser through a link from the
  * Worker, is in import-setlist.playwright.ts.)
  */
+
 import { expect, fixture, html, waitUntil } from '@open-wc/testing'
 import {
   type SetlistEmailImport,
   SetlistEmailImportedEvent,
 } from '../src/components/setlist-email-import.ts'
-import { type ChordlessDB, getCurrentDB, openSpace } from '../src/js/db.ts'
+import { openDefaultSpace } from '../src/js/all-spaces.ts'
+import { type ChordlessDB, openSpace } from '../src/js/db.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import { encodeImport } from '../src/js/email-link.ts'
 import type { ImportedSetlist } from '../src/js/email-setlist.ts'
 import { offerLink, takeLink } from '../src/js/incoming-link.ts'
@@ -19,13 +22,7 @@ import { setRouter } from '../src/js/navigation.ts'
 import { personFor } from '../src/js/people.ts'
 import { matchRoute, type Route } from '../src/js/router.ts'
 import { addChart, createSong } from '../src/js/song-utils.ts'
-import {
-  createSpace,
-  deleteSpace,
-  getCurrentSpace,
-  setCurrentSpace,
-  updateSpace,
-} from '../src/js/space.ts'
+import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import { TeamError } from '../src/js/worker-call.ts'
 import { makeEntry, makeImportedSong, makeSetlist } from './builders.ts'
 import { addSong } from './device-harness.ts'
@@ -55,7 +52,7 @@ const email = (over: Partial<ImportedSetlist> = {}): ImportedSetlist => ({
 })
 
 describe('setlist-email-import', () => {
-  let before: { id: string | null; name: string }
+  let before: string | null
   let spaceId: string
   let db: ChordlessDB
   let importer: SetlistEmailImport
@@ -98,11 +95,11 @@ describe('setlist-email-import', () => {
     })
     sessionStorage.removeItem(KEPT)
     takeLink('/import-setlist')
-    before = getCurrentSpace()
+    before = getDefaultSpaceId()
     const space = await createSpace(`Email ${crypto.randomUUID().slice(0, 8)}`)
     spaceId = space.id
-    await setCurrentSpace(space.id, space.name)
-    db = await getCurrentDB()
+    setDefaultSpaceId(space.id)
+    db = await openDefaultSpace()
   })
 
   afterEach(async () => {
@@ -113,7 +110,7 @@ describe('setlist-email-import', () => {
     window.history.replaceState(null, '', startUrl)
     db.db?.close()
     await deleteSpace(spaceId)
-    if (before.id) await setCurrentSpace(before.id, before.name)
+    setDefaultSpaceId(before)
   })
 
   /** A person of the space (what a setlist's leaderId points at) */

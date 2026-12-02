@@ -1,6 +1,7 @@
 import { expect } from '@open-wc/testing'
 import { SongImportedEvent } from '../src/components/song-import.ts'
-import { createSetlist, getCurrentDB, normalizeTitle } from '../src/js/db.ts'
+import { openDefaultSpace } from '../src/js/all-spaces.ts'
+import { createSetlist, normalizeTitle } from '../src/js/db.ts'
 import { offerIncoming } from '../src/js/incoming-songs.ts'
 import type { ScoreEvent } from '../src/js/score.ts'
 import { readMusicXml } from '../src/js/score-musicxml-read.ts'
@@ -139,7 +140,7 @@ describe('song-import: corners', () => {
         source: 'songselect',
         leadSheet: leadSheet(),
       })
-      const record = await (await getCurrentDB()).getScore(element._imports[0].song.uuid)
+      const record = await (await openDefaultSpace()).getScore(element._imports[0].song.uuid)
       expect(record?.key).to.equal('C')
       expect(readMusicXml(record?.xml ?? '')?.measures).to.have.length(3)
     })
@@ -196,7 +197,7 @@ describe('song-import: corners', () => {
       await element.receive({ chordproText: text, source: 'songselect', leadSheet: leadSheet() })
       expect(reads).to.have.length(1)
       expect(element._imports[0].chordproText).to.equal(text)
-      expect(await (await getCurrentDB()).getScore(element._imports[0].song.uuid)).to.not.equal(
+      expect(await (await openDefaultSpace()).getScore(element._imports[0].song.uuid)).to.not.equal(
         undefined
       )
     })
@@ -226,7 +227,7 @@ describe('song-import: corners', () => {
           leadSheet: leadSheet(),
         })
         expect(element._imports).to.have.length(1)
-        expect(await (await getCurrentDB()).getScore(element._imports[0].song.uuid)).to.equal(
+        expect(await (await openDefaultSpace()).getScore(element._imports[0].song.uuid)).to.equal(
           undefined
         )
       }
@@ -326,7 +327,7 @@ describe('song-import: corners', () => {
       await createSong(text.replace('{key: C}', '{key: C}\n{x_chordless_range: D4-E5}'))
       await element.receive({ chordproText: text, source: 'songselect', leadSheet: leadSheet() })
       expect(element._imports[0].comparison.verdict).to.equal('identical')
-      expect(await (await getCurrentDB()).getScore(element._imports[0].song.uuid)).to.not.equal(
+      expect(await (await openDefaultSpace()).getScore(element._imports[0].song.uuid)).to.not.equal(
         undefined
       )
       expect(await said(element)).to.contain('The lead sheet is kept with the song.')
@@ -384,7 +385,7 @@ describe('song-import: corners', () => {
       expect(await said(element)).to.contain(
         'This song was already in your library, as the same song. It has been updated.'
       )
-      const db = await getCurrentDB()
+      const db = await openDefaultSpace()
       const stored = must(await db.getSong(song.uuid))
       expect(must(await db.getChordPro(stored.chordproFileId)).content).to.contain(
         '{x_chordless_range: D4-E5}'
@@ -400,7 +401,7 @@ describe('song-import: corners', () => {
         source: 'songselect',
       })
       expect(element._imports[0].choice).to.equal('update')
-      const db = await getCurrentDB()
+      const db = await openDefaultSpace()
       expect(must(await db.getSong(song.uuid)).tempo).to.equal(70)
     })
 
@@ -442,7 +443,7 @@ describe('song-import: corners', () => {
         await element.updateComplete
         expect(await said(element)).to.contain('Melody range C4–E5 in C, set by you.')
         expect($(element, '.range-set')).to.equal(null)
-        const db = await getCurrentDB()
+        const db = await openDefaultSpace()
         const stored = must(await db.getSong(element._imports[0].song.uuid))
         expect(must(await db.getChordPro(stored.chordproFileId)).content).to.contain(
           '{x_chordless_range: C4-E5}'
@@ -492,7 +493,7 @@ describe('song-import: corners', () => {
         clearToasts()
         const element = await importer()
         await element.receive({ chordproText: chart(unique('Cannot save')), source: 'songselect' })
-        const db = await getCurrentDB()
+        const db = await openDefaultSpace()
         const { uuid } = element._imports[0].song
         await db.deleteSong(uuid, { remember: false })
         $(element, '.range-set button').click()
@@ -882,7 +883,7 @@ describe('song-import: corners', () => {
   })
 
   it('compares with a chart that is not there as with an empty one', async () => {
-    const db = await getCurrentDB()
+    const db = await openDefaultSpace()
     const title = unique('No chart')
     await db.saveSong(
       makeSong({
@@ -916,7 +917,7 @@ describe('song-import: corners', () => {
   })
 
   it('names setlists with a name, and asks about several songs already in the library', async () => {
-    const db = await getCurrentDB()
+    const db = await openDefaultSpace()
     const setlist = createSetlist({ date: '2099-02-02', name: unique('Named') })
     await db.saveSetlist(setlist)
     const titles = [unique('Dup one'), unique('Dup two')]
@@ -998,7 +999,7 @@ describe('song-import: corners', () => {
         },
         updated_at: new Date().toISOString(),
       } as never
-      const db = await getCurrentDB()
+      const db = await openDefaultSpace()
       await db.saveSetlist(createSetlist({ date: '2099-04-04' }))
       const element = await importer()
       await element.receiveAll([
@@ -1050,7 +1051,7 @@ describe('song-import: corners', () => {
         },
         updated_at: new Date().toISOString(),
       } as never
-      const db = await getCurrentDB()
+      const db = await openDefaultSpace()
       await db.savePeople([
         {
           id: 'dee-at-work',
@@ -1096,7 +1097,7 @@ describe('song-import: corners', () => {
         },
         updated_at: new Date().toISOString(),
       } as never
-      const db = await getCurrentDB()
+      const db = await openDefaultSpace()
       await db.savePeople([
         {
           id: 'eve-at-work',

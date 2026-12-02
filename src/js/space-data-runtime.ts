@@ -10,13 +10,7 @@ import {
 } from './library-song-sync.ts'
 import { handleLostLibrary, isLibraryLost } from './lost-library.ts'
 import { personFor } from './people.ts'
-import {
-  getCurrentSpace,
-  getSpaceById,
-  listSpaces,
-  SpaceChangeEvent,
-  updateSpace,
-} from './space.ts'
+import { getSpaceById, listSpaces, updateSpace } from './space.ts'
 import {
   type LeaderNames,
   personalDataTransport,
@@ -27,6 +21,7 @@ import {
 import { SpaceDataStore, SpaceOutboxChangedEvent } from './space-data-store.ts'
 import type { SpaceRecordKind } from './space-data-types.ts'
 import { moveToServer, serverSteps } from './space-move.ts'
+import { TeamSpacesAddedEvent } from './team-memberships.ts'
 import { phase, tally, traced } from './telemetry/telemetry.ts'
 import { t } from './text.ts'
 import { toast } from './toast.ts'
@@ -74,33 +69,30 @@ export class SpaceDataAutoSync {
   readonly #deps: {
     win: EventTarget
     doc: EventTarget
-    current: () => string | null
+    /** The spaces to sync on a timer, and on coming back: all of the device's (a team that is not followed is not) */
+    spaces: () => Promise<string[]>
     visible: () => boolean
     run: (spaceId: string, trigger: SyncTrigger) => void
-    followed?: () => Promise<string[]>
     every: (fn: () => void) => () => void
   }
   #cancel: (() => void) | null = null
   constructor(deps: {
     win: EventTarget
     doc: EventTarget
-    current: () => string | null
+    spaces: () => Promise<string[]>
     visible: () => boolean
     run: (spaceId: string, trigger: SyncTrigger) => void
-    followed?: () => Promise<string[]>
     every: (fn: () => void) => () => void
   }) {
     this.#deps = deps
   }
   #send = (trigger: SyncTrigger) => {
-    const id = this.#deps.current()
-    if (id) this.#deps.run(id, trigger)
     void this.#deps
-      .followed?.()
+      .spaces()
       .then(ids => {
-        for (const followed of ids) if (followed !== id) this.#deps.run(followed, trigger)
+        for (const id of ids) this.#deps.run(id, trigger)
       })
-      .catch(error => console.warn('[Team sync] Could not list followed teams:', error))
+      .catch(error => console.warn('[Sync] Could not list the spaces to sync:', error))
   }
   #resume = () => {
     if (this.#deps.visible()) this.#send('resume')
@@ -109,7 +101,7 @@ export class SpaceDataAutoSync {
     if (this.#deps.visible()) this.#send('tick')
   }
   #online = () => this.#send('online')
-  #spaceChanged = () => this.#send('other')
+  #teamsAdded = () => this.#send('other')
   #queued = (event: Event) => {
     const { spaceId } = event as SpaceOutboxChangedEvent
     unsent.add(spaceId)
@@ -131,7 +123,7 @@ export class SpaceDataAutoSync {
     win.addEventListener(DataChangeEvent.type, this.#edited)
     win.addEventListener(SpaceOutboxChangedEvent.type, this.#queued)
     win.addEventListener('online', this.#online)
-    win.addEventListener(SpaceChangeEvent.type, this.#spaceChanged)
+    win.addEventListener(TeamSpacesAddedEvent.type, this.#teamsAdded)
     doc.addEventListener('visibilitychange', this.#resume)
     this.#cancel = this.#deps.every(this.#tick)
     this.#send('resume')
@@ -141,7 +133,7 @@ export class SpaceDataAutoSync {
     win.removeEventListener(DataChangeEvent.type, this.#edited)
     win.removeEventListener(SpaceOutboxChangedEvent.type, this.#queued)
     win.removeEventListener('online', this.#online)
-    win.removeEventListener(SpaceChangeEvent.type, this.#spaceChanged)
+    win.removeEventListener(TeamSpacesAddedEvent.type, this.#teamsAdded)
     doc.removeEventListener('visibilitychange', this.#resume)
     this.#cancel?.()
     this.#cancel = null
@@ -234,7 +226,7 @@ function leadersOf(db: ChordlessDB): LeaderNames {
 const controllers = new Map<string, Promise<SpaceDataSync>>()
 const failures = new BackgroundSyncFailures()
 
-/** Manual syncs may name any space. Automatic ticks still follow the current space until step 5. */
+/** Manual syncs may name any space. Automatic ticks go to every space (startSpaceDataSync). */
 export async function syncSpaceDataFor(
   spaceId: string,
   options: {
@@ -423,11 +415,6 @@ export async function moveSpaceToServerNow(
   )
 }
 
-export async function syncCurrentSpaceData(): Promise<void> {
-  const { id } = getCurrentSpace()
-  if (id) await syncSpaceDataFor(id)
-}
-
 /** Network failures retain the outbox; ticks, reconnect, and an explicit retry can send it later. */
 function send(spaceId: string | undefined, trigger: SyncTrigger): void {
   if (!spaceId) return
@@ -449,12 +436,11 @@ export function startSpaceDataSync(): () => void {
   const auto = new SpaceDataAutoSync({
     win: window,
     doc: document,
-    current: () => getCurrentSpace().id,
     visible: () => document.visibilityState === 'visible',
     run: (id, trigger) => send(id, trigger),
-    followed: async () =>
+    spaces: async () =>
       (await listSpaces())
-        .filter(space => space.team?.churchId && space.team.followed)
+        .filter(space => !space.team?.churchId || space.team.followed)
         .map(space => space.id),
     every: fn => {
       const timer = setInterval(fn, 60_000)

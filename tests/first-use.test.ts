@@ -1,15 +1,11 @@
 import { expect } from '@open-wc/testing'
+import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import { RouteChangeEvent } from '../src/js/app-router.ts'
-import { getCurrentDB } from '../src/js/db.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
+
 import { maybeShowFirstUseSetup, startFirstUseSetup } from '../src/js/first-use.ts'
 import { createSong } from '../src/js/song-utils.ts'
-import {
-  createSpace,
-  deleteSpace,
-  getCurrentSpace,
-  listSpaces,
-  setCurrentSpace,
-} from '../src/js/space.ts'
+import { createSpace, deleteSpace, listSpaces } from '../src/js/space.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
@@ -19,22 +15,22 @@ suppressConsoleLogs()
 const KEYS = ['setup-done', 'musician_type']
 
 describe('maybeShowFirstUseSetup', () => {
-  let before: { id: string | null; name: string }
+  let before: string | null
   let spaceId: string
 
   beforeEach(async () => {
     for (const key of KEYS) localStorage.removeItem(key)
-    before = getCurrentSpace()
+    before = getDefaultSpaceId()
     const space = await createSpace(`First use ${crypto.randomUUID().slice(0, 8)}`)
     spaceId = space.id
-    await setCurrentSpace(space.id, space.name)
+    setDefaultSpaceId(space.id)
   })
 
   afterEach(async () => {
     document.querySelector('first-use-setup')?.remove()
     for (const key of KEYS) localStorage.removeItem(key)
     await deleteSpace(spaceId)
-    if (before.id) await setCurrentSpace(before.id, before.name)
+    setDefaultSpaceId(before)
   })
 
   const shown = () => document.querySelector('first-use-setup') !== null
@@ -61,13 +57,11 @@ describe('maybeShowFirstUseSetup', () => {
 
   it('leaves someone who opens an invite with no space alone: no Personal space is made for them', async () => {
     const spacesBefore = (await listSpaces()).length
-    localStorage.removeItem('current-space-id')
     window.history.replaceState(null, '', '/join#space-aaaa1111.abcdefghijklmnopqrstuv')
     try {
       await maybeShowFirstUseSetup()
     } finally {
       window.history.replaceState(null, '', '/')
-      await setCurrentSpace(spaceId)
     }
     expect(shown()).to.equal(false)
     expect(localStorage.getItem('setup-done')).to.equal(null)
@@ -142,7 +136,7 @@ describe('maybeShowFirstUseSetup', () => {
   })
 
   it('asks a new user', async () => {
-    const db = await getCurrentDB()
+    const db = await openDefaultSpace()
     expect(await db.getAllSongs()).to.have.length(0)
     await maybeShowFirstUseSetup()
     expect(shown()).to.equal(true)

@@ -1,6 +1,5 @@
 import { expect } from '@open-wc/testing'
 import { forgetSync, formatSyncTime, lastSyncOf, recordSync } from '../src/js/last-sync.ts'
-import { getCurrentSpace } from '../src/js/space.ts'
 import { spaceKind, spaceRole } from '../src/js/space-label.ts'
 
 const { describe, it, afterEach } = window
@@ -19,13 +18,6 @@ describe('when a space last synced', () => {
     expect(lastSyncOf(`${id}-other`)).to.equal(null)
     forgetSync(id)
     expect(lastSyncOf(id)).to.equal(null)
-  })
-
-  it('falls back to the one time kept before there were several, for the space in use only', () => {
-    localStorage.setItem('last-sync-time', '2026-01-01T00:00:00.000Z')
-    expect(lastSyncOf(id)).to.equal(null)
-    const current = getCurrentSpace().id
-    if (current) expect(lastSyncOf(current)).to.equal('2026-01-01T00:00:00.000Z')
   })
 
   it('reads as how long ago, and as a date after a week', () => {

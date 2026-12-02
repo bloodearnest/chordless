@@ -1,7 +1,9 @@
 import { expect } from '@open-wc/testing'
-import { getCurrentDB } from '../src/js/db.ts'
+import { openDefaultSpace } from '../src/js/all-spaces.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
+
 import { addSampleSetlist, SAMPLE_SOURCE } from '../src/js/samples.ts'
-import { createSpace, deleteSpace, getCurrentSpace, setCurrentSpace } from '../src/js/space.ts'
+import { createSpace, deleteSpace } from '../src/js/space.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
@@ -22,7 +24,7 @@ const FILES: Record<string, string> = {
 
 describe('addSampleSetlist', () => {
   const realFetch = window.fetch
-  let before: { id: string | null; name: string }
+  let before: string | null
   let spaceId: string
 
   beforeEach(async () => {
@@ -30,22 +32,22 @@ describe('addSampleSetlist', () => {
       const body = FILES[String(input)]
       return body === undefined ? new Response('', { status: 404 }) : new Response(body)
     }) as typeof fetch
-    before = getCurrentSpace()
+    before = getDefaultSpaceId()
     const space = await createSpace(`Samples ${crypto.randomUUID().slice(0, 8)}`)
     spaceId = space.id
-    await setCurrentSpace(space.id, space.name)
+    setDefaultSpaceId(space.id)
   })
 
   afterEach(async () => {
     window.fetch = realFetch
     FILES['/samples/index.json'] = INDEX
     await deleteSpace(spaceId)
-    if (before.id) await setCurrentSpace(before.id, before.name)
+    setDefaultSpaceId(before)
   })
 
   it('adds the songs and a setlist of them, reusing a song the library has', async () => {
     const id = await addSampleSetlist()
-    const db = await getCurrentDB()
+    const db = await openDefaultSpace()
     const setlist = await db.getSetlist(id)
     expect(setlist?.name).to.equal('Try it')
     expect(setlist?.songs.map(entry => entry.order)).to.deep.equal([0, 1, 2])
@@ -64,7 +66,7 @@ describe('addSampleSetlist', () => {
     })
     await addSampleSetlist()
     await addSampleSetlist()
-    const db = await getCurrentDB()
+    const db = await openDefaultSpace()
     expect(await db.getAllSongs()).to.have.length(2)
   })
 

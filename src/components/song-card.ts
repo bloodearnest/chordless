@@ -464,8 +464,11 @@ export class SongCard extends LitElement {
       this._melody = null
       return
     }
-    const { getCurrentDB, openSpace } = await import('../js/db.ts')
-    const db = this.spaceId ? await openSpace(this.spaceId) : await getCurrentDB()
+    const [{ openSpace }, { openDefaultSpace }] = await Promise.all([
+      import('../js/db.ts'),
+      import('../js/all-spaces.ts'),
+    ])
+    const db = this.spaceId ? await openSpace(this.spaceId) : await openDefaultSpace()
     const record = await db.getScore(uuid)
     // (the card may have been given another song while this was read)
     if (this.song === song) this._melody = songMelody(song?.parsed?.metadata, record)

@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import '../src/components/song-card.ts'
 import { KeyChangeEvent, type KeySelector } from '../src/components/key-selector.ts'
 import {
@@ -9,7 +10,7 @@ import {
   SongCardKeyChangeEvent,
   type SongCardSong,
 } from '../src/components/song-card.ts'
-import { getCurrentDB } from '../src/js/db.ts'
+
 import { ChordProParser } from '../src/js/parser.ts'
 import { must } from './must.ts'
 import { sampleRecord } from './score-sample.ts'
@@ -142,7 +143,7 @@ describe('song-card', () => {
     })
 
     it('gives the key picker the range of the song’s melody when the chart says none', async () => {
-      const db = await getCurrentDB()
+      const db = await openDefaultSpace()
       const uuid = `melody-${crypto.randomUUID()}`
       await db.saveScore(sampleRecord(uuid, 'G'))
       try {

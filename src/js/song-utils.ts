@@ -17,7 +17,7 @@ import type {
   SongWithContent,
 } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
-import { getCurrentDB, normalizeTitle } from './db.ts'
+import { normalizeTitle } from './db.ts'
 import { keyOfChart } from './library-repair.ts'
 import { ChordProParser } from './parser.ts'
 import { songSource } from './song-source.ts'
@@ -31,11 +31,16 @@ const parser = new ChordProParser()
 const parseCache = new Map<string, ParsedChart>()
 const MAX_CACHE_SIZE = 100
 
+/** The default space's database, for a call that was not given one (all-spaces.ts imports this file, so it is read when needed) */
+async function defaultDB(): Promise<ChordlessDB> {
+  return (await import('./all-spaces.ts')).openDefaultSpace()
+}
+
 /**
  * Get full song with parsed metadata from chordpro
  *
  * @param songUuid - Song UUID (specific variant)
- * @param db - Optional database instance (uses getCurrentDB if not provided)
+ * @param db - Optional database instance (uses the default space's if not provided)
  * @returns Song with parsed content and metadata
  */
 function songWithoutChart(song: SongIndexRecord, local?: SongRecord): SongWithContent {
@@ -73,7 +78,7 @@ export async function getSongWithContent(
   songUuid: string,
   db: ChordlessDB | null = null
 ): Promise<SongWithContent> {
-  const database = db ?? (await getCurrentDB())
+  const database = db ?? (await defaultDB())
 
   const song = await database.getSong(songUuid)
   if (!song) {
@@ -223,7 +228,7 @@ export async function getSongVariants(
   songId: string,
   db: ChordlessDB | null = null
 ): Promise<SongRecord[]> {
-  const database = db ?? (await getCurrentDB())
+  const database = db ?? (await defaultDB())
   return await database.getSongVariants(songId)
 }
 
@@ -238,7 +243,7 @@ export async function getDefaultVariant(
   songId: string,
   db: ChordlessDB | null = null
 ): Promise<SongRecord | null> {
-  const database = db ?? (await getCurrentDB())
+  const database = db ?? (await defaultDB())
   return await database.getDefaultSongVariant(songId)
 }
 
@@ -273,7 +278,7 @@ export async function songOfEntry(
   entry: Pick<SetlistEntry, 'songId' | 'songUuid'>,
   db: ChordlessDB | null = null
 ): Promise<SongWithContent> {
-  const database = db ?? (await getCurrentDB())
+  const database = db ?? (await defaultDB())
   const version = versionForEntry(entry, await database.getSongVariants(entry.songId))
   if (!version) {
     const indexed = (await database.getAllSongIndex()).filter(song => song.songId === entry.songId)
@@ -291,7 +296,7 @@ export async function getSongById(
   songId: string,
   db: ChordlessDB | null = null
 ): Promise<SongWithContent> {
-  const database = db ?? (await getCurrentDB())
+  const database = db ?? (await defaultDB())
 
   // Get default variant for this song
   const song = await database.getDefaultSongVariant(songId)
@@ -316,7 +321,7 @@ export async function findExistingSong(
   title: string | null | undefined,
   db: ChordlessDB | null = null
 ): Promise<SongRecord | null> {
-  const database = db ?? (await getCurrentDB())
+  const database = db ?? (await defaultDB())
 
   // Try CCLI first
   if (ccliNumber) {
@@ -439,7 +444,7 @@ export interface CreateSongOptions {
 }
 
 /**
- * Create a new song from a chart in the current space's database (or `database`, another space's). Throws if the song
+ * Create a new song from a chart in the default space's database (or `database`, another space's). Throws if the song
  * is already there, unless forceNew makes this a variant of it.
  */
 export async function createSong(
@@ -447,7 +452,7 @@ export async function createSong(
   options: CreateSongOptions = {},
   database: ChordlessDB | null = null
 ): Promise<SongRecord> {
-  const db = database ?? (await getCurrentDB())
+  const db = database ?? (await defaultDB())
   const { metadata } = parser.parse(chordproContent)
   const identity = chartIdentity(metadata, options)
 
@@ -568,7 +573,7 @@ export function chartFields(
  *
  * @param songUuid - UUID of the song to overwrite
  * @param chordproContent - The new ChordPro content
- * @param db - Optional database instance (uses getCurrentDB if not provided)
+ * @param db - Optional database instance (uses the default space's if not provided)
  * @returns The updated song
  */
 export async function overwriteSong(
@@ -576,7 +581,7 @@ export async function overwriteSong(
   chordproContent: string,
   db: ChordlessDB | null = null
 ): Promise<SongRecord> {
-  const database = db ?? (await getCurrentDB())
+  const database = db ?? (await defaultDB())
 
   const song = await database.getSong(songUuid)
   if (!song) {
@@ -620,7 +625,7 @@ export async function setSongRange(
   range: NoteRange | null,
   db: ChordlessDB | null = null
 ): Promise<SongRecord> {
-  const database = db ?? (await getCurrentDB())
+  const database = db ?? (await defaultDB())
   const song = await database.getSong(songUuid)
   if (!song) throw new Error(`Song not found: ${songUuid}`)
   const chordpro = await database.getChordPro(song.chordproFileId)
@@ -716,7 +721,7 @@ export async function replaceSong(
   { importSource, importUser }: IncomingChart,
   db: ChordlessDB | null = null
 ): Promise<SongRecord> {
-  const database = db ?? (await getCurrentDB())
+  const database = db ?? (await defaultDB())
   const before = await database.getSong(songUuid)
   const replaced = await overwriteSong(songUuid, chordproContent, database)
   const now = new Date().toISOString()
@@ -788,7 +793,7 @@ export async function importAsOriginal(
   variantLabel = 'Alternate chords',
   db: ChordlessDB | null = null
 ): Promise<{ added: SongRecord; kept: SongRecord }> {
-  const database = db ?? (await getCurrentDB())
+  const database = db ?? (await defaultDB())
   const existing = await database.getSong(songUuid)
   if (!existing) throw new Error(`Song not found: ${songUuid}`)
   const now = new Date().toISOString()
@@ -825,7 +830,7 @@ export async function importAsVariant(
   variantLabel = 'Alternate chords',
   db: ChordlessDB | null = null
 ): Promise<SongRecord> {
-  const database = db ?? (await getCurrentDB())
+  const database = db ?? (await defaultDB())
   const existing = await database.getSong(songUuid)
   if (!existing) throw new Error(`Song not found: ${songUuid}`)
   await moveToIdentity(
@@ -861,7 +866,7 @@ export async function createVariant(
   chordproContent: string,
   options: CreateSongOptions = {}
 ): Promise<SongRecord> {
-  const db = await getCurrentDB()
+  const db = await defaultDB()
 
   const sourceSong = await db.getSong(sourceUuid)
   if (!sourceSong) {
@@ -887,7 +892,7 @@ export async function setDefaultVariant(
   songUuid: string,
   database: ChordlessDB | null = null
 ): Promise<void> {
-  const db = database ?? (await getCurrentDB())
+  const db = database ?? (await defaultDB())
   const now = new Date().toISOString()
 
   const song = await db.getSong(songUuid)

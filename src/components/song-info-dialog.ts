@@ -50,7 +50,7 @@ interface InfoData {
  *   <song-info-dialog id="song-info-dialog"></song-info-dialog>
  *   dialog.show(songId, { title })
  *
- * The song is loaded from the current space's database unless `db` is
+ * The song is loaded from the default space's database unless `db` is
  * set. showData() shows already-loaded data (used by the dev page).
  */
 export class SongInfoDialog extends LitElement {
@@ -83,7 +83,7 @@ export class SongInfoDialog extends LitElement {
     this._load = new Task(this, {
       autoRun: false,
       task: async ([songId, title], { signal }) => {
-        const db = this.db ?? (await (await import('../js/db.ts')).getCurrentDB())
+        const db = this.db ?? (await (await import('../js/all-spaces.ts')).openDefaultSpace())
         const { getSongById } = await import('../js/song-utils.ts')
         const [song, usage] = await Promise.all([
           getSongById(songId, db),
@@ -131,7 +131,7 @@ export class SongInfoDialog extends LitElement {
   async _saveRange(event: SongRangeChangeEvent): Promise<void> {
     try {
       const { setSongRange } = await import('../js/song-utils.ts')
-      const db = this.db ?? (await (await import('../js/db.ts')).getCurrentDB())
+      const db = this.db ?? (await (await import('../js/all-spaces.ts')).openDefaultSpace())
       await setSongRange(event.songUuid, event.range, db)
     } catch (error) {
       console.error('[SongInfoDialog] Could not save the range:', error)

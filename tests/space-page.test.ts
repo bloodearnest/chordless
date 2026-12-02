@@ -2,17 +2,13 @@
  * The page of one space (space-page.ts): its sections by the kind of space, and what it does when the space goes
  * from this device or the person leaves the Team. The sign-in is the fake service worker's.
  */
+
 import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import '../src/components/space-page.ts'
 import type { SpacePage } from '../src/components/space-page.ts'
 import type { Route } from '../src/js/router.ts'
-import {
-  createSpace,
-  deleteSpace,
-  getCurrentSpace,
-  setCurrentSpace,
-  updateSpace,
-} from '../src/js/space.ts'
+import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import { installFakeAuthWorker } from './fake-auth-worker.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 
@@ -22,18 +18,18 @@ suppressConsoleLogs()
 
 describe('space-page', () => {
   let uninstallWorker: () => void
-  let before: { id: string | null; name: string }
+  let before: string | null
   const made: string[] = []
 
   beforeEach(() => {
     ;({ uninstall: uninstallWorker } = installFakeAuthWorker())
-    before = getCurrentSpace()
+    before = getDefaultSpaceId()
   })
 
   afterEach(async () => {
     uninstallWorker()
     for (const id of made.splice(0)) await deleteSpace(id).catch(() => {})
-    if (before.id) await setCurrentSpace(before.id, before.name)
+    setDefaultSpaceId(before)
   })
 
   async function space(

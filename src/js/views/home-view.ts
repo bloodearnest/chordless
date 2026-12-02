@@ -34,7 +34,7 @@ import { leaderName } from '../leaders.ts'
 import { goTo } from '../navigation.ts'
 import { getSignedInUser, getSpacePeople, identifyMe, settleLeader } from '../people.ts'
 import { listSharedWithMe } from '../share-receiver.ts'
-import { ensureCurrentSpace, getSpaceById, isOneOfMine, listSpaces } from '../space.ts'
+import { ensureDefaultSpace, getSpaceById, isOneOfMine, listSpaces } from '../space.ts'
 import { SyncStatusEvent } from '../sync-status.ts'
 import { t } from '../text.ts'
 import { toast } from '../toast.ts'
@@ -164,8 +164,8 @@ export class HomeView extends PageView {
         return { tabs: [], shared: sharedGroup(await listSharedWithMe().catch(() => [])) }
       }
       // Every space's setlists at once: no space is switched to (docs/CENTRAL_STORAGE.md, phase 0)
-      // (a device's first visit makes its Personal space, as opening the current one used to)
-      await ensureCurrentSpace()
+      // (a device's first visit makes its Personal space, as opening the default one used to)
+      await ensureDefaultSpace()
       const spaces = homeTabOrder((await listSpaces()).filter(isOneOfMine))
       const today = toLocalDateString(new Date())
       const tabs = await Promise.all(

@@ -89,7 +89,7 @@ export function switchIfAccountMoved(
 /* v8 ignore start -- wiring to the real account, Worker, database and toasts: the rule above is what the tests hold */
 let toldFailure = false
 
-/** For the space in use, as the app syncs: true if it has just switched, so it is not a Drive space any more */
+/** For a space the app syncs: true if it has just switched, so it is not a Drive space any more */
 export async function switchCurrentSpaceIfMoved(space: Space): Promise<boolean> {
   if (space.team || space.server || !navigator.onLine) return false
   const [{ isAuthenticated }, { workerConnection }, { toast }, { t }, { errorMessage }] =

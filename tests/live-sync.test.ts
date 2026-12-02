@@ -20,8 +20,8 @@ import {
   LiveSyncStatusEvent,
   leadFollowers,
 } from '../src/js/live-sync-status.ts'
-import { SpaceChangeEvent } from '../src/js/space.ts'
 import { SyncPushedEvent } from '../src/js/space-data-runtime.ts'
+import { TeamSpacesAddedEvent } from '../src/js/team-memberships.ts'
 
 const { describe, it } = window
 
@@ -382,16 +382,16 @@ describe('Live sync', () => {
     })
   })
 
-  it('moves to the channels of another space when one is switched to, and stays when it is the same', async () => {
+  it('moves to the channels of another team when one is added, and stays when it is the same', async () => {
     const { sync, state, win, settle } = rig()
     sync.start()
     await settle()
-    win.dispatchEvent(new SpaceChangeEvent('local-1'))
+    win.dispatchEvent(new TeamSpacesAddedEvent([]))
     await settle()
     expect(state.channels, 'the same space').to.have.length(1)
 
     state.targets = [teamTarget({ key: 'team:team-2', teamId: 'team-2' })]
-    win.dispatchEvent(new SpaceChangeEvent('local-2'))
+    win.dispatchEvent(new TeamSpacesAddedEvent([]))
     await settle()
     expect(state.channels.map(channel => channel.target.key)).to.deep.equal([
       'team:team-1',
@@ -406,7 +406,7 @@ describe('Live sync', () => {
     sync.start()
     await settle()
     state.targets = [teamTarget({ canWrite: true })]
-    win.dispatchEvent(new SpaceChangeEvent('same'))
+    win.dispatchEvent(new TeamSpacesAddedEvent([]))
     await settle()
     expect(state.channels).to.have.length(1)
     win.dispatchEvent(new SyncPushedEvent())
@@ -643,7 +643,7 @@ describe('Live sync', () => {
     await settle()
     state.channels.length = 0
     state.targets = [teamTarget({ key: 'team:team-9', teamId: 'team-9' })]
-    win.dispatchEvent(new SpaceChangeEvent('a'))
+    win.dispatchEvent(new TeamSpacesAddedEvent([]))
     state.targets = []
     win.dispatchEvent(new LiveChangeEvent(null))
     await settle()

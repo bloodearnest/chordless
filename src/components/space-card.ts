@@ -73,7 +73,6 @@ export class SpaceCard extends LitElement {
   }
 
   declare space: Space
-  /** Whether this is the space in use */
   /** Whether this is the default space, which is the first tab and where imports from outside go */
   declare isDefault: boolean
   /** Whether the device has more than one space: with one there is no default to choose */

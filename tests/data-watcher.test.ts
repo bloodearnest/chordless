@@ -2,7 +2,8 @@ import { expect, waitUntil } from '@open-wc/testing'
 import { LitElement } from 'lit'
 import { announceDataChange, type DataChange } from '../src/js/data-changes.ts'
 import { watchData } from '../src/js/data-watcher.ts'
-import { createSpace, deleteSpace, getCurrentSpace, setCurrentSpace } from '../src/js/space.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
+import { createSpace, deleteSpace } from '../src/js/space.ts'
 import { nothingFor } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
@@ -17,15 +18,15 @@ class WatchingElement extends LitElement {
 customElements.define('watching-element', WatchingElement)
 
 describe('DataWatcher', () => {
-  let before: { id: string | null; name: string }
+  let before: string | null
   let spaceId: string
   let element: WatchingElement
 
   beforeEach(async () => {
-    before = getCurrentSpace()
+    before = getDefaultSpaceId()
     const space = await createSpace(`Watch ${crypto.randomUUID().slice(0, 8)}`)
     spaceId = space.id
-    await setCurrentSpace(space.id, space.name)
+    setDefaultSpaceId(space.id)
     element = document.createElement('watching-element') as WatchingElement
     document.body.append(element)
   })
@@ -33,7 +34,7 @@ describe('DataWatcher', () => {
   afterEach(async () => {
     element.remove()
     await deleteSpace(spaceId)
-    if (before.id) await setCurrentSpace(before.id, before.name)
+    setDefaultSpaceId(before)
   })
 
   const announce = (kind: 'song' | 'chart' | 'setlist', fields: Partial<DataChange> = {}) =>
@@ -49,11 +50,15 @@ describe('DataWatcher', () => {
     expect(element.heard[0].map(change => change.kind)).to.deep.equal(['song', 'chart'])
   })
 
-  it('is not told of other kinds, or of another space', async () => {
+  it('is not told of other kinds', async () => {
     announce('setlist')
-    announce('song', { spaceId: 'another-space' })
     await nothingFor()
     expect(element.heard).to.have.length(0)
+  })
+
+  it('is told of a space that is not the default, as the pages show all of them', async () => {
+    announce('song', { spaceId: 'another-space' })
+    await waitUntil(() => element.heard.length === 1)
   })
 
   it('is told of the page’s own writes, and of another tab’s, as of any other', async () => {

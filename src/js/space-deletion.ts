@@ -12,7 +12,7 @@
 import type { Space } from './data-types.ts'
 import { trashFile } from './drive-api.ts'
 import { forgetSync } from './last-sync.ts'
-import { deleteSpace, getCurrentSpace, listSpaces, setCurrentSpace, updateSpace } from './space.ts'
+import { deleteSpace, updateSpace } from './space.ts'
 import { teamApi } from './team-client.ts'
 import { declineTeam } from './team-memberships.ts'
 import { atLeast } from './team-roles.ts'
@@ -47,27 +47,14 @@ export async function trashMovedSpaceDriveFiles(space: Space): Promise<void> {
   await updateSpace(space.id, { rootRef: null, driveClientId: null })
 }
 
-/**
- * Remove a space from this device, and make another the one in use if it was. Returns whether it
- * was the one in use, so the page showing it can start again in the other.
- */
-export async function removeSpaceFromDevice(
-  space: Space,
-  /** The spaces on this device (a test gives its own) */
-  spacesHere: () => Promise<Space[]> = listSpaces
-): Promise<{ wasCurrent: boolean }> {
-  const wasCurrent = getCurrentSpace().id === space.id
+/** Remove a space from this device */
+export async function removeSpaceFromDevice(space: Space): Promise<void> {
   // (what it holds in a library, with libraries on, goes with it)
   await (await import('./library-scope.ts')).removeFromLibrary(space.id)
   await deleteSpace(space.id)
   // (taken off this device on purpose: asking which teams there are does not put it back)
   if (space.team) declineTeam(space.team.id)
   forgetSync(space.id)
-  if (wasCurrent) {
-    const next = (await spacesHere()).find(other => other.id !== space.id)
-    if (next) await setCurrentSpace(next.id, next.name)
-  }
-  return { wasCurrent }
 }
 
 /**
@@ -76,7 +63,7 @@ export async function removeSpaceFromDevice(
  * confirmation; this checks only who may.
  * @throws if the person may not, or the folder could not be trashed
  */
-export async function deleteSpaceEverywhere(space: Space): Promise<{ wasCurrent: boolean }> {
+export async function deleteSpaceEverywhere(space: Space): Promise<void> {
   if (!mayDeleteEverywhere(space)) throw new UserError(t('de-error-admin'))
   if (space.team) await teamApi.deleteEverything(space.team.id)
   else await trashPersonalFolder(space)

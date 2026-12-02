@@ -17,17 +17,11 @@ import {
 } from '../src/components/space-card.ts'
 import { SpaceGoneEvent } from '../src/components/space-manager.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
-import {
-  createSpace,
-  deleteSpace,
-  getCurrentSpace,
-  renameSpace,
-  setCurrentSpace,
-} from '../src/js/space.ts'
+import { createSpace, deleteSpace, renameSpace } from '../src/js/space.ts'
 import { TeamSpacesAddedEvent } from '../src/js/team-memberships.ts'
 import { installFakeAuthWorker } from './fake-auth-worker.ts'
 import { must } from './must.ts'
-import { nextTimestamp, nothingFor, suppressConsoleLogs } from './test-helpers.ts'
+import { nextTimestamp, suppressConsoleLogs } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 
@@ -35,18 +29,18 @@ suppressConsoleLogs()
 
 describe('account-page', () => {
   let uninstallWorker: () => void
-  let before: { id: string | null; name: string }
+  let before: string | null
   const made: string[] = []
 
   beforeEach(() => {
     ;({ uninstall: uninstallWorker } = installFakeAuthWorker())
-    before = getCurrentSpace()
+    before = getDefaultSpaceId()
   })
 
   afterEach(async () => {
     uninstallWorker()
     for (const id of made.splice(0)) await deleteSpace(id).catch(() => {})
-    if (before.id) await setCurrentSpace(before.id, before.name)
+    setDefaultSpaceId(before)
   })
 
   async function space(name: string) {
@@ -68,7 +62,7 @@ describe('account-page', () => {
   it('shows the account, a card for each space, and the device', async () => {
     const first = await space('First')
     const second = await space('Second')
-    await setCurrentSpace(first.id, first.name)
+    setDefaultSpaceId(first.id)
     const el = await page()
     expect(el.shadowRoot?.querySelector('account-card')).to.not.equal(null)
     expect(el.shadowRoot?.querySelector('h2')?.textContent).to.equal('Personal Space')
@@ -157,14 +151,14 @@ describe('account-page', () => {
     await nextTimestamp()
     const second = await space('Second')
     const order = () => cards(el).map(card => card.space.id)
-    await setCurrentSpace(first.id, first.name)
+    setDefaultSpaceId(first.id)
     const el = await page()
     expect(order().filter(id => id === first.id || id === second.id)).to.deep.equal([
       first.id,
       second.id,
     ])
 
-    await setCurrentSpace(second.id, second.name)
+    setDefaultSpaceId(second.id)
     await el.load()
     await el.updateComplete
     expect(order().filter(id => id === first.id || id === second.id)).to.deep.equal([
@@ -258,28 +252,19 @@ describe('account-page', () => {
         expect(el.shadowRoot?.querySelector('space-manager')).to.equal(null)
       })
 
-      it('closes when the space is deleted, and starts afresh only if it was the one in use', async () => {
+      it('closes when the space is deleted', async () => {
         const first = await space('First')
         const el = await page()
-        let shown = 0
-        el.show = () => void shown++
         must(cards(el)[0]).dispatchEvent(new SpaceDataEvent(first.id))
         await waitUntil(() => dataModal(el).open, 'the dialogue')
-        must(el.shadowRoot?.querySelector('space-manager')).dispatchEvent(new SpaceGoneEvent(false))
+        must(el.shadowRoot?.querySelector('space-manager')).dispatchEvent(new SpaceGoneEvent())
         await waitUntil(() => !dataModal(el).open, 'the dialogue to close')
-        expect(shown).to.equal(0)
-        // (the dialogue's own close event comes a moment later: asked again straight away, it would close the new one)
-        await nothingFor(100)
-        must(cards(el)[0]).dispatchEvent(new SpaceDataEvent(first.id))
-        await waitUntil(() => dataModal(el).open, 'the dialogue again')
-        must(el.shadowRoot?.querySelector('space-manager')).dispatchEvent(new SpaceGoneEvent(true))
-        expect(shown).to.equal(1)
       })
 
       it('stops listening when it is taken away', async () => {
         const el = await page()
         el.remove()
-        el.dispatchEvent(new SpaceGoneEvent(true))
+        el.dispatchEvent(new SpaceGoneEvent())
         el.dispatchEvent(new SpaceDataEvent('x'))
         expect(el._data).to.equal(null)
       })

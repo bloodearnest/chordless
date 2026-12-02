@@ -153,16 +153,15 @@ a re-pointing of the folder.
   described in DATA_MODEL.md. The name never changes, even when the space is renamed (a rename
   updates only the metadata, the cached name in localStorage and, at the next sync, the Drive
   folder).
-- localStorage caches the current space's id (`current-space-id`) and name
-  (`current-space-name`) for synchronous rendering.
-- On first load a space named "Personal" is created and made current. It keeps that name (before 2026-11-18 a first Google
+- There is no current space (removed 2026-12-02): a page works on the space it was given, and what needs a space of its
+  own choosing uses the default (`default-space.ts`; `openDefaultSpace`, `ensureDefaultSpace`). The `current-space-*`
+  keys an older version kept in localStorage are forgotten at start-up (`forgetCurrentSpaceKeys`).
+- On first load a space named "Personal" is created. It keeps that name (before 2026-11-18 a first Google
   sign-in renamed it to the user's name; a space already renamed keeps its name, and so its Drive folder).
 - **Deleting a space:** from this device only, or everywhere (the Drive folder to the trash):
   see "Deleting a space", below.
-- Spaces are completely isolated: songs and setlists belong to exactly one; switching (a tab, or
-  Switch on a space's card) shows the home page afresh on the other database (no page reload:
-  `switchSpace` in `space.ts` sets the current space, tells `SpaceChangeEvent`, and goes to `/` with
-  `{ fresh: true }`); a setlist references only its own space's songs; the same CCLI song in
+- Spaces are completely isolated: songs and setlists belong to exactly one; a tab shows the home page's setlists of one
+  space (no page reload, and nothing is switched); a setlist references only its own space's songs; the same CCLI song in
   two spaces is two separate instances. The library alone can list other spaces' songs
   (`other-songs.ts`, "Add to my library").
 
@@ -725,8 +724,8 @@ browser, and it never stops anything:
 (`all-spaces.ts`), and Add Song has an "Import into" dropdown that starts on the default space. The
 `<space-tabs>` component, `space-tabs.ts` and the "More" menu were deleted with them. What follows is
 the design as first built, kept for the reasoning: the Shared tab is now a group on the home page
-(and `/?shared`), and "the current space" remains only for sync and a few dialogs, until it is
-removed too (`docs/CENTRAL_STORAGE.md`, phase 0).
+(and `/?shared`). "The current space" was removed too (2026-12-02): sync goes to every space, and a thing no space
+was asked for goes to the default one.
 
 The reason: someone tries Chordless alone, then their church makes a team and invites them. Their
 songs and setlists must not seem to vanish, and someone whose first contact is an invite should
@@ -751,7 +750,7 @@ never meet a "Personal" space they did not ask for.
 - "Shared" is a tab of its own, not only a group at the foot of the home page.
 
 **Joining by invite**
-- Accepting an invite makes the team the current space and the first tab.
+- Accepting an invite makes the team a tab, the first if it is the default.
 - **Nothing is offered from a personal space** (decided 2026-11-11). It used to ask once, after the
   first sync, "You have 14 songs and 3 setlists in Personal. Bring them into Gateway Church?" with
   "Bring them in" as the main button. One press moved a whole personal library into a team (a second
@@ -761,9 +760,8 @@ never meet a "Personal" space they did not ask for.
   deliberate choice, with counts. Moving one setlist to another space is a separate action on the
   setlist (docs/SYNC_ARCHITECTURE.md, "Deleting setlists").
 - **No Personal space for someone whose first contact is an invite.** It is created lazily
-  (`ensureCurrentSpace`, `getCurrentSpaceFull` in `space.ts`, only when no current space is set). The
-  launch path sees an invite link before any space exists, signs in and joins, so the team is
-  current and Personal is never made. If the join fails (sign-in cancelled, expired code), fall back
+  (`ensureDefaultSpace` in `space.ts`, only when the device has no space of its own). The
+  launch path sees an invite link before any space exists, signs in and joins, so Personal is never made. If the join fails (sign-in cancelled, expired code), fall back
   to creating Personal, so there is always a space. **Personal is made on a later start** (2026-11-18, `ensurePersonalSpace`
   in `space.ts`, called by `app.ts`): a device that has spaces and none of the person's own, because they joined a Team and
   nothing else, gets an empty one, not made current but with its tab, so there is somewhere
@@ -785,7 +783,7 @@ never meet a "Personal" space they did not ask for.
   "(team)" added if the name is taken; a team member's is read only), does their first sync, and
   tells the person in a toast ("Added the team St Mark's"). A team it already has is not made twice
   (matched by the team's id), and a known team's role is brought up to date (an owner's never changes).
-  If the device has no space in use, the first one made is. Anything that cannot be reached (not
+  Anything that cannot be reached (not
   signed in, offline) leaves the device as it was, and the next check tries again.
 - **When:** at start-up, after a sign-in, and when the app comes back to the screen (at most every
   fifteen minutes), and by hand: Account and Teams has **Look for my teams** when signed in. Joining,
@@ -1060,8 +1058,7 @@ Built 2026-11-12 (`space-deletion.ts`, `space-delete-everywhere.ts`, the Worker'
     `startOver()` the way on). A Team's other members' devices find the space gone from the Worker.
   - **Needs Drive reached**: a sign-in with Drive (for a Team a sign-in alone, as the Worker holds the
     credential). Signed out, only "from this device" is possible.
-- **The space in use may be deleted** either way. It is replaced by another space on the device, or none
-  (Personal is made again when the app needs one), and the page starts again in it. (The old rule
+- **Any space may be deleted** either way. If none is left, Personal is made again when the app needs one. (The old rule
   "switch to another first" was about the open database connection, which a window of the app lets go of
   when asked to: `onversionchange`.)
 - **Setlists of a space that stays.** A move into a Team copies songs (a deleted chart comes back),

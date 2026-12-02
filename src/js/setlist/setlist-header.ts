@@ -22,7 +22,6 @@ import { wantsMediaPlayer } from '../media-player-loader.ts'
 import { listPadSets } from '../pad-set-service.ts'
 import { buildUrl, type Route } from '../router.ts'
 import { getSongUserPrefs } from '../song-user-prefs.ts'
-import { syncsBack } from '../space.ts'
 import { t } from '../text.ts'
 import { getAvailableKeys, transposeKeyName } from '../transpose.ts'
 import type { Tuning } from '../tuning.ts'
@@ -327,7 +326,6 @@ export class SetlistHeader {
     dialog.setlist = currentSetlist
     dialog.db = this.host._database()
     dialog.songs = this.host.songs
-    dialog.linkable = syncsBack()
   }
 
   /** Show a key in the key picker, with the keys around it and the song's original */

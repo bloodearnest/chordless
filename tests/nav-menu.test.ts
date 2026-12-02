@@ -320,13 +320,8 @@ describe('nav-menu', () => {
     expect(menu.dialog.style.top).to.equal('44px')
   })
 
-  it('keeps the ways of adding songs in a view-only space', async () => {
-    localStorage.setItem('current-space-read-only', '1')
-    try {
-      const menu = await setUp('<nav-menu></nav-menu>')
-      expect(menu.shadowRoot.querySelector('a[href="/import-song"]')).to.not.equal(null)
-    } finally {
-      localStorage.removeItem('current-space-read-only')
-    }
+  it('keeps the ways of adding songs', async () => {
+    const menu = await setUp('<nav-menu></nav-menu>')
+    expect(menu.shadowRoot.querySelector('a[href="/import-song"]')).to.not.equal(null)
   })
 })

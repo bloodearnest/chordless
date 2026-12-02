@@ -4,17 +4,12 @@
  * The Worker is a fetch that answers from a table, and the service worker that keeps the sign-in
  * a fake one (fake-auth-worker.ts).
  */
+
 import { expect } from '@open-wc/testing'
 import { cleanLicence } from '../src/js/ccli-licence.ts'
 import type { Space } from '../src/js/data-types.ts'
-import {
-  createSpace,
-  deleteSpace,
-  getCurrentSpace,
-  getSpaceById,
-  setCurrentSpace,
-  updateSpace,
-} from '../src/js/space.ts'
+import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
+import { createSpace, deleteSpace, getSpaceById, updateSpace } from '../src/js/space.ts'
 import { isTeamMember } from '../src/js/storage/space-storage.ts'
 import { teamApi } from '../src/js/team-client.ts'
 import { outranks } from '../src/js/team-roles.ts'
@@ -45,7 +40,7 @@ describe('team spaces on this device', () => {
   /** What the Worker answers: by "METHOD /path" */
   let routes: Record<string, (request: Request) => Response>
   const made: string[] = []
-  let before: { id: string | null; name: string }
+  let before: string | null
 
   const json = (body: unknown, status = 200) => Response.json(body, { status })
   const unique = (name: string) => `${name} ${crypto.randomUUID().slice(0, 8)}`
@@ -68,7 +63,7 @@ describe('team spaces on this device', () => {
       },
       updated_at: new Date().toISOString(),
     }
-    before = getCurrentSpace()
+    before = getDefaultSpaceId()
     requests = []
     routes = {}
     window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -90,7 +85,7 @@ describe('team spaces on this device', () => {
     uninstallWorker()
     // (a space the test left or stopped sharing is gone already)
     for (const id of made.splice(0)) await deleteSpace(id).catch(() => {})
-    if (before.id) await setCurrentSpace(before.id, before.name)
+    setDefaultSpaceId(before)
   })
 
   describe('the Worker’s routes', () => {

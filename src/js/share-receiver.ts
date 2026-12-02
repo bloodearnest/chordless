@@ -17,7 +17,7 @@ import { ChordlessDB } from './db.ts'
 import { isExpired, type ShareBundle } from './share-bundle.ts'
 import { decryptBundle, matchesSetlistCode } from './share-crypto.ts'
 import { addChart } from './song-utils.ts'
-import { getCurrentSpace, listSpaces } from './space.ts'
+import { listSpaces } from './space.ts'
 import { recordSpan } from './telemetry/telemetry.ts'
 import { toLocalDateString } from './utils/date-utils.ts'
 
@@ -434,26 +434,27 @@ export async function reloadShare(fileId: string, options: OpenShareOptions = {}
 }
 
 /**
- * The id of the current space's setlist that a link's setlist code is of, if it has one:
+ * The id of the setlist, in any of the device's spaces, that a link's setlist code is of, if there is one:
  * a member of the space has the real setlist, so the link has no need to be opened.
- * (Not made to look for it: with no space yet, there is none.)
+ * (Not made to look for it: a space with no local IndexedDB database yet has none.)
  */
 export async function ownSetlistFor(code: string): Promise<string | null> {
-  const { id } = getCurrentSpace()
-  if (!id) return null
   const { libraryScopeOf, databaseNameOf } = await import('./library-scope.ts')
-  if (!(await databaseExists(await databaseNameOf(id)))) return null
-  const db = new ChordlessDB(id, 'local', await libraryScopeOf(id))
-  try {
-    await db.init()
-    const setlists = await db.getAllSetlists()
-    return setlists.find(setlist => matchesSetlistCode(code, setlist.id))?.id ?? null
-  } catch (error) {
-    console.error('[Share] Could not look for the setlist in the space:', error)
-    return null
-  } finally {
-    db.db?.close()
+  for (const { id } of await listSpaces()) {
+    if (!(await databaseExists(await databaseNameOf(id)))) continue
+    const db = new ChordlessDB(id, 'local', await libraryScopeOf(id))
+    try {
+      await db.init()
+      const setlists = await db.getAllSetlists()
+      const own = setlists.find(setlist => matchesSetlistCode(code, setlist.id))
+      if (own) return own.id
+    } catch (error) {
+      console.error('[Share] Could not look for the setlist in the space:', error)
+    } finally {
+      db.db?.close()
+    }
   }
+  return null
 }
 
 /** What tidySharedWithMe did */

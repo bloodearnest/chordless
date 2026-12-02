@@ -24,7 +24,8 @@ test('D1 metadata sends after the local commit without a debounce and replays of
   }
   await page.evaluate(async initial => {
     const { storeSignIn } = await import('/js/google-auth.ts')
-    const { getCurrentSpace, updateSpace } = await import('/js/space.ts')
+    const { updateSpace } = await import('/js/space.ts')
+    const { openDefaultSpace } = await import('/js/all-spaces.ts')
     const { syncSpaceDataFor } = await import('/js/space-data-runtime.ts')
     const server = { row: initial, writes: 0 }
     window.d1SpaceServer = server
@@ -61,8 +62,9 @@ test('D1 metadata sends after the local commit without a debounce and replays of
         expires_at: '2030-01-01T00:00:00Z',
       },
     })
-    const id = getCurrentSpace().id
-    if (!id) throw new Error('The fixture must have a current space')
+    const db = await openDefaultSpace()
+    const id = db.spaceId
+    db.db?.close()
     await updateSpace(id, { team: { id: 'wire-team', role: 'writer' } })
     await syncSpaceDataFor(id)
   }, initial)
@@ -71,8 +73,8 @@ test('D1 metadata sends after the local commit without a debounce and replays of
   // With page timers paused, neither Drive's debounce nor a periodic tick can deliver these writes.
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100))
   await page.evaluate(async () => {
-    const { getCurrentDB } = await import('/js/db.ts')
-    await (await getCurrentDB()).updateSetlist('d1-service', row => {
+    const { openDefaultSpace } = await import('/js/all-spaces.ts')
+    await (await openDefaultSpace()).updateSetlist('d1-service', row => {
       row.name = 'Online edit'
     })
   })
@@ -80,8 +82,8 @@ test('D1 metadata sends after the local commit without a debounce and replays of
   await expect.poll(writes).toBe(1)
   await context.setOffline(true)
   await page.evaluate(async () => {
-    const { getCurrentDB } = await import('/js/db.ts')
-    await (await getCurrentDB()).updateSetlist('d1-service', row => {
+    const { openDefaultSpace } = await import('/js/all-spaces.ts')
+    await (await openDefaultSpace()).updateSetlist('d1-service', row => {
       row.name = 'Offline edit'
     })
   })

@@ -6,14 +6,7 @@
 import { expect } from '@open-wc/testing'
 import type { Space } from '../src/js/data-types.ts'
 import { createTeamFolder } from '../src/js/drive-api.ts'
-import {
-  createSpace,
-  deleteSpace,
-  getCurrentSpace,
-  getSpaceById,
-  setCurrentSpace,
-  updateSpace,
-} from '../src/js/space.ts'
+import { createSpace, deleteSpace, getSpaceById, updateSpace } from '../src/js/space.ts'
 import {
   deleteSpaceEverywhere,
   mayDeleteEverywhere,
@@ -33,7 +26,6 @@ suppressConsoleLogs()
 describe('deleting a space', () => {
   const rig = useFakeDriveRig()
   const made: string[] = []
-  let before: { id: string | null; name: string }
   const realDeleteEverything = teamApi.deleteEverything
   let teamCalls: string[]
 
@@ -47,7 +39,6 @@ describe('deleting a space', () => {
   const trashed = (ref: string) => must(rig.drive.files.get(ref)).trashed === true
 
   beforeEach(() => {
-    before = getCurrentSpace()
     teamCalls = []
     teamApi.deleteEverything = async id => {
       teamCalls.push(id)
@@ -57,7 +48,6 @@ describe('deleting a space', () => {
   afterEach(async () => {
     teamApi.deleteEverything = realDeleteEverything
     for (const id of made.splice(0)) await deleteSpace(id).catch(() => {})
-    if (before.id) await setCurrentSpace(before.id, before.name)
   })
 
   describe('who may delete everywhere', () => {
@@ -177,36 +167,20 @@ describe('deleting a space', () => {
   })
 
   describe('from this device', () => {
-    it('leaves the Drive folder alone, and the space in use', async () => {
+    it('leaves the Drive folder alone', async () => {
       const folder = await createTeamFolder('root', unique('Kept folder'))
       const personal = await space('Kept', { rootRef: folder })
-      const result = await removeSpaceFromDevice(personal)
-      expect(result.wasCurrent).to.equal(false)
+      await removeSpaceFromDevice(personal)
       expect(await gone(personal.id)).to.equal(true)
       expect(trashed(folder)).to.equal(false)
-      expect(getCurrentSpace().id).to.equal(before.id)
     })
 
-    it('can be the space in use: another is made the one in use', async () => {
-      const first = await space('In use')
+    it('leaves the other spaces as they were', async () => {
+      const first = await space('First')
       const second = await space('The next')
-      await setCurrentSpace(first.id, first.name)
-      const result = await removeSpaceFromDevice(first)
-      expect(result.wasCurrent).to.equal(true)
+      await removeSpaceFromDevice(first)
       expect(await gone(first.id)).to.equal(true)
-      const now = getCurrentSpace()
-      expect(now.id).to.not.equal(first.id)
-      expect(now.id).to.not.equal(null)
-      expect(now.name).to.equal((must(await getSpaceById(now.id)) as Space).name)
-      expect(second.id).to.be.a('string')
-    })
-
-    it('can be the only space: none is then in use, and Personal is made when the app needs one', async () => {
-      const only = await space('Only one')
-      await setCurrentSpace(only.id, only.name)
-      const result = await removeSpaceFromDevice(only, async () => [only])
-      expect(result.wasCurrent).to.equal(true)
-      expect(getCurrentSpace().id).to.equal(null)
+      expect(await gone(second.id)).to.equal(false)
     })
   })
 })

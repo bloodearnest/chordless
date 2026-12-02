@@ -1564,17 +1564,7 @@ function migratePendingDeletionKinds(transaction: IDBTransaction) {
   }
 }
 
-/**
- * Helper to get current space database
- * Returns a database instance for the currently active space
- */
-export async function getCurrentDB(origin?: DataOrigin): Promise<ChordlessDB> {
-  const { ensureCurrentSpace } = await import('./space.ts')
-  const { id } = await ensureCurrentSpace()
-  return openSpace(id, origin)
-}
-
-/** The database of a space, which need not be the current one (an import may go to another) */
+/** The database of a space (an import may go to any of them) */
 export async function openSpace(spaceId: string, origin?: DataOrigin): Promise<ChordlessDB> {
   const { libraryScopeOf } = await import('./library-scope.ts')
   const db = new ChordlessDB(spaceId, origin, await libraryScopeOf(spaceId))

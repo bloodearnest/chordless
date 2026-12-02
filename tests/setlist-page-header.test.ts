@@ -3,6 +3,7 @@
  * dialogs, sharing, the menu and the keyboard. (Reordering, adding and removing songs are in
  * setlist-page.test.ts; sections, keys and tempo in setlist-page-songs.test.ts.)
  */
+
 import { expect, waitUntil } from '@open-wc/testing'
 import type { AppHeader } from '../src/components/app-header.ts'
 import { EditModeToggleEvent, HeaderInfoClickEvent } from '../src/components/app-header.ts'
@@ -39,13 +40,7 @@ import {
 } from '../src/js/preferences.ts'
 import { writeMusicXml } from '../src/js/score-musicxml.ts'
 import { scoreRecord } from '../src/js/score-record.ts'
-import {
-  createSpace,
-  deleteSpace,
-  getCurrentSpace,
-  setSpaceReadOnly,
-  updateSpace,
-} from '../src/js/space.ts'
+import { createSpace, deleteSpace, setSpaceReadOnly, updateSpace } from '../src/js/space.ts'
 import { t } from '../src/js/text.ts'
 import { installFakeAuthWorker } from './fake-auth-worker.ts'
 import { measure, melodyOf } from './score-build.ts'
@@ -60,8 +55,7 @@ describe('the setlist page: header, menu and keys', () => {
   const { $, $$ } = rig
 
   afterEach(async () => {
-    const { id } = getCurrentSpace()
-    if (id) await setSpaceReadOnly(id, false)
+    if (rig.db) await setSpaceReadOnly(rig.db.spaceId, false)
     document.getElementById('nav-menu')?.remove()
   })
 
@@ -428,8 +422,7 @@ describe('the setlist page: header, menu and keys', () => {
     })
 
     it('has a user who can only read see the song’s key as text: the setlist is the leader’s to change', async () => {
-      const { id } = getCurrentSpace()
-      await setSpaceReadOnly(must(id), true)
+      await setSpaceReadOnly(rig.db.spaceId, true)
       await rig.open()
       rig.page.showSong(0, true)
       header().dispatchEvent(new EditModeToggleEvent())
@@ -568,8 +561,7 @@ describe('the setlist page: header, menu and keys', () => {
     })
 
     it('offers the edit toggle on the overview to a user who can only read too', async () => {
-      const { id } = getCurrentSpace()
-      await setSpaceReadOnly(must(id), true)
+      await setSpaceReadOnly(rig.db.spaceId, true)
       await rig.open()
       expect(header().showEditToggle).to.equal(true)
       await rig.page.header.show(rig.page.songs[0], true)
@@ -1249,7 +1241,7 @@ describe('the setlist page: header, menu and keys', () => {
 
     it('lets a worship leader of a team delete a setlist they lead', async () => {
       const { setlist, dialog } = await ready()
-      const space = getCurrentSpace().id as string
+      const space = rig.db.spaceId
       try {
         await updateSpace(space, { team: { id: 'team-1', role: 'writer' } })
         dialog.people = [{ id: 'ann', name: 'Ann', emails: [], modifiedDate: '' } as Person]
@@ -1265,7 +1257,7 @@ describe('the setlist page: header, menu and keys', () => {
 
     it('lets a church leader delete any setlist but does not offer cross-library moves', async () => {
       const { setlist, dialog } = await ready()
-      const space = getCurrentSpace().id as string
+      const space = rig.db.spaceId
       const other = await createSpace(`Other ${crypto.randomUUID()}`)
       try {
         await updateSpace(space, { team: { id: 'team', churchId: 'church', role: 'writer' } })
@@ -1291,7 +1283,7 @@ describe('the setlist page: header, menu and keys', () => {
 
     it('says who may change it: a worship leader of a team, for a setlist they do not lead', async () => {
       const { setlist, dialog } = await ready()
-      const space = getCurrentSpace().id as string
+      const space = rig.db.spaceId
       try {
         await updateSpace(space, { team: { id: 'team-1', role: 'writer' } })
         await rig.page.showSetlistInfo()
@@ -1327,7 +1319,7 @@ describe('the setlist page: header, menu and keys', () => {
         const targets = dialog.moveTargets.map(target => target.id)
         expect(targets).to.include(open.id)
         expect(targets).to.not.include(readOnly.id)
-        expect(targets).to.not.include(getCurrentSpace().id)
+        expect(targets).to.not.include(rig.db.spaceId)
       } finally {
         await deleteSpace(open.id)
         await deleteSpace(readOnly.id)

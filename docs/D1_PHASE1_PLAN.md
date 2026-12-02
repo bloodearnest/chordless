@@ -187,8 +187,8 @@ these retained local edits, so a reader's key change does not freeze the rest of
 
 `space-data-runtime.ts` starts delivery from committed edits and routes live “changed” messages
 to the space data sync. A combined sync attempts both metadata and content even if either fails,
-then reports the failure; neither backend prevents the other from running. Polling remains current-space scoped until step 5; explicit edits/manual
-syncs can name their own space. Indexed songs without charts appear with their title, key and CCLI
+then reports the failure; neither backend prevents the other from running. Polling goes to every space the device follows (steps 5 and 6, done 2026-12-02); explicit edits/manual
+syncs name their own space. Indexed songs without charts appear with their title, key and CCLI
 number and a “Get this song” link; pad-set metadata is read from D1 for a moved Team. The reader's
 self-name route accepts the D1 response without expecting a Drive file. Nothing switches a Team's
 storage or seeds the server: those are steps 3 and 4.
@@ -225,7 +225,8 @@ by space (`last-sync.ts`) and the data watcher telling which space a change was 
 already (`team-room.ts`). A space that cannot be reached is skipped and retried, never blocking the others.
 Tests: two spaces syncing at once, one offline; a change in a space that is not in view reaches the server.
 
-**6. Remove the current space.**
+**6. Remove the current space.** (Done 2026-12-02: sync ticks go to every space, `getCurrentDB` is `openDefaultSpace` and `ensureCurrentSpace` is
+`ensureDefaultSpace`, and the `current-space-*` keys, `getCurrentSpace`, `setCurrentSpace`, `switchSpace` and `SpaceChangeEvent` are gone.)
 What is left of it: sync, live sync and the register of last syncs (done by step 5); the Team join and
 create switches, which become a plain `goTo('/')`; `getCurrentDB` and `ensureCurrentSpace` give way to
 `openDefaultSpace`; then `space.ts`'s `current-space-*` keys, `getCurrentSpace`, `setCurrentSpace`,
