@@ -1,10 +1,12 @@
 import { css, html, LitElement, nothing } from 'lit'
+import { withSpace } from '../js/all-spaces.ts'
 import { appUpdate } from '../js/app-update.ts'
 import { emailBody, emailLink, type SupportInfo } from '../js/contact.ts'
-import type { Setlist } from '../js/data-types.ts'
-import { getCurrentDB } from '../js/db.ts'
+import type { Setlist, Space } from '../js/data-types.ts'
+import { bySpaceAge, defaultSpaceOf } from '../js/default-space.ts'
 import { getTelemetryPreference } from '../js/preferences.ts'
 import { rich } from '../js/rich-text.ts'
+import { listSpaces } from '../js/space.ts'
 import type { LowPower } from '../js/speed-test/report.ts'
 import {
   type FinishedTest,
@@ -30,6 +32,8 @@ const SUBJECT = 'Chordless speed test'
  */
 export class AppSpeedTest extends LitElement {
   static override properties = {
+    _spaces: { state: true },
+    _spaceId: { state: true },
     _setlists: { state: true },
     _finished: { state: true },
     _note: { state: true },
@@ -43,7 +47,11 @@ export class AppSpeedTest extends LitElement {
     runTest: { attribute: false },
   }
 
-  /** The current space's setlists, newest first (null while they are read) */
+  /** The chosen space's setlists, newest first (null while they are read) */
+  /** The device's spaces (its Teams and Personal space), the default first (null while they are read) */
+  declare _spaces: Space[] | null
+  /** The space whose setlists are offered: a slow setlist could be in any of them */
+  declare _spaceId: string
   declare _setlists: Setlist[] | null
   /** The test that has ended, which this page shows */
   declare _finished: FinishedTest | null
@@ -127,6 +135,8 @@ export class AppSpeedTest extends LitElement {
 
   constructor() {
     super()
+    this._spaces = null
+    this._spaceId = ''
     this._setlists = null
     this._finished = null
     this._note = ''
@@ -151,18 +161,36 @@ export class AppSpeedTest extends LitElement {
       .catch(() => {
         // (no version to give: the report says it is unknown)
       })
-    void this._loadSetlists()
+    void this._loadSpaces()
   }
 
-  async _loadSetlists(): Promise<void> {
+  /** The spaces as the home page has its tabs: the default first, then the others as they were made */
+  async _loadSpaces(): Promise<void> {
+    const spaces = await listSpaces()
+    const first = defaultSpaceOf(spaces)
+    this._spaces = [
+      ...(first ? [first] : []),
+      ...spaces.filter(space => space !== first).sort(bySpaceAge),
+    ]
+    if (first) await this._choose(first.id)
+    else this._setlists = []
+  }
+
+  /** Offer the setlists of a space, newest first */
+  async _choose(spaceId: string): Promise<void> {
+    this._spaceId = spaceId
+    this._setlists = null
+    let setlists: Setlist[]
     try {
-      const setlists = await (await getCurrentDB()).getAllSetlists()
-      this._setlists = setlists.toSorted((a, b) => b.date.localeCompare(a.date))
+      setlists = await withSpace(spaceId, db => db.getAllSetlists())
     } catch (error) {
       // (none to offer, as in a space with none)
       console.warn('[Speed test] Could not read the setlists:', error)
-      this._setlists = []
+      setlists = []
     }
+    // (another space was chosen while these were read: its are the ones shown)
+    if (this._spaceId !== spaceId) return
+    this._setlists = setlists.toSorted((a, b) => b.date.localeCompare(a.date))
   }
 
   _info(): SupportInfo {
@@ -247,6 +275,7 @@ export class AppSpeedTest extends LitElement {
     return html`
       <div class="panel">
         <h3>${t('speed-test-setlists-heading')}</h3>
+        ${this._renderSpaces()}
         ${
           setlists === null
             ? html`<p>${t('speed-test-setlists-loading')}</p>`
@@ -268,6 +297,28 @@ export class AppSpeedTest extends LitElement {
               </ul>`
         }
       </div>
+    `
+  }
+
+  /** Which space's setlists: shown when there is more than one */
+  _renderSpaces() {
+    const spaces = this._spaces ?? []
+    if (spaces.length < 2) return nothing
+    return html`
+      <label for="speed-test-space">${t('speed-test-space-label')}</label>
+      <select
+        id="speed-test-space"
+        class="field"
+        .value=${this._spaceId}
+        ?disabled=${this._starting}
+        @change=${(event: Event) => this._choose((event.target as HTMLSelectElement).value)}
+      >
+        ${spaces.map(
+          space => html`<option value=${space.id} ?selected=${space.id === this._spaceId}>
+            ${space.team ? t('import-space-team', { space: space.name }) : space.name}
+          </option>`
+        )}
+      </select>
     `
   }
 
