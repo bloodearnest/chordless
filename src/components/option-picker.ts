@@ -63,12 +63,13 @@ export abstract class OptionPicker<V extends string | number> extends LitElement
       margin: 0;
     }
 
+    /* (a host can make it bigger with --picker-button-size and --picker-button-width: song-settings-popover does) */
     .picker-button {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      min-width: 2.5rem;
-      min-height: 2.5rem;
+      min-width: var(--picker-button-width, 2.5rem);
+      min-height: var(--picker-button-size, 2.5rem);
       padding: 0.4rem 0.6rem;
       border: 2px solid transparent;
       border-radius: 6px;
