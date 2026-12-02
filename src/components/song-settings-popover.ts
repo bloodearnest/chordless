@@ -67,8 +67,14 @@ export class SongSettingsPopover extends LitElement {
   triggerButton: HTMLElement | null
 
   static override styles = css`
+    /* Room between the controls, and each a full touch target (48px), so a finger lands on the one it
+       means: the key and capo pickers in the slots take the size too */
     :host {
       display: contents;
+      --control-size: 3rem;
+      --control-width: 3.5rem;
+      --picker-button-size: var(--control-size);
+      --picker-button-width: var(--control-width);
     }
 
     .settings-popover {
@@ -76,7 +82,7 @@ export class SongSettingsPopover extends LitElement {
       color: var(--header-text, #fff);
       border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
       border-radius: 8px;
-      padding: 1rem;
+      padding: 1.25rem;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
       margin: 0;
       z-index: 1000;
@@ -97,8 +103,8 @@ export class SongSettingsPopover extends LitElement {
     .settings-content {
       display: grid;
       grid-template-columns: auto auto auto auto;
-      column-gap: 0.25rem;
-      row-gap: 0.75rem;
+      column-gap: 1rem;
+      row-gap: 1.25rem;
       align-items: center;
       color: var(--header-text, #fff);
     }
@@ -122,8 +128,8 @@ export class SongSettingsPopover extends LitElement {
       border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
       color: var(--header-text, #fff);
       border-radius: 6px;
-      min-width: 2.5rem;
-      min-height: 2.5rem;
+      min-width: var(--control-width);
+      min-height: var(--control-size);
       padding: 0.4rem 0.6rem;
       display: flex;
       align-items: center;
@@ -142,7 +148,7 @@ export class SongSettingsPopover extends LitElement {
 
     .media-choice {
       grid-column: 2 / 5;
-      min-height: 2.5rem;
+      min-height: var(--control-size);
       background-color: color-mix(in srgb, currentColor 20%, transparent);
       border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
       color: var(--header-text, #fff);
@@ -159,7 +165,7 @@ export class SongSettingsPopover extends LitElement {
     .bpm-value {
       color: var(--header-text, #fff);
       font-size: var(--font-ui);
-      min-width: 3ch;
+      min-width: 4ch;
       text-align: center;
       font-family: inherit;
     }
@@ -171,8 +177,8 @@ export class SongSettingsPopover extends LitElement {
       border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
       color: var(--header-text, #fff);
       border-radius: 6px;
-      min-width: 2.5rem;
-      min-height: 2.5rem;
+      min-width: var(--control-width);
+      min-height: var(--control-size);
       padding: 0.4rem 0.6rem;
       display: flex;
       align-items: center;
@@ -321,7 +327,7 @@ export class SongSettingsPopover extends LitElement {
           ${this._renderMediaChoices()}
 
           <!-- Last row: Reset -->
-          <button class="reset-button" @click=${this._handleReset} aria-label=${t('settings-reset-label')} type="button">
+          <button class="reset-button" @click=${this._handleReset} type="button">
             ${t('settings-reset')}
           </button>
         </div>

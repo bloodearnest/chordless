@@ -202,7 +202,7 @@ help-song-edit-mode-the-whole-song-tempo-bpm-label = Tempo (BPM)
 help-song-edit-mode-the-whole-song-tempo-bpm-text = Slow the song down or speed it up, for the click track.
 help-song-edit-mode-the-whole-song-pads-label = Pads
 help-song-edit-mode-the-whole-song-pads-text = Choose which of your pad sets plays for this song. This is there when the player is on.
-help-song-edit-mode-the-whole-song-reset-label = Reset
+help-song-edit-mode-the-whole-song-reset-label = Reset to Defaults
 help-song-edit-mode-the-whole-song-reset-text = Put the song back as it was: its key, capo and which sections are shown. It asks first.
 help-song-edit-mode-annotations-heading = Edit mode: annotations
 help-song-edit-mode-annotations-intro = Write an annotation on the chart: how to play a part, where to drop out, how many times to repeat. It is set in handwriting, above the word it is on, or beside the name of a section. Annotations are shown when you are not editing too. An annotation belongs to this song in this setlist.
@@ -1400,7 +1400,7 @@ settings-pads = Pads:
 settings-pad-default = Default
 # A pad set this person chose that is no longer on the device.
 settings-pad-missing = Not on this device
-settings-reset = Reset
+settings-reset = Reset to Defaults
 settings-reset-label = Reset song
 
 ## The media player

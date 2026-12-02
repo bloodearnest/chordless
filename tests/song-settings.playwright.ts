@@ -179,7 +179,7 @@ test.describe('Song settings', () => {
     await expect.poll(shown).toMatchObject({ key: 'D', bpm: 73, capo: 2 })
 
     // Reset it: to the song's own key, tempo and no capo
-    await popover.getByRole('button', { name: 'Reset song' }).click()
+    await popover.getByRole('button', { name: 'Reset to Defaults' }).click()
     const modal = page.locator('#reset-confirm-modal')
     await expect(modal).toHaveAttribute('open', '')
     await modal.locator('.modal-btn-confirm').click()
@@ -209,7 +209,7 @@ test.describe('Song settings', () => {
       .poll(() => popover.evaluate(element => (element as SongSettingsPopover).isOpen()))
       .toBe(true)
 
-    await popover.getByRole('button', { name: 'Reset song' }).click()
+    await popover.getByRole('button', { name: 'Reset to Defaults' }).click()
     const modal = page.locator('#reset-confirm-modal')
     await expect(modal).toHaveAttribute('open', '')
     expect(await popover.evaluate(element => (element as SongSettingsPopover).isOpen())).toBe(false)
