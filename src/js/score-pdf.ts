@@ -1065,9 +1065,12 @@ function placeText(
  * right, with the least total distance between a syllable and its head (a syllable under a tied note, or a
  * note with no word, is skipped). Each row is a `verse` of its own on the note, as the SVG has it.
  */
+/** The number a verse's words start with: "1.", or "(2.)" */
+const VERSE_NUMBER = /^\(?\d+\.?\)?$/
+
 function attachSyllables(syls: Syl[], notes: { x: number; el: El; cue: boolean }[]) {
   const sung = notes.filter(n => !n.cue).sort((p, q) => p.x - q.x)
-  const words = syls.filter(s => !/^\d+\.$/.test(s.text))
+  const words = syls.filter(s => !VERSE_NUMBER.test(s.text))
   if (!words.length || !sung.length) return
   const rows = Math.max(...syls.map(s => s.row)) + 1
   const SKIP = 600
@@ -1077,7 +1080,7 @@ function attachSyllables(syls: Syl[], notes: { x: number; el: El; cue: boolean }
     // a syllable starts a little left of its head: its first letter is under the head's left edge
     const LEFT = 150
     // (the first words of a verse are pushed right by its number, "1.", and a word cannot start left of the end of it)
-    const number = syls.find(s => s.row === row && /^\d+\.$/.test(s.text))
+    const number = syls.find(s => s.row === row && VERSE_NUMBER.test(s.text))
     const floor = number ? number.x1 : -Infinity
     const cost = (i: number, j: number) =>
       Math.abs((ss[i] as Syl).x0 - Math.max((sung[j] as (typeof sung)[number]).x - LEFT, floor))
