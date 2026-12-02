@@ -190,7 +190,7 @@ describe('ChordlessDB opening a database older than it upgrades', () => {
     expect(opens()[0].attributes).to.include({
       'chordless.db.outcome': 'too_old',
       'chordless.db.old_version': OLDEST_UPGRADABLE - 1,
-      'chordless.db.sign_in': 'signed-out',
+      'chordless.db.drive': 'not-connected',
     })
     await waitUntil(() => shownToast() !== null, 'the toast')
     expect(shownToast()?.kind).to.equal('error')
@@ -209,7 +209,7 @@ describe('ChordlessDB opening a database older than it upgrades', () => {
     expect(error).to.be.instanceOf(DatabaseTooOldError)
     expect((await songsIn(name)).songs).to.have.length(1)
     await deleteDatabase(name)
-    expect(opens()[0].attributes['chordless.db.sign_in']).to.equal('no-drive')
+    expect(opens()[0].attributes['chordless.db.drive']).to.equal('not-connected')
   })
 
   it('clears it and makes it again, to be brought back from Drive, when signed in with Drive', async () => {

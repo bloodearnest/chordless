@@ -113,7 +113,7 @@ describe('account-page', () => {
     expect(root.querySelector('a#join')?.getAttribute('href')).to.equal('/join')
     // (making a church needs a sign-in)
     expect(root.querySelector('a#make-church')).to.equal(null)
-    el.dispatchEvent(new AccountStateEvent('no-drive'))
+    el.dispatchEvent(new AccountStateEvent('signed-in'))
     await el.updateComplete
     expect(root.querySelector('a#make-church')?.getAttribute('href')).to.equal('/account/churches')
   })
@@ -170,9 +170,9 @@ describe('account-page', () => {
   it('hands the sign-in on to the cards', async () => {
     await space('First')
     const el = await page()
-    el.shadowRoot?.querySelector('account-card')?.dispatchEvent(new AccountStateEvent('expired'))
+    el.shadowRoot?.querySelector('account-card')?.dispatchEvent(new AccountStateEvent('signed-in'))
     await el.updateComplete
-    expect(cards(el).every(card => card.signIn === 'expired')).to.equal(true)
+    expect(cards(el).every(card => card.signIn === 'signed-in')).to.equal(true)
   })
 
   it('keeps the space asked for as the default, and marks only that one', async () => {

@@ -74,6 +74,8 @@ describe('space-card', () => {
     const el = await fixture<SpaceCard>(
       html`<space-card .space=${options.space ?? space} .signIn=${signIn} ?current=${options.current}></space-card>`
     )
+    // (the account's Drive is connected, unless a test says otherwise: the real one asks the Worker)
+    el.driveState = async () => 'connected'
     await waitUntil(() => el._summary)
     await el.updateComplete
     return el
@@ -93,25 +95,14 @@ describe('space-card', () => {
     expect(text(el)).to.match(/1 song · 1 setlist · about \d+ B/)
   })
 
-  it('says a Team’s expired sign-in as it always did, not as a Drive that needs reconnecting', async () => {
-    const team = await make(`Team ${crypto.randomUUID().slice(0, 8)}`, {
-      team: { id: 't-8', role: 'writer' },
-    })
-    const el = await card('expired', { space: team })
-    expect(text(el)).to.contain('Sign-in expired: reconnect to sync')
-    expect(button(el, 'reconnect-drive')).to.equal(null)
-  })
-
   it('says nothing of Google Drive on a Team, which syncs through the Worker', async () => {
     const team = await make(`Team ${crypto.randomUUID().slice(0, 8)}`, {
       team: { id: 't-7', role: 'writer' },
     })
-    for (const state of ['no-drive', 'signed-in'] as const) {
-      const theirs = await card(state, { space: team })
-      expect(button(theirs, 'connect-drive')).to.equal(null)
-      expect(button(theirs, 'disconnect-drive')).to.equal(null)
-      expect(text(theirs)).to.not.contain('Google Drive')
-    }
+    const theirs = await card('signed-in', { space: team })
+    expect(button(theirs, 'connect-drive')).to.equal(null)
+    expect(button(theirs, 'disconnect-drive')).to.equal(null)
+    expect(text(theirs)).to.not.contain('Google Drive')
   })
 
   it('shows the CCLI licence number when the space has one, and nothing when it has none', async () => {
@@ -221,15 +212,14 @@ describe('space-card', () => {
   describe('the line about syncing', () => {
     it('says what stands in the way', async () => {
       expect(text(await card('signed-out'))).to.contain('Sign in to sync')
-      expect(text(await card('expired'))).to.contain('Sign-in expired: reconnect to sync')
-      // (a Personal space does not need Google Drive: it syncs with Chordless)
-      expect(text(await card('no-drive'))).to.contain('Not synced yet')
+      // (a Personal space does not need Google Drive, connected or not: it syncs with Chordless)
+      expect(text(await card('signed-in'))).to.contain('Not synced yet')
       expect(text(await card(null))).to.not.contain('sync')
     })
 
     it('offers no Sync until it can: for someone signed in, a space on Chordless or a Personal one', async () => {
       const moved = { ...space, server }
-      for (const state of ['signed-out', 'expired', null] as const) {
+      for (const state of ['signed-out', null] as const) {
         expect(button(await card(state, { space: moved }), 'sync')).to.equal(null)
       }
       expect(button(await card('signed-in', { space: moved }), 'sync')).to.not.equal(null)
@@ -240,7 +230,8 @@ describe('space-card', () => {
       const team = await make(`Team ${crypto.randomUUID().slice(0, 8)}`, {
         team: { id: 't-2', role: 'reader', churchId: 'church-1' },
       })
-      const el = await card('no-drive', { space: team })
+      const el = await card('signed-in', { space: team })
+      el.driveState = async () => 'not-connected'
       expect(button(el, 'sync')).to.not.equal(null)
       expect(text(el)).to.contain('Not synced yet')
     })
@@ -327,12 +318,10 @@ describe('space-card', () => {
     }
 
     it('has no Move button: a Personal space moves by itself at its first sync, and the Sync button is there for it', async () => {
-      for (const state of ['signed-in', 'no-drive'] as const) {
-        const el = await card(state)
-        expect(button(el, 'move-to-server')).to.equal(null)
-        expect(button(el, 'sync')).to.not.equal(null)
-      }
-      for (const state of ['signed-out', 'expired', null] as const)
+      const el = await card('signed-in')
+      expect(button(el, 'move-to-server')).to.equal(null)
+      expect(button(el, 'sync')).to.not.equal(null)
+      for (const state of ['signed-out', null] as const)
         expect(button(await card(state), 'sync')).to.equal(null)
     })
 
@@ -356,13 +345,11 @@ describe('space-card', () => {
         expect(button(el, 'delete-drive-files')).to.not.equal(null)
       })
 
-      it('syncs with a Chordless sign-in alone, and does not say Drive needs reconnecting', async () => {
-        const el = await card('no-drive', { space: moved })
+      it('syncs with a Chordless sign-in alone, whatever its Drive, and says nothing of Drive', async () => {
+        const el = await card('signed-in', { space: moved })
         expect(button(el, 'sync')).to.not.equal(null)
         expect(text(el)).not.to.contain('Google Drive is not connected')
-        const expired = await card('expired', { space: moved })
-        expect(text(expired)).not.to.contain('Google Drive needs reconnecting')
-        expect(button(expired, 'sync')).to.equal(null)
+        expect(text(el)).not.to.contain('Google Drive needs reconnecting')
       })
 
       it('offers to delete the Drive files only while there are some, to someone who can reach Drive', async () => {
@@ -370,10 +357,7 @@ describe('space-card', () => {
         const clean = await card('signed-in', { space: none })
         expect(button(clean, 'delete-drive-files')).to.equal(null)
         expect(text(clean)).not.to.contain('old files')
-        // (a sign-in without Drive offers it too: Google is asked for Drive when it is pressed)
-        expect(button(await card('no-drive', { space: moved }), 'delete-drive-files')).to.not.equal(
-          null
-        )
+        // (whatever the account's Drive: Google is asked for Drive when it is pressed)
         expect(button(await card('signed-out', { space: moved }), 'delete-drive-files')).to.equal(
           null
         )
@@ -410,15 +394,18 @@ describe('space-card', () => {
         expect(trashed).to.deep.equal([])
       })
 
-      it('asks Google for Drive first when the sign-in has none, and only then puts the files in the bin', async () => {
-        const el = await card('no-drive', { space: moved })
-        const steps: string[] = []
-        el.connectDrive = async () => void steps.push('connect')
-        el.trashDriveFiles = async () => void steps.push('trash')
-        must(button(el, 'delete-drive-files')).click()
-        await confirmWith(el, true)
-        await waitUntil(() => steps.length === 2, 'the files', { timeout: 3000 })
-        expect(steps).to.deep.equal(['connect', 'trash'])
+      it('asks Google for Drive first when the account has none, or Google no longer honours it, and only then puts the files in the bin', async () => {
+        for (const drive of ['not-connected', 'needs-reconnecting'] as const) {
+          const el = await card('signed-in', { space: moved })
+          el.driveState = async () => drive
+          const steps: string[] = []
+          el.connectDrive = async () => void steps.push('connect')
+          el.trashDriveFiles = async () => void steps.push('trash')
+          must(button(el, 'delete-drive-files')).click()
+          await confirmWith(el, true)
+          await waitUntil(() => steps.length === 2, 'the files', { timeout: 3000 })
+          expect(steps, drive).to.deep.equal(['connect', 'trash'])
+        }
       })
 
       it('does not ask Google for Drive again when it was given', async () => {

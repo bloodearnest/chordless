@@ -303,14 +303,14 @@ export class ChordlessDB {
       await this.#open()
     } catch (error) {
       if (!(error instanceof DatabaseTooOldError)) throw error
-      const { getSignInState } = await import('./google-auth.ts')
-      const signIn = await getSignInState()
-      if (signIn !== 'signed-in') {
+      const { getDriveState } = await import('./google-auth.ts')
+      const drive = await getDriveState()
+      if (drive !== 'connected') {
         recordSpan('chordless.db.open', {
           'chordless.db.outcome': 'too_old',
           'chordless.db.old_version': error.version,
           'chordless.db.new_version': DB_VERSION,
-          'chordless.db.sign_in': signIn,
+          'chordless.db.drive': drive,
         })
         void tellDatabaseIsTooOld()
         throw error

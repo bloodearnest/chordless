@@ -672,7 +672,6 @@ name-prompt-text = This is the name your team sees, and the one on your own setl
 name-prompt-later = Not now
 action-edit = Edit
 # The name of someone whose Google account gave none.
-account-status-expired = Sign-in expired: reconnect to sync
 
 # What the card says after something was done. { $reason } is what went wrong.
 account-signed-in = Signed in.

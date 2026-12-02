@@ -202,17 +202,16 @@ The Worker keeps no per-user state (a team's members are the team's, in D1).
   messaging it.
 - **Expired access tokens:** the page asks `/api/account/drive/token` (until 2026-11-19 the service worker refreshed them with `/session/refresh`, with the blob). The Worker
   decrypts the blob only for that request.
-- **Expired sign-in:** when Google answers `invalid_grant` to a refresh (the refresh token expired
+- **Drive that needs reconnecting:** when Google answers `invalid_grant` to a refresh (the refresh token expired
   or was revoked; it dies after 7 days if it was made while the consent screen was "Testing"), the Worker answers
-  `401 invalid_grant` and the client throws `SignInExpiredError`. A blob the Worker cannot decrypt
+  `401 invalid_grant` and the client throws `DriveExpiredError`. A blob the Worker cannot decrypt
   (made with a key it no longer has) is the same to the person: `401 invalid_blob`, also
-  `SignInExpiredError`. `getSignInState()` is
-  `signed-out`, `signed-in` or `expired`; only those refusals make it `expired` (no network, or
-  any other failure, counts as signed in). The Account and Teams page then says "Sign-in expired", offers
-  "Reconnect with Google", and disables the sync panel with the reason. The sync that runs by itself
-  (`auto-sync.ts`) stops too, which would otherwise be silent: it shows one error toast with a
-  Reconnect button (a popup, so nothing reloads), once until a sync can run again. Edits made here
-  stay on the device and are sent after reconnecting.
+  `DriveExpiredError`. This is the account's Drive only, never the sign-in (2026-12-02): `getSignInState()` is
+  `signed-out` or `signed-in`, and only the Worker ends a session; `getDriveState()` is `connected`, `not-connected`
+  or `needs-reconnecting`, and only those refusals make it `needs-reconnecting` (no network, or any other failure,
+  counts as connected). Only Drive's own features ask it (deleting the Drive files a moved space left, ending an
+  old Drive share link), and they ask Google for Drive again, in its own window, before they go on. Syncing never
+  needs Drive.
 - **Scope:** `drive.file openid email profile`. Drive access is limited to files the app created
   (or the user picked with the Picker).
 - **Who is asking the Worker: a Chordless session (2026-11-16), held as a cookie (2026-12-02).** Proof of who
@@ -264,9 +263,8 @@ The Worker keeps no per-user state (a team's members are the team's, in D1).
   addresses that do not exist bounces, and bounces get a sending domain blocked. The answer to `start` is the same for any
   address that is one. A proved address is a login of provider `email` (the address is its `sub`), and joins the account of a
   Google login with the same address: the same mailbox is the same person. An invitation's address never links anything.
-  The sign-in has no Google blob, so the page is signed in without Drive (`'no-drive'`): it can join and use Teams, but cannot own
-  a Team or sync a personal space until Google is connected. When its session ends, signing in again is the only way
-  (there is no blob to start from). Where mail landed in a test (2026-11-16, one address each): Hotmail/Outlook, Gmail and a work
+  The sign-in has no Google blob, so the page is signed in without Drive (`getDriveState()` is `'not-connected'`), which
+  nothing but Drive's own features need. When its session ends, signing in again is the only way. Where mail landed in a test (2026-11-16, one address each): Hotmail/Outlook, Gmail and a work
   address in the inbox, Yahoo in spam: the screen says to look in spam and offers to send again.
 - **Connecting Google to an account (2026-11-17):** Google's sign-in (`/oauth/callback`) takes the session the page already has
   as its bearer, and the Google login joins that account, whatever its address (an emailed sign-in then has Drive, and a Team
@@ -284,7 +282,7 @@ The Worker keeps no per-user state (a team's members are the team's, in D1).
   which has a box. `/oauth/callback` no longer refuses a sign-in without `drive.file`; it returns
   `scope` (what was granted), which the page keeps. `authorizeWithGoogle({drive: false})` signs in
   for who someone is alone (what a team member joining needs), `connectDrive()` adds Drive, and
-  `getSignInState()` says `'no-drive'` while the stored sign-in has no Drive scope (one made
+  `getDriveState()` says `'not-connected'` while the stored sign-in has no Drive scope (one made
   before the scope was kept is taken to have it). The Account and Teams page then says "Signed in, Google Drive
   not connected" with a **Connect Google Drive** button, and the sync section points at it; syncing
   is off (`driveStorage.available()` is false) and local use and team spaces are unaffected. Not

@@ -231,28 +231,19 @@ describe('account-card', () => {
       expect(states).to.deep.equal(['signed-out'])
     })
 
-    it('tells the page the Google Drive connection has expired, and shows the account all the same', async () => {
+    it('stays signed in, and shows the account, whatever becomes of the Google Drive connection', async () => {
       routes['/api/account/drive/token'] = () =>
         Response.json({ error: 'invalid_grant' }, { status: 401 })
       signInWithGoogle(-60_000)
       await open()
       expect(text()).to.contain('Ann Singer')
-      expect(states).to.deep.equal(['expired'])
-    })
-
-    it('stays signed in when the Drive token cannot be had for another reason, such as no network', async () => {
-      routes['/api/account/drive/token'] = () => {
-        throw new TypeError('Failed to fetch')
-      }
-      signInWithGoogle(-60_000)
-      await open()
       expect(states).to.deep.equal(['signed-in'])
     })
 
-    it('tells the page the account has no Drive, however they signed in', async () => {
+    it('is signed in with no Drive, however they signed in', async () => {
       signInWithGoogle(30 * 60 * 1000, 'openid email profile')
       await open()
-      expect(states).to.deep.equal(['no-drive'])
+      expect(states).to.deep.equal(['signed-in'])
     })
   })
 
@@ -359,7 +350,7 @@ describe('account-card', () => {
       googleButton().click()
       await until(() => text().includes('Signed in.'), 'the sign-in to finish')
       expect(text()).to.not.contain('Drive')
-      expect(card._state).to.equal('no-drive')
+      expect(card._state).to.equal('signed-in')
     })
 
     it('says so when Google refuses', async () => {
@@ -384,7 +375,7 @@ describe('account-card', () => {
       )
       await until(() => text().includes('Signed in.'), 'the message')
       expect(card.shadowRoot?.querySelector('sign-in-form')).to.equal(null)
-      expect(states.at(-1)).to.equal('no-drive')
+      expect(states.at(-1)).to.equal('signed-in')
     })
   })
 
