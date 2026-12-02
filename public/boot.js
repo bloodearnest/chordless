@@ -60,9 +60,73 @@ if ('serviceWorker' in navigator && !window.chordlessBelowFloor) {
 // Never once the app has started (a live setlist must not be sent anywhere), and never below the floor
 // (floor.js has its own message).
 ;(() => {
-  var AUTO_KEY = 'chordless-auto-repair'
-  var WAIT_MS = window.chordlessBootWaitMs || 12000
-  var redirected = false
+  const AUTO_KEY = 'chordless-auto-repair'
+  const WAIT_MS = window.chordlessBootWaitMs || 12000
+  let redirected = false
+  let reported = false
+  let firstFailed = ''
+
+  /**
+   * One span, to the Worker's telemetry route (docs/OBSERVABILITY.md, docs/RECOVERY.md), unless the person has
+   * turned reports off (Preferences: where storage cannot be read, they are off). The app's own telemetry is a
+   * module, so a page that did not start was never heard of: this is what says it happened, and why. Only what
+   * failed to load and what was done about it: no content, no id. Sent with sendBeacon, which survives the
+   * page being sent to the repair.
+   */
+  function report(attributes, isError) {
+    if (reported) return
+    reported = true
+    try {
+      const setting = localStorage.getItem('telemetry')
+      if (setting === 'false' || setting === '0') return
+      const hex = length => {
+        let text = ''
+        for (let i = 0; i < length; i++) text += Math.floor(Math.random() * 16).toString(16)
+        return text
+      }
+      const now = `${Date.now()}000000`
+      const list = []
+      for (const key in attributes) {
+        const value = attributes[key]
+        list.push({
+          key: key,
+          value: typeof value === 'boolean' ? { boolValue: value } : { stringValue: String(value) },
+        })
+      }
+      const body = {
+        resourceSpans: [
+          {
+            resource: {
+              attributes: [{ key: 'service.name', value: { stringValue: 'chordless-web' } }],
+            },
+            scopeSpans: [
+              {
+                scope: { name: 'chordless-boot' },
+                spans: [
+                  {
+                    traceId: hex(32),
+                    spanId: hex(16),
+                    name: 'chordless.boot.failed',
+                    kind: 1,
+                    startTimeUnixNano: now,
+                    endTimeUnixNano: now,
+                    attributes: list,
+                    status: isError ? { code: 2, message: 'The app did not start' } : { code: 0 },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }
+      navigator.sendBeacon(
+        '/api/otlp/v1/traces',
+        new Blob([JSON.stringify(body)], { type: 'application/json' })
+      )
+    } catch (_error) {
+      // (a report that cannot be sent is not a problem the person has)
+    }
+  }
 
   function stored() {
     try {
@@ -73,9 +137,9 @@ if ('serviceWorker' in navigator && !window.chordlessBelowFloor) {
   }
 
   function message(shown) {
-    var box = document.getElementById('boot-failed')
+    const box = document.getElementById('boot-failed')
     if (box) box.hidden = !shown
-    var reload = document.getElementById('boot-failed-reload')
+    const reload = document.getElementById('boot-failed-reload')
     if (reload) {
       reload.onclick = () => {
         location.reload()
@@ -86,7 +150,25 @@ if ('serviceWorker' in navigator && !window.chordlessBelowFloor) {
   /** `evidence`: something of the app did not load (not only that it has not started yet) */
   function failed(evidence) {
     if (window.chordlessBooted || window.chordlessBelowFloor) return
-    if (evidence && !redirected && !stored() && navigator.onLine !== false) {
+    const online = navigator.onLine !== false
+    const done = stored()
+    report(
+      {
+        'chordless.boot.reason': evidence ? 'script-error' : 'slow',
+        'chordless.boot.failed_path': firstFailed,
+        'chordless.boot.repair': !evidence
+          ? 'none'
+          : done
+            ? 'already-done'
+            : online
+              ? 'sent'
+              : 'offline',
+        'chordless.boot.online': online,
+        'user_agent.original': navigator.userAgent,
+      },
+      evidence
+    )
+    if (evidence && !redirected && !done && online) {
       redirected = true
       try {
         sessionStorage.setItem(AUTO_KEY, '1')
@@ -101,14 +183,23 @@ if ('serviceWorker' in navigator && !window.chordlessBelowFloor) {
   window.addEventListener(
     'error',
     event => {
-      var target = event.target
-      var tag = target && target !== window && target.tagName
-      if (tag === 'SCRIPT' || tag === 'LINK') setTimeout(failed, 1500, true)
+      const target = event.target
+      const tag = target && target !== window && target.tagName
+      if (tag === 'SCRIPT' || tag === 'LINK') {
+        if (!firstFailed) {
+          try {
+            firstFailed = new URL(target.src || target.href, location.href).pathname
+          } catch (_error) {
+            // (a name that is no address: then none is said)
+          }
+        }
+        setTimeout(failed, 1500, true)
+      }
     },
     true
   )
   setTimeout(failed, WAIT_MS, false)
-  var check = setInterval(() => {
+  const check = setInterval(() => {
     if (!window.chordlessBooted) return
     clearInterval(check)
     message(false)
