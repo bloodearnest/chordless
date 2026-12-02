@@ -436,7 +436,9 @@ describe('what every span gets as it starts', () => {
     const set: Record<string, unknown> = {}
     const span = {
       setAttributes: () => undefined,
-      setAttribute: (key: string, value: unknown) => void (set[key] = value),
+      setAttribute: (key: string, value: unknown) => {
+        set[key] = value
+      },
     }
     const parent = trace.setSpan(
       ROOT_CONTEXT,
