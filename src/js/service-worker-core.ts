@@ -65,10 +65,23 @@ export function startServiceWorker(
   // Install service worker and cache assets
   scope.addEventListener('install', event => {
     event.waitUntil(
-      caches
-        .open(CACHE_NAME)
-        // Bypass the HTTP cache: a file with no hash in its name must be this version's
-        .then(cache => cache.addAll(PRECACHE.map(url => new Request(url, { cache: 'reload' }))))
+      caches.open(CACHE_NAME).then(async cache => {
+        // Not cache.addAll, which keeps any 200: the host answers a file it has not got (yet, while a
+        // deploy is going out) with the app shell, and that kept under a script's name left the app
+        // blank, for a whole version. A file that is not the file fails the install, which is tried again.
+        await Promise.all(
+          PRECACHE.map(async url => {
+            // Bypass the HTTP cache: a file with no hash in its name must be this version's
+            const response = await doFetch(new Request(url, { cache: 'reload' }))
+            if (!(url === '/' ? response.ok : isTheFile(response, url))) {
+              throw new Error(
+                `Could not precache ${url}: ${response.status} ${response.headers.get('Content-Type')}`
+              )
+            }
+            await cache.put(url, response)
+          })
+        )
+      })
     )
     // A first install takes over at once. An update waits, with its own copy of the files, until
     // the page asks for it (a SKIP_WAITING message: see app-update.ts) or the app is closed and
@@ -279,7 +292,10 @@ export function startServiceWorker(
         caches
           .open(CACHE_NAME)
           .then(cache => cache.match(url.pathname))
-          .then(cached => cached ?? doFetch(event.request))
+          // (a copy that is not the file, such as the app shell kept as a script, is not served)
+          .then(cached =>
+            cached && isTheFile(cached, url.pathname) ? cached : doFetch(event.request)
+          )
       )
       return
     }
@@ -289,7 +305,7 @@ export function startServiceWorker(
       event.respondWith(
         doFetch(event.request, { cache: 'no-store' })
           .then(response => {
-            if (response.ok) {
+            if (isTheFile(response, url.pathname)) {
               const clone = response.clone()
               caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone))
             }
@@ -334,7 +350,7 @@ export function startServiceWorker(
       event.respondWith(
         doFetch(event.request)
           .then(response => {
-            if (response.ok) {
+            if (isTheFile(response, url.pathname)) {
               const clone = response.clone()
               caches.open(RUNTIME_CACHE_NAME).then(cache => {
                 cache.put(new Request(url.origin + url.pathname), clone)

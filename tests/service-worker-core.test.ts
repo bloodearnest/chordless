@@ -137,6 +137,46 @@ describe('the service worker', () => {
       expect(scope.log).to.deep.equal(['skipWaiting'])
     })
 
+    it('fails the install when a file is the app shell, not the file (the host has not got it yet)', async () => {
+      start({ precache: ['/assets/a.js', '/'] })
+      fetchImpl = async request => {
+        const path = new URL(
+          typeof request === 'string' ? request : request.url,
+          'https://app.test'
+        ).pathname
+        return path === '/' || path === '/assets/a.js'
+          ? new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html' } })
+          : new Response('')
+      }
+      let waited: Promise<unknown> = Promise.resolve()
+      scope.listeners.install({ waitUntil: (p: Promise<unknown>) => (waited = p) } as never)
+      let failure = ''
+      await waited.catch(error => {
+        failure = String(error)
+      })
+      expect(failure).to.contain('/assets/a.js')
+      expect(await (await caches.open('cache-v1')).match('/assets/a.js')).to.equal(undefined)
+    })
+
+    it('keeps the app shell as the shell, and a script as a script', async () => {
+      start({ precache: ['/assets/a.js', '/'] })
+      fetchImpl = async request => {
+        const path = new URL(
+          typeof request === 'string' ? request : request.url,
+          'https://app.test'
+        ).pathname
+        return path === '/'
+          ? new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html' } })
+          : new Response('1', { headers: { 'Content-Type': 'text/javascript' } })
+      }
+      let waited: Promise<unknown> = Promise.resolve()
+      scope.listeners.install({ waitUntil: (p: Promise<unknown>) => (waited = p) } as never)
+      await waited
+      const cache = await caches.open('cache-v1')
+      expect(await (await cache.match('/'))?.text()).to.equal('<!doctype html>')
+      expect(await (await cache.match('/assets/a.js'))?.text()).to.equal('1')
+    })
+
     it('waits for the page to ask when it replaces a worker that is active', async () => {
       scope.scope.registration.active = {}
       start()
@@ -373,7 +413,25 @@ describe('the service worker', () => {
       expect(await textOf(await fetchEvent('/assets/other.js'))).to.equal('from the network')
     })
 
+    it('does not serve the app shell kept as a script, and asks the network instead', async () => {
+      start({ precache: ['/assets/app.js'] })
+      await (await caches.open('cache-v1')).put(
+        '/assets/app.js',
+        new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html' } })
+      )
+      expect(await textOf(await fetchEvent('/assets/app.js'))).to.equal('from the network')
+    })
+
     describe('scripts and styles (network first)', () => {
+      it('does not keep the app shell it is given for a script', async () => {
+        start()
+        fetchImpl = async () =>
+          new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html' } })
+        await fetchEvent('/js/a.js')
+        await nothingFor(30)
+        expect((await (await caches.open('cache-v1')).keys()).length).to.equal(0)
+      })
+
       it('serves them from the network and keeps a copy', async () => {
         start()
         expect(await textOf(await fetchEvent('/js/a.js'))).to.equal('from the network')
@@ -400,6 +458,15 @@ describe('the service worker', () => {
         expect(await textOf(await fetchEvent('/js/a.js'))).to.equal('old copy')
         expect((await fetchEvent('/js/missing.js'))?.type).to.equal('error')
       })
+    })
+
+    it('does not keep the app shell it is given for a picture', async () => {
+      start()
+      fetchImpl = async () =>
+        new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html' } })
+      await fetchEvent('/icons/gone.png')
+      await nothingFor(30)
+      expect((await (await caches.open('runtime-v1')).keys()).length).to.equal(0)
     })
 
     it('passes html files through', async () => {
