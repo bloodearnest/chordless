@@ -759,28 +759,29 @@ export function sectionPlacements(
   const back: number[][] = []
   for (let i = 0; i < n; i++) {
     const cands = all[i] as Candidate[]
-    total.push(new Array<number>(cands.length + 1).fill(-Infinity))
-    back.push(new Array<number>(cands.length + 1).fill(-1))
+    const row = new Array<number>(cands.length + 1).fill(-Infinity)
+    const link = new Array<number>(cands.length + 1).fill(-1)
+    const prevRow = total[i - 1]
+    const before = (all[i - 1] ?? []) as Candidate[]
     for (let c = -1; c < cands.length; c++) {
       const mine = c < 0 ? 0 : (cands[c] as Candidate).score
       const from = c < 0 ? -1 : (cands[c] as Candidate).first
-      if (i === 0) {
-        total[i]![c + 1] = mine
+      if (!prevRow) {
+        row[c + 1] = mine
         continue
       }
-      const before = all[i - 1] as Candidate[]
       for (let d = -1; d < before.length; d++) {
-        const prev = total[i - 1]![d + 1] as number
+        const prev = prevRow[d + 1] as number
         // (a section with none leaves the one before it as the last taken)
-        const ok = c < 0 || d < 0 || (before[d] as Candidate).last < from
-        if (!ok) continue
-        // (when the one before it took none, the last taken is further back: followed through the none's own back link)
-        if (prev + mine > (total[i]![c + 1] as number)) {
-          total[i]![c + 1] = prev + mine
-          back[i]![c + 1] = d
+        if (c >= 0 && d >= 0 && (before[d] as Candidate).last >= from) continue
+        if (prev + mine > (row[c + 1] as number)) {
+          row[c + 1] = prev + mine
+          link[c + 1] = d
         }
       }
     }
+    total.push(row)
+    back.push(link)
   }
   // (a section with none lets later ones take any place after what was last taken: only exact when the none's are skipped over; the walk
   // below checks the order along the chosen run, and a run that breaks it keeps the choices before the break)
