@@ -12,8 +12,10 @@ import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
 import { type GoogleApi, realGoogle } from './google-auth.ts'
 import { jsonResponse, Refusal, readJson, refusing } from './http.ts'
+import { sessionCookieOf, withoutSessionCookie, withSessionCookie } from './session-cookie.ts'
 import {
   issueSession,
+  lookupSession,
   refreshSession,
   revokeSession,
   type SessionTokens,
@@ -22,8 +24,11 @@ import {
 import { accountOf, claimAddress } from './team-state.ts'
 import { annotateRequest } from './trace.ts'
 
-/** The account behind the session a request carries as its bearer, if it carries a good one */
-async function bearerAccount(request: Request, env: Env, now: Date): Promise<string | undefined> {
+/** The account behind the session a request carries (its cookie, else its bearer), if it carries a good one */
+async function signedInAccount(request: Request, env: Env, now: Date): Promise<string | undefined> {
+  const cookie = sessionCookieOf(request)
+  const fromCookie = cookie && env.DB && (await lookupSession(env.DB, cookie, now))
+  if (fromCookie) return fromCookie.accountId
   const token = /^Bearer (.+)$/.exec(request.headers.get('Authorization') ?? '')?.[1]
   if (!token || !env.SESSION_SIGNING_KEY) return undefined
   return (await verifyAccessToken(token, env, now))?.accountId
@@ -224,7 +229,7 @@ export function handleOAuthCallback(
         name: typeof payload.name === 'string' ? payload.name : undefined,
       },
       now,
-      await bearerAccount(request, env, now)
+      await signedInAccount(request, env, now)
     )
     const session = started?.session
     annotateRequest({ 'chordless.auth.session_result': session ? 'issued' : 'unavailable' })
@@ -239,7 +244,7 @@ export function handleOAuthCallback(
       annotateRequest({ 'chordless.auth.drive_result': 'connected' })
     }
 
-    return jsonResponse({
+    const answer = jsonResponse({
       access_token,
       expires_in,
       id_token,
@@ -247,6 +252,7 @@ export function handleOAuthCallback(
       user,
       ...(session ? { session } : {}),
     })
+    return session ? withSessionCookie(answer, request, session.refresh_token) : answer
   })
 }
 
@@ -278,7 +284,8 @@ export function handleSessionToken(
     const result = await refreshSession(db, env, refreshToken, now)
     annotateRequest({ 'chordless.auth.session_result': result.ok ? 'refreshed' : result.why })
     if (!result.ok) return jsonResponse({ error: 'invalid_session', reason: result.why }, 401)
-    return jsonResponse(result.tokens)
+    // (a page from before the cookie gets it too)
+    return withSessionCookie(jsonResponse(result.tokens), request, refreshToken)
   })
 }
 
@@ -306,14 +313,52 @@ export function handleSessionUpgrade(
       now
     )
     annotateRequest({ 'chordless.auth.session_result': 'upgraded' })
-    return jsonResponse(started?.session)
+    const session = started?.session as SessionTokens
+    return withSessionCookie(jsonResponse(session), request, session.refresh_token)
+  })
+}
+
+/**
+ * POST /session/cookie
+ *
+ * The session cookie, set again for another 400 days: the app asks each time it starts. A page from before the
+ * cookie sends its refresh token, which becomes the cookie's value; the token is not changed, so asking again
+ * (an answer that was lost) gives the same cookie. 401 `signed_out` if neither the cookie nor the token is a
+ * good session: the page signs in again.
+ *
+ * Request body: { refresh_token?: string }
+ * Response: { signed_in: true }
+ */
+export function handleSessionCookie(
+  request: Request,
+  env: Env,
+  now: Date = new Date()
+): Promise<Response> {
+  return refusing(async () => {
+    const db = sessionsOf(env)
+    const body = await readJson(request).catch(() => ({}))
+    const cookie = sessionCookieOf(request)
+    const given = textField(body, 'refresh_token')
+    let token: string | undefined
+    if (cookie && (await lookupSession(db, cookie, now))) token = cookie
+    else if (given && (await lookupSession(db, given, now))) token = given
+    annotateRequest({
+      'chordless.auth.session_result': !token
+        ? 'signed_out'
+        : token === cookie
+          ? 'cookie_set'
+          : 'swapped',
+    })
+    if (!token) return withoutSessionCookie(jsonResponse({ error: 'signed_out' }, 401), request)
+    return withSessionCookie(jsonResponse({ signed_in: true }), request, token)
   })
 }
 
 /**
  * POST /session/logout
  *
- * End the session whose refresh token this is, so that signing out ends it here and not only on the device. It touches nothing at
+ * End the session whose refresh token this is (sent, or the cookie's value), and remove the cookie, so that
+ * signing out ends it here and not only on the device. It touches nothing at
  * Google: the account's Google Drive connection is the account's (docs/ACCOUNT.md, "Google Drive"), kept until it is disconnected.
  *
  * Request body: { refresh_token: string }
@@ -321,8 +366,10 @@ export function handleSessionUpgrade(
  */
 export function handleSessionLogout(request: Request, env: Env): Promise<Response> {
   return refusing(async () => {
-    const refreshToken = textField(await readJson(request), 'refresh_token')
-    if (refreshToken && env.DB) await revokeSession(env.DB, refreshToken)
-    return jsonResponse({ success: true })
+    const given = textField(await readJson(request).catch(() => ({})), 'refresh_token')
+    for (const token of new Set([given, sessionCookieOf(request)])) {
+      if (token && env.DB) await revokeSession(env.DB, token)
+    }
+    return withoutSessionCookie(jsonResponse({ success: true }), request)
   })
 }

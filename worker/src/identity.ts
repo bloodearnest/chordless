@@ -1,17 +1,25 @@
 /**
  * Who is asking the team space API (docs/SPACES.md, "Setting up and joining a team space").
  *
- * A request carries the Chordless session's access token as `Authorization: Bearer` (session-tokens.ts):
- * the Worker's own, signed, whichever way the person signed in. Each provider says which issuers it
+ * A request carries the Chordless session as its cookie (session-cookie.ts), or, from a page from before the
+ * cookie, its access token as `Authorization: Bearer` (session-tokens.ts): the Worker's own, signed,
+ * whichever way the person signed in. The cookie is looked at first. Each provider says which issuers it
  * answers for and how to verify a token; nothing past `authenticate` knows which was used. The token says
  * who someone is, not what they may do: roles are the space's (kept in D1). A **Google ID token** is no
  * longer a bearer (it was, before sessions): it is answered `update_required`, which is an app that has not
  * reloaded since the move (`SESSION_PROVIDER`; the move is forced, with no period of accepting both).
  */
 import * as jose from 'jose'
+import type { D1Db } from './d1.ts'
 import { type GoogleEnv, ISSUERS, verifyIdToken } from './google-auth.ts'
 import { Refusal } from './http.ts'
-import { SESSION_ISSUER, type SessionKey, verifyAccessToken } from './session-tokens.ts'
+import { sessionCookieOf } from './session-cookie.ts'
+import {
+  lookupSession,
+  SESSION_ISSUER,
+  type SessionKey,
+  verifyAccessToken,
+} from './session-tokens.ts'
 
 /** Who a verified token is for */
 export interface Identity {
@@ -29,6 +37,8 @@ export interface IdentityProvider {
   issuers: string[]
   /** Who the token is for; null if it is invalid or expired, or its email is not verified */
   verify(token: string): Promise<Identity | null>
+  /** Who the request's session cookie is for, for a provider that has one; null if it has none, or not a good one */
+  fromCookie?(request: Request): Promise<Identity | null>
 }
 
 /** The provider of an identity that comes from a session: its `sub` is the account itself, not a login of one */
@@ -63,28 +73,38 @@ export function googleProvider(env: GoogleEnv, keys?: jose.JWTVerifyGetKey): Ide
   }
 }
 
-/** The Chordless session: an access token the Worker signed, whose subject is an account */
-export function sessionProvider(env: SessionKey): IdentityProvider {
+/**
+ * The Chordless session: its cookie (looked up in D1), or an access token the Worker signed; either way its
+ * subject is an account. With no database there is no cookie to look up (a development Worker without one).
+ */
+export function sessionProvider(env: SessionKey & { DB?: D1Db }): IdentityProvider {
+  const identity = (claims: { accountId: string; email: string } | null): Identity | null =>
+    claims ? { provider: SESSION_PROVIDER, sub: claims.accountId, email: claims.email } : null
   return {
     id: SESSION_PROVIDER,
     issuers: [SESSION_ISSUER],
     async verify(token) {
-      const claims = await verifyAccessToken(token, env)
-      return claims
-        ? { provider: SESSION_PROVIDER, sub: claims.accountId, email: claims.email }
-        : null
+      return identity(await verifyAccessToken(token, env))
+    },
+    async fromCookie(request) {
+      const token = sessionCookieOf(request)
+      return token && env.DB ? identity(await lookupSession(env.DB, token)) : null
     },
   }
 }
 
 /**
- * Who is asking, from the request's `Authorization: Bearer` token; null if it names no one. Throws a
- * `Refusal` (401 `update_required`) for a Google ID token, which an app from before sessions sends.
+ * Who is asking, from the request's session cookie, else its `Authorization: Bearer` token; null if it names no
+ * one. Throws a `Refusal` (401 `update_required`) for a Google ID token, which an app from before sessions sends.
  */
 export async function authenticate(
   request: Request,
   providers: IdentityProvider[]
 ): Promise<Identity | null> {
+  for (const provider of providers) {
+    const identity = await provider.fromCookie?.(request)
+    if (identity) return identity
+  }
   const match = /^Bearer (.+)$/.exec(request.headers.get('Authorization') ?? '')
   if (!match) return null
   let issuer: unknown

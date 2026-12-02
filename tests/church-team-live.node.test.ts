@@ -14,7 +14,7 @@ import {
 } from '../worker/src/church-team-live.ts'
 import type { Env } from '../worker/src/env.ts'
 import { handleRequest } from '../worker/src/router.ts'
-import { signAccessToken } from '../worker/src/session-tokens.ts'
+import { issueSession, signAccessToken } from '../worker/src/session-tokens.ts'
 import { d1Db } from './d1-db.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
@@ -124,6 +124,24 @@ describe('handleChurchLive', () => {
     const forged = await join(null, { 'Sec-WebSocket-Protocol': `${LIVE_PROTOCOL}, not-a-token` })
     assert.equal((await handleChurchLive(forged, team, env)).status, 401)
     assert.equal(sent.length, 0)
+  })
+
+  test('lets in a member by the session cookie alone, with no token, and refuses another site', async () => {
+    const { env, db, team, sent, join } = await church()
+    const { refresh_token } = await issueSession(db, env, {
+      accountId: 'reader',
+      email: 'reader@example.com',
+    })
+    const cookie = { Cookie: `__Host-chordless_session=${refresh_token}` }
+    const answer = await handleChurchLive(await join(null, cookie), team, env)
+    assert.equal(await answer.text(), 'socket')
+    assert.equal(JSON.parse(sent[0].headers.get('X-Live-Identity') ?? '').sub, 'reader')
+    // (another site's page would send the cookie only if it were not SameSite; the Origin is refused anyway)
+    const cache = { match: async () => undefined, put: async () => {} }
+    const elsewhere = await join(null, { ...cookie, Origin: 'https://evil.example' })
+    const refused = await handleRequest(elsewhere, env, { waitUntil() {} }, cache)
+    assert.equal(refused.status, 403)
+    assert.equal(sent.length, 1)
   })
 
   test('refuses a team that has ended', async () => {

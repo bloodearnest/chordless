@@ -25,6 +25,7 @@ import { handleOverlays, isOverlayPath } from './overlays.ts'
 import { handlePersonalSetlists, isPersonalSetlistPath } from './personal-setlists.ts'
 import {
   handleOAuthCallback,
+  handleSessionCookie,
   handleSessionLogout,
   handleSessionToken,
   handleSessionUpgrade,
@@ -83,6 +84,10 @@ async function route(
     }
     if (path === '/session/upgrade' && request.method === 'POST') {
       return await handleSessionUpgrade(request, env)
+    }
+    // The session cookie, set again each time the app starts (or swapped for a refresh token from before)
+    if (path === '/session/cookie' && request.method === 'POST') {
+      return await handleSessionCookie(request, env)
     }
 
     // Signing out: the session ends

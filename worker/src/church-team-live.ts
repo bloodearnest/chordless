@@ -3,8 +3,9 @@
  * (live-relay.ts, docs/LIVE_SYNC.md), the same Durable Object a Drive team's was. A team that moved into its church
  * is no longer a Drive team to `/api/space/<team>/live` (team-live.ts, whose role check leaves church teams out), so
  * who may join is the church's to say: a member of the team's church, with their church role (a reader only listens).
- * The Chordless session token comes in the subprotocol, since a browser cannot set `Authorization` on a WebSocket and
- * a URL gets logged; a stranger and a team that is not there get the same answer.
+ * Who is asking is the session cookie, which the browser sends with the upgrade; a page from before the cookie sends
+ * its token in the subprotocol, since a browser cannot set `Authorization` on a WebSocket and a URL gets logged. A
+ * stranger and a team that is not there get the same answer.
  */
 import { LIVE_PROTOCOL } from '../../src/js/live-protocol.ts'
 import type { MemberRole, TeamRole } from '../../src/js/team-roles.ts'
@@ -13,6 +14,7 @@ import type { Env } from './env.ts'
 import { jsonResponse } from './http.ts'
 import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
 import { type LiveAttachment, tokenFromProtocol } from './live-relay.ts'
+import { cookieHeaders } from './session-cookie.ts'
 import { TeamSpaceState } from './team-state.ts'
 
 const PATH = /^\/api\/teams\/([A-Za-z0-9_-]{1,64})\/live$/
@@ -48,13 +50,16 @@ export async function handleChurchLive(
     return jsonResponse({ error: 'This is a live socket' }, 426)
   }
   const token = tokenFromProtocol(request.headers.get('Sec-WebSocket-Protocol'))
-  // (the same request, with the token where authenticate looks for it)
-  const identity =
-    token &&
-    (await authenticate(
-      new Request(request.url, { headers: { Authorization: `Bearer ${token}` } }),
-      [sessionProvider(env)]
-    ))
+  // (the session cookie, or from a page from before it the token, where authenticate looks for it)
+  const identity = await authenticate(
+    new Request(request.url, {
+      headers: {
+        ...cookieHeaders(request),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    }),
+    [sessionProvider(env)]
+  )
   if (!identity || identity.provider !== SESSION_PROVIDER)
     return jsonResponse({ error: 'Sign in first' }, 401)
   if (!env.DB || !(await churchTeamRole(env.DB as D1Db, team, identity.sub)))
