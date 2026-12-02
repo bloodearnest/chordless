@@ -5,10 +5,14 @@ import {
   CHANGED,
   changedFrame,
   gotoFrame,
+  hereFrame,
+  openFrame,
   parseChanged,
   parseGoto,
+  parseHere,
+  parseOpen,
 } from '../src/js/live-protocol.ts'
-import { judge, judgeSender, tokenFromProtocol } from '../worker/src/live-relay.ts'
+import { countOn, judge, judgeSender, tokenFromProtocol } from '../worker/src/live-relay.ts'
 
 describe('tokenFromProtocol', () => {
   test('is the second of the subprotocols a page asked for, after ours', () => {
@@ -113,6 +117,71 @@ describe('a goto frame', () => {
       assert.equal((judge('writer', message) as { close: number }).close, 1003, message)
     }
     assert.equal((judgeSender(true, frame) as { close: number }).close, 1003)
+  })
+})
+
+describe('counting the devices on a setlist', () => {
+  const open = openFrame('abc')
+
+  test('an open frame is taken from a reader as well as a writer, and says the setlist', () => {
+    for (const role of ['reader', 'writer', 'admin', 'owner'] as const) {
+      assert.deepEqual(judge(role, open), { open: 'abc' })
+    }
+    assert.equal(parseOpen(open), 'abc')
+  })
+
+  test('is nothing else: another shape is closed (a reader gets 1008, a writer 1003)', () => {
+    for (const message of [
+      '{"type":"open","setlist":"a b"}',
+      '{"type":"open","setlist":""}',
+      '{"type":"open","setlist":"abc","title":"x"}',
+      '{"setlist":"abc","type":"open"}',
+      '{"type":"open"}',
+    ]) {
+      assert.equal(parseOpen(message), null, message)
+      assert.equal((judge('writer', message) as { close: number }).close, 1003, message)
+      assert.equal((judge('reader', message) as { close: number }).close, 1008, message)
+    }
+  })
+
+  test('a here frame reads back, and nothing else is one', () => {
+    assert.deepEqual(parseHere(hereFrame({ setlist: 'abc', n: 3 })), { setlist: 'abc', n: 3 })
+    for (const message of [
+      '{"type":"here","setlist":"abc","n":0}',
+      '{"type":"here","setlist":"abc","n":10000}',
+      '{"type":"here","setlist":"abc","n":1.5}',
+      '{"type":"here","setlist":"abc","n":"2"}',
+      '{"type":"here","setlist":"a b","n":2}',
+      '{"type":"here","n":2}',
+      '{"type":"open","setlist":"abc"}',
+      '{"type":"here","setlist":"abc","n":1,"x":1}',
+      '{"n":1,"setlist":"abc","type":"here"}',
+      '[]',
+    ]) {
+      assert.equal(parseHere(message), null, message)
+    }
+  })
+
+  test('what is not a JSON object, or is too long, or is not text, is neither', () => {
+    for (const message of [
+      'nope',
+      'null',
+      '"here"',
+      'x'.repeat(201),
+      42,
+      null,
+      new ArrayBuffer(4),
+    ]) {
+      assert.equal(parseOpen(message), null, String(message))
+      assert.equal(parseHere(message), null, String(message))
+    }
+  })
+
+  test('counts the sockets that said they have this setlist open', () => {
+    const sockets = [{ setlist: 'abc' }, { setlist: 'abc' }, { setlist: 'other' }, {}]
+    assert.equal(countOn(sockets, 'abc'), 2)
+    assert.equal(countOn(sockets, 'other'), 1)
+    assert.equal(countOn(sockets, 'none'), 0)
   })
 })
 

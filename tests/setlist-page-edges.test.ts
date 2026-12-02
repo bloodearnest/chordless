@@ -388,6 +388,32 @@ describe('the setlist page: corners', () => {
       setLeadSender(null)
     })
 
+    it('shows a leader how many other devices have the setlist open, up to 9+', async () => {
+      await rig.open()
+      announceLiveSyncStatus(window, 'connected', true, 0)
+      expect(dot().dataset.role).to.equal('leader')
+      expect(dot().dataset.others, 'nobody else: no badge').to.equal(undefined)
+      announceLiveSyncStatus(window, 'connected', true, 2)
+      expect(dot().dataset.others).to.equal('2')
+      expect(dot().title).to.equal('2 other devices have this setlist open')
+      announceLiveSyncStatus(window, 'connected', true, 1)
+      expect(dot().title).to.equal('1 other device has this setlist open')
+      announceLiveSyncStatus(window, 'connected', true, 12)
+      expect(dot().dataset.others).to.equal('9+')
+      rig.page.showSong(0, true)
+      await rig.page.header.show(rig.page.songs[0], true)
+      expect(dot().title, 'on a song it is the button').to.equal(
+        'Move everyone to this song (12 other devices)'
+      )
+      rig.page.currentSongIndex = -1
+      await rig.page.header.show(null, true)
+      announceLiveSyncStatus(window, 'connected', false, 5)
+      expect(dot().dataset.others, 'only a leader sees the count').to.equal(undefined)
+      announceLiveSyncStatus(window, 'offline', true, 5)
+      expect(dot().dataset.role, 'grey').to.equal(undefined)
+      expect(dot().dataset.others).to.equal(undefined)
+    })
+
     it('follows a leader to the song, only for its own setlist', async () => {
       await rig.open()
       const id = rig.page.currentSetlist?.id ?? ''
@@ -409,6 +435,7 @@ describe('the setlist page: corners', () => {
       announceLiveSyncStatus(window, 'connected')
       expect(dot().hidden).to.equal(false)
       expect(dot().dataset.sync).to.equal('connected')
+      expect(dot().dataset.role, 'receives only').to.equal('follower')
       expect(dot().getAttribute('aria-label')).to.equal('Changes from other devices arrive at once')
       announceLiveSyncStatus(window, 'connecting')
       expect(dot().getAttribute('aria-label')).to.equal('Reaching the other devices')
@@ -425,7 +452,6 @@ describe('the setlist page: corners', () => {
 
       announceLiveSyncStatus(window, null)
       expect(dot().hidden).to.equal(true)
-      expect(dot().dataset.sync).to.equal(undefined)
     })
 
     it("keeps a share's key, which is in the link's fragment, with its address", async () => {

@@ -13,11 +13,14 @@ import {
   changedFrame,
   type Goto,
   gotoFrame,
+  type Here,
   LIVE_PROTOCOL,
+  openFrame,
   PING,
   PONG,
   parseChanged,
   parseGoto,
+  parseHere,
 } from './live-protocol.ts'
 
 /** Whether the socket is up (offline also covers "waiting to try again") */
@@ -52,6 +55,8 @@ export interface LiveChannelEvents {
   changed(setlist?: Changed): void
   /** A leader sent everyone to a song */
   goto(place: Goto): void
+  /** The room says how many devices have a setlist open */
+  here(here: Here): void
   /** The socket came up (again): what was missed meanwhile is for a sync to find */
   connected(): void
 }
@@ -123,6 +128,13 @@ export class LiveChannel {
     return true
   }
 
+  /** Tell the room which setlist this device has open, so it is counted there; false if the socket is not up */
+  sendOpen(setlist: string): boolean {
+    if (this.#status !== 'connected' || !this.#socket) return false
+    this.#socket.send(openFrame(setlist))
+    return true
+  }
+
   #set(status: LiveStatus): void {
     if (status === this.#status) return
     this.#status = status
@@ -173,6 +185,10 @@ export class LiveChannel {
         else {
           const place = parseGoto(data)
           if (place) this.#events.goto(place)
+          else {
+            const here = parseHere(data)
+            if (here) this.#events.here(here)
+          }
         }
       }
     })

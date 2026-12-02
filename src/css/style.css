@@ -1377,10 +1377,12 @@ body.edit-mode .key-selector:focus {
   background-color: rgba(255, 255, 255, 0.2);
 }
 
-/* On a team's setlist (or a share): grey while the other devices are only reached by the minute's sync (or
-   being reached), filled once they are reached at once. Nothing is lost when it is grey. For a leader on a song it is
-   a button: it moves everyone to that song. */
+/* On a team's setlist (or a share): grey while the other devices are only reached by the minute's sync (or being
+   reached). Once reached at once: a blue radio symbol for someone who only receives, and for a leader (a writer) a
+   blue circle with a white symbol and, when others have the setlist open, their number (9+ at most). On a song, the
+   leader's is a button: it moves everyone to that song. Nothing is lost when it is grey. */
 .live-status {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1400,9 +1402,17 @@ body.edit-mode .key-selector:focus {
   display: none;
 }
 
-.live-status[data-sync="connected"] {
+.live-status[data-role] {
   opacity: 1;
+}
+
+.live-status[data-role="follower"] {
+  color: var(--button-bg, #3498db);
+}
+
+.live-status[data-role="leader"] {
   background-color: var(--button-bg, #3498db);
+  color: white;
 }
 
 .live-status[data-lead="true"] {
@@ -1411,6 +1421,24 @@ body.edit-mode .key-selector:focus {
 
 .live-status[data-lead="true"]:hover {
   filter: brightness(1.15);
+}
+
+.live-status[data-others]::after {
+  content: attr(data-others);
+  position: absolute;
+  right: -0.1rem;
+  bottom: -0.1rem;
+  min-width: 1rem;
+  height: 1rem;
+  padding: 0 0.2rem;
+  box-sizing: border-box;
+  border-radius: 0.5rem;
+  background: white;
+  color: var(--header-bg, #2c3e50);
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1rem;
+  text-align: center;
 }
 
 .share-button.shared {

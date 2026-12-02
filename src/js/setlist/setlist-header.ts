@@ -17,7 +17,12 @@ import type { Setlist } from '../data-types.ts'
 import { type ChordlessDB, SETLIST_TYPES } from '../db.ts'
 import { type PitchId, pitchShort } from '../instrument-pitch.ts'
 import { leaderName } from '../leaders.ts'
-import { getLiveSyncCanLead, getLiveSyncStatus, leadFollowers } from '../live-sync-status.ts'
+import {
+  getLiveSyncCanLead,
+  getLiveSyncOthers,
+  getLiveSyncStatus,
+  leadFollowers,
+} from '../live-sync-status.ts'
 import { wantsMediaPlayer } from '../media-player-loader.ts'
 import { listPadSets } from '../pad-set-service.ts'
 import { buildUrl, type Route } from '../router.ts'
@@ -277,33 +282,41 @@ export class SetlistHeader {
   }
 
   /**
-   * The live icon: grey while the other devices are only reached by the minute's sync, filled once they are
-   * reached at once (it is not there when there is no room to join). A leader (a writer on a team's setlist)
-   * can press it on a song to move everyone to that song.
+   * The live icon: grey while the channel is down, a blue radio symbol once it is up and this device can only
+   * receive, a blue circle with a white symbol for a leader (a writer on a team's setlist), who also sees how many
+   * other devices have the setlist open. A leader can press it on a song to move everyone to that song. It is not
+   * there when there is no room to join.
    */
   refreshLive() {
     const icon = this.#find('#live-status')
     if (!icon) return
     const sync = getLiveSyncStatus()
     icon.hidden = !sync
-    if (!sync) {
-      delete icon.dataset.sync
-      delete icon.dataset.lead
-      return
-    }
+    delete icon.dataset.sync
+    delete icon.dataset.role
+    delete icon.dataset.lead
+    delete icon.dataset.others
+    if (!sync) return
     icon.dataset.sync = sync
-    const lead = getLiveSyncCanLead() && this.#song !== null
+    const leader = getLiveSyncCanLead()
+    const others = getLiveSyncOthers()
+    if (sync === 'connected') icon.dataset.role = leader ? 'leader' : 'follower'
+    const lead = leader && this.#song !== null
     if (lead) icon.dataset.lead = 'true'
-    else delete icon.dataset.lead
-    const label = lead
-      ? t('live-status-lead')
-      : t(
-          sync === 'connected'
-            ? 'live-status-connected'
-            : sync === 'connecting'
-              ? 'live-status-connecting'
-              : 'live-status-offline'
-        )
+    // (the count is the leader's, and "9+" is as much as the badge has room for)
+    if (leader && others > 0) icon.dataset.others = others > 9 ? '9+' : String(others)
+    const label =
+      leader && others > 0
+        ? t(lead ? 'live-status-lead-others' : 'live-status-others', { count: others })
+        : lead
+          ? t('live-status-lead')
+          : t(
+              sync === 'connected'
+                ? 'live-status-connected'
+                : sync === 'connecting'
+                  ? 'live-status-connecting'
+                  : 'live-status-offline'
+            )
     icon.setAttribute('aria-label', label)
     icon.title = label
     icon.setAttribute('aria-disabled', String(!lead))

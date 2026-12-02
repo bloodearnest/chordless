@@ -2029,6 +2029,15 @@ live-status-connected = Changes from other devices arrive at once
 live-status-connecting = Reaching the other devices
 live-status-offline = Changes from other devices arrive within a minute
 live-status-lead = Move everyone to this song
+# { $count } is how many other devices have this setlist open (at least one); a leader's icon says it
+live-status-others = { $count ->
+    [one] { $count } other device has this setlist open
+   *[other] { $count } other devices have this setlist open
+}
+live-status-lead-others = { $count ->
+    [one] Move everyone to this song ({ $count } other device)
+   *[other] Move everyone to this song ({ $count } other devices)
+}
 live-lead-failed = Could not reach the other devices
 annotation-shared-title = Shared with everyone
 annotation-private-title = Just you

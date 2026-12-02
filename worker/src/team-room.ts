@@ -7,12 +7,12 @@
  */
 /* v8 ignore start -- needs `cloudflare:workers`: only workerd has it (worker.node.test.ts runs it there, unmeasured) */
 import { DurableObject, type DurableObjectState } from 'cloudflare:workers'
-import { LIVE_PROTOCOL, PING, PONG } from '../../src/js/live-protocol.ts'
+import { hereFrame, LIVE_PROTOCOL, PING, PONG } from '../../src/js/live-protocol.ts'
 import { roleIn } from './church-team-live.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
 import { identityKey } from './identity.ts'
-import { judge, type LiveAttachment } from './live-relay.ts'
+import { countOn, judge, type LiveAttachment } from './live-relay.ts'
 
 export class TeamRoom extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -49,6 +49,12 @@ export class TeamRoom extends DurableObject<Env> {
     const who = ws.deserializeAttachment() as LiveAttachment
     const role = this.env.DB ? await roleIn(this.env.DB as D1Db, who) : null
     const verdict = role ? judge(role, message) : { close: 1008, reason: 'Not a member' }
+    if (typeof verdict === 'object' && 'open' in verdict) {
+      // (a device opened a setlist: the one it had open, if any, and this one are counted again)
+      ws.serializeAttachment({ ...who, setlist: verdict.open } satisfies LiveAttachment)
+      this.#tellHere([who.setlist, verdict.open])
+      return
+    }
     if (verdict !== 'relay') {
       ws.close(verdict.close, verdict.reason)
       return
@@ -60,6 +66,21 @@ export class TeamRoom extends DurableObject<Env> {
   webSocketClose(ws: WebSocket, code: number): void {
     // (a close the other end started is answered, or the socket lingers)
     ws.close(code === 1005 ? 1000 : code)
+    // (it may still be listed while it closes: it is not counted)
+    this.#tellHere([(ws.deserializeAttachment() as LiveAttachment).setlist], ws)
+  }
+
+  /** Tell the devices that have each of these setlists open how many there are (the sockets that are still there, not `except`) */
+  #tellHere(setlists: (string | undefined)[], except?: WebSocket): void {
+    const sockets = this.ctx.getWebSockets().filter(ws => ws !== except)
+    const attachments = sockets.map(ws => ws.deserializeAttachment() as LiveAttachment)
+    for (const setlist of new Set(setlists)) {
+      if (!setlist) continue
+      const n = countOn(attachments, setlist)
+      for (const [i, ws] of sockets.entries()) {
+        if (attachments[i].setlist === setlist) ws.send(hereFrame({ setlist, n }))
+      }
+    }
   }
 
   /** Close the live sockets of an account (`provider:sub`), or all of them: the next connect is asked again */

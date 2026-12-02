@@ -78,6 +78,56 @@ export function parseGoto(data: unknown): Goto | null {
   return gotoFrame(frame) === data ? frame : null
 }
 
+/** Sent by a device when it opens a setlist, so the room can count the devices that have it open */
+export function openFrame(setlist: string): string {
+  return JSON.stringify({ type: 'open', setlist })
+}
+
+/** The setlist an "open" frame names, or null for anything else */
+export function parseOpen(data: unknown): string | null {
+  if (typeof data !== 'string' || data.length > 200) return null
+  let value: unknown
+  try {
+    value = JSON.parse(data)
+  } catch {
+    return null
+  }
+  if (typeof value !== 'object' || value === null) return null
+  const { type, setlist, ...rest } = value as Record<string, unknown>
+  if (type !== 'open' || Object.keys(rest).length > 0) return null
+  if (typeof setlist !== 'string' || !SETLIST_ID.test(setlist)) return null
+  return openFrame(setlist) === data ? setlist : null
+}
+
+/** How many devices (this one too) have a setlist open, as the room counts them */
+export interface Here {
+  setlist: string
+  n: number
+}
+
+/** The frame the room sends the devices that have a setlist open when their number changes */
+export function hereFrame({ setlist, n }: Here): string {
+  return JSON.stringify({ type: 'here', setlist, n })
+}
+
+/** What a "here" frame says, or null for anything else */
+export function parseHere(data: unknown): Here | null {
+  if (typeof data !== 'string' || data.length > 200) return null
+  let value: unknown
+  try {
+    value = JSON.parse(data)
+  } catch {
+    return null
+  }
+  if (typeof value !== 'object' || value === null) return null
+  const { type, setlist, n, ...rest } = value as Record<string, unknown>
+  if (type !== 'here' || Object.keys(rest).length > 0) return null
+  if (typeof setlist !== 'string' || !SETLIST_ID.test(setlist)) return null
+  if (typeof n !== 'number' || !Number.isSafeInteger(n) || n < 1 || n > 9999) return null
+  const frame = { setlist, n }
+  return hereFrame(frame) === data ? frame : null
+}
+
 /** Sent now and then by the page; the Durable Object answers `PONG` without waking (hibernation) */
 export const PING = 'ping'
 export const PONG = 'pong'

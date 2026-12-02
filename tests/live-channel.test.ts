@@ -52,6 +52,7 @@ function rig() {
     says: [] as (Changed | undefined)[],
     connected: 0,
     gotos: [] as { setlist: string; song: number }[],
+    heres: [] as { setlist: string; n: number }[],
   }
   const channel = new LiveChannel(
     {
@@ -80,6 +81,7 @@ function rig() {
         world.says.push(setlist)
       },
       goto: place => world.gotos.push(place),
+      here: here => world.heres.push(here),
       connected: () => world.connected++,
     }
   )
@@ -106,6 +108,22 @@ async function connected() {
   r.sockets[0].socket.emit('open')
   return r
 }
+
+describe('The live channel, counting devices', () => {
+  it('says which setlist is open when up, and not when it is not', async () => {
+    expect(rig().channel.sendOpen('abc')).to.equal(false)
+    const up = await connected()
+    expect(up.channel.sendOpen('abc')).to.equal(true)
+    expect(up.sockets[0].socket.sent).to.deep.equal(['{"type":"open","setlist":"abc"}'])
+  })
+
+  it('tells of the room’s count, and ignores junk', async () => {
+    const r = await connected()
+    r.sockets[0].socket.emit('message', '{"type":"here","setlist":"abc","n":3}')
+    r.sockets[0].socket.emit('message', '{"type":"here","setlist":"abc","n":0}')
+    expect(r.world.heres).to.deep.equal([{ setlist: 'abc', n: 3 }])
+  })
+})
 
 describe('The live channel, leading', () => {
   it('sends a goto frame when up, and says false when it is not', async () => {
@@ -150,7 +168,7 @@ describe('The live channel', () => {
         later: () => () => {},
         random: () => 0,
       },
-      { status: () => {}, changed: () => {}, goto: () => {}, connected: () => {} }
+      { status: () => {}, changed: () => {}, goto: () => {}, here: () => {}, connected: () => {} }
     )
     channel.start()
     await new Promise(resolve => setTimeout(resolve, 0))

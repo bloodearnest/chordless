@@ -13,7 +13,7 @@
 import { withSpace } from './all-spaces.ts'
 import { getLive, LiveChangeEvent, type LiveState } from './live.ts'
 import { LiveChannel, type LiveChannelEvents, type LiveStatus } from './live-channel.ts'
-import type { Changed, Goto } from './live-protocol.ts'
+import type { Changed, Goto, Here } from './live-protocol.ts'
 import { announceLiveSyncStatus, LiveFollowEvent, setLeadSender } from './live-sync-status.ts'
 import { reloadShare } from './share-receiver.ts'
 import { getSpaceById } from './space.ts'
@@ -46,6 +46,8 @@ export type LiveTarget =
       teamId: string
       canWrite: boolean
       church?: boolean
+      /** The setlist that is open, which the room counts this device on */
+      setlistId?: string
     }
   /** A share's room, as a recipient: fetch the share again when it is said to have been updated */
   | { kind: 'share-recipient'; key: string; fileId: string }
@@ -86,7 +88,8 @@ export async function liveTargets(world: LiveWorld): Promise<LiveTarget[]> {
     return [{ kind: 'share-recipient', key: `receive:${fileId}`, fileId }]
   }
 
-  if (!OWN.test(live.url) || !live.spaceId) return []
+  const own = OWN.exec(live.url)
+  if (!own || !live.spaceId) return []
   const targets: LiveTarget[] = []
   const space = await world.space(live.spaceId)
   if (space) {
@@ -97,6 +100,7 @@ export async function liveTargets(world: LiveWorld): Promise<LiveTarget[]> {
       teamId: space.teamId,
       canWrite: space.canWrite,
       ...(space.church ? { church: true } : {}),
+      setlistId: decodeURIComponent(own[1]),
     })
   }
   return targets
@@ -110,6 +114,7 @@ export interface LiveChannelLike {
   retryNow(): void
   notify(about: { setlists: Changed[]; other: boolean }): boolean
   sendGoto(place: Goto): boolean
+  sendOpen(setlist: string): boolean
 }
 
 export interface LiveSyncDeps {
@@ -135,6 +140,8 @@ interface Joined {
   channel: LiveChannelLike
   /** A recipient's slow poll */
   stopPoll: (() => void) | null
+  /** How many devices have the setlist open, this one too, as the room last said (0: not said yet) */
+  here: number
 }
 
 export class LiveSync {
@@ -194,8 +201,16 @@ export class LiveSync {
     for (const target of targets) {
       const kept = this.#joined.get(target.key)
       if (kept) {
-        // (the same channel, with what changed about it: a reader made a writer, say)
+        // (the same channel, with what changed about it: a reader made a writer, say, or another setlist opened)
+        const moved =
+          kept.target.kind === 'team' &&
+          target.kind === 'team' &&
+          kept.target.setlistId !== target.setlistId
         kept.target = target
+        if (moved) {
+          kept.here = 0
+          this.#open(kept)
+        }
         continue
       }
       this.#join(target)
@@ -210,10 +225,16 @@ export class LiveSync {
         status: () => this.#tell(),
         changed: setlist => void this.#onChanged(joined, setlist),
         goto: place => this.#deps.win.dispatchEvent(new LiveFollowEvent(place)),
-        // (what happened while it was down is found the same way: by fetching)
-        connected: () => this.#fetch(joined.target),
+        here: here => this.#onHere(joined, here),
+        // (what happened while it was down is found the same way: by fetching, and the room counts this device again)
+        connected: () => {
+          joined.here = 0
+          this.#open(joined)
+          this.#fetch(joined.target)
+        },
       }),
       stopPoll: null,
+      here: 0,
     }
     this.#joined.set(target.key, joined)
     if (target.kind === 'share-recipient') {
@@ -223,6 +244,19 @@ export class LiveSync {
       })
     }
     joined.channel.start()
+  }
+
+  /** Tell the room which setlist this device has open, to be counted on it */
+  #open(joined: Joined): void {
+    const { target } = joined
+    if (target.kind === 'team' && target.setlistId) joined.channel.sendOpen(target.setlistId)
+  }
+
+  /** The room counted the devices on a setlist: it counts if it is the one open here */
+  #onHere(joined: Joined, here: Here): void {
+    if (joined.target.kind !== 'team' || joined.target.setlistId !== here.setlist) return
+    joined.here = here.n
+    this.#tell()
   }
 
   #leave(joined: Joined): void {
@@ -245,7 +279,9 @@ export class LiveSync {
     const canLead = [...this.#joined.values()].some(
       ({ target }) => target.kind === 'team' && target.canWrite
     )
-    announceLiveSyncStatus(this.#deps.win, status, canLead)
+    // (this device is counted in what the room says)
+    const others = Math.max(0, ...[...this.#joined.values()].map(({ here }) => here - 1))
+    announceLiveSyncStatus(this.#deps.win, status, canLead, others)
   }
 
   /** A leader sends everyone to a song: through each team channel they may write to (there is one) */
