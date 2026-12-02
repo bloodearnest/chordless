@@ -40,5 +40,51 @@ if [ "${share_status##*$'\n'}" != 404 ]; then
   echo "$site/api/share/bad did not reach the share handler" >&2
   status=1
 fi
+# The files of the app, as the page and the service worker name them. Each must be the file: the host answers a
+# path it has not got with the app shell (200, HTML), and a page of HTML kept as the app's script blanked the
+# app on 2026-12-01. The page and the API above answered, and the app was dead: so every script is fetched.
+worker=$(curl -fsS --max-time 20 "$site/service-worker.js") || { echo "$site/service-worker.js does not answer" >&2; status=1; }
+files=$(
+  {
+    grep -oE '(src|href)="/[^"]+\.(js|css)"' <<<"$page" | sed -E 's/^(src|href)="//; s/"$//'
+    grep -oE "precache:[\`\"'][^\`\"']*" <<<"$worker" | sed -E 's/^precache://; s/^.//' | tr ',' '\n'
+  } | grep '^/' | sort -u
+)
+count=$(grep -c . <<<"$files")
+if [ "$count" -lt 50 ]; then
+  echo "Could only find $count files the app is made of (the page's scripts and the worker's precache list): the check did not run" >&2
+  status=1
+else
+  check_file() {
+    local out code type
+    out=$(curl -sS --max-time 30 -o /dev/null -w '%{http_code} %{content_type}' "$site$1") || { echo "$1: did not answer"; return; }
+    code=${out%% *}
+    type=${out#* }
+    [ "$code" = 200 ] || { echo "$1: HTTP $code"; return; }
+    case "$1" in
+      *.html | /) ;;
+      *) [[ $type == text/html* ]] && echo "$1: a page of HTML, not the file" ;;
+    esac
+  }
+  export -f check_file
+  export site
+  problems=$(grep . <<<"$files" | xargs -P 8 -I{} bash -c 'check_file {}')
+  if [ -n "$problems" ]; then
+    echo "Files of the app that are not the file:" >&2
+    echo "$problems" | head -20 >&2
+    status=1
+  else
+    echo "All $count files of the app are the files."
+  fi
+fi
+# A file that is not there is a 404 that is not kept. Not the app shell with a year of "immutable":
+# a browser (and the edge) kept that under the script's name (docs/BUILD.md)
+missing="/assets/smoke-missing-$RANDOM$RANDOM.js"
+headers=$(curl -sS --max-time 20 -D - -o /dev/null -H 'Sec-Fetch-Mode: cors' -H 'Sec-Fetch-Dest: script' "$site$missing" | tr -d '\r')
+if ! grep -qE '^HTTP/[0-9.]+ 404' <<<"$headers" || ! grep -qiE '^cache-control:.*no-store' <<<"$headers" || grep -qiE '^content-type:.*html' <<<"$headers"; then
+  echo "$site$missing is not a 404 that is kept out of caches:" >&2
+  head -8 <<<"$headers" >&2
+  status=1
+fi
 [ $status = 0 ] && echo "The live site runs ${expected:0:12} and answers."
 exit $status
