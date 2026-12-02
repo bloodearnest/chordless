@@ -676,6 +676,13 @@ async function renewSession(stored: StoredBlob): Promise<StoredSession> {
     response = await post('/session/token', {
       refresh_token: stored.metadata.session.refresh_token,
     })
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}))
+      // (only the Worker saying the session has ended signs out: a failure of its own, or of the network, does not)
+      if (!(response.status === 401 && error.error === 'invalid_session')) {
+        throw new Error(error.error || 'Failed to renew the session')
+      }
+    }
   }
   // (an emailed code's sign-in has no blob to start again from: signing in again is the only way)
   if (!response?.ok && !stored.blob) throw new SignInExpiredError('invalid_blob')
@@ -781,7 +788,7 @@ export async function logout(): Promise<void> {
       body: JSON.stringify({ refresh_token: session.refresh_token }),
       signal: AbortSignal.timeout(10_000),
     }).catch(
-      /* v8 ignore next -- offline: the session ends by itself, after 90 days unused */
+      /* v8 ignore next -- offline: the session ends by itself, after 400 days unused */
       () => {}
     )
   }

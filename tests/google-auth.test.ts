@@ -407,6 +407,31 @@ describe('google-auth', () => {
       expect(error).to.be.instanceOf(SignInExpiredError)
     })
 
+    it('stays signed in when renewing fails for any other reason', async () => {
+      const kept = {
+        blob: '',
+        metadata: {
+          session: { access_token: 'a', refresh_token: 'r', expires_at: inFromNow(-MINUTE) },
+        },
+        updated_at: new Date().toISOString(),
+      }
+      for (const [answer, status] of [
+        [{ error: 'Sessions are not set up' }, 503],
+        [{}, 500],
+        [{ error: 'something else' }, 401],
+      ] as const) {
+        worker.stored = structuredClone(kept)
+        respondTo = () => json(answer, status)
+        let error: unknown
+        await getIdentityToken().catch(e => {
+          error = e
+        })
+        expect(error, `${status}`).to.be.instanceOf(Error)
+        expect(error, `${status}`).not.to.be.instanceOf(SignInExpiredError)
+        expect(worker.stored?.metadata.session?.refresh_token).to.equal('r')
+      }
+    })
+
     it('ends the session at the Worker at sign-out, with or without Google', async () => {
       worker.stored = {
         blob: '',

@@ -222,9 +222,10 @@ The Worker keeps no per-user state (a team's members are the team's, in D1).
   signed with `SESSION_SIGNING_KEY`, issuer and audience `chordless`, `sub` the account id) and a **refresh
   token** (`<session id>.<256 random bits>`, kept only as a hash in D1 `sessions`, migration `0004`). The page
   sends the access token as `Authorization: Bearer` (`getIdentityToken()`, which renews it with
-  `POST /session/token`, under a Web Lock so one tab at a time spends the single-use refresh token).
-  Each refresh token works once and gives the next pair; one used again after a 30-second grace (a lost
-  answer, retried) revokes the session (`reused`), and a session ends after 90 days unused, at sign-out
+  `POST /session/token`, under a Web Lock so one tab at a time renews it).
+  The refresh token is not replaced when it is used, so sending it again is harmless: a device whose answer
+  was lost (iOS stops an installed app soon after it goes to the background) is not signed out. Only a 401
+  `invalid_session` signs the page out; any other failure leaves it signed in. A session ends after 400 days unused, at sign-out
   (`/session/logout` with the refresh token) or by revoking it. The Worker side is
   `worker/src/session-tokens.ts` and `identity.ts` (`sessionProvider`): an `Identity` from a session is
   `{provider: 'chordless', sub: <account id>, email}`, and `accountOf` returns it as it is. Google stays the

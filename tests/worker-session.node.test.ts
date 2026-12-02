@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict'
 import { beforeEach, describe, test } from 'node:test'
 import * as jose from 'jose'
+import { sha256Hex } from '../src/js/utils/bytes.ts'
 import { handleAccount } from '../worker/src/account.ts'
 import { type BlobData, decryptBlob, encryptBlob } from '../worker/src/blob.ts'
 import {
@@ -27,8 +28,8 @@ import {
   handleSessionUpgrade,
 } from '../worker/src/session.ts'
 import {
+  refreshSession,
   revokeSession,
-  rotateSession,
   signAccessToken,
   verifyAccessToken,
 } from '../worker/src/session-tokens.ts'
@@ -474,49 +475,67 @@ describe('a Chordless session', () => {
     assert.equal((await tokenFor(env, 'a.b')).status, 503)
   })
 
-  test('rotates: each refresh token works once, and gives the next pair', async () => {
+  test('keeps its refresh token: each use gives a new access token, and the same refresh token', async () => {
     const { env: e } = withDb()
     const blob = await encryptBlob(blobData(), e)
     const start = (await bodyOf(
       await handleSessionUpgrade(post('/session/upgrade', { blob }), e, NOW)
     )) as Tokens
     const next = (await bodyOf(await tokenFor(e, start.refresh_token, later(60_000)))) as Tokens
-    assert.notEqual(next.refresh_token, start.refresh_token)
+    assert.equal(next.refresh_token, start.refresh_token)
     assert.ok(await verifyAccessToken(next.access_token, e, later(60_000)))
-    assert.equal((await tokenFor(e, next.refresh_token, later(120_000))).status, 200)
   })
 
-  test('answers a retry within the grace, with a new pair', async () => {
-    const { env: e } = withDb()
-    const blob = await encryptBlob(blobData(), e)
-    const start = (await bodyOf(
-      await handleSessionUpgrade(post('/session/upgrade', { blob }), e, NOW)
-    )) as Tokens
-    assert.equal((await tokenFor(e, start.refresh_token, later(1000))).status, 200)
-    // the same request again, a moment later (the answer was lost)
-    assert.equal((await tokenFor(e, start.refresh_token, later(5000))).status, 200)
-  })
-
-  test('revokes the session when a replaced token is used after the grace', async () => {
+  test('answers the same token again, days later: a device that lost an answer stays signed in', async () => {
     const { env: e, sql } = withDb()
     const blob = await encryptBlob(blobData(), e)
     const start = (await bodyOf(
       await handleSessionUpgrade(post('/session/upgrade', { blob }), e, NOW)
     )) as Tokens
-    const next = (await bodyOf(await tokenFor(e, start.refresh_token, later(1000)))) as Tokens
-    // the token used long after it was replaced: someone has a copy
-    const thief = await tokenFor(e, start.refresh_token, later(600_000))
-    assert.equal(thief.status, 401)
-    assert.equal((await bodyOf(thief)).reason, 'reused')
-    // and the owner's newest token no longer works either
-    assert.equal((await tokenFor(e, next.refresh_token, later(601_000))).status, 401)
+    assert.equal((await tokenFor(e, start.refresh_token, later(1000))).status, 200)
+    // (the answer never reached the device, which was stopped in the background, and opens two days later)
+    const again = await tokenFor(e, start.refresh_token, later(2 * 86_400_000))
+    assert.equal(again.status, 200)
     const row = sql.prepare('SELECT revoked_at FROM sessions').get() as {
       revoked_at: string | null
     }
-    assert.ok(row.revoked_at)
+    assert.equal(row.revoked_at, null)
   })
 
-  test('refuses a token that is made up, changed, or after its 90 days', async () => {
+  test('takes either secret of a session from when tokens were replaced, and keeps the one used', async () => {
+    const { env: e, sql } = withDb()
+    const blob = await encryptBlob(blobData(), e)
+    const start = (await bodyOf(
+      await handleSessionUpgrade(post('/session/upgrade', { blob }), e, NOW)
+    )) as Tokens
+    // (as it was left by a replacement whose answer was lost: the device holds the previous secret)
+    const [id, secret] = start.refresh_token.split('.')
+    const lost = 'y'.repeat(43)
+    sql
+      .prepare(
+        'UPDATE sessions SET previous_hash = token_hash, token_hash = ?, rotated_at = ? WHERE session_id = ?'
+      )
+      .run(await sha256Hex(lost), NOW.toISOString(), id)
+    const answer = await tokenFor(e, `${id}.${secret}`, later(7 * 86_400_000))
+    assert.equal(answer.status, 200)
+    assert.equal(((await bodyOf(answer)) as Tokens).refresh_token, start.refresh_token)
+    assert.equal((await tokenFor(e, `${id}.${lost}`, later(8 * 86_400_000))).status, 401)
+    assert.equal((await tokenFor(e, start.refresh_token, later(9 * 86_400_000))).status, 200)
+  })
+
+  test('lasts 400 days from its last use', async () => {
+    const { env: e } = withDb()
+    const blob = await encryptBlob(blobData(), e)
+    const start = (await bodyOf(
+      await handleSessionUpgrade(post('/session/upgrade', { blob }), e, NOW)
+    )) as Tokens
+    const day = 86_400_000
+    assert.equal((await tokenFor(e, start.refresh_token, later(399 * day))).status, 200)
+    assert.equal((await tokenFor(e, start.refresh_token, later(798 * day))).status, 200)
+    assert.equal((await tokenFor(e, start.refresh_token, later(1199 * day))).status, 401)
+  })
+
+  test('refuses a token that is made up, changed, or after its 400 days', async () => {
     const { env: e } = withDb()
     const blob = await encryptBlob(blobData(), e)
     const start = (await bodyOf(
@@ -531,7 +550,7 @@ describe('a Chordless session', () => {
     ]) {
       assert.equal((await tokenFor(e, bad)).status, bad === '' ? 400 : 401, bad)
     }
-    assert.equal((await tokenFor(e, start.refresh_token, later(91 * 86_400_000))).status, 401)
+    assert.equal((await tokenFor(e, start.refresh_token, later(401 * 86_400_000))).status, 401)
   })
 
   test('is ended by its refresh token alone, and only by a good one', async () => {
@@ -544,10 +563,12 @@ describe('a Chordless session', () => {
     assert.equal(await revokeSession(e.DB, 'garbage', NOW), false)
     assert.equal(await revokeSession(e.DB, `${'0'.repeat(32)}.${'x'.repeat(43)}`, NOW), false)
     assert.equal(await revokeSession(e.DB, `${id}.${'x'.repeat(43)}`, NOW), false)
-    // (the token a refresh just replaced still ends it: a device that lost the answer signs out)
-    const next = (await bodyOf(await tokenFor(e, start.refresh_token, later(1000)))) as Tokens
     assert.equal(await revokeSession(e.DB, start.refresh_token, later(2000)), true)
-    assert.equal(await revokeSession(e.DB, next.refresh_token, later(3000)), false, 'already ended')
+    assert.equal(
+      await revokeSession(e.DB, start.refresh_token, later(3000)),
+      false,
+      'already ended'
+    )
     const row = sql.prepare('SELECT revoked_at FROM sessions').get() as { revoked_at: string }
     assert.equal(row.revoked_at, later(2000).toISOString())
     const out = await handleSessionLogout(
@@ -557,17 +578,33 @@ describe('a Chordless session', () => {
     assert.equal(out.status, 200, 'a device with no blob can end its session')
   })
 
-  test('is made once when two requests use a token at the same moment', async () => {
+  test('from when tokens were replaced is ended by either of its secrets', async () => {
+    const { env: e, sql } = withDb()
+    const blob = await encryptBlob(blobData(), e)
+    const start = (await bodyOf(
+      await handleSessionUpgrade(post('/session/upgrade', { blob }), e, NOW)
+    )) as Tokens
+    // (its device may hold the previous secret: the answer that replaced it was lost)
+    const [id] = start.refresh_token.split('.')
+    sql
+      .prepare(
+        'UPDATE sessions SET previous_hash = token_hash, token_hash = ? WHERE session_id = ?'
+      )
+      .run(await sha256Hex('z'.repeat(43)), id)
+    assert.equal(await revokeSession(e.DB, start.refresh_token, later(1000)), true)
+  })
+
+  test('answers two requests that use a token at the same moment', async () => {
     const { env: e } = withDb()
     const blob = await encryptBlob(blobData(), e)
     const start = (await bodyOf(
       await handleSessionUpgrade(post('/session/upgrade', { blob }), e, NOW)
     )) as Tokens
     const [a, b] = await Promise.all([
-      rotateSession(e.DB, e, start.refresh_token, later(1000)),
-      rotateSession(e.DB, e, start.refresh_token, later(1000)),
+      refreshSession(e.DB, e, start.refresh_token, later(1000)),
+      refreshSession(e.DB, e, start.refresh_token, later(1000)),
     ])
-    assert.equal([a, b].filter(each => each.ok).length >= 1, true)
+    assert.ok(a.ok && b.ok)
   })
 
   test('that have run out, or were revoked a month ago, are deleted when the next is made', async () => {
@@ -584,23 +621,23 @@ describe('a Chordless session', () => {
     sql
       .prepare('UPDATE sessions SET revoked_at = ? WHERE session_id = ?')
       .run(later(1000).toISOString(), revoked)
-    // (past the first's 90 days: the revoked one is still within its month's grace of being kept, the unused one is not)
+    // (past the first's 400 days: the revoked one is still within its month's grace of being kept, the unused one is not)
     const day = 24 * 60 * 60 * 1000
     const keptIds = () =>
       (sql.prepare('SELECT session_id FROM sessions').all() as { session_id: string }[]).map(
         row => row.session_id
       )
-    await ids(later(91 * day))
-    assert.ok(!keptIds().includes(old), 'a session past its 90 days is gone')
+    await ids(later(401 * day))
+    assert.ok(!keptIds().includes(old), 'a session past its 400 days is gone')
     assert.ok(!keptIds().includes(revoked), 'so is a revoked one that has also run out')
     // (a revoked session that has not run out is kept for a month, and then goes)
-    const fresh = await ids(later(91 * day))
+    const fresh = await ids(later(401 * day))
     sql
       .prepare('UPDATE sessions SET revoked_at = ? WHERE session_id = ?')
-      .run(later(91 * day).toISOString(), fresh)
-    await ids(later(100 * day))
+      .run(later(401 * day).toISOString(), fresh)
+    await ids(later(410 * day))
     assert.ok(keptIds().includes(fresh), 'a revoked session is kept for a while')
-    await ids(later(122 * day))
+    await ids(later(432 * day))
     assert.ok(!keptIds().includes(fresh), 'and goes after a month')
   })
 
