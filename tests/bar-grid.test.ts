@@ -32,6 +32,15 @@ describe('bar-grid', () => {
   const bars = (el: BarGrid) =>
     [...(el.shadowRoot?.querySelectorAll('.bar') ?? [])] as HTMLElement[]
 
+  it('shows nothing in a first bar with no chord, and takes a layout that has no say on the signature', async () => {
+    const el = await show([bar([]), bar([[0, 'C']])])
+    expect(bars(el)[0]?.querySelectorAll('.chord').length).to.equal(0)
+    el.setLayout({ columns: 4, scale: 1, cell: 180 })
+    el.setLayout({ columns: 4, scale: 1, cell: 180, sig: true })
+    await el.updateComplete
+    expect(bars(el).length).to.equal(2)
+  })
+
   it('shows nothing without bars', async () => {
     const el = await show([])
     expect(el.shadowRoot?.querySelector('.grid')).to.equal(null)

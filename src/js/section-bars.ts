@@ -78,6 +78,7 @@ function endingsDiffer(score: Score, from: number, to: number): boolean {
 /** The bars of the measures a step of the song plays, in the order they are played */
 export function barsOf(score: Score, step: PlayStep): Bar[] {
   const section = sheetSections(score)[step.section]
+  /* v8 ignore next -- a step always has its section: the fallback is for the types */
   const endings = section ? endingsDiffer(score, section.from, section.to) : true
   return step.spans.flatMap(([from, to]) =>
     score.measures.slice(from, to).map((m, i) => {
@@ -141,6 +142,7 @@ export function chordKey(text: string, shift = 0): string | null {
   const chord = parseChord(text.trim())
   if (!chord.isValid || chord.isSpecial || chord.root === null) return null
   const root = noteToSemitone(chord.root)
+  /* v8 ignore next -- parseChord gives a root it can name: the check is for the types */
   if (root < 0) return null
   const bass = chord.bass === null ? -1 : noteToSemitone(chord.bass)
   const at = (n: number) => (((n + shift) % 12) + 12) % 12
@@ -324,6 +326,7 @@ export function emptyBarShows<T extends { chords: PlacedChord[] }>(
   index: number
 ): PlacedChord | null {
   for (let i = index - 1; i >= 0; i--) {
+    /* v8 ignore next -- a bar's chord list is read at an index that is there: the fallback is for the types */
     const last = bars[i]?.chords[(bars[i]?.chords.length ?? 0) - 1]
     if (last) return last
   }
@@ -384,6 +387,7 @@ export interface Placement {
 /** The root, the quality and the bass of a chord key from `chordKey` */
 function partsOf(key: string): { root: string; bass: string } {
   const [head = '', bass = ''] = key.split('/')
+  /* v8 ignore next -- a chord key always has a root: the fallback is for the types */
   return { root: head.split(':')[0] ?? '', bass }
 }
 
@@ -397,6 +401,7 @@ const SKIP = -0.5
 function similarity(a: string, b: string, shift: number): number {
   const ka = chordKey(a)
   const kb = chordKey(b, shift)
+  /* v8 ignore next -- both are keys of chords that were placed: the check is for the types */
   if (ka === null || kb === null) return MISMATCH
   if (ka === kb) return MATCH.exact
   const pa = partsOf(ka)
@@ -466,6 +471,7 @@ export function placeChords(
   // (the same chord again and again is that chord held: a chart writes it on each line or in each bar, a sheet once, and the
   // bars the sheet gives no chord show it again, so one is placed)
   const valid = chart.flatMap((c, i) =>
+    /* v8 ignore next -- the chart's chord list and the flags are the same length: the fallback is for the types */
     chordKey(c) !== null ? [{ c, late: later[i] === true }] : []
   )
   const kept = valid.filter(
@@ -632,6 +638,7 @@ export function chartBars(section: ChartSection, time = ''): PlacedBar[] | null 
     } else chords.push(token)
   }
   flush('single')
+  /* v8 ignore next -- a section with bar marks has a bar: the check is for the types */
   return bars.length ? bars : null
 }
 
@@ -685,6 +692,7 @@ export function sectionPlacements(
     const n = seen.get(label) ?? 0
     seen.set(label, n + 1)
     const at = of[Math.min(n, of.length - 1)]
+    /* v8 ignore next -- the section of a label is in the list that found it: the check is for the types */
     if (at === undefined) continue
     matched.set(at, [...(matched.get(at) ?? []), steps.indexOf(step)])
   }

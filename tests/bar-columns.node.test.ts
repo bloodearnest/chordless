@@ -19,6 +19,10 @@ describe('needsOf', () => {
 })
 
 describe('barLayout', () => {
+  it('has the chords at full size when there is no bar yet to measure', () => {
+    assert.deepEqual(barLayout(400, 0, 4), { columns: 4, scale: 1, cell: 100 })
+  })
+
   it('is 4 cells on a phone, if its bars are short, at a size a little smaller, and 2 where they would be too small', () => {
     assert.deepEqual(barLayout(366, 99, 16), { columns: 4, scale: 0.92, cell: 91 })
     assert.deepEqual(barLayout(300, 99, 16), { columns: 2, scale: 1, cell: 99 })

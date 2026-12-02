@@ -317,10 +317,10 @@ export class BarGrid extends LitElement implements Columned {
       layout.columns === this.columns &&
       layout.scale === this.scale &&
       layout.cell === this.cell &&
-      (layout.sig ?? false) === this.pageSig
+      Boolean(layout.sig) === this.pageSig
     )
       return
-    this.pageSig = layout.sig ?? false
+    this.pageSig = Boolean(layout.sig)
     this.columns = layout.columns
     this.scale = layout.scale
     this.cell = layout.cell
@@ -370,10 +370,12 @@ export class BarGrid extends LitElement implements Columned {
       const squeeze = bar.style.getPropertyValue('--bar-squeeze')
       bar.style.setProperty('--bar-fit', '1')
       bar.style.setProperty('--bar-squeeze', '1')
+      /* v8 ignore next 2 -- guards for a style that has not been read: the bar has both set when it is drawn */
       const units = Number(bar.style.getPropertyValue('--units')) || 1
       const pad = Number.parseFloat(getComputedStyle(bar).paddingLeft) || 0
       let need = 0
       for (const chord of bar.querySelectorAll<HTMLElement>('.chord')) {
+        /* v8 ignore next 3 -- guards for a chord that has not been drawn: the bar has them all when it is measured */
         const span = Number(chord.dataset.span) || 1
         const text = chord.querySelector('chord-display')?.getBoundingClientRect().width ?? 0
         font = Number.parseFloat(getComputedStyle(chord).fontSize) || font

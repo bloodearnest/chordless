@@ -77,6 +77,23 @@ describe('lining up a cue line with the sung one', () => {
     assert.equal(melody.measures[0]?.full, true)
   })
 
+  it('puts a cue head drawn a head aside to clear a second in the same place as the sung one, where the sung line stops short', () => {
+    // two sung quarters (the rest of the bar is the cue line), and cue quarters a second below each, drawn 330 to the right
+    const head = (id: string, x: number, step: number, scale: number, drawnAt: number) =>
+      `<g id="${id}" class="note" data-x="${drawnAt}"><g class="notehead"><use xlink:href="#E0A4-x" transform="translate(${x}, ${3957 - step * 90}) scale(${scale}, ${scale})" /></g></g>`
+    const sung = [0, 1].map(i => head(`s${i}`, 1500 + i * 700, 4 + i, 0.72, 1500 + i * 700))
+    const cue = [0, 1, 2, 3].map(i => head(`c${i}`, 1830 + i * 700, 3 + i, 0.5, 1830 + i * 700))
+    const svg = sheet('').replace(
+      '<g class="layer"></g>',
+      `<g class="layer">${sung.join('')}</g><g class="layer">${cue.join('')}</g>`
+    )
+    const m = readScoreSvg([svg]).measures[0]
+    assert.equal(m?.length, 4)
+    assert.equal(m?.full, true)
+    const [first, second] = m?.voices ?? []
+    assert.equal(first?.[0]?.start, second?.[0]?.start)
+  })
+
   it('does time the bar with the cue line that takes over, when the sung line stops short of the bar', () => {
     const head = (id: string, x: number, step: number, scale: number) =>
       `<g id="${id}" class="note" data-x="${x}"><g class="notehead"><use xlink:href="#E0A4-x" transform="translate(${x}, ${3957 - step * 90}) scale(${scale}, ${scale})" /></g></g>`
@@ -134,6 +151,18 @@ describe('the time signatures a bar draws', () => {
       now: null,
       next: [4, 4],
     })
+  })
+
+  it('reads no sign from glyphs that are not digits, and keeps the one it can read', () => {
+    assert.deepEqual(meterSigns([{ code: 'E0FF', x: 100, y: 1 }], 0, 1000), {
+      now: null,
+      next: null,
+    })
+    const odd = [
+      { code: 'E0FF', x: 100, y: 1 },
+      { code: 'E08A', x: 3000, y: 1 },
+    ]
+    assert.deepEqual(meterSigns(odd, 0, 4000).next, [4, 4])
   })
 
   it('reads a number of two digits, and common and cut time', () => {

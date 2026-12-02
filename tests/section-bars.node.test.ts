@@ -14,6 +14,7 @@ import {
   pairRepeats,
   placeChords,
   scoreChords,
+  sectionPlacements,
   spreadChords,
 } from '../src/js/section-bars.ts'
 import { measure, melodyOf } from './score-build.ts'
@@ -684,5 +685,254 @@ describe('pairRepeats: the repeats of a section that have their partner in it', 
     }))
     const placed = placeChords(['G', 'C'], bars)
     assert.equal(placed.bars[0]?.repeatStart, false)
+  })
+})
+
+describe('sectionPlacements', () => {
+  const chartSection = (label: string, ...chords: string[]): ChartSection => ({
+    type: 'section',
+    label,
+    lines: [{ segments: chords.map(chord => ({ chord, lyrics: 'la ' })) }],
+  })
+  // a sheet of four sections of two bars, one chord a bar: V(C G) C(F C) V(C G) C(F C D)
+  const sheet = () =>
+    melodyOf('Song', [
+      measure(1, ['C4:4'], { chords: [[0, 'C']], section: 'VERSE' }),
+      measure(2, ['C4:4'], { chords: [[0, 'G']] }),
+      measure(3, ['C4:4'], { chords: [[0, 'F']], section: 'CHORUS' }),
+      measure(4, ['C4:4'], { chords: [[0, 'C']] }),
+      measure(5, ['C4:4'], { chords: [[0, 'Am']], section: 'BRIDGE' }),
+      measure(6, ['C4:4'], { chords: [[0, 'Dm']], barline: 'final' }),
+    ])
+  const first = (placements: ReturnType<typeof sectionPlacements>, i: number) =>
+    placements[i]?.bars.map(b => b.measure)
+
+  it('puts each section of the chart on its own bars of the sheet, in order', () => {
+    const placed = sectionPlacements(
+      sheet(),
+      'C',
+      'C',
+      [
+        chartSection('Verse', 'C', 'G'),
+        chartSection('Chorus', 'F', 'C'),
+        chartSection('Bridge', 'Am', 'Dm'),
+      ],
+      []
+    )
+    assert.deepEqual(first(placed, 0), [0, 1])
+    assert.deepEqual(first(placed, 1), [2, 3])
+    assert.deepEqual(first(placed, 2), [4, 5])
+  })
+
+  it('draws a section the chart barred as the chart has it, and leaves one without chords, or that is not in the sheet, out', () => {
+    const barred: ChartSection = {
+      type: 'section',
+      label: 'Turnaround',
+      lines: [{ segments: ['|', 'C', '|', 'G', '|'].map(chord => ({ chord, lyrics: '' })) }],
+    }
+    const placed = sectionPlacements(
+      sheet(),
+      'C',
+      'C',
+      [barred, chartSection('Empty'), chartSection('Elsewhere', 'Eb', 'Ab', 'Db', 'Gb')],
+      []
+    )
+    assert.equal(placed[0]?.bars.length, 2)
+    assert.equal(placed[1], null)
+    assert.equal(placed[2], null)
+  })
+
+  it('does not draw a section whose chords are crowded together by chords the sheet does not have', () => {
+    const placed = sectionPlacements(
+      sheet(),
+      'C',
+      'C',
+      [chartSection('Verse', 'C', 'Dm', 'Em', 'Fm', 'G')],
+      []
+    )
+    assert.equal(placed[0], null)
+  })
+
+  it('takes a part of the sheet in the transposed key for a chart in another', () => {
+    const placed = sectionPlacements(sheet(), 'C', 'D', [chartSection('Verse', 'D', 'A')], [])
+    assert.deepEqual(first(placed, 0), [0, 1])
+  })
+
+  it('makes a short bar that starts a section a pickup: its silent beats are no chord, and its double bar is a single one', () => {
+    const pickup = melodyOf('Song', [
+      measure(1, ['C4:1', 'r:1'], { chords: [[0, 'G']], barline: 'double', section: 'CHORUS' }),
+      measure(2, ['C4:4'], { chords: [[0, 'C']] }),
+      measure(3, ['C4:4'], { chords: [[0, 'F']], barline: 'final' }),
+    ])
+    const placed = sectionPlacements(pickup, 'C', 'C', [chartSection('Chorus', 'G', 'C', 'F')], [])
+    const bars = placed[0]?.bars ?? []
+    assert.equal(bars[0]?.lead, 2)
+    assert.equal(bars[0]?.barline, 'single')
+    assert.deepEqual(
+      bars[0]?.chords.map(c => `${c.beat}:${c.text}`),
+      ['0:N.C.', '2:G']
+    )
+  })
+
+  it('leaves out a second-time ending’s chord the sheet has no bar for, and keeps a first-time one', () => {
+    const line = (lead: string, ...chords: string[]) => ({
+      segments: [{ chord: '', lyrics: lead }, ...chords.map(chord => ({ chord, lyrics: 'x' }))],
+    })
+    const chorus: ChartSection = {
+      type: 'section',
+      label: 'Chorus',
+      lines: [line('Words ', 'F', 'C'), line('(2nd Ending) To ', 'Bb')],
+    }
+    const placed = sectionPlacements(sheet(), 'C', 'C', [chorus], [])
+    assert.deepEqual(
+      placed[0]?.bars.flatMap(b => b.chords.map(c => c.text)),
+      ['F', 'C']
+    )
+  })
+
+  it('takes the step the lyrics point to over another with the same chords', () => {
+    const twice = melodyOf('Song', [
+      measure(1, ['C4:4:one'], { chords: [[0, 'C']], section: 'VERSE' }),
+      measure(2, ['C4:4:two'], { chords: [[0, 'G']] }),
+      measure(3, ['C4:4:three'], { chords: [[0, 'C']], section: 'CHORUS' }),
+      measure(4, ['C4:4:four'], { chords: [[0, 'G']], barline: 'final' }),
+    ])
+    const placed = sectionPlacements(
+      twice,
+      'C',
+      'C',
+      [chartSection('Verse', 'C', 'G'), chartSection('Chorus', 'C', 'G')],
+      [
+        { label: 'Verse', text: 'one two' },
+        { label: 'Chorus', text: 'three four' },
+      ]
+    )
+    assert.deepEqual(first(placed, 0), [0, 1])
+    assert.deepEqual(first(placed, 1), [2, 3])
+  })
+})
+
+describe('a section whose words point to the part of the sheet that has only some of its chords', () => {
+  it('is put on the run of parts that has them all, if that is not much longer', () => {
+    const song = melodyOf('Song', [
+      measure(1, ['C4:4:la'], { chords: [[0, 'C']], section: 'VERSE' }),
+      measure(2, ['C4:4:la'], { chords: [[0, 'G']] }),
+      measure(3, ['C4:4:la'], { chords: [[0, 'Am']], section: 'CHORUS' }),
+      measure(4, ['C4:4:la'], { chords: [[0, 'F']], barline: 'final' }),
+    ])
+    // (the words are those of the second part, and the chart's section starts in the first)
+    const chart: ChartSection = {
+      type: 'section',
+      label: 'Chorus',
+      lines: [{ segments: ['C', 'G', 'Am', 'F'].map(chord => ({ chord, lyrics: 'la ' })) }],
+    }
+    const placed = sectionPlacements(song, 'C', 'C', [chart], [{ label: 'Chorus', text: 'la la' }])
+    assert.deepEqual(
+      placed[0]?.bars.map(b => b.measure),
+      [0, 1, 2, 3]
+    )
+  })
+})
+
+describe('two sections with the same words', () => {
+  it('tells them apart by their chords: the lyrics point to the first, and the second takes its own bars', () => {
+    const song = melodyOf('Song', [
+      measure(1, ['C4:4:la la'], { chords: [[0, 'C']], section: 'CHORUS 1A' }),
+      measure(2, ['C4:4:la la'], { chords: [[0, 'G']] }),
+      measure(3, ['C4:4:la la'], { chords: [[0, 'F']], section: 'CHORUS 1B' }),
+      measure(4, ['C4:4:la la'], { chords: [[0, 'Dm']], barline: 'final' }),
+    ])
+    const chorus = (label: string, ...chords: string[]): ChartSection => ({
+      type: 'section',
+      label,
+      lines: [{ segments: chords.map(chord => ({ chord, lyrics: 'la la ' })) }],
+    })
+    const placed = sectionPlacements(
+      song,
+      'C',
+      'C',
+      [chorus('Chorus 1a', 'C', 'G'), chorus('Chorus 1b', 'F', 'Dm')],
+      [
+        { label: 'Chorus 1a', text: 'la la la la' },
+        { label: 'Chorus 1b', text: 'la la la la' },
+      ]
+    )
+    assert.deepEqual(
+      placed.map(p => p?.bars.map(b => b.measure)),
+      [
+        [0, 1],
+        [2, 3],
+      ]
+    )
+  })
+})
+
+describe('a section that starts before the part the lyrics point to', () => {
+  it('takes the run of two steps in order when the one the lyrics point to leaves a chord out, and the run is too long for the other way to take', () => {
+    const chart: ChartSection = {
+      type: 'section',
+      label: 'Verse',
+      lines: [
+        {
+          segments: ['C', 'G', 'Am', 'F', 'Dm'].map(chord => ({ chord, lyrics: 'la ' })),
+        },
+      ],
+    }
+    // (eight bars, only the first with a chord, and then the part with the words and the other four chords)
+    const lead = Array.from({ length: 8 }, (_, i) =>
+      measure(i + 1, ['C4:4'], {
+        ...(i === 0 ? { chords: [[0, 'C']] as [number, string][], section: 'INTRO' } : {}),
+      })
+    )
+    const verse = ['G', 'Am', 'F', 'Dm'].map((chord, i) =>
+      measure(i + 9, ['C4:4:la'], {
+        chords: [[0, chord]],
+        ...(i === 0 ? { section: 'VERSE' } : {}),
+        ...(i === 3 ? { barline: 'final' as const } : {}),
+      })
+    )
+    const placed = sectionPlacements(
+      melodyOf('Song', [...lead, ...verse]),
+      'C',
+      'C',
+      [chart],
+      [{ label: 'Verse', text: 'la la la la' }]
+    )
+    assert.equal(placed[0]?.matched, 5)
+    assert.equal(placed[0]?.bars.length, 12)
+  })
+})
+
+describe('what the sheet shows again', () => {
+  it('shows the last chord of the nearest bar before that has one, past bars with none', () => {
+    const none = { chords: [] }
+    const bars = [{ chords: [{ beat: 0, text: 'C', how: 'exact' as const }] }, none, none]
+    assert.equal(emptyBarShows(bars, 2)?.text, 'C')
+    assert.equal(emptyBarShows([none], 1), null)
+  })
+
+  it('moves chords on one beat on by half a beat, as far as the bar goes', () => {
+    const spread = spreadChords(
+      [
+        { beat: 3.5, text: 'A' },
+        { beat: 3.5, text: 'B' },
+      ],
+      4
+    )
+    assert.equal(spread.length, 2)
+  })
+
+  it('moves on by half a beat a chord the ones before it have run into', () => {
+    const chords = ['a', 'b', 'c'].map(text => ({ beat: 0, text }))
+    const spread = spreadChords([...chords, { beat: 1, text: 'd' }], 4)
+    assert.deepEqual(
+      spread.map(c => c.beat),
+      [0, 0.5, 1, 1.5]
+    )
+  })
+
+  it('has the major seventh of a bare delta, and the same chord of a delta seventh', () => {
+    assert.equal(chordKey('CΔ'), chordKey('Cmaj7'))
+    assert.equal(chordKey('CΔ7'), chordKey('Cmaj7'))
   })
 })

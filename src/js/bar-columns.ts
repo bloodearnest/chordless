@@ -52,16 +52,13 @@ export function needsOf(all: number[]): number {
  */
 export function barLayout(width: number, typical: number, longest: number): BarLayout {
   const holds = [1, 2, 4].find(n => n >= longest) ?? 4
-  for (const n of COLUMNS) {
-    if (n > holds) continue
-    const room = width / n
-    if (n === 1 || room >= typical * MIN_PAGE_SCALE) {
-      // (the scale to two places and rounded down: a measure that is a hair different does not draw the chords again)
-      const scale = typical ? Math.floor(Math.min(1, room / typical) * 100) / 100 : 1
-      return { columns: n, scale, cell: Math.floor(Math.min(room, typical || room)) }
-    }
-  }
-  return { columns: 1, scale: 1, cell: Math.floor(width) }
+  const n = COLUMNS.filter(
+    c => c <= holds && (c === 1 || width / c >= typical * MIN_PAGE_SCALE)
+  )[0] as number
+  const room = width / n
+  // (the scale to two places and rounded down: a measure that is a hair different does not draw the chords again)
+  const scale = typical ? Math.floor(Math.min(1, room / typical) * 100) / 100 : 1
+  return { columns: n, scale, cell: Math.floor(Math.min(room, typical || room)) }
 }
 
 /**
