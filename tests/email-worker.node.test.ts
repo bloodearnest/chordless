@@ -85,7 +85,7 @@ test('an email with a list of songs is held for its sender, and answered with wh
   assert.ok(!body.includes('%PDF'), 'no chart in the reply')
   // The details and the songs are in both versions
   for (const version of [body, html]) {
-    assert.match(version, /\(no name\)/, 'a subject that was only the date leaves no name')
+    assert.match(version, /Subject.*\(none\)/, 'a subject that was only the date leaves none')
     assert.match(version, /2026-10-25/)
     assert.match(version, /Leader One/)
     assert.match(version, /Alpha Song \(G\)/)
@@ -231,14 +231,14 @@ test('the reply lists attached charts that are not in the list, songs with no ke
   assert.match(html, /Attached, but not in the list/)
 })
 
-test('the reply says so when the email has no name, date or sender', async () => {
+test('the reply says so when the email has no subject, date or sender', async () => {
   const raw = ['MIME-Version: 1.0', 'Content-Type: text/plain', '', '1. Plain Song'].join('\r\n')
   const { text } = await answerFor(
     new TextEncoder().encode(raw).buffer,
     'https://chordless.test',
     keeper()
   )
-  assert.match(text, /Setlist: \(no name\)/)
+  assert.match(text, /Subject: \(none\)/)
   assert.match(text, /Date: none found: you will be asked/)
   assert.match(text, /Led by: not found/)
 })

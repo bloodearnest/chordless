@@ -624,8 +624,10 @@ export class SetlistEmailImport extends LitElement {
     this._setlist = {
       date,
       time: '10:30',
-      type: determineSetlistType(date, email.name),
-      name: email.name,
+      // (no name: the email's subject says which email it was, not what the setlist is called, and a Sunday's
+      // setlist needs none; so the type is the day's, a Church Service on a Sunday)
+      type: determineSetlistType(date),
+      name: '',
     }
     // A leader the email names who is known is used; one it might mean is suggested, to be
     // confirmed; one nobody knows is a new person; an email with none is led by you

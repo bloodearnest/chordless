@@ -10,7 +10,10 @@ Chordless makes a setlist from it. Two ways in, one review page.
    Worker does. (The app reads a PDF only when one is shared to it, below.)
 2. The email is read: the leader (the innermost forwarded sender), the date, the songs in order
    with keys and notes, and each PDF's title, key, tempo and CCLI number
-   (`src/js/email-setlist.ts`, `email-mime.ts`, `pdf-text.ts`).
+   (`src/js/email-setlist.ts`, `email-mime.ts`, `pdf-text.ts`). The subject only says which email it was
+   (the reply's "Subject", the page's heading, the list of those waiting): **the setlist is not named after it**,
+   since a leader's subject is rarely a name and most are a Sunday's service, which needs none. With no name its
+   type is the day's (`determineSetlistType`): a Church Service on a Sunday.
 3. The setlist is **held** in the Cloudflare D1 database (`email_imports`, `worker/src/email-imports.ts`)
    under the address the email came from, for a week or until it is made. The reply says what was found
    and links to `/import-setlist`. Nothing is held for a sender Cloudflare could not vouch for (below).
