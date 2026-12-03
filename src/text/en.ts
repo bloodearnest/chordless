@@ -2141,6 +2141,7 @@ church-page-ccli = CCLI licence { $number }
 church-page-details-heading = Church details
 church-team-edit-heading = Edit team
 church-team-name = Team name
+church-team-colour = Colour of its setlists
 # { $name } is the team the button is for (said by a screen reader).
 church-teams-edit-named = Edit { $name }
 church-people-heading = People
