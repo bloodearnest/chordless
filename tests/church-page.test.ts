@@ -12,7 +12,12 @@ import type { ChurchPeople } from '../src/components/church-people.ts'
 import type { ChurchPersonDialog } from '../src/components/church-person-dialog.ts'
 import type { ChurchTeamDialog } from '../src/components/church-team-dialog.ts'
 import type { ChurchTeams } from '../src/components/church-teams.ts'
-import type { ChurchInfo, ChurchMember, ChurchTeam } from '../src/js/church-client.ts'
+import type {
+  ChurchInfo,
+  ChurchMember,
+  ChurchPendingInvite,
+  ChurchTeam,
+} from '../src/js/church-client.ts'
 import { must } from './must.ts'
 import { clearToasts, shownToast } from './test-helpers.ts'
 
@@ -47,6 +52,7 @@ function setup(role: 'admin' | 'writer' | 'reader' = 'admin') {
   const churches: ChurchInfo[] = [aChurch(role)]
   const teams: ChurchTeam[] = []
   const members: ChurchMember[] = []
+  const invites: ChurchPendingInvite[] = []
   const checked: boolean[] = []
   const visited: string[] = []
   const calls: string[] = []
@@ -57,13 +63,21 @@ function setup(role: 'admin' | 'writer' | 'reader' = 'admin') {
   element.authenticated = async () => true
   element.checkTeams = async options => {
     checked.push(Boolean(options?.force))
-    return { added: [], declined: [] }
+    return { added: [] }
   }
   element.api = {
     ...element.api,
     list: async () => [...churches],
     teams: async () => teams.map(each => ({ ...each })),
     members: async () => [...members],
+    invites: async () => [...invites],
+    cancelInvite: async (_id, id) => {
+      calls.push(`cancel ${id}`)
+      invites.splice(
+        invites.findIndex(each => each.id === id),
+        1
+      )
+    },
     update: async (_id, details) => {
       calls.push(`update ${details.name}`)
       return { id: 'c' }
@@ -93,7 +107,7 @@ function setup(role: 'admin' | 'writer' | 'reader' = 'admin') {
   }
   element.confirm = async () => true
   document.body.append(element)
-  return { element, churches, teams, members, checked, visited, calls }
+  return { element, churches, teams, members, invites, checked, visited, calls }
 }
 
 async function ready(element: ChurchPage) {
@@ -194,7 +208,7 @@ describe('a church’s teams', () => {
     const live = [...root.querySelectorAll('section > ul > li')].map(li =>
       li.textContent?.replace(/\s+/g, ' ').trim()
     )
-    expect(live).to.deep.equal(['Morning 2 people Edit Archive', 'Evening 1 person Edit Archive'])
+    expect(live).to.deep.equal(['Morning 2 people Edit', 'Evening 1 person Edit'])
     const group = must(root.querySelector('details'))
     expect(group.open).to.equal(false)
     expect(group.querySelector('summary')?.textContent).to.contain('Archived teams (1)')
@@ -216,60 +230,31 @@ describe('a church’s teams', () => {
     expect(element._teams.map(each => each.name)).to.include('Evening')
   })
 
-  it('lets an admin choose a team’s colour, and take the choice back, and shows no picker to anyone else', async () => {
-    const { element, teams, calls } = setup()
-    teams.push({ ...team('t', 'Morning'), colour: '#d0661f' })
-    await ready(element)
-    const root = () => must(part<ChurchTeams>(element, 'church-teams').shadowRoot)
-    const picker = () => root().querySelector('team-colour-picker')
-    const swatches = () => [...(picker()?.shadowRoot?.querySelectorAll('button') ?? [])]
-    expect(
-      swatches().filter(swatch => swatch.getAttribute('aria-pressed') === 'true')
-    ).to.have.length(1)
-
-    swatches()[2].click()
-    await waitUntil(
-      () => calls.includes('colour t #2f8f5b') && !element._busy,
-      'the colour to be set'
-    )
-    swatches()
-      .find(swatch => swatch.getAttribute('aria-pressed') === 'true')
-      ?.click()
-    await waitUntil(
-      () => calls.includes('colour t null') && !element._busy,
-      'the colour to be cleared'
-    )
-
-    const other = setup('writer')
-    other.teams.push(team('t', 'Morning'))
-    await ready(other.element)
-    expect(
-      must(part<ChurchTeams>(other.element, 'church-teams').shadowRoot).querySelector(
-        'team-colour-picker'
-      )
-    ).to.equal(null)
-  })
-
-  describe('and renaming one', () => {
+  describe('and changing one in its dialog', () => {
     async function opened() {
       const context = setup()
-      context.teams.push(team('t', 'Morning'), team('old', 'Old', [], true))
+      context.teams.push(
+        { ...team('t', 'Morning'), colour: '#d0661f' },
+        team('old', 'Old', [], true)
+      )
       await ready(context.element)
       const root = must(part<ChurchTeams>(context.element, 'church-teams').shadowRoot)
       const dialog = part<ChurchTeamDialog>(context.element, 'church-team-dialog')
-      return { ...context, root, dialog }
-    }
-    const open = async (root: ParentNode, dialog: ChurchTeamDialog) => {
       must(root.querySelector<HTMLButtonElement>('li[data-team="t"] .edit')).click()
       await waitUntil(() => dialog._modal.value?.open, 'the dialog')
       await dialog.updateComplete
+      return { ...context, root, dialog }
     }
     const nameField = (dialog: ChurchTeamDialog) =>
       must(dialog.shadowRoot?.querySelector<HTMLInputElement>('input[name="name"]'))
+    const swatches = (dialog: ChurchTeamDialog) => [
+      ...(dialog.shadowRoot
+        ?.querySelector('team-colour-picker')
+        ?.shadowRoot?.querySelectorAll('button') ?? []),
+    ]
 
-    it('opens a dialog with the team’s name, and saves a new one, and closes', async () => {
-      const { element, root, dialog, calls } = await opened()
-      await open(root, dialog)
+    it('has the team’s name, and a new one is saved, and the dialog closes', async () => {
+      const { element, dialog, calls } = await opened()
       expect(nameField(dialog).value).to.equal('Morning')
       nameField(dialog).value = 'Sunday Worship'
       submit(must(dialog.shadowRoot?.querySelector('form')))
@@ -281,8 +266,7 @@ describe('a church’s teams', () => {
     })
 
     it('does nothing when the name is the same, and closes', async () => {
-      const { element, root, dialog, calls } = await opened()
-      await open(root, dialog)
+      const { element, dialog, calls } = await opened()
       nameField(dialog).value = '  Morning '
       submit(must(dialog.shadowRoot?.querySelector('form')))
       await waitUntil(() => dialog._modal.value?.open === false, 'the dialog to close')
@@ -291,42 +275,98 @@ describe('a church’s teams', () => {
     })
 
     it('stays open, and says so, when the name could not be changed', async () => {
-      const { element, root, dialog } = await opened()
+      const { element, dialog } = await opened()
       element.api = {
         ...element.api,
         renameTeam: async () => {
           throw new Error('offline')
         },
       }
-      await open(root, dialog)
       nameField(dialog).value = 'Evening'
       submit(must(dialog.shadowRoot?.querySelector('form')))
       await waitUntil(() => shownToast()?.kind === 'error', 'the failure')
       expect(dialog._modal.value?.open).to.equal(true)
     })
 
-    it('asks for a team to be given no name when the form has none, and leaves the refusing to the Worker', async () => {
+    it('has the colour chosen pressed, sets another, and takes the choice back', async () => {
+      const { element, dialog, calls } = await opened()
+      expect(
+        swatches(dialog).filter(swatch => swatch.getAttribute('aria-pressed') === 'true')
+      ).to.have.length(1)
+      swatches(dialog)[2].click()
+      await waitUntil(
+        () => calls.includes('colour t #2f8f5b') && !element._busy,
+        'the colour to be set'
+      )
+      swatches(dialog)
+        .find(swatch => swatch.getAttribute('aria-pressed') === 'true')
+        ?.click()
+      await waitUntil(
+        () => calls.includes('colour t null') && !element._busy,
+        'the colour to be cleared'
+      )
+      // (the dialog stays open: more may be changed)
+      expect(dialog._modal.value?.open).to.equal(true)
+    })
+
+    it('has no colour pressed for a team that has none', async () => {
       const { dialog } = await opened()
-      dialog.team = team('t', 'Morning')
-      let asked: string | null = null
-      dialog.addEventListener('church-team-dialog:rename', event => {
-        asked = (event as unknown as { name: string }).name
+      dialog.team = team('u', 'Evening')
+      await dialog.updateComplete
+      expect(
+        swatches(dialog).filter(swatch => swatch.getAttribute('aria-pressed') === 'true')
+      ).to.have.length(0)
+    })
+
+    it('archives the team after asking, and closes; if not confirmed it stays and nothing is archived', async () => {
+      const { element, dialog, calls } = await opened()
+      element.confirm = async () => false
+      labelled(dialog.shadowRoot, 'Archive').click()
+      await new Promise(resolve => setTimeout(resolve, 20))
+      expect(calls).to.deep.equal([])
+      expect(dialog._modal.value?.open).to.equal(true)
+      let asked = ''
+      element.confirm = async message => {
+        asked = message
+        return true
+      }
+      labelled(dialog.shadowRoot, 'Archive').click()
+      await waitUntil(() => calls.includes('archive t'), 'the team to be archived')
+      expect(asked).to.contain('Morning')
+      await waitUntil(() => dialog._modal.value?.open === false, 'the dialog to close')
+    })
+
+    it('shows a team’s colour as a dot in its row, and none for a team with no colour', async () => {
+      const { root } = await opened()
+      expect(root.querySelector('li[data-team="t"] .dot')).to.exist
+      expect(root.querySelector('li[data-team="old"] .dot')).to.equal(null)
+    })
+
+    it('asks for no name when the form has none, and for nothing at all when there is no team', async () => {
+      const { dialog } = await opened()
+      const asked: string[] = []
+      dialog.addEventListener('church-team-dialog:change', event => {
+        const { action, name } = event as unknown as { action: string; name: string }
+        asked.push(`${action} ${name}`)
       })
       dialog._save({
         preventDefault() {},
         currentTarget: document.createElement('form'),
       } as unknown as Event)
-      expect(asked).to.equal('')
-    })
-
-    it('asks nothing of a dialog with no team, and offers no Edit for an archived team or to anyone else', async () => {
-      const { root, dialog } = await opened()
-      expect(root.querySelector('li[data-team="old"] .edit')).to.equal(null)
+      expect(asked).to.deep.equal(['rename '])
       dialog.team = null
       dialog._save({
         preventDefault() {},
         currentTarget: document.createElement('form'),
       } as unknown as Event)
+      dialog._archive()
+      dialog._colour({ stopPropagation() {}, colour: '#112233' } as never)
+      expect(asked).to.have.length(1)
+    })
+
+    it('is not offered for an archived team, or to anyone but an admin', async () => {
+      const { root } = await opened()
+      expect(root.querySelector('li[data-team="old"] .edit')).to.equal(null)
       const other = setup('writer')
       other.teams.push(team('t', 'Morning'))
       await ready(other.element)
@@ -337,36 +377,14 @@ describe('a church’s teams', () => {
     })
   })
 
-  it('archives a team after asking, and does nothing if the person does not confirm', async () => {
-    const { element, teams, calls } = setup()
-    teams.push(team('t', 'Morning'))
-    await ready(element)
-    const root = must(part<ChurchTeams>(element, 'church-teams').shadowRoot)
-    element.confirm = async () => false
-    labelled(root, 'Archive').click()
-    await new Promise(resolve => setTimeout(resolve, 20))
-    expect(calls).to.deep.equal([])
-    let asked = ''
-    element.confirm = async message => {
-      asked = message
-      return true
-    }
-    labelled(root, 'Archive').click()
-    await waitUntil(() => calls.includes('archive t'), 'the team to be archived')
-    expect(asked).to.contain('Morning')
-  })
-
   it('brings an archived team back, and deletes one for good only after asking, and only an archived one', async () => {
     const { element, teams, calls } = setup()
     teams.push(team('live', 'Live'), team('old', 'Old', [], true))
     await ready(element)
     const root = must(part<ChurchTeams>(element, 'church-teams').shadowRoot)
-    // (the live team can be archived but not deleted)
+    // (the live team is changed in its dialog, and cannot be deleted)
     const live = must(root.querySelector('li[data-team="live"]'))
-    expect(buttons(live).map(button => button.textContent?.trim())).to.deep.equal([
-      'Edit',
-      'Archive',
-    ])
+    expect(buttons(live).map(button => button.textContent?.trim())).to.deep.equal(['Edit'])
     const old = must(root.querySelector('li[data-team="old"]'))
     expect(buttons(old).map(button => button.textContent?.trim())).to.deep.equal([
       'Restore',
@@ -481,6 +499,141 @@ describe('the people of a church', () => {
     expect(again.shadowRoot?.querySelector('.edit')?.getAttribute('aria-label')).to.equal(
       'Edit Pat'
     )
+  })
+})
+
+describe('the invitations that have not been accepted', () => {
+  const invite = (
+    id: string,
+    email: string,
+    teams: ChurchPendingInvite['teams']
+  ): ChurchPendingInvite => ({
+    id,
+    email,
+    role: 'writer',
+    teams,
+    createdAt: '2026-12-01T10:00:00.000Z',
+    expiresAt: '2026-12-08T10:00:00.000Z',
+    emailed: true,
+  })
+  const rows = (element: ChurchPage) => [
+    ...(part<ChurchPeople>(element, 'church-people').shadowRoot?.querySelectorAll<HTMLElement>(
+      '[data-invite]'
+    ) ?? []),
+  ]
+
+  it('are listed in the people table for an admin, with the teams and when they run out', async () => {
+    const { element, members, invites } = setup()
+    members.push(member('a', 'Pat', 'admin'))
+    invites.push(
+      invite('i1', 'sam@example.com', [
+        { id: 't', name: 'Sunday Worship' },
+        { id: 'u', name: 'Youth' },
+      ]),
+      invite('i2', 'lee@example.com', [])
+    )
+    await ready(element)
+    await part<ChurchPeople>(element, 'church-people').updateComplete
+    const shown = rows(element)
+    expect(shown.map(row => row.dataset.invite)).to.deep.equal(['i1', 'i2'])
+    expect(shown[0].querySelector('.name')?.textContent).to.contain('sam@example.com')
+    expect(shown[0].querySelector('.badge')?.textContent).to.equal('Invited')
+    // (the day, as the browser's language writes it: "8 Dec" or "Dec 8")
+    expect(shown[0].querySelector('.expires')?.textContent).to.match(/^Expires (8 Dec|Dec 8)/)
+    expect(shown[0].querySelector('.role')?.textContent?.trim()).to.equal('Worship leader')
+    expect([...shown[0].querySelectorAll('.chip')].map(chip => chip.textContent)).to.deep.equal([
+      'Sunday Worship',
+      'Youth',
+    ])
+    expect(shown[1].textContent).to.contain('No team')
+    // (they come after the people)
+    const all = [
+      ...(part<ChurchPeople>(element, 'church-people').shadowRoot?.querySelectorAll('.person') ??
+        []),
+    ]
+    expect(all.at(-1)).to.equal(shown[1])
+  })
+
+  it('are not asked for, or shown, when the person is not an admin', async () => {
+    const { element, members, invites } = setup('writer')
+    members.push(member('a', 'Pat', 'admin'))
+    invites.push(invite('i1', 'sam@example.com', []))
+    let asked = 0
+    element.api = {
+      ...element.api,
+      invites: async () => {
+        asked++
+        return [...invites]
+      },
+    }
+    await ready(element)
+    await element.load()
+    expect(asked).to.equal(0)
+    expect(rows(element)).to.have.length(0)
+  })
+
+  it('are cancelled after asking, and gone from the table, and not if the person does not confirm', async () => {
+    const { element, members, invites, calls } = setup()
+    members.push(member('a', 'Pat', 'admin'))
+    invites.push(invite('i1', 'sam@example.com', [{ id: 't', name: 'Sunday Worship' }]))
+    await ready(element)
+    const people = part<ChurchPeople>(element, 'church-people')
+    await people.updateComplete
+    const button = () =>
+      must(people.shadowRoot?.querySelector<HTMLButtonElement>('[data-invite="i1"] .cancel'))
+    expect(button().getAttribute('aria-label')).to.equal('Cancel the invitation to sam@example.com')
+    element.confirm = async () => false
+    button().click()
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(calls).to.deep.equal([])
+    let asked = ''
+    element.confirm = async message => {
+      asked = message
+      return true
+    }
+    button().click()
+    await waitUntil(
+      () => calls.includes('cancel i1') && !element._busy,
+      'the invitation to be cancelled'
+    )
+    expect(asked).to.contain('sam@example.com')
+    await waitUntil(() => rows(element).length === 0, 'the row to go')
+  })
+
+  it('leave the page as it is when they cannot be listed (an older Worker)', async () => {
+    const { element, members } = setup()
+    members.push(member('a', 'Pat', 'admin'))
+    element.api = {
+      ...element.api,
+      invites: async () => {
+        throw new Error('404')
+      },
+    }
+    await ready(element)
+    expect(part<ChurchPeople>(element, 'church-people').shadowRoot?.textContent).to.contain('Pat')
+    expect(rows(element)).to.have.length(0)
+  })
+
+  it('are disabled to cancel while offline, like every other change', async () => {
+    const { element, members, invites } = setup()
+    members.push(member('a', 'Pat', 'admin'))
+    invites.push(invite('i1', 'sam@example.com', []))
+    await ready(element)
+    const online = Object.getOwnPropertyDescriptor(Navigator.prototype, 'onLine')
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false })
+    try {
+      window.dispatchEvent(new Event('offline'))
+      await element.updateComplete
+      const people = part<ChurchPeople>(element, 'church-people')
+      await people.updateComplete
+      expect(
+        must(people.shadowRoot?.querySelector<HTMLButtonElement>('.cancel')).disabled
+      ).to.equal(true)
+    } finally {
+      Reflect.deleteProperty(navigator, 'onLine')
+      if (online) Object.defineProperty(Navigator.prototype, 'onLine', online)
+      window.dispatchEvent(new Event('online'))
+    }
   })
 })
 

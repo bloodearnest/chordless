@@ -55,10 +55,20 @@ it('sends church administration calls with the signed-in session', async () => {
     await churchClient.setRole('c', 'a', 'writer')
     await churchClient.removeMember('c', 'a')
     await churchClient.invite('c', ['t', 'u'], 'a@example.com', 'reader')
+    await churchClient.invites('c')
+    await churchClient.cancelInvite('c', 'i 1')
     await churchClient.join('t', 'secret')
     expect(
       calls.find(call => call.path.endsWith('/members/a') && call.method === 'PUT')?.body
     ).to.deep.equal({ role: 'writer' })
+    const listed = must(
+      calls.find(call => call.path.endsWith('/churches/c/invites') && call.method === 'GET')
+    )
+    expect(listed.method).to.equal('GET')
+    const cancelled = must(
+      calls.find(call => call.method === 'DELETE' && call.path.includes('/invites/'))
+    )
+    expect(cancelled.path).to.contain('/churches/c/invites/i%201')
     // (one invitation for the church, with its teams in it)
     const invite = must(calls.find(call => call.path.endsWith('/churches/c/invites')))
     expect(invite.method).to.equal('POST')

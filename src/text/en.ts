@@ -305,7 +305,7 @@ confirm-space-delete-button = Delete
 confirm-space-delete-message = Delete "{ $space }" from this device? Its songs and setlists here are deleted, and anything not yet synced to Google Drive is lost. Its folder in Google Drive is not touched.
 # (when it is the space the person is in)
 # (when it is a Team the person is a member of)
-confirm-space-delete-team = You stay in the Team: to get it back on this device, ask for a new invite link.
+confirm-space-delete-team = You stay in the Team, and it comes back on this device the next time Chordless checks which Teams you are in.
 confirm-space-delete-final = This can't be undone.
 
 # { $email } is the member being removed.
@@ -2159,6 +2159,8 @@ church-console-failed = Could not complete that action.
 church-console-confirm-heading = Please confirm
 church-console-confirm-delete = Delete { $name } for good? Its setlists are deleted with it, and this cannot be undone. The church's songs are kept.
 church-console-confirm-archive = Archive { $name }? Its setlist history will be kept.
+# { $email } is the address the invitation is for.
+church-console-confirm-cancel-invite = Cancel the invitation to { $email }? Its link stops working.
 church-console-confirm-remove = Remove { $name } from the church?
 church-console-confirm = Confirm
 church-console-admin = Admin
@@ -2168,6 +2170,7 @@ church-page-ccli = CCLI licence { $number }
 church-page-details-heading = Church details
 church-team-edit-heading = Edit team
 church-team-name = Team name
+church-team-colour = Colour of its setlists
 # { $name } is the team the button is for (said by a screen reader).
 church-teams-edit-named = Edit { $name }
 church-people-heading = People
@@ -2180,6 +2183,12 @@ church-people-edit = Edit
 # { $name } is the person the button is for (said by a screen reader).
 church-people-edit-named = Edit { $name }
 church-people-invite = Invite someone
+church-people-invited = Invited
+# { $date } is a day, such as "9 Dec".
+church-people-invite-expires = Expires { $date }
+church-people-cancel-invite = Cancel
+# { $email } is the address the invitation is for (said by a screen reader).
+church-people-cancel-invite-named = Cancel the invitation to { $email }
 church-people-save = Save
 church-person-remove = Remove from church
 church-person-no-teams = The church has no teams yet.

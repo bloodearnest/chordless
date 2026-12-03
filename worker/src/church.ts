@@ -20,7 +20,7 @@ export const isChurchPath = (path: string) =>
   path === CHURCHES_PATH ||
   path === '/api/church-invites/join' ||
   path === '/api/church-invites/lookup' ||
-  /^\/api\/churches\/[A-Za-z0-9_-]+\/invites$/.test(path) ||
+  /^\/api\/churches\/[A-Za-z0-9_-]+\/invites(?:\/[A-Za-z0-9_-]+)?$/.test(path) ||
   /^\/api\/churches\/[A-Za-z0-9_-]+\/teams\/[A-Za-z0-9_-]+\/(?:invites|adopt|colour|name)$/.test(
     path
   ) ||
@@ -72,7 +72,11 @@ export function handleChurch(request: Request, env: Env): Promise<Response> {
       return renameTeam(request, db, id, memberId, identity.sub)
     if (resource === 'teams' && subresource === 'adopt')
       return adoptTeam(request, db, id, memberId, identity)
-    if (resource === 'invites') return createInvite(request, env, db, id, undefined, identity)
+    if (resource === 'invites') {
+      if (request.method === 'GET') return listInvites(db, id, identity.sub)
+      if (request.method === 'DELETE') return cancelInvite(db, id, memberId, identity.sub)
+      return createInvite(request, env, db, id, undefined, identity)
+    }
     // (the route of before an invitation could hold several teams, for a page that has not been updated yet)
     if (resource === 'teams' && subresource === 'invites')
       return createInvite(request, env, db, id, memberId, identity)
@@ -521,6 +525,71 @@ async function createInvite(
       .bind(now.toISOString(), hash)
       .run()
   return jsonResponse({ code, expiresAt: expires, emailed }, 201)
+}
+
+/**
+ * GET /api/churches/<id>/invites: the invitations to the church that are still good, for an admin of it to see and cancel (nobody
+ * else is told there are any). `id` is the hash of the code, which says nothing of the code: it is only what to cancel by. Each
+ * names the live teams it is onto, and whether Chordless emailed it.
+ */
+async function listInvites(db: D1Db, church: string, account: string): Promise<Response> {
+  const now = new Date().toISOString()
+  const admin = await db
+    .prepare(
+      "SELECT 1 AS found FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND m.role = 'admin' AND c.ended_at IS NULL"
+    )
+    .bind(church, account)
+    .first()
+  if (!admin) throw new Refusal(404, 'No such church')
+  const { results } = await db
+    .prepare(
+      'SELECT id, email, role, teams, created_at AS createdAt, expires_at AS expiresAt, emailed_at AS emailedAt FROM church_invites WHERE church_id = ? AND expires_at > ? ORDER BY created_at, id'
+    )
+    .bind(church, now)
+    .all<{
+      id: string
+      email: string
+      role: string
+      teams: string
+      createdAt: string
+      expiresAt: string
+      emailedAt: string | null
+    }>()
+  const live = new Map(
+    (
+      await db
+        .prepare('SELECT space_id AS id, name FROM teams WHERE church_id = ? AND ended_at IS NULL')
+        .bind(church)
+        .all<{ id: string; name: string }>()
+    ).results.map(team => [team.id, team.name])
+  )
+  return jsonResponse(
+    results.map(({ teams, emailedAt, ...invite }) => ({
+      ...invite,
+      teams: (JSON.parse(teams) as string[]).flatMap(id =>
+        live.has(id) ? [{ id, name: live.get(id) as string }] : []
+      ),
+      emailed: emailedAt !== null,
+    }))
+  )
+}
+
+/** DELETE /api/churches/<id>/invites/<invite>: an admin of the church cancels an invitation, whose link then stops working */
+async function cancelInvite(
+  db: D1Db,
+  church: string,
+  invite: string | undefined,
+  account: string
+): Promise<Response> {
+  if (!invite) throw new Refusal(404, 'Not found')
+  const result = await db
+    .prepare(
+      "DELETE FROM church_invites WHERE id = ? AND church_id = ? AND EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND m.role = 'admin' AND c.ended_at IS NULL)"
+    )
+    .bind(invite, church, church, account)
+    .run()
+  if (!result.meta.changes) throw new Refusal(404, 'No such invitation')
+  return new Response(null, { status: 204 })
 }
 
 /** Whether this sender may look an invite up now (a limit that cannot be asked allows it) */

@@ -26,7 +26,7 @@ async function showChurch(page, role = 'admin') {
         constructor() {
           super()
           this.authenticated = async () => true
-          this.checkTeams = async () => ({ added: [], declined: [] })
+          this.checkTeams = async () => ({ added: [] })
           this.api = {
             list: async () => [
               {
@@ -55,6 +55,20 @@ async function showChurch(page, role = 'admin') {
                 archivedAt: '2026-01-04',
                 followed: 1,
                 people: [],
+              },
+            ],
+            invites: async () => [
+              {
+                id: 'i1',
+                email: 'samantha.longemailaddress@example.com',
+                role: 'reader',
+                teams: [
+                  { id: 't1', name: 'Sunday Worship' },
+                  { id: 't2', name: 'Youth' },
+                ],
+                createdAt: '2026-12-01T10:00:00.000Z',
+                expiresAt: '2026-12-08T10:00:00.000Z',
+                emailed: true,
               },
             ],
             members: async () => [
@@ -100,6 +114,9 @@ for (const { name, width, height, table } of WIDTHS) {
       const heads = page.locator('church-people [role="columnheader"]')
       if (table) await expect(heads).toHaveCount(4)
       else await expect(heads.first()).toBeHidden()
+      // (an invitation is a row of the table, whichever way it is laid out)
+      await expect(page.locator('church-people [data-invite="i1"]')).toContainText('Invited')
+      await expect(page.locator('church-people [data-invite="i1"]')).toContainText('Youth')
       // (each person is shown either way, with the teams they are on)
       await expect(page.locator('church-people [data-member="a2"]')).toContainText('Sunday Worship')
       await expect(page.locator('church-people [data-member="a2"]')).toContainText('Youth')
@@ -130,6 +147,29 @@ for (const { name, width, height, table } of WIDTHS) {
         return found
       })
       expect(small).toEqual([])
+    })
+
+    test('keeps every control inside the panel it is in', async ({ page }) => {
+      await showChurch(page)
+      const outside = await page.evaluate(() => {
+        const found: string[] = []
+        const root = document.querySelector('church-page')?.shadowRoot
+        for (const name of ['church-teams', 'church-people']) {
+          const host = root?.querySelector(name)
+          const panel = host?.shadowRoot?.querySelector('.panel')?.getBoundingClientRect()
+          for (const control of host?.shadowRoot?.querySelectorAll('button, input') ?? []) {
+            const box = control.getBoundingClientRect()
+            if (
+              panel &&
+              box.width > 0 &&
+              (box.right > panel.right + 0.5 || box.left < panel.left - 0.5)
+            )
+              found.push(`${name} ${control.textContent?.trim() || control.tagName}`)
+          }
+        }
+        return found
+      })
+      expect(outside).toEqual([])
     })
 
     test('shows its dialogs inside the window, and the page behind does not move sideways', async ({

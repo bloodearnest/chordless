@@ -5,9 +5,8 @@
 import { expect } from '@open-wc/testing'
 import type { Space } from '../src/js/data-types.ts'
 import { resetChurchTeam } from '../src/js/space-reset.ts'
-import { declinedTeams, declineTeam } from '../src/js/team-memberships.ts'
 
-const { describe, it, beforeEach } = window
+const { describe, it } = window
 
 const church = (id: string): Space =>
   ({
@@ -17,25 +16,19 @@ const church = (id: string): Space =>
   }) as unknown as Space
 
 describe('resetting a church’s team on this device', () => {
-  beforeEach(() => localStorage.removeItem('declined-team-spaces'))
-
   it('asks the server first, takes the team off, and sets it up again', async () => {
     const calls: string[] = []
     const old = church('team-r1')
     const fresh = church('team-r1')
     const result = await resetChurchTeam(old, {
       reachable: async id => void calls.push(`ask ${id}`),
-      remove: async space => {
-        calls.push(`remove ${space.id}`)
-        // (taking it off declines it, as it does)
-        declineTeam('team-r1')
-      },
+      remove: async space => void calls.push(`remove ${space.id}`),
       setUp: async () => {
-        calls.push(`set up (declined: ${declinedTeams().join(',') || 'none'})`)
+        calls.push('set up')
         return { added: [church('team-other'), fresh] }
       },
     })
-    expect(calls).to.deep.equal(['ask church', `remove ${old.id}`, 'set up (declined: none)'])
+    expect(calls).to.deep.equal(['ask church', `remove ${old.id}`, 'set up'])
     expect(result).to.deep.equal({ space: fresh })
   })
 

@@ -212,7 +212,6 @@ test('only an admin of the church invites, and only onto live teams of it', asyn
     (await t.invite('admin', { email: 'a@example.com', role: 'god', teams: [t.youth] })).status,
     400
   )
-  assert.equal((await t.call('admin', 'GET', `/api/churches/${t.id}/invites`)).status, 404)
 })
 
 test('a team named twice is on the invitation once', async () => {
@@ -350,4 +349,104 @@ test('an address is mailed three invitations in an hour, however many teams each
   assert.deepEqual(results, [true, true, true, false])
   assert.equal(t.invites().length, 4)
   assert.equal(t.sent.length, 3)
+})
+
+/** What an admin sees of the invitations that are good */
+const pending = async (t: Awaited<ReturnType<typeof setup>>, who = 'admin', church = t.id) =>
+  t.json<
+    {
+      id: string
+      email: string
+      role: string
+      teams: { id: string; name: string }[]
+      createdAt: string
+      expiresAt: string
+      emailed: boolean
+    }[]
+  >(await t.call(who, 'GET', `/api/churches/${church}/invites`))
+
+test('an admin sees the invitations that are still good, with their live teams, and nobody else does', async () => {
+  const t = await setup()
+  assert.deepEqual(await pending(t), [])
+  const first = await t.json<{ code: string }>(
+    await t.invite('admin', { email: 'a@example.com', role: 'writer', teams: [t.youth, t.sunday] })
+  )
+  await t.invite('admin', { email: 'b@example.com', role: 'reader', teams: [t.kids] })
+  // (the mail of the second was held back by the sender being gone)
+  t.sql.prepare('UPDATE church_invites SET emailed_at = NULL WHERE email = ?').run('b@example.com')
+  // (one that has run out is not shown, and a team that has ended is left out of what is)
+  t.sql
+    .prepare(
+      "INSERT INTO church_invites (id, church_id, teams, email, role, created_by, created_at, expires_at) VALUES ('old', ?, ?, 'c@example.com', 'reader', 'admin@example.com', ?, '2020-01-01T00:00:00.000Z')"
+    )
+    .run(t.id, JSON.stringify([t.youth]), NOW)
+  await t.call('admin', 'DELETE', `/api/churches/${t.id}/teams/${t.kids}`)
+  const shown = await pending(t)
+  assert.deepEqual(
+    shown.map(each => [each.email, each.role, each.teams.map(team => team.name), each.emailed]),
+    [
+      ['a@example.com', 'writer', ['Youth', 'St Mary Worship Team'], true],
+      ['b@example.com', 'reader', [], false],
+    ]
+  )
+  assert.match(shown[0].expiresAt, /^\d{4}-\d\d-\d\dT/)
+  // (what to cancel it by says nothing of the code)
+  assert.ok(!JSON.stringify(shown).includes(first.code))
+  // (a reader, someone outside, and another church's admin are told there is no such church)
+  const other = await t.json<{ id: string }>(
+    await t.call('outsider', 'POST', '/api/churches', {
+      name: 'Other',
+      country: 'GB',
+      city: 'Hull',
+    })
+  )
+  for (const [who, church] of [
+    ['reader', t.id],
+    ['guest', t.id],
+    ['outsider', t.id],
+  ] as const)
+    assert.equal((await t.call(who, 'GET', `/api/churches/${church}/invites`)).status, 404, who)
+  assert.deepEqual(await pending(t, 'outsider', other.id), [])
+})
+
+test('an admin cancels an invitation, whose link then stops working, and only their own church’s', async () => {
+  const t = await setup()
+  const made = await t.json<{ code: string }>(
+    await t.invite('admin', { email: 'a@example.com', role: 'reader', teams: [t.youth] })
+  )
+  const [invite] = await pending(t)
+  const path = `/api/churches/${t.id}/invites/${invite.id}`
+  for (const who of ['reader', 'guest', 'outsider'])
+    assert.equal((await t.call(who, 'DELETE', path)).status, 404, who)
+  assert.equal(
+    (await t.call('admin', 'DELETE', `/api/churches/${t.id}/invites/missing`)).status,
+    404
+  )
+  // (the admin of another church cannot cancel it by naming their own)
+  const other = await t.json<{ id: string }>(
+    await t.call('outsider', 'POST', '/api/churches', {
+      name: 'Other',
+      country: 'GB',
+      city: 'Hull',
+    })
+  )
+  assert.equal(
+    (await t.call('outsider', 'DELETE', `/api/churches/${other.id}/invites/${invite.id}`)).status,
+    404
+  )
+  assert.equal((await pending(t)).length, 1)
+
+  assert.equal((await t.call('admin', 'DELETE', path)).status, 204)
+  assert.deepEqual(await pending(t), [])
+  assert.equal(
+    (await t.call(null, 'POST', '/api/church-invites/lookup', { code: made.code })).status,
+    404
+  )
+  assert.equal(
+    (await t.call('guest', 'POST', '/api/church-invites/join', { code: made.code })).status,
+    404
+  )
+  assert.equal((await t.call('admin', 'DELETE', path)).status, 404)
+  // (a church's own route for cancelling needs an invitation named)
+  assert.equal((await t.call('admin', 'DELETE', `/api/churches/${t.id}/invites`)).status, 404)
 })

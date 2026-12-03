@@ -557,7 +557,10 @@ Built 2026-10-21 (`worker/src/team-admin.ts`, routes at its top):
   the lookup names them (`teams`, with the first as `teamId` and `teamName` for a page from before) and the join puts the
   person on every one that is still live, and uses the invitation up. Someone who is a member already is put on the teams
   too, with the role they have, and uses it up. Making an invitation deletes the ones that have run out. The invitations of
-  `team_invites` were deleted by the migration, and the table stays for the Drive teams' own code until it goes.
+  `team_invites` were deleted by the migration, and the table stays for the Drive teams' own code until it goes. An admin sees the
+  invitations that are still good (`GET /api/churches/<id>/invites`: the address, the role, the live teams, when it runs out,
+  whether it was emailed, and the hash of the code to cancel it by, which says nothing of the code) and cancels one (`DELETE
+  /api/churches/<id>/invites/<invite>`): they are shown in the church page's people table.
   **Before signing in**, the page asks `POST /api/spaces/invite {spaceId, code}` (no token) what the
   invite is for: the team's name, the role, the address it was sent to and `google` (`gmail`; `workspace`, when
   the domain's mail is Google's by a DNS-over-HTTPS MX lookup the Worker makes, `google-address.ts`;
@@ -815,10 +818,10 @@ never meet a "Personal" space they did not ask for.
   makes (`trackSync`, `sync-status.ts`, around the orchestrator's operations and the first sync of a
   team); the home page follows `SyncStatusEvent` and shows the setlists when the sync is over. The
   musician-type question (`first-use-setup`) is the device's, asked once, and is not about the space.
-- **Declined teams.** Taking a team off this device ("Delete from this device") remembers its id in
-  this browser (`declined-team-spaces`), so the next check does not put it back; **Look for my
-  teams** does, and forgets the declining. This is the only state kept. A team the person has left, or
-  that ended, is not listed, and its space stays on the device until they remove it.
+- **No declined teams** (2026-12-03). A team a person is on is on every device they use: taking one off a device is not a choice
+  (the next check puts it back), so the list of teams taken off (`declined-team-spaces`), the option to ask for them by hand and
+  the report of the ones left are gone, and a device that kept the list forgets it at its next check. A team the person has
+  left, or that ended, is not listed, and its space stays on the device until they remove it.
 - Not checked on a real Drive account: that an owner's second device can read the folder straight
   (`drive.file` is per app and account, so it should), and the first sync of a big team on a phone.
 

@@ -46,12 +46,16 @@ out by its own width (a container query), so nothing runs off the side and every
 
 - **Heading:** the church's name and the person's role, with the place and CCLI number under it. An admin has **Edit details**,
   which opens a dialog (it is not a common thing to do), and a quiet reminder while there is no CCLI number.
-- **Teams:** a row for each, with how many people are on it. Admins add, **rename** (the row's **Edit** opens a dialog with the
-  name; `PUT /api/churches/<id>/teams/<team>/name`, and each device takes the new name at its next check of the teams) and
-  archive; archived teams are in a collapsed group, restorable or deletable (after asking). There is no default control here: the default is on the Account page's cards.
+- **Teams:** a row for each, with how many people are on it and a dot of its colour if it has one. Admins add teams, and a
+  team's **Edit** opens its dialog (`church-team-dialog.ts`): **rename** (`PUT /api/churches/<id>/teams/<team>/name`; each device
+  takes the new name at its next check of the teams), the colour of its setlists, and **Archive** (after asking). Archived teams
+  are in a collapsed group, restorable or deletable (after asking). There is no default control here: the default is on the
+  Account page's cards.
 - **People:** one table of name, church role (Member, Worship leader, Admin) and the teams each is on. Narrow, it is a card for
   each person. An admin's **Edit** opens a dialog for the person's role and teams, with Remove from church (after asking), and
-  **Invite someone** opens a dialog for the address, the role and **one or more teams**.
+  **Invite someone** opens a dialog for the address, the role and **one or more teams**. The invitations that have not been
+  accepted are rows of the table too, below the people, marked **Invited** with when they run out and the teams they are onto,
+  each with **Cancel** (after asking: its link stops working). Only an admin sees them.
 - **Leave this church.** The last admin cannot leave without appointing another.
 
 There is nothing about the device on this page: a church's teams are all on every device, and what is stored here, and how to
@@ -67,7 +71,7 @@ export it, import it or take it off, is on the About page (by Personal and by ch
 - **Chips over the list** (`home-filter.ts`): All, then one for each team and the Personal space (the default first), and
   Shared with me when there is any. A chip narrows the list to that place; a second tap goes back to All. Going back to the
   page finds the chip and how many months were loaded as they were. Hidden with one place, with no tags.
-- **A team's colour** is chosen by a **church admin**, on the church page beside the team's name (`team-colour-picker.ts`, in `church-teams.ts`: the
+- **A team's colour** is chosen by a **church admin**, on the church page, in the team's dialog (`team-colour-picker.ts`, in `church-team-dialog.ts`: the
   palette of `team-colours.ts`, the chosen one pressed, a second press takes it back). It is `teams.colour` in the Cloudflare D1
   database (`PUT /api/churches/<id>/teams/<team>/colour`, admins only, not for an archived team), the same on every device: the
   Worker's list of teams carries it, and each device keeps it as `Space.colour` in the local IndexedDB database at the next
@@ -96,6 +100,7 @@ queued. A change that could not be sent is never shown as made.
 Manage Users for church teams, a team's membership, licence and storage panels (done in #360 for the Drive ones), "Look for my
 teams", "Make default" on a space card, the separate church console, and `/account/space/<id>` for a team (it goes to the
 church page). The word **space** leaves the screens; **Personal Space** stays as a name.
+Every team a person is on is on every device they use: there is no taking one off a device on purpose, so the list of teams "declined" on a device (`declineTeam` and its kin in `team-memberships.ts`) is gone too.
 
 ## PRs, in order, each its own branch
 
@@ -105,8 +110,8 @@ church page). The word **space** leaves the screens; **Personal Space** stays as
    to make one. A member can leave a church themselves (the Worker, a PR of its own). Then, each its own PR:
    - **An invitation to several teams** (built: one invitation holds its teams as a JSON document on its row, docs/SCHEMA_RULES.md,
      in `church_invites`, migration `0029`; docs/SPACES.md, "An invitation to several teams"). The invite dialog's team
-     checklist makes one invitation and shows its one link. Still to do: pending invitations listed in the people table,
-     which the Worker has no way to list yet.
+     checklist makes one invitation and shows its one link. Pending invitations are listed in the people table and can be
+     cancelled (`GET /api/churches/<id>/invites`, `DELETE /api/churches/<id>/invites/<invite>`, admins only).
    - **Data on the About page.** Built: the section "Your data on this device" (`device-data.ts`, `device-data.ts` in the
      components): the browser's total for the site, the app's own files and the pads and media (counted apart, as the bulky part:
      the Cache Storage caches, the pads' being `padsets-cache-v1`), the databases together where the browser says (Chrome and

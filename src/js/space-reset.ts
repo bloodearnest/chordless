@@ -9,7 +9,7 @@
 import { churchClient } from './church-client.ts'
 import type { Space } from './data-types.ts'
 import { removeSpaceFromDevice } from './space-deletion.ts'
-import { acceptTeam, checkTeamMemberships } from './team-memberships.ts'
+import { checkTeamMemberships } from './team-memberships.ts'
 
 /** What a reset uses (a test gives its own) */
 export interface ResetDeps {
@@ -42,8 +42,6 @@ export async function resetChurchTeam(
   if (!team?.churchId) throw new Error('Not a church’s team')
   await reachable(team.churchId)
   await remove(space)
-  // (taken off on purpose: this is the one time it is put back by itself)
-  acceptTeam(team.id)
   const { added } = await setUp()
   const again = added.find(each => each.team?.id === team.id)
   if (!again) throw new Error('The team was not set up again')
