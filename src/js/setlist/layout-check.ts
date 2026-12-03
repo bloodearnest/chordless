@@ -143,6 +143,64 @@ export interface LayoutWatcher {
 }
 
 /**
+ * What the viewport did across a burst of resizes. A swarm of them (30 to 60 in a third of a second, with
+ * the width and the orientation unchanged) came just before every stretch of slow compositing in four
+ * recordings of an iPad, and nothing said what changed: the height, or the visual viewport's scale.
+ */
+interface ViewportTrace {
+  /** `resize` events on the window, and on the visual viewport, since the burst began */
+  resizes: number
+  visualResizes: number
+  /** The least and most of the layout viewport's height, the visual viewport's height and its scale (in percent) */
+  height: [number, number]
+  visualHeight: [number, number]
+  scalePct: [number, number]
+}
+
+const freshTrace = (): ViewportTrace => ({
+  resizes: 0,
+  visualResizes: 0,
+  height: [Infinity, -Infinity],
+  visualHeight: [Infinity, -Infinity],
+  scalePct: [Infinity, -Infinity],
+})
+
+const widen = (range: [number, number], value: number) => {
+  range[0] = Math.min(range[0], value)
+  range[1] = Math.max(range[1], value)
+}
+
+/** What the span says of the viewport: now, and across the burst (the visual viewport's, where the browser has one) */
+function viewportAttributes(trace: ViewportTrace) {
+  const visual = window.visualViewport
+  return {
+    'chordless.layout.inner_height': round(window.innerHeight),
+    'chordless.layout.resizes': trace.resizes,
+    'chordless.layout.visual_resizes': trace.visualResizes,
+    ...(trace.resizes + trace.visualResizes === 0
+      ? {}
+      : {
+          'chordless.layout.height_min': round(trace.height[0]),
+          'chordless.layout.height_max': round(trace.height[1]),
+        }),
+    ...(visual === null || visual === undefined
+      ? {}
+      : {
+          'chordless.layout.visual_height': round(visual.height),
+          'chordless.layout.visual_scale_pct': Math.round(visual.scale * 100),
+          ...(trace.resizes + trace.visualResizes === 0
+            ? {}
+            : {
+                'chordless.layout.visual_height_min': round(trace.visualHeight[0]),
+                'chordless.layout.visual_height_max': round(trace.visualHeight[1]),
+                'chordless.layout.visual_scale_pct_min': trace.scalePct[0],
+                'chordless.layout.visual_scale_pct_max': trace.scalePct[1],
+              }),
+        }),
+  }
+}
+
+/**
  * Check, report and mend the layout after the screen is turned or resized, and when asked
  * (`checkSoon`), until `signal` aborts
  */
@@ -157,6 +215,16 @@ export function watchLayout({
   let reports = 0
   /** When the row was last scrolling: a swipe in progress is not stopped between two songs */
   let scrolledAt = 0
+  /** What the viewport did since the burst of resizes began: it is read by the checks that follow it */
+  let trace = freshTrace()
+  const note = () => {
+    widen(trace.height, window.innerHeight)
+    const visual = window.visualViewport
+    if (visual) {
+      widen(trace.visualHeight, visual.height)
+      widen(trace.scalePct, Math.round(visual.scale * 100))
+    }
+  }
   const check = (phase: 'settled' | 'late' | LayoutCheckReason) => {
     if (signal.aborted) return
     const row = container()
@@ -190,19 +258,36 @@ export function watchLayout({
       // (whole percent too: the first reports had no stretch, and a column of 0s kept it from showing a fraction)
       'chordless.layout.button_stretch_pct': Math.round(before.buttonStretch * 100),
       'chordless.layout.button_worst': before.buttonWorst,
+      ...viewportAttributes(trace),
     })
   }
-  const resized = () => {
+  const schedule = () => {
     for (const timer of timers) clearTimeout(timer)
     timers = delays.map((ms, index) =>
-      setTimeout(() => check(index === 0 ? 'settled' : 'late'), ms)
+      setTimeout(() => {
+        check(index === 0 ? 'settled' : 'late')
+        // (the burst is over once the late check has said what it did)
+        if (index === delays.length - 1) trace = freshTrace()
+      }, ms)
     )
+  }
+  const resized = () => {
+    trace.resizes++
+    note()
+    schedule()
+  }
+  const visualResized = () => {
+    trace.visualResizes++
+    note()
+    schedule()
   }
   const scrolled = () => {
     scrolledAt = performance.now()
   }
   window.addEventListener('resize', resized, { signal })
   window.addEventListener('orientationchange', resized, { signal })
+  // (the visual viewport has its own: a change of its size or scale, with the layout viewport's unchanged)
+  window.visualViewport?.addEventListener('resize', visualResized, { signal })
   // (scroll does not bubble: captured, it is seen from the row)
   window.addEventListener('scroll', scrolled, { signal, capture: true, passive: true })
   signal.addEventListener('abort', () => {
