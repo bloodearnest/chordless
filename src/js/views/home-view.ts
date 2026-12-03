@@ -2,6 +2,7 @@ import { Task } from '@lit/task'
 import { html, nothing } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { repeat } from 'lit/directives/repeat.js'
+import { spaceTitle } from '../space-label.ts'
 import '../../components/app-header.ts'
 import type { AppModal } from '../../components/app-modal.ts'
 import '../../components/app-modal.ts'
@@ -226,7 +227,7 @@ export class HomeView extends PageView {
             return setlists.map(setlist => ({
               spaceId: space.id,
               row: setlistRow(setlist, people, {
-                name: space.name,
+                name: spaceTitle(space),
                 colour: colours.get(space.id) as string,
               }),
             }))
@@ -421,7 +422,7 @@ export class HomeView extends PageView {
     const hasShared = entries.some(entry => !entry.spaceId)
     const chips: HomeChip[] = spaces.map(space => ({
       id: space.id,
-      label: space.name,
+      label: spaceTitle(space),
       colour: colours.get(space.id) as string,
     }))
     if (hasShared && spaces.length)
@@ -523,7 +524,7 @@ export class HomeView extends PageView {
                   ${this.#targets.map(
                     space =>
                       html`<option value=${space.id} ?selected=${space.id === this.#targetId}>
-                        ${space.team ? t('import-space-team', { space: space.name }) : space.name}
+                        ${space.team ? t('import-space-team', { space: space.name }) : spaceTitle(space)}
                       </option>`
                   )}
                 </select>

@@ -2,7 +2,7 @@ import { css, html, LitElement, nothing } from 'lit'
 import type { Space } from '../js/data-types.ts'
 import type { Route } from '../js/router.ts'
 import { getSpaceById } from '../js/space.ts'
-import { spaceKind, spaceRole } from '../js/space-label.ts'
+import { spaceKind, spaceRole, spaceTitle } from '../js/space-label.ts'
 import { t } from '../js/text.ts'
 import { buttonStyles, panelStyles } from './shared-styles.ts'
 import './people-list.ts'
@@ -88,7 +88,7 @@ export class SpacePage extends LitElement {
     return html`<div class="content">
       <a class="back" href="/account">${t('space-back')}</a>
       <h2>
-        ${space.name}
+        ${spaceTitle(space)}
         ${kind ? html`<span class="label">${kind}</span>` : nothing}
         ${role ? html`<span class="label">${role}</span>` : nothing}
       </h2>

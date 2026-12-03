@@ -1,5 +1,6 @@
 import { html, nothing } from 'lit'
 import type { Space } from '../js/data-types.ts'
+import { spaceTitle } from '../js/space-label.ts'
 import { t } from '../js/text.ts'
 
 /**
@@ -27,7 +28,7 @@ export function renderImportTarget(options: {
         ${spaces.map(
           space => html`
             <option value=${space.id} ?selected=${space.id === value}>
-              ${space.team ? t('import-space-team', { space: space.name }) : space.name}
+              ${space.team ? t('import-space-team', { space: space.name }) : spaceTitle(space)}
             </option>
           `
         )}

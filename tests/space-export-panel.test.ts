@@ -159,7 +159,7 @@ describe('the export panel', () => {
     expect(text(el)).to.contain('1 charts, 1 setlists')
 
     button(el, 'import').click()
-    await waitUntil(() => text(el).includes('Imported into Export'), 'the import')
+    await waitUntil(() => text(el).includes('Imported into Personal'), 'the import')
     expect(text(el)).to.contain('1 charts and 1 setlists added')
     const db = await openDefaultSpace()
     expect(await db.getAllSongs()).to.have.length(1)
@@ -198,7 +198,7 @@ describe('the export panel', () => {
       el.shadowRoot?.querySelector<HTMLInputElement>('#import-personal')?.click()
       await el.updateComplete
       button(el, 'import').click()
-      await waitUntil(() => text(el).includes('Imported into Export'), 'the import')
+      await waitUntil(() => text(el).includes('Imported into Personal'), 'the import')
       expect(text(el)).to.contain('put back for 1 setlist')
       expect(localStorage.getItem('state-set-9')).to.contain('"a":2')
     } finally {
@@ -218,7 +218,7 @@ describe('the export panel', () => {
     await choose(el, await exportOf('Elsewhere', true, '<score-partwise>a</score-partwise>'))
     await waitUntil(() => text(el).includes('Import this export'), 'the question')
     button(el, 'import').click()
-    await waitUntil(() => text(el).includes('Imported into Export'), 'the import')
+    await waitUntil(() => text(el).includes('Imported into Personal'), 'the import')
     expect(text(el)).to.contain('; 1 lead sheet added')
     expect(await (await openDefaultSpace()).getAllScores()).to.have.length(1)
   })
@@ -232,7 +232,7 @@ describe('the export panel', () => {
       await choose(el, await exportOf('Elsewhere'))
       await waitUntil(() => text(el).includes('Import this export'), 'the question')
       button(el, 'import').click()
-      await waitUntil(() => text(el).includes('Imported into Export'), 'the import')
+      await waitUntil(() => text(el).includes('Imported into Personal'), 'the import')
       const db = await openDefaultSpace()
       const song = must((await db.getAllSongs())[0])
       const chart = (content: string) =>
@@ -298,7 +298,7 @@ describe('the export panel', () => {
 
       button(el, 'reset-cancel').click()
       await el.updateComplete
-      expect(text(el)).to.not.contain('Reset Export')
+      expect(text(el)).to.not.contain('Reset Personal')
       expect(must(await db.getChordPro(song.chordproFileId)).content).to.equal(ALPHA)
     })
 
@@ -417,9 +417,9 @@ describe('the export panel', () => {
       el.addEventListener(SpaceImportedEvent.type, () => imported++)
       await choose(el, await exportOf('Elsewhere'))
       await waitUntil(() => text(el).includes('Import this export'), 'the question')
-      expect(text(el)).to.contain(`into ${other.name}`)
+      expect(text(el)).to.contain(`into Personal`)
       button(el, 'import').click()
-      await waitUntil(() => text(el).includes(`Imported into ${other.name}`), 'the import')
+      await waitUntil(() => text(el).includes(`Imported into Personal`), 'the import')
       expect(imported).to.equal(1)
       const there = new ChordlessDB(other.id)
       await there.init()

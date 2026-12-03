@@ -94,7 +94,7 @@ describe('space-manager', () => {
   it('shows a Personal space: what it holds, export and import, and no delete; no people and no Drive', async () => {
     const mine = await space('Mine')
     const el = await page(mine.id)
-    expect(labels(el)).to.deep.equal(['Personal'])
+    expect(labels(el)).to.deep.equal([])
     expect(text(el)).to.match(/1 song · 0 setlists · about \d+ B/)
     expect(has(el, 'drive-sync-panel')).to.equal(false)
     expect(text(el)).not.to.contain('Delete everywhere')

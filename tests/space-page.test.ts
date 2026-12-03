@@ -52,7 +52,7 @@ describe('space-page', () => {
   it('shows a Personal space with who leads its setlists', async () => {
     const mine = await space('Band')
     const { el } = await open({ name: 'space', spaceId: mine.id })
-    expect(el.shadowRoot?.querySelector('h2')?.textContent).to.contain(mine.name)
+    expect(el.shadowRoot?.querySelector('h2')?.textContent).to.contain('Personal')
     expect(el.shadowRoot?.querySelector('a.back')?.getAttribute('href')).to.equal('/account')
     expect(el.shadowRoot?.querySelector('people-list')?.space?.id).to.equal(mine.id)
     expect(el.shadowRoot?.querySelector('space-manager')).to.equal(null) // (its data is on the Account page)
@@ -114,7 +114,7 @@ describe('space-page', () => {
     const { el } = await open({ name: 'space', spaceId: one.id })
     el.route = { name: 'space', spaceId: two.id }
     await waitUntil(() => el._space?.id === two.id, 'the second space')
-    expect(el.shadowRoot?.querySelector('h2')?.textContent).to.contain(two.name)
+    expect(el.shadowRoot?.querySelector('h2')?.textContent).to.contain('Personal')
     // (a route that is not a space's shows nothing of it)
     el.route = undefined
     await waitUntil(() => el._missing, 'nothing to show')

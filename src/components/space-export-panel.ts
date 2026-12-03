@@ -11,6 +11,7 @@ import {
   readPadSetsForExport,
   type SpaceExport,
 } from '../js/space-export.ts'
+import { spaceTitle } from '../js/space-label.ts'
 import { planReset, type ResetPlan, resetToExport } from '../js/space-restore.ts'
 import { t } from '../js/text.ts'
 import { errorMessage, failedWith, whatToSay } from '../js/utils/errors.ts'
@@ -220,7 +221,7 @@ export class SpaceExportPanel extends LitElement {
     this._message = null
     try {
       const { exported } = pending
-      const where = this.space.name
+      const where = spaceTitle(this.space)
       const { report, restored } = await withSource(this.space.id, async db => {
         const report = await importIntoSpace(exported, db)
         const restored =
@@ -304,7 +305,7 @@ export class SpaceExportPanel extends LitElement {
     this._busy = true
     this._message = null
     try {
-      const where = this.space.name
+      const where = spaceTitle(this.space)
       const report = await withSource(this.space.id, db => resetToExport(pending.exported, db))
       this._pending = null
       this._reset = null
@@ -354,7 +355,7 @@ export class SpaceExportPanel extends LitElement {
     const newer = [...plan.songsReplaced, ...plan.setlistsReplaced].filter(item => item.newerHere)
     return html`
       <fieldset>
-        <legend>${t('export-reset-legend', { space: this.space.name })}</legend>
+        <legend>${t('export-reset-legend', { space: spaceTitle(this.space) })}</legend>
         <p class="meta">
           ${t('export-reset-plan', {
             songsReplaced: plan.songsReplaced.length,
@@ -419,7 +420,7 @@ export class SpaceExportPanel extends LitElement {
     const when = new Date(manifest.created).toLocaleString()
     return html`
       <fieldset>
-        <legend>${t('export-import-legend', { space: this.space.name })}</legend>
+        <legend>${t('export-import-legend', { space: spaceTitle(this.space) })}</legend>
         <p class="meta">
           ${t(padSets > 0 ? 'export-from-pads' : 'export-from', { space: manifest.space, when, songs, setlists, padSets })}
           ${t('export-import-note')}

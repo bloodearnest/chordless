@@ -5,7 +5,7 @@ import type { DriveState, SignInState } from '../js/google-auth.ts'
 import { formatSyncTime, lastSyncOf } from '../js/last-sync.ts'
 import { onChordless } from '../js/space.ts'
 import { trashMovedSpaceDriveFiles } from '../js/space-deletion.ts'
-import { spaceKind, spaceRole } from '../js/space-label.ts'
+import { spaceKind, spaceRole, spaceTitle } from '../js/space-label.ts'
 import { type SpaceSummary, summaryOf } from '../js/space-summary.ts'
 import { syncSpaceNow } from '../js/space-sync.ts'
 import { t } from '../js/text.ts'
@@ -274,7 +274,7 @@ export class SpaceCard extends LitElement {
     return html`
       <div class="card">
         <div class="head">
-          <span class="title">${space.name}</span>
+          <span class="title">${spaceTitle(space)}</span>
           ${kind ? html`<span class="chip">${kind}</span>` : nothing}
           ${role ? html`<span class="chip">${role}</span>` : nothing}
           ${this.several && this.isDefault ? html`<span class="chip default">${t('space-default')}</span>` : nothing}

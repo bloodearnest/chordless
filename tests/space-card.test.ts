@@ -89,8 +89,8 @@ describe('space-card', () => {
 
   it('names the space, labels it Personal, and says how much is in it', async () => {
     const el = await card('signed-out')
-    expect(el.shadowRoot?.querySelector('.title')?.textContent).to.equal(space.name)
-    expect(labels(el)).to.deep.equal(['Personal'])
+    expect(el.shadowRoot?.querySelector('.title')?.textContent).to.equal('Personal')
+    expect(labels(el)).to.deep.equal([])
     expect(text(el)).to.not.contain('~')
     expect(text(el)).to.match(/1 song · 1 setlist · about \d+ B/)
   })
@@ -146,15 +146,15 @@ describe('space-card', () => {
     }
     // (with one space there is nothing to choose)
     const alone = await handle({ isDefault: true })
-    expect(labels(alone)).to.deep.equal(['Personal'])
+    expect(labels(alone)).to.deep.equal([])
     expect(button(alone, 'make-default')).to.equal(null)
 
     const chosen = await handle({ isDefault: true, several: true })
-    expect(labels(chosen)).to.deep.equal(['Personal', 'Default'])
+    expect(labels(chosen)).to.deep.equal(['Default'])
     expect(button(chosen, 'make-default')).to.equal(null)
 
     const other = await handle({ several: true })
-    expect(labels(other)).to.deep.equal(['Personal'])
+    expect(labels(other)).to.deep.equal([])
     let asked = ''
     other.addEventListener(SpaceDefaultEvent.type, event => {
       asked = (event as SpaceDefaultEvent).spaceId

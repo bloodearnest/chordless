@@ -5,7 +5,7 @@ import type { DriveState } from '../js/google-auth.ts'
 import { loadMediaSettings } from '../js/media-settings.ts'
 import { getSpaceById } from '../js/space.ts'
 import { removeSpaceFromDevice } from '../js/space-deletion.ts'
-import { spaceKind, spaceRole } from '../js/space-label.ts'
+import { spaceKind, spaceRole, spaceTitle } from '../js/space-label.ts'
 import { resetChurchTeam } from '../js/space-reset.ts'
 import { type SpaceSummary, summaryOf } from '../js/space-summary.ts'
 import { isTeamMember } from '../js/storage/space-storage.ts'
@@ -130,7 +130,7 @@ export class SpaceManager extends LitElement {
     const modal = this._deleteModal.value as AppModal
     // (a sentence for each thing that is so, and the last one always)
     modal.message = [
-      t('confirm-space-delete-message', { space: space.name }),
+      t('confirm-space-delete-message', { space: spaceTitle(space) }),
       isTeamMember(space) ? t('confirm-space-delete-team') : '',
       t('confirm-space-delete-final'),
     ]

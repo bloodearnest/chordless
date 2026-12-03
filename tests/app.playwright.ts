@@ -360,9 +360,11 @@ test.describe('Account and Teams page', () => {
     // (a team is made on the church's page: there is no Drive team to make here)
     await expect(page.getByRole('link', { name: 'Create a new Team' })).toHaveCount(0)
 
-    const other = cards.filter({ hasText: 'Second Org' })
-    await expect(other).toContainText('Personal') // what kind it is is a label beside its name
-    await expect(other.getByRole('button', { name: 'Switch' })).toHaveCount(0)
+    // (a Personal space is titled Personal, whatever name it was stored with: no label says it again)
+    await expect(cards.filter({ hasText: 'Second Org' })).toHaveCount(0)
+    await expect(cards.filter({ hasText: 'Personal' })).toHaveCount(2)
+    const secondCard = cards.nth(1)
+    await expect(secondCard.getByRole('button', { name: 'Switch' })).toHaveCount(0)
     // No native alert() or confirm() along the way
     expect(dialogs).toEqual([])
   })

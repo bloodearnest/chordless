@@ -106,6 +106,7 @@ import { getSongUserPrefs, setSongUserPref } from './song-user-prefs.ts'
 import { songSelectLink } from './songselect-link.ts'
 import { ensureDefaultSpace, getSpaceById, listSpaces, syncsBack } from './space.ts'
 import { hasUnsentChanges } from './space-data-runtime.ts'
+import { spaceTitle } from './space-label.ts'
 import { transferSetlists } from './space-transfer.ts'
 import { describeSetlistChange } from './sync/setlist-diff.ts'
 import { setlistContentHash } from './sync/setlist-hash.ts'
@@ -1152,7 +1153,7 @@ export class SetlistPage {
       ? role === 'writer' || role === 'admin'
       : mayChangeSetlist(role, leadsIt, madeIt)
     if (!allowed) {
-      dialog.deleteBlocked = t('setlist-info-delete-blocked', { space: space.name })
+      dialog.deleteBlocked = t('setlist-info-delete-blocked', { space: spaceTitle(space) })
       return
     }
     dialog.moveTargets = spaces
@@ -1163,7 +1164,7 @@ export class SetlistPage {
           !space.team?.churchId &&
           !other.team?.churchId
       )
-      .map(other => ({ id: other.id, name: other.name }))
+      .map(other => ({ id: other.id, name: spaceTitle(other) }))
   }
 
   /**
@@ -1178,7 +1179,7 @@ export class SetlistPage {
     if (text) {
       const space = await this._space()
       text.textContent = setlist.fileRef
-        ? t('confirm-setlist-delete-shared', { space: space.name })
+        ? t('confirm-setlist-delete-shared', { space: spaceTitle(space) })
         : t('confirm-setlist-delete-local')
     }
     if (!(await modal?.ask())) return

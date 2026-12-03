@@ -5,7 +5,9 @@
  * place. What was left out is kept in this browser, as the places to leave out rather than the ones to keep, so a place
  * made later is listed until it is left out.
  */
+
 import type { SongWithContent, Space } from './data-types.ts'
+import { spaceTitle } from './space-label.ts'
 
 const KEY = 'library-places-left-out'
 
@@ -25,7 +27,7 @@ export function spacePlaces(spaces: Space[]): ReadonlyMap<string, LibraryPlace> 
   for (const space of spaces) {
     const churchId = space.team?.churchId
     if (!churchId) {
-      places.set(space.id, { id: space.id, label: space.name })
+      places.set(space.id, { id: space.id, label: spaceTitle(space) })
       continue
     }
     let church = churches.get(churchId)
