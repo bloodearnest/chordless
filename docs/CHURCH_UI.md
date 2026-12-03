@@ -77,9 +77,11 @@ export it, import it or take it off, is on the About page (by Personal and by ch
   one that is like another's, which does no harm, as the tag always says the team's name. It is `teams.colour` in the Cloudflare
   D1 database (`PUT /api/churches/<id>/teams/<team>/colour`, admins only, not for an archived team), the same on every
   device: the Worker's list of teams carries it, and each device keeps it as `Space.colour` in the local IndexedDB database at
-  the next check of the teams. The tag's text is black or white, whichever reads on the colour (`readableOn`). A team with none
-  (made before there was a colour), and the Personal space, take the next colour of the palette in the order the spaces were
-  made on that device. A new setlist starts in the place chosen by the chip.
+  the next check of the teams. The tag's text is black or white, whichever reads on the colour (`readableOn`). The church teams
+  made before there was a colour were given one by `0030_team_colour_backfill.sql` (numbered by when they were made, within
+  their church, taking the palette in turn; one already chosen is kept), so they are the same colour on every device. The
+  Personal space, and a Drive team not yet moved into a church, have none stored: each device takes the next colour of the
+  palette in the order its spaces were made. A new setlist starts in the place chosen by the chip.
 
 ### The song library
 
