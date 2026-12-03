@@ -52,7 +52,7 @@ sheet.
 8. **What a choice turns off is per section.** The bar grid and the notation under a section need that
    section of the chart to match a section of the sheet. The detector says which sections do, so choosing the
    chart where two sections differ turns the bar grid off for those two, not for the song.
-9. **Which one is the default** is open (question 3). The detector's result does not decide whether the
+9. **Which one is the default** is open (the open question below). The detector's result does not decide whether the
    generated chart exists, only what it says about the two and which views are on.
 10. **Differences are acknowledged, not hidden.** The two are not made the same: a different language, or a
     different voicing of a chord, is what variants are for. The detector reports them (see below).
@@ -128,20 +128,35 @@ came from. What changes is how a section's bars and chords are found:
 - The alignment code may turn out heavier than it needs to be once most songs use a generated chart. Decide
   that once we see how often the chart variant is used for the bar view.
 
-## Open questions
+## More decisions (2026-12-03)
 
-1. The word for the clean state: "checked", "verified" (more than the detector can promise)?
-2. Where the badge sits next to the icons, and whether it is on every card or only in the song info and the
-   picker.
-3. The default when the two differ: the chart as authored (the more complete), or the generated one?
-4. Whether an existing song's default changes when a generated chart is made, or only for new imports.
-5. Which icons: chords and lyrics, bar grid, notation: or also the PDF itself.
-6. What the generated chart's section names should be, and whether it should collapse an unchanged repeat
-   (charts repeat a section about half as often as sheets do).
-7. **When the generator improves,** an upcoming setlist that uses the generated chart would change under its
-   musicians. The new chart needs an explicit step: ask the leader, or apply only to setlists not yet started.
-8. **Twice the files:** each such song has two charts to store and sync. Is that acceptable, or should the
-   generated one live only on the devices (and then it cannot be a stable base for edits)?
+11. **The clean state says only what was compared:** "Matches lead sheet". Not "verified" or "checked": the
+    detector cannot promise either. The badge states are *SongSelect*, *SongSelect, matches lead sheet* and
+    *based on SongSelect*.
+12. **The badge is a small SongSelect mark on every card.** The three states and the detail ("two sections
+    differ from the lead sheet") are in song info and the version picker only.
+13. **An existing song's default does not change** when a generated chart is made for it. The default is only
+    the generated chart for a new import (once the open question below is settled), and never changes for a song already
+    in a setlist.
+14. **Three icons:** chords and lyrics, the bar grid, the notation. The PDF is not one: it is a source file,
+    reached from song info, not a way to play a song.
+15. **Section names are the sheet's own,** numbered (`Verse 1`, `Chorus`), with "Section" where it has none.
+    Repeats are not collapsed (the detector ignores order, and a leader can hide a repeated section).
+16. **When the generator improves, every generated chart is made again, in place.** No old generated chart is
+    kept, so a variant never has to be retained for a setlist that used it. The same rule as uploading the PDF
+    again (decision 5): variants edited from a generated chart are re-pointed to the new one. A musician's
+    chart can change between two services; the cost of keeping old versions (a variant for each) is worse.
+    This means the generator's output is a function of the score and the generator version, and the
+    version is stored with it, only so a stored chart can be found and made again.
+17. **The generated chart is stored and synced** (a few KB of text per song). Copy-on-write edits need a
+    stable base, and two devices must not each make their own (decision 2).
+
+## Open question
+
+3. **The default when the two differ:** the chart as authored (the more complete: author cues, real section
+   names, line breaks) or the generated one (always agrees with the sheet, so every view works)? The
+   recommendation is the chart as authored, until the generator is better. To be settled by looking at the
+   generated chart in the app, side by side with the chart.
 
 ## Build order, in small steps
 
