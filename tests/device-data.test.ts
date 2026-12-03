@@ -7,7 +7,7 @@ import { deviceStorage, libraryContents } from '../src/js/device-data.ts'
 import { LibraryRegistry } from '../src/js/libraries-db.ts'
 import { downloadLibraryExport } from '../src/js/library-export.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
-import { readExport } from '../src/js/space-export.ts'
+import { readExport, type SpaceExport } from '../src/js/space-export.ts'
 import { makeSetlist } from './builders.ts'
 import { addSong } from './device-harness.ts'
 import { must } from './must.ts'
@@ -198,7 +198,7 @@ describe('the data section of the About page', () => {
           id: 'personal',
           kind: 'personal',
           name: 'Personal',
-          canExport: true,
+          canTransfer: true,
           songs: 1,
           setlists: 0,
           bytes: 2048,
@@ -207,7 +207,7 @@ describe('the data section of the About page', () => {
           id: 'church-a',
           kind: 'church',
           name: 'Alpha Church',
-          canExport: false,
+          canTransfer: false,
           songs: 155,
           setlists: 108,
           bytes: 3_145_728,
@@ -246,7 +246,7 @@ describe('the data section of the About page', () => {
         id: 'personal',
         kind: 'personal' as const,
         name: 'Personal',
-        canExport: true,
+        canTransfer: true,
         songs: 2,
         setlists: 1,
         bytes: 10,
@@ -325,7 +325,7 @@ describe('who may export a library', () => {
       ['absent', 'admin'],
     ])
     const found = Object.fromEntries(
-      (await libraryContents(registry)).map(each => [each.id, each.canExport])
+      (await libraryContents(registry)).map(each => [each.id, each.canTransfer])
     )
     expect(found).to.deep.equal({
       personal: true,
@@ -402,6 +402,17 @@ describe('exporting a library', () => {
     expect(exported.setlists.map(setlist => setlist.id).sort()).to.deep.equal(['s1', 's2'])
   })
 
+  it('uses the device’s own registry when it is not given one', async () => {
+    let said = ''
+    try {
+      await downloadLibraryExport('church-none-here', 'None')
+    } catch (error) {
+      said = (error as Error).message
+    }
+    expect(said).to.contain('church-none-here')
+    expect(await libraryContents()).to.be.an('array')
+  })
+
   it('says so when there is no such library on the device', async () => {
     const registry = await churchLibrary()
     let said = ''
@@ -426,7 +437,7 @@ describe('the export button of the About page', () => {
       id: 'personal',
       kind: 'personal' as const,
       name: 'Personal',
-      canExport: true,
+      canTransfer: true,
       songs: 1,
       setlists: 0,
       bytes: 1,
@@ -435,7 +446,7 @@ describe('the export button of the About page', () => {
       id: 'church-a',
       kind: 'church' as const,
       name: 'Alpha Church',
-      canExport: false,
+      canTransfer: false,
       songs: 2,
       setlists: 3,
       bytes: 1,
@@ -444,7 +455,7 @@ describe('the export button of the About page', () => {
       id: 'church-b',
       kind: 'church' as const,
       name: 'Beta Church',
-      canExport: true,
+      canTransfer: true,
       songs: 4,
       setlists: 5,
       bytes: 1,
@@ -481,7 +492,7 @@ describe('the export button of the About page', () => {
       return { fileName: 'chordless-export-beta-church-2026-12-03.zip', bytes: 2048 }
     })
     must(button(element, 'church-b')).click()
-    await waitUntil(() => element._exported['church-b'], 'the export')
+    await waitUntil(() => element._said['church-b'], 'the export')
     await element.updateComplete
     expect(asked).to.deep.equal(['church-b Beta Church'])
     expect(
@@ -501,7 +512,7 @@ describe('the export button of the About page', () => {
     await waitUntil(() => shownToast()?.kind === 'error', 'the failure')
     expect(shownToast()?.message).to.contain('could not be made')
     await element.updateComplete
-    expect(element._exporting).to.equal(null)
+    expect(element._working).to.equal(null)
     expect(button(element, 'personal')?.disabled).to.equal(false)
   })
 
@@ -522,6 +533,219 @@ describe('the export button of the About page', () => {
     await element._export((await libraries())[0])
     expect(started).to.equal(1)
     release?.()
-    await waitUntil(() => element._exporting === null, 'the export to finish')
+    await waitUntil(() => element._working === null, 'the export to finish')
+  })
+})
+
+describe('the import of the About page', () => {
+  const made: DeviceData[] = []
+  afterEach(() => {
+    for (const each of made.splice(0)) each.remove()
+    clearToasts()
+  })
+  const exported = {
+    manifest: {
+      space: 'Source',
+      created: '2026-12-01T10:00:00.000Z',
+      counts: { songs: 2, setlists: 1 },
+    },
+  } as unknown as SpaceExport
+  const report = {
+    songsAdded: 2,
+    songsSkipped: 1,
+    setlistsAdded: 1,
+    setlistsSkipped: 0,
+    entriesWithoutSong: 0,
+    scoresAdded: 0,
+  }
+  let songs = 1
+
+  async function open(
+    over: Partial<Pick<DeviceData, 'readFile' | 'importTeam' | 'importLibrary'>> = {}
+  ) {
+    const element = document.createElement('device-data')
+    element.storage = async () => ({ usage: 1, appFiles: 0, pads: 0, databases: null })
+    element.libraries = async () => [
+      {
+        id: 'personal',
+        kind: 'personal',
+        name: 'Personal',
+        canTransfer: true,
+        songs,
+        setlists: 0,
+        bytes: 1,
+      },
+      {
+        id: 'church-a',
+        kind: 'church',
+        name: 'Alpha Church',
+        canTransfer: false,
+        songs: 2,
+        setlists: 3,
+        bytes: 1,
+      },
+      {
+        id: 'church-b',
+        kind: 'church',
+        name: 'Beta Church',
+        canTransfer: true,
+        songs: 4,
+        setlists: 5,
+        bytes: 1,
+      },
+    ]
+    element.readFile = async () => exported
+    element.importTeam = async id =>
+      id === 'church-b' ? { id: 'team-1', name: 'Sunday Worship' } : null
+    element.importLibrary = async () => report
+    Object.assign(element, over)
+    made.push(element)
+    document.body.append(element)
+    await waitUntil(() => element._libraries !== null && element._storage !== null, 'the figures')
+    await element.updateComplete
+    return element
+  }
+  const row = (element: DeviceData, id: string) =>
+    must(element.shadowRoot?.querySelector(`[data-library="${id}"]`))
+  async function choose(element: DeviceData, id: string) {
+    const input = must(row(element, id).querySelector<HTMLInputElement>('input[type="file"]'))
+    const files = new DataTransfer()
+    files.items.add(new File(['zip'], 'export.zip'))
+    input.files = files.files
+    input.dispatchEvent(new Event('change'))
+  }
+  const press = (element: DeviceData, id: string, selector: string) =>
+    must(row(element, id).querySelector<HTMLButtonElement>(selector)).click()
+
+  it('is offered where export is, and the button opens the file chooser beside it', async () => {
+    const element = await open()
+    expect(row(element, 'personal').querySelector('.import')?.getAttribute('aria-label')).to.equal(
+      'Import into Personal'
+    )
+    expect(row(element, 'church-b').querySelector('.import')).to.exist
+    expect(row(element, 'church-a').querySelector('.import')).to.equal(null)
+    expect(row(element, 'church-a').querySelector('input[type="file"]')).to.equal(null)
+    const input = must(
+      row(element, 'personal').querySelector<HTMLInputElement>('input[type="file"]')
+    )
+    let opened = 0
+    input.click = () => {
+      opened++
+    }
+    press(element, 'personal', '.import')
+    expect(opened).to.equal(1)
+  })
+
+  it('says what the file holds and where the setlists would go, adds nothing yet, and adds it when told to', async () => {
+    const asked: string[] = []
+    const element = await open({
+      importLibrary: async (id, file) => {
+        asked.push(`${id} ${(file as unknown as typeof exported).manifest.space}`)
+        songs = 3
+        return report
+      },
+    })
+    await choose(element, 'church-b')
+    await waitUntil(() => element._pending !== null, 'the file to be read')
+    await element.updateComplete
+    const pending = must(row(element, 'church-b').querySelector('.pending'))
+    expect(pending.textContent).to.contain('Exported from Source')
+    expect(pending.textContent).to.contain('2 charts, 1 setlists')
+    expect(pending.textContent).to.contain('Add what is missing to Beta Church')
+    expect(pending.textContent).to.contain("Sunday Worship, the church's default team")
+    expect(asked).to.deep.equal([])
+
+    press(element, 'church-b', '.import-go')
+    await waitUntil(() => element._pending === null && element._said['church-b'], 'the import')
+    await element.updateComplete
+    expect(asked).to.deep.equal(['church-b Source'])
+    expect(row(element, 'church-b').querySelector('[role="status"]')?.textContent).to.equal(
+      'Imported into Beta Church: 2 charts and 1 setlists added, 1 charts and 0 setlists were already there.'
+    )
+    expect(element._working).to.equal(null)
+    songs = 1
+  })
+
+  it('says nothing of a team for a Personal library, and forgets the file when told to', async () => {
+    const element = await open()
+    await choose(element, 'personal')
+    await waitUntil(() => element._pending !== null, 'the file to be read')
+    await element.updateComplete
+    expect(must(row(element, 'personal').querySelector('.pending')).textContent).to.not.contain(
+      'default team'
+    )
+    press(element, 'personal', '.import-cancel')
+    await element.updateComplete
+    expect(element._pending).to.equal(null)
+    expect(row(element, 'personal').querySelector('.pending')).to.equal(null)
+  })
+
+  it('does nothing when no file is chosen', async () => {
+    const element = await open()
+    const input = must(
+      row(element, 'personal').querySelector<HTMLInputElement>('input[type="file"]')
+    )
+    input.dispatchEvent(new Event('change'))
+    await element.updateComplete
+    expect(element._pending).to.equal(null)
+  })
+
+  it('says when the file could not be read, and when the person may not import there', async () => {
+    const unreadable = await open({
+      readFile: async () => {
+        throw new Error('not a zip')
+      },
+    })
+    await choose(unreadable, 'personal')
+    await waitUntil(() => shownToast()?.kind === 'error', 'the failure')
+    expect(shownToast()?.message).to.contain('read that file')
+    expect(unreadable._pending).to.equal(null)
+    clearToasts()
+
+    const refused = await open({
+      importTeam: async () => {
+        throw new Error('Only an admin of the church imports into its library.')
+      },
+    })
+    await choose(refused, 'church-b')
+    await waitUntil(() => shownToast()?.kind === 'error', 'the refusal')
+    expect(refused._pending).to.equal(null)
+  })
+
+  it('says when the import could not be made, and keeps the file to try again', async () => {
+    const element = await open({
+      importLibrary: async () => {
+        throw new Error('disk full')
+      },
+    })
+    await choose(element, 'personal')
+    await waitUntil(() => element._pending !== null, 'the file to be read')
+    await element.updateComplete
+    press(element, 'personal', '.import-go')
+    await waitUntil(() => shownToast()?.kind === 'error', 'the failure')
+    expect(shownToast()?.message).to.contain('could not be made')
+    expect(element._pending).to.not.equal(null)
+    expect(element._working).to.equal(null)
+  })
+
+  it('does not start a second import while one is being made', async () => {
+    let release: (() => void) | undefined
+    let started = 0
+    const element = await open({
+      importLibrary: () =>
+        new Promise(resolve => {
+          started++
+          release = () => resolve(report)
+        }),
+    })
+    await choose(element, 'personal')
+    await waitUntil(() => element._pending !== null, 'the file to be read')
+    await element.updateComplete
+    press(element, 'personal', '.import-go')
+    await waitUntil(() => started === 1, 'the import')
+    await element._import()
+    expect(started).to.equal(1)
+    release?.()
+    await waitUntil(() => element._working === null, 'the import to finish')
   })
 })
