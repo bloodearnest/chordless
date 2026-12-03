@@ -49,6 +49,8 @@ export class SetlistGroup extends LitElement {
   static override styles = css`
     :host {
       display: block;
+      /* so that the rows can ask how wide the list is (the tag moves under the song count when it is narrow) */
+      container-type: inline-size;
     }
 
     .group-section {
@@ -158,6 +160,32 @@ export class SetlistGroup extends LitElement {
       font-size: var(--font-ui-small);
       color: var(--text-secondary, #5f6b6d);
       white-space: nowrap;
+    }
+
+    /* Narrow: less room at the sides (the text needs it), and the team's tag goes under the song count, the two stacked and
+       right-aligned, and gives its name room to wrap */
+    @container (max-width: 30rem) {
+      .group-header {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+      }
+
+      .setlist-button {
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+      }
+
+      .setlist-end {
+        flex-direction: column-reverse;
+        align-items: flex-end;
+        gap: 0.25rem;
+      }
+
+      .setlist-space {
+        max-width: 10rem;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
     }
   `
 
