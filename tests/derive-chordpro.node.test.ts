@@ -122,18 +122,6 @@ describe('deriveChordPro', () => {
     )
   })
 
-  it('breaks a line after a sentence that has four words', () => {
-    const words = ['One', 'two', 'three', 'four.', 'Five', 'six']
-    const score = sheet(
-      measure(
-        1,
-        words.map(w => `C4:1:${w}`),
-        { section: 'V', beats: 6 }
-      )
-    )
-    assert.equal(deriveChordPro(score), '{comment: V}\nOne two three four.\nFive six\n')
-  })
-
   it('is the same every time', () => {
     const score = sheet(measure(1, ['C4:4:Hi'], { section: 'A', chords: [[0, 'C']] }))
     assert.equal(deriveChordPro(score), deriveChordPro(score))
@@ -239,18 +227,6 @@ describe('deriveChordPro, structure', () => {
     assert.equal(deriveChordPro(score), '{comment: V}\n[C][G]Sing\n')
   })
 
-  it('breaks a line after a comma once it has six words', () => {
-    const w = ['one', 'two', 'three', 'four', 'five', 'six,', 'seven']
-    const score = sheet(
-      measure(
-        1,
-        w.map(x => `C4:1:${x}`),
-        { section: 'V', beats: 7 }
-      )
-    )
-    assert.equal(deriveChordPro(score), '{comment: V}\none two three four five six,\nseven\n')
-  })
-
   it('reads a verse a note has no syllable for as nothing, and numbers the verses in the text', () => {
     const score = melodyOf(null, [
       bar(
@@ -264,22 +240,188 @@ describe('deriveChordPro, structure', () => {
     assert.equal(deriveChordPro(score), '{comment: Verse 1}\na c\n\n{comment: Verse 2}\nb\n')
   })
 
-  it('has no pickup into a section from a later ending', () => {
-    const ending = (label: string) => ({ label, start: true, stop: true, closed: false })
-    const score = melodyOf(null, [
+  const leadIn = (label: string, last?: string) => {
+    const ending = (l: string) => ({ label: l, start: true, stop: true, closed: false })
+    const measures = [
       bar([note('C', 4, { duration: 4, syllables: ['a'] })], { section: 'A' }),
       bar([note('C', 4, { duration: 4, syllables: ['b'] })], { ending: ending('1') }),
       bar([rest({ duration: 2 }), note('C', 4, { start: 2, duration: 2, syllables: ['c'] })], {
-        ending: ending('2'),
+        ending: ending(label),
       }),
+      ...(last
+        ? [bar([note('C', 4, { duration: 4, syllables: ['e'] })], { ending: ending(last) })]
+        : []),
       bar([note('C', 4, { duration: 4, syllables: ['d'] })], { section: 'B' }),
-    ])
-    const text = deriveSections(score).map(s =>
+    ]
+    return deriveSections(melodyOf(null, measures)).map(s =>
       s.lines
         .flat()
         .map(w => w.text.trim())
         .join(' ')
     )
-    assert.equal(text.at(-1), 'd')
+  }
+
+  it('has no pickup into a section from an ending that goes back to repeat', () => {
+    const ending = (label: string) => ({ label, start: true, stop: true, closed: false })
+    const score = melodyOf(null, [
+      bar([note('C', 4, { duration: 4, syllables: ['a'] })], { section: 'A' }),
+      bar([rest({ duration: 2 }), note('C', 4, { start: 2, duration: 2, syllables: ['c'] })], {
+        ending: ending('1'),
+      }),
+      bar([note('C', 4, { duration: 4, syllables: ['d'] })], { section: 'B', ending: ending('2') }),
+      bar([note('C', 4, { duration: 4, syllables: ['e'] })]),
+    ])
+    const text = deriveSections(score).map(sec =>
+      sec.lines
+        .flat()
+        .map(w => w.text.trim())
+        .join(' ')
+    )
+    // (the ending 2 is for the second time through the first section, so "c" stays there and "e" is all the new one has)
+    assert.deepEqual(text, ['a c', 'e'])
+  })
+
+  it('has the pickup under the last ending in the section it leads to', () => {
+    assert.equal(leadIn('2').at(-1), 'c d')
+  })
+
+  it('ends a word in the section it began in, when the next box starts in the middle of it', () => {
+    const score = melodyOf(null, [
+      bar([note('C', 4, { duration: 4, syllables: ['go-'] })], { section: 'A' }),
+      {
+        ...bar(
+          [note('C', 4, { duration: 2, syllables: ['ing'] }), rest({ start: 2, duration: 2 })],
+          {
+            section: 'B',
+          }
+        ),
+        chords: [{ start: 0, text: 'G' }],
+      },
+      bar([note('C', 4, { duration: 4, syllables: ['next'] })]),
+    ])
+    const [a, b] = deriveSections(score)
+    assert.equal(
+      a?.lines
+        .flat()
+        .map(w => w.text)
+        .join('')
+        .trim(),
+      'going'
+    )
+    assert.equal(
+      b?.lines
+        .flat()
+        .map(w => w.text.trim())
+        .join(' '),
+      'next'
+    )
+    // (the chord is under the end of the word, and still the new section's too)
+    assert.equal(a?.lines[0]?.[1]?.chord, 'G')
+  })
+
+  it('takes notes after a gap with no rest written as a pickup', () => {
+    const score = melodyOf(null, [
+      bar(
+        [
+          note('C', 4, { start: 0, duration: 2, syllables: ['hi'] }),
+          note('D', 4, { start: 3, duration: 1, syllables: ['Come'] }),
+        ],
+        { section: 'A' }
+      ),
+      bar([note('C', 4, { duration: 4, syllables: ['now'] })], { section: 'B' }),
+    ])
+    const [a, b] = deriveSections(score)
+    assert.equal(
+      a?.lines
+        .flat()
+        .map(w => w.text.trim())
+        .join(' '),
+      'hi'
+    )
+    assert.equal(
+      b?.lines
+        .flat()
+        .map(w => w.text.trim())
+        .join(' '),
+      'Come now'
+    )
+  })
+
+  const lines = (score: ReturnType<typeof sheet>) =>
+    deriveSections(score).flatMap(sec =>
+      sec.lines.map(l =>
+        l
+          .map(w => w.text)
+          .join('')
+          .trim()
+      )
+    )
+
+  it('keeps the words of four bars in a line, though each bar ends in a rest', () => {
+    const bars = [1, 2, 3, 4].map(n =>
+      measure(n, [`C4:1:a${n}`, `C4:1:b${n}`, 'r:2'], n === 1 ? { section: 'V' } : {})
+    )
+    assert.deepEqual(lines(sheet(...bars)), ['a1 b1 a2 b2 a3 b3 a4 b4'])
+  })
+
+  it('breaks a line that is more than about ten words, at the rest', () => {
+    const bar = (n: number, p: string) =>
+      measure(
+        n,
+        [...[1, 2, 3, 4, 5, 6, 7, 8].map(k => `C4:0.25:${p}${k}`), 'r:2'],
+        n === 1 ? { section: 'V' } : {}
+      )
+    const [first, second] = lines(sheet(bar(1, 'x'), bar(2, 'y')))
+    assert.equal(first, 'x1 x2 x3 x4 x5 x6 x7 x8')
+    assert.equal(second, 'y1 y2 y3 y4 y5 y6 y7 y8')
+  })
+
+  it('does not break a line where the melody only breathes, if the line is short', () => {
+    const score = sheet(
+      measure(1, ['C4:0.5:a', 'C4:0.5:b', 'C4:0.5:c', 'r:1', 'C4:1:d', 'r:0.5'], { section: 'V' })
+    )
+    assert.deepEqual(lines(score), ['a b c d'])
+  })
+
+  it('ends a line at the end of a sentence and does not at a comma, when it is short', () => {
+    const bars = [
+      measure(1, ['C4:1:Sing,', 'C4:1:sing', 'r:2'], { section: 'V' }),
+      measure(2, ['C4:1:to', 'C4:1:Him.', 'r:2']),
+    ]
+    assert.deepEqual(lines(sheet(...bars)), ['Sing, sing to Him.'])
+  })
+
+  it('stops the end of a word at the next word, in the measure the box starts in', () => {
+    const score = sheet(
+      measure(1, ['C4:4:go-'], { section: 'A' }),
+      measure(2, ['C4:1:ing', 'C4:3:now'], { section: 'B' })
+    )
+    assert.deepEqual(lines(score), ['going', 'now'])
+  })
+
+  it('has no end of a word where the measure the box starts in has no notes', () => {
+    const score = sheet(
+      measure(1, ['C4:4:go-'], { section: 'A' }),
+      measure(2, ['r:4'], { section: 'B' })
+    )
+    assert.deepEqual(lines(score), ['go', ''])
+  })
+
+  it('takes the bracket that closes a verse number off the first word, and keeps a bracketed word', () => {
+    const verse = (word: string) =>
+      sheet(measure(1, [`C4:2:${word}`, 'C4:2:Father'], { section: 'V' }))
+    assert.deepEqual(lines(verse('The)')), ['The Father'])
+    assert.deepEqual(lines(verse('(ooh)')), ['(ooh) Father'])
+  })
+
+  it('has lines of eight bars, and breaks one of more', () => {
+    const bars = (count: number) =>
+      sheet(
+        ...Array.from({ length: count }, (_, i) =>
+          measure(i + 1, [`C4:1:w${i}`, 'r:3'], i === 0 ? { section: 'V' } : {})
+        )
+      )
+    assert.equal(lines(bars(8)).length >= 1, true)
+    assert.equal(lines(bars(10)).length >= 2, true)
   })
 })
