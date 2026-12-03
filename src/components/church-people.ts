@@ -1,5 +1,5 @@
 import { css, html, LitElement, nothing } from 'lit'
-import type { ChurchMember, ChurchTeam } from '../js/church-client.ts'
+import type { ChurchMember, ChurchPendingInvite, ChurchTeam } from '../js/church-client.ts'
 import type { MemberRole } from '../js/team-roles.ts'
 import { t } from '../js/text.ts'
 import { buttonStyles, panelStyles } from './shared-styles.ts'
@@ -14,15 +14,21 @@ export const roleText: Record<MemberRole, string> = {
 export const memberLabel = (member: ChurchMember): string =>
   member.name ?? member.email ?? member.id
 
-/** An admin asked to change a person (`edit`), or to invite someone (`invite`, no member) */
+/** An admin asked to change a person (`edit`), to invite someone (`invite`), or to cancel an invitation (`cancel`) */
 export class ChurchPeopleEvent extends Event {
   static readonly type = 'church-people:request'
-  readonly action: 'edit' | 'invite'
+  readonly action: 'edit' | 'invite' | 'cancel'
   readonly member: ChurchMember | null
-  constructor(action: 'edit' | 'invite', member: ChurchMember | null) {
+  readonly invite: ChurchPendingInvite | null
+  constructor(
+    action: 'edit' | 'invite' | 'cancel',
+    member: ChurchMember | null,
+    invite: ChurchPendingInvite | null = null
+  ) {
     super(ChurchPeopleEvent.type, { bubbles: true, composed: true })
     this.action = action
     this.member = member
+    this.invite = invite
   }
 }
 
@@ -34,11 +40,14 @@ export class ChurchPeopleEvent extends Event {
 export class ChurchPeople extends LitElement {
   static override properties = {
     members: { attribute: false },
+    invites: { attribute: false },
     teams: { attribute: false },
     admin: { type: Boolean },
     locked: { type: Boolean },
   }
   declare members: ChurchMember[]
+  /** The invitations that are still good, shown to an admin below the people (who have not joined yet) */
+  declare invites: ChurchPendingInvite[]
   declare teams: ChurchTeam[]
   /** The person is an admin: they see who is on which team, and change people */
   declare admin: boolean
@@ -60,7 +69,7 @@ export class ChurchPeople extends LitElement {
         align-items: center;
         grid-template-columns: minmax(8rem, 1.6fr) minmax(11rem, 1fr);
       }
-      .admin .head, .admin .person { grid-template-columns: minmax(8rem, 1.6fr) minmax(11rem, 1fr) minmax(8rem, 2fr) 4.5rem; }
+      .admin .head, .admin .person { grid-template-columns: minmax(8rem, 1.6fr) minmax(11rem, 1fr) minmax(8rem, 2fr) 6rem; }
       .head { font-size: var(--font-ui-small); opacity: 0.7; padding: 0 0 0.25rem; font-weight: 600; }
       .person { padding: 0.5rem 0; border-top: 1px solid var(--panel-border, rgb(128 128 128 / 0.25)); }
       .name { font-weight: 600; overflow-wrap: anywhere; }
@@ -68,6 +77,10 @@ export class ChurchPeople extends LitElement {
       .chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
       .chip { padding: 0.15rem 0.6rem; border-radius: 999px; background: var(--tint, rgb(128 128 128 / 0.15)); font-size: var(--font-ui-small); }
       .none { opacity: 0.6; font-size: var(--font-ui-small); }
+      .badge { padding: 0.1rem 0.5rem; border-radius: 999px; border: 1px dashed currentColor; font-size: var(--font-ui-small); font-weight: 400; opacity: 0.8; }
+      .expires { display: block; font-weight: 400; opacity: 0.7; font-size: var(--font-ui-small); }
+      /* the button fills its column, whether it says Edit or Cancel */
+      .actions .btn { width: 100%; padding-inline: 0.5rem; }
       .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
       /* Narrow: a card for each person, the teams on a line of their own, Edit at the corner */
       @container (max-width: 39.99rem) {
@@ -89,13 +102,18 @@ export class ChurchPeople extends LitElement {
   constructor() {
     super()
     this.members = []
+    this.invites = []
     this.teams = []
     this.admin = false
     this.locked = false
   }
 
-  _ask(action: ChurchPeopleEvent['action'], member: ChurchMember | null) {
-    this.dispatchEvent(new ChurchPeopleEvent(action, member))
+  _ask(
+    action: ChurchPeopleEvent['action'],
+    member: ChurchMember | null,
+    invite: ChurchPendingInvite | null = null
+  ) {
+    this.dispatchEvent(new ChurchPeopleEvent(action, member, invite))
   }
 
   /** The live teams a person is on (only an admin is told) */
@@ -120,6 +138,24 @@ export class ChurchPeople extends LitElement {
     </div>`
   }
 
+  /** An invitation that has not been accepted: the address, who it is for as what they will be, the teams, and a way to cancel it */
+  _invited(invite: ChurchPendingInvite) {
+    const expires = new Date(invite.expiresAt).toLocaleDateString(navigator.language, {
+      day: 'numeric',
+      month: 'short',
+    })
+    return html`<div class="person invited with-actions" role="row" data-invite=${invite.id}>
+      <span class="name" role="cell">${invite.email} <span class="badge">${t('church-people-invited')}</span><span class="expires">${t('church-people-invite-expires', { date: expires })}</span></span>
+      <span class="role" role="cell">${t(roleText[invite.role])}</span>
+      <span class="teams chips" role="cell">${
+        invite.teams.length
+          ? invite.teams.map(team => html`<span class="chip">${team.name}</span>`)
+          : html`<span class="none">${t('church-people-no-team')}</span>`
+      }</span>
+      <span class="actions" role="cell"><button class="btn cancel" ?disabled=${this.locked} aria-label=${t('church-people-cancel-invite-named', { email: invite.email })} @click=${() => this._ask('cancel', null, invite)}>${t('church-people-cancel-invite')}</button></span>
+    </div>`
+  }
+
   override render() {
     const canInvite = this.admin && this.teams.some(team => !team.archivedAt)
     return html`<section class="panel ${this.admin ? 'admin' : ''}">
@@ -131,6 +167,7 @@ export class ChurchPeople extends LitElement {
           ${this.admin ? html`<span role="columnheader">${t('church-console-teams')}</span><span role="columnheader"><span class="vh">${t('church-people-actions')}</span></span>` : nothing}
         </div>
         ${this.members.map(member => this._person(member))}
+        ${this.admin ? this.invites.map(invite => this._invited(invite)) : nothing}
       </div>
     </section>`
   }

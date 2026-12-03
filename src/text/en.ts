@@ -2130,6 +2130,8 @@ church-console-failed = Could not complete that action.
 church-console-confirm-heading = Please confirm
 church-console-confirm-delete = Delete { $name } for good? Its setlists are deleted with it, and this cannot be undone. The church's songs are kept.
 church-console-confirm-archive = Archive { $name }? Its setlist history will be kept.
+# { $email } is the address the invitation is for.
+church-console-confirm-cancel-invite = Cancel the invitation to { $email }? Its link stops working.
 church-console-confirm-remove = Remove { $name } from the church?
 church-console-confirm = Confirm
 church-console-admin = Admin
@@ -2151,6 +2153,12 @@ church-people-edit = Edit
 # { $name } is the person the button is for (said by a screen reader).
 church-people-edit-named = Edit { $name }
 church-people-invite = Invite someone
+church-people-invited = Invited
+# { $date } is a day, such as "9 Dec".
+church-people-invite-expires = Expires { $date }
+church-people-cancel-invite = Cancel
+# { $email } is the address the invitation is for (said by a screen reader).
+church-people-cancel-invite-named = Cancel the invitation to { $email }
 church-people-save = Save
 church-person-remove = Remove from church
 church-person-no-teams = The church has no teams yet.

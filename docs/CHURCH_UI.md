@@ -51,7 +51,9 @@ out by its own width (a container query), so nothing runs off the side and every
   archive; archived teams are in a collapsed group, restorable or deletable (after asking). There is no default control here: the default is on the Account page's cards.
 - **People:** one table of name, church role (Member, Worship leader, Admin) and the teams each is on. Narrow, it is a card for
   each person. An admin's **Edit** opens a dialog for the person's role and teams, with Remove from church (after asking), and
-  **Invite someone** opens a dialog for the address, the role and **one or more teams**.
+  **Invite someone** opens a dialog for the address, the role and **one or more teams**. The invitations that have not been
+  accepted are rows of the table too, below the people, marked **Invited** with when they run out and the teams they are onto,
+  each with **Cancel** (after asking: its link stops working). Only an admin sees them.
 - **Leave this church.** The last admin cannot leave without appointing another.
 
 There is nothing about the device on this page: a church's teams are all on every device, and what is stored here, and how to
@@ -105,8 +107,8 @@ church page). The word **space** leaves the screens; **Personal Space** stays as
    to make one. A member can leave a church themselves (the Worker, a PR of its own). Then, each its own PR:
    - **An invitation to several teams** (built: one invitation holds its teams as a JSON document on its row, docs/SCHEMA_RULES.md,
      in `church_invites`, migration `0029`; docs/SPACES.md, "An invitation to several teams"). The invite dialog's team
-     checklist makes one invitation and shows its one link. Still to do: pending invitations listed in the people table,
-     which the Worker has no way to list yet.
+     checklist makes one invitation and shows its one link. Pending invitations are listed in the people table and can be
+     cancelled (`GET /api/churches/<id>/invites`, `DELETE /api/churches/<id>/invites/<invite>`, admins only).
    - **Data on the About page**: the total for the device and the app's own files (exact), and for Personal and each church the
      songs in the library, the setlists of all its teams and an approximate size (summed from what is stored, taken when the
      section opens; browsers report no size per local IndexedDB database), with pads and media counted apart. Each has
