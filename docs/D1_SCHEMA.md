@@ -8,8 +8,7 @@ The schema **as it is after `0019_setlists_by_owner.sql`**, generated the same w
 
 Grey tables exist today (`migrations/0001` to `0010`); the colours are the phase that adds each one (the CCLI usage report, phase 2, needs no table of its own)
 ([CENTRAL_STORAGE.md](CENTRAL_STORAGE.md), [D1_PHASE1_PLAN.md](D1_PHASE1_PLAN.md)). The foreign keys, `CHECK`s and
-indexes are written out in [SCHEMA_AUDIT.md](SCHEMA_AUDIT.md), section 3, and the team tables are drawn as they
-should be after the clean-up.
+indexes are in the pictures below and in `migrations/`.
 
 Choices worth reviewing:
 

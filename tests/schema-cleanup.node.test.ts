@@ -1,5 +1,5 @@
 /**
- * The schema clean-up (migrations/0011_schema_cleanup.sql, docs/SCHEMA_AUDIT.md): the tables as they were
+ * The schema clean-up (migrations/0011_schema_cleanup.sql; the audit behind it is in the git history as docs/SCHEMA_AUDIT.md): the tables as they were
  * before it, filled with rows as production has them, taken through it; and the schema it leaves.
  */
 import assert from 'node:assert/strict'
