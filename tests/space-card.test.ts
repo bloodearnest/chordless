@@ -89,8 +89,8 @@ describe('space-card', () => {
 
   it('names the space, labels it Personal, and says how much is in it', async () => {
     const el = await card('signed-out')
-    expect(el.shadowRoot?.querySelector('.title')?.textContent).to.equal(space.name)
-    expect(labels(el)).to.deep.equal(['Personal'])
+    expect(el.shadowRoot?.querySelector('.title')?.textContent).to.equal('Personal')
+    expect(labels(el)).to.deep.equal([])
     expect(text(el)).to.not.contain('~')
     expect(text(el)).to.match(/1 song · 1 setlist · about \d+ B/)
   })
@@ -146,15 +146,15 @@ describe('space-card', () => {
     }
     // (with one space there is nothing to choose)
     const alone = await handle({ isDefault: true })
-    expect(labels(alone)).to.deep.equal(['Personal'])
+    expect(labels(alone)).to.deep.equal([])
     expect(button(alone, 'make-default')).to.equal(null)
 
     const chosen = await handle({ isDefault: true, several: true })
-    expect(labels(chosen)).to.deep.equal(['Personal', 'Default'])
+    expect(labels(chosen)).to.deep.equal(['Default'])
     expect(button(chosen, 'make-default')).to.equal(null)
 
     const other = await handle({ several: true })
-    expect(labels(other)).to.deep.equal(['Personal'])
+    expect(labels(other)).to.deep.equal([])
     let asked = ''
     other.addEventListener(SpaceDefaultEvent.type, event => {
       asked = (event as SpaceDefaultEvent).spaceId
@@ -164,7 +164,10 @@ describe('space-card', () => {
   })
 
   it('has Manage Users, which asks the page to go to the space’s own page, and Manage Data, which asks for its data', async () => {
-    const el = await card('signed-out')
+    const team = await make(`Team ${crypto.randomUUID().slice(0, 8)}`, {
+      team: { id: 't-manage', role: 'writer' },
+    })
+    const el = await card('signed-out', { space: team })
     const asked: string[] = []
     el.addEventListener(SpaceManageEvent.type, event =>
       asked.push((event as SpaceManageEvent).spaceId)
@@ -175,11 +178,29 @@ describe('space-card', () => {
     expect(must(button(el, 'manage-data')).textContent?.trim()).to.equal('Manage Data')
     must(button(el, 'manage')).click()
     must(button(el, 'manage-data')).click()
-    expect(asked).to.deep.equal([space.id])
-    expect(data).to.deep.equal([space.id])
+    expect(asked).to.deep.equal([team.id])
+    expect(data).to.deep.equal([team.id])
     // (its data, leaders and people are all there: no button of their own here)
     expect(button(el, 'leaders')).to.equal(null)
     expect(button(el, 'users')).to.equal(null)
+  })
+
+  it('shows a sync made by itself, not only one from its button', async () => {
+    const el = await card('signed-in')
+    forgetSync(space.id)
+    el._readSyncedAt()
+    await el.updateComplete
+    expect(text(el)).to.contain('Not synced yet')
+    recordSync(space.id)
+    el._readSyncedAt()
+    await el.updateComplete
+    expect(text(el)).to.contain('Synced Just now')
+  })
+
+  it('has no Manage Users for a Personal space: nobody else is in it', async () => {
+    const el = await card('signed-in')
+    expect(button(el, 'manage')).to.equal(null)
+    expect(button(el, 'manage-data')).to.not.equal(null)
   })
 
   const order = (el: SpaceCard) =>
@@ -187,7 +208,7 @@ describe('space-card', () => {
 
   it('has no Switch button: the space tabs switch', async () => {
     const el = await card('signed-in')
-    expect(order(el)).to.deep.equal(['sync', 'manage', 'manage-data'])
+    expect(order(el)).to.deep.equal(['sync', 'manage-data'])
   })
 
   it('says a Team is a Team, and what the person is in it', async () => {
@@ -334,9 +355,9 @@ describe('space-card', () => {
         })
       })
 
-      it('says it is stored on Chordless, and offers nothing of Google Drive but its leftover files', async () => {
+      it('does not say it is stored on Chordless, and offers nothing of Google Drive but its leftover files', async () => {
         const el = await card('signed-in', { space: moved })
-        expect(text(el)).to.contain('Stored on Chordless')
+        expect(text(el)).not.to.contain('Stored on Chordless')
         expect(text(el)).not.to.contain('Google Drive:')
         expect(button(el, 'disconnect-drive')).to.equal(null)
         expect(button(el, 'connect-drive')).to.equal(null)

@@ -458,7 +458,7 @@ describe('the home view', () => {
       await open()
       expect(rows()).to.have.members(['mine', 'sunday-1'])
 
-      const personal = must(chips().find(chip => chip.textContent?.includes('Home')))
+      const personal = must(chips().find(chip => chip.textContent?.includes('Personal')))
       personal.click()
       await waitUntil(() => rows().length === 1, 'the Personal setlists')
       expect(rows()).to.deep.equal(['mine'])
@@ -468,7 +468,7 @@ describe('the home view', () => {
       await open({ filter: spaceId })
       expect(rows()).to.deep.equal(['mine'])
 
-      must(chips().find(chip => chip.textContent?.includes('Home'))).click()
+      must(chips().find(chip => chip.textContent?.includes('Personal'))).click()
       await waitUntil(() => rows().length === 2, 'All')
     })
 
@@ -476,7 +476,7 @@ describe('the home view', () => {
       const sunday = await team('Sunday', 'sunday-1')
       setDefaultSpaceId(sunday.id)
       await open()
-      must(chips().find(chip => chip.textContent?.includes('Home'))).click()
+      must(chips().find(chip => chip.textContent?.includes('Personal'))).click()
       await waitUntil(() => !rows().includes('sunday-1'), 'the chip')
 
       view.querySelector<HTMLButtonElement>('#create-setlist-button')?.click()

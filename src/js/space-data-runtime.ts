@@ -3,6 +3,7 @@
 import { DataChangeEvent } from './data-changes.ts'
 import { type ChordlessDB, openSpace } from './db.ts'
 import { isAuthenticated } from './google-auth.ts'
+import { recordSync } from './last-sync.ts'
 import {
   songsChangedHere,
   syncLibrarySongs,
@@ -350,6 +351,8 @@ export async function syncSpaceDataFor(
   }
   failures.succeeded(spaceId)
   unsent.delete(spaceId)
+  // (the account page says when a space last synced: the every-minute sync counts)
+  recordSync(spaceId)
   // (a church team's setlists' overlays too: what the person keeps for them, their own annotations among it)
   if (space.server || space.team?.churchId)
     await syncOverlaysOf(spaceId, connection, space.team ? 'setlists' : undefined)

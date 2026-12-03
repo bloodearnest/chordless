@@ -785,9 +785,9 @@ describe('pad sets', () => {
         const server = { libraryId: 'library', movedAt: '2026-11-25T10:00:00.000Z' }
         await updateSpace(moved.id, { rootRef: null, server })
         await updateSpace(bare.id, { rootRef: null })
-        const names = (await listPadDestinations()).map(each => each.name)
-        expect(names).to.include(moved.name)
-        expect(names).to.not.include(bare.name)
+        const ids = (await listPadDestinations()).map(each => each.spaceId)
+        expect(ids).to.include(moved.id)
+        expect(ids).to.not.include(bare.id)
       } finally {
         for (const space of [moved, bare]) await deleteSpace(space.id)
       }

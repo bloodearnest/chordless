@@ -5,7 +5,7 @@ import type { DriveState, SignInState } from '../js/google-auth.ts'
 import { formatSyncTime, lastSyncOf } from '../js/last-sync.ts'
 import { onChordless } from '../js/space.ts'
 import { trashMovedSpaceDriveFiles } from '../js/space-deletion.ts'
-import { spaceKind, spaceRole } from '../js/space-label.ts'
+import { spaceKind, spaceRole, spaceTitle } from '../js/space-label.ts'
 import { type SpaceSummary, summaryOf } from '../js/space-summary.ts'
 import { syncSpaceNow } from '../js/space-sync.ts'
 import { t } from '../js/text.ts'
@@ -130,6 +130,24 @@ export class SpaceCard extends LitElement {
     this._progress = ''
     this._error = ''
     this._syncedAt = null
+  }
+
+  #tick: ReturnType<typeof setInterval> | undefined
+
+  override connectedCallback(): void {
+    super.connectedCallback()
+    // (the space syncs by itself every minute: the time shown follows it)
+    this.#tick = setInterval(this._readSyncedAt, 15_000)
+  }
+
+  /** Read again when the space last synced (it syncs by itself, so this is not only when a button was pressed) */
+  _readSyncedAt = (): void => {
+    if (!this._syncing) this._syncedAt = lastSyncOf(this.space.id)
+  }
+
+  override disconnectedCallback(): void {
+    clearInterval(this.#tick)
+    super.disconnectedCallback()
   }
 
   override willUpdate(changed: Map<string, unknown>): void {
@@ -259,7 +277,7 @@ export class SpaceCard extends LitElement {
     return html`
       <div class="card">
         <div class="head">
-          <span class="title">${space.name}</span>
+          <span class="title">${spaceTitle(space)}</span>
           ${kind ? html`<span class="chip">${kind}</span>` : nothing}
           ${role ? html`<span class="chip">${role}</span>` : nothing}
           ${this.several && this.isDefault ? html`<span class="chip default">${t('space-default')}</span>` : nothing}
@@ -284,11 +302,6 @@ export class SpaceCard extends LitElement {
           }
         </p>
         ${
-          this._isPersonal && this.space.server && this.signIn !== 'signed-out'
-            ? html`<p class="line" id="server-line">${t('space-server-on')}</p>`
-            : nothing
-        }
-        ${
           this._canDeleteDriveFiles
             ? html`<p class="line" id="drive-left-line">${t('space-drive-left')}</p>`
             : nothing
@@ -308,9 +321,13 @@ export class SpaceCard extends LitElement {
                 </button>`
               : nothing
           }
-          <button class="btn" id="manage" @click=${() => this.dispatchEvent(new SpaceManageEvent(space.id))}>
-            ${t('action-manage-users')}
-          </button>
+          ${
+            this._isPersonal
+              ? nothing
+              : html`<button class="btn" id="manage" @click=${() => this.dispatchEvent(new SpaceManageEvent(space.id))}>
+                ${t('action-manage-users')}
+              </button>`
+          }
           <button class="btn" id="manage-data" @click=${() => this.dispatchEvent(new SpaceDataEvent(space.id))}>
             ${t('action-manage-data')}
           </button>

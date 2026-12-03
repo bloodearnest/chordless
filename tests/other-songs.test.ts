@@ -57,7 +57,7 @@ describe('Songs from the other databases', () => {
     await addChart(elsewhere, BETA, ADD)
     const songs = await fromElsewhere()
     expect(songs.map(song => song.title)).to.deep.equal(['Beta'])
-    expect(songs[0].source).to.deep.equal({ dbId: space.id, label: space.name })
+    expect(songs[0].source).to.deep.equal({ dbId: space.id, label: 'Personal' })
   })
 
   it('keeps what was received in a share inside the share: not listed, not found, and not copied', async () => {
@@ -202,7 +202,7 @@ describe('Songs from the other spaces', () => {
       song => song.source?.dbId === other.id
     )
     expect(found.map(song => song.title)).to.deep.equal(['Beta'])
-    expect(found[0].source).to.deep.equal({ dbId: other.id, label: other.name })
+    expect(found[0].source).to.deep.equal({ dbId: other.id, label: 'Personal' })
   })
 
   it('does not list the songs of the space that is asking', async () => {
@@ -248,7 +248,7 @@ describe('Songs from the other spaces', () => {
     } finally {
       ChordlessDB.prototype.init = realInit
     }
-    expect(errors.some(args => String(args[0]).includes(other.name))).to.equal(true)
+    expect(errors.some(args => String(args[0]).includes('Personal'))).to.equal(true)
   })
 
   it('carries on with none when it cannot even look for them, and says so', async () => {

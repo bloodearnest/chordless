@@ -8,12 +8,21 @@ import { roleLabel } from './team-spaces.ts'
 import { t } from './text.ts'
 
 /**
- * The label for what kind of space it is: "Team", or "Personal" for a space of one's own. A personal
- * space still called "Personal" needs no label, as its name says it.
+ * What a space is called wherever a name is wanted (a chip, a tag, a heading, a choice of where to
+ * put a song): a Team by its name, the Personal space always "Personal". Its stored name is not
+ * shown: a Personal space made before that was named after the person, and it is not one of theirs
+ * to tell apart from another.
  */
-export function spaceKind(space: Pick<Space, 'name' | 'team'>): string | null {
-  if (space.team) return t('space-kind-team')
-  return space.name === 'Personal' ? null : t('space-kind-personal')
+export function spaceTitle(space: Pick<Space, 'name' | 'team'>): string {
+  return space.team ? space.name : t('space-kind-personal')
+}
+
+/**
+ * The label for what kind of space it is: "Team", or "Personal" for a space of one's own. A personal
+ * space needs no label, as its title says it.
+ */
+export function spaceKind(space: Pick<Space, 'team'>): string | null {
+  return space.team ? t('space-kind-team') : null
 }
 
 /**

@@ -1,5 +1,5 @@
-// The people who lead a space's setlists, from Account and Teams: the "Manage Users" button on a
-// space's card opens its page, where each person is a row to edit, and two spellings of one person
+// The people who lead a space's setlists, from Account and Teams: a
+// space's page, where each person is a row to edit, and two spellings of one person
 // are merged.
 import { expect, fromDB, seedSong, test } from './fixtures.ts'
 
@@ -21,8 +21,12 @@ test.describe('Leaders', () => {
       await db.saveSetlist({ ...first, id: 'by-ann-s', date: '2026-10-18', leaderId: 'ann-s' })
     })
 
-    await page.goto('/account')
-    await page.getByRole('button', { name: 'Manage Users' }).first().click()
+    // (a Personal space has no Manage Users button: nobody else is in it. Its page is still there)
+    const spaceId = await page.evaluate(async () => {
+      const { listSpaces } = await import('/js/space.ts')
+      return (await listSpaces())[0].id
+    })
+    await page.goto(`/account/space/${encodeURIComponent(spaceId)}`)
     const people = page.locator('people-list')
     await expect(people.locator('tbody tr')).toHaveCount(2)
     await expect(people).toContainText('ann@example.com')
@@ -53,8 +57,12 @@ test.describe('Leaders', () => {
       ])
     })
 
-    await page.goto('/account')
-    await page.getByRole('button', { name: 'Manage Users' }).first().click()
+    // (a Personal space has no Manage Users button: nobody else is in it. Its page is still there)
+    const spaceId = await page.evaluate(async () => {
+      const { listSpaces } = await import('/js/space.ts')
+      return (await listSpaces())[0].id
+    })
+    await page.goto(`/account/space/${encodeURIComponent(spaceId)}`)
     const people = page.locator('people-list')
     const editor = people.locator('space-people')
 

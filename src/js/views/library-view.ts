@@ -14,6 +14,7 @@ import { html } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { styleMap } from 'lit/directives/style-map.js'
+import { spaceTitle } from '../space-label.ts'
 import { t } from '../text.ts'
 import '../../components/app-header.ts'
 import type { AppModal } from '../../components/app-modal.ts'
@@ -141,7 +142,7 @@ export class LibraryView extends PageView {
                 getLibrarySongs(db, { withLastUsage: true, allVariants: true })
               ),
               listed.length,
-              places.get(space.id)?.label ?? space.name,
+              places.get(space.id)?.label ?? spaceTitle(space),
               space.id
             )
           )

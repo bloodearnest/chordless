@@ -1,6 +1,6 @@
 import { expect } from '@open-wc/testing'
 import { forgetSync, formatSyncTime, lastSyncOf, recordSync } from '../src/js/last-sync.ts'
-import { spaceKind, spaceRole } from '../src/js/space-label.ts'
+import { spaceKind, spaceRole, spaceTitle } from '../src/js/space-label.ts'
 
 const { describe, it, afterEach } = window
 
@@ -37,14 +37,21 @@ describe('when a space last synced', () => {
 })
 
 describe('how a space is labelled to people', () => {
-  it('is Personal for a space of one’s own, with no label while it is still called Personal', () => {
-    expect(spaceKind({ name: 'Bea Singer' })).to.equal('Personal')
-    expect(spaceKind({ name: 'Personal' })).to.equal(null)
+  it('is Personal by title for a space of one’s own, whatever name it was stored with, and has no label', () => {
+    expect(spaceTitle({ name: 'Bea Singer' })).to.equal('Personal')
+    expect(spaceTitle({ name: 'Personal' })).to.equal('Personal')
+    expect(spaceKind({})).to.equal(null)
+  })
+
+  it('titles a Team by its name', () => {
+    expect(spaceTitle({ name: 'Gateway Church', team: { id: 't', role: 'owner' } })).to.equal(
+      'Gateway Church'
+    )
   })
 
   it('is Team for a Team, whatever it is called', () => {
-    expect(spaceKind({ name: 'Gateway Church', team: { id: 't', role: 'owner' } })).to.equal('Team')
-    expect(spaceKind({ name: 'Personal', team: { id: 't', role: 'writer' } })).to.equal('Team')
+    expect(spaceKind({ team: { id: 't', role: 'owner' } })).to.equal('Team')
+    expect(spaceKind({ team: { id: 't', role: 'writer' } })).to.equal('Team')
   })
 
   it('says what the person is in a Team, or that a space is view-only, and nothing for their own', () => {

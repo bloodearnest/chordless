@@ -10,6 +10,7 @@ import { ChordlessDB } from './db.ts'
 import { databaseExists, SHARED_DB_ID } from './share-receiver.ts'
 import { addChart, getLibrarySongs, getSongWithContent } from './song-utils.ts'
 import { getSpaceById, listSpaces } from './space.ts'
+import { spaceTitle } from './space-label.ts'
 import { t } from './text.ts'
 import { UserError } from './utils/errors.ts'
 
@@ -20,7 +21,7 @@ async function otherSources(currentDbId: string): Promise<SongSource[]> {
   for (const space of await listSpaces()) {
     if (space.id === currentDbId || space.team?.churchId) continue
     if (await databaseExists(space.id)) {
-      sources.push({ dbId: space.id, label: space.name })
+      sources.push({ dbId: space.id, label: spaceTitle(space) })
     }
   }
   return sources

@@ -4,6 +4,7 @@ import { wantsPads } from './media-player-loader.ts'
 import { extractPadKeyFromFilename, normalizePadKey, PAD_FILE_KEYS } from './pad-keys.ts'
 import { listSpaces, onChordless } from './space.ts'
 import { SpaceDataStore } from './space-data-store.ts'
+import { spaceTitle } from './space-label.ts'
 import { serverPadsFor } from './storage/space-storage.ts'
 import type { PadStorage } from './storage/types.ts'
 import { t } from './text.ts'
@@ -87,7 +88,9 @@ export function setPadSources(sources?: PadSource[] | null) {
  */
 function spaceSource(space: Space): PadSource | null {
   const storage = onChordless(space) ? serverPadsFor(space) : null
-  return storage && { spaceId: space.id, name: space.name, team: Boolean(space.team), storage }
+  return (
+    storage && { spaceId: space.id, name: spaceTitle(space), team: Boolean(space.team), storage }
+  )
 }
 
 /** Every place pad sets are kept: the personal spaces' first, then the teams' */
@@ -166,7 +169,7 @@ export async function listPadSets(force = false): Promise<PadSet[]> {
           version: pad.version,
           modifiedTime: pad.modifiedAt,
           spaceId: space.id,
-          spaceName: space.name,
+          spaceName: spaceTitle(space),
         }))
       )
     } finally {

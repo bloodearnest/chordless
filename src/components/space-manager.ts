@@ -5,7 +5,7 @@ import type { DriveState } from '../js/google-auth.ts'
 import { loadMediaSettings } from '../js/media-settings.ts'
 import { getSpaceById } from '../js/space.ts'
 import { removeSpaceFromDevice } from '../js/space-deletion.ts'
-import { spaceKind, spaceRole } from '../js/space-label.ts'
+import { spaceKind, spaceRole, spaceTitle } from '../js/space-label.ts'
 import { resetChurchTeam } from '../js/space-reset.ts'
 import { type SpaceSummary, summaryOf } from '../js/space-summary.ts'
 import { isTeamMember } from '../js/storage/space-storage.ts'
@@ -130,7 +130,7 @@ export class SpaceManager extends LitElement {
     const modal = this._deleteModal.value as AppModal
     // (a sentence for each thing that is so, and the last one always)
     modal.message = [
-      t('confirm-space-delete-message', { space: space.name }),
+      t('confirm-space-delete-message', { space: spaceTitle(space) }),
       isTeamMember(space) ? t('confirm-space-delete-team') : '',
       t('confirm-space-delete-final'),
     ]
@@ -219,14 +219,18 @@ export class SpaceManager extends LitElement {
           ></space-export-panel>
         </div>
 
-        <div class="panel danger-zone">
+        ${
+          space.team
+            ? html`<div class="panel danger-zone">
           <h3>${t('space-delete-heading')}</h3>
           <p>
-            ${t(space.team ? 'space-delete-text-team' : 'space-delete-text')}
+            ${t('space-delete-text-team')}
           </p>
           <button class="btn danger" id="delete" @click=${this._delete}>${t('space-delete-button')}</button>
           ${this._error ? html`<p class="error" role="alert">${t('space-delete-failed', { reason: this._error })}</p>` : nothing}
-        </div>
+        </div>`
+            : nothing
+        }
 
       </div>
       <app-modal

@@ -94,8 +94,10 @@ The CCLI licence number and SongSelect's terms are in [CCLI.md](CCLI.md).
   and Teams" (`docs/ACCOUNT.md`). Roles read owner, admin, worship leader (the `writer` role) and
   team member (the `reader` role). The code, the routes of the API and these docs keep "space".
 - Each space also has its own name (a team space is named by its owner; the personal space is "Personal",
-  and is not renamed to the person's name: decided 2026-11-18). The kind shows as a small label beside
-  the name, and only when the user has more than one space.
+  and is not renamed to the person's name: decided 2026-11-18). Wherever a name is shown (a chip, a tag, a
+  heading, a choice of where to put a song) the app asks `spaceTitle` (`space-label.ts`): a Team by its name, the
+  Personal space always "Personal", whatever name an older one was stored with (decided 2026-12-03). A Team
+  carries a small label beside its name; the Personal space needs none, as its title says it.
 - Not "Personal Library": the Library page (`/songs`) is the song list and every space has its own,
   so keep "Library" for the page only.
 

@@ -2,6 +2,7 @@ import { html, LitElement, nothing } from 'lit'
 import { CreateSetlistEvent } from '../js/create-setlist-event.ts'
 import type { Space } from '../js/data-types.ts'
 import { emptySpaceKind } from '../js/empty-space-kind.ts'
+import { spaceTitle } from '../js/space-label.ts'
 import { SyncStatusEvent, syncRunning } from '../js/sync-status.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
@@ -63,7 +64,7 @@ export class EmptySpace extends LitElement {
     try {
       await this.fetchSpace(this.space)
     } catch (error) {
-      toast(t('toast-space-fetch-failed', { space: this.space.name }), {
+      toast(t('toast-space-fetch-failed', { space: spaceTitle(this.space) }), {
         kind: 'error',
         details: errorMessage(error),
         action: { label: t('action-try-again'), run: () => void this._fetch() },
@@ -80,11 +81,11 @@ export class EmptySpace extends LitElement {
         return html`
           <status-message
             state="loading"
-            message=${t('status-space-getting', { space: space.name })}
+            message=${t('status-space-getting', { space: spaceTitle(space) })}
             detail=${progress?.message ?? ''}
           >
             <progress-bar
-              label=${t('status-space-getting-label', { space: space.name })}
+              label=${t('status-space-getting-label', { space: spaceTitle(space) })}
               .current=${progress?.current}
               .total=${progress?.total}
             ></progress-bar>
@@ -95,7 +96,7 @@ export class EmptySpace extends LitElement {
         return html`
           <status-message
             state="info"
-            message=${t('status-space-not-fetched', { space: space.name })}
+            message=${t('status-space-not-fetched', { space: spaceTitle(space) })}
             detail=${t('status-space-not-fetched-detail')}
           >
             <button class="btn" id="fetch-space" ?disabled=${this._busy} @click=${this._fetch}>
@@ -109,11 +110,11 @@ export class EmptySpace extends LitElement {
         return html`
             <status-message
               state="info"
-              message=${t('status-space-no-setlists', { space: space.name })}
+              message=${t('status-space-no-setlists', { space: spaceTitle(space) })}
               detail=${t(
                 canWrite ? 'status-team-no-setlists-detail' : 'status-team-no-setlists-reader',
                 {
-                  space: space.name,
+                  space: spaceTitle(space),
                 }
               )}
             >
