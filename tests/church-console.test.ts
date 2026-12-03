@@ -33,7 +33,7 @@ function setup() {
   element.authenticated = async () => true
   element.checkTeams = async options => {
     checked.push(Boolean(options?.force))
-    return { added: [], declined: [] }
+    return { added: [] }
   }
   element.api = {
     ...element.api,

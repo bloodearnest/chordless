@@ -5,9 +5,8 @@
  * (`GET /api/spaces`), so the device asks, and makes the spaces it lacks, as joining does, then does
  * their first sync.
  *
- * Nothing is tracked beyond the Worker's own membership, but for the teams the person took off this
- * device on purpose (`declineTeam`): those are not put back. Asking by hand (`includeDeclined`)
- * does put them back.
+ * Nothing is tracked beyond the Worker's own membership: every team a person is on is on every device they use (docs/CHURCH_UI.md),
+ * so there is no taking one off a device on purpose.
  */
 
 import { ChurchTeamsChangedEvent, churchClient } from './church-client.ts'
@@ -21,11 +20,11 @@ import { createLocalTeamSpace, syncTeamSpace, withMembershipLock } from './team-
 import { t } from './text.ts'
 import { toast } from './toast.ts'
 
+/** The key that kept the teams taken off a device on purpose, when that could be done: it is forgotten */
 const DECLINED_KEY = 'declined-team-spaces'
 
 /** What a check can be given (a test gives its own list of teams and first sync) */
 interface CheckOptions {
-  includeDeclined?: boolean
   list?: () => Promise<MyTeam[] | Listed>
   /** Take a space off this device (a test gives its own) */
   remove?: (space: Space) => Promise<void>
@@ -92,41 +91,19 @@ async function removeGoneSpace(space: Space): Promise<void> {
   await removeSpaceFromDevice(space)
 }
 
-/** The ids of the teams taken off this device on purpose */
-export function declinedTeams(): string[] {
+/** Forget the list of teams taken off this device on purpose, which a device that had one kept (nothing reads it any more) */
+function forgetDeclined(): void {
   try {
-    const stored = JSON.parse(localStorage.getItem(DECLINED_KEY) ?? '[]')
-    return Array.isArray(stored) ? stored.filter(id => typeof id === 'string') : []
+    localStorage.removeItem(DECLINED_KEY)
   } catch {
-    return []
+    // (storage blocked: nothing to forget)
   }
-}
-
-function writeDeclined(ids: string[]): void {
-  try {
-    localStorage.setItem(DECLINED_KEY, JSON.stringify(ids))
-  } catch {
-    // (storage blocked: the team may come back at the next check, which is harmless)
-  }
-}
-
-/** Do not put this team back on this device by itself */
-export function declineTeam(teamId: string): void {
-  const ids = declinedTeams()
-  if (!ids.includes(teamId)) writeDeclined([...ids, teamId])
-}
-
-/** Forget that a team was declined (it is joined again, or asked for) */
-export function acceptTeam(teamId: string): void {
-  writeDeclined(declinedTeams().filter(id => id !== teamId))
 }
 
 /** What a check did */
 export interface MembershipReport {
   /** The spaces made on this device */
   added: Space[]
-  /** The teams the person is in that were left, as they were declined here */
-  declined: string[]
 }
 
 /**
@@ -136,7 +113,8 @@ export interface MembershipReport {
  * it was: the next check tries again.
  */
 export async function addMissingTeamSpaces(options: CheckOptions = {}): Promise<MembershipReport> {
-  const report: MembershipReport = { added: [], declined: [] }
+  const report: MembershipReport = { added: [] }
+  forgetDeclined()
   let mine: MyTeam[]
   let churchesListed = false
   try {
@@ -153,7 +131,6 @@ export async function addMissingTeamSpaces(options: CheckOptions = {}): Promise<
   await withMembershipLock(async () => {
     const here = await listSpaces()
     const known = new Map(here.flatMap(space => (space.team ? [[space.team.id, space]] : [])))
-    const declined = new Set(declinedTeams())
     // A church's team that the church no longer has (an admin deleted it) is not kept here: there is nothing for it to sync with
     if (churchesListed) {
       const listedIds = new Set(mine.map(team => team.spaceId))
@@ -209,13 +186,6 @@ export async function addMissingTeamSpaces(options: CheckOptions = {}): Promise<
         }
         continue
       }
-      if (declined.has(team.spaceId)) {
-        if (!options.includeDeclined) {
-          report.declined.push(team.spaceId)
-          continue
-        }
-        acceptTeam(team.spaceId)
-      }
       // A church's team the person does not follow is not set up here (its songs and setlists are not fetched): all of a church's
       // people may reach all its teams, but each is on a device for the teams they follow, and following one sets it up
       if (team.churchId && !team.followed) continue
@@ -267,7 +237,7 @@ export function checkTeamMemberships(
 ): Promise<MembershipReport> {
   if (checking) return checking
   if (!options.force && Date.now() - lastCheck < CHECK_EVERY_MS) {
-    return Promise.resolve({ added: [], declined: [] })
+    return Promise.resolve({ added: [] })
   }
   lastCheck = Date.now()
   checking = addMissingTeamSpaces(options)
