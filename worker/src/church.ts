@@ -1,6 +1,5 @@
 /**
- * Church creation and settings, and the one-off move of an existing Drive-backed team into a church (`adoptTeam`,
- * docs/CENTRAL_STORAGE.md, step 8).
+ * Church creation and settings: its teams, people, invitations and colours.
  */
 import { isColour, nextTeamColour } from '../../src/js/colour.ts'
 import { isCountryCode } from '../../src/js/countries.ts'
@@ -21,9 +20,7 @@ export const isChurchPath = (path: string) =>
   path === '/api/church-invites/join' ||
   path === '/api/church-invites/lookup' ||
   /^\/api\/churches\/[A-Za-z0-9_-]+\/invites(?:\/[A-Za-z0-9_-]+)?$/.test(path) ||
-  /^\/api\/churches\/[A-Za-z0-9_-]+\/teams\/[A-Za-z0-9_-]+\/(?:invites|adopt|colour|name)$/.test(
-    path
-  ) ||
+  /^\/api\/churches\/[A-Za-z0-9_-]+\/teams\/[A-Za-z0-9_-]+\/(?:invites|colour|name)$/.test(path) ||
   /^\/api\/churches\/[A-Za-z0-9_-]+\/teams\/[A-Za-z0-9_-]+\/people\/[A-Za-z0-9_-]+$/.test(path) ||
   /^\/api\/churches\/[A-Za-z0-9_-]+(?:\/(?:members|teams)(?:\/[A-Za-z0-9_-]+)?)?$/.test(path)
 
@@ -70,8 +67,6 @@ export function handleChurch(request: Request, env: Env): Promise<Response> {
       return setTeamColour(request, db, id, memberId, identity.sub)
     if (resource === 'teams' && subresource === 'name')
       return renameTeam(request, db, id, memberId, identity.sub)
-    if (resource === 'teams' && subresource === 'adopt')
-      return adoptTeam(request, db, id, memberId, identity)
     if (resource === 'invites') {
       if (request.method === 'GET') return listInvites(db, id, identity.sub)
       if (request.method === 'DELETE') return cancelInvite(db, id, memberId, identity.sub)
@@ -165,15 +160,13 @@ export function handleChurch(request: Request, env: Env): Promise<Response> {
           .bind(church, identity.sub, now),
         db
           .prepare(
-            'INSERT INTO teams (space_id, name, owner_account_id, owner_email, owner_provider, owner_sub, created_at, updated_at, church_id, colour) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO teams (space_id, name, owner_account_id, owner_email, created_at, updated_at, church_id, colour) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
           )
           .bind(
             firstTeam,
             `${name} Worship Team`,
             identity.sub,
             identity.email.toLowerCase(),
-            identity.provider,
-            identity.sub,
             now,
             now,
             church,
@@ -311,15 +304,13 @@ async function manageTeams(
     const colour = nextTeamColour(others.map(other => other.colour))
     const result = await db
       .prepare(
-        "INSERT INTO teams (space_id, name, owner_account_id, owner_email, owner_provider, owner_sub, created_at, updated_at, church_id, colour) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND m.role = 'admin' AND c.ended_at IS NULL)"
+        "INSERT INTO teams (space_id, name, owner_account_id, owner_email, created_at, updated_at, church_id, colour) SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND m.role = 'admin' AND c.ended_at IS NULL)"
       )
       .bind(
         id,
         name,
         identity.sub,
         identity.email.toLowerCase(),
-        identity.provider,
-        identity.sub,
         now,
         now,
         church,
@@ -356,82 +347,6 @@ async function manageTeams(
     return new Response(null, { status: 204 })
   }
   throw new Refusal(404, 'Not found')
-}
-
-/**
- * Move an existing Drive-backed team into a church (step 8): its members become the church's members (the higher role where a
- * person is in both), and the team becomes one of the church's teams, keeping its id, so its setlist URLs and the devices'
- * spaces carry on. One change, all or none. It only changes who the server says the team belongs to: what the team holds
- * is sent by its members' devices (a device that learns its team is a church's moves its songs and setlists up), and Drive
- * is left as it is. Asking again for a team that is already the church's changes nothing.
- *
- * By someone who is an admin of the church and of the team (or its owner): the church is theirs, and so is the team.
- */
-async function adoptTeam(
-  request: Request,
-  db: D1Db,
-  church: string,
-  team: string | undefined,
-  actor: Identity
-): Promise<Response> {
-  if (request.method !== 'POST' || !team) throw new Refusal(404, 'Not found')
-  const admin = await db
-    .prepare(
-      "SELECT 1 AS yes FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND m.role = 'admin' AND c.ended_at IS NULL"
-    )
-    .bind(church, actor.sub)
-    .first()
-  if (!admin) throw new Refusal(404, 'No such church')
-  const row = await db
-    .prepare(
-      `SELECT t.church_id AS church, (t.owner_account_id = ? OR EXISTS (
-         SELECT 1 FROM team_members m WHERE m.space_id = t.space_id AND m.account_id = ? AND m.role = 'admin')) AS mine
-       FROM teams t WHERE t.space_id = ? AND t.ended_at IS NULL`
-    )
-    .bind(actor.sub, actor.sub, team)
-    .first<{ church: string | null; mine: number }>()
-  // (a team that is not the person's is not described to them)
-  if (!row || !row.mine) throw new Refusal(404, 'No such team')
-  if (row.church === church) return jsonResponse({ teamId: team, churchId: church, already: true })
-  if (row.church) throw new Refusal(409, 'This team already belongs to another church')
-  const now = new Date().toISOString()
-  await db.batch([
-    db
-      .prepare(
-        `INSERT INTO church_members (church_id, account_id, role, joined_at)
-         SELECT ?, m.account_id, m.role, ? FROM team_members m WHERE m.space_id = ?
-         ON CONFLICT (church_id, account_id) DO UPDATE SET role = CASE
-           WHEN excluded.role = 'admin' OR church_members.role = 'admin' THEN 'admin'
-           WHEN excluded.role = 'writer' OR church_members.role = 'writer' THEN 'writer'
-           ELSE 'reader' END`
-      )
-      .bind(church, now, team),
-    // (the owner is a member of the church, whatever the team's list says)
-    db
-      .prepare(
-        `INSERT OR IGNORE INTO church_members (church_id, account_id, role, joined_at)
-         SELECT ?, t.owner_account_id, 'admin', ? FROM teams t WHERE t.space_id = ? AND t.owner_account_id IS NOT NULL`
-      )
-      .bind(church, now, team),
-    db
-      .prepare(
-        'UPDATE teams SET church_id = ?, updated_at = ? WHERE space_id = ? AND church_id IS NULL AND ended_at IS NULL'
-      )
-      .bind(church, now, team),
-    // The team's people follow it, as they did: a church team that is not followed is not on their home page
-    db
-      .prepare(
-        `INSERT OR IGNORE INTO followed_teams (account_id, space_id)
-         SELECT m.account_id, m.space_id FROM team_members m WHERE m.space_id = ?
-         UNION SELECT t.owner_account_id, t.space_id FROM teams t WHERE t.space_id = ? AND t.owner_account_id IS NOT NULL`
-      )
-      .bind(team, team),
-  ])
-  const members = await db
-    .prepare('SELECT count(*) AS n FROM church_members WHERE church_id = ?')
-    .bind(church)
-    .first<{ n: number }>()
-  return jsonResponse({ teamId: team, churchId: church, members: (members as { n: number }).n })
 }
 
 /** The live teams of a church among `teams` (a JSON array of ids), in the order of the array */

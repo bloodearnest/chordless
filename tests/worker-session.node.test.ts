@@ -211,8 +211,8 @@ describe('POST /oauth/callback', () => {
     assert.ok(!('blob' in body), 'the page is sent no Google credential')
   })
 
-  test('keeps no Drive connection when Google names no scopes, rather than failing', async () => {
-    const { db, sql } = d1Db()
+  test('signs in when Google names no scopes, rather than failing', async () => {
+    const { db } = d1Db()
     const { google } = fakeGoogle({
       exchangeCode: (async () => ({
         refresh_token: 'r',
@@ -227,7 +227,6 @@ describe('POST /oauth/callback', () => {
       google
     )
     assert.equal(response.status, 200)
-    assert.equal(sql.prepare('SELECT count(*) AS n FROM account_drive').get()?.n, 0)
   })
 
   test('says Drive was granted when it was', async () => {

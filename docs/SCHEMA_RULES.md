@@ -106,7 +106,7 @@ so that a reviewer sees what it does: `just schema-diagram 0019` writes `docs/D1
 (`scripts/schema-svg.ts`: every migration applied to a SQLite database, every table drawn with its columns, keys, foreign keys
 and their `ON DELETE` rule, and indexes, parents to the left). **Orange is what the migrations from that number on add or
 change**: a new table whole, and the columns and indexes of an existing one that are new or differ; a dropped table is named
-in the heading. **Red is a table that exists only for Drive** (`DRIVE_ONLY` in `scripts/schema-svg.ts`), to be removed when Drive sync is retired (step 10). Add the file beside the older ones, and link it from `docs/D1_SCHEMA.md`.
+in the heading. Add the file beside the older ones, and link it from `docs/D1_SCHEMA.md`.
 
 ## Checking a database
 
