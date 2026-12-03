@@ -45,8 +45,11 @@ export interface ChurchMember {
 }
 /** What an invite is for, as the Worker says before anyone has signed in (`POST /api/church-invites/lookup`) */
 export interface ChurchInviteLookup {
+  /** The first team, and what a Worker from before an invitation could hold several says */
   teamId: string
   teamName: string
+  /** The teams it is onto (a Worker from before several says none: the first is the only one) */
+  teams?: { id: string; name: string }[]
   churchName: string
   role: MemberRole
   /** The address the invite was sent to */
@@ -98,15 +101,13 @@ export const churchClient = {
     call<void>(`${church(id)}/members/${encodeURIComponent(account)}`, 'PUT', { role }),
   removeMember: (id: string, account: string) =>
     call<void>(`${church(id)}/members/${encodeURIComponent(account)}`, 'DELETE'),
-  invite: (id: string, teamId: string, email: string, role: MemberRole) =>
-    call<{ code: string; expiresAt: string; emailed?: boolean }>(
-      `${team(id, teamId)}/invites`,
-      'POST',
-      {
-        email,
-        role,
-      }
-    ),
+  /** Invite someone to the church, onto one or more of its teams: one invitation, one code */
+  invite: (id: string, teams: string[], email: string, role: MemberRole) =>
+    call<{ code: string; expiresAt: string; emailed?: boolean }>(`${church(id)}/invites`, 'POST', {
+      email,
+      role,
+      teams,
+    }),
   /**
    * What an invite's code is for, with no sign-in; null if it is not good (unknown, used, expired, or the team has
    * ended). Other failures (offline, too many tries) throw.
@@ -129,10 +130,17 @@ export const churchClient = {
   },
   /** Join with a short code alone: the Worker finds the team from it */
   joinWithCode: (code: string) =>
-    call<{ churchId: string; teamId: string }>('/api/church-invites/join', 'POST', { code }),
+    call<{ churchId: string; teamId: string; teams?: string[] }>(
+      '/api/church-invites/join',
+      'POST',
+      {
+        code,
+      }
+    ),
   join: (teamId: string, code: string) =>
-    call<{ churchId: string; teamId: string }>('/api/church-invites/join', 'POST', {
-      teamId,
-      code,
-    }),
+    call<{ churchId: string; teamId: string; teams?: string[] }>(
+      '/api/church-invites/join',
+      'POST',
+      { teamId, code }
+    ),
 }

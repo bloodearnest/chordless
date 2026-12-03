@@ -19,7 +19,8 @@ function database(before?: (sql: DatabaseSync) => void, clean = true): DatabaseS
   }
   before?.(sql)
   if (clean) {
-    for (const file of files.filter(each => each >= '0011')) {
+    // (up to 0029, which deletes the invitations there are: tests/church-invites-migration.node.test.ts)
+    for (const file of files.filter(each => each >= '0011' && each < '0029')) {
       sql.exec(readFileSync(new URL(file, DIRECTORY), 'utf8'))
     }
   }

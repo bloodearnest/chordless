@@ -8,6 +8,7 @@ import { newShortCode, normalizeInviteCode } from '../../src/js/invite-code.ts'
 import type { MemberRole } from '../../src/js/team-roles.ts'
 import { ulid } from '../../src/js/ulid.ts'
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
+import { nameList } from '../../src/js/utils/name-list.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
 import { isRecord, jsonResponse, Refusal, readJson, refusing } from './http.ts'
@@ -19,6 +20,7 @@ export const isChurchPath = (path: string) =>
   path === CHURCHES_PATH ||
   path === '/api/church-invites/join' ||
   path === '/api/church-invites/lookup' ||
+  /^\/api\/churches\/[A-Za-z0-9_-]+\/invites$/.test(path) ||
   /^\/api\/churches\/[A-Za-z0-9_-]+\/teams\/[A-Za-z0-9_-]+\/(?:invites|adopt|colour|name)$/.test(
     path
   ) ||
@@ -70,6 +72,8 @@ export function handleChurch(request: Request, env: Env): Promise<Response> {
       return renameTeam(request, db, id, memberId, identity.sub)
     if (resource === 'teams' && subresource === 'adopt')
       return adoptTeam(request, db, id, memberId, identity)
+    if (resource === 'invites') return createInvite(request, env, db, id, undefined, identity)
+    // (the route of before an invitation could hold several teams, for a page that has not been updated yet)
     if (resource === 'teams' && subresource === 'invites')
       return createInvite(request, env, db, id, memberId, identity)
     if (resource === 'teams') return manageTeams(request, db, id, memberId, identity)
@@ -418,30 +422,57 @@ async function adoptTeam(
   return jsonResponse({ teamId: team, churchId: church, members: (members as { n: number }).n })
 }
 
+/** The live teams of a church among `teams` (a JSON array of ids), in the order of the array */
+async function liveTeams(
+  db: D1Db,
+  church: string,
+  teams: string
+): Promise<{ id: string; name: string }[]> {
+  const { results } = await db
+    .prepare(
+      'SELECT space_id AS id, name FROM teams WHERE church_id = ? AND ended_at IS NULL AND space_id IN (SELECT value FROM json_each(?))'
+    )
+    .bind(church, teams)
+    .all<{ id: string; name: string }>()
+  const order = JSON.parse(teams) as string[]
+  return [...results].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
+}
+
+/** The most teams one invitation names (a church has a few) */
+const MOST_TEAMS_PER_INVITE = 50
+
 /**
- * Create a one-use invite for a church team, and email it to the address it is for; the secret itself is never stored.
- * The invite is made whether or not the mail goes (held back by a limit, or it could not be sent): the answer says
- * which, and the admin passes the link on themselves.
+ * Create a one-use invite to a church, onto one or more of its teams, and email it to the address it is for; the secret
+ * itself is never stored. The teams are `body.teams`, or the one the route names (the route of before an invitation could
+ * hold several). Only an admin of the church may, and only onto teams of it that are live: anything else is "no such team".
+ * The invite is made whether or not the mail goes (held back by a limit, or it could not be sent): the answer says which,
+ * and the admin passes the link on themselves. An invite that has run out is deleted when the next is made.
  */
 async function createInvite(
   request: Request,
   env: Env,
   db: D1Db,
   church: string,
-  team: string | undefined,
+  routeTeam: string | undefined,
   actor: Identity
 ): Promise<Response> {
-  if (request.method !== 'POST' || !team) throw new Refusal(404, 'Not found')
+  if (request.method !== 'POST') throw new Refusal(404, 'Not found')
   const body = await readJson(request)
   const role = body.role
   if (!['admin', 'writer', 'reader'].includes(String(role))) throw new Refusal(400, 'Invalid role')
   const email = field(body.email, 'email')?.toLowerCase()
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Refusal(400, 'Invalid email')
+  const asked: unknown = routeTeam ? [routeTeam] : body.teams
+  if (!Array.isArray(asked) || asked.length === 0 || asked.length > MOST_TEAMS_PER_INVITE)
+    throw new Refusal(400, 'Invalid teams')
+  const teams = [...new Set(asked.map(each => field(each, 'team') as string))]
   const now = new Date()
   const expires = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString()
+  await db.prepare('DELETE FROM church_invites WHERE expires_at < ?').bind(now.toISOString()).run()
   const insert = db.prepare(
-    "INSERT INTO team_invites (space_id, id, email, role, created_by, created_at, expires_at) SELECT t.space_id, ?, ?, ?, ?, ?, ? FROM teams t JOIN churches c ON c.church_id = t.church_id JOIN church_members m ON m.church_id = c.church_id WHERE t.space_id = ? AND t.church_id = ? AND t.ended_at IS NULL AND c.ended_at IS NULL AND m.account_id = ? AND m.role = 'admin'"
+    "INSERT INTO church_invites (id, church_id, teams, email, role, created_by, created_at, expires_at) SELECT ?, c.church_id, ?, ?, ?, ?, ?, ? FROM churches c JOIN church_members m ON m.church_id = c.church_id WHERE c.church_id = ? AND c.ended_at IS NULL AND m.account_id = ? AND m.role = 'admin' AND (SELECT COUNT(*) FROM teams t WHERE t.church_id = c.church_id AND t.ended_at IS NULL AND t.space_id IN (SELECT value FROM json_each(?))) = ?"
   )
+  const listed = JSON.stringify(teams)
   let code = ''
   let hash = ''
   let result: { meta: { changes: number } } | undefined
@@ -453,14 +484,16 @@ async function createInvite(
       result = await insert
         .bind(
           hash,
+          listed,
           email,
           role,
           actor.email.toLowerCase(),
           now.toISOString(),
           expires,
-          team,
           church,
-          actor.sub
+          actor.sub,
+          listed,
+          teams.length
         )
         .run()
     } catch (error) {
@@ -468,16 +501,13 @@ async function createInvite(
     }
   }
   if (!result.meta.changes) throw new Refusal(404, 'No such team')
-  const named = await db
-    .prepare('SELECT name FROM teams WHERE space_id = ?')
-    .bind(team)
-    .first<{ name: string }>()
+  const named = await liveTeams(db, church, listed)
   const emailed = await sendInviteEmail(
     env,
     {
       origin: new URL(request.url).origin,
-      spaceId: team,
-      teamName: (named as { name: string }).name,
+      spaceId: teams[0],
+      teamName: nameList(named.map(team => team.name)),
       role: role as MemberRole,
       to: email,
       by: actor,
@@ -487,8 +517,8 @@ async function createInvite(
   )
   if (emailed)
     await db
-      .prepare('UPDATE team_invites SET emailed_at = ? WHERE space_id = ? AND id = ?')
-      .bind(now.toISOString(), team, hash)
+      .prepare('UPDATE church_invites SET emailed_at = ? WHERE id = ?')
+      .bind(now.toISOString(), hash)
       .run()
   return jsonResponse({ code, expiresAt: expires, emailed }, 201)
 }
@@ -504,12 +534,23 @@ async function allowInviteLookup(request: Request, env: Env): Promise<boolean> {
   }
 }
 
+/** An invite that has not run out, by its code's hash, with its church (a church that has ended has none) */
+async function liveInvite(db: D1Db, hash: string, now: string) {
+  return db
+    .prepare(
+      'SELECT i.church_id, i.teams, i.role, i.email, c.name AS churchName FROM church_invites i JOIN churches c ON c.church_id = i.church_id WHERE i.id = ? AND i.expires_at > ? AND c.ended_at IS NULL'
+    )
+    .bind(hash, now)
+    .first<{ church_id: string; teams: string; role: string; email: string; churchName: string }>()
+}
+
 /**
  * POST /api/church-invites/lookup {code}: what an invite is for, before anyone has signed in, so the page can welcome
- * them ("You are invited to join St Mary Worship Team as a team member") and say what to do. It tells whoever holds the
- * code the team, the church, the role and the address the invite was sent to: the code is a secret meant for that
+ * them ("You are invited to join Sunday Worship and Youth at St Mary as a team member") and say what to do. It tells whoever
+ * holds the code the teams, the church, the role and the address the invite was sent to: the code is a secret meant for that
  * person. A code that is not good is just that, whatever the reason; one of the wrong shape makes no query; and a
- * sender's lookups are limited (docs/SECURITY.md).
+ * sender's lookups are limited (docs/SECURITY.md). `teamId` and `teamName` are the first team's, for a page that is
+ * older than invitations to several.
  */
 async function lookupInvite(request: Request, env: Env, db: D1Db): Promise<Response> {
   if (request.method !== 'POST') throw new Refusal(404, 'Not found')
@@ -517,17 +558,23 @@ async function lookupInvite(request: Request, env: Env, db: D1Db): Promise<Respo
     throw new Refusal(429, 'Too many tries: wait a minute')
   const code = normalizeInviteCode(field((await readJson(request)).code, 'code') as string)
   if (!code) throw new Refusal(404, 'This invite is not valid')
-  const found = await db
-    .prepare(
-      'SELECT i.space_id AS teamId, i.role, i.email, t.name AS teamName, c.name AS churchName FROM team_invites i JOIN teams t ON t.space_id = i.space_id JOIN churches c ON c.church_id = t.church_id WHERE i.id = ? AND i.expires_at > ? AND t.ended_at IS NULL AND c.ended_at IS NULL'
-    )
-    .bind(await sha256Hex(code), new Date().toISOString())
-    .first()
-  if (!found) throw new Refusal(404, 'This invite is not valid')
-  return jsonResponse(found)
+  const invite = await liveInvite(db, await sha256Hex(code), new Date().toISOString())
+  const teams = invite ? await liveTeams(db, invite.church_id, invite.teams) : []
+  if (!invite || teams.length === 0) throw new Refusal(404, 'This invite is not valid')
+  return jsonResponse({
+    teamId: teams[0].id,
+    teamName: teams[0].name,
+    teams,
+    role: invite.role,
+    email: invite.email,
+    churchName: invite.churchName,
+  })
 }
 
-/** Redeem atomically: the invitation is consumed once and never changes an existing role. */
+/**
+ * Redeem atomically: the invitation is consumed once, and puts the person on every team of it that is still live. It never
+ * changes the role of someone who is a member already, who is put on the teams all the same.
+ */
 async function joinChurch(
   request: Request,
   env: Env,
@@ -543,61 +590,52 @@ async function joinChurch(
   // (a code on its own, typed in, is found by its hash: that is a way to guess, so it is limited as a lookup is)
   if (!given && !(await allowInviteLookup(request, env)))
     throw new Refusal(429, 'Too many tries: wait a minute')
-  const team =
-    given ??
-    (
-      await db.prepare('SELECT space_id FROM team_invites WHERE id = ?').bind(hash).first<{
-        space_id: string
-      }>()
-    )?.space_id
-  if (!team) throw new Refusal(404, 'Invalid or expired invitation')
   const now = new Date().toISOString()
-  const invite = await db
-    .prepare(
-      'SELECT i.role, i.email, t.church_id FROM team_invites i JOIN teams t ON t.space_id = i.space_id JOIN churches c ON c.church_id = t.church_id WHERE i.space_id = ? AND i.id = ? AND i.expires_at > ? AND t.ended_at IS NULL AND c.ended_at IS NULL'
-    )
-    .bind(team, hash, now)
-    .first<{ role: string; email: string; church_id: string }>()
-  if (!invite) throw new Refusal(404, 'Invalid or expired invitation')
+  const invite = await liveInvite(db, hash, now)
+  // (a team given with the code is one it names)
+  if (!invite || (given && !(JSON.parse(invite.teams) as string[]).includes(given)))
+    throw new Refusal(404, 'Invalid or expired invitation')
+  const teams = await liveTeams(db, invite.church_id, invite.teams)
+  if (teams.length === 0) throw new Refusal(404, 'Invalid or expired invitation')
   if (invite.role === 'admin' && invite.email !== identity.email.toLowerCase())
     throw new Refusal(403, 'This admin invitation is for another address')
   const member = await db
     .prepare('SELECT role FROM church_members WHERE church_id = ? AND account_id = ?')
     .bind(invite.church_id, identity.sub)
     .first()
-  if (member) return jsonResponse({ churchId: invite.church_id, teamId: team })
-  const valid =
-    "SELECT t.church_id, ?, i.role, ?, CASE WHEN i.email = ? THEN NULL ELSE i.email END FROM team_invites i JOIN teams t ON t.space_id = i.space_id JOIN churches c ON c.church_id = t.church_id WHERE i.space_id = ? AND i.id = ? AND i.expires_at > ? AND t.ended_at IS NULL AND c.ended_at IS NULL AND (i.role <> 'admin' OR i.email = ?)"
   const results = await db.batch([
     db
       .prepare(
-        'INSERT OR IGNORE INTO church_members (church_id, account_id, role, joined_at, invited_as) ' +
-          valid
+        "INSERT OR IGNORE INTO church_members (church_id, account_id, role, joined_at, invited_as) SELECT i.church_id, ?, i.role, ?, CASE WHEN i.email = ? THEN NULL ELSE i.email END FROM church_invites i JOIN churches c ON c.church_id = i.church_id WHERE i.id = ? AND i.expires_at > ? AND c.ended_at IS NULL AND (i.role <> 'admin' OR i.email = ?)"
       )
       .bind(
         identity.sub,
         now,
         identity.email.toLowerCase(),
-        team,
         hash,
         now,
         identity.email.toLowerCase()
       ),
     db
       .prepare(
-        'INSERT OR IGNORE INTO followed_teams (account_id, space_id) SELECT ?, space_id FROM team_invites WHERE space_id = ? AND id = ? AND expires_at > ? AND EXISTS (SELECT 1 FROM church_members WHERE church_id = ? AND account_id = ?)'
+        'INSERT OR IGNORE INTO followed_teams (account_id, space_id) SELECT ?, t.space_id FROM church_invites i, json_each(i.teams) j JOIN teams t ON t.space_id = j.value AND t.church_id = i.church_id AND t.ended_at IS NULL WHERE i.id = ? AND i.expires_at > ? AND EXISTS (SELECT 1 FROM church_members WHERE church_id = i.church_id AND account_id = ?)'
       )
-      .bind(identity.sub, team, hash, now, invite.church_id, identity.sub),
+      .bind(identity.sub, hash, now, identity.sub),
     db
       .prepare(
-        'DELETE FROM team_invites WHERE space_id = ? AND id = ? AND expires_at > ? AND EXISTS (SELECT 1 FROM church_members WHERE church_id = ? AND account_id = ?)'
+        'DELETE FROM church_invites WHERE id = ? AND expires_at > ? AND EXISTS (SELECT 1 FROM church_members WHERE church_id = church_invites.church_id AND account_id = ?)'
       )
-      .bind(team, hash, now, invite.church_id, identity.sub),
+      .bind(hash, now, identity.sub),
   ])
+  // (someone who is a member joins nothing: it is the invitation that was used or not)
   /* v8 ignore next 2 -- a concurrent redemption can consume the invite after it was read */
-  if (!results[0].meta.changes || !results[2].meta.changes)
+  if ((!member && !results[0].meta.changes) || !results[2].meta.changes)
     throw new Refusal(409, 'Invitation already used')
-  return jsonResponse({ churchId: invite.church_id, teamId: team })
+  return jsonResponse({
+    churchId: invite.church_id,
+    teamId: teams[0].id,
+    teams: teams.map(team => team.id),
+  })
 }
 
 /**

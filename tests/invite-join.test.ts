@@ -93,6 +93,24 @@ describe('invite-join', () => {
     expect(went).to.deep.equal(['/account/churches'])
   })
 
+  it('names every team an invite is onto, in a list', async () => {
+    const teams = [
+      { id: 'a', name: 'Sunday Worship' },
+      { id: 'b', name: 'Youth' },
+      { id: 'c', name: 'Kids' },
+    ]
+    const { text, button } = await open('KXR7M2QD', {
+      info: { ...INVITE, teamId: 'a', teamName: 'Sunday Worship', teams },
+    })
+    await waitUntil(() => text().includes('You are invited'), 'the welcome')
+    expect(text()).to.contain('join Sunday Worship, Youth and Kids at St Mary')
+    expect(button('Join Sunday Worship, Youth and Kids')).to.exist
+    // (a Worker from before several said only the first team)
+    const old = await open('KXR7M2QD', { info: { ...INVITE, teams: undefined } })
+    await waitUntil(() => old.text().includes('You are invited'), 'the welcome')
+    expect(old.text()).to.contain('join Worship Team at St Mary')
+  })
+
   it('asks someone who is not signed in to sign in first, with the address it was sent to', async () => {
     const { page, joined, text, button } = await open('KXR7M2QD', { signedIn: false })
     await waitUntil(() => page.shadowRoot?.querySelector('sign-in-form'), 'the form')

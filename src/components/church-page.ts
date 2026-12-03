@@ -324,22 +324,20 @@ export class ChurchPage extends LitElement {
     const church = this._church
     if (!church) return
     const email = event.email.trim().toLowerCase()
-    const made: MadeInvite[] = []
-    // (an invitation belongs to one team for now: one is made for each team ticked)
+    let made: MadeInvite | null = null
     void this.run(async () => {
-      for (const teamId of event.teams) {
-        const invite = await this.api.invite(church.id, teamId, email, event.role)
-        made.push({
-          teamName: this._teams.find(each => each.id === teamId)?.name ?? church.name,
-          email,
-          role: event.role,
-          emailed: invite.emailed === true,
-          url: inviteCodeLink(location.origin, invite.code),
-        })
+      const invite = await this.api.invite(church.id, event.teams, email, event.role)
+      made = {
+        teamNames: event.teams.map(
+          teamId => this._teams.find(each => each.id === teamId)?.name ?? church.name
+        ),
+        email,
+        role: event.role,
+        emailed: invite.emailed === true,
+        url: inviteCodeLink(location.origin, invite.code),
       }
     }).then(() => {
-      // (those made before a failure are shown: they exist, and the link is shown once)
-      if (made.length) this._made = made
+      if (made) this._made = [made]
     })
   }
 
