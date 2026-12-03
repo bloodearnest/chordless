@@ -227,6 +227,37 @@ describe('a melody printed as SongSelect prints it and read back', () => {
     )
   })
 
+  it('leaves out a second part drawn under the melody, with its words', async () => {
+    // (two parts of eight bars each, engraved as two staves to a system: the melody is the first, and its words are the only ones)
+    const part = (id: string, words: string[]) =>
+      `<part id="${id}">${Array.from(
+        { length: 8 },
+        (_, m) =>
+          `<measure number="${m + 1}">${m === 0 ? '<attributes><divisions>1</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>' : ''}${[
+            0, 1, 2, 3,
+          ]
+            .map(
+              i =>
+                `<note><pitch><step>${'CDEF'[i]}</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type><lyric number="1"><syllabic>single</syllabic><text>${words[i]}</text></lyric></note>`
+            )
+            .join(
+              ''
+            )}${m === 7 ? '<barline location="right"><bar-style>light-heavy</bar-style></barline>' : ''}</measure>`
+      ).join('')}</part>`
+    const xml = `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="3.1"><part-list><score-part id="P1"><part-name>A</part-name></score-part><score-part id="P2"><part-name>B</part-name></score-part></part-list>${part('P1', ['one', 'two', 'three', 'four'])}${part('P2', ['alpha', 'beta', 'gamma', 'delta'])}</score-partwise>`
+    const out = await renderScoreHere(xml)
+    assert.ok(out, 'Verovio engraved it')
+    const read = await readScorePdf(svgToPdf(out.pages as string[]))
+    assert.ok(read, 'the PDF was read')
+    assert.equal(read.measures.length, 8)
+    const words = new Set(
+      read.measures.flatMap(m =>
+        m.voices.flat().flatMap(e => (e.kind === 'note' ? e.syllables : []))
+      )
+    )
+    assert.deepEqual([...words].sort(), ['four', 'one', 'three', 'two'])
+  })
+
   it('reads a sheet of several pages as one melody', async () => {
     // (Verovio engraves a tall single page: two engravings are two pages of the one sheet)
     const measures = Array.from({ length: 24 }, (_, i) =>
