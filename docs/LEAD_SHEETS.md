@@ -150,6 +150,13 @@ as the chord transposer spells them. The range is of the sung notes: cue notes a
 
 ## Where it is kept
 
+> **Since 2026-11-28 a lead sheet is no longer synced as a Drive file** (docs/SYNC_ARCHITECTURE.md). For a church's library
+> and a space that has moved to Chordless, the MusicXML is part of the song's bundle in R2 (`musicxml`, nullable text beside
+> the `chordpro`: docs/CENTRAL_STORAGE.md, "Song content" and "Backend and sync"); the source PDF it was read from is
+> stored separately, immutable and outside routine sync. The device's own copy, in the `scores` store below, is unchanged.
+> The bullets about "a MusicXML file beside the chart in Drive" describe the earlier path, which only a space still linked
+> to a Drive folder used; they are kept for that, and for the `.mxl` format, which is still how a lead sheet is exported.
+
 - **Not in the chart.** A directive could hold the range (it does); the lead sheet is kilobytes and
   would make the chart unreadable in the editor.
 - **A MusicXML file beside the chart in Drive** (built: PR "sync a song's lead sheet"), per chart (a variant has its own),

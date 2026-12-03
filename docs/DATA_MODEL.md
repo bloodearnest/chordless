@@ -1,8 +1,10 @@
 # DATA MODEL
 
-The Chordless data model is somewhat complex, primarily for one reason: Chordless
-cannot store the song data, as that is copyrighted. The users must store it, on
-their devices or on their own google drive.
+Chordless keeps song charts, MusicXML, source PDFs and pad audio in its own R2 storage, scoped to a church or
+personal library, with their metadata in D1 (CLAUDE.md, "Churches, spaces and copyright"; docs/CENTRAL_STORAGE.md).
+Each device keeps its own copy in IndexedDB, below, and works offline from it. (Before 2026-11-28 the songs were
+kept in the user's own Google Drive and synced from there; a space still linked to a Drive folder is the one place that
+is left, until it moves to Chordless at its next sync: docs/SYNC_ARCHITECTURE.md.)
 
 Each space (called "organisation" before 2026-10-20; some stored names still are) has an IndexedDB
 database named exactly after its `spaceId`, with eleven object stores:
@@ -13,7 +15,7 @@ database named exactly after its `spaceId`, with eleven object stores:
 4. `setlist_local` – local-only per-user state (not synced)
 5. `people` – who leads the setlists (`docs/IDENTITIES.md`; since database version 10)
 6. `scores` – the MusicXML of a song's lead sheet, one a song (`docs/LEAD_SHEETS.md`; `melodies` from database version 13, holding the score since 14, renamed `scores` in 15)
-7. `pending_deletions` – Drive files to put in the trash at the next sync (`docs/SYNC_ARCHITECTURE.md`, "Deleting songs")
+7. `pending_deletions` – Drive files to put in the trash, for a space that was linked to Drive (`docs/SYNC_ARCHITECTURE.md`)
 
 8. `song_index` – the D1-shaped song metadata, keyed by variant UUID, usable without a local chart (v16)
 9. `space_outbox` – pending D1 operations in ULID order, retaining their merge base (v16; replay comes next)
@@ -21,17 +23,18 @@ database named exactly after its `spaceId`, with eleven object stores:
 11. `space_data` – D1 mode/probe, space data ETag and complete-history checkpoint (v17)
 
 Songs, setlists and people carry an optional nullable `version` for D1; null/absent means they have
-not synced with D1. The song index has its own revision, independent of the Drive file revision.
+not synced with D1. The song index has its own revision, independent of the revision of a Drive file (only a space not yet moved has one).
 Shared metadata sync reads server data and uses the durable outbox for moved Teams. Local edits and
 queued operations commit together; records with pending edits survive server data updates.
 A refused shared write stays local, with the refusal recorded on its operation. Indexed songs can
 exist without a local `songs`/`chordpro` record. Chart and audio content stay in their separate
-stores; only the index metadata is sent to D1. Drive still handles the existing collections until
-the owner moves that Team. See [D1_PHASE1_PLAN.md](D1_PHASE1_PLAN.md).
+stores; only the index metadata is sent to D1 (a variant's `isDefault`, `variantOf`, label and where it came from are columns of
+`library_songs`: migration 0015). Drive handles no collection any more: the existing Teams moved into a church
+(docs/CUTOVER.md) and a Personal space moves at its next sync. See [D1_PHASE1_PLAN.md](D1_PHASE1_PLAN.md).
 
-Drive sync stores JSON/ChordPro files inside the space’s Google Drive folder
-and tracks Drive metadata (`fileRef`, `fileModified`, `lastSyncedAt`, `syncedContentHash` (`_lastSyncHash` on older records), etc.)
-on each record.
+For a space still linked to a Drive folder, each record also carries the metadata of its Drive file (`fileRef`,
+`fileModified`, `lastSyncedAt`, `syncedContentHash` (`_lastSyncHash` on older records), etc.). A space that has moved to Chordless leaves
+its Drive files where they are, and its records keep these fields as they were.
 
 ## Song
 
@@ -62,7 +65,7 @@ The `chordpro` object store mirrors chord text:
 - `id`: referenced by `chordproFileId`
 - `content`: raw chordpro text
 - `contentHash`: hash used for deduping + sync comparisons
-- `lastModified`: timestamp of last edit (used when comparing with Drive)
+- `lastModified`: timestamp of last edit (used when comparing with the copy on the server, and with Drive's for a space not yet moved)
 
 ### Scores Store
 

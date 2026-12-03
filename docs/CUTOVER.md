@@ -1,5 +1,8 @@
 # Moving the Drive teams into a church (step 8)
 
+> **Done (confirmed 2026-12-03):** the existing Teams were moved into one church. This page is the record of what the
+> move did and how it was run, kept in case a team has to be moved again.
+
 The one-off move of the existing Teams, which are kept in Google Drive, into one church on Chordless. It is run by the owner,
 once. (The design is docs/CENTRAL_STORAGE.md, step 8, and docs/CHURCH_TEAM_DESIGN.md, "Existing Teams: one church".)
 

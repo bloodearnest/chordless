@@ -4,6 +4,16 @@ Share links: one setlist, with its charts, sent as a link to people who may have
 Built (see "Status"). Replaces the earlier link sharing (`share.html`,
 `share-setlist.js` and the worker's `/api/share`), which only sent song ids and never worked.
 
+> **Two kinds of link (2026-12-03).** A share from a space that has moved to Chordless is **kept by the Worker**: a row
+> in D1 (`shares`) says that a setlist may be read by anyone holding the link until it ends, and `GET /api/shares/<id>`
+> reads the current setlist and its songs (ChordPro and MusicXML) and serves them. The link is `/s/sh_…`: 128 random
+> bits, no key in it, nothing encrypted or copied, and no Update, because the link always shows the setlist as it is. It
+> ends two weeks after the setlist's date, and a daily cron removes the rows a week after. The leader's dialog asks the
+> Worker whether the setlist is shared, so every device sees the same link (`docs/CENTRAL_STORAGE.md`, steps 6c to 6f).
+> The rest of this page, with the encrypted file in the church's Drive and the key after the `#`, describes the
+> **older link**: made before the move, it still opens (the Worker proxies it) and can be stopped, until its Drive files are
+> deleted. Read "Drive" below as that older link.
+
 Permanent sharing of a whole space with a team (invites, roles, the Worker's team service) and the
 sign-in model are in SPACES.md. Sync itself is described in SYNC_ARCHITECTURE.md.
 
@@ -11,7 +21,8 @@ sign-in model are in SPACES.md. Sync itself is described in SYNC_ARCHITECTURE.md
 
 Churches using Chordless are expected to hold a CCLI licence, and to share charts
 with members of their church, which the licence covers. Chordless never hosts charts
-itself: they live on devices and in the church's own Google Drive.
+itself: they live on devices and, for a church or a moved space, in Chordless's own storage; an older link's file is in
+the church's Google Drive.
 
 Share links put charts behind a public URL, so the risk is not the church's use but
 a crawler finding a link and a copyright takedown notice following. Two defences:

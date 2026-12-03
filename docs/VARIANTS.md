@@ -4,6 +4,14 @@ Status: mostly built. The origin fields on a variant, the import choices (compar
 the versions list and merging are built (below); the chart editor is not. Decisions are the user's,
 recorded 2026-10-13.
 
+> **Storage (2026-12-03).** This page was written when a variant was a Drive file. Since the Drive sync was removed
+> (docs/SYNC_ARCHITECTURE.md), a variant of a church's library or a moved space has its `isDefault`, `variantOf`, label
+> and where it came from in D1's `library_songs` (`is_default`, `variant_of`, `variant_label`, `source_history`:
+> migration 0015) and its chart and MusicXML in the song's R2 bundle. Where the decisions below say a field goes to Drive
+> in `appProperties`, or that deleting a variant waits for the Drive trash, read it as a column of that table; the
+> Drive-trash dependency went with the Drive sync. "Write access to the space's Drive folder" is now the member's role
+> in the church or team (docs/CHURCH_TEAM_DESIGN.md). Only a space not yet moved still has Drive files.
+
 ## Today
 
 A song is a deterministic `id` (`ccli-<n>` or `title-<normalised title>`). Each chart under that
