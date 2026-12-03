@@ -7,6 +7,7 @@
 
 import { expect, waitUntil } from '@open-wc/testing'
 import { churchClient } from '../src/js/church-client.ts'
+import { type DataChange, DataChangeEvent } from '../src/js/data-changes.ts'
 import type { Space } from '../src/js/data-types.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import { createSpace, deleteSpace, getSpaceById, listSpaces, updateSpace } from '../src/js/space.ts'
@@ -101,6 +102,25 @@ describe('teams on another device', () => {
     expect(must(await getSpaceById(id)).colour).to.equal('#2f8f5b')
     await check([{ ...member, colour: undefined }])
     expect(must(await getSpaceById(id)).colour).to.equal(undefined)
+  })
+
+  it('tells the home page when a check changes a team’s name or colour, and not when nothing changed', async () => {
+    const member = team('writer', { churchId: 'church', followed: true, colour: '#d0661f' })
+    const { added } = await check([member])
+    const id = must(added[0]).id
+    const heard: DataChange[] = []
+    const listen = (event: DataChangeEvent) => heard.push(event.change)
+    window.addEventListener(DataChangeEvent.type, listen)
+    try {
+      await check([{ ...member, name: member.name }])
+      expect(heard).to.have.length(0)
+      // (a new name and a new colour are one check, so one change)
+      await check([{ ...member, name: `${member.name} renamed`, colour: undefined }])
+      expect(heard).to.have.length(1)
+      expect(heard[0]).to.deep.include({ spaceId: id, kind: 'setlist', ids: null })
+    } finally {
+      window.removeEventListener(DataChangeEvent.type, listen)
+    }
   })
 
   it('takes the name an admin gave a church team, at the next check', async () => {
