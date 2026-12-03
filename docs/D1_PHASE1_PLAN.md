@@ -106,7 +106,7 @@ knip, node tests, browser unit tests, coverage-check, Playwright). Each ships by
 nothing is turned on for a team until step 4.
 
 **0. Clean up the existing schema first (decided with the owner, 2026-11-20). Built and applied (2026-11-20, #275).**
-[SCHEMA_AUDIT.md](SCHEMA_AUDIT.md) found no foreign keys on any of the 13 tables, team members keyed by a login
+An audit of the schema (2026-11-20; `docs/SCHEMA_AUDIT.md`, since removed: it is in the git history) found no foreign keys on any of the 13 tables, team members keyed by a login
 instead of an account, nullable columns that should be required, empty-string sentinels, no `CHECK`s and a few
 missing indexes. One migration (`0011_schema_cleanup.sql`) rebuilds the tables with proper keys, `NOT NULL`,
 `CHECK`s and `ON DELETE` rules, in the same pull request as the Worker code that uses them, rehearsed on a copy of

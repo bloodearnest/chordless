@@ -117,7 +117,7 @@ way SQLite cannot do in place (foreign keys, `NOT NULL`, `CHECK`s and dropped co
 the table again). `0011_schema_cleanup.sql` does that: every table is rebuilt under a `_v2` name with its foreign
 keys, copied parents first, the old ones dropped, the new ones renamed. It is **not** safe for the Worker before it to
 run on it, and the Worker after it cannot run before it, so it is deployed once, deliberately: `just db-backup` first,
-the read-only checks of docs/SCHEMA_AUDIT.md section 6 against production, and not on a Sunday. D1 runs a migration
+read-only checks against production of the rows the migration assumes (counts of any that would break a new constraint, with `wrangler d1 execute --remote`), and not on a Sunday. D1 runs a migration
 as one transaction and undoes it if any statement fails (tried on a local D1), and this one is written to fail
 rather than guess (`tests/schema-cleanup.node.test.ts`). Merging the pull request that carries it is what applies it, as
 for any migration, so it is merged when the owner is ready for that.

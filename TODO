@@ -317,12 +317,12 @@ sharing
    uploaded (the first upload is chosen)
  - keep cached pads in their own Storage Bucket (navigator.storageBuckets, Chromium
    only), marked expendable, so the browser can evict pads without the setlists and
-   songs. Pads re-download from Drive. Fall back to the default caches elsewhere.
+   songs. Pads re-download from Chordless (from Drive for a space not yet moved). Fall back to the default caches elsewhere.
 
 UI
-- recover when Safari has cleared the storage (the server keeps the sign-in blob in a cookie), and an install nag that
-  insists on iOS: both are plans in docs/OFFLINE_STORAGE.md, with the usage they are for (an iPad opened every 3 to 4
-  weeks, on poor wifi). The first needs an auth review before it is built
+- an install nag that insists on iOS: a plan in docs/OFFLINE_STORAGE.md, with the usage it is for (an iPad opened every 3 to
+  4 weeks, on poor wifi). Recovery after Safari clears the storage is now signing in again (the data is on Chordless); whether
+  a sign-in could survive an eviction is open there, and would need an auth review before it is built
 
 - email replies: a logo where Gmail shows a profile picture needs BIMI, and BIMI needs a VMC or CMC
   certificate (from a CA such as DigiCert or Entrust, a yearly cost; Let's Encrypt cannot issue it).

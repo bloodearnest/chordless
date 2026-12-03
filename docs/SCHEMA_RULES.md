@@ -1,7 +1,7 @@
 # How the D1 schema is written
 
 **Read this before adding or changing a table, a column or an index in `migrations/`.** It is the rules the schema
-was brought to by `0011_schema_cleanup.sql` (the reasons and the audit are in [SCHEMA_AUDIT.md](SCHEMA_AUDIT.md)), and what
+was brought to by `0011_schema_cleanup.sql` (the audit that led to it, of 2026-11-20, is in the git history as `docs/SCHEMA_AUDIT.md`), and what
 a reviewer will check. How a migration is rolled out is in [MIGRATIONS.md](MIGRATIONS.md); the shape the schema is
 heading for is drawn in [D1_SCHEMA.md](D1_SCHEMA.md). D1 is SQLite on Cloudflare, so everything here is SQLite.
 
