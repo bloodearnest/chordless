@@ -5,19 +5,11 @@ Two Google Cloud projects, so that development and tests never touch users' data
 | | Dev | Prod |
 |---|---|---|
 | Project | `chordless-dev` (`infra/google-dev/`) | `chordless-app` (`infra/google-chordless/`) |
-| Used by | `npm run dev`, the tests, `just test-drive` | `vite build`, so what is deployed |
-| Page's client and Picker app id | `.env.development` | `.env.production` |
+| Used by | `npm run dev`, the tests | `vite build`, so what is deployed |
+| Page's Google client | `.env.development` | `.env.production` |
 | Worker's secrets | `.dev.vars` (`.dev.vars.example` names them) | Worker secrets, set with `wrangler secret put NAME` |
 | Honeycomb (traces, docs/OBSERVABILITY.md) | environment `chordless-dev`; its ingest key is `OTLP_HEADERS` in `.dev.vars` (optional) | environment `chordless-prod`; its ingest key is the Worker secret `OTLP_HEADERS` (`infra/honeycomb/`) |
 | Where the files are | the dev Worker's own D1 and R2 (local) | Chordless's D1 and R2 |
-
-Under `drive.file` a client sees only the files it made, so dev cannot see prod's files or the reverse:
-local work starts with an empty Drive, and a test account is a safe place for destructive tests.
-Drive API quota and the OAuth consent screen are per project too. The two apps keep their files in
-differently named folders (`Chordless-dev` and `Chordless`), because they cannot see each other's and
-would otherwise leave two folders of one name in the same My Drive. The tests read the name the same
-way (`ROOT_FOLDER_NAME` in `drive-client.ts`), and a test checks the production build carries `Chordless`
-and not the dev name.
 
 ## What must agree
 
