@@ -1,5 +1,6 @@
 import { css, html, LitElement } from 'lit'
 import { styleMap } from 'lit/directives/style-map.js'
+import { readableOn } from '../js/colour.ts'
 import { SETLIST_TYPES } from '../js/db.ts'
 
 /** A setlist as the home page lists it */
@@ -145,7 +146,7 @@ export class SetlistGroup extends LitElement {
       padding: 0.1rem 0.6rem;
       border-radius: 1rem;
       background: var(--tag, var(--text-secondary, #5f6b6d));
-      color: #fff;
+      color: var(--tag-text, #fff);
       font-size: 0.75rem;
       font-weight: 600;
       line-height: 1.4;
@@ -190,7 +191,7 @@ export class SetlistGroup extends LitElement {
         <span class="setlist-end">
           ${
             setlist.space
-              ? html`<span class="setlist-space" style=${styleMap({ '--tag': setlist.spaceColour ?? '' })}>${setlist.space}</span>`
+              ? html`<span class="setlist-space" style=${styleMap({ '--tag': setlist.spaceColour ?? '', '--tag-text': readableOn(setlist.spaceColour ?? '') })}>${setlist.space}</span>`
               : ''
           }
           <span class="setlist-song-count"> ${songCount} song${songCount === 1 ? '' : 's'} </span>

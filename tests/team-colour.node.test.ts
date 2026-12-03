@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { TEAM_COLOURS } from '../src/js/colour.ts'
 import { handleChurch } from '../worker/src/church.ts'
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
@@ -62,7 +63,7 @@ test('a church admin chooses a team’s colour, which every member then reads', 
   const { call, setup } = rig()
   const { church, team, teams } = await setup()
   const path = `/api/churches/${church}/teams/${team}/colour`
-  assert.equal((await teams())[0].colour, null)
+  assert.equal((await teams())[0].colour, TEAM_COLOURS[0])
 
   assert.equal((await call('admin', 'PUT', path, { colour: '#D0661F' })).status, 204)
   assert.equal((await teams())[0].colour, '#d0661f')
@@ -82,7 +83,7 @@ test('only an admin of the church can choose a colour, and only a real one', asy
   for (const colour of ['red', '#abc', '#12345g', '', 7, undefined])
     assert.equal((await call('admin', 'PUT', path, { colour })).status, 400, String(colour))
   assert.equal((await call('admin', 'GET', path)).status, 404)
-  assert.equal((await teams())[0].colour, null)
+  assert.equal((await teams())[0].colour, TEAM_COLOURS[0])
 })
 
 test('a colour is not set on an archived team, or one that is not in the church', async () => {
@@ -117,4 +118,31 @@ test('a team with no colour stays as it was, and a colour is never empty', () =>
   assert.equal(sql.prepare("SELECT colour FROM teams WHERE space_id = 'old'").get()?.colour, null)
   insert.run('set', now, now, now, '#112233')
   assert.throws(() => insert.run('empty', now, now, now, ''))
+})
+
+test('a new team starts with the palette’s next colour that the church’s teams do not have', async () => {
+  const { call, setup } = rig()
+  const { church, team, teams } = await setup()
+  // (the church's first team has the first colour)
+  assert.equal((await teams())[0].colour, TEAM_COLOURS[0])
+  assert.equal(
+    (await call('admin', 'POST', `/api/churches/${church}/teams`, { name: 'Evening' })).status,
+    201
+  )
+  assert.equal(
+    (await call('admin', 'POST', `/api/churches/${church}/teams`, { name: 'Youth' })).status,
+    201
+  )
+  const colours = (await teams()).map(each => each.colour)
+  assert.deepEqual(new Set(colours).size, 3)
+  assert.deepEqual(
+    colours.slice().sort(),
+    [TEAM_COLOURS[0], TEAM_COLOURS[1], TEAM_COLOURS[2]].slice().sort()
+  )
+  // (an admin's own choice is taken as taken, and the default goes round it)
+  await call('admin', 'PUT', `/api/churches/${church}/teams/${team}/colour`, {
+    colour: TEAM_COLOURS[3],
+  })
+  await call('admin', 'POST', `/api/churches/${church}/teams`, { name: 'Kids' })
+  assert.equal((await teams()).filter(each => each.colour === TEAM_COLOURS[3]).length, 1)
 })

@@ -233,11 +233,14 @@ describe('a church’s teams', () => {
     }
     const nameField = (dialog: ChurchTeamDialog) =>
       must(dialog.shadowRoot?.querySelector<HTMLInputElement>('input[name="name"]'))
-    const swatches = (dialog: ChurchTeamDialog) => [
-      ...(dialog.shadowRoot
-        ?.querySelector('team-colour-picker')
-        ?.shadowRoot?.querySelectorAll('button') ?? []),
-    ]
+    const colourInput = (dialog: ChurchTeamDialog) =>
+      must(dialog.shadowRoot?.querySelector<HTMLInputElement>('input[type="color"]'))
+    /** What the browser's picker does when a colour is let go */
+    const chooseColour = (dialog: ChurchTeamDialog, colour: string) => {
+      const input = colourInput(dialog)
+      input.value = colour
+      input.dispatchEvent(new Event('change', { bubbles: true }))
+    }
 
     it('has the team’s name, and a new one is saved, and the dialog closes', async () => {
       const { element, dialog, calls } = await opened()
@@ -274,19 +277,15 @@ describe('a church’s teams', () => {
       expect(dialog._modal.value?.open).to.equal(true)
     })
 
-    it('has the colour chosen pressed, sets another, and takes the choice back', async () => {
+    it('shows the team’s colour, sets any other, and takes the choice back with Use the default', async () => {
       const { element, dialog, calls } = await opened()
-      expect(
-        swatches(dialog).filter(swatch => swatch.getAttribute('aria-pressed') === 'true')
-      ).to.have.length(1)
-      swatches(dialog)[2].click()
+      expect(colourInput(dialog).value).to.equal('#d0661f')
+      chooseColour(dialog, '#123456')
       await waitUntil(
-        () => calls.includes('colour t #2f8f5b') && !element._busy,
+        () => calls.includes('colour t #123456') && !element._busy,
         'the colour to be set'
       )
-      swatches(dialog)
-        .find(swatch => swatch.getAttribute('aria-pressed') === 'true')
-        ?.click()
+      must(dialog.shadowRoot?.querySelector<HTMLButtonElement>('.use-default')).click()
       await waitUntil(
         () => calls.includes('colour t null') && !element._busy,
         'the colour to be cleared'
@@ -295,13 +294,12 @@ describe('a church’s teams', () => {
       expect(dialog._modal.value?.open).to.equal(true)
     })
 
-    it('has no colour pressed for a team that has none', async () => {
+    it('starts a team with no colour at the first of the palette, with no way to go back to the default', async () => {
       const { dialog } = await opened()
       dialog.team = team('u', 'Evening')
       await dialog.updateComplete
-      expect(
-        swatches(dialog).filter(swatch => swatch.getAttribute('aria-pressed') === 'true')
-      ).to.have.length(0)
+      expect(colourInput(dialog).value).to.equal('#2477ad')
+      expect(dialog.shadowRoot?.querySelector('.use-default')).to.equal(null)
     })
 
     it('archives the team after asking, and closes; if not confirmed it stays and nothing is archived', async () => {
@@ -346,7 +344,7 @@ describe('a church’s teams', () => {
         currentTarget: document.createElement('form'),
       } as unknown as Event)
       dialog._archive()
-      dialog._colour({ stopPropagation() {}, colour: '#112233' } as never)
+      dialog._colour('#112233')
       expect(asked).to.have.length(1)
     })
 

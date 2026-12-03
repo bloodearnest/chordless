@@ -1,12 +1,12 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
+import { styleMap } from 'lit/directives/style-map.js'
 import type { ChurchTeam } from '../js/church-client.ts'
+import { readableOn, TEAM_COLOURS } from '../js/colour.ts'
 import { t } from '../js/text.ts'
 import type { AppModal } from './app-modal.ts'
 import './app-modal.ts'
 import { buttonStyles } from './shared-styles.ts'
-import type { TeamColourChangeEvent } from './team-colour-picker.ts'
-import './team-colour-picker.ts'
 
 /**
  * An admin changed the team in the dialog: renamed it (`name` is what they typed, as it is: the Worker trims it and refuses what
@@ -59,6 +59,9 @@ export class ChurchTeamDialog extends LitElement {
         background: var(--bg-color, white); color: var(--text-color, #1a1a1a); font: inherit;
       }
       .btn { min-height: 2.75rem; }
+      .colour { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; }
+      input[type='color'] { width: 4rem; min-height: 3rem; padding: 0; cursor: pointer; }
+      .preview { padding: 0.1rem 0.6rem; border-radius: 1rem; font-size: 0.75rem; font-weight: 600; line-height: 1.4; background: var(--tag); color: var(--tag-text); overflow-wrap: anywhere; }
     `,
   ]
 
@@ -86,11 +89,9 @@ export class ChurchTeamDialog extends LitElement {
     else this.dispatchEvent(new ChurchTeamDialogEvent('rename', team, { name }))
   }
 
-  _colour(event: TeamColourChangeEvent) {
-    // (the picker's own event stops here: it does not say which team, and the page hears this one)
-    event.stopPropagation()
-    if (this.team)
-      this.dispatchEvent(new ChurchTeamDialogEvent('colour', this.team, { colour: event.colour }))
+  /** A colour was chosen (the browser's picker says so when it is let go, not at every step), or the default asked for (null) */
+  _colour(colour: string | null) {
+    if (this.team) this.dispatchEvent(new ChurchTeamDialogEvent('colour', this.team, { colour }))
   }
 
   _archive() {
@@ -106,7 +107,11 @@ export class ChurchTeamDialog extends LitElement {
             <button class="btn primary" ?disabled=${this.locked}>${t('church-console-save')}</button>
           </form>
           <div class="section"><h3>${t('church-team-colour')}</h3>
-            <team-colour-picker team-name=${team.name} .colour=${team.colour ?? ''} ?disabled=${this.locked} @team-colour:change=${this._colour}></team-colour-picker>
+            <div class="colour">
+              <input type="color" name="colour" aria-label=${t('church-team-colour')} .value=${team.colour ?? TEAM_COLOURS[0]} ?disabled=${this.locked} @change=${(event: Event) => this._colour((event.target as HTMLInputElement).value)}>
+              <span class="preview" style=${styleMap({ '--tag': team.colour ?? TEAM_COLOURS[0], '--tag-text': readableOn(team.colour ?? TEAM_COLOURS[0]) })}>${team.name}</span>
+              ${team.colour ? html`<button type="button" class="btn use-default" ?disabled=${this.locked} @click=${() => this._colour(null)}>${t('church-team-colour-default')}</button>` : nothing}
+            </div>
           </div>
           <div class="section">
             <button class="btn danger archive" ?disabled=${this.locked} @click=${this._archive}>${t('church-console-archive')}</button>
