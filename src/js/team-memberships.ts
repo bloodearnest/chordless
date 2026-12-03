@@ -192,7 +192,8 @@ export async function addMissingTeamSpaces(options: CheckOptions = {}): Promise<
               followed: team.followed,
             },
             readOnly: team.role === 'reader',
-            // (the church's colour, as it is now: an admin may have changed it, or cleared it)
+            // (the team's name, and its colour, as they are now: an admin may have renamed it, or changed or cleared the colour)
+            name: team.name,
             colour: team.colour,
           })
           if (space.team.followed !== team.followed)
