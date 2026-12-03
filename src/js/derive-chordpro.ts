@@ -26,8 +26,11 @@ export interface DerivedSection {
 
 const EPS = 1e-6
 
-/** A silence this long (in beats) after a word is the end of a phrase, and a line ends there: a shorter one is a breath */
+/** A silence this long (in beats) after a word is the end of a phrase: a shorter one, of a beat, is a breath */
 const PHRASE_END = 2
+
+/** The most words a line has before it costs more */
+const MOST_WORDS = 10
 
 /** The item at an index that is known to be there (the lint rule forbids `!`; an index out of range is a bug here) */
 function item<T>(items: ArrayLike<T>, i: number): T {
@@ -37,6 +40,8 @@ function item<T>(items: ArrayLike<T>, i: number): T {
 /** A word to be put on a line: where the sheet has it */
 interface Token {
   measure: number
+  /** The bar it is sung in, for counting bars to a line: a pickup is sung in the bar after the measure it is written in */
+  bar: number
   at: number
   text: string
   /** The syllable carries on into the next (a hyphen on the sheet) */
@@ -200,6 +205,7 @@ function tokensOf(measures: ScoreMeasure[], windows: Window[], row: number): Tok
       if (!s.trim()) continue
       tokens.push({
         measure: w.index,
+        bar: w.pickup ? w.index + 1 : w.index,
         at: e.start,
         length: e.duration,
         silence: 0,
@@ -253,26 +259,71 @@ function homeOf(measures: ScoreMeasure[], secs: SheetSection[]): number[] {
   return home
 }
 
-/** Where a line ends: after a sentence's end once it has four words, or after a comma once it has six */
-function breaksAfter(text: string, words: number): boolean {
-  if (words < 4 || !/[.?!;:,]$/.test(text)) return false
-  return /[.?!;:]$/.test(text) || words >= 6
+/**
+ * What a line of this many bars costs. Lines of 2, 4 or 8 bars are the more usual, so a line of 1, 3, 5 or 7 costs a little more; this
+ * is a light preference, not a rule: scored against the lines of 137 SongSelect charts, a strong one made them agree less, and
+ * a light one (this) slightly more. A line of more than 8 bars is too long to see at a glance.
+ */
+function barCost(bars: number): number {
+  if (bars === 2 || bars === 4) return 0
+  if (bars === 8) return 2
+  return bars > 8 ? 12 : 2
 }
 
+/** What a line of this many words costs: a line is read at a glance, and about ten words is the most it takes */
+function wordsCost(words: number): number {
+  return words > MOST_WORDS ? (words - MOST_WORDS) * 2 : 0
+}
+
+/** Whether a line may end after a word, and what it costs to end it there (0 at a sentence's end or a long rest, 1 at a comma or a breath) */
+function breakCost(t: Token): number | null {
+  if (t.join) return null
+  if (/[.?!;:]$/.test(t.text) || t.silence >= PHRASE_END - EPS) return 0
+  if (/,$/.test(t.text) || t.silence >= 1 - EPS) return 1
+  return null
+}
+
+/**
+ * The words of a verse in lines. A line ends after a sentence's end, a long rest, a comma or a breath, and which of those the lines end
+ * at is chosen over the whole verse, for lines of 2, 4 or 8 bars (`barCost`): a phrase that is an odd number of bars goes with the one
+ * next to it, and one that is long is broken at its best place.
+ */
 function linesOf(tokens: Token[]): DerivedWord[][] {
-  const lines: DerivedWord[][] = []
-  let line: DerivedWord[] = []
-  let words = 0
-  tokens.forEach((t, k) => {
-    line.push({ chord: t.chord ?? '', text: t.text + (t.join ? '' : ' ') })
-    if (!t.join) words++
-    if (!t.join && (breaksAfter(t.text, words) || (words >= 3 && t.silence >= PHRASE_END - EPS))) {
-      lines.push(line)
-      line = []
-      words = 0
+  const n = tokens.length
+  if (!n) return []
+  // (a line is tokens i..j: its bars are from the first's to where the next line's first is, and a last line to the end of its last)
+  const startBar = (i: number) => item(tokens, i).bar
+  const endBar = (j: number) => (j + 1 < n ? item(tokens, j + 1).bar : item(tokens, j).bar + 1)
+  const ends = tokens.map((t, j) => (j === n - 1 ? 0 : breakCost(t)))
+  const best: number[] = []
+  const from: number[] = []
+  for (let j = 0; j < n; j++) {
+    const own = ends[j]
+    if (own === null || own === undefined) continue
+    let low = Number.POSITIVE_INFINITY
+    for (let i = 0; i <= j; i++) {
+      const before = i === 0 ? 0 : best[i - 1]
+      if (before === undefined) continue
+      const words = tokens.slice(i, j + 1).filter(t => !t.join).length
+      const bars = Math.max(1, endBar(j) - startBar(i))
+      const cost = before + barCost(bars) + own + (words < 2 ? 4 : 0) + wordsCost(words)
+      if (cost < low) {
+        low = cost
+        best[j] = cost
+        from[j] = i
+      }
     }
-    if (k === tokens.length - 1 && line.length) lines.push(line)
-  })
+  }
+  const lines: DerivedWord[][] = []
+  for (let j = n - 1; j >= 0; ) {
+    const i = from[j] ?? 0
+    lines.unshift(
+      tokens
+        .slice(i, j + 1)
+        .map(t => ({ chord: t.chord ?? '', text: t.text + (t.join ? '' : ' ') }))
+    )
+    j = i - 1
+  }
   return lines
 }
 

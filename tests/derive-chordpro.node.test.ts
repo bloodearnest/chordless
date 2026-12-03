@@ -122,18 +122,6 @@ describe('deriveChordPro', () => {
     )
   })
 
-  it('breaks a line after a sentence that has four words', () => {
-    const words = ['One', 'two', 'three', 'four.', 'Five', 'six']
-    const score = sheet(
-      measure(
-        1,
-        words.map(w => `C4:1:${w}`),
-        { section: 'V', beats: 6 }
-      )
-    )
-    assert.equal(deriveChordPro(score), '{comment: V}\nOne two three four.\nFive six\n')
-  })
-
   it('is the same every time', () => {
     const score = sheet(measure(1, ['C4:4:Hi'], { section: 'A', chords: [[0, 'C']] }))
     assert.equal(deriveChordPro(score), deriveChordPro(score))
@@ -237,18 +225,6 @@ describe('deriveChordPro, structure', () => {
       })
     )
     assert.equal(deriveChordPro(score), '{comment: V}\n[C][G]Sing\n')
-  })
-
-  it('breaks a line after a comma once it has six words', () => {
-    const w = ['one', 'two', 'three', 'four', 'five', 'six,', 'seven']
-    const score = sheet(
-      measure(
-        1,
-        w.map(x => `C4:1:${x}`),
-        { section: 'V', beats: 7 }
-      )
-    )
-    assert.equal(deriveChordPro(score), '{comment: V}\none two three four five six,\nseven\n')
   })
 
   it('reads a verse a note has no syllable for as nothing, and numbers the verses in the text', () => {
@@ -355,14 +331,40 @@ describe('deriveChordPro, structure', () => {
     )
   })
 
-  it('ends a line at a long silence after three words, and not at a short one', () => {
-    const long = sheet(
-      measure(1, ['C4:0.5:a', 'C4:0.5:b', 'C4:0.5:c', 'r:2', 'C4:0.5:d'], { section: 'V' })
+  const lines = (score: ReturnType<typeof sheet>) =>
+    deriveSections(score).flatMap(sec => sec.lines.map(l => l.map(w => w.text.trim()).join(' ')))
+
+  it('keeps the words of four bars in a line, though each bar ends in a rest', () => {
+    const bars = [1, 2, 3, 4].map(n =>
+      measure(n, [`C4:1:a${n}`, `C4:1:b${n}`, 'r:2'], n === 1 ? { section: 'V' } : {})
     )
-    assert.equal(deriveChordPro(long), '{comment: V}\na b c\nd\n')
-    const short = sheet(
-      measure(1, ['C4:0.5:a', 'C4:0.5:b', 'C4:0.5:c', 'r:1', 'C4:1:d'], { section: 'V' })
+    assert.deepEqual(lines(sheet(...bars)), ['a1 b1 a2 b2 a3 b3 a4 b4'])
+  })
+
+  it('breaks a line that is more than about ten words, at the rest', () => {
+    const bar = (n: number, p: string) =>
+      measure(
+        n,
+        [...[1, 2, 3, 4, 5, 6, 7, 8].map(k => `C4:0.25:${p}${k}`), 'r:2'],
+        n === 1 ? { section: 'V' } : {}
+      )
+    const [first, second] = lines(sheet(bar(1, 'x'), bar(2, 'y')))
+    assert.equal(first, 'x1 x2 x3 x4 x5 x6 x7 x8')
+    assert.equal(second, 'y1 y2 y3 y4 y5 y6 y7 y8')
+  })
+
+  it('does not break a line where the melody only breathes, if the line is short', () => {
+    const score = sheet(
+      measure(1, ['C4:0.5:a', 'C4:0.5:b', 'C4:0.5:c', 'r:1', 'C4:1:d', 'r:0.5'], { section: 'V' })
     )
-    assert.equal(deriveChordPro(short), '{comment: V}\na b c d\n')
+    assert.deepEqual(lines(score), ['a b c d'])
+  })
+
+  it('ends a line at the end of a sentence and does not at a comma, when it is short', () => {
+    const bars = [
+      measure(1, ['C4:1:Sing,', 'C4:1:sing', 'r:2'], { section: 'V' }),
+      measure(2, ['C4:1:to', 'C4:1:Him.', 'r:2']),
+    ]
+    assert.deepEqual(lines(sheet(...bars)), ['Sing, sing to Him.'])
   })
 })
