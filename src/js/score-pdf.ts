@@ -222,6 +222,35 @@ export function pdfPageToTree(
     s.sys = sys
   }
 
+  // A second part drawn under the first (a staff with the same measures as the one before it, close under it) is not the melody: it is
+  // left out, with its words and chords. (Its measures were read as more measures of the melody, and its words as more verses.)
+  const parallel = new Set<Staff>()
+  {
+    const bySys: Staff[][] = []
+    for (const s of staves) (bySys[s.sys] ??= []).push(s)
+    const lists = bySys.filter(Boolean)
+    const same = (a: Staff[], b: Staff[]) =>
+      a.length === b.length &&
+      a.every(
+        (s, i) => Math.abs(s.x0 - (b[i] as Staff).x0) < 5 && Math.abs(s.x1 - (b[i] as Staff).x1) < 5
+      )
+    // the gap above each system, from the staff above it
+    const gap = (k: number) =>
+      ((lists[k] as Staff[])[0]?.ys[0] as number) -
+      (((lists[k - 1] as Staff[])[0] as Staff).ys[4] as number)
+    const second = new Set<number>()
+    for (let k = 1; k < lists.length; k++) {
+      if (second.has(k - 1) || !same(lists[k] as Staff[], lists[k - 1] as Staff[])) continue
+      // (closer under the first than the next system is under it: the two are one system of two parts, and rows that are the same by
+      // chance, as many bars of one length, are equally far apart)
+      const after = k + 1 < lists.length ? gap(k + 1) : null
+      const before = k >= 2 && !second.has(k - 1) ? gap(k - 1) : null
+      const near = gap(k)
+      if (after !== null ? near < 0.8 * after : before !== null ? near < 0.8 * before : near < 3000)
+        second.add(k)
+    }
+    for (const k of second) for (const s of lists[k] as Staff[]) parallel.add(s)
+  }
   // Which staff something belongs to: the one whose x range holds it, and nearest in height
   const staffFor = (x: number, y: number): Staff | undefined => {
     let best: Staff | undefined
@@ -298,11 +327,12 @@ export function pdfPageToTree(
   const marks = signsOf(staves, lines, glyphs, runs, { a: ua, e: ue, f: uf })
 
   const page = group('page-margin')
-  const words = placeText(runs, staves, bars, { a: ua, e: ue, f: uf })
+  const words = placeText(runs, staves, bars, { a: ua, e: ue, f: uf }, parallel)
   if (words.header) page.children.push(words.header)
   if (words.footer) page.children.push(words.footer)
   const systems: El[] = []
   for (const s of staves) {
+    if (parallel.has(s)) continue
     let sysEl = systems[s.sys]
     if (!sysEl) {
       sysEl = group('system')
@@ -321,7 +351,7 @@ export function pdfPageToTree(
       )
     )
   }
-  page.children.push(...systems)
+  page.children.push(...systems.filter(Boolean))
   return node('svg', {}, [page])
 }
 
@@ -815,7 +845,8 @@ function placeText(
   runs: TextRun[],
   staves: (Staff & { sys: number })[],
   bars: Poly[],
-  u: { a: number; e: number; f: number }
+  u: { a: number; e: number; f: number },
+  parallel: Set<Staff>
 ): { perStaff: Map<Staff, StaffWords>; header: El | null; footer: El | null } {
   const perStaff = new Map<Staff, StaffWords>()
   for (const s of staves) perStaff.set(s, { marks: [], syls: [] })
@@ -865,8 +896,10 @@ function placeText(
       )
       .sort((p, q) => (q.ys[4] as number) - (p.ys[4] as number))[0]
     // bold and italic words are never lyrics: a section name, the tempo, a direction
-    if ((r.bold || r.italic || !above) && below) marks.push({ s: below, r })
-    else if (r.bold || r.italic || !above) left.push(r)
+    if ((r.bold || r.italic || !above) && below) {
+      // (the chords of a second part are left out)
+      if (!parallel.has(below)) marks.push({ s: below, r })
+    } else if (r.bold || r.italic || !above) left.push(r)
     else between.push({ r, above, below })
   }
   // Under a system the rows run: the lyrics, one row for a verse, 580 units apart, the first near the staff, and then
@@ -899,10 +932,13 @@ function placeText(
     }
     for (const w of ws) {
       if (lyricYs.has(Math.round(w.r.y / 40) * 40)) {
+        // (and its words)
+        if (parallel.has(w.above)) continue
         lyrics.push({ s: w.above, r: w.r })
         rows.set(w.above, [...(rows.get(w.above) ?? []), w.r.y])
-      } else if (w.below) marks.push({ s: w.below, r: w.r })
-      else left.push(w.r)
+      } else if (w.below) {
+        if (!parallel.has(w.below)) marks.push({ s: w.below, r: w.r })
+      } else left.push(w.r)
     }
   }
   // Marks: chords are regular, a section name bold (its words joined), the tempo "=72"
