@@ -842,6 +842,19 @@ about-install-cannot = Can't install here
 about-install-cannot-detail = This browser has no way to install the app.
 
 about-storage-heading = Storage on this device
+about-data-heading = Your data on this device
+about-data-intro = Chordless keeps your songs and setlists for you as well: this is the copy on this device, for using it offline.
+# { $size } is a size, "12.3 MB".
+about-data-total = This device is using { $size } for Chordless in all.
+about-data-total-unknown = This browser does not say how much it is using.
+about-data-app-files = The app's own files
+about-data-pads = Pads and media kept for offline use
+about-data-databases = Songs, setlists and people, as the browser counts them
+about-data-libraries = By library
+about-data-personal = Personal
+about-data-counting = Counting…
+about-data-none = Nothing is kept here yet.
+about-data-estimate = The size of a library is about: it is worked out from the text of its charts and its setlists, because a browser does not say how much each library uses.
 about-storage-protect = Ask the browser to keep it
 about-storage-protected = Protected
 about-storage-protected-detail = The browser will not clear this app's songs and setlists to make room.

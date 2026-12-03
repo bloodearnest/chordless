@@ -11,6 +11,7 @@ import { t } from '../js/text.ts'
 import { buttonStyles, panelStyles, statusStyles } from './shared-styles.ts'
 import { renderStatus, type StatusShown } from './status-view.ts'
 import './why-install.ts'
+import './device-data.ts'
 
 /** What the browser says of the device's storage for this app */
 interface StorageInfo {
@@ -485,6 +486,8 @@ export class AppAbout extends LitElement {
               : ''
           }
         </div>
+
+        <device-data></device-data>
 
         <div class="panel">
           <h3>${t('about-repair-heading')}</h3>
