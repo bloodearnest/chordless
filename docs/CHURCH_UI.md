@@ -117,8 +117,12 @@ Every team a person is on is on every device they use: there is no taking one of
      the Cache Storage caches, the pads' being `padsets-cache-v1`), the databases together where the browser says (Chrome and
      Edge), and for Personal and each church how many songs the library holds (once), how many setlists (all its teams') and about
      how big that is, worked out from the text of its charts and its setlists because a browser reports no size for each local
-     IndexedDB database. Still to do, its own PR: Export, Import and Remove from this device for each library, at the level of
-     the church (export and import for admins only: a church's whole library is its licence holder's to take out).
+     IndexedDB database. Each library has **Export** (`library-export.ts`): the whole library as a zip in the format of a space's
+     export, with every song and lead sheet and the setlists of all its teams. A person exports their own Personal library; a
+     church's whole library is only its **admins'** to take out (a team space of the church on this device with the admin role).
+     Not built, on purpose: *Remove from this device* (every team is on every device and syncs, so a copy removed would come
+     back at the next check: it is no use), and *Import* into a library (a setlist belongs to a team, so it needs a way to say
+     which; it is for when someone asks for it).
 3. **The Account page reshaped** (built: a card for each church with its teams, setlists, Sync and Open; no "Look for my teams"; the default on a team row and on the Personal card) as above: your churches as cards, no spaces list, no Make default (it moves to the team row
    and the Personal card), no Look for my teams. Old `/account/space/<team>` links go to the church page.
 4. **The words:** "space" out of `src/text/en.ts` and the screens (the code's names go with step 3 of

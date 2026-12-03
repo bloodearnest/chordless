@@ -5,9 +5,12 @@ import {
   type LibraryContents,
   libraryContents,
 } from '../js/device-data.ts'
+import { downloadLibraryExport } from '../js/library-export.ts'
 import { t } from '../js/text.ts'
+import { toast } from '../js/toast.ts'
 import { formatBytes } from '../js/utils/bytes.ts'
-import { panelStyles } from './shared-styles.ts'
+import { errorMessage } from '../js/utils/errors.ts'
+import { buttonStyles, panelStyles } from './shared-styles.ts'
 
 /**
  * What this device keeps (docs/CHURCH_UI.md, "The About page"): the browser's total, the app's own files and the pads and media
@@ -18,17 +21,26 @@ export class DeviceData extends LitElement {
   static override properties = {
     _storage: { state: true },
     _libraries: { state: true },
+    _exporting: { state: true },
+    _exported: { state: true },
   }
   /** What the browser says, once asked; null until then */
   declare _storage: DeviceStorage | null
   /** What each library holds, once counted; null until then */
   declare _libraries: LibraryContents[] | null
+  /** The library being exported, while it is */
+  declare _exporting: string | null
+  /** What was said of the last export of each library (its file and size), by the library's id */
+  declare _exported: Record<string, string>
   /** Where the figures come from (a test gives its own) */
   storage = deviceStorage
   libraries = libraryContents
+  /** Make a library's export and hand it to the browser (a test gives its own) */
+  exportLibrary = downloadLibraryExport
 
   static override styles = [
     panelStyles,
+    buttonStyles,
     css`
       :host { display: block; }
       ul { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-direction: column; }
@@ -38,6 +50,9 @@ export class DeviceData extends LitElement {
       .figure { opacity: 0.85; }
       h4 { margin: 1rem 0 0.25rem; font-size: var(--font-ui-small); text-transform: none; }
       .total { font-weight: 600; }
+      .actions { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+      .actions .btn { min-height: 2.75rem; padding: 0.5rem 1rem; }
+      .status, .hint { font-size: var(--font-ui-small); opacity: 0.8; }
     `,
   ]
 
@@ -45,6 +60,8 @@ export class DeviceData extends LitElement {
     super()
     this._storage = null
     this._libraries = null
+    this._exporting = null
+    this._exported = {}
   }
 
   override connectedCallback() {
@@ -86,11 +103,42 @@ export class DeviceData extends LitElement {
       </ul>`
   }
 
+  /** Export a library, and say what was made, or that it could not be */
+  async _export(library: LibraryContents) {
+    if (this._exporting) return
+    this._exporting = library.id
+    try {
+      const file = await this.exportLibrary(library.id, this._label(library))
+      this._exported = {
+        ...this._exported,
+        [library.id]: t('about-data-exported', {
+          file: file.fileName,
+          size: formatBytes(file.bytes),
+        }),
+      }
+    } catch (error) {
+      toast(t('about-data-export-failed'), { kind: 'error', details: errorMessage(error) })
+    } finally {
+      this._exporting = null
+    }
+  }
+
+  _label(library: LibraryContents): string {
+    return library.kind === 'personal' ? t('about-data-personal') : library.name
+  }
+
   _libraryFigures(libraries: LibraryContents[]) {
     if (libraries.length === 0) return html`<p id="data-none">${t('about-data-none')}</p>`
     return html`<ul id="data-libraries">${libraries.map(
-      library =>
-        html`<li data-library=${library.id}><span class="name">${library.kind === 'personal' ? t('about-data-personal') : library.name}</span><span class="figure">${t('space-summary', { songs: library.songs, setlists: library.setlists, size: formatBytes(library.bytes) })}</span></li>`
+      library => html`<li data-library=${library.id}>
+        <span class="name">${this._label(library)}</span>
+        <span class="figure">${t('space-summary', { songs: library.songs, setlists: library.setlists, size: formatBytes(library.bytes) })}</span>
+        <span class="actions">${
+          library.canExport
+            ? html`<button class="btn export" ?disabled=${this._exporting !== null} aria-label=${t('about-data-export-named', { name: this._label(library) })} @click=${() => this._export(library)}>${t('about-data-export')}</button>`
+            : html`<span class="hint">${t('about-data-export-admin')}</span>`
+        }${this._exported[library.id] ? html`<span class="status" role="status">${this._exported[library.id]}</span>` : nothing}</span>
+      </li>`
     )}</ul>
       <p class="hint">${t('about-data-estimate')}</p>`
   }

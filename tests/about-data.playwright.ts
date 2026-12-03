@@ -17,6 +17,15 @@ for (const width of [320, 768]) {
       await expect(section.locator('#data-storage')).toContainText('The app')
       await expect(section.locator('[data-library="personal"]')).toContainText('1 song')
       await expect(section.locator('[data-library="personal"]')).toContainText('0 setlists')
+      // (and the library can be taken out: the browser is given a zip, named for it)
+      const download = page.waitForEvent('download')
+      await section.locator('[data-library="personal"] .export').click()
+      expect((await download).suggestedFilename()).toMatch(
+        /^chordless-export-Personal-\d{4}-\d\d-\d\d\.zip$/
+      )
+      await expect(section.locator('[data-library="personal"] [role="status"]')).toContainText(
+        'Exported to chordless-export-Personal'
+      )
       expect(
         await page.evaluate(
           () => document.documentElement.scrollWidth > document.documentElement.clientWidth

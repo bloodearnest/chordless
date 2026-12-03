@@ -12,6 +12,17 @@ export interface BackupFile {
   bytes: number
 }
 
+/** Hand a file to the browser as a download (it cannot be known that it was saved) */
+export function handOver(blob: Blob, fileName: string): BackupFile {
+  // biome-ignore lint/plugin: a link that is clicked to download the file, never put on the page
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(blob)
+  link.download = fileName
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
+  return { fileName, bytes: blob.size }
+}
+
 /**
  * Export the space as it is on this device (its songs and setlists, and the given pad sets) and
  * start the download. The browser is handed the file; it cannot be known that it was saved.
@@ -24,11 +35,5 @@ export async function downloadBackup(
   const blob = await withSource(space.id, db =>
     createExport(db, space.name, pads, new Date(), includePersonal)
   )
-  // biome-ignore lint/plugin: a link that is clicked to download the file, never put on the page
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(blob)
-  link.download = exportFileName(space.name)
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 10_000)
-  return { fileName: link.download, bytes: blob.size }
+  return handOver(blob, exportFileName(space.name))
 }
