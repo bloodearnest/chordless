@@ -4,10 +4,12 @@
  * left as it is) and deletes nothing. Who may is the same as who may export: a person's own Personal library, and a church's if
  * they are an admin of it (`adminChurches`).
  *
- * A church's setlists each belong to a team, and the export does not say which, so those it adds go to the church's default team
- * (the one this device chose, else the church's first: `chosen` is the id of the space it chose, read from this device if not given). The library is read whole to see what it has, so a setlist of another
- * team is never taken for a missing one.
+ * A church's export holds the church (`church.json`): its teams, and each setlist is of one. A setlist goes to the team of that
+ * name in this church; a team the church lacks is added (with its colour), as an admin may; a setlist of a team that is archived
+ * in the file, or of none, goes to the church's default team (the one this device chose, else the church's first). The library is
+ * read whole to see what it has, so a setlist of another team is never taken for a missing one.
  */
+import { churchClient } from './church-client.ts'
 import type { ChordlessDB } from './db.ts'
 import { defaultSpaceOf, getDefaultSpaceId } from './default-space.ts'
 import { adminChurches, openLibrary } from './device-data.ts'
@@ -18,11 +20,25 @@ import type { TransferReport } from './space-transfer.ts'
 import { t } from './text.ts'
 import { UserError } from './utils/errors.ts'
 
-/** The team the setlists an import adds will go to: none for a Personal library */
+/** A team of the church */
 export interface ImportTeam {
   id: string
   name: string
 }
+
+/** What an import would do, to say so before it is made */
+export interface ImportPlan {
+  /** Where the setlists that are of no team the church has go: none for a Personal library (it has no teams) */
+  team: ImportTeam | null
+  /** The names of the teams the file has that the church lacks, which the import adds */
+  teamsToAdd: string[]
+}
+
+/** What an import did */
+export type ImportResult = TransferReport & { teamsAdded: string[] }
+
+/** The calls to the server that adding a team makes (a test gives its own) */
+export type TeamAdder = Pick<typeof churchClient, 'addTeam' | 'setTeamColour'>
 
 async function libraryOf(registry: LibraryRegistry, id: string): Promise<LibraryRecord> {
   const library = (await registry.listLibraries()).find(each => each.id === id)
@@ -35,47 +51,67 @@ async function mayImport(library: LibraryRecord): Promise<boolean> {
   return library.kind === 'personal' || (await adminChurches()).has(library.churchId ?? '')
 }
 
-/** The team a church's imported setlists would go to, or null for a Personal library (they have none) */
-async function teamOf(library: LibraryRecord, chosen: string | null): Promise<ImportTeam | null> {
-  if (library.kind === 'personal') return null
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+
+/** The teams of a church that this person is on and has set up here, which are the church's teams on this device */
+async function teamsHere(
+  library: LibraryRecord
+): Promise<{ id: string; name: string; spaceId: string }[]> {
   // (a team the person is on: one they do not follow is not set up here)
-  const spaces = (await listSpaces()).filter(
-    space => space.team?.churchId === library.churchId && isOneOfMine(space)
-  )
+  return (await listSpaces())
+    .filter(space => space.team?.churchId === library.churchId && isOneOfMine(space))
+    .map(space => ({ id: (space.team as { id: string }).id, name: space.name, spaceId: space.id }))
+}
+
+/** What the library would do with an export: where its stray setlists go, and which teams it would add */
+async function planFor(
+  library: LibraryRecord,
+  exported: SpaceExport,
+  chosen: string | null
+): Promise<ImportPlan> {
+  if (library.kind === 'personal') return { team: null, teamsToAdd: [] }
+  const here = await teamsHere(library)
+  const spaces = (await listSpaces()).filter(space => here.some(team => team.spaceId === space.id))
   const target = defaultSpaceOf(spaces, chosen)
-  if (!target?.team) throw new UserError(t('about-data-import-no-team'))
-  return { id: target.team.id, name: target.name }
+  const live = (exported.church?.teams ?? []).filter(team => !team.archived)
+  const teamsToAdd = live
+    .filter(team => !here.some(each => same(each.name, team.name)))
+    .map(team => team.name)
+  const team = target?.team ? { id: target.team.id, name: target.name } : null
+  // (a church with no team here that the file gives teams to has somewhere to put them once they are added)
+  if (!team && teamsToAdd.length === 0) throw new UserError(t('about-data-import-no-team'))
+  return { team, teamsToAdd }
 }
 
 /**
- * The team the setlists that an import into this library adds would go to, to say so before it is made.
+ * What an import of this export into this library would do, to say so before it is made.
  * @throws if the person may not import into it, or it has no team to put setlists in
  */
-export async function importTeamOf(
+export async function importPlanOf(
   id: string,
+  exported: SpaceExport,
   given?: LibraryRegistry,
   chosen: string | null = getDefaultSpaceId()
-): Promise<ImportTeam | null> {
+): Promise<ImportPlan> {
   const registry = given ?? new LibraryRegistry()
   await registry.init()
   try {
     const library = await libraryOf(registry, id)
     if (!(await mayImport(library))) throw new UserError(t('about-data-import-admin'))
-    return await teamOf(library, chosen)
+    return await planFor(library, exported, chosen)
   } finally {
     // (a registry that was given is its giver's to close)
     if (!given) registry.db?.close()
   }
 }
 
-/** The library as the import sees it: read whole, and a setlist it adds is stamped with the team (only the ones it adds are saved) */
-function intoTeam(db: ChordlessDB, team: ImportTeam | null): ChordlessDB {
-  if (!team) return db
+/** The library as the import sees it: read whole, and a setlist it adds is stamped with its team (only the ones it adds are saved) */
+function intoTeams(db: ChordlessDB, teamOf: (setlist: { teamId?: string }) => string): ChordlessDB {
   return new Proxy(db, {
     get(target, property) {
       if (property === 'saveSetlist')
         return (setlist: Parameters<ChordlessDB['saveSetlist']>[0]) =>
-          target.saveSetlist({ ...setlist, teamId: team.id })
+          target.saveSetlist({ ...setlist, teamId: teamOf(setlist) })
       const value = Reflect.get(target, property, target)
       // (a method is bound to the database, whose private members it needs; a property is as it is)
       /* v8 ignore next -- the import reads no property of the database that is not a method */
@@ -84,25 +120,68 @@ function intoTeam(db: ChordlessDB, team: ImportTeam | null): ChordlessDB {
   })
 }
 
+/** Add the teams the file has that the church lacks, and say which team of the church each of the file's teams is */
+async function teamsFor(
+  library: LibraryRecord,
+  exported: SpaceExport,
+  plan: ImportPlan,
+  api: TeamAdder
+): Promise<{ ids: Map<string, string>; added: string[] }> {
+  const ids = new Map<string, string>()
+  const added: string[] = []
+  const here = await teamsHere(library)
+  for (const team of (exported.church?.teams ?? []).filter(each => !each.archived)) {
+    const found = here.find(each => same(each.name, team.name))
+    if (found) {
+      ids.set(team.id, found.id)
+      continue
+    }
+    if (!plan.teamsToAdd.includes(team.name)) continue
+    try {
+      const made = await api.addTeam(library.churchId ?? '', team.name)
+      ids.set(team.id, made.id)
+      added.push(team.name)
+      if (team.colour) await api.setTeamColour(library.churchId ?? '', made.id, team.colour)
+    } catch (error) {
+      if (error instanceof UserError) throw error
+      throw new UserError(t('about-data-import-church-offline'))
+    }
+  }
+  return { ids, added }
+}
+
 /**
  * Add what an export holds to the library with this id.
- * @throws if there is no such library, the person may not import into it, or it has no team to put setlists in
+ * @throws if there is no such library, the person may not import into it, it has no team to put setlists in, or the teams it
+ * would add could not be (they are the server's)
  */
 export async function importIntoLibrary(
   id: string,
   exported: SpaceExport,
   given?: LibraryRegistry,
-  chosen: string | null = getDefaultSpaceId()
-): Promise<TransferReport> {
+  chosen: string | null = getDefaultSpaceId(),
+  api: TeamAdder = churchClient
+): Promise<ImportResult> {
   const registry = given ?? new LibraryRegistry()
   await registry.init()
   try {
     const library = await libraryOf(registry, id)
     if (!(await mayImport(library))) throw new UserError(t('about-data-import-admin'))
-    const team = await teamOf(library, chosen)
+    const plan = await planFor(library, exported, chosen)
+    // (the teams first: if they cannot be added, nothing has been put in the library)
+    const { ids, added } = await teamsFor(library, exported, plan, api)
+    if (added.length > 0)
+      await (await import('./team-memberships.ts'))
+        .checkTeamMemberships({ force: true })
+        .catch(() => {})
+    const fallback = plan.team?.id ?? ids.values().next().value
     const db = await openLibrary(library)
     try {
-      return await importIntoSpace(exported, intoTeam(db, team))
+      const destination =
+        library.kind === 'personal'
+          ? db
+          : intoTeams(db, setlist => ids.get(setlist.teamId ?? '') ?? (fallback as string))
+      return { ...(await importIntoSpace(exported, destination)), teamsAdded: added }
     } finally {
       db.db?.close()
     }

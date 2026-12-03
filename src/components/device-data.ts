@@ -6,12 +6,13 @@ import {
   libraryContents,
 } from '../js/device-data.ts'
 import { downloadLibraryExport } from '../js/library-export.ts'
-import { type ImportTeam, importIntoLibrary, importTeamOf } from '../js/library-import.ts'
+import { type ImportPlan, importIntoLibrary, importPlanOf } from '../js/library-import.ts'
 import { readExport, type SpaceExport } from '../js/space-export.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { formatBytes } from '../js/utils/bytes.ts'
 import { errorMessage, whatToSay } from '../js/utils/errors.ts'
+import { nameList } from '../js/utils/name-list.ts'
 import { buttonStyles, panelStyles } from './shared-styles.ts'
 
 /**
@@ -39,7 +40,7 @@ export class DeviceData extends LitElement {
   declare _pending: {
     library: LibraryContents
     exported: SpaceExport
-    team: ImportTeam | null
+    plan: ImportPlan
   } | null
   /** Where the figures come from (a test gives its own) */
   storage = deviceStorage
@@ -48,7 +49,7 @@ export class DeviceData extends LitElement {
   exportLibrary = downloadLibraryExport
   /** Read an export file, say where an import would put setlists, and make the import (a test gives its own) */
   readFile = readExport
-  importTeam = importTeamOf
+  importPlan = importPlanOf
   importLibrary = importIntoLibrary
 
   static override styles = [
@@ -157,7 +158,7 @@ export class DeviceData extends LitElement {
     this._pending = null
     try {
       const exported = await this.readFile(file)
-      this._pending = { library, exported, team: await this.importTeam(library.id) }
+      this._pending = { library, exported, plan: await this.importPlan(library.id, exported) }
     } catch (error) {
       toast(whatToSay(error, t('export-read-failed')), {
         kind: 'error',
@@ -183,7 +184,7 @@ export class DeviceData extends LitElement {
           setlistsAdded: report.setlistsAdded,
           songsSkipped: report.songsSkipped,
           setlistsSkipped: report.setlistsSkipped,
-        })}.`,
+        })}.${report.teamsAdded.length > 0 ? ` ${t('about-data-imported-teams', { teams: nameList(report.teamsAdded) })}` : ''}`,
       }
       this._libraries = await this.libraries().catch(() => this._libraries)
     } catch (error) {
@@ -200,7 +201,9 @@ export class DeviceData extends LitElement {
     return html`<div class="pending" role="group" aria-label=${t('about-data-import-named', { name: this._label(library) })}>
       <p>${t('export-from', { space: manifest.space, when: new Date(manifest.created).toLocaleString(), songs: manifest.counts.songs, setlists: manifest.counts.setlists })}</p>
       <p>${t('about-data-import-confirm', { name: this._label(library) })}</p>
-      ${pending.team ? html`<p>${t('about-data-import-team', { team: pending.team.name })}</p>` : nothing}
+      ${pending.exported.church ? html`<p>${t('about-data-import-teams-matched', { count: pending.exported.church.teams.length })}</p>` : nothing}
+      ${pending.plan.teamsToAdd.length > 0 ? html`<p>${t('about-data-import-teams-add', { teams: nameList(pending.plan.teamsToAdd) })}</p>` : nothing}
+      ${pending.plan.team ? html`<p>${t(pending.exported.church ? 'about-data-import-team-else' : 'about-data-import-team', { team: pending.plan.team.name })}</p>` : nothing}
       <div class="row">
         <button class="btn primary import-go" ?disabled=${this._working !== null} @click=${() => this._import()}>${this._working === library.id ? t('export-importing') : t('import-button')}</button>
         <button class="btn import-cancel" ?disabled=${this._working !== null} @click=${() => {
@@ -227,6 +230,7 @@ export class DeviceData extends LitElement {
               <input type="file" accept=".zip,application/zip" hidden aria-hidden="true" tabindex="-1" @change=${(event: Event) => this._chosen(library, event)}>`
             : html`<span class="hint">${t('about-data-export-admin')}</span>`
         }${this._said[library.id] ? html`<span class="status" role="status">${this._said[library.id]}</span>` : nothing}</span>
+        ${library.kind === 'church' && library.canTransfer ? html`<span class="hint note">${t('about-data-export-church-note')}</span>` : nothing}
         ${this._pendingImport(library)}
       </li>`
     )}</ul>

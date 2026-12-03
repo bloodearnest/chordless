@@ -7,7 +7,7 @@ import { deviceStorage, libraryContents } from '../src/js/device-data.ts'
 import { LibraryRegistry } from '../src/js/libraries-db.ts'
 import { downloadLibraryExport } from '../src/js/library-export.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
-import { readExport, type SpaceExport } from '../src/js/space-export.ts'
+import { type ExportChurch, readExport, type SpaceExport } from '../src/js/space-export.ts'
 import { makeSetlist } from './builders.ts'
 import { addSong } from './device-harness.ts'
 import { must } from './must.ts'
@@ -390,9 +390,22 @@ describe('exporting a library', () => {
     return registry
   }
 
+  const aChurch: ExportChurch = {
+    name: 'Church X',
+    country: 'GB',
+    city: 'York',
+    postcode: null,
+    ccliLicence: '123',
+    teams: [
+      { id: 'team-1', name: 'Sunday', colour: '#d0661f', archived: false, people: ['m1'] },
+      { id: 'team-2', name: 'Youth', colour: null, archived: false, people: [] },
+    ],
+    members: [{ id: 'm1', name: 'Pat', email: 'pat@example.com', role: 'admin' }],
+  }
+
   it('hands the browser one zip with the songs and the setlists of all the teams, named for the library', async () => {
     const registry = await churchLibrary()
-    const made = await downloadLibraryExport('church-x', 'Church X', registry)
+    const made = await downloadLibraryExport('church-x', 'Church X', registry, async () => aChurch)
     expect(made.fileName).to.match(/^chordless-export-Church-X-\d{4}-\d\d-\d\d\.zip$/)
     expect(files).to.have.length(1)
     expect(files[0].name).to.equal(made.fileName)
@@ -400,6 +413,46 @@ describe('exporting a library', () => {
     const exported = await readExport(files[0].blob)
     expect(exported.songs.map(song => song.uuid)).to.deep.equal(['u1'])
     expect(exported.setlists.map(setlist => setlist.id).sort()).to.deep.equal(['s1', 's2'])
+  })
+
+  it('holds the church too: its details, teams and people, and the team each setlist is of', async () => {
+    const registry = await churchLibrary()
+    await downloadLibraryExport('church-x', 'Church X', registry, async () => aChurch)
+    const exported = await readExport(files[0].blob)
+    expect(exported.manifest.church).to.equal(true)
+    expect(exported.church).to.deep.equal(aChurch)
+    const teams = Object.fromEntries(exported.setlists.map(setlist => [setlist.id, setlist.teamId]))
+    expect(teams).to.deep.equal({ s1: 'team-1', s2: 'team-2' })
+  })
+
+  it('is not made when the church cannot be read, and holds no church for a Personal library', async () => {
+    const registry = await churchLibrary()
+    let said = ''
+    try {
+      await downloadLibraryExport('church-x', 'Church X', registry, async () => {
+        throw new Error('You need to be online to export a church')
+      })
+    } catch (error) {
+      said = (error as Error).message
+    }
+    expect(said).to.contain('online')
+    expect(files).to.have.length(0)
+
+    await registry.putLibrary({
+      id: 'personal-y',
+      kind: 'personal',
+      name: 'Personal',
+      movedFrom: ['old-py'],
+      movedAt: 'NOW',
+      syncAfter: 'done',
+    })
+    names.push('personal-y')
+    await downloadLibraryExport('personal-y', 'Personal', registry, async () => {
+      throw new Error('a Personal library has no church to read')
+    })
+    const exported = await readExport(files[0].blob)
+    expect(exported.church).to.equal(null)
+    expect(exported.manifest.church).to.equal(undefined)
   })
 
   it('uses the device’s own registry when it is not given one', async () => {
@@ -557,11 +610,12 @@ describe('the import of the About page', () => {
     setlistsSkipped: 0,
     entriesWithoutSong: 0,
     scoresAdded: 0,
+    teamsAdded: [] as string[],
   }
   let songs = 1
 
   async function open(
-    over: Partial<Pick<DeviceData, 'readFile' | 'importTeam' | 'importLibrary'>> = {}
+    over: Partial<Pick<DeviceData, 'readFile' | 'importPlan' | 'importLibrary'>> = {}
   ) {
     const element = document.createElement('device-data')
     element.storage = async () => ({ usage: 1, appFiles: 0, pads: 0, databases: null })
@@ -595,8 +649,10 @@ describe('the import of the About page', () => {
       },
     ]
     element.readFile = async () => exported
-    element.importTeam = async id =>
-      id === 'church-b' ? { id: 'team-1', name: 'Sunday Worship' } : null
+    element.importPlan = async id => ({
+      team: id === 'church-b' ? { id: 'team-1', name: 'Sunday Worship' } : null,
+      teamsToAdd: [],
+    })
     element.importLibrary = async () => report
     Object.assign(element, over)
     made.push(element)
@@ -666,6 +722,42 @@ describe('the import of the About page', () => {
     songs = 1
   })
 
+  it('says what a church’s file holds, the teams it would add, and what it added', async () => {
+    const church = {
+      ...exported,
+      church: { teams: [{ id: 'a' }, { id: 'b' }] },
+    } as unknown as SpaceExport
+    const element = await open({
+      readFile: async () => church,
+      importPlan: async () => ({
+        team: { id: 'team-1', name: 'Sunday Worship' },
+        teamsToAdd: ['Youth', 'Kids'],
+      }),
+      importLibrary: async () => ({ ...report, teamsAdded: ['Youth', 'Kids'] }),
+    })
+    await choose(element, 'church-b')
+    await waitUntil(() => element._pending !== null, 'the file to be read')
+    await element.updateComplete
+    const pending = must(row(element, 'church-b').querySelector('.pending')).textContent
+    expect(pending).to.contain("The file holds the church's 2 teams")
+    expect(pending).to.contain('The church does not have Youth and Kids, so they will be added')
+    expect(pending).to.contain("goes to Sunday Worship, the church's default team")
+    press(element, 'church-b', '.import-go')
+    await waitUntil(() => element._said['church-b'], 'the import')
+    await element.updateComplete
+    expect(row(element, 'church-b').querySelector('[role="status"]')?.textContent).to.contain(
+      'Teams added: Youth and Kids.'
+    )
+  })
+
+  it('says what a church’s export holds, for whoever may make one, and nothing of it for Personal', async () => {
+    const element = await open()
+    expect(row(element, 'church-b').querySelector('.note')?.textContent).to.contain(
+      'email addresses'
+    )
+    expect(row(element, 'personal').querySelector('.note')).to.equal(null)
+  })
+
   it('says nothing of a team for a Personal library, and forgets the file when told to', async () => {
     const element = await open()
     await choose(element, 'personal')
@@ -703,7 +795,7 @@ describe('the import of the About page', () => {
     clearToasts()
 
     const refused = await open({
-      importTeam: async () => {
+      importPlan: async () => {
         throw new Error('Only an admin of the church imports into its library.')
       },
     })

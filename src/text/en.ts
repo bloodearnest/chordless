@@ -859,13 +859,28 @@ about-data-export-named = Export { $name }
 about-data-exported = Exported to { $file } ({ $size }).
 about-data-export-admin = Only an admin of the church exports its library.
 about-data-export-failed = The export could not be made.
+about-data-export-church-offline = You need to be online to export a church: its teams and its people are on the server.
+about-data-export-church-admin = Only an admin of the church exports it.
+about-data-export-church-note = The export holds the church's people, with their names and email addresses, as well as its songs, setlists and teams: keep the file as carefully as the list itself.
 # { $name } is the library the button is for (said by a screen reader).
 about-data-import-named = Import into { $name }
 # { $name } is the library the import is into.
 about-data-import-confirm = Add what is missing to { $name }? It adds only what the file has that this library lacks, and deletes nothing.
 # { $team } is the name of the church's team whose setlists these are to be.
 about-data-import-team = The setlists it adds go to { $team }, the church's default team.
+about-data-import-team-else = A setlist goes to the team of its name here; one of a team the church does not have, or that is archived, goes to { $team }, the church's default team.
+# { $count } is how many teams the file has.
+about-data-import-teams-matched =
+    { $count ->
+        [one] The file holds the church's team, and each setlist says which team it was of.
+       *[other] The file holds the church's { $count } teams, and each setlist says which team it was of.
+    }
+# { $teams } is a list of team names, such as "Youth and Kids".
+about-data-import-teams-add = The church does not have { $teams }, so they will be added.
+# { $teams } is a list of team names that were added.
+about-data-imported-teams = Teams added: { $teams }.
 about-data-import-failed = The import could not be made.
+about-data-import-church-offline = You need to be online to add the church's teams that the file has: they are on the server.
 about-data-import-admin = Only an admin of the church imports into its library.
 about-data-import-no-team = The church has no team on this device to put the setlists in.
 about-data-estimate = The size of a library is about: it is worked out from the text of its charts and its setlists, because a browser does not say how much each library uses.
