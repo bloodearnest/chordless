@@ -7,7 +7,7 @@ const DEV_DIR = new URL('../src/dev/', import.meta.url)
 const pages = readdirSync(DEV_DIR).filter(f => f.endsWith('.html') && f !== 'index.html')
 
 // The pages that draw, play or measure things run everywhere; the rest only wire up data
-const LOGIC_PAGES = ['db-init.html', 'drive-audit.html', 'info-dialogs.html', 'library-repair.html']
+const LOGIC_PAGES = ['db-init.html', 'info-dialogs.html', 'library-repair.html']
 
 test('dev index links to every dev page', { tag: '@logic' }, () => {
   const index = readFileSync(new URL('index.html', DEV_DIR), 'utf8')

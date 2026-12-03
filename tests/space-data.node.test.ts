@@ -10,7 +10,6 @@ import type { SpaceData, SpaceSetlist } from '../src/js/space-data-types.ts'
 import type { Env } from '../worker/src/env.ts'
 import { googleProvider, type Identity } from '../worker/src/identity.ts'
 import { handleRequest } from '../worker/src/router.ts'
-import type { ShareCache } from '../worker/src/share.ts'
 import { storageOf } from '../worker/src/space-data.ts'
 import type { TeamDeps } from '../worker/src/team-context.ts'
 import { TeamSpaceState } from '../worker/src/team-state.ts'
@@ -78,16 +77,10 @@ async function world(options: { moved?: boolean; clock?: boolean } = {}) {
     ASSETS: { fetch: async () => new Response('assets') },
     DB: db,
   } satisfies Env
-  // (the files API is not under test: if a request reaches it, Drive is not there)
   const deps: TeamDeps = {
     providers: [googleProvider(env0, keys)],
     ...(options.clock === false ? {} : { now: () => NOW.getTime() }),
-    fetch: (async () => new Response('no Drive here', { status: 503 })) as typeof fetch,
-    google: {
-      refreshAccessToken: (async () => ({ access_token: 'x', expires_in: 3600 })) as never,
-    },
   }
-  const cache: ShareCache = { match: async () => undefined, put: async () => {} }
   const call = async (path: string, who: Identity | null, init: RequestInit = {}) => {
     const headers = new Headers(init.headers)
     if (who) headers.set('Authorization', `Bearer ${await idToken(who)}`)
@@ -98,7 +91,6 @@ async function world(options: { moved?: boolean; clock?: boolean } = {}) {
       ),
       env,
       { waitUntil() {} },
-      cache,
       undefined,
       deps
     )

@@ -10,10 +10,8 @@ import { setDefaultSpaceId } from '../src/js/default-space.ts'
 import { PAD_FILE_KEYS } from '../src/js/pad-keys.ts'
 import { listPadSets, setPadSources } from '../src/js/pad-set-service.ts'
 import { createSpace, deleteSpace } from '../src/js/space.ts'
-import { installFakeDrive } from './fake-drive.ts'
 import { MemoryStorage, PERSONAL_PADS, padSources } from './memory-storage.ts'
 import { must } from './must.ts'
-import { padSourcesInFakeDrive } from './pad-test-sources.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 import { buildZip } from './zip.ts'
 
@@ -22,7 +20,6 @@ const { describe, it, beforeEach, afterEach } = window
 suppressConsoleLogs()
 
 describe('the pad set upload', () => {
-  let drive: ReturnType<typeof installFakeDrive>
   let form: PadSetUpload
   let uploaded: number
 
@@ -61,9 +58,8 @@ describe('the pad set upload', () => {
   }
 
   beforeEach(() => {
-    drive = installFakeDrive()
-    // (one personal space, whose pads are in its folder in Drive)
-    setPadSources(padSourcesInFakeDrive())
+    // (one personal space, whose pads are kept in memory)
+    setPadSources(padSources(new MemoryStorage()))
     uploaded = 0
   })
 
@@ -75,7 +71,6 @@ describe('the pad set upload', () => {
     // (the list the service keeps would have this test's sets in it)
     await listPadSets(true)
     setPadSources(null)
-    drive.uninstall()
   })
 
   describe('the name', () => {

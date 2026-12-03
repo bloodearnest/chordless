@@ -1,11 +1,9 @@
-import { expect } from '@open-wc/testing'
 import { ChordlessDB, createSetlist } from '../src/js/db.ts'
 import { hashText } from '../src/js/song-utils.ts'
 import { makeSong } from './builders.ts'
-import { installFakeDrive } from './fake-drive.ts'
 import { deleteDatabase, nextTimestamp } from './test-helpers.ts'
 
-const { beforeEach, afterEach } = window
+const { afterEach } = window
 
 /** Give a device a song and its chart, as the app saves them */
 export async function addSong(
@@ -61,26 +59,4 @@ export function useDevices() {
   })
 
   return { makeDevice, addSetlist }
-}
-
-/**
- * An in-memory fake of the parts of the Drive v3 API the app still uses (tests/fake-drive.ts): its `drive` is new for each
- * test, so read it as `rig.drive`.
- */
-export function useFakeDriveRig() {
-  const rig = { drive: undefined as unknown as ReturnType<typeof installFakeDrive> }
-
-  beforeEach(() => {
-    rig.drive = installFakeDrive()
-  })
-
-  afterEach(() => {
-    rig.drive.uninstall()
-    expect(
-      rig.drive.errors.map(e => e.message),
-      'FakeDrive errors'
-    ).to.deep.equal([])
-  })
-
-  return rig
 }

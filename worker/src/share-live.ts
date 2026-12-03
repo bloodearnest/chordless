@@ -9,8 +9,10 @@ import { toHex } from '../../src/js/utils/bytes.ts'
 import type { Env } from './env.ts'
 import { jsonResponse } from './http.ts'
 import { shareSecretFromProtocol } from './live-relay.ts'
-import { isShareFileId } from './share.ts'
 import { tracedStub } from './trace.ts'
+
+/** A share's id as the live rooms are named by it (`sh_` and 128 random bits), and nothing that could name another room */
+const isShareFileId = (id: string) => /^[\w-]{10,100}$/.test(id)
 
 /** The id from /api/share/<id>/live, or null if this isn't a share's live path */
 export function shareLiveId(pathname: string): string | null {

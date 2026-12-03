@@ -6,8 +6,7 @@
  */
 
 import { cleanName } from './account.ts'
-import { grantsDrive, keepDrive } from './account-drive.ts'
-import { type BlobData, decryptBlob, encryptBlob, UnreadableBlob } from './blob.ts'
+import { type BlobData, decryptBlob, UnreadableBlob } from './blob.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
 import { type GoogleApi, realGoogle } from './google-auth.ts'
@@ -137,8 +136,8 @@ async function openBlob(body: Record<string, unknown>, env: Env): Promise<BlobDa
 /**
  * POST /oauth/callback
  *
- * Exchange authorization code for tokens, encrypt the refresh token into a JWE blob, and keep it for the account
- * (docs/ACCOUNT.md, "Google Drive"): it is never sent to the page.
+ * Exchange authorization code for tokens, check who signed in, and start the Chordless session. Google's refresh token is not
+ * kept: Chordless asks Google for who the person is, and nothing else.
  *
  * Request body:
  * {
@@ -150,7 +149,7 @@ async function openBlob(body: Record<string, unknown>, env: Env): Promise<BlobDa
  *   access_token: string,   // Short-lived access token
  *   expires_in: number,     // Access token TTL (seconds)
  *   id_token: string,       // Google's ID token (who signed in)
- *   scope: string,          // What was granted: the Drive scope is absent if its box was unticked
+ *   scope: string,          // What was granted
  *   user: {...}             // The profile Google gave
  *   session: {...}          // The Chordless session: { access_token, refresh_token, expires_in }
  * }
@@ -178,7 +177,7 @@ export function handleOAuthCallback(
 
     // Exchange code for tokens; the ID token is verified (signature, issuer, audience, expiry)
     const tokens = await google.exchangeCode(code, redirectUri, env)
-    const { refresh_token, access_token, expires_in, scope, id_token, claims: payload } = tokens
+    const { access_token, expires_in, scope, id_token, claims: payload } = tokens
 
     if (!id_token || !payload) {
       return jsonResponse(
@@ -188,28 +187,6 @@ export function handleOAuthCallback(
     }
     const email = payload.email as string | undefined
     const sub = payload.sub
-
-    // (Drive is not required: a member of a team space signs in for who they are, and the page
-    // asks for Drive separately if they want a space of their own. `scope` says what was granted.)
-    if (!refresh_token) {
-      return jsonResponse(
-        { error: 'No refresh token received. User may need to revoke and re-authorize.' },
-        400
-      )
-    }
-
-    // Create JWE blob
-    const blobData: BlobData = {
-      owner_email: email,
-      owner_sub: sub,
-      scopes: scope ?? '',
-      refresh_token: refresh_token,
-      created_at: new Date().toISOString(),
-      blob_id: crypto.randomUUID(),
-      kid: 'default', // Key ID for rotation
-    }
-
-    const blob = await encryptBlob(blobData, env)
 
     const user = {
       name: payload.name || null,
@@ -233,17 +210,6 @@ export function handleOAuthCallback(
     )
     const session = started?.session
     annotateRequest({ 'chordless.auth.session_result': session ? 'issued' : 'unavailable' })
-    // A sign-in with Drive is the account's Drive connection, kept here for every device it signs in on
-    if (started && env.DB && grantsDrive(scope)) {
-      await keepDrive(
-        env.DB,
-        started.accountId,
-        { blob, email: email ?? '', scope: scope as string },
-        now
-      )
-      annotateRequest({ 'chordless.auth.drive_result': 'connected' })
-    }
-
     const answer = jsonResponse({
       access_token,
       expires_in,
@@ -359,7 +325,7 @@ export function handleSessionCookie(
  *
  * End the session whose refresh token this is (sent, or the cookie's value), and remove the cookie, so that
  * signing out ends it here and not only on the device. It touches nothing at
- * Google: the account's Google Drive connection is the account's (docs/ACCOUNT.md, "Google Drive"), kept until it is disconnected.
+ * Google.
  *
  * Request body: { refresh_token: string }
  * Response: { success: true }

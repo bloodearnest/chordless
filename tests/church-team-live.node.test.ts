@@ -110,8 +110,7 @@ describe('handleChurchLive', () => {
 
   test('is reached through the router', async () => {
     const { env, sent, join } = await church()
-    const cache = { match: async () => undefined, put: async () => {} }
-    const answer = await handleRequest(await join('admin'), env, { waitUntil() {} }, cache)
+    const answer = await handleRequest(await join('admin'), env, { waitUntil() {} })
     assert.equal(await answer.text(), 'socket')
     assert.equal(sent.length, 1)
   })
@@ -137,9 +136,8 @@ describe('handleChurchLive', () => {
     assert.equal(await answer.text(), 'socket')
     assert.equal(JSON.parse(sent[0].headers.get('X-Live-Identity') ?? '').sub, 'reader')
     // (another site's page would send the cookie only if it were not SameSite; the Origin is refused anyway)
-    const cache = { match: async () => undefined, put: async () => {} }
     const elsewhere = await join(null, { ...cookie, Origin: 'https://evil.example' })
-    const refused = await handleRequest(elsewhere, env, { waitUntil() {} }, cache)
+    const refused = await handleRequest(elsewhere, env, { waitUntil() {} })
     assert.equal(refused.status, 403)
     assert.equal(sent.length, 1)
   })

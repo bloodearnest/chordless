@@ -1,13 +1,11 @@
 /**
  * The team space API as the Worker serves it (worker/src/router.ts, team-context.ts): a Google ID
- * token is checked first, then the member's role in the space's state, then the owner's
- * Drive. The state is over a SQLite with the migrations applied (d1-db.ts), Drive is the in-memory one, and the ID tokens
- * are signed with a key made here that stands in for Google's.
+ * token is checked first, then the member's role in the space's state. The state is over a SQLite with the migrations
+ * applied (d1-db.ts), and the ID tokens are signed with a key made here that stands in for Google's.
  */
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import * as jose from 'jose'
-import { encryptBlob } from '../worker/src/blob.ts'
 import type { Env } from '../worker/src/env.ts'
 import { googleKind } from '../worker/src/google-address.ts'
 import {
@@ -17,20 +15,13 @@ import {
   UPDATE_REQUIRED,
 } from '../worker/src/identity.ts'
 import { handleRequest } from '../worker/src/router.ts'
-import { forgetServiceAccountTokens } from '../worker/src/service-account.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
-import type { ShareCache } from '../worker/src/share.ts'
-import { handleCreateSpace } from '../worker/src/team-admin.ts'
-import { createAdminContext, createTeamContext, type TeamDeps } from '../worker/src/team-context.ts'
-import { teamDrive } from '../worker/src/team-drive.ts'
+import type { TeamDeps } from '../worker/src/team-context.ts'
 import { accountOf, TeamSpaceState } from '../worker/src/team-state.ts'
 import { d1Db } from './d1-db.ts'
-import { FakeDrive } from './fake-drive.ts'
-import { must } from './must.ts'
 
 const ORIGIN = 'https://chordless.test'
 const SPACE = 'space-aaaaaaaa'
-const TOKEN = 'fake-drive-token'
 const env0 = {
   GOOGLE_CLIENT_ID: 'client-123.apps.googleusercontent.com',
   GOOGLE_CLIENT_SECRET: 'secret',
@@ -59,30 +50,9 @@ const idToken = ({ sub, email }: Identity) =>
     .setExpirationTime('1h')
     .sign(privateKey)
 
-/** The encrypted sign-in the page holds for this person */
-const blobFor = (who: Identity) =>
-  encryptBlob(
-    {
-      owner_email: who.email,
-      owner_sub: who.sub,
-      scopes: 'drive.file',
-      refresh_token: 'refresh',
-      created_at: '2026-10-21T00:00:00Z',
-      blob_id: `blob-${crypto.randomUUID()}`,
-      kid: 'default',
-    },
-    env0
-  )
-
-const input = (name: string) => ({ name, type: 'text/plain', props: {} })
-
-/** The world: a Drive, one made team space with an owner, a writer and a reader, and the Worker */
+/** The world: one made team space with an owner, a writer and a reader, and the Worker */
 async function world() {
-  const drive = new FakeDrive()
-  const viaFake = ((i: RequestInfo | URL, init?: RequestInit) =>
-    drive.handle(i, init)) as typeof fetch
-  const backend = teamDrive(async () => TOKEN, viaFake)
-  const root = (await backend.ensureRoot('Team', SPACE)).ref
+  const root = 'root-folder-ref'
 
   /** The database the spaces are in, and the live rooms (Durable Objects) asked for: a note of which names */
   const { db, sql, fail } = d1Db()
@@ -112,7 +82,6 @@ async function world() {
   await room.setMember(bob, 'writer')
   await room.setMember(cat, 'reader')
   await room.setMember(dan, 'admin')
-  await room.setOwnerBlob(await blobFor(ann))
   asked.length = 0
 
   const env = {
@@ -123,12 +92,7 @@ async function world() {
   } satisfies Env
   const deps: TeamDeps = {
     providers: [googleProvider(env0, keys)],
-    google: {
-      refreshAccessToken: (async () => ({ access_token: TOKEN, expires_in: 3600 })) as never,
-    },
-    fetch: viaFake,
   }
-  const cache: ShareCache = { match: async () => undefined, put: async () => {} }
   const call = async (
     path: string,
     who: Identity | null | string,
@@ -147,14 +111,10 @@ async function world() {
       }),
       withEnv,
       { waitUntil() {} },
-      cache,
       undefined,
       withDeps ?? undefined
     )
   }
-  /** What the owner's own sync makes, straight in Drive */
-  const direct = async (name: string, body = `${name} text`) =>
-    (await backend.space(root).create('songs', input(name), body)).file.ref
   /** Rows of the database, as plain objects */
   const all = (query: string) =>
     sql
@@ -162,15 +122,12 @@ async function world() {
       .all()
       .map(row => ({ ...row }))
   return {
-    drive,
-    backend,
     root,
     room,
     env,
     deps,
     asked,
     call,
-    direct,
     teamRooms,
     live,
     dropped,
@@ -192,7 +149,7 @@ describe('the route', () => {
   test('says team spaces are not available where the Worker has no database', async () => {
     const { call, env } = await world()
     const { DB: _, ...without } = env
-    const answer = await call(`${SPACE}/root`, ann, {}, without)
+    const answer = await call(`${SPACE}/members`, ann, {}, without)
     assert.equal(answer.status, 503)
   })
 
@@ -206,33 +163,35 @@ describe('the route', () => {
 
   test('refuses a cross-origin request', async () => {
     const { call } = await world()
-    const answer = await call(`${SPACE}/root`, ann, { headers: { Origin: 'https://evil.example' } })
+    const answer = await call(`${SPACE}/members`, ann, {
+      headers: { Origin: 'https://evil.example' },
+    })
     assert.equal(answer.status, 403)
   })
 
   test('is kept by nothing on the way', async () => {
     const { call } = await world()
-    assert.equal((await call(`${SPACE}/root`, ann)).headers.get('Cache-Control'), 'no-store')
+    assert.equal((await call(`${SPACE}/members`, ann)).headers.get('Cache-Control'), 'no-store')
   })
 })
 
 describe('who is asking', () => {
   test('is checked first: no token, or one that is not Google’s, is a 401 and touches no object', async () => {
     const { call, asked } = await world()
-    assert.equal((await call(`${SPACE}/root`, null)).status, 401)
-    assert.equal((await call(`${SPACE}/root`, 'garbage')).status, 401)
+    assert.equal((await call(`${SPACE}/members`, null)).status, 401)
+    assert.equal((await call(`${SPACE}/members`, 'garbage')).status, 401)
     assert.deepEqual(asked, [])
   })
 
   test('is answered with the real providers when none are given', async () => {
     const { call, env } = await world()
-    const answer = await call(`${SPACE}/root`, null, {}, env, null)
+    const answer = await call(`${SPACE}/members`, null, {}, env, null)
     assert.equal(answer.status, 401)
   })
 
   test('a signed-in stranger and a space that is not there get the same 403', async () => {
     const { call } = await world()
-    const stranger403 = await call(`${SPACE}/root`, stranger)
+    const stranger403 = await call(`${SPACE}/members`, stranger)
     const unknown403 = await call('space-bbbbbbbb/root', ann)
     assert.equal(stranger403.status, 403)
     assert.equal(unknown403.status, 403)
@@ -296,384 +255,6 @@ describe('the spaces a person is in', () => {
   })
 })
 
-describe('what a role may do', () => {
-  test('the root reports when shared metadata moves from Drive to D1, for owners and readers', async () => {
-    const { call, db } = await world()
-    assert.equal((await json(await call(`${SPACE}/root`, ann))).storage, 'drive')
-    await db.prepare("UPDATE teams SET storage = 'd1' WHERE space_id = ?").bind(SPACE).run()
-    for (const who of [ann, cat]) {
-      assert.equal((await json(await call(`${SPACE}/root`, who))).storage, 'd1')
-    }
-  })
-
-  test('a reader reads: the root (which says it is not writable), the list and a file', async () => {
-    const { call, direct } = await world()
-    const ref = await direct('Amazing Grace')
-
-    const root = await json(await call(`${SPACE}/root`, cat))
-    assert.equal(root.name, 'Team')
-    assert.equal(root.canWrite, false)
-
-    const list = (await (await call(`${SPACE}/files?collection=songs`, cat)).json()) as unknown[]
-    assert.equal(list.length, 1)
-    assert.equal(await (await call(`${SPACE}/files/${ref}/text`, cat)).text(), 'Amazing Grace text')
-  })
-
-  test('a reader cannot write, and nothing is made in Drive', async () => {
-    const { call, backend, root } = await world()
-    const answer = await call(
-      `${SPACE}/files?collection=songs`,
-      cat,
-      post({ input: input('Nope'), body: 'text' })
-    )
-    assert.equal(answer.status, 403)
-    assert.deepEqual(await backend.space(root).list('songs'), [])
-  })
-
-  test('a writer writes, and the owner too: the file is in Drive, and noted as the space’s', async () => {
-    const { call, backend, root, room } = await world()
-    for (const who of [bob, ann]) {
-      const made = await call(
-        `${SPACE}/files?collection=songs`,
-        who,
-        post({ input: input(`By ${who.sub}`), body: 'text' })
-      )
-      assert.equal(made.status, 200)
-      const ref = ((await json(made)).file as { ref: string }).ref
-      assert.equal(await room.owns(ref), true)
-    }
-    assert.equal((await backend.space(root).list('songs')).length, 2)
-  })
-
-  test('a writer’s root says it is writable', async () => {
-    const { call } = await world()
-    assert.equal((await json(await call(`${SPACE}/root`, bob))).canWrite, true)
-  })
-})
-
-describe('files the owner made straight in Drive', () => {
-  test('are not readable by a member until they have listed the space, as a sync does', async () => {
-    const { call, direct } = await world()
-    const ref = await direct('Made by the owner')
-    assert.equal((await call(`${SPACE}/files/${ref}/text`, cat)).status, 404)
-
-    await call(`${SPACE}/files?collection=songs`, cat)
-    assert.equal((await call(`${SPACE}/files/${ref}/text`, cat)).status, 200)
-  })
-
-  test('a batch read gets the listed ones, and null for one that was not', async () => {
-    const { call, direct } = await world()
-    const listed = await direct('Listed')
-    await call(`${SPACE}/files?collection=songs`, cat)
-    const later = await direct('Made after')
-
-    const answer = await json(
-      await call(`${SPACE}/read-many`, cat, post({ refs: [listed, later] }))
-    )
-    assert.deepEqual(answer.texts, ['Listed text', null])
-  })
-})
-
-describe('the owner’s Drive credential', () => {
-  test('a space with no blob says sharing is not set up, as a 409', async () => {
-    const { call, room } = await world()
-    await room.clearOwnerBlob()
-    const answer = await call(`${SPACE}/files?collection=songs`, bob)
-    assert.equal(answer.status, 409)
-    assert.match(String((await json(answer)).error), /not set up/)
-  })
-
-  test('an owner whose sign-in Google no longer honours is told to reconnect, as a 409', async () => {
-    const { call, deps, env } = await world()
-    const refused: TeamDeps = {
-      ...deps,
-      google: {
-        refreshAccessToken: (async () => {
-          throw Object.assign(new Error('bad'), { error: 'invalid_grant' })
-        }) as never,
-      },
-    }
-    const answer = await call(`${SPACE}/files?collection=songs`, bob, {}, env, refused)
-    assert.equal(answer.status, 409)
-    assert.match(String((await json(answer)).error), /reconnect/)
-  })
-
-  test('a folder that has gone is a 404 for the root', async () => {
-    const { call, drive } = await world()
-    drive.files.clear()
-    assert.equal((await call(`${SPACE}/root`, bob)).status, 404)
-  })
-})
-
-describe('a team space’s pads, over the owner’s Drive', () => {
-  test('are kept in the space’s own folder, and streamed to a member', async () => {
-    const { call, root, drive } = await world()
-
-    const made = await call(`${SPACE}/pads`, cat, post({ name: 'Team pads' }))
-    assert.equal(made.status, 200)
-    const { ref } = (await json(made)) as { ref: string }
-    const padsFolder = must(drive.files.get(must(drive.files.get(ref)).parents[0]))
-    assert.equal(padsFolder.name, 'pads')
-    assert.deepEqual(padsFolder.parents, [root])
-
-    const audio = new Uint8Array([0, 1, 2, 254, 255])
-    const put = await call(`${SPACE}/pads/${ref}/files/${encodeURIComponent('C#')}`, cat, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'audio/mpeg' },
-      body: new Blob([audio], { type: 'audio/mpeg' }),
-    })
-    assert.equal(put.status, 204)
-
-    const sets = (await json(await call(`${SPACE}/pads`, bob))) as unknown as { name: string }[]
-    assert.deepEqual(
-      sets.map(set => set.name),
-      ['Team pads']
-    )
-    const files = (await (await call(`${SPACE}/pads/${ref}/files`, bob)).json()) as {
-      ref: string
-      padKey: string
-    }[]
-    assert.deepEqual(
-      files.map(file => file.padKey),
-      ['C#']
-    )
-    const read = await call(`${SPACE}/pads/files/${files[0]?.ref}`, bob)
-    assert.equal(read.status, 200)
-    assert.deepEqual([...new Uint8Array(await read.arrayBuffer())], [...audio])
-  })
-})
-
-describe('team-managed storage (the service account)', () => {
-  const ADDRESS = 'team-storage@chordless-app.iam.gserviceaccount.com'
-  const key = async () => {
-    const { privateKey: signing } = await jose.generateKeyPair('RS256', { extractable: true })
-    return JSON.stringify({ client_email: ADDRESS, private_key: await jose.exportPKCS8(signing) })
-  }
-
-  /** The world, with the service account's key, Google's token endpoint, and the owner's refreshes counted */
-  async function managed({ withKey = true } = {}) {
-    forgetServiceAccountTokens()
-    const w = await world()
-    const counts = { grants: 0, refreshes: 0 }
-    const env = { ...w.env, ...(withKey ? { TEAM_STORAGE_KEY: await key() } : {}) }
-    const deps: TeamDeps = {
-      ...w.deps,
-      google: {
-        refreshAccessToken: (async () => {
-          counts.refreshes++
-          return { access_token: TOKEN, expires_in: 3600 }
-        }) as never,
-      },
-      tokenFetch: (async () => {
-        counts.grants++
-        return Response.json({ access_token: TOKEN, expires_in: 3600 })
-      }) as typeof fetch,
-    }
-    // (the team's folder is in a shared drive)
-    must(w.drive.files.get(w.root)).driveId = 'shared-drive-1'
-    const call = (path: string, who: Identity, init: RequestInit = {}) =>
-      w.call(path, who, init, env, deps)
-    return { ...w, env, deps, counts, call, raw: w.call }
-  }
-
-  test('is shown to an admin, with the address to add, and the space starts on the owner’s sign-in', async () => {
-    const { call } = await managed()
-    const shown = await json(await call(`${SPACE}/credential`, dan))
-    assert.deepEqual(shown, { kind: 'owner', serviceAccount: ADDRESS })
-    assert.equal((await call(`${SPACE}/credential`, bob)).status, 403)
-  })
-
-  test('is switched to by the owner only, once the folder passes the check: then their sign-in is gone', async () => {
-    const { call, room, counts } = await managed()
-    assert.equal((await call(`${SPACE}/credential/service-account`, dan, post({}))).status, 403)
-
-    const switched = await call(`${SPACE}/credential/service-account`, ann, post({}))
-    assert.equal(switched.status, 200)
-    assert.deepEqual(await json(switched), { kind: 'service-account', serviceAccount: ADDRESS })
-    assert.equal(await room.credential(), 'service-account')
-    assert.equal(await room.ownerBlob(), null)
-
-    // A member's call now goes with the service account's token, not the owner's
-    const before = { ...counts }
-    assert.equal((await call(`${SPACE}/files?collection=songs`, bob)).status, 200)
-    assert.equal(counts.refreshes, before.refreshes)
-    assert.ok(counts.grants > 0)
-  })
-
-  test('is not switched to when the folder fails the check, and the owner’s sign-in stays', async () => {
-    const { call, room, drive, root } = await managed()
-    delete must(drive.files.get(root)).driveId
-    const refused = await call(`${SPACE}/credential/service-account`, ann, post({}))
-    assert.equal(refused.status, 409)
-    assert.match(String((await json(refused)).error), /shared drive/)
-    assert.equal(await room.credential(), 'owner')
-    assert.notEqual(await room.ownerBlob(), null)
-  })
-
-  test('trashes the folder with the service account when the space uses it, and ends the space', async () => {
-    const { call, room, counts, drive, root } = await managed()
-    await call(`${SPACE}/credential/service-account`, ann, post({}))
-    const refreshes = counts.refreshes
-    assert.equal((await call(SPACE + '/everything', dan, send('DELETE'))).status, 204)
-    assert.equal(must(drive.files.get(root)).trashed, true)
-    assert.equal(counts.refreshes, refreshes, 'the owner’s sign-in was not used')
-    assert.equal(await room.info(), null)
-  })
-
-  test('is not offered where the server has no key', async () => {
-    const { call } = await managed({ withKey: false })
-    assert.deepEqual(await json(await call(`${SPACE}/credential`, ann)), {
-      kind: 'owner',
-      serviceAccount: null,
-    })
-    assert.equal((await call(`${SPACE}/credential/service-account`, ann, post({}))).status, 503)
-  })
-
-  test('is left by the owner giving their sign-in again', async () => {
-    const { call, room } = await managed()
-    await call(`${SPACE}/credential/service-account`, ann, post({}))
-    const back = await call(`${SPACE}/credential`, ann, send('PUT', { blob: await blobFor(ann) }))
-    assert.equal(back.status, 204)
-    assert.equal(await room.credential(), 'owner')
-    assert.notEqual(await room.ownerBlob(), null)
-  })
-
-  test('says so to a member when the server has lost its key', async () => {
-    const w = await managed()
-    await w.call(`${SPACE}/credential/service-account`, ann, post({}))
-    const { TEAM_STORAGE_KEY: _, ...without } = w.env
-    const answer = await w.raw(`${SPACE}/files?collection=songs`, bob, {}, without, w.deps)
-    assert.equal(answer.status, 409)
-    assert.match(String((await json(answer)).error), /not set up/)
-  })
-})
-
-describe('the context', () => {
-  test('does not describe a root after its Team ends during a request', async () => {
-    const { env, deps, db } = await world()
-    const context = createTeamContext(env, deps)
-    await context.space(SPACE)
-    await db
-      .prepare('UPDATE teams SET ended_at = ? WHERE space_id = ?')
-      .bind('2026-11-20T00:00:00Z', SPACE)
-      .run()
-    assert.equal(await context.root(SPACE), null)
-  })
-
-  test('says there is no such space, and no root, for an id with no space', async () => {
-    const { env, deps } = await world()
-    const context = createTeamContext(env, deps)
-    assert.equal(await context.space('space-cccccccc'), null)
-    assert.equal(await context.root('space-cccccccc'), null)
-    assert.equal(await context.pads('space-cccccccc'), null)
-    assert.equal(await context.owns('space-cccccccc', 'anything'), false)
-  })
-})
-
-describe('making a space', () => {
-  const make = async (w: Awaited<ReturnType<typeof world>>, who: Identity = eve, extra = {}) =>
-    w.call(
-      '/api/spaces',
-      who,
-      post({ blob: await blobFor(who), rootRef: w.root, name: 'Eve Church', ...extra })
-    )
-
-  test('is done by the folder’s owner with their sign-in; the space is theirs, and works at once', async () => {
-    const w = await world()
-    const made = await make(w, ann)
-    assert.equal(made.status, 200)
-    const { spaceId, role } = (await json(made)) as { spaceId: string; role: string }
-    assert.equal(role, 'owner')
-    assert.match(spaceId, /^[A-Za-z0-9_-]{8,64}$/)
-    assert.notEqual(spaceId, SPACE)
-
-    const root = await json(await w.call(`${spaceId}/root`, ann))
-    assert.equal(root.name, 'Team')
-    assert.equal(root.canWrite, true)
-    assert.equal((await w.call(`${spaceId}/root`, bob)).status, 403)
-  })
-
-  test('needs a sign-in, and says what is wrong with the body', async () => {
-    const w = await world()
-    assert.equal((await w.call('/api/spaces', null, post({}))).status, 401)
-    assert.equal((await w.call('/api/spaces', ann, post({ blob: 'x' }))).status, 400)
-    assert.equal((await make(w, ann, { name: '  ' })).status, 400)
-    assert.equal((await make(w, ann, { name: 'x'.repeat(201) })).status, 400)
-    assert.equal((await w.call('/api/spaces', ann, send('POST', 'not an object'))).status, 400)
-  })
-
-  test('refuses a sign-in that is not ours, or not theirs, and makes nothing', async () => {
-    const w = await world()
-    const before = w.all('SELECT * FROM teams').length
-    const garbage = await w.call(
-      '/api/spaces',
-      eve,
-      post({ blob: 'garbage', rootRef: w.root, name: 'x' })
-    )
-    assert.equal(garbage.status, 400)
-    const theirs = await w.call(
-      '/api/spaces',
-      eve,
-      post({ blob: await blobFor(ann), rootRef: w.root, name: 'x' })
-    )
-    assert.equal(theirs.status, 403)
-    assert.equal(w.all('SELECT * FROM teams').length, before)
-  })
-
-  test('refuses a folder that is not there, is in the bin, or cannot be written', async () => {
-    const w = await world()
-    assert.equal((await make(w, eve, { rootRef: 'no-such-folder' })).status, 400)
-    w.drive.readOnly = true
-    assert.equal((await make(w, eve)).status, 400)
-  })
-
-  test('says when the sign-in is no longer honoured by Google (409), or Drive fails (502)', async () => {
-    const w = await world()
-    const refused: TeamDeps = {
-      ...w.deps,
-      google: {
-        refreshAccessToken: (async () => {
-          throw Object.assign(new Error('bad'), { error: 'invalid_grant' })
-        }) as never,
-      },
-    }
-    const blob = await blobFor(eve)
-    const body = post({ blob, rootRef: w.root, name: 'Eve Church' })
-    const reconnect = await w.call('/api/spaces', eve, body, w.env, refused)
-    assert.equal(reconnect.status, 409)
-    assert.match(String((await json(reconnect)).error), /reconnect/)
-
-    const down: TeamDeps = {
-      ...w.deps,
-      fetch: (async () => {
-        throw new Error('Drive is down')
-      }) as never,
-    }
-    assert.equal((await w.call('/api/spaces', eve, body, w.env, down)).status, 502)
-  })
-
-  test('does not make a space over one that exists, if an id were ever to repeat', async () => {
-    const w = await world()
-    const admin = createAdminContext(w.env, w.deps)
-    const request = new Request(`${ORIGIN}/api/spaces`, {
-      ...post({ blob: await blobFor(eve), rootRef: w.root, name: 'Eve Church' }),
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${await idToken(eve)}`,
-      },
-    })
-    const answer = await handleCreateSpace(request, { ...admin, newSpaceId: () => SPACE })
-    assert.equal(answer.status, 409)
-    assert.equal((await w.room.info())?.owner.sub, ann.sub, 'the space is still the first owner’s')
-  })
-
-  test('refuses other methods', async () => {
-    const w = await world()
-    assert.equal((await w.call('/api/spaces', ann, { method: 'PUT' })).status, 404)
-    assert.equal((await w.call('/api/spaces/join', ann)).status, 404)
-  })
-})
-
 describe('joining', () => {
   const invite = async (
     w: Awaited<ReturnType<typeof world>>,
@@ -698,11 +279,7 @@ describe('joining', () => {
 
     const joined = await join(w, stranger, code)
     assert.deepEqual(await json(joined), { spaceId: SPACE, role: 'writer' })
-    const made = await w.call(
-      `${SPACE}/files?collection=songs`,
-      stranger,
-      post({ input: input('By the new member'), body: 'text' })
-    )
+    const made = await w.call(`${SPACE}/licence`, stranger, send('PUT', { ccliLicence: '471102' }))
     assert.equal(made.status, 200)
 
     assert.equal((await join(w, eve, code)).status, 404, 'a used code is just not good')
@@ -729,7 +306,7 @@ describe('joining', () => {
     const { code } = await invite(w, 'writer', eve.email)
 
     assert.deepEqual(await json(await join(w, stranger, code)), { spaceId: SPACE, role: 'writer' })
-    assert.equal((await w.call(`${SPACE}/root`, stranger)).status, 200, 'a member')
+    assert.equal((await w.call(`${SPACE}/members`, stranger)).status, 200, 'a member')
     const members = (await (await w.call(`${SPACE}/members`, ann)).json()) as {
       email: string
       emails: string[]
@@ -758,7 +335,7 @@ describe('joining', () => {
     const turnedAway = await join(w, stranger, code)
     assert.equal(turnedAway.status, 403)
     assert.match(String((await json(turnedAway)).error), /different Google account/)
-    assert.equal((await w.call(`${SPACE}/root`, stranger)).status, 403, 'not a member')
+    assert.equal((await w.call(`${SPACE}/members`, stranger)).status, 403, 'not a member')
 
     assert.deepEqual(await json(await join(w, eve, code)), { spaceId: SPACE, role: 'admin' })
   })
@@ -1016,8 +593,7 @@ describe('looking after the people', () => {
 
   test('an admin changes a writer’s or reader’s role, and the new role is what they can do', async () => {
     const w = await world()
-    const write = () =>
-      w.call(`${SPACE}/files?collection=songs`, cat, post({ input: input('x'), body: 't' }))
+    const write = () => w.call(`${SPACE}/licence`, cat, send('PUT', { ccliLicence: '471102' }))
     assert.equal((await write()).status, 403)
     const changed = await w.call(
       `${SPACE}/members/cat%40example.com`,
@@ -1034,7 +610,7 @@ describe('looking after the people', () => {
       (await w.call(`${SPACE}/members/CAT@example.com`, dan, send('DELETE'))).status,
       204
     )
-    assert.equal((await w.call(`${SPACE}/root`, cat)).status, 403)
+    assert.equal((await w.call(`${SPACE}/members`, cat)).status, 403)
   })
 
   test('only a higher role acts on a role: not an admin on an admin or the owner, not for a higher role', async () => {
@@ -1082,10 +658,10 @@ describe('looking after the people', () => {
   test('a member leaves; the owner cannot, they end sharing', async () => {
     const w = await world()
     assert.equal((await w.call(`${SPACE}/leave`, bob, send('POST'))).status, 204)
-    assert.equal((await w.call(`${SPACE}/root`, bob)).status, 403)
+    assert.equal((await w.call(`${SPACE}/members`, bob)).status, 403)
     const owner = await w.call(`${SPACE}/leave`, ann, send('POST'))
     assert.equal(owner.status, 400)
-    assert.equal((await w.call(`${SPACE}/root`, ann)).status, 200)
+    assert.equal((await w.call(`${SPACE}/members`, ann)).status, 200)
   })
 
   test('a stranger can do none of it, and a route that is not one is a 404', async () => {
@@ -1147,38 +723,6 @@ describe('the CCLI licence number', () => {
     assert.equal((await call(`${SPACE}/licence`, ann, put(471102))).status, 400)
     assert.equal((await call(`${SPACE}/licence`, ann, put('1'.repeat(33)))).status, 400)
   })
-
-  test('can be given when the space is made, and is then logged to its owner', async () => {
-    const w = await world()
-    const made = await w.call(
-      '/api/spaces',
-      eve,
-      post({
-        blob: await blobFor(eve),
-        rootRef: w.root,
-        name: 'Eve Church',
-        ccliLicence: '#2345678',
-      })
-    )
-    const { spaceId } = (await json(made)) as { spaceId: string }
-    assert.deepEqual(await json(await w.call(`${spaceId}/licence`, eve)), {
-      ccliLicence: '2345678',
-      history: [
-        {
-          at: (await new TeamSpaceState(w.db, spaceId).licence()).history[0]?.at,
-          by: 'eve@example.com',
-          from: null,
-          to: '2345678',
-        },
-      ],
-    })
-    const bad = await w.call(
-      '/api/spaces',
-      eve,
-      post({ blob: await blobFor(eve), rootRef: w.root, name: 'Eve Church', ccliLicence: 5 })
-    )
-    assert.equal(bad.status, 400)
-  })
 })
 
 describe('the register of teams', () => {
@@ -1187,42 +731,6 @@ describe('the register of teams', () => {
     w.all(
       `SELECT kind, by_email, detail FROM team_events WHERE space_id = '${spaceId}' ORDER BY id`
     )
-
-  test('has a space when it is made, with its owner, its licence number and its history', async () => {
-    const w = await world()
-    const made = await w.call(
-      '/api/spaces',
-      eve,
-      post({
-        blob: await blobFor(eve),
-        rootRef: w.root,
-        name: 'Eve Church',
-        ccliLicence: '2345678',
-      })
-    )
-    const { spaceId } = (await json(made)) as { spaceId: string }
-    assert.deepEqual(
-      w.all(
-        `SELECT space_id, name, owner_email, ccli_licence, ended_at FROM teams WHERE space_id = '${spaceId}'`
-      ),
-      [
-        {
-          space_id: spaceId,
-          name: 'Eve Church',
-          owner_email: 'eve@example.com',
-          ccli_licence: '2345678',
-          ended_at: null,
-        },
-      ]
-    )
-    assert.deepEqual(
-      eventsOf(w, spaceId).map(({ kind, by_email }) => ({ kind, by_email })),
-      [
-        { kind: 'created', by_email: 'eve@example.com' },
-        { kind: 'licence', by_email: 'eve@example.com' },
-      ]
-    )
-  })
 
   test('notes each change of the licence number with who made it, and nothing where it changed nothing', async () => {
     const w = await world()
@@ -1244,14 +752,14 @@ describe('the register of teams', () => {
     )
   })
 
-  test('notes a space made with no licence number with none, and a cleared one as cleared', async () => {
+  test('notes a cleared licence number as cleared', async () => {
     const w = await world()
-    const made = await w.call(
-      '/api/spaces',
-      eve,
-      post({ blob: await blobFor(eve), rootRef: w.root, name: 'Eve Church' })
-    )
-    const { spaceId } = (await json(made)) as { spaceId: string }
+    const spaceId = 'space-eeeeeeee'
+    await new TeamSpaceState(w.db, spaceId).create({
+      rootRef: w.root,
+      name: 'Eve Church',
+      owner: eve,
+    })
     const licence = () =>
       w.all(`SELECT ccli_licence FROM teams WHERE space_id = '${spaceId}'`)[0].ccli_licence
     assert.equal(licence(), null)
@@ -1327,95 +835,6 @@ describe('the register of teams', () => {
     } finally {
       console.error = quiet
     }
-  })
-})
-
-describe('deleting a space everywhere', () => {
-  const folderTrashed = (w: Awaited<ReturnType<typeof world>>) =>
-    must(w.drive.files.get(w.root)).trashed === true
-
-  test('is for an admin or the owner: the Drive folder goes to the trash, then sharing ends and the people are forgotten', async () => {
-    for (const who of [dan, ann]) {
-      const w = await world()
-      assert.equal((await w.call(`${SPACE}/everything`, who, send('DELETE'))).status, 204)
-      assert.equal(folderTrashed(w), true)
-      assert.equal(await w.room.info(), null)
-      const [team] = w.all(`SELECT ended_at FROM teams WHERE space_id = '${SPACE}'`)
-      assert.match(String(team.ended_at), /^20\d\d-/)
-      assert.deepEqual(w.all(`SELECT * FROM team_members WHERE space_id = '${SPACE}'`), [])
-      assert.deepEqual(
-        w
-          .all(`SELECT kind, by_email FROM team_events WHERE space_id = '${SPACE}' ORDER BY id`)
-          .map(each => `${each.kind} ${each.by_email}`),
-        ['created ann@example.com', `ended ${who.email}`]
-      )
-    }
-  })
-
-  test('is not for a writer or a reader, or a stranger, and changes nothing', async () => {
-    const w = await world()
-    for (const who of [bob, cat]) {
-      assert.equal((await w.call(`${SPACE}/everything`, who, send('DELETE'))).status, 403)
-    }
-    assert.equal((await w.call(`${SPACE}/everything`, stranger, send('DELETE'))).status, 403)
-    assert.equal((await w.call(`${SPACE}/everything`, null, send('DELETE'))).status, 401)
-    assert.equal(folderTrashed(w), false)
-    assert.notEqual(await w.room.info(), null)
-  })
-
-  test('does not end the space when the folder cannot be trashed, so it can be tried again', async () => {
-    const w = await world()
-    await w.room.clearOwnerBlob()
-    const refused = await w.call(`${SPACE}/everything`, dan, send('DELETE'))
-    assert.equal(refused.status, 409)
-    assert.match(String((await json(refused)).error), /not set up/)
-    assert.notEqual(await w.room.info(), null)
-    assert.equal(folderTrashed(w), false)
-  })
-
-  test('is fine for a folder that is already gone', async () => {
-    const w = await world()
-    w.drive.files.delete(w.root)
-    assert.equal((await w.call(`${SPACE}/everything`, ann, send('DELETE'))).status, 204)
-    assert.equal(await w.room.info(), null)
-  })
-})
-
-describe('the owner’s own routes', () => {
-  test('a new sign-in replaces the stored one, if it is theirs and sees the folder', async () => {
-    const w = await world()
-    const replaced = await w.call(
-      `${SPACE}/credential`,
-      ann,
-      send('PUT', { blob: await blobFor(ann) })
-    )
-    assert.equal(replaced.status, 204)
-    assert.equal((await w.call(`${SPACE}/files?collection=songs`, bob)).status, 200)
-
-    const theirs = await w.call(
-      `${SPACE}/credential`,
-      ann,
-      send('PUT', { blob: await blobFor(eve) })
-    )
-    assert.equal(theirs.status, 403)
-    // (no blob sent is the account's own connection, and there is none here)
-    assert.equal((await w.call(`${SPACE}/credential`, ann, send('PUT', {}))).status, 409)
-  })
-
-  test('is for the owner only', async () => {
-    const w = await world()
-    const blob = await blobFor(dan)
-    assert.equal((await w.call(`${SPACE}/credential`, dan, send('PUT', { blob }))).status, 403)
-    assert.equal((await w.call(`${SPACE}/`, dan, send('DELETE'))).status, 403)
-  })
-
-  test('ending sharing forgets the space: no members, no sign-in, no files for anyone', async () => {
-    const w = await world()
-    assert.equal((await w.call(`${SPACE}/`, ann, send('DELETE'))).status, 204)
-    for (const who of [ann, bob, dan]) {
-      assert.equal((await w.call(`${SPACE}/root`, who)).status, 403)
-    }
-    assert.equal(await w.room.ownerBlob(), null)
   })
 })
 
@@ -1544,104 +963,19 @@ describe('a Chordless session', () => {
     const list = await w.call('/api/spaces', bobSession, {}, w.env, own)
     assert.equal(list.status, 200)
     assert.deepEqual(await list.json(), [{ spaceId: SPACE, name: 'Team', role: 'writer' }])
-    assert.equal((await w.call(`${SPACE}/root`, bobSession, {}, w.env, own)).status, 200)
+    assert.equal((await w.call(`${SPACE}/licence`, bobSession, {}, w.env, own)).status, 200)
     const nobody = await sessionFor(w, {
       provider: 'google',
       sub: 'g-new',
       email: 'new@example.com',
     })
-    assert.equal((await w.call(`${SPACE}/root`, nobody, {}, w.env, own)).status, 403)
-  })
-
-  test('makes a space for the account that owns the Google sign-in, and for no other', async () => {
-    const w = await world()
-    const own: TeamDeps = { ...w.deps, providers: [sessionProvider(w.env)] }
-    const eveSession = await sessionFor(w, eve)
-    const body = (blob: string) =>
-      post({ blob, rootRef: w.root, name: 'Eve Church' }) satisfies RequestInit
-    const made = await w.call('/api/spaces', eveSession, body(await blobFor(eve)), w.env, own)
-    assert.equal(made.status, 200)
-    const [team] = w.all(`SELECT owner_account_id FROM teams WHERE name = 'Eve Church'`)
-    assert.equal(team.owner_account_id, await accountOf(w.db, eve, false))
-    // (someone else's sign-in, sent by a session that is not theirs)
-    const borrowed = await w.call('/api/spaces', eveSession, body(await blobFor(ann)), w.env, own)
-    assert.equal(borrowed.status, 403)
-    assert.match(String((await json(borrowed)).error), /not yours/)
-    // (and a Google sign-in that is not a login of the account at all)
-    const other = await sessionFor(w, {
-      provider: 'google',
-      sub: 'g-zed',
-      email: 'zed@example.com',
-    })
-    assert.equal(
-      (await w.call('/api/spaces', other, body(await blobFor(eve)), w.env, own)).status,
-      403
-    )
-  })
-
-  test("makes a space from the account's own Drive connection when the page sends no blob, and 409s with none", async () => {
-    const w = await world()
-    const own: TeamDeps = { ...w.deps, providers: [sessionProvider(w.env)] }
-    const eveSession = await sessionFor(w, eve)
-    const bare = post({ rootRef: w.root, name: 'Eve Church' }) satisfies RequestInit
-    const none = await w.call('/api/spaces', eveSession, bare, w.env, own)
-    assert.equal(none.status, 409)
-    assert.equal((await json(none)).error, 'not_connected')
-    const accountId = (await accountOf(w.db, eve, false)) as string
-    w.all(
-      `INSERT INTO account_drive (account_id, blob, google_email, scope, created_at, updated_at) VALUES ('${accountId}', '${await blobFor(eve)}', '${eve.email}', 'x', 'now', 'now') RETURNING 1`
-    )
-    const made = await w.call('/api/spaces', eveSession, bare, w.env, own)
-    assert.equal(made.status, 200)
-    // (a login with no account at all has no connection to borrow)
-    const nobody = { provider: 'google', sub: 'g-nobody', email: 'nobody@example.com' }
-    assert.equal((await w.call('/api/spaces', nobody, bare)).status, 409)
-    // (and it is the account's own: a connection for another account is not borrowed)
-    const ann2 = await sessionFor(w, ann)
-    assert.equal((await w.call('/api/spaces', ann2, bare, w.env, own)).status, 409)
+    assert.equal((await w.call(`${SPACE}/licence`, nobody, {}, w.env, own)).status, 403)
   })
 
   test('is its own account: nothing is looked up for it', async () => {
     const w = await world()
     const session: Identity = { provider: 'chordless', sub: 'acct-x', email: 'x@example.com' }
     assert.equal(await accountOf(w.db, session, false), 'acct-x')
-  })
-
-  test('takes the address of a Google sign-in from the session when the blob has none', async () => {
-    const w = await world()
-    const own: TeamDeps = { ...w.deps, providers: [sessionProvider(w.env)] }
-    const blob = await encryptBlob(
-      {
-        owner_email: undefined,
-        owner_sub: eve.sub,
-        scopes: '',
-        refresh_token: 'r',
-        created_at: '2026-10-22T00:00:00Z',
-        blob_id: crypto.randomUUID(),
-        kid: 'default',
-      },
-      w.env
-    )
-    const made = await w.call(
-      '/api/spaces',
-      await sessionFor(w, eve),
-      post({ blob, rootRef: w.root, name: 'Eve Church' }),
-      w.env,
-      own
-    )
-    assert.equal(made.status, 200)
-    assert.equal(
-      w.all("SELECT owner_email FROM teams WHERE name = 'Eve Church'")[0].owner_email,
-      eve.email
-    )
-  })
-
-  test('does not take a login of a provider it does not know as a Google sign-in', async () => {
-    const w = await world()
-    const admin = createAdminContext(w.env, w.deps)
-    const elsewhere: Identity = { provider: 'elsewhere', sub: 'g-eve', email: eve.email }
-    assert.equal(await admin.hasGoogleLogin(elsewhere, 'g-eve'), false)
-    assert.equal(await admin.hasGoogleLogin(eve, 'g-eve'), true)
   })
 })
 

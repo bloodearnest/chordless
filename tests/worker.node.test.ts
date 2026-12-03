@@ -20,7 +20,6 @@ const secrets = {
   // (shaped as the real ones are: the Worker checks them as it starts, worker/src/config.ts)
   GOOGLE_CLIENT_ID: '123456789-testclient.apps.googleusercontent.com',
   GOOGLE_CLIENT_SECRET: 'GOCSPX-test-client-secret',
-  GOOGLE_API_KEY: `AIza${'x'.repeat(35)}`,
   JWE_ENCRYPTION_KEY: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64'),
   SESSION_SIGNING_KEY: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64'),
 }
@@ -89,14 +88,17 @@ test('worker API: /api/space/<id> is the Worker’s, and asks who is asking firs
 })
 
 test('worker API: /api/spaces and /api/spaces/join are the Worker’s, and want a sign-in', async () => {
-  for (const path of ['/api/spaces', '/api/spaces/join']) {
-    const resp = await worker.fetch(path, { method: 'POST', body: '{}' })
+  for (const [method, path] of [
+    ['GET', '/api/spaces'],
+    ['POST', '/api/spaces/join'],
+  ]) {
+    const resp = await worker.fetch(path, { method, ...(method === 'POST' ? { body: '{}' } : {}) })
     assert.equal(resp.status, 401, path)
     assert.ok(resp.headers.get('content-type')?.includes('application/json'), path)
   }
 })
 
-test('church, team and account Drive APIs reach the Worker before the app shell', async () => {
+test('church and team APIs reach the Worker before the app shell', async () => {
   for (const [method, path] of [
     ['GET', '/api/churches'],
     ['POST', '/api/churches'],
@@ -105,7 +107,6 @@ test('church, team and account Drive APIs reach the Worker before the app shell'
     ['GET', '/api/teams/example/data'],
     ['POST', '/api/teams/example/batch'],
     ['GET', '/api/teams/example/library/songs'],
-    ['POST', '/api/account/drive/token'],
   ]) {
     const response = await worker.fetch(path, {
       method,
@@ -186,13 +187,6 @@ test('dev pages are served in the dev environment (npm run dev)', async () => {
   } finally {
     await dev.close()
   }
-})
-
-test('worker API: /api/share/ is handled by the worker, not the SPA fallback', async () => {
-  // A malformed id is refused before Drive is asked: 404 from the worker, not the app shell
-  const resp = await worker.fetch('/api/share/bad')
-  assert.equal(resp.status, 404)
-  assert.ok(!resp.headers.get('content-type')?.includes('text/html'))
 })
 
 test('a share link is the app with a preview, and not for indexing', async () => {

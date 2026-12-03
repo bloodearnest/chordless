@@ -619,12 +619,7 @@ test('the build is for the production Google project, and carries nothing of the
     .map(file => readFileSync(`dist/client/assets/${file}`, 'utf8'))
     .join('\n')
   expect(built).toContain(prod.VITE_GOOGLE_CLIENT_ID)
-  expect(built).toContain(prod.VITE_PICKER_APP_ID)
   expect(built).not.toContain(dev.VITE_GOOGLE_CLIENT_ID)
-  expect(built).not.toContain(dev.VITE_PICKER_APP_ID)
-  // (the production build keeps its folder in `Chordless`, never the dev app's)
-  expect(built).not.toContain(dev.VITE_DRIVE_ROOT_FOLDER)
-  expect(prod.VITE_DRIVE_ROOT_FOLDER).toBe('Chordless')
 })
 
 test('a browser without scrollend can open the app', async ({ page }) => {

@@ -118,9 +118,8 @@ describe('handleShareLive', () => {
 describe('through the router', () => {
   const env = (SHARE_ROOM: Env['SHARE_ROOM']) =>
     ({ ASSETS: { fetch: async () => new Response('assets') }, SHARE_ROOM }) as unknown as Env
-  const cache = { match: async () => undefined, put: async () => {} }
   const call = (request: Request, withEnv: Env) =>
-    handleRequest(request, withEnv, { waitUntil() {} }, cache)
+    handleRequest(request, withEnv, { waitUntil() {} })
 
   test('is the Worker’s, not the app shell’s', async () => {
     const { SHARE_ROOM } = rooms()

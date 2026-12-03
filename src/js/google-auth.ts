@@ -6,31 +6,14 @@
  *
  * ## OAuth Authorization Flow
  *
- * 1. User clicks "Continue with Google" (the sign-in form), or presses something that needs Google Drive (deleting the files
- *    a moved space left, ending an old Drive share link: `connectDrive`)
- * 2. GSI OAuth code client opens popup with scopes: openid, email, profile (and drive.file for the Drive ones only)
+ * 1. User clicks "Continue with Google" (the sign-in form)
+ * 2. GSI OAuth code client opens popup with scopes: openid, email, profile (who the person is, and no more)
  * 3. User authorizes, popup returns authorization code
  * 4. POST code to auth proxy /oauth/callback
- * 5. Auth proxy exchanges code for tokens (including ID token), joins the Google login to the person's account, issues a
- *    Chordless session as the session cookie, and keeps Google's refresh token for the account, encrypted (D1
- *    `account_drive`: docs/ACCOUNT.md, "Google Drive"); the page is sent a short-lived Drive access token, and never
- *    Google's refresh token
- * 6. Store who signed in, and the Drive token, in Service Worker IndexedDB (the session is the cookie: the page holds no
- *    token of Chordless's; `confirmSession`)
- *
- * ## Direct Drive API Access
- *
- * The browser calls Google Drive API directly using the short-lived access token.
- * When the access token expires:
- *
- * 1. Client detects token expiry (checked with 5 minute buffer)
- * 2. Client calls POST /api/account/drive/token (the session cookie says who it is)
- * 3. Auth proxy decrypts the account's blob, uses the refresh token to get a new access token
- * 4. Client stores new access token in Service Worker
- * 5. Client retries Drive API call with new token
- *
- * So a new device needs only a sign-in (email or Google) to sync, and the sensitive refresh token stays server-side while the
- * browser makes direct Drive API calls for better performance and offline support.
+ * 5. Auth proxy exchanges code for tokens (including ID token), joins the Google login to the person's account, and issues a
+ *    Chordless session as the session cookie
+ * 6. Store who signed in in Service Worker IndexedDB (the session is the cookie: the page holds no token of Chordless's;
+ *    `confirmSession`)
  */
 
 import { cachedAccount, forgetAccount, loadAccount } from './account-info.ts'
@@ -63,7 +46,6 @@ type WorkerReply = AuthReply & { messageId?: string }
 // (the client of the Google Cloud project this build is for: .env.development / .env.production)
 /* v8 ignore next -- Node (the Worker's tests) has no Vite env; the page always does */
 export const GOOGLE_CLIENT_ID = import.meta.env?.VITE_GOOGLE_CLIENT_ID ?? ''
-const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file'
 const IDENTITY_SCOPES = 'openid email profile'
 
 // The worker serves the auth routes (/oauth/*, /session/*) on the same origin as
@@ -170,31 +152,23 @@ export interface AuthorizeResult {
   user: StoredUser | null
 }
 
-/** What Google is asked for: the scopes, and whether it should add the ones already granted */
-interface CodeRequest {
-  scope: string
-  include_granted_scopes?: boolean
-}
-
 /**
  * Ask Google for an authorization code with these scopes, have the Worker exchange it for the
  * encrypted blob, and keep the sign-in. The consent screen is forced every time, so what is
  * granted is always what the person just chose (Google otherwise reuses an earlier consent).
  */
-function signInWith({ scope, include_granted_scopes }: CodeRequest): Promise<AuthorizeResult> {
+function signInWith(scope: string): Promise<AuthorizeResult> {
   return new Promise<AuthorizeResult>((resolve, reject) => {
-    // access_type, prompt and include_granted_scopes are not in Google's typed config, but are sent
+    // access_type and prompt are not in Google's typed config, but are sent
     const config: google.accounts.oauth2.CodeClientConfig & {
       access_type: 'offline'
       prompt: 'consent'
-      include_granted_scopes?: boolean
     } = {
       client_id: GOOGLE_CLIENT_ID,
       scope,
       ux_mode: 'popup',
       access_type: 'offline',
       prompt: 'consent',
-      ...(include_granted_scopes && { include_granted_scopes }),
       callback: async response => {
         try {
           if (response.error) {
@@ -235,7 +209,6 @@ function signInWith({ scope, include_granted_scopes }: CodeRequest): Promise<Aut
             access_token,
             expires_at: new Date(Date.now() + expires_in * 1000).toISOString(),
             user: normalizedUser,
-            drive: typeof scope === 'string' ? scope.includes(DRIVE_SCOPE) : undefined,
           }
 
           if (id_token) {
@@ -261,7 +234,6 @@ function signInWith({ scope, include_granted_scopes }: CodeRequest): Promise<Aut
           )
           askForName()
 
-          followUp(learnDrive())
           resolve({ access_token, expires_in, user: normalizedUser || user })
         } catch (error) {
           reject(error)
@@ -279,17 +251,7 @@ function signInWith({ scope, include_granted_scopes }: CodeRequest): Promise<Aut
  */
 export async function authorizeWithGoogle(): Promise<AuthorizeResult> {
   await initGoogleAuth()
-  return signInWith({ scope: IDENTITY_SCOPES })
-}
-
-/**
- * Add Google Drive to a sign-in that has none, for the two things that still need it: deleting the files a moved space left
- * in Drive, and ending an old Drive share link. Drive is asked for alone, and what was granted before is kept. It replaces
- * the stored sign-in.
- */
-export async function connectDrive(): Promise<AuthorizeResult> {
-  await initGoogleAuth()
-  return signInWith({ scope: DRIVE_SCOPE, include_granted_scopes: true })
+  return signInWith(IDENTITY_SCOPES)
 }
 
 /** The Google account is already one of another Chordless account: it cannot also be connected to this one */
@@ -428,8 +390,7 @@ async function keepEmailSession(
     },
   })
   if (!stored.success) throw new Error(stored.error || 'Failed to save the sign-in')
-  // (whether the account has Drive from another device, and the teams this person is in, are looked for in the background)
-  followUp(learnDrive())
+  // (the teams this person is in are looked for in the background)
   followUp(
     import('./team-memberships.ts').then(({ checkTeamMemberships }) =>
       checkTeamMemberships({ force: true })
@@ -438,78 +399,11 @@ async function keepEmailSession(
   askForName()
 }
 
-/**
- * Whether the account has Google Drive connected (not if signed out). What the Worker last said (`learnDrive`); a device from
- * before the Worker kept the credential has its own blob, whose scope says, until it is adopted (`adoptLocalBlob`).
- */
-export async function hasDriveAccess(): Promise<boolean> {
-  try {
-    const stored = (await sendToServiceWorker('GET_BLOB')).data
-    if (!stored) return false
-    const { drive, scope } = stored.metadata
-    if (drive !== undefined) return drive
-    return !!stored.blob && (scope === undefined || scope.includes(DRIVE_SCOPE))
-  } catch (error) {
-    console.error('[Auth] Error checking for Drive access:', error)
-    return false
-  }
-}
-
-/**
- * Ask the Worker whether the account has Drive connected (it may have, from another device), and keep the answer. A failed
- * ask (offline, say) changes nothing: what was kept stands.
- */
-async function learnDrive(): Promise<void> {
-  const info = await loadAccount()
-  if (info) await setDrive(!!info.drive)
-}
-
-/** Keep whether the account has Drive, on what is stored now (not what was read before: another step may have changed it) */
-async function setDrive(drive: boolean): Promise<void> {
-  const latest = await getStoredBlob()
-  if (latest && latest.metadata.drive !== drive) {
-    await storeSignIn(latest.blob, { ...latest.metadata, drive })
-  }
-}
-
-/** Google no longer honours the account's Drive connection (it expired or was revoked): connect Drive again. The person stays signed in */
-export class DriveExpiredError extends Error {
-  /** What the Worker said: Google refused the token, or the Worker could not read the blob */
-  readonly reason: 'invalid_grant' | 'invalid_blob'
-  constructor(reason: 'invalid_grant' | 'invalid_blob' = 'invalid_grant') {
-    super(t('google-sign-in-expired'))
-    this.name = 'DriveExpiredError'
-    this.reason = reason
-  }
-}
-
 /** Whether this device is signed in to Chordless: only the Worker ends it (`confirmSession`), never Google */
 export type SignInState = 'signed-out' | 'signed-in'
 
 export async function getSignInState(): Promise<SignInState> {
   return (await isAuthenticated()) ? 'signed-in' : 'signed-out'
-}
-
-/**
- * The account's Google Drive connection, which only Drive's own features need (deleting the Drive files a moved space
- * left, ending an old Drive share link): `needs-reconnecting` only when Google refuses it, or the Worker cannot read it;
- * with no network, or any other failure, it is taken to work, as the access token may well still be good. It never
- * affects being signed in, or syncing.
- */
-export type DriveState = 'connected' | 'not-connected' | 'needs-reconnecting'
-
-export async function getDriveState(): Promise<DriveState> {
-  if (!(await isAuthenticated())) return 'not-connected'
-  const connected = await hasDriveAccess()
-  // (an account with no Drive has no credential that could have expired, unless this device still holds its own blob)
-  if (!connected && !(await getStoredBlob())?.blob) return 'not-connected'
-  try {
-    await getAccessToken()
-    return connected ? 'connected' : 'not-connected'
-  } catch (error) {
-    if (error instanceof DriveExpiredError) return 'needs-reconnecting'
-    return connected ? 'connected' : 'not-connected'
-  }
 }
 
 /**
@@ -523,100 +417,6 @@ export async function isAuthenticated(): Promise<boolean> {
     console.error('[Auth] Error checking auth status:', error)
     return false
   }
-}
-
-/**
- * Get a valid access token for calling Google Drive API directly. The Worker holds the account's Google credential
- * (docs/ACCOUNT.md, "Google Drive") and makes the token for whichever device is signed in; one that is kept is used until
- * it is about to end.
- *
- * @returns Valid access token
- * @throws If not signed in, if the account has no Drive, or `DriveExpiredError` if Google no longer honours the connection
- */
-export async function getAccessToken(): Promise<string> {
-  const response = await sendToServiceWorker('GET_BLOB')
-
-  if (!response.success || !response.data) {
-    throw new Error('Not authenticated - please authorize first')
-  }
-
-  let { metadata } = response.data
-  // (a device from before: its blob goes to the account, once)
-  if (response.data.blob) {
-    await adoptLocalBlob(response.data.blob)
-    metadata = (await getStoredBlob())?.metadata ?? metadata
-  }
-  const expiresAt = new Date(metadata.expires_at ?? 0)
-
-  if (metadata.drive !== false && expiresAt.getTime() - Date.now() > TOKEN_EXPIRY_BUFFER_MS) {
-    // Token still valid
-    return metadata.access_token ?? ''
-  }
-
-  return (await driveTokenFromWorker()).access_token
-}
-
-/**
- * A new Drive access token, made by the Worker from the account's credential, and kept. 404 means the account has none
- * (nothing is thrown that says so but an Error, as for a sign-in with no Drive); Google refusing is `DriveExpiredError`.
- */
-function driveTokenFromWorker(): Promise<AuthMetadata & { access_token: string }> {
-  return traced('chordless.auth.refresh', {}, async span => {
-    const send = timedFetch('worker', undefined, () => span)
-    const response = await send(`${AUTH_PROXY_URL}/api/account/drive/token`, { method: 'POST' })
-    if (!response.ok) {
-      const error = await response.json().catch(() => ({}))
-      if (response.status === 404 && error.error === 'not_connected') {
-        await setDrive(false)
-        throw new Error('Google Drive is not connected')
-      }
-      const refused = error.error === 'invalid_grant' || error.error === 'invalid_blob'
-      if (response.status === 401 && refused) {
-        span.setAttribute('chordless.auth.refused', error.error)
-        throw new DriveExpiredError(error.error)
-      }
-      throw new Error(error.error || 'Failed to get a Google Drive access token')
-    }
-    const { access_token, expires_in } = await response.json()
-    // (kept on what is stored now: a new token must not undo what another step stored)
-    const latest = await getStoredBlob()
-    if (!latest) throw new Error('Not authenticated - please authorize first')
-    const metadata: AuthMetadata & { access_token: string } = {
-      ...latest.metadata,
-      access_token,
-      expires_at: new Date(Date.now() + expires_in * 1000).toISOString(),
-      drive: true,
-    }
-    await storeSignIn(latest.blob, metadata)
-    return metadata
-  })
-}
-
-/**
- * A device that signed in before the Worker kept the Google credential has its own blob: it is sent to the account (which keeps
- * it unless another device has connected since) and forgotten here, once. It throws when that cannot be done (offline, say), and
- * the blob stays to be sent next time: `DriveExpiredError` if the Worker can no longer read it, since Google has to be
- * connected again.
- */
-async function adoptLocalBlob(blob: string): Promise<void> {
-  const response = await fetch(`${AUTH_PROXY_URL}/api/account/drive/adopt`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ blob }),
-  })
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}))
-    if (response.status === 401 && error.error === 'invalid_blob') {
-      throw new DriveExpiredError('invalid_blob')
-    }
-    throw new Error(error.error || 'Failed to move the Google sign-in to the account')
-  }
-  const latest = await getStoredBlob()
-  if (!latest) throw new Error('Not authenticated - please authorize first')
-  const { adopted } = await response.json()
-  // (not adopted: the account has a connection already, or this blob had no Drive: either way this copy is not needed)
-  await storeSignIn('', { ...latest.metadata, ...(adopted ? { drive: true } : {}) })
-  await learnDrive()
 }
 
 /**
@@ -691,7 +491,6 @@ async function signedOutHere(): Promise<void> {
 }
 
 /** A token this close to its end is replaced before it is used */
-const TOKEN_EXPIRY_BUFFER_MS = 5 * 60 * 1000
 
 async function buildStoredUserProfile(user: StoredUser): Promise<StoredUser> {
   // (only for a user with a picture)
@@ -778,26 +577,6 @@ export async function logout(): Promise<void> {
   )
   const response = await sendToServiceWorker('DELETE_BLOB')
   if (!response.success) throw new Error(response.error || 'Failed to delete the sign-in')
-}
-
-/**
- * Disconnect Google Drive from the account, for every device it is signed in on: the Worker revokes the grant at Google and
- * forgets the credential (it only forgets it while a Team the person owns is kept in their Drive, which uses the same grant;
- * the answer says which). They stay signed in, and the Personal space stays on their devices and in their Drive.
- */
-export async function disconnectDrive(): Promise<{ revoked: boolean }> {
-  const response = await fetch(`${AUTH_PROXY_URL}/api/account/drive`, {
-    method: 'DELETE',
-  })
-  const body = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(body.error || 'Failed to disconnect Google Drive')
-  const latest = await getStoredBlob()
-  if (latest) {
-    const { access_token: _access, expires_at: _expires, id_token: _id, ...kept } = latest.metadata
-    await storeSignIn('', { ...kept, scope: '', drive: false })
-  }
-  await loadAccount()
-  return { revoked: body.revoked === true }
 }
 
 /**

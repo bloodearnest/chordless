@@ -5,12 +5,9 @@
 import { expect, waitUntil } from '@open-wc/testing'
 import {
   authorizeWithGoogle,
-  connectDrive,
   GoogleInUseError,
   getCurrentUserInfo,
-  hasDriveAccess,
   initGoogleAuth,
-  isAuthenticated,
 } from '../src/js/google-auth.ts'
 import { type FakeAuthWorker, installFakeAuthWorker } from './fake-auth-worker.ts'
 import { settleSignIn, suppressConsoleLogs } from './test-helpers.ts'
@@ -223,9 +220,7 @@ describe('google-auth: signing in', function () {
       expect(message).to.equal('Failed to exchange code for tokens')
     })
 
-    const DRIVE = 'https://www.googleapis.com/auth/drive.file'
     const without = answer({ scope: 'openid email profile' })
-    const withDrive = () => answer({ scope: `${DRIVE} openid email profile` })
 
     it('asks for who they are alone: no files', async () => {
       respondTo = () => without.clone()
@@ -233,15 +228,6 @@ describe('google-auth: signing in', function () {
       expect(requested?.scope).to.equal('openid email profile')
       expect(requested?.prompt).to.equal('consent')
       expect(worker.stored?.metadata.scope).to.equal('openid email profile')
-      expect(await hasDriveAccess()).to.equal(false)
-    })
-
-    it('learns that the account has Drive from another device, which this sign-in did not ask for', async () => {
-      account = { drive: { email: 'ann@gmail.example' } }
-      respondTo = () => without.clone()
-      await authorizeWithGoogle()
-      await settleSignIn()
-      expect(await hasDriveAccess()).to.equal(true)
     })
 
     it('says the sign-in has no session when the Worker sends none: nothing could use it', async () => {
@@ -252,38 +238,6 @@ describe('google-auth: signing in', function () {
       })
       expect(message).to.equal('Sessions are not set up on this server')
       expect(worker.stored).to.equal(undefined)
-    })
-
-    it('adds Drive to a sign-in without it: Drive alone, keeping what was granted, replacing the sign-in', async () => {
-      respondTo = () => without.clone()
-      await authorizeWithGoogle()
-      expect(await hasDriveAccess()).to.equal(false)
-
-      respondTo = withDrive
-      await connectDrive()
-      expect(requested?.scope).to.equal(DRIVE)
-      expect(requested?.include_granted_scopes).to.equal(true)
-      expect(requested?.prompt).to.equal('consent')
-      expect(worker.stored?.blob).to.equal('')
-      expect(await hasDriveAccess()).to.equal(true)
-    })
-
-    it('says so when Google or the worker refuses to add Drive, and keeps the sign-in it has', async () => {
-      respondTo = () => without.clone()
-      await authorizeWithGoogle()
-      codeResponse = { error: 'access_denied' }
-      let message = ''
-      await connectDrive().catch(error => {
-        message = error.message
-      })
-      expect(message).to.equal('access_denied')
-      expect(await isAuthenticated(), 'still signed in').to.equal(true)
-    })
-
-    it('counts a sign-in made before the scope was kept as having Drive, and none as not', async () => {
-      expect(await hasDriveAccess()).to.equal(false)
-      worker.stored = { blob: 'old', metadata: {}, updated_at: new Date().toISOString() }
-      expect(await hasDriveAccess()).to.equal(true)
     })
 
     it('fails when the worker cannot keep the blob', async () => {

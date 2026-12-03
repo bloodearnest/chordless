@@ -1,6 +1,6 @@
 /**
- * The team space routes the router hands over (team-api.ts for the files, team-admin.ts for the
- * space itself): `/api/spaces...` and `/api/space/<id>...`. Who is asking is settled first, and
+ * The team space routes the router hands over (team-admin.ts for the space itself, space-data.ts for what it holds):
+ * `/api/spaces...` and `/api/space/<id>...`. Who is asking is settled first, and
  * nothing is kept by anything on the way.
  */
 import type { D1Db } from './d1.ts'
@@ -9,7 +9,6 @@ import { jsonResponse } from './http.ts'
 import type { Identity } from './identity.ts'
 import { handleAllSpaceData, handleSpaceData, isSpaceDataRoute } from './space-data.ts'
 import {
-  handleCreateSpace,
   handleInviteLookup,
   handleJoin,
   handleListSpaces,
@@ -17,8 +16,8 @@ import {
   isAdminRoute,
   SPACE_ID,
 } from './team-admin.ts'
-import { handleTeamRequest, refusal, teamSpacePath } from './team-api.ts'
-import { createAdminContext, createTeamContext, type TeamDeps } from './team-context.ts'
+import { refusal, teamSpacePath } from './team-api.ts'
+import { createAdminContext, type TeamDeps } from './team-context.ts'
 import { handleLive, livePathSpace } from './team-live.ts'
 import { accountOf } from './team-state.ts'
 
@@ -49,9 +48,8 @@ export async function handleTeamRoutes(
 
   const answer = await (async () => {
     if (path === '/api/spaces') {
-      if (request.method === 'GET') return handleListSpaces(request, admin)
-      return request.method === 'POST'
-        ? handleCreateSpace(request, admin)
+      return request.method === 'GET'
+        ? handleListSpaces(request, admin)
         : jsonResponse({ error: 'Not found' }, 404)
     }
     if (path === '/api/spaces/invite') {
@@ -101,7 +99,6 @@ export async function handleTeamRoutes(
 
     if (isAdminRoute(team.rest)) return handleSpaceAdmin(request, team, admin, { identity, role })
     if (isSpaceDataRoute(team.rest)) {
-      // (a team that is still on Drive is answered by the files API below, or told it has not moved)
       const answered = await handleSpaceData(
         request,
         team.spaceId,
@@ -112,7 +109,8 @@ export async function handleTeamRoutes(
       )
       if (answered) return answered
     }
-    return handleTeamRequest(request, team, createTeamContext(env, deps), role, identity)
+    // (a team that is not on Chordless's own storage has nothing to answer with: Drive is gone)
+    return jsonResponse({ error: 'Not found' }, 404)
   })()
 
   // (a member's files, and the codes of invites, are not kept by anything on the way)

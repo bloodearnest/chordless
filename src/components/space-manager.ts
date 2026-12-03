@@ -38,6 +38,7 @@ export class SpaceManager extends LitElement {
     spaceId: { type: String },
     _space: { state: true },
     _summary: { state: true },
+    _signedIn: { state: true },
     _missing: { state: true },
     _error: { state: true },
   }
@@ -46,6 +47,7 @@ export class SpaceManager extends LitElement {
   declare spaceId: string
   declare _space: Space | null
   declare _summary: SpaceSummary | null
+  declare _signedIn: boolean
   declare _missing: boolean
   declare _error: string
 
@@ -91,6 +93,7 @@ export class SpaceManager extends LitElement {
     this.spaceId = ''
     this._space = null
     this._summary = null
+    this._signedIn = false
     this._missing = false
     this._error = ''
   }
@@ -105,6 +108,8 @@ export class SpaceManager extends LitElement {
   }
 
   async _load(): Promise<void> {
+    const { getSignInState } = await import('../js/google-auth.ts')
+    this._signedIn = (await getSignInState()) === 'signed-in'
     const space = await getSpaceById(this.spaceId)
     this._missing = !space
     this._space = space ?? null
@@ -179,6 +184,7 @@ export class SpaceManager extends LitElement {
           <space-export-panel
             .space=${space}
             ?show-pads=${loadMediaSettings().mediaPlayerEnabled}
+            ?signed-in=${this._signedIn}
             @space-export-panel:imported=${this._refresh}
           ></space-export-panel>
         </div>

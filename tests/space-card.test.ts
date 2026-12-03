@@ -1,6 +1,6 @@
 /**
- * One space's card on Account and Teams: what it says of the space, and its Sync. Drive
- * is a fake Drive, and the spaces are real ones in the spaces database.
+ * One space's card on Account and Teams: what it says of the space, and its Sync. The spaces
+ * are real ones in the spaces database.
  */
 import { expect, fixture, html, waitUntil } from '@open-wc/testing'
 import {
@@ -19,7 +19,6 @@ import { addChart } from '../src/js/song-utils.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import { makeSetlist } from './builders.ts'
 import { installFakeAuthWorker } from './fake-auth-worker.ts'
-import { installFakeDrive } from './fake-drive.ts'
 import { must } from './must.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 
@@ -28,20 +27,17 @@ const { describe, it, beforeEach, afterEach } = window
 suppressConsoleLogs()
 
 describe('space-card', () => {
-  let drive: ReturnType<typeof installFakeDrive>
   let uninstallWorker: () => void
   let space: Space
   const made: string[] = []
   const server = { libraryId: 'library', movedAt: '2026-11-25T10:00:00.000Z' }
 
   beforeEach(async () => {
-    drive = installFakeDrive()
     ;({ uninstall: uninstallWorker } = installFakeAuthWorker())
     space = await make(`Card ${crypto.randomUUID().slice(0, 8)}`)
   })
 
   afterEach(async () => {
-    drive.uninstall()
     uninstallWorker()
     for (const id of made.splice(0)) {
       forgetSync(id)
