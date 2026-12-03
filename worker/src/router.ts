@@ -165,6 +165,11 @@ async function route(
       })
     }
 
+    // An API path nothing above answered is not the app's page: a socket asking for one (the assets cannot take it) or a call is told so
+    if (API_PATHS.test(path) && request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
+      return jsonResponse({ error: 'Not found' }, 404)
+    }
+
     // Not an API route — delegate to static assets (SPA fallback handles unknown paths)
     return env.ASSETS.fetch(request)
   } catch (error) {

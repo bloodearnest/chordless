@@ -361,12 +361,13 @@ const ownWorld: LiveWorld = {
   live: getLive,
   async space(spaceId) {
     const space = await getSpaceById(spaceId)
-    if (!space?.team) return null
+    // (a team is a church's: a space with no church has no room)
+    if (!space?.team?.churchId) return null
     return {
       spaceId: space.id,
       teamId: space.team.id,
       canWrite: atLeast(space.team.role, 'writer') && !space.readOnly,
-      church: Boolean(space.team.churchId),
+      church: true,
       readOnly: Boolean(space.readOnly),
     }
   },
