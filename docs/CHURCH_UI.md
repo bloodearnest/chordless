@@ -138,9 +138,13 @@ Every team a person is on is on every device they use: there is no taking one of
        team that is archived in the file, or of none, or from an export that holds no church, goes to the church's default team (the
        one this device chose on the Account page, else the church's first team on it). The library is read whole to see what it
        has, so a setlist of another team is never taken for a missing one and moved. The church's details are not changed.
-     - Not built: the people in the file are not turned into members (a member is a sign-in account: they would be invitations, the next
-       piece, listed for the admin to send), and *Remove from this device* (every team is on every device and syncs, so a copy removed
-       would come back at the next check: it is no use).
+     - **The people in the file** are not made members (a member is a sign-in account). After the import, those the church lacks (their
+       address is not a member's, nor their id) are **listed**, each with the role they had and the teams they were on (that are teams
+       here; else the default team), and an **Invite** button for each: nothing is emailed until it is pressed. It makes the same
+       invitation as the church page's (`POST /api/churches/<id>/invites`), so it is emailed if it can be, else the link is shown to copy
+       and pass on. If the church's own people could not be read (offline), none are listed and the page says so.
+     - Not built, on purpose: *Remove from this device* (every team is on every device and syncs, so a copy removed would come back at
+       the next check: it is no use).
 3. **The Account page reshaped** (built: a card for each church with its teams, setlists, Sync and Open; no "Look for my teams"; the default on a team row and on the Personal card) as above: your churches as cards, no spaces list, no Make default (it moves to the team row
    and the Personal card), no Look for my teams. Old `/account/space/<team>` links go to the church page.
 4. **The words:** "space" out of `src/text/en.ts` and the screens (the code's names go with step 3 of

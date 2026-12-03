@@ -880,6 +880,13 @@ about-data-import-teams-add = The church does not have { $teams }, so they will 
 # { $teams } is a list of team names that were added.
 about-data-imported-teams = Teams added: { $teams }.
 about-data-import-failed = The import could not be made.
+about-data-invite-heading = People in the file who are not in the church yet
+about-data-invite-intro = Nothing is sent until you press Invite. Each is invited to the teams they were on, with the role they had.
+about-data-invite-button = Invite
+# { $email } is the address the invitation is for (said by a screen reader).
+about-data-invite-named = Invite { $email }
+about-data-invite-failed = The invitation could not be made.
+about-data-people-unchecked = The church's people could not be checked just now, so none are listed. Invite them from the church's page.
 about-data-import-church-offline = You need to be online to add the church's teams that the file has: they are on the server.
 about-data-import-admin = Only an admin of the church imports into its library.
 about-data-import-no-team = The church has no team on this device to put the setlists in.

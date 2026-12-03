@@ -1,4 +1,5 @@
 import { css, html, LitElement, nothing } from 'lit'
+import { churchClient } from '../js/church-client.ts'
 import {
   type DeviceStorage,
   deviceStorage,
@@ -6,13 +7,20 @@ import {
   libraryContents,
 } from '../js/device-data.ts'
 import { downloadLibraryExport } from '../js/library-export.ts'
-import { type ImportPlan, importIntoLibrary, importPlanOf } from '../js/library-import.ts'
+import {
+  type ImportInvite,
+  type ImportPlan,
+  importIntoLibrary,
+  importPlanOf,
+} from '../js/library-import.ts'
 import { readExport, type SpaceExport } from '../js/space-export.ts'
+import { inviteCodeLink } from '../js/team-spaces.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { formatBytes } from '../js/utils/bytes.ts'
 import { errorMessage, whatToSay } from '../js/utils/errors.ts'
 import { nameList } from '../js/utils/name-list.ts'
+import { roleText } from './church-people.ts'
 import { buttonStyles, panelStyles } from './shared-styles.ts'
 
 /**
@@ -27,6 +35,8 @@ export class DeviceData extends LitElement {
     _working: { state: true },
     _said: { state: true },
     _pending: { state: true },
+    _people: { state: true },
+    _inviting: { state: true },
   }
   /** What the browser says, once asked; null until then */
   declare _storage: DeviceStorage | null
@@ -42,6 +52,17 @@ export class DeviceData extends LitElement {
     exported: SpaceExport
     plan: ImportPlan
   } | null
+  /** The people of a church's file that it lacks, by library, once it was imported: who to invite, and what has been done for each */
+  declare _people: Record<
+    string,
+    {
+      people: ImportInvite[]
+      checked: boolean
+      done: Record<string, { text: string; link?: string }>
+    }
+  >
+  /** The invitation being made, by its address, while it is */
+  declare _inviting: string | null
   /** Where the figures come from (a test gives its own) */
   storage = deviceStorage
   libraries = libraryContents
@@ -51,6 +72,11 @@ export class DeviceData extends LitElement {
   readFile = readExport
   importPlan = importPlanOf
   importLibrary = importIntoLibrary
+  /** Invite a person to the church onto the teams, which emails them if it can (a test gives its own) */
+  inviteMember = (churchId: string, person: ImportInvite) =>
+    churchClient.invite(churchId, person.teamIds, person.email, person.role)
+  /** Put a link on the clipboard (a test gives its own) */
+  copyText = (text: string) => navigator.clipboard.writeText(text)
 
   static override styles = [
     panelStyles,
@@ -66,9 +92,15 @@ export class DeviceData extends LitElement {
       .total { font-weight: 600; }
       .actions { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
       .actions .btn { min-height: 2.75rem; padding: 0.5rem 1rem; }
-      .pending { flex-basis: 100%; border: 1px solid var(--panel-border, rgb(128 128 128 / 0.35)); border-radius: 6px; padding: 0.75rem; }
+      .pending { flex-basis: 100%; box-sizing: border-box; min-width: 0; max-width: 100%; border: 1px solid var(--panel-border, rgb(128 128 128 / 0.35)); border-radius: 6px; padding: 0.75rem; }
       .pending p { margin: 0 0 0.5rem; font-size: var(--font-ui-small); }
       .row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+      .people ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+      .people li { gap: 0.25rem 1rem; min-width: 0; }
+      .people li > * { min-width: 0; }
+      .people .actions { min-width: 0; }
+      .people .name, .people .figure { overflow-wrap: anywhere; }
+      .people .link { flex: 1 1 12rem; min-width: 0; box-sizing: border-box; min-height: 2.75rem; padding: 0 0.5rem; border: 1px solid var(--border-color, #d5dbdb); border-radius: 4px; background: var(--bg-color, white); color: var(--text-color, #1a1a1a); font: inherit; }
       .status, .hint { font-size: var(--font-ui-small); opacity: 0.8; }
     `,
   ]
@@ -80,6 +112,8 @@ export class DeviceData extends LitElement {
     this._working = null
     this._said = {}
     this._pending = null
+    this._people = {}
+    this._inviting = null
   }
 
   override connectedCallback() {
@@ -176,6 +210,10 @@ export class DeviceData extends LitElement {
     try {
       const report = await this.importLibrary(library.id, exported)
       this._pending = null
+      this._people = {
+        ...this._people,
+        [library.id]: { people: report.toInvite, checked: report.peopleChecked, done: {} },
+      }
       this._said = {
         ...this._said,
         [library.id]: `${t('export-imported', {
@@ -213,6 +251,64 @@ export class DeviceData extends LitElement {
     </div>`
   }
 
+  /** Invite one of the people of the file, and say what was done: emailed, or the link to pass on */
+  async _invite(library: LibraryContents, person: ImportInvite) {
+    const entry = this._people[library.id]
+    if (!entry || this._inviting || !library.churchId) return
+    this._inviting = person.email
+    try {
+      const made = await this.inviteMember(library.churchId, person)
+      const done = made.emailed
+        ? { text: t('invite-emailed', { email: person.email }) }
+        : {
+            text: t('invite-not-emailed', { email: person.email }),
+            link: inviteCodeLink(location.origin, made.code),
+          }
+      this._people = {
+        ...this._people,
+        [library.id]: { ...entry, done: { ...entry.done, [person.email]: done } },
+      }
+    } catch (error) {
+      toast(t('about-data-invite-failed'), { kind: 'error', details: errorMessage(error) })
+    } finally {
+      this._inviting = null
+    }
+  }
+
+  async _copy(link: string) {
+    try {
+      await this.copyText(link)
+      toast(t('church-console-invite-copied'))
+    } catch (error) {
+      toast(t('church-console-failed'), { kind: 'error', details: errorMessage(error) })
+    }
+  }
+
+  /** The people of the file that the church lacks, each with an Invite: nothing is sent until it is pressed */
+  _invitePeople(library: LibraryContents) {
+    const entry = this._people[library.id]
+    if (!entry) return nothing
+    if (!entry.checked)
+      return html`<p class="hint people-unchecked">${t('about-data-people-unchecked')}</p>`
+    if (entry.people.length === 0) return nothing
+    return html`<div class="pending people" role="group" aria-label=${t('about-data-invite-heading')}>
+      <p><strong>${t('about-data-invite-heading')}</strong></p>
+      <p>${t('about-data-invite-intro')}</p>
+      <ul>${entry.people.map(person => {
+        const done = entry.done[person.email]
+        return html`<li data-invite-email=${person.email}>
+          <span class="name">${person.name ?? person.email}${person.name ? html` <span class="hint">${person.email}</span>` : nothing}</span>
+          <span class="figure">${t(roleText[person.role])} · ${nameList(person.teamNames)}</span>
+          ${
+            done
+              ? html`<span class="actions"><span class="status" role="status">${done.text}</span>${done.link ? html`<input class="link" readonly .value=${done.link} aria-label=${t('church-console-invite-copy')}><button class="btn copy" @click=${() => this._copy(done.link as string)}>${t('church-console-invite-copy')}</button>` : nothing}</span>`
+              : html`<span class="actions"><button class="btn invite" ?disabled=${this._inviting !== null} aria-label=${t('about-data-invite-named', { email: person.email })} @click=${() => this._invite(library, person)}>${t('about-data-invite-button')}</button></span>`
+          }
+        </li>`
+      })}</ul>
+    </div>`
+  }
+
   _label(library: LibraryContents): string {
     return library.kind === 'personal' ? t('about-data-personal') : library.name
   }
@@ -232,6 +328,7 @@ export class DeviceData extends LitElement {
         }${this._said[library.id] ? html`<span class="status" role="status">${this._said[library.id]}</span>` : nothing}</span>
         ${library.kind === 'church' && library.canTransfer ? html`<span class="hint note">${t('about-data-export-church-note')}</span>` : nothing}
         ${this._pendingImport(library)}
+        ${this._invitePeople(library)}
       </li>`
     )}</ul>
       <p class="hint">${t('about-data-estimate')}</p>`
