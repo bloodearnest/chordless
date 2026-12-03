@@ -9,8 +9,7 @@ Two Google Cloud projects, so that development and tests never touch users' data
 | Page's client and Picker app id | `.env.development` | `.env.production` |
 | Worker's secrets | `.dev.vars` (`.dev.vars.example` names them) | Worker secrets, set with `wrangler secret put NAME` |
 | Honeycomb (traces, docs/OBSERVABILITY.md) | environment `chordless-dev`; its ingest key is `OTLP_HEADERS` in `.dev.vars` (optional) | environment `chordless-prod`; its ingest key is the Worker secret `OTLP_HEADERS` (`infra/honeycomb/`) |
-| Where the files are | the Drive of the test account(s) | users' own Drives |
-| Folder in My Drive | `Chordless-dev` (`VITE_DRIVE_ROOT_FOLDER` in `.env.development`) | `Chordless` (`.env.production`) |
+| Where the files are | the dev Worker's own D1 and R2 (local) | Chordless's D1 and R2 |
 
 Under `drive.file` a client sees only the files it made, so dev cannot see prod's files or the reverse:
 local work starts with an empty Drive, and a test account is a safe place for destructive tests.
