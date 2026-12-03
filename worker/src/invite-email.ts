@@ -95,9 +95,7 @@ async function allowed(env: Env, to: string, by: Identity, now: Date): Promise<b
   }
   const since = new Date(now.getTime() - 60 * 60 * 1000).toISOString()
   const row = await (env.DB as D1Db)
-    .prepare(
-      'SELECT COUNT(*) AS n FROM church_invites WHERE email = ? AND created_at > ?'
-    )
+    .prepare('SELECT COUNT(*) AS n FROM church_invites WHERE email = ? AND created_at > ?')
     .bind(to, since)
     .first<{ n: number }>()
   // (the invite just made is one of them)

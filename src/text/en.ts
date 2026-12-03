@@ -1691,7 +1691,6 @@ share-offline = You're offline
 
 ## When something could not be done (what a person is told when the reason is not for them)
 
-people-failed = Couldn't make that change to the people.
 name-save-failed = Couldn't save your name.
 pads-select-failed = Couldn't use that pad set.
 pads-upload-failed = Failed to upload pad set.
