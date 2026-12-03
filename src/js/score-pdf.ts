@@ -875,7 +875,7 @@ function placeText(
   }[] = []
   // (a section's name, bold, can sit higher over its staff than the chords do: over a first staff that
   // has the tempo under it too, INTRO is 1,900 units up)
-  const reach = (r: { bold: boolean }) => (r.bold ? SECTION_REACH : 1500)
+  const reach = (r: { bold: boolean }) => (r.bold ? SECTION_REACH : 2000)
   for (const r of units) {
     if (!r.text || r.size < 370 || r.size > 440 || r.y < top - reach(r)) {
       left.push(r)
