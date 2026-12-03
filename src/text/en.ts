@@ -861,6 +861,15 @@ about-data-export-named = Export { $name }
 about-data-exported = Exported to { $file } ({ $size }).
 about-data-export-admin = Only an admin of the church exports its library.
 about-data-export-failed = The export could not be made.
+# { $name } is the library the button is for (said by a screen reader).
+about-data-import-named = Import into { $name }
+# { $name } is the library the import is into.
+about-data-import-confirm = Add what is missing to { $name }? It adds only what the file has that this library lacks, and deletes nothing.
+# { $team } is the name of the church's team whose setlists these are to be.
+about-data-import-team = The setlists it adds go to { $team }, the church's default team.
+about-data-import-failed = The import could not be made.
+about-data-import-admin = Only an admin of the church imports into its library.
+about-data-import-no-team = The church has no team on this device to put the setlists in.
 about-data-estimate = The size of a library is about: it is worked out from the text of its charts and its setlists, because a browser does not say how much each library uses.
 about-storage-protect = Ask the browser to keep it
 about-storage-protected = Protected

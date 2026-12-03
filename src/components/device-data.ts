@@ -6,10 +6,12 @@ import {
   libraryContents,
 } from '../js/device-data.ts'
 import { downloadLibraryExport } from '../js/library-export.ts'
+import { type ImportTeam, importIntoLibrary, importTeamOf } from '../js/library-import.ts'
+import { readExport, type SpaceExport } from '../js/space-export.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { formatBytes } from '../js/utils/bytes.ts'
-import { errorMessage } from '../js/utils/errors.ts'
+import { errorMessage, whatToSay } from '../js/utils/errors.ts'
 import { buttonStyles, panelStyles } from './shared-styles.ts'
 
 /**
@@ -21,22 +23,33 @@ export class DeviceData extends LitElement {
   static override properties = {
     _storage: { state: true },
     _libraries: { state: true },
-    _exporting: { state: true },
-    _exported: { state: true },
+    _working: { state: true },
+    _said: { state: true },
+    _pending: { state: true },
   }
   /** What the browser says, once asked; null until then */
   declare _storage: DeviceStorage | null
   /** What each library holds, once counted; null until then */
   declare _libraries: LibraryContents[] | null
   /** The library being exported, while it is */
-  declare _exporting: string | null
-  /** What was said of the last export of each library (its file and size), by the library's id */
-  declare _exported: Record<string, string>
+  declare _working: string | null
+  /** What was said of the last export or import of each library (its file and size, or what was added), by the library's id */
+  declare _said: Record<string, string>
+  /** An import the person has chosen a file for and not yet confirmed */
+  declare _pending: {
+    library: LibraryContents
+    exported: SpaceExport
+    team: ImportTeam | null
+  } | null
   /** Where the figures come from (a test gives its own) */
   storage = deviceStorage
   libraries = libraryContents
   /** Make a library's export and hand it to the browser (a test gives its own) */
   exportLibrary = downloadLibraryExport
+  /** Read an export file, say where an import would put setlists, and make the import (a test gives its own) */
+  readFile = readExport
+  importTeam = importTeamOf
+  importLibrary = importIntoLibrary
 
   static override styles = [
     panelStyles,
@@ -52,6 +65,9 @@ export class DeviceData extends LitElement {
       .total { font-weight: 600; }
       .actions { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
       .actions .btn { min-height: 2.75rem; padding: 0.5rem 1rem; }
+      .pending { flex-basis: 100%; border: 1px solid var(--panel-border, rgb(128 128 128 / 0.35)); border-radius: 6px; padding: 0.75rem; }
+      .pending p { margin: 0 0 0.5rem; font-size: var(--font-ui-small); }
+      .row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
       .status, .hint { font-size: var(--font-ui-small); opacity: 0.8; }
     `,
   ]
@@ -60,8 +76,9 @@ export class DeviceData extends LitElement {
     super()
     this._storage = null
     this._libraries = null
-    this._exporting = null
-    this._exported = {}
+    this._working = null
+    this._said = {}
+    this._pending = null
   }
 
   override connectedCallback() {
@@ -105,12 +122,12 @@ export class DeviceData extends LitElement {
 
   /** Export a library, and say what was made, or that it could not be */
   async _export(library: LibraryContents) {
-    if (this._exporting) return
-    this._exporting = library.id
+    if (this._working) return
+    this._working = library.id
     try {
       const file = await this.exportLibrary(library.id, this._label(library))
-      this._exported = {
-        ...this._exported,
+      this._said = {
+        ...this._said,
         [library.id]: t('about-data-exported', {
           file: file.fileName,
           size: formatBytes(file.bytes),
@@ -119,8 +136,78 @@ export class DeviceData extends LitElement {
     } catch (error) {
       toast(t('about-data-export-failed'), { kind: 'error', details: errorMessage(error) })
     } finally {
-      this._exporting = null
+      this._working = null
     }
+  }
+
+  /** The Import button asks for a file: the input beside it is what the browser opens (it is not shown) */
+  _pick = (event: Event): void => {
+    const input = (event.currentTarget as HTMLElement).parentElement?.querySelector(
+      'input[type="file"]'
+    )
+    ;(input as HTMLInputElement).click()
+  }
+
+  /** A file was chosen for an import: read it, and say what it would do before anything is added */
+  async _chosen(library: LibraryContents, event: Event) {
+    const input = event.target as HTMLInputElement
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file) return
+    this._pending = null
+    try {
+      const exported = await this.readFile(file)
+      this._pending = { library, exported, team: await this.importTeam(library.id) }
+    } catch (error) {
+      toast(whatToSay(error, t('export-read-failed')), {
+        kind: 'error',
+        details: errorMessage(error),
+      })
+    }
+  }
+
+  /** Add what the chosen file holds to the library, and look at what it holds again */
+  async _import() {
+    const pending = this._pending
+    if (!pending || this._working) return
+    const { library, exported } = pending
+    this._working = library.id
+    try {
+      const report = await this.importLibrary(library.id, exported)
+      this._pending = null
+      this._said = {
+        ...this._said,
+        [library.id]: `${t('export-imported', {
+          where: this._label(library),
+          songsAdded: report.songsAdded,
+          setlistsAdded: report.setlistsAdded,
+          songsSkipped: report.songsSkipped,
+          setlistsSkipped: report.setlistsSkipped,
+        })}.`,
+      }
+      this._libraries = await this.libraries().catch(() => this._libraries)
+    } catch (error) {
+      toast(t('about-data-import-failed'), { kind: 'error', details: errorMessage(error) })
+    } finally {
+      this._working = null
+    }
+  }
+
+  _pendingImport(library: LibraryContents) {
+    const pending = this._pending
+    if (!pending || pending.library.id !== library.id) return nothing
+    const { manifest } = pending.exported
+    return html`<div class="pending" role="group" aria-label=${t('about-data-import-named', { name: this._label(library) })}>
+      <p>${t('export-from', { space: manifest.space, when: new Date(manifest.created).toLocaleString(), songs: manifest.counts.songs, setlists: manifest.counts.setlists })}</p>
+      <p>${t('about-data-import-confirm', { name: this._label(library) })}</p>
+      ${pending.team ? html`<p>${t('about-data-import-team', { team: pending.team.name })}</p>` : nothing}
+      <div class="row">
+        <button class="btn primary import-go" ?disabled=${this._working !== null} @click=${() => this._import()}>${this._working === library.id ? t('export-importing') : t('import-button')}</button>
+        <button class="btn import-cancel" ?disabled=${this._working !== null} @click=${() => {
+          this._pending = null
+        }}>${t('action-cancel')}</button>
+      </div>
+    </div>`
   }
 
   _label(library: LibraryContents): string {
@@ -134,10 +221,13 @@ export class DeviceData extends LitElement {
         <span class="name">${this._label(library)}</span>
         <span class="figure">${t('space-summary', { songs: library.songs, setlists: library.setlists, size: formatBytes(library.bytes) })}</span>
         <span class="actions">${
-          library.canExport
-            ? html`<button class="btn export" ?disabled=${this._exporting !== null} aria-label=${t('about-data-export-named', { name: this._label(library) })} @click=${() => this._export(library)}>${t('about-data-export')}</button>`
+          library.canTransfer
+            ? html`<button class="btn export" ?disabled=${this._working !== null} aria-label=${t('about-data-export-named', { name: this._label(library) })} @click=${() => this._export(library)}>${t('about-data-export')}</button>
+              <button class="btn import" ?disabled=${this._working !== null} aria-label=${t('about-data-import-named', { name: this._label(library) })} @click=${this._pick}>${t('import-button')}</button>
+              <input type="file" accept=".zip,application/zip" hidden aria-hidden="true" tabindex="-1" @change=${(event: Event) => this._chosen(library, event)}>`
             : html`<span class="hint">${t('about-data-export-admin')}</span>`
-        }${this._exported[library.id] ? html`<span class="status" role="status">${this._exported[library.id]}</span>` : nothing}</span>
+        }${this._said[library.id] ? html`<span class="status" role="status">${this._said[library.id]}</span>` : nothing}</span>
+        ${this._pendingImport(library)}
       </li>`
     )}</ul>
       <p class="hint">${t('about-data-estimate')}</p>`

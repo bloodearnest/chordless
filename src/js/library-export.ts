@@ -1,7 +1,7 @@
 /**
  * Export a library whole, as a zip in the format of a space's export (space-export.ts): every song, with its lead sheet, and the
  * setlists of all its teams. The whole library is read, so for a church it is the church's licence holder's to take out: who may
- * is `canExport` in device-data.ts (an admin of the church; the person's own Personal library).
+ * is `canTransfer` in device-data.ts (an admin of the church; the person's own Personal library).
  */
 import { openLibrary } from './device-data.ts'
 import { LibraryRegistry } from './libraries-db.ts'
@@ -16,8 +16,9 @@ import { createExport, exportFileName } from './space-export.ts'
 export async function downloadLibraryExport(
   id: string,
   name: string,
-  registry: LibraryRegistry = new LibraryRegistry()
+  given?: LibraryRegistry
 ): Promise<BackupFile> {
+  const registry = given ?? new LibraryRegistry()
   await registry.init()
   try {
     const library = (await registry.listLibraries()).find(each => each.id === id)
@@ -29,6 +30,7 @@ export async function downloadLibraryExport(
       db.db?.close()
     }
   } finally {
-    registry.db?.close()
+    // (a registry that was given is its giver's to close)
+    if (!given) registry.db?.close()
   }
 }
