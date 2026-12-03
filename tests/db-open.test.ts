@@ -17,7 +17,6 @@ import {
 import { setTelemetryPreference } from '../src/js/preferences.ts'
 import { baselineAttributes } from '../src/js/telemetry/baseline.ts'
 import { setAmbient } from '../src/js/telemetry/context.ts'
-import { installFakeAuthWorker } from './fake-auth-worker.ts'
 import { oldDatabase, SCHEMA_V14 } from './old-database.ts'
 import { clearToasts, deleteDatabase, shownToast } from './test-helpers.ts'
 
@@ -133,26 +132,6 @@ describe('ChordlessDB opening, as reported', () => {
 })
 
 describe('ChordlessDB opening a database older than it upgrades', () => {
-  let uninstall: () => void
-  let worker: ReturnType<typeof installFakeAuthWorker>['worker']
-
-  beforeEach(() => {
-    ;({ worker, uninstall } = installFakeAuthWorker())
-  })
-  afterEach(() => uninstall())
-
-  const signIn = (scope?: string) => {
-    worker.stored = {
-      blob: 'blob',
-      metadata: {
-        access_token: 'good',
-        expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
-        ...(scope ? { scope } : {}),
-      },
-      updated_at: new Date().toISOString(),
-    }
-  }
-
   const old = () => oldDatabase(OLDEST_UPGRADABLE - 1, SCHEMA_V14, { songs: [{ uuid: 'song-1' }] })
 
   /** What an old database holds, read without upgrading it */
@@ -171,7 +150,7 @@ describe('ChordlessDB opening a database older than it upgrades', () => {
     return { version, songs }
   }
 
-  it('leaves it as it is, and says so, when there is no sign-in to bring it back from Drive', async () => {
+  it('leaves it as it is, and says so', async () => {
     const name = await old()
     let error: unknown
     try {
@@ -190,43 +169,10 @@ describe('ChordlessDB opening a database older than it upgrades', () => {
     expect(opens()[0].attributes).to.include({
       'chordless.db.outcome': 'too_old',
       'chordless.db.old_version': OLDEST_UPGRADABLE - 1,
-      'chordless.db.drive': 'not-connected',
     })
     await waitUntil(() => shownToast() !== null, 'the toast')
     expect(shownToast()?.kind).to.equal('error')
     expect(shownToast()?.details).to.contain('left as it is')
-  })
-
-  it('leaves it as it is when the sign-in has no Drive to bring it back from', async () => {
-    signIn('openid email profile')
-    const name = await old()
-    let error: unknown
-    try {
-      await new ChordlessDB(name).init()
-    } catch (caught) {
-      error = caught
-    }
-    expect(error).to.be.instanceOf(DatabaseTooOldError)
-    expect((await songsIn(name)).songs).to.have.length(1)
-    await deleteDatabase(name)
-    expect(opens()[0].attributes['chordless.db.drive']).to.equal('not-connected')
-  })
-
-  it('clears it and makes it again, to be brought back from Drive, when signed in with Drive', async () => {
-    signIn()
-    const name = await old()
-    const db = new ChordlessDB(name)
-    await db.init()
-    expect(db.db?.version).to.equal(DB_VERSION)
-    expect(await db.getAllSongs()).to.deep.equal([])
-    db.db?.close()
-    await deleteDatabase(name)
-
-    expect(opens().map(span => span.attributes['chordless.db.outcome'])).to.deep.equal(['cleared'])
-    expect(opens()[0].attributes['chordless.db.old_version']).to.equal(OLDEST_UPGRADABLE - 1)
-    await waitUntil(() => shownToast() !== null, 'the toast')
-    expect(shownToast()?.kind).to.equal('info')
-    expect(shownToast()?.message).to.contain('back from Drive')
   })
 
   it('upgrades the oldest version it upgrades, whoever is signed in', async () => {

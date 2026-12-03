@@ -36,6 +36,12 @@ test('a missing required secret is named, with what it is for', () => {
   assert.match(problems[1], /^GOOGLE_CLIENT_SECRET is not set \(/)
 })
 
+test('a value that is not text is said so', () => {
+  assert.deepEqual(configProblems({ ...good, GOOGLE_CLIENT_SECRET: 5 }), [
+    'GOOGLE_CLIENT_SECRET is not a string',
+  ])
+})
+
 test('a mangled value is named without repeating it', () => {
   const env = {
     ...good,

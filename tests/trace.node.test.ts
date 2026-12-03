@@ -393,6 +393,23 @@ test('the port is the scheme’s when the address names none', async () => {
   assert.equal(attributes(call as Record<string, any>)['server.port'], 80)
 })
 
+test('annotating inside a traced request adds to its span, and tracedFetch uses the global fetch by default', async () => {
+  const annotated = setup({}, () => {
+    annotateRequest({ 'chordless.anything': 'yes' })
+    return new Response('page')
+  })
+  await annotated.send('/somewhere', { traceparent: TRACEPARENT })
+  assert.equal(attributes(theSpan(annotated.sent[0]))['chordless.anything'], 'yes')
+
+  const real = globalThis.fetch
+  globalThis.fetch = (async () => new Response('ok')) as typeof fetch
+  try {
+    assert.equal(await (await tracedFetch()('http://x.test/plain')).text(), 'ok')
+  } finally {
+    globalThis.fetch = real
+  }
+})
+
 test('annotating outside a traced request does nothing', () => {
   annotateRequest({ 'chordless.anything': 1 })
 })
