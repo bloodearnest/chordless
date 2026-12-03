@@ -58,11 +58,20 @@ export async function deviceStorage(): Promise<DeviceStorage> {
 export interface LibraryContents {
   id: string
   kind: LibraryRecord['kind']
+  /** Whether this person may export it: their own Personal library, or a church's if they are an admin of it */
+  canExport: boolean
   /** The church's name (a Personal library has none: the page names it) */
   name: string
   songs: number
   setlists: number
   bytes: number
+}
+
+/** A library's local IndexedDB database, opened whole (no team is given: all the library's setlists, not one team's) */
+export async function openLibrary(library: LibraryRecord): Promise<ChordlessDB> {
+  const db = new ChordlessDB(library.movedFrom[0] ?? library.id, 'local', { library: library.id })
+  await db.init()
+  return db
 }
 
 /** What each library on this device holds, Personal first and then the churches by name */
@@ -72,17 +81,21 @@ export async function libraryContents(
   await registry.init()
   try {
     const found: LibraryContents[] = []
+    // (an admin of a church is one on every team space of it that is on this device)
+    const { listSpaces } = await import('./space.ts')
+    const admins = new Set(
+      (await listSpaces()).flatMap(space =>
+        space.team?.churchId && space.team.role === 'admin' ? [space.team.churchId] : []
+      )
+    )
     for (const library of await registry.listLibraries()) {
-      // (no team is given: all the library's setlists are counted, not one team's)
-      const db = new ChordlessDB(library.movedFrom[0] ?? library.id, 'local', {
-        library: library.id,
-      })
-      await db.init()
+      const db = await openLibrary(library)
       try {
         const { songs, setlists } = await contentsOf(db)
         found.push({
           id: library.id,
           kind: library.kind,
+          canExport: library.kind === 'personal' || admins.has(library.churchId ?? ''),
           name: library.name,
           songs: songs.count,
           setlists: setlists.count,

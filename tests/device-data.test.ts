@@ -5,12 +5,15 @@ import '../src/components/device-data.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { deviceStorage, libraryContents } from '../src/js/device-data.ts'
 import { LibraryRegistry } from '../src/js/libraries-db.ts'
+import { downloadLibraryExport } from '../src/js/library-export.ts'
+import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
+import { readExport } from '../src/js/space-export.ts'
 import { makeSetlist } from './builders.ts'
 import { addSong } from './device-harness.ts'
 import { must } from './must.ts'
-import { deleteDatabase, suppressConsoleLogs } from './test-helpers.ts'
+import { clearToasts, deleteDatabase, shownToast, suppressConsoleLogs } from './test-helpers.ts'
 
-const { describe, it, afterEach } = window
+const { describe, it, afterEach, beforeEach } = window
 
 suppressConsoleLogs()
 
@@ -174,12 +177,12 @@ describe('the data section of the About page', () => {
     must(element.shadowRoot?.querySelector(selector)).textContent?.replace(/\s+/g, ' ').trim()
   /** The cells of a row, said one after another (the page lays them out side by side) */
   const row = (element: DeviceData, selector: string) =>
-    [...must(element.shadowRoot?.querySelector(selector)).querySelectorAll('span')]
+    [...must(element.shadowRoot?.querySelector(selector)).querySelectorAll('.name, .figure')]
       .map(cell => cell.textContent?.trim())
       .join(' ')
   const rows = (element: DeviceData, selector: string) =>
     [...(element.shadowRoot?.querySelectorAll(`${selector} li`) ?? [])].map(item =>
-      [...item.querySelectorAll('span')].map(cell => cell.textContent?.trim()).join(' ')
+      [...item.children].map(cell => cell.textContent?.trim()).join(' ')
     )
 
   it('shows the total, the app’s files, the pads and media, and each library', async () => {
@@ -191,11 +194,20 @@ describe('the data section of the About page', () => {
         databases: 1_048_576,
       }),
       async () => [
-        { id: 'personal', kind: 'personal', name: 'Personal', songs: 1, setlists: 0, bytes: 2048 },
+        {
+          id: 'personal',
+          kind: 'personal',
+          name: 'Personal',
+          canExport: true,
+          songs: 1,
+          setlists: 0,
+          bytes: 2048,
+        },
         {
           id: 'church-a',
           kind: 'church',
           name: 'Alpha Church',
+          canExport: false,
           songs: 155,
           setlists: 108,
           bytes: 3_145_728,
@@ -234,6 +246,7 @@ describe('the data section of the About page', () => {
         id: 'personal',
         kind: 'personal' as const,
         name: 'Personal',
+        canExport: true,
         songs: 2,
         setlists: 1,
         bytes: 10,
@@ -259,5 +272,256 @@ describe('the data section of the About page', () => {
     )
     expect(noLibraries.shadowRoot?.querySelector('#data-total')).to.exist
     expect(noLibraries.shadowRoot?.querySelector('#data-none')).to.exist
+  })
+})
+
+describe('who may export a library', () => {
+  const names: string[] = []
+  const spaces: string[] = []
+  afterEach(async () => {
+    for (const id of spaces.splice(0)) await deleteSpace(id).catch(() => {})
+    for (const name of names.splice(0)) await deleteDatabase(name)
+  })
+
+  async function registered(churches: [string, string][]) {
+    const name = `registry-${crypto.randomUUID().slice(0, 8)}`
+    names.push(name)
+    const registry = new LibraryRegistry(name)
+    await registry.init()
+    await registry.putLibrary({
+      id: 'personal',
+      kind: 'personal',
+      name: 'Personal',
+      movedFrom: ['p'],
+      movedAt: 'NOW',
+      syncAfter: 'done',
+    })
+    for (const [churchId] of churches) {
+      names.push(`church-${churchId}`)
+      await registry.putLibrary({
+        id: `church-${churchId}`,
+        kind: 'church',
+        churchId,
+        name: `Church ${churchId}`,
+        movedFrom: [],
+        movedAt: 'NOW',
+        syncAfter: 'done',
+      })
+    }
+    return registry
+  }
+  async function teamOf(churchId: string, role: 'admin' | 'writer') {
+    const space = await createSpace(`Team ${crypto.randomUUID().slice(0, 6)}`)
+    spaces.push(space.id)
+    await updateSpace(space.id, { team: { id: `t-${space.id}`, role, churchId } })
+  }
+
+  it('is their own Personal library, and a church’s only if they are an admin of it', async () => {
+    await teamOf('mine', 'admin')
+    await teamOf('theirs', 'writer')
+    const registry = await registered([
+      ['mine', 'admin'],
+      ['theirs', 'writer'],
+      ['absent', 'admin'],
+    ])
+    const found = Object.fromEntries(
+      (await libraryContents(registry)).map(each => [each.id, each.canExport])
+    )
+    expect(found).to.deep.equal({
+      personal: true,
+      'church-mine': true,
+      'church-theirs': false,
+      'church-absent': false,
+    })
+  })
+})
+
+describe('exporting a library', () => {
+  const names: string[] = []
+  const files: { name: string; blob: Blob }[] = []
+  let click: typeof HTMLAnchorElement.prototype.click
+  let create: typeof URL.createObjectURL
+  let revoke: typeof URL.revokeObjectURL
+  beforeEach(() => {
+    click = HTMLAnchorElement.prototype.click
+    create = URL.createObjectURL
+    revoke = URL.revokeObjectURL
+    // (the download is caught: nothing is saved, and the page is not left)
+    URL.createObjectURL = (blob: Blob | MediaSource) => {
+      files.push({ name: '', blob: blob as Blob })
+      return 'blob:test'
+    }
+    URL.revokeObjectURL = () => {}
+    HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) {
+      files[files.length - 1].name = this.download
+    }
+  })
+  afterEach(async () => {
+    HTMLAnchorElement.prototype.click = click
+    URL.createObjectURL = create
+    URL.revokeObjectURL = revoke
+    files.splice(0)
+    for (const name of names.splice(0)) await deleteDatabase(name)
+  })
+
+  async function churchLibrary() {
+    const name = `registry-${crypto.randomUUID().slice(0, 8)}`
+    names.push(name, 'church-x')
+    const registry = new LibraryRegistry(name)
+    await registry.init()
+    await registry.putLibrary({
+      id: 'church-x',
+      kind: 'church',
+      churchId: 'x',
+      name: 'Church X',
+      movedFrom: ['old-x'],
+      movedAt: 'NOW',
+      syncAfter: 'done',
+    })
+    const first = new ChordlessDB('old-x', 'local', { library: 'church-x', teamId: 'team-1' })
+    await first.init()
+    await addSong({ db: first }, { uuid: 'u1', title: 'One', content: '{title: One}\n[G]one' })
+    await first.saveSetlist(makeSetlist({ id: 's1' }))
+    const second = new ChordlessDB('old-x', 'local', { library: 'church-x', teamId: 'team-2' })
+    await second.init()
+    await second.saveSetlist(makeSetlist({ id: 's2' }))
+    first.db?.close()
+    second.db?.close()
+    return registry
+  }
+
+  it('hands the browser one zip with the songs and the setlists of all the teams, named for the library', async () => {
+    const registry = await churchLibrary()
+    const made = await downloadLibraryExport('church-x', 'Church X', registry)
+    expect(made.fileName).to.match(/^chordless-export-Church-X-\d{4}-\d\d-\d\d\.zip$/)
+    expect(files).to.have.length(1)
+    expect(files[0].name).to.equal(made.fileName)
+    expect(made.bytes).to.equal(files[0].blob.size)
+    const exported = await readExport(files[0].blob)
+    expect(exported.songs.map(song => song.uuid)).to.deep.equal(['u1'])
+    expect(exported.setlists.map(setlist => setlist.id).sort()).to.deep.equal(['s1', 's2'])
+  })
+
+  it('says so when there is no such library on the device', async () => {
+    const registry = await churchLibrary()
+    let said = ''
+    try {
+      await downloadLibraryExport('church-gone', 'Gone', registry)
+    } catch (error) {
+      said = (error as Error).message
+    }
+    expect(said).to.contain('church-gone')
+    expect(files).to.have.length(0)
+  })
+})
+
+describe('the export button of the About page', () => {
+  const made: DeviceData[] = []
+  afterEach(() => {
+    for (const each of made.splice(0)) each.remove()
+    clearToasts()
+  })
+  const libraries = async () => [
+    {
+      id: 'personal',
+      kind: 'personal' as const,
+      name: 'Personal',
+      canExport: true,
+      songs: 1,
+      setlists: 0,
+      bytes: 1,
+    },
+    {
+      id: 'church-a',
+      kind: 'church' as const,
+      name: 'Alpha Church',
+      canExport: false,
+      songs: 2,
+      setlists: 3,
+      bytes: 1,
+    },
+    {
+      id: 'church-b',
+      kind: 'church' as const,
+      name: 'Beta Church',
+      canExport: true,
+      songs: 4,
+      setlists: 5,
+      bytes: 1,
+    },
+  ]
+  async function open(exportLibrary: DeviceData['exportLibrary']) {
+    const element = document.createElement('device-data')
+    element.storage = async () => ({ usage: 1, appFiles: 0, pads: 0, databases: null })
+    element.libraries = libraries
+    element.exportLibrary = exportLibrary
+    made.push(element)
+    document.body.append(element)
+    await waitUntil(() => element._libraries !== null && element._storage !== null, 'the figures')
+    await element.updateComplete
+    return element
+  }
+  const button = (element: DeviceData, id: string) =>
+    element.shadowRoot?.querySelector<HTMLButtonElement>(`[data-library="${id}"] .export`) ?? null
+
+  it('is there for a library the person may export, and says only an admin may for the others', async () => {
+    const element = await open(async () => ({ fileName: 'x.zip', bytes: 1 }))
+    expect(button(element, 'personal')?.getAttribute('aria-label')).to.equal('Export Personal')
+    expect(button(element, 'church-b')?.getAttribute('aria-label')).to.equal('Export Beta Church')
+    expect(button(element, 'church-a')).to.equal(null)
+    expect(
+      element.shadowRoot?.querySelector('[data-library="church-a"] .hint')?.textContent
+    ).to.contain('admin')
+  })
+
+  it('exports the library, by name, and says what the browser was given', async () => {
+    const asked: string[] = []
+    const element = await open(async (id, name) => {
+      asked.push(`${id} ${name}`)
+      return { fileName: 'chordless-export-beta-church-2026-12-03.zip', bytes: 2048 }
+    })
+    must(button(element, 'church-b')).click()
+    await waitUntil(() => element._exported['church-b'], 'the export')
+    await element.updateComplete
+    expect(asked).to.deep.equal(['church-b Beta Church'])
+    expect(
+      element.shadowRoot?.querySelector('[data-library="church-b"] [role="status"]')?.textContent
+    ).to.equal('Exported to chordless-export-beta-church-2026-12-03.zip (2 KB).')
+    // (the Personal library is named in the person's words, not by the library's own name)
+    must(button(element, 'personal')).click()
+    await waitUntil(() => asked.length === 2, 'the second export')
+    expect(asked[1]).to.equal('personal Personal')
+  })
+
+  it('says when it could not be made, and is free to be tried again', async () => {
+    const element = await open(async () => {
+      throw new Error('disk full')
+    })
+    must(button(element, 'personal')).click()
+    await waitUntil(() => shownToast()?.kind === 'error', 'the failure')
+    expect(shownToast()?.message).to.contain('could not be made')
+    await element.updateComplete
+    expect(element._exporting).to.equal(null)
+    expect(button(element, 'personal')?.disabled).to.equal(false)
+  })
+
+  it('does not start a second export while one is being made', async () => {
+    let release: (() => void) | undefined
+    let started = 0
+    const element = await open(
+      () =>
+        new Promise(resolve => {
+          started++
+          release = () => resolve({ fileName: 'x.zip', bytes: 1 })
+        })
+    )
+    must(button(element, 'personal')).click()
+    await waitUntil(() => started === 1, 'the first export')
+    await element.updateComplete
+    expect(button(element, 'church-b')?.disabled).to.equal(true)
+    await element._export((await libraries())[0])
+    expect(started).to.equal(1)
+    release?.()
+    await waitUntil(() => element._exporting === null, 'the export to finish')
   })
 })

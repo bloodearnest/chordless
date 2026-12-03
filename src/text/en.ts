@@ -854,6 +854,13 @@ about-data-libraries = By library
 about-data-personal = Personal
 about-data-counting = Counting…
 about-data-none = Nothing is kept here yet.
+about-data-export = Export
+# { $name } is the library the button is for (said by a screen reader).
+about-data-export-named = Export { $name }
+# { $file } is the name of the file the browser was given, { $size } its size.
+about-data-exported = Exported to { $file } ({ $size }).
+about-data-export-admin = Only an admin of the church exports its library.
+about-data-export-failed = The export could not be made.
 about-data-estimate = The size of a library is about: it is worked out from the text of its charts and its setlists, because a browser does not say how much each library uses.
 about-storage-protect = Ask the browser to keep it
 about-storage-protected = Protected
