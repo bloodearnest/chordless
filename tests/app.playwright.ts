@@ -69,8 +69,18 @@ test.describe('Themes', () => {
   test('in dark mode a modal is lighter than the page beneath it, and edged', async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' })
     await seedSong(page)
+    await page.evaluate(async () => {
+      // (only a Team can be deleted from the device: a Personal space cannot)
+      const { createSpace, updateSpace } = await import('/js/space.ts')
+      const made = await createSpace('Dark Team')
+      await updateSpace(made.id, { team: { id: 'space-darkteam01', role: 'writer' } })
+    })
     await page.goto('/account')
-    await page.locator('space-card').getByRole('button', { name: 'Manage Data' }).click()
+    await page
+      .locator('space-card')
+      .filter({ hasText: 'Dark Team' })
+      .getByRole('button', { name: 'Manage Data' })
+      .click()
     await page.locator('space-manager').getByRole('button', { name: 'Delete…' }).click()
     const card = page
       .locator('space-manager app-modal[heading="Delete from this device?"] .modal-content')
@@ -382,8 +392,10 @@ test.describe('Account and Teams page', () => {
   }, async ({ page }) => {
     await seedSong(page, { setlistId: 'delete-test-setlist' })
     await page.evaluate(async () => {
-      const { createSpace } = await import('/js/space.ts')
-      await createSpace('Second Org')
+      const { createSpace, updateSpace } = await import('/js/space.ts')
+      // (a Team: a Personal space has no Manage Users and cannot be deleted)
+      const made = await createSpace('Second Org')
+      await updateSpace(made.id, { team: { id: 'space-secondorg1', role: 'writer' } })
     })
     await page.goto('/account')
     const second = page.locator('space-card').filter({ hasText: 'Second Org' })

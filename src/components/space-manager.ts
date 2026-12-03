@@ -219,14 +219,18 @@ export class SpaceManager extends LitElement {
           ></space-export-panel>
         </div>
 
-        <div class="panel danger-zone">
+        ${
+          space.team
+            ? html`<div class="panel danger-zone">
           <h3>${t('space-delete-heading')}</h3>
           <p>
             ${t(space.team ? 'space-delete-text-team' : 'space-delete-text')}
           </p>
           <button class="btn danger" id="delete" @click=${this._delete}>${t('space-delete-button')}</button>
           ${this._error ? html`<p class="error" role="alert">${t('space-delete-failed', { reason: this._error })}</p>` : nothing}
-        </div>
+        </div>`
+            : nothing
+        }
 
       </div>
       <app-modal

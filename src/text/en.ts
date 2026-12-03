@@ -579,7 +579,6 @@ space-library-lost-later = Not now
 space-leaving-drive = Your Personal Space is moving from Google Drive to Chordless. Keep this page open for a minute…
 space-left-drive = Your Personal Space is now kept on Chordless. Its Google Drive files are left as they were.
 # The card of a Personal space that has been moved to Chordless: where it syncs now.
-space-server-on = Stored on Chordless
 # The card of a Personal space that has not been moved: the button that starts it, and the question it asks first.
 # { $name } is the name of the space, the heading of the question to confirm moving it.
 # Shown on the card while a space is being moved.

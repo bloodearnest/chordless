@@ -132,6 +132,21 @@ export class SpaceCard extends LitElement {
     this._syncedAt = null
   }
 
+  #tick: ReturnType<typeof setInterval> | undefined
+
+  override connectedCallback(): void {
+    super.connectedCallback()
+    // (the space syncs by itself every minute: the time shown follows it)
+    this.#tick = setInterval(() => {
+      if (!this._syncing) this._syncedAt = lastSyncOf(this.space.id)
+    }, 15_000)
+  }
+
+  override disconnectedCallback(): void {
+    clearInterval(this.#tick)
+    super.disconnectedCallback()
+  }
+
   override willUpdate(changed: Map<string, unknown>): void {
     if (changed.has('space')) {
       this._syncedAt = lastSyncOf(this.space.id)
@@ -284,11 +299,6 @@ export class SpaceCard extends LitElement {
           }
         </p>
         ${
-          this._isPersonal && this.space.server && this.signIn !== 'signed-out'
-            ? html`<p class="line" id="server-line">${t('space-server-on')}</p>`
-            : nothing
-        }
-        ${
           this._canDeleteDriveFiles
             ? html`<p class="line" id="drive-left-line">${t('space-drive-left')}</p>`
             : nothing
@@ -308,9 +318,13 @@ export class SpaceCard extends LitElement {
                 </button>`
               : nothing
           }
-          <button class="btn" id="manage" @click=${() => this.dispatchEvent(new SpaceManageEvent(space.id))}>
-            ${t('action-manage-users')}
-          </button>
+          ${
+            this._isPersonal
+              ? nothing
+              : html`<button class="btn" id="manage" @click=${() => this.dispatchEvent(new SpaceManageEvent(space.id))}>
+                ${t('action-manage-users')}
+              </button>`
+          }
           <button class="btn" id="manage-data" @click=${() => this.dispatchEvent(new SpaceDataEvent(space.id))}>
             ${t('action-manage-data')}
           </button>

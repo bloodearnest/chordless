@@ -91,7 +91,7 @@ describe('space-manager', () => {
     expect(text(el)).to.contain('no such Personal Space or team')
   })
 
-  it('shows a Personal space: what it holds, export and import, and delete; no people and no Drive', async () => {
+  it('shows a Personal space: what it holds, export and import, and no delete; no people and no Drive', async () => {
     const mine = await space('Mine')
     const el = await page(mine.id)
     expect(labels(el)).to.deep.equal(['Personal'])
@@ -100,7 +100,7 @@ describe('space-manager', () => {
     expect(text(el)).not.to.contain('Delete everywhere')
     expect(has(el, 'space-export-panel')).to.equal(true)
     expect(has(el, 'team-membership-panel')).to.equal(false)
-    expect(text(el)).to.contain('Delete from this device')
+    expect(text(el)).not.to.contain('Delete from this device')
     expect(has(el, '#switch')).to.equal(false)
   })
 
@@ -184,18 +184,23 @@ describe('space-manager', () => {
 
   describe('deleting from this device', () => {
     it('asks first, saying Drive is not touched, then deletes only that one and says it is gone', async () => {
-      const mine = await space('Mine')
+      const mine = await space('Mine', { team: { id: 'space-mine0001', role: 'writer' } })
       const other = await space('Other')
       const el = await page(mine.id)
       must(el.shadowRoot?.querySelector<HTMLButtonElement>('#delete')).click()
       const modal = await answer(el, 'Delete from this device?', true)
       expect(modal.message).to.contain(`Delete "${mine.name}" from this device?`)
-      expect(modal.message).to.contain('folder in Google Drive is not touched')
-      expect(modal.message).to.not.contain('You stay in the Team')
+      expect(modal.message).to.contain('You stay in the Team')
       await waitUntil(() => gone !== 0)
       expect(gone).to.equal(1)
       expect(await getSpaceById(mine.id)).to.equal(undefined)
       expect(await getSpaceById(other.id)).to.not.equal(undefined)
+    })
+
+    it('offers no delete for a Personal space', async () => {
+      const mine = await space('Mine')
+      const el = await page(mine.id)
+      expect(el.shadowRoot?.querySelector('#delete')).to.equal(null)
     })
 
     it('tells a Team’s member that they stay in the Team', async () => {
@@ -207,7 +212,7 @@ describe('space-manager', () => {
     })
 
     it('does nothing when told no', async () => {
-      const mine = await space('Mine')
+      const mine = await space('Mine', { team: { id: 'space-mine0001', role: 'writer' } })
       const el = await page(mine.id)
       must(el.shadowRoot?.querySelector<HTMLButtonElement>('#delete')).click()
       await answer(el, 'Delete from this device?', false)
@@ -217,7 +222,7 @@ describe('space-manager', () => {
     })
 
     it('says so when it cannot', async () => {
-      const mine = await space('Mine')
+      const mine = await space('Mine', { team: { id: 'space-mine0001', role: 'writer' } })
       const el = await page(mine.id)
       const proto = SpaceDB.prototype
       const real = proto.deleteSpace
