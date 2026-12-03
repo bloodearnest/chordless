@@ -290,7 +290,6 @@ function breakCost(t: Token): number | null {
  */
 function linesOf(tokens: Token[]): DerivedWord[][] {
   const n = tokens.length
-  if (!n) return []
   // (a line is tokens i..j: its bars are from the first's to where the next line's first is, and a last line to the end of its last)
   const startBar = (i: number) => item(tokens, i).bar
   const endBar = (j: number) => (j + 1 < n ? item(tokens, j + 1).bar : item(tokens, j).bar + 1)
@@ -316,7 +315,7 @@ function linesOf(tokens: Token[]): DerivedWord[][] {
   }
   const lines: DerivedWord[][] = []
   for (let j = n - 1; j >= 0; ) {
-    const i = from[j] ?? 0
+    const i = item(from, j)
     lines.unshift(
       tokens
         .slice(i, j + 1)

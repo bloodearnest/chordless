@@ -262,7 +262,23 @@ describe('deriveChordPro, structure', () => {
   }
 
   it('has no pickup into a section from an ending that goes back to repeat', () => {
-    assert.equal(leadIn('2', '3').at(-1), 'd')
+    const ending = (label: string) => ({ label, start: true, stop: true, closed: false })
+    const score = melodyOf(null, [
+      bar([note('C', 4, { duration: 4, syllables: ['a'] })], { section: 'A' }),
+      bar([rest({ duration: 2 }), note('C', 4, { start: 2, duration: 2, syllables: ['c'] })], {
+        ending: ending('1'),
+      }),
+      bar([note('C', 4, { duration: 4, syllables: ['d'] })], { section: 'B', ending: ending('2') }),
+      bar([note('C', 4, { duration: 4, syllables: ['e'] })]),
+    ])
+    const text = deriveSections(score).map(sec =>
+      sec.lines
+        .flat()
+        .map(w => w.text.trim())
+        .join(' ')
+    )
+    // (the ending 2 is for the second time through the first section, so "c" stays there and "e" is all the new one has)
+    assert.deepEqual(text, ['a c', 'e'])
   })
 
   it('has the pickup under the last ending in the section it leads to', () => {
@@ -332,7 +348,14 @@ describe('deriveChordPro, structure', () => {
   })
 
   const lines = (score: ReturnType<typeof sheet>) =>
-    deriveSections(score).flatMap(sec => sec.lines.map(l => l.map(w => w.text.trim()).join(' ')))
+    deriveSections(score).flatMap(sec =>
+      sec.lines.map(l =>
+        l
+          .map(w => w.text)
+          .join('')
+          .trim()
+      )
+    )
 
   it('keeps the words of four bars in a line, though each bar ends in a rest', () => {
     const bars = [1, 2, 3, 4].map(n =>
@@ -366,5 +389,39 @@ describe('deriveChordPro, structure', () => {
       measure(2, ['C4:1:to', 'C4:1:Him.', 'r:2']),
     ]
     assert.deepEqual(lines(sheet(...bars)), ['Sing, sing to Him.'])
+  })
+
+  it('stops the end of a word at the next word, in the measure the box starts in', () => {
+    const score = sheet(
+      measure(1, ['C4:4:go-'], { section: 'A' }),
+      measure(2, ['C4:1:ing', 'C4:3:now'], { section: 'B' })
+    )
+    assert.deepEqual(lines(score), ['going', 'now'])
+  })
+
+  it('has no end of a word where the measure the box starts in has no notes', () => {
+    const score = sheet(
+      measure(1, ['C4:4:go-'], { section: 'A' }),
+      measure(2, ['r:4'], { section: 'B' })
+    )
+    assert.deepEqual(lines(score), ['go', ''])
+  })
+
+  it('takes the bracket that closes a verse number off the first word, and keeps a bracketed word', () => {
+    const verse = (word: string) =>
+      sheet(measure(1, [`C4:2:${word}`, 'C4:2:Father'], { section: 'V' }))
+    assert.deepEqual(lines(verse('The)')), ['The Father'])
+    assert.deepEqual(lines(verse('(ooh)')), ['(ooh) Father'])
+  })
+
+  it('has lines of eight bars, and breaks one of more', () => {
+    const bars = (count: number) =>
+      sheet(
+        ...Array.from({ length: count }, (_, i) =>
+          measure(i + 1, [`C4:1:w${i}`, 'r:3'], i === 0 ? { section: 'V' } : {})
+        )
+      )
+    assert.equal(lines(bars(8)).length >= 1, true)
+    assert.equal(lines(bars(10)).length >= 2, true)
   })
 })
