@@ -1,5 +1,6 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { styleMap } from 'lit/directives/style-map.js'
+import { readableOn } from '../js/colour.ts'
 import { t } from '../js/text.ts'
 
 /** A place whose setlists the home page can show alone: a team of a church, the Personal space, or Shared */
@@ -72,7 +73,7 @@ export class HomeFilter extends LitElement {
     button[aria-pressed='true'] {
       background: var(--tag, var(--color-primary, #2477ad));
       border-color: var(--tag, var(--color-primary, #2477ad));
-      color: #fff;
+      color: var(--tag-text, #fff);
     }
     button:focus-visible {
       outline: 2px solid var(--color-primary, #2477ad);
@@ -95,7 +96,7 @@ export class HomeFilter extends LitElement {
     const chip = (id: string, label: string, colour?: string) => html`<button
       type="button"
       class=${colour ? 'tagged' : ''}
-      style=${styleMap({ '--tag': colour ?? '' })}
+      style=${styleMap({ '--tag': colour ?? '', '--tag-text': readableOn(colour ?? '') })}
       aria-pressed=${id === this.selected}
       @click=${() => this.#choose(id)}
     >

@@ -2,7 +2,7 @@
  * Church creation and settings, and the one-off move of an existing Drive-backed team into a church (`adoptTeam`,
  * docs/CENTRAL_STORAGE.md, step 8).
  */
-import { isColour } from '../../src/js/colour.ts'
+import { isColour, nextTeamColour } from '../../src/js/colour.ts'
 import { isCountryCode } from '../../src/js/countries.ts'
 import { newShortCode, normalizeInviteCode } from '../../src/js/invite-code.ts'
 import type { MemberRole } from '../../src/js/team-roles.ts'
@@ -165,7 +165,7 @@ export function handleChurch(request: Request, env: Env): Promise<Response> {
           .bind(church, identity.sub, now),
         db
           .prepare(
-            'INSERT INTO teams (space_id, name, owner_account_id, owner_email, owner_provider, owner_sub, created_at, updated_at, church_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+            'INSERT INTO teams (space_id, name, owner_account_id, owner_email, owner_provider, owner_sub, created_at, updated_at, church_id, colour) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
           )
           .bind(
             firstTeam,
@@ -176,7 +176,8 @@ export function handleChurch(request: Request, env: Env): Promise<Response> {
             identity.sub,
             now,
             now,
-            church
+            church,
+            nextTeamColour([])
           ),
         db
           .prepare('INSERT INTO followed_teams (account_id, space_id) VALUES (?, ?)')
@@ -302,9 +303,15 @@ async function manageTeams(
   if (!target && request.method === 'POST') {
     const name = field((await readJson(request)).name, 'name')
     const id = ulid()
+    // (it starts with the palette's next colour that the church's other teams do not have; an admin may change it to any)
+    const { results: others } = await db
+      .prepare('SELECT colour FROM teams WHERE church_id = ?')
+      .bind(church)
+      .all<{ colour: string | null }>()
+    const colour = nextTeamColour(others.map(other => other.colour))
     const result = await db
       .prepare(
-        "INSERT INTO teams (space_id, name, owner_account_id, owner_email, owner_provider, owner_sub, created_at, updated_at, church_id) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND m.role = 'admin' AND c.ended_at IS NULL)"
+        "INSERT INTO teams (space_id, name, owner_account_id, owner_email, owner_provider, owner_sub, created_at, updated_at, church_id, colour) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND m.role = 'admin' AND c.ended_at IS NULL)"
       )
       .bind(
         id,
@@ -316,6 +323,7 @@ async function manageTeams(
         now,
         now,
         church,
+        colour,
         church,
         identity.sub
       )

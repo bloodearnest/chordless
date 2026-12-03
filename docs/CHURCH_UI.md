@@ -71,11 +71,16 @@ export it, import it or take it off, is on the About page (by Personal and by ch
 - **Chips over the list** (`home-filter.ts`): All, then one for each team and the Personal space (the default first), and
   Shared with me when there is any. A chip narrows the list to that place; a second tap goes back to All. Going back to the
   page finds the chip and how many months were loaded as they were. Hidden with one place, with no tags.
-- **A team's colour** is chosen by a **church admin**, on the church page, in the team's dialog (`team-colour-picker.ts`, in `church-team-dialog.ts`: the
-  palette of `team-colours.ts`, the chosen one pressed, a second press takes it back). It is `teams.colour` in the Cloudflare D1
-  database (`PUT /api/churches/<id>/teams/<team>/colour`, admins only, not for an archived team), the same on every device: the
-  Worker's list of teams carries it, and each device keeps it as `Space.colour` in the local IndexedDB database at the next
-  check of the teams. A team with none, and the Personal space, take the next colour of the palette in the order the spaces were
+- **A team's colour** is chosen by a **church admin**, on the church page, in the team's dialog (`church-team-dialog.ts`): **any
+  colour**, from the browser's own colour picker (`<input type="color">`), set as it is let go, with the tag as it will look and
+  "Use the default" to take the choice back. The palette (`TEAM_COLOURS` in `colour.ts`) is not offered to choose from: it is
+  where a **new team's first colour** comes from. The Worker gives a team made in a church (and a church's first team) the
+  palette's next colour that none of the church's teams has (`nextTeamColour`), so teams start apart; an admin may then choose
+  one that is like another's, which does no harm, as the tag always says the team's name. It is `teams.colour` in the Cloudflare
+  D1 database (`PUT /api/churches/<id>/teams/<team>/colour`, admins only, not for an archived team), the same on every
+  device: the Worker's list of teams carries it, and each device keeps it as `Space.colour` in the local IndexedDB database at
+  the next check of the teams. The tag's text is black or white, whichever reads on the colour (`readableOn`). A team with none
+  (made before there was a colour), and the Personal space, take the next colour of the palette in the order the spaces were
   made on that device. A new setlist starts in the place chosen by the chip.
 
 ### The song library

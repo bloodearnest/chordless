@@ -80,6 +80,21 @@ describe('setlist-group', () => {
     expect(tag.style.getPropertyValue('--tag')).to.equal('')
   })
 
+  it('writes a tag’s name in black or white, whichever reads on its colour', async () => {
+    const group = await fixture<SetlistGroup>(html`<setlist-group heading="2026"></setlist-group>`)
+    group.setlists = [
+      { id: 'a', name: 'Dark', space: 'Gateway', spaceColour: '#2477ad' },
+      { id: 'b', name: 'Light', space: 'Youth', spaceColour: '#ffff00' },
+    ] as SetlistGroup['setlists']
+    await group.updateComplete
+    const text = (at: number) =>
+      must(rows(group)[at].querySelector<HTMLElement>('.setlist-space')).style.getPropertyValue(
+        '--tag-text'
+      )
+    expect(text(0)).to.equal('#ffffff')
+    expect(text(1)).to.equal('#000000')
+  })
+
   it('names the type of service, unless it is Other', async () => {
     const group = await fixture<SetlistGroup>(html`<setlist-group heading="2026"></setlist-group>`)
     group.setlists = [

@@ -45,6 +45,14 @@ describe('home filter', () => {
     expect(chosen).to.deep.equal(['a', ''])
   })
 
+  it('writes a chip’s name in black or white, whichever reads on its colour', async () => {
+    const el = await fixture<HomeFilter>(
+      html`<home-filter .chips=${[{ id: 'a', label: 'Light', colour: '#ffff00' }, CHIPS[0]]}></home-filter>`
+    )
+    expect(buttons(el)[1].style.getPropertyValue('--tag-text')).to.equal('#000000')
+    expect(buttons(el)[2].style.getPropertyValue('--tag-text')).to.equal('#ffffff')
+  })
+
   it('tags a chip with its colour', async () => {
     const el = await fixture<HomeFilter>(html`<home-filter .chips=${CHIPS}></home-filter>`)
     expect(buttons(el)[1].style.getPropertyValue('--tag')).to.equal('#2477ad')

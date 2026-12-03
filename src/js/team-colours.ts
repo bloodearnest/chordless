@@ -3,25 +3,15 @@
  * given (`Space.colour`, kept on this device), else the next from the palette in the order the
  * spaces were made, so a new team always gets a colour that is not its neighbour's.
  *
- * The colour is only ever a tint and a dot beside the team's name: the name is always shown as
- * text, so nobody depends on telling colours apart.
+ * The colour is only ever the tag's fill: the name is always shown as text, so nobody depends on
+ * telling colours apart. A church team's colour is set when it is made (`nextTeamColour`, in the
+ * Worker) and an admin may change it to any colour; the palette here is the fallback for the
+ * Personal space and for a team made before there was a colour.
  */
 
-import { isColour } from './colour.ts'
+import { isColour, TEAM_COLOURS } from './colour.ts'
 import type { Space } from './data-types.ts'
 import { bySpaceAge } from './default-space.ts'
-
-/** Colours that read apart from each other and carry white text: blue, orange, green, purple, rose, ochre, teal, slate */
-export const TEAM_COLOURS = [
-  '#2477ad',
-  '#d0661f',
-  '#2f8f5b',
-  '#8a4bb0',
-  '#c2395f',
-  '#8a7410',
-  '#1f8f9a',
-  '#6b7280',
-] as const
 
 /** The colour of the setlists received by link: none of a team's */
 export const SHARED_COLOUR = '#6b7280'
