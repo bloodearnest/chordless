@@ -3,7 +3,6 @@
  * is a fake Drive, and the spaces are real ones in the spaces database.
  */
 import { expect, fixture, html, waitUntil } from '@open-wc/testing'
-import type { AppModal } from '../src/components/app-modal.ts'
 import {
   type SpaceCard,
   SpaceDataEvent,
@@ -18,7 +17,6 @@ import type { SignInState } from '../src/js/google-auth.ts'
 import { forgetSync, recordSync } from '../src/js/last-sync.ts'
 import { addChart } from '../src/js/song-utils.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
-import { UserError } from '../src/js/utils/errors.ts'
 import { makeSetlist } from './builders.ts'
 import { installFakeAuthWorker } from './fake-auth-worker.ts'
 import { installFakeDrive } from './fake-drive.ts'
@@ -74,8 +72,6 @@ describe('space-card', () => {
     const el = await fixture<SpaceCard>(
       html`<space-card .space=${options.space ?? space} .signIn=${signIn} ?current=${options.current}></space-card>`
     )
-    // (the account's Drive is connected, unless a test says otherwise: the real one asks the Worker)
-    el.driveState = async () => 'connected'
     await waitUntil(() => el._summary)
     await el.updateComplete
     return el
@@ -252,7 +248,6 @@ describe('space-card', () => {
         team: { id: 't-2', role: 'reader', churchId: 'church-1' },
       })
       const el = await card('signed-in', { space: team })
-      el.driveState = async () => 'not-connected'
       expect(button(el, 'sync')).to.not.equal(null)
       expect(text(el)).to.contain('Not synced yet')
     })
@@ -325,19 +320,6 @@ describe('space-card', () => {
   })
 
   describe('moving to Chordless', () => {
-    /** Answer the card's question to confirm */
-    async function confirmWith(el: SpaceCard, answer: boolean) {
-      const modal = must(el.shadowRoot?.querySelector<AppModal>('app-modal'))
-      await waitUntil(() => modal.open, 'the question', { timeout: 3000 })
-      await modal.updateComplete
-      must(
-        modal.shadowRoot?.querySelector<HTMLElement>(
-          answer ? '.modal-btn-confirm' : '.modal-btn-cancel'
-        )
-      ).click()
-      return modal
-    }
-
     it('has no Move button: a Personal space moves by itself at its first sync, and the Sync button is there for it', async () => {
       const el = await card('signed-in')
       expect(button(el, 'move-to-server')).to.equal(null)
@@ -355,15 +337,14 @@ describe('space-card', () => {
         })
       })
 
-      it('does not say it is stored on Chordless, and offers nothing of Google Drive but its leftover files', async () => {
+      it('does not say it is stored on Chordless, and offers nothing of Google Drive', async () => {
         const el = await card('signed-in', { space: moved })
         expect(text(el)).not.to.contain('Stored on Chordless')
         expect(text(el)).not.to.contain('Google Drive:')
         expect(button(el, 'disconnect-drive')).to.equal(null)
         expect(button(el, 'connect-drive')).to.equal(null)
         expect(button(el, 'reconnect-drive')).to.equal(null)
-        expect(text(el)).to.contain('Its old files are still in Google Drive')
-        expect(button(el, 'delete-drive-files')).to.not.equal(null)
+        expect(text(el)).not.to.contain('Its old files')
       })
 
       it('syncs with a Chordless sign-in alone, whatever its Drive, and says nothing of Drive', async () => {
@@ -371,101 +352,6 @@ describe('space-card', () => {
         expect(button(el, 'sync')).to.not.equal(null)
         expect(text(el)).not.to.contain('Google Drive is not connected')
         expect(text(el)).not.to.contain('Google Drive needs reconnecting')
-      })
-
-      it('offers to delete the Drive files only while there are some, to someone who can reach Drive', async () => {
-        const none = await make(`Clean ${crypto.randomUUID().slice(0, 8)}`, { server })
-        const clean = await card('signed-in', { space: none })
-        expect(button(clean, 'delete-drive-files')).to.equal(null)
-        expect(text(clean)).not.to.contain('old files')
-        // (whatever the account's Drive: Google is asked for Drive when it is pressed)
-        expect(button(await card('signed-out', { space: moved }), 'delete-drive-files')).to.equal(
-          null
-        )
-        const notMoved = await make(`Drive ${crypto.randomUUID().slice(0, 8)}`, {
-          rootRef: 'folder',
-        })
-        expect(button(await card('signed-in', { space: notMoved }), 'delete-drive-files')).to.equal(
-          null
-        )
-      })
-
-      it('does nothing while another sync or deletion is going', async () => {
-        const el = await card('signed-in', { space: moved })
-        const trashed: Space[] = []
-        el.trashDriveFiles = async which => {
-          trashed.push(which)
-        }
-        el._syncing = true
-        await el._deleteDriveFiles()
-        expect(trashed).to.deep.equal([])
-      })
-
-      it('asks first, and puts nothing in the Drive bin if told no', async () => {
-        const el = await card('signed-in', { space: moved })
-        const trashed: Space[] = []
-        el.trashDriveFiles = async which => {
-          trashed.push(which)
-        }
-        must(button(el, 'delete-drive-files')).click()
-        const modal = await confirmWith(el, false)
-        expect(modal.heading).to.contain(moved.name)
-        expect(modal.message).to.contain('Drive bin')
-        await el.updateComplete
-        expect(trashed).to.deep.equal([])
-      })
-
-      it('asks Google for Drive first when the account has none, or Google no longer honours it, and only then puts the files in the bin', async () => {
-        for (const drive of ['not-connected', 'needs-reconnecting'] as const) {
-          const el = await card('signed-in', { space: moved })
-          el.driveState = async () => drive
-          const steps: string[] = []
-          el.connectDrive = async () => void steps.push('connect')
-          el.trashDriveFiles = async () => void steps.push('trash')
-          must(button(el, 'delete-drive-files')).click()
-          await confirmWith(el, true)
-          await waitUntil(() => steps.length === 2, 'the files', { timeout: 3000 })
-          expect(steps, drive).to.deep.equal(['connect', 'trash'])
-        }
-      })
-
-      it('does not ask Google for Drive again when it was given', async () => {
-        const el = await card('signed-in', { space: moved })
-        const steps: string[] = []
-        el.connectDrive = async () => void steps.push('connect')
-        el.trashDriveFiles = async () => void steps.push('trash')
-        must(button(el, 'delete-drive-files')).click()
-        await confirmWith(el, true)
-        await waitUntil(() => steps.length === 1, 'the files', { timeout: 3000 })
-        expect(steps).to.deep.equal(['trash'])
-      })
-
-      it('puts the files in the Drive bin when told yes, and tells the page', async () => {
-        const el = await card('signed-in', { space: moved })
-        const trashed: Space[] = []
-        el.trashDriveFiles = async which => {
-          trashed.push(which)
-        }
-        let told = 0
-        el.addEventListener(SpaceSyncedEvent.type, () => told++)
-        must(button(el, 'delete-drive-files')).click()
-        await confirmWith(el, true)
-        await waitUntil(() => trashed.length === 1, 'the files', { timeout: 3000 })
-        expect(trashed[0].id).to.equal(moved.id)
-        expect(told).to.equal(1)
-      })
-
-      it('says what went wrong when the files could not be deleted', async () => {
-        const el = await card('signed-in', { space: moved })
-        el.trashDriveFiles = async () => {
-          throw new UserError('quota')
-        }
-        must(button(el, 'delete-drive-files')).click()
-        await confirmWith(el, true)
-        await waitUntil(() => text(el).includes('Could not delete the files: quota'), undefined, {
-          timeout: 3000,
-        })
-        expect(button(el, 'delete-drive-files')).to.not.equal(null)
       })
     })
   })

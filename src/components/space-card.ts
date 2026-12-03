@@ -1,18 +1,14 @@
 import { css, html, LitElement, nothing } from 'lit'
-import { createRef, ref } from 'lit/directives/ref.js'
 import type { Space } from '../js/data-types.ts'
-import type { DriveState, SignInState } from '../js/google-auth.ts'
+import type { SignInState } from '../js/google-auth.ts'
 import { formatSyncTime, lastSyncOf } from '../js/last-sync.ts'
 import { onChordless } from '../js/space.ts'
-import { trashMovedSpaceDriveFiles } from '../js/space-deletion.ts'
 import { spaceKind, spaceRole, spaceTitle } from '../js/space-label.ts'
 import { type SpaceSummary, summaryOf } from '../js/space-summary.ts'
 import { syncSpaceNow } from '../js/space-sync.ts'
 import { t } from '../js/text.ts'
 import { formatBytes } from '../js/utils/bytes.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
-import type { AppModal } from './app-modal.ts'
-import './app-modal.ts'
 import { buttonStyles, spinnerStyles } from './shared-styles.ts'
 
 /** A space was synced from its card: the page may want to read its list again (a space can be renamed by it) */
@@ -173,66 +169,8 @@ export class SpaceCard extends LitElement {
     return (onChordless(this.space) || this._isPersonal) && this.signIn === 'signed-in'
   }
 
-  _confirmModal = createRef<AppModal>()
-
   /** Sync the space with Chordless (a test gives its own: the real one needs the account and the Worker) */
   syncSpace: (space: Space) => Promise<string> = syncSpaceNow
-
-  /** Put the Drive files a moved space left in the Drive bin (a test gives its own) */
-  trashDriveFiles: (space: Space) => Promise<void> = trashMovedSpaceDriveFiles
-
-  /** Ask the person to confirm something that cannot be undone; true if they do */
-  async _confirm(heading: string, message: string, confirmLabel: string): Promise<boolean> {
-    const modal = this._confirmModal.value as AppModal
-    modal.heading = heading
-    modal.message = message
-    modal.confirmLabel = confirmLabel
-    await this.updateComplete
-    await modal.updateComplete
-    return modal.ask()
-  }
-
-  /** A moved space whose old Drive files are still there: they can be deleted (Google is asked for Drive then, if it was not given) */
-  get _canDeleteDriveFiles(): boolean {
-    return Boolean(this.space.server && this.space.rootRef && this.signIn === 'signed-in')
-  }
-
-  /** The account's Drive connection, asked when its files are to be deleted (a test gives its own) */
-  /* v8 ignore next 2 -- the real account's: getDriveState is tested in google-auth.test.ts */
-  driveState: () => Promise<DriveState> = async () =>
-    (await import('../js/google-auth.ts')).getDriveState()
-
-  /** Ask Google for Drive, as a sign-in without it has none (a test gives its own: the real one opens Google's window) */
-  /* v8 ignore next 2 -- Google's own window */
-  connectDrive: () => Promise<unknown> = async () =>
-    (await import('../js/google-auth.ts')).connectDrive()
-
-  async _deleteDriveFiles(): Promise<void> {
-    if (this._syncing) return
-    const { name } = this.space
-    if (
-      !(await this._confirm(
-        t('space-drive-delete-heading', { name }),
-        t('space-drive-delete-message'),
-        t('space-drive-delete-confirm')
-      ))
-    )
-      return
-    this._error = ''
-    try {
-      // (no Drive, or Google no longer honours it: Google is asked for it, in its own window)
-      if ((await this.driveState()) !== 'connected') await this.connectDrive()
-      await this.trashDriveFiles(this.space)
-      this.dispatchEvent(new SpaceSyncedEvent())
-    } catch (error) {
-      console.error('[SpaceCard] Could not delete the Drive files:', error)
-      this._error = failedWith(
-        error,
-        t('space-drive-delete-failed', { reason: errorMessage(error) }),
-        t('space-drive-delete-failed-plain')
-      )
-    }
-  }
 
   async _sync(): Promise<void> {
     if (this._syncing) return
@@ -301,24 +239,12 @@ export class SpaceCard extends LitElement {
               : this._error || this._syncLine()
           }
         </p>
-        ${
-          this._canDeleteDriveFiles
-            ? html`<p class="line" id="drive-left-line">${t('space-drive-left')}</p>`
-            : nothing
-        }
         <div class="actions">
           ${
             this._canSync
               ? html`<button class="btn primary" id="sync" ?disabled=${this._syncing} @click=${this._sync}>
                 ${t('action-sync')}
               </button>`
-              : nothing
-          }
-          ${
-            this._canDeleteDriveFiles
-              ? html`<button class="btn" id="delete-drive-files" ?disabled=${this._syncing} @click=${this._deleteDriveFiles}>
-                  ${t('action-delete-drive-files')}
-                </button>`
               : nothing
           }
           ${
@@ -340,7 +266,6 @@ export class SpaceCard extends LitElement {
           }
         </div>
       </div>
-      <app-modal ${ref(this._confirmModal)} type="confirm" size="small"></app-modal>
     `
   }
 }
