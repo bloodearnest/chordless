@@ -12,7 +12,6 @@ import {
   sortRows,
 } from '../js/person-rows.ts'
 import { t } from '../js/text.ts'
-import { whatToSay } from '../js/utils/errors.ts'
 import type { AppModal } from './app-modal.ts'
 import './app-modal.ts'
 import { buttonStyles, panelStyles } from './shared-styles.ts'
@@ -37,8 +36,6 @@ export class PeopleList extends LitElement {
     _sort: { state: true },
     _descending: { state: true },
     _editing: { state: true },
-    _busy: { state: true },
-    _error: { state: true },
   }
 
   /** The space */
@@ -52,13 +49,8 @@ export class PeopleList extends LitElement {
   declare _descending: boolean
   /** The row being edited, by its key */
   declare _editing: string | null
-  declare _busy: boolean
-  declare _error: string
 
   _editor: Ref<AppModal> = createRef()
-  /** Now (a test gives its own) */
-  now: () => Date = () => new Date()
-
   static override styles = [
     panelStyles,
     buttonStyles,
@@ -127,8 +119,6 @@ export class PeopleList extends LitElement {
     this._sort = 'name'
     this._descending = false
     this._editing = null
-    this._busy = false
-    this._error = ''
   }
 
   /** Whether they may change people (names and addresses): anyone in a space of their own that is not view-only */
@@ -193,22 +183,8 @@ export class PeopleList extends LitElement {
     return this._descending ? 'descending' : 'ascending'
   }
 
-  /** Do something to the Team, saying what went wrong, and read the people again after */
-  async _run(work: () => Promise<void>): Promise<void> {
-    this._error = ''
-    this._busy = true
-    try {
-      await work()
-      await this.load()
-    } catch (error) {
-      this._error = whatToSay(error, t('people-failed'))
-    } finally {
-      this._busy = false
-    }
-  }
-
-  _canEditRow(row: PersonRow): boolean {
-    return row.kind !== 'invite' && (this._canEdit || row.isMe)
+  _canEditRow(): boolean {
+    return this._canEdit
   }
 
   _edit(row: PersonRow): void {
@@ -253,7 +229,7 @@ export class PeopleList extends LitElement {
   }
 
   _renderActions(row: PersonRow) {
-    return this._canEditRow(row)
+    return this._canEditRow()
       ? html`<button class="btn" aria-label=${t('people-edit-aria', { name: row.name })} @click=${() => this._edit(row)}>${t('people-edit')}</button>`
       : nothing
   }
@@ -271,7 +247,6 @@ export class PeopleList extends LitElement {
             ></space-people>`
           : nothing
       }
-      ${this._error ? html`<p class="error" role="alert">✗ ${this._error}</p>` : nothing}
     `
   }
 
@@ -302,7 +277,6 @@ export class PeopleList extends LitElement {
               : nothing
           }
         </div>
-        ${this._error && !this._editing ? html`<p class="error" role="alert">✗ ${this._error}</p>` : nothing}
         ${
           !this._loaded
             ? html`<p class="hint">${t('status-checking')}</p>`

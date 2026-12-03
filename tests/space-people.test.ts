@@ -7,7 +7,7 @@ import type { AppModal } from '../src/components/app-modal.ts'
 import type { SpacePeople } from '../src/components/space-people.ts'
 import type { Person } from '../src/js/data-types.ts'
 import { type ChordlessDB, openSpace } from '../src/js/db.ts'
-import { createSpace, deleteSpace } from '../src/js/space.ts'
+import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import { makeSetlist } from './builders.ts'
 import { installFakeAuthWorker } from './fake-auth-worker.ts'
 import { must } from './must.ts'
@@ -304,6 +304,18 @@ describe('space-people', () => {
       await answer(false)
       expect((await stored('tom-smith')).deleted).to.equal(undefined)
     })
+  })
+
+  it('shows the people and changes nothing in a space that is view only', async () => {
+    await updateSpace(spaceId, { readOnly: true })
+    await db.savePeople([ann, tomSmith])
+    await open()
+    const name = card('Ann Lee').querySelector<HTMLInputElement>('.name') as HTMLInputElement
+    expect(name.disabled).to.equal(true)
+    expect(card('Ann Lee').querySelector('form.add')).to.equal(null)
+    expect(card('Ann Lee').querySelector('select')).to.equal(null)
+    expect(card('Ann Lee').querySelector('.email button')).to.equal(null)
+    expect(text()).to.contain('view only')
   })
 
   it('says in a message when a change cannot be saved, and shows the people as they are', async () => {

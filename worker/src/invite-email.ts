@@ -96,9 +96,9 @@ async function allowed(env: Env, to: string, by: Identity, now: Date): Promise<b
   const since = new Date(now.getTime() - 60 * 60 * 1000).toISOString()
   const row = await (env.DB as D1Db)
     .prepare(
-      'SELECT (SELECT COUNT(*) FROM church_invites WHERE email = ? AND created_at > ?) + (SELECT COUNT(*) FROM team_invites WHERE email = ? AND created_at > ?) AS n'
+      'SELECT COUNT(*) AS n FROM church_invites WHERE email = ? AND created_at > ?'
     )
-    .bind(to, since, to, since)
+    .bind(to, since)
     .first<{ n: number }>()
   // (the invite just made is one of them)
   return (row as { n: number }).n <= MAX_INVITES_PER_ADDRESS_PER_HOUR

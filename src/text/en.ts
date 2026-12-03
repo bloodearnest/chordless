@@ -1982,7 +1982,7 @@ people-person-label = Person
 people-people-label = People
 people-leaders-text = The people who lead setlists here. Two spellings of one person are put right by merging one into the other.
 # Added after the sentence above, with a space, for someone who may not change them.
-people-leaders-read-only = Only worship leaders can change them, and you can change your own name.
+people-leaders-read-only = This space is view only, so the people cannot be changed.
 people-nobody = Nobody leads a setlist here yet.
 
 filter-label = Libraries to show
