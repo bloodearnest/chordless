@@ -227,7 +227,11 @@ export function pdfPageToTree(
   const parallel = new Set<Staff>()
   {
     const bySys: Staff[][] = []
-    for (const s of staves) (bySys[s.sys] ??= []).push(s)
+    for (const s of staves) {
+      const list = bySys[s.sys] ?? []
+      list.push(s)
+      bySys[s.sys] = list
+    }
     const lists = bySys.filter(Boolean)
     const same = (a: Staff[], b: Staff[]) =>
       a.length === b.length &&
