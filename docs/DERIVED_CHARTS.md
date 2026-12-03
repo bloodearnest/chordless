@@ -95,22 +95,51 @@ Reading the sheet is where most of what went wrong was found: the first words of
 a second part under the melody, a chord row above a first staff. The detector should run on every import,
 because it also finds reader mistakes.
 
-## The data model (a proposal, to be drawn up before anything is built)
+## The data model (a proposal, drawn for approval)
 
-`docs/DERIVED_CHARTS.svg` draws it. In words:
+`docs/DERIVED_CHARTS.svg` draws it, and `docs/D1_SCHEMA_0031.svg` is the migration it needs (orange). Nothing is built on it
+until it is approved (`docs/SCHEMA_RULES.md`). In words:
 
-- A variant keeps what it has now (`uuid`, `variantOf`, `isDefault`, origin: `docs/VARIANTS.md`).
-- **New on a variant:** where it came from (`songselect-chart`, `songselect-lead-sheet`, `user`), and, for a
-  generated one, the score it was made from.
-- **The score** is kept per song record (`docs/DATA_MODEL.md`, `scores`). A generated chart shares its
-  source's score; it does not keep its own copy.
-- **The detector's result** is kept with the pair (which sections agree), so the picker and the icons do not
-  run it again.
-- A setlist entry's `songUuid` is unchanged; re-pointing (decision 5) only changes which variant an edited
-  variant is based on.
-- Old data needs nothing: no variant has a source, so it reads as a user's, with no badge.
+- **A variant is a row of `library_songs`**, as now (`uuid`, `variant_of`, `is_default`, label), with its chart and lead sheet
+  in an R2 bundle `{chordpro, musicxml | null}`. The bundle format does not change: `musicxml` is already nullable.
+- **Three new columns, all NULL for every song there is** (migration 0031, additive):
+  - `import_source`: where the chart came from, as a device's `importSource` already says it (`songselect`, `file`, `paste`,
+    `manual`, `share`), plus `songselect-lead-sheet` for a generated chart. D1 does not have this at all today: a church
+    library's songs lose their origin on the way. This is what the badge reads.
+  - `generator`: the version of the generator that made the chart; NULL for any other. A higher version on a device
+    makes it again, **in place** (decision 16).
+  - `detection`: what the detector found between this chart and the one it was made from, as a compact JSON document
+    (`detector` version, the hash of the chart it compared, whether the keys agree, and per section the number of
+    differences and variations). It is only read with the chart, never filtered or joined by, so a document
+    (`SCHEMA_RULES.md`, rule 6). The full list of differences is run on the device when the song info opens.
+- **The chart a generated chart is made from is its `variant_of`.** There is no `derived_from`: the generated chart is
+  a variant of the SongSelect chart, so a person's edit of it (`variant_of` = the generated chart, or the chart) shows
+  "based on SongSelect" by following `variant_of` to a `songselect` row. A generated chart has no `musicxml` of its own: its
+  lead sheet is its `variant_of`'s (the bar grid takes the score from the chart itself, or else its `variant_of`). Where a PDF
+  was uploaded with no chart, the generated chart has no `variant_of`, is the default, and keeps the `musicxml` itself.
+- **Regenerating in place keeps the uuid,** so nothing is re-pointed: a setlist entry's `songUuid`, a key change, and an
+  edit's `variant_of` all stay valid. (Decision 5's "re-pointed" is then only for the rare case of a generated chart that is
+  deleted and made new.)
+- **Who makes it:** the device that saves the lead sheet makes the generated chart and writes both rows. After an update,
+  a device makes a chart again only if its generator is higher than the row's, and writes with the row's `version`
+  (the trigger refuses a stale one), so two devices cannot disagree, and an older app never replaces a newer chart. The
+  output is a function of the score and the generator version, so a device that loses a race has made the same chart.
+- **On a device,** the song record gets `generator` and `detection` as optional fields beside `importSource`, which it has.
+  They have no index and no store of their own, so the local IndexedDB database does not change version.
+- **Read from the rows, never stored:** the grouped card (a `songselect` row and the generated chart whose `variant_of`
+  is it); the three badge states; the icons, and what a choice turns off (from `detection`).
+- **A setlist entry's `songUuid` is unchanged.**
+- **Old data needs nothing.** Every new column is NULL, so there is no badge and no grouping until a device that knows a song's
+  origin writes it (its `importSource`, once, with the next write of the song) and the generator has run on its lead sheet.
 
-This will need a migration (`docs/MIGRATIONS.md`: forward only) and the user's approval of the drawing first.
+Questions for the approval:
+
+1. `import_source` for existing songs: a device's `importSource` is already right (`songselect` for what SongSelect's
+   bookmarklet imported), and would be sent with each song's next write. Or a one-off backfill of every device's songs.
+2. `detection` as one JSON column, or `detection_clean INTEGER` (a real column, to show the badge from a list without
+   parsing) beside it? The recommendation is the document alone: a list is read with its rows anyway.
+3. A generated chart as a variant of the SongSelect chart (`variant_of`) means the versions list shows it as one of the
+   variants. It should be grouped there as well, not listed alone.
 
 ## What this means for the bar grid
 
