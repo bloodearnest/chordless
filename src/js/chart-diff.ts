@@ -154,9 +154,9 @@ export function partsOf(chordpro: string, shift = 0): ChartPart[] {
         const key = chordKey(c.chord, shift)
         if (!key) continue
         const ix = real.findIndex(k => k.end > c.off)
-        const to = ix >= 0 ? recs[ix] : carry
-        to?.chords.push(key)
-        to?.raw.push(c.chord)
+        const to = ix >= 0 ? item(recs, ix) : carry
+        to.chords.push(key)
+        to.raw.push(c.chord)
       }
       // (a chord after the last word of a line is the first word of the next's)
       const first = recs[0]
@@ -278,7 +278,7 @@ function clashes(part: ChartPart, others: ReturnType<typeof rootIndex>): string[
     // (a chord of this word that is the other's, or its relative, makes the rest extra chords)
     if (w.chords.some(c => relatives(rootOf(c)).some(x => e.here.has(x)))) return
     w.chords.forEach((c, k) => {
-      const raw = w.raw[k] ?? c
+      const raw = item(w.raw, k)
       if (/n\.?c/i.test(raw) || raw.startsWith('(')) return
       if (relatives(rootOf(c)).some(x => e.near.has(x))) return
       out.push(`${raw} (the other has: ${[...e.here].join(' ')})`)

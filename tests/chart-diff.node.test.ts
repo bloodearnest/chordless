@@ -127,3 +127,76 @@ describe('compareCharts', () => {
     )
   })
 })
+
+describe('partsOf, through compareCharts', () => {
+  it('reads a hyphenated word, a bracketed cue, a chord with no word, and an alternate-lyrics line', () => {
+    const chart = [
+      '{comment: Verse}',
+      '[C]Heav - [F]en is the [G]place (ooh yeah) we [C]long to be [xyz]',
+      'Alt. lyrics: something else entirely and unrelated here',
+      'to [G]see and [C]stay [G]',
+      'for [C]ever and ever in the light',
+    ].join('\n')
+    const sheet = verse([
+      '[C]Heaven is the [F]place we [G]long to be to see and stay for ever and ever in the light',
+    ])
+    const r = compareCharts(chart, sheet)
+    assert.deepEqual(r.chart[0]?.differences, [])
+  })
+
+  it('has a section with no label', () => {
+    const chart = '[C]Holy is the [F]Lord God Almighty\n'
+    const r = compareCharts(chart, verse(['[C]Holy is the [F]Lord God Almighty']))
+    assert.equal(r.chart[0]?.label, '')
+  })
+
+  it('has nothing to compare in a section too short for a window', () => {
+    const short = verse(['[C]Go on up'], 'Short')
+    const r = compareCharts(short, short)
+    assert.deepEqual(r.chart[0]?.differences, [])
+  })
+
+  it('does not count a no-chord sign as a clash', () => {
+    const chart = verse(['[N.C.]Holy is the [Eb]Lord God Al[G]mighty who was'])
+    const sheet = verse(['[C]Holy is the [F]Lord God Al[G]mighty who was'])
+    const kinds = compareCharts(chart, sheet).chart[0]?.differences.map(d => d.detail)
+    assert.equal(kinds?.length, 1)
+    assert.match(kinds?.[0] ?? '', /^Eb/)
+  })
+
+  it('does not count a chord the sheet has near the same words as a clash', () => {
+    const chart = verse(['[C]Holy is the [Eb]Lord God Al[G]mighty who was'])
+    const sheet = verse(['[C]Holy is the [F]Lord God [Eb]Al[G]mighty who was'])
+    assert.deepEqual(compareCharts(chart, sheet).chart[0]?.differences, [])
+  })
+
+  it('names chords one has that the other has not, at the end of the section', () => {
+    const chart = verse(['[C]Holy is the [F]Lord God [G]Almighty who [A]was'])
+    const sheet = verse(['[C]Holy is the [F]Lord God Almighty who was'])
+    const a = compareCharts(chart, sheet)
+    assert.deepEqual(
+      a.chart[0]?.variations.map(v => v.kind),
+      ['chord-extra', 'chord-extra']
+    )
+    assert.deepEqual(
+      a.sheet[0]?.variations.map(v => v.kind),
+      ['chord-missing', 'chord-missing']
+    )
+  })
+
+  it('finds no place for words that only the small type has', () => {
+    const chart = verse(['Worthy Lamb slain forever reigning gloriously triumphant'], 'Bridge')
+    const sheet = verse(HOLY)
+    const r = compareCharts(chart, sheet, {
+      alsoOnSheet: lettersOf('Worthy Lamb slain forever reigning gloriously triumphant'),
+    })
+    assert.deepEqual(r.chart[0], { label: 'Bridge', differences: [], variations: [] })
+  })
+
+  it('finds the same words again later in the other chart', () => {
+    const line = '[C]Holy is the [F]Lord God Al[G]mighty who was'
+    const chart = verse([line, line], 'Twice')
+    const sheet = verse([line], 'Once')
+    assert.deepEqual(compareCharts(chart, sheet).chart[0]?.differences, [])
+  })
+})

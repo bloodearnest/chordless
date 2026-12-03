@@ -139,3 +139,147 @@ describe('deriveChordPro', () => {
     assert.equal(deriveChordPro(score), deriveChordPro(score))
   })
 })
+
+describe('deriveChordPro, structure', () => {
+  const ending = (label: string) => ({ label, start: true, stop: true, closed: false })
+  const words = (sections: ReturnType<typeof deriveSections>) =>
+    sections.map(s =>
+      s.lines
+        .flat()
+        .map(w => w.text.trim())
+        .join(' ')
+    )
+
+  it('plays the last ending in every verse after it, and a first ending only in the first', () => {
+    const score = melodyOf(null, [
+      bar([note('C', 4, { duration: 4, syllables: ['a', 'a', 'a'] })], { section: 'V' }),
+      bar([note('C', 4, { duration: 4, syllables: ['one', '', ''] })], { ending: ending('1') }),
+      bar([note('C', 4, { duration: 4, syllables: ['', 'two', 'two'] })], { ending: ending('2') }),
+    ])
+    assert.deepEqual(words(deriveSections(score)), ['a one', 'a two', 'a two'])
+  })
+
+  it('reads an ending that has no words for a verse with the first words it has', () => {
+    const score = melodyOf(null, [
+      bar([note('C', 4, { duration: 4, syllables: ['a', 'b'] })], { section: 'V' }),
+      bar([note('C', 4, { duration: 4, syllables: ['tail'] })], { ending: ending('1,2') }),
+    ])
+    assert.deepEqual(words(deriveSections(score)), ['a tail', 'b tail'])
+  })
+
+  it('skips a note that has no syllable', () => {
+    const score = melodyOf(null, [
+      bar(
+        [
+          note('C', 4, { start: 0, duration: 2, syllables: ['go'] }),
+          note('D', 4, { start: 2, duration: 2, syllables: [''] }),
+        ],
+        { section: 'V' }
+      ),
+    ])
+    assert.deepEqual(words(deriveSections(score)), ['go'])
+  })
+
+  it('has a pickup before the first named section in that section', () => {
+    const score = sheet(
+      measure(1, ['C4:1:Go'], { chords: [[0, 'G']] }),
+      measure(2, ['C4:4:now'], { section: 'Verse' })
+    )
+    const [s, ...rest] = deriveSections(score)
+    assert.equal(rest.length, 0)
+    assert.equal(s?.name, 'Verse')
+    assert.deepEqual(words([s as never]), ['Go now'])
+  })
+
+  it('gives no pickup where the measure before has no rest before its words, or a short one, or no words', () => {
+    const lead = (events: ReturnType<typeof note | typeof rest>[]) => bar(events, { section: 'A' })
+    const next = bar([note('C', 4, { duration: 4, syllables: ['x'] })], { section: 'B' })
+    for (const events of [
+      [note('C', 4, { duration: 4, syllables: ['full'] })],
+      [rest({ duration: 0.5 }), note('C', 4, { start: 0.5, duration: 3.5, syllables: ['short'] })],
+      [rest({ duration: 2 }), note('C', 4, { start: 2, duration: 2, syllables: [''] })],
+      [rest({ duration: 1 }), rest({ start: 1, duration: 3 })],
+    ]) {
+      const [a, b] = deriveSections(melodyOf(null, [lead(events), next]))
+      assert.equal(b?.lines.flat().length, 1, 'only its own word')
+      assert.equal(a?.lyrical === true || a?.lyrical === false, true)
+    }
+  })
+
+  it('keeps a chord in the pickup measure that is before the pickup with the section before', () => {
+    const lead = bar(
+      [rest({ duration: 2 }), note('C', 4, { start: 2, duration: 2, syllables: ['Come'] })],
+      {
+        section: 'A',
+        chords: [
+          { start: 0, text: 'G' },
+          { start: 2, text: 'C' },
+        ],
+      }
+    )
+    const next = bar([note('C', 4, { duration: 4, syllables: ['now'] })], { section: 'B' })
+    const [a, b] = deriveSections(melodyOf(null, [lead, next]))
+    assert.deepEqual(
+      a?.lines[0]?.map(w => w.chord),
+      ['G']
+    )
+    assert.equal(b?.lines[0]?.[0]?.chord, 'C')
+  })
+
+  it('puts two chords on one word together', () => {
+    const score = sheet(
+      measure(1, ['C4:4:Sing'], {
+        section: 'V',
+        chords: [
+          [0, 'C'],
+          [0, 'G'],
+        ],
+      })
+    )
+    assert.equal(deriveChordPro(score), '{comment: V}\n[C][G]Sing\n')
+  })
+
+  it('breaks a line after a comma once it has six words', () => {
+    const w = ['one', 'two', 'three', 'four', 'five', 'six,', 'seven']
+    const score = sheet(
+      measure(
+        1,
+        w.map(x => `C4:1:${x}`),
+        { section: 'V', beats: 7 }
+      )
+    )
+    assert.equal(deriveChordPro(score), '{comment: V}\none two three four five six,\nseven\n')
+  })
+
+  it('reads a verse a note has no syllable for as nothing, and numbers the verses in the text', () => {
+    const score = melodyOf(null, [
+      bar(
+        [
+          note('C', 4, { start: 0, duration: 2, syllables: ['a', 'b'] }),
+          note('D', 4, { start: 2, duration: 2, syllables: ['c'] }),
+        ],
+        { section: 'Verse' }
+      ),
+    ])
+    assert.equal(deriveChordPro(score), '{comment: Verse 1}\na c\n\n{comment: Verse 2}\nb\n')
+  })
+
+  it('has no pickup into a section from a later ending', () => {
+    const ending = (label: string) => ({ label, start: true, stop: true, closed: false })
+    const score = melodyOf(null, [
+      bar([note('C', 4, { duration: 4, syllables: ['a'] })], { section: 'A' }),
+      bar([note('C', 4, { duration: 4, syllables: ['b'] })], { ending: ending('1') }),
+      bar([rest({ duration: 2 }), note('C', 4, { start: 2, duration: 2, syllables: ['c'] })], {
+        ending: ending('2'),
+      }),
+      bar([note('C', 4, { duration: 4, syllables: ['d'] })], { section: 'B' }),
+    ])
+    const text = deriveSections(score).map(s =>
+      s.lines
+        .flat()
+        .map(w => w.text.trim())
+        .join(' ')
+    )
+    assert.equal(text.at(-1), 'd')
+  })
+})

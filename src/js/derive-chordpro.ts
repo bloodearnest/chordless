@@ -5,7 +5,7 @@
  *
  * (A version number for the generator comes with storing the chart: build step 3, `docs/DERIVED_CHARTS.md`.)
  */
-import type { Score, ScoreMeasure } from './score.ts'
+import type { Score, ScoreMeasure, ScoreNote } from './score.ts'
 import { type SheetSection, sheetSections } from './score-structure.ts'
 
 /** A word (or syllable) of a line, with the chords it begins on (`''` for none) */
@@ -54,34 +54,34 @@ interface Pickup {
   at: number
 }
 
-const sungNotes = (m: ScoreMeasure) =>
+const sungNotes = (m: ScoreMeasure): ScoreNote[] =>
   m.voices
     .flat()
-    .filter(e => e.kind === 'note' && !e.cue)
+    .filter((e): e is ScoreNote => e.kind === 'note' && !e.cue)
     .sort((a, b) => a.start - b.start)
 
-const endingNumbers = (m: ScoreMeasure) => m.ending?.label.split(',').map(Number)
+/** The numbers of the ending a measure is under (none if it is under none) */
+const endingNumbers = (m: ScoreMeasure): number[] => m.ending?.label.split(',').map(Number) ?? []
 
 /** Whether the measure is in a numbered ending that is not the first (the verses after the first play it) */
 function laterEnding(m: ScoreMeasure): boolean {
   const nums = endingNumbers(m)
-  return !!nums && Math.min(...nums) > 1
+  return nums.length > 0 && Math.min(...nums) > 1
 }
 
 /** The highest ending number of the bracket group a measure is in */
 function topEnding(measures: ScoreMeasure[], i: number): number {
   let top = 0
-  for (let k = i; measures[k]?.ending; k++)
-    top = Math.max(top, ...(endingNumbers(item(measures, k)) ?? []))
+  for (let k = i; measures[k]?.ending; k++) top = Math.max(top, ...endingNumbers(item(measures, k)))
   for (let k = i - 1; measures[k]?.ending; k--)
-    top = Math.max(top, ...(endingNumbers(item(measures, k)) ?? []))
+    top = Math.max(top, ...endingNumbers(item(measures, k)))
   return top
 }
 
 /** Whether the pass of a repeat (`row`, from 0) plays this measure: a numbered ending is for its own passes, the last for the rest */
 function playsIn(measures: ScoreMeasure[], i: number, row: number): boolean {
   const nums = endingNumbers(item(measures, i))
-  if (!nums) return true
+  if (!nums.length) return true
   const pass = row + 1
   if (nums.includes(pass)) return true
   const top = topEnding(measures, i)
@@ -134,11 +134,9 @@ function tokensOf(measures: ScoreMeasure[], windows: Window[], row: number): Tok
     const m = item(measures, w.index)
     const notes = sungNotes(m)
     // (a numbered ending with no words of its own for this verse shares the first it has)
-    const own = m.ending
-      ? notes.some(e => e.kind === 'note' && (e.syllables[row] ?? '').trim())
-      : true
+    const own = m.ending ? notes.some(e => (e.syllables[row] ?? '').trim()) : true
     for (const e of notes) {
-      if (e.kind !== 'note' || e.start < w.from - EPS || e.start >= w.to - EPS) continue
+      if (e.start < w.from - EPS || e.start >= w.to - EPS) continue
       const s = (own ? e.syllables[row] : e.syllables.find(x => x.trim())) ?? ''
       if (!s.trim()) continue
       tokens.push({
@@ -208,10 +206,9 @@ export function deriveSections(score: Score): DerivedSection[] {
   const secs = sectionsOf(score)
   // the pickup into each section: in the last measure of the one before it
   const pickups = secs.map((s, k): Pickup | null => {
-    const prev = secs[k - 1]
-    if (!prev) return null
+    if (k === 0) return null
     const last = s.from - 1
-    if (last < prev.from || laterEnding(item(ms, last))) return null
+    if (laterEnding(item(ms, last))) return null
     const at = pickupAt(item(ms, last))
     return at === null ? null : { index: last, at }
   })
@@ -220,9 +217,7 @@ export function deriveSections(score: Score): DerivedSection[] {
     const windows = windowsOf(ms, pickups[k] ?? null, pickups[k + 1] ?? null, home, k)
     const rows = Math.max(
       0,
-      ...windows.flatMap(w =>
-        sungNotes(item(ms, w.index)).map(e => (e.kind === 'note' ? e.syllables.length : 0))
-      )
+      ...windows.flatMap(w => sungNotes(item(ms, w.index)).map(e => e.syllables.length))
     )
     const verses: number[] = []
     for (let r = 0; r < rows; r++) if (tokensOf(ms, windows, r).length) verses.push(r)
