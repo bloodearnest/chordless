@@ -112,10 +112,17 @@ Every team a person is on is on every device they use: there is no taking one of
      in `church_invites`, migration `0029`; docs/SPACES.md, "An invitation to several teams"). The invite dialog's team
      checklist makes one invitation and shows its one link. Pending invitations are listed in the people table and can be
      cancelled (`GET /api/churches/<id>/invites`, `DELETE /api/churches/<id>/invites/<invite>`, admins only).
-   - **Data on the About page**: the total for the device and the app's own files (exact), and for Personal and each church the
-     songs in the library, the setlists of all its teams and an approximate size (summed from what is stored, taken when the
-     section opens; browsers report no size per local IndexedDB database), with pads and media counted apart. Each has
-     Export, Import and Remove from this device.
+   - **Data on the About page.** Built: the section "Your data on this device" (`device-data.ts`, `device-data.ts` in the
+     components): the browser's total for the site, the app's own files and the pads and media (counted apart, as the bulky part:
+     the Cache Storage caches, the pads' being `padsets-cache-v1`), the databases together where the browser says (Chrome and
+     Edge), and for Personal and each church how many songs the library holds (once), how many setlists (all its teams') and about
+     how big that is, worked out from the text of its charts and its setlists because a browser reports no size for each local
+     IndexedDB database. Each library has **Export** (`library-export.ts`): the whole library as a zip in the format of a space's
+     export, with every song and lead sheet and the setlists of all its teams. A person exports their own Personal library; a
+     church's whole library is only its **admins'** to take out (a team space of the church on this device with the admin role).
+     Not built, on purpose: *Remove from this device* (every team is on every device and syncs, so a copy removed would come
+     back at the next check: it is no use), and *Import* into a library (a setlist belongs to a team, so it needs a way to say
+     which; it is for when someone asks for it).
 3. **The Account page reshaped** (built: a card for each church with its teams, setlists, Sync and Open; no "Look for my teams"; the default on a team row and on the Personal card) as above: your churches as cards, no spaces list, no Make default (it moves to the team row
    and the Personal card), no Look for my teams. Old `/account/space/<team>` links go to the church page.
 4. **The words:** "space" out of `src/text/en.ts` and the screens (the code's names go with step 3 of

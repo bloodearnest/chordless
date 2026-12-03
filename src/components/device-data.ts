@@ -1,0 +1,162 @@
+import { css, html, LitElement, nothing } from 'lit'
+import {
+  type DeviceStorage,
+  deviceStorage,
+  type LibraryContents,
+  libraryContents,
+} from '../js/device-data.ts'
+import { downloadLibraryExport } from '../js/library-export.ts'
+import { t } from '../js/text.ts'
+import { toast } from '../js/toast.ts'
+import { formatBytes } from '../js/utils/bytes.ts'
+import { errorMessage } from '../js/utils/errors.ts'
+import { buttonStyles, panelStyles } from './shared-styles.ts'
+
+/**
+ * What this device keeps (docs/CHURCH_UI.md, "The About page"): the browser's total, the app's own files and the pads and media
+ * (counted apart, as they are the bulky part), and for Personal and each church how many songs it holds, how many setlists (all
+ * its teams') and about how big that is. The sizes take a moment, so the page is there first.
+ */
+export class DeviceData extends LitElement {
+  static override properties = {
+    _storage: { state: true },
+    _libraries: { state: true },
+    _exporting: { state: true },
+    _exported: { state: true },
+  }
+  /** What the browser says, once asked; null until then */
+  declare _storage: DeviceStorage | null
+  /** What each library holds, once counted; null until then */
+  declare _libraries: LibraryContents[] | null
+  /** The library being exported, while it is */
+  declare _exporting: string | null
+  /** What was said of the last export of each library (its file and size), by the library's id */
+  declare _exported: Record<string, string>
+  /** Where the figures come from (a test gives its own) */
+  storage = deviceStorage
+  libraries = libraryContents
+  /** Make a library's export and hand it to the browser (a test gives its own) */
+  exportLibrary = downloadLibraryExport
+
+  static override styles = [
+    panelStyles,
+    buttonStyles,
+    css`
+      :host { display: block; }
+      ul { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-direction: column; }
+      li { font-size: var(--font-ui-small); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; padding: 0.4rem 0; border-top: 1px solid var(--panel-border, rgb(128 128 128 / 0.25)); }
+      li:first-child { border-top: none; }
+      .name { font-weight: 600; overflow-wrap: anywhere; }
+      .figure { opacity: 0.85; }
+      h4 { margin: 1rem 0 0.25rem; font-size: var(--font-ui-small); text-transform: none; }
+      .total { font-weight: 600; }
+      .actions { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+      .actions .btn { min-height: 2.75rem; padding: 0.5rem 1rem; }
+      .status, .hint { font-size: var(--font-ui-small); opacity: 0.8; }
+    `,
+  ]
+
+  constructor() {
+    super()
+    this._storage = null
+    this._libraries = null
+    this._exporting = null
+    this._exported = {}
+  }
+
+  override connectedCallback() {
+    super.connectedCallback()
+    void this.load()
+  }
+
+  /** Ask for both: neither waits on the other, and one that cannot be told leaves the other */
+  async load() {
+    await Promise.all([
+      this.storage().then(
+        storage => {
+          this._storage = storage
+        },
+        error => console.warn('[DeviceData] Could not read the storage:', error)
+      ),
+      this.libraries().then(
+        libraries => {
+          this._libraries = libraries
+        },
+        error => {
+          console.warn('[DeviceData] Could not read the libraries:', error)
+          this._libraries = []
+        }
+      ),
+    ])
+  }
+
+  _storageFigures(storage: DeviceStorage) {
+    return html`<p class="total" id="data-total">${
+      storage.usage === null
+        ? t('about-data-total-unknown')
+        : t('about-data-total', { size: formatBytes(storage.usage) })
+    }</p>
+      <ul id="data-storage">
+        <li><span>${t('about-data-app-files')}</span><span class="figure">${formatBytes(storage.appFiles)}</span></li>
+        <li><span>${t('about-data-pads')}</span><span class="figure">${formatBytes(storage.pads)}</span></li>
+        ${storage.databases === null ? nothing : html`<li><span>${t('about-data-databases')}</span><span class="figure">${formatBytes(storage.databases)}</span></li>`}
+      </ul>`
+  }
+
+  /** Export a library, and say what was made, or that it could not be */
+  async _export(library: LibraryContents) {
+    if (this._exporting) return
+    this._exporting = library.id
+    try {
+      const file = await this.exportLibrary(library.id, this._label(library))
+      this._exported = {
+        ...this._exported,
+        [library.id]: t('about-data-exported', {
+          file: file.fileName,
+          size: formatBytes(file.bytes),
+        }),
+      }
+    } catch (error) {
+      toast(t('about-data-export-failed'), { kind: 'error', details: errorMessage(error) })
+    } finally {
+      this._exporting = null
+    }
+  }
+
+  _label(library: LibraryContents): string {
+    return library.kind === 'personal' ? t('about-data-personal') : library.name
+  }
+
+  _libraryFigures(libraries: LibraryContents[]) {
+    if (libraries.length === 0) return html`<p id="data-none">${t('about-data-none')}</p>`
+    return html`<ul id="data-libraries">${libraries.map(
+      library => html`<li data-library=${library.id}>
+        <span class="name">${this._label(library)}</span>
+        <span class="figure">${t('space-summary', { songs: library.songs, setlists: library.setlists, size: formatBytes(library.bytes) })}</span>
+        <span class="actions">${
+          library.canExport
+            ? html`<button class="btn export" ?disabled=${this._exporting !== null} aria-label=${t('about-data-export-named', { name: this._label(library) })} @click=${() => this._export(library)}>${t('about-data-export')}</button>`
+            : html`<span class="hint">${t('about-data-export-admin')}</span>`
+        }${this._exported[library.id] ? html`<span class="status" role="status">${this._exported[library.id]}</span>` : nothing}</span>
+      </li>`
+    )}</ul>
+      <p class="hint">${t('about-data-estimate')}</p>`
+  }
+
+  override render() {
+    return html`<div class="panel">
+      <h3>${t('about-data-heading')}</h3>
+      <p>${t('about-data-intro')}</p>
+      ${this._storage ? this._storageFigures(this._storage) : html`<p>${t('about-data-counting')}</p>`}
+      <h4>${t('about-data-libraries')}</h4>
+      ${this._libraries ? this._libraryFigures(this._libraries) : html`<p>${t('about-data-counting')}</p>`}
+    </div>`
+  }
+}
+customElements.define('device-data', DeviceData)
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'device-data': DeviceData
+  }
+}
