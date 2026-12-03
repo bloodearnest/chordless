@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" font-family="system-ui, sans-serif" font-size="13">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#445"/></marker>
+    <style>
+      .box{fill:#fff;stroke:#445;stroke-width:1.4}
+      .new{fill:#eef6ff;stroke:#2b6cb0;stroke-width:1.6}
+      .src{fill:#f4f4f0;stroke:#889;stroke-width:1.4}
+      .l{stroke:#445;stroke-width:1.4;fill:none;marker-end:url(#a)}
+      .d{stroke:#889;stroke-width:1.2;fill:none;stroke-dasharray:5 4;marker-end:url(#a)}
+      .t{fill:#223}.s{fill:#667;font-size:11px}
+    </style>
+  </defs>
+  <text x="20" y="26" class="t" font-size="16" font-weight="600">Derived charts: what is kept, and what points at what (a proposal)</text>
+
+  <rect class="src" x="20" y="60" width="210" height="52" rx="6"/>
+  <text x="32" y="82" class="t">SongSelect lead sheet PDF</text><text x="32" y="99" class="s">uploaded again: all below remade</text>
+
+  <rect class="box" x="270" y="60" width="210" height="52" rx="6"/>
+  <text x="282" y="82" class="t">score (MusicXML)</text><text x="282" y="99" class="s">the scores store, one per song record</text>
+  <path class="l" d="M230 86H270"/>
+
+  <rect class="src" x="20" y="170" width="210" height="52" rx="6"/>
+  <text x="32" y="192" class="t">SongSelect chordpro chart</text><text x="32" y="209" class="s">imported as it came</text>
+
+  <rect class="box" x="270" y="170" width="210" height="64" rx="6"/>
+  <text x="282" y="192" class="t">variant: SongSelect chart</text><text x="282" y="209" class="s">source = songselect-chart</text><text x="282" y="224" class="s">badge: SongSelect</text>
+  <path class="l" d="M230 196H270"/>
+
+  <rect class="new" x="560" y="60" width="210" height="76" rx="6"/>
+  <text x="572" y="82" class="t">variant: generated chart</text><text x="572" y="99" class="s">source = songselect-lead-sheet</text><text x="572" y="114" class="s">stored only where the detector</text><text x="572" y="128" class="s">finds a difference</text>
+  <path class="l" d="M480 80H560"/>
+  <text x="496" y="72" class="s">made from</text>
+  <path class="d" d="M560 120L480 194"/>
+  <text x="486" y="152" class="s">shares its score</text>
+
+  <rect class="new" x="270" y="300" width="500" height="62" rx="6"/>
+  <text x="282" y="322" class="t">detector result, kept with the pair</text>
+  <text x="282" y="340" class="s">which sections agree: drives the icons, the "checked" badge, and each section's bar grid and notation</text>
+  <path class="d" d="M320 234V300"/><path class="d" d="M660 136V300"/>
+
+  <rect class="box" x="20" y="400" width="200" height="62" rx="6"/>
+  <text x="32" y="422" class="t">variant: a person's edit</text><text x="32" y="439" class="s">copy on write; variantOf = its base</text><text x="32" y="454" class="s">badge: based on SongSelect</text>
+  <path class="l" d="M120 400V382H430V236"/>
+  <text x="140" y="396" class="s">variantOf (re-pointed when the base is remade)</text>
+
+  <rect class="box" x="560" y="400" width="210" height="62" rx="6"/>
+  <text x="572" y="422" class="t">setlist entry</text><text x="572" y="439" class="s">songUuid: the variant it plays</text><text x="572" y="454" class="s">(unchanged)</text>
+  <path class="l" d="M560 431H280"/>
+  <text x="400" y="424" class="s">names one</text>
+
+  <rect class="new" x="800" y="60" width="140" height="30" rx="6"/><text x="810" y="80" class="t">new</text>
+  <rect class="src" x="800" y="100" width="140" height="30" rx="6"/><text x="810" y="120" class="t">from SongSelect</text>
+  <rect class="box" x="800" y="140" width="140" height="30" rx="6"/><text x="810" y="160" class="t">exists now</text>
+</svg>
