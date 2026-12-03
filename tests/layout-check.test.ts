@@ -187,6 +187,88 @@ describe('watchLayout', () => {
     expect(reports()).to.have.length(2)
   })
 
+  describe('what the viewport did across a burst of resizes', () => {
+    /** A visual viewport that can be told apart from the real one, which the page cannot move */
+    const fakeVisualViewport = () =>
+      Object.assign(new EventTarget(), { width: 1024, height: 900, scale: 1.2, offsetTop: 0 })
+
+    const withVisualViewport = async (
+      visual: ReturnType<typeof fakeVisualViewport> | null,
+      run: () => Promise<void>
+    ) => {
+      Object.defineProperty(window, 'visualViewport', { configurable: true, value: visual })
+      try {
+        await run()
+      } finally {
+        delete (window as { visualViewport?: unknown }).visualViewport
+      }
+    }
+
+    it('counts the resizes on the window and on the visual viewport, and the range of heights and scale', async () => {
+      const visual = fakeVisualViewport()
+      await withVisualViewport(visual, async () => {
+        build()
+        watch()
+        window.dispatchEvent(new Event('resize'))
+        window.dispatchEvent(new Event('resize'))
+        visual.height = 800
+        visual.scale = 1
+        visual.dispatchEvent(new Event('resize'))
+        await wait(120)
+        const [settled, late] = reports()
+        for (const span of [settled, late]) {
+          expect(span.attributes).to.include({
+            'chordless.layout.resizes': 2,
+            'chordless.layout.visual_resizes': 1,
+            'chordless.layout.visual_height': 800,
+            'chordless.layout.visual_height_min': 800,
+            'chordless.layout.visual_height_max': 900,
+            'chordless.layout.visual_scale_pct': 100,
+            'chordless.layout.visual_scale_pct_min': 100,
+            'chordless.layout.visual_scale_pct_max': 120,
+            'chordless.layout.inner_height': Math.round(window.innerHeight * 10) / 10,
+          })
+        }
+      })
+    })
+
+    it('starts counting again after a burst, and says nothing of ranges when no resize came', async () => {
+      const visual = fakeVisualViewport()
+      await withVisualViewport(visual, async () => {
+        build()
+        const watcher = watch()
+        window.dispatchEvent(new Event('resize'))
+        await wait(120)
+        // (a second burst, and a check that was asked for with no resize in it)
+        window.dispatchEvent(new Event('resize'))
+        window.dispatchEvent(new Event('resize'))
+        await wait(120)
+        watcher.checkSoon('open')
+        await wait(60)
+        const spans = reports()
+        expect(spans.map(span => span.attributes['chordless.layout.resizes'])).to.deep.equal([
+          1, 1, 2, 2, 0,
+        ])
+        expect(spans.at(-1)?.attributes).to.not.have.property('chordless.layout.height_min')
+        expect(spans.at(-1)?.attributes).to.not.have.property('chordless.layout.visual_height_min')
+      })
+    })
+
+    it('reports what it can in a browser with no visual viewport', async () => {
+      await withVisualViewport(null, async () => {
+        build()
+        watch()
+        window.dispatchEvent(new Event('resize'))
+        await wait(120)
+        const [settled] = reports()
+        expect(settled.attributes['chordless.layout.resizes']).to.equal(1)
+        expect(settled.attributes).to.have.property('chordless.layout.height_min')
+        expect(settled.attributes).to.not.have.property('chordless.layout.visual_height')
+        expect(settled.attributes).to.not.have.property('chordless.layout.visual_scale_pct')
+      })
+    })
+  })
+
   it('puts a row stopped between two songs back on one, and says it did', async () => {
     build()
     row.scrollLeft = 120
