@@ -305,7 +305,7 @@ confirm-space-delete-button = Delete
 confirm-space-delete-message = Delete "{ $space }" from this device? Its songs and setlists here are deleted, and anything not yet synced to Google Drive is lost. Its folder in Google Drive is not touched.
 # (when it is the space the person is in)
 # (when it is a Team the person is a member of)
-confirm-space-delete-team = You stay in the Team: to get it back on this device, ask for a new invite link.
+confirm-space-delete-team = You stay in the Team, and it comes back on this device the next time Chordless checks which Teams you are in.
 confirm-space-delete-final = This can't be undone.
 
 # { $email } is the member being removed.

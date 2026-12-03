@@ -12,12 +12,9 @@ import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts
 import { createSpace, deleteSpace, getSpaceById, listSpaces, updateSpace } from '../src/js/space.ts'
 import { removeSpaceFromDevice } from '../src/js/space-deletion.ts'
 import {
-  acceptTeam,
   addMissingTeamSpaces,
   checkTeamMemberships,
   churchTeams,
-  declinedTeams,
-  declineTeam,
   type MyTeam,
   watchTeamMemberships,
 } from '../src/js/team-memberships.ts'
@@ -316,32 +313,28 @@ describe('teams on another device', () => {
     expect(must(mine).team?.role).to.equal('owner')
   })
 
-  it('does not put back a team taken off this device on purpose, until it is asked for', async () => {
+  it('puts a team back that was taken off this device, at the next check: every team is on every device', async () => {
     const writer = team('writer')
     const { added } = await check([writer])
     await removeSpaceFromDevice(must(added[0]))
-    expect(declinedTeams()).to.include(writer.spaceId)
-
-    const quiet = await check([writer])
-    expect(quiet.added).to.deep.equal([])
-    expect(quiet.declined).to.deep.equal([writer.spaceId])
-
-    const asked = await check([writer], { includeDeclined: true })
-    expect(asked.added).to.have.length(1)
-    expect(declinedTeams()).to.not.include(writer.spaceId)
+    const again = await check([writer])
+    expect(again.added).to.have.length(1)
+    expect(must(again.added[0]).team?.id).to.equal(writer.spaceId)
   })
 
-  it('remembers the teams declined, and forgets one accepted', () => {
-    declineTeam('a')
-    declineTeam('a')
-    declineTeam('b')
-    expect(declinedTeams()).to.deep.equal(['a', 'b'])
-    acceptTeam('a')
-    expect(declinedTeams()).to.deep.equal(['b'])
-    localStorage.setItem('declined-team-spaces', 'not json')
-    expect(declinedTeams()).to.deep.equal([])
-    localStorage.setItem('declined-team-spaces', '{"a":1}')
-    expect(declinedTeams()).to.deep.equal([])
+  it('forgets the list of teams taken off a device that an older version kept, and is not stopped when the browser will not let it', async () => {
+    localStorage.setItem('declined-team-spaces', '["gone"]')
+    await check([])
+    expect(localStorage.getItem('declined-team-spaces')).to.equal(null)
+    const real = Storage.prototype.removeItem
+    Storage.prototype.removeItem = () => {
+      throw new Error('blocked')
+    }
+    try {
+      expect((await check([])).added).to.deep.equal([])
+    } finally {
+      Storage.prototype.removeItem = real
+    }
   })
 
   it('does nothing, and does not throw, when the Worker cannot be asked', async () => {
@@ -349,7 +342,7 @@ describe('teams on another device', () => {
       list: () => Promise.reject(new Error('offline')),
       syncSpace,
     })
-    expect(report).to.deep.equal({ added: [], declined: [] })
+    expect(report).to.deep.equal({ added: [] })
     expect(synced).to.deep.equal([])
   })
 
@@ -434,19 +427,6 @@ describe('teams on another device', () => {
     }
   })
 
-  it('forgets nothing but is not stopped when the browser will not keep what was declined', () => {
-    const real = Storage.prototype.setItem
-    Storage.prototype.setItem = () => {
-      throw new Error('blocked')
-    }
-    try {
-      declineTeam('x')
-    } finally {
-      Storage.prototype.setItem = real
-    }
-    expect(declinedTeams()).to.deep.equal([])
-  })
-
   it('does the ordinary first sync when it is not given another, and keeps the space if that fails', async () => {
     const writer = team('writer')
     const { added } = await addMissingTeamSpaces({ list: async () => [writer] })
@@ -514,19 +494,6 @@ describe('teams on another device', () => {
     } finally {
       await deleteSpace(personal.id)
     }
-  })
-
-  it('forgets nothing but is not stopped when the browser will not keep what was declined', () => {
-    const real = Storage.prototype.setItem
-    Storage.prototype.setItem = () => {
-      throw new Error('blocked')
-    }
-    try {
-      declineTeam('x')
-    } finally {
-      Storage.prototype.setItem = real
-    }
-    expect(declinedTeams()).to.deep.equal([])
   })
 
   it('does the ordinary first sync when it is not given another, and keeps the space if that fails', async () => {

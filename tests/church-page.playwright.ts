@@ -26,7 +26,7 @@ async function showChurch(page, role = 'admin') {
         constructor() {
           super()
           this.authenticated = async () => true
-          this.checkTeams = async () => ({ added: [], declined: [] })
+          this.checkTeams = async () => ({ added: [] })
           this.api = {
             list: async () => [
               {

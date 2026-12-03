@@ -815,10 +815,10 @@ never meet a "Personal" space they did not ask for.
   makes (`trackSync`, `sync-status.ts`, around the orchestrator's operations and the first sync of a
   team); the home page follows `SyncStatusEvent` and shows the setlists when the sync is over. The
   musician-type question (`first-use-setup`) is the device's, asked once, and is not about the space.
-- **Declined teams.** Taking a team off this device ("Delete from this device") remembers its id in
-  this browser (`declined-team-spaces`), so the next check does not put it back; **Look for my
-  teams** does, and forgets the declining. This is the only state kept. A team the person has left, or
-  that ended, is not listed, and its space stays on the device until they remove it.
+- **No declined teams** (2026-12-03). A team a person is on is on every device they use: taking one off a device is not a choice
+  (the next check puts it back), so the list of teams taken off (`declined-team-spaces`), the option to ask for them by hand and
+  the report of the ones left are gone, and a device that kept the list forgets it at its next check. A team the person has
+  left, or that ended, is not listed, and its space stays on the device until they remove it.
 - Not checked on a real Drive account: that an owner's second device can read the folder straight
   (`drive.file` is per app and account, so it should), and the first sync of a big team on a phone.
 

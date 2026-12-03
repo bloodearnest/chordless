@@ -96,6 +96,7 @@ queued. A change that could not be sent is never shown as made.
 Manage Users for church teams, a team's membership, licence and storage panels (done in #360 for the Drive ones), "Look for my
 teams", "Make default" on a space card, the separate church console, and `/account/space/<id>` for a team (it goes to the
 church page). The word **space** leaves the screens; **Personal Space** stays as a name.
+Every team a person is on is on every device they use: there is no taking one off a device on purpose, so the list of teams "declined" on a device (`declineTeam` and its kin in `team-memberships.ts`) is gone too.
 
 ## PRs, in order, each its own branch
 

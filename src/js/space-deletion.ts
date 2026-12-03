@@ -14,7 +14,6 @@ import { trashFile } from './drive-api.ts'
 import { forgetSync } from './last-sync.ts'
 import { deleteSpace, updateSpace } from './space.ts'
 import { teamApi } from './team-client.ts'
-import { declineTeam } from './team-memberships.ts'
 import { atLeast } from './team-roles.ts'
 import { t } from './text.ts'
 import { UserError } from './utils/errors.ts'
@@ -52,8 +51,6 @@ export async function removeSpaceFromDevice(space: Space): Promise<void> {
   // (what it holds in a library, with libraries on, goes with it)
   await (await import('./library-scope.ts')).removeFromLibrary(space.id)
   await deleteSpace(space.id)
-  // (taken off this device on purpose: asking which teams there are does not put it back)
-  if (space.team) declineTeam(space.team.id)
   forgetSync(space.id)
 }
 
