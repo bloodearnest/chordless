@@ -137,9 +137,12 @@ export class SpaceCard extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback()
     // (the space syncs by itself every minute: the time shown follows it)
-    this.#tick = setInterval(() => {
-      if (!this._syncing) this._syncedAt = lastSyncOf(this.space.id)
-    }, 15_000)
+    this.#tick = setInterval(this._readSyncedAt, 15_000)
+  }
+
+  /** Read again when the space last synced (it syncs by itself, so this is not only when a button was pressed) */
+  _readSyncedAt = (): void => {
+    if (!this._syncing) this._syncedAt = lastSyncOf(this.space.id)
   }
 
   override disconnectedCallback(): void {

@@ -203,6 +203,14 @@ describe('space-manager', () => {
       expect(el.shadowRoot?.querySelector('#delete')).to.equal(null)
     })
 
+    it('does not tell a Team’s owner that they stay in the Team', async () => {
+      const team = await space('Team', { team: { id: 'space-oooo0001', role: 'owner' } })
+      const el = await page(team.id)
+      must(el.shadowRoot?.querySelector<HTMLButtonElement>('#delete')).click()
+      const modal = await answer(el, 'Delete from this device?', false)
+      expect(modal.message).to.not.contain('You stay in the Team')
+    })
+
     it('tells a Team’s member that they stay in the Team', async () => {
       const team = await space('Team', { team: { id: 'space-iiii9999', role: 'writer' } })
       const el = await page(team.id)

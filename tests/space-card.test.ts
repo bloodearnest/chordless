@@ -185,6 +185,18 @@ describe('space-card', () => {
     expect(button(el, 'users')).to.equal(null)
   })
 
+  it('shows a sync made by itself, not only one from its button', async () => {
+    const el = await card('signed-in')
+    forgetSync(space.id)
+    el._readSyncedAt()
+    await el.updateComplete
+    expect(text(el)).to.contain('Not synced yet')
+    recordSync(space.id)
+    el._readSyncedAt()
+    await el.updateComplete
+    expect(text(el)).to.contain('Synced Just now')
+  })
+
   it('has no Manage Users for a Personal space: nobody else is in it', async () => {
     const el = await card('signed-in')
     expect(button(el, 'manage')).to.equal(null)

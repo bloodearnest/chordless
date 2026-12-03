@@ -224,7 +224,7 @@ export class SpaceManager extends LitElement {
             ? html`<div class="panel danger-zone">
           <h3>${t('space-delete-heading')}</h3>
           <p>
-            ${t(space.team ? 'space-delete-text-team' : 'space-delete-text')}
+            ${t('space-delete-text-team')}
           </p>
           <button class="btn danger" id="delete" @click=${this._delete}>${t('space-delete-button')}</button>
           ${this._error ? html`<p class="error" role="alert">${t('space-delete-failed', { reason: this._error })}</p>` : nothing}
