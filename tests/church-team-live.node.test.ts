@@ -168,14 +168,4 @@ describe('roleIn', () => {
     // (a Google login is a Drive team's member or nothing: the church knows accounts)
     assert.equal(await roleIn(db, { provider: 'google', sub: 'admin', spaceId: team }), null)
   })
-
-  test("is not a Drive team's role once the team is a church's: the church says who is in it", async () => {
-    const { db, sql, team } = await church()
-    sql
-      .prepare(
-        'INSERT INTO team_members (space_id, account_id, role, joined_at) VALUES (?, ?, ?, ?)'
-      )
-      .run(team, 'outsider', 'writer', new Date().toISOString())
-    assert.equal(await roleIn(db, { provider: 'chordless', sub: 'outsider', spaceId: team }), null)
-  })
 })

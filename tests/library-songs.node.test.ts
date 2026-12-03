@@ -34,8 +34,8 @@ test('library song bundles are private, versioned and stored under their library
       .run('church-a', account, role, now)
   sql
     .prepare(`INSERT INTO teams
-    (space_id, name, owner_account_id, owner_email, owner_provider, owner_sub, created_at, updated_at, church_id)
-    VALUES ('team-a', 'Team', 'admin', 'admin@example.com', 'google', 'admin', ?, ?, 'church-a')`)
+    (space_id, name, owner_account_id, owner_email, created_at, updated_at, church_id)
+    VALUES ('team-a', 'Team', 'admin', 'admin@example.com', ?, ?, 'church-a')`)
     .run(now, now)
   sql
     .prepare('INSERT INTO libraries (library_id, account_id, created_at) VALUES (?, ?, ?)')

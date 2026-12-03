@@ -112,7 +112,7 @@ test('a team with no colour stays as it was, and a colour is never empty', () =>
   const { sql } = d1Db()
   const now = '2026-12-02T00:00:00.000Z'
   const insert = sql.prepare(
-    "INSERT INTO teams (space_id, name, owner_email, owner_provider, owner_sub, created_at, updated_at, ended_at, colour) VALUES (?, 'T', 'a@example.com', 'p', 's', ?, ?, ?, ?)"
+    "INSERT INTO teams (space_id, name, owner_email, created_at, updated_at, ended_at, colour) VALUES (?, 'T', 'a@example.com', ?, ?, ?, ?)"
   )
   insert.run('old', now, now, now, null)
   assert.equal(sql.prepare("SELECT colour FROM teams WHERE space_id = 'old'").get()?.colour, null)

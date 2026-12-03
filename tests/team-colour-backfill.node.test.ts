@@ -22,6 +22,12 @@ function migrated(upTo: 'before' | 'after'): DatabaseSync {
   return sql
 }
 
+/** The columns a team had before 0031 dropped the Drive ones (a database from before it needs them) */
+const legacy = (sql: DatabaseSync) =>
+  sql.prepare("SELECT 1 FROM pragma_table_info('teams') WHERE name = 'owner_provider'").get()
+    ? { columns: 'owner_provider, owner_sub, ', values: "'google', 's', " }
+    : { columns: '', values: '' }
+
 /** The palette as the migration writes it, in the order it gives it */
 const palette = (): string[] =>
   [
@@ -54,7 +60,7 @@ test('church teams with no colour take the palette in turn, by when they were ma
     ended: string | null = null
   ) =>
     run(
-      `INSERT INTO teams (space_id, name, owner_account_id, owner_email, owner_provider, owner_sub, created_at, updated_at, church_id, ended_at, colour) VALUES (?, ?, 'owner', 'o@example.com', 'google', 's', ?, ?, ?, ?, ?)`,
+      `INSERT INTO teams (space_id, name, owner_account_id, owner_email, ${legacy(sql).columns}created_at, updated_at, church_id, ended_at, colour) VALUES (?, ?, 'owner', 'o@example.com', ${legacy(sql).values}?, ?, ?, ?, ?)`,
       id,
       id,
       made,
@@ -119,7 +125,7 @@ test('the migration is safe to run again: nothing that has a colour changes', ()
     )
     .run(T, T)
   const insert = sql.prepare(
-    `INSERT INTO teams (space_id, name, owner_account_id, owner_email, owner_provider, owner_sub, created_at, updated_at, church_id, colour) VALUES (?, ?, 'owner', 'o@example.com', 'google', 's', ?, ?, 'c', ?)`
+    `INSERT INTO teams (space_id, name, owner_account_id, owner_email, ${legacy(sql).columns}created_at, updated_at, church_id, colour) VALUES (?, ?, 'owner', 'o@example.com', ${legacy(sql).values}?, ?, 'c', ?)`
   )
   insert.run('x', 'x', T, T, '#abcdef')
   insert.run('y', 'y', T, T, null)
