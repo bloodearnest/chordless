@@ -173,7 +173,13 @@ export async function addMissingTeamSpaces(options: CheckOptions = {}): Promise<
             name: team.name,
             colour: team.colour,
           })
-          if (space.team.followed !== team.followed)
+          // (the home page names each setlist's team and colours its tag: what it shows changes with these too, and it redraws
+          // for a data change, so a rename or a new colour is seen at once, not at the next time the page is opened)
+          if (
+            space.team.followed !== team.followed ||
+            space.name !== team.name ||
+            (space.colour ?? undefined) !== (team.colour ?? undefined)
+          )
             announceDataChange({ spaceId: space.id, kind: 'setlist', ids: null, origin: 'sync' })
           continue
         }
