@@ -58,9 +58,12 @@ async function teamsHere(
   library: LibraryRecord
 ): Promise<{ id: string; name: string; spaceId: string }[]> {
   // (a team the person is on: one they do not follow is not set up here)
-  return (await listSpaces())
-    .filter(space => space.team?.churchId === library.churchId && isOneOfMine(space))
-    .map(space => ({ id: (space.team as { id: string }).id, name: space.name, spaceId: space.id }))
+  return (await listSpaces()).flatMap(space =>
+    // (a Personal space has no team, and a Personal library no church: they are not each other's)
+    space.team && space.team.churchId === library.churchId && isOneOfMine(space)
+      ? [{ id: space.team.id, name: space.name, spaceId: space.id }]
+      : []
+  )
 }
 
 /** What the library would do with an export: where its stray setlists go, and which teams it would add */
@@ -169,7 +172,10 @@ export async function importIntoLibrary(
     if (!(await mayImport(library))) throw new UserError(t('about-data-import-admin'))
     const plan = await planFor(library, exported, chosen)
     // (the teams first: if they cannot be added, nothing has been put in the library)
-    const { ids, added } = await teamsFor(library, exported, api)
+    const { ids, added } =
+      library.kind === 'church'
+        ? await teamsFor(library, exported, api)
+        : { ids: new Map<string, string>(), added: [] as string[] }
     if (added.length > 0)
       await (await import('./team-memberships.ts'))
         .checkTeamMemberships({ force: true })

@@ -130,6 +130,15 @@ describe('importing into a library', () => {
     expect([songs.length, setlists.length]).to.deep.equal([1, 2])
   })
 
+  it('imports into a Personal library when the device has an ordinary space too, which is no team of anything', async () => {
+    const plain = await createSpace(`Plain ${crypto.randomUUID().slice(0, 6)}`)
+    spaces.push(plain.id)
+    const registered = await registry([{ id: 'personal', kind: 'personal' }])
+    const exported = await anExport([{ id: 's1' }], churchOf([fileTeam('f1', 'Youth')]))
+    const result = await importIntoLibrary('personal', exported, registered)
+    expect([result.setlistsAdded, result.teamsAdded]).to.deep.equal([1, []])
+  })
+
   it('puts the setlists of an export with no church in it in the default team, and leaves one that another team has where it is', async () => {
     const mine = await team('c1', 'admin', 'Sunday')
     const other = await team('c1', 'admin', 'Youth')
