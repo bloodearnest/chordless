@@ -134,14 +134,23 @@ export class SetlistGroup extends LitElement {
       color: var(--text-secondary, #5f6b6d);
     }
 
+    .setlist-end {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    /* The team, in the one colour it was given */
     .setlist-space {
-      display: inline-block;
-      padding: 0 0.5rem;
+      padding: 0.1rem 0.6rem;
       border-radius: 1rem;
-      border-left: 0.6rem solid var(--tag, currentColor);
-      background: color-mix(in srgb, var(--tag, transparent) 14%, var(--bg-secondary, white));
-      color: var(--text-color, #2c3e50);
+      background: var(--tag, var(--text-secondary, #5f6b6d));
+      color: #fff;
+      font-size: 0.75rem;
       font-weight: 600;
+      line-height: 1.4;
+      text-align: right;
+      white-space: nowrap;
     }
 
     .setlist-song-count {
@@ -169,11 +178,6 @@ export class SetlistGroup extends LitElement {
     const meta = [
       setlist.leader ? html`<span class="setlist-leader">${setlist.leader}</span>` : '',
       type ? html`<span class="setlist-type">${type}</span>` : '',
-      setlist.space
-        ? html`<span class="setlist-space" style=${styleMap({ '--tag': setlist.spaceColour ?? '' })}
-            >${setlist.space}</span
-          >`
-        : '',
     ].filter(Boolean)
     for (let at = meta.length - 1; at > 0; at--) meta.splice(at, 0, html` · `)
 
@@ -183,7 +187,14 @@ export class SetlistGroup extends LitElement {
           <span class="setlist-name">${name}</span>
           ${meta.length ? html`<span class="setlist-meta">${meta}</span>` : ''}
         </span>
-        <span class="setlist-song-count"> ${songCount} song${songCount === 1 ? '' : 's'} </span>
+        <span class="setlist-end">
+          ${
+            setlist.space
+              ? html`<span class="setlist-space" style=${styleMap({ '--tag': setlist.spaceColour ?? '' })}>${setlist.space}</span>`
+              : ''
+          }
+          <span class="setlist-song-count"> ${songCount} song${songCount === 1 ? '' : 's'} </span>
+        </span>
       </a>
     `
   }

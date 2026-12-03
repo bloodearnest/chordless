@@ -11,14 +11,14 @@ import { isColour } from './colour.ts'
 import type { Space } from './data-types.ts'
 import { bySpaceAge } from './default-space.ts'
 
-/** Colours that read apart from each other, light or dark: blue, orange, green, purple, rose, ochre, teal, slate */
+/** Colours that read apart from each other and carry white text: blue, orange, green, purple, rose, ochre, teal, slate */
 export const TEAM_COLOURS = [
   '#2477ad',
   '#d0661f',
   '#2f8f5b',
   '#8a4bb0',
   '#c2395f',
-  '#a28a1a',
+  '#8a7410',
   '#1f8f9a',
   '#6b7280',
 ] as const
