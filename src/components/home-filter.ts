@@ -65,12 +65,14 @@ export class HomeFilter extends LitElement {
       border-radius: 2rem;
       cursor: pointer;
     }
+    /* A team's chip is its one colour: an outline, filled when chosen */
     button.tagged {
-      border-left: 0.7rem solid var(--tag);
+      border-color: var(--tag);
     }
     button[aria-pressed='true'] {
-      background: color-mix(in srgb, var(--tag, var(--color-primary, #2477ad)) 18%, var(--bg-secondary, #fff));
+      background: var(--tag, var(--color-primary, #2477ad));
       border-color: var(--tag, var(--color-primary, #2477ad));
+      color: #fff;
     }
     button:focus-visible {
       outline: 2px solid var(--color-primary, #2477ad);

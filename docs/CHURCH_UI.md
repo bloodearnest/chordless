@@ -61,7 +61,7 @@ export it, import it or take it off, is on the About page (by Personal and by ch
 
 - No "Show on my home page": every team of every church you are in is there.
 - **One list of every place's setlists** (`setlist-group.ts`), newest first, each tagged with its team (or the Personal space, or
-  Shared with me) in that place's colour. The name is always text; the colour is a tint and a mark beside it, never the only
+  Shared with me) in that place's colour. The name is always text; the colour is the tag's one colour, never the only
   sign. Today's and future setlists come first, then the past **by month**: this month and the last are open, the earlier
   months are closed and load as the list is scrolled to its end. Setlists with no usable date come last.
 - **Chips over the list** (`home-filter.ts`): All, then one for each team and the Personal space (the default first), and
