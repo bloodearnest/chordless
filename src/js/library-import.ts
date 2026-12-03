@@ -124,26 +124,26 @@ function intoTeams(db: ChordlessDB, teamOf: (setlist: { teamId?: string }) => st
 async function teamsFor(
   library: LibraryRecord,
   exported: SpaceExport,
-  plan: ImportPlan,
   api: TeamAdder
 ): Promise<{ ids: Map<string, string>; added: string[] }> {
   const ids = new Map<string, string>()
   const added: string[] = []
   const here = await teamsHere(library)
+  // (a church library has its church's id)
+  const churchId = library.churchId as string
   for (const team of (exported.church?.teams ?? []).filter(each => !each.archived)) {
     const found = here.find(each => same(each.name, team.name))
     if (found) {
       ids.set(team.id, found.id)
       continue
     }
-    if (!plan.teamsToAdd.includes(team.name)) continue
+    // (the team is one the plan said would be added)
     try {
-      const made = await api.addTeam(library.churchId ?? '', team.name)
+      const made = await api.addTeam(churchId, team.name)
       ids.set(team.id, made.id)
       added.push(team.name)
-      if (team.colour) await api.setTeamColour(library.churchId ?? '', made.id, team.colour)
-    } catch (error) {
-      if (error instanceof UserError) throw error
+      if (team.colour) await api.setTeamColour(churchId, made.id, team.colour)
+    } catch {
       throw new UserError(t('about-data-import-church-offline'))
     }
   }
@@ -169,7 +169,7 @@ export async function importIntoLibrary(
     if (!(await mayImport(library))) throw new UserError(t('about-data-import-admin'))
     const plan = await planFor(library, exported, chosen)
     // (the teams first: if they cannot be added, nothing has been put in the library)
-    const { ids, added } = await teamsFor(library, exported, plan, api)
+    const { ids, added } = await teamsFor(library, exported, api)
     if (added.length > 0)
       await (await import('./team-memberships.ts'))
         .checkTeamMemberships({ force: true })
