@@ -304,7 +304,7 @@ holds about an account, by table (migrations/):
 | `sessions` | refresh-token hashes, address | delete the account's rows (signs out every device) |
 | `team_members` | membership in teams (and `invited_as`, the address an invite was made out to) | delete the account's rows (they leave every team) |
 | `teams` | an **owner's** team (`owner_account_id`, `owner_email`) | **first** end sharing or hand the team on: a team with no owner cannot be looked after. Then the team's own rows go with it (docs/SPACES.md, "Deleting a space") |
-| `team_invites` | open invites **to** an address (`email`) or **by** them (`created_by`) | delete both kinds that name the address |
+| `church_invites`, `team_invites` | open invites **to** an address (`email`) or **by** them (`created_by`): a church's (0029, the teams in a JSON array on the row) and, until the Drive retirement, a Drive team's | delete both kinds that name the address, from both tables |
 | `team_events` | the register: a team's creation, licence changes and end, with the address of who did it (`by_email`), and a joined-as-other note with the invited address | the licence record is kept for CCLI (`docs/CCLI.md`, the log of who changed the number); replace the person's address in `by_email` and `detail` with `deleted` |
 | `login_codes` | an emailed code's address and code (for three days at most) | goes by itself; delete the address's row |
 | `team_credentials` | the owner's encrypted Google token for a team | goes with the team |

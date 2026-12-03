@@ -11,6 +11,11 @@ import { errorMessage } from '../js/utils/errors.ts'
 import { TeamError } from '../js/worker-call.ts'
 import { buttonStyles } from './shared-styles.ts'
 import './sign-in-form.ts'
+import { nameList } from '../js/utils/name-list.ts'
+
+/** The teams an invite is onto, as a list in a sentence (a Worker from before several names the one) */
+const teamsOf = (info: ChurchInviteLookup): string =>
+  nameList((info.teams ?? [{ id: info.teamId, name: info.teamName }]).map(team => team.name))
 
 type State = 'enter' | 'looking' | 'invalid' | 'failed' | 'choose' | 'code' | 'ready' | 'joining'
 
@@ -157,12 +162,12 @@ export class InviteJoin extends LitElement {
       this._state = error instanceof TeamError && error.status === 404 ? 'invalid' : 'ready'
       return
     }
-    toast(t('invite-join-joined', { team: info.teamName }), { kind: 'info' })
+    toast(t('invite-join-joined', { team: teamsOf(info) }), { kind: 'info' })
     await this.go('/account/churches')
   }
 
   _welcome(info: ChurchInviteLookup) {
-    return html`<p>${t('invite-join-welcome', { team: info.teamName, church: info.churchName, role: roleWithArticle(info.role) })}</p>
+    return html`<p>${t('invite-join-welcome', { team: teamsOf(info), church: info.churchName, role: roleWithArticle(info.role) })}</p>
       ${info.role === 'admin' ? html`<p>${t('invite-join-admin', { email: info.email })}</p>` : nothing}`
   }
 
@@ -201,7 +206,7 @@ export class InviteJoin extends LitElement {
         `
       case 'code':
         return html`
-          <p>${t('invite-join-code-intro', { team: info.teamName })}</p>
+          <p>${t('invite-join-code-intro', { team: teamsOf(info) })}</p>
           <p class="code" aria-label=${t('invite-join-code-label')}>${showInviteCode(this.code)}</p>
           <p role="status">${this._copied ? t('invite-join-copied') : t('invite-join-copy-by-hand')}</p>
           <p>${t('invite-join-code-steps')}</p>
@@ -219,7 +224,7 @@ export class InviteJoin extends LitElement {
           ${this._error ? html`<p class="error" role="alert">${this._error}</p>` : nothing}
           ${
             this._signedIn
-              ? html`<div class="actions"><button class="btn primary" ?disabled=${this._state === 'joining'} @click=${this._join}>${this._state === 'joining' ? t('invite-join-joining') : t('invite-join-button', { team: info.teamName })}</button></div>`
+              ? html`<div class="actions"><button class="btn primary" ?disabled=${this._state === 'joining'} @click=${this._join}>${this._state === 'joining' ? t('invite-join-joining') : t('invite-join-button', { team: teamsOf(info) })}</button></div>`
               : html`<p>${t('invite-join-signin')}</p><sign-in-form .address=${info.email} @email-code:signed-in=${this._signedInNow}></sign-in-form>`
           }
         `

@@ -4,7 +4,7 @@
  * cannot be sent or is held back by a limit: the person who made it can pass it on themselves.
  *
  * Chordless can be pointed at any address by anyone who runs a team, so this is limited: the invites an address
- * has had in the last hour (whichever team made them), the one who invites (by address), and everyone together
+ * has had in the last hour (whichever church or team made them), the one who invites (by address), and everyone together
  * (the same limit as for sign-in codes, since bounces from addresses that do not exist hurt every mail Chordless sends).
  */
 
@@ -95,8 +95,10 @@ async function allowed(env: Env, to: string, by: Identity, now: Date): Promise<b
   }
   const since = new Date(now.getTime() - 60 * 60 * 1000).toISOString()
   const row = await (env.DB as D1Db)
-    .prepare('SELECT COUNT(*) AS n FROM team_invites WHERE email = ? AND created_at > ?')
-    .bind(to, since)
+    .prepare(
+      'SELECT (SELECT COUNT(*) FROM church_invites WHERE email = ? AND created_at > ?) + (SELECT COUNT(*) FROM team_invites WHERE email = ? AND created_at > ?) AS n'
+    )
+    .bind(to, since, to, since)
     .first<{ n: number }>()
   // (the invite just made is one of them)
   return (row as { n: number }).n <= MAX_INVITES_PER_ADDRESS_PER_HOUR

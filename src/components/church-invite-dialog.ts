@@ -3,6 +3,7 @@ import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import type { ChurchTeam } from '../js/church-client.ts'
 import type { MemberRole } from '../js/team-roles.ts'
 import { t } from '../js/text.ts'
+import { nameList } from '../js/utils/name-list.ts'
 import type { AppModal } from './app-modal.ts'
 import './app-modal.ts'
 import { roleText } from './church-people.ts'
@@ -33,9 +34,9 @@ export class ChurchInviteCopiedEvent extends Event {
   }
 }
 
-/** An invitation that was made: the team it is for, whether Chordless emailed it, and its link */
+/** An invitation that was made: the teams it is onto, whether Chordless emailed it, and its link */
 export interface MadeInvite {
-  teamName: string
+  teamNames: string[]
   email: string
   role: MemberRole
   emailed: boolean
@@ -157,10 +158,10 @@ export class ChurchInviteDialog extends LitElement {
   _links() {
     return html`<div class="made">${this.made.map(
       invite => html`<div class="invite">
-        <p role="status">${invite.teamName}: ${t(invite.emailed ? 'invite-emailed' : 'invite-not-emailed', { email: invite.email })}</p>
+        <p role="status">${nameList(invite.teamNames)}: ${t(invite.emailed ? 'invite-emailed' : 'invite-not-emailed', { email: invite.email })}</p>
         <input class="link" readonly .value=${invite.url} aria-label=${t('church-console-invite-copy')}>
         <div class="row"><button class="btn copy" @click=${() => this._copy(invite.url)}>${t('church-console-invite-copy')}</button>
-        <invite-send .teamName=${invite.teamName} .role=${invite.role} .email=${invite.email} .url=${invite.url}></invite-send></div>
+        <invite-send .teamName=${nameList(invite.teamNames)} .role=${invite.role} .email=${invite.email} .url=${invite.url}></invite-send></div>
       </div>`
     )}
       <button class="btn another" @click=${() => this.open()}>${t('church-invite-another')}</button>
