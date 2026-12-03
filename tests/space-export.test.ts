@@ -386,6 +386,46 @@ describe('Exporting a space, and importing one', () => {
     })
   })
 
+  describe('the church an export may hold', () => {
+    const church = {
+      name: 'Grace Church',
+      country: 'GB',
+      city: 'York',
+      postcode: null,
+      ccliLicence: '123',
+      teams: [{ id: 't1', name: 'Sunday', colour: '#d0661f', archived: false, people: ['m1'] }],
+      members: [{ id: 'm1', name: 'Pat', email: 'pat@example.com', role: 'admin' as const }],
+    }
+
+    it('is kept in church.json, and read back, and an export made without one holds none', async () => {
+      const without = await readExport(await createExport(source, 'Grace Church'))
+      expect(without.church).to.equal(null)
+      expect(without.manifest.church).to.equal(undefined)
+      const zip = await readZip(
+        await createExport(source, 'Grace Church', [], new Date(), false, church)
+      )
+      expect(zip.entries.map(entry => entry.fileName)).to.include('church.json')
+      const read = await readExport(
+        await createExport(source, 'Grace Church', [], new Date(), false, church)
+      )
+      expect(read.manifest.church).to.equal(true)
+      expect(read.church).to.deep.equal(church)
+    })
+
+    it('is left out, and the rest read, when its file is broken', async () => {
+      const zip = await readZip(
+        await createExport(source, 'Grace Church', [], new Date(), false, church)
+      )
+      const files = await Promise.all(
+        zip.entries
+          .filter(entry => entry.fileName !== 'church.json')
+          .map(async entry => ({ name: entry.fileName, data: await zip.read(entry) }))
+      )
+      const broken = await writeZip([...files, { name: 'church.json', data: 'not json' }])
+      expect((await readExport(broken)).church).to.equal(null)
+    })
+  })
+
   it('names the file by the space and the day', () => {
     expect(exportFileName('Grace Church – Évry!', new Date('2026-10-19T21:00:00Z'))).to.equal(
       'chordless-export-Grace-Church-Evry-2026-10-19.zip'

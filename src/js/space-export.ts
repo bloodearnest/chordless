@@ -28,6 +28,7 @@ import { scoreRecord } from './score-record.ts'
 import { type TransferReport, type TransferSource, transferSpace } from './space-transfer.ts'
 import { personContent } from './sync/person-hash.ts'
 import { setlistContent } from './sync/setlist-hash.ts'
+import type { MemberRole } from './team-roles.ts'
 import { t } from './text.ts'
 import { shortId } from './ulid.ts'
 import { UserError } from './utils/errors.ts'
@@ -49,8 +50,25 @@ export interface ExportManifest {
   counts: { songs: number; setlists: number; padSets: number; scores?: number }
   /** Whether the file holds the person's own settings and annotations (`personal.json`) */
   personal?: boolean
+  /** Whether the file holds the church the library belongs to: its teams and its people (`church.json`) */
+  church?: boolean
   /** The pad sets in the file, by name (their files are under `pads/<dir>/`) */
   padSets: { name: string; dir: string }[]
+}
+
+/**
+ * The church a library belongs to, in an export of it (`church.json`, docs/CHURCH_UI.md): its details, its teams with their
+ * colours and who is on each, and its people with their roles and addresses. Only an admin of the church may make one, as only an
+ * admin may read the people, and a file that holds one is to be kept as carefully as the church's own list of people.
+ */
+export interface ExportChurch {
+  name: string
+  country: string
+  city: string
+  postcode: string | null
+  ccliLicence: string | null
+  teams: { id: string; name: string; colour: string | null; archived: boolean; people: string[] }[]
+  members: { id: string; name: string | null; email: string | null; role: MemberRole }[]
 }
 
 /** The fields of a chart's record that an export keeps */
@@ -97,6 +115,8 @@ export interface SpaceExport {
   people: Person[]
   /** What the person kept for themselves, when the file holds it */
   personal: PersonalLayer | null
+  /** The church the library belongs to, when the file holds it */
+  church: ExportChurch | null
   /** The pad sets' audio, read from the zip when asked (they are large) */
   padAudio(dir: string): Promise<Map<string, Uint8Array<ArrayBuffer>>>
 }
@@ -135,7 +155,8 @@ export async function createExport(
   spaceName: string,
   padSets: ExportPadSet[] = [],
   now = new Date(),
-  includePersonal = false
+  includePersonal = false,
+  church: ExportChurch | null = null
 ): Promise<Blob> {
   const files: ZipFile[] = []
 
@@ -221,6 +242,7 @@ export async function createExport(
       scores: scores.length,
     },
     ...(personal ? { personal: true } : {}),
+    ...(church ? { church: true } : {}),
     padSets: padEntries,
   }
   return writeZip(
@@ -233,6 +255,7 @@ export async function createExport(
         data: JSON.stringify((await db.getAllPeople()).map(personContent), null, 2),
       },
       ...(personal ? [{ name: 'personal.json', data: JSON.stringify(personal, null, 2) }] : []),
+      ...(church ? [{ name: 'church.json', data: JSON.stringify(church, null, 2) }] : []),
       ...files,
     ],
     now
@@ -321,9 +344,20 @@ export async function readExport(file: Blob): Promise<SpaceExport> {
     }
   }
 
+  // (a church.json that cannot be read is no church: the library is still imported)
+  let church: ExportChurch | null = null
+  if (byName.has('church.json')) {
+    try {
+      church = JSON.parse(await text('church.json'))
+    } catch {
+      church = null
+    }
+  }
+
   return {
     manifest,
     personal,
+    church,
     songs,
     chordpro,
     scores,

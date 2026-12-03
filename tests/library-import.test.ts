@@ -1,18 +1,39 @@
-/** Importing an export into a library (library-import.ts): who may, where a church's setlists go, and that what is there is left alone */
+/** Importing an export into a library (library-import.ts): who may, which team a church's setlists go to, and that what is there is left alone */
 import { expect } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
 import { LibraryRegistry } from '../src/js/libraries-db.ts'
-import { importIntoLibrary, importTeamOf } from '../src/js/library-import.ts'
+import { importIntoLibrary, importPlanOf, type TeamAdder } from '../src/js/library-import.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
-import { createExport, readExport, type SpaceExport } from '../src/js/space-export.ts'
+import {
+  createExport,
+  type ExportChurch,
+  readExport,
+  type SpaceExport,
+} from '../src/js/space-export.ts'
 import { makeSetlist } from './builders.ts'
 import { addSong } from './device-harness.ts'
-import { must } from './must.ts'
 import { deleteDatabase, suppressConsoleLogs } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window
 
 suppressConsoleLogs()
+
+const churchOf = (teams: ExportChurch['teams']): ExportChurch => ({
+  name: 'Source Church',
+  country: 'GB',
+  city: 'York',
+  postcode: null,
+  ccliLicence: null,
+  teams,
+  members: [],
+})
+const fileTeam = (id: string, name: string, colour: string | null = null, archived = false) => ({
+  id,
+  name,
+  colour,
+  archived,
+  people: [],
+})
 
 describe('importing into a library', () => {
   const databases: string[] = []
@@ -22,15 +43,19 @@ describe('importing into a library', () => {
     for (const name of databases.splice(0)) await deleteDatabase(name)
   })
 
-  /** An export of a space that has one song and the setlists given */
-  async function anExport(setlistIds: string[]): Promise<SpaceExport> {
+  /** An export of a space with one song and the setlists given (each of a team of the file, or of none) */
+  async function anExport(
+    setlists: { id: string; teamId?: string }[],
+    church?: ExportChurch
+  ): Promise<SpaceExport> {
     const name = `source-${crypto.randomUUID().slice(0, 8)}`
     databases.push(name)
     const db = new ChordlessDB(name)
     await db.init()
     await addSong({ db }, { uuid: 'song-1', title: 'One', content: '{title: One}\n[G]one' })
-    for (const id of setlistIds) await db.saveSetlist(makeSetlist({ id }))
-    const blob = await createExport(db, 'Source')
+    for (const { id, teamId } of setlists)
+      await db.saveSetlist({ ...makeSetlist({ id }), ...(teamId ? { teamId } : {}) })
+    const blob = await createExport(db, 'Source', [], new Date(), false, church ?? null)
     db.db?.close()
     return readExport(blob)
   }
@@ -59,11 +84,8 @@ describe('importing into a library', () => {
     await updateSpace(space.id, { team: { id: `team-${space.id}`, role, churchId, followed } })
     return { space, teamId: `team-${space.id}` }
   }
-  async function stored(library: string, teamId?: string) {
-    const db = new ChordlessDB(`old-${library}`, 'local', {
-      library,
-      ...(teamId ? { teamId } : {}),
-    })
+  async function stored(library: string) {
+    const db = new ChordlessDB(`old-${library}`, 'local', { library })
     await db.init()
     try {
       return { songs: await db.getAllSongs(), setlists: await db.getAllSetlists() }
@@ -71,13 +93,32 @@ describe('importing into a library', () => {
       db.db?.close()
     }
   }
+  /** The server, for adding teams: each is given an id from its name, and what was asked is kept */
+  function server() {
+    const asked: string[] = []
+    const api: TeamAdder = {
+      addTeam: async (_church, name) => {
+        asked.push(`add ${name}`)
+        return { id: `new-${name}` }
+      },
+      setTeamColour: async (_church, id, colour) => void asked.push(`colour ${id} ${colour}`),
+    }
+    return { api, asked }
+  }
+  const teamsOf = async (library: string) =>
+    Object.fromEntries(
+      (await stored(library)).setlists.map(setlist => [setlist.id, setlist.teamId])
+    )
 
   it('adds what a Personal library lacks, and a second time adds nothing', async () => {
     const registered = await registry([{ id: 'personal', kind: 'personal' }])
-    const exported = await anExport(['s1', 's2'])
-    expect(await importTeamOf('personal', registered)).to.equal(null)
+    const exported = await anExport([{ id: 's1' }, { id: 's2' }])
+    expect(await importPlanOf('personal', exported, registered)).to.deep.equal({
+      team: null,
+      teamsToAdd: [],
+    })
     const first = await importIntoLibrary('personal', exported, registered)
-    expect([first.songsAdded, first.setlistsAdded]).to.deep.equal([1, 2])
+    expect([first.songsAdded, first.setlistsAdded, first.teamsAdded]).to.deep.equal([1, 2, []])
     const second = await importIntoLibrary('personal', exported, registered)
     expect([
       second.songsAdded,
@@ -89,7 +130,16 @@ describe('importing into a library', () => {
     expect([songs.length, setlists.length]).to.deep.equal([1, 2])
   })
 
-  it('puts a church’s new setlists in its default team, and leaves one that another team has where it is', async () => {
+  it('imports into a Personal library when the device has an ordinary space too, which is no team of anything', async () => {
+    const plain = await createSpace(`Plain ${crypto.randomUUID().slice(0, 6)}`)
+    spaces.push(plain.id)
+    const registered = await registry([{ id: 'personal', kind: 'personal' }])
+    const exported = await anExport([{ id: 's1' }], churchOf([fileTeam('f1', 'Youth')]))
+    const result = await importIntoLibrary('personal', exported, registered)
+    expect([result.setlistsAdded, result.teamsAdded]).to.deep.equal([1, []])
+  })
+
+  it('puts the setlists of an export with no church in it in the default team, and leaves one that another team has where it is', async () => {
     const mine = await team('c1', 'admin', 'Sunday')
     const other = await team('c1', 'admin', 'Youth')
     const registered = await registry([{ id: 'church-c1', kind: 'church', churchId: 'c1' }])
@@ -101,10 +151,12 @@ describe('importing into a library', () => {
     await seeded.init()
     await seeded.saveSetlist(makeSetlist({ id: 's1', name: 'Youth’s own' }))
     seeded.db?.close()
-    const exported = await anExport(['s1', 's2'])
+    const exported = await anExport([{ id: 's1' }, { id: 's2' }])
 
     // (the first team made is the default, until another is chosen)
-    expect((await importTeamOf('church-c1', registered, null))?.id).to.equal(mine.teamId)
+    const plan = await importPlanOf('church-c1', exported, registered, null)
+    expect(plan.team?.id).to.equal(mine.teamId)
+    expect(plan.teamsToAdd).to.deep.equal([])
     const report = await importIntoLibrary('church-c1', exported, registered, null)
     expect([report.setlistsAdded, report.setlistsSkipped]).to.deep.equal([1, 1])
     const { setlists } = await stored('church-c1')
@@ -114,7 +166,97 @@ describe('importing into a library', () => {
     expect(byId.s1.name).to.equal('Youth’s own')
 
     // (the default team the device chose is the one that is used)
-    expect((await importTeamOf('church-c1', registered, other.space.id))?.id).to.equal(other.teamId)
+    expect(
+      (await importPlanOf('church-c1', exported, registered, other.space.id)).team?.id
+    ).to.equal(other.teamId)
+  })
+
+  it('puts each setlist of a church’s export in the team of its name, and any other in the default team', async () => {
+    const sunday = await team('c4', 'admin', 'Sunday')
+    const youth = await team('c4', 'admin', 'Youth')
+    const registered = await registry([{ id: 'church-c4', kind: 'church', churchId: 'c4' }])
+    const exported = await anExport(
+      [
+        { id: 'a', teamId: 'f-sunday' },
+        { id: 'b', teamId: 'f-youth' },
+        { id: 'c', teamId: 'f-old' },
+        { id: 'd' },
+      ],
+      // (the names are matched without regard to case; a team that is archived in the file has none to go to)
+      churchOf([
+        fileTeam('f-sunday', 'SUNDAY'),
+        fileTeam('f-youth', ' youth '),
+        fileTeam('f-old', 'Old', null, true),
+      ])
+    )
+    const plan = await importPlanOf('church-c4', exported, registered, sunday.space.id)
+    expect(plan).to.deep.equal({
+      team: { id: sunday.teamId, name: sunday.space.name },
+      teamsToAdd: [],
+    })
+    const { api, asked } = server()
+    const result = await importIntoLibrary('church-c4', exported, registered, sunday.space.id, api)
+    expect(result.teamsAdded).to.deep.equal([])
+    expect(asked).to.deep.equal([])
+    expect(await teamsOf('church-c4')).to.deep.equal({
+      a: sunday.teamId,
+      b: youth.teamId,
+      c: sunday.teamId,
+      d: sunday.teamId,
+    })
+  })
+
+  it('adds the teams of the file that the church lacks, with their colours, and puts their setlists in them', async () => {
+    const sunday = await team('c5', 'admin', 'Sunday')
+    const registered = await registry([{ id: 'church-c5', kind: 'church', churchId: 'c5' }])
+    const exported = await anExport(
+      [
+        { id: 'a', teamId: 'f-sunday' },
+        { id: 'b', teamId: 'f-youth' },
+        { id: 'c', teamId: 'f-kids' },
+      ],
+      churchOf([
+        fileTeam('f-sunday', 'Sunday'),
+        fileTeam('f-youth', 'Youth', '#2f8f5b'),
+        fileTeam('f-kids', 'Kids'),
+      ])
+    )
+    expect(
+      (await importPlanOf('church-c5', exported, registered, sunday.space.id)).teamsToAdd
+    ).to.deep.equal(['Youth', 'Kids'])
+    const { api, asked } = server()
+    const result = await importIntoLibrary('church-c5', exported, registered, sunday.space.id, api)
+    expect(result.teamsAdded).to.deep.equal(['Youth', 'Kids'])
+    // (a colour is set only where the file has one)
+    expect(asked).to.deep.equal(['add Youth', 'colour new-Youth #2f8f5b', 'add Kids'])
+    expect(await teamsOf('church-c5')).to.deep.equal({
+      a: sunday.teamId,
+      b: 'new-Youth',
+      c: 'new-Kids',
+    })
+  })
+
+  it('adds nothing, and says it needs the network, when a team of the file cannot be added', async () => {
+    const sunday = await team('c6', 'admin', 'Sunday')
+    const registered = await registry([{ id: 'church-c6', kind: 'church', churchId: 'c6' }])
+    const exported = await anExport(
+      [{ id: 'a', teamId: 'f-youth' }],
+      churchOf([fileTeam('f-youth', 'Youth')])
+    )
+    let said = ''
+    try {
+      await importIntoLibrary('church-c6', exported, registered, sunday.space.id, {
+        addTeam: async () => {
+          throw new Error('Failed to fetch')
+        },
+        setTeamColour: async () => {},
+      })
+    } catch (error) {
+      said = (error as Error).message
+    }
+    expect(said).to.contain('online')
+    expect((await stored('church-c6')).songs).to.have.length(0)
+    expect((await stored('church-c6')).setlists).to.have.length(0)
   })
 
   it('is for an admin of the church alone, and says so', async () => {
@@ -126,7 +268,7 @@ describe('importing into a library', () => {
     const exported = await anExport([])
     for (const id of ['church-c2', 'church-absent']) {
       for (const attempt of [
-        () => importTeamOf(id, registered),
+        () => importPlanOf(id, exported, registered),
         () => importIntoLibrary(id, exported, registered),
       ]) {
         let said = ''
@@ -141,7 +283,7 @@ describe('importing into a library', () => {
     expect((await stored('church-c2')).songs).to.have.length(0)
   })
 
-  it('has nowhere to put setlists when the admin is on none of the church’s teams here', async () => {
+  it('has nowhere to put setlists when the admin is on none of the church’s teams here, unless the file gives it teams', async () => {
     await team('c3', 'admin', 'Not followed', false)
     const registered = await registry([{ id: 'church-c3', kind: 'church', churchId: 'c3' }])
     let said = ''
@@ -151,13 +293,24 @@ describe('importing into a library', () => {
       said = (error as Error).message
     }
     expect(said).to.contain('no team')
+
+    // (teams the file adds are somewhere to put them)
+    const exported = await anExport(
+      [{ id: 'a', teamId: 'f-youth' }, { id: 'b' }],
+      churchOf([fileTeam('f-youth', 'Youth')])
+    )
+    const { api } = server()
+    const result = await importIntoLibrary('church-c3', exported, registered, null, api)
+    expect(result.teamsAdded).to.deep.equal(['Youth'])
+    expect(await teamsOf('church-c3')).to.deep.equal({ a: 'new-Youth', b: 'new-Youth' })
   })
 
   it('uses the device’s own registry when it is not given one, and closes it', async () => {
+    const exported = await anExport([])
     // (the page's own registry holds no library of this name)
     for (const attempt of [
-      () => importTeamOf('church-none-here'),
-      async () => importIntoLibrary('church-none-here', await anExport([])),
+      () => importPlanOf('church-none-here', exported),
+      () => importIntoLibrary('church-none-here', exported),
     ]) {
       let said = ''
       try {
@@ -173,11 +326,10 @@ describe('importing into a library', () => {
     const registered = await registry([])
     let said = ''
     try {
-      await importTeamOf('church-gone', registered)
+      await importPlanOf('church-gone', await anExport([]), registered)
     } catch (error) {
       said = (error as Error).message
     }
     expect(said).to.contain('church-gone')
-    expect(must(await registered.listLibraries()).length).to.equal(0)
   })
 })

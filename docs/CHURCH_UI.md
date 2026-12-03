@@ -124,16 +124,23 @@ Every team a person is on is on every device they use: there is no taking one of
      the Cache Storage caches, the pads' being `padsets-cache-v1`), the databases together where the browser says (Chrome and
      Edge), and for Personal and each church how many songs the library holds (once), how many setlists (all its teams') and about
      how big that is, worked out from the text of its charts and its setlists because a browser reports no size for each local
-     IndexedDB database. Each library has **Export** (`library-export.ts`): the whole library as a zip in the format of a space's
-     export, with every song and lead sheet and the setlists of all its teams. A person exports their own Personal library; a
-     church's whole library is only its **admins'** to take out (a team space of the church on this device with the admin role).
-     Each also has **Import** (`library-import.ts`), under the same rule, which takes that same zip (or any space's export) and adds what
-     the library lacks: a chart it has is not added twice, a setlist whose id it has is left as it is, and nothing is deleted. The
-     file is shown first (where it is from, how many charts and setlists), with where a church's setlists would go: **the church's
-     default team** (the one this device chose on the Account page, else the church's first team on it), since an export does not
-     say which team a setlist was of; the library is read whole to see what it has, so a setlist of another team is never taken
-     for a missing one and moved. Not built, on purpose: *Remove from this device* (every team is on every device and syncs, so a
-     copy removed would come back at the next check: it is no use).
+     IndexedDB database. Each library has **Export** and **Import** (`library-export.ts`, `library-import.ts`), which are for a person's own
+     Personal library and, for a church, for its **admins** only.
+     - **A church's export is the whole church**, in the format of a space's export (a zip): every song and lead sheet, the setlists of
+       all its teams (each saying which team it was of), and `church.json` (`church-data.ts`): the church's details, its teams with their
+       colours and who is on each, and its **people with their roles and email addresses**. The people are the server's, which tells
+       only an admin, so a church's export needs the network, and the page says to keep the file as carefully as the list itself.
+       A Personal library's export is its songs and setlists.
+     - **Import** reads the file first and says where it is from, what it holds and what it would do, and adds what the library lacks on a
+       click: a chart it has is not added twice, a setlist whose id it has is left as it is, nothing is deleted. A church's setlists go to
+       **the team of that name** in this church (matched without regard to case); a team the file has that the church lacks is
+       **added**, with its colour, as an admin may (it needs the network, and nothing is imported if it cannot be added); a setlist of a
+       team that is archived in the file, or of none, or from an export that holds no church, goes to the church's default team (the
+       one this device chose on the Account page, else the church's first team on it). The library is read whole to see what it
+       has, so a setlist of another team is never taken for a missing one and moved. The church's details are not changed.
+     - Not built: the people in the file are not turned into members (a member is a sign-in account: they would be invitations, the next
+       piece, listed for the admin to send), and *Remove from this device* (every team is on every device and syncs, so a copy removed
+       would come back at the next check: it is no use).
 3. **The Account page reshaped** (built: a card for each church with its teams, setlists, Sync and Open; no "Look for my teams"; the default on a team row and on the Personal card) as above: your churches as cards, no spaces list, no Make default (it moves to the team row
    and the Personal card), no Look for my teams. Old `/account/space/<team>` links go to the church page.
 4. **The words:** "space" out of `src/text/en.ts` and the screens (the code's names go with step 3 of
