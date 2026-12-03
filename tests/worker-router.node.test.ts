@@ -8,7 +8,6 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Env } from '../worker/src/env.ts'
 import { handleRequest } from '../worker/src/router.ts'
-import type { ShareCache } from '../worker/src/share.ts'
 
 const ORIGIN = 'https://chordless.test'
 
@@ -40,10 +39,9 @@ function setupEnv(env: Partial<Env> = {}, assetRequests: string[] = []) {
 function setup(env: Partial<Env> = {}) {
   const assetRequests: string[] = []
   const full = setupEnv(env, assetRequests)
-  const cache: ShareCache = { match: async () => undefined, put: async () => {} }
   const ctx = { waitUntil() {} }
   const send = (path: string, init: RequestInit = {}) =>
-    handleRequest(new Request(`${ORIGIN}${path}`, init), full, ctx, cache)
+    handleRequest(new Request(`${ORIGIN}${path}`, init), full, ctx)
   return { send, assetRequests }
 }
 
@@ -71,9 +69,6 @@ test('the API is refused to a page from another origin, before it is routed', as
     '/session/email/link',
     '/session/email/link/peek',
     '/api/account',
-    '/api/account/drive/token',
-    '/api/share/abc',
-    '/api/config',
   ]) {
     for (const headers of crossOrigin) {
       const response = await send(path, { ...postJson('{}'), headers })
@@ -209,13 +204,6 @@ test('the account is the Worker’s for GET and PUT only', async () => {
   assert.deepEqual(assetRequests, ['POST /api/account'])
 })
 
-test('the account’s Google Drive is the Worker’s, under /api/account/drive', async () => {
-  const { send, assetRequests } = setup()
-  assert.equal((await send('/api/account/drive/token', postJson('{}'))).status, 503)
-  assert.equal((await send('/api/account/drive', { method: 'DELETE' })).status, 503)
-  assert.deepEqual(assetRequests, [])
-})
-
 test('only POST reaches the auth routes: other methods fall through to the assets', async () => {
   const { send, assetRequests } = setup()
   await send('/oauth/callback')
@@ -255,24 +243,6 @@ test('a route that throws is a JSON 500 with the reason, not a crash', async () 
   } finally {
     console.error = error
   }
-})
-
-test('the page is given the Picker key the server has, or null where there is none', async () => {
-  const withKey = setup({ PICKER_API_KEY: 'picker-key' })
-  const response = await withKey.send('/api/config')
-  assert.equal(response.status, 200)
-  assert.deepEqual(await response.json(), { pickerApiKey: 'picker-key' })
-  assert.deepEqual(withKey.assetRequests, [])
-
-  assert.deepEqual(await (await setup().send('/api/config')).json(), { pickerApiKey: null })
-})
-
-test("a share download is the Worker's, not the assets", async () => {
-  // (the key is not set in this environment, so the Worker says sharing is off: it was routed)
-  const { send, assetRequests } = setup()
-  const response = await send('/api/share/1gaujHBXmLfJDPtBn5plrCrTukHnkIB8Y')
-  assert.equal(response.status, 503)
-  assert.deepEqual(assetRequests, [])
 })
 
 test('a share link opened as a page is the app with a preview, kept out of search', async () => {
@@ -332,32 +302,6 @@ test('everything else is the static assets, whose answer is passed on as it is',
   assert.equal(response.status, 200)
   assert.equal(await response.text(), HTML)
   assert.deepEqual(assetRequests, ['GET /setlist/some-id'])
-})
-
-test('a share download is cached in the background: the runtime is asked to wait for it', async () => {
-  const waiting: Promise<unknown>[] = []
-  const cached: string[] = []
-  const cache: ShareCache = {
-    match: async () => undefined,
-    put: async request => void cached.push(new URL(request.url).pathname),
-  }
-  const realFetch = globalThis.fetch
-  globalThis.fetch = (async () => new Response(new Uint8Array([1, 2, 3]))) as typeof fetch
-  try {
-    const env = { ...setupEnv(), GOOGLE_API_KEY: 'key' }
-    const response = await handleRequest(
-      new Request(`${ORIGIN}/api/share/1gaujHBXmLfJDPtBn5plrCrTukHnkIB8Y`),
-      env,
-      { waitUntil: promise => waiting.push(promise) },
-      cache
-    )
-    assert.equal(response.status, 200)
-  } finally {
-    globalThis.fetch = realFetch
-  }
-  assert.equal(waiting.length, 1)
-  await Promise.all(waiting)
-  assert.deepEqual(cached, ['/api/share/1gaujHBXmLfJDPtBn5plrCrTukHnkIB8Y'])
 })
 
 test('church requests reach the church API rather than the app shell', async () => {

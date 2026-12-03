@@ -533,53 +533,6 @@ export interface SongWithContent {
   playedInOtherVersion?: boolean
 }
 
-// ==================== Google Drive ====================
-
-/** A Drive file or folder, with the fields Chordless asks for */
-export interface DriveFile {
-  id: string
-  name?: string
-  mimeType?: string
-  modifiedTime?: string
-  createdTime?: string
-  md5Checksum?: string
-  /** Bytes, as a string (only a file with content has one) */
-  size?: string
-  parents?: string[]
-  trashed?: boolean
-  appProperties?: Record<string, string>
-  /** The shared drive it is in, if it is in one (a request for `driveId`) */
-  driveId?: string
-  /** What the user may do with it (a request for `capabilities`) */
-  capabilities?: { canEdit?: boolean; canAddChildren?: boolean; canTrash?: boolean }
-}
-
-/** One entry of Drive's feed of changes: a file that changed, or one that is gone for good */
-export interface DriveChange {
-  fileId: string
-  /** The file was deleted for good (or lost to this person): there is no `file` */
-  removed?: boolean
-  file?: DriveFile
-}
-
-/** One page of a Drive file listing */
-export interface DriveFileList {
-  /** (Drive lists the files of a page, none if there are none) */
-  files: DriveFile[]
-  nextPageToken?: string
-}
-
-/** What a file is created or updated with (a null appProperty removes that key) */
-export interface DriveFileWrite {
-  name?: string
-  mimeType?: string
-  description?: string
-  parents?: string[]
-  appProperties?: Record<string, string | null>
-}
-
-export type DriveContent = string | Blob | ArrayBuffer | Uint8Array
-
 /** The space's song index, independent of whether this device has the chart. */
 export type SongIndexRecord = Omit<SpaceSong, 'version'> & { version: number | null }
 

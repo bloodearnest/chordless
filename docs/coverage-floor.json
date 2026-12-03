@@ -21,14 +21,9 @@
     "branches": 0,
     "functions": 0
   },
-  "src/js/drive-api.ts": {
-    "lines": 0,
-    "branches": 0,
-    "functions": 1
-  },
-  "src/js/drive-client.ts": {
-    "lines": 4,
-    "branches": 1,
+  "src/js/google-auth.ts": {
+    "lines": 2,
+    "branches": 2,
     "functions": 0
   },
   "src/js/library-start-app.ts": {
@@ -82,10 +77,10 @@
     "branches": 8,
     "functions": 0
   },
-  "src/js/storage/drive-storage.ts": {
-    "lines": 2,
-    "branches": 2,
-    "functions": 0
+  "src/js/storage/types.ts": {
+    "lines": 3,
+    "branches": 0,
+    "functions": 1
   },
   "src/js/sync/person-hash.ts": {
     "lines": 0,

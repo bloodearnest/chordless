@@ -5,7 +5,6 @@
  */
 
 import { ACCOUNT_PATH, handleAccount } from './account.ts'
-import { DRIVE_PATH, handleDrive } from './account-drive.ts'
 import { handleChurch, isChurchPath } from './church.ts'
 import { churchLivePath, handleChurchLive } from './church-team-live.ts'
 import { handleEmailImports, isEmailImportPath } from './email-imports.ts'
@@ -30,7 +29,6 @@ import {
   handleSessionToken,
   handleSessionUpgrade,
 } from './session.ts'
-import { handleShareDownload, type ShareCache, shareFileId } from './share.ts'
 import { handleShareLive, shareLiveId } from './share-live.ts'
 import { withSharePreview } from './share-page.ts'
 import { handleShares, isSharePath } from './shares.ts'
@@ -47,7 +45,6 @@ async function route(
   request: Request,
   env: Env,
   ctx: { waitUntil(promise: Promise<unknown>): void },
-  cache: ShareCache,
   google?: GoogleApi,
   team?: TeamDeps,
   telemetry?: TelemetryDeps
@@ -95,22 +92,12 @@ async function route(
       return await handleSessionLogout(request, env)
     }
 
-    // What the page needs that is set on the server (not secret: see Env)
-    if (path === '/api/config' && request.method === 'GET') {
-      return jsonResponse({ pickerApiKey: env.PICKER_API_KEY ?? null })
-    }
-
     // The page's traces, on their way to Honeycomb (docs/OBSERVABILITY.md)
     if (path === TELEMETRY_PATH) return await handleTelemetry(request, env, ctx, telemetry)
 
     // The signed-in person's own account: their name and addresses
     if (path === ACCOUNT_PATH && (request.method === 'GET' || request.method === 'PUT')) {
       return await handleAccount(request, env)
-    }
-
-    // The account's Google Drive: a token for it, adopting a device's old blob, and disconnecting
-    if (path === DRIVE_PATH || path.startsWith(`${DRIVE_PATH}/`)) {
-      return await handleDrive(request, env, google)
     }
 
     if (isChurchPath(path)) return await handleChurch(request, env)
@@ -143,15 +130,6 @@ async function route(
     // A device joining a share's live room (docs/LIVE_SYNC.md)
     const liveShareId = shareLiveId(path)
     if (liveShareId !== null) return await handleShareLive(request, liveShareId, env)
-
-    // A share link's download (public, encrypted; see docs/SHARING.md)
-    const shareId = shareFileId(path)
-    if (shareId !== null) {
-      return await handleShareDownload(request, shareId, env, {
-        cache,
-        waitUntil: promise => ctx.waitUntil(promise),
-      })
-    }
 
     // A share link opened as a page: the app, with a preview for whatever fetched it
     if (path.startsWith('/s/') && request.method === 'GET') {
@@ -206,12 +184,11 @@ export function handleRequest(
   request: Request,
   env: Env,
   ctx: { waitUntil(promise: Promise<unknown>): void },
-  cache: ShareCache,
   google?: GoogleApi,
   team?: TeamDeps,
   telemetry?: TelemetryDeps
 ): Promise<Response> {
   return withWorkerSpan(request, env, ctx, telemetry, () =>
-    route(request, env, ctx, cache, google, team, telemetry)
+    route(request, env, ctx, google, team, telemetry)
   )
 }

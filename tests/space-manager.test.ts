@@ -1,7 +1,6 @@
 /**
- * One space's data (space-manager.ts): what it shows for a Personal space and for a Team, and
- * deleting from this device. The sign-in is the fake service worker's and Drive a
- * fake Drive.
+ * One space's data (space-manager.ts): what it shows for a Personal space and for a Team. The sign-in is the fake service
+ * worker's.
  */
 import { expect, fixture, html, waitUntil } from '@open-wc/testing'
 import type { AppModal } from '../src/components/app-modal.ts'
@@ -12,32 +11,27 @@ import type { Space } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { forgetSync } from '../src/js/last-sync.ts'
 import { addChart } from '../src/js/song-utils.ts'
-import { createSpace, deleteSpace, getSpaceById, updateSpace } from '../src/js/space.ts'
-import { SpaceDB } from '../src/js/space-db.ts'
+import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import { makeSetlist } from './builders.ts'
 import { installFakeAuthWorker } from './fake-auth-worker.ts'
-import { installFakeDrive } from './fake-drive.ts'
 import { must } from './must.ts'
-import { nothingFor, suppressConsoleLogs } from './test-helpers.ts'
+import { suppressConsoleLogs } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 
 suppressConsoleLogs()
 
 describe('space-manager', () => {
-  let drive: ReturnType<typeof installFakeDrive>
   let uninstallWorker: () => void
   let gone: number
   const made: string[] = []
 
   beforeEach(() => {
-    drive = installFakeDrive()
     ;({ uninstall: uninstallWorker } = installFakeAuthWorker())
     gone = 0
   })
 
   afterEach(async () => {
-    drive.uninstall()
     uninstallWorker()
     for (const id of made.splice(0)) {
       forgetSync(id)
@@ -91,7 +85,7 @@ describe('space-manager', () => {
     expect(text(el)).to.contain('no such Personal Space or team')
   })
 
-  it('shows a Personal space: what it holds, export and import, and no delete; no people and no Drive', async () => {
+  it('shows a Personal space: what it holds, export and import, and no people and no Drive', async () => {
     const mine = await space('Mine')
     const el = await page(mine.id)
     expect(labels(el)).to.deep.equal([])
@@ -180,72 +174,6 @@ describe('space-manager', () => {
     } finally {
       localStorage.removeItem('media-settings')
     }
-  })
-
-  describe('deleting from this device', () => {
-    it('asks first, saying Drive is not touched, then deletes only that one and says it is gone', async () => {
-      const mine = await space('Mine', { team: { id: 'space-mine0001', role: 'writer' } })
-      const other = await space('Other')
-      const el = await page(mine.id)
-      must(el.shadowRoot?.querySelector<HTMLButtonElement>('#delete')).click()
-      const modal = await answer(el, 'Delete from this device?', true)
-      expect(modal.message).to.contain(`Delete "${mine.name}" from this device?`)
-      expect(modal.message).to.contain('You stay in the Team')
-      await waitUntil(() => gone !== 0)
-      expect(gone).to.equal(1)
-      expect(await getSpaceById(mine.id)).to.equal(undefined)
-      expect(await getSpaceById(other.id)).to.not.equal(undefined)
-    })
-
-    it('offers no delete for a Personal space', async () => {
-      const mine = await space('Mine')
-      const el = await page(mine.id)
-      expect(el.shadowRoot?.querySelector('#delete')).to.equal(null)
-    })
-
-    it('does not tell a Team’s owner that they stay in the Team', async () => {
-      const team = await space('Team', { team: { id: 'space-oooo0001', role: 'owner' } })
-      const el = await page(team.id)
-      must(el.shadowRoot?.querySelector<HTMLButtonElement>('#delete')).click()
-      const modal = await answer(el, 'Delete from this device?', false)
-      expect(modal.message).to.not.contain('You stay in the Team')
-    })
-
-    it('tells a Team’s member that they stay in the Team', async () => {
-      const team = await space('Team', { team: { id: 'space-iiii9999', role: 'writer' } })
-      const el = await page(team.id)
-      must(el.shadowRoot?.querySelector<HTMLButtonElement>('#delete')).click()
-      const modal = await answer(el, 'Delete from this device?', false)
-      expect(modal.message).to.contain('You stay in the Team')
-    })
-
-    it('does nothing when told no', async () => {
-      const mine = await space('Mine', { team: { id: 'space-mine0001', role: 'writer' } })
-      const el = await page(mine.id)
-      must(el.shadowRoot?.querySelector<HTMLButtonElement>('#delete')).click()
-      await answer(el, 'Delete from this device?', false)
-      await nothingFor(50)
-      expect(gone).to.equal(0)
-      expect(await getSpaceById(mine.id)).to.not.equal(undefined)
-    })
-
-    it('says so when it cannot', async () => {
-      const mine = await space('Mine', { team: { id: 'space-mine0001', role: 'writer' } })
-      const el = await page(mine.id)
-      const proto = SpaceDB.prototype
-      const real = proto.deleteSpace
-      proto.deleteSpace = () => Promise.reject(new Error('disk full'))
-      try {
-        must(el.shadowRoot?.querySelector<HTMLButtonElement>('#delete')).click()
-        await answer(el, 'Delete from this device?', true)
-        await waitUntil(() => text(el).includes('Failed to delete it'))
-        expect(text(el)).to.contain('Failed to delete it: Something went wrong')
-        expect(text(el)).to.not.contain('disk full')
-        expect(gone).to.equal(0)
-      } finally {
-        proto.deleteSpace = real
-      }
-    })
   })
 
   it('looks again at the space when it is told it changed (an import, or sharing ended)', async () => {

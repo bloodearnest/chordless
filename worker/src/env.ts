@@ -1,8 +1,6 @@
 import type { D1Db } from './d1.ts'
 import type { RateLimit } from './email.ts'
 import type { GoogleEnv } from './google-auth.ts'
-import type { ServiceAccountEnv } from './service-account.ts'
-import type { ShareEnv } from './share.ts'
 import type { LiveSockets } from './team-state.ts'
 
 /** The worker's bindings, variables and secrets (see wrangler.toml) */
@@ -36,7 +34,7 @@ export interface SongBucket {
   delete(keys: string[]): Promise<void>
 }
 
-export interface Env extends GoogleEnv, ShareEnv, ServiceAccountEnv {
+export interface Env extends GoogleEnv {
   /** Private object storage for church and personal library song bundles and source PDFs. */
   SONG_BUCKET?: SongBucket
   /**
@@ -83,12 +81,6 @@ export interface Env extends GoogleEnv, ShareEnv, ServiceAccountEnv {
   CF_VERSION_METADATA?: { id: string }
   /** The address links in email replies point to; chordless.app when unset */
   APP_ORIGIN?: string
-  /**
-   * The browser key for the Google Picker (folder choice for a team space). Public by nature (it
-   * works for the Picker API only, from our own addresses), kept here beside the other keys so
-   * it is set in one place; the page asks for it at `/api/config`
-   */
-  PICKER_API_KEY?: string
   /** Base64 AES-256 key for the token blobs */
   JWE_ENCRYPTION_KEY: string
   /** Base64, 32 random bytes: the key the Chordless session's access tokens are signed with (session-tokens.ts) */

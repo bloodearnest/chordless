@@ -15,9 +15,8 @@ import {
 } from '../src/js/space-export.ts'
 import { readZip, writeZip } from '../src/js/utils/zip.ts'
 import { makeEntry, makeSetlist } from './builders.ts'
-import { binaryStringToBytes, installFakeDrive } from './fake-drive.ts'
+import { MemoryStorage, PERSONAL_PADS, padSources } from './memory-storage.ts'
 import { must } from './must.ts'
-import { DRIVE_PADS_SPACE, padSourcesInFakeDrive } from './pad-test-sources.ts'
 import { deleteDatabase, suppressConsoleLogs } from './test-helpers.ts'
 import { buildZip } from './zip.ts'
 
@@ -487,19 +486,18 @@ describe('Exporting a space, and importing one', () => {
   })
 
   describe('with pad sets', () => {
-    let drive: ReturnType<typeof installFakeDrive>
+    let storage: MemoryStorage
     const audioOf = (key: string) =>
       new Uint8Array([...new TextEncoder().encode(`audio:${key}`), 0, 255])
     const PAD_CACHE_NAME = 'padsets-cache-v1'
 
     beforeEach(() => {
-      drive = installFakeDrive()
-      setPadSources(padSourcesInFakeDrive())
+      storage = new MemoryStorage()
+      setPadSources(padSources(storage))
     })
 
     afterEach(async () => {
       setPadSources(null)
-      drive.uninstall()
       await caches.delete(PAD_CACHE_NAME)
       localStorage.removeItem('padset-cache-state')
       localStorage.removeItem('padset-selection')
@@ -510,7 +508,7 @@ describe('Exporting a space, and importing one', () => {
         PAD_FILE_KEYS.map(key => ({ name: `${name} - ${key}.mp3`, data: audioOf(key) })),
         `${name}.zip`
       )
-      return uploadPadSet(zip, name, undefined, DRIVE_PADS_SPACE)
+      return uploadPadSet(zip, name, undefined, PERSONAL_PADS)
     }
 
     it('are left out unless asked for, and their size is known beforehand', async () => {
@@ -523,7 +521,7 @@ describe('Exporting a space, and importing one', () => {
       expect(zip.entries.some(entry => entry.fileName.startsWith('pads/'))).to.equal(false)
     })
 
-    it('are put in the zip when asked, and imported to Drive from it', async () => {
+    it('are put in the zip when asked, and imported from it', async () => {
       await fill()
       const set = await uploadSet('Warm Pad')
       const blob = await createExport(source, 'S', await readPadSetsForExport([set]))
@@ -533,22 +531,19 @@ describe('Exporting a space, and importing one', () => {
       const audio = await exported.padAudio(must(exported.manifest.padSets[0]).dir)
       expect([...audio.keys()].sort()).to.deep.equal([...PAD_FILE_KEYS].sort())
 
-      // Gone from Drive, then imported from the export (only the sets asked for)
-      for (const file of drive.listFiles((f: any) => f.parents?.includes(set.id))) {
-        drive.files.delete(file.id)
-      }
-      drive.files.delete(set.id)
-      expect(await importPadSets(exported, ['Not in it'], DRIVE_PADS_SPACE)).to.deep.equal([])
-      expect(await importPadSets(exported, ['Warm Pad'], DRIVE_PADS_SPACE)).to.deep.equal([
-        'Warm Pad',
-      ])
+      // Gone from the storage, then imported from the export (only the sets asked for)
+      storage = new MemoryStorage()
+      setPadSources(padSources(storage))
+      expect(await importPadSets(exported, ['Not in it'], PERSONAL_PADS)).to.deep.equal([])
+      expect(await importPadSets(exported, ['Warm Pad'], PERSONAL_PADS)).to.deep.equal(['Warm Pad'])
 
       const imported = must((await listPadSets(true)).find(each => each.name === 'Warm Pad'))
-      const files = drive.listFiles((f: any) => f.parents?.includes(imported.id))
+      const files = await storage.pads.listFiles(imported.id)
       expect(files).to.have.length(PAD_FILE_KEYS.length)
       for (const file of files) {
-        const key = file.name.replace('.mp3', '')
-        expect([...binaryStringToBytes(file.content)]).to.deep.equal([...audioOf(key)])
+        expect([...new Uint8Array(await storage.pads.read(file.ref))]).to.deep.equal([
+          ...audioOf(must(file.padKey)),
+        ])
       }
     })
 
@@ -558,7 +553,7 @@ describe('Exporting a space, and importing one', () => {
       )
       let message = ''
       try {
-        await importPadSets(exported, ['Short'], DRIVE_PADS_SPACE)
+        await importPadSets(exported, ['Short'], PERSONAL_PADS)
       } catch (error) {
         message = (error as Error).message
       }

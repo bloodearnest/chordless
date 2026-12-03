@@ -15,27 +15,14 @@ const envFile = (name: string) =>
 const dev = envFile('.env.development')
 const prod = envFile('.env.production')
 
-test('each environment names its client and its Picker app (the project number)', () => {
+test('each environment names its client', () => {
   for (const env of [dev, prod]) {
-    const [project] = env.VITE_GOOGLE_CLIENT_ID.split('-')
     assert.match(env.VITE_GOOGLE_CLIENT_ID, /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/)
-    assert.equal(
-      env.VITE_PICKER_APP_ID,
-      project,
-      'the Picker app id is the client’s project number'
-    )
   }
 })
 
 test('dev and prod are different projects, with different clients', () => {
-  assert.notEqual(dev.VITE_PICKER_APP_ID, prod.VITE_PICKER_APP_ID)
   assert.notEqual(dev.VITE_GOOGLE_CLIENT_ID, prod.VITE_GOOGLE_CLIENT_ID)
-})
-
-test('dev and prod keep their space folders in differently named folders in Drive', () => {
-  assert.equal(prod.VITE_DRIVE_ROOT_FOLDER, 'Chordless')
-  assert.ok(dev.VITE_DRIVE_ROOT_FOLDER)
-  assert.notEqual(dev.VITE_DRIVE_ROOT_FOLDER, prod.VITE_DRIVE_ROOT_FOLDER)
 })
 
 test('the page takes its project from the environment, and names none itself', () => {

@@ -7,11 +7,6 @@
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 
-# The dev project's Sharing Key (Drive only): gcloud services api-keys get-key-string 409ba946-112a-4cdb-9edb-055a35e2a9ad --project chordless-dev
-GOOGLE_API_KEY=
-# The dev project's Team Key (Picker only, local addresses): ... get-key-string 317d6be6-1aeb-4db7-be5a-0c527c01e2de --project chordless-dev
-PICKER_API_KEY=
-
 # Any random 32 bytes, base64: openssl rand -base64 32. Its own value in dev, so blobs made in one
 # environment are no use in the other.
 JWE_ENCRYPTION_KEY=
@@ -23,10 +18,6 @@ SESSION_SIGNING_KEY=
 # The page's traces to Honeycomb (docs/OBSERVABILITY.md): `x-honeycomb-team=<the dev ingest key>`, from
 # `just tf honeycomb output -raw dev_ingest_key`. Leave empty and they are taken and dropped.
 OTLP_HEADERS=
-
-# Team-managed storage (docs/SPACES.md, "Credentials"): the key file of a service account, as one line
-# of JSON. Leave empty and team spaces use their owner's sign-in only. Never the production key.
-TEAM_STORAGE_KEY=
 
 # Used when the client sends no redirect_uri
 GOOGLE_REDIRECT_URI=
