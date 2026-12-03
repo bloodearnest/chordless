@@ -185,6 +185,10 @@ export class SetlistGroup extends LitElement {
         max-width: 10rem;
         white-space: normal;
         overflow-wrap: anywhere;
+        /* two even lines ("Gateway Leeds / Worship Team"), not a long one and an orphan; where it is not known (Safari before
+           17.5) the name wraps as it would, which is only less tidy */
+        text-wrap: balance;
+        text-align: center;
       }
     }
   `
