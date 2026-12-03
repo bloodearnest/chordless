@@ -16,8 +16,9 @@ const mp3 = (bytes: number[] = [1, 2, 3]) =>
 function made() {
   const storage = new MemoryStorage()
   const known = new Set<string>()
+  let nothing = false
   const call = async (role: TeamRole, path: string, init?: RequestInit) => {
-    let nothing = false
+    nothing = false
     const answer = await refusing(async () => {
       const made = await handlePadRequest(
         new Request(`https://chordless.test${path}`, init),
@@ -36,7 +37,12 @@ function made() {
       known.add(set.ref)
       for (const file of await storage.pads.listFiles(set.ref)) known.add(file.ref)
     }
-    return nothing ? null : answer
+    return answer
+  }
+  /** Whether the routes left the request to something else (they answered none) */
+  const left = async (role: TeamRole, path: string, init?: RequestInit) => {
+    await call(role, path, init)
+    return nothing
   }
   const json = (body: unknown): RequestInit => ({
     method: 'POST',
@@ -50,10 +56,10 @@ function made() {
   })
   const makeSet = async (role: TeamRole, name: string) => {
     const response = await call(role, '/pads', json({ name }))
-    assert.equal(response?.status, 200)
-    return ((await response?.json()) as { ref: string }).ref
+    assert.equal(response.status, 200)
+    return ((await response.json()) as { ref: string }).ref
   }
-  return { call, json, put, makeSet }
+  return { call, left, json, put, makeSet }
 }
 
 describe('pad set routes', () => {
@@ -63,51 +69,51 @@ describe('pad set routes', () => {
     await call('admin', `/pads/${set}/files/C`, put(mp3()))
     for (const role of ['reader', 'writer'] as const) {
       const again = await call(role, '/pads', json({ name: 'Warm pads' }))
-      assert.equal(again?.status, 409)
-      assert.match(((await again?.json()) as { error: string }).error, /another name/)
-      assert.equal((await call(role, `/pads/${set}/files/C`, put(mp3())))?.status, 409)
-      assert.equal((await call(role, `/pads/${set}/trash`, { method: 'POST' }))?.status, 403)
+      assert.equal(again.status, 409)
+      assert.match(((await again.json()) as { error: string }).error, /another name/)
+      assert.equal((await call(role, `/pads/${set}/files/C`, put(mp3()))).status, 409)
+      assert.equal((await call(role, `/pads/${set}/trash`, { method: 'POST' })).status, 403)
     }
-    assert.equal((await call('reader', `/pads/${set}/files/D`, put(mp3())))?.status, 204)
+    assert.equal((await call('reader', `/pads/${set}/files/D`, put(mp3()))).status, 204)
     assert.equal(await makeSet('admin', 'Warm pads'), set)
-    assert.equal((await call('admin', `/pads/${set}/trash`, { method: 'POST' }))?.status, 204)
-    assert.deepEqual(await (await call('admin', `/pads/${set}/files`))?.json(), [])
+    assert.equal((await call('admin', `/pads/${set}/trash`, { method: 'POST' })).status, 204)
+    assert.deepEqual(await (await call('admin', `/pads/${set}/files`)).json(), [])
   })
 
   test('takes a key by its other names, and refuses what is not a pad', async () => {
-    const { call, put, makeSet } = made()
+    const { call, left, put, makeSet } = made()
     const set = await makeSet('reader', 'Warm pads')
-    assert.equal((await call('reader', `/pads/${set}/files/Bb`, put(mp3())))?.status, 204)
-    assert.equal((await call('reader', `/pads/${set}/files/H`, put(mp3())))?.status, 400)
+    assert.equal((await call('reader', `/pads/${set}/files/Bb`, put(mp3()))).status, 204)
+    assert.equal((await call('reader', `/pads/${set}/files/H`, put(mp3()))).status, 400)
     const text = new Blob(['not audio'], { type: 'text/plain' })
-    assert.equal((await call('reader', `/pads/${set}/files/D`, put(text)))?.status, 415)
-    assert.equal((await call('reader', `/pads/${set}/files/D`, put(mp3([]))))?.status, 400)
+    assert.equal((await call('reader', `/pads/${set}/files/D`, put(text))).status, 415)
+    assert.equal((await call('reader', `/pads/${set}/files/D`, put(mp3([])))).status, 400)
     const big = new Blob([new Uint8Array(MAX_PAD_BYTES + 1)], { type: 'audio/mpeg' })
-    assert.equal((await call('reader', `/pads/${set}/files/D`, put(big)))?.status, 413)
+    assert.equal((await call('reader', `/pads/${set}/files/D`, put(big))).status, 413)
     const said = await call('reader', `/pads/${set}/files/C`, {
       method: 'PUT',
       headers: { 'Content-Type': 'audio/mpeg', 'Content-Length': String(MAX_PAD_BYTES + 1) },
       body: new Uint8Array([1]),
     })
-    assert.equal(said?.status, 413)
-    assert.equal(await call('reader', `/pads/${set}/files`, { method: 'POST' }), null)
+    assert.equal(said.status, 413)
+    assert.equal(await left('reader', `/pads/${set}/files`, { method: 'POST' }), true)
   })
 
   test('reaches nothing the space does not own, and has no other paths', async () => {
-    const { call, put } = made()
+    const { call, left, put } = made()
     for (const path of ['/pads/NOPE/files', '/pads/NOPE/files/C', '/pads/NOPE/trash']) {
       const method = path.endsWith('trash') ? 'POST' : path.endsWith('/C') ? 'PUT' : 'GET'
       const init = method === 'PUT' ? put(mp3()) : { method }
-      assert.equal((await call('admin', path, init))?.status, 404, path)
+      assert.equal((await call('admin', path, init)).status, 404, path)
     }
-    assert.equal((await call('admin', '/pads/files/NOPE'))?.status, 404)
-    assert.equal(await call('admin', '/pads/nonsense/path/here'), null)
+    assert.equal((await call('admin', '/pads/files/NOPE')).status, 404)
+    assert.equal(await left('admin', '/pads/nonsense/path/here'), true)
   })
 
   test('a set has a name of one line, up to 100 characters', async () => {
     const { call, json } = made()
     for (const name of ['', '   ', 'a'.repeat(101), 'two\nlines', 42]) {
-      assert.equal((await call('reader', '/pads', json({ name })))?.status, 400)
+      assert.equal((await call('reader', '/pads', json({ name }))).status, 400)
     }
   })
 })
