@@ -6,17 +6,17 @@ import type { TeamColourChangeEvent } from './team-colour-picker.ts'
 import './team-colour-picker.ts'
 
 /**
- * An admin asked for a team to be added (`name`), archived, brought back or deleted for good (`team`), or for its colour to be
- * set (`colour`, a `#rrggbb`) or cleared (null)
+ * An admin asked for a team to be added (`name`), archived, brought back or deleted for good (`team`), changed (`edit`, in a
+ * dialog), or for its colour to be set (`colour`, a `#rrggbb`) or cleared (null)
  */
 export class ChurchTeamEvent extends Event {
   static readonly type = 'church-teams:request'
-  readonly action: 'add' | 'archive' | 'restore' | 'delete' | 'colour'
+  readonly action: 'add' | 'archive' | 'restore' | 'delete' | 'colour' | 'edit'
   readonly team: ChurchTeam | null
   readonly name: string
   readonly colour: string | null
   constructor(
-    action: 'add' | 'archive' | 'restore' | 'delete' | 'colour',
+    action: 'add' | 'archive' | 'restore' | 'delete' | 'colour' | 'edit',
     team: ChurchTeam | null,
     name = '',
     colour: string | null = null
@@ -125,6 +125,7 @@ export class ChurchTeams extends LitElement {
       ${
         this.admin
           ? html`<span class="actions">
+            ${archived ? nothing : html`<button class="btn edit" ?disabled=${this.locked} aria-label=${t('church-teams-edit-named', { name: team.name })} @click=${() => this._ask('edit', team)}>${t('church-people-edit')}</button>`}
             <button class="btn" ?disabled=${this.locked} @click=${() => this._ask(archived ? 'restore' : 'archive', team)}>${t(archived ? 'church-console-restore' : 'church-console-archive')}</button>
             ${archived ? html`<button class="btn danger" ?disabled=${this.locked} @click=${() => this._ask('delete', team)}>${t('church-console-delete')}</button>` : nothing}
           </span>`

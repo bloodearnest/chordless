@@ -2,6 +2,8 @@ import { expect, fixture, html } from '@open-wc/testing'
 import '../src/components/setlist-group.ts'
 import type { SetlistGroup } from '../src/components/setlist-group.ts'
 
+import { must } from './must.ts'
+
 const { describe, it } = window
 
 describe('setlist-group', () => {
@@ -43,10 +45,17 @@ describe('setlist-group', () => {
     )
   })
 
-  it('names the space of a setlist when it is told, after the leader and type', async () => {
+  it('tags a setlist with its space in one colour, beside the song count, when it is told', async () => {
     const group = await fixture<SetlistGroup>(html`<setlist-group heading="2026"></setlist-group>`)
     group.setlists = [
-      { id: 'a', name: 'Harvest', leader: 'Ann', type: 'Church Service', space: 'Gateway' },
+      {
+        id: 'a',
+        name: 'Harvest',
+        leader: 'Ann',
+        type: 'Church Service',
+        space: 'Gateway',
+        spaceColour: '#2477ad',
+      },
       { id: 'b', name: 'Advent' },
     ] as SetlistGroup['setlists']
     await group.updateComplete
@@ -54,8 +63,21 @@ describe('setlist-group', () => {
     const meta = rows(group).map(row =>
       row.querySelector('.setlist-meta')?.textContent?.replace(/\s+/g, ' ').trim()
     )
-    expect(meta).to.deep.equal(['Ann · Church Service · Gateway', undefined])
-    expect(rows(group)[0].querySelector('.setlist-space')?.textContent).to.equal('Gateway')
+    expect(meta).to.deep.equal(['Ann · Church Service', undefined])
+    const tag = must(rows(group)[0].querySelector<HTMLElement>('.setlist-end .setlist-space'))
+    expect(tag.textContent).to.equal('Gateway')
+    expect(tag.style.getPropertyValue('--tag')).to.equal('#2477ad')
+    expect(tag.nextElementSibling?.classList.contains('setlist-song-count')).to.equal(true)
+    expect(rows(group)[1].querySelector('.setlist-space')).to.equal(null)
+  })
+
+  it('tags a setlist whose space has no colour with no colour of its own', async () => {
+    const group = await fixture<SetlistGroup>(html`<setlist-group heading="2026"></setlist-group>`)
+    group.setlists = [{ id: 'a', name: 'Harvest', space: 'Gateway' }] as SetlistGroup['setlists']
+    await group.updateComplete
+    const tag = must(rows(group)[0].querySelector<HTMLElement>('.setlist-space'))
+    expect(tag.textContent).to.equal('Gateway')
+    expect(tag.style.getPropertyValue('--tag')).to.equal('')
   })
 
   it('names the type of service, unless it is Other', async () => {

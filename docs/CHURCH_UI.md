@@ -46,8 +46,9 @@ out by its own width (a container query), so nothing runs off the side and every
 
 - **Heading:** the church's name and the person's role, with the place and CCLI number under it. An admin has **Edit details**,
   which opens a dialog (it is not a common thing to do), and a quiet reminder while there is no CCLI number.
-- **Teams:** a row for each, with how many people are on it. Admins add and archive; archived teams are in a collapsed group,
-  restorable or deletable (after asking). There is no default control here: the default is on the Account page's cards.
+- **Teams:** a row for each, with how many people are on it. Admins add, **rename** (the row's **Edit** opens a dialog with the
+  name; `PUT /api/churches/<id>/teams/<team>/name`, and each device takes the new name at its next check of the teams) and
+  archive; archived teams are in a collapsed group, restorable or deletable (after asking). There is no default control here: the default is on the Account page's cards.
 - **People:** one table of name, church role (Member, Worship leader, Admin) and the teams each is on. Narrow, it is a card for
   each person. An admin's **Edit** opens a dialog for the person's role and teams, with Remove from church (after asking), and
   **Invite someone** opens a dialog for the address, the role and **one or more teams**. The invitations that have not been
@@ -62,7 +63,7 @@ export it, import it or take it off, is on the About page (by Personal and by ch
 
 - No "Show on my home page": every team of every church you are in is there.
 - **One list of every place's setlists** (`setlist-group.ts`), newest first, each tagged with its team (or the Personal space, or
-  Shared with me) in that place's colour. The name is always text; the colour is a tint and a mark beside it, never the only
+  Shared with me) in that place's colour. The name is always text; the colour is the tag's one colour, never the only
   sign. Today's and future setlists come first, then the past **by month**: this month and the last are open, the earlier
   months are closed and load as the list is scrolled to its end. Setlists with no usable date come last.
 - **Chips over the list** (`home-filter.ts`): All, then one for each team and the Personal space (the default first), and

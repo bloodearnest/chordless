@@ -31,6 +31,8 @@ import { ChurchPeopleEvent, roleText } from './church-people.ts'
 import './church-people.ts'
 import { type ChurchPersonDialog, ChurchPersonEvent } from './church-person-dialog.ts'
 import './church-person-dialog.ts'
+import { type ChurchTeamDialog, ChurchTeamRenameEvent } from './church-team-dialog.ts'
+import './church-team-dialog.ts'
 import { ChurchTeamEvent } from './church-teams.ts'
 import './church-teams.ts'
 import { buttonStyles, panelStyles } from './shared-styles.ts'
@@ -71,6 +73,7 @@ export class ChurchPage extends LitElement {
   _confirm: Ref<AppModal> = createRef()
   _details: Ref<ChurchDetailsDialog> = createRef()
   _person: Ref<ChurchPersonDialog> = createRef()
+  _teamDialog: Ref<ChurchTeamDialog> = createRef()
   _invite: Ref<ChurchInviteDialog> = createRef()
   api = churchClient
   /** Go to a page (a test gives its own) */
@@ -119,6 +122,7 @@ export class ChurchPage extends LitElement {
     window.addEventListener('online', this._network)
     window.addEventListener('offline', this._network)
     this.addEventListener(ChurchTeamEvent.type, this._onTeam as EventListener)
+    this.addEventListener(ChurchTeamRenameEvent.type, this._onRename as EventListener)
     this.addEventListener(ChurchPeopleEvent.type, this._onPeople as EventListener)
     this.addEventListener(ChurchPersonEvent.type, this._onPerson as EventListener)
     this.addEventListener(ChurchInviteEvent.type, this._onInvite as EventListener)
@@ -131,6 +135,7 @@ export class ChurchPage extends LitElement {
     window.removeEventListener('online', this._network)
     window.removeEventListener('offline', this._network)
     this.removeEventListener(ChurchTeamEvent.type, this._onTeam as EventListener)
+    this.removeEventListener(ChurchTeamRenameEvent.type, this._onRename as EventListener)
     this.removeEventListener(ChurchPeopleEvent.type, this._onPeople as EventListener)
     this.removeEventListener(ChurchPersonEvent.type, this._onPerson as EventListener)
     this.removeEventListener(ChurchInviteEvent.type, this._onInvite as EventListener)
@@ -258,6 +263,8 @@ export class ChurchPage extends LitElement {
       void this.run(async () => {
         await this.api.addTeam(church.id, event.name)
       })
+    } else if (team && event.action === 'edit') {
+      this._teamDialog.value?.open(team)
     } else if (team && event.action === 'colour') {
       void this.run(() => this.api.setTeamColour(church.id, team.id, event.colour))
     } else if (team && event.action === 'restore') {
@@ -267,6 +274,14 @@ export class ChurchPage extends LitElement {
     } else if (team) {
       void this.deleteTeam(church, team)
     }
+  }
+
+  _onRename = (event: ChurchTeamRenameEvent): void => {
+    const church = this._church
+    if (!church) return
+    void this.run(() => this.api.renameTeam(church.id, event.team.id, event.name)).then(renamed => {
+      if (renamed) this._teamDialog.value?.close()
+    })
   }
 
   async archive(church: ChurchInfo, team: ChurchTeam) {
@@ -392,7 +407,8 @@ export class ChurchPage extends LitElement {
       ${me ? html`<section class="panel"><button class="btn danger" id="leave-church" ?disabled=${this._locked} @click=${() => this.leave(church, me)}>${t('church-console-leave')}</button></section>` : nothing}
       ${
         this._admin
-          ? html`<church-details-dialog ${ref(this._details)} .church=${church} ?locked=${this._locked}></church-details-dialog>
+          ? html`<church-team-dialog ${ref(this._teamDialog)} ?locked=${this._locked}></church-team-dialog>
+            <church-details-dialog ${ref(this._details)} .church=${church} ?locked=${this._locked}></church-details-dialog>
             <church-person-dialog ${ref(this._person)} .teams=${this._teams} ?locked=${this._locked}></church-person-dialog>
             <church-invite-dialog ${ref(this._invite)} .teams=${this._teams} .made=${this._made} ?locked=${this._locked}></church-invite-dialog>`
           : nothing

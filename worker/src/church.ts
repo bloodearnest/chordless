@@ -21,7 +21,9 @@ export const isChurchPath = (path: string) =>
   path === '/api/church-invites/join' ||
   path === '/api/church-invites/lookup' ||
   /^\/api\/churches\/[A-Za-z0-9_-]+\/invites(?:\/[A-Za-z0-9_-]+)?$/.test(path) ||
-  /^\/api\/churches\/[A-Za-z0-9_-]+\/teams\/[A-Za-z0-9_-]+\/(?:invites|adopt|colour)$/.test(path) ||
+  /^\/api\/churches\/[A-Za-z0-9_-]+\/teams\/[A-Za-z0-9_-]+\/(?:invites|adopt|colour|name)$/.test(
+    path
+  ) ||
   /^\/api\/churches\/[A-Za-z0-9_-]+\/teams\/[A-Za-z0-9_-]+\/people\/[A-Za-z0-9_-]+$/.test(path) ||
   /^\/api\/churches\/[A-Za-z0-9_-]+(?:\/(?:members|teams)(?:\/[A-Za-z0-9_-]+)?)?$/.test(path)
 
@@ -66,6 +68,8 @@ export function handleChurch(request: Request, env: Env): Promise<Response> {
       return teamPerson(request, db, id, memberId, personId, identity.sub)
     if (resource === 'teams' && subresource === 'colour')
       return setTeamColour(request, db, id, memberId, identity.sub)
+    if (resource === 'teams' && subresource === 'name')
+      return renameTeam(request, db, id, memberId, identity.sub)
     if (resource === 'teams' && subresource === 'adopt')
       return adoptTeam(request, db, id, memberId, identity)
     if (resource === 'invites') {
@@ -730,6 +734,30 @@ async function setTeamColour(
       church,
       account
     )
+    .run()
+  if (!result.meta.changes) throw new Refusal(404, 'No such team')
+  return new Response(null, { status: 204 })
+}
+
+/**
+ * An admin renames a team (`{ name }`, as a new team's name is given: text, trimmed, up to 200 characters, no control
+ * characters). Only an admin of the church, and not an archived team or an ended church. Every device takes the new name at its
+ * next check of the teams; what a setlist says of its team is the team's id, so nothing else changes.
+ */
+async function renameTeam(
+  request: Request,
+  db: D1Db,
+  church: string,
+  team: string | undefined,
+  account: string
+): Promise<Response> {
+  if (request.method !== 'PUT') throw new Refusal(404, 'Not found')
+  const name = field((await readJson(request)).name, 'name')
+  const result = await db
+    .prepare(
+      "UPDATE teams SET name = ?, updated_at = ? WHERE space_id = ? AND church_id = ? AND ended_at IS NULL AND EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND m.role = 'admin' AND c.ended_at IS NULL)"
+    )
+    .bind(name, new Date().toISOString(), team, church, church, account)
     .run()
   if (!result.meta.changes) throw new Refusal(404, 'No such team')
   return new Response(null, { status: 204 })

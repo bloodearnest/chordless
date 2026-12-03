@@ -182,7 +182,7 @@ for (const { name, width, height, table } of WIDTHS) {
             ...(document
               .querySelector('church-page')
               ?.shadowRoot?.querySelectorAll(
-                'church-person-dialog, church-invite-dialog, church-details-dialog'
+                'church-person-dialog, church-invite-dialog, church-details-dialog, church-team-dialog'
               ) ?? []),
           ].flatMap(each =>
             [...(each.shadowRoot?.querySelectorAll('app-modal') ?? [])].flatMap(modal => {
@@ -193,6 +193,10 @@ for (const { name, width, height, table } of WIDTHS) {
           return dialogs.map(box => box.left >= 0 && box.right <= window.innerWidth)
         })
       await page.locator('church-people [data-member="a2"] .edit').click()
+      await expect.poll(inside).toEqual([true])
+      await page.keyboard.press('Escape')
+      await expect.poll(inside).toEqual([])
+      await page.locator('church-teams li[data-team="t1"] .edit').click()
       await expect.poll(inside).toEqual([true])
       await page.keyboard.press('Escape')
       await expect.poll(inside).toEqual([])
