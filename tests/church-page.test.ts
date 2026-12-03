@@ -10,6 +10,7 @@ import type { ChurchPage } from '../src/components/church-page.ts'
 import '../src/components/church-page.ts'
 import type { ChurchPeople } from '../src/components/church-people.ts'
 import type { ChurchPersonDialog } from '../src/components/church-person-dialog.ts'
+import type { ChurchTeamDialog } from '../src/components/church-team-dialog.ts'
 import type { ChurchTeams } from '../src/components/church-teams.ts'
 import type { ChurchInfo, ChurchMember, ChurchTeam } from '../src/js/church-client.ts'
 import { must } from './must.ts'
@@ -75,6 +76,7 @@ function setup(role: 'admin' | 'writer' | 'reader' = 'admin') {
     archiveTeam: async (_id, id) => void calls.push(`archive ${id}`),
     restoreTeam: async (_id, id) => void calls.push(`restore ${id}`),
     setTeamColour: async (_id, id, colour) => void calls.push(`colour ${id} ${colour}`),
+    renameTeam: async (_id, id, name) => void calls.push(`rename ${id} ${name}`),
     deleteTeam: async (_id, id) => void calls.push(`delete ${id}`),
     addToTeam: async (_id, id, account) => void calls.push(`on ${id} ${account}`),
     removeFromTeam: async (_id, id, account) => void calls.push(`off ${id} ${account}`),
@@ -192,7 +194,7 @@ describe('a church’s teams', () => {
     const live = [...root.querySelectorAll('section > ul > li')].map(li =>
       li.textContent?.replace(/\s+/g, ' ').trim()
     )
-    expect(live).to.deep.equal(['Morning 2 people Archive', 'Evening 1 person Archive'])
+    expect(live).to.deep.equal(['Morning 2 people Edit Archive', 'Evening 1 person Edit Archive'])
     const group = must(root.querySelector('details'))
     expect(group.open).to.equal(false)
     expect(group.querySelector('summary')?.textContent).to.contain('Archived teams (1)')
@@ -248,6 +250,93 @@ describe('a church’s teams', () => {
     ).to.equal(null)
   })
 
+  describe('and renaming one', () => {
+    async function opened() {
+      const context = setup()
+      context.teams.push(team('t', 'Morning'), team('old', 'Old', [], true))
+      await ready(context.element)
+      const root = must(part<ChurchTeams>(context.element, 'church-teams').shadowRoot)
+      const dialog = part<ChurchTeamDialog>(context.element, 'church-team-dialog')
+      return { ...context, root, dialog }
+    }
+    const open = async (root: ParentNode, dialog: ChurchTeamDialog) => {
+      must(root.querySelector<HTMLButtonElement>('li[data-team="t"] .edit')).click()
+      await waitUntil(() => dialog._modal.value?.open, 'the dialog')
+      await dialog.updateComplete
+    }
+    const nameField = (dialog: ChurchTeamDialog) =>
+      must(dialog.shadowRoot?.querySelector<HTMLInputElement>('input[name="name"]'))
+
+    it('opens a dialog with the team’s name, and saves a new one, and closes', async () => {
+      const { element, root, dialog, calls } = await opened()
+      await open(root, dialog)
+      expect(nameField(dialog).value).to.equal('Morning')
+      nameField(dialog).value = 'Sunday Worship'
+      submit(must(dialog.shadowRoot?.querySelector('form')))
+      await waitUntil(
+        () => calls.includes('rename t Sunday Worship') && !element._busy,
+        'the change'
+      )
+      await waitUntil(() => dialog._modal.value?.open === false, 'the dialog to close')
+    })
+
+    it('does nothing when the name is the same, and closes', async () => {
+      const { element, root, dialog, calls } = await opened()
+      await open(root, dialog)
+      nameField(dialog).value = '  Morning '
+      submit(must(dialog.shadowRoot?.querySelector('form')))
+      await waitUntil(() => dialog._modal.value?.open === false, 'the dialog to close')
+      expect(calls).to.deep.equal([])
+      expect(element._busy).to.equal(false)
+    })
+
+    it('stays open, and says so, when the name could not be changed', async () => {
+      const { element, root, dialog } = await opened()
+      element.api = {
+        ...element.api,
+        renameTeam: async () => {
+          throw new Error('offline')
+        },
+      }
+      await open(root, dialog)
+      nameField(dialog).value = 'Evening'
+      submit(must(dialog.shadowRoot?.querySelector('form')))
+      await waitUntil(() => shownToast()?.kind === 'error', 'the failure')
+      expect(dialog._modal.value?.open).to.equal(true)
+    })
+
+    it('asks for a team to be given no name when the form has none, and leaves the refusing to the Worker', async () => {
+      const { dialog } = await opened()
+      dialog.team = team('t', 'Morning')
+      let asked: string | null = null
+      dialog.addEventListener('church-team-dialog:rename', event => {
+        asked = (event as unknown as { name: string }).name
+      })
+      dialog._save({
+        preventDefault() {},
+        currentTarget: document.createElement('form'),
+      } as unknown as Event)
+      expect(asked).to.equal('')
+    })
+
+    it('asks nothing of a dialog with no team, and offers no Edit for an archived team or to anyone else', async () => {
+      const { root, dialog } = await opened()
+      expect(root.querySelector('li[data-team="old"] .edit')).to.equal(null)
+      dialog.team = null
+      dialog._save({
+        preventDefault() {},
+        currentTarget: document.createElement('form'),
+      } as unknown as Event)
+      const other = setup('writer')
+      other.teams.push(team('t', 'Morning'))
+      await ready(other.element)
+      expect(
+        must(part<ChurchTeams>(other.element, 'church-teams').shadowRoot).querySelector('.edit')
+      ).to.equal(null)
+      expect(other.element.shadowRoot?.querySelector('church-team-dialog')).to.equal(null)
+    })
+  })
+
   it('archives a team after asking, and does nothing if the person does not confirm', async () => {
     const { element, teams, calls } = setup()
     teams.push(team('t', 'Morning'))
@@ -274,7 +363,10 @@ describe('a church’s teams', () => {
     const root = must(part<ChurchTeams>(element, 'church-teams').shadowRoot)
     // (the live team can be archived but not deleted)
     const live = must(root.querySelector('li[data-team="live"]'))
-    expect(buttons(live).map(button => button.textContent?.trim())).to.deep.equal(['Archive'])
+    expect(buttons(live).map(button => button.textContent?.trim())).to.deep.equal([
+      'Edit',
+      'Archive',
+    ])
     const old = must(root.querySelector('li[data-team="old"]'))
     expect(buttons(old).map(button => button.textContent?.trim())).to.deep.equal([
       'Restore',

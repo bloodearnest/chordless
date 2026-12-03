@@ -86,6 +86,9 @@ export const churchClient = {
   /** Delete an archived team for good, with what it holds */
   deleteTeam: (id: string, teamId: string) => call<void>(`${team(id, teamId)}?permanent`, 'DELETE'),
   restoreTeam: (id: string, teamId: string) => call<void>(team(id, teamId), 'PUT'),
+  /** An admin renames a team: every device takes the name at its next check of the teams */
+  renameTeam: (id: string, teamId: string, name: string) =>
+    call<void>(`${team(id, teamId)}/name`, 'PUT', { name }),
   /** An admin chooses the colour of a team's setlists' tags, or clears it (null) so that each device takes the palette's next */
   setTeamColour: (id: string, teamId: string, colour: string | null) =>
     call<void>(`${team(id, teamId)}/colour`, 'PUT', { colour }),
