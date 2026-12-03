@@ -71,6 +71,15 @@ describe('setlist-group', () => {
     expect(rows(group)[1].querySelector('.setlist-space')).to.equal(null)
   })
 
+  it('tags a setlist whose space has no colour with no colour of its own', async () => {
+    const group = await fixture<SetlistGroup>(html`<setlist-group heading="2026"></setlist-group>`)
+    group.setlists = [{ id: 'a', name: 'Harvest', space: 'Gateway' }] as SetlistGroup['setlists']
+    await group.updateComplete
+    const tag = must(rows(group)[0].querySelector<HTMLElement>('.setlist-space'))
+    expect(tag.textContent).to.equal('Gateway')
+    expect(tag.style.getPropertyValue('--tag')).to.equal('')
+  })
+
   it('names the type of service, unless it is Other', async () => {
     const group = await fixture<SetlistGroup>(html`<setlist-group heading="2026"></setlist-group>`)
     group.setlists = [
