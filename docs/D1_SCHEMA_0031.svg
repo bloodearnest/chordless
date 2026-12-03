@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1890" height="1634" viewBox="0 0 1890 1634" font-family="Helvetica, Arial, sans-serif"><rect width="1890" height="1634" fill="#fafbfc"/>
 <text x="30" y="34" font-size="21" font-weight="700" fill="#1b2733">Chordless D1 schema after 0031_drop_drive.sql</text>
-<text x="30" y="52" font-size="12" fill="#5d6b78">Generated from the migrated database (31 migrations, 18 tables). ? = nullable, ◆ = primary key. Lines run from a foreign key to the row it names: green cascade, orange set null, red restrict. Parents are to the left.</text>
-<rect x="30" y="62" width="12" height="12" rx="2" fill="#d9822b"/><text x="48" y="73" font-size="12" font-weight="700" fill="#d9822b">Added or changed by migrations 0031 on · dropped: account_drive, space_pad_sets, space_people, space_setlist_songs, space_setlists, space_songs, team_credentials, team_invites, team_refs</text>
+<text x="30" y="52" font-size="12" fill="#5d6b78">Generated from the migrated database (31 migrations, 16 tables). ? = nullable, ◆ = primary key. Lines run from a foreign key to the row it names: green cascade, orange set null, red restrict. Parents are to the left.</text>
+<rect x="30" y="62" width="12" height="12" rx="2" fill="#d9822b"/><text x="48" y="73" font-size="12" font-weight="700" fill="#d9822b">Added or changed by migrations 0031 on · dropped: account_drive, space_pad_sets, space_people, space_setlist_songs, space_setlists, space_songs, team_credentials, team_events, team_invites, team_members, team_refs</text>
 <path d="M620,154.5 C566,154.5 554,120 500,120" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="120" r="3" fill="#2e8b57"/>
 <path d="M620,291.5 C566,291.5 554,120 500,120" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="120" r="3" fill="#2e8b57"/>
 <path d="M620,441.5 C566,441.5 554,120 500,120" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="120" r="3" fill="#2e8b57"/>
@@ -19,9 +19,6 @@
 <path d="M1070,576.5 C1016,576.5 1004,1350 950,1350" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="950" cy="1350" r="3" fill="#2e8b57"/>
 <path d="M1520,169.5 C1466,169.5 554,120 500,120" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="120" r="3" fill="#2e8b57"/>
 <path d="M1520,154.5 C1466,154.5 1454,542 1400,542" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="1400" cy="542" r="3" fill="#2e8b57"/>
-<path d="M1070,904.5 C1016,904.5 1004,1350 950,1350" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="950" cy="1350" r="3" fill="#2e8b57"/>
-<path d="M1070,1071.5 C1016,1071.5 554,120 500,120" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="120" r="3" fill="#2e8b57"/>
-<path d="M1070,1056.5 C1016,1056.5 1004,1350 950,1350" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="950" cy="1350" r="3" fill="#2e8b57"/>
 <path d="M620,1489.5 C566,1489.5 554,223 500,223" fill="none" stroke="#7a2a22" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="223" r="3" fill="#7a2a22"/>
 <path d="M620,1399.5 C566,1399.5 554,120 500,120" fill="none" stroke="#c27a1a" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="120" r="3" fill="#c27a1a"/>
 <rect x="620" y="108" width="330" height="96" rx="5" fill="#fff" stroke="#c9d1d9" stroke-width="1"/>
@@ -202,25 +199,6 @@
 <text x="1528" y="238" font-size="9" fill="#8a96a2">idx expires (expires_at)</text>
 <text x="1528" y="251" font-size="9" fill="#8a96a2">idx created_by (created_by)</text>
 <text x="1528" y="264" font-size="9" fill="#8a96a2">idx unique live_setlist (setlist_id) where…</text>
-<rect x="1070" y="858" width="330" height="141" rx="5" fill="#fff" stroke="#c9d1d9" stroke-width="1"/>
-<rect x="1070" y="858" width="330" height="24" rx="5" fill="#3f6fb0"/><rect x="1070" y="876" width="330" height="6" fill="#3f6fb0"/>
-<text x="1078" y="874" font-size="13" font-weight="700" fill="#fff">team_events</text><text x="1392" y="874" font-size="9.5" fill="#fff" fill-opacity="0.8" text-anchor="end">STRICT</text>
-<text x="1078" y="893" font-size="10.5" fill="#1b2733" font-weight="700">◆ id</text><text x="1238" y="893" font-size="10" fill="#6b7885">integer</text>
-<text x="1078" y="908" font-size="10.5" fill="#3a4753" font-weight="400">space_id</text><text x="1238" y="908" font-size="10" fill="#6b7885">text</text><text x="1392" y="908" font-size="9.5" fill="#2e8b57" text-anchor="end">→ teams</text>
-<text x="1078" y="923" font-size="10.5" fill="#3a4753" font-weight="400">created_at</text><text x="1238" y="923" font-size="10" fill="#6b7885">text</text>
-<text x="1078" y="938" font-size="10.5" fill="#3a4753" font-weight="400">kind</text><text x="1238" y="938" font-size="10" fill="#6b7885">text</text>
-<text x="1078" y="953" font-size="10.5" fill="#3a4753" font-weight="400">by_email?</text><text x="1238" y="953" font-size="10" fill="#6b7885">text</text>
-<text x="1078" y="968" font-size="10.5" fill="#3a4753" font-weight="400">detail?</text><text x="1238" y="968" font-size="10" fill="#6b7885">text</text>
-<text x="1078" y="988" font-size="9" fill="#8a96a2">idx space (space_id, id)</text>
-<rect x="1070" y="1025" width="330" height="126" rx="5" fill="#fff" stroke="#c9d1d9" stroke-width="1"/>
-<rect x="1070" y="1025" width="330" height="24" rx="5" fill="#3f6fb0"/><rect x="1070" y="1043" width="330" height="6" fill="#3f6fb0"/>
-<text x="1078" y="1041" font-size="13" font-weight="700" fill="#fff">team_members</text><text x="1392" y="1041" font-size="9.5" fill="#fff" fill-opacity="0.8" text-anchor="end">STRICT, WITHOUT ROWID · 2 checks</text>
-<text x="1078" y="1060" font-size="10.5" fill="#1b2733" font-weight="700">◆ space_id</text><text x="1238" y="1060" font-size="10" fill="#6b7885">text</text><text x="1392" y="1060" font-size="9.5" fill="#2e8b57" text-anchor="end">→ teams</text>
-<text x="1078" y="1075" font-size="10.5" fill="#1b2733" font-weight="700">◆ account_id</text><text x="1238" y="1075" font-size="10" fill="#6b7885">text</text><text x="1392" y="1075" font-size="9.5" fill="#2e8b57" text-anchor="end">→ accounts</text>
-<text x="1078" y="1090" font-size="10.5" fill="#3a4753" font-weight="400">role</text><text x="1238" y="1090" font-size="10" fill="#6b7885">text</text>
-<text x="1078" y="1105" font-size="10.5" fill="#3a4753" font-weight="400">invited_as?</text><text x="1238" y="1105" font-size="10" fill="#6b7885">text</text>
-<text x="1078" y="1120" font-size="10.5" fill="#3a4753" font-weight="400">joined_at</text><text x="1238" y="1120" font-size="10" fill="#6b7885">text</text>
-<text x="1078" y="1140" font-size="9" fill="#8a96a2">idx account (account_id)</text>
 <rect x="620" y="1338" width="330" height="240" rx="5" fill="#fff" stroke="#c9d1d9" stroke-width="1"/>
 <rect x="620" y="1338" width="330" height="24" rx="5" fill="#3f6fb0"/><rect x="620" y="1356" width="330" height="6" fill="#3f6fb0"/>
 <text x="628" y="1354" font-size="13" font-weight="700" fill="#fff">teams</text><text x="942" y="1354" font-size="9.5" fill="#fff" fill-opacity="0.8" text-anchor="end">STRICT · 3 checks</text>
