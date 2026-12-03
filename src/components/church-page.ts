@@ -3,6 +3,7 @@ import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import {
   type ChurchInfo,
   type ChurchMember,
+  type ChurchPendingInvite,
   type ChurchTeam,
   ChurchTeamsChangedEvent,
   churchClient,
@@ -46,6 +47,7 @@ export class ChurchPage extends LitElement {
     _church: { state: true },
     _teams: { state: true },
     _members: { state: true },
+    _invites: { state: true },
     _loading: { state: true },
     _signedIn: { state: true },
     _busy: { state: true },
@@ -59,6 +61,8 @@ export class ChurchPage extends LitElement {
   declare _church: ChurchInfo | undefined
   declare _teams: ChurchTeam[]
   declare _members: ChurchMember[]
+  /** The invitations to the church that are still good (an admin sees them) */
+  declare _invites: ChurchPendingInvite[]
   declare _loading: boolean
   declare _signedIn: boolean
   declare _busy: boolean
@@ -103,6 +107,7 @@ export class ChurchPage extends LitElement {
     this._church = undefined
     this._teams = []
     this._members = []
+    this._invites = []
     this._loading = true
     this._signedIn = false
     this._busy = false
@@ -174,12 +179,28 @@ export class ChurchPage extends LitElement {
     if (!this._church) {
       this._teams = []
       this._members = []
+      this._invites = []
       return
     }
-    const [teams, members] = await Promise.all([this.api.teams(id), this.api.members(id)])
+    const [teams, members, invites] = await Promise.all([
+      this.api.teams(id),
+      this.api.members(id),
+      this._admin ? this.pendingInvites(id) : [],
+    ])
     if (this.churchId === id) {
       this._teams = teams
       this._members = members
+      this._invites = invites
+    }
+  }
+
+  /** The invitations still good, for an admin; a Worker that cannot say (from before they were listed) has none to show */
+  async pendingInvites(id: string): Promise<ChurchPendingInvite[]> {
+    try {
+      return await this.api.invites(id)
+    } catch (error) {
+      console.warn('[Church] Could not list the invitations:', error)
+      return []
     }
   }
 
@@ -259,8 +280,18 @@ export class ChurchPage extends LitElement {
   }
 
   _onPeople = (event: ChurchPeopleEvent): void => {
+    const church = this._church
+    const { invite } = event
     if (event.action === 'invite') this._invite.value?.open()
+    else if (event.action === 'cancel' && church && invite) void this.cancelInvite(church, invite)
     else if (event.member) this._person.value?.open(event.member)
+  }
+
+  /** Cancel an invitation after asking: its link stops working */
+  async cancelInvite(church: ChurchInfo, invite: ChurchPendingInvite) {
+    if (!(await this.confirm(t('church-console-confirm-cancel-invite', { email: invite.email }))))
+      return
+    await this.run(() => this.api.cancelInvite(church.id, invite.id))
   }
 
   _onPerson = (event: ChurchPersonEvent): void => {
@@ -357,7 +388,7 @@ export class ChurchPage extends LitElement {
     const me = this._members.find(member => member.me)
     return html`${this.renderHead(church)}
       <church-teams .teams=${this._teams} ?admin=${this._admin} ?locked=${this._locked}></church-teams>
-      <church-people .members=${this._members} .teams=${this._teams} ?admin=${this._admin} ?locked=${this._locked}></church-people>
+      <church-people .members=${this._members} .invites=${this._invites} .teams=${this._teams} ?admin=${this._admin} ?locked=${this._locked}></church-people>
       ${me ? html`<section class="panel"><button class="btn danger" id="leave-church" ?disabled=${this._locked} @click=${() => this.leave(church, me)}>${t('church-console-leave')}</button></section>` : nothing}
       ${
         this._admin

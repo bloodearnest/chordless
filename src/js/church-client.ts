@@ -55,6 +55,19 @@ export interface ChurchInviteLookup {
   /** The address the invite was sent to */
   email: string
 }
+/** An invitation to the church that is still good, as an admin sees it (`GET /api/churches/<id>/invites`) */
+export interface ChurchPendingInvite {
+  /** What to cancel it by (not the code) */
+  id: string
+  email: string
+  role: MemberRole
+  /** The live teams it is onto */
+  teams: { id: string; name: string }[]
+  createdAt: string
+  expiresAt: string
+  /** Whether Chordless emailed it (else the admin passed the link on) */
+  emailed: boolean
+}
 export type ChurchDetails = Pick<
   ChurchInfo,
   'name' | 'country' | 'city' | 'postcode' | 'ccliLicence' | 'licences'
@@ -98,6 +111,11 @@ export const churchClient = {
     call<void>(`${church(id)}/members/${encodeURIComponent(account)}`, 'PUT', { role }),
   removeMember: (id: string, account: string) =>
     call<void>(`${church(id)}/members/${encodeURIComponent(account)}`, 'DELETE'),
+  /** The invitations to the church that are still good (an admin's to see; a Worker from before them says there are none) */
+  invites: (id: string) => call<ChurchPendingInvite[]>(`${church(id)}/invites`),
+  /** An admin cancels an invitation: its link stops working */
+  cancelInvite: (id: string, inviteId: string) =>
+    call<void>(`${church(id)}/invites/${encodeURIComponent(inviteId)}`, 'DELETE'),
   /** Invite someone to the church, onto one or more of its teams: one invitation, one code */
   invite: (id: string, teams: string[], email: string, role: MemberRole) =>
     call<{ code: string; expiresAt: string; emailed?: boolean }>(`${church(id)}/invites`, 'POST', {

@@ -557,7 +557,10 @@ Built 2026-10-21 (`worker/src/team-admin.ts`, routes at its top):
   the lookup names them (`teams`, with the first as `teamId` and `teamName` for a page from before) and the join puts the
   person on every one that is still live, and uses the invitation up. Someone who is a member already is put on the teams
   too, with the role they have, and uses it up. Making an invitation deletes the ones that have run out. The invitations of
-  `team_invites` were deleted by the migration, and the table stays for the Drive teams' own code until it goes.
+  `team_invites` were deleted by the migration, and the table stays for the Drive teams' own code until it goes. An admin sees the
+  invitations that are still good (`GET /api/churches/<id>/invites`: the address, the role, the live teams, when it runs out,
+  whether it was emailed, and the hash of the code to cancel it by, which says nothing of the code) and cancels one (`DELETE
+  /api/churches/<id>/invites/<invite>`): they are shown in the church page's people table.
   **Before signing in**, the page asks `POST /api/spaces/invite {spaceId, code}` (no token) what the
   invite is for: the team's name, the role, the address it was sent to and `google` (`gmail`; `workspace`, when
   the domain's mail is Google's by a DNS-over-HTTPS MX lookup the Worker makes, `google-address.ts`;

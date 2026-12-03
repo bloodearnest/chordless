@@ -11,7 +11,12 @@ import '../src/components/church-page.ts'
 import type { ChurchPeople } from '../src/components/church-people.ts'
 import type { ChurchPersonDialog } from '../src/components/church-person-dialog.ts'
 import type { ChurchTeams } from '../src/components/church-teams.ts'
-import type { ChurchInfo, ChurchMember, ChurchTeam } from '../src/js/church-client.ts'
+import type {
+  ChurchInfo,
+  ChurchMember,
+  ChurchPendingInvite,
+  ChurchTeam,
+} from '../src/js/church-client.ts'
 import { must } from './must.ts'
 import { clearToasts, shownToast } from './test-helpers.ts'
 
@@ -46,6 +51,7 @@ function setup(role: 'admin' | 'writer' | 'reader' = 'admin') {
   const churches: ChurchInfo[] = [aChurch(role)]
   const teams: ChurchTeam[] = []
   const members: ChurchMember[] = []
+  const invites: ChurchPendingInvite[] = []
   const checked: boolean[] = []
   const visited: string[] = []
   const calls: string[] = []
@@ -63,6 +69,14 @@ function setup(role: 'admin' | 'writer' | 'reader' = 'admin') {
     list: async () => [...churches],
     teams: async () => teams.map(each => ({ ...each })),
     members: async () => [...members],
+    invites: async () => [...invites],
+    cancelInvite: async (_id, id) => {
+      calls.push(`cancel ${id}`)
+      invites.splice(
+        invites.findIndex(each => each.id === id),
+        1
+      )
+    },
     update: async (_id, details) => {
       calls.push(`update ${details.name}`)
       return { id: 'c' }
@@ -91,7 +105,7 @@ function setup(role: 'admin' | 'writer' | 'reader' = 'admin') {
   }
   element.confirm = async () => true
   document.body.append(element)
-  return { element, churches, teams, members, checked, visited, calls }
+  return { element, churches, teams, members, invites, checked, visited, calls }
 }
 
 async function ready(element: ChurchPage) {
@@ -389,6 +403,141 @@ describe('the people of a church', () => {
     expect(again.shadowRoot?.querySelector('.edit')?.getAttribute('aria-label')).to.equal(
       'Edit Pat'
     )
+  })
+})
+
+describe('the invitations that have not been accepted', () => {
+  const invite = (
+    id: string,
+    email: string,
+    teams: ChurchPendingInvite['teams']
+  ): ChurchPendingInvite => ({
+    id,
+    email,
+    role: 'writer',
+    teams,
+    createdAt: '2026-12-01T10:00:00.000Z',
+    expiresAt: '2026-12-08T10:00:00.000Z',
+    emailed: true,
+  })
+  const rows = (element: ChurchPage) => [
+    ...(part<ChurchPeople>(element, 'church-people').shadowRoot?.querySelectorAll<HTMLElement>(
+      '[data-invite]'
+    ) ?? []),
+  ]
+
+  it('are listed in the people table for an admin, with the teams and when they run out', async () => {
+    const { element, members, invites } = setup()
+    members.push(member('a', 'Pat', 'admin'))
+    invites.push(
+      invite('i1', 'sam@example.com', [
+        { id: 't', name: 'Sunday Worship' },
+        { id: 'u', name: 'Youth' },
+      ]),
+      invite('i2', 'lee@example.com', [])
+    )
+    await ready(element)
+    await part<ChurchPeople>(element, 'church-people').updateComplete
+    const shown = rows(element)
+    expect(shown.map(row => row.dataset.invite)).to.deep.equal(['i1', 'i2'])
+    expect(shown[0].querySelector('.name')?.textContent).to.contain('sam@example.com')
+    expect(shown[0].querySelector('.badge')?.textContent).to.equal('Invited')
+    // (the day, as the browser's language writes it: "8 Dec" or "Dec 8")
+    expect(shown[0].querySelector('.expires')?.textContent).to.match(/^Expires (8 Dec|Dec 8)/)
+    expect(shown[0].querySelector('.role')?.textContent?.trim()).to.equal('Worship leader')
+    expect([...shown[0].querySelectorAll('.chip')].map(chip => chip.textContent)).to.deep.equal([
+      'Sunday Worship',
+      'Youth',
+    ])
+    expect(shown[1].textContent).to.contain('No team')
+    // (they come after the people)
+    const all = [
+      ...(part<ChurchPeople>(element, 'church-people').shadowRoot?.querySelectorAll('.person') ??
+        []),
+    ]
+    expect(all.at(-1)).to.equal(shown[1])
+  })
+
+  it('are not asked for, or shown, when the person is not an admin', async () => {
+    const { element, members, invites } = setup('writer')
+    members.push(member('a', 'Pat', 'admin'))
+    invites.push(invite('i1', 'sam@example.com', []))
+    let asked = 0
+    element.api = {
+      ...element.api,
+      invites: async () => {
+        asked++
+        return [...invites]
+      },
+    }
+    await ready(element)
+    await element.load()
+    expect(asked).to.equal(0)
+    expect(rows(element)).to.have.length(0)
+  })
+
+  it('are cancelled after asking, and gone from the table, and not if the person does not confirm', async () => {
+    const { element, members, invites, calls } = setup()
+    members.push(member('a', 'Pat', 'admin'))
+    invites.push(invite('i1', 'sam@example.com', [{ id: 't', name: 'Sunday Worship' }]))
+    await ready(element)
+    const people = part<ChurchPeople>(element, 'church-people')
+    await people.updateComplete
+    const button = () =>
+      must(people.shadowRoot?.querySelector<HTMLButtonElement>('[data-invite="i1"] .cancel'))
+    expect(button().getAttribute('aria-label')).to.equal('Cancel the invitation to sam@example.com')
+    element.confirm = async () => false
+    button().click()
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(calls).to.deep.equal([])
+    let asked = ''
+    element.confirm = async message => {
+      asked = message
+      return true
+    }
+    button().click()
+    await waitUntil(
+      () => calls.includes('cancel i1') && !element._busy,
+      'the invitation to be cancelled'
+    )
+    expect(asked).to.contain('sam@example.com')
+    await waitUntil(() => rows(element).length === 0, 'the row to go')
+  })
+
+  it('leave the page as it is when they cannot be listed (an older Worker)', async () => {
+    const { element, members } = setup()
+    members.push(member('a', 'Pat', 'admin'))
+    element.api = {
+      ...element.api,
+      invites: async () => {
+        throw new Error('404')
+      },
+    }
+    await ready(element)
+    expect(part<ChurchPeople>(element, 'church-people').shadowRoot?.textContent).to.contain('Pat')
+    expect(rows(element)).to.have.length(0)
+  })
+
+  it('are disabled to cancel while offline, like every other change', async () => {
+    const { element, members, invites } = setup()
+    members.push(member('a', 'Pat', 'admin'))
+    invites.push(invite('i1', 'sam@example.com', []))
+    await ready(element)
+    const online = Object.getOwnPropertyDescriptor(Navigator.prototype, 'onLine')
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: false })
+    try {
+      window.dispatchEvent(new Event('offline'))
+      await element.updateComplete
+      const people = part<ChurchPeople>(element, 'church-people')
+      await people.updateComplete
+      expect(
+        must(people.shadowRoot?.querySelector<HTMLButtonElement>('.cancel')).disabled
+      ).to.equal(true)
+    } finally {
+      Reflect.deleteProperty(navigator, 'onLine')
+      if (online) Object.defineProperty(Navigator.prototype, 'onLine', online)
+      window.dispatchEvent(new Event('online'))
+    }
   })
 })
 
