@@ -29,9 +29,10 @@ sheet.
 1. **The generated chart is a variant**, an *official* one (`docs/VARIANTS.md`). A setlist entry already names
    the variant it plays (`songUuid`), so choosing between the chart and the generated chart per setlist
    needs no new mechanism. The choice is information a leader can use, and it is shown to them.
-2. **When the chart and the lead sheet agree, there is one chart.** Where the difference detector (below) finds
-   nothing that matters, the generated chart is not stored: there is nothing to choose, and every view is on.
-   It is stored only when the two differ.
+2. **The chart is always generated** for a song with a lead sheet, whether or not it differs from SongSelect's
+   (decided 2026-12-03). It is stored and synced, with the version of the generator that made it: two
+   devices must not each make their own, or two musicians would see different charts. The detector then
+   describes how the two differ, and compares the generated chart with the imported one directly.
 3. **One card in lists.** The library and the song picker show a song's official variants as **one grouped
    card** (the two choices inside it), not two results. A variant someone makes is a card of its own, as now
    (`docs/VARIANTS.md`, decision 3).
@@ -51,12 +52,20 @@ sheet.
 8. **What a choice turns off is per section.** The bar grid and the notation under a section need that
    section of the chart to match a section of the sheet. The detector says which sections do, so choosing the
    chart where two sections differ turns the bar grid off for those two, not for the song.
-9. **Which one is the default** depends on the detector: the generated chart where it is at least as complete
-   as the chart, otherwise the chart (open question 3).
+9. **Which one is the default** is open (question 3). The detector's result does not decide whether the
+   generated chart exists, only what it says about the two and which views are on.
+10. **Differences are acknowledged, not hidden.** The two are not made the same: a different language, or a
+    different voicing of a chord, is what variants are for. The detector reports them (see below).
 
 ## The difference detector
 
-Compares the chart with the generated chart **section by section**. Order and repeats do not count: bands
+Compares the chart with the generated chart **section by section**, and gives two results for each: the
+**differences** that decide which views are safe for that section, and the **variations**, which are shown to
+the leader as a description and change nothing. The normalising rules (letters only, joined contractions,
+a relative chord as the same) stay, because they decide what is the same. The ignoring rules below
+(extra chords, quality, bass, small timing, ad-libs, extra languages) move from "not reported" to
+"variations": reported, never gating. A summary per section, with the list under it: a song can have hundreds.
+The wording goes in `src/text/en.ts` (`docs/COPY.md`). Order and repeats do not count: bands
 rearrange a song, and a planned feature lets a leader set the structure for one setlist. The rules, from the
 user:
 
@@ -113,6 +122,10 @@ This will need a migration (`docs/MIGRATIONS.md`: forward only) and the user's a
 5. Which icons: chords and lyrics, bar grid, notation: or also the PDF itself.
 6. What the generated chart's section names should be, and whether it should collapse an unchanged repeat
    (charts repeat a section about half as often as sheets do).
+7. **When the generator improves,** an upcoming setlist that uses the generated chart would change under its
+   musicians. The new chart needs an explicit step: ask the leader, or apply only to setlists not yet started.
+8. **Twice the files:** each such song has two charts to store and sync. Is that acceptable, or should the
+   generated one live only on the devices (and then it cannot be a stable base for edits)?
 
 ## Build order, in small steps
 
