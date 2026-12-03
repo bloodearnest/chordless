@@ -308,3 +308,10 @@ test('church requests reach the church API rather than the app shell', async () 
   const { send } = setup()
   assert.equal((await send('/api/churches')).status, 503)
 })
+
+test('a socket asked of an API path nothing answers is a 404, not the app’s page', async () => {
+  const { send, assetRequests } = setup()
+  const response = await send('/api/space/team-1/live', { headers: { Upgrade: 'websocket' } })
+  assert.equal(response.status, 404)
+  assert.deepEqual(assetRequests, [])
+})
