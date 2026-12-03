@@ -112,6 +112,22 @@ because it also finds reader mistakes.
 
 This will need a migration (`docs/MIGRATIONS.md`: forward only) and the user's approval of the drawing first.
 
+## What this means for the bar grid
+
+The bar grid (`docs/JAZZ_CHARTS.md`, built in #474) draws bars it is given and does not care where the chords
+came from. What changes is how a section's bars and chords are found:
+
+- **A generated chart** is made from the score, so each of its sections can record which sheet steps it came
+  from. The grid then draws those bars and chords directly: no alignment of a chart to the sheet, no matching
+  by lyrics, label or order. The generator has to record that link.
+- **The SongSelect chart and a person's edited copies** have chords of their own, so they still need placing
+  on the bars. That is the alignment `section-bars.ts` does now, and it stays for them.
+- **The detector gates each section** (decision 8), so the thresholds `sectionPlacements` uses today (80% of
+  the chart's chords placed, 90% where the lyrics did not place it, "too messy") become redundant. Replacing
+  them is a later cleanup, not part of the first slice.
+- The alignment code may turn out heavier than it needs to be once most songs use a generated chart. Decide
+  that once we see how often the chart variant is used for the bar view.
+
 ## Open questions
 
 1. The word for the clean state: "checked", "verified" (more than the detector can promise)?
