@@ -85,7 +85,7 @@ function setup(
       ...rest,
       headers: { 'Content-Type': 'application/json', ...(headers as Record<string, string>) },
     })
-    const response = await handleRequest(request, full, ctx, undefined, undefined, deps)
+    const response = await handleRequest(request, full, ctx, undefined, deps)
     await Promise.all(pending)
     return response
   }
