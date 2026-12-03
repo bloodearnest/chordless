@@ -9,9 +9,6 @@ export type TeamRole = 'owner' | 'admin' | 'writer' | 'reader'
 /** The roles a member can hold, or be invited to: the owner is not a member, they are the space's */
 export type MemberRole = Exclude<TeamRole, 'owner'>
 
-/** The roles that can be given to someone, lowest first */
-export const MEMBER_ROLES = ['reader', 'writer', 'admin'] as const satisfies readonly MemberRole[]
-
 /** A person in a team space, as the Worker lists them (the owner first) */
 export interface TeamMember {
   /** The address they last signed in with: what an app from before `emails` reads */
@@ -45,11 +42,6 @@ export function atLeast(role: TeamRole, needed: TeamRole): boolean {
 /** Whether a role may act on another (change it, remove it, invite to it): only on those below it */
 export function outranks(mine: TeamRole, target: TeamRole): boolean {
   return RANK[mine] > RANK[target]
-}
-
-/** A value as a role a member can hold, or null if it is not one */
-export function asMemberRole(value: unknown): MemberRole | null {
-  return MEMBER_ROLES.find(each => each === value) ?? null
 }
 
 /**

@@ -2,7 +2,7 @@
  * The teams a person is in, on a device that has not set them up (docs/SPACES.md, "Teams on
  * another device"). A team space is on a device because that device joined it; a second device, or
  * a new browser, signed in as the same person would not have it. The Worker knows who is in what
- * (`GET /api/spaces`), so the device asks, and makes the spaces it lacks, as joining does, then does
+ * (`GET /api/churches`), so the device asks, and makes the spaces it lacks, as joining does, then does
  * their first sync.
  *
  * Nothing is tracked beyond the Worker's own membership: every team a person is on is on every device they use (docs/CHURCH_UI.md),
@@ -13,8 +13,6 @@ import { ChurchTeamsChangedEvent, churchClient } from './church-client.ts'
 import { announceDataChange } from './data-changes.ts'
 import type { Space } from './data-types.ts'
 import { listSpaces, updateSpace } from './space.ts'
-import { seedTeamAdoption, sendAdopted } from './team-adoption.ts'
-import { teamApi } from './team-client.ts'
 import type { TeamRole } from './team-roles.ts'
 import { createLocalTeamSpace, syncTeamSpace, withMembershipLock } from './team-spaces.ts'
 import { t } from './text.ts'
@@ -29,10 +27,6 @@ interface CheckOptions {
   /** Take a space off this device (a test gives its own) */
   remove?: (space: Space) => Promise<void>
   syncSpace?: (space: Space) => Promise<void>
-  /** Queue a team's setlists to go to its church (a test gives its own) */
-  adopt?: (spaceId: string, churchId: string) => Promise<void>
-  /** Send what the device holds of an adopted team (a test gives its own) */
-  send?: (spaceId: string) => Promise<void>
 }
 
 /**
@@ -49,8 +43,6 @@ export interface MyTeam {
   spaceId: string
   name: string
   role: TeamRole
-  /** The team's folder in Drive: given to the owner only */
-  rootRef?: string
   churchId?: string
   /** The church's name */
   churchName?: string
@@ -79,10 +71,7 @@ export async function churchTeams(): Promise<MyTeam[]> {
 }
 
 async function allTeams(): Promise<Listed> {
-  const results = await Promise.allSettled([teamApi.list(), churchTeams()])
-  const found = results.flatMap(result => (result.status === 'fulfilled' ? result.value : []))
-  if (results.every(result => result.status === 'rejected')) throw new Error('Could not load teams')
-  return { teams: found, churchesListed: results[1].status === 'fulfilled' }
+  return { teams: await churchTeams(), churchesListed: true }
 }
 
 /** A space taken off the device because its team was deleted from its church */
@@ -127,7 +116,6 @@ export async function addMissingTeamSpaces(options: CheckOptions = {}): Promise<
     return report
   }
   const adds: Space[] = []
-  const adopted: string[] = []
   await withMembershipLock(async () => {
     const here = await listSpaces()
     const known = new Map(here.flatMap(space => (space.team ? [[space.team.id, space]] : [])))
@@ -148,18 +136,6 @@ export async function addMissingTeamSpaces(options: CheckOptions = {}): Promise<
       const space = known.get(team.spaceId)
       if (space?.team) {
         if (team.churchId) {
-          // A team that was on Drive and is now a church's: this device's setlists are queued to go up before anything is taken
-          // down, and its songs go with the first sync (step 8); a failure leaves it as it was, and the next check tries again
-          if (!space.team.churchId) {
-            try {
-              /* v8 ignore next -- the real one needs the device's database and the Worker: its rule is tested in team-adoption.test.ts */
-              await (options.adopt ?? seedTeamAdoption)(space.id, team.churchId)
-              adopted.push(space.id)
-            } catch (error) {
-              console.warn(`[TeamMemberships] Could not move ${space.name} into its church:`, error)
-              continue
-            }
-          }
           await updateSpace(space.id, {
             team: {
               id: team.spaceId,
@@ -195,8 +171,6 @@ export async function addMissingTeamSpaces(options: CheckOptions = {}): Promise<
       // A church's team the person does not follow is not set up here (its songs and setlists are not fetched): all of a church's
       // people may reach all its teams, but each is on a device for the teams they follow, and following one sets it up
       if (team.churchId && !team.followed) continue
-      // (an owner's device reaches the folder straight, so needs its id; without it there is no way in)
-      if (team.role === 'owner' && !team.rootRef) continue
       adds.push(await createLocalTeamSpace(team))
     }
   })
@@ -208,11 +182,6 @@ export async function addMissingTeamSpaces(options: CheckOptions = {}): Promise<
       console.warn(`[TeamMemberships] The first sync of ${space.name} did not finish:`, error)
     }
   }
-  /* v8 ignore next 4 -- the real one needs the Worker and a session */
-  for (const id of adopted)
-    void (options.send ?? sendAdopted)(id).catch(error =>
-      console.warn('[TeamMemberships] Could not send an adopted team:', error)
-    )
   report.added = adds
   if (adds.length > 0) window.dispatchEvent(new TeamSpacesAddedEvent(adds))
   return report

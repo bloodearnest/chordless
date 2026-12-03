@@ -78,7 +78,6 @@ toast-song-delete-failed = Couldn't delete the song.
 
 # What went wrong when changing a person in a team's list of people.
 toast-people-rename-failed = Couldn't rename them.
-toast-people-name-self-failed = Couldn't change your name.
 toast-people-add-address-failed = Couldn't add the address.
 toast-people-remove-address-failed = Couldn't remove the address.
 toast-people-merge-failed = Couldn't merge them.
@@ -297,11 +296,6 @@ space-reset-confirm-button = Reset
 space-reset-confirm-message = This device's copy of the team is deleted and fetched again. Anything changed here that has not synced yet is lost. It needs a connection, and can take a few minutes.
 space-reset-failed = The team could not be reset. Nothing was changed if you were offline: try again when you are back online.
 
-# { $email } is the member being removed.
-confirm-team-remove-heading = Remove { $email }?
-confirm-team-remove-button = Remove
-confirm-team-remove-message = They lose access to this Team. What is already on their device stays there, but it no longer syncs.
-
 confirm-person-merge-heading = Merge?
 confirm-person-merge-button = Merge
 # { $person } is the one who goes, { $into } the one who stays.
@@ -342,8 +336,6 @@ invite-not-emailed = The invite could not be emailed, so send the link to { $ema
 # Something tried to add or change a person in a church's team on this device: a church's people are changed in its console, online.
 people-church-online = A church's people are changed on Chordless, in the church's page, while online.
 people-heading = Members ({ $count })
-people-invites-heading = Invites ({ $count })
-people-invites-none = No invites are waiting.
 people-heading-personal = People who lead setlists ({ $count })
 people-none-personal = Nobody leads a setlist here yet.
 people-hint-personal = Edit changes a person's name and addresses. Two spellings of one person are put right by merging one into the other.
@@ -372,42 +364,10 @@ people-search = Search people
 people-none = Nobody matches.
 people-column-name = Name
 people-column-email = Email
-people-column-role = Role
-people-column-status = Status
 people-column-actions = Actions
 people-edit = Edit
 people-edit-aria = Edit { $name }
 people-you = you
-people-status-visitor = Not a member
-people-status-invited = Invited · { $days } days left · not emailed
-people-status-invited-emailed = Invited · { $days } days left · emailed { $emailed }
-people-today = today
-people-yesterday = yesterday
-people-days-ago = { $days } days ago
-people-resend = Send again
-people-resend-heading = Send the invite to { $email } again?
-people-resend-message = This makes a new invite and emails it. The link in the earlier email stops working.
-people-resend-button = Send again
-people-resent = The invite was emailed to { $email } again.
-people-resend-not-emailed = The invite to { $email } could not be emailed, so its new link is copied: send it yourself.
-people-copy-link = Copy the link
-people-link-copied = The link is copied.
-people-revoke = Revoke
-people-invite = Invite someone
-people-invite-email = Their email address
-people-invite-role = Their role
-people-invite-make = Invite
-people-invite-hint = Chordless emails them a link that works once, for a week. They can sign in with any Google account, or with a code emailed to them.
-people-invite-link = Invite link
-people-invite-them = Invite them to the Team
-people-team-role = Role in the Team
-people-role-aria = Role of { $name }
-people-remove = Remove from the Team
-people-known-as = The Team knows them as { $emails }.
-people-no-name-yet = They have no name here yet.
-people-name-them = Give them a name
-people-hint-edit = Edit changes a person's name and addresses, and a member's role. A role acts only on those below it.
-people-hint-read = You can see who is in the Team, and change your own name.
 
 ## Signing in with an emailed code
 
@@ -552,8 +512,6 @@ space-sync-failed = Sync failed: { $reason }
 # { $name } is the name of a folder in the person's Google Drive.
 # { $name } is the name of a folder in the person's Google Drive.
 space-sync-sign-in = Sign in to sync
-# { $name } is a team that has become part of your church on Chordless: this device sends its songs and setlists to it, and stops using Google Drive for it.
-team-adopted = { $name } is now part of your church on Chordless. This device is sending its songs and setlists, and will not use Google Drive for it again.
 # Toasts, when your Personal space was moved to Chordless on another device and this device follows it by itself.
 space-switching = Your Personal Space has moved to Chordless on another device. Switching this device too…
 space-switched = This device now uses Chordless for your Personal Space, like your other device.
