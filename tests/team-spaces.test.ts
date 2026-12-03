@@ -11,7 +11,6 @@ import type { Space } from '../src/js/data-types.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import { createSpace, deleteSpace, getSpaceById, updateSpace } from '../src/js/space.ts'
 import { isTeamMember } from '../src/js/storage/space-storage.ts'
-import { teamApi } from '../src/js/team-client.ts'
 import { outranks } from '../src/js/team-roles.ts'
 import { inviteLink, learnOfMove } from '../src/js/team-spaces.ts'
 import { TeamError } from '../src/js/worker-call.ts'
@@ -86,104 +85,6 @@ describe('team spaces on this device', () => {
     // (a space the test left or stopped sharing is gone already)
     for (const id of made.splice(0)) await deleteSpace(id).catch(() => {})
     setDefaultSpaceId(before)
-  })
-
-  describe('the Worker’s routes', () => {
-    it('reads the Team metadata storage mode from its root', async () => {
-      const root = { ref: 'team', name: 'Church', trashed: false, canWrite: true, storage: 'd1' }
-      routes['GET /api/space/team/root'] = () => json(root)
-      expect(await teamApi.root('team')).to.deep.equal(root)
-    })
-
-    it('are called with no token (the session cookie goes by itself), and the answer is what they say', async () => {
-      routes['POST /api/spaces'] = () => json({ spaceId: 'space-12345678', role: 'owner' })
-      const answer = await teamApi.createSpace({ rootRef: 'folder', name: 'Church' })
-      expect(answer).to.deep.equal({ spaceId: 'space-12345678', role: 'owner' })
-      expect(requests[0].headers.get('Authorization')).to.equal(null)
-      expect(requests[0].headers.get('Content-Type')).to.equal('application/json')
-      expect(requests[0].body).to.deep.equal({ rootRef: 'folder', name: 'Church' })
-    })
-
-    it('send no body where there is none, and take no answer where there is none (204)', async () => {
-      routes['POST /api/space/space-1/leave'] = () => new Response(null, { status: 204 })
-      expect(await teamApi.leave('space-1')).to.equal(undefined)
-      expect(requests[0].headers.get('Content-Type')).to.equal(null)
-      expect(requests[0].body).to.equal(undefined)
-    })
-
-    it('look an invite up with no sign-in, and say not valid for a code that is no good, and fail for anything else', async () => {
-      routes['POST /api/spaces/invite'] = () =>
-        json({ teamName: 'Church', role: 'reader', email: 'bea@example.com', google: 'other' })
-      expect(await teamApi.lookupInvite('space-1', 'code')).to.deep.equal({
-        teamName: 'Church',
-        role: 'reader',
-        email: 'bea@example.com',
-        google: 'other',
-      })
-      expect(requests[0].headers.get('Authorization')).to.equal(null)
-      expect(requests[0].body).to.deep.equal({ spaceId: 'space-1', code: 'code' })
-
-      routes['POST /api/spaces/invite'] = () => json({ error: 'This invite is not valid' }, 404)
-      expect(await teamApi.lookupInvite('space-1', 'code')).to.equal(null)
-
-      routes['POST /api/spaces/invite'] = () => json({ error: 'Too many tries' }, 429)
-      let failure: unknown
-      try {
-        await teamApi.lookupInvite('space-1', 'code')
-      } catch (error) {
-        failure = error
-      }
-      expect(failure).to.be.instanceOf(TeamError)
-      expect((failure as TeamError).status).to.equal(429)
-    })
-
-    it('keep an id or an email in the path whole', async () => {
-      routes['DELETE /api/space/a%2Fb/members/ann%40example.com'] = () =>
-        new Response(null, { status: 204 })
-      await teamApi.removeMember('a/b', 'ann@example.com')
-      expect(requests[0].path).to.equal('/api/space/a%2Fb/members/ann%40example.com')
-    })
-
-    it('say what the Worker said, with its status, or just the status', async () => {
-      routes['POST /api/spaces/join'] = () => json({ error: 'This invite is not valid' }, 404)
-      const refused = await teamApi.join('space-1', 'code').catch(error => error)
-      expect(refused).to.be.instanceOf(TeamError)
-      expect(refused.message).to.equal('This invite is not valid')
-      expect(refused.status).to.equal(404)
-
-      routes['GET /api/space/space-1/invites'] = () => new Response('oops', { status: 500 })
-      const failed = await teamApi.invites('space-1').catch(error => error)
-      expect(failed.message).to.equal('Error 500')
-    })
-
-    it('cover the rest of the routes', async () => {
-      const ok = () => new Response(null, { status: 204 })
-      routes['GET /api/space/s/members'] = () => json([{ email: 'a@example.com', role: 'owner' }])
-      routes['POST /api/space/s/invites'] = () => json({ code: 'c', expiresAt: 'later' })
-      routes['DELETE /api/space/s/invites/abc'] = ok
-      routes['PUT /api/space/s/members/b%40example.com'] = ok
-      routes['PUT /api/space/s/credential'] = ok
-      routes['DELETE /api/space/s'] = ok
-
-      expect(await teamApi.members('s')).to.deep.equal([{ email: 'a@example.com', role: 'owner' }])
-      expect(await teamApi.createInvite('s', 'writer', 'b@example.com')).to.deep.equal({
-        code: 'c',
-        expiresAt: 'later',
-      })
-      await teamApi.revokeInvite('s', 'abc')
-      await teamApi.setRole('s', 'b@example.com', 'reader')
-      await teamApi.replaceCredential('s')
-      await teamApi.endSharing('s')
-      expect(requests.map(request => `${request.method} ${request.path}`)).to.deep.equal([
-        'GET /api/space/s/members',
-        'POST /api/space/s/invites',
-        'DELETE /api/space/s/invites/abc',
-        'PUT /api/space/s/members/b%40example.com',
-        'PUT /api/space/s/credential',
-        'DELETE /api/space/s',
-      ])
-      expect(requests[1].body).to.deep.equal({ role: 'writer', email: 'b@example.com' })
-    })
   })
 
   describe('a team that moved into its church while the device was away', () => {

@@ -3,8 +3,6 @@ import { mock, test } from 'node:test'
 import { handleChurch } from '../worker/src/church.ts'
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
-import { handleTeamRoutes } from '../worker/src/team-routes.ts'
-import { spacesOf, TeamSpaceState } from '../worker/src/team-state.ts'
 import { d1Db } from './d1-db.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
@@ -70,11 +68,6 @@ test('a signed-in person creates a church and its library, and only admins chang
   }[]
   assert.equal(teams.length, 1)
   assert.equal(teams[0].name, 'St Mary Worship Team')
-  assert.deepEqual(await spacesOf(db, { provider: 'chordless', sub: 'admin' }), [])
-  assert.equal(
-    await new TeamSpaceState(db, teams[0].id).roleOf({ provider: 'chordless', sub: 'admin' }),
-    null
-  )
   assert.equal(
     (await call('admin', 'POST', `/api/churches/${id}/teams`, { name: 'Evening' })).status,
     201
@@ -587,33 +580,6 @@ test('an existing Drive team is adopted by a church: members carried over by rol
   assert.equal(
     sql.prepare("SELECT church_id AS c FROM teams WHERE space_id = 'team-alpha'").get()?.c,
     church
-  )
-
-  // An older app that still asks the Drive routes for it is told to update, if it is a member of the church, and not otherwise
-  const old = async (who: string, team: string) =>
-    handleTeamRoutes(
-      new Request(`https://chordless.test/api/space/${team}/files`, {
-        headers: {
-          Authorization: `Bearer ${await signAccessToken({ accountId: who, sessionId: 's', email: `${who}@example.com` }, env)}`,
-        },
-      }),
-      env
-    )
-  const told = await old('writer1', 'team-alpha')
-  assert.equal(told.status, 410)
-  assert.match(((await told.json()) as { error: string }).error, /update the app/)
-  assert.equal(
-    (await old('stranger', 'team-alpha')).status,
-    403,
-    'someone outside the church is told nothing of it'
-  )
-  assert.equal((await old('writer1', 'no-such-team')).status, 403)
-
-  // The Drive team routes no longer see it (their listing is of teams with no church)
-  const seen = await spacesOf(db, { provider: 'chordless', sub: 'owner' })
-  assert.deepEqual(
-    seen.map(each => each.spaceId ?? (each as { id?: string }).id),
-    []
   )
 })
 

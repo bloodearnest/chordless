@@ -19,10 +19,6 @@ import {
   mergePersonInto,
 } from '../js/people.ts'
 import { getSpaceById } from '../js/space.ts'
-import { personContentHash } from '../js/sync/person-hash.ts'
-import { teamApi } from '../js/team-client.ts'
-import { atLeast, type TeamRole } from '../js/team-roles.ts'
-import { roleLabel } from '../js/team-spaces.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'
@@ -217,27 +213,9 @@ export class SpacePeople extends LitElement {
     if (changed.has('spaceId') && changed.get('spaceId') !== undefined) void this.load()
   }
 
-  /** Whether this person may change the people: anyone in a Personal space, worship leaders and above in a Team */
+  /** Whether the people may be changed: not in a space that is view only */
   get _canEdit(): boolean {
-    const team = this._space?.team
-    return !team || atLeast(team.role, 'writer')
-  }
-
-  /**
-   * Whether this person is the one using the app in a Team: a team member who cannot change the
-   * people may still name themselves (the Worker checks it is them)
-   */
-  _isSelfInTeam(person: Person): boolean {
-    return Boolean(this._space?.team && this._email && person.emails.includes(this._email))
-  }
-
-  /** What the person is in the Team ("Worship leader"), by the address the Team knows them by */
-  _roleOf(person: Person): string | null {
-    if (!this._space?.team) return null
-    const member = (this._space?.members ?? []).find(
-      each => each.role && person.emails.includes(each.email.toLowerCase())
-    )
-    return member?.role ? roleLabel(member.role as TeamRole) : null
+    return !this._space?.readOnly
   }
 
   /** Read the space's people, and how many setlists each leads */
@@ -297,44 +275,7 @@ export class SpacePeople extends LitElement {
       input.value = person.name
       return
     }
-    const team = this._space?.team
-    if (team && !this._canEdit) {
-      void this._nameSelf(team.id, person, changed.name)
-      return
-    }
     void this._change('toast-people-rename-failed', db => db.savePeople([changed]))
-  }
-
-  /**
-   * A team member names themselves: the Worker changes the person's file, as they may not, and
-   * what it answers with is kept here as already sent, so nothing is left to send
-   */
-  async _nameSelf(teamId: string, person: Person, name: string): Promise<void> {
-    await this._change('toast-people-name-self-failed', async db => {
-      const { file, person: stored } = await teamApi.nameSelf(teamId, person.id, name)
-      if (!file) {
-        const { ChordlessDB } = await import('../js/db.ts')
-        const { libraryScopeOf } = await import('../js/library-scope.ts')
-        const synced = new ChordlessDB(db.spaceId, 'sync', await libraryScopeOf(db.spaceId))
-        await synced.init()
-        try {
-          await synced.savePeople([stored])
-        } finally {
-          synced.db?.close()
-        }
-        return
-      }
-      await db.savePeople([
-        {
-          ...stored,
-          fileRef: file.ref,
-          fileModified: file.modified,
-          fileRev: file.rev,
-          lastSyncedAt: new Date().toISOString(),
-          syncedContentHash: personContentHash(stored),
-        },
-      ])
-    })
   }
 
   _addEmail(person: Person, event: Event): void {
@@ -387,7 +328,6 @@ export class SpacePeople extends LitElement {
     const isMe = person.id === this._meId
     const others = this._people.filter(each => each.id !== person.id)
     const editable = this._canEdit
-    const role = this._roleOf(person)
     return html`
       <li class="person">
         <section class="part">
@@ -397,11 +337,10 @@ export class SpacePeople extends LitElement {
               class="name"
               aria-label=${t('person-name-aria')}
               .value=${live(person.name)}
-              ?disabled=${!editable && !this._isSelfInTeam(person)}
+              ?disabled=${!editable}
               @change=${(event: Event) => this._rename(person, event)}
             />
             ${isMe ? html`<span class="chip">${t('people-you')}</span>` : nothing}
-            ${role ? html`<span class="chip role">${role}</span>` : nothing}
           </div>
         </section>
         <section class="part">

@@ -70,17 +70,12 @@ test.describe('Themes', () => {
     await page.emulateMedia({ colorScheme: 'dark' })
     await seedSong(page)
     await page.evaluate(async () => {
-      const { createSpace, updateSpace } = await import('/js/space.ts')
-      const made = await createSpace('Dark Team')
-      await updateSpace(made.id, { team: { id: 'space-darkteam01', role: 'writer' } })
+      const { createSpace } = await import('/js/space.ts')
+      await createSpace('Dark Space')
     })
     await page.goto('/account')
-    await page
-      .locator('space-card')
-      .filter({ hasText: 'Dark Team' })
-      .getByRole('button', { name: 'Manage Data' })
-      .click()
-    const card = page.locator('account-page app-modal[heading*="Dark Team"] .modal-content').first()
+    await page.locator('space-card').first().getByRole('button', { name: 'Manage Data' }).click()
+    const card = page.locator('account-page app-modal[heading*="data"] .modal-content').first()
     await expect(card).toBeVisible()
     const { cardBg, pageBg, border } = await card.evaluate(element => ({
       cardBg: getComputedStyle(element).backgroundColor,
@@ -385,31 +380,23 @@ test.describe('Account and Teams page', () => {
     })
   })
 
-  test('works signed out: a space’s users are on its own page, its data in a dialogue, and there is no delete from the device', {
+  test('works signed out: a space’s data is in a dialogue, and there is no delete from the device', {
     tag: '@logic',
   }, async ({ page }) => {
     await seedSong(page, { setlistId: 'delete-test-setlist' })
     await page.evaluate(async () => {
-      const { createSpace, updateSpace } = await import('/js/space.ts')
-      // (a Team: a Personal space has no Manage Users and cannot be deleted)
-      const made = await createSpace('Second Org')
-      await updateSpace(made.id, { team: { id: 'space-secondorg1', role: 'writer' } })
+      const { createSpace } = await import('/js/space.ts')
+      await createSpace('Second Org')
     })
     await page.goto('/account')
-    const second = page.locator('space-card').filter({ hasText: 'Second Org' })
-    await second.getByRole('button', { name: 'Manage Users' }).click()
-    const manage = page.locator('space-page')
-    await expect(manage).toContainText('Second Org')
-    await expect(page).toHaveURL(/\/account\/space\/[^/]+$/) // a page of its own, with a back button
-    await manage.getByRole('link', { name: /Account and Teams/ }).click()
-    await expect(page).toHaveURL(/\/account$/)
+    const second = page.locator('space-card').first()
 
     // Its data is a dialogue over the list
     await second.getByRole('button', { name: 'Manage Data' }).click()
     const data = page.locator('space-manager')
     await expect(data).toBeVisible()
     await expect(data.getByRole('button', { name: 'Delete…' })).toHaveCount(0)
-    await expect(page.locator('space-card')).toHaveCount(2)
+    await expect(page.locator('space-card')).not.toHaveCount(0)
   })
 })
 

@@ -45,7 +45,7 @@ function setup(env: Partial<Env> = {}, assets: () => Response = () => new Respon
   const send = async (path: string, headers: Record<string, string> = {}, cf?: object) => {
     const request = new Request(`${ORIGIN}${path}`, { headers })
     if (cf) Object.defineProperty(request, 'cf', { value: cf })
-    const response = await handleRequest(request, full, ctx, undefined, undefined, deps)
+    const response = await handleRequest(request, full, ctx, undefined, deps)
     await Promise.all(pending)
     return response
   }

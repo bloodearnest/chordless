@@ -32,8 +32,6 @@ import {
 import { handleShareLive, shareLiveId } from './share-live.ts'
 import { withSharePreview } from './share-page.ts'
 import { handleShares, isSharePath } from './shares.ts'
-import type { TeamDeps } from './team-context.ts'
-import { handleTeamRoutes, isTeamPath } from './team-routes.ts'
 import { handleTeamSetlists, isTeamSetlistPath } from './team-setlists.ts'
 import { handleTelemetry, TELEMETRY_PATH, type TelemetryDeps } from './telemetry.ts'
 import { withWorkerSpan } from './trace.ts'
@@ -46,7 +44,6 @@ async function route(
   env: Env,
   ctx: { waitUntil(promise: Promise<unknown>): void },
   google?: GoogleApi,
-  team?: TeamDeps,
   telemetry?: TelemetryDeps
 ) {
   const url = new URL(request.url)
@@ -124,9 +121,6 @@ async function route(
     const liveTeam = churchLivePath(path)
     if (liveTeam !== null) return await handleChurchLive(request, liveTeam, env)
 
-    // Team spaces (docs/SPACES.md): making one, joining, its people, and its files
-    if (isTeamPath(path)) return await handleTeamRoutes(request, env, team)
-
     // A device joining a share's live room (docs/LIVE_SYNC.md)
     const liveShareId = shareLiveId(path)
     if (liveShareId !== null) return await handleShareLive(request, liveShareId, env)
@@ -171,6 +165,11 @@ async function route(
       })
     }
 
+    // An API path nothing above answered is not the app's page: a socket asking for one (the assets cannot take it) or a call is told so
+    if (API_PATHS.test(path) && request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
+      return jsonResponse({ error: 'Not found' }, 404)
+    }
+
     // Not an API route — delegate to static assets (SPA fallback handles unknown paths)
     return env.ASSETS.fetch(request)
   } catch (error) {
@@ -185,10 +184,9 @@ export function handleRequest(
   env: Env,
   ctx: { waitUntil(promise: Promise<unknown>): void },
   google?: GoogleApi,
-  team?: TeamDeps,
   telemetry?: TelemetryDeps
 ): Promise<Response> {
   return withWorkerSpan(request, env, ctx, telemetry, () =>
-    route(request, env, ctx, google, team, telemetry)
+    route(request, env, ctx, google, telemetry)
   )
 }

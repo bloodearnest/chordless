@@ -8,11 +8,10 @@ import type { SpacePeople } from '../src/components/space-people.ts'
 import type { Person } from '../src/js/data-types.ts'
 import { type ChordlessDB, openSpace } from '../src/js/db.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
-import { personHasLocalChanges } from '../src/js/sync/person-hash.ts'
 import { makeSetlist } from './builders.ts'
-import { installFakeAuthWorker, sessionFor } from './fake-auth-worker.ts'
+import { installFakeAuthWorker } from './fake-auth-worker.ts'
 import { must } from './must.ts'
-import { shownToast, suppressConsoleLogs } from './test-helpers.ts'
+import { suppressConsoleLogs } from './test-helpers.ts'
 import '../src/components/space-people.ts'
 
 const { describe, it, beforeEach, afterEach } = window
@@ -307,190 +306,16 @@ describe('space-people', () => {
     })
   })
 
-  describe('in a Team, a team member naming themselves', () => {
-    const encode = (value: object) =>
-      btoa(JSON.stringify(value)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-    const ID_TOKEN = `${encode({ alg: 'RS256' })}.${encode({ exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`
-    const realFetch = window.fetch
-    let calls: { path: string; method?: string; body: { name: string } }[]
-    let answer: () => Response
-
-    beforeEach(async () => {
-      calls = []
-      answer = () =>
-        Response.json({
-          file: {
-            ref: 'file-ann',
-            name: 'ann.json',
-            props: {},
-            rev: 'rev-2',
-            modified: 'm',
-            created: 'c',
-          },
-          person: { ...ann, name: 'Anne Lee', modifiedDate: '2026-11-01T00:00:00.000Z' },
-        })
-      window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-        const path = new URL(String(input), window.location.origin).pathname
-        if (!path.includes('/people/'))
-          return Response.json({ error: 'no such route' }, { status: 404 })
-        calls.push({ path, method: init?.method, body: JSON.parse(String(init?.body)) })
-        return answer()
-      }) as typeof fetch
-      auth.worker.stored = {
-        blob: 'blob',
-        metadata: {
-          id_token: ID_TOKEN,
-          session: sessionFor(ID_TOKEN),
-          access_token: 'token',
-          expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
-          user: {
-            picture: null,
-            given_name: null,
-            family_name: null,
-            sub: '1',
-            name: 'Ann',
-            email: 'ann@example.com',
-          },
-        },
-        updated_at: new Date().toISOString(),
-      } as never
-      await updateSpace(spaceId, {
-        team: { id: 'team-1', role: 'reader' },
-        members: [
-          { email: 'ann@example.com', role: 'reader' },
-          { email: 'tom@example.com', role: 'writer' },
-          { email: 'hal@example.com', role: 'admin' },
-        ],
-      })
-      await db.savePeople([
-        ann,
-        person({ id: 'tom', name: 'Tom Ray', emails: ['tom@example.com'] }),
-      ])
-    })
-
-    afterEach(() => {
-      window.fetch = realFetch
-    })
-
-    it('may change the name of the person they are, and no one else’s', async () => {
-      await open()
-      const own = card('Ann Lee').querySelector<HTMLInputElement>('.name') as HTMLInputElement
-      const other = card('Tom Ray').querySelector<HTMLInputElement>('.name') as HTMLInputElement
-      expect(own.disabled).to.equal(false)
-      expect(other.disabled).to.equal(true)
-      expect(card('Ann Lee').querySelector('form.add')).to.equal(null)
-      expect(text()).to.contain('you can change your own name')
-    })
-
-    it('asks the Worker, and keeps its answer as already sent', async () => {
-      await open()
-      const own = card('Ann Lee').querySelector<HTMLInputElement>('.name') as HTMLInputElement
-      own.value = '  Anne Lee '
-      own.dispatchEvent(new Event('change'))
-      await settled()
-      // (on a slow runner the answer can come after a fixed wait: wait for what it shows)
-      await waitUntil(
-        () =>
-          $$('.person').some(
-            each => each.querySelector<HTMLInputElement>('.name')?.value === 'Anne Lee'
-          ),
-        'the new name to be shown'
-      )
-
-      expect(calls).to.have.length(1)
-      expect(calls[0].path).to.equal('/api/space/team-1/people/ann/name')
-      expect(calls[0].method).to.equal('PUT')
-      expect(calls[0].body).to.deep.equal({ name: 'Anne Lee' })
-      const now = await stored('ann')
-      expect(now.name).to.equal('Anne Lee')
-      expect(now.fileRef).to.equal('file-ann')
-      expect(personHasLocalChanges(now)).to.equal(false)
-      expect(card('Anne Lee')).to.exist
-    })
-
-    it('keeps a D1 self-name response as synced without expecting a Drive file', async () => {
-      answer = () =>
-        Response.json({
-          person: {
-            personId: 'ann',
-            name: 'Anne in D1',
-            emails: ['ann@example.com'],
-            teamMember: null,
-            mergedInto: null,
-            version: 7,
-            modifiedAt: '2026-11-20T10:00:00Z',
-          },
-        })
-      await open()
-      await element._nameSelf('team-1', ann, 'Anne in D1')
-      expect((await stored('ann')).name).to.equal('Anne in D1')
-      expect((await stored('ann')).version).to.equal(7)
-      expect((await stored('ann')).id).to.equal('ann')
-    })
-
-    it('says so, and leaves the name as it was, when the Worker refuses', async () => {
-      answer = () => Response.json({ error: 'That person is not you' }, { status: 403 })
-      await open()
-      const own = card('Ann Lee').querySelector<HTMLInputElement>('.name') as HTMLInputElement
-      own.value = 'Somebody Else'
-      own.dispatchEvent(new Event('change'))
-      await settled()
-
-      expect((await stored('ann')).name).to.equal('Ann Lee')
-      expect(shownToast()?.message).to.contain("Couldn't change your name")
-      expect(own.value).to.equal('Ann Lee')
-    })
-
-    it('does not ask the Worker for an empty name', async () => {
-      await open()
-      const own = card('Ann Lee').querySelector<HTMLInputElement>('.name') as HTMLInputElement
-      own.value = ' '
-      own.dispatchEvent(new Event('change'))
-      await settled()
-      expect(calls).to.deep.equal([])
-      expect(own.value).to.equal('Ann Lee')
-    })
-
-    it('shows what each person is in the Team, by the address the Team knows them by', async () => {
-      await db.savePeople([person({ id: 'hal', name: 'Hal', emails: ['hal@example.com'] })])
-      await open()
-      const role = (name: string) => card(name).querySelector('.role')?.textContent?.trim()
-      expect(role('Ann Lee')).to.equal('team member')
-      expect(role('Tom Ray')).to.equal('worship leader')
-      expect(role('Hal')).to.equal('admin')
-    })
-
-    it('shows no role for a person the Team has no member for, or in a space of one’s own', async () => {
-      await db.savePeople([person({ id: 'vic', name: 'Visiting Vic' })])
-      await open()
-      expect(Boolean(card('Visiting Vic').querySelector('.role'))).to.equal(false)
-      await updateSpace(spaceId, { team: undefined })
-      await element.load()
-      await element.updateComplete
-      expect(Boolean(card('Ann Lee').querySelector('.role'))).to.equal(false)
-    })
-  })
-
-  describe('in a Team', () => {
-    it('lets a worship leader change the people', async () => {
-      await updateSpace(spaceId, { team: { id: 'team-1', role: 'writer' } })
-      await db.savePeople([ann])
-      await open()
-      expect(card('Ann Lee').querySelector('form.add')).to.not.equal(null)
-      expect(text()).to.not.contain('Only worship leaders')
-    })
-
-    it('shows a team member the people, and changes nothing', async () => {
-      await updateSpace(spaceId, { team: { id: 'team-1', role: 'reader' } })
-      await db.savePeople([ann, tomSmith])
-      await open()
-      expect(text()).to.contain('Only worship leaders can change them')
-      const name = card('Ann Lee').querySelector<HTMLInputElement>('.name') as HTMLInputElement
-      expect(name.disabled).to.equal(true)
-      expect(card('Ann Lee').querySelector('form.add')).to.equal(null)
-      expect(card('Ann Lee').querySelector('select')).to.equal(null)
-      expect(card('Ann Lee').querySelector('.email button')).to.equal(null)
-    })
+  it('shows the people and changes nothing in a space that is view only', async () => {
+    await updateSpace(spaceId, { readOnly: true })
+    await db.savePeople([ann, tomSmith])
+    await open()
+    const name = card('Ann Lee').querySelector<HTMLInputElement>('.name') as HTMLInputElement
+    expect(name.disabled).to.equal(true)
+    expect(card('Ann Lee').querySelector('form.add')).to.equal(null)
+    expect(card('Ann Lee').querySelector('select')).to.equal(null)
+    expect(card('Ann Lee').querySelector('.email button')).to.equal(null)
+    expect(text()).to.contain('view only')
   })
 
   it('says in a message when a change cannot be saved, and shows the people as they are', async () => {
