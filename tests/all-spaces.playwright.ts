@@ -78,3 +78,40 @@ test('on a narrow screen a setlist’s team tag is stacked under its song count,
     Math.abs(wide.tag.y + wide.tag.height / 2 - (wide.count.y + wide.count.height / 2))
   ).toBeLessThan(4)
 })
+
+test('on a narrow screen a long team name in the tag wraps into two even lines', {
+  tag: '@logic',
+}, async ({ page }) => {
+  await seedSetlist(page, { setlistId: 'personal-setlist' })
+  await page.evaluate(async () => {
+    const { createSpace, updateSpace } = await import('/js/space.ts')
+    const { openSpace, createSetlist } = await import('/js/db.ts')
+    const team = await createSpace('Gateway Leeds Worship Team')
+    await updateSpace(team.id, { team: { id: 'space-balance1', role: 'writer' } })
+    const db = await openSpace(team.id)
+    await db.saveSetlist(
+      createSetlist({ date: '2031-03-02', time: '10:30', type: 'sunday-am', name: 'Team set' })
+    )
+    db.db?.close()
+  })
+  await page.setViewportSize({ width: 360, height: 700 })
+  await openApp(page, '/')
+  const tag = page
+    .locator('setlist-group .setlist-space', { hasText: 'Gateway Leeds Worship Team' })
+    .first()
+  await expect(tag).toBeVisible()
+  // (the widths of the lines of the name, as the browser laid them out)
+  const lines = await tag.evaluate(element => {
+    const range = document.createRange()
+    range.selectNodeContents(element)
+    const widths = new Map<number, number>()
+    for (const rect of range.getClientRects()) {
+      const top = Math.round(rect.top)
+      widths.set(top, Math.max(widths.get(top) ?? 0, rect.width))
+    }
+    return [...widths.entries()].sort((a, b) => a[0] - b[0]).map(([, width]) => width)
+  })
+  expect(lines).toHaveLength(2)
+  // ("Gateway Leeds" and "Worship Team", not "Gateway Leeds Worship" and "Team")
+  expect(Math.min(...lines) / Math.max(...lines)).toBeGreaterThan(0.7)
+})
