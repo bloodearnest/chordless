@@ -47,6 +47,7 @@ it('sends church administration calls with the signed-in session', async () => {
     await churchClient.archiveTeam('c', 't')
     await churchClient.restoreTeam('c', 't')
     await churchClient.setTeamColour('c', 't', '#112233')
+    await churchClient.renameTeam('c', 't', 'Evening')
     await churchClient.deleteTeam('c', 't')
     await churchClient.addToTeam('c', 't', 'a')
     await churchClient.removeFromTeam('c', 't', 'a')

@@ -106,6 +106,15 @@ describe('teams on another device', () => {
     expect(must(await getSpaceById(id)).colour).to.equal(undefined)
   })
 
+  it('takes the name an admin gave a church team, at the next check', async () => {
+    const member = team('writer', { churchId: 'church', followed: true })
+    const { added } = await check([member])
+    const id = must(added[0]).id
+    expect(must(await getSpaceById(id)).name).to.equal(member.name)
+    await check([{ ...member, name: 'Sunday Worship' }])
+    expect(must(await getSpaceById(id)).name).to.equal('Sunday Worship')
+  })
+
   it('does not set up a church team the person does not follow, until they do', async () => {
     const other = team('writer', { churchId: 'church', followed: false })
     expect((await check([other])).added).to.have.length(0)

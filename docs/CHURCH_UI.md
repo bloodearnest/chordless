@@ -46,8 +46,9 @@ out by its own width (a container query), so nothing runs off the side and every
 
 - **Heading:** the church's name and the person's role, with the place and CCLI number under it. An admin has **Edit details**,
   which opens a dialog (it is not a common thing to do), and a quiet reminder while there is no CCLI number.
-- **Teams:** a row for each, with how many people are on it. Admins add and archive; archived teams are in a collapsed group,
-  restorable or deletable (after asking). There is no default control here: the default is on the Account page's cards.
+- **Teams:** a row for each, with how many people are on it. Admins add, **rename** (the row's **Edit** opens a dialog with the
+  name; `PUT /api/churches/<id>/teams/<team>/name`, and each device takes the new name at its next check of the teams) and
+  archive; archived teams are in a collapsed group, restorable or deletable (after asking). There is no default control here: the default is on the Account page's cards.
 - **People:** one table of name, church role (Member, Worship leader, Admin) and the teams each is on. Narrow, it is a card for
   each person. An admin's **Edit** opens a dialog for the person's role and teams, with Remove from church (after asking), and
   **Invite someone** opens a dialog for the address, the role and **one or more teams**.
