@@ -222,6 +222,39 @@ export function pdfPageToTree(
     s.sys = sys
   }
 
+  // A second part drawn under the first (a staff with the same measures as the one before it, close under it) is not the melody: it is
+  // left out, with its words and chords. (Its measures were read as more measures of the melody, and its words as more verses.)
+  const parallel = new Set<Staff>()
+  {
+    const bySys: Staff[][] = []
+    for (const s of staves) {
+      const list = bySys[s.sys] ?? []
+      list.push(s)
+      bySys[s.sys] = list
+    }
+    const lists = bySys.filter(Boolean)
+    const same = (a: Staff[], b: Staff[]) =>
+      a.length === b.length &&
+      a.every(
+        (s, i) => Math.abs(s.x0 - (b[i] as Staff).x0) < 5 && Math.abs(s.x1 - (b[i] as Staff).x1) < 5
+      )
+    // the gap above each system, from the staff above it
+    const gap = (k: number) =>
+      ((lists[k] as Staff[])[0]?.ys[0] as number) -
+      (((lists[k - 1] as Staff[])[0] as Staff).ys[4] as number)
+    const second = new Set<number>()
+    for (let k = 1; k < lists.length; k++) {
+      if (second.has(k - 1) || !same(lists[k] as Staff[], lists[k - 1] as Staff[])) continue
+      // (closer under the first than the next system is under it: the two are one system of two parts, and rows that are the same by
+      // chance, as many bars of one length, are equally far apart)
+      const after = k + 1 < lists.length ? gap(k + 1) : null
+      const before = k >= 2 && !second.has(k - 1) ? gap(k - 1) : null
+      const near = gap(k)
+      if (after !== null ? near < 0.8 * after : before !== null ? near < 0.8 * before : near < 3000)
+        second.add(k)
+    }
+    for (const k of second) for (const s of lists[k] as Staff[]) parallel.add(s)
+  }
   // Which staff something belongs to: the one whose x range holds it, and nearest in height
   const staffFor = (x: number, y: number): Staff | undefined => {
     let best: Staff | undefined
@@ -298,11 +331,12 @@ export function pdfPageToTree(
   const marks = signsOf(staves, lines, glyphs, runs, { a: ua, e: ue, f: uf })
 
   const page = group('page-margin')
-  const words = placeText(runs, staves, bars, { a: ua, e: ue, f: uf })
+  const words = placeText(runs, staves, bars, { a: ua, e: ue, f: uf }, parallel)
   if (words.header) page.children.push(words.header)
   if (words.footer) page.children.push(words.footer)
   const systems: El[] = []
   for (const s of staves) {
+    if (parallel.has(s)) continue
     let sysEl = systems[s.sys]
     if (!sysEl) {
       sysEl = group('system')
@@ -321,7 +355,7 @@ export function pdfPageToTree(
       )
     )
   }
-  page.children.push(...systems)
+  page.children.push(...systems.filter(Boolean))
   return node('svg', {}, [page])
 }
 
@@ -815,7 +849,8 @@ function placeText(
   runs: TextRun[],
   staves: (Staff & { sys: number })[],
   bars: Poly[],
-  u: { a: number; e: number; f: number }
+  u: { a: number; e: number; f: number },
+  parallel: Set<Staff>
 ): { perStaff: Map<Staff, StaffWords>; header: El | null; footer: El | null } {
   const perStaff = new Map<Staff, StaffWords>()
   for (const s of staves) perStaff.set(s, { marks: [], syls: [] })
@@ -844,7 +879,7 @@ function placeText(
   }[] = []
   // (a section's name, bold, can sit higher over its staff than the chords do: over a first staff that
   // has the tempo under it too, INTRO is 1,900 units up)
-  const reach = (r: { bold: boolean }) => (r.bold ? SECTION_REACH : 1500)
+  const reach = (r: { bold: boolean }) => (r.bold ? SECTION_REACH : 2000)
   for (const r of units) {
     if (!r.text || r.size < 370 || r.size > 440 || r.y < top - reach(r)) {
       left.push(r)
@@ -865,8 +900,10 @@ function placeText(
       )
       .sort((p, q) => (q.ys[4] as number) - (p.ys[4] as number))[0]
     // bold and italic words are never lyrics: a section name, the tempo, a direction
-    if ((r.bold || r.italic || !above) && below) marks.push({ s: below, r })
-    else if (r.bold || r.italic || !above) left.push(r)
+    if ((r.bold || r.italic || !above) && below) {
+      // (the chords of a second part are left out)
+      if (!parallel.has(below)) marks.push({ s: below, r })
+    } else if (r.bold || r.italic || !above) left.push(r)
     else between.push({ r, above, below })
   }
   // Under a system the rows run: the lyrics, one row for a verse, 580 units apart, the first near the staff, and then
@@ -879,7 +916,19 @@ function placeText(
     const ys = [...new Set(ws.map(w => Math.round(w.r.y / 40) * 40))].sort((a, b) => a - b)
     const lyricYs = new Set<number>()
     let prev: number | null = null
+    // A row of chords for the system below, set between it and a system with no lyrics of its own, is not that system's lyrics: all
+    // its words are chords, and it is nearer the staff below than the staff above
+    const chordRow = (y: number) => {
+      const row = ws.filter(w => Math.round(w.r.y / 40) * 40 === y)
+      return row.every(
+        w =>
+          w.below &&
+          /^\(?[A-G][#b♯♭\ue000-\uf8ff]?[\w+()#b♯♭°ø/\ue000-\uf8ff-]*\)?$/.test(w.r.text) &&
+          (w.below.ys[0] as number) - w.r.y < w.r.y - bottomOf
+      )
+    }
     for (const y of ys) {
+      if (prev === null && chordRow(y)) break
       if (prev === null ? y - bottomOf <= 2000 : y - prev <= 640) {
         lyricYs.add(y)
         prev = y
@@ -887,10 +936,13 @@ function placeText(
     }
     for (const w of ws) {
       if (lyricYs.has(Math.round(w.r.y / 40) * 40)) {
+        // (and its words)
+        if (parallel.has(w.above)) continue
         lyrics.push({ s: w.above, r: w.r })
         rows.set(w.above, [...(rows.get(w.above) ?? []), w.r.y])
-      } else if (w.below) marks.push({ s: w.below, r: w.r })
-      else left.push(w.r)
+      } else if (w.below) {
+        if (!parallel.has(w.below)) marks.push({ s: w.below, r: w.r })
+      } else left.push(w.r)
     }
   }
   // Marks: chords are regular, a section name bold (its words joined), the tempo "=72"
@@ -1053,9 +1105,12 @@ function placeText(
  * right, with the least total distance between a syllable and its head (a syllable under a tied note, or a
  * note with no word, is skipped). Each row is a `verse` of its own on the note, as the SVG has it.
  */
+/** The number a verse's words start with: "1.", or "(2.)" */
+const VERSE_NUMBER = /^\(?\d+\.?\)?$/
+
 function attachSyllables(syls: Syl[], notes: { x: number; el: El; cue: boolean }[]) {
   const sung = notes.filter(n => !n.cue).sort((p, q) => p.x - q.x)
-  const words = syls.filter(s => !/^\d+\.$/.test(s.text))
+  const words = syls.filter(s => !VERSE_NUMBER.test(s.text))
   if (!words.length || !sung.length) return
   const rows = Math.max(...syls.map(s => s.row)) + 1
   const SKIP = 600
@@ -1064,8 +1119,11 @@ function attachSyllables(syls: Syl[], notes: { x: number; el: El; cue: boolean }
     const ss = words.filter(s => s.row === row).sort((p, q) => p.x0 - q.x0)
     // a syllable starts a little left of its head: its first letter is under the head's left edge
     const LEFT = 150
+    // (the first words of a verse are pushed right by its number, "1.", and a word cannot start left of the end of it)
+    const number = syls.find(s => s.row === row && VERSE_NUMBER.test(s.text))
+    const floor = number ? number.x1 : -Infinity
     const cost = (i: number, j: number) =>
-      Math.abs((ss[i] as Syl).x0 - ((sung[j] as (typeof sung)[number]).x - LEFT))
+      Math.abs((ss[i] as Syl).x0 - Math.max((sung[j] as (typeof sung)[number]).x - LEFT, floor))
     // best[i][j]: the least cost of placing the first i syllables among the first j heads
     const best: number[][] = Array.from({ length: ss.length + 1 }, () =>
       new Array<number>(sung.length + 1).fill(Infinity)

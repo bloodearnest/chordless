@@ -60,10 +60,30 @@ export function playOrder(melody: Score): Played[] {
   const has = (m: ScoreMeasure | undefined, kind: string) =>
     !!m?.directions.some(d => d.kind === kind)
   const segnoAt = ms.findIndex(m => has(m, 'segno'))
+  // Where the coda is. A sheet that says "to Coda" (its own direction) says where it leaves, and the coda is the first sign
+  // after it: a coda is often a sign and its label ("Coda") on the bars that follow, and it starts at the first. A sheet that
+  // only has the sign twice (the one to leave at and the one to arrive at) has it in the last.
+  const leaveAt = ms.findIndex(m => has(m, 'to-coda'))
   let codaAt = -1
-  ms.forEach((m, i) => {
-    if (has(m, 'coda')) codaAt = i
-  })
+  if (leaveAt >= 0) codaAt = ms.findIndex((m, i) => i > leaveAt && has(m, 'coda'))
+  if (codaAt < 0)
+    ms.forEach((m, i) => {
+      if (has(m, 'coda')) codaAt = i
+    })
+  // The last numbered ending of the group of endings each measure is in: the part that is played last, after which the
+  // repeat is done, though it has no repeat sign of its own to say so (a second ending ends in a plain or a double bar)
+  const lastEnding: number[] = ms.map(() => 0)
+  for (let k = 0; k < ms.length; k++) {
+    // (a run of bars that have an ending: the first and second ending of one repeat follow one another)
+    if (!ms[k]?.ending || ms[k - 1]?.ending) continue
+    let end = k
+    let top = 0
+    while (ms[end]?.ending) {
+      top = Math.max(top, ...(ms[end]?.ending?.label.split(',').map(Number) ?? [0]))
+      end++
+    }
+    for (let j = k; j < end; j++) lastEnding[j] = top
+  }
   let i = 0
   let pass = 1
   let start = 0
@@ -89,6 +109,17 @@ export function playOrder(melody: Score): Played[] {
       }
     }
     out.push({ measure: i, pass: jumped ? 1 : pass })
+
+    // The last ending is played, and the repeat is over: the next measures are in the first pass of whatever comes next
+    if (
+      !jumped &&
+      m.ending &&
+      !ms[i + 1]?.ending &&
+      endingHas(m.ending.label, lastEnding[i] ?? 0)
+    ) {
+      pass = 1
+      start = i + 1
+    }
 
     const dirs = m.directions
     const toCoda = dirs.some(d => d.kind === 'to-coda') || (has(m, 'coda') && i !== codaAt)

@@ -39,7 +39,7 @@
   },
   "src/js/score-musicxml-read.ts": {
     "lines": 0,
-    "branches": 16,
+    "branches": 20,
     "functions": 0
   },
   "src/js/score-musicxml.ts": {
@@ -64,7 +64,7 @@
   },
   "src/js/score-read.ts": {
     "lines": 57,
-    "branches": 34,
+    "branches": 37,
     "functions": 9
   },
   "src/js/score-render-engine.ts": {
@@ -79,7 +79,7 @@
   },
   "src/js/score-structure.ts": {
     "lines": 0,
-    "branches": 6,
+    "branches": 8,
     "functions": 0
   },
   "src/js/storage/drive-storage.ts": {

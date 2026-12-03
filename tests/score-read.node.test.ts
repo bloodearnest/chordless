@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { readScoreSvg } from '../scripts/melody-xml.ts'
+import { meterSigns } from '../src/js/score-read.ts'
 
 /** One measure of 4/4 in the shape Verovio writes, drawn with the glyphs named, as a lead sheet's SVG is */
 function sheet(notes: string, key = ''): string {
@@ -74,8 +75,104 @@ describe('lining up a cue line with the sung one', () => {
     const melody = readScoreSvg([svg])
     assert.equal(melody.measures[0]?.length, 4)
     assert.equal(melody.measures[0]?.full, true)
-    // a cue head a bar further along is not beside anything: it stays a place of its own
-    const far = svg.replace(/data-x="1830"/, 'data-x="2400"')
-    assert.notEqual(readScoreSvg([far]).measures[0]?.length, 4)
+  })
+
+  it('puts a cue head drawn a head aside to clear a second in the same place as the sung one, where the sung line stops short', () => {
+    // two sung quarters (the rest of the bar is the cue line), and cue quarters a second below each, drawn 330 to the right
+    const head = (id: string, x: number, step: number, scale: number, drawnAt: number) =>
+      `<g id="${id}" class="note" data-x="${drawnAt}"><g class="notehead"><use xlink:href="#E0A4-x" transform="translate(${x}, ${3957 - step * 90}) scale(${scale}, ${scale})" /></g></g>`
+    const sung = [0, 1].map(i => head(`s${i}`, 1500 + i * 700, 4 + i, 0.72, 1500 + i * 700))
+    const cue = [0, 1, 2, 3].map(i => head(`c${i}`, 1830 + i * 700, 3 + i, 0.5, 1830 + i * 700))
+    const svg = sheet('').replace(
+      '<g class="layer"></g>',
+      `<g class="layer">${sung.join('')}</g><g class="layer">${cue.join('')}</g>`
+    )
+    const m = readScoreSvg([svg]).measures[0]
+    assert.equal(m?.length, 4)
+    assert.equal(m?.full, true)
+    const [first, second] = m?.voices ?? []
+    assert.equal(first?.[0]?.start, second?.[0]?.start)
+  })
+
+  it('does time the bar with the cue line that takes over, when the sung line stops short of the bar', () => {
+    const head = (id: string, x: number, step: number, scale: number) =>
+      `<g id="${id}" class="note" data-x="${x}"><g class="notehead"><use xlink:href="#E0A4-x" transform="translate(${x}, ${3957 - step * 90}) scale(${scale}, ${scale})" /></g></g>`
+    const cue = [0, 1, 2].map(i => head(`c${i}`, 2200 + i * 700, 3 + i, 0.5))
+    const svg = sheet('').replace(
+      '<g class="layer"></g>',
+      `<g class="layer">${head('s0', 1500, 4, 0.72)}</g><g class="layer">${cue.join('')}</g>`
+    )
+    const m = readScoreSvg([svg]).measures[0]
+    assert.equal(m?.length, 4)
+    assert.equal(m?.full, true)
+  })
+
+  it('does not let a cue line that is an alternative melody time the bar: only a bar of cue notes only is timed by them', () => {
+    const head = (id: string, x: number, step: number, scale: number) =>
+      `<g id="${id}" class="note" data-x="${x}"><g class="notehead"><use xlink:href="#E0A4-x" transform="translate(${x}, ${3957 - step * 90}) scale(${scale}, ${scale})" /></g></g>`
+    const sung = [0, 1, 2, 3].map(i => head(`s${i}`, 1500 + i * 700, 4 + i, 0.72))
+    // cue quarters drawn well apart from the sung heads, a bar further along for the last
+    const cue = [head('c0', 1900, 3, 0.5), head('c1', 2300, 4, 0.5), head('c2', 5000, 5, 0.5)]
+    const svg = sheet('').replace(
+      '<g class="layer"></g>',
+      `<g class="layer">${sung.join('')}</g><g class="layer">${cue.join('')}</g>`
+    )
+    const m = readScoreSvg([svg]).measures[0]
+    assert.equal(m?.length, 4)
+    assert.equal(m?.full, true)
+    // the cue line keeps a timeline of its own
+    assert.equal(m?.voices[1]?.[0]?.start, 0)
+  })
+})
+
+describe('the time signatures a bar draws', () => {
+  // (the glyphs of "3/4" and then "4/4" at the end of the line, as the PDF of Driven By Love draws them: the two signs far apart)
+  const sign = (top: string, bottom: string, x: number, y = 3427) => [
+    { code: top, x, y },
+    { code: bottom, x: x + 6, y: y + 360 },
+  ]
+
+  it('tells a new meter at the start of a bar from the sign of the next bar at its end, which were read as one: 34/44', () => {
+    const digits = [...sign('E083', 'E084', 13486), ...sign('E084', 'E084', 18620)]
+    assert.deepEqual(meterSigns(digits, 13300, 19000), { now: [3, 4], next: [4, 4] })
+  })
+
+  it('does so for a short bar, where both signs are near the end: 3/8 then 6/8, the second 15.6% from the end of the bar', () => {
+    const digits = [...sign('E083', 'E088', 16647, 5486), ...sign('E086', 'E088', 18623, 5486)]
+    assert.deepEqual(meterSigns(digits, 16567, 19002), { now: [3, 8], next: [6, 8] })
+  })
+
+  it('is the bar’s own for one sign at its start, and the next bar’s for one at its end', () => {
+    assert.deepEqual(meterSigns(sign('E086', 'E088', 7643), 7563, 9266), {
+      now: [6, 8],
+      next: null,
+    })
+    assert.deepEqual(meterSigns(sign('E084', 'E084', 9100), 7563, 9266), {
+      now: null,
+      next: [4, 4],
+    })
+  })
+
+  it('reads no sign from glyphs that are not digits, and keeps the one it can read', () => {
+    assert.deepEqual(meterSigns([{ code: 'E0FF', x: 100, y: 1 }], 0, 1000), {
+      now: null,
+      next: null,
+    })
+    const odd = [
+      { code: 'E0FF', x: 100, y: 1 },
+      { code: 'E08A', x: 3000, y: 1 },
+    ]
+    assert.deepEqual(meterSigns(odd, 0, 4000).next, [4, 4])
+  })
+
+  it('reads a number of two digits, and common and cut time', () => {
+    const twelve = [
+      { code: 'E081', x: 100, y: 1 },
+      { code: 'E082', x: 160, y: 1 },
+      { code: 'E088', x: 130, y: 2 },
+    ]
+    assert.deepEqual(meterSigns(twelve, 0, 1000), { now: [12, 8], next: null })
+    assert.deepEqual(meterSigns([{ code: 'E08A', x: 100, y: 1 }], 0, 1000).now, [4, 4])
+    assert.deepEqual(meterSigns([{ code: 'E08B', x: 100, y: 1 }], 0, 1000).now, [2, 2])
   })
 })

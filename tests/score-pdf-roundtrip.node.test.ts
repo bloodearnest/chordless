@@ -214,6 +214,50 @@ describe('a melody printed as SongSelect prints it and read back', () => {
     )
   })
 
+  it('keeps the chords of a system that follows one with no words: they are not that system’s lyrics', async () => {
+    // (an intro of rests, then a verse: the verse's row of chords sat near the intro's staff and was read as its words)
+    const intro = Array.from({ length: 12 }, (_, i) => m(i + 1, ['r:4'], { chords: [[0, 'G']] }))
+    const verse = Array.from({ length: 4 }, (_, i) =>
+      m(i + 13, ['C4:2:one', 'D4:2:two'], { chords: [[0, i % 2 ? 'C#m' : 'D']] })
+    )
+    const { read } = await throughPdf(melodyOf('Gap', [...intro, ...verse]))
+    assert.deepEqual(
+      read.measures.slice(8, 16).map(x => x.chords.map(c => c.text)),
+      [['G'], ['G'], ['G'], ['G'], ['D'], ['C#m'], ['D'], ['C#m']]
+    )
+  })
+
+  it('leaves out a second part drawn under the melody, with its words', async () => {
+    // (two parts of eight bars each, engraved as two staves to a system: the melody is the first, and its words are the only ones)
+    const part = (id: string, words: string[]) =>
+      `<part id="${id}">${Array.from(
+        { length: 8 },
+        (_, m) =>
+          `<measure number="${m + 1}">${m === 0 ? '<attributes><divisions>1</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>' : ''}${[
+            0, 1, 2, 3,
+          ]
+            .map(
+              i =>
+                `<note><pitch><step>${'CDEF'[i]}</step><octave>4</octave></pitch><duration>1</duration><type>quarter</type><lyric number="1"><syllabic>single</syllabic><text>${words[i]}</text></lyric></note>`
+            )
+            .join(
+              ''
+            )}${m === 7 ? '<barline location="right"><bar-style>light-heavy</bar-style></barline>' : ''}</measure>`
+      ).join('')}</part>`
+    const xml = `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="3.1"><part-list><score-part id="P1"><part-name>A</part-name></score-part><score-part id="P2"><part-name>B</part-name></score-part></part-list>${part('P1', ['one', 'two', 'three', 'four'])}${part('P2', ['alpha', 'beta', 'gamma', 'delta'])}</score-partwise>`
+    const out = await renderScoreHere(xml)
+    assert.ok(out, 'Verovio engraved it')
+    const read = await readScorePdf(svgToPdf(out.pages as string[]))
+    assert.ok(read, 'the PDF was read')
+    assert.equal(read.measures.length, 8)
+    const words = new Set(
+      read.measures.flatMap(m =>
+        m.voices.flat().flatMap(e => (e.kind === 'note' ? e.syllables : []))
+      )
+    )
+    assert.deepEqual([...words].sort(), ['four', 'one', 'three', 'two'])
+  })
+
   it('reads a sheet of several pages as one melody', async () => {
     // (Verovio engraves a tall single page: two engravings are two pages of the one sheet)
     const measures = Array.from({ length: 24 }, (_, i) =>

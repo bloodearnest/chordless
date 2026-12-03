@@ -169,7 +169,7 @@ describe('song-display', () => {
     const melody = { title: null, notice: [], measures: [] }
     const display = await show({
       parsed: parse('{title: A}\n{key: G}\n\n{comment: Intro}\n[G]\n\n{comment: Verse}\n[G]One'),
-      cues: { melody, key: 'C', measures: [[0, 1], null] },
+      cues: { melody, key: 'C', measures: [[0, 1], null], placements: [null, null] },
     })
     const [intro, verse] = sections(display) as unknown as {
       melody: unknown

@@ -65,7 +65,7 @@ const NOTES_FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 
 /**
  * Convert note to semitone number (C=0, C#=1, etc.)
  */
-function noteToSemitone(note: string): number {
+export function noteToSemitone(note: string): number {
   let normalized = note.replace(/♯/, '#').replace(/♭/, 'b')
 
   // Handle enharmonic edge cases

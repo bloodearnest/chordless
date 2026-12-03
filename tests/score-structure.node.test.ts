@@ -75,6 +75,29 @@ describe('the play order of a lead sheet', () => {
     assert.equal(played(second).length, 4)
   })
 
+  it('goes back to the first pass after the last ending, so the next repeat is played twice too ("Praise": the intro, then the ending)', () => {
+    // (a repeat with a first and a second ending, then a part, then another repeat that is a bare one)
+    const m = melody([
+      { repeatStart: true },
+      { ending: '1', end: true },
+      { ending: '2' },
+      {},
+      { repeatStart: true },
+      { end: true },
+      {},
+    ])
+    const order = playOrder(m)
+    assert.deepEqual(
+      order.map(p => p.measure),
+      [0, 1, 0, 2, 3, 4, 5, 4, 5, 6]
+    )
+    // (the pass is 1 again for what follows the last ending, and the second repeat has its own first and second)
+    assert.deepEqual(
+      order.map(p => p.pass),
+      [1, 1, 2, 2, 1, 1, 1, 2, 2, 1]
+    )
+  })
+
   it('takes a repeat back to the top when no sign starts it', () => {
     assert.deepEqual(played(melody([{}, { end: true }, {}])), [0, 1, 0, 1, 2])
   })
@@ -100,6 +123,19 @@ describe('the play order of a lead sheet', () => {
       {},
     ])
     assert.deepEqual(played(m), [0, 1, 2, 3, 1, 2, 4, 5])
+  })
+
+  it('starts the coda at its first sign where the sign and its label are on bars that follow one another', () => {
+    // ("Joy": the whole-note bar has the sign, the bar after has the label "Coda"; the music goes on through both to the verse)
+    const m = melody([
+      { dirs: [{ kind: 'segno' }] },
+      { dirs: [{ kind: 'to-coda', time: 2 }] },
+      { dirs: [{ kind: 'da-segno', al: 'coda' }] },
+      { dirs: [{ kind: 'coda' }] },
+      { dirs: [{ kind: 'coda', text: 'Coda' }] },
+      {},
+    ])
+    assert.deepEqual(played(m), [0, 1, 2, 0, 1, 3, 4, 5])
   })
 
   it('follows D.C. al Fine, and does not take the repeats again after a jump', () => {

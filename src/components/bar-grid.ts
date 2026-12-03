@@ -1,0 +1,535 @@
+import { css, html, LitElement, nothing } from 'lit'
+import { classMap } from 'lit/directives/class-map.js'
+import {
+  type BarLayout,
+  barLines,
+  type Columned,
+  fitOf,
+  forgetGrid,
+  reportSize,
+  spanOf,
+  squeezeOf,
+} from '../js/bar-columns.ts'
+import {
+  carriedBeats,
+  emptyBarShows,
+  type PlacedBar,
+  type PlacedChord,
+} from '../js/section-bars.ts'
+import './chord-display.ts'
+
+/** Where a bar is in its line of bars */
+interface Place {
+  first: boolean
+  rowStart: boolean
+  lineEnd: boolean
+  /** The cells it takes: more than one for a bar that is too long for one */
+  span: number
+}
+
+/** The kinds of barline: how one is drawn is in the styles, and it is the same wherever it is */
+type BarLine = 'single' | 'double' | 'final' | 'repeat-start' | 'repeat-end'
+
+/** No chord: a bar of rest, drawn as one and not as a chord */
+const NO_CHORD = /^\(?N\.?C\.?\)?$/i
+
+/** Each beat is two columns, so a chord can sit on an off beat */
+const PER_BEAT = 2
+
+/** The barline at the end of a bar (at the end of a line: the bars in a line share their lines) */
+function closing(bar: PlacedBar): BarLine {
+  return bar.barline === 'double' || bar.barline === 'final' || bar.barline === 'repeat-end'
+    ? bar.barline
+    : 'single'
+}
+
+/**
+ * A section as bars, the way a jazz chart is written (docs/JAZZ_CHARTS.md): equal-width bars, a bar's chords
+ * where they fall in it, a bar with no chord of its own the last chord again. The chords are the chart's; the bars are
+ * the lead sheet's. How many bars go on a line is the page's, so the barlines of one section are over those of the
+ * next (`bar-columns.ts`).
+ */
+export class BarGrid extends LitElement implements Columned {
+  static override properties = {
+    bars: { attribute: false },
+    displayAsNashville: { type: Boolean, attribute: 'display-as-nashville' },
+    unicodeAccidentals: { type: Boolean, attribute: 'unicode-accidentals' },
+    displayKey: { type: String, attribute: 'display-key' },
+    capo: { type: Number },
+    capoKey: { type: String, attribute: 'capo-key' },
+    /** The time signature of the song ("4/4"): a bar shows its own where it is not that of the bar before */
+    meter: { type: String },
+    columns: { state: true },
+    scale: { state: true },
+    cell: { state: true },
+    needs: { state: true },
+    pageSig: { state: true },
+  }
+
+  declare bars: PlacedBar[]
+  declare displayAsNashville: boolean
+  declare unicodeAccidentals: boolean
+  declare displayKey: string
+  declare capo: number
+  declare capoKey: string
+  declare meter: string
+  declare columns: number
+  declare scale: number
+  /** The width of a cell, in pixels */
+  declare cell: number
+  /** What each bar needs to show its chords without touching, at full size, in pixels */
+  declare needs: number[]
+  /** Whether a bar anywhere on the page shows a time signature (the page's layout says) */
+  declare pageSig: boolean
+
+  private resize: ResizeObserver | null = null
+
+  static override styles = css`
+    :host {
+      display: block;
+      margin-bottom: 0.5rem;
+    }
+
+    /* One grid of all the bars, in order: a line ends where the next bar is put in the first column. A change of the bars to a
+       line changes this style and nothing else, so no element is made again (a new chord is measured before it is drawn, and
+       the page would never settle). A cell is as wide as a typical bar needs, and never less than about five chord heights; a bar
+       that is too long for one takes two (or four), and its line is then two bars of two cells. */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(var(--bar-columns, 4), minmax(0, var(--bar-cell)));
+      justify-content: start;
+      row-gap: 0.25rem;
+    }
+
+    .bar {
+      grid-column: span var(--span, 1);
+    }
+
+    .bar.row-start {
+      grid-column: 1 / span var(--span, 1);
+    }
+
+    /* The padding is the same in every bar, and wide enough for a barline that is a double or a repeat sign, so a chord never touches one. */
+    .bar {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(var(--units), minmax(0, 1fr));
+      align-items: baseline;
+      min-height: 1.6em;
+      padding: 0.15em var(--bar-pad);
+    }
+
+    /* A time signature has a place of its own at the start of a bar: a gutter the same in every bar of a section that has one anywhere, so
+       the chords start at the same place in all of them, whether or not a bar shows a signature. */
+    .bar.opens-repeat .sig {
+      left: var(--bar-pad);
+    }
+
+    .grid.with-sig .bar {
+      padding-left: calc(var(--bar-pad) + 0.9em * var(--bar-scale, 1));
+    }
+
+    /* The signature is close to the barline: its own place at the start of the bar, after a repeat sign's dots where the bar opens one */
+    .sig {
+      position: absolute;
+      left: 0.4em;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-size: calc(var(--font-chords, 1.2rem) * var(--bar-scale, 1) * 0.62);
+      font-weight: 700;
+      line-height: 0.95;
+      color: var(--text-secondary, #7f8c8d);
+    }
+
+    /* A barline is drawn in a box of its own at the edge of a bar, and flush with it. Every line is at the RIGHT edge of the bar it closes
+       (the line between two bars, and the double bar or the repeat sign that ends a line), so they all end at the same place whatever
+       kind they are: the single line in the middle of a line and the double bar that ends the line below it are right-aligned to the
+       same edge. Only the first bar of a line has a line at its left (what the line opens with), flush with that. All are the same grey. */
+    .bl {
+      --line: var(--text-secondary, #7f8c8d);
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 22px;
+      pointer-events: none;
+      background-repeat: no-repeat;
+    }
+
+    .bl.left {
+      left: 0;
+    }
+
+    .bl.right {
+      right: 0;
+    }
+
+    .bl.left.single {
+      background-image: linear-gradient(var(--line), var(--line));
+      background-position: 0 0;
+      background-size: 2px 100%;
+    }
+
+    .bl.right.single {
+      background-image: linear-gradient(var(--line), var(--line));
+      background-position: 20px 0;
+      background-size: 2px 100%;
+    }
+
+    /* A double bar: two thin lines close together, not two single bars */
+    .bl.double {
+      background-image: linear-gradient(var(--line), var(--line)),
+        linear-gradient(var(--line), var(--line));
+      background-position:
+        15px 0,
+        20px 0;
+      background-size: 2px 100%;
+    }
+
+    /* The final bar: a thin line and a thick one */
+    .bl.final {
+      background-image: linear-gradient(var(--line), var(--line)),
+        linear-gradient(var(--line), var(--line));
+      background-position:
+        12px 0,
+        17px 0;
+      background-size:
+        2px 100%,
+        5px 100%;
+    }
+
+    /* A repeat sign: a thick line on the edge, a thin one, and two dots on the side of the bars that are repeated */
+    .bl.repeat-start {
+      background-image:
+        linear-gradient(var(--line), var(--line)), linear-gradient(var(--line), var(--line)),
+        radial-gradient(circle, var(--line) 1.7px, transparent 2px),
+        radial-gradient(circle, var(--line) 1.7px, transparent 2px);
+      background-position:
+        0 0,
+        6px 0,
+        11px 36%,
+        11px 64%;
+      background-size:
+        4px 100%,
+        2px 100%,
+        4px 4px,
+        4px 4px;
+    }
+
+    .bl.repeat-end {
+      background-image:
+        linear-gradient(var(--line), var(--line)), linear-gradient(var(--line), var(--line)),
+        radial-gradient(circle, var(--line) 1.7px, transparent 2px),
+        radial-gradient(circle, var(--line) 1.7px, transparent 2px);
+      background-position:
+        18px 0,
+        14px 0,
+        7px 36%,
+        7px 64%;
+      background-size:
+        4px 100%,
+        2px 100%,
+        4px 4px,
+        4px 4px;
+    }
+
+    .chord,
+    .carry {
+      min-width: 0;
+      white-space: nowrap;
+      font-size: calc(var(--font-chords, 1.2rem) * var(--bar-scale, 1) * var(--bar-fit, 1));
+      line-height: 1.1em;
+    }
+
+    .chord {
+      color: var(--chord-tint-ink, var(--chord-color, #1d6a9c));
+      font-weight: bold;
+      font-family: var(--font-family-chords, 'Source Sans Pro', 'Segoe UI', sans-serif);
+    }
+
+    /* A long chord is squeezed across and not up, as iReal's narrow chords are: the same height as the others, and only as narrow as
+       the bar makes it. */
+    .chord chord-display {
+      display: inline-block;
+      transform: scaleX(var(--bar-squeeze, 1));
+      transform-origin: 0 50%;
+      background: var(--chord-tint-bg, transparent);
+      border-radius: 0.2em;
+      box-shadow: 0 0 0 0.15em var(--chord-tint-bg, transparent);
+    }
+
+    .chord.rest {
+      color: var(--text-tertiary, #95a5a6);
+      font-style: italic;
+      font-weight: normal;
+    }
+
+    .chord.near {
+      text-decoration: underline dotted;
+      text-underline-offset: 0.2em;
+    }
+
+    .chord.inferred {
+      font-style: italic;
+      text-decoration: underline dashed;
+      text-underline-offset: 0.2em;
+      opacity: 0.75;
+    }
+
+    /* A slash starts where a chord on that beat would: the same space after the barline, so the slashes of a bar and the
+       chord of the bar below it begin at the same place. */
+    .carry {
+      color: var(--text-tertiary, #95a5a6);
+      text-align: left;
+      font-weight: 700;
+    }
+
+    .chord sup.chord-extension {
+      display: inline-block;
+      font-size: calc(var(--font-chords, 1.2rem) * var(--bar-scale, 1) * var(--bar-fit, 1) * 0.75);
+      line-height: 1;
+      vertical-align: baseline;
+      transform: translateY(-0.3em);
+      margin-left: 0.05em;
+    }
+  `
+
+  constructor() {
+    super()
+    this.bars = []
+    this.displayAsNashville = false
+    this.unicodeAccidentals = false
+    this.displayKey = ''
+    this.capo = 0
+    this.capoKey = ''
+    this.meter = ''
+    this.columns = 4
+    this.scale = 1
+    this.cell = 0
+    this.needs = []
+    this.pageSig = false
+  }
+
+  setLayout(layout: BarLayout): void {
+    if (
+      layout.columns === this.columns &&
+      layout.scale === this.scale &&
+      layout.cell === this.cell &&
+      Boolean(layout.sig) === this.pageSig
+    )
+      return
+    this.pageSig = Boolean(layout.sig)
+    this.columns = layout.columns
+    this.scale = layout.scale
+    this.cell = layout.cell
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback()
+    // (measured on the next frame, not in the observer: a new layout changes the size it observes, in the same frame)
+    this.resize = new ResizeObserver(() => requestAnimationFrame(() => void this.measure()))
+    this.resize.observe(this)
+  }
+
+  override disconnectedCallback(): void {
+    this.resize?.disconnect()
+    forgetGrid(this)
+    super.disconnectedCallback()
+  }
+
+  override updated(): void {
+    void this.measure()
+  }
+
+  /** The chords are measured once they are drawn: a new `<chord-display>` has no width until it has rendered */
+  private async measure(): Promise<void> {
+    const drawn = [
+      ...this.renderRoot.querySelectorAll<HTMLElement & { updateComplete?: Promise<unknown> }>(
+        'chord-display'
+      ),
+    ]
+    await Promise.all(drawn.map(c => c.updateComplete))
+    if (this.isConnected) this.report()
+  }
+
+  /**
+   * Tell the page what each of this grid's bars needs, so it can choose how many go on a line and how wide they are. Each is
+   * measured at full size, whatever size it is drawn at now (its scale is put to 1 for the measure and back at once, with no paint
+   * between): a measure that depended on the size it chose could change that size, and so on without end.
+   */
+  private report(): void {
+    const grid = this.renderRoot.querySelector<HTMLElement>('.grid')
+    const page = grid?.style.getPropertyValue('--bar-scale') ?? ''
+    grid?.style.setProperty('--bar-scale', '1')
+    const needs: number[] = []
+    let font = 0
+    for (const bar of this.renderRoot.querySelectorAll<HTMLElement>('.bar')) {
+      const fit = bar.style.getPropertyValue('--bar-fit')
+      const squeeze = bar.style.getPropertyValue('--bar-squeeze')
+      bar.style.setProperty('--bar-fit', '1')
+      bar.style.setProperty('--bar-squeeze', '1')
+      /* v8 ignore next 2 -- guards for a style that has not been read: the bar has both set when it is drawn */
+      const units = Number(bar.style.getPropertyValue('--units')) || 1
+      const pad = Number.parseFloat(getComputedStyle(bar).paddingLeft) || 0
+      let need = 0
+      for (const chord of bar.querySelectorAll<HTMLElement>('.chord')) {
+        /* v8 ignore next 3 -- guards for a chord that has not been drawn: the bar has them all when it is measured */
+        const span = Number(chord.dataset.span) || 1
+        const text = chord.querySelector('chord-display')?.getBoundingClientRect().width ?? 0
+        font = Number.parseFloat(getComputedStyle(chord).fontSize) || font
+        const gap = 0.45 * font
+        // (the space the chord is given is its share of the bar, so a bar must be as many times its width, and have its sides)
+        need = Math.max(need, ((text + gap) * units) / span + 2 * pad)
+      }
+      // (and never less than the floor: a bar of one short chord is as wide as that, and the page counts it so)
+      needs.push(Math.max(need, Math.round(font * 5)))
+      if (fit) bar.style.setProperty('--bar-fit', fit)
+      if (squeeze) bar.style.setProperty('--bar-squeeze', squeeze)
+    }
+    if (page) grid?.style.setProperty('--bar-scale', page)
+    if (
+      needs.length !== this.needs.length ||
+      needs.some((n, i) => Math.ceil(n) !== Math.ceil(this.needs[i] ?? 0))
+    )
+      this.needs = needs
+    reportSize(this, {
+      needs,
+      width: this.clientWidth,
+      longest: this.bars.length,
+      sig: this.showsSig(),
+    })
+  }
+
+  /** The time signature a bar shows: where it is not that of the bar before, and for the first bar where it is not the song's */
+  private sigText(bar: PlacedBar): string {
+    const i = this.bars.indexOf(bar)
+    const before = this.bars[i - 1]?.meter ?? (this.meter || '4/4')
+    return bar.meter && bar.meter !== before ? bar.meter : ''
+  }
+
+  private showsSig(): boolean {
+    return !!this.bars?.some(bar => this.sigText(bar))
+  }
+
+  override render() {
+    if (!this.bars?.length) return nothing
+    const layout: BarLayout = { columns: this.columns, scale: this.scale, cell: this.cell }
+    const at = new Map(this.bars.map((bar, i) => [bar, i]))
+    const need = (bar: PlacedBar) => this.needs[at.get(bar) as number] ?? 0
+    // The section's bars take as many cells as the longest needs (one, or two): so its lines all have the same number of bars
+    const span = this.cell ? Math.max(1, ...this.bars.map(bar => spanOf(need(bar), layout))) : 1
+    // (where each bar is in its line: the first of the section, the first and the last of its line)
+    const places = new Map<PlacedBar, Place>()
+    barLines(this.bars, this.columns, span).forEach((line, r) => {
+      line.forEach(({ bar, span: cells }, i) => {
+        places.set(bar, {
+          first: r === 0 && i === 0,
+          rowStart: i === 0,
+          lineEnd: i === line.length - 1,
+          span: cells,
+        })
+      })
+    })
+    const em = 'var(--font-chords, 1.2rem)'
+    // (a time signature is shown where it is not that of the bar before; a section that shows one anywhere has the gutter for it in every bar)
+    const sigOf = (bar: PlacedBar) => this.sigText(bar)
+    return html`<div
+      class=${classMap({ grid: true, 'with-sig': this.pageSig || this.showsSig() })}
+      style="--bar-columns: ${this.columns}; --bar-scale: ${this.scale}; --bar-pad: calc(${em} * 0.95); --bar-cell: ${this.cell}px"
+    >
+      ${this.bars.map(bar =>
+        this.renderBar(
+          bar,
+          places.get(bar) as Place,
+          this.cell ? fitOf(need(bar), layout, span) : 1,
+          this.cell ? squeezeOf(need(bar), layout, span) : 1,
+          sigOf(bar)
+        )
+      )}
+    </div>`
+  }
+
+  /** What the hover says of a chord that was placed by the lead sheet's chord, or by none: what the lead sheet had */
+  private hover(chord: PlacedChord): string {
+    if (chord.how === 'near') return `The lead sheet has ${chord.sheet ?? 'a similar chord'} here`
+    if (chord.how === 'inferred')
+      return 'The lead sheet has no chord here: placed beside the one before'
+    return ''
+  }
+
+  private renderBar(
+    bar: PlacedBar,
+    { first, rowStart, lineEnd, span }: Place,
+    fit: number,
+    squeeze: number,
+    sig: string
+  ) {
+    const units = Math.max(1, Math.round(bar.beats * PER_BEAT))
+    const chords = [...bar.chords].sort((a, b) => a.beat - b.beat)
+    const slashes = carriedBeats(chords, first, bar.beats)
+    const chordCell = (chord: PlacedChord, from: number, to: number) => html`<span
+      class=${classMap({ chord: true, [chord.how]: true, rest: NO_CHORD.test(chord.text) })}
+      data-span=${to - from}
+      style="grid-column: ${from + 1} / ${to + 1}; grid-row: 1"
+      title=${this.hover(chord)}
+      ><chord-display
+        .chord=${chord.text}
+        .displayKey=${this.displayKey}
+        .displayAsNashville=${this.displayAsNashville}
+        .unicodeAccidentals=${this.unicodeAccidentals}
+        .capo=${this.capo}
+        .capoKey=${this.capoKey}
+      ></chord-display
+    ></span>`
+    let body: unknown[]
+    if (chords.length) {
+      body = [
+        ...slashes.map(
+          beat =>
+            html`<span class="carry" style="grid-column: ${beat * PER_BEAT + 1} / ${beat * PER_BEAT + 3}; grid-row: 1">/</span>`
+        ),
+        ...chords.map((chord, k) => {
+          const from = Math.min(units - 1, Math.round(chord.beat * PER_BEAT))
+          const next = chords[k + 1]
+          let to = next
+            ? Math.min(units, Math.max(from + 1, Math.round(next.beat * PER_BEAT)))
+            : units
+          // (a chord with slashes after it has the one beat of its own)
+          if (slashes.includes(Math.floor(chord.beat) + 1) && next)
+            to = Math.min(to, from + PER_BEAT)
+          return chordCell(chord, from, to)
+        }),
+      ]
+    } else {
+      // (a bar with no chord of its own is the last chord going on, written again)
+      const shows = emptyBarShows(this.bars, this.bars.indexOf(bar))
+      body = shows
+        ? [chordCell({ ...shows, beat: 0, how: 'exact', sheet: undefined }, 0, units)]
+        : []
+    }
+    // A bar has the line at its right edge: the one between it and the next, or the one its line ends with; the first of a line also has
+    // the line the line starts with, at its left
+    const opening: BarLine = rowStart && bar.repeatStart ? 'repeat-start' : 'single'
+    return html`<div
+      class=${classMap({
+        bar: true,
+        'row-start': rowStart,
+        'line-end': lineEnd,
+        'opens-repeat': rowStart && bar.repeatStart,
+      })}
+      style="--units: ${units}; --span: ${span}; --bar-fit: ${fit}; --bar-squeeze: ${squeeze}"
+    >
+      ${rowStart ? html`<i class="bl left ${opening}"></i>` : nothing}${sig ? html`<span class="sig"><span>${sig.split('/')[0]}</span><span>${sig.split('/')[1]}</span></span>` : nothing}<i class="bl right ${lineEnd ? closing(bar) : 'single'}"></i>${body}
+    </div>`
+  }
+}
+
+customElements.define('bar-grid', BarGrid)
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'bar-grid': BarGrid
+  }
+}

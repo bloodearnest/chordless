@@ -156,6 +156,58 @@ function lengthOf(beats: number, beatType: number): number {
   return (beats * 4) / beatType
 }
 
+/** A digit of a time signature, where it is drawn: a code point of the music font, and its place */
+export interface MeterGlyph {
+  code: string
+  x: number
+  y: number
+}
+
+/** One time signature from its digits: the beats and the unit, or null. A numerator and a denominator are two rows; common and cut time are one sign */
+function readSign(digits: MeterGlyph[]): [beats: number, beatType: number] | null {
+  const rows = [...new Set(digits.map(g => g.y))].sort((a, b) => a - b)
+  const num = (y: number | undefined) =>
+    digits
+      .filter(g => g.y === y)
+      .sort((a, b) => a.x - b.x)
+      .map(g => parseInt(g.code, 16) - 0xe080)
+  if (rows.length === 2) return [Number(num(rows[0]).join('')), Number(num(rows[1]).join(''))]
+  if (digits[0]?.code === 'E08A') return [4, 4] // common time
+  if (digits[0]?.code === 'E08B') return [2, 2] // cut time
+  return null
+}
+
+/**
+ * The time signatures a bar draws. A bar can carry two: the new meter at its start, and the same sign again at the end of the line,
+ * before the barline, for the bar that begins the next line (`3/4` at the start of a bar and `4/4` at its end: the bar is in 3/4, and
+ * the next is in 4/4). Read together their digits were one number, `34/44`. The digits are told apart by where they are along the bar
+ * (`left` to `right` are its staff lines): a sign in the first half of it is this bar's, and one in the second half the next bar's.
+ */
+export function meterSigns(
+  digits: MeterGlyph[],
+  left: number,
+  right: number
+): { now: [number, number] | null; next: [number, number] | null } {
+  const sorted = [...digits].sort((a, b) => a.x - b.x)
+  // (the digits of one sign are within a digit or two of one another, and signs are far apart)
+  const groups: MeterGlyph[][] = []
+  for (const g of sorted) {
+    const last = groups[groups.length - 1]
+    if (last && g.x - (last[last.length - 1] as MeterGlyph).x < 1200) last.push(g)
+    else groups.push([g])
+  }
+  let now: [number, number] | null = null
+  let next: [number, number] | null = null
+  for (const group of groups) {
+    const sign = readSign(group)
+    if (!sign) continue
+    const trailing = (group[0] as MeterGlyph).x > (left + right) / 2
+    if (trailing) next = sign
+    else now = sign
+  }
+  return { now, next }
+}
+
 /**
  * Read pages already parsed. The PDF reader (`score-pdf.ts`) builds the same tree from the page's
  * drawing, so everything from here on is shared.
@@ -231,24 +283,19 @@ export function readScoreTrees(roots: El[], stats?: ReadStats): Score {
       keyAlters = alterationsOf(fifths)
     }
     const meter = staff.children.find(c => is(c, 'meterSig'))
+    // (the sign at the end of the bar is the next bar's: it is taken after this one)
+    let nextMeter: [number, number] | null = null
     if (meter) {
-      const digits = glyphs(meter)
-      const rows = [...new Set(digits.map(g => g.y))].sort((a, b) => a - b)
-      const num = (y: number | undefined) =>
-        digits
-          .filter(g => g.y === y)
-          .sort((a, b) => a.x - b.x)
-          .map(g => parseInt(g.code, 16) - 0xe080)
-      if (rows.length === 2) {
-        beats = Number(num(rows[0]).join(''))
-        beatType = Number(num(rows[1]).join(''))
-      } else if (digits[0]?.code === 'E08A') {
-        beats = 4 // common time
-        beatType = 4
-      } else if (digits[0]?.code === 'E08B') {
-        beats = 2 // cut time
-        beatType = 2
-      } else warnings.push(`measure ${n}: time signature not read`)
+      const staffLines = staff.children
+        .filter(c => c.name === 'path')
+        .map(c => nums(c.attrs.d ?? ''))
+        .filter(v => v.length === 4 && v[1] === v[3])
+      const left = Math.min(...staffLines.map(v => v[0] as number))
+      const right = Math.max(...staffLines.map(v => v[2] as number))
+      const signs = meterSigns(glyphs(meter), left, right)
+      if (signs.now) [beats, beatType] = signs.now
+      else if (!signs.next) warnings.push(`measure ${n}: time signature not read`)
+      nextMeter = signs.next
     }
     const measureLen = lengthOf(beats, beatType)
 
@@ -397,19 +444,25 @@ export function readScoreTrees(roots: El[], stats?: ReadStats): Score {
       walk(layer, 1, null)
     }
 
+    // A bar whose sung line adds up is timed by it alone: cue notes there are an alternative melody (or an instrumental line) and
+    // say nothing of the bar's length. A sung line that stops short (a held note and a rest, the rest of the melody in cue size) is
+    // timed with the cue line that takes over from it, and a bar of cue notes only by them.
+    const sungVoices = voices.filter(v => v.some(e => !e.cue))
+    const sungAdds =
+      sungVoices.length > 0 && sungVoices.some(v => Math.abs(end(v) - measureLen) < 1e-6)
+    const timed = sungAdds ? sungVoices : voices
     const aligned =
-      voices.length > 1 && voices.every(v => v.every(e => xOf.has(e)))
-        ? alignVoices(voices, xOf)
+      timed.length > 1 && timed.every(v => v.every(e => xOf.has(e)))
+        ? alignVoices(timed, xOf)
         : null
-    const voiceLengths = voices.map(v => end(v))
-    const total = Math.max(0, ...voiceLengths)
-    // The sung line has to add up; an instrumental one in cue size may stop short (the PDF draws no spacer rests) but not run over
-    const sung = voices.findIndex(v => v.some(e => !e.cue))
-    const main = aligned ?? voiceLengths[Math.max(0, sung)] ?? 0
+    const timedLengths = timed.map(v => end(v))
+    const total = Math.max(0, ...timedLengths)
+    const sung = timed.findIndex(v => v.some(e => !e.cue))
+    const main = aligned ?? timedLengths[Math.max(0, sung)] ?? 0
     const full =
-      voiceLengths.length > 0 &&
+      timedLengths.length > 0 &&
       Math.abs(main - measureLen) < 1e-6 &&
-      voiceLengths.every(l => l <= measureLen + 1e-6)
+      timedLengths.every(l => l <= measureLen + 1e-6)
 
     // Chord symbols sit above the beat they belong to: the nearest head along the staff
     const placed = byClass(m, 'harm').flatMap(h => {
@@ -458,6 +511,8 @@ export function readScoreTrees(roots: El[], stats?: ReadStats): Score {
       beatType,
       tempo: measureTempo ?? (measures.length === 0 ? tempo : null),
     })
+    // (the sign at the end of this bar is the meter of the bars after it)
+    if (nextMeter) [beats, beatType] = nextMeter
   }
 
   // Ties and the sheet's own lines: a tie is a curve from one head to the next of the same pitch

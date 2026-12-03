@@ -24,6 +24,50 @@ describe('song-section', () => {
 
   afterEach(() => section?.remove())
 
+  describe('chords only as bars', () => {
+    const placement = {
+      bars: [
+        {
+          measure: 0,
+          chords: [{ beat: 0, text: 'G', how: 'exact' }],
+          beats: 4,
+          beatType: 4,
+          barline: 'single',
+          repeatStart: false,
+          ending: null,
+          section: null,
+        },
+      ],
+      matched: 1,
+      total: 1,
+    }
+
+    it('shows the chords by the bar where the lead sheet has the bars', async () => {
+      await setUp({ hideMode: 'lyrics', editMode: false })
+      section.placement = placement
+      await section.updateComplete
+      expect(section.shadowRoot.querySelector('bar-grid')).to.not.equal(null)
+      expect(section.shadowRoot.querySelector('.chord-segment')).to.equal(null)
+    })
+
+    it('shows them in edit mode too: it is where the section is set to chords only', async () => {
+      await setUp({ hideMode: 'lyrics', editMode: true })
+      section.placement = placement
+      await section.updateComplete
+      expect(section.shadowRoot.querySelector('bar-grid')).to.not.equal(null)
+    })
+
+    it('keeps the line of chords with no bars, or with the lyrics shown', async () => {
+      await setUp({ hideMode: 'lyrics', editMode: false })
+      await section.updateComplete
+      expect(section.shadowRoot.querySelector('bar-grid')).to.equal(null)
+      section.placement = placement
+      section.hideMode = 'none'
+      await section.updateComplete
+      expect(section.shadowRoot.querySelector('bar-grid')).to.equal(null)
+    })
+  })
+
   it('shows a note after its label', async () => {
     await setUp()
     section.label = 'Chorus'

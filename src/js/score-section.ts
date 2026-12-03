@@ -9,6 +9,7 @@ import type { ParsedChart } from './data-types.ts'
 import type { Score, ScoreMeasure } from './score.ts'
 import { type ChartText, sheetSections } from './score-structure.ts'
 import { sungNotes } from './score-transpose.ts'
+import { type Placement, sectionPlacements } from './section-bars.ts'
 import { lyricWords } from './utils/lyric-words.ts'
 
 /** A name as the sheet and the chart are compared by: "INTRO" and "Intro", "Pre-Chorus" and "PRE CHORUS" */
@@ -154,6 +155,8 @@ export interface SongCues {
   /** The key the melody is written in */
   key: string
   measures: (number[] | null)[]
+  /** For each section, the chart's chords in the sheet's bars, drawn as a grid where it is shown as chords only (docs/JAZZ_CHARTS.md); null where there are none */
+  placements: (Placement | null)[]
 }
 
 /** The sections of a chart as the sheet is matched to them: the label and the words of each */
@@ -170,6 +173,17 @@ export function songCues(
   parsed: ParsedChart | null
 ): SongCues | null {
   if (!found || !parsed?.sections) return null
-  const measures = cueMeasures(found.melody, chartTexts(parsed))
-  return measures.some(Boolean) ? { melody: found.melody, key: found.key, measures } : null
+  const texts = chartTexts(parsed)
+  const measures = cueMeasures(found.melody, texts)
+  const placements = sectionPlacements(
+    found.melody,
+    found.key,
+    String(parsed.metadata?.key ?? ''),
+    parsed.sections,
+    texts,
+    String(parsed.metadata?.time ?? '')
+  )
+  return measures.some(Boolean) || placements.some(Boolean)
+    ? { melody: found.melody, key: found.key, measures, placements }
+    : null
 }
