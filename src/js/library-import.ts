@@ -17,6 +17,7 @@ import { type LibraryRecord, LibraryRegistry } from './libraries-db.ts'
 import { isOneOfMine, listSpaces } from './space.ts'
 import { importIntoSpace, type SpaceExport } from './space-export.ts'
 import type { TransferReport } from './space-transfer.ts'
+import type { MemberRole } from './team-roles.ts'
 import { t } from './text.ts'
 import { UserError } from './utils/errors.ts'
 
@@ -34,11 +35,27 @@ export interface ImportPlan {
   teamsToAdd: string[]
 }
 
-/** What an import did */
-export type ImportResult = TransferReport & { teamsAdded: string[] }
+/** A person in a church's file who is not a member of the church yet: who to invite, as what, onto which teams */
+export interface ImportInvite {
+  email: string
+  name: string | null
+  role: MemberRole
+  /** The church's teams to invite them to: the ones they were on, as they are here */
+  teamIds: string[]
+  teamNames: string[]
+}
 
-/** The calls to the server that adding a team makes (a test gives its own) */
-export type TeamAdder = Pick<typeof churchClient, 'addTeam' | 'setTeamColour'>
+/** What an import did */
+export type ImportResult = TransferReport & {
+  teamsAdded: string[]
+  /** The people in a church's file who are not in the church, to be invited (nothing is sent: the admin does, one by one) */
+  toInvite: ImportInvite[]
+  /** False if the file has people and the church's own could not be read (offline), so none were listed */
+  peopleChecked: boolean
+}
+
+/** The calls to the server that an import makes (a test gives its own): adding a team, and who the church's people are */
+export type TeamAdder = Pick<typeof churchClient, 'addTeam' | 'setTeamColour' | 'members'>
 
 async function libraryOf(registry: LibraryRegistry, id: string): Promise<LibraryRecord> {
   const library = (await registry.listLibraries()).find(each => each.id === id)
@@ -154,6 +171,48 @@ async function teamsFor(
 }
 
 /**
+ * The people in the file that the church does not have: those whose address is not one of a member's and who are not a member
+ * by id. Each is for the teams they were on that are teams here, else the default team (a person is invited to at least one).
+ */
+async function peopleToInvite(
+  library: LibraryRecord,
+  exported: SpaceExport,
+  ids: Map<string, string>,
+  fallback: ImportTeam | null,
+  api: TeamAdder
+): Promise<{ toInvite: ImportInvite[]; peopleChecked: boolean }> {
+  const church = exported.church
+  if (!church || church.members.length === 0) return { toInvite: [], peopleChecked: true }
+  let current: Awaited<ReturnType<TeamAdder['members']>>
+  try {
+    current = await api.members(library.churchId as string)
+  } catch {
+    return { toInvite: [], peopleChecked: false }
+  }
+  const known = new Set(current.flatMap(member => [member.id, member.email?.toLowerCase() ?? '']))
+  const toInvite: ImportInvite[] = []
+  for (const member of church.members) {
+    const email = member.email?.trim().toLowerCase()
+    if (!email || known.has(email) || known.has(member.id)) continue
+    const teams = church.teams.flatMap(team =>
+      !team.archived && team.people.includes(member.id) && ids.has(team.id)
+        ? [{ id: ids.get(team.id) as string, name: team.name }]
+        : []
+    )
+    if (teams.length === 0 && fallback) teams.push(fallback)
+    if (teams.length === 0) continue
+    toInvite.push({
+      email,
+      name: member.name,
+      role: member.role,
+      teamIds: teams.map(team => team.id),
+      teamNames: teams.map(team => team.name),
+    })
+  }
+  return { toInvite, peopleChecked: true }
+}
+
+/**
  * Add what an export holds to the library with this id.
  * @throws if there is no such library, the person may not import into it, it has no team to put setlists in, or the teams it
  * would add could not be (they are the server's)
@@ -187,7 +246,12 @@ export async function importIntoLibrary(
         library.kind === 'personal'
           ? db
           : intoTeams(db, setlist => ids.get(setlist.teamId ?? '') ?? (fallback as string))
-      return { ...(await importIntoSpace(exported, destination)), teamsAdded: added }
+      const report = await importIntoSpace(exported, destination)
+      const people =
+        library.kind === 'church'
+          ? await peopleToInvite(library, exported, ids, plan.team, api)
+          : { toInvite: [], peopleChecked: true }
+      return { ...report, teamsAdded: added, ...people }
     } finally {
       db.db?.close()
     }

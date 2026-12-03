@@ -62,6 +62,8 @@ export interface LibraryContents {
   canTransfer: boolean
   /** The church's name (a Personal library has none: the page names it) */
   name: string
+  /** The church it is of (none for a Personal library) */
+  churchId?: string
   songs: number
   setlists: number
   bytes: number
@@ -98,6 +100,7 @@ export async function libraryContents(given?: LibraryRegistry): Promise<LibraryC
         found.push({
           id: library.id,
           kind: library.kind,
+          ...(library.churchId ? { churchId: library.churchId } : {}),
           canTransfer: library.kind === 'personal' || admins.has(library.churchId ?? ''),
           name: library.name,
           songs: songs.count,

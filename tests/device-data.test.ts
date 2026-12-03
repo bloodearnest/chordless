@@ -2,10 +2,12 @@
 import { expect, waitUntil } from '@open-wc/testing'
 import type { DeviceData } from '../src/components/device-data.ts'
 import '../src/components/device-data.ts'
+import { churchClient } from '../src/js/church-client.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { deviceStorage, libraryContents } from '../src/js/device-data.ts'
 import { LibraryRegistry } from '../src/js/libraries-db.ts'
 import { downloadLibraryExport } from '../src/js/library-export.ts'
+import type { ImportInvite } from '../src/js/library-import.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import { type ExportChurch, readExport, type SpaceExport } from '../src/js/space-export.ts'
 import { makeSetlist } from './builders.ts'
@@ -611,6 +613,8 @@ describe('the import of the About page', () => {
     entriesWithoutSong: 0,
     scoresAdded: 0,
     teamsAdded: [] as string[],
+    toInvite: [] as ImportInvite[],
+    peopleChecked: true,
   }
   let songs = 1
 
@@ -641,6 +645,7 @@ describe('the import of the About page', () => {
       {
         id: 'church-b',
         kind: 'church',
+        churchId: 'b',
         name: 'Beta Church',
         canTransfer: true,
         songs: 4,
@@ -839,5 +844,177 @@ describe('the import of the About page', () => {
     expect(started).to.equal(1)
     release?.()
     await waitUntil(() => element._working === null, 'the import to finish')
+  })
+
+  describe('and the people of a church’s file', () => {
+    const people: ImportInvite[] = [
+      {
+        email: 'pat@example.com',
+        name: 'Pat',
+        role: 'admin',
+        teamIds: ['t1', 't2'],
+        teamNames: ['Sunday', 'Youth'],
+      },
+      {
+        email: 'lee@example.com',
+        name: null,
+        role: 'reader',
+        teamIds: ['t1'],
+        teamNames: ['Sunday'],
+      },
+    ]
+    async function imported(
+      over: Partial<Pick<DeviceData, 'inviteMember' | 'copyText'>> = {},
+      result = { toInvite: people, peopleChecked: true }
+    ) {
+      const element = await open({ importLibrary: async () => ({ ...report, ...result }) })
+      Object.assign(element, over)
+      await choose(element, 'church-b')
+      await waitUntil(() => element._pending !== null, 'the file to be read')
+      await element.updateComplete
+      press(element, 'church-b', '.import-go')
+      await waitUntil(() => element._people['church-b'], 'the import')
+      await element.updateComplete
+      return element
+    }
+    const invite = (element: DeviceData, email: string) =>
+      row(element, 'church-b').querySelector<HTMLElement>(`[data-invite-email="${email}"]`)
+
+    it('are listed with their role and teams, and nothing is sent until Invite is pressed', async () => {
+      const sent: string[] = []
+      const element = await imported({
+        inviteMember: async (churchId, person) => {
+          sent.push(`${churchId} ${person.email}`)
+          return { code: 'KXR7M2QD', expiresAt: 'x', emailed: true }
+        },
+      })
+      expect(sent).to.deep.equal([])
+      const pat = must(invite(element, 'pat@example.com'))
+      expect(pat.textContent).to.contain('Pat')
+      expect(pat.textContent).to.contain('Admin · Sunday and Youth')
+      // (a person with no name is shown by address)
+      expect(
+        must(invite(element, 'lee@example.com')).querySelector('.name')?.textContent?.trim()
+      ).to.equal('lee@example.com')
+      expect(row(element, 'church-b').textContent).to.contain(
+        'Nothing is sent until you press Invite'
+      )
+      expect(pat.querySelector('.invite')?.getAttribute('aria-label')).to.equal(
+        'Invite pat@example.com'
+      )
+
+      must(pat.querySelector<HTMLButtonElement>('.invite')).click()
+      await waitUntil(() => element._people['church-b'].done['pat@example.com'], 'the invitation')
+      await element.updateComplete
+      expect(sent).to.deep.equal(['b pat@example.com'])
+      expect(pat.querySelector('[role="status"]')?.textContent).to.contain(
+        'We have emailed the invite to pat@example.com'
+      )
+      expect(pat.querySelector('.invite')).to.equal(null)
+      // (the other has not been invited)
+      expect(invite(element, 'lee@example.com')?.querySelector('.invite')).to.exist
+    })
+
+    it('hands the link over when the invitation could not be emailed, to copy', async () => {
+      const copied: string[] = []
+      const element = await imported({
+        inviteMember: async () => ({ code: 'KXR7M2QD', expiresAt: 'x', emailed: false }),
+        copyText: async text => void copied.push(text),
+      })
+      must(invite(element, 'lee@example.com')?.querySelector<HTMLButtonElement>('.invite')).click()
+      await waitUntil(() => element._people['church-b'].done['lee@example.com'], 'the invitation')
+      await element.updateComplete
+      const lee = must(invite(element, 'lee@example.com'))
+      expect(lee.querySelector('[role="status"]')?.textContent).to.contain('could not be emailed')
+      const link = must(lee.querySelector<HTMLInputElement>('input.link')).value
+      expect(link).to.contain('/join/')
+      must(lee.querySelector<HTMLButtonElement>('.copy')).click()
+      await waitUntil(() => copied.length === 1, 'the link to be copied')
+      expect(copied[0]).to.equal(link)
+      expect(shownToast()?.message).to.contain('copied')
+      clearToasts()
+      element.copyText = async () => {
+        throw new Error('clipboard unavailable')
+      }
+      must(lee.querySelector<HTMLButtonElement>('.copy')).click()
+      await waitUntil(() => shownToast()?.kind === 'error', 'the failure')
+    })
+
+    it('makes the invitation as the church’s page does, and copies to the clipboard, when no others are given', async () => {
+      const element = await imported()
+      const original = churchClient.invite
+      const asked: unknown[][] = []
+      churchClient.invite = (async (...args: unknown[]) => {
+        asked.push(args)
+        return { code: 'KXR7M2QD', expiresAt: 'x', emailed: true }
+      }) as typeof churchClient.invite
+      const previous = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+      const written: string[] = []
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: async (text: string) => void written.push(text) },
+      })
+      try {
+        await element.inviteMember('b', people[0])
+        await element.copyText('a link')
+      } finally {
+        churchClient.invite = original
+        if (previous) Object.defineProperty(navigator, 'clipboard', previous)
+        else Reflect.deleteProperty(navigator, 'clipboard')
+      }
+      expect(asked).to.deep.equal([['b', ['t1', 't2'], 'pat@example.com', 'admin']])
+      expect(written).to.deep.equal(['a link'])
+    })
+
+    it('says when an invitation could not be made, and leaves its button', async () => {
+      const element = await imported({
+        inviteMember: async () => {
+          throw new Error('too many invitations')
+        },
+      })
+      must(invite(element, 'pat@example.com')?.querySelector<HTMLButtonElement>('.invite')).click()
+      await waitUntil(() => shownToast()?.kind === 'error', 'the failure')
+      expect(shownToast()?.message).to.contain('could not be made')
+      await element.updateComplete
+      expect(element._inviting).to.equal(null)
+      expect(
+        invite(element, 'pat@example.com')?.querySelector<HTMLButtonElement>('.invite')?.disabled
+      ).to.equal(false)
+    })
+
+    it('has one invitation made at a time, and none for a library that is not a church’s', async () => {
+      let release: (() => void) | undefined
+      let started = 0
+      const element = await imported({
+        inviteMember: () =>
+          new Promise(resolve => {
+            started++
+            release = () => resolve({ code: 'KXR7M2QD', expiresAt: 'x', emailed: true })
+          }),
+      })
+      must(invite(element, 'pat@example.com')?.querySelector<HTMLButtonElement>('.invite')).click()
+      await waitUntil(() => started === 1, 'the first invitation')
+      await element.updateComplete
+      expect(
+        invite(element, 'lee@example.com')?.querySelector<HTMLButtonElement>('.invite')?.disabled
+      ).to.equal(true)
+      await element._invite((await element.libraries())[2], people[1])
+      expect(started).to.equal(1)
+      release?.()
+      await waitUntil(() => element._inviting === null, 'the invitation to finish')
+      // (a library with no church, or no people listed for it, has nothing to invite to)
+      await element._invite((await element.libraries())[0], people[0])
+      expect(started).to.equal(1)
+    })
+
+    it('are not listed when there are none to invite, and the page says so when the church’s own could not be checked', async () => {
+      const none = await imported({}, { toInvite: [], peopleChecked: true })
+      expect(row(none, 'church-b').querySelector('.people')).to.equal(null)
+      expect(row(none, 'church-b').querySelector('.people-unchecked')).to.equal(null)
+      const unchecked = await imported({}, { toInvite: [], peopleChecked: false })
+      expect(row(unchecked, 'church-b').querySelector('.people-unchecked')?.textContent).to.contain(
+        'could not be checked'
+      )
+    })
   })
 })

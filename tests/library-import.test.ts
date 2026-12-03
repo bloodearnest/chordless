@@ -93,8 +93,8 @@ describe('importing into a library', () => {
       db.db?.close()
     }
   }
-  /** The server, for adding teams: each is given an id from its name, and what was asked is kept */
-  function server() {
+  /** The server, for adding teams and saying who the church's people are: each team is given an id from its name, and what was asked is kept */
+  function server(current: { id: string; email?: string | null }[] = []) {
     const asked: string[] = []
     const api: TeamAdder = {
       addTeam: async (_church, name) => {
@@ -102,6 +102,8 @@ describe('importing into a library', () => {
         return { id: `new-${name}` }
       },
       setTeamColour: async (_church, id, colour) => void asked.push(`colour ${id} ${colour}`),
+      members: async () =>
+        current.map(each => ({ name: null, role: 'writer', joinedAt: 'x', ...each })) as never,
     }
     return { api, asked }
   }
@@ -250,6 +252,7 @@ describe('importing into a library', () => {
           throw new Error('Failed to fetch')
         },
         setTeamColour: async () => {},
+        members: async () => [],
       })
     } catch (error) {
       said = (error as Error).message
@@ -257,6 +260,133 @@ describe('importing into a library', () => {
     expect(said).to.contain('online')
     expect((await stored('church-c6')).songs).to.have.length(0)
     expect((await stored('church-c6')).setlists).to.have.length(0)
+  })
+
+  describe('and the people in the file', () => {
+    const person = (
+      id: string,
+      email: string | null,
+      name: string | null = null,
+      role: 'admin' | 'writer' | 'reader' = 'writer'
+    ) => ({ id, name, email, role })
+
+    async function listed(
+      members: ReturnType<typeof person>[],
+      current: { id: string; email?: string | null }[],
+      teams = [fileTeam('f-sunday', 'Sunday'), fileTeam('f-youth', 'Youth')],
+      on: Record<string, string[]> = { 'f-sunday': ['p1', 'p2', 'p3'], 'f-youth': ['p1'] }
+    ) {
+      const sunday = await team('cp', 'admin', 'Sunday')
+      const registered = await registry([{ id: 'church-cp', kind: 'church', churchId: 'cp' }])
+      const exported = await anExport([], {
+        ...churchOf(teams.map(each => ({ ...each, people: on[each.id] ?? [] }))),
+        members,
+      })
+      const { api } = server(current)
+      return {
+        sunday,
+        result: await importIntoLibrary('church-cp', exported, registered, sunday.space.id, api),
+      }
+    }
+
+    it('lists those the church lacks, for the teams they were on, with the role they had, and leaves out those it has', async () => {
+      const { sunday, result } = await listed(
+        [
+          person('p1', 'Pat@Example.com', 'Pat', 'admin'),
+          person('p2', 'already@example.com', 'Already'),
+          person('p3', 'again@example.com', 'Again'),
+          person('p4', null, 'No address'),
+        ],
+        // (one is a member by address, in other capitals; one by id, with another address)
+        [
+          { id: 'x', email: 'ALREADY@example.com' },
+          { id: 'p3', email: 'other@example.com' },
+        ]
+      )
+      expect(result.peopleChecked).to.equal(true)
+      expect(result.toInvite).to.deep.equal([
+        {
+          email: 'pat@example.com',
+          name: 'Pat',
+          role: 'admin',
+          // (Sunday is a team here; Youth was added by the import)
+          teamIds: [sunday.teamId, 'new-Youth'],
+          teamNames: ['Sunday', 'Youth'],
+        },
+      ])
+    })
+
+    it('gives a person none of whose teams is a team here the default team', async () => {
+      const { sunday, result } = await listed(
+        [person('p9', 'new@example.com', null, 'reader')],
+        [],
+        [fileTeam('f-sunday', 'Sunday', null, true)],
+        { 'f-sunday': ['p9'] }
+      )
+      expect(result.toInvite.map(each => [each.email, each.teamIds])).to.deep.equal([
+        ['new@example.com', [sunday.teamId]],
+      ])
+    })
+
+    it('leaves out a person who is on no team here when there is no default team to give them', async () => {
+      // (the admin follows none of the church's teams here, so there is no default; the file's team is added)
+      await team('cs', 'admin', 'Not followed', false)
+      const registered = await registry([{ id: 'church-cs', kind: 'church', churchId: 'cs' }])
+      const exported = await anExport([], {
+        ...churchOf([{ ...fileTeam('f-youth', 'Youth'), people: ['p1'] }]),
+        members: [person('p1', 'on@example.com'), person('p2', 'off@example.com')],
+      })
+      const result = await importIntoLibrary('church-cs', exported, registered, null, server().api)
+      expect(result.toInvite.map(each => [each.email, each.teamIds])).to.deep.equal([
+        ['on@example.com', ['new-Youth']],
+      ])
+    })
+
+    it('lists nobody, and says the people were not checked, when the church’s own could not be read', async () => {
+      const sunday = await team('cq', 'admin', 'Sunday')
+      const registered = await registry([{ id: 'church-cq', kind: 'church', churchId: 'cq' }])
+      const exported = await anExport([], {
+        ...churchOf([fileTeam('f1', 'Sunday')]),
+        members: [person('p1', 'a@example.com')],
+      })
+      const { api } = server()
+      const result = await importIntoLibrary('church-cq', exported, registered, sunday.space.id, {
+        ...api,
+        members: async () => {
+          throw new Error('offline')
+        },
+      })
+      expect([result.toInvite, result.peopleChecked]).to.deep.equal([[], false])
+      // (the library was imported all the same)
+      expect(result.songsAdded).to.equal(1)
+    })
+
+    it('is nobody for a file that has no church or no people, and for a Personal library', async () => {
+      const sunday = await team('cr', 'admin', 'Sunday')
+      const registered = await registry([
+        { id: 'church-cr', kind: 'church', churchId: 'cr' },
+        { id: 'personal', kind: 'personal' },
+      ])
+      for (const exported of [
+        await anExport([]),
+        await anExport([], churchOf([fileTeam('f1', 'Sunday')])),
+      ]) {
+        const result = await importIntoLibrary(
+          'church-cr',
+          exported,
+          registered,
+          sunday.space.id,
+          server().api
+        )
+        expect([result.toInvite, result.peopleChecked]).to.deep.equal([[], true])
+      }
+      const withPeople = await anExport([], {
+        ...churchOf([fileTeam('f1', 'Sunday')]),
+        members: [person('p1', 'a@example.com')],
+      })
+      const personal = await importIntoLibrary('personal', withPeople, registered)
+      expect([personal.toInvite, personal.peopleChecked]).to.deep.equal([[], true])
+    })
   })
 
   it('is for an admin of the church alone, and says so', async () => {
