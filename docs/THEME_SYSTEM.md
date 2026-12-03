@@ -66,7 +66,8 @@ typeface (menus, buttons) is chosen with the theme and text size, in the same pa
   there was a set per theme, one `chord_tint` was chosen for both, with more presets; until a theme's
   colours are first saved, that is read in its place, and a preset that has gone becomes its own colour in
   each theme (`LEGACY_TINTS`), so nobody's chart changes.
-- The choices are stored on the device (and synced as the person's: `PERSONAL_PREFERENCE_KEYS`), with
+- The colours are stored on the device and synced as the person's (`PERSONAL_PREFERENCE_KEYS`); the fonts and sizes
+  are the device's and are not synced (a phone and a tablet are read at different distances), with
   `font_ui`, `font_lyrics`, `font_chords` and `font_annotations` (`preferences.ts`), which are the same in
   both themes; "default" leaves the stylesheet's (for annotations, the handwriting). `applyAppearance()` (`appearance.ts`) puts
   the shown theme's on `<html>` as the variables above, at once and without a reload. The theme manager

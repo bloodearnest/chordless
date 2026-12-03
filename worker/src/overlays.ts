@@ -12,7 +12,10 @@
  *
  * body: { settings: { <setting>: text }, setlists: { <setlist id>: {…} }, songs: { <song uuid>: {…} } }
  */
-import { PERSONAL_PREFERENCE_KEYS } from '../../src/js/personal-preference-keys.ts'
+import {
+  PERSONAL_PREFERENCE_KEYS,
+  RETIRED_PREFERENCE_KEYS,
+} from '../../src/js/personal-preference-keys.ts'
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
@@ -42,13 +45,19 @@ function parse(value: unknown): Overlays | string {
   if (Object.keys(rest).length) return `Not part of the overlays: ${Object.keys(rest)[0]}`
   if (!isRecord(settings) || !isRecord(setlists) || !isRecord(songs)) return 'Not overlays'
   const known: readonly string[] = PERSONAL_PREFERENCE_KEYS
-  for (const [key, text] of Object.entries(settings))
+  for (const [key, text] of Object.entries(settings)) {
+    // (a retired setting, from a device not yet updated, is dropped below: it is no reason to refuse the rest)
+    if (RETIRED_PREFERENCE_KEYS.includes(key)) continue
     if (!known.includes(key) || typeof text !== 'string') return `Not a setting: ${key}`
+  }
   for (const [id, overlay] of Object.entries(setlists))
     if (!ID.test(id) || !isRecord(overlay)) return `Not a setlist overlay: ${id}`
   for (const [id, overlay] of Object.entries(songs))
     if (id.length < 1 || id.length > 200 || !isRecord(overlay)) return `Not a song overlay: ${id}`
-  return { settings, setlists, songs } as Overlays
+  const kept = Object.fromEntries(
+    Object.entries(settings).filter(([key]) => !RETIRED_PREFERENCE_KEYS.includes(key))
+  )
+  return { settings: kept, setlists, songs } as Overlays
 }
 
 /** The setlists of these ids that the account may reach: its own, and those of teams of churches it is in */

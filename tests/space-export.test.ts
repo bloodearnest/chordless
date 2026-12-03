@@ -253,7 +253,14 @@ describe('Exporting a space, and importing one', () => {
   })
 
   describe('with what the person keeps for themselves', () => {
-    const keys = ['state-set-1', `song-prefs-${sourceId}`, 'tuning', 'font_ui', 'theme']
+    const keys = [
+      'state-set-1',
+      `song-prefs-${sourceId}`,
+      'tuning',
+      'use-nashville',
+      'font_ui',
+      'theme',
+    ]
     const clear = () => {
       for (const key of keys) localStorage.removeItem(key)
     }
@@ -269,6 +276,7 @@ describe('Exporting a space, and importing one', () => {
       )
       localStorage.setItem(`song-prefs-${sourceId}`, JSON.stringify({ [alpha.id]: { capo: 3 } }))
       localStorage.setItem('tuning', '-1')
+      localStorage.setItem('use-nashville', '1')
       localStorage.setItem('font_ui', 'serif')
       localStorage.setItem('theme', 'dark')
       const setlist = must(await source.getSetlist('set-1'))
@@ -293,8 +301,8 @@ describe('Exporting a space, and importing one', () => {
       expect(asked.setlists[0].songs.map(entry => entry.songId)).to.not.include('mine')
       // (and the device's own settings stay out)
       expect(Object.keys(must(asked.personal).preferences).sort()).to.deep.equal([
-        'font_ui',
         'tuning',
+        'use-nashville',
       ])
     })
 
@@ -312,7 +320,8 @@ describe('Exporting a space, and importing one', () => {
       expect(report).to.deep.equal({ setlists: 1, songs: 1, preferences: 1 })
       expect(JSON.parse(localStorage.getItem('state-set-1') ?? '').capos).to.deep.equal({ y: 2 })
       expect(localStorage.getItem('tuning')).to.equal('0')
-      expect(localStorage.getItem('font_ui')).to.equal('serif')
+      expect(localStorage.getItem('use-nashville')).to.equal('1')
+      expect(localStorage.getItem('font_ui')).to.equal(null)
       expect(localStorage.getItem('theme')).to.equal(null)
       expect(JSON.parse(localStorage.getItem(`song-prefs-${destinationId}`) ?? '')).to.deep.equal({
         'title-alpha': { capo: 3 },

@@ -18,9 +18,9 @@ makes both true.
 
 A setlist has two layers.
 
-- **The shared setlist** is in Drive. It is the leader's plan for the day: which songs, in which order, in
+- **The shared setlist** is on the server. It is the leader's plan for the day: which songs, in which order, in
   which key and at which tempo, the notes on them, and the annotations meant for everyone.
-- **The personal layer** is on each device and never synced: how this person plays it. It is kept in the
+- **The personal layer** is on each device and synced only through the person's own account (`overlay-sync.ts`; never to anyone else): how this person plays it. It is kept in the
   setlist's local state (`setlist_local`), which a pull never touches.
 
 Nothing needs merging between them. A person's changes are in the layer, the shared setlist is the
@@ -62,7 +62,7 @@ A last-minute change must still be possible for the leader, and for the person w
 
 ## What is personal
 
-Never synced, and exported only into the person's own export file, when they ask (see "Export"). All of it is the person's own and nobody else's business.
+Synced only through the person's own account (`overlay-sync.ts`), never to anyone else, and exported into the person's own export file, when they ask (see "Export"). All of it is the person's own and nobody else's business.
 
 - **How I play it** (below): the tuning or pitch of my instrument, and a capo, so the chords shown fit
   how I play. Not the setlist's key, which is the leader's.
@@ -77,7 +77,7 @@ Never synced, and exported only into the person's own export file, when they ask
 
 ## Export
 
-The personal layer is not synced, so the way to carry it to another device (or back after losing one) is
+The personal layer syncs between a person's devices; an export is the other way to keep it (a backup), or to carry it to a device that is not signed in. It is
 the space's export (docs/SPACES.md, "Export and import"). The export zip holds a `personal.json` when the
 person leaves "Include my own settings and annotations" ticked: for each exported setlist what the device
 keeps (capo, sections shown, tuning, pitch, private annotations) and the songs added for the person alone,
@@ -107,7 +107,7 @@ belongs to the design of editing charts, which is not written.
 
 One question, asked at first use and in Preferences, **"What do you play?"**, decides which of a few
 independent controls are on. It is a set of presets over switches, so that a person can also set each
-switch themselves (**Custom**). Everything here is on the device and never synced.
+switch themselves (**Custom**). Everything here is on the device; the settings that describe the person (not fonts or sizes) sync through their account.
 
 | Type | Lyrics only to start | Capo and tuning | Instrument pitch |
 |---|---|---|---|

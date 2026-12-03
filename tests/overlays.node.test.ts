@@ -117,7 +117,8 @@ test('what a person keeps is one document of theirs alone, versioned, and reache
 
   // Made, from nothing: what the person can reach is kept, and what they cannot is not
   const mine = {
-    settings: { musician_type: 'guitarist' },
+    // (a font, which a device not yet updated still sends, is left out and does not refuse the rest)
+    settings: { musician_type: 'guitarist', 'use-nashville': '1', font_ui: 'serif' },
     setlists: {
       'my-set': { capo: 2 },
       'team-set': { capo: 1 },
@@ -131,7 +132,7 @@ test('what a person keeps is one document of theirs alone, versioned, and reache
   const kept = await read('me')
   assert.equal(kept.version, 1)
   assert.deepEqual(kept.body, {
-    settings: { musician_type: 'guitarist' },
+    settings: { musician_type: 'guitarist', 'use-nashville': '1' },
     setlists: { 'my-set': { capo: 2 }, 'team-set': { capo: 1 } },
     songs: { b: { capo: 1 }, a: { capo: 3 } },
   })
