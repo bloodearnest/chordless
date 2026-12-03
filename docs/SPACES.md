@@ -5,6 +5,14 @@ people are invited, how data moves between spaces, and how read-only works. Shar
 setlist sent to people without an account) are in SHARING.md. How sync itself works is in
 SYNC_ARCHITECTURE.md.
 
+> **Status (2026-12-03): this page describes the space model of the Drive era, and much of it is history.** Since then a
+> church's teams are Chordless's own (a church's library and teams on D1 and R2: docs/CENTRAL_STORAGE.md,
+> docs/CHURCH_TEAM_DESIGN.md), a Personal space moves to Chordless at its next sync, and the Drive sync is gone
+> (docs/SYNC_ARCHITECTURE.md). The sections on a space as a Drive folder, the wizard, the owner's token and the service
+> account, Drive-backed pads and the Worker passing Drive traffic through describe the model before that, and are kept as the
+> record of it until rewritten; the current statement of what Chordless stores is `CLAUDE.md`, "Churches, spaces and
+> copyright". The status below is from 2026-11-12.
+>
 > **Status (checked against the code 2026-11-12):** the personal space, the team space for both
 > credentials (the owner's token, and team-managed storage on Chordless's service account), roles,
 > invites, joining, the Account and Teams page, the tabs, pads per space, a team's changes feed and
@@ -17,6 +25,9 @@ SYNC_ARCHITECTURE.md.
 > until 2026-10-20: see "Naming").
 
 ## Principle
+
+*(Replaced 2026-12-03: Chordless now keeps charts, lyrics, MusicXML, source PDFs and pad audio in its own R2 storage, scoped
+to a church or personal library, and authorizes every read; see `CLAUDE.md`. What follows is the principle of the Drive era.)*
 
 **Chordless never stores copyrighted content; it only passes access on to it.** Charts, lyrics and pad
 audio live in the user's own browser and in a Drive the user (or their team space's owner) controls.

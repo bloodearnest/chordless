@@ -1,9 +1,9 @@
 # The storage API
 
-What the sync engine needs of wherever a space's files are kept, as one interface
-(`src/js/storage/types.ts`), so that Google Drive is one backend among those that could be: the
-Worker's team service serves the same calls to team-space members (docs/SPACES.md), and a fake implements
-them in memory for tests. A second real backend (Dropbox, OneDrive, WebDAV) is not planned yet; the
+What the Drive sync engine needed of wherever a space's files are kept, as one interface
+(`src/js/storage/types.ts`), so that Google Drive was one backend among those that could be. The engine is gone
+(see Status): every space now syncs with Chordless, through the Worker, D1 and R2 (docs/CENTRAL_STORAGE.md). What remains
+of the interface serves the Worker's own Drive code and the tests, and a fake implements it in memory. A second real backend (Dropbox, OneDrive, WebDAV) is not planned yet; the
 interface is shaped so that it would not mean touching the engine.
 
 **Status (checked 2026-11-12):** built. The interface, the Drive adapter (`src/js/storage/drive-storage.ts`)
