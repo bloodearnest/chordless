@@ -129,7 +129,7 @@ as it does the PDF reader.
 When the sources come in (a ChordPro, a PDF, or both) the detector decides the case and the user is shown it. **A clean match is
 silent** and one row is made. **Where the detector finds a difference, or there is no ChordPro or no score to compare, the user is
 guided:** the differences listed by section, what each row would offer, and the choice (one row, or two). The user may override the
-detector either way, and that is recorded in `detection`. A fix to the generated ChordPro is an edit (above), made later in the editor. **In bulk** (a folder of PDFs for songs already in the library) the clean ones go in without asking and the others wait in a queue.
+detector either way, and that is recorded in `detection`. A fix to the generated ChordPro is an edit (above), made later in the editor. **In bulk** (a folder of ChordPro and PDF pairs, the songs the library has among them) the clean ones go in without asking and the others wait in a queue. This is the existing import with the case decided after its pairing and its step for a song the library has (slice 7).
 
 ## The detector
 
@@ -219,12 +219,11 @@ drawing).
 | 4 | **The Worker at PDF upload.** It reads the score, makes the generated ChordPro and runs the detector, and answers with the result and the proposed case. It writes nothing yet. Its CPU time is measured. | 2, 3 | - | an upload returns the score, the generated ChordPro, the detection and the case |
 | 5 | **Writing the rows.** From the proposal, the client writes case 1, case 2, a PDF alone or a ChordPro alone, with the version guard; makes row B again on a new PDF, ChordPro or generator; the changes of case on a new PDF (offered, never silent). | 1, 4 | - | each case round-trips; two devices writing at once lose cleanly |
 | 6 | **Detection after edits, and the gate.** `detection` kept and run again on save; the bar grid and notation follow it section by section. | 1 | - | a section whose text and sheet differ shows neither; nothing changes for a row with no detection |
-| 7 | **The import review.** Silent when they agree, guided when they do not. Words in `src/text/en.ts`. | 5, 6 | a drawing of the review | each import case works, the user can override |
+| 7 | **The import, extended: the review.** The existing import (`src/components/song-import.ts`) is reused: it already pairs each PDF with the ChordPro chosen with it, by the CCLI number at the foot of the sheet or else the title, and it already handles a song the library has (compare, keep both, replace: `import-duplicates`). What is added is after the pairing and that step: the PDF goes to the Worker (slice 4), the case is decided, and the user is shown it where it is not a clean match. A batch of many pairs is the normal case: the clean ones go in silently, the others wait in a queue. A replace keeps the song's uuid, so setlists keep working. Words in `src/text/en.ts`. | 5, 6 | a drawing of the review | a folder of ChordPro and PDF pairs imports, the existing songs among them, and the few that differ are reviewed |
 | 8 | **Choosing a version.** The grouped card, the icons, the badge, the help text and FAQ, the choice per setlist entry. | 6 | a drawing of the card | a leader can pick and sees what it turns off |
 | 9 | **Editing.** The layer: `base`, reset, a copy as a proper variant, the flag when row B is made again under edits. Depends on the chart editor, which is not built: until it is, only the data and the plumbing. | 5, the editor | - | an edit survives a regeneration, and can be reset |
-| 10 | **Lead sheets for the songs already in the library, in bulk.** The user re-uploads every PDF: none is kept, and the MusicXML in the bundles was made by an older reader. Each PDF is matched to a library song by the CCLI number at the foot of the sheet (else by title), as the import does for a PDF chosen with its ChordPro; uploaded, read, generated and checked by the Worker; silent where they agree, and queued for the review where they do not; a PDF that matches no song is listed. A song with no PDF afterwards keeps what it has (`has_score` and `import_source` are written for it when it is next saved). | 5, 7 | the flow, with the review's drawing | every PDF of the user's is attached to its song, and the few that differ are reviewed |
 
-Slices 1, 2 and 3 can go side by side. 6 can be built before 7 and 8 and is of use alone.
+Slices 1, 2 and 3 can go side by side. 6 can be built before 7 and 8 and is of use alone. The user brings the ChordPro and the PDF of each song together (re-importing every song, since no PDF is kept yet and the MusicXML in the bundles was made by an older reader), so no separate path for a PDF alone is needed.
 
 **Tested** with made-up scores and charts (`tests/score-build.ts`), the migration on rows as the old code wrote them
 (`tests/library-schema.node.test.ts`), the Worker's route with its own fixtures, the review and the card as browser tests. The SongSelect
@@ -239,8 +238,8 @@ in CI; a change to the generator runs it again and the numbers go in the pull re
 - **When "they agree" is wrong.** The detector is lenient about chord detail and strict about words and chord roots; the user can
   override at import. Whether to tell the user afterwards how a song was decided is open.
 - **The `song_id` in a path** (slice 2): ids built from a title may hold characters a path segment does not.
-- **Existing songs** have no `has_score` or `import_source` until written. A song that is re-uploaded gets them (slice 10); one that is not has them when it is next saved, and until then its icons are absent, not wrong. Whether to write them sooner from the MusicXML already in the bundles is open.
-- **Today's import cannot attach a PDF to a song already in the library:** it pairs a PDF with a ChordPro chosen in the same import, and skips a PDF with none. Slice 10 is the new path.
+- **Existing songs** have no `has_score` or `import_source` until written. A song that is re-imported with its PDF gets them (slice 7); one that is not has them when it is next saved, and until then its icons are absent, not wrong.
+- **A PDF alone for a song already in the library** is skipped by today's import, which pairs a PDF only with a ChordPro chosen with it. That stays as it is: it is not needed while the ChordPro and the PDF come together, and can be added later.
 - **The chart editor** is the largest dependency and is outside this plan; until it exists nothing writes an edit.
 - **A generated ChordPro changes under musicians** when the PDF, the SongSelect ChordPro or the generator changes: row B with no edit is
   replaced, and one with edits is not. A setlist already played is a record of the song, not of the text.
