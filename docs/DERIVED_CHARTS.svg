@@ -11,7 +11,7 @@
       .r2{fill:#f4f0ff;stroke:#6b46c1;stroke-width:1.4}
     </style>
   </defs>
-  <text x="20" y="26" class="t" font-size="16" font-weight="600">Derived charts: what is kept, and what points at what (the proposal for approval, 2026-12-03)</text>
+  <text x="20" y="26" class="t" font-size="16" font-weight="600">Derived charts: what is kept, and what points at what (the proposal for approval, revised 2026-12-04)</text>
   <text x="20" y="46" class="s">Orange text is new (migration 0031, docs/D1_SCHEMA_0031.svg). The rest exists: a row of library_songs per variant, its chart and lead sheet in an R2 bundle.</text>
 
   <rect class="src" x="20" y="80" width="220" height="52" rx="6"/>
@@ -25,16 +25,16 @@
   <text x="282" y="106" class="t">SongSelect chart (the default)</text>
   <text x="282" y="124" class="s">is_default 1 · variant_of NULL</text>
   <text x="282" y="140" class="n">import_source 'songselect'</text><text x="282" y="156" class="s">(a device already keeps this as importSource; D1 does not)</text>
-  <text x="282" y="174" class="n">generator NULL · detection NULL</text>
+  <text x="282" y="174" class="n">generator NULL · detection {detector, chart + sheet hashes, key, sections}</text>
   <text x="282" y="192" class="s">bundle: chordpro + musicxml (the lead sheet)</text>
   <path class="l" d="M240 106H270"/><path class="l" d="M240 214H255V160H270"/>
 
   <rect class="r2" x="270" y="236" width="430" height="136" rx="6"/>
-  <text x="282" y="256" class="t">Generated chart</text>
+  <text x="282" y="256" class="t">Generated chart (rare: no authored chart, or the two really differ)</text>
   <text x="282" y="274" class="s">is_default 0 · variant_of = the SongSelect chart's uuid</text>
   <text x="282" y="292" class="n">import_source 'songselect-lead-sheet'</text>
   <text x="282" y="310" class="n">generator 1 (made again, in place, by a higher one)</text>
-  <text x="282" y="328" class="n">detection {detector, chart: hash, key, sections: [..]}</text>
+  <text x="282" y="328" class="n">detection NULL (it is the chart's that is kept; a choice, never the default)</text>
   <text x="282" y="346" class="s">bundle: chordpro (generated) only: its lead sheet is its</text>
   <text x="282" y="361" class="s">variant_of's. A PDF with no chart: no variant_of; it keeps its own.</text>
   <path class="l" d="M440 236V204"/>
@@ -73,8 +73,8 @@
 
   <rect class="box" x="20" y="540" width="1140" height="124" rx="6"/>
   <text x="32" y="560" class="t">Read from the rows, never stored</text>
-  <text x="32" y="580" class="s">The grouped card: a SongSelect chart and the generated chart whose variant_of is it.</text>
-  <text x="32" y="598" class="s">The three badge states: 'songselect' as imported · a generated chart with a clean detection ("matches lead sheet") · a variant whose variant_of reaches a 'songselect' row ("based on SongSelect").</text>
+  <text x="32" y="580" class="s">Which views a section can have: from the chart's detection (a section with a difference gets no bar grid and no notation). The grouped card, where a song has a generated chart.</text>
+  <text x="32" y="598" class="s">The three badge states: 'songselect' as imported · a SongSelect chart whose detection is clean ("matches lead sheet") · a variant whose variant_of reaches a 'songselect' row ("based on SongSelect").</text>
   <text x="32" y="616" class="s">The icons, and what a choice turns off: the detection's per-section counts.</text>
-  <text x="32" y="640" class="s">Old data: every new column is NULL, so no badge and no grouping until a device that knows a song's origin writes it (its importSource) and the generator has run on the lead sheet.</text>
+  <text x="32" y="640" class="s">Old data: every new column is NULL: no badge until a device that knows a song's origin writes it (its importSource); a section's views stay as today until its chart has a detection.</text>
 </svg>
