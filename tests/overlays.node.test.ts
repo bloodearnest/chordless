@@ -27,7 +27,7 @@ test('what a person keeps is one document of theirs alone, versioned, and reache
     T
   )
   run(
-    `INSERT INTO teams (space_id, name, owner_account_id, owner_email, owner_provider, owner_sub, created_at, updated_at, church_id) VALUES ('team', 'T', 'you', 'you@example.com', 'google', 's', ?, ?, 'c')`,
+    `INSERT INTO teams (space_id, name, owner_account_id, owner_email, created_at, updated_at, church_id) VALUES ('team', 'T', 'you', 'you@example.com', ?, ?, 'c')`,
     T,
     T
   )

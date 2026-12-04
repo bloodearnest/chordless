@@ -8,7 +8,6 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Env } from '../worker/src/env.ts'
 import { handleRequest } from '../worker/src/router.ts'
-import type { ShareCache } from '../worker/src/share.ts'
 import {
   parseHeaders,
   redact,
@@ -78,7 +77,6 @@ function setup(
     OTLP_HEADERS: 'x-honeycomb-team=hcaik_test',
     ...env,
   } satisfies Env
-  const cache: ShareCache = { match: async () => undefined, put: async () => {} }
   const ctx = { waitUntil: (promise: Promise<unknown>) => void pending.push(promise) }
   const send = async ({ json, headers, ...rest }: RequestInit & { json?: unknown } = {}) => {
     const request = new Request(`${ORIGIN}${TELEMETRY_PATH}`, {
@@ -87,7 +85,7 @@ function setup(
       ...rest,
       headers: { 'Content-Type': 'application/json', ...(headers as Record<string, string>) },
     })
-    const response = await handleRequest(request, full, ctx, cache, undefined, undefined, deps)
+    const response = await handleRequest(request, full, ctx, undefined, deps)
     await Promise.all(pending)
     return response
   }
@@ -522,8 +520,7 @@ test('upstream is the network unless the test says otherwise, and anything throw
         OTLP_ENDPOINT: ENDPOINT,
         OTLP_HEADERS: 'x-honeycomb-team=hcaik_test',
       },
-      { waitUntil: promise => void pending.push(promise) },
-      { match: async () => undefined, put: async () => {} }
+      { waitUntil: promise => void pending.push(promise) }
     )
     await Promise.all(pending)
     assert.equal(response.status, 204)

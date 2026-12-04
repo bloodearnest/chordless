@@ -14,10 +14,8 @@ import { addChart, hashText } from '../src/js/song-utils.ts'
 import { createSpace, deleteSpace, getSpaceById } from '../src/js/space.ts'
 import { createExport } from '../src/js/space-export.ts'
 import { makeEntry, makeSetlist } from './builders.ts'
-import { installFakeDrive } from './fake-drive.ts'
 import { MemoryStorage, PERSONAL_PADS, padSources } from './memory-storage.ts'
 import { must } from './must.ts'
-import { padSourcesInFakeDrive } from './pad-test-sources.ts'
 import { deleteDatabase, nothingFor, suppressConsoleLogs } from './test-helpers.ts'
 import { buildZip } from './zip.ts'
 
@@ -32,12 +30,12 @@ const PAD_CACHE_NAME = 'padsets-cache-v1'
 describe('the export panel', () => {
   let before: string | null
   let spaceId: string
-  let drive: ReturnType<typeof installFakeDrive>
+  let storage: MemoryStorage
   let realClick: typeof HTMLAnchorElement.prototype.click
   let downloads: { name: string; size: number }[]
 
   beforeEach(async () => {
-    drive = installFakeDrive()
+    storage = new MemoryStorage()
     before = getDefaultSpaceId()
     const space = await createSpace(`Export ${crypto.randomUUID().slice(0, 8)}`)
     spaceId = space.id
@@ -55,7 +53,6 @@ describe('the export panel', () => {
 
   afterEach(async () => {
     HTMLAnchorElement.prototype.click = realClick
-    drive.uninstall()
     await caches.delete(PAD_CACHE_NAME)
     localStorage.removeItem('padset-cache-state')
     localStorage.removeItem('padset-selection')
@@ -472,7 +469,9 @@ describe('the export panel', () => {
       new Uint8Array([...new TextEncoder().encode(`audio:${key}`), 0, 255])
 
     // (the pad sets of the space made for the test: each space keeps its own, in its own folder)
-    beforeEach(() => setPadSources(padSourcesInFakeDrive(spaceId)))
+    beforeEach(() =>
+      setPadSources([{ spaceId, name: 'Personal', team: false, storage: storage.pads }])
+    )
     afterEach(() => setPadSources(null))
 
     async function uploadSet(name: string) {
@@ -504,7 +503,7 @@ describe('the export panel', () => {
       expect(must(downloads[1]).size).to.be.greaterThan(plain)
     })
 
-    it('imports them to Drive only when ticked', async () => {
+    it('imports them only when ticked', async () => {
       const set = await uploadSet('Warm')
       const db = new ChordlessDB(`with-pads-${crypto.randomUUID()}`)
       await db.init()
@@ -515,10 +514,8 @@ describe('the export panel', () => {
       )
       db.db?.close()
       await deleteDatabase(db.dbName)
-      for (const f of drive.listFiles((each: any) => each.parents?.includes(set.id))) {
-        drive.files.delete(f.id)
-      }
-      drive.files.delete(set.id)
+      storage = new MemoryStorage()
+      setPadSources([{ spaceId, name: 'Personal', team: false, storage: storage.pads }])
 
       const el = await mount({ signedIn: true })
       await choose(el, file)
@@ -533,7 +530,7 @@ describe('the export panel', () => {
       must(el.shadowRoot?.querySelector<HTMLInputElement>('#import-pads')).click()
       await el.updateComplete
       button(el, 'import').click()
-      await waitUntil(() => text(el).includes('1 pad sets uploaded to Drive'), 'the pads')
+      await waitUntil(() => text(el).includes('1 pad sets uploaded'), 'the pads')
     })
 
     it('cannot import pad sets when not signed in', async () => {
@@ -591,8 +588,9 @@ describe('the export panel', () => {
       }
     })
 
-    it('leaves out the pad sets when Drive cannot be asked', async () => {
-      drive.failRequests({ method: 'GET', status: 500, times: 50 })
+    it('leaves out the pad sets when the storage cannot be asked', async () => {
+      const broken = { ...storage.pads, listSets: async () => Promise.reject(new Error('no')) }
+      setPadSources([{ spaceId, name: 'Personal', team: false, storage: broken as never }])
       const el = await mount({ signedIn: true })
       await nothingFor()
       expect(el.shadowRoot?.querySelector('#include-pads')).to.equal(null)

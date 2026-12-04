@@ -189,24 +189,6 @@ describe('POST /oauth/callback', () => {
     assert.match(String((await bodyOf(response)).error), /No ID token/)
   })
 
-  test('refuses a sign-in that gave no refresh token, and says what to do', async () => {
-    const { google } = fakeGoogle({
-      exchangeCode: (async () => ({
-        access_token: 'a',
-        scope: DRIVE_SCOPE,
-        id_token: 'i',
-        claims: { sub: 's' },
-      })) as unknown as GoogleApi['exchangeCode'],
-    })
-    const response = await handleOAuthCallback(
-      post('/oauth/callback', { code: 'c', redirect_uri: 'https://app.example' }),
-      env,
-      google
-    )
-    assert.equal(response.status, 400)
-    assert.match(String((await bodyOf(response)).error), /revoke and re-authorize/)
-  })
-
   test('lets a sign-in through without Drive access, and says what was granted', async () => {
     const { google } = fakeGoogle({
       exchangeCode: (async () => ({
@@ -229,8 +211,8 @@ describe('POST /oauth/callback', () => {
     assert.ok(!('blob' in body), 'the page is sent no Google credential')
   })
 
-  test('keeps no Drive connection when Google names no scopes, rather than failing', async () => {
-    const { db, sql } = d1Db()
+  test('signs in when Google names no scopes, rather than failing', async () => {
+    const { db } = d1Db()
     const { google } = fakeGoogle({
       exchangeCode: (async () => ({
         refresh_token: 'r',
@@ -245,7 +227,6 @@ describe('POST /oauth/callback', () => {
       google
     )
     assert.equal(response.status, 200)
-    assert.equal(sql.prepare('SELECT count(*) AS n FROM account_drive').get()?.n, 0)
   })
 
   test('says Drive was granted when it was', async () => {
@@ -301,7 +282,6 @@ describe('POST /oauth/callback', () => {
   describe('when it works', () => {
     let body: Record<string, unknown>
     let response: Response
-    let sql: ReturnType<typeof d1Db>['sql']
     let e: Env
 
     const callback = (over: Env) =>
@@ -312,9 +292,7 @@ describe('POST /oauth/callback', () => {
       )
 
     beforeEach(async () => {
-      const made = d1Db()
-      sql = made.sql
-      e = { ...env, DB: made.db }
+      e = { ...env, DB: d1Db().db }
       response = await callback(e)
       body = await bodyOf(response)
     })
@@ -333,36 +311,12 @@ describe('POST /oauth/callback', () => {
         sub: 'sub-1',
       })
     })
-
-    test('keeps the refresh token for the account in a blob only the Worker can read, and sends it to no one', async () => {
-      assert.ok(!JSON.stringify(body).includes(REFRESH_TOKEN), 'the refresh token is not sent')
-      assert.ok(!('blob' in body), 'nor the blob')
-      const row = sql.prepare('SELECT blob FROM account_drive').get() as { blob: string }
-      assert.ok(!row.blob.includes(REFRESH_TOKEN))
-      const data = await decryptBlob(row.blob, env)
-      assert.equal(data.refresh_token, REFRESH_TOKEN)
-      assert.equal(data.owner_email, 'ann@example.com')
-      assert.equal(data.owner_sub, 'sub-1')
-      assert.equal(data.scopes, `openid email ${DRIVE_SCOPE}`)
-      assert.equal(data.kid, 'default')
-    })
-
-    test('makes a different blob each time', async () => {
-      const first = sql.prepare('SELECT blob FROM account_drive').get() as { blob: string }
-      await callback(e)
-      const again = sql.prepare('SELECT blob FROM account_drive').get() as { blob: string }
-      assert.notEqual(again.blob, first.blob)
-      assert.notEqual(
-        (await decryptBlob(again.blob, env)).blob_id,
-        (await decryptBlob(first.blob, env)).blob_id
-      )
-    })
   })
 })
 
 describe('POST /session/logout', () => {
   test('ends the session whose refresh token it is, and touches nothing at Google', async () => {
-    const { db, sql } = d1Db()
+    const { db } = d1Db()
     const e = { ...env, DB: db } satisfies Env
     const session = await (
       await handleOAuthCallback(
@@ -381,11 +335,6 @@ describe('POST /session/logout', () => {
     assert.equal(calls.length, 0)
     const ended = await handleSessionToken(post('/session/token', { refresh_token }), e)
     assert.equal(ended.status, 401, 'the session is over')
-    assert.equal(
-      sql.prepare('SELECT count(*) AS n FROM account_drive').get()?.n,
-      1,
-      'Drive stays connected'
-    )
     void google
   })
 
@@ -1300,7 +1249,6 @@ describe('the account', () => {
         { email: 'ann@gmail.example', provider: 'google' },
       ],
       googleEmail: 'ann@gmail.example',
-      drive: null,
     })
   })
 
@@ -1389,7 +1337,7 @@ describe('the account', () => {
       }),
     } as never)
     await handleOAuthCallback(
-      new Request('https://chordless.test/oauth/callback', {
+      new Request('https://chordless.test/oauth/link', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mine.token}` },
         body: JSON.stringify({ code: 'c', redirect_uri: 'https://chordless.test' }),
@@ -1561,13 +1509,12 @@ describe('the session cookie', () => {
   test('is set again with no body, and ended with none, through the router', async () => {
     const { env: e } = withDb()
     const { session } = await signedIn(e)
-    const cache = { match: async () => undefined, put: async () => {} }
     const bare = (path: string) =>
       new Request(`https://chordless.test${path}`, {
         method: 'POST',
         headers: { Cookie: `${NAME}=${session.refresh_token}` },
       })
-    const again = await handleRequest(bare('/session/cookie'), e, { waitUntil() {} }, cache)
+    const again = await handleRequest(bare('/session/cookie'), e, { waitUntil() {} })
     assert.equal(again.status, 200)
     assert.equal(cookieValue(again), session.refresh_token)
     const out = await handleSessionLogout(bare('/session/logout'), e)

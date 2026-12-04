@@ -15,7 +15,6 @@ import { jsonResponse } from './http.ts'
 import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
 import { type LiveAttachment, tokenFromProtocol } from './live-relay.ts'
 import { cookieHeaders } from './session-cookie.ts'
-import { TeamSpaceState } from './team-state.ts'
 
 const PATH = /^\/api\/teams\/([A-Za-z0-9_-]{1,64})\/live$/
 
@@ -82,13 +81,7 @@ export async function handleChurchLive(
   )
 }
 
-/**
- * Who is in a team's live room, asked again for every message: a Drive team's member by their role in it, or, for a
- * church's team (which a Drive team's role leaves out), a member of the church signed in with Chordless, by their
- * church role
- */
+/** Who is in a team's live room, asked again for every message: a member of the church signed in with Chordless, by their church role */
 export async function roleIn(db: D1Db, who: LiveAttachment): Promise<TeamRole | null> {
-  const role = await new TeamSpaceState(db, who.spaceId).roleOf(who)
-  if (role || who.provider !== SESSION_PROVIDER) return role
-  return churchTeamRole(db, who.spaceId, who.sub)
+  return who.provider === SESSION_PROVIDER ? churchTeamRole(db, who.spaceId, who.sub) : null
 }

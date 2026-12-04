@@ -156,16 +156,6 @@ export class DatabaseTooOldError extends Error {
   }
 }
 
-/** Delete a database (a window that holds it open lets go of it: `onversionchange`) */
-function deleteDatabase(name: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.deleteDatabase(name)
-    request.onsuccess = () => resolve()
-    /* v8 ignore next -- a browser does not fail to delete a database, short of its storage being gone */
-    request.onerror = () => reject(request.error)
-  })
-}
-
 let toldDatabaseIsNewer = false
 let toldDatabaseIsTooOld = false
 
@@ -175,12 +165,6 @@ async function tellDatabaseIsTooOld(): Promise<void> {
   toldDatabaseIsTooOld = true
   const { toast } = await import('./toast.ts')
   toast(t('toast-db-too-old'), { kind: 'error', details: t('toast-db-too-old-details') })
-}
-
-/** Say that old data was cleared, and that it is being brought back from Drive */
-async function tellDatabaseWasCleared(): Promise<void> {
-  const { toast } = await import('./toast.ts')
-  toast(t('toast-db-restoring'))
 }
 
 /** Say, once, that the data is newer than the app, and offer to look for a newer app (docs/MIGRATIONS.md) */
@@ -294,35 +278,21 @@ export class ChordlessDB {
   }
 
   /**
-   * Open the database, upgrading it. One that is older than `OLDEST_UPGRADABLE` is not upgraded: if
-   * there is a sign-in that works with Drive, which has the songs and setlists, it is cleared and
-   * made again from there; otherwise it is left as it is, untouched, and `DatabaseTooOldError` says so.
+   * Open the database, upgrading it. One that is older than `OLDEST_UPGRADABLE` is not upgraded: it is left as it is,
+   * untouched, and `DatabaseTooOldError` says so.
    */
   async init(): Promise<void> {
     try {
       await this.#open()
     } catch (error) {
       if (!(error instanceof DatabaseTooOldError)) throw error
-      const { getDriveState } = await import('./google-auth.ts')
-      const drive = await getDriveState()
-      if (drive !== 'connected') {
-        recordSpan('chordless.db.open', {
-          'chordless.db.outcome': 'too_old',
-          'chordless.db.old_version': error.version,
-          'chordless.db.new_version': DB_VERSION,
-          'chordless.db.drive': drive,
-        })
-        void tellDatabaseIsTooOld()
-        throw error
-      }
-      await deleteDatabase(this.dbName)
       recordSpan('chordless.db.open', {
-        'chordless.db.outcome': 'cleared',
+        'chordless.db.outcome': 'too_old',
         'chordless.db.old_version': error.version,
         'chordless.db.new_version': DB_VERSION,
       })
-      void tellDatabaseWasCleared()
-      await this.#open()
+      void tellDatabaseIsTooOld()
+      throw error
     }
   }
 

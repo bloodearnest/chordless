@@ -1,14 +1,11 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import type { Space } from '../js/data-types.ts'
-import type { DriveState } from '../js/google-auth.ts'
 import { loadMediaSettings } from '../js/media-settings.ts'
 import { getSpaceById } from '../js/space.ts'
-import { removeSpaceFromDevice } from '../js/space-deletion.ts'
-import { spaceKind, spaceRole, spaceTitle } from '../js/space-label.ts'
+import { spaceKind, spaceRole } from '../js/space-label.ts'
 import { resetChurchTeam } from '../js/space-reset.ts'
 import { type SpaceSummary, summaryOf } from '../js/space-summary.ts'
-import { isTeamMember } from '../js/storage/space-storage.ts'
 import { t } from '../js/text.ts'
 import { formatBytes } from '../js/utils/bytes.ts'
 import { whatToSay } from '../js/utils/errors.ts'
@@ -41,7 +38,7 @@ export class SpaceManager extends LitElement {
     spaceId: { type: String },
     _space: { state: true },
     _summary: { state: true },
-    _drive: { state: true },
+    _signedIn: { state: true },
     _missing: { state: true },
     _error: { state: true },
   }
@@ -50,11 +47,10 @@ export class SpaceManager extends LitElement {
   declare spaceId: string
   declare _space: Space | null
   declare _summary: SpaceSummary | null
-  declare _drive: DriveState | null
+  declare _signedIn: boolean
   declare _missing: boolean
   declare _error: string
 
-  _deleteModal: Ref<AppModal> = createRef()
   _resetModal: Ref<AppModal> = createRef()
   /** Reset a church's team (a test gives its own) */
   resetTeam: typeof resetChurchTeam = resetChurchTeam
@@ -97,7 +93,7 @@ export class SpaceManager extends LitElement {
     this.spaceId = ''
     this._space = null
     this._summary = null
-    this._drive = null
+    this._signedIn = false
     this._missing = false
     this._error = ''
   }
@@ -112,39 +108,12 @@ export class SpaceManager extends LitElement {
   }
 
   async _load(): Promise<void> {
-    const { getDriveState } = await import('../js/google-auth.ts')
-    this._drive = await getDriveState()
+    const { getSignInState } = await import('../js/google-auth.ts')
+    this._signedIn = (await getSignInState()) === 'signed-in'
     const space = await getSpaceById(this.spaceId)
     this._missing = !space
     this._space = space ?? null
     this._summary = space ? await summaryOf(space.id) : null
-  }
-
-  /** Signed in with Google Drive: an export can take the pad audio kept there */
-  get _signedInWithDrive(): boolean {
-    return this._drive === 'connected'
-  }
-
-  async _delete(): Promise<void> {
-    const space = this._space as Space
-    const modal = this._deleteModal.value as AppModal
-    // (a sentence for each thing that is so, and the last one always)
-    modal.message = [
-      t('confirm-space-delete-message', { space: spaceTitle(space) }),
-      isTeamMember(space) ? t('confirm-space-delete-team') : '',
-      t('confirm-space-delete-final'),
-    ]
-      .filter(Boolean)
-      .join(' ')
-    if (!(await modal.ask())) return
-    this._error = ''
-    try {
-      await removeSpaceFromDevice(space)
-      this.dispatchEvent(new SpaceGoneEvent())
-    } catch (error) {
-      console.error('[SpaceManager] Failed to delete the space:', error)
-      this._error = whatToSay(error, t('error-something'))
-    }
   }
 
   async _resetFromChordless(): Promise<void> {
@@ -202,6 +171,7 @@ export class SpaceManager extends LitElement {
                 <h3>${t('space-reset-heading')}</h3>
                 <p>${t('space-reset-text')}</p>
                 <button class="btn danger" id="reset-from-chordless" @click=${this._resetFromChordless}>${t('space-reset-button')}</button>
+                ${this._error ? html`<p class="error" role="alert">${this._error}</p>` : nothing}
               </div>`
             : nothing
         }
@@ -214,23 +184,10 @@ export class SpaceManager extends LitElement {
           <space-export-panel
             .space=${space}
             ?show-pads=${loadMediaSettings().mediaPlayerEnabled}
-            ?signed-in=${this._signedInWithDrive}
+            ?signed-in=${this._signedIn}
             @space-export-panel:imported=${this._refresh}
           ></space-export-panel>
         </div>
-
-        ${
-          space.team
-            ? html`<div class="panel danger-zone">
-          <h3>${t('space-delete-heading')}</h3>
-          <p>
-            ${t('space-delete-text-team')}
-          </p>
-          <button class="btn danger" id="delete" @click=${this._delete}>${t('space-delete-button')}</button>
-          ${this._error ? html`<p class="error" role="alert">${t('space-delete-failed', { reason: this._error })}</p>` : nothing}
-        </div>`
-            : nothing
-        }
 
       </div>
       <app-modal
@@ -239,12 +196,6 @@ export class SpaceManager extends LitElement {
         heading=${t('space-reset-confirm-heading')}
         confirm-label=${t('space-reset-confirm-button')}
         message=${t('space-reset-confirm-message')}
-      ></app-modal>
-      <app-modal
-        ${ref(this._deleteModal)}
-        type="confirm"
-        heading=${t('confirm-space-delete-heading')}
-        confirm-label=${t('confirm-space-delete-button')}
       ></app-modal>
     `
   }

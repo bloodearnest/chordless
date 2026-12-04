@@ -7,20 +7,16 @@ import {
 import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import { type ChordlessDB, createSetlist } from '../src/js/db.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
-import { createTeamFolder } from '../src/js/drive-api.ts'
 import { generateShareKey, setlistCode } from '../src/js/share-crypto.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import '../src/components/setlist-share.ts'
-import { installFakeDrive } from './fake-drive.ts'
 import { must } from './must.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 
 describe('setlist-share', () => {
-  let drive: ReturnType<typeof installFakeDrive> | undefined
   let restoreAfter = () => {}
   afterEach(() => {
-    drive?.uninstall()
     restoreAfter()
     restoreAfter = () => {}
   })
@@ -48,7 +44,6 @@ describe('setlist-share', () => {
   })
 
   it('shows the link, a QR code, the end date and the ways to use it', async () => {
-    drive = installFakeDrive()
     const setlist = shared()
     const el = await fixture<SetlistShare>(
       html`<setlist-share .setlist=${setlist}></setlist-share>`
@@ -65,7 +60,6 @@ describe('setlist-share', () => {
   })
 
   it('has Stop sharing in its modal, and opens with show()', async () => {
-    drive = installFakeDrive()
     const el = await fixture<SetlistShare>(
       html`<setlist-share .setlist=${shared()}></setlist-share>`
     )
@@ -97,7 +91,6 @@ describe('setlist-share', () => {
 
   it('with a share sheet, offers Share to… and no links to particular apps', async () => {
     await withShareSheet(true, async () => {
-      drive = installFakeDrive()
       const el = await fixture<SetlistShare>(
         html`<setlist-share .setlist=${shared()}></setlist-share>`
       )
@@ -108,7 +101,6 @@ describe('setlist-share', () => {
 
   it('with no share sheet, links to WhatsApp and Gmail with the link in the message', async () => {
     await withShareSheet(false, async () => {
-      drive = installFakeDrive()
       const setlist = shared()
       const el = await fixture<SetlistShare>(
         html`<setlist-share .setlist=${setlist}></setlist-share>`
@@ -149,7 +141,6 @@ describe('setlist-share', () => {
     const realClipboard = Object.getOwnPropertyDescriptor(Navigator.prototype, 'clipboard')
 
     beforeEach(async () => {
-      drive = installFakeDrive()
       before = getDefaultSpaceId()
       const space = await createSpace(`Share ${crypto.randomUUID().slice(0, 8)}`)
       spaceId = space.id
@@ -423,13 +414,12 @@ describe('setlist-share', () => {
     })
 
     it('stops an old Drive link when it is told to, and not when it is not', async () => {
-      const file = await createTeamFolder('root', 'An old share')
+      const file = 'an-old-share'
       const setlist = {
         ...createSetlist({ date: '2099-10-11' }),
         share: { ...shared().share, fileId: file },
       }
       const { el } = await show(setlist)
-      el.hasDrive = async () => true
       const modal = must(el._stopModal.value)
       modal.ask = async () => false
       await press(el, /Stop sharing/)
@@ -440,23 +430,6 @@ describe('setlist-share', () => {
       expect(setlist.share).to.equal(null)
       expect(seen).to.have.length(1)
       expect((await db.getSetlist(setlist.id))?.share).to.equal(null)
-      expect(must(drive?.files.get(file)).trashed).to.equal(true)
-    })
-
-    it('asks Google for Drive first, to end an old Drive link, when the sign-in has none', async () => {
-      const file = await createTeamFolder('root', 'Another old share')
-      const setlist = {
-        ...createSetlist({ date: '2099-10-11' }),
-        share: { ...shared().share, fileId: file },
-      }
-      const { el } = await show(setlist)
-      const steps: string[] = []
-      el.hasDrive = async () => false
-      el.connectDrive = async () => void steps.push('connect')
-      must(el._stopModal.value).ask = async () => true
-      await press(el, /Stop sharing/)
-      expect(steps).to.deep.equal(['connect'])
-      expect(setlist.share).to.equal(null)
     })
 
     it('copies the link, and shows it has', async () => {

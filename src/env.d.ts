@@ -5,13 +5,11 @@ declare const __DEFERRED__: Record<string, string>
 declare const __RELEASE_DATE__: string
 
 // What Vite puts in `import.meta.env` from .env.development (`npm run dev`) and .env.production
-// (`vite build`): the Google Cloud project the page signs in with and picks folders from
+// (`vite build`): the Google Cloud project the page signs in with
 // (docs/ENVIRONMENTS.md). The browser unit tests get the development ones from
 // web-test-runner.config.js; the node tests (the Worker's, which reach this code) have no Vite.
 interface ImportMetaEnv {
   readonly VITE_GOOGLE_CLIENT_ID?: string
-  readonly VITE_PICKER_APP_ID?: string
-  readonly VITE_DRIVE_ROOT_FOLDER?: string
   /** 'development' for `npm run dev`, 'production' for a build */
   readonly MODE?: string
   /** True only in the dev server: Vite drops what is behind it from a build (js/preview-seed.ts) */

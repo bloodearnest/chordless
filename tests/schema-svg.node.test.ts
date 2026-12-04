@@ -22,21 +22,21 @@ test('the migrations since a number are marked: a new table, a dropped one, a ch
     const svg = readFileSync(out, 'utf8')
     assert.match(svg, /setlists \(new\)/)
     assert.match(svg, /new: [^<]*\bsetlists\b/)
-    assert.match(svg, /dropped: team_setlists/)
+    assert.match(svg, /dropped: [^<]*team_setlists/)
     assert.match(svg, /d9822b/, 'orange')
     // a table that 0019 did not touch is not marked
     assert.doesNotMatch(svg, /accounts \((new|changed)\)/)
-    // a table an earlier migration changed (0003 added team_members.account_id and more)
+    // a table an earlier migration changed (0003 added accounts to teams)
     const older = join(directory, 'older.svg')
     assert.equal(run(older, '--since', '0003').status, 0)
     const changed = readFileSync(older, 'utf8')
-    assert.match(changed, /team_members \(changed\)/)
-    assert.match(changed, /changed: [^<]*team_members/)
+    assert.match(changed, /teams \(changed\)/)
+    assert.match(changed, /changed: [^<]*teams/)
     // a picture with nothing marked has no orange legend
     const plain = join(directory, 'plain.svg')
     assert.equal(run(plain).status, 0)
     assert.doesNotMatch(readFileSync(plain, 'utf8'), /d9822b/)
-    assert.match(readFileSync(plain, 'utf8'), /team_members/)
+    assert.match(readFileSync(plain, 'utf8'), /teams/)
   } finally {
     rmSync(directory, { recursive: true, force: true })
   }

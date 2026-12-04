@@ -78,7 +78,6 @@ toast-song-delete-failed = Couldn't delete the song.
 
 # What went wrong when changing a person in a team's list of people.
 toast-people-rename-failed = Couldn't rename them.
-toast-people-name-self-failed = Couldn't change your name.
 toast-people-add-address-failed = Couldn't add the address.
 toast-people-remove-address-failed = Couldn't remove the address.
 toast-people-merge-failed = Couldn't merge them.
@@ -107,9 +106,7 @@ toast-space-fetch-failed = Couldn't get { $space }'s songs and setlists.
 ## The data on this device
 
 toast-db-too-old = The data on this device is from an old version of Chordless.
-toast-db-too-old-details = It is too old to be upgraded here, and has been left as it is. Sign in, and connect Google Drive, to bring your songs and setlists back from Drive.
-
-toast-db-restoring = Chordless is bringing your songs and setlists back from Drive.
+toast-db-too-old-details = It is too old to be upgraded here, and has been left as it is. Your songs and setlists are on Chordless: sign in on another device to see them.
 
 toast-db-too-new = This device has newer Chordless data than this version can read.
 
@@ -298,20 +295,6 @@ space-reset-confirm-heading = Reset this team from Chordless?
 space-reset-confirm-button = Reset
 space-reset-confirm-message = This device's copy of the team is deleted and fetched again. Anything changed here that has not synced yet is lost. It needs a connection, and can take a few minutes.
 space-reset-failed = The team could not be reset. Nothing was changed if you were offline: try again when you are back online.
-confirm-space-delete-heading = Delete from this device?
-confirm-space-delete-button = Delete
-# The question is these sentences, one after the other, with a space between: this, then the
-# next two when they are so, then the last. { $space } is the space.
-confirm-space-delete-message = Delete "{ $space }" from this device? Its songs and setlists here are deleted, and anything not yet synced to Google Drive is lost. Its folder in Google Drive is not touched.
-# (when it is the space the person is in)
-# (when it is a Team the person is a member of)
-confirm-space-delete-team = You stay in the Team, and it comes back on this device the next time Chordless checks which Teams you are in.
-confirm-space-delete-final = This can't be undone.
-
-# { $email } is the member being removed.
-confirm-team-remove-heading = Remove { $email }?
-confirm-team-remove-button = Remove
-confirm-team-remove-message = They lose access to this Team. What is already on their device stays there, but it no longer syncs.
 
 confirm-person-merge-heading = Merge?
 confirm-person-merge-button = Merge
@@ -353,8 +336,6 @@ invite-not-emailed = The invite could not be emailed, so send the link to { $ema
 # Something tried to add or change a person in a church's team on this device: a church's people are changed in its console, online.
 people-church-online = A church's people are changed on Chordless, in the church's page, while online.
 people-heading = Members ({ $count })
-people-invites-heading = Invites ({ $count })
-people-invites-none = No invites are waiting.
 people-heading-personal = People who lead setlists ({ $count })
 people-none-personal = Nobody leads a setlist here yet.
 people-hint-personal = Edit changes a person's name and addresses. Two spellings of one person are put right by merging one into the other.
@@ -383,42 +364,10 @@ people-search = Search people
 people-none = Nobody matches.
 people-column-name = Name
 people-column-email = Email
-people-column-role = Role
-people-column-status = Status
 people-column-actions = Actions
 people-edit = Edit
 people-edit-aria = Edit { $name }
 people-you = you
-people-status-visitor = Not a member
-people-status-invited = Invited · { $days } days left · not emailed
-people-status-invited-emailed = Invited · { $days } days left · emailed { $emailed }
-people-today = today
-people-yesterday = yesterday
-people-days-ago = { $days } days ago
-people-resend = Send again
-people-resend-heading = Send the invite to { $email } again?
-people-resend-message = This makes a new invite and emails it. The link in the earlier email stops working.
-people-resend-button = Send again
-people-resent = The invite was emailed to { $email } again.
-people-resend-not-emailed = The invite to { $email } could not be emailed, so its new link is copied: send it yourself.
-people-copy-link = Copy the link
-people-link-copied = The link is copied.
-people-revoke = Revoke
-people-invite = Invite someone
-people-invite-email = Their email address
-people-invite-role = Their role
-people-invite-make = Invite
-people-invite-hint = Chordless emails them a link that works once, for a week. They can sign in with any Google account, or with a code emailed to them.
-people-invite-link = Invite link
-people-invite-them = Invite them to the Team
-people-team-role = Role in the Team
-people-role-aria = Role of { $name }
-people-remove = Remove from the Team
-people-known-as = The Team knows them as { $emails }.
-people-no-name-yet = They have no name here yet.
-people-name-them = Give them a name
-people-hint-edit = Edit changes a person's name and addresses, and a member's role. A role acts only on those below it.
-people-hint-read = You can see who is in the Team, and change your own name.
 
 ## Signing in with an emailed code
 
@@ -563,8 +512,6 @@ space-sync-failed = Sync failed: { $reason }
 # { $name } is the name of a folder in the person's Google Drive.
 # { $name } is the name of a folder in the person's Google Drive.
 space-sync-sign-in = Sign in to sync
-# { $name } is a team that has become part of your church on Chordless: this device sends its songs and setlists to it, and stops using Google Drive for it.
-team-adopted = { $name } is now part of your church on Chordless. This device is sending its songs and setlists, and will not use Google Drive for it again.
 # Toasts, when your Personal space was moved to Chordless on another device and this device follows it by itself.
 space-switching = Your Personal Space has moved to Chordless on another device. Switching this device too…
 space-switched = This device now uses Chordless for your Personal Space, like your other device.
@@ -578,25 +525,6 @@ space-library-lost-later = Not now
 # Toasts, when a Personal space still kept in Google Drive moves to Chordless by itself, as Drive is no longer used to keep spaces.
 space-leaving-drive = Your Personal Space is moving from Google Drive to Chordless. Keep this page open for a minute…
 space-left-drive = Your Personal Space is now kept on Chordless. Its Google Drive files are left as they were.
-# The card of a Personal space that has been moved to Chordless: where it syncs now.
-# The card of a Personal space that has not been moved: the button that starts it, and the question it asks first.
-# { $name } is the name of the space, the heading of the question to confirm moving it.
-# Shown on the card while a space is being moved.
-# { $sent } of { $total } songs have been sent to Chordless.
-# The account already has songs or setlists on Chordless: nothing has been moved yet, and this asks whether to combine.
-# { $name } is the name of the space.
-# The move stopped part way (the connection dropped, or the phone was locked) after the space was marked as on Chordless: nothing is lost, and a sync sends what is left.
-# { $reason } is what went wrong.
-# On the card of a moved space whose old files are still in Google Drive.
-space-drive-left = Its old files are still in Google Drive.
-action-delete-drive-files = Delete Google Drive files
-# { $name } is the name of the space, the heading of the question to confirm.
-space-drive-delete-heading = Delete the Google Drive files of { $name }?
-space-drive-delete-message = Its folder in Google Drive, with everything in it (including pad audio and shared setlists), goes to your Drive bin, where it can be recovered for thirty days. Your songs and setlists stay on Chordless.
-space-drive-delete-confirm = Delete files
-# { $reason } is what went wrong.
-space-drive-delete-failed = Could not delete the files: { $reason }
-space-drive-delete-failed-plain = Could not delete the files.
 
 # How long ago a sync was, for "Synced { $when }" and "Last synced: { $when }". { $count } is the number.
 sync-time-now = Just now
@@ -629,11 +557,6 @@ space-missing = This device has no such Personal Space or team. It may have been
 space-export-heading = Export and import
 space-export-text = Export the songs and setlists here as a zip file. This can be used as a backup, or imported into another device. On import, it will only add what is missing.
 space-export-text-team = Export this Team's songs and setlists as a zip file, and import an export into it, on this device or another: it needs no Google account, and an import only adds what is missing.
-
-space-delete-heading = Delete from this device
-space-delete-text-team = Remove this Team and its songs and setlists from this device. Its folder in Google Drive stays.
-space-delete-button = Delete…
-space-delete-failed = Failed to delete it: { $reason }
 
 ## The Account and Teams page
 
@@ -1648,7 +1571,7 @@ export-personal-restored =
         [one] 1 setlist
        *[other] { $count } setlists
     }
-export-pads-uploaded = { $count } pad sets uploaded to Drive
+export-pads-uploaded = { $count } pad sets uploaded
 
 export-reset-legend = Reset { $space } to this export
 export-reset-plan = { $songsReplaced } charts and { $setlistsReplaced } setlists here will be replaced by the file's, and { $songsAdded } charts and { $setlistsAdded } setlists added. { $same } are already the same.
@@ -1769,10 +1692,6 @@ share-offline = You're offline
 
 ## When something could not be done (what a person is told when the reason is not for them)
 
-# Where an error was written for developers, a person is told what could not be done, in words: the error is kept for the reports.
-error-something = Something went wrong
-
-people-failed = Couldn't make that change to the people.
 name-save-failed = Couldn't save your name.
 pads-select-failed = Couldn't use that pad set.
 pads-upload-failed = Failed to upload pad set.
@@ -1788,8 +1707,6 @@ pads-no-name = Please provide a pad set name.
 pads-missing-keys = Missing keys in pad set: { $keys }
 pads-gone = That pad set is no longer where it was kept.
 pads-encrypted = Encrypted ZIP archives are not supported.
-
-de-error-admin = Only an admin can delete a Team everywhere
 
 export-not-zip = That file is not a Chordless export: it is not a ZIP file
 # { $name } is the file the export lacks.
@@ -2065,7 +1982,7 @@ people-person-label = Person
 people-people-label = People
 people-leaders-text = The people who lead setlists here. Two spellings of one person are put right by merging one into the other.
 # Added after the sentence above, with a space, for someone who may not change them.
-people-leaders-read-only = Only worship leaders can change them, and you can change your own name.
+people-leaders-read-only = This space is view only, so the people cannot be changed.
 people-nobody = Nobody leads a setlist here yet.
 
 filter-label = Libraries to show
@@ -2103,7 +2020,6 @@ add-song-load-failed = Couldn't load the songs. Please try again.
 add-song-add-failed = Couldn't add the song.
 google-script-offline = Couldn't load Google sign-in. Are you offline?
 google-in-use = That Google account is already used by another Chordless account.
-google-sign-in-expired = Chordless's access to your Google Drive has expired. Reconnect Google Drive.
 session-ended = You've been signed out of Chordless. Your songs and setlists are still on this device.
 session-ended-sign-in = Sign in
 setlist-not-found = That setlist is not on this device.

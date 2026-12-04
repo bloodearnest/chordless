@@ -5,20 +5,11 @@ Two Google Cloud projects, so that development and tests never touch users' data
 | | Dev | Prod |
 |---|---|---|
 | Project | `chordless-dev` (`infra/google-dev/`) | `chordless-app` (`infra/google-chordless/`) |
-| Used by | `npm run dev`, the tests, `just test-drive` | `vite build`, so what is deployed |
-| Page's client and Picker app id | `.env.development` | `.env.production` |
+| Used by | `npm run dev`, the tests | `vite build`, so what is deployed |
+| Page's Google client | `.env.development` | `.env.production` |
 | Worker's secrets | `.dev.vars` (`.dev.vars.example` names them) | Worker secrets, set with `wrangler secret put NAME` |
 | Honeycomb (traces, docs/OBSERVABILITY.md) | environment `chordless-dev`; its ingest key is `OTLP_HEADERS` in `.dev.vars` (optional) | environment `chordless-prod`; its ingest key is the Worker secret `OTLP_HEADERS` (`infra/honeycomb/`) |
-| Where the files are | the Drive of the test account(s) | users' own Drives |
-| Folder in My Drive | `Chordless-dev` (`VITE_DRIVE_ROOT_FOLDER` in `.env.development`) | `Chordless` (`.env.production`) |
-
-Under `drive.file` a client sees only the files it made, so dev cannot see prod's files or the reverse:
-local work starts with an empty Drive, and a test account is a safe place for destructive tests.
-Drive API quota and the OAuth consent screen are per project too. The two apps keep their files in
-differently named folders (`Chordless-dev` and `Chordless`), because they cannot see each other's and
-would otherwise leave two folders of one name in the same My Drive. The tests read the name the same
-way (`ROOT_FOLDER_NAME` in `drive-client.ts`), and a test checks the production build carries `Chordless`
-and not the dev name.
+| Where the files are | the dev Worker's own D1 and R2 (local) | Chordless's D1 and R2 |
 
 ## What must agree
 
@@ -30,8 +21,7 @@ names every secret `wrangler.toml` lists.
 ## Setting up dev
 
 1. `just dev-vars` writes `.dev.vars` (readable by you only, from `.dev.vars.example`): the client id from
-   `.env.development`, the dev project's two API keys from gcloud (their ids are Terraform outputs of
-   `infra/google-dev/`), and a new `JWE_ENCRYPTION_KEY` and `SESSION_SIGNING_KEY`. It asks for the client secret (not shown; or set
+   `.env.development`, and a new `JWE_ENCRYPTION_KEY` and `SESSION_SIGNING_KEY`. It asks for the client secret (not shown; or set
    `DEV_CLIENT_SECRET`): that is in neither gcloud nor Terraform, and the console shows it once, when the
    secret is made (use "Add secret" on the OAuth client of project `chordless-dev` for a new one). A `.dev.vars` that
    holds another client's values (production's, as it used to) is moved to `.dev.vars.prod-backup` (delete
@@ -40,7 +30,7 @@ names every secret `wrangler.toml` lists.
    origins, and the consent screen in Testing mode with the test accounts as test users. (By hand: the
    Terraform provider cannot manage them.)
    `just branch-preview` (`docs/PREVIEWS.md`) serves from the machine's `https://<machine>.<tailnet>.ts.net`, which must
-   be another authorized JavaScript origin of this client, and one of the Picker key's allowed referrers.
+   be another authorized JavaScript origin of this client.
 3. Use a browser profile of its own for development: a profile signed in to prod holds blobs the dev
    Worker cannot read and links to real folders.
 

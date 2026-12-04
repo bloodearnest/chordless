@@ -5,13 +5,8 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { handleDrive } from '../worker/src/account-drive.ts'
-import { encryptBlob } from '../worker/src/blob.ts'
 import type { Env } from '../worker/src/env.ts'
-import type { GoogleApi } from '../worker/src/google-auth.ts'
 import { handleRequest } from '../worker/src/router.ts'
-import { signAccessToken } from '../worker/src/session-tokens.ts'
-import type { ShareCache } from '../worker/src/share.ts'
 import type { TelemetryDeps } from '../worker/src/telemetry.ts'
 import {
   annotateRequest,
@@ -20,7 +15,6 @@ import {
   tracedStub,
   withWorkerSpan,
 } from '../worker/src/trace.ts'
-import { d1Db } from './d1-db.ts'
 
 const ORIGIN = 'https://chordless.test'
 const TRACE = 'a'.repeat(32)
@@ -47,12 +41,11 @@ function setup(env: Partial<Env> = {}, assets: () => Response = () => new Respon
     CF_VERSION_METADATA: { id: 'version-1' },
     ...env,
   } satisfies Env
-  const cache: ShareCache = { match: async () => undefined, put: async () => {} }
   const ctx = { waitUntil: (promise: Promise<unknown>) => void pending.push(promise) }
   const send = async (path: string, headers: Record<string, string> = {}, cf?: object) => {
     const request = new Request(`${ORIGIN}${path}`, { headers })
     if (cf) Object.defineProperty(request, 'cf', { value: cf })
-    const response = await handleRequest(request, full, ctx, cache, undefined, undefined, deps)
+    const response = await handleRequest(request, full, ctx, undefined, deps)
     await Promise.all(pending)
     return response
   }
@@ -400,109 +393,21 @@ test('the port is the scheme’s when the address names none', async () => {
   assert.equal(attributes(call as Record<string, any>)['server.port'], 80)
 })
 
-const refreshSpan = async (google: Partial<GoogleApi>, blob: (key: string) => Promise<string>) => {
-  const key = btoa('k'.repeat(32))
-  const { db, sql } = d1Db()
-  const env = {
-    JWE_ENCRYPTION_KEY: key,
-    SESSION_SIGNING_KEY: key,
-    GOOGLE_CLIENT_ID: 'id',
-    GOOGLE_CLIENT_SECRET: 's',
-    DB: db,
-  } as Env
-  sql.prepare("INSERT INTO accounts (account_id, created_at) VALUES ('a1', 'now')").run()
-  sql
-    .prepare(
-      "INSERT INTO account_drive (account_id, blob, google_email, scope, created_at, updated_at) VALUES ('a1', ?, 'ann@example.com', 'x', 'now', 'now')"
-    )
-    .run(await blob(key))
-  const token = await signAccessToken(
-    { accountId: 'a1', sessionId: 's1', email: 'ann@example.com' },
-    env
-  )
-  const { spans } = await traceCalls(async () => {
-    const request = new Request(`${ORIGIN}/api/account/drive/token`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}` },
-    })
-    return handleDrive(request, env, google as GoogleApi)
+test('annotating inside a traced request adds to its span, and tracedFetch uses the global fetch by default', async () => {
+  const annotated = setup({}, () => {
+    annotateRequest({ 'chordless.anything': 'yes' })
+    return new Response('page')
   })
-  return attributes(spans.find(s => s.name === 'chordless.worker.handle') as Record<string, any>)
-}
+  await annotated.send('/somewhere', { traceparent: TRACEPARENT })
+  assert.equal(attributes(theSpan(annotated.sent[0]))['chordless.anything'], 'yes')
 
-const blobOf = (days: number) => (key: string) =>
-  encryptBlob(
-    {
-      owner_email: 'ann@example.com',
-      owner_sub: 'sub-1',
-      scopes: '',
-      refresh_token: 'refresh-token-that-must-not-leak',
-      created_at: new Date(Date.now() - days * 86_400_000 - 1000).toISOString(),
-      blob_id: 'b',
-      kid: 'default',
-    },
-    { JWE_ENCRYPTION_KEY: key }
-  )
-
-test('a refresh Google refuses says why on the request’s span, and how old the sign-in is', async () => {
-  const attrs = await refreshSpan(
-    {
-      refreshAccessToken: (async () => {
-        throw Object.assign(new Error('server responded with an error'), {
-          error: 'invalid_grant',
-          error_description: 'Token has been expired or revoked.',
-        })
-      }) as unknown as GoogleApi['refreshAccessToken'],
-    },
-    blobOf(8)
-  )
-  assert.equal(attrs['chordless.auth.refresh_result'], 'invalid_grant')
-  assert.equal(attrs['chordless.auth.google_description'], 'Token has been expired or revoked.')
-  assert.equal(attrs['chordless.auth.blob_age_days'], 8)
-  assert.equal(attrs['chordless.auth.blob_kid'], 'default')
-  assert.ok(!JSON.stringify(attrs).includes('refresh-token-that-must-not-leak'))
-})
-
-test('a refresh that works, and a blob the Worker cannot read, are told apart on the span', async () => {
-  const ok = await refreshSpan(
-    {
-      refreshAccessToken: (async () => ({
-        access_token: 'a',
-        expires_in: 3600,
-      })) as unknown as GoogleApi['refreshAccessToken'],
-    },
-    blobOf(1)
-  )
-  assert.equal(ok['chordless.auth.refresh_result'], 'ok')
-  assert.equal(ok['chordless.auth.blob_age_days'], 1)
-
-  const unreadable = await refreshSpan({}, async () => 'garbage')
-  assert.equal(unreadable['chordless.auth.refresh_result'], 'invalid_blob')
-})
-
-test('a sign-in with no readable date, and a refusal with no description, are still recorded', async () => {
-  const attrs = await refreshSpan(
-    {
-      refreshAccessToken: (async () => {
-        throw Object.assign(new Error('Bad Request'), { error: 'invalid_grant' })
-      }) as unknown as GoogleApi['refreshAccessToken'],
-    },
-    async key =>
-      encryptBlob(
-        {
-          owner_email: undefined,
-          owner_sub: undefined,
-          scopes: '',
-          refresh_token: 'r',
-          created_at: 'not a date',
-          blob_id: 'b',
-          kid: 'default',
-        },
-        { JWE_ENCRYPTION_KEY: key }
-      )
-  )
-  assert.equal(attrs['chordless.auth.blob_age_days'], -1)
-  assert.equal(attrs['chordless.auth.google_description'], 'Bad Request: invalid_grant')
+  const real = globalThis.fetch
+  globalThis.fetch = (async () => new Response('ok')) as typeof fetch
+  try {
+    assert.equal(await (await tracedFetch()('http://x.test/plain')).text(), 'ok')
+  } finally {
+    globalThis.fetch = real
+  }
 })
 
 test('annotating outside a traced request does nothing', () => {

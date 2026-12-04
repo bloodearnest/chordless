@@ -3,7 +3,7 @@
  *
  * - Exchanges auth codes for tokens, encrypts refresh tokens as JWE blobs
  * - Refreshes access tokens on-demand
- * - Serves share links: the encrypted download from Drive, and the page's preview tags
+ * - Serves share links' page preview tags
  * - Serves the team spaces' API, over D1 and their live rooms (Durable Objects)
  * - Answers the setlist emails forwarded to the import address
  */
@@ -14,7 +14,6 @@ import { misconfigured } from './config.ts'
 import { handleEmail, type IncomingEmail } from './email.ts'
 import type { Env } from './env.ts'
 import { handleRequest } from './router.ts'
-import type { ShareCache } from './share.ts'
 import { removeEndedShares } from './shares.ts'
 
 export { ShareRoom } from './share-room.ts'
@@ -26,10 +25,7 @@ export { TeamRoom } from './team-room.ts'
  */
 export default {
   fetch(request: Request, env: Env, ctx: { waitUntil(promise: Promise<unknown>): void }) {
-    return (
-      misconfigured(request, env) ??
-      handleRequest(request, env, ctx, (caches as unknown as { default: ShareCache }).default)
-    )
+    return misconfigured(request, env) ?? handleRequest(request, env, ctx)
   },
 
   /** The daily cleanup of shares that have ended (wrangler.toml `[triggers]`) */

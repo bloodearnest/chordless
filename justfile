@@ -203,21 +203,6 @@ funnel:
 help-images:
     npx playwright test --config=playwright.help-images.config.ts
 
-# The real-Drive suite (docs/DRIVE_TESTS.md): checks the test account's credentials reach a real Google
-# Drive. Not part of `just test`. Needs the test account's credentials in .drive-test.env
-test-drive *args:
-    node --env-file-if-exists=.drive-test.env node_modules/.bin/web-test-runner --config web-test-runner.drive.config.js {{args}}
-
-# Live sync in two real browsers (docs/LIVE_SYNC.md): one signed in as the test Google account, one
-# with no account, on `just serve-live`'s server, with a real Drive. Needs .drive-test.env and .dev.vars.
-# LIVE_DEBUG=1 prints what the pages log and say on their sockets. Not part of `just test` or CI
-test-live *args:
-    node --env-file-if-exists=.drive-test.env --env-file-if-exists=.dev.vars node_modules/.bin/playwright test --config playwright.live.config.ts {{args}}
-
-# Get the refresh token for the real-Drive suite, signing in as the test account (docs/DRIVE_TESTS.md)
-drive-test-login:
-    node --env-file-if-exists=.drive-test.env scripts/drive-test-login.ts
-
 # Run browser tests with Playwright (headless), optionally with files/options: just test-browser-headless tests/live.playwright.ts --repeat-each=5
 test-browser-headless *args:
     @echo "Running browser tests with Playwright..."

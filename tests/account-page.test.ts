@@ -88,6 +88,7 @@ describe('account-page', () => {
       // (a team of the church that the person is not on is not shown)
       team('a2', 'Youth', { churchId: 'c1', churchName: 'Gateway', followed: false }),
       team('b1', 'Events', { churchId: 'c2' }),
+      // (a team of no church is not shown: every team is a church's)
       team('legacy', 'Old team', {}),
     ]
     await el.updateComplete
@@ -103,12 +104,7 @@ describe('account-page', () => {
       ['Sunday'],
       ['Events'],
     ])
-    // (a team on no church cannot sync, and is shown as a space)
-    expect(
-      Array.from(root.querySelectorAll<SpaceCard>('#churches-section space-card')).map(
-        card => card.space.name
-      )
-    ).to.deep.equal(['Old team'])
+    expect(root.querySelectorAll('#churches-section space-card')).to.have.length(0)
     expect(root.querySelector('#no-churches')).to.equal(null)
     expect(root.querySelector('a#join')?.getAttribute('href')).to.equal('/join')
     // (making a church needs a sign-in)

@@ -13,7 +13,6 @@ import {
 } from '../js/server-share.ts'
 import { type ListedSong, songListHtml, songListText } from '../js/setlist/song-list-text.ts'
 import { shareUrl } from '../js/share-crypto.ts'
-import { stopShare } from '../js/share-manager.ts'
 import { getSpaceById, onChordless, syncsBack } from '../js/space.ts'
 import { workerConnection } from '../js/storage/space-storage.ts'
 import { t } from '../js/text.ts'
@@ -247,13 +246,6 @@ export class SetlistShare extends LitElement {
   /* v8 ignore next 2 -- the real connection is the signed-in person's: the calls it makes are tested in server-share.test.ts */
   connection = workerConnection
 
-  /** Whether Google Drive is connected, and a way to connect it (a test gives its own: the real ones are Google's) */
-  /* v8 ignore next 5 -- Google's own window */
-  hasDrive: () => Promise<boolean> = async () =>
-    (await import('../js/google-auth.ts')).hasDriveAccess()
-  connectDrive: () => Promise<unknown> = async () =>
-    (await import('../js/google-auth.ts')).connectDrive()
-
   /** Make sure the Worker has the setlist before it is shared (a test gives its own) */
   /* v8 ignore next 3 -- needs the account and the database of the device: space-data-runtime is tested above it */
   syncFirst: (spaceId: string) => Promise<void> = async spaceId =>
@@ -325,9 +317,7 @@ export class SetlistShare extends LitElement {
         return
       }
       if (!setlist.share) return
-      // (a link made in Drive is ended there: Google is asked for Drive now, if the sign-in has none)
-      if (!(await this.hasDrive())) await this.connectDrive()
-      await stopShare(setlist.share)
+      // (a link made in Drive, before the setlist moved to Chordless, cannot be stopped: Drive is gone, and the link with it)
       setlist.share = null
       await db.updateSetlist(setlist.id, stored => {
         stored.share = null

@@ -1,6 +1,5 @@
 import { expect, waitUntil } from '@open-wc/testing'
 import { LitElement } from 'lit'
-import { ensurePadSetFolder, uploadPadFile } from '../src/js/drive-api.ts'
 import { PAD_FILE_KEYS } from '../src/js/pad-keys.ts'
 import {
   getActivePadSet,
@@ -11,9 +10,7 @@ import {
 } from '../src/js/pad-set-service.ts'
 import { PadSetsController } from '../src/js/pad-sets-controller.ts'
 import { makePadSet } from './builders.ts'
-import { installFakeDrive } from './fake-drive.ts'
 import { MemoryStorage, padSources } from './memory-storage.ts'
-import { DRIVE_PADS_ROOT, padSourcesInFakeDrive } from './pad-test-sources.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window
@@ -110,22 +107,24 @@ describe('PadSetsController', () => {
   })
 
   describe('choosing a pad set', () => {
-    let drive: ReturnType<typeof installFakeDrive>
     afterEach(async () => {
       await caches.delete('padsets-cache-v1')
       localStorage.removeItem('padset-cache-state')
       localStorage.removeItem('padset-selection')
       setPadSources(null)
       await listPadSets(true)
-      drive?.uninstall()
     })
 
     it('shows the chosen set as active, and is not switching once it is', async () => {
-      drive = installFakeDrive()
-      setPadSources(padSourcesInFakeDrive())
-      const folderId = await ensurePadSetFolder('A whole set', DRIVE_PADS_ROOT)
+      const storage = new MemoryStorage()
+      setPadSources(padSources(storage))
+      const folderId = await storage.pads.ensureSet('A whole set')
       for (const key of PAD_FILE_KEYS) {
-        await uploadPadFile(folderId, key, new Blob([new Uint8Array([1])], { type: 'audio/mpeg' }))
+        await storage.pads.addFile(
+          folderId,
+          key,
+          new Blob([new Uint8Array([1])], { type: 'audio/mpeg' })
+        )
       }
       const padSets = await setUp()
       await padSets.load(true)
@@ -136,10 +135,14 @@ describe('PadSetsController', () => {
     })
 
     it('goes back to the set it had, and says why, when the new one cannot be used', async () => {
-      drive = installFakeDrive()
-      setPadSources(padSourcesInFakeDrive())
-      const folderId = await ensurePadSetFolder('Half a set', DRIVE_PADS_ROOT)
-      await uploadPadFile(folderId, 'A', new Blob([new Uint8Array([1])], { type: 'audio/mpeg' }))
+      const storage = new MemoryStorage()
+      setPadSources(padSources(storage))
+      const folderId = await storage.pads.ensureSet('Half a set')
+      await storage.pads.addFile(
+        folderId,
+        'A',
+        new Blob([new Uint8Array([1])], { type: 'audio/mpeg' })
+      )
       const padSets = await setUp()
       await padSets.load(true)
       const before = padSets.activeId

@@ -196,8 +196,6 @@ export class AccountPage extends LitElement {
   override render() {
     const signedIn = this._signIn === 'signed-in'
     const churches = this._churches
-    // (a team that is on no church cannot sync: it is still shown, for what it holds)
-    const others = this._spaces.filter(space => space.team && !space.team.churchId)
     return html`
       <div class="content">
         <account-card></account-card>
@@ -227,14 +225,6 @@ export class AccountPage extends LitElement {
                 .signIn=${this._signIn}
                 .defaultId=${this._defaultId}
               ></church-card>`
-            )}
-            ${others.map(
-              space => html`<space-card
-                .space=${space}
-                .signIn=${this._signIn}
-                ?isDefault=${space.id === this._defaultId}
-                ?several=${this._spaces.length > 1}
-              ></space-card>`
             )}
           </div>
           <div class="actions">
