@@ -62,7 +62,7 @@ async function route(
 
   try {
     // OAuth endpoints
-    if (path === '/oauth/callback' && request.method === 'POST') {
+    if ((path === '/oauth/callback' || path === '/oauth/link') && request.method === 'POST') {
       return await handleOAuthCallback(request, env, google)
     }
 

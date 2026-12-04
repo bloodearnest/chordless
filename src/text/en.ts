@@ -657,6 +657,7 @@ account-personal-hint = Your own library, just for you: try out Chordless, or ke
 # { $names } is the Teams that were put on this device, a list.
 account-device-heading = This device
 
+account-link-google = Connect Google account
 account-logout = Log out
 account-name-label = Name
 account-name-none = Not set

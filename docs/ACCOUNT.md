@@ -69,9 +69,9 @@ device needs only a sign-in (an emailed code, or Google) to sync, and never a se
   AES-256-GCM JWE as before: `worker/src/blob.ts`, key `JWE_ENCRYPTION_KEY`), the Google address Drive is reached as (it need
   not be one of the addresses the person signs in with), the scope and the dates. A D1 export alone has no refresh token in the
   clear. It is a credential and not content: the copyright list in CLAUDE.md names it.
-- **Made by** a Google sign-in that was granted Drive (`/oauth/callback`, which joins the Google login to the session's account
-  and keeps the blob for it; a second one replaces the first), so **Continue with Google** enables sync with nothing more to do.
-  Someone who signed in by email connects Drive once, from the Personal space, with the same popup.
+- **Made by** an explicit Drive connection. The signed-in account connects Google through `/oauth/link`.
+  Ordinary Google sign-in uses `/oauth/callback` and selects the account of the Google login even if a previous
+  session cookie survives. The Account page can also connect a Google login with identity scopes alone.
 - **Used by** `getAccessToken()` (`src/js/google-auth.ts`): it asks `POST /api/account/drive/token` with the session, the Worker
   decrypts the blob and asks Google for an access token (an hour), and the page then talks to Drive itself, as before. The
   Worker handles no song. `404 not_connected` is "no Drive" (`getDriveState()`: `not-connected`); `401 invalid_grant` or `invalid_blob` is

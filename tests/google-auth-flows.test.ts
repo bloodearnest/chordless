@@ -261,6 +261,7 @@ describe('google-auth: signing in', function () {
 
       respondTo = withDrive
       await connectDrive()
+      expect(fetches.some(call => call.url === '/oauth/link')).to.equal(true)
       expect(requested?.scope).to.equal(DRIVE)
       expect(requested?.include_granted_scopes).to.equal(true)
       expect(requested?.prompt).to.equal('consent')

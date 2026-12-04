@@ -1133,14 +1133,17 @@ describe('connecting Google to an account', () => {
     google: GoogleApi,
     bearer?: string
   ): Promise<{ status: number; session?: { access_token: string }; error?: string }> => {
-    const request = new Request('https://chordless.test/oauth/callback', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
-      },
-      body: JSON.stringify({ code: 'c', redirect_uri: 'https://chordless.test' }),
-    })
+    const request = new Request(
+      bearer ? 'https://chordless.test/oauth/link' : 'https://chordless.test/oauth/callback',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}),
+        },
+        body: JSON.stringify({ code: 'c', redirect_uri: 'https://chordless.test' }),
+      }
+    )
     const response = await handleOAuthCallback(request, e, google, NOW)
     return { status: response.status, ...((await response.json()) as object) }
   }
@@ -1208,15 +1211,14 @@ describe('connecting Google to an account', () => {
     assert.equal(row?.account_id, theirs, 'it stays where it was')
   })
 
-  test('ignores a bearer that is not a session of ours', async () => {
+  test('requires a current session to link Google', async () => {
     const { e } = withDb()
     const answer = await callback(
       e,
       googleAs({ sub: 'g-2', email: 'cat@gmail.example' }),
       'garbage'
     )
-    assert.equal(answer.status, 200)
-    assert.ok(answer.session)
+    assert.equal(answer.status, 401)
   })
 
   test('is the account of an emailed sign-in of the same address, if Google says it has verified it', async () => {
@@ -1587,7 +1589,7 @@ describe('the session cookie', () => {
       }),
     } as never)
     const linked = await handleOAuthCallback(
-      withCookie('/oauth/callback', session.refresh_token, {
+      withCookie('/oauth/link', session.refresh_token, {
         code: 'c',
         redirect_uri: 'https://chordless.test',
       }),
@@ -1598,5 +1600,25 @@ describe('the session cookie', () => {
     assert.equal(linked.status, 200)
     const accounts = sql.prepare('SELECT DISTINCT account_id FROM account_identities').all()
     assert.equal(accounts.length, 1)
+    const ordinary = await handleOAuthCallback(
+      withCookie('/oauth/callback', session.refresh_token, {
+        code: 'c',
+        redirect_uri: 'https://chordless.test',
+      }),
+      e,
+      fakeGoogle({
+        exchangeCode: async () => ({
+          refresh_token: REFRESH_TOKEN,
+          access_token: 'access-3',
+          expires_in: 3600,
+          scope: 'openid email',
+          id_token: 'id-token',
+          claims: { email: 'third@example.com', sub: 'sub-3', email_verified: true },
+        }),
+      } as never).google,
+      NOW
+    )
+    assert.equal(ordinary.status, 200)
+    assert.equal(sql.prepare('SELECT DISTINCT account_id FROM account_identities').all().length, 2)
   })
 })
