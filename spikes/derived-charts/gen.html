@@ -1,0 +1,20 @@
+<!doctype html><meta name=viewport content="width=device-width"><title>generated</title>
+<style>body{font-family:sans-serif;margin:8px;background:#fff;color:#222}.pair{display:flex;gap:16px}.side{flex:1;min-width:0;border:1px solid #ddd;padding:4px}h3{margin:2px 0;font-size:14px;color:#555}</style>
+<div id=app></div>
+<script type=module>
+const R = '/@fs/home/wavy/chordless/.claude/worktrees/bridge-cse_01QwBWsM2iwhYhMaCh8qsDQm/src'
+await import(`${R}/components/song-display.ts`)
+const { ChordProParser } = await import(`${R}/js/parser.ts`)
+const q = new URLSearchParams(location.search)
+const name = q.get('s')
+const app = document.getElementById('app')
+const pair = document.createElement('div'); pair.className = 'pair'; app.appendChild(pair)
+for (const [label, file] of [['SongSelect chart', `${name}.cho`], ['Generated from the lead sheet', `${name}-generated.cho`]]) {
+  const text = await (await fetch(`/cho/${file}`)).text()
+  const side = document.createElement('div'); side.className = 'side'
+  side.innerHTML = `<h3>${label}</h3>`
+  const d = document.createElement('song-display'); d.parsed = new ChordProParser().parse(text)
+  side.appendChild(d); pair.appendChild(side)
+}
+document.body.dataset.ready = '1'
+</script>
