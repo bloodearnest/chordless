@@ -3,7 +3,7 @@
  * each as lines of words with the chords over the words they fall on. Nothing here reads stored data or
  * the SongSelect chart: the same score always gives the same chart, so two devices agree.
  *
- * (A version number for the generator comes with storing the chart: build step 3, `docs/DERIVED_CHARTS.md`.)
+ * (A version number for the generator comes with storing the chart: the plan, slice 1, `docs/DERIVED_CHARTS.md`.)
  */
 import type { Score, ScoreMeasure, ScoreNote } from './score.ts'
 import { type SheetSection, sheetSections } from './score-structure.ts'
