@@ -81,11 +81,6 @@ function fakeGoogle(over: Partial<GoogleApi> = {}) {
       id_token: 'id-token',
       claims: { email: 'ann@example.com', sub: 'sub-1', name: 'Ann Smith', picture: 'pic.png' },
     })),
-    refreshAccessToken: record('refreshAccessToken', async (_token: string) => ({
-      access_token: 'access-2',
-      expires_in: 1800,
-    })),
-    revokeToken: record('revokeToken', async (_token: string) => undefined),
     verifyIdToken: record('verifyIdToken', async () => ({
       email: 'ann@example.com',
       sub: 'sub-1',

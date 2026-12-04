@@ -15,7 +15,6 @@ const ISSUER = 'https://accounts.google.com'
 // Google also issues ID tokens with the issuer written without the scheme
 export const ISSUERS = [ISSUER, 'accounts.google.com']
 const TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token'
-const REVOCATION_ENDPOINT = 'https://oauth2.googleapis.com/revoke'
 const JWKS_URI = 'https://www.googleapis.com/oauth2/v3/certs'
 const TIMEOUT_MS = 10_000
 
@@ -28,7 +27,6 @@ export interface GoogleEnv {
 const authorizationServer: oauth.AuthorizationServer = {
   issuer: ISSUER,
   token_endpoint: TOKEN_ENDPOINT,
-  revocation_endpoint: REVOCATION_ENDPOINT,
   jwks_uri: JWKS_URI,
   id_token_signing_alg_values_supported: ['RS256'],
 }
@@ -68,7 +66,7 @@ export async function verifyIdToken(
 
 /**
  * Exchange the authorization code from the sign-in popup for tokens.
- * Returns { refresh_token, access_token, expires_in, scope, id_token, claims }, where
+ * Returns { access_token, expires_in, scope, id_token, claims }, where
  * claims are the verified ID token's.
  */
 export async function exchangeCode(
@@ -102,57 +100,13 @@ export async function exchangeCode(
   return { ...tokens, claims: await verifyIdToken(tokens.id_token, env, hooks.keys) }
 }
 
-/** Get a new access token with a refresh token. Returns { access_token, expires_in }. */
-export async function refreshAccessToken(
-  refreshToken: string,
-  env: GoogleEnv,
-  hooks: GoogleTestHooks = {}
-) {
-  const client: oauth.Client = { client_id: env.GOOGLE_CLIENT_ID }
-  const clientAuth = oauth.ClientSecretPost(env.GOOGLE_CLIENT_SECRET)
-
-  const response = await oauth.refreshTokenGrantRequest(
-    authorizationServer,
-    client,
-    clientAuth,
-    refreshToken,
-    requestOptions(hooks)
-  )
-  return oauth.processRefreshTokenResponse(authorizationServer, client, response)
-}
-
-/**
- * Revoke a refresh token at Google, which ends this app's access to the account's Drive (for
- * every access token made from it). Throws if Google refuses; a token that is already revoked
- * is `invalid_token` (error.error). The endpoint needs no client secret, so none is sent.
- */
-export async function revokeToken(
-  token: string,
-  env: GoogleEnv,
-  hooks: GoogleTestHooks = {}
-): Promise<void> {
-  const client: oauth.Client = { client_id: env.GOOGLE_CLIENT_ID }
-  const response = await oauth.revocationRequest(
-    authorizationServer,
-    client,
-    oauth.None(),
-    token,
-    requestOptions(hooks)
-  )
-  await oauth.processRevocationResponse(response)
-}
-
 /** The calls to Google that the routes make: the real ones, or a test's */
 export interface GoogleApi {
   exchangeCode: typeof exchangeCode
-  refreshAccessToken: typeof refreshAccessToken
-  revokeToken: typeof revokeToken
   verifyIdToken: typeof verifyIdToken
 }
 
 export const realGoogle: GoogleApi = {
   exchangeCode,
-  refreshAccessToken,
-  revokeToken,
   verifyIdToken,
 }

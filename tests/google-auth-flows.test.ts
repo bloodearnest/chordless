@@ -226,7 +226,6 @@ describe('google-auth: signing in', function () {
       respondTo = () => without.clone()
       await authorizeWithGoogle()
       expect(requested?.scope).to.equal('openid email profile')
-      expect(requested?.prompt).to.equal('consent')
       expect(worker.stored?.metadata.scope).to.equal('openid email profile')
     })
 
