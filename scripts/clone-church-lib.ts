@@ -4,8 +4,7 @@
  * in the order they can be written, and the prefixes of its library's files in the bucket.
  *
  * It leaves out everything that is a secret or that belongs to a session rather than to the church: sessions and login codes,
- * the Drive credentials of accounts and teams (`account_drive`, `team_credentials`), shares, and a member's
- * own overlays and personal library. A clone holds the people's names and emails, so it is only ever written to the local
+ * shares, and a member's own overlays and personal library. A clone holds the people's names and emails, so it is only ever written to the local
  * database of this computer, never to the remote one.
  */
 import type { DatabaseSync } from 'node:sqlite'
@@ -70,13 +69,9 @@ export function cloneOf(sql: DatabaseSync, churchId: string): Clone {
   const teams = all(sql, 'SELECT * FROM teams WHERE church_id = ?', churchId)
   const teamIds = teams.map(row => String(row.space_id))
   const members = all(sql, 'SELECT * FROM church_members WHERE church_id = ?', churchId)
-  const teamMembers = teamIds.length
-    ? all(sql, `SELECT * FROM team_members WHERE space_id IN (${marks(teamIds)})`, ...teamIds)
-    : []
   const accountIds = [
     ...new Set([
       ...members.map(row => String(row.account_id)),
-      ...teamMembers.map(row => String(row.account_id)),
       ...teams.flatMap(row => (row.owner_account_id ? [String(row.owner_account_id)] : [])),
     ]),
   ]
@@ -116,9 +111,6 @@ export function cloneOf(sql: DatabaseSync, churchId: string): Clone {
       { table: 'library_songs', rows: bySongs },
       { table: 'teams', rows: teams },
       { table: 'church_members', rows: members },
-      { table: 'team_members', rows: teamMembers },
-      { table: 'team_invites', rows: byTeam('team_invites') },
-      { table: 'team_events', rows: byTeam('team_events') },
       { table: 'followed_teams', rows: follows },
       { table: 'setlists', rows: byTeam('setlists') },
     ]),

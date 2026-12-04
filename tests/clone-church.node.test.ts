@@ -73,17 +73,13 @@ function database(): DatabaseSync {
     ['team-b', 'church-b', 'cat'],
   ])
     run(
-      "INSERT INTO teams (space_id, name, owner_account_id, owner_email, owner_provider, owner_sub, root_ref, credential, created_at, updated_at, church_id) VALUES (?, 'Team', ?, 'o@x.org', 'google', 'sub', 'root', 'owner', ?, ?, ?)",
+      "INSERT INTO teams (space_id, name, owner_account_id, owner_email, created_at, updated_at, church_id) VALUES (?, 'Team', ?, 'o@x.org', ?, ?, ?)",
       team,
       owner,
       T,
       T,
       church
     )
-  run(
-    "INSERT INTO team_members (space_id, account_id, role, joined_at) VALUES ('team-a', 'bob', 'writer', ?)",
-    T
-  )
   run(
     "INSERT INTO setlists (setlist_id, space_id, date, time, type, name, created_at, modified_at) VALUES ('set-a', 'team-a', '2026-11-22', '', '', 'Sunday', ?, ?)",
     T,
@@ -96,11 +92,6 @@ function database(): DatabaseSync {
   )
   run("INSERT INTO followed_teams (account_id, space_id) VALUES ('ann', 'team-a')")
   run("INSERT INTO followed_teams (account_id, space_id) VALUES ('ann', 'team-b')")
-  run(
-    "INSERT INTO account_drive (account_id, blob, google_email, scope, created_at, updated_at) VALUES ('ann', 'blob', 'ann@x.org', 's', ?, ?)",
-    T,
-    T
-  )
   return sql
 }
 
@@ -135,19 +126,15 @@ test('copies one church, its library, teams, setlists and people, and nothing of
     ['ann']
   )
   assert.deepEqual(
-    rows(clone, 'team_members').map(r => r.account_id),
-    ['bob']
-  )
-  assert.deepEqual(
     rows(clone, 'followed_teams').map(r => r.space_id),
     ['team-a']
   )
-  // (the people of the church, with their emails: ann is a member, bob is in a team, and cat is of the other church)
+  // (the people of the church, with their emails: ann is a member, and cat is of the other church)
   assert.deepEqual(
     rows(clone, 'accounts')
       .map(r => r.account_id)
       .sort(),
-    ['ann', 'bob']
+    ['ann']
   )
   assert.deepEqual(
     rows(clone, 'account_emails').map(r => r.email),
@@ -160,14 +147,7 @@ test('leaves out the secrets and the sessions', () => {
   const clone = cloneOf(database(), 'church-a')
 
   const names = clone.tables.map(each => each.table)
-  for (const left of [
-    'sessions',
-    'login_codes',
-    'account_drive',
-    'team_credentials',
-    'shares',
-    'account_overlays',
-  ])
+  for (const left of ['sessions', 'login_codes', 'shares', 'account_overlays'])
     assert.ok(!names.includes(left), left)
 })
 

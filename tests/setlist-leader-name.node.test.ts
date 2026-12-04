@@ -41,6 +41,12 @@ const insert = (
       T
     )
 
+/** The columns a team had before 0031 dropped the Drive ones (a database from before it needs them) */
+const legacy = (sql: DatabaseSync) =>
+  sql.prepare("SELECT 1 FROM pragma_table_info('teams') WHERE name = 'owner_provider'").get()
+    ? { columns: 'owner_provider, owner_sub, ', values: "'google', 's', " }
+    : { columns: '', values: '' }
+
 function seed(sql: DatabaseSync) {
   sql.prepare('INSERT INTO accounts (account_id, created_at) VALUES (?, ?)').run('me', T)
   sql
@@ -48,8 +54,8 @@ function seed(sql: DatabaseSync) {
     VALUES ('c', 'C', 'GB', 'York', '{}', ?, ?)`)
     .run(T, T)
   sql
-    .prepare(`INSERT INTO teams (space_id, name, owner_account_id, owner_email, owner_provider, owner_sub, created_at, updated_at, church_id)
-    VALUES ('team', 'T', 'me', 'me@example.com', 'google', 's', ?, ?, 'c')`)
+    .prepare(`INSERT INTO teams (space_id, name, owner_account_id, owner_email, ${legacy(sql).columns}created_at, updated_at, church_id)
+    VALUES ('team', 'T', 'me', 'me@example.com', ${legacy(sql).values}?, ?, 'c')`)
     .run(T, T)
 }
 
