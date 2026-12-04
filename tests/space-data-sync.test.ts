@@ -939,7 +939,8 @@ describe('space-data record round trips and malformed replies', () => {
     const queued = (await store.pending())[0].change.record as SpaceSetlist
     expect(queued.songs[0].extra).to.deep.equal({ future: 'entry' })
     expect(queued.body.future).to.equal('retained')
-    expect(queued.body.share).to.deep.equal({ fileId: 'public' })
+    // (a share link of the Drive days is dropped when the setlist is next written)
+    expect(queued.body.share).to.equal(undefined)
     // The explicitly supported fields must not be resurrected from the retained metadata bag.
     expect(queued.body.owner).to.equal(undefined)
   })

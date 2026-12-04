@@ -49,21 +49,17 @@ async function accountOfGoogle(
 ): Promise<string> {
   const at = now.toISOString()
   const email = who.email.toLowerCase()
-  const existing = await db
-    .prepare("SELECT account_id FROM account_identities WHERE provider = 'google' AND sub = ?")
-    .bind(who.sub)
-    .first<{ account_id: string }>()
-  if (existing && linkTo && existing.account_id !== linkTo) {
-    throw new Refusal(409, 'google_in_use')
-  }
-  if (linkTo && !existing) {
+  if (linkTo) {
     await db
-      .prepare(
-        `INSERT OR IGNORE INTO account_identities (provider, sub, account_id, email, created_at, last_seen_at)
-          VALUES ('google', ?, ?, ?, ?, ?)`
-      )
+      .prepare(`INSERT OR IGNORE INTO account_identities (provider, sub, account_id, email, created_at, last_seen_at)
+          VALUES ('google', ?, ?, ?, ?, ?)`)
       .bind(who.sub, linkTo, email, at, at)
       .run()
+    const owner = await db
+      .prepare("SELECT account_id FROM account_identities WHERE provider = 'google' AND sub = ?")
+      .bind(who.sub)
+      .first<{ account_id: string }>()
+    if (owner?.account_id !== linkTo) throw new Refusal(409, 'google_in_use')
   }
   // (a login that is new joins the account that owns its address, if Google verified the address: the same
   // mailbox is the same person. One that is not verified makes its own, and claims nothing)

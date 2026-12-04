@@ -7,7 +7,6 @@ import {
 import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import { type ChordlessDB, createSetlist } from '../src/js/db.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
-import { generateShareKey, setlistCode } from '../src/js/share-crypto.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import '../src/components/setlist-share.ts'
 import { must } from './must.ts'
@@ -21,18 +20,19 @@ describe('setlist-share', () => {
     restoreAfter = () => {}
   })
 
-  const shared = () => {
-    const key = generateShareKey()
-    return {
-      ...createSetlist({ date: '2026-10-11' }),
-      share: {
-        fileId: 'file-id-1234567890',
-        key,
-        created: '2026-10-05',
-        expires: '2026-10-25',
-        bundleHash: 'h',
-      },
-    }
+  const SERVER = { shareId: `sh_${'a'.repeat(22)}`, expiresAt: '2026-10-25T23:59:59.999Z' }
+
+  /** A setlist whose dialog knows the Worker shares it (what asking the Worker would have said) */
+  const linked = async (setlist = createSetlist({ date: '2026-10-11' })) => {
+    const el = await fixture<SetlistShare>(
+      html`<setlist-share .setlist=${setlist}></setlist-share>`
+    )
+    el._loadServer = async () => {}
+    el._moved = true
+    el._knowsSpace = true
+    el._server = SERVER
+    await el.updateComplete
+    return el
   }
 
   const text = (el: Element) => must(el.shadowRoot).textContent?.replace(/\s+/g, ' ')
@@ -44,25 +44,17 @@ describe('setlist-share', () => {
   })
 
   it('shows the link, a QR code, the end date and the ways to use it', async () => {
-    const setlist = shared()
-    const el = await fixture<SetlistShare>(
-      html`<setlist-share .setlist=${setlist}></setlist-share>`
-    )
-    await el.updateComplete
+    const el = await linked()
 
     const input = must(el.shadowRoot?.querySelector('input'))
-    expect(input.value).to.equal(
-      `${location.origin}/s/${setlist.share.fileId}#${setlist.share.key}${setlistCode(setlist.id)}`
-    )
+    expect(input.value).to.equal(`${location.origin}/s/${SERVER.shareId}`)
     expect(must(el.shadowRoot?.querySelector('img')).src).to.match(/^data:image\/gif/)
     expect(text(el)).to.include('Ends after')
     expect(el.shadowRoot?.querySelector('button[aria-label="Copy link"]')).to.not.equal(null)
   })
 
   it('has Stop sharing in its modal, and opens with show()', async () => {
-    const el = await fixture<SetlistShare>(
-      html`<setlist-share .setlist=${shared()}></setlist-share>`
-    )
+    const el = await linked()
     const modal = must(el.shadowRoot?.querySelector<HTMLElement & { open: boolean }>('app-modal'))
     expect(modal.open).to.equal(false)
     el.show()
@@ -91,9 +83,7 @@ describe('setlist-share', () => {
 
   it('with a share sheet, offers Share to… and no links to particular apps', async () => {
     await withShareSheet(true, async () => {
-      const el = await fixture<SetlistShare>(
-        html`<setlist-share .setlist=${shared()}></setlist-share>`
-      )
+      const el = await linked()
       expect(el.shadowRoot?.querySelector('#share-to')).to.not.equal(null)
       expect(el.shadowRoot?.querySelector('#share-whatsapp, #share-gmail')).to.equal(null)
     })
@@ -101,12 +91,9 @@ describe('setlist-share', () => {
 
   it('with no share sheet, links to WhatsApp and Gmail with the link in the message', async () => {
     await withShareSheet(false, async () => {
-      const setlist = shared()
-      const el = await fixture<SetlistShare>(
-        html`<setlist-share .setlist=${setlist}></setlist-share>`
-      )
+      const el = await linked()
       expect(el.shadowRoot?.querySelector('#share-to')).to.equal(null)
-      const link = `${location.origin}/s/${setlist.share.fileId}#${setlist.share.key}${setlistCode(setlist.id)}`
+      const link = `${location.origin}/s/${SERVER.shareId}`
       const whatsapp = new URL(
         must(el.shadowRoot?.querySelector<HTMLAnchorElement>('#share-whatsapp')).href
       )
@@ -366,18 +353,6 @@ describe('setlist-share', () => {
         expect(text(el)).to.include("You're offline")
         expect(el.shared).to.equal(false)
       })
-
-      it('shows a link made before the move, to a Drive file, and stops it as before', async () => {
-        const server = worker()
-        const { el, setlist } = await showMoved(server)
-        setlist.share = shared().share
-        el.requestUpdate()
-        await el.updateComplete
-        expect(el.shadowRoot?.querySelector('input')).to.not.equal(null)
-        expect(labels(el)).to.not.include('Update now')
-        expect(labels(el)).to.include('Stop sharing')
-        expect(el.shared).to.equal(true)
-      })
     })
 
     it('says nothing of how to share until it knows what kind of space it is, then offers the link', async () => {
@@ -413,27 +388,12 @@ describe('setlist-share', () => {
       expect(ran).to.equal(0)
     })
 
-    it('stops an old Drive link when it is told to, and not when it is not', async () => {
-      const file = 'an-old-share'
-      const setlist = {
-        ...createSetlist({ date: '2099-10-11' }),
-        share: { ...shared().share, fileId: file },
-      }
-      const { el } = await show(setlist)
-      const modal = must(el._stopModal.value)
-      modal.ask = async () => false
-      await press(el, /Stop sharing/)
-      expect(setlist.share).to.not.equal(null)
-      modal.ask = async () => true
-      const seen = changes(el)
-      await press(el, /Stop sharing/)
-      expect(setlist.share).to.equal(null)
-      expect(seen).to.have.length(1)
-      expect((await db.getSetlist(setlist.id))?.share).to.equal(null)
-    })
-
     it('copies the link, and shows it has', async () => {
-      const { el } = await show({ ...createSetlist({ date: '2099-10-11' }), share: shared().share })
+      const { el } = await show(createSetlist({ date: '2099-10-11' }))
+      el._loadServer = async () => {}
+      el._moved = true
+      el._server = SERVER
+      await el.updateComplete
       const realMs = SetlistShare.copiedMs
       SetlistShare.copiedMs = 30
       restoreAfter = () => {
@@ -453,7 +413,11 @@ describe('setlist-share', () => {
     })
 
     it('selects the link for the user when it cannot copy it', async () => {
-      const { el } = await show({ ...createSetlist({ date: '2099-10-11' }), share: shared().share })
+      const { el } = await show(createSetlist({ date: '2099-10-11' }))
+      el._loadServer = async () => {}
+      el._moved = true
+      el._server = SERVER
+      await el.updateComplete
       Object.defineProperty(navigator, 'clipboard', {
         value: {
           writeText: async () => {
@@ -467,7 +431,11 @@ describe('setlist-share', () => {
     })
 
     it('sends the link with the share sheet, and does not mind it being cancelled', async () => {
-      const { el } = await show({ ...createSetlist({ date: '2099-10-11' }), share: shared().share })
+      const { el } = await show(createSetlist({ date: '2099-10-11' }))
+      el._loadServer = async () => {}
+      el._moved = true
+      el._server = SERVER
+      await el.updateComplete
       const sent: Array<{ url: string }> = []
       const had = Object.getOwnPropertyDescriptor(navigator, 'share')
       Object.defineProperty(navigator, 'share', {

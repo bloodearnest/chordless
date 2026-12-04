@@ -1,7 +1,6 @@
 /** The view of a setlist someone shared by link, with a receiver that says what each link holds */
 import { expect, waitUntil } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
-import { offerLink, takeLink } from '../src/js/incoming-link.ts'
 import { setRouter } from '../src/js/navigation.ts'
 import type { ShareOpening } from '../src/js/share-receiver.ts'
 import { shareSetlistId } from '../src/js/share-receiver.ts'
@@ -13,9 +12,6 @@ import { deleteDatabase, nothingFor, settle, suppressConsoleLogs } from './test-
 const { describe, it, beforeEach, afterEach } = window
 
 suppressConsoleLogs()
-
-const KEY = 'A'.repeat(22)
-const CODE = 'abc123'
 
 describe('the share view', () => {
   let outlet: HTMLElement
@@ -47,20 +43,15 @@ describe('the share view', () => {
     }
   })
 
-  /** Open a share whose receiver gives this (or fails, or says this setlist is the user's own) */
+  /** Open a share whose receiver gives this (or fails) */
   async function open(
     opening: ShareOpening | Error,
-    {
-      own = null,
-      hash = '',
-      songIndex = -1,
-    }: { own?: string | null; hash?: string; songIndex?: number } = {}
+    { hash = '', songIndex = -1 }: { hash?: string; songIndex?: number } = {}
   ) {
     window.history.replaceState(null, '', `${startUrl}${hash}`)
     view = document.createElement('share-view')
     let answered = false
     view.receiver = {
-      ownSetlistFor: async () => own,
       openShare: async () => {
         answered = true
         if (opening instanceof Error) throw opening
@@ -96,7 +87,6 @@ describe('the share view', () => {
   it('says it is opening, until it has the setlist', async () => {
     view = document.createElement('share-view')
     view.receiver = {
-      ownSetlistFor: async () => null,
       openShare: () => new Promise(() => {}),
     }
     view.route = { name: 'share', fileId: 'file1', songIndex: -1 }
@@ -109,8 +99,6 @@ describe('the share view', () => {
   it('says what is wrong with a link that cannot show a setlist', async () => {
     const cases: Array<[ShareOpening, string, string]> = [
       [{ state: 'ended' }, 'ended', 'This share has ended'],
-      [{ state: 'needs-key' }, 'needs-key', 'This link is incomplete'],
-      [{ state: 'bad-key' }, 'bad-key', "This link doesn't open the setlist"],
       [{ state: 'unavailable', offline: false }, 'unavailable', "Can't reach the setlist"],
       [{ state: 'unavailable', offline: true }, 'unavailable', "You're offline"],
     ]
@@ -129,52 +117,6 @@ describe('the share view', () => {
     expect(status()?.textContent?.trim()).to.equal("Can't reach the setlist")
   })
 
-  it('goes to the setlist instead, for someone who has it in their space', async () => {
-    await open({ state: 'ended' }, { own: 'own-setlist', hash: `#${KEY}${CODE}`, songIndex: 2 })
-    expect(visited).to.deep.equal([{ url: '/setlist/own-setlist/song/2', replace: true }])
-  })
-
-  it('takes the key and code the installed app was launched with, when the address has none', async () => {
-    offerLink('/s/file1', `#${KEY}${CODE}`)
-    const owned: string[] = []
-    const opened: string[] = []
-    view = document.createElement('share-view')
-    view.receiver = {
-      ownSetlistFor: async (code: string) => {
-        owned.push(code)
-        return null
-      },
-      openShare: async (_fileId: string, key: string) => {
-        opened.push(key)
-        return { state: 'ended' } as ShareOpening
-      },
-    }
-    view.route = { name: 'share', fileId: 'file1', songIndex: -1 }
-    outlet.append(view)
-    await waitUntil(() => opened.length > 0, 'the share to be opened')
-    expect(opened).to.deep.equal([KEY])
-    expect(owned).to.deep.equal([CODE])
-    expect(takeLink('/s/file1')).to.equal(null)
-  })
-
-  it('does not look for an own setlist when the link has no code', async () => {
-    let asked = 0
-    view = document.createElement('share-view')
-    view.receiver = {
-      ownSetlistFor: async () => {
-        asked++
-        return 'x'
-      },
-      openShare: async () => ({ state: 'ended' }) as ShareOpening,
-    }
-    view.route = { name: 'share', fileId: 'file1', songIndex: -1 }
-    window.history.replaceState(null, '', `${startUrl}#${KEY}`)
-    outlet.append(view)
-    await nothingFor()
-    expect(asked).to.equal(0)
-    expect(visited).to.deep.equal([])
-  })
-
   it('lets go of a setlist it opened for a view that has gone', async () => {
     const opening = await readyOpening()
     const real = opening.state === 'ready' ? opening.db : null
@@ -188,7 +130,6 @@ describe('the share view', () => {
     }
     view = document.createElement('share-view')
     view.receiver = {
-      ownSetlistFor: async () => null,
       openShare: async () => {
         view.remove()
         return opening
@@ -202,7 +143,7 @@ describe('the share view', () => {
 
   it('refuses a view with no share route', async () => {
     view = document.createElement('share-view')
-    view.receiver = { ownSetlistFor: async () => null, openShare: async () => ({ state: 'ended' }) }
+    view.receiver = { openShare: async () => ({ state: 'ended' }) }
     view.route = { name: 'home' }
     const errors: unknown[] = []
     const onError = (event: PromiseRejectionEvent) => {

@@ -90,4 +90,15 @@ describe('callWorker', () => {
     expect((error as Error).message).to.equal('Not a member (403)')
     expect(asked).to.equal(0)
   })
+
+  it('asks nothing of the Worker, and says so, when the connection says nobody is signed in', async () => {
+    const { connection, sent } = answering(200, {})
+    connection.signedIn = async () => false
+    let error: unknown
+    await callWorker({ path: '/api/anything' }, connection).catch(caught => {
+      error = caught
+    })
+    expect((error as Error).message).to.contain('Not authenticated')
+    expect(sent).to.have.length(0)
+  })
 })

@@ -105,10 +105,9 @@ function songDiffers(
   return SONG_CONTENT_FIELDS.some(field => !same(here[field], there[field]))
 }
 
-/** A setlist as an export holds it: no sync state, and no share link (that is this device's) */
+/** A setlist as an export holds it: no sync state */
 function exportedForm(setlist: Setlist): Setlist {
-  const { share: _share, ...content } = setlistContent(setlist)
-  return content as Setlist
+  return setlistContent(setlist) as Setlist
 }
 
 const setlistLabel = (setlist: Setlist) =>

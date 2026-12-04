@@ -158,22 +158,15 @@ export interface AuthorizeResult {
 }
 
 /**
- * Ask Google for an authorization code with these scopes, have the Worker exchange it for the
- * encrypted blob, and keep the sign-in. The consent screen is forced every time, so what is
- * granted is always what the person just chose (Google otherwise reuses an earlier consent).
+ * Ask Google for an authorization code with these scopes, have the Worker exchange it for who
+ * the person is, and keep the sign-in. Google asks for consent only when it has none yet.
  */
 function signInWith(operation: 'callback' | 'link'): Promise<AuthorizeResult> {
   return new Promise<AuthorizeResult>((resolve, reject) => {
-    // access_type and prompt are not in Google's typed config, but are sent
-    const config: google.accounts.oauth2.CodeClientConfig & {
-      access_type: 'offline'
-      prompt: 'consent'
-    } = {
+    const config: google.accounts.oauth2.CodeClientConfig = {
       client_id: GOOGLE_CLIENT_ID,
       scope: IDENTITY_SCOPES,
       ux_mode: 'popup',
-      access_type: 'offline',
-      prompt: 'consent',
       callback: response => {
         void sessionChange(async () => {
           if (response.error) {
@@ -192,8 +185,6 @@ function signInWith(operation: 'callback' | 'link'): Promise<AuthorizeResult> {
             throw new Error(error.error || 'Failed to exchange code for tokens')
           }
 
-          // (the Worker has kept the Google credential for the account; the `blob` it also sends is for the apps
-          // from before that, and is not kept here)
           const {
             access_token,
             expires_in,

@@ -3,12 +3,8 @@ import { rich } from '../rich-text.ts'
 import { t } from '../text.ts'
 import '../../components/app-header.ts'
 import type { ChordlessDB } from '../db.ts'
-import { takeLink } from '../incoming-link.ts'
-import { goTo } from '../navigation.ts'
 import type { Route } from '../router.ts'
-import { buildUrl } from '../router.ts'
-import { parseShareFragment } from '../share-crypto.ts'
-import { openShare, ownSetlistFor, type ShareOpening, shareSetlistId } from '../share-receiver.ts'
+import { openShare, type ShareOpening, shareSetlistId } from '../share-receiver.ts'
 import { formatSetlistDate } from '../utils/date-utils.ts'
 import { wakeLock } from '../wake-lock.ts'
 import { PageView } from './page-view.ts'
@@ -24,13 +20,11 @@ const messages = (): Record<
 > => ({
   loading: { heading: t('share-loading'), text: t('share-loading-text') },
   ended: { heading: t('share-ended'), text: t('share-ended-text') },
-  'needs-key': { heading: t('share-incomplete'), text: t('share-incomplete-text') },
-  'bad-key': { heading: t('share-bad-key'), text: t('share-bad-key-text') },
   unavailable: { heading: t('share-unreachable'), text: t('share-unreachable-text') },
 })
 
 /**
- * A setlist someone shared by link (/s/<file id>#<key>): read-only, and kept on this device
+ * A setlist someone shared by link (/s/<share id>): read-only, and kept on this device
  * on its own, so it still opens offline. The setlist page shows it, from a database of its own.
  */
 export class ShareView extends PageView {
@@ -41,7 +35,7 @@ export class ShareView extends PageView {
 
   declare _opening: ShareOpening | 'loading'
   /** How a share is opened (a test gives its own) */
-  receiver = { openShare, ownSetlistFor }
+  receiver = { openShare }
   #page = new SetlistPageHost()
   #db: ChordlessDB | null = null
 
@@ -59,24 +53,10 @@ export class ShareView extends PageView {
   override async firstUpdated() {
     wakeLock.hold()
     const { fileId, songIndex } = this.#shareRoute()
-    // The key is in the link's fragment, which browsers never send to a server. (Not a route:
-    // routes stay paths.)
-    // biome-ignore lint/plugin: the share key is the link's fragment
-    const inAddress = location.hash
-    // (the installed app is given the fragment instead, launch.ts)
-    const { key, code } = parseShareFragment(takeLink(buildUrl(this.#shareRoute())) ?? inAddress)
 
-    // Someone who has this setlist in their space has the real one: go to that
-    const own = code && (await this.receiver.ownSetlistFor(code))
-    if (own && this.isConnected) {
-      await goTo(buildUrl({ name: 'setlist', setlistId: own, songIndex: songIndex }), {
-        replace: true,
-      })
-      return
-    }
     let opening: ShareOpening
     try {
-      opening = await this.receiver.openShare(fileId, key)
+      opening = await this.receiver.openShare(fileId)
     } catch (error) {
       console.error('[ShareView] Failed to open the share:', error)
       opening = { state: 'unavailable', offline: false }
