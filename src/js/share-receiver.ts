@@ -304,7 +304,7 @@ async function openServerShare(
 /**
  * The share was updated (the live channel says so): fetch it again as it is now, if it has changed,
  * and keep it as a sync would, so the page showing it follows. Nothing if this device has no copy
- * 
+ *
  */
 export async function reloadShare(fileId: string, options: OpenShareOptions = {}): Promise<void> {
   const opening = await openShare(fileId, { origin: 'sync', fresh: true, ...options })
