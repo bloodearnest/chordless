@@ -170,11 +170,13 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
 |---|---|---|---|
 | the generator alone (the score only) | 53% | 0.69 | 3% |
 | + the ChordPro's line ends, spelling, split words, section names | 81% | 0.90 | 82% |
-| + each section aligned with its ChordPro section, near-miss words taken from it | about 85% (92% without cue lines) | not re-measured | 82% |
+| + each section aligned with its ChordPro section, near-miss words taken from it | 85% (92% without cue lines) | 0.89 | 82% |
 
 Left over (453 lines): 226 cues and directions only the ChordPro has ("(To Chorus 1a)"), 79 lines with the same words in another order
-or grouping, 76 cut differently, 67 with a word or two different, 5 of text only the ChordPro has. 63 of 137 songs reproduce 95% or
-more of their non-cue lines. These are from a prototype outside the repository, on the songs its rules were tuned on.
+or grouping, 76 cut differently, 67 with a word or two different, 5 of text only the ChordPro has. Songs by the share of their lines
+reproduced exactly (cue lines counted): 98% or more 17, 95-98% 8, 90-95% 26, 80-90% 49, under 80% 37; leaving the cue lines out, 63 of
+137 are at 95% or more. This is `reconcileChordPro` (`src/js/reconcile-chordpro.ts`), measured by `node scripts/derived-charts-report.ts <folder of
+exports>` (`src/js/chart-layout-score.ts`), on the songs its rules were tuned on.
 
 **What this means:** a generated ChordPro is not good enough to replace the SongSelect ChordPro. So it is never the default
 ChordPro of a song that has one; in case 2 it is the lead sheet version, a choice. Where a song has only a PDF it is the only
