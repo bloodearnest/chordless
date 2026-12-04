@@ -30,8 +30,6 @@ cloudflare
 - HSTS (Strict-Transport-Security): a zone setting in infra/cloudflare; ZAP's rule 10035 then
   becomes FAIL in .zap/rules.tsv
 
-google
-
 github
 - agents with a GitHub identity of their own, so a pull request can need an approval (infra/github's
   required_approvals)
