@@ -21,8 +21,7 @@ names every secret `wrangler.toml` lists.
 ## Setting up dev
 
 1. `just dev-vars` writes `.dev.vars` (readable by you only, from `.dev.vars.example`): the client id from
-   `.env.development`, the dev project's two API keys from gcloud (their ids are Terraform outputs of
-   `infra/google-dev/`), and a new `JWE_ENCRYPTION_KEY` and `SESSION_SIGNING_KEY`. It asks for the client secret (not shown; or set
+   `.env.development`, and a new `JWE_ENCRYPTION_KEY` and `SESSION_SIGNING_KEY`. It asks for the client secret (not shown; or set
    `DEV_CLIENT_SECRET`): that is in neither gcloud nor Terraform, and the console shows it once, when the
    secret is made (use "Add secret" on the OAuth client of project `chordless-dev` for a new one). A `.dev.vars` that
    holds another client's values (production's, as it used to) is moved to `.dev.vars.prod-backup` (delete
@@ -31,7 +30,7 @@ names every secret `wrangler.toml` lists.
    origins, and the consent screen in Testing mode with the test accounts as test users. (By hand: the
    Terraform provider cannot manage them.)
    `just branch-preview` (`docs/PREVIEWS.md`) serves from the machine's `https://<machine>.<tailnet>.ts.net`, which must
-   be another authorized JavaScript origin of this client, and one of the Picker key's allowed referrers.
+   be another authorized JavaScript origin of this client.
 3. Use a browser profile of its own for development: a profile signed in to prod holds blobs the dev
    Worker cannot read and links to real folders.
 
