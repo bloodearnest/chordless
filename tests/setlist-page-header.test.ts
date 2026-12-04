@@ -653,18 +653,10 @@ describe('the setlist page: header, menu and keys', () => {
 
   describe('the share button', () => {
     it('is on the overview only, lit while the setlist is shared, and opens the share dialog', async () => {
-      await rig.open(3, {
-        share: {
-          fileId: 'f',
-          key: 'k',
-          created: '2026-01-01',
-          expires: '2099-01-01',
-          bundleHash: 'h',
-        },
-      })
+      await rig.open(3)
       const button = must($<HTMLElement>('#share-button'))
       expect(button.hidden).to.equal(false)
-      expect(button.classList.contains('shared')).to.equal(true)
+      expect(button.classList.contains('shared')).to.equal(false)
       rig.page.showSong(0, true)
       await rig.page.header.show(rig.page.songs[0], true)
       expect(button.hidden).to.equal(true)
@@ -680,7 +672,14 @@ describe('the setlist page: header, menu and keys', () => {
       button.click()
       expect(shown).to.equal(1)
       expect((dialog.setlist as { id: string }).id).to.equal(rig.page.currentSetlistId)
-      dialog.setlist = { ...(rig.page.currentSetlist as object), share: null }
+      // (shared by a link: the dialog knows, and the page lights the button when it says so)
+      ;(dialog as unknown as { _server: object })._server = {
+        shareId: 'sh_x',
+        expiresAt: '2099-01-01T00:00:00.000Z',
+      }
+      dialog.dispatchEvent(new SetlistShareChangeEvent())
+      expect(button.classList.contains('shared')).to.equal(true)
+      ;(dialog as unknown as { _server: null })._server = null
       dialog.dispatchEvent(new SetlistShareChangeEvent())
       expect(button.classList.contains('shared')).to.equal(false)
     })

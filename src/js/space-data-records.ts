@@ -64,7 +64,6 @@ export function sharedRecord(kind: SpaceRecordKind, value: unknown): SpaceRecord
         ...unknownBody,
         ...(setlist.owner !== undefined ? { owner: setlist.owner } : {}),
         ...(setlist.ownerId !== undefined ? { ownerId: setlist.ownerId } : {}),
-        ...(setlist.share !== undefined ? { share: setlist.share } : {}),
       },
       songs: setlist.songs
         .filter(entry => !entry.local)
@@ -150,7 +149,6 @@ export function localRecord(
       version: setlist.version,
       songs: withLocalSongs(songs, old?.songs),
       deletedAt: null,
-      share: (setlist.body.share as Setlist['share']) ?? null,
       owner: typeof setlist.body.owner === 'string' ? setlist.body.owner : undefined,
       ownerId: typeof setlist.body.ownerId === 'string' ? setlist.body.ownerId : undefined,
     }

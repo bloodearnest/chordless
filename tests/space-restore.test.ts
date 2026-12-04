@@ -1,6 +1,5 @@
 import { expect } from '@open-wc/testing'
 import { scoreRecord } from '../src/js/score-record.ts'
-import { generateShareKey } from '../src/js/share-crypto.ts'
 import { hashText } from '../src/js/song-utils.ts'
 import { createExport, readExport, type SpaceExport } from '../src/js/space-export.ts'
 import { planReset, resetToExport } from '../src/js/space-restore.ts'
@@ -114,17 +113,8 @@ describe('Reset from import (resetToExport)', () => {
     expect(must(await phone.db.getSetlist(setlist.id)).name).to.equal('Sunday')
   })
 
-  it('replaces a changed setlist but keeps its file in Drive and its share link', async () => {
+  it('replaces a changed setlist but keeps its file in Drive', async () => {
     const { phone, setlist } = await library()
-    await phone.db.updateSetlist(setlist.id, draft => {
-      draft.share = {
-        fileId: 'share-file',
-        key: generateShareKey(),
-        created: '2026-10-01',
-        expires: '2999-01-01',
-        bundleHash: 'old',
-      }
-    })
     const before = must(await phone.db.getSetlist(setlist.id))
     const file = await fileOf(phone)
     file.setlists[0].name = 'Sunday (fixed)'
@@ -136,7 +126,6 @@ describe('Reset from import (resetToExport)', () => {
     expect(after.name).to.equal('Sunday (fixed)')
     expect(after.fileRef).to.equal(before.fileRef)
     expect(after.syncedContentHash).to.equal(before.syncedContentHash)
-    expect(after.share).to.deep.equal(before.share)
   })
 
   it('brings back a setlist deleted here that the file has', async () => {

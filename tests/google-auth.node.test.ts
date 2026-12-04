@@ -7,12 +7,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as jose from 'jose'
-import {
-  exchangeCode,
-  refreshAccessToken,
-  revokeToken,
-  verifyIdToken,
-} from '../worker/src/google-auth.ts'
+import { exchangeCode, verifyIdToken } from '../worker/src/google-auth.ts'
 
 const env = {
   GOOGLE_CLIENT_ID: 'client-123.apps.googleusercontent.com',
@@ -237,54 +232,5 @@ test('exchanging a code is refused when Google cannot be reached', async () => {
   await assert.rejects(
     () => exchangeCode('code-1', 'https://chordless.app', secretEnv, { fetch: google.fetch, keys }),
     /network down/
-  )
-})
-
-test('refreshing asks the token endpoint with the refresh token, and gives the new access token', async () => {
-  const google = fakeGoogle(() =>
-    tokenResponse({ access_token: 'access-2', token_type: 'Bearer', expires_in: 3599 })
-  )
-
-  const tokens = await refreshAccessToken('refresh-1', secretEnv, { fetch: google.fetch })
-
-  const [request] = google.requests
-  assert.equal(request.url, 'https://oauth2.googleapis.com/token')
-  assert.equal(request.form.get('grant_type'), 'refresh_token')
-  assert.equal(request.form.get('refresh_token'), 'refresh-1')
-  assert.equal(request.form.get('client_id'), env.GOOGLE_CLIENT_ID)
-  assert.equal(request.form.get('client_secret'), 'the-secret')
-  assert.equal(tokens.access_token, 'access-2')
-  assert.equal(tokens.expires_in, 3599)
-})
-
-test('refreshing is refused when Google has revoked the refresh token', async () => {
-  const google = fakeGoogle(() =>
-    tokenResponse({ error: 'invalid_grant', error_description: 'Token has been revoked.' }, 400)
-  )
-
-  await assert.rejects(
-    () => refreshAccessToken('revoked', secretEnv, { fetch: google.fetch }),
-    (error: Error & { error?: string }) => error.error === 'invalid_grant'
-  )
-})
-
-test('revoking a token asks the revocation endpoint, with the token and no secret', async () => {
-  const google = fakeGoogle(() => new Response('', { status: 200 }))
-
-  await revokeToken('refresh-1', secretEnv, { fetch: google.fetch })
-
-  const [request] = google.requests
-  assert.equal(request.url, 'https://oauth2.googleapis.com/revoke')
-  assert.equal(request.method, 'POST')
-  assert.equal(request.form.get('token'), 'refresh-1')
-  assert.equal(request.form.get('client_secret'), null)
-})
-
-test('revoking is refused, as invalid_token, when the token is already revoked', async () => {
-  const google = fakeGoogle(() => tokenResponse({ error: 'invalid_token' }, 400))
-
-  await assert.rejects(
-    () => revokeToken('revoked', secretEnv, { fetch: google.fetch }),
-    (error: Error & { error?: string }) => error.error === 'invalid_token'
   )
 })

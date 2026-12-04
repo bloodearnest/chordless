@@ -293,29 +293,6 @@ export interface SetlistEntry {
   local?: true
 }
 
-/**
- * A setlist's share link (docs/SHARING.md). Lives in the setlist's own file, which only the
- * space can read: the key is what makes the public share file readable.
- */
-export interface SetlistShare {
-  /** The public, encrypted file in the space's shares/ folder */
-  fileId: string
-  /** The AES key, base64url (43 characters); only ever in the link's # and here */
-  key: string
-  /** YYYY-MM-DD the share was first made, which can push `expires` out for a late share */
-  created: string
-  /** YYYY-MM-DD after which the share is revoked and recipients delete their copy */
-  expires: string
-  /** Hash of the bundle last uploaded: a different one means the share needs updating */
-  bundleHash: string
-  /**
-   * What this device proves itself to the share's live room with, to be the one that says it was
-   * updated (docs/LIVE_SYNC.md). Made when the setlist is first live while shared; the room keeps
-   * only its hash. Private to the space, like the key
-   */
-  liveSecret?: string
-}
-
 /** What a device keeps about a share link it opened, with the setlist it received */
 export interface ReceivedShare {
   fileId: string
@@ -360,8 +337,6 @@ export interface Setlist {
    */
   createdBy?: string
   songs: SetlistEntry[]
-  /** Set while the setlist is shared by link */
-  share?: SetlistShare | null
   /** Only on the copy of a setlist received by link (see share-receiver.ts) */
   received?: ReceivedShare
   createdDate: string

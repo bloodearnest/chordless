@@ -1,6 +1,5 @@
 /**
- * Opening a share link (docs/SHARING.md, "Opening a link"): download the encrypted file from
- * the worker, decrypt it with the key from the link, and keep it on this device. Received
+ * Opening a share link (docs/SHARING.md, "Opening a link"): ask the Worker for the setlist the link names, and keep it on this device. Received
  * setlists go in one database of their own, "Shared with me" (a local-only space: it
  * is never synced), with their songs the way a space's are, so the setlist page can
  * show them.
@@ -15,7 +14,6 @@ import type { DataOrigin } from './data-changes.ts'
 import type { ReceivedShare, Setlist, SetlistEntry } from './data-types.ts'
 import { ChordlessDB } from './db.ts'
 import { isExpired, type ShareBundle } from './share-bundle.ts'
-import { decryptBundle, matchesSetlistCode } from './share-crypto.ts'
 import { addChart } from './song-utils.ts'
 import { listSpaces } from './space.ts'
 import { recordSpan } from './telemetry/telemetry.ts'
@@ -27,7 +25,7 @@ export const SHARED_DB_ID = 'shared-with-me'
 /** Before there was one database for all shares, each had its own, with this prefix */
 export const LEGACY_SHARE_DB_PREFIX = 'chordless-share-'
 
-/** A share the Worker keeps (`/api/shares/sh_…`, with no key): the other kind is a Drive file's, with its key in the link */
+/** A share the Worker keeps (`/api/shares/sh_…`): a link to a Drive file is no longer one */
 export const isServerShareId = (id: string) => id.startsWith('sh_')
 
 /** The id of a share's setlist in the shared database */
@@ -38,10 +36,6 @@ export type ShareOpening =
   | { state: 'ready'; db: ChordlessDB; setlist: Setlist; fresh: boolean }
   /** Stopped, expired or removed: the setlist is gone from this device (its songs stay) */
   | { state: 'ended' }
-  /** The link has no key, and this device has none for it */
-  | { state: 'needs-key' }
-  /** The key doesn't open the file: the link was cut short or changed */
-  | { state: 'bad-key' }
   /** Couldn't be reached, and there is no copy on this device yet */
   | { state: 'unavailable'; offline: boolean }
 
@@ -151,154 +145,38 @@ async function store(
 }
 
 /**
- * Open a share: from this device if it has the copy, checking with the worker whether it
- * changed (an ETag makes that cheap); downloading it if not.
- *
- * @param keyFromLink the link's #fragment, if it has one; otherwise the key kept from before
+ * Open a share: from this device if it has the copy, checking with the Worker whether it changed (an ETag makes that cheap);
+ * downloading it if not. A link to a Drive file (not a share of the Worker's) has ended: Drive is gone.
  */
 export async function openShare(
   fileId: string,
-  keyFromLink: string,
   options: OpenShareOptions = {}
 ): Promise<ShareOpening> {
-  const trail: Attributes = {}
-  trail['chordless.share.kind'] = isServerShareId(fileId) ? 'server' : 'drive'
+  if (!isServerShareId(fileId)) {
+    recordSpan('chordless.share.open', {
+      'chordless.share.kind': 'drive',
+      'chordless.share.outcome': 'ended',
+    })
+    return { state: 'ended' }
+  }
+  const trail: Attributes = { 'chordless.share.kind': 'server' }
   const started = performance.now()
   const record = (outcome: string) =>
     recordSpan('chordless.share.open', {
       'chordless.share.id': fileId,
       'chordless.share.fresh': options.fresh ?? false,
-      'chordless.share.key_from_link': Boolean(keyFromLink),
       'chordless.share.outcome': outcome,
       'chordless.share.open_ms': Math.round(performance.now() - started),
       ...trail,
     })
   try {
-    const opening = isServerShareId(fileId)
-      ? await openServerShare(fileId, options, trail)
-      : await openShareUntraced(fileId, keyFromLink, options, trail)
+    const opening = await openServerShare(fileId, options, trail)
     record(opening.state)
     return opening
   } catch (error) {
     record('error')
     throw error
   }
-}
-
-/**
- * `trail` is filled in as the open goes, for its span: `had_copy` (this device had the setlist), `via`
- * (`downloaded`; `not_modified` the worker's 304; or `local_copy` when it was shown from the device
- * for want of an answer, with `reason`: `offline`, `server_error`, `not_a_file`), `http_status`, the
- * `bytes` downloaded, `decrypt_ms`, `songs`, `expired`
- */
-async function openShareUntraced(
-  fileId: string,
-  keyFromLink: string,
-  {
-    fetchFile = fetch,
-    today = toLocalDateString(new Date()),
-    origin,
-    fresh = false,
-  }: OpenShareOptions,
-  trail: Attributes
-): Promise<ShareOpening> {
-  const db = new ChordlessDB(SHARED_DB_ID, origin)
-  await db.init()
-  const kept = await db.getSetlist(shareSetlistId(fileId))
-  const known = kept?.received
-  trail['chordless.share.had_copy'] = Boolean(kept)
-
-  /** Nothing of this share stays (its songs do), and the database is let go */
-  const ended = async (): Promise<ShareOpening> => {
-    if (kept) await forgetSetlist(db, fileId)
-    db.db?.close()
-    return { state: 'ended' }
-  }
-  /** The setlist isn't going to be shown, and wasn't kept before either */
-  const empty = (state: ShareOpening): ShareOpening => {
-    db.db?.close()
-    return state
-  }
-
-  if (known && isExpired(known.expires, today)) {
-    trail['chordless.share.expired'] = true
-    return ended()
-  }
-
-  const key = keyFromLink || known?.key || ''
-  if (!key) return empty({ state: 'needs-key' })
-
-  // Ask for the file again only if the key is the one it was stored with
-  const etag = known && known.key === key ? known.etag : ''
-  let response: Response
-  try {
-    response = await fetchFile(
-      `/api/share/${encodeURIComponent(fileId)}${fresh ? '?fresh=1' : ''}`,
-      {
-        headers: etag ? { 'If-None-Match': etag } : {},
-      }
-    )
-  } catch {
-    // No connection: the copy on this device is what there is
-    trail['chordless.share.via'] = kept ? 'local_copy' : 'none'
-    trail['chordless.share.reason'] = 'offline'
-    if (kept) return { state: 'ready', db, setlist: kept, fresh: false }
-    return empty({ state: 'unavailable', offline: true })
-  }
-
-  trail['chordless.share.http_status'] = response.status
-  if (response.status === 404) return ended()
-  if (response.status === 304 && kept) {
-    trail['chordless.share.via'] = 'not_modified'
-    return { state: 'ready', db, setlist: kept, fresh: false }
-  }
-  if (!response.ok) {
-    trail['chordless.share.via'] = kept ? 'local_copy' : 'none'
-    trail['chordless.share.reason'] = 'server_error'
-    if (kept) return { state: 'ready', db, setlist: kept, fresh: false }
-    return empty({ state: 'unavailable', offline: false })
-  }
-
-  // Something other than the file (an error page from a proxy, say) isn't a bad key
-  if (!response.headers.get('Content-Type')?.startsWith('application/octet-stream')) {
-    trail['chordless.share.via'] = kept ? 'local_copy' : 'none'
-    trail['chordless.share.reason'] = 'not_a_file'
-    if (kept) return { state: 'ready', db, setlist: kept, fresh: false }
-    return empty({ state: 'unavailable', offline: false })
-  }
-
-  let bundle: ShareBundle
-  const decrypting = performance.now()
-  try {
-    const bytes = new Uint8Array(await response.arrayBuffer())
-    trail['chordless.share.bytes'] = bytes.byteLength
-    bundle = await decryptBundle(key, bytes)
-    trail['chordless.share.decrypt_ms'] = Math.round(performance.now() - decrypting)
-  } catch {
-    // A wrong key can't have worked before: this link doesn't open it
-    return empty({ state: 'bad-key' })
-  }
-  trail['chordless.share.songs'] = bundle.setlist.songs.length
-  trail['chordless.share.via'] = 'downloaded'
-  if (isExpired(bundle.expires, today)) {
-    trail['chordless.share.expired'] = true
-    return ended()
-  }
-
-  // (the day it was first received stays: the page compares setlists, and a new one is a change)
-  const setlist = await store(
-    db,
-    bundle,
-    {
-      fileId,
-      key,
-      etag: response.headers.get('ETag') ?? '',
-      expires: bundle.expires,
-      ...(bundle.setlistId && { setlistId: bundle.setlistId }),
-    },
-    kept?.createdDate
-  )
-  return { state: 'ready', db, setlist, fresh: true }
 }
 
 /** What the Worker says of a share it keeps (worker/src/shares.ts) */
@@ -324,7 +202,7 @@ interface ServerShareBody {
 }
 
 /**
- * Open a share the Worker keeps: no key, and nothing to decrypt. The Worker says whether it changed (an ETag), and 404 or 410
+ * Open a share the Worker keeps. The Worker says whether it changed (an ETag), and 404 or 410
  * when it never was or has ended. A copy on this device is shown when the Worker cannot be reached, until the end it was
  * given, which this device knows without the Worker.
  */
@@ -426,35 +304,11 @@ async function openServerShare(
 /**
  * The share was updated (the live channel says so): fetch it again as it is now, if it has changed,
  * and keep it as a sync would, so the page showing it follows. Nothing if this device has no copy
- * or no key for it.
+ *
  */
 export async function reloadShare(fileId: string, options: OpenShareOptions = {}): Promise<void> {
-  const opening = await openShare(fileId, '', { origin: 'sync', fresh: true, ...options })
+  const opening = await openShare(fileId, { origin: 'sync', fresh: true, ...options })
   if (opening.state === 'ready') opening.db.db?.close()
-}
-
-/**
- * The id of the setlist, in any of the device's spaces, that a link's setlist code is of, if there is one:
- * a member of the space has the real setlist, so the link has no need to be opened.
- * (Not made to look for it: a space with no local IndexedDB database yet has none.)
- */
-export async function ownSetlistFor(code: string): Promise<string | null> {
-  const { libraryScopeOf, databaseNameOf } = await import('./library-scope.ts')
-  for (const { id } of await listSpaces()) {
-    if (!(await databaseExists(await databaseNameOf(id)))) continue
-    const db = new ChordlessDB(id, 'local', await libraryScopeOf(id))
-    try {
-      await db.init()
-      const setlists = await db.getAllSetlists()
-      const own = setlists.find(setlist => matchesSetlistCode(code, setlist.id))
-      if (own) return own.id
-    } catch (error) {
-      console.error('[Share] Could not look for the setlist in the space:', error)
-    } finally {
-      db.db?.close()
-    }
-  }
-  return null
 }
 
 /** What tidySharedWithMe did */

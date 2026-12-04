@@ -5,7 +5,7 @@
  * and a clock that steps back does not put one before the last.
  *
  * An id is an opaque string: the uuids and other ids that are already stored stay as they are, and nothing may assume
- * the shape of one (`setlistCode` in share-crypto.ts is the one place that read a uuid's digits).
+ * the shape of one.
  * Written here, not a package, as docs/STORAGE_API.md and CLAUDE.md ask for few dependencies.
  */
 

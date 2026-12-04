@@ -12,7 +12,6 @@ import {
   stopServerShare,
 } from '../js/server-share.ts'
 import { type ListedSong, songListHtml, songListText } from '../js/setlist/song-list-text.ts'
-import { shareUrl } from '../js/share-crypto.ts'
 import { getSpaceById, onChordless, syncsBack } from '../js/space.ts'
 import { workerConnection } from '../js/storage/space-storage.ts'
 import { t } from '../js/text.ts'
@@ -251,9 +250,9 @@ export class SetlistShare extends LitElement {
   syncFirst: (spaceId: string) => Promise<void> = async spaceId =>
     (await import('../js/space-data-runtime.ts')).syncSpaceDataFor(spaceId)
 
-  /** Whether the setlist is shared, by either kind of link (the share button is lit by it) */
+  /** Whether the setlist is shared by a link (the share button is lit by it) */
   get shared(): boolean {
-    return Boolean(this.setlist?.share || this._server)
+    return Boolean(this._server)
   }
 
   /** Ask the Worker whether a setlist of a space stored on Chordless is shared (offline, it is not known) */
@@ -309,28 +308,16 @@ export class SetlistShare extends LitElement {
 
   async _stop() {
     if (!(await this._stopModal.value?.ask())) return
-    return this._run(async (setlist, db) => {
-      if (this._moved && this._server) {
-        await stopServerShare(this.connection(), this._server.shareId)
-        this._server = null
-        this.dispatchEvent(new SetlistShareChangeEvent())
-        return
-      }
-      if (!setlist.share) return
-      // (a link made in Drive, before the setlist moved to Chordless, cannot be stopped: Drive is gone, and the link with it)
-      setlist.share = null
-      await db.updateSetlist(setlist.id, stored => {
-        stored.share = null
-      })
-      this.requestUpdate()
+    return this._run(async () => {
+      if (!this._server) return
+      await stopServerShare(this.connection(), this._server.shareId)
+      this._server = null
       this.dispatchEvent(new SetlistShareChangeEvent())
     })
   }
 
   get _url() {
-    if (this._server) return serverShareUrl(location.origin, this._server.shareId)
-    const share = this.setlist?.share
-    return share ? shareUrl(location.origin, share.fileId, share.key, this.setlist?.id) : ''
+    return this._server ? serverShareUrl(location.origin, this._server.shareId) : ''
   }
 
   async _copy() {
@@ -459,7 +446,7 @@ export class SetlistShare extends LitElement {
           ${
             this.linkable
               ? html`<div class="panel" ?inert=${this._mode !== 'link'}>
-                  ${this._renderPanel(setlist.share)}
+                  ${this._renderPanel()}
                 </div>`
               : nothing
           }
@@ -517,30 +504,10 @@ export class SetlistShare extends LitElement {
   }
 
   /** What the modal shows */
-  _renderPanel(share: Setlist['share']) {
-    if (!this._knowsSpace && !share)
+  _renderPanel() {
+    if (!this._knowsSpace)
       return html`<section><p class="note" id="share-checking">${t('share-checking')}</p></section>`
-    if (this._moved) {
-      // (a link made before the move, to the Drive file, is still copied and stopped as it was, until the files are deleted)
-      return html`
-        <section>
-          ${
-            share
-              ? this._renderShared(formatSetlistDate(share.expires, 'long'), false)
-              : this._server
-                ? this._renderShared(
-                    formatSetlistDate(this._server.expiresAt.slice(0, 10), 'long'),
-                    true
-                  )
-                : this._server === null
-                  ? this._renderNotShared(true)
-                  : html`<p class="note" id="share-checking">${navigator.onLine ? t('share-checking') : t('share-offline-note')}</p>`
-          }
-          ${this._error ? html`<p class="error" role="alert">${this._error}</p>` : nothing}
-        </section>
-      `
-    }
-    if (!share) {
+    if (!this._moved) {
       return html`
         <section>
           <p class="note">
@@ -551,19 +518,25 @@ export class SetlistShare extends LitElement {
     }
     return html`
       <section>
-        ${this._renderShared(formatSetlistDate(share.expires, 'long'), false)}
+        ${
+          this._server
+            ? this._renderShared(formatSetlistDate(this._server.expiresAt.slice(0, 10), 'long'))
+            : this._server === null
+              ? this._renderNotShared()
+              : html`<p class="note" id="share-checking">${navigator.onLine ? t('share-checking') : t('share-offline-note')}</p>`
+        }
         ${this._error ? html`<p class="error" role="alert">${this._error}</p>` : nothing}
       </section>
     `
   }
 
-  _renderNotShared(onServer = false) {
+  _renderNotShared() {
     return html`
       <p>${t('share-link-text')}</p>
       <ul>
         <li>${t('share-link-point-1')}</li>
         <li>${t('share-link-point-2')}</li>
-        <li>${onServer ? t('share-server-point-3') : t('share-link-point-3')}</li>
+        <li>${t('share-server-point-3')}</li>
         <li>${t('share-link-point-4')}</li>
       </ul>
       <div class="actions center">
@@ -575,7 +548,7 @@ export class SetlistShare extends LitElement {
   }
 
   /** The link, its QR code and how to stop it. `ends` is the date in words; a link on Chordless has nothing to update */
-  _renderShared(ends: string, onServer: boolean) {
+  _renderShared(ends: string) {
     return html`
       <div class="link">
         <input readonly aria-label=${t('share-link-label')} .value=${this._url} @focus=${(e: FocusEvent) => (e.target as HTMLInputElement).select()} />
@@ -595,7 +568,7 @@ export class SetlistShare extends LitElement {
       </div>
       <img src=${qrDataUrl(this._url)} alt=${t('share-qr')} />
       <p class="note">
-        ${onServer ? t('share-server-ends', { date: ends }) : t('share-ends', { date: ends })}
+        ${t('share-server-ends', { date: ends })}
       </p>
       <div class="actions center">
         <button class="btn danger" ?disabled=${this._busy} @click=${this._stop}>${t('confirm-share-stop-button')}</button>

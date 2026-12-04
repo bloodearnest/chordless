@@ -266,12 +266,11 @@ export class SetlistHeader {
 
   /** The share button: on the overview only. Share is lit while the setlist is shared */
   showButtons(show: boolean) {
-    const { currentSetlist } = this.host
     this.refreshLive()
     const share = this.#find('#share-button')
     if (!share) return
     share.hidden = !show
-    share.classList.toggle('shared', Boolean(currentSetlist?.share))
+    share.classList.toggle('shared', Boolean(this.#find<SetlistShare>('#setlist-share')?.shared))
   }
 
   /** Where this setlist is: its URL, and for a share its key, which is in the fragment */

@@ -1681,10 +1681,6 @@ share-loading = Opening…
 share-loading-text = Getting the setlist.
 share-ended = This share has ended
 share-ended-text = The person who sent it stopped sharing, or it has expired. Ask them for a new link if you still need it.
-share-incomplete = This link is incomplete
-share-incomplete-text = The end of the link is missing, so the setlist cannot be opened. Ask for the whole link again, or scan its QR code.
-share-bad-key = This link doesn't open the setlist
-share-bad-key-text = The link looks cut short or changed. Ask for it again, or scan its QR code.
 share-unreachable = Can't reach the setlist
 share-unreachable-text = Connect to the internet and open the link again. After that it works without a connection.
 share-offline = You're offline
@@ -1848,7 +1844,6 @@ share-sign-in = Move this Personal Space to Chordless on the <account>Account an
 share-link-text = Make a link to this setlist for people outside your church or team, whether or not they use Chordless.
 share-link-point-1 = They need no account or install, and can keep it on their phone.
 share-link-point-2 = They can read it, but not change it.
-share-link-point-3 = It updates when you change the setlist, and is deleted two weeks after the setlist date.
 share-link-point-4 = Anyone with the link can open it. You can stop sharing at any time.
 share-create = Create share link
 share-making = Making link…
@@ -1858,8 +1853,6 @@ share-to = Share to…
 share-whatsapp = WhatsApp
 share-gmail = Email (Gmail)
 share-qr = QR code for the share link
-# { $date } is the day after which the link stops working.
-share-ends = Ends after { $date }. This link was made in Google Drive and no longer updates: stop it, and make a new one.
 
 # The first lines of the song list a person pastes into a message.
 songlist-heading = Songs for { $date }

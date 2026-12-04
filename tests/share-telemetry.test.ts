@@ -7,10 +7,7 @@ import { expect } from '@open-wc/testing'
 import { trace } from '@opentelemetry/api'
 import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace'
 import { setTelemetryPreference } from '../src/js/preferences.ts'
-import { buildShareBundle } from '../src/js/share-bundle.ts'
-import { encryptBundle, generateShareKey } from '../src/js/share-crypto.ts'
 import { openShare, SHARED_DB_ID } from '../src/js/share-receiver.ts'
-import { makeEntry } from './builders.ts'
 import { deleteDatabase, suppressConsoleLogs } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
@@ -18,8 +15,7 @@ const { describe, it, beforeEach, afterEach } = window
 suppressConsoleLogs()
 
 const exporter = new InMemorySpanExporter()
-const FILE = `file-${crypto.randomUUID()}`
-const key = generateShareKey()
+const FILE = `sh_${'a'.repeat(22)}`
 
 beforeEach(() => {
   localStorage.clear()
@@ -37,32 +33,34 @@ afterEach(async () => {
   await deleteDatabase(SHARED_DB_ID)
 })
 
-const bundle = (expires = '2099-01-01') =>
-  buildShareBundle(
-    { date: '2026-10-11', time: '10:30', type: 'Church Service', name: '' },
-    'Ann Smith',
-    [
-      {
-        entry: makeEntry({ order: 0, songId: 'x', key: 'A' }),
-        title: 'Alpha',
-        songKey: 'G',
-        chordpro: '{title: Alpha}\n{key: G}\n[G]Alpha line',
-      },
-    ],
-    { expires }
-  )
+const share = (expiresAt = '2099-01-01T23:59:59.999Z') => ({
+  shareId: FILE,
+  expiresAt,
+  setlist: {
+    setlistId: 'set-1',
+    date: '2026-10-11',
+    time: '10:30',
+    type: 'Church Service',
+    name: '',
+    leader: 'Ann Smith',
+    songs: [{ songUuid: 'u1', title: 'Alpha', key: 'A', tempo: null, notes: '', annotations: [] }],
+  },
+  songs: [
+    {
+      songUuid: 'u1',
+      title: 'Alpha',
+      bundle: { format: 1, chordpro: '{title: Alpha}\n{key: G}\n[G]Alpha line', musicxml: null },
+    },
+  ],
+})
 
-const served = async (expires?: string) => {
-  const body = await encryptBundle(key, bundle(expires))
-  return (async (_url: string, init?: RequestInit) => {
+const served = (expiresAt?: string) =>
+  (async (_url: string, init?: RequestInit) => {
     if (new Headers(init?.headers).get('If-None-Match') === '"e1"') {
       return new Response(null, { status: 304 })
     }
-    return new Response(body, {
-      headers: { ETag: '"e1"', 'Content-Type': 'application/octet-stream' },
-    })
+    return Response.json(share(expiresAt), { headers: { ETag: '"e1"' } })
   }) as unknown as typeof fetch
-}
 
 const offline = (async () => {
   throw new TypeError('Failed to fetch')
@@ -72,9 +70,9 @@ const status = (code: number) =>
   (async () => new Response(null, { status: code })) as unknown as typeof fetch
 
 /** Open a share and give the one span it made */
-async function opened(hashKey: string, fetchFile: typeof fetch, today = '2026-10-12') {
+async function opened(fetchFile: typeof fetch) {
   exporter.reset()
-  const result = await openShare(FILE, hashKey, { fetchFile, today })
+  const result = await openShare(FILE, { fetchFile })
   if (result.state === 'ready') result.db.db?.close()
   const spans = exporter.getFinishedSpans().filter(span => span.name === 'chordless.share.open')
   expect(spans).to.have.length(1)
@@ -82,42 +80,38 @@ async function opened(hashKey: string, fetchFile: typeof fetch, today = '2026-10
 }
 
 describe('the span of opening a share', () => {
-  it('says a first open downloaded it, with its size and songs', async () => {
-    const attributes = await opened(key, await served())
+  it('says a first open downloaded it, with its songs', async () => {
+    const attributes = await opened(served())
     expect(attributes).to.include({
       'chordless.share.id': FILE,
+      'chordless.share.kind': 'server',
       'chordless.share.outcome': 'ready',
       'chordless.share.via': 'downloaded',
       'chordless.share.had_copy': false,
-      'chordless.share.key_from_link': true,
       'chordless.share.songs': 1,
       'chordless.share.http_status': 200,
     })
-    expect(attributes['chordless.share.bytes']).to.be.greaterThan(0)
-    expect(attributes).to.have.property('chordless.share.decrypt_ms')
     expect(attributes).to.have.property('chordless.share.open_ms')
   })
 
   it('says a later open found the worker’s copy unchanged', async () => {
-    const fetchFile = await served()
-    await opened(key, fetchFile)
-    const attributes = await opened('', fetchFile)
-    expect(attributes).to.include({
+    const fetchFile = served()
+    await opened(fetchFile)
+    expect(await opened(fetchFile)).to.include({
       'chordless.share.outcome': 'ready',
       'chordless.share.via': 'not_modified',
       'chordless.share.had_copy': true,
-      'chordless.share.key_from_link': false,
     })
   })
 
   it('says it was shown from the device when there was no answer', async () => {
-    await opened(key, await served())
-    expect(await opened('', offline)).to.include({
+    await opened(served())
+    expect(await opened(offline)).to.include({
       'chordless.share.outcome': 'ready',
       'chordless.share.via': 'local_copy',
       'chordless.share.reason': 'offline',
     })
-    expect(await opened('', status(502))).to.include({
+    expect(await opened(status(502))).to.include({
       'chordless.share.via': 'local_copy',
       'chordless.share.reason': 'server_error',
       'chordless.share.http_status': 502,
@@ -125,23 +119,20 @@ describe('the span of opening a share', () => {
   })
 
   it('says why a share could not be opened', async () => {
-    expect(await opened(key, offline)).to.include({
-      'chordless.share.outcome': 'unavailable',
-      'chordless.share.reason': 'offline',
-    })
-    expect(await opened('', status(404))).to.include({
-      'chordless.share.outcome': 'needs-key',
-    })
-    expect(await opened(key, status(404))).to.include({
+    expect(await opened(offline)).to.include({ 'chordless.share.outcome': 'unavailable' })
+    expect(await opened(status(404))).to.include({
       'chordless.share.outcome': 'ended',
       'chordless.share.http_status': 404,
     })
-    expect(await opened(generateShareKey(), await served())).to.include({
-      'chordless.share.outcome': 'bad-key',
-    })
-    expect(await opened(key, await served('2026-10-01'))).to.include({
+  })
+
+  it('says a link to a Drive file has ended', async () => {
+    exporter.reset()
+    await openShare('1gaujHBXmLfJDPtBn5plrCrTukHnkIB8Y', { fetchFile: served() })
+    const [span] = exporter.getFinishedSpans().filter(({ name }) => name === 'chordless.share.open')
+    expect(span.attributes).to.include({
+      'chordless.share.kind': 'drive',
       'chordless.share.outcome': 'ended',
-      'chordless.share.expired': true,
     })
   })
 
@@ -158,7 +149,7 @@ describe('the span of opening a share', () => {
     exporter.reset()
     let thrown: unknown
     try {
-      await openShare(FILE, key, { fetchFile: broken, today: '2026-10-12' })
+      await openShare(FILE, { fetchFile: broken })
     } catch (error) {
       thrown = error
     }
