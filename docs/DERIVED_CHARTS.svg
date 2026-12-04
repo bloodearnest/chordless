@@ -30,11 +30,11 @@
   <path class="l" d="M240 106H270"/><path class="l" d="M240 214H255V160H270"/>
 
   <rect class="r2" x="270" y="236" width="430" height="136" rx="6"/>
-  <text x="282" y="256" class="t">Generated chart (rare: no authored chart, or the two really differ)</text>
+  <text x="282" y="256" class="t">Generated chart (stored for every lead sheet; shown when the two differ)</text>
   <text x="282" y="274" class="s">is_default 0 · variant_of = the SongSelect chart's uuid</text>
   <text x="282" y="292" class="n">import_source 'songselect-lead-sheet'</text>
   <text x="282" y="310" class="n">generator 1 (made again, in place, by a higher one)</text>
-  <text x="282" y="328" class="n">detection NULL (it is the chart's that is kept; a choice, never the default)</text>
+  <text x="282" y="328" class="n">detection NULL (the pair's is on the chart; this is never the default)</text>
   <text x="282" y="346" class="s">bundle: chordpro (generated) only: its lead sheet is its</text>
   <text x="282" y="361" class="s">variant_of's. A PDF with no chart: no variant_of; it keeps its own.</text>
   <path class="l" d="M440 236V204"/>
