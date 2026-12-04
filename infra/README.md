@@ -8,8 +8,8 @@ own state, so a mistake in one cannot touch another. (Seven now: `google-ci/`, `
 | Stack | Holds |
 |---|---|
 | `cloudflare/` | the R2 bucket that holds every stack's state, the private song bucket (`chordless-songs`) and the D1 database `chordless-teams` (the only place they are made: wrangler's automatic provisioning is not used, and `wrangler.toml` names them), the Worker's custom domain `chordless.app`, Email Routing (`import@chordless.app` to the Worker), the TXT records we own (SPF, Google site verification), the DNS of Email Sending on `mail.chordless.app` (bounce MX and SPF, DKIM, DMARC: sign-in codes are sent from `signin@mail.chordless.app`, enabled with `wrangler email sending enable`), the TLS and HTTPS zone settings |
-| `google-dev/` | the DEV project (`chordless-dev`, created here; the first project, `setalight`, was left behind): the Drive API, for the OAuth client the local app and the real-Drive suite use, apart from the app's own project so tests cannot use up its quota or touch its users' files. The consent screen and the OAuth client are by hand |
-| `google-chordless/` | the app project `chordless-app` (`chordless` was taken), created by Terraform: the Drive, Picker, API Keys and IAM APIs, the Team Key (`team-key`) and Sharing Key (`sharing-key`), the `team-storage` service account; it outputs the project number, the Picker app id. See [docs/SPACES.md](../docs/SPACES.md) |
+| `google-dev/` | the DEV project (`chordless-dev`, created here; the first project, `setalight`, was left behind): the project of the OAuth client the local app uses, apart from the app's own so local work cannot break its sign-in. The consent screen and the OAuth client are by hand |
+| `google-chordless/` | the app project `chordless-app` (`chordless` was taken), created by Terraform: the project, whose consent screen and OAuth client are by hand (Google is for signing in: Drive, the Picker, API keys and the team storage service account were removed 2026-12-04) |
 | `google-ci/` | how CI signs in to Google: a Workload Identity pool and a GitHub OIDC provider in `chordless-app`, restricted to this repository's jobs on `main`, and two service accounts, `ci-plan` (the `infra` environment: reads both projects) and `ci-apply` (`infra-apply`: enables APIs and manages API keys in both, and the app project's service accounts); also `agent-vm`, the read-only account agent VMs use ([docs/AGENT_VMS.md](../docs/AGENT_VMS.md)). **Never in CI**: planned and applied by hand, so a change to what CI runs can never widen what CI may do |
 | `honeycomb/` | Honeycomb (docs/OBSERVABILITY.md): an environment for production and one for dev, and an ingest key for each. Needs a Honeycomb management key (`HONEYCOMB_KEY_ID`, `HONEYCOMB_KEY_SECRET`; scopes `environments:write`, `api-keys:write`). **Not in CI yet**: planned and applied by hand (`just tf honeycomb plan`), and left out of the drift check unless those two are set |
 | `honeycomb-alerts/` | Honeycomb triggers (docs/RECOVERY.md): the app did not start (`chordless.boot.failed` errors), and a repair did not mend it (`chordless.repair.finished` errors), by email. Needs the configuration key `honeycomb/` makes (`HONEYCOMB_API_KEY`, from `just tf honeycomb output -raw prod_alerts_key`) and `TF_VAR_alert_email`, which is not in the repository. **Not in CI yet**: applied by hand (`just tf honeycomb-alerts apply`), and left out of the drift check unless both are set |
@@ -21,9 +21,7 @@ own state, so a mistake in one cannot touch another. (Seven now: `google-ci/`, `
 - **Wrangler** (`wrangler.toml`, `just deploy`): the Worker's code, assets, bindings, rate limiters,
   `workers_dev`/`preview_urls`, and the secrets (`wrangler secret put NAME`). Never in Terraform: two tools
   would fight over one object, and Cloudflare's own guidance keeps the two complementary.
-- **By hand:** the OAuth consent screen and web client (the provider cannot manage them), service
-  account keys and API key values (they would land in the state file), adding the service account to a
-  team's shared drive.
+- **By hand:** the OAuth consent screen and web client (the provider cannot manage them).
 - `wrangler.toml` has no `routes`, so `workers_dev` and `preview_urls` are set to `false` there on
   purpose: otherwise wrangler turns on a second public address.
 - A fresh Cloudflare account needs `wrangler deploy` first (the Worker must exist), then
@@ -44,7 +42,7 @@ gh login for `github`), so most of what follows is `just tf cloudflare plan`. Th
     mise exec -- gcloud auth login
     GOOGLE_OAUTH_ACCESS_TOKEN=$(mise exec -- gcloud auth print-access-token) mise exec -- terraform plan
 
-`plan` should say "No changes" (in `google-chordless/` too: `terraform output project_number` is the Picker app id). If it does not, someone changed something in a console: either put
+`plan` should say "No changes" (in `google-chordless/` too: `terraform output project_number` is the project number). If it does not, someone changed something in a console: either put
 the change in the code or revert it. Prefer a short-lived token, limited to this machine's IP, and delete it after.
 
 ## Checks
@@ -168,7 +166,7 @@ it. These are what needs doing by hand, and why:
 | The Cloudflare CI tokens: the two R2 ones and the two `CLOUDFLARE_API_TOKEN`s | once a year (they run out 2027-10-25 and 2027-10-27; the Terraform jobs warn 30 days before and fail 7) | `scripts/ci-tokens.sh bootstrap rotate`: a throwaway account token that can make tokens, which only you can make in the dashboard (Cloudflare has no browser login for it) |
 | The GitHub fine-grained tokens (`GH_TERRAFORM_TOKEN`, one per environment) | once a year, with the above | "Regenerate token" in GitHub's settings, then `gh secret set` |
 | The deploy token (`CLOUDFLARE_API_TOKEN` in `production`) | once a year (it has no expiry check yet: `infra/TODO`) | a new Account API token in the dashboard, then `gh secret set` |
-| What Terraform cannot hold | when it changes | the Google OAuth consent screen and web client, API key values, service account keys, and the Worker's secrets (`wrangler secret put`) |
+| What Terraform cannot hold | when it changes | the Google OAuth consent screen and web client, and the Worker's secrets (`wrangler secret put`) |
 | The Google projects themselves, and IAM | when it changes | by hand: `ci-apply` has no rights over a project's own settings or its IAM. A new role or grant goes in `google-ci/` (above), not in `google-chordless/` or `google-dev/`, where CI's apply would fail on it |
 | The tokens agent VMs are given (`~/.config/agent/env`: a GitHub fine-grained token, a Cloudflare API token, a Google access token) | when one is made, runs out or is revoked; a Google one is made from `agent-vm` for an hour each time | made by hand, each limited to this project (docs/AGENT_VMS.md); they are on the developer's computer only, never in GitHub or Terraform |
 
