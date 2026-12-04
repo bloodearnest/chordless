@@ -315,11 +315,13 @@ describe('Receiving a link to a share the Worker keeps', () => {
 
   it('fetches it again as it is now when the live channel says it was updated, and keeps it', async () => {
     await open(worker().fetchFile)
-    const { fetchFile, calls } = worker(body({ songs: 2 }), '"def"')
+    const { fetchFile, calls } = worker(body(), '"def"')
     await reloadShare(ID, { fetchFile })
     expect(calls[0].url).to.contain('/api/shares/')
+    // (as it is now, not as the Worker's cache has it: no tag is sent, and the new one is kept)
+    expect(new Headers(calls[0].init?.headers).get('If-None-Match')).to.equal(null)
     const { setlists } = await inside()
-    expect(must(setlists[0]).songs).to.have.length(2)
+    expect(must(setlists[0]).received?.etag).to.equal('"def"')
   })
 
   it('opens it with no key, and keeps the setlist and its songs, with the end it was given', async () => {

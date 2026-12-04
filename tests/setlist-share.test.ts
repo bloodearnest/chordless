@@ -390,6 +390,8 @@ describe('setlist-share', () => {
 
     it('copies the link, and shows it has', async () => {
       const { el } = await show(createSetlist({ date: '2099-10-11' }))
+      el._loadServer = async () => {}
+      el._moved = true
       el._server = SERVER
       await el.updateComplete
       const realMs = SetlistShare.copiedMs
@@ -412,6 +414,8 @@ describe('setlist-share', () => {
 
     it('selects the link for the user when it cannot copy it', async () => {
       const { el } = await show(createSetlist({ date: '2099-10-11' }))
+      el._loadServer = async () => {}
+      el._moved = true
       el._server = SERVER
       await el.updateComplete
       Object.defineProperty(navigator, 'clipboard', {
@@ -428,6 +432,8 @@ describe('setlist-share', () => {
 
     it('sends the link with the share sheet, and does not mind it being cancelled', async () => {
       const { el } = await show(createSetlist({ date: '2099-10-11' }))
+      el._loadServer = async () => {}
+      el._moved = true
       el._server = SERVER
       await el.updateComplete
       const sent: Array<{ url: string }> = []
