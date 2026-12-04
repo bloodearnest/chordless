@@ -108,19 +108,16 @@ describe('what a space with no setlists is', () => {
     return made
   }
 
-  it('is a first use for a personal space that has never synced and is not in Drive', () => {
+  it('is a first use for a personal space that has never synced', () => {
     expect(emptySpaceKind(space())).to.equal('first-use')
   })
 
-  it('is not yet fetched for a team, or a space in Drive, that has never synced', () => {
-    expect(emptySpaceKind(space({ team: { id: 't', role: 'writer' }, rootRef: 't' }))).to.equal(
-      'not-synced'
-    )
-    expect(emptySpaceKind(space({ rootRef: 'folder' }))).to.equal('not-synced')
+  it('is not yet fetched for a team that has never synced', () => {
+    expect(emptySpaceKind(space({ team: { id: 't', role: 'writer' } }))).to.equal('not-synced')
   })
 
   it('is being fetched while a sync of a space never fetched is running', async () => {
-    const team = space({ team: { id: 't', role: 'writer' }, rootRef: 't' })
+    const team = space({ team: { id: 't', role: 'writer' } })
     let kind = ''
     await trackSync(team.id, async () => {
       kind = emptySpaceKind(team)
@@ -130,7 +127,7 @@ describe('what a space with no setlists is', () => {
   })
 
   it('is just empty once it has been fetched, or if it is a team’s with a sync that has been', () => {
-    const team = space({ team: { id: 't', role: 'writer' }, rootRef: 't' })
+    const team = space({ team: { id: 't', role: 'writer' } })
     recordSync(team.id)
     expect(emptySpaceKind(team)).to.equal('empty')
     const personal = space()
@@ -139,7 +136,7 @@ describe('what a space with no setlists is', () => {
   })
 
   it('is not “being fetched” for a routine sync of one that has been', async () => {
-    const team = space({ team: { id: 't', role: 'writer' }, rootRef: 't' })
+    const team = space({ team: { id: 't', role: 'writer' } })
     recordSync(team.id)
     let kind = ''
     await trackSync(team.id, async () => {
@@ -156,7 +153,7 @@ describe('empty-space', () => {
     clearToasts()
   })
   const team = (extra: Partial<Space> = {}) => {
-    const made = spaceOf({ team: { id: 't', role: 'writer' }, rootRef: 't', ...extra })
+    const made = spaceOf({ team: { id: 't', role: 'writer' }, ...extra })
     ids.push(made.id)
     return made
   }

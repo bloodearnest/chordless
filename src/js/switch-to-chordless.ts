@@ -27,7 +27,7 @@ export async function accountHolds(connection: WorkerConnection): Promise<Accoun
 }
 
 /** Why a space moves: it is linked to a Drive folder, which is no longer used; or another device of the account moved */
-export type SwitchReason = 'drive' | 'followed' | 'new'
+export type SwitchReason = 'followed' | 'new'
 
 export interface SwitchDeps {
   now(): number
@@ -55,7 +55,7 @@ export function forgetAsked(): void {
  * failure is thrown, and asked about again at the next sync.
  */
 export function switchIfAccountMoved(
-  space: Pick<Space, 'id' | 'team' | 'server' | 'rootRef'>,
+  space: Pick<Space, 'id' | 'team' | 'server'>,
   deps: SwitchDeps
 ): Promise<boolean> {
   if (space.team || space.server) return Promise.resolve(false)
@@ -65,12 +65,9 @@ export function switchIfAccountMoved(
   if (last !== undefined && deps.now() - last < CHECK_EVERY_MS) return Promise.resolve(false)
   asked.set(space.id, deps.now())
   const run = (async () => {
-    let why: SwitchReason = 'drive'
-    if (!space.rootRef) {
-      const held = await deps.holds()
-      // (an account with nothing yet, and a space that was never on Drive: it is made the account's, with nothing to say)
-      why = held.songs + held.setlists === 0 ? 'new' : 'followed'
-    }
+    const held = await deps.holds()
+    // (an account with nothing yet: the space is made the account's, with nothing to say)
+    const why: SwitchReason = held.songs + held.setlists === 0 ? 'new' : 'followed'
     if (why !== 'new') deps.switching(why)
     await deps.move(space.id)
     if (why !== 'new') deps.switched(why)
@@ -107,8 +104,8 @@ export async function switchCurrentSpaceIfMoved(space: Space): Promise<boolean> 
       now: () => Date.now(),
       holds: () => accountHolds(connection),
       move: async id => (await import('./space-data-runtime.ts')).moveSpaceToServerNow(id, true),
-      switching: why => toast(t(why === 'drive' ? 'space-leaving-drive' : 'space-switching')),
-      switched: why => toast(t(why === 'drive' ? 'space-left-drive' : 'space-switched')),
+      switching: () => toast(t('space-switching')),
+      switched: () => toast(t('space-switched')),
     })
   } catch (error) {
     console.warn('[Switch] Could not switch this device to Chordless:', error)

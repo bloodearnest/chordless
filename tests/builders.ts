@@ -72,9 +72,6 @@ export const makeSong = (overrides: Partial<SongInput> = {}): SongInput => ({
   importSource: 'test',
   sourceUrl: null,
   modifiedDate: NOW,
-  fileRef: null,
-  fileModified: null,
-  lastSyncedAt: null,
   contentHash: '',
   ...overrides,
 })

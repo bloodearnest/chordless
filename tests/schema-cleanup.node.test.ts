@@ -281,7 +281,7 @@ describe('the clean-up refuses, and leaves the old schema whole, rather than gue
 
   test('for two logins of one account that are both members of one team', () => {
     refuses(sql => {
-      withOwner(sql, "INSERT INTO accounts (account_id, created_at) VALUES ('a2', '" + T + "')")
+      withOwner(sql, `INSERT INTO accounts (account_id, created_at) VALUES ('a2', '${T}')`)
       sql.exec(`INSERT INTO account_identities (provider, sub, account_id, email, created_at, last_seen_at) VALUES
           ('google', 'g2', 'a2', 'b@x.com', '${T}', '${T}'), ('email', 'b@x.com', 'a2', 'b@x.com', '${T}', '${T}')`)
       sql.exec(`INSERT INTO team_members (space_id, identity, email, role, since, account_id) VALUES

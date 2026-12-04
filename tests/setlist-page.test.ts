@@ -21,7 +21,7 @@ import { OverviewPitchChangeEvent } from '../src/components/setlist-overview.ts'
 import { TuningChangeEvent } from '../src/components/tuning-selector.ts'
 import { SongChangeEvent } from '../src/js/app-events.ts'
 import type { Setlist, SongWithContent } from '../src/js/data-types.ts'
-import { ChordlessDB } from '../src/js/db.ts'
+import type { ChordlessDB } from '../src/js/db.ts'
 import { setRouter } from '../src/js/navigation.ts'
 import {
   CapoPreferenceEvent,
@@ -517,21 +517,6 @@ describe('the setlist page', () => {
 
       expect(await savedTitles(setlist.id)).to.deep.equal(['Charlie', 'Bravo', 'Alpha'])
       expect(titles(page.songs)).to.deep.equal(['Charlie', 'Bravo', 'Alpha'])
-    })
-
-    it('keeps a link to its file that a sync saved after the page loaded it, through an edit', async () => {
-      const setlist = await open(2)
-      const sync = new ChordlessDB(db.dbName, 'sync')
-      await sync.init()
-      await sync.saveSetlist({ ...must(await db.getSetlist(setlist.id)), fileRef: 'file-1' })
-      sync.db?.close()
-
-      await page.changeSongBpmInSetlist(0, 100)
-
-      const saved = must(await db.getSetlist(setlist.id))
-      expect(saved.fileRef).to.equal('file-1')
-      expect(saved.songs[0].tempo).to.equal(100)
-      expect(page.currentSetlist?.fileRef).to.equal('file-1')
     })
 
     it('does nothing for a setlist that has gone', async () => {

@@ -71,7 +71,6 @@ describe('Reset from import (resetToExport)', () => {
     const after = must(await phone.db.getSong('alpha'))
     expect(after.uuid).to.equal('alpha')
     expect(after.chordproFileId).to.equal(before.chordproFileId)
-    expect(after.fileRef, 'the link to its file in Drive').to.equal(before.fileRef)
     expect(must(await phone.db.getChordPro(after.chordproFileId)).content).to.equal(LETTERS)
     expect(after.contentHash).to.equal(hashText(LETTERS))
   })
@@ -113,9 +112,8 @@ describe('Reset from import (resetToExport)', () => {
     expect(must(await phone.db.getSetlist(setlist.id)).name).to.equal('Sunday')
   })
 
-  it('replaces a changed setlist but keeps its file in Drive', async () => {
+  it('replaces a changed setlist', async () => {
     const { phone, setlist } = await library()
-    const before = must(await phone.db.getSetlist(setlist.id))
     const file = await fileOf(phone)
     file.setlists[0].name = 'Sunday (fixed)'
 
@@ -124,8 +122,6 @@ describe('Reset from import (resetToExport)', () => {
     expect(report.setlistsReplaced).to.equal(1)
     const after = must(await phone.db.getSetlist(setlist.id))
     expect(after.name).to.equal('Sunday (fixed)')
-    expect(after.fileRef).to.equal(before.fileRef)
-    expect(after.syncedContentHash).to.equal(before.syncedContentHash)
   })
 
   it('brings back a setlist deleted here that the file has', async () => {
@@ -162,7 +158,7 @@ describe('Reset from import (resetToExport)', () => {
     const exported = await fileOf(phone)
     expect(exported.scores).to.have.length(2)
     // here: Alpha's sheet lost (as in a space made from an export before sheets were in it), Beta's changed
-    await phone.db.deleteScore('alpha', { remember: false })
+    await phone.db.deleteScore('alpha')
     await phone.db.saveScore(scoreRecord('beta', '<score-partwise>mine</score-partwise>', 'D'))
 
     const report = await resetToExport(exported, phone.db)

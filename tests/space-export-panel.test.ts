@@ -270,7 +270,7 @@ describe('the export panel', () => {
       await db.saveScore(scoreRecord(song.uuid, '<score-partwise>a</score-partwise>', 'G'))
       const file = new File([await createExport(db, 'Repaired')], 'repaired.zip')
       await chart(ALPHA)
-      await db.deleteScore(song.uuid, { remember: false })
+      await db.deleteScore(song.uuid)
 
       await choose(el, file)
       await waitUntil(() => text(el).includes('Import this export'), 'the question')

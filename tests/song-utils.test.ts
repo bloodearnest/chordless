@@ -275,7 +275,7 @@ describe('setSongRange', () => {
     }
     expect(missing).to.contain('chart of the song is not there')
     // (the test browser's database is shared: the song with no chart is not left in it)
-    await db.deleteSong(orphan.uuid, { remember: false })
+    await db.deleteSong(orphan.uuid)
   })
 })
 

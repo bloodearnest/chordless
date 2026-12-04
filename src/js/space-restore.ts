@@ -47,17 +47,6 @@ const SONG_CONTENT_FIELDS = [
   'sourceUrl',
 ] as const
 
-/** What a setlist keeps of this device's through a reset: its link to its file in Drive, and its share link */
-const SETLIST_KEPT_FIELDS = [
-  'fileRef',
-  'fileModified',
-  'fileRev',
-  'lastSyncedAt',
-  'syncedContentHash',
-  '_lastSyncHash',
-  'share',
-] as const
-
 /** A song or setlist a reset would touch */
 export interface ResetItem {
   /** A song's uuid, or a setlist's id */
@@ -204,9 +193,6 @@ export async function resetToExport(exported: SpaceExport, db: ChordlessDB): Pro
     await db.saveSong({
       ...there,
       chordproFileId,
-      fileRef: null,
-      fileModified: null,
-      lastSyncedAt: null,
       modifiedDate: now,
       metadataChangedAt: now,
     })
@@ -227,16 +213,9 @@ export async function resetToExport(exported: SpaceExport, db: ChordlessDB): Pro
   for (const there of exported.setlists) {
     if (replacingSetlists.has(there.id)) {
       await db.updateSetlist(there.id, draft => {
-        // (what is this device's: its link to the file in Drive, and its share link)
         const record = draft as unknown as Record<string, unknown>
-        const kept = Object.fromEntries(
-          SETLIST_KEPT_FIELDS.filter(field => record[field] !== undefined).map(field => [
-            field,
-            record[field],
-          ])
-        )
         for (const key of Object.keys(record)) delete record[key]
-        Object.assign(record, structuredClone(there), kept, { modifiedDate: now })
+        Object.assign(record, structuredClone(there), { modifiedDate: now })
       })
     } else if (addingSetlists.has(there.id)) {
       await db.saveSetlist({ ...structuredClone(there), modifiedDate: now })

@@ -40,8 +40,8 @@ function openLegacyDatabase(name: string): Promise<IDBDatabase | null> {
   })
 }
 
-/** A space as the old database kept it: the Drive folder it was linked to had another name */
-type LegacySpace = Space & { driveFolderId?: string | null }
+/** A space as the old database kept it: with the Drive folder it was linked to, which is let go */
+type LegacySpace = Space & { driveFolderId?: string | null; rootRef?: string | null }
 
 export class SpaceDB {
   db: IDBDatabase | null = null
@@ -109,11 +109,8 @@ export class SpaceDB {
       const old: LegacySpace[] = legacy.objectStoreNames.contains(LEGACY_STORE)
         ? await requestResult(legacy.transaction([LEGACY_STORE]).objectStore(LEGACY_STORE).getAll())
         : []
-      for (const { driveFolderId, ...space } of old) {
-        const moved: Space = { ...space }
-        const rootRef = space.rootRef ?? driveFolderId
-        if (rootRef) moved.rootRef = rootRef
-        allKept = (await this.#keep(moved)) && allKept
+      for (const { driveFolderId: _folder, rootRef: _root, ...space } of old) {
+        allKept = (await this.#keep({ ...space })) && allKept
       }
     } finally {
       legacy.close()

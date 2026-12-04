@@ -88,9 +88,6 @@ describe('LibrarySong', () => {
         importSource: 'test',
         sourceUrl: null,
         modifiedDate: new Date().toISOString(),
-        fileRef: null,
-        fileModified: null,
-        lastSyncedAt: null,
         contentHash: 'hash-123',
       }
 

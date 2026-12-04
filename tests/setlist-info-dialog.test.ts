@@ -148,7 +148,7 @@ describe('setlist-info-dialog', () => {
 
   it('offers to delete a setlist that is in Drive too', async () => {
     const el = await show()
-    await el.edit(setlist({ fileRef: 'drive-1' }))
+    await el.edit(setlist())
     await el.updateComplete
     expect(el.shadowRoot?.querySelector('.delete-setlist button')?.textContent).to.contain(
       'Delete setlist'

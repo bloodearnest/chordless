@@ -178,11 +178,10 @@ describe('D1 device data sync and outbox', () => {
     expect(await db.getSetlist('old')).to.equal(undefined)
   })
 
-  it('keeps personal additions on a shared pull and excludes them and Drive links from writes', async () => {
+  it('keeps personal additions on a shared pull and excludes them from writes', async () => {
     const { db, store } = await ready(spaceData([remote()]))
     await db.updateSetlist('setlist-1', row => {
       row.songs.push(makeEntry({ local: true }))
-      row.fileRef = 'private-drive-link'
     })
     expect(await store.pending()).to.deep.equal([])
     await store.apply(spaceData([remote({ name: 'Server edit' })]), 'next')
@@ -192,7 +191,6 @@ describe('D1 device data sync and outbox', () => {
     })
     const record = (await store.pending())[0].change.record as SpaceSetlist
     expect(record.songs).to.deep.equal([])
-    expect(record).not.to.have.property('fileRef')
     expect(record.body).not.to.have.property('fileRef')
   })
 
@@ -373,7 +371,6 @@ describe('D1 device data sync and outbox', () => {
         variantOf: null,
         variantLabel: '',
         contentHash: 'hash',
-        fileRef: 'drive-file',
         version: 2,
         modifiedAt: '2026-11-20T10:00:00Z',
       }) as SpaceRecord),
@@ -543,7 +540,7 @@ describe('space-data retries and record kinds', () => {
     expect((await store.pending())[0].change.op).to.equal('put')
   })
 
-  it('keeps indexed song metadata and Drive file acknowledgements in step without copying chart text', async () => {
+  it('keeps indexed song metadata in step without copying chart text', async () => {
     const db = await open()
     const song = await db.saveSong(makeSong({ licence: '123' }))
     await db.saveChordPro({
@@ -563,22 +560,14 @@ describe('space-data retries and record kinds', () => {
     }
     await store.apply({ ...spaceData(), songs: [indexed] }, 'tag')
     expect(must(await db.getSong(song.uuid))).to.include({ title: 'Indexed title', version: 4 })
-    const sync = new ChordlessDB(db.spaceId, 'sync')
-    await sync.init()
-    try {
-      await sync.saveSongsSent([{ ...must(await db.getSong(song.uuid)), fileRef: 'uploaded-file' }])
-    } finally {
-      sync.db?.close()
-    }
+    await db.updateSong(song.uuid, draft => {
+      draft.title = 'Edited here'
+    })
     const pending = (await store.pending())[0]
     expect(pending.change.baseVersion).to.equal(4)
-    expect(pending.change.record).to.include({ fileRef: 'uploaded-file' })
     expect(JSON.stringify(pending)).not.to.contain('Lyrics')
     await store.settle(pending, { status: 'ok', version: 5 })
-    await db.unlinkFiles(new Set(['uploaded-file']))
-    expect((await store.pending())[0].change.record).to.include({ fileRef: null })
     await store.apply(spaceData(), 'removed')
-    // A pending local link edit remains protected even when absent from the space data response.
     expect(await db.getSongIndex(song.uuid)).to.exist
     await store.settle((await store.pending())[0], { status: 'missing' })
     await store.retryRefused()

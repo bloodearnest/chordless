@@ -66,8 +66,6 @@ describe('Exporting a space, and importing one', () => {
     })
     await source.saveSetlist({
       ...setlist,
-      fileRef: 'drive-1',
-      syncedContentHash: 'h',
     })
     return { alpha, beta }
   }
@@ -125,7 +123,6 @@ describe('Exporting a space, and importing one', () => {
 
     const setlist = must(await destination.getSetlist('set-1'))
     expect(setlist.name).to.equal('Harvest')
-    expect(setlist.fileRef ?? null).to.equal(null)
     expect(setlist.songs.map(entry => entry.key)).to.deep.equal(['A', 'E'])
     for (const entry of setlist.songs) {
       expect(await destination.getSong(entry.songUuid), 'the song is in the space').to.not.equal(

@@ -767,9 +767,8 @@ describe('pad sets', () => {
       const joined = await createSpace(`Joined ${crypto.randomUUID().slice(0, 8)}`)
       const personal = await createSpace(`Personal ${crypto.randomUUID().slice(0, 8)}`)
       try {
-        await updateSpace(owned.id, { rootRef: 'team-folder', team: { id: 't1', role: 'owner' } })
-        await updateSpace(joined.id, { rootRef: 't2', team: { id: 't2', role: 'reader' } })
-        await updateSpace(personal.id, { rootRef: 'personal-folder' })
+        await updateSpace(owned.id, { team: { id: 't1', role: 'owner' } })
+        await updateSpace(joined.id, { team: { id: 't2', role: 'reader' } })
         const names = (await listPadDestinations()).map(each => each.name)
         for (const space of [owned, joined, personal]) expect(names).to.not.include(space.name)
       } finally {
@@ -783,8 +782,7 @@ describe('pad sets', () => {
       const bare = await createSpace(`Bare ${crypto.randomUUID().slice(0, 8)}`)
       try {
         const server = { libraryId: 'library', movedAt: '2026-11-25T10:00:00.000Z' }
-        await updateSpace(moved.id, { rootRef: null, server })
-        await updateSpace(bare.id, { rootRef: null })
+        await updateSpace(moved.id, { server })
         const ids = (await listPadDestinations()).map(each => each.spaceId)
         expect(ids).to.include(moved.id)
         expect(ids).to.not.include(bare.id)
@@ -801,7 +799,6 @@ describe('pad sets', () => {
       try {
         // (the folder they had in Drive is known, and not used)
         const team = (id: string, churchId: string) => ({
-          rootRef: id,
           team: { id, role: 'writer' as const, churchId },
         })
         await updateSpace(first.id, team('t-first', 'church-a'))

@@ -122,7 +122,6 @@ describe('Copying and moving between spaces', () => {
       const copied = must(await destination.getScore(must(map.get(alpha.uuid))))
       expect(copied.xml).to.equal(SHEET)
       expect(copied.key).to.equal('G')
-      expect(copied.fileRef ?? null).to.equal(null)
       expect(report.scoresAdded).to.equal(1)
       expect(await destination.getAllScores()).to.have.length(1)
     })
@@ -245,16 +244,12 @@ describe('Copying and moving between spaces', () => {
     const original = await setlistWith('set-1', alpha)
     await source.saveSetlist({
       ...original,
-      fileRef: 'drive-1',
-      syncedContentHash: 'hash',
     })
     const report = await transferSetlists(source, destination, null, 'copy')
     expect(report.setlistsAdded).to.equal(1)
 
     const [copy] = await destination.getAllSetlists()
     expect(copy.id).to.not.equal('set-1')
-    expect(copy.fileRef ?? null).to.equal(null)
-    expect(copy.syncedContentHash ?? null).to.equal(null)
     expect(copy.songs[0].key).to.equal('A')
     const song = must(await destination.getSong(copy.songs[0].songUuid))
     expect(song.title).to.equal('Alpha')
@@ -289,18 +284,6 @@ describe('Copying and moving between spaces', () => {
     expect(report.setlistsAdded).to.equal(1)
     expect(await destination.getSetlist('set-1')).to.not.equal(undefined)
     expect(await source.getSetlist('set-1')).to.equal(undefined)
-  })
-
-  it('removes a moved setlist that is in Drive from the source, and notes its file for the Drive trash', async () => {
-    const alpha = await addChart(source, ALPHA, ADD)
-    const set = await setlistWith('set-1', alpha)
-    await source.saveSetlist({ ...set, fileRef: 'drive-1' })
-    await transferSetlists(source, destination, null, 'move')
-    expect(await destination.getSetlist('set-1')).to.not.equal(undefined)
-    expect(await source.getSetlist('set-1')).to.equal(undefined)
-    expect((await source.getPendingDeletions()).map(entry => entry.ref)).to.deep.equal(['drive-1'])
-    // (the destination makes its own file: it has no link to the source's)
-    expect((await destination.getSetlist('set-1'))?.fileRef).to.equal(undefined)
   })
 
   it('moves from a source that cannot delete (an export file) by adding only', async () => {

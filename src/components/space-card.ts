@@ -52,7 +52,7 @@ export class SpaceManageEvent extends Event {
 /**
  * One space on the Account and Teams page (docs/ACCOUNT.md): its name, with what kind it is (and
  * the person's role in a Team) as labels on the right, how big it is, when it last synced, and the
- * things done most: switch to it, sync it. Its data (export and import, resetting from Drive, delete)
+ * things done most: switch to it, sync it. Its data (export and import)
  * is under "Manage", which opens the space's own page (space-page.ts).
  */
 export class SpaceCard extends LitElement {
@@ -159,7 +159,7 @@ export class SpaceCard extends LitElement {
     if (id === this.space.id) this._summary = summary
   }
 
-  /** A Personal space syncs through the account's Google Drive; a Team's through the Worker */
+  /** Every space syncs through the Worker */
   get _isPersonal(): boolean {
     return !this.space.team
   }

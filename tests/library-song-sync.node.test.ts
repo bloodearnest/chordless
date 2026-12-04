@@ -36,9 +36,6 @@ const makeSong = (content: string): SongRecord => ({
   importSource: 'test',
   sourceUrl: null,
   modifiedDate: '2026-11-23T00:00:00.000Z',
-  fileRef: null,
-  fileModified: null,
-  lastSyncedAt: null,
   contentHash: hashText(content),
 })
 
@@ -158,7 +155,6 @@ test('library song sync reconciles offline charts, metadata and conflicts withou
         version: (central.song?.version ?? 0) + 1,
         modifiedAt: new Date().toISOString(),
         contentHash: await sha256Hex(JSON.stringify(central.bundle)),
-        fileRef: null,
       }
       return Response.json({ song: central.song })
     },

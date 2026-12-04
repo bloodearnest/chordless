@@ -44,7 +44,6 @@ export async function createLocalTeamSpace(team: {
 }): Promise<Space> {
   const space = await createSpace(await freeName(team.name || 'Team'))
   return updateSpace(space.id, {
-    rootRef: team.role === 'owner' ? team.rootRef : team.spaceId,
     team: {
       id: team.spaceId,
       role: team.role,

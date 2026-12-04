@@ -495,7 +495,7 @@ describe('song-import: corners', () => {
         await element.receive({ chordproText: chart(unique('Cannot save')), source: 'songselect' })
         const db = await openDefaultSpace()
         const { uuid } = element._imports[0].song
-        await db.deleteSong(uuid, { remember: false })
+        await db.deleteSong(uuid)
         $(element, '.range-set button').click()
         await waitFor(() => shownToast())
         const toast = must(shownToast())

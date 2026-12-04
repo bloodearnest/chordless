@@ -805,7 +805,7 @@ describe('the setlist page: header, menu and keys', () => {
         await rig.page.header.show(rig.page.songs[1], true)
         await until(() => toggle()?.disabled)
         expect(toggle()?.disabled).to.equal(true)
-        await rig.db.deleteScore(rig.songs[0].uuid, { remember: false })
+        await rig.db.deleteScore(rig.songs[0].uuid)
       })
 
       it('shows the sheet at the instrument pitch, and engraves it again when the pitch is changed', async () => {
@@ -833,7 +833,7 @@ describe('the setlist page: header, menu and keys', () => {
           await until(() => key() === 'G')
         } finally {
           setPitchControlsPreference(false)
-          await rig.db.deleteScore(rig.songs[0].uuid, { remember: false })
+          await rig.db.deleteScore(rig.songs[0].uuid)
         }
       })
 
@@ -850,7 +850,7 @@ describe('the setlist page: header, menu and keys', () => {
           await until(() => sheetOf(0) && pressed() === 'true')
           expect((sheetOf(0) as unknown as { songKey: string }).songKey).to.equal('G')
         } finally {
-          await rig.db.deleteScore(rig.songs[0].uuid, { remember: false })
+          await rig.db.deleteScore(rig.songs[0].uuid)
         }
       })
 
@@ -896,8 +896,8 @@ describe('the setlist page: header, menu and keys', () => {
           expect(lyricsOf(0)?.style.display).to.equal('')
           expect(rig.visited.at(-1)?.url).to.not.contain('melody')
         } finally {
-          await rig.db.deleteScore(rig.songs[0].uuid, { remember: false })
-          await rig.db.deleteScore(rig.songs[1].uuid, { remember: false })
+          await rig.db.deleteScore(rig.songs[0].uuid)
+          await rig.db.deleteScore(rig.songs[1].uuid)
         }
       })
 
@@ -923,7 +923,7 @@ describe('the setlist page: header, menu and keys', () => {
           expect(sheetOf(0) === before, 'the same sheet').to.equal(true)
           expect(lyricsSeen, 'the lyrics were shown').to.equal(false)
         } finally {
-          await rig.db.deleteScore(rig.songs[0].uuid, { remember: false })
+          await rig.db.deleteScore(rig.songs[0].uuid)
         }
       })
 
@@ -954,7 +954,7 @@ describe('the setlist page: header, menu and keys', () => {
           // (a part with words is for singing: no staff)
           expect(sections().find(s => s.label === 'Verse 1')?.melodyMeasures).to.equal(null)
         } finally {
-          await rig.db.deleteScore(rig.songs[0].uuid, { remember: false })
+          await rig.db.deleteScore(rig.songs[0].uuid)
         }
       })
 
@@ -984,7 +984,7 @@ describe('the setlist page: header, menu and keys', () => {
           expect(sheetOf(2)).to.equal(null)
           expect(lyricsOf(2)?.style.display).to.equal('')
         } finally {
-          await rig.db.deleteScore(rig.songs[0].uuid, { remember: false })
+          await rig.db.deleteScore(rig.songs[0].uuid)
         }
       })
     })
@@ -1199,45 +1199,6 @@ describe('the setlist page: header, menu and keys', () => {
       expect(await rig.db.getSetlist(setlist.id)).to.not.equal(undefined)
     })
 
-    it('says in the question that a setlist in Drive goes to the Drive trash', async () => {
-      const { setlist } = await ready()
-      must(rig.page.currentSetlist).fileRef = 'in-drive'
-      let seen = ''
-      must($<AppModal>('#delete-setlist-modal')).ask = async () => {
-        seen = $('#delete-setlist-text')?.textContent ?? ''
-        return false
-      }
-      await rig.page.deleteSetlist()
-      expect(seen).to.contain('Google Drive trash')
-      expect(await rig.db.getSetlist(setlist.id)).to.not.equal(undefined)
-    })
-
-    it('notes the file of one in Drive for the trash, and a toast offers Undo that puts it back as it was', async () => {
-      const { setlist } = await ready()
-      const inDrive = { ...setlist, fileRef: 'in-drive', name: 'Kept' }
-      await rig.db.saveSetlist(inDrive)
-      rig.page.currentSetlist = inDrive
-      must($<AppModal>('#delete-setlist-modal')).ask = async () => true
-      await rig.page.deleteSetlist()
-
-      expect(await rig.db.getSetlist(setlist.id)).to.equal(undefined)
-      expect((await rig.db.getPendingDeletions()).map(entry => entry.ref)).to.deep.equal([
-        'in-drive',
-      ])
-      const toast = must(shownToast())
-      expect(toast.message).to.contain('Deleted')
-      expect(toast.action?.label).to.equal('Undo')
-
-      toast.action?.run()
-      await waitUntil(
-        async () => (await rig.db.getSetlist(setlist.id)) !== undefined,
-        'the setlist to come back'
-      )
-      const back = must(await rig.db.getSetlist(setlist.id))
-      expect([back.name, back.fileRef]).to.deep.equal(['Kept', 'in-drive'])
-      expect(await rig.db.getPendingDeletions()).to.deep.equal([])
-    })
-
     it('lets a worship leader of a team delete a setlist they lead', async () => {
       const { setlist, dialog } = await ready()
       const space = rig.db.spaceId
@@ -1340,13 +1301,13 @@ describe('the setlist page: header, menu and keys', () => {
         await deleteSpace(target.id)
       })
 
-      it('asks, adds it there with its leader and charts, removes it here, notes its file, and goes home', async () => {
+      it('asks, adds it there with its leader and charts, removes it here, and goes home', async () => {
         const person = { id: 'ann', name: 'Ann Singer', emails: ['ann@example.com'] }
         await rig.db.savePeople([{ ...person, modifiedDate: new Date().toISOString() } as Person])
         const { setlist } = await ready()
-        const inDrive = { ...setlist, fileRef: 'in-drive', leaderId: 'ann' }
-        await rig.db.saveSetlist(inDrive)
-        rig.page.currentSetlist = inDrive
+        const led = { ...setlist, leaderId: 'ann' }
+        await rig.db.saveSetlist(led)
+        rig.page.currentSetlist = led
         let seen = ''
         must($<AppModal>('#move-setlist-modal')).ask = async () => {
           seen = $('#move-setlist-text')?.textContent ?? ''
@@ -1356,13 +1317,8 @@ describe('the setlist page: header, menu and keys', () => {
         await rig.page.moveSetlist(target.id)
 
         expect(seen).to.contain(target.name)
-        expect(seen).to.contain('Google Drive trash')
         expect(await rig.db.getSetlist(setlist.id)).to.equal(undefined)
-        expect((await rig.db.getPendingDeletions()).map(entry => entry.ref)).to.deep.equal([
-          'in-drive',
-        ])
         const there = must(await destination.getSetlist(setlist.id))
-        expect(there.fileRef).to.equal(undefined)
         expect((await destination.getAllSongs()).length).to.equal(setlist.songs.length)
         const leader = (await destination.getAllPeople()).find(each => each.id === there.leaderId)
         expect(leader?.name).to.equal('Ann Singer')

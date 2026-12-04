@@ -299,7 +299,7 @@ describe('the library view, with a song open', function () {
         await db.saveScore(sampleRecord(song.uuid, 'G'))
       })
       afterEach(async () => {
-        await db.deleteScore(song.uuid, { remember: false })
+        await db.deleteScore(song.uuid)
       })
 
       it('has a button for a song with a melody, which shows the sheet in place of the lyrics and back', async () => {
@@ -393,7 +393,7 @@ describe('the library view, with a song open', function () {
       })
 
       it('has the button greyed out for a song with no melody, and none once the song is closed', async () => {
-        await db.deleteScore(song.uuid, { remember: false })
+        await db.deleteScore(song.uuid)
         await open()
         await until(() => toggle(), 'the melody button')
         await nothingFor()
@@ -428,7 +428,7 @@ describe('the library view, with a song open', function () {
           expect(selector().range).to.deep.equal({ low: 60, high: 67 })
           expect(selector().rangeKey).to.equal('G')
         } finally {
-          await db.deleteScore(song.uuid, { remember: false })
+          await db.deleteScore(song.uuid)
         }
       })
 

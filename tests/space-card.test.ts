@@ -329,7 +329,6 @@ describe('space-card', () => {
       beforeEach(async () => {
         moved = await make(`Moved ${crypto.randomUUID().slice(0, 8)}`, {
           server,
-          rootRef: 'old-folder',
         })
       })
 

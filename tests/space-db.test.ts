@@ -286,7 +286,7 @@ describe('SpaceDB: spaces kept as organisations', () => {
     ])
     const first = new SpaceDB(names)
     await first.init()
-    await first.updateSpace('a', { rootRef: 'newer-link' })
+    await first.updateSpace('a', { name: 'Grace Church' })
     // The old database comes back (another tab, an old build) with the same space and a new one
     await makeLegacy([
       { id: 'a', name: 'Grace', driveFolderId: 'old-link' },
@@ -297,7 +297,7 @@ describe('SpaceDB: spaces kept as organisations', () => {
     const second = new SpaceDB(names)
     await second.init()
 
-    expect(must(await second.getSpace('a')).rootRef).to.equal('newer-link')
+    expect(must(await second.getSpace('a')).name).to.equal('Grace Church')
     expect(await second.getSpace('d')).to.be.ok
     // (the name was taken by another space: it comes under another, and is not lost)
     expect(must(await second.getSpace('e')).name).to.equal('Taken (2)')
