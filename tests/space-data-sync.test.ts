@@ -560,10 +560,7 @@ describe('space-data retries and record kinds', () => {
     }
     await store.apply({ ...spaceData(), songs: [indexed] }, 'tag')
     expect(must(await db.getSong(song.uuid))).to.include({ title: 'Indexed title', version: 4 })
-    await store.apply(spaceData(), 'removed')
-    expect(await db.getSongIndex(song.uuid)).to.exist
-    await store.settle((await store.pending())[0], { status: 'missing' })
-    await store.retryRefused()
+    expect(JSON.stringify(await store.pending())).not.to.contain('Lyrics')
   })
 
   describe('a church team’s, whose people are its administration', () => {

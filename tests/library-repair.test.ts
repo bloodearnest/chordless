@@ -618,6 +618,26 @@ describe('repairing a library', () => {
     expect(must(await db.getSetlist('uses-june')).modifiedDate).to.equal('2026-10-11T10:00:00.000Z')
   })
 
+  it('moves the melody of a copy that goes to the song kept', async () => {
+    await duplicated()
+    const at = '2026-10-11T10:00:00.000Z'
+    await db.saveScore({
+      uuid: 'may',
+      xml: '<score-partwise/>',
+      key: 'G',
+      createdDate: at,
+      modifiedDate: at,
+      contentHash: 'h1',
+    })
+    await applyRepair(db, await planRepair(db, 'Simon Davy'))
+    expect(await db.getScore('may')).to.equal(undefined)
+    const moved = must(await db.getScore('june'))
+    expect(moved.xml).to.equal('<score-partwise/>')
+    expect(moved.contentHash).to.equal('h1')
+    // (still written in the key of the copy it came from, which is not the key of the song kept)
+    expect(moved.key).to.equal('G')
+  })
+
   it('leaves the melody of the song kept alone', async () => {
     await duplicated()
     const at = '2026-10-11T10:00:00.000Z'

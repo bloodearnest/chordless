@@ -852,23 +852,6 @@ export class ChordlessDB {
     return appearances.sort((a, b) => (b.setlistDate || '').localeCompare(a.setlistDate || ''))
   }
 
-  // Clear setlists, songs and charts, keeping per-setlist device state
-  // (setlist_local). Used to reset from Drive.
-  async clearSyncedData({
-    keepSpaceData = false,
-  }: {
-    keepSpaceData?: boolean
-  } = {}): Promise<void> {
-    const tx = this.#transaction(['setlists', 'songs', 'chordpro', 'people', 'scores'], 'readwrite')
-    for (const name of keepSpaceData
-      ? ['songs', 'chordpro', 'scores']
-      : ['setlists', 'songs', 'chordpro', 'people', 'scores']) {
-      tx.objectStore(name).clear()
-    }
-    await transactionDone(tx)
-    this.#changedAll()
-  }
-
   // Melodies (docs/LEAD_SHEETS.md)
 
   async getScore(uuid: string): Promise<ScoreRecord | undefined> {
@@ -1069,7 +1052,6 @@ function upgradeRecords(transaction: IDBTransaction, oldVersion: number) {
   }
   if (oldVersion < 15) {
     migrateMelodiesToScores(transaction)
-    migratePendingDeletionKinds(transaction)
   }
 }
 
@@ -1203,18 +1185,6 @@ function migrateMelodiesToScores(transaction: IDBTransaction) {
       scores.put(record)
     }
     transaction.db.deleteObjectStore('melodies')
-  }
-}
-
-function migratePendingDeletionKinds(transaction: IDBTransaction) {
-  const pending = transaction.objectStore('pending_deletions')
-  const cursor = pending.openCursor()
-  cursor.onsuccess = () => {
-    const at = cursor.result
-    if (!at) return
-    const entry = at.value as { kind: string }
-    if (entry.kind === 'melody') at.update({ ...entry, kind: 'score' })
-    at.continue()
   }
 }
 

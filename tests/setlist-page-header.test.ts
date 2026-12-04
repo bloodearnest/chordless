@@ -1192,6 +1192,43 @@ describe('the setlist page: header, menu and keys', () => {
       expect(urls().at(-1)).to.equal('/')
     })
 
+    it('says in the question whether the setlist is deleted for everyone in a space that syncs, or only here', async () => {
+      const { setlist } = await ready()
+      const asked = async () => {
+        let seen = ''
+        must($<AppModal>('#delete-setlist-modal')).ask = async () => {
+          seen = $('#delete-setlist-text')?.textContent ?? ''
+          return false
+        }
+        await rig.page.deleteSetlist()
+        return seen
+      }
+      expect(await asked()).to.contain('from this device')
+      await updateSpace(rig.db.spaceId, {
+        server: { libraryId: 'library', movedAt: '2026-11-25T00:00:00.000Z' },
+      })
+      try {
+        expect(await asked()).to.contain('for everyone in')
+      } finally {
+        await updateSpace(rig.db.spaceId, { server: undefined })
+      }
+      expect(await rig.db.getSetlist(setlist.id)).to.not.equal(undefined)
+    })
+
+    it('offers Undo, which puts the setlist back as it was', async () => {
+      const { setlist } = await ready()
+      must($<AppModal>('#delete-setlist-modal')).ask = async () => true
+      await rig.page.deleteSetlist()
+      expect(await rig.db.getSetlist(setlist.id)).to.equal(undefined)
+      const toast = must(shownToast())
+      expect(toast.action?.label).to.equal('Undo')
+      toast.action?.run()
+      await waitUntil(
+        async () => (await rig.db.getSetlist(setlist.id)) !== undefined,
+        'the setlist to come back'
+      )
+    })
+
     it('does nothing when it is not confirmed', async () => {
       const { setlist } = await ready()
       must($<AppModal>('#delete-setlist-modal')).ask = async () => false
