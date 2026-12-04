@@ -110,9 +110,9 @@ describe('deriveChordPro', () => {
       }
     )
     const next = bar([note('C', 4, { duration: 4, syllables: ['now'] })], { section: 'Chorus' })
-    const [verse, chorus] = deriveSections(melodyOf(null, [lead, next]))
-    // (the pickup is the chorus's, and the verse stops before it)
-    assert.equal(verse?.lyrical, false)
+    // (the pickup is the chorus's, and the verse is only that: nothing)
+    const [chorus, ...others] = deriveSections(melodyOf(null, [lead, next]))
+    assert.equal(others.length, 0)
     assert.equal(
       chorus?.lines
         .flat()
@@ -173,8 +173,8 @@ describe('deriveChordPro, structure', () => {
       measure(1, ['C4:1:Go'], { chords: [[0, 'G']] }),
       measure(2, ['C4:4:now'], { section: 'Verse' })
     )
-    const [s, ...rest] = deriveSections(score)
-    assert.equal(rest.length, 0)
+    const [s, ...others] = deriveSections(score)
+    assert.equal(others.length, 0)
     assert.equal(s?.name, 'Verse')
     assert.deepEqual(words([s as never]), ['Go now'])
   })
@@ -188,9 +188,8 @@ describe('deriveChordPro, structure', () => {
       [rest({ duration: 2 }), note('C', 4, { start: 2, duration: 2, syllables: [''] })],
       [rest({ duration: 1 }), rest({ start: 1, duration: 3 })],
     ]) {
-      const [a, b] = deriveSections(melodyOf(null, [lead(events), next]))
-      assert.equal(b?.lines.flat().length, 1, 'only its own word')
-      assert.equal(a?.lyrical === true || a?.lyrical === false, true)
+      const sections = deriveSections(melodyOf(null, [lead(events), next]))
+      assert.equal(sections.at(-1)?.lines.flat().length, 1, 'only its own word')
     }
   })
 
@@ -404,7 +403,7 @@ describe('deriveChordPro, structure', () => {
       measure(1, ['C4:4:go-'], { section: 'A' }),
       measure(2, ['r:4'], { section: 'B' })
     )
-    assert.deepEqual(lines(score), ['go', ''])
+    assert.deepEqual(lines(score), ['go'])
   })
 
   it('takes the bracket that closes a verse number off the first word, and keeps a bracketed word', () => {
@@ -423,5 +422,13 @@ describe('deriveChordPro, structure', () => {
       )
     assert.equal(lines(bars(8)).length >= 1, true)
     assert.equal(lines(bars(10)).length >= 2, true)
+  })
+
+  it('finishes a word begun in a pickup in the section the pickup leads into', () => {
+    const score = melodyOf(null, [
+      bar([rest({ duration: 1 }), note('C', 4, { start: 1, duration: 3, syllables: ['de-'] })]),
+      bar([note('C', 4, { duration: 4, syllables: ['clares'] })], { section: 'V' }),
+    ])
+    assert.deepEqual(lines(score), ['declares'])
   })
 })

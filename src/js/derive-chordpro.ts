@@ -144,11 +144,18 @@ function continuesWord(measures: ScoreMeasure[], from: number, index: number, at
  * begin in the middle of a word ("con-" at the end of one, "trol." in the first measure of the next). Its notes are the section
  * before's; the measure's chords are the new section's as well.
  */
-function tailAt(measures: ScoreMeasure[], from: number, before: number): Pickup | null {
+function tailAt(
+  measures: ScoreMeasure[],
+  from: number,
+  before: number,
+  pickup: Pickup | null
+): Pickup | null {
   const first = item(measures, from)
   let open = false
   for (let i = from - 1; i >= before; i--) {
+    // (the notes of a pickup into this section are this section's, and their end is not the end of the word before it)
     const last = sungNotes(item(measures, i))
+      .filter(e => !(pickup && pickup.index === i && e.start >= pickup.at - EPS))
       .reverse()
       .find(e => e.syllables.some(s => s.trim()))
     if (last) {
@@ -344,7 +351,7 @@ export function deriveSections(score: Score): DerivedSection[] {
   // the end of a word that the section before began, in the first measure of each
   const tails = secs.map((sec, k) => {
     const prev = secs[k - 1]
-    return prev ? tailAt(ms, sec.from, prev.from) : null
+    return prev ? tailAt(ms, sec.from, prev.from, pickups[k] ?? null) : null
   })
   const home = homeOf(ms, secs)
   secs.forEach((sec, k) => {
@@ -369,7 +376,8 @@ export function deriveSections(score: Score): DerivedSection[] {
         for (const c of item(ms, w.index).chords)
           if (c.start >= (w.chordFrom ?? w.from) - EPS && c.start < w.to - EPS)
             chords.push({ chord: c.text, text: '' })
-      out.push({ name: sec.name, verse: 0, lines: [chords], lyrical: false })
+      // (a section that has no words and no chords is nothing: a pickup that was taken by the one it leads into)
+      if (chords.length) out.push({ name: sec.name, verse: 0, lines: [chords], lyrical: false })
       return
     }
     for (const r of verses) {
