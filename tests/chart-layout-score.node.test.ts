@@ -28,6 +28,8 @@ describe('layoutScore', () => {
     assert.equal(score.sectionsNamed, 1)
     // (every pair of words that the authored chart has in a line is still in a line)
     assert.equal(score.pairsFound, 6)
+    // (it made no line end, so none of the ones it made is right)
+    assert.match(describeScore(score), /line ends F1 0\.000/)
   })
 
   it('does not count a section with no words', () => {
