@@ -1,5 +1,5 @@
 /**
- * How a chart differs from the chart made from its lead sheet (`docs/DERIVED_CHARTS.md`, "The difference
+ * How a chart differs from the chart made from its lead sheet (`docs/DERIVED_CHARTS.md`, "The
  * detector"), section by section. Two results for each section:
  *
  * - **differences** decide which views are safe: words the other chart lacks (about five in a row), and a
