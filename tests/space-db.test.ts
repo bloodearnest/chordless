@@ -213,7 +213,7 @@ describe('SpaceDB: spaces kept as organisations', () => {
 
   const databases = async () => (await indexedDB.databases()).map(db => db.name)
 
-  it('brings them to the new database, with the Drive folder link under its new name, and removes the old one', async () => {
+  it('brings them to the new database, without the Drive folder link, and removes the old one', async () => {
     await makeLegacy([
       { id: 'a', name: 'Grace', driveFolderId: 'folder-a', driveClientId: 'client', members: [] },
       { id: 'b', name: 'Personal' },
@@ -223,9 +223,9 @@ describe('SpaceDB: spaces kept as organisations', () => {
     await store.init()
 
     const grace = must(await store.getSpace('a'))
-    expect(grace).to.include({ name: 'Grace', rootRef: 'folder-a', driveClientId: 'client' })
-    expect(grace).not.to.have.property('driveFolderId')
-    expect(must(await store.getSpace('b'))).not.to.have.property('rootRef')
+    expect(grace).to.include({ name: 'Grace' })
+    for (const gone of ['driveFolderId', 'rootRef', 'driveClientId'])
+      expect(grace).not.to.have.property(gone)
     expect((await store.getAllSpaces()).map(space => space.id).sort()).to.deep.equal(['a', 'b'])
     expect(await databases()).to.not.include(names.legacyName)
     store.db?.close()

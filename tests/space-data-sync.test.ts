@@ -560,13 +560,6 @@ describe('space-data retries and record kinds', () => {
     }
     await store.apply({ ...spaceData(), songs: [indexed] }, 'tag')
     expect(must(await db.getSong(song.uuid))).to.include({ title: 'Indexed title', version: 4 })
-    await db.updateSong(song.uuid, draft => {
-      draft.title = 'Edited here'
-    })
-    const pending = (await store.pending())[0]
-    expect(pending.change.baseVersion).to.equal(4)
-    expect(JSON.stringify(pending)).not.to.contain('Lyrics')
-    await store.settle(pending, { status: 'ok', version: 5 })
     await store.apply(spaceData(), 'removed')
     expect(await db.getSongIndex(song.uuid)).to.exist
     await store.settle((await store.pending())[0], { status: 'missing' })

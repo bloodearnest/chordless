@@ -550,7 +550,7 @@ describe('the export panel', () => {
       expect(
         must(el.shadowRoot?.querySelector<HTMLInputElement>('#import-pads')).disabled
       ).to.equal(true)
-      expect(text(el)).to.contain('connect with Google first')
+      expect(text(el)).to.contain('sign in first')
     })
 
     it('offers only the space’s own pad sets, a personal space’s and a team’s alike', async () => {

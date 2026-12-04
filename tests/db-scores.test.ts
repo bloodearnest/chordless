@@ -89,15 +89,14 @@ describe('the melodies store', () => {
     }
   }
 
-  it('moves the melodies of version 14 to the scores store, and marks those with a file as having an old one', async () => {
+  it('moves the melodies of version 14 to the scores store', async () => {
     const synced = { ...scoreRecord('song-1', xml, 'G'), fileRef: 'file-1', syncedContentHash: 'h' }
     const local = scoreRecord('song-2', xml, null)
     const name = await oldDatabase(14, SCHEMA_V14, { melodies: [synced, local] })
     await upgraded(name, async db => {
       const all = await db.getAllScores()
       expect(all.map(record => record.uuid).sort()).to.deep.equal(['song-1', 'song-2'])
-      expect(await db.getScore('song-1')).to.deep.equal({ ...synced, legacyFile: true })
-      // (one never sent has no file to rename)
+      expect(await db.getScore('song-1')).to.deep.equal(synced)
       expect(await db.getScore('song-2')).to.deep.equal(local)
       expect(db.db?.objectStoreNames.contains('melodies')).to.equal(false)
     })
