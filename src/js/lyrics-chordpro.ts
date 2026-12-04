@@ -47,5 +47,5 @@ export function songDetailsToChordpro(details: SongDetails): string | null {
     details.ccliSongNumber && `{ccli: ${plain(details.ccliSongNumber)}}`,
     details.copyrights && `{copyright: ${plain(details.copyrights.replace(/^©\s*/, ''))}}`,
   ].filter(Boolean)
-  return `${directives.join('\n')}\n\n${body.join('\n')}`.trimEnd() + '\n'
+  return `${`${directives.join('\n')}\n\n${body.join('\n')}`.trimEnd()}\n`
 }
