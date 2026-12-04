@@ -153,7 +153,6 @@ function forDestination(
     lastSyncedAt: _lastSyncedAt,
     syncedContentHash: _syncedContentHash,
     _lastSyncHash,
-    share: _share,
     received: _received,
     leaderId: _leaderId,
     ...content

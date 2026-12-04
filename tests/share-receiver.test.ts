@@ -1,23 +1,17 @@
 import { expect } from '@open-wc/testing'
-import { type DataChange, DataChangeEvent } from '../src/js/data-changes.ts'
 import { ChordlessDB, createSetlist } from '../src/js/db.ts'
-import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
-import { buildShareBundle } from '../src/js/share-bundle.ts'
-import { encryptBundle, generateShareKey, setlistCode } from '../src/js/share-crypto.ts'
 import {
   databaseExists,
   forgetShare,
   LEGACY_SHARE_DB_PREFIX,
   listSharedWithMe,
   openShare,
-  ownSetlistFor,
   reloadShare,
   SHARED_DB_ID,
   shareSetlistId,
   tidySharedWithMe,
 } from '../src/js/share-receiver.ts'
-import { createSpace, deleteSpace } from '../src/js/space.ts'
-import { makeEntry } from './builders.ts'
+import { addChart } from '../src/js/song-utils.ts'
 import { must } from './must.ts'
 import { deleteDatabase, suppressConsoleLogs } from './test-helpers.ts'
 
@@ -25,59 +19,36 @@ const { describe, it, afterEach } = window
 
 suppressConsoleLogs()
 
-describe('Receiving a share link', () => {
-  const FILE = `file-${crypto.randomUUID()}`
-  const OTHER_FILE = `file-${crypto.randomUUID()}`
-  const key = generateShareKey()
+describe('What was received, kept on this device', () => {
+  const FILE = `sh_${'a'.repeat(22)}`
+  const OTHER_FILE = `sh_${'b'.repeat(22)}`
   const extraDatabases: string[] = []
 
-  const bundle = (
-    over: { chart?: string; expires?: string; key?: string; setlistId?: string } = {}
-  ) =>
-    buildShareBundle(
-      { date: '2026-10-11', time: '10:30', type: 'Church Service', name: '' },
-      'Ann Smith',
-      [
-        {
-          entry: makeEntry({ order: 0, songId: 'x', key: over.key ?? 'A', notes: 'repeat 4x' }),
-          title: 'Alpha',
-          songKey: 'G',
-          chordpro: over.chart ?? '{title: Alpha}\n{key: G}\n[G]Alpha line',
-        },
+  /** A setlist as opening a share leaves it in the shared database (its chart is the same in each, so it is one song) */
+  const receive = async (fileId: string, over: { expires?: string; setlistId?: string } = {}) => {
+    const db = new ChordlessDB(SHARED_DB_ID)
+    await db.init()
+    const record = await addChart(db, '{title: Alpha}\n{key: G}\n[G]Alpha line', {
+      variantLabel: 'Shared',
+      importSource: 'share',
+      makeDefault: 'newest',
+      title: 'Alpha',
+    })
+    await db.saveSetlist({
+      ...createSetlist({ date: '2026-10-11' }),
+      id: shareSetlistId(fileId),
+      songs: [
+        { order: 0, songId: record.id, songUuid: record.uuid, key: 'A', tempo: null, notes: '' },
       ],
-      { expires: over.expires ?? '2099-01-01', setlistId: over.setlistId }
-    )
-
-  /** The worker, as far as a recipient sees it */
-  const worker = async (b = bundle(), etag = '"e1"') => {
-    const body = await encryptBundle(key, b)
-    const calls: (RequestInit | undefined)[] = []
-    const fetchFile = (async (_url: string, init?: RequestInit) => {
-      calls.push(init)
-      const headers = new Headers(init?.headers)
-      if (headers.get('If-None-Match') === etag) return new Response(null, { status: 304 })
-      return new Response(body, {
-        headers: { ETag: etag, 'Content-Type': 'application/octet-stream' },
-      })
-    }) as unknown as typeof fetch
-    return { fetchFile, calls }
-  }
-  const status = (code: number) =>
-    (async () => new Response(null, { status: code })) as unknown as typeof fetch
-  const offline = (async () => {
-    throw new TypeError('Failed to fetch')
-  }) as unknown as typeof fetch
-
-  /** Open a share, and let go of the database (the tests look in it themselves) */
-  const open = async (
-    hashKey: string,
-    fetchFile: typeof fetch,
-    today = '2026-10-12',
-    fileId = FILE
-  ) => {
-    const result = await openShare(fileId, hashKey, { fetchFile, today })
-    if (result.state === 'ready') result.db.db?.close()
-    return result
+      received: {
+        fileId,
+        key: '',
+        etag: '"e1"',
+        expires: over.expires ?? '2099-01-01',
+        ...(over.setlistId && { setlistId: over.setlistId }),
+      },
+    })
+    db.db?.close()
   }
 
   /** What the shared database holds now */
@@ -94,242 +65,14 @@ describe('Receiving a share link', () => {
     for (const name of extraDatabases.splice(0)) await deleteDatabase(name)
   })
 
-  it('downloads the setlist, decrypts it and keeps it in the shared database', async () => {
-    const { fetchFile } = await worker()
-    const result = await openShare(FILE, key, { fetchFile, today: '2026-10-12' })
-    if (result.state !== 'ready') throw new Error(result.state)
-
-    expect(result.fresh).to.equal(true)
-    const setlist = must(await result.db.getSetlist(shareSetlistId(FILE)))
-    expect(setlist).to.include({ date: '2026-10-11', time: '10:30' })
-    expect(setlist.songs).to.have.length(1)
-    expect(setlist.songs[0]).to.include({ key: 'A', notes: 'repeat 4x', order: 0 })
-    expect(setlist.received).to.deep.equal({
-      fileId: FILE,
-      key,
-      etag: '"e1"',
-      expires: '2099-01-01',
-      leaderName: 'Ann Smith',
-    })
-
-    const song = must(await result.db.getDefaultSongVariant(setlist.songs[0].songId))
-    expect(song.title).to.equal('Alpha')
-    expect(song.id).to.equal('title-alpha')
-    expect((await result.db.getChordPro(song.chordproFileId))?.content).to.include('[G]Alpha line')
-    result.db.db?.close()
-  })
-
-  it('keeps the annotations the sender shared on a song', async () => {
-    const withAnnotations = bundle()
-    withAnnotations.setlist.songs[0].annotations = [
-      {
-        id: 'n1',
-        anchor: { kind: 'song' },
-        body: { kind: 'text', text: 'capo 2' },
-        modified: '2026-11-01T00:00:00Z',
-      },
-    ]
-    const { fetchFile } = await worker(withAnnotations)
-    const result = await openShare(FILE, key, { fetchFile, today: '2026-10-12' })
-    if (result.state !== 'ready') throw new Error(result.state)
-    const setlist = must(await result.db.getSetlist(shareSetlistId(FILE)))
-    expect(setlist.songs[0].annotations?.map(each => each.body)).to.deep.equal([
-      { kind: 'text', text: 'capo 2' },
-    ])
-    result.db.db?.close()
-  })
-
-  it('opens again from the copy, asking the worker whether it changed', async () => {
-    const { fetchFile, calls } = await worker()
-    await open(key, fetchFile)
-
-    // No key in the link this time (a reload of /s/<id>): the kept one is used
-    const second = await open('', fetchFile)
-    if (second.state !== 'ready') throw new Error(second.state)
-    expect(second.fresh).to.equal(false)
-    expect(new Headers(calls[1]?.headers).get('If-None-Match')).to.equal('"e1"')
-  })
-
-  it('replaces the setlist when the worker has a new version, keeping the earlier chart', async () => {
-    await open(key, (await worker()).fetchFile)
-
-    const updated = await worker(
-      bundle({ chart: '{title: Alpha}\n{key: G}\n[G]Alpha, fixed' }),
-      '"e2"'
-    )
-    const second = await openShare(FILE, '', { fetchFile: updated.fetchFile, today: '2026-10-12' })
-    if (second.state !== 'ready') throw new Error(second.state)
-    expect(second.fresh).to.equal(true)
-    const song = must(await second.db.getDefaultSongVariant(second.setlist.songs[0].songId))
-    expect((await second.db.getChordPro(song.chordproFileId))?.content).to.include('fixed')
-    expect(second.setlist.received?.etag).to.equal('"e2"')
-    expect(await second.db.getAllSetlists()).to.have.length(1)
-    // Both charts are kept, the newer as the default of the song
-    const songs = await second.db.getAllSongs()
-    expect(songs).to.have.length(2)
-    expect(songs.filter(each => each.isDefault)).to.have.length(1)
-    second.db.db?.close()
-  })
-
-  describe('when the live channel says the share was updated', () => {
-    /** The setlist changes the page showing the share would hear of */
-    const heard = () => {
-      const changes: DataChange[] = []
-      const listener = (event: DataChangeEvent) => changes.push(event.change)
-      window.addEventListener(DataChangeEvent.type, listener)
-      return { changes, stop: () => window.removeEventListener(DataChangeEvent.type, listener) }
-    }
-
-    it('fetches it as it is now, not as the worker’s cache has it, and keeps it as a sync would', async () => {
-      await open(key, (await worker()).fetchFile)
-      const updated = await worker(
-        bundle({ chart: '{title: Alpha}\n{key: G}\n[G]Alpha, fixed' }),
-        '"e2"'
-      )
-      const urls: string[] = []
-      const fetchFile = ((url: string, init?: RequestInit) => {
-        urls.push(url)
-        return updated.fetchFile(url, init)
-      }) as unknown as typeof fetch
-
-      const listening = heard()
-      await reloadShare(FILE, { fetchFile, today: '2026-10-12' })
-      listening.stop()
-
-      expect(urls).to.deep.equal([`/api/share/${FILE}?fresh=1`])
-      const setlist = must((await inside()).setlists[0])
-      expect(setlist.received?.etag).to.equal('"e2"')
-      const changed = listening.changes.filter(change => change.kind === 'setlist')
-      expect(changed).to.have.length(1)
-      expect(changed[0]).to.include({ origin: 'sync', spaceId: SHARED_DB_ID })
-      expect(changed[0].ids).to.deep.equal([shareSetlistId(FILE)])
-    })
-
-    it('does nothing to the setlist when it has not changed (the worker says 304)', async () => {
-      await open(key, (await worker()).fetchFile)
-      const before = must((await inside()).setlists[0])
-      const listening = heard()
-      await reloadShare(FILE, { fetchFile: (await worker()).fetchFile, today: '2026-10-12' })
-      listening.stop()
-      expect(listening.changes).to.deep.equal([])
-      expect(must((await inside()).setlists[0])).to.deep.equal(before)
-    })
-
-    it('keeps the day the setlist was first received, so that a page sees only what changed', async () => {
-      await open(key, (await worker()).fetchFile)
-      const first = must((await inside()).setlists[0])
-      const updated = await worker(bundle({ key: 'B' }), '"e2"')
-      await new Promise(resolve => setTimeout(resolve, 5))
-      await reloadShare(FILE, { fetchFile: updated.fetchFile, today: '2026-10-12' })
-      const second = must((await inside()).setlists[0])
-      expect(second.createdDate).to.equal(first.createdDate)
-      expect(second.songs[0].key).to.equal('B')
-    })
-
-    it('has nothing to do for a share this device has no copy or key for', async () => {
-      const { fetchFile, calls } = await worker()
-      await reloadShare(FILE, { fetchFile, today: '2026-10-12' })
-      expect(calls).to.have.length(0)
-      expect((await inside()).setlists).to.have.length(0)
-    })
-
-    it('lets the share go when the worker says it has ended', async () => {
-      await open(key, (await worker()).fetchFile)
-      await reloadShare(FILE, { fetchFile: status(404), today: '2026-10-12' })
-      expect((await inside()).setlists).to.have.length(0)
-    })
-  })
-
-  it('reuses a song it already has the chart of, in another share', async () => {
-    await open(key, (await worker()).fetchFile)
-    await open(key, (await worker()).fetchFile, '2026-10-12', OTHER_FILE)
-    const { setlists, songs } = await inside()
-    expect(setlists).to.have.length(2)
-    expect(songs).to.have.length(1)
-    expect(setlists[0].songs[0].songUuid).to.equal(setlists[1].songs[0].songUuid)
-  })
-
-  it('shows the copy when offline, or when the worker is failing', async () => {
-    await open(key, (await worker()).fetchFile)
-    for (const fetchFile of [offline, status(502)]) {
-      expect((await open('', fetchFile)).state).to.equal('ready')
-    }
-  })
-
-  it('has nothing to show offline the first time', async () => {
-    expect(await open(key, offline)).to.deep.equal({ state: 'unavailable', offline: true })
-    expect(await open(key, status(502))).to.deep.equal({ state: 'unavailable', offline: false })
-    expect((await inside()).setlists).to.have.length(0)
-  })
-
-  it('deletes the setlist, and its songs, when the share has ended (a 404)', async () => {
-    await open(key, (await worker()).fetchFile)
-
-    expect(await open('', status(404))).to.deep.equal({ state: 'ended' })
-    const { setlists, songs } = await inside()
-    expect(setlists).to.have.length(0)
-    expect(songs).to.have.length(0)
-    // ...and it stays ended
-    expect(await open(key, status(404))).to.deep.equal({ state: 'ended' })
-  })
-
-  it('deletes the setlist once it is past its end date, without asking the worker', async () => {
-    await open(key, (await worker(bundle({ expires: '2026-10-20' }))).fetchFile)
-
-    const { fetchFile, calls } = await worker()
-    expect(await open('', fetchFile, '2026-10-21')).to.deep.equal({ state: 'ended' })
-    expect(calls).to.have.length(0)
-    const { setlists, songs } = await inside()
-    expect(setlists).to.have.length(0)
-    expect(songs).to.have.length(0)
-  })
-
-  it('does not keep a share that arrives already ended', async () => {
-    const { fetchFile } = await worker(bundle({ expires: '2026-10-01' }))
-    expect(await open(key, fetchFile)).to.deep.equal({ state: 'ended' })
-    const { setlists, songs } = await inside()
-    expect(setlists).to.have.length(0)
-    expect(songs).to.have.length(0)
-  })
-
-  it('needs the key the first time, and a key that fits', async () => {
-    const { fetchFile, calls } = await worker()
-    expect(await open('', fetchFile)).to.deep.equal({ state: 'needs-key' })
-    expect(calls).to.have.length(0)
-    expect(await open(generateShareKey(), fetchFile)).to.deep.equal({ state: 'bad-key' })
-    expect((await inside()).setlists).to.have.length(0)
-  })
-
-  it("isn't a bad key when what came back isn't the file", async () => {
-    const html = (async () =>
-      new Response('<!doctype html>', {
-        headers: { 'Content-Type': 'text/html' },
-      })) as unknown as typeof fetch
-    expect(await open(key, html)).to.deep.equal({ state: 'unavailable', offline: false })
-  })
-
-  it('keeps the share with no ETag when the worker sent none', async () => {
-    const body = await encryptBundle(key, bundle())
-    const fetchFile = (async () =>
-      new Response(body, {
-        headers: { 'Content-Type': 'application/octet-stream' },
-      })) as unknown as typeof fetch
-    const result = await open(key, fetchFile)
-    expect(result.state).to.equal('ready')
-    const { setlists } = await inside()
-    expect(setlists[0].received?.etag).to.equal('')
-  })
-
   describe('forgetting a share', () => {
     it('removes its setlist from the database it is given', async () => {
-      const result = await openShare(FILE, key, {
-        fetchFile: (await worker()).fetchFile,
-        today: '2026-10-12',
-      })
-      if (result.state !== 'ready') throw new Error(result.state)
-      await forgetShare(FILE, result.db)
-      expect(await result.db.getSetlist(shareSetlistId(FILE))).to.equal(undefined)
-      result.db.db?.close()
+      await receive(FILE)
+      const db = new ChordlessDB(SHARED_DB_ID)
+      await db.init()
+      await forgetShare(FILE, db)
+      expect(await db.getSetlist(shareSetlistId(FILE))).to.equal(undefined)
+      db.db?.close()
     })
 
     it('removes it from the shared database when not given one, and does nothing if there is none', async () => {
@@ -338,67 +81,9 @@ describe('Receiving a share link', () => {
         SHARED_DB_ID
       )
 
-      await open(key, (await worker()).fetchFile)
+      await receive(FILE)
       await forgetShare(FILE)
       expect((await inside()).setlists).to.deep.equal([])
-    })
-  })
-
-  describe('finding the setlist a link is of in the space', () => {
-    let spaceId: string
-    let before: string | null
-
-    afterEach(async () => {
-      if (spaceId) {
-        await deleteSpace(spaceId)
-        await deleteDatabase(spaceId)
-        spaceId = ''
-      }
-      setDefaultSpaceId(before)
-    })
-
-    async function spaceWith(setlistId: string) {
-      before = getDefaultSpaceId()
-      const space = await createSpace(`Share ${crypto.randomUUID().slice(0, 8)}`)
-      spaceId = space.id
-      setDefaultSpaceId(space.id)
-      const db = new ChordlessDB(space.id)
-      await db.init()
-      await db.saveSetlist({ ...createSetlist({ date: '2026-10-11' }), id: setlistId })
-      db.db?.close()
-    }
-
-    it('gives its id, for a link made from it', async () => {
-      const id = crypto.randomUUID()
-      await spaceWith(id)
-      expect(await ownSetlistFor(setlistCode(id))).to.equal(id)
-      expect(await ownSetlistFor(setlistCode(crypto.randomUUID()))).to.equal(null)
-    })
-
-    it('gives nothing when the space has no database yet', async () => {
-      before = getDefaultSpaceId()
-      const space = await createSpace(`Share ${crypto.randomUUID().slice(0, 8)}`)
-      spaceId = space.id
-      setDefaultSpaceId(space.id)
-      expect(await ownSetlistFor('abcdef')).to.equal(null)
-    })
-
-    it('gives nothing, and says why, when the database will not open', async () => {
-      await spaceWith(crypto.randomUUID())
-      const realInit = ChordlessDB.prototype.init
-      const realError = console.error
-      const errors: unknown[][] = []
-      console.error = (...args) => errors.push(args)
-      ChordlessDB.prototype.init = async () => {
-        throw new Error('damaged')
-      }
-      try {
-        expect(await ownSetlistFor('abcdef')).to.equal(null)
-      } finally {
-        ChordlessDB.prototype.init = realInit
-        console.error = realError
-      }
-      expect(errors).to.have.length(1)
     })
   })
 
@@ -414,14 +99,8 @@ describe('Receiving a share link', () => {
 
   describe('tidying what was received', () => {
     it('removes the setlists of expired shares at start-up, and only those, never songs', async () => {
-      await open(key, (await worker(bundle({ expires: '2026-10-20' }))).fetchFile)
-      await open(
-        key,
-        (await worker(bundle({ expires: '2099-01-01' }))).fetchFile,
-        '2026-10-12',
-        OTHER_FILE
-      )
-
+      await receive(FILE, { expires: '2026-10-20' })
+      await receive(OTHER_FILE, { expires: '2099-01-01' })
       expect(await tidySharedWithMe({ today: '2026-10-19', spaceIds: [] })).to.deep.equal({
         expired: 0,
         joined: 0,
@@ -444,13 +123,8 @@ describe('Receiving a share link', () => {
       space.db?.close()
 
       // One share is of that setlist (it carries its id), the other of another
-      await open(key, (await worker(bundle({ setlistId: mine.id }))).fetchFile)
-      await open(
-        key,
-        (await worker(bundle({ setlistId: 'somebody-elses' }))).fetchFile,
-        '2026-10-12',
-        OTHER_FILE
-      )
+      await receive(FILE, { setlistId: mine.id })
+      await receive(OTHER_FILE, { setlistId: 'somebody-elses' })
 
       expect(
         await tidySharedWithMe({ today: '2026-10-12', spaceIds: [space.dbName] })
@@ -469,7 +143,7 @@ describe('Receiving a share link', () => {
       ours.db?.close()
       await broken.init()
       broken.db?.close()
-      await open(key, (await worker(bundle({ setlistId: mine.id }))).fetchFile)
+      await receive(FILE, { setlistId: mine.id })
 
       const realInit = ChordlessDB.prototype.init
       const realError = console.error
@@ -493,7 +167,7 @@ describe('Receiving a share link', () => {
     })
 
     it('gives up quietly, and keeps what was received, if it cannot tidy', async () => {
-      await open(key, (await worker()).fetchFile)
+      await receive(FILE)
       const realError = console.error
       const realList = ChordlessDB.prototype.getAllSetlists
       const errors: unknown[][] = []
@@ -523,7 +197,7 @@ describe('Receiving a share link', () => {
     })
 
     it('lists what is current, newest first, for the home page', async () => {
-      await open(key, (await worker()).fetchFile)
+      await receive(FILE)
       const listed = await listSharedWithMe()
       expect(listed.map(setlist => setlist.id)).to.deep.equal([shareSetlistId(FILE)])
     })
@@ -615,7 +289,7 @@ describe('Receiving a link to a share the Worker keeps', () => {
   }) as unknown as typeof fetch
 
   const open = async (fetchFile: typeof fetch, id = ID, fresh = false) => {
-    const result = await openShare(id, '', { fetchFile, fresh })
+    const result = await openShare(id, { fetchFile, fresh })
     if (result.state === 'ready') result.db.db?.close()
     return result
   }
@@ -631,9 +305,26 @@ describe('Receiving a link to a share the Worker keeps', () => {
     await deleteDatabase(SHARED_DB_ID)
   })
 
+  it('says a link to a Drive file has ended: Drive is gone, and nothing is fetched', async () => {
+    const { fetchFile, calls } = worker()
+    expect(await openShare('1gaujHBXmLfJDPtBn5plrCrTukHnkIB8Y', { fetchFile })).to.deep.equal({
+      state: 'ended',
+    })
+    expect(calls).to.deep.equal([])
+  })
+
+  it('fetches it again as it is now when the live channel says it was updated, and keeps it', async () => {
+    await open(worker().fetchFile)
+    const { fetchFile, calls } = worker(body({ songs: 2 }), '"def"')
+    await reloadShare(ID, { fetchFile })
+    expect(calls[0].url).to.contain('/api/shares/')
+    const { setlists } = await inside()
+    expect(must(setlists[0]).songs).to.have.length(2)
+  })
+
   it('opens it with no key, and keeps the setlist and its songs, with the end it was given', async () => {
     const { fetchFile, calls } = worker()
-    const result = await openShare(ID, '', { fetchFile })
+    const result = await openShare(ID, { fetchFile })
     if (result.state !== 'ready') throw new Error(result.state)
     expect(result.fresh).to.equal(true)
     expect(calls[0].url).to.equal(`/api/shares/${ID}`)
@@ -664,13 +355,13 @@ describe('Receiving a link to a share the Worker keeps', () => {
   it('asks whether the copy it has is current, and keeps it on a 304', async () => {
     const { fetchFile, calls } = worker()
     await open(fetchFile)
-    const again = await openShare(ID, '', { fetchFile })
+    const again = await openShare(ID, { fetchFile })
     if (again.state !== 'ready') throw new Error(again.state)
     expect(again.fresh).to.equal(false)
     expect(new Headers(calls[1].init?.headers).get('If-None-Match')).to.equal('"abc"')
     again.db.db?.close()
     // (told it changed, it asks for the file as it is now, whatever it holds)
-    const fresh = await openShare(ID, '', {
+    const fresh = await openShare(ID, {
       fetchFile: worker(body(), '"new"').fetchFile,
       fresh: true,
     })
@@ -729,7 +420,7 @@ describe('Receiving a link to a share the Worker keeps', () => {
     })
     await open(worker().fetchFile)
     for (const answer of [offline, status(500), status(200, 'text/html')]) {
-      const result = await openShare(ID, '', { fetchFile: answer })
+      const result = await openShare(ID, { fetchFile: answer })
       expect(result.state).to.equal('ready')
       if (result.state === 'ready') {
         expect(result.fresh).to.equal(false)

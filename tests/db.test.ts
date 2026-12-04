@@ -112,13 +112,6 @@ describe('ChordlessDB forgetting Drive', () => {
         id: 'setlist-1',
         name: 'Sunday',
         ...synced,
-        share: {
-          fileId: 's',
-          key: 'k',
-          created: '2026-10-01',
-          expires: '2026-12-01',
-          bundleHash: 'h',
-        },
       })
     )
     await db.saveSong(makeSong({ uuid: 'song-1', title: 'Amazing', ...synced, fileProps: null }))
@@ -129,7 +122,6 @@ describe('ChordlessDB forgetting Drive', () => {
     expect(setlist.name).to.equal('Sunday')
     expect(setlist.fileRef).to.equal(null)
     expect(setlist.syncedContentHash).to.equal(null)
-    expect(setlist.share).to.equal(null)
     const song = must(await db.getSong('song-1'))
     expect(song.title).to.equal('Amazing')
     expect(song.fileRef).to.equal(null)

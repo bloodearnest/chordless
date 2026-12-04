@@ -247,13 +247,6 @@ describe('Copying and moving between spaces', () => {
       ...original,
       fileRef: 'drive-1',
       syncedContentHash: 'hash',
-      share: {
-        fileId: 'f',
-        key: 'k',
-        created: '2026-10-01',
-        expires: '2026-11-01',
-        bundleHash: 'b',
-      },
     })
     const report = await transferSetlists(source, destination, null, 'copy')
     expect(report.setlistsAdded).to.equal(1)
@@ -262,7 +255,6 @@ describe('Copying and moving between spaces', () => {
     expect(copy.id).to.not.equal('set-1')
     expect(copy.fileRef ?? null).to.equal(null)
     expect(copy.syncedContentHash ?? null).to.equal(null)
-    expect(copy.share).to.equal(undefined)
     expect(copy.songs[0].key).to.equal('A')
     const song = must(await destination.getSong(copy.songs[0].songUuid))
     expect(song.title).to.equal('Alpha')

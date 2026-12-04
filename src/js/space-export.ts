@@ -207,7 +207,7 @@ export async function createExport(
   for (const setlist of await db.getAllSetlists()) {
     // (a received share is someone else's, kept apart; a deleted setlist is gone)
     if (setlist.deletedAt || setlist.received) continue
-    const { share: _share, ...content } = setlistContent(setlist)
+    const content = setlistContent(setlist)
     const name = `setlists/${setlist.date}-${slug(setlist.name || setlist.type)}-${shortId(setlist.id)}.json`
     files.push({ name, data: JSON.stringify(content, null, 2) })
     setlistCount++
