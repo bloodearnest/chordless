@@ -11,8 +11,19 @@ export const PERSONAL_PREFERENCE_KEYS = [
   'chord_tint',
   'chart_colours_light',
   'chart_colours_dark',
+  // (how the chart is written: Nashville numbers, unicode accidentals, the Real Book lead sheet style)
+  'use-nashville',
+  'use-unicode-accidentals',
+  'lead-sheet-real-book',
+] as const
+
+/**
+ * Settings an earlier build synced and none does now, so the Worker takes them from a device that still sends them and
+ * leaves them out (the fonts are the device's: a phone and a tablet are read at different distances)
+ */
+export const RETIRED_PREFERENCE_KEYS: readonly string[] = [
   'font_ui',
   'font_lyrics',
   'font_chords',
   'font_annotations',
-] as const
+]

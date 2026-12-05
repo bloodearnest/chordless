@@ -2,13 +2,12 @@
 
 Who may change what in a setlist, and what each person keeps for themselves. Written 2026-11-13 when
 the app first had to be thought of for several people: until then it had one user, who was the leader,
-the writer and the reader all at once, and the design mixed the three up. **Designed, not built**
-(except where it says so); what is built today is in "Today", below.
+the writer and the reader all at once, and the design mixed the three up. **Built** (updated 2026-12-03);
+"Today", below, says what, and "Not decided" what is not.
 
-The [central storage design](CENTRAL_STORAGE.md#preferences-and-personal-setlist-overlays) supersedes
-the device-only storage rules below. Once it ships, the shared setlist moves to D1 and each person's
-overlay and preferences sync privately through their own account. The distinction between shared and
-personal edits still applies.
+The shared setlist is in D1 (docs/CENTRAL_STORAGE.md) and each person's overlay and settings sync privately
+through their own account, to their other devices (`overlay-sync.ts`, "What syncs", below). Google Drive is no
+longer part of any of it; where this page once spoke of Drive, it now speaks of the server.
 
 The principle is in CLAUDE.md: *be permissive in the moment*. Nobody is stopped from adapting what they
 see to how they play; rights only decide **what reaches the shared setlist**. This is the model that
@@ -18,9 +17,9 @@ makes both true.
 
 A setlist has two layers.
 
-- **The shared setlist** is in Drive. It is the leader's plan for the day: which songs, in which order, in
+- **The shared setlist** is on the server. It is the leader's plan for the day: which songs, in which order, in
   which key and at which tempo, the notes on them, and the annotations meant for everyone.
-- **The personal layer** is on each device and never synced: how this person plays it. It is kept in the
+- **The personal layer** is on each device and synced only through the person's own account (`overlay-sync.ts`; never to anyone else): how this person plays it. It is kept in the
   setlist's local state (`setlist_local`), which a pull never touches.
 
 Nothing needs merging between them. A person's changes are in the layer, the shared setlist is the
@@ -62,7 +61,7 @@ A last-minute change must still be possible for the leader, and for the person w
 
 ## What is personal
 
-Never synced, and exported only into the person's own export file, when they ask (see "Export"). All of it is the person's own and nobody else's business.
+Synced only through the person's own account (`overlay-sync.ts`), never to anyone else, and exported into the person's own export file, when they ask (see "Export"). All of it is the person's own and nobody else's business.
 
 - **How I play it** (below): the tuning or pitch of my instrument, and a capo, so the chords shown fit
   how I play. Not the setlist's key, which is the leader's.
@@ -75,20 +74,37 @@ Never synced, and exported only into the person's own export file, when they ask
 - **Section display**, as now: which sections show chords or lyrics, which are hidden or collapsed.
 - **The device's own preferences**: pads, the click, the theme.
 
+## What syncs between a person's devices, and what does not
+
+Through the account (`overlay-sync.ts`, the Worker's `/api/account/overlays`, one document the account owns):
+
+- the **overlay of each setlist**: its local state (sections shown, tuning, pitch, capos, private annotations) and the
+  songs added for oneself. A church team's space syncs these and nothing else of the layer;
+- the **overlay of each song**: the sections and pad set chosen for it. Synced from the Personal space, as a church's
+  songs are shared by its teams and would be sent by each;
+- the **settings that describe the person**, not the device (`PERSONAL_PREFERENCE_KEYS`): what they play (`musician_type`,
+  the section defaults, the capo and pitch switches, `tuning`, `pitch`), the chart's colours, and how it is written
+  (Nashville numbers, unicode accidentals, the Real Book lead sheet style).
+
+Kept on the device, whoever signs in: fonts and sizes, the theme, keeping the screen awake, how far ahead songs are drawn,
+the media player's settings and state (pads, the click), the default space and the person's id in each space. A person
+reads a phone and a tablet at different distances, and plays pads and a click through different speakers.
+
+Each sync compares what this device keeps with what it last sent or took, sends what changed here and takes what
+changed elsewhere; an item changed in both keeps this device's, the person's latest act here. What a person has left
+(a church) is kept here and left alone.
+
 ## Export
 
-The personal layer is not synced, so the way to carry it to another device (or back after losing one) is
-the space's export (docs/SPACES.md, "Export and import"). The export zip holds a `personal.json` when the
+The personal layer syncs between a person's devices; an export is the other way to keep it (a backup), or to carry it to a
+device that is not signed in. It is the space's export (docs/SPACES.md, "Export and import"). The export zip holds a `personal.json` when the
 person leaves "Include my own settings and annotations" ticked: for each exported setlist what the device
 keeps (capo, sections shown, tuning, pitch, private annotations) and the songs added for the person alone,
 the per-song settings of the space, and the settings that describe the person and not the device (what they
-play, the chart's colours, tints and fonts: `PERSONAL_PREFERENCE_KEYS`). The theme, text size, screen and media settings
+play, the chart's colours and how it is written: `PERSONAL_PREFERENCE_KEYS`). The theme, text size, screen and media settings
 and the choice of spaces are the device's, and stay out. It is private: leave it off for a file to share.
 Importing puts it back **only where this device keeps nothing** (it never overwrites), setlist by setlist
 for those the space has, and the songs a person added are added again if the setlist lacks them.
-
-Syncing the layer between devices was considered and left: the value is mostly the annotations, and an
-export covers a move to a new device at a fraction of the machinery.
 
 ## Editing songs
 
@@ -107,7 +123,7 @@ belongs to the design of editing charts, which is not written.
 
 One question, asked at first use and in Preferences, **"What do you play?"**, decides which of a few
 independent controls are on. It is a set of presets over switches, so that a person can also set each
-switch themselves (**Custom**). Everything here is on the device and never synced.
+switch themselves (**Custom**). These settings describe the person, so they sync through their account.
 
 | Type | Lyrics only to start | Capo and tuning | Instrument pitch |
 |---|---|---|---|
@@ -155,11 +171,10 @@ Working names:
   can. The person's way to a different key is how they play it (above).
 - **The read-only reset path** (a reader's changes replaced by the leader's, the "differs from official"
   button, the revert) is gone (step 6): non-owners have no shared edits, a person's changes are in the
-  layer, and nothing is replaced. A reader of the Drive folder, who never syncs back, counts as a
-  non-owner too (`_decideControls`). Changes a device made before stay until the leader next changes
+  layer, and nothing is replaced. Changes a device made before stay until the leader next changes
   the setlist, which replaces them as any pull does, without a notice.
 - **Conflicts become rare**: only the leader and someone covering for them can write the setlist's file.
-  Drive wins stays the rule, and the Worker's 409 on a write over a change made since the pull (built)
+  The server's version wins, and the Worker's 409 on a write over a change made since the pull (built)
   guards it. What is missing is telling the person whose change lost; a small notice, later.
 - **A merge for a setlist changed on both sides** (a leader's version as the base, the other's songs and
   annotations added) was built as a pull request and **not merged**: with this model there is nothing
@@ -181,19 +196,20 @@ What is built and will change:
 
 - Who controls a setlist is built (`src/js/setlist-control.ts`): key, tempo, order, removal and the
   setlist's details are offered only to them, and non-owners' Add Song makes a local addition (`local`
-  on the entry: never in Drive, a share or an export, and put back after a pull). A setlist whose leader
+  on the entry: never sent to the shared setlist, a share or an export; it syncs only as the person's own overlay). A setlist whose leader
   cannot be found is its creator's (`createdBy`), here and in the Worker's delete rule.
   The read-only reset path (toast, "differs from official" button, revert) is removed.
 - Capo (for a song in a setlist, 0 to 11), the guitar tuning (device default, and per setlist), section display and
   private annotations are in the personal layer. The first-use setup and Preferences ask "What do you
   play?" (#193). The transposing instrument's pitch moves the chords and the lead sheet's notes.
 - "Everyone" annotations are for those who control the setlist; the rest have "Just me".
+- The overlays and the person's settings sync between their devices (`overlay-sync.ts`).
 - Shared annotations, the delete rule (a writer deletes a setlist they lead, an admin any) and the
   Worker's check of it, the 409 on a stale write, and the default space are built.
 
 ## Implementation plan
 
-What is kept, and where (all on the device; the types are presets over the switches, so the switches are
+What is kept, and where (on the device, and synced as above except where the notes say; the types are presets over the switches, so the switches are
 the truth):
 
 | What | Kept as | Notes |
@@ -250,7 +266,7 @@ Pull requests, in order, each building on `main` as it is:
    entry flagged `local` in their own copy; it is marked "Just me" in the overview and can be removed
    and changed by them alone.
 6. **Remove the read-only reset path** (built): the toast with Undo, `resetSetlists`, the "differs from
-   official" button and dialog, and `sync/revert.ts`. A Drive-folder reader is a non-owner.
+   official" button and dialog, and `sync/revert.ts`.
 
 Tests, as for any preference: the arithmetic in node, each control's setting and its being kept, storage
 blocked, the carry-over, and the setlist page following a change.

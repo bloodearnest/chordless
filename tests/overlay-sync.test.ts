@@ -88,10 +88,13 @@ describe('syncing what a person keeps for themselves', () => {
       JSON.stringify({ 'title-song': { capo: 3, padSetId: 'SET1' }, 'title-gone': { capo: 1 } })
     )
     one.storage.setItem('musician_type', 'guitarist')
+    one.storage.setItem('use-nashville', '1')
+    one.storage.setItem('lead-sheet-real-book', '0')
     one.storage.setItem('theme', 'dark')
+    one.storage.setItem('font_lyrics', 'serif')
     expect(await one.sync()).to.deep.equal({ sent: 3, taken: 0 })
     expect(server.body).to.deep.equal({
-      settings: { musician_type: 'guitarist' },
+      settings: { musician_type: 'guitarist', 'use-nashville': '1', 'lead-sheet-real-book': '0' },
       setlists: { set: { state: { capo: 2, annotations: ['a'] } } },
       songs: { 'uuid-song': { padSetId: 'SET1' } },
     })

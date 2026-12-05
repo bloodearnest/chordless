@@ -25,7 +25,10 @@ git history if they are needed.
 
 ## What is not synced
 
-Source PDFs, and a device's own preferences and per-setlist state (docs/PERSONAL_LAYER.md).
+Source PDFs, and what belongs to the device: fonts and sizes, the theme, keep-awake, the media player's settings and
+state, which space is the default. A person's own overlays (a setlist's state, private annotations, songs added for
+oneself, a song's sections) and the settings that describe them (what they play, the chart's colours, Nashville numbers,
+unicode accidentals, the Real Book style) sync through their account (`overlay-sync.ts`, `PERSONAL_PREFERENCE_KEYS`).
 
 ## What Drive is still for
 
