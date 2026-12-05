@@ -1,4 +1,4 @@
-/** The device's D1 sync: read space data responses, then send durable record edits without Drive's debounce. */
+/** The device's D1 sync: read space data responses, then send durable record edits without a debounce. */
 import type { SpaceOutboxRecord } from './data-types.ts'
 import type { SpaceDataStore } from './space-data-store.ts'
 import type { SpaceData, SpaceOp, SpaceOpResult, SpaceSetlist } from './space-data-types.ts'

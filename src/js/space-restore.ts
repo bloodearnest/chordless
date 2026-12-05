@@ -7,10 +7,10 @@
  *
  * - **In both, and different:** the file's content replaces the content here. The record keeps
  *   its uuid (so the capo and sections kept on this device for the song stay with it) and its link
- *   to its file in Drive, which makes the change an ordinary local edit: the next sync sends it as
+ *   to its stored song, which makes the change an ordinary local edit: the next sync sends it as
  *   an update of the same file, not as a second one.
  * - **Only in the file:** added, with the uuid it has there, so the setlists that name it find it.
- * - **Only here:** kept, and counted. A deletion of a file in Drive is a decision this does not
+ * - **Only here:** kept, and counted. A deletion of a song in the file is a decision this does not
  *   take; the plan says how many there are.
  * - **Lead sheets:** put on the songs that have none here; a song's sheet that is here is kept, as
  *   a sheet is derived data (docs/LEAD_SHEETS.md) and a reset is about what people wrote.
@@ -190,7 +190,7 @@ export async function resetToExport(exported: SpaceExport, db: ChordlessDB): Pro
       createdDate: chart?.createdDate ?? now,
       modifiedDate: now,
     })
-    // (saveSong keeps the link to the song's file in Drive, since this copy has none: the
+    // (saveSong keeps the song's link to the server, since this copy has none: the
     // difference from what was last synced is what makes sync send it)
     await db.saveSong({
       ...there,

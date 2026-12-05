@@ -5,7 +5,7 @@
 import type { ScoreRecord } from './data-types.ts'
 import { hashText } from './utils/hash.ts'
 
-/** A record for the song `uuid` (a new one, or the one of `previous` changed): not yet in Drive until it is synced */
+/** A record for the song `uuid` (a new one, or the one of `previous` changed): not yet on the server until it is synced */
 export function scoreRecord(
   uuid: string,
   xml: string,

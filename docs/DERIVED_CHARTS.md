@@ -71,7 +71,7 @@ What "before the edit" is depends on the row: the SongSelect ChordPro (case 1, a
 gated **section by section** from its result: a section the edited text no longer agrees with gets neither. The shape of the
 song (one row or two) is decided when the sources are imported, and by the user (below), not by an edit.
 
-The chart editor is not built (`docs/VARIANTS.md`). Until it is, the layer exists in the data and nothing writes it.
+The chart editor is not built (designed in `docs/CHART_EDITOR.md`). Until it is, the layer exists in the data and nothing writes it.
 
 ## What is stored
 

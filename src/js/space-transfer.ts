@@ -1,7 +1,7 @@
 /**
  * Copying and moving songs and setlists from one space's database to another's (docs/SPACES.md,
  * "Copy and move between spaces"). It works on the local copies only, so it needs no access to
- * either Drive: sync takes what arrives to the destination's Drive like any other change.
+ * either Drive: sync takes what arrives to the destination's server like any other change.
  *
  * Re-runnable: what the destination already has is skipped, so running it again brings across
  * only what is new.
@@ -31,7 +31,7 @@ export interface TransferSource {
   getAllPeople(): Promise<Person[]>
   /** The songs' lead sheets (docs/LEAD_SHEETS.md), by the uuid of the song each belongs to; a source with none leaves this out */
   getAllScores?(): Promise<ScoreRecord[]>
-  /** Only a move deletes from the source (a setlist in Drive goes to its trash at the next sync) */
+  /** Only a move deletes from the source, after checking the setlist has not changed. */
   removeSetlist?(id: string, expected?: Setlist): Promise<unknown>
 }
 
@@ -129,7 +129,7 @@ export async function copySongs(
 /**
  * Put the source's lead sheets on the destination's songs, `songs` saying which destination song each
  * source song is. A song that has a lead sheet already keeps it: nothing is replaced. They are the
- * destination's own records, not in its Drive until it syncs (a Team's as plain MusicXML, a text-only space).
+ * destination's own records, not on its server until it syncs (a Team's as plain MusicXML, a text-only space).
  */
 async function copyScores(
   source: TransferSource,
@@ -145,7 +145,7 @@ async function copyScores(
   }
 }
 
-/** The setlist as the destination gets it: its content, with nothing of the source's Drive */
+/** The setlist as the destination gets it: its content, with nothing of the source's storage */
 function forDestination(
   setlist: Setlist,
   id: string,
@@ -216,8 +216,7 @@ function sameSetlist(a: Setlist, b: Setlist): boolean {
  * Copy or move setlists (all of the source's, or only these ids), with the songs they use.
  * - copy: new ids, and a setlist the destination has already (same event, same songs) is skipped
  * - move: the ids are kept, a setlist whose id the destination has is skipped, and the source's
- *   copy (with this device's state for it) is deleted once it is in the destination; one that is
- *   in Drive has its file put in the Drive trash at the source's next sync.
+ *   copy (with this device's state for it) is deleted once it is in the destination;
  */
 export async function transferSetlists(
   source: TransferSource,

@@ -21,16 +21,15 @@ if [ "$live" != "$expected" ]; then
   exit 1
 fi
 
-# The page, and the Worker (the API config is the Worker's own answer, not the static assets'). The same wait as the
+# The page, and the Worker (the API's sign-in answers are the Worker's own, not the static assets'). The same wait as the
 # files below: a location that serves the new assets can still run the old Worker for a moment, and on 2026-12-05 seven
 # deploys of a run of twenty-five were rolled back for /api answering with the app shell. Prints a line for each problem.
 api_problems() {
   local page response code body path share
   page=$(curl -fsS --max-time 20 "$site/") || echo "$site/ does not answer"
   grep -qi '<title>' <<<"$page" || echo "$site/ is not the page"
-  curl -fsS --max-time 20 "$site/api/config" | jq -e . >/dev/null 2>&1 || echo "$site/api/config does not answer"
   # An unauthenticated request must reach each API, rather than being served the SPA fallback.
-  for path in /api/churches /api/churches/smoke/teams /api/church-invites/join /api/teams/smoke/data /api/teams/smoke/library/songs /api/account/drive/token; do
+  for path in /api/churches /api/churches/smoke/teams /api/church-invites/join /api/teams/smoke/data /api/teams/smoke/library/songs /api/account /api/account/library /api/account/overlays; do
     response=$(curl -sS --max-time 20 -w $'\n%{http_code}' "$site$path") || { echo "$site$path did not answer"; continue; }
     code=${response##*$'\n'}
     body=${response%$'\n'*}
@@ -38,9 +37,10 @@ api_problems() {
       echo "$site$path did not return the Worker's sign-in response (HTTP $code)"
     fi
   done
-  # A malformed share ID must still reach the existing share handler.
-  share=$(curl -sS --max-time 20 -w $'\n%{http_code}' "$site/api/share/bad") || share=
-  [ "${share##*$'\n'}" = 404 ] || echo "$site/api/share/bad did not reach the share handler"
+  # A share link nobody made must reach the share handler, which looks it up in the Cloudflare D1 database: its own 404
+  # (the app shell would be a 200, and a Worker with no D1 tables a 500)
+  share=$(curl -sS --max-time 20 -w $'\n%{http_code}' "$site/api/shares/sh_smokeSmokeSmokeSmokeSm") || share=
+  [ "${share##*$'\n'}" = 404 ] || echo "$site/api/shares/<an id nobody made> did not reach the share handler (HTTP ${share##*$'\n'}: ${share%$'\n'*})"
 }
 status=0
 waited=0

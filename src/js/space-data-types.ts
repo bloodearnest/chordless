@@ -3,11 +3,11 @@
  * migrations/0012_space_data.sql): its songs (the index only: who they are, never what they say), setlists with
  * their songs, people and pad sets. The device and the Worker both use these, so the wire is one definition.
  *
- * The device's own records (`data-types.ts`) are not these: a device keeps what it needs to sync with Drive as well,
+ * The device's own records (`data-types.ts`) are not these: a device keeps what it needs to sync as well,
  * and a deleted record is a flag there. Here a record that is gone is simply not in the answer.
  */
 
-/** A song of a space, without its chart: the chart stays on the devices and in the space's Drive */
+/** A song of a space, without its chart: the chart stays on the devices and on the server */
 export interface SpaceSong {
   deletedAt?: string | null
   songUuid: string

@@ -65,7 +65,7 @@ export class PadSetsController implements ReactiveController {
     this.loading = true
     this.error = ''
     this.host.requestUpdate()
-    // (listPadSets does not fail: a list it cannot get from Drive is just empty)
+    // (listPadSets does not fail: a list it cannot get from the server is just empty)
     this.list = await listPadSets(force)
     if (!this.list.some(set => set.id === this.activeId)) {
       this.activeId = getActivePadSet()?.id ?? ''

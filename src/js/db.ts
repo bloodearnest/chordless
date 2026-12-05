@@ -124,7 +124,7 @@ export class DatabaseNewerError extends Error {
   }
 }
 
-/** The database on this device is older than this code upgrades, and there is no sign-in to make it again from Drive */
+/** The database on this device is older than this code upgrades, and there is no sign-in to make it again from the server */
 export class DatabaseTooOldError extends Error {
   readonly version: number
   constructor(version: number) {
@@ -394,7 +394,7 @@ export class ChordlessDB {
           db.createObjectStore('setlist_local', { keyPath: 'setlistId' })
         }
 
-        // Files whose records were deleted here and are to go in the Drive trash (new in v9)
+        // Files whose records were deleted here and were once to go in the Drive trash (new in v9; no longer used)
         if (!db.objectStoreNames.contains('pending_deletions')) {
           db.createObjectStore('pending_deletions', { keyPath: 'ref' })
         }
@@ -410,7 +410,7 @@ export class ChordlessDB {
           db.createObjectStore('people', { keyPath: 'id' })
         }
 
-        // D1's metadata and queued edits are separate from the content/Drive records.
+        // D1's metadata and queued edits are separate from the content records.
         if (!db.objectStoreNames.contains('song_index')) {
           const index = db.createObjectStore('song_index', { keyPath: 'songUuid' })
           index.createIndex('songId', 'songId', { unique: false })
@@ -1090,7 +1090,7 @@ function tempoBpm(tempo: TempoInput): number | null {
 
 /**
  * Tempos are stored as numbers of BPM. The save methods below convert them, so
- * whatever a caller passes (a chart's text, from an import, Drive or an older
+ * whatever a caller passes (a chart's text, from an import or an older
  * record), what's stored is a number or null.
  */
 function numericTempo(tempo: TempoInput): number | null | undefined {
@@ -1125,7 +1125,7 @@ export function withNumericTempos<T extends { songs?: { tempo?: TempoInput }[] }
  * `git log -S` finds them.
  *
  * Version 15: the `melodies` store is `scores`, and a pending deletion of a melody's file is of a score's.
- * Their files in Drive keep the old name and properties until a device that can write rewrites them,
+ * Their files kept elsewhere keep the old name and properties until a device that can write rewrites them,
  * which `legacyFile` says.
  */
 function upgradeRecords(transaction: IDBTransaction, oldVersion: number) {
@@ -1195,7 +1195,7 @@ async function fillEntryMetadata(tx: IDBTransaction, setlist: Setlist): Promise<
   }
 }
 
-/** Version 16: seed metadata without changing identities, Drive links or the local layer. */
+/** Version 16: seed metadata without changing identities, links or the local layer. */
 function migrateSpaceData(tx: IDBTransaction): void {
   const chartsRead = tx.objectStore('chordpro').getAll()
   const read = tx.objectStore('songs').getAll()
