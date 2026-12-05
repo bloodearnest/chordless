@@ -42,7 +42,7 @@ interface PadFile {
   mimeType: string
 }
 
-/** What is remembered about a Drive pad set's files */
+/** What is remembered about a pad set's files */
 interface PadSetMetadata {
   modifiedTime: string
   cachedAt: string
@@ -75,7 +75,7 @@ const PAD_CACHE_NAME = 'padsets-cache-v1'
 // Where the pad sets are kept: each space's own folder, unless a test says otherwise
 let sourcesGiven: PadSource[] | null = null
 
-/** Keep the pad sets in these places (a test's); with none, the spaces on this device, in Google Drive */
+/** Keep the pad sets in these places (a test's); with none, the spaces on this device */
 export function setPadSources(sources?: PadSource[] | null) {
   sourcesGiven = sources ?? null
   // (a list made from the sources before is not this one's)
@@ -84,7 +84,7 @@ export function setPadSources(sources?: PadSource[] | null) {
 
 /**
  * A space's pads: in a library on the server (a moved Personal space's own, or a church team's church's). A Personal space
- * not moved yet has none: it moves at its next sync, and Drive is not read for them.
+ * not moved yet has none: it moves at its next sync, and nothing is read from Drive for them.
  */
 function spaceSource(space: Space): PadSource | null {
   const storage = onChordless(space) ? serverPadsFor(space) : null
@@ -125,7 +125,7 @@ async function sourceOf(spaceId: string | null | undefined): Promise<PadSource> 
   return source
 }
 
-/** The places a pad set can be uploaded to: each space on this device that is in Drive */
+/** The places a pad set can be uploaded to: each space on this device that is on Chordless */
 export async function listPadDestinations(): Promise<
   { spaceId: string; name: string; team: boolean }[]
 > {
@@ -292,13 +292,13 @@ export async function uploadPadSet(
   return padSet
 }
 
-/** How many bytes of audio a pad set holds in Drive (for an export to say how big it would be) */
+/** How many bytes of audio a pad set holds on the server (for an export to say how big it would be) */
 export async function padSetSize(padSet: PadSet): Promise<number> {
   const files = await (await sourceOf(padSet.spaceId)).storage.listFiles(padSet.id)
   return files.reduce((total, file) => total + file.size, 0)
 }
 
-/** A pad set's audio, by key, read from Drive (or what was kept of it) */
+/** A pad set's audio, by key, read from the server (or what was kept of it) */
 export async function readPadSetAudio(padSet: PadSet): Promise<Map<string, ArrayBuffer>> {
   const files = await ensurePadSetMetadata(padSet)
   const { storage } = await sourceOf(padSet.spaceId)
@@ -474,7 +474,7 @@ async function clearPadSetCache(cache: Cache, padSetId: string): Promise<void> {
   await Promise.all(removals)
 }
 
-/** The files of a pad set, by key (listed from Drive, and then kept) */
+/** The files of a pad set, by key (listed from the server, and then kept) */
 async function ensurePadSetMetadata(padSet: PadSet): Promise<Record<string, PadFile>> {
   const cacheEntry = PAD_SET_METADATA_CACHE.get(padSet.id)
   if (cacheEntry && metadataMatches(cacheEntry, padSet)) {
@@ -516,7 +516,7 @@ async function ensurePadSetMetadata(padSet: PadSet): Promise<Record<string, PadF
   return fileMap
 }
 
-/** Whether what was kept of a set is of the version of it Drive has (any, if Drive said none) */
+/** Whether what was kept of a set is of the version of it the server has (any, if it said none) */
 function metadataMatches(entry: PadSetMetadata, padSet: PadSet): boolean {
   return !padSet.modifiedTime || entry.modifiedTime === padSet.modifiedTime
 }

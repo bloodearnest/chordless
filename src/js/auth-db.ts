@@ -39,11 +39,6 @@ export interface AuthMetadata {
   id_token?: string
   /** What Google granted at the last sign-in; absent for a sign-in made before this was kept */
   scope?: string
-  /**
-   * Whether the account has Google Drive connected (the Worker holds its credential: docs/ACCOUNT.md, "Google Drive"). Absent
-   * until it has been asked, and for a device from before: its blob and `scope` say, until the blob is adopted.
-   */
-  drive?: boolean
 }
 
 /** The encrypted token blob, as stored (the single record 'current') */
@@ -55,8 +50,8 @@ export interface StoredBlob {
 
 const STORES = {
   BLOB: 'auth-blob', // Stores the encrypted token blob
-  // A queue of Drive invite/revoke operations that were never used: the store is still made, so
-  // the schema (and DB_VERSION) stays as it is on devices, but nothing reads or writes it
+  // Never used: the store is still made, so the schema (and DB_VERSION) stays as it is on devices,
+  // but nothing reads or writes it
   QUEUE: 'operation-queue',
 }
 

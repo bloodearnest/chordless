@@ -566,7 +566,7 @@ export function chartFields(
 
 /**
  * Replace a song's chart with new content, e.g. a fresh import of the same
- * song. The song keeps its identity (uuid, id, title, variant and Drive
+ * song. The song keeps its identity (uuid, id, title, variant and server
  * fields); the fields that come from the chart are updated. Sync sees the
  * changed chart and uploads it.
  *

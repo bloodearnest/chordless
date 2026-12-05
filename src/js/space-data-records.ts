@@ -104,7 +104,7 @@ export function sharedRecord(kind: SpaceRecordKind, value: unknown): SpaceRecord
   }
 }
 
-/** Put server fields on a local record, retaining Drive links and songs added only for this person. */
+/** Put server fields on a local record, retaining songs added only for this person. */
 export function localRecord(
   kind: SpaceRecordKind,
   record: SpaceRecord,

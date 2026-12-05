@@ -352,7 +352,7 @@ export class PadAudioController {
       try {
         await ensurePadKeyCached(padSet, padKey)
       } catch (error) {
-        console.error('[PadAudioController] Failed to cache pad audio from Drive:', error)
+        console.error('[PadAudioController] Failed to cache pad audio from the server:', error)
         return null
       } finally {
         this._padLoadingCount = Math.max(0, this._padLoadingCount - 1)

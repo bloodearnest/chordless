@@ -1,8 +1,6 @@
 /**
  * `GET /api/teams/<team>/live` with `Upgrade: websocket`: a device going live joins a church team's live room
- * (live-relay.ts, docs/LIVE_SYNC.md), the same Durable Object a Drive team's was. A team that moved into its church
- * is no longer a Drive team to `/api/space/<team>/live` (team-live.ts, whose role check leaves church teams out), so
- * who may join is the church's to say: a member of the team's church, with their church role (a reader only listens).
+ * (live-relay.ts, docs/LIVE_SYNC.md), the same Durable Object the old teams used. Who may join is the church's to say: a member of the team's church, with their church role (a reader only listens).
  * Who is asking is the session cookie, which the browser sends with the upgrade; a page from before the cookie sends
  * its token in the subprotocol, since a browser cannot set `Authorization` on a WebSocket and a URL gets logged. A
  * stranger and a team that is not there get the same answer.
