@@ -1,0 +1,132 @@
+# The library's history: an audit log, revert, and an activity feed for admins
+
+Status: **a design, nothing built.** Proposed and agreed in outline with the user on 2026-12-05; the points marked
+**proposed** are my recommendations, not yet confirmed. It is a **prerequisite of the chart editor**
+(`docs/CHART_EDITOR.md`): with a record of every change and a way back, the editor's permissions can be looser (friction
+and undo, not prohibition: `CLAUDE.md`). It also closes a gap in `docs/BACKUP.md`: R2 has no versioning, so an overwritten
+chart is gone today.
+
+## What it covers
+
+**Songs are the main thing:** a church library's (and a Personal library's) songs: an import, an edit, a revert, a new
+variant, a rename, a change of the default, a merge, a delete and its restore, a PDF uploaded, a chart made again by the
+generator.
+
+**Later, a second step:** a church's **invites and removals** of people (the user, 2026-12-05). They are not built into the
+first slices, but the design must not rule them out (below). This changes the earlier decision that Chordless keeps no
+member history log (2026-12-03): that was said of a history of members and licence changes kept for its own sake, and is now
+wanted for what an admin needs to see: who was invited, who was removed, by whom. Roles and licence changes are **not** part
+of it unless the user says so.
+
+Not covered: setlists, annotations, preferences, pads.
+
+## What is there already
+
+- **Immutable objects.** Bundles and source PDFs are not rewritten (`docs/CHURCH_TEAM_DESIGN.md`); a revision can name one.
+- **The version guard.** `library_songs.version` rejects a stale write (migration 0015's trigger), so every accepted write has
+  a number.
+- **One writer.** The Worker is the only writer of a library song, and is where the editor's roles are enforced
+  (`docs/CHART_EDITOR.md`). The log is written **in that same write**, so no path skips it.
+- **Recovery of a deleted song** (30 days, in `docs/CHURCH_TEAM_DESIGN.md`) is a revert of a "deleted" entry: one mechanism.
+- **Email.** `[[send_email]]` (Cloudflare Email Sending, from `signin@mail.chordless.app`) already sends the sign-in code, and a
+  daily cron exists (`wrangler.toml [triggers]`), so alerts need no new vendor.
+
+## The model
+
+**One table, `library_activity`** (D1; `STRICT`, ULIDs, declared foreign keys: `docs/SCHEMA_RULES.md`; to be drawn and
+approved before it is built), for the feed and for each song's history:
+
+| column | what |
+|---|---|
+| id, library | the entry (ULID), the library it is in (a church's or a person's) |
+| kind | what happened (the kinds above) |
+| actor | the account that did it; nullable, set to NULL if the account is deleted (the feed then says "a former member") |
+| at | server time |
+| song | the song's uuid, or NULL for a kind that is not about a song (the later invites and removals) |
+| number | the song's `version` after the write |
+| content | the hash of the chart text this entry left the song with, or NULL |
+| batch | a ULID shared by what one import or one action did together, or NULL |
+| summary | a small JSON document: counts and section names, for the feed (never lyrics) |
+
+**Kinds are data, not columns,** so the second step adds `invited` and `removed` with no new table. (If the column is `CHECK`ed
+to its kinds, adding one is a table rebuild: decide when the schema is drawn.) A person's entry has `song` NULL and names
+the person in `summary`; what is kept about a removed person is the minimum, to be settled with that step.
+
+**The text is in R2,** by hash, immutable: `library/<library>/history/<song>/<hash>`, written in the same Worker write as the
+row. The same text twice is one object. The song's bundle is unchanged (`base` and `editedFrom` in `DERIVED_CHARTS` stay: they
+mean "the text a regeneration starts from", not history).
+
+**A song with no history yet** gets a baseline entry from the Worker on its next write (the bundle as it was just before
+it), so the first edit can be undone. No backfill job.
+
+**Revert is a new entry.** Putting an old text back writes an ordinary write of that text (kind `revert`, naming the entry it
+restores); history is never rewritten or removed. First slice: the whole chart, with the existing `chart-diff` comparison
+beside it. Later: one section (the editor's splice, `docs/CHART_EDITOR.md`). Reverting a **delete** restores the song (the
+30-day recovery); restoring after the 30 days is gone, with the history (`CHURCH_TEAM_DESIGN`).
+
+**Imports in bulk** share a `batch`, and the feed shows them as one line ("Alex imported 137 songs"), openable.
+
+**Lost races** (a write refused by the version guard) are not logged; the device keeps its copy as now.
+
+**Hidden setlist-only variants** (`docs/CHART_EDITOR.md`) are logged but left out of the feed unless filtered for.
+
+**Retention:** everything is kept while the song exists, and goes with it after its 30-day recovery. Size: about 300 songs ×
+5 edits × 8 KB is 12 MB: R2 pennies. Thinning old entries is a later question if a library grows well past that.
+
+**A Personal library** has the same table and the same history (a History list in the song's info, with restore); no feed or email.
+
+## Privacy
+
+- The log is metadata and chart text kept in private R2, like the charts: authorised against the library, never by the object
+  key. **No chart text or lyric fragment goes to telemetry, the feed's summary or an email** (`CLAUDE.md`); the feed names
+  the song, the person, the kind and counts ("2 lines changed in Verse 1").
+- Who made a change is personal data: shown to admins only, nulled on account deletion, and said in the privacy copy
+  (`docs/COPY.md`, `src/text/en.ts`) when it ships. A church that is deleted takes its log with it after the 30 days.
+
+## Who sees and does what (proposed)
+
+| | sees | may revert |
+|---|---|---|
+| a Personal library's owner | its history | yes |
+| church admin | the feed, every song's history | yes |
+| worship leader | a song's history (read) | no, until the editor's roles are reviewed (below) |
+| member | nothing | no |
+
+The editor's decision that fixing in place is admin-only stands **until this log exists**; then it is reviewed again,
+because with the log a worship leader's fix, with an admin able to revert it, may be safe (`docs/CHART_EDITOR.md`).
+
+## The activity feed (church admin console)
+
+A page in the church admin console (`docs/CHURCH_UI.md`), server-first like the rest of it (disabled offline). Newest first,
+grouped by `batch`, with filters (kind, person, song) and, on a song's entry, **Compare** and **Revert**. First an in-app
+marker, "N new since you last looked" (a per-admin watermark), which is cheap and needs no email.
+
+## Email alerts (proposed)
+
+Opt-in **per admin, per church**. A **daily digest** (the cron sends the entries since the admin's last digest) with an
+optional **immediate** email for deletes only (recoverable for 30 days, but wanted at once). Nobody is emailed about what
+they did themselves. An email names the church, the kinds, the songs' titles and counts, and links to the feed; it says how
+to change the setting, and carries no lyrics. The preference is a column the cron can read, so it is in D1 (a migration:
+drawn and approved first). Sending uses the existing binding; the sender's rate limits and a failed send are watched in the
+traces (`docs/OBSERVABILITY.md`) and a failed digest is retried by the next day's run from the watermark.
+
+## Slices
+
+Each its own branch and pull request, with its tests (`docs/TESTING.md`).
+
+| # | Slice | Needs approval | Done when |
+|---|---|---|---|
+| 1 | **The log.** The table; the Worker writes an entry and the revision text on every library song write (baseline on first write); none of it visible | the schema diagram, then the migration | every kind of write leaves an entry; a stale write leaves none |
+| 2 | **History and revert in song info.** A list, Compare, Restore (admin; a Personal library's owner) | a drawing | an edit is undone and the undo is itself an entry |
+| 3 | **The admin feed.** The page, filters, batches, the "new since" marker | a drawing | an admin sees and reverts an import, an edit and a delete |
+| 4 | **Email.** The preference, the daily digest, the immediate delete alert, copy and privacy text | the migration for the preference | an opted-in admin gets one email a day, and none for their own actions |
+| 5 | **Invites and removals** (later). Their kinds, their entries in the feed and the digest | what is kept about a removed person | an admin sees who invited and who removed whom |
+
+Slices 1 and 2 come before the editor's core slice. 3, 4 and 5 can follow it.
+
+## Open
+
+- Who may see a song's history, and who may revert (the table above is a proposal).
+- The digest's default (daily) and whether anything else is immediate.
+- What is kept of a removed person, and for how long (slice 5).
+- Whether `kind` is a `CHECK` (rebuild to add) or a lookup (decided with the schema).

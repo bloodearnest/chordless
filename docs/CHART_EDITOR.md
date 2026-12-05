@@ -5,6 +5,11 @@ supersedes the "Editing songs" paragraph of `docs/PERSONAL_LAYER.md` and the edi
 ("Editing a chart"); both point here. The data plumbing it writes through is built: `src/js/chart-edit.ts`
 (`editChart`, `resetEdit`, `copyAsVariant`, `keepEdits`: `docs/DERIVED_CHARTS.md`, slice 9) and `overwriteSong`.
 
+**Prerequisite (2026-12-05): `docs/LIBRARY_HISTORY.md`,** an audit log of the library's imports and edits, with revert and an
+activity feed for admins. Its slices 1 and 2 (the log, and history with restore in song info) come before slice 1 below; with
+them an edit can be undone, and the roles here may be loosened later (the worship leader's fix in place, with an admin able
+to revert it).
+
 Two questions, answered separately: **how** a person edits (the editor), and **where the edit is kept** (the scope).
 
 ## The editor: one text area over a range of the ChordPro
@@ -116,7 +121,7 @@ Each its own branch and pull request, with its tests (`docs/TESTING.md`).
 | 3 | **This setlist only.** The migration, the hidden variant, its hiding in lists and search, promotion, the "original was fixed" flag | the schema diagram, then the migration | an edit stays with its setlist, is shared and exported with it, and is promoted |
 | 4 | **Just me.** To be decided *after* 1 to 3 have been used (below) | - | - |
 
-Slices 1 and 2 need no migration.
+Slices 1 and 2 need no migration. All of them come after the log and revert of `docs/LIBRARY_HISTORY.md` (its slices 1 and 2).
 
 ## The last slice: Just me (undecided)
 
