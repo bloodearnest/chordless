@@ -184,8 +184,8 @@ that `just check-gh-secrets` checks, like the state bucket's. The tokens are in 
 `main`, which a pull request run never gets. The job runs inside the Worker, which already reads everything, so it
 adds no reach there.
 
-**To check before building:** the export's size and time. If the church's charts do not copy within a
-scheduled run's limits, copy in chunks (a queue, or a Cloudflare Workflow). Another church's data, to look
+The library is small and the account is on the paid Workers plan, so the copy is expected to fit one
+scheduled run (raise its CPU limit in `wrangler.toml` if it does not); chunk it only if it ever outgrows that. Another church's data, to look
 into a reported problem, is `just clone-church --church <id>` from a local backup, not this job.
 
 Not covered here: a real iOS device. Playwright's WebKit is not iOS Safari, which can evict a
