@@ -9,6 +9,8 @@ import { notifySongShares } from './share-notify.ts'
 const PATH =
   /^\/api\/(libraries|teams)\/([A-Za-z0-9_-]{1,64})\/(?:library\/)?songs(?:\/([A-Za-z0-9_-]{1,64})(?:\/(bundle))?)?$/
 const MAX_BUNDLE_BYTES = 8 * 1024 * 1024
+/** What the detector's result may come to as JSON: a song with a hundred sections is a few KB */
+const MAX_DETECTION_CHARS = 32 * 1024
 
 export const isLibrarySongPath = (path: string) => PATH.test(path)
 
@@ -28,6 +30,10 @@ interface SongRow {
   is_default: number
   variant_of: string | null
   variant_label: string
+  import_source: string | null
+  has_score: number | null
+  generator: number | null
+  detection: string | null
   content_hash: string | null
   bundle_ref: string | null
   version: number
@@ -42,11 +48,18 @@ interface SongMeta {
   isDefault: boolean
   variantOf: string | null
   variantLabel: string
+  /** Where the chart came from, how it was made, and what the detector found (docs/DERIVED_CHARTS.md): left as they are if not sent */
+  importSource?: string | null
+  generator?: number | null
+  detection?: Record<string, unknown> | null
 }
 interface SongBundle {
   format: 1
   chordpro: string
   musicxml: string | null
+  /** The ChordPro before the edit that `chordpro` is (present only when it is edited), and the hash of that text then */
+  base?: string
+  editedFrom?: string
 }
 
 function song(row: SongRow) {
@@ -60,6 +73,11 @@ function song(row: SongRow) {
     isDefault: row.is_default === 1,
     variantOf: row.variant_of,
     variantLabel: row.variant_label,
+    importSource: row.import_source,
+    hasScore: row.has_score === null ? null : row.has_score === 1,
+    generator: row.generator,
+    detection:
+      row.detection === null ? null : (JSON.parse(row.detection) as Record<string, unknown>),
     contentHash: row.content_hash,
     fileRef: null,
     version: row.version,
@@ -81,7 +99,24 @@ function parseMeta(value: unknown): SongMeta {
     typeof value.isDefault !== 'boolean' ||
     !(value.variantOf === null || typeof value.variantOf === 'string') ||
     typeof value.variantLabel !== 'string' ||
-    value.variantLabel.length > 200
+    value.variantLabel.length > 200 ||
+    !(
+      value.importSource === undefined ||
+      value.importSource === null ||
+      (typeof value.importSource === 'string' && /^[a-z][a-z0-9-]{0,31}$/.test(value.importSource))
+    ) ||
+    !(
+      value.generator === undefined ||
+      value.generator === null ||
+      (Number.isInteger(value.generator) &&
+        (value.generator as number) >= 1 &&
+        (value.generator as number) <= 9999)
+    ) ||
+    !(
+      value.detection === undefined ||
+      value.detection === null ||
+      (isRecord(value.detection) && JSON.stringify(value.detection).length <= MAX_DETECTION_CHARS)
+    )
   )
     throw new Refusal(400, 'Invalid song metadata')
   return value as unknown as SongMeta
@@ -92,7 +127,16 @@ function parseBundle(value: unknown): SongBundle {
     !isRecord(value) ||
     value.format !== 1 ||
     typeof value.chordpro !== 'string' ||
-    !(value.musicxml === null || typeof value.musicxml === 'string')
+    !(value.musicxml === null || typeof value.musicxml === 'string') ||
+    !(value.base === undefined || typeof value.base === 'string') ||
+    !(
+      value.editedFrom === undefined ||
+      (typeof value.editedFrom === 'string' &&
+        value.editedFrom.length >= 1 &&
+        value.editedFrom.length <= 128)
+    ) ||
+    // (the text before an edit is only there with an edit, and says which text it was)
+    (value.base === undefined) !== (value.editedFrom === undefined)
   )
     throw new Refusal(400, 'Invalid song bundle')
   const bundle = value as unknown as SongBundle
@@ -220,6 +264,18 @@ export function handleLibrarySongs(request: Request, env: Env): Promise<Response
         return jsonResponse({ error: 'Song changed elsewhere', current: song(current) }, 409)
       if (!current && base !== null)
         return jsonResponse({ error: 'Song no longer exists', current: null }, 409)
+      // What a chart is, and what was found of it: left as it was where the sender does not say (an older app does not), cleared where
+      // it says null; and whether it has a lead sheet is read from its bundle, so it cannot disagree with it
+      const importSource =
+        meta.importSource === undefined ? (current?.import_source ?? null) : meta.importSource
+      const generator = meta.generator === undefined ? (current?.generator ?? null) : meta.generator
+      const detection =
+        meta.detection === undefined
+          ? (current?.detection ?? null)
+          : meta.detection === null
+            ? null
+            : JSON.stringify(meta.detection)
+      const hasScore = bundle.musicxml === null ? 0 : 1
       // A chart that is in a church's library already, under another id, is not added again: the one that is there is told back, and
       // the sender takes it in place of its own (docs/CENTRAL_STORAGE.md, step 8: two teams' libraries become one). A person's own
       // library keeps what it is given
@@ -244,7 +300,11 @@ export function handleLibrarySongs(request: Request, env: Env): Promise<Response
         current.licence === meta.licence &&
         current.is_default === (meta.isDefault ? 1 : 0) &&
         current.variant_of === meta.variantOf &&
-        current.variant_label === meta.variantLabel
+        current.variant_label === meta.variantLabel &&
+        current.import_source === importSource &&
+        current.has_score === hasScore &&
+        current.generator === generator &&
+        current.detection === detection
       if (current && sameMetadata && current.content_hash === hash)
         return jsonResponse({ song: song(current) }, 200)
       const key =
@@ -263,7 +323,7 @@ export function handleLibrarySongs(request: Request, env: Env): Promise<Response
       const auth = permitted.account_id !== null ? [identity.sub] : [identity.sub]
       const result = current
         ? await db
-            .prepare(`UPDATE library_songs SET song_id = ?, title = ?, ccli = ?, song_key = ?, licence = ?, is_default = ?, variant_of = ?, variant_label = ?, content_hash = ?, bundle_ref = ?, version = version + 1, modified_at = ?
+            .prepare(`UPDATE library_songs SET song_id = ?, title = ?, ccli = ?, song_key = ?, licence = ?, is_default = ?, variant_of = ?, variant_label = ?, import_source = ?, has_score = ?, generator = ?, detection = ?, content_hash = ?, bundle_ref = ?, version = version + 1, modified_at = ?
             WHERE library_id = ? AND song_uuid = ? AND version = ? AND EXISTS (SELECT 1 FROM libraries l WHERE l.library_id = library_songs.library_id AND ${role})`)
             .bind(
               meta.songId,
@@ -274,6 +334,10 @@ export function handleLibrarySongs(request: Request, env: Env): Promise<Response
               meta.isDefault ? 1 : 0,
               meta.variantOf,
               meta.variantLabel,
+              importSource,
+              hasScore,
+              generator,
+              detection,
               hash,
               key,
               now,
@@ -284,8 +348,8 @@ export function handleLibrarySongs(request: Request, env: Env): Promise<Response
             )
             .run()
         : await db
-            .prepare(`INSERT INTO library_songs (library_id, song_uuid, song_id, title, ccli, song_key, licence, is_default, variant_of, variant_label, content_hash, bundle_ref, version, modified_at)
-            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ? WHERE EXISTS (SELECT 1 FROM libraries l WHERE l.library_id = ? AND ${role})
+            .prepare(`INSERT INTO library_songs (library_id, song_uuid, song_id, title, ccli, song_key, licence, is_default, variant_of, variant_label, import_source, has_score, generator, detection, content_hash, bundle_ref, version, modified_at)
+            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ? WHERE EXISTS (SELECT 1 FROM libraries l WHERE l.library_id = ? AND ${role})
             AND (? = 0 OR NOT EXISTS (SELECT 1 FROM library_songs t WHERE t.library_id = ? AND t.content_hash = ? AND t.song_uuid <> ?))`)
             .bind(
               libraryId,
@@ -298,6 +362,10 @@ export function handleLibrarySongs(request: Request, env: Env): Promise<Response
               meta.isDefault ? 1 : 0,
               meta.variantOf,
               meta.variantLabel,
+              importSource,
+              hasScore,
+              generator,
+              detection,
               hash,
               key,
               now,

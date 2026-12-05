@@ -116,6 +116,13 @@ export interface SongRecord {
    */
   metadataChangedAt?: string | null
   contentHash: string
+  /**
+   * The version of the generator that made this chart's ChordPro from a lead sheet; absent for a chart a person made or imported
+   * (docs/DERIVED_CHARTS.md). With `importSource` and `detection`, kept by the library with the song
+   */
+  generator?: number | null
+  /** What the difference detector found between this chart and the one made from its lead sheet, as the library keeps it */
+  detection?: Record<string, unknown> | null
 }
 
 /**
@@ -166,6 +173,12 @@ export interface ChordProRecord {
   modifiedDate?: string
   /** When it was last edited: a time in ms (from sync) or an ISO string */
   lastModified?: number | string
+  /**
+   * The text before the edit that `content` is, and the hash of it then: present only on an edited chart, so that it can be
+   * given back (docs/DERIVED_CHARTS.md, "Editing"). Synced in the song's bundle
+   */
+  base?: string
+  editedFrom?: string
 }
 
 // ==================== Annotations on a chart (docs/ANNOTATIONS.md) ====================

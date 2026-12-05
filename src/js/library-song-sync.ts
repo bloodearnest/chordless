@@ -3,6 +3,7 @@ import type { ChordProRecord, ScoreRecord, SongRecord } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import { NO_CHANGE, normalizeTitle, parseTempo } from './db.ts'
 import { ChordProParser } from './parser.ts'
+import { songSource } from './song-source.ts'
 import { chartFields } from './song-utils.ts'
 import type { SpaceSong } from './space-data-types.ts'
 import { tally } from './telemetry/telemetry.ts'
@@ -16,6 +17,9 @@ interface SongBundle {
   format: 1
   chordpro: string
   musicxml: string | null
+  /** The text before an edit, and its hash then: only on an edited chart */
+  base?: string
+  editedFrom?: string
 }
 interface SongIndex {
   songs: SpaceSong[]
@@ -36,10 +40,42 @@ async function localBundle(db: ChordlessDB, song: SongRecord): Promise<SongBundl
   const chart = await db.getChordPro(song.chordproFileId)
   if (!chart) return null
   const score = await db.getScore(song.uuid)
-  return { format: 1, chordpro: chart.content, musicxml: score?.xml ?? null }
+  return {
+    format: 1,
+    chordpro: chart.content,
+    musicxml: score?.xml ?? null,
+    // (only an edited chart has them, so the bundle of every other is what it was, and so is its hash)
+    ...(chart.base !== undefined && chart.editedFrom !== undefined
+      ? { base: chart.base, editedFrom: chart.editedFrom }
+      : {}),
+  }
 }
 
 const bundleHash = (bundle: SongBundle) => sha256Hex(JSON.stringify(bundle))
+
+/** What a song says it came from, not how it reached this device (`central-library` is only what a download writes where it knows no origin) */
+function originOf(song: SongRecord): string | null {
+  const source = songSource(song.importSource)
+  return source && source !== 'central-library' && /^[a-z][a-z0-9-]{0,31}$/.test(source)
+    ? source
+    : null
+}
+
+/**
+ * Where a chart came from, how it was made and what was found of it, as the library keeps them: only the ones that are set, so
+ * the metadata (and the hash of it, which says whether it changed) of a song that has none is what it always was
+ */
+function originFields(
+  source: string | null | undefined,
+  generator: number | null | undefined,
+  detection: Record<string, unknown> | null | undefined
+) {
+  return {
+    ...(source ? { importSource: source } : {}),
+    ...(typeof generator === 'number' ? { generator } : {}),
+    ...(detection ? { detection } : {}),
+  }
+}
 
 function metadata(song: SongRecord) {
   return {
@@ -51,6 +87,7 @@ function metadata(song: SongRecord) {
     isDefault: song.isDefault,
     variantOf: song.variantOf,
     variantLabel: song.variantLabel,
+    ...originFields(originOf(song), song.generator, song.detection),
   }
 }
 
@@ -64,6 +101,7 @@ function remoteMetadata(song: SpaceSong) {
     isDefault: song.isDefault,
     variantOf: song.variantOf,
     variantLabel: song.variantLabel,
+    ...originFields(song.importSource, song.generator, song.detection),
   }
 }
 
@@ -78,6 +116,7 @@ function remoteMetadataFields(song: SpaceSong) {
     isDefault: song.isDefault,
     variantOf: song.variantOf,
     variantLabel: song.variantLabel,
+    ...originFields(song.importSource, song.generator, song.detection),
   }
 }
 
@@ -122,7 +161,9 @@ async function download(
   if (
     bundle.format !== 1 ||
     typeof bundle.chordpro !== 'string' ||
-    !(bundle.musicxml === null || typeof bundle.musicxml === 'string')
+    !(bundle.musicxml === null || typeof bundle.musicxml === 'string') ||
+    !(bundle.base === undefined || typeof bundle.base === 'string') ||
+    !(bundle.editedFrom === undefined || typeof bundle.editedFrom === 'string')
   )
     throw new Error('The library returned an invalid song bundle')
   if ((await bundleHash(bundle)) !== remote.contentHash)
@@ -154,7 +195,10 @@ async function download(
     time: fields.time ?? null,
     importDate: previous?.importDate ?? now,
     importUser: previous?.importUser ?? null,
-    importSource: previous?.importSource ?? 'central-library',
+    importSource:
+      (preserveMetadata && previous ? previous.importSource : remote.importSource) ??
+      previous?.importSource ??
+      'central-library',
     sourceUrl: previous?.sourceUrl ?? null,
     modifiedDate: now,
     contentHash: chartHash,
@@ -162,11 +206,18 @@ async function download(
     licence: preserveMetadata && previous ? previous.licence : remote.licence,
     libraryHash: remote.contentHash,
     libraryMetadataHash: sharedMetadataHash,
+    // (how it was made and what was found: the library's, unless this device's own metadata is being kept)
+    ...(preserveMetadata && previous
+      ? {}
+      : originFields(undefined, remote.generator, remote.detection)),
   }
   const chart: ChordProRecord = {
     id: chordproFileId,
     content: bundle.chordpro,
     contentHash: chartHash,
+    ...(bundle.base !== undefined && bundle.editedFrom !== undefined
+      ? { base: bundle.base, editedFrom: bundle.editedFrom }
+      : {}),
     ...(previous ? {} : { createdDate: now }),
     modifiedDate: now,
   }

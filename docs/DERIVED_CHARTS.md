@@ -97,7 +97,7 @@ does not send one to the route), so nothing was moved and there is no fallback t
 | column | for | NULL means |
 |---|---|---|
 | `import_source` | where the chart came from, as a device's `importSource` says it (`songselect`, `file`, …), and `songselect-lead-sheet` for a generated one | not recorded yet |
-| `has_score` | the row has a score, so it can offer the lead sheet and iReal views (for the icons in a list) | not recorded yet |
+| `has_score` | the row has a score, so it can offer the lead sheet and iReal views (for the icons in a list). **The Worker sets it from the bundle on every write**, so it cannot disagree with the bundle, and no client sends it | not recorded yet |
 | `generator` | the version of the generator that made this row's ChordPro; set on row B and on a PDF-only row | a person's or SongSelect's ChordPro |
 | `detection` | what the detector found: its version, the hashes of what it compared, whether the keys agree, and per section the number of differences and variations. A JSON document: it is only read with the row, never filtered by | not checked |
 
@@ -215,7 +215,7 @@ drawing).
 | # | Slice | Depends on | Approval | Done when |
 |---|---|---|---|---|
 | 0 | **Land what is built.** The generator and the detector are merged; this page. | - | merging, the user's | this page is merged |
-| 1 | **The data model.** The migration (0032) for the four columns, the Worker accepting them and the bundle's `base` and `editedFrom`, the device record having them, the sync carrying them. No behaviour. | 0 | the diagram, then the migration | a song round-trips them; old rows read as before |
+| 1 | **The data model.** The migration (0032) for the four columns, the Worker accepting them and the bundle's `base` and `editedFrom`, the device record having them, the sync carrying them. No behaviour. *(Built.)* | 0 | the diagram, then the migration | a song round-trips them; old rows read as before |
 | 2 | **The PDF by song.** The Worker's key by `song_id` (encoded), instead of the uuid. Nothing is stored, so nothing is moved. *(Built.)* | 0 | - | two rows of a song reach one PDF |
 | 3 | **The generator with the ChordPro's layout,** as a tested module (from `spikes/derived-charts/reconcile4.ts`), recording which sheet steps each section came from; and a script that runs generator and detector over a folder of exports and prints the scores. Safe to import into the Worker. | 0 | - | the scores on the 137 songs are at least the table above; the module's tests pass on made-up scores |
 | 4 | **The Worker at PDF upload.** It reads the score, makes the generated ChordPro and runs the detector, and answers with the result and the proposed case. It writes nothing yet. Its CPU time is measured. | 2, 3 | - | an upload returns the score, the generated ChordPro, the detection and the case |
