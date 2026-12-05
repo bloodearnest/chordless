@@ -40,6 +40,13 @@ song data
 
 spaces (personal and team): the plan, the order of work and the status list are in docs/SPACES.md
 - Design a backup and recovery process for centrally stored data, including compromise and rogue deletion.
+- scheduled backup: a Worker cron job writes a nightly backup of the Cloudflare D1 database and the library to its own R2 bucket
+  (`chordless-backups`, Terraform, an add-only key: docs/BACKUP.md "Not yet"); the first piece of the stable upgrade tests below
+- stable upgrade tests (docs/BETA_CHANNEL.md, "Test the candidate on last weeks' state"): `clone-church --redact`
+  (names and emails, with a test that none survives); a script that issues a session for a member and the harness that adds
+  its cookie to a Playwright persistent context; the seed of device-only state; the snapshots of the last four Stable releases
+  in a bucket of their own; the checks, run by the Monday promotion and by `just stable-check`; the guard test that the seed
+  fills every store, key and cache
 - a team space's default pad set, chosen by a worship leader and synced with the space, which a
   device can still change for itself (today the choice is each device's: docs/SPACES.md, "Pads in
   team spaces")
