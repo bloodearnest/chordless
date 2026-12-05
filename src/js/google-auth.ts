@@ -256,7 +256,7 @@ export class GoogleInUseError extends UserError {
 
 /**
  * Whether the account has no Google login (it signs in by an emailed code alone), so that Google has to be joined to it before
- * Drive can be connected. What the Worker says of the account, as last read; where that cannot be had (offline), what this
+ * it can sign in with Google. What the Worker says of the account, as last read; where that cannot be had (offline), what this
  * device kept of the sign-in: an emailed one keeps no ID token and no Google id for the person.
  */
 export async function isEmailOnly(): Promise<boolean> {
@@ -316,7 +316,7 @@ export async function startEmailSignIn(address: string, next?: string): Promise<
 
 /**
  * Sign in with the code that was emailed. The sign-in is a Chordless session and nothing else (no Google
- * blob, so no Drive): `getDriveState()` says 'not-connected' until Google is connected.
+ * blob).
  */
 export async function signInWithEmail(address: string, code: string): Promise<void> {
   return sessionChange(async () => {
@@ -366,7 +366,7 @@ export async function peekSignInLink(
   return { address: String(body.address), code: String(body.code), next: String(body.next ?? '/') }
 }
 
-/** Keep a session from an emailed code or link, with no Google blob (so no Drive), and look for the teams the person is in */
+/** Keep a session from an emailed code or link, with no Google blob, and look for the teams the person is in */
 async function keepEmailSession(
   body: { email?: string; access_token: string; refresh_token: string; expires_in: number },
   address: string
@@ -557,8 +557,8 @@ export async function storeSignIn(blob: string, metadata: AuthMetadata): Promise
 }
 
 /**
- * Logout: forget the sign-in on this device, and end its session at the Worker. The account's Google Drive connection
- * stays with the account (it is the Worker's, not this device's), so signing in again anywhere carries on syncing.
+ * Logout: forget the sign-in on this device, and end its session at the Worker. The account itself stays with the Worker,
+ * so signing in again anywhere carries on syncing.
  */
 export async function logout(): Promise<void> {
   return sessionChange(async () => {

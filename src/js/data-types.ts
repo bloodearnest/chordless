@@ -72,7 +72,7 @@ export interface SectionState {
 
 // ==================== Stored records ====================
 
-/** A tempo as an import, Drive or an older record may give it: a number of BPM, or a chart's text */
+/** A tempo as an import or an older record may give it: a number of BPM, or a chart's text */
 export type TempoInput = number | string | null | undefined
 
 /** A song variant: the 'songs' store (metadata only; the chart is in the chordpro store) */
@@ -112,7 +112,7 @@ export interface SongRecord {
   libraryMetadataHash?: string | null
   /**
    * When something about the song other than its chart changed (its source, say), for sync to send:
-   * a change since the last sync is a local change. Not kept from Drive.
+   * a change since the last sync is a local change. Not kept from the server.
    */
   metadataChangedAt?: string | null
   contentHash: string
@@ -127,7 +127,7 @@ export interface SongRecord {
 
 /**
  * The melody of a song (docs/LEAD_SHEETS.md): the notes of its lead sheet, kept beside its chart. One a
- * song (a variant has its own), keyed by the song's uuid. In Drive it is a MusicXML file in the
+ * song (a variant has its own), keyed by the song's uuid. On the server it is a MusicXML file in the
  * space's `songs` folder, linked to the chart by its properties (an `.mxl`: the same MusicXML,
  * zipped); here it is the MusicXML text, parsed when it is wanted (`readMusicXml`), as that is a few
  * milliseconds and a stored parse would go stale as the reader improves.
@@ -260,7 +260,7 @@ export interface SetlistEntry {
   annotations?: SharedChartAnnotation[]
   /**
    * Added for this device by someone who does not control the setlist (docs/PERSONAL_LAYER.md): in the
-   * local copy only, never in Drive, in a share, or in an export
+   * local copy only, never on the server, in a share, or in an export
    */
   local?: true
 }
@@ -329,7 +329,7 @@ export interface SetlistLocalState {
 
 // ==================== Spaces ====================
 
-/** A person the space's Drive folder is shared with (cached at each sync) */
+/** A person the space is shared with (cached at each sync) */
 export interface SpaceMember {
   email: string
   /** Every address the team knows this person by, `email` first: where they are one person, not a login */
@@ -340,20 +340,19 @@ export interface SpaceMember {
 
 /**
  * A space that is shared as a team space, as this device knows it. The id is the one the Worker
- * issued. The owner keeps syncing straight to Drive; anyone else goes through the Worker, and
- * their `rootRef` is this id.
+ * issued. Its `rootRef` is this id.
  */
 export interface TeamLink {
   id: string
   role: TeamRole
-  /** Church-backed teams use the D1 setlist API, not the legacy Drive team service. */
+  /** Church-backed teams use the D1 setlist API, not a Drive team (which are gone). */
   churchId?: string
   /** The church's name, as the Worker last said it: the library names a church's songs for it */
   churchName?: string
   followed?: boolean
 }
 
-/** The 'spaces' store: a space's identity and its link to Drive */
+/** The 'spaces' store: a space's identity */
 export interface Space {
   id: string
   name: string
@@ -362,14 +361,13 @@ export interface Space {
   members?: SpaceMember[]
   /** When `members` was last read from storage (ISO time): an incremental sync reads it again when it is old */
   membersRefreshedAt?: string
-  /** The user can only read the Drive folder: sync doesn't push, and nothing syncable is edited */
+  /** The user can only read the space: sync doesn't push, and nothing syncable is edited */
   readOnly?: boolean
   /** Set once the space is shared with a team */
   team?: TeamLink
   /**
    * Set once a Personal space has moved to Chordless's server (docs/CENTRAL_STORAGE.md, step 5): its personal library, and
-   * when. It syncs there from then on and never with Drive again; `rootRef` stays, so that the Drive files that are left
-   * can be found and deleted when the person says
+   * when. It syncs there from then on and never with Drive again
    */
   server?: { libraryId: string; movedAt: string }
   /**

@@ -26,7 +26,7 @@ export interface MoveReport {
   moved: string[]
   /** The libraries that were already made, and left as they are */
   already: string[]
-  /** Spaces that are in neither library (a Drive-only team that never moved into its church, a second Personal space) */
+  /** Spaces that are in neither library (a second Personal space) */
   skipped: { space: string; why: string }[]
   /** Waiting edits dropped because another copy of the same record had a newer one */
   droppedEdits: number

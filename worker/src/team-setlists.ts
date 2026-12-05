@@ -192,7 +192,7 @@ export async function applyTeamSetlist(
     throw error
   }
   // A team's leader is chosen from the church's people, but a name in words can be there: it is what a leader with no account
-  // becomes when a Drive team moves into its church (docs/CENTRAL_STORAGE.md, step 8), and what an update leaves alone
+  // becomes when an older team moved into its church (docs/CENTRAL_STORAGE.md, step 8), and what an update leaves alone
   // (choosing a leader replaces it). It is never beside a person
   if (record.leaderId && record.leaderName)
     return { status: 'invalid', error: 'The leader is a person or a name, not both' }

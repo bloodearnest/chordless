@@ -139,7 +139,7 @@ export async function syncTeamSpace(space: Space): Promise<void> {
   }
 }
 
-/** What the Worker says of a team that is a church's now, asked for as a Drive team */
+/** What the Worker says of a team that is a church's now, asked for as an older team */
 const MOVED_TO_CHURCH = /moved to its church/i
 
 /**

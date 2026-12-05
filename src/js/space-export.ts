@@ -1,7 +1,7 @@
 /**
  * Exporting a space to a zip file, and importing one (docs/SPACES.md, "Export and import").
  * The zip holds what the user would want back: every chart as a `.cho` file, the setlists as JSON,
- * and (only if asked, as they are large) the pad sets. Nothing of Drive is in it (no file ids, no
+ * and (only if asked, as they are large) the pad sets. Nothing of the server is in it (no file ids, no
  * share links), so it can be imported into any space, on any account.
  *
  *   manifest.json                what and when, and how much
@@ -138,7 +138,7 @@ export interface ExportPadSet {
   audio: Map<string, ArrayBuffer | Uint8Array>
 }
 
-/** Read pad sets from Drive for an export (the user is signed in, and online) */
+/** Read pad sets from the server for an export (the user is signed in, and online) */
 export async function readPadSetsForExport(padSets: PadSet[]): Promise<ExportPadSet[]> {
   const read: ExportPadSet[] = []
   for (const padSet of padSets)
@@ -398,7 +398,7 @@ export function importIntoSpace(
 }
 
 /**
- * Put pad sets from an export into the space's folder in Drive (the user is signed in). A pad set
+ * Put pad sets from an export into the space (the user is signed in). A pad set
  * with the same name as one there replaces it (in a team space, only an admin may: `uploadPadSet`).
  * Returns the names imported.
  */

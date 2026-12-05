@@ -52,12 +52,9 @@
         </li>
       </ul>
       <p>
-        That is all: signing in does not ask for access to your Google Drive or your files.
-        Earlier versions of Chordless kept songs and setlists in a "Chordless" folder in your Drive.
-        If you still have one, Chordless asks for Google Drive access (the <code>drive.file</code>
-        scope, which covers only files Chordless itself made) at the moment you ask it to delete
-        those files, or to end an old share link that was made in Drive, and not before. It cannot see
-        any other file in your Drive.
+        That is all: Chordless never asks for access to your Google Drive or your files.
+        Earlier versions kept songs and setlists in a "Chordless" folder in your Drive; they no
+        longer do, and Chordless no longer reads or changes it.
       </p>
 
       <h2>Where your data is kept</h2>
@@ -71,8 +68,7 @@
         <li>
           <strong>In your Google Drive:</strong> any files an earlier version of Chordless made in the
           "Chordless" folder. They belong to you and are governed by Google's terms and privacy policy.
-          Chordless no longer reads or changes them, except to delete them or to end an old share
-          link when you ask it to.
+          Chordless no longer reads or changes them, and you can delete them yourself.
         </li>
         <li>
           <strong>On Chordless's server:</strong> church teams' setlists, including their ordered
@@ -91,16 +87,13 @@
           lead sheets), without an account, until the link ends two weeks after the setlist's date or the
           leader stops it. It does not show who made the setlist, or other people's accounts. Anyone
           who has the link can pass it on, so share it only with people you are happy to have the
-          songs. Older share links made in Google Drive still open, through Chordless's server, until
-          their Drive files are deleted or the link ends.
+          songs. Older share links made in Google Drive have ended.
         </li>
         <li>
           <strong>Sign-in:</strong> when you sign in, a small server component of Chordless, running
-          on Cloudflare Workers, exchanges Google's sign-in code for tokens. It encrypts Google's
-          refresh token with a key only the server holds. If you connect Google Drive (to delete
-          the files an earlier version kept there, or to end an old share link), the encrypted
-          token is kept with your Chordless account. It is used only to reach those Drive files when
-          you ask it to.
+          on Cloudflare Workers, exchanges Google's sign-in code for your identity. It keeps no Google
+          token, and none that reaches your Drive; a Google token saved by an earlier version has
+          been deleted.
         </li>
       </ul>
       <p>
@@ -119,8 +112,7 @@
       <p>
         Teams that were once kept in Google Drive have moved into their churches. What the server
         kept to run them then (the ids of the files in the Team's Drive folder, and the owner's
-        encrypted Google sign-in, or a note that it used Chordless's own service account) is no
-        longer used.
+        encrypted Google sign-in) has been deleted.
       </p>
       <p>
         When a Team stops sharing, the members, invitations, file ids and sign-in are deleted. What
