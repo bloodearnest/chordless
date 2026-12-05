@@ -148,6 +148,32 @@ describe('google-auth', () => {
       expect(worker.stored).to.equal(undefined)
     })
 
+    it('finishes a previous session check before keeping a new sign-in', async () => {
+      signIn({})
+      let started!: () => void
+      const checking = new Promise<void>(resolve => {
+        started = resolve
+      })
+      let finish!: (response: Response) => void
+      respondTo = url => {
+        if (url === '/session/cookie') {
+          started()
+          return new Promise<Response>(resolve => {
+            finish = resolve
+          })
+        }
+        return json({ email: 'next@example.com' })
+      }
+      const previous = confirmSession()
+      await checking
+      const next = signInWithEmail('next@example.com', '123456')
+      finish(json({ error: 'signed_out' }, 401))
+      expect(await previous).to.equal('signed-out')
+      await next
+      expect(worker.stored?.metadata.user?.email).to.equal('next@example.com')
+      clearToasts()
+    })
+
     it('is signed out, asking nothing, when no one is signed in here', async () => {
       expect(await confirmSession()).to.equal('signed-out')
       expect(fetches).to.deep.equal([])

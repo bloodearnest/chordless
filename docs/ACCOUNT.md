@@ -37,62 +37,17 @@ keeps the scopes apart: the account first, then one card per space, then the dev
 | `team-space-wizard.ts` (`/account/new`), `team-join.ts` (`/join`) | Making a Team, and joining one: docs/SPACES.md |
 | `media-page.ts` (`/media`) | The media player and the pad sets |
 
-## Signing in (2026-11-19)
+## Signing in
 
-There is one way in, and it is the form of a regular web app: `sign-in-form.ts`.
+The Account page, sign-in link page, and invitation page use the same sign-in form. A person
+can sign in with an emailed code or link, or choose **Continue with Google**. The Google
+callback selects the account for that Google identity. A verified Google address can join an
+existing account that has proved ownership of the same address by email.
 
-```
-Email              [ you@example.com ]
-[ Continue ]                        (we email a link and a six-digit code)
--------------------- or --------------------
-[ Continue with Google ]            (also syncs your Personal space, with your Google Drive)
-```
-
-Both are the same Chordless account. Google is another way to prove who you are (an address Google has verified joins the
-account of an emailed sign-in with the same address: docs/SPACES.md), not a second login, and a Google sign-in asks for Drive
-in the same window, so syncing is simply on afterwards ("Google Drive", below). The form is used by the Account page (signed
-out), the page a sign-in link lands on (`/sign-in/<id>`) and the page an invite opens (`/join`, with the invite's address filled
-in). The join page no longer asks whether the person has a Google account, and an invite no longer says to make one: any
-address that can receive an email will do. An **admin** invite still only works with the address it was sent to. A person
-signed in as the wrong address chooses **Use a different account**, which logs out first (signing in over a session only adds a
-login to the same account).
-
-Not done yet: the other pages that ask for Google by themselves (making a Team, sharing a setlist, deleting everywhere) have their
-own Google buttons, since they need Drive, not only a sign-in.
-
-## Google Drive (2026-11-19)
-
-Syncing the Personal space between devices needs a Google Drive, and **the Worker holds the credential for the account**, so a
-device needs only a sign-in (an emailed code, or Google) to sync, and never a second Google popup.
-
-- **Where it is:** D1 `account_drive` (migration `0010`, one row per account): the encrypted refresh-token blob (the same
-  AES-256-GCM JWE as before: `worker/src/blob.ts`, key `JWE_ENCRYPTION_KEY`), the Google address Drive is reached as (it need
-  not be one of the addresses the person signs in with), the scope and the dates. A D1 export alone has no refresh token in the
-  clear. It is a credential and not content: the copyright list in CLAUDE.md names it.
-- **Made by** a Google sign-in that was granted Drive (`/oauth/callback`, which joins the Google login to the session's account
-  and keeps the blob for it; a second one replaces the first), so **Continue with Google** enables sync with nothing more to do.
-  Someone who signed in by email connects Drive once, from the Personal space, with the same popup.
-- **Used by** `getAccessToken()` (`src/js/google-auth.ts`): it asks `POST /api/account/drive/token` with the session, the Worker
-  decrypts the blob and asks Google for an access token (an hour), and the page then talks to Drive itself, as before. The
-  Worker handles no song. `404 not_connected` is "no Drive" (`getDriveState()`: `not-connected`); `401 invalid_grant` or `invalid_blob` is
-  `DriveExpiredError` (`needs-reconnecting`), and connecting Drive again on any one device mends it for all. Neither touches the sign-in.
-- **Disconnect** (`DELETE /api/account/drive`, the button that was **Disable**): the Worker revokes the grant at Google and forgets
-  the blob, for every device. It stays signed in. A Team the person owns and keeps in their own Drive holds a copy of the same
-  grant (`team_credentials`), so then only the account's row is forgotten and the grant is left at Google (`revoked: false`; the
-  card says so); the Team's storage does not stop.
-- **Teams** are made from it: `POST /api/spaces` and `PUT /api/space/<id>/credential` take no blob from the page (one sent by an
-  app from before is still read) and use the account's row, `409 not_connected` if it has none.
-- **Devices from before** (a blob kept in the service worker's `auth` IndexedDB): the first `getAccessToken()` sends it to
-  `POST /api/account/drive/adopt`, which keeps it for the account if the blob's Google login is on that account (`409
-  google_in_use` otherwise, so a blob is not a way to take another's) and unless another device has connected since, and the
-  device forgets it. A failure (offline, say) leaves the blob to be sent next time. **Removed 2026-11-19:** `/oauth/callback` sending the blob to the
-  page, `/session/refresh` (a blob in, an access token out) and the client's fallback to it, and the blob variant of
-  `/session/logout` (signing out only ends the session; the Drive connection is disconnected on its own). An app from before that
-  has not reloaded since asks a route that is gone: it reloads, and signs in again if it must. `/session/upgrade` (a blob in, a
-  session out) and `adopt` stay for as long as a device might still hold a blob.
-- The device keeps `metadata.drive` (whether the account has Drive, as the Worker last said: `GET /api/account` has `drive:
-  {email}`), asked after a sign-in and corrected by the token route. The Personal card's three kinds of state follow: connected,
-  not connected (`not-connected`), needs reconnecting (`needs-reconnecting`).
+A person already signed in by email can choose **Connect Google account** on the Account
+page. This sends the Google code to `POST /oauth/link`, which requires a current Chordless
+session and refuses a Google identity that belongs to another account. Both sign-in and
+linking request identity scopes. The app keeps library content on Chordless.
 
 ## The page
 

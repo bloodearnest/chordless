@@ -8,6 +8,7 @@ import {
   GoogleInUseError,
   getCurrentUserInfo,
   initGoogleAuth,
+  linkGoogle,
 } from '../src/js/google-auth.ts'
 import { type FakeAuthWorker, installFakeAuthWorker } from './fake-auth-worker.ts'
 import { settleSignIn, suppressConsoleLogs } from './test-helpers.ts'
@@ -151,6 +152,11 @@ describe('google-auth: signing in', function () {
       expect(new Date(worker.stored?.metadata.expires_at ?? 0).getTime()).to.be.greaterThan(
         Date.now()
       )
+    })
+
+    it('connects a login through the explicit link operation', async () => {
+      await linkGoogle()
+      expect(fetches[0].url).to.equal('/oauth/link')
     })
 
     it('keeps no ID token when the Worker gives none', async () => {
