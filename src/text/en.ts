@@ -1191,6 +1191,9 @@ import-bulk-apply = Import all with these choices
 origin-imported-by = Imported by { $user }
 origin-unknown = Importer unknown
 
+# The name of a song's version made from its SongSelect lead sheet, when it is not the same as the SongSelect ChordPro (docs/DERIVED_CHARTS.md)
+variant-songselect-lead-sheet = SongSelect Lead Sheet
+
 ## Importing a setlist from an email (the page the reply Chordless sends links to, where the setlist waits)
 
 email-import-heading = Import a setlist from an email

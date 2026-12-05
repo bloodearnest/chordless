@@ -40,10 +40,37 @@ export type Proposal = 'one-row' | 'two-rows' | 'sheet-only'
 export interface Derived {
   /** The ChordPro made from the lead sheet, with the layout of the song's ChordPro where it has one */
   generated: string
+  /**
+   * The key the lead sheet is written in, as a key name: the ChordPro's own where the two are in one key (or it names none of its own, so
+   * the sheet's major key), else the sheet's major key: a minor key cannot be told from its relative major by the key signature
+   */
+  sheetKey: string
   /** What the detector found: null where there is no ChordPro to compare */
   detection: Detection | null
   proposal: Proposal
 }
+
+/** The names of the major keys from seven flats to seven sharps */
+const MAJOR_KEYS = [
+  'Cb',
+  'Gb',
+  'Db',
+  'Ab',
+  'Eb',
+  'Bb',
+  'F',
+  'C',
+  'G',
+  'D',
+  'A',
+  'E',
+  'B',
+  'F#',
+  'C#',
+]
+
+/** The key a ChordPro names for itself, as written (`Am`, `F#`), or null */
+const chartKeyText = (chordpro: string) => /\{key:\s*([A-G][#b]?m?)/i.exec(chordpro)?.[1] ?? null
 
 /** The tonic of a ChordPro's `{key:}` as a major key (a minor key is its relative major), or null where it names none */
 function chartTonic(chordpro: string): number | null {
@@ -58,6 +85,10 @@ function sheetTonic(score: Score): number {
   const fifths = score.measures[0]?.fifths ?? 0
   return (((fifths * 7) % 12) + 12) % 12
 }
+
+/** The name of the major key of a score's key signature */
+const sheetKeyName = (score: Score) =>
+  MAJOR_KEYS[Math.max(-7, Math.min(7, score.measures[0]?.fifths ?? 0)) + 7] as string
 
 const summarise = (sections: SectionComparison[]): SectionSummary[] =>
   sections.map(s => ({
@@ -78,7 +109,12 @@ export async function deriveFromLeadSheet(
 ): Promise<Derived> {
   const sections = deriveSections(score)
   if (!chordpro || !partsOf(chordpro).length)
-    return { generated: toChordPro(sections), detection: null, proposal: 'sheet-only' }
+    return {
+      generated: toChordPro(sections),
+      sheetKey: sheetKeyName(score),
+      detection: null,
+      proposal: 'sheet-only',
+    }
   const chart = chartTonic(chordpro)
   const shift = chart === null ? 0 : (((chart - sheetTonic(score)) % 12) + 12) % 12
   const comparison = compareCharts(chordpro, toChordPro(sections), { shift })
@@ -96,6 +132,10 @@ export async function deriveFromLeadSheet(
     [...detection.sections, ...detection.sheetSections].some(s => s.differences > 0)
   return {
     generated: toChordPro(reconcileChordPro(sections, chordpro)),
+    sheetKey:
+      detection.key === false
+        ? sheetKeyName(score)
+        : (chartKeyText(chordpro) ?? sheetKeyName(score)),
     detection,
     proposal: different ? 'two-rows' : 'one-row',
   }
