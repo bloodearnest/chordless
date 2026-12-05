@@ -113,6 +113,8 @@ export async function getSongWithContent(
     importUser: song.importUser,
     importSource: song.importSource,
     modifiedDate: song.modifiedDate,
+    // (only where it has been checked, so a song that has not is what it was)
+    ...(song.detection ? { detection: song.detection } : {}),
 
     // Parsed from chordpro (top level for convenience)
     title: parsed.metadata.title || 'Untitled',

@@ -117,6 +117,17 @@ describe('buildRuntimeSongs', () => {
     expect((await played('not-here')).originalKey).to.equal('D')
   })
 
+  it('carries what the detector found of the version it plays, and nothing for one that was not checked', async () => {
+    const checked = await addSong(chart())
+    const found = { detector: 1, key: true, sections: [{ label: 'Verse 1', differences: 1 }] }
+    const record = await db.getSong(`song-${checked.replace('title-', '')}`)
+    await db.saveSong({ ...record, detection: found })
+    const [song] = await build([{ songId: checked, order: 0 }])
+    expect(song.detection).to.deep.equal(found)
+    const [plain] = await build([{ songId: await addSong(chart()), order: 0 }])
+    expect(plain.detection).to.equal(undefined)
+  })
+
   it("carries the song's version label, for the card to show", async () => {
     const songId = await addSong(chart(), { variantLabel: 'Simon, capo 3' })
     const [song] = await build([{ songId, order: 0 }])
