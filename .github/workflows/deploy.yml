@@ -49,15 +49,36 @@ env:
   # authenticated (it needs no permission to read public releases); only mise reads this name (docs/CI.md)
   MISE_GITHUB_TOKEN: ${{ github.token }}
 
-# One at a time, and none cancelled: a deploy must not be cut short. (Another run waiting is replaced
-# by a newer one, which is the one to deploy; deploy's guard below skips a run that is not the newest.)
-concurrency:
-  group: deploy
-  cancel-in-progress: false
+# No group for the run as a whole: a run waiting for the one before it kept its checks and build from starting
+# (a deploy is minutes of waiting for the smoke test, and an apply waits for an approval). The checks and the build
+# have no effect, so they run alongside another run's; the steps that do (a plan, an apply, a deploy) wait their turn
+# in groups of their own, none cancelled: those must not be cut short. A run waiting for a group is replaced by a
+# newer one, which is the one to deploy, and the `newest` job and the deploy's own guard skip a run that is not
+# the newest (scripts/ci/is-newest.sh).
 
 jobs:
+  # Before the checks, so a run that a newer one has superseded does not spend them, nor ask for an approval
+  newest:
+    name: Newest commit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      deploy: ${{ steps.newest.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: newest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci/is-newest.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA"
+
   ci:
     name: CI
+    needs: newest
+    if: needs.newest.outputs.deploy == 'true'
     uses: ./.github/workflows/ci.yml
     with:
       # The pull request has passed the macOS and Windows jobs on this same tree, and a deploy must not wait
@@ -69,8 +90,9 @@ jobs:
 
   plan:
     name: Infrastructure plan
+    needs: newest
     # Not on the schedule (the nightly drift check does that), nor when a manual run skips it
-    if: github.event_name != 'schedule' && !inputs.skip_infra
+    if: needs.newest.outputs.deploy == 'true' && github.event_name != 'schedule' && !inputs.skip_infra
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: infra
@@ -78,6 +100,10 @@ jobs:
       contents: read
       # (to sign in to Google with no stored key: scripts/ci/google-auth.sh)
       id-token: write
+    # (the group terraform.yml has: a plan reads the state an apply, here or there, may be changing)
+    concurrency:
+      group: terraform
+      cancel-in-progress: false
     outputs:
       changed: ${{ steps.plan.outputs.changed }}
     steps:
@@ -122,6 +148,8 @@ jobs:
 
   build:
     name: Build
+    needs: newest
+    if: needs.newest.outputs.deploy == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -151,10 +179,10 @@ jobs:
 
   deploy:
     name: Deploy
-    needs: [ci, plan, apply, build]
+    needs: [newest, ci, plan, apply, build]
     # !cancelled() so the skipped apply (nothing to apply) does not skip this too
     if: >-
-      !cancelled() && needs.ci.result == 'success'
+      !cancelled() && needs.newest.outputs.deploy == 'true' && needs.ci.result == 'success'
       && (needs.plan.result == 'success' || needs.plan.result == 'skipped')
       && (needs.apply.result == 'success' || needs.apply.result == 'skipped')
       && needs.build.result == 'success'
@@ -166,6 +194,11 @@ jobs:
       url: https://chordless.app
     permissions:
       contents: read
+    # One deploy at a time, and none cancelled: it must not be cut short, and a deploy puts back the version before
+    # it only if its own smoke test fails
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
     env:
       HASH: ${{ needs.build.outputs.hash }}
     steps:
@@ -174,20 +207,12 @@ jobs:
           persist-credentials: false
       - if: inputs.skip_infra
         run: echo "The infrastructure was not planned or applied (skip_infra)." | tee -a "$GITHUB_STEP_SUMMARY"
-      # Not the newest commit on main: a newer run will deploy it, and this one must not put an older
-      # build over it
+      # Not the newest commit on main (it may have moved on while this run waited its turn): a newer run will
+      # deploy it, and this one must not put an older build over it
       - id: newest
         env:
-          REPOSITORY: ${{ github.repository }}
-          SHA: ${{ github.sha }}
-        run: |
-          head=$(git ls-remote "https://github.com/$REPOSITORY" refs/heads/main | cut -f1)
-          if [ "$head" = "$SHA" ]; then
-            echo "deploy=true" >>"$GITHUB_OUTPUT"
-          else
-            echo "deploy=false" >>"$GITHUB_OUTPUT"
-            echo "::notice::main has moved on to ${head:0:7}: not deploying ${SHA:0:7}"
-          fi
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci/is-newest.sh "$GITHUB_REPOSITORY" "$GITHUB_SHA"
       # What the live site runs: the same build is not deployed again (a failed or rolled back deploy
       # differs, so it is tried again)
       - id: live
