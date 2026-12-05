@@ -458,10 +458,22 @@ test('library song bundles are private, versioned and stored under their library
   )
   const kept = await handleLibrarySongs(await request('reader', 'GET', `${path}/bundle`), env)
   assert.ok(((await kept.json()) as { bundle: unknown }).bundle)
+  assert.equal((await setDeleted('writer', false, archived.version)).status, 403)
   const restored = await setDeleted('admin', false, archived.version)
   assert.equal(restored.status, 200)
   assert.equal(
     ((await restored.json()) as { song: { deletedAt?: string } }).song.deletedAt,
     undefined
   )
+
+  const alternate = await handleLibrarySongs(
+    await request('writer', 'PUT', path + '-alternate', {
+      baseVersion: null,
+      song: { ...meta, isDefault: false, variantOf: 'song-1' },
+      bundle: { ...bundle, chordpro: '{title: A song}\nAlternate chords' },
+    }),
+    env
+  )
+  assert.equal(alternate.status, 201)
+  assert.equal((await setDeleted('writer', true, 1, path + '-alternate')).status, 200)
 })

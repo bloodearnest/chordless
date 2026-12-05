@@ -60,6 +60,7 @@ import { setSongUserPref } from '../song-user-prefs.ts'
 import { getLibrarySongs } from '../song-utils.ts'
 import * as SongViewManager from '../song-view-manager.ts'
 import { listSpaces } from '../space.ts'
+import { mayDeleteSong } from '../team-roles.ts'
 import { toast } from '../toast.ts'
 import { getAvailableKeys, transposeKeyName, transposeSong } from '../transpose.ts'
 import { errorMessage } from '../utils/errors.ts'
@@ -167,7 +168,7 @@ export class LibraryView extends PageView {
       if (!editing) return []
       const { onePerLibrary } = await import('../library-scope.ts')
       const spaces = (await listSpaces()).filter(
-        space => !space.readOnly && space.team?.role !== 'reader'
+        space => !space.readOnly && mayDeleteSong(space.team?.role ?? null)
       )
       const libraries = await onePerLibrary(spaces)
       const deleted = await Promise.all(

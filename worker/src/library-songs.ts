@@ -284,11 +284,11 @@ export function handleLibrarySongs(request: Request, env: Env): Promise<Response
             l.account_id = ? OR EXISTS (
               SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id
               WHERE m.church_id = l.church_id AND c.ended_at IS NULL AND m.account_id = ?
-                AND (m.role = 'admin' OR (m.role = 'writer' AND (? = 0 OR EXISTS (
+                AND (m.role = 'admin' OR (m.role = 'writer' AND ? = 1 AND EXISTS (
                   SELECT 1 FROM library_songs sibling
                   WHERE sibling.library_id = target.library_id AND sibling.song_id = target.song_id
                     AND sibling.song_uuid <> target.song_uuid AND sibling.deleted_at IS NULL
-                ))))
+                )))
             )
           )
         ) RETURNING *`)
@@ -310,7 +310,12 @@ export function handleLibrarySongs(request: Request, env: Env): Promise<Response
           .bind(libraryId, songId)
           .first<{ version: number }>()
         if (latest?.version !== current.version) throw new Refusal(409, 'Song changed elsewhere')
-        throw new Refusal(403, 'Only an admin can delete the last version of a song')
+        throw new Refusal(
+          403,
+          deleted
+            ? 'Only an admin can delete the last version of a song'
+            : 'Only an admin can restore a song'
+        )
       }
       await notifySongShares(env, songId)
       return jsonResponse({ song: song(updated) })

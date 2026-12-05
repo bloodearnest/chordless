@@ -204,7 +204,7 @@ The song info dialog has a **Versions** list (`song-versions.ts`, logic in `src/
 each variant with who imported it, when, its source and key; **Make default**, **Rename** and
 **Delete**. A deleted chart is hidden from the library and song picker. Setlists that already use it
 keep the same version, key and tempo, with the chart labelled **Deleted**. Use **Deleted songs** in
-the library's edit mode to restore it. In a church, a writer can delete a variant while another
+the library's edit mode to restore it. Church admins can restore a deleted chart. A writer can delete a variant while another
 active version remains. Deleting the last active version requires an admin. The Cloudflare D1 database
 retains the timestamp and the R2 chart stays available for old setlists and restoration.
 

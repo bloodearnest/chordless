@@ -89,7 +89,7 @@ The one-off migration merges identical charts from the two existing Team librari
 
 A current song bundle may combine ChordPro and current MusicXML into one R2 object for a single normal sync read. PDF sources remain separate and are excluded from routine sync. Source PDFs and successful MusicXML parse results are immutable. Keep old bundles while parse history refers to them. A new successful parse can create a new bundle with the existing ChordPro and new MusicXML; a ChordPro change can create a bundle with the existing MusicXML. A parse that produces identical MusicXML can record the parser version and point directly to the existing immutable bundle when its contents match. A version check protects the current pointer from concurrent updates; failed parses leave it unchanged. Existing MusicXML migrates as a legacy entry without a source PDF until reuploads supply PDFs.
 
-A deleted song disappears from the library immediately and is recoverable by an admin for 30 days; after that its stored objects and history are removed. Define how cleanup handles any shared object references before implementation.
+A deleted song disappears from the library immediately. An admin can restore it from Deleted songs in the library. Existing setlists retain the chart and label it Deleted. The Cloudflare D1 database keeps the deletion timestamp and R2 retains the chart for playback and restoration.
 
 Church export includes church data and setlists, with separate options for current ChordPro, latest source PDFs and pad audio. It excludes MusicXML and parse history. This export is not a substitute for a backup and recovery design (see TODO).
 
