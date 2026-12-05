@@ -135,9 +135,12 @@ Stable releases, so that a device a month behind is tried, and a skipped release
 `tests/db-upgrade.test.ts` already covers the IndexedDB schema version by version; this adds the whole
 browser profile and the versions skipped.
 
-**The state is a real church's, cloned and redacted.** It has the richest history. The raw backup is read
-only by the job that clones it; redaction removes people's names and emails (a test fails if an address
-from the backup survives in the output). Charts stay, as they do in the church's own library.
+**The state is a real church's, cloned and redacted.** It has the richest history. The workflow clones one
+church, named by the repository variable `STABLE_TEST_CHURCH` (an id; the maintainer's church to begin with),
+straight from the live Cloudflare D1 database and R2 bucket (`clone-church` takes its source from a backup
+file today, a shortcut for running it locally; the workflow reads the remote ones). Only that church's rows and
+files are read, and redaction removes people's names and emails before anything is saved or uploaded (a
+test fails if an address from the source survives in the output). Charts stay, as they do in the church's own library.
 
 **How a snapshot is made.**
 
@@ -171,15 +174,17 @@ week 0; the oldest drops out of the four tested but stays stored. A rejected can
 failure to restore or redact blocks the promotion; it is never a skip. The same harness runs
 on a computer with `just stable-check`, which is quicker to debug than CI.
 
-**Credentials.** Nothing in CI reads the live database or the live library.
+**Credentials.** A read-only Cloudflare token, in a GitHub environment on `main` that a pull request run
+never gets: Object Read on the library bucket and read on the D1 database. It cannot change either. It can
+read every church (the job asks for one), which is why it is in that environment and why the job writes
+nothing back to the live database. A second token reads and writes the snapshot bucket, which is its own
+bucket. Both buckets and tokens are Terraform (`infra/cloudflare/`), with expiry variables that
+`just check-gh-secrets` checks, like the state bucket's.
 
-- A scheduled job in the Worker writes a backup to its own bucket, `chordless-backups` (the "Not yet"
-  of [Backup](BACKUP.md): this is that scheduled backup). The workflow reads the latest backup from it.
-- The workflow's token reads that bucket only. A second token, for the snapshot bucket, reads and
-  writes it.
-- Both buckets and tokens are Terraform (`infra/cloudflare/`), with expiry variables that
-  `just check-gh-secrets` checks, like the state bucket's.
-- Both tokens are in a GitHub environment on `main`, which a pull request run never gets.
+**To check before building:** that a read-only D1 token can export the database (`wrangler d1 export
+--remote`), or run the SELECTs the clone needs. If it cannot, the fallback is reading with the narrowest
+token that can, and saying so here. Another church's data, to look into a reported problem, is
+`just clone-church --church <id>` from a local backup, not this job.
 
 Not covered here: a real iOS device. Playwright's WebKit is not iOS Safari, which can evict a
 site's data. A check on a real iPad stays a step before each promotion, and Beta devices are the
