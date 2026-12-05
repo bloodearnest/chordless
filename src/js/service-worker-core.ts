@@ -17,7 +17,7 @@ interface WorkerMessage {
   ports?: readonly MessagePort[]
 }
 
-interface WorkerFetch {
+interface WorkerFetch extends WaitEvent {
   request: Request
   respondWith(response: Response | Promise<Response>): void
 }
@@ -64,6 +64,10 @@ export function startServiceWorker(
 
   // Install service worker and cache assets
   scope.addEventListener('install', event => {
+    // A first install takes over at once. An update waits, with its own copy of the files, until
+    // the page asks for it (a SKIP_WAITING message: see app-update.ts) or the app is closed and
+    // opened again, so a page that is open and playing is never changed under the user.
+    const activate = !scope.registration.active
     event.waitUntil(
       caches.open(CACHE_NAME).then(async cache => {
         // Not cache.addAll, which keeps any 200: the host answers a file it has not got (yet, while a
@@ -81,12 +85,9 @@ export function startServiceWorker(
             await cache.put(url, response)
           })
         )
+        if (activate) await scope.skipWaiting()
       })
     )
-    // A first install takes over at once. An update waits, with its own copy of the files, until
-    // the page asks for it (a SKIP_WAITING message: see app-update.ts) or the app is closed and
-    // opened again, so a page that is open and playing is never changed under the user.
-    if (!scope.registration.active) scope.skipWaiting()
   })
 
   /** Drop the deferred files that are not this version's: ones that changed or went */
@@ -105,7 +106,7 @@ export function startServiceWorker(
     event.waitUntil(
       caches.keys().then(async cacheNames => {
         await pruneDeferred()
-        return Promise.all(
+        await Promise.all(
           cacheNames.map(cacheName => {
             if (
               cacheName !== CACHE_NAME &&
@@ -119,13 +120,15 @@ export function startServiceWorker(
             return undefined
           })
         )
+        await scope.clients.claim()
       })
     )
-    scope.clients.claim()
   })
 
   // Handle messages from clients
-  scope.addEventListener('message', async event => {
+  scope.addEventListener('message', event => event.waitUntil(handleMessage(event)))
+
+  async function handleMessage(event: WorkerMessage) {
     const { type, messageId } = event.data || {}
     // (a message that needs its data and has none fails below, and is answered as an error)
     const data: AuthMessageData = event.data?.data ?? {}
@@ -142,16 +145,11 @@ export function startServiceWorker(
           break
 
         case 'SKIP_WAITING':
-          scope.skipWaiting()
+          await scope.skipWaiting()
           break
 
         case 'PRECACHE_DEFERRED':
-          // (waitUntil is called before anything is awaited, so the worker is kept alive for it)
-          event.waitUntil(
-            fetchDeferred().then(progress =>
-              respondToClient(event, messageId, { success: true, ...progress })
-            )
-          )
+          respondToClient(event, messageId, { success: true, ...(await fetchDeferred()) })
           break
 
         default:
@@ -166,7 +164,7 @@ export function startServiceWorker(
       console.error('[SW] Error handling message:', error)
       respondToClient(event, messageId, { success: false, error: errorMessage(error) })
     }
-  })
+  }
 
   /**
    * Whether a response is the file asked for. The host answers a path it has no file for with the
@@ -277,7 +275,7 @@ export function startServiceWorker(
           const response = await doFetch(event.request)
           if (isTheFile(response, url.pathname)) {
             const copy = response.clone()
-            cache.put(deferredKey(url.pathname), copy).catch(() => {})
+            event.waitUntil(cache.put(deferredKey(url.pathname), copy).catch(() => {}))
           }
           return response
         })
@@ -307,7 +305,12 @@ export function startServiceWorker(
           .then(response => {
             if (isTheFile(response, url.pathname)) {
               const clone = response.clone()
-              caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone))
+              event.waitUntil(
+                caches
+                  .open(CACHE_NAME)
+                  .then(cache => cache.put(event.request, clone))
+                  .catch(() => {})
+              )
             }
             return response
           })
@@ -326,7 +329,7 @@ export function startServiceWorker(
     // HTML navigation requests - route-based page generation
     const acceptHeader = event.request.headers.get('Accept') || ''
     if (event.request.mode === 'navigate' || acceptHeader.includes('text/html')) {
-      event.respondWith(handleRoute())
+      event.respondWith(handleRoute(event))
       return
     }
 
@@ -352,9 +355,12 @@ export function startServiceWorker(
           .then(response => {
             if (isTheFile(response, url.pathname)) {
               const clone = response.clone()
-              caches.open(RUNTIME_CACHE_NAME).then(cache => {
-                cache.put(new Request(url.origin + url.pathname), clone)
-              })
+              event.waitUntil(
+                caches
+                  .open(RUNTIME_CACHE_NAME)
+                  .then(cache => cache.put(new Request(url.origin + url.pathname), clone))
+                  .catch(() => {})
+              )
             }
             return response
           })
@@ -381,7 +387,7 @@ export function startServiceWorker(
     event.respondWith(doFetch(event.request))
   })
 
-  async function handleRoute() {
+  async function handleRoute(event: WorkerFetch) {
     // Every URL is served by the app shell, index.html, which shows the view for it
     // (and a not-found view for a URL that is no page). Always fetch the clean URL:
     // wrangler strips .html, so /index.html redirects to /, and browser navigations
@@ -404,7 +410,12 @@ export function startServiceWorker(
         // newer shell would name files this version has not got, which fails offline.
         if (PRECACHE.length === 0) {
           const copy = response.clone()
-          caches.open(CACHE_NAME).then(cache => cache.put(htmlFile, copy))
+          event.waitUntil(
+            caches
+              .open(CACHE_NAME)
+              .then(cache => cache.put(htmlFile, copy))
+              .catch(() => {})
+          )
         }
       }
       return response
