@@ -126,7 +126,7 @@ test('a library song keeps one source PDF, private, replaced by the next, and re
       env
     )
   const path = '/api/libraries/library-church-a/songs/song-1/pdf'
-  const prefix = 'library/library-church-a/songs/song-1/pdf/'
+  const prefix = 'library/library-church-a/song-pdfs/ccli-1/'
   const stored = () => [...objects.keys()].filter(k => k.startsWith(prefix)).sort()
   const later = () => new Promise(done => setTimeout(done, 5))
   const pdf = await leadSheet('C4')
@@ -178,7 +178,7 @@ test('a library song keeps one source PDF, private, replaced by the next, and re
   assert.equal(body.sizeBytes, pdf.byteLength)
   assert.match(body.musicxml, /<score-partwise/)
   assert.equal(stored().length, 1)
-  assert.match(stored()[0], /\/pdf\/\d{13}-[0-9a-f]{8}\.pdf$/)
+  assert.match(stored()[0], /\/song-pdfs\/ccli-1\/\d{13}-[0-9a-f]{8}\.pdf$/)
   const meta = objects.get(stored()[0])?.meta
   assert.equal(meta?.origin, 'songselect')
   assert.equal(meta?.name, 'Holy.pdf')
@@ -226,6 +226,33 @@ test('a library song keeps one source PDF, private, replaced by the next, and re
     200
   )
   assert.equal(objects.size, 5)
+
+  // The PDF is the song's, not one chart's: another chart of the same song reaches it, and another song does not
+  sql
+    .prepare(`INSERT INTO library_songs (library_id, song_uuid, song_id, title, is_default, variant_of, modified_at)
+      VALUES ('library-church-a', 'song-1-sheet', 'ccli-1', 'A song', 0, 'song-1', ?),
+             ('library-church-a', 'song-2', 'title-a/b c', 'A/B C', 1, NULL, ?)`)
+    .run(now, now)
+  const sheetPath = '/api/libraries/library-church-a/songs/song-1-sheet/pdf'
+  assert.deepEqual(
+    new Uint8Array(await (await send('reader', 'GET', sheetPath)).arrayBuffer()),
+    new Uint8Array(await (await send('reader', 'GET', path)).arrayBuffer())
+  )
+  assert.equal(
+    (await send('reader', 'GET', '/api/libraries/library-church-a/songs/song-2/pdf')).status,
+    404
+  )
+  // (a slash in the song's id is part of one step of the key)
+  assert.equal(
+    (await send('writer', 'PUT', '/api/libraries/library-church-a/songs/song-2/pdf', pdf)).status,
+    200
+  )
+  assert.ok(
+    [...objects.keys()].some(k =>
+      k.startsWith('library/library-church-a/song-pdfs/title-a%2Fb%20c/')
+    )
+  )
+  assert.equal([...objects.keys()].filter(k => k.includes('/title-a/')).length, 0)
 
   // A path that is not its own
   const other = await handleLibraryPdf(new Request('https://example.test/api/other'), env)

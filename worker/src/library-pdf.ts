@@ -1,5 +1,8 @@
 /**
  * The source PDF of a library song (docs/CENTRAL_STORAGE.md, step 4), kept as it came in private R2.
+ * It belongs to the song, not to one chart of it: the key is the song's `song_id`, which every variant of
+ * the song shares, so two rows of one song (a ChordPro and its lead sheet version,
+ * docs/DERIVED_CHARTS.md) reach the same PDF. The route still names one chart's uuid, and finds the song from it.
  * Every import is kept, under a key that sorts newest first, and the newest is the song's PDF: nothing
  * is overwritten, so a mistaken import can be undone, and two at once are two objects, not a clash.
  * Who imported it, how and when are the object's own metadata: there is no table. The Worker reads
@@ -49,11 +52,12 @@ export function handleLibraryPdf(request: Request, env: Env): Promise<Response> 
       scopeId
     )
     const song = await db
-      .prepare('SELECT 1 AS found FROM library_songs WHERE library_id = ? AND song_uuid = ?')
+      .prepare('SELECT song_id FROM library_songs WHERE library_id = ? AND song_uuid = ?')
       .bind(libraryId, songId)
-      .first<{ found: number }>()
+      .first<{ song_id: string }>()
     if (!song) throw new Refusal(404, 'No such song')
-    const prefix = `library/${libraryId}/songs/${songId}/pdf/`
+    // (encoded: a song's id is built from its title, and a slash in it must not be a step in the key)
+    const prefix = `library/${libraryId}/song-pdfs/${encodeURIComponent(song.song_id)}/`
 
     if (request.method === 'GET') {
       const [newest] = (await bucket.list({ prefix, limit: 1 })).objects

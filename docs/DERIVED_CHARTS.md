@@ -86,11 +86,11 @@ goes on working. New and optional: `base`, the text before the edit (present onl
 hash when the edit was made. `musicxml` is as now (null on row A). The PDF is not in the bundle: it is up to 211 KB, immutable, and
 deliberately outside the bundle and the device sync (`docs/CENTRAL_STORAGE.md`).
 
-**The PDF is kept by song, not by row.** Today the Worker's route keeps it under the song's uuid (`library/<library>/songs/<uuid>/pdf/`),
-so two rows would have two. It moves to the song's `song_id` (the `ccli-…` or `title-…` id that all the variants of a song share), with no
-table and no pointer column. **No PDF is stored yet** (the lead sheets were read and converted to MusicXML before PDFs were kept,
-and the app does not send one to the route), so the path changes with nothing to move and no fallback to the old one. (The
-`song_id` is not always a plain path segment: encoding it is part of the slice.)
+**The PDF is kept by song, not by row.** The Worker's route (`worker/src/library-pdf.ts`) keeps it under the song's `song_id` (the
+`ccli-…` or `title-…` id that all the variants of a song share), encoded, as `library/<library>/song-pdfs/<song_id>/`, with no table
+and no pointer column; the route still names one chart's uuid and finds the song from it. It used to be under the uuid, so two rows
+would have had two. No PDF had been stored (the lead sheets were read and converted to MusicXML before PDFs were kept, and the app
+does not send one to the route), so nothing was moved and there is no fallback to the old key.
 
 **The four new columns,** all nullable, NULL for every song there is (`docs/SCHEMA_RULES.md`: only what is queried):
 
@@ -216,7 +216,7 @@ drawing).
 |---|---|---|---|---|
 | 0 | **Land what is built.** The generator and the detector are merged; this page. | - | merging, the user's | this page is merged |
 | 1 | **The data model.** The migration (0032) for the four columns, the Worker accepting them and the bundle's `base` and `editedFrom`, the device record having them, the sync carrying them. No behaviour. | 0 | the diagram, then the migration | a song round-trips them; old rows read as before |
-| 2 | **The PDF by song.** The Worker's route and key by `song_id` (encoded), instead of the uuid. Nothing is stored, so nothing is moved. | 0 | - | two rows of a song reach one PDF |
+| 2 | **The PDF by song.** The Worker's key by `song_id` (encoded), instead of the uuid. Nothing is stored, so nothing is moved. *(Built.)* | 0 | - | two rows of a song reach one PDF |
 | 3 | **The generator with the ChordPro's layout,** as a tested module (from `spikes/derived-charts/reconcile4.ts`), recording which sheet steps each section came from; and a script that runs generator and detector over a folder of exports and prints the scores. Safe to import into the Worker. | 0 | - | the scores on the 137 songs are at least the table above; the module's tests pass on made-up scores |
 | 4 | **The Worker at PDF upload.** It reads the score, makes the generated ChordPro and runs the detector, and answers with the result and the proposed case. It writes nothing yet. Its CPU time is measured. | 2, 3 | - | an upload returns the score, the generated ChordPro, the detection and the case |
 | 5 | **Writing the rows.** From the proposal, the client writes case 1, case 2, a PDF alone or a ChordPro alone, with the version guard; makes row B again on a new PDF, ChordPro or generator; the changes of case on a new PDF (offered, never silent). | 1, 4 | - | each case round-trips; two devices writing at once lose cleanly |
