@@ -71,6 +71,92 @@ describe('song-versions', () => {
       el.addEventListener(SongVersionsChangedEvent.type, () => resolve(), { once: true })
     )
 
+  it('says what each version can be played as, and where it came from', async () => {
+    const sheet = {
+      uuid: 'sheet',
+      xml: '<score-partwise/>',
+      key: 'G',
+      createdDate: 'c',
+      modifiedDate: 'm',
+      contentHash: 'h',
+    }
+    await add('chart', { importSource: 'songselect' })
+    await add('lead', {
+      importSource: 'songselect-lead-sheet',
+      variantOf: 'chart',
+      isDefault: false,
+      variantLabel: 'SongSelect Lead Sheet',
+      generator: 1,
+    })
+    await add('mine', {
+      importSource: 'manual',
+      variantOf: 'chart',
+      isDefault: false,
+      variantLabel: 'Mine',
+    })
+    await db.saveScore({ ...sheet, uuid: 'lead' })
+    const el = await show()
+    const rows = all(el, 'li')
+    const named = (label: string) => must(rows.find(row => text(row)?.includes(label)))
+    // (the chart has no lead sheet of its own here: its bar grid and notation are off, with the reason)
+    expect(text(named('Original'))).to.contain('SongSelect')
+    const off = (row: HTMLElement) => [...row.querySelectorAll<HTMLElement>('.view.off')]
+    expect(off(named('Original')).map(view => view.title)).to.deep.equal([
+      'This version has no lead sheet',
+      'This version has no lead sheet',
+    ])
+    expect(off(named('SongSelect Lead Sheet'))).to.have.length(0)
+    expect(text(named('Mine'))).to.contain('Based on SongSelect')
+  })
+
+  it('says why a version’s lead sheet views are off where the lead sheet does not agree', async () => {
+    const score = {
+      uuid: 'chart',
+      xml: '<score-partwise/>',
+      key: 'G',
+      createdDate: 'c',
+      modifiedDate: 'm',
+      contentHash: 'h',
+    }
+    await add('chart', {
+      importSource: 'songselect',
+      detection: { key: true, sections: [{ label: 'Bridge', differences: 2 }] },
+    })
+    await db.saveScore(score)
+    const el = await show()
+    const off = all(el, '.view.off')
+    expect(off).to.have.length(0)
+    expect(text($(el, 'li'))).to.contain('SongSelect')
+    expect(text($(el, 'li'))).not.to.contain('matches lead sheet')
+    expect($(el, '.view:nth-child(2)')?.title).to.contain('Bridge')
+    // (and in another key, all of them are off)
+    await db.updateSong('chart', song => {
+      song.detection = { key: false, sections: [] }
+    })
+    await el._load()
+    await el.updateComplete
+    expect(all(el, '.view.off')).to.have.length(2)
+    expect($(el, '.view.off')?.title).to.contain('another key')
+  })
+
+  it('says a SongSelect chart matches its lead sheet where the detector found no difference', async () => {
+    await add('chart', {
+      importSource: 'songselect',
+      detection: { key: true, sections: [{ label: 'Verse', differences: 0 }] },
+    })
+    await db.saveScore({
+      uuid: 'chart',
+      xml: '<score-partwise/>',
+      key: 'G',
+      createdDate: 'c',
+      modifiedDate: 'm',
+      contentHash: 'h',
+    })
+    const el = await show()
+    expect(text($(el, '.badge'))).to.equal('SongSelect, matches lead sheet')
+    expect(all(el, '.view.off')).to.have.length(0)
+  })
+
   it('shows nothing for a song that is not there', async () => {
     const el = await show('nothing')
     expect($(el, 'section')).to.equal(null)
