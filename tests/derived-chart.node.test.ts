@@ -107,4 +107,23 @@ describe('deriveFromLeadSheet', () => {
     assert.equal(empty.detection?.key, true)
     assert.deepEqual(empty.detection?.sheetSections, [])
   })
+
+  it('names the key the lead sheet is in: the ChordPro’s where they agree, the sheet’s major key where they do not', async () => {
+    assert.equal((await deriveFromLeadSheet(sheet(), XML, CHART)).sheetKey, 'C')
+    assert.equal(
+      (await deriveFromLeadSheet(sheet(), XML, CHART.replace('{key: C}', '{key: Am}'))).sheetKey,
+      'Am'
+    )
+    assert.equal(
+      (await deriveFromLeadSheet(sheet(), XML, CHART.replace('{key: C}', '{key: D}'))).sheetKey,
+      'C'
+    )
+    assert.equal(
+      (await deriveFromLeadSheet(sheet(2), XML, CHART.replace('{key: C}\n', ''))).sheetKey,
+      'D'
+    )
+    assert.equal((await deriveFromLeadSheet(sheet(-3), XML, null)).sheetKey, 'Eb')
+    assert.equal((await deriveFromLeadSheet(sheet(9), XML, null)).sheetKey, 'C#')
+    assert.equal((await deriveFromLeadSheet(melodyOf(null, []), XML, null)).sheetKey, 'C')
+  })
 })
