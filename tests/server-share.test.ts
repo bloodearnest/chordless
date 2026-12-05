@@ -1,10 +1,6 @@
 import { expect } from '@open-wc/testing'
-import {
-  createServerShare,
-  findServerShare,
-  serverShareUrl,
-  stopServerShare,
-} from '../src/js/server-share.ts'
+import { createServerShare, findServerShare, stopServerShare } from '../src/js/server-share.ts'
+import { guestShareId, pastedSetlistLink, setlistLink } from '../src/js/setlist-link.ts'
 import { TeamError } from '../src/js/worker-call.ts'
 
 const { describe, it } = window
@@ -26,10 +22,18 @@ function worker(answer: (call: string, body: string) => Response) {
 const share = { shareId: 'sh_aaaaaaaaaaaaaaaaaaaaaa', expiresAt: '2026-12-20T23:59:59.999Z' }
 
 describe('a share link of a space stored on Chordless', () => {
-  it('is the Worker’s own address, with no key in it', () => {
-    expect(serverShareUrl('https://chordless.app', 'sh_abc')).to.equal(
-      'https://chordless.app/s/sh_abc'
+  it('adds guest access to the stable setlist address and preserves it when pasted', () => {
+    const origin = 'https://chordless.app'
+    const team = setlistLink(origin, 'set-1')
+    const guest = setlistLink(origin, 'set-1', share.shareId)
+    expect(team).to.equal(`${origin}/setlist/set-1`)
+    expect(guest).to.equal(`${team}#${share.shareId}`)
+    expect(guestShareId(pastedSetlistLink(` ${guest} `, origin)?.hash ?? '')).to.equal(
+      share.shareId
     )
+    expect(pastedSetlistLink('/s/legacy#key', origin)?.hash).to.equal('#key')
+    expect(pastedSetlistLink('https://other.test/setlist/set-1', origin)).to.equal(null)
+    expect(pastedSetlistLink('/join/code', origin)).to.equal(null)
   })
 
   it('finds the setlist’s share, and none when there is none', async () => {

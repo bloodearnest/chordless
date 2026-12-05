@@ -47,13 +47,13 @@ describe('setlist-share', () => {
     const el = await linked()
 
     const input = must(el.shadowRoot?.querySelector('input'))
-    expect(input.value).to.equal(`${location.origin}/s/${SERVER.shareId}`)
+    expect(input.value).to.equal(`${location.origin}/setlist/${el.setlist?.id}#${SERVER.shareId}`)
     expect(must(el.shadowRoot?.querySelector('img')).src).to.match(/^data:image\/gif/)
-    expect(text(el)).to.include('Ends after')
+    expect(text(el)).to.include('Guest access ends after')
     expect(el.shadowRoot?.querySelector('button[aria-label="Copy link"]')).to.not.equal(null)
   })
 
-  it('has Stop sharing in its modal, and opens with show()', async () => {
+  it('has Stop guest access in its modal, and opens with show()', async () => {
     const el = await linked()
     const modal = must(el.shadowRoot?.querySelector<HTMLElement & { open: boolean }>('app-modal'))
     expect(modal.open).to.equal(false)
@@ -62,7 +62,7 @@ describe('setlist-share', () => {
     expect(modal.open).to.equal(true)
     expect(modal.querySelector('input')).to.not.equal(null)
     expect(modal.textContent).to.not.include('Update now')
-    expect(modal.textContent).to.include('Stop sharing')
+    expect(modal.textContent).to.include('Stop guest access')
     expect(modal.querySelectorAll('button[aria-label="Copy link"]')).to.have.length(1)
   })
 
@@ -93,7 +93,7 @@ describe('setlist-share', () => {
     await withShareSheet(false, async () => {
       const el = await linked()
       expect(el.shadowRoot?.querySelector('#share-to')).to.equal(null)
-      const link = `${location.origin}/s/${SERVER.shareId}`
+      const link = `${location.origin}/setlist/${el.setlist?.id}#${SERVER.shareId}`
       const whatsapp = new URL(
         must(el.shadowRoot?.querySelector<HTMLAnchorElement>('#share-whatsapp')).href
       )
@@ -116,7 +116,7 @@ describe('setlist-share', () => {
     await new Promise(resolve => setTimeout(resolve, 50))
     await el.updateComplete
     expect(text(el)).to.include('Move this Personal Space to Chordless')
-    expect(text(el)).to.not.include('Create share link')
+    expect(text(el)).to.not.include('Enable guest access')
     expect(el.shadowRoot?.querySelector('input')).to.equal(null)
   })
 
@@ -243,25 +243,28 @@ describe('setlist-share', () => {
         const { el } = await showMoved(server)
         expect(server.state.calls[0]).to.match(/^GET \/api\/shares\?setlistId=/)
         expect(el.shared).to.equal(false)
-        expect(labels(el)).to.include('Create share link')
-        expect(text(el)).to.include('always shows the setlist as it is now')
+        expect(el._url).to.equal(`${location.origin}/setlist/${el.setlist?.id}`)
+        expect(labels(el)).to.include('Enable guest access')
+        expect(text(el)).to.include('Guests see the current setlist.')
       })
 
-      it('syncs the setlist, makes the link with no key in it, and says it is shared', async () => {
+      it('syncs the setlist, enables guest access on the setlist link, and says it is shared', async () => {
         const server = worker()
         const synced: string[] = []
         const { el } = await showMoved(server, synced)
         const seen = changes(el)
-        await press(el, /Create share link/)
+        await press(el, /Enable guest access/)
         expect(synced).to.deep.equal([spaceId])
         expect(server.state.calls).to.include('POST /api/shares')
-        expect(el._url).to.equal(`${location.origin}/s/sh_aaaaaaaaaaaaaaaaaaaaaa`)
+        expect(el._url).to.equal(
+          `${location.origin}/setlist/${el.setlist?.id}#sh_aaaaaaaaaaaaaaaaaaaaaa`
+        )
         expect(el.shared).to.equal(true)
         expect(seen.length).to.be.greaterThan(0)
         expect(el.shadowRoot?.querySelector('input')).to.not.equal(null)
-        expect(text(el)).to.include('Ends after')
+        expect(text(el)).to.include('Guest access ends after')
         expect(labels(el)).to.not.include('Update now')
-        expect(labels(el)).to.include('Stop sharing')
+        expect(labels(el)).to.include('Stop guest access')
       })
 
       it('shows a link another device made, and stops it after asking', async () => {
@@ -271,15 +274,17 @@ describe('setlist-share', () => {
         })
         const { el } = await showMoved(server)
         expect(el.shared).to.equal(true)
-        expect(el._url).to.equal(`${location.origin}/s/sh_bbbbbbbbbbbbbbbbbbbbbb`)
-        const stopping = press(el, /Stop sharing/)
+        expect(el._url).to.equal(
+          `${location.origin}/setlist/${el.setlist?.id}#sh_bbbbbbbbbbbbbbbbbbbbbb`
+        )
+        const stopping = press(el, /Stop guest access/)
         const confirm = must(el._stopModal.value)
         await waitUntil(() => confirm.open, 'the question', { timeout: 3000 })
         must(confirm.shadowRoot?.querySelector<HTMLElement>('.modal-btn-confirm')).click()
         await stopping
         await waitUntil(() => !el.shared, 'it stopped', { timeout: 3000 })
         expect(server.state.calls).to.include('DELETE /api/shares/sh_bbbbbbbbbbbbbbbbbbbbbb')
-        expect(labels(el)).to.include('Create share link')
+        expect(labels(el)).to.include('Enable guest access')
       })
 
       it('takes the link a setlist already has when another device made one first', async () => {
@@ -302,7 +307,7 @@ describe('setlist-share', () => {
             return fetch(input, init)
           }) as typeof window.fetch,
         })
-        await press(el, /Create share link/)
+        await press(el, /Enable guest access/)
         expect(el._url).to.contain('sh_cccccccccccccccccccccc')
       })
 
@@ -310,7 +315,7 @@ describe('setlist-share', () => {
         const server = worker()
         const { el } = await showMoved(server)
         server.state.fail = 403
-        await press(el, /Create share link/)
+        await press(el, /Enable guest access/)
         expect(text(el)).to.include("Couldn't do that")
         expect(el.shared).to.equal(false)
       })

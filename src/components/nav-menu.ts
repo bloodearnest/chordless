@@ -9,7 +9,9 @@ import './app-modal.ts'
 import './icon.ts'
 import { DialogPopup } from '../js/dialog-popup.ts'
 import { type HelpPage, helpFor } from '../js/help-content.ts'
+import { goTo } from '../js/navigation.ts'
 import { routeContext } from '../js/route-context.ts'
+import { pastedSetlistLink } from '../js/setlist-link.ts'
 import { HeaderMenuClickEvent } from './app-header.ts'
 
 /** The back item was chosen */
@@ -100,6 +102,7 @@ export class NavMenu extends LitElement {
 
   _popup: DialogPopup
   _preferencesModal: Ref<AppModal>
+  #setlistLinkModal = createRef<AppModal>()
   _helpModal: Ref<AppModal>
   triggerButton: HTMLElement | null
   _root?: Node
@@ -387,6 +390,11 @@ export class NavMenu extends LitElement {
             <span>${t('menu-setlists')}</span>
           </a>
 
+          <button class="nav-menu-item" part="nav-item" @click=${this.#showSetlistLink}>
+            <app-icon name="share" size="20" class="nav-icon"></app-icon>
+            <span>${t('setlist-link-open')}</span>
+          </button>
+
           <a href="/songs" class="nav-menu-item" part="nav-item">
             <app-icon name="music" size="20" class="nav-icon"></app-icon>
             <span>${t('menu-library')}</span>
@@ -444,7 +452,38 @@ export class NavMenu extends LitElement {
       <app-modal ${ref(this._preferencesModal)} size="fullscreen" heading=${t('menu-preferences')}>
         ${this._preferencesOpened ? html`<app-preferences></app-preferences>` : ''}
       </app-modal>
+
+      <app-modal ${ref(this.#setlistLinkModal)} heading=${t('setlist-link-open')}>
+        <form @submit=${this.#openSetlistLink}>
+          <label>
+            ${t('setlist-link-paste')}
+            <input name="link" type="text" inputmode="url" spellcheck="false" autocapitalize="off"
+              autocomplete="off" required @input=${(event: Event) => (event.target as HTMLInputElement).setCustomValidity('')} />
+          </label>
+          <button type="submit">${t('setlist-link-open-button')}</button>
+        </form>
+      </app-modal>
     `
+  }
+
+  #showSetlistLink() {
+    this.close()
+    requestAnimationFrame(() => this.#setlistLinkModal.value?.show())
+  }
+
+  #openSetlistLink(event: SubmitEvent) {
+    event.preventDefault()
+    const form = event.currentTarget as HTMLFormElement
+    const input = form.elements.namedItem('link') as HTMLInputElement
+    const url = pastedSetlistLink(input.value, location.origin)
+    if (!url) {
+      input.setCustomValidity(t('setlist-link-invalid'))
+      input.reportValidity()
+      return
+    }
+    form.reset()
+    this.#setlistLinkModal.value?.close()
+    void goTo(url.href, { fresh: true })
   }
 
   /** A click in the menu: on its backdrop (closes it), or on a link (the router follows it) */

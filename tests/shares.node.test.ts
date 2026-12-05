@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
+import { setlistAccess } from '../worker/src/setlist-access.ts'
 import { handleShares, removeEndedShares } from '../worker/src/shares.ts'
 import { d1Db } from './d1-db.ts'
 
@@ -122,25 +123,39 @@ function rig() {
     path: string,
     body?: unknown,
     headers: Record<string, string> = {}
-  ) =>
-    handleShares(
-      new Request(`https://example.test${path}`, {
-        method,
-        headers: {
-          ...(who === null
-            ? {}
-            : {
-                Authorization: `Bearer ${await signAccessToken({ accountId: who, sessionId: 's', email: `${who}@example.com` }, env)}`,
-              }),
-          'Content-Type': 'application/json',
-          ...headers,
-        },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      }),
-      env
-    )
+  ) => {
+    const request = new Request(`https://example.test${path}`, {
+      method,
+      headers: {
+        ...(who === null
+          ? {}
+          : {
+              Authorization: `Bearer ${await signAccessToken({ accountId: who, sessionId: 's', email: `${who}@example.com` }, env)}`,
+            }),
+        'Content-Type': 'application/json',
+        ...headers,
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    })
+    return setlistAccess(request, env, new URL(request.url).pathname) ?? handleShares(request, env)
+  }
   return { db, sql, env, objects, send }
 }
+
+test('a direct setlist link locates a setlist only for someone who can read it', async () => {
+  const { send, sql } = rig()
+  const team = '/api/setlists/team-set/access'
+  const personal = '/api/setlists/mine/access'
+  assert.equal((await send(null, 'GET', team)).status, 401)
+  assert.equal((await send('other', 'GET', team)).status, 404)
+  const member = await send('reader', 'GET', team)
+  assert.equal(member.headers.get('Cache-Control'), 'private, no-store')
+  assert.deepEqual(await member.json(), { teamId: 'team' })
+  assert.equal((await send('reader', 'GET', personal)).status, 404)
+  assert.deepEqual(await (await send('other', 'GET', personal)).json(), { teamId: null })
+  sql.prepare("DELETE FROM church_members WHERE account_id = 'reader'").run()
+  assert.equal((await send('reader', 'GET', team)).status, 404)
+})
 
 test('a leader shares a setlist by a link anyone can open, until it ends', async () => {
   const { sql, send } = rig()

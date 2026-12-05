@@ -29,6 +29,7 @@ import {
   handleSessionToken,
   handleSessionUpgrade,
 } from './session.ts'
+import { setlistAccess } from './setlist-access.ts'
 import { handleShareLive, shareLiveId } from './share-live.ts'
 import { withSharePreview } from './share-page.ts'
 import { handleShares, isSharePath } from './shares.ts'
@@ -112,6 +113,9 @@ async function route(
     if (isEmailImportPath(path)) return await handleEmailImports(request, env)
 
     if (isSharePath(path)) return await handleShares(request, env)
+
+    const setlist = setlistAccess(request, env, path)
+    if (setlist) return await setlist
 
     if (isOverlayPath(path)) return await handleOverlays(request, env)
 

@@ -267,9 +267,9 @@ confirm-logout-heading = Log out of Google?
 confirm-logout-button = Log Out
 confirm-logout-message = This signs you out on this device only. Other devices stay signed in. Your songs and setlists stay on this device.
 
-confirm-share-stop-heading = Stop sharing?
-confirm-share-stop-button = Stop sharing
-confirm-share-stop-message = Anyone with the link will lose access, and their copy is removed the next time they open it. You can make a new link later.
+confirm-share-stop-heading = Stop guest access?
+confirm-share-stop-button = Stop guest access
+confirm-share-stop-message = Guests will lose access and their copy is removed the next time they open it. People with access through Chordless can still use the link.
 
 space-reset-heading = Reset from Chordless
 space-reset-text = Throw away this device's copy of the team and fetch it again from Chordless. For a device whose copy has gone wrong.
@@ -1800,7 +1800,7 @@ section-collapse = Collapse section
 
 # { $title } is the setlist's name and date.
 share-subject = Setlist: { $title }
-share-message = Chordless setlist: { $title }. It opens in your browser, no login needed.
+share-message = Chordless setlist: { $title }.
 # { $url } is where the app is.
 share-signature = Sent from Chordless: { $url }
 share-heading = Share this setlist
@@ -1814,15 +1814,16 @@ share-list-email = Email song list
 # In the share dialog of a setlist in a space that has been moved to Chordless: new links and updates are not available yet.
 share-checking = Checking whether it is shared…
 # A link to a setlist in a space stored on Chordless: there is nothing to update, it always shows the setlist as it is.
-share-server-point-3 = It always shows the setlist as it is now, and is deleted two weeks after the setlist date.
+share-server-point-3 = Guests see the current setlist. Guest access ends two weeks after the setlist date.
 # { $date } is when the link stops working.
-share-server-ends = Ends after { $date }. It always shows the setlist as it is now.
+share-server-ends = Guest access ends after { $date }. Team members can still use this link.
+share-members-only = Anyone who already has access in Chordless can open this link.
 share-sign-in = Move this Personal Space to Chordless on the <account>Account and Teams page</account> to share this setlist by link.
-share-link-text = Make a link to this setlist for people outside your church or team, whether or not they use Chordless.
+share-link-text = Enable guest access to send this setlist to people outside your church or team.
 share-link-point-1 = They need no account or install, and can keep it on their phone.
 share-link-point-2 = They can read it, but not change it.
 share-link-point-4 = Anyone with the link can open it. You can stop sharing at any time.
-share-create = Create share link
+share-create = Enable guest access
 share-making = Making link…
 share-link-label = Share link
 share-copy-link = Copy link
@@ -1830,6 +1831,17 @@ share-to = Share to…
 share-whatsapp = WhatsApp
 share-gmail = Email (Gmail)
 share-qr = QR code for the share link
+
+# Opening a link in Safari or pasting it into the installed app.
+setlist-link-heading = Open this setlist
+setlist-link-sign-in = Sign in to open this setlist
+setlist-link-handoff = If you use the installed app, copy the link, then open Chordless and choose Open setlist link from the menu.
+setlist-link-copy-for-app = Copy link for the installed app
+setlist-link-open-here = Open here
+setlist-link-open = Open setlist link
+setlist-link-paste = Paste a Chordless setlist link
+setlist-link-open-button = Open setlist
+setlist-link-invalid = Paste a Chordless setlist link.
 
 # The first lines of the song list a person pastes into a message.
 songlist-heading = Songs for { $date }

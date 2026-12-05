@@ -28,6 +28,7 @@
 
 import { provideRoute } from './route-context.ts'
 import { buildUrl, historyAction, isDescent, matchRoute, type Route } from './router.ts'
+import { guestShareId } from './setlist-link.ts'
 import { t } from './text.ts'
 import type { ViewState } from './views/page-view.ts'
 
@@ -243,18 +244,23 @@ export class AppRouter {
     target: string | Route,
     { replace = false, fresh = false }: { replace?: boolean; fresh?: boolean } = {}
   ): Promise<boolean> {
+    const address = typeof target === 'string' ? new URL(target, location.href) : null
     const route = typeof target === 'string' ? matchRoute(target) : target
     if (!this.handles(route)) return false
+    // A setlist's guest token or an older share's key rides in the link fragment.
+    const fragment = address?.hash ?? ''
+    const keepFragment =
+      route.name === 'share' || (route.name === 'setlist' && guestShareId(fragment))
 
     const from = this.#route
     const action = !from || replace ? 'replace' : historyAction(from, route, window.history.state)
-    if (action === 'back') {
+    if (action === 'back' && !(fresh && keepFragment)) {
       // The popstate that follows shows the view
       window.history.back()
       return true
     }
 
-    const url = buildUrl(route)
+    const url = buildUrl(route) + (keepFragment ? fragment : '')
     const commit = () => {
       if (action === 'push') {
         const state: { key: string; fromParent?: boolean } = { key: newKey() }
@@ -322,7 +328,7 @@ export class AppRouter {
     if (!this.handles(route)) return
 
     event.preventDefault()
-    this.navigate(route)
+    this.navigate(url.href)
   }
 
   /**

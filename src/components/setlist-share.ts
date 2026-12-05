@@ -8,10 +8,10 @@ import {
   createServerShare,
   findServerShare,
   type ServerShare,
-  serverShareUrl,
   stopServerShare,
 } from '../js/server-share.ts'
 import { type ListedSong, songListHtml, songListText } from '../js/setlist/song-list-text.ts'
+import { setlistLink } from '../js/setlist-link.ts'
 import { getSpaceById, onChordless, syncsBack } from '../js/space.ts'
 import { workerConnection } from '../js/storage/space-storage.ts'
 import { t } from '../js/text.ts'
@@ -229,7 +229,8 @@ export class SetlistShare extends LitElement {
 
   override willUpdate(changed: Map<string, unknown>): void {
     if (changed.has('db')) void this._askSpace()
-    if (changed.has('_moved') || changed.has('setlist')) void this._loadServer()
+    if (changed.has('_moved') || changed.has('setlist') || changed.has('linkable'))
+      void this._loadServer()
   }
 
   /** Whether the setlist's space is stored on Chordless: the dialog says nothing of how to share until it is known */
@@ -258,9 +259,11 @@ export class SetlistShare extends LitElement {
   /** Ask the Worker whether a setlist of a space stored on Chordless is shared (offline, it is not known) */
   async _loadServer() {
     const setlist = this.setlist
-    if (!this._moved || !setlist || !navigator.onLine) return
+    if (!this._moved || !this.linkable || !setlist || !navigator.onLine) return
     try {
-      this._server = await findServerShare(this.connection(), setlist.id)
+      const server = await findServerShare(this.connection(), setlist.id)
+      if (this.setlist?.id !== setlist.id || !this.linkable) return
+      this._server = server
     } catch (error) {
       // (a setlist the Worker does not have yet is not shared; anything else is not known)
       console.warn('[Share] Could not ask whether it is shared:', errorMessage(error))
@@ -317,7 +320,10 @@ export class SetlistShare extends LitElement {
   }
 
   get _url() {
-    return this._server ? serverShareUrl(location.origin, this._server.shareId) : ''
+    const setlist = this.setlist
+    return this._moved && setlist
+      ? setlistLink(location.origin, setlist.id, this.linkable ? this._server?.shareId : undefined)
+      : ''
   }
 
   async _copy() {
@@ -400,7 +406,7 @@ export class SetlistShare extends LitElement {
   /** What to say with the link, in a message */
   get _message() {
     const setlist = this.setlist
-    if (!setlist || !this.shared) return ''
+    if (!setlist) return ''
     return t('share-message', { title: setlistTitle(setlist) })
   }
 
@@ -431,26 +437,26 @@ export class SetlistShare extends LitElement {
 
   /** Open the dialog */
   show() {
-    // Without the link (read-only), the list is all there is
-    if (!this.linkable) this._mode = 'list'
+    this._mode = this._moved || this.linkable ? 'link' : 'list'
     this._dialog.value?.show()
   }
 
   override render() {
     const setlist = this.setlist
     if (!setlist) return nothing
+    const showLink = this.linkable || this._moved
     return html`
       <app-modal ${ref(this._dialog)} size="large" heading=${t('share-heading')}>
-        ${this.linkable ? this._renderModes() : nothing}
+        ${showLink ? this._renderModes() : nothing}
         <div class="panels">
           ${
-            this.linkable
+            showLink
               ? html`<div class="panel" ?inert=${this._mode !== 'link'}>
                   ${this._renderPanel()}
                 </div>`
               : nothing
           }
-          <div class="panel" ?inert=${this.linkable && this._mode !== 'list'}>
+          <div class="panel" ?inert=${showLink && this._mode !== 'list'}>
             ${this._renderList(setlist)}
           </div>
         </div>
@@ -519,18 +525,23 @@ export class SetlistShare extends LitElement {
     return html`
       <section>
         ${
-          this._server
+          this._server && this.linkable
             ? this._renderShared(formatSetlistDate(this._server.expiresAt.slice(0, 10), 'long'))
-            : this._server === null
-              ? this._renderNotShared()
-              : html`<p class="note" id="share-checking">${navigator.onLine ? t('share-checking') : t('share-offline-note')}</p>`
+            : html`
+                <p>${t('share-members-only')}</p>
+                ${this._renderLink()}
+                ${this.linkable ? this._renderGuestAccessOrStatus() : nothing}
+              `
         }
         ${this._error ? html`<p class="error" role="alert">${this._error}</p>` : nothing}
       </section>
     `
   }
 
-  _renderNotShared() {
+  _renderGuestAccessOrStatus() {
+    if (this._server !== null) {
+      return html`<p class="note" id="share-checking">${navigator.onLine ? t('share-checking') : t('share-offline-note')}</p>`
+    }
     return html`
       <p>${t('share-link-text')}</p>
       <ul>
@@ -547,8 +558,7 @@ export class SetlistShare extends LitElement {
     `
   }
 
-  /** The link, its QR code and how to stop it. `ends` is the date in words; a link on Chordless has nothing to update */
-  _renderShared(ends: string) {
+  _renderLink() {
     return html`
       <div class="link">
         <input readonly aria-label=${t('share-link-label')} .value=${this._url} @focus=${(e: FocusEvent) => (e.target as HTMLInputElement).select()} />
@@ -567,6 +577,13 @@ export class SetlistShare extends LitElement {
         }
       </div>
       <img src=${qrDataUrl(this._url)} alt=${t('share-qr')} />
+    `
+  }
+
+  /** The guest link, its QR code and how to stop guest access. */
+  _renderShared(ends: string) {
+    return html`
+      ${this._renderLink()}
       <p class="note">
         ${t('share-server-ends', { date: ends })}
       </p>

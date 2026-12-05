@@ -1,7 +1,8 @@
 import { offerLink } from './incoming-link.ts'
 import { offerIncoming } from './incoming-songs.ts'
-import { goTo } from './navigation.ts'
-import { normalizePath } from './router.ts'
+import { type GoOptions, goTo } from './navigation.ts'
+import { matchRoute, normalizePath } from './router.ts'
+import { guestShareId } from './setlist-link.ts'
 
 /**
  * The installed app being launched with something: files the system opened with it (the
@@ -26,7 +27,7 @@ export function listenForLaunches(): void {
 /** @param go moves to a URL: goTo, but a test gives its own */
 export async function handleLaunch(
   params: LaunchParams,
-  go: (url: string) => Promise<unknown> = goTo
+  go: (url: string, options?: GoOptions) => Promise<unknown> = goTo
 ): Promise<void> {
   if (params.files?.length) {
     const files = await Promise.all(params.files.map(handle => handle.getFile()))
@@ -37,6 +38,14 @@ export async function handleLaunch(
   // A link or shortcut for the window that is open: go there (unless already there)
   if (params.targetURL) {
     const target = new URL(params.targetURL, location.href)
+    if (
+      target.origin === location.origin &&
+      matchRoute(target).name === 'setlist' &&
+      guestShareId(target.hash)
+    ) {
+      await go(target.pathname + target.search + target.hash, { fresh: true })
+      return
+    }
     // Some links hold what they are for in the fragment (a setlist from the email Worker, an
     // invite to a team space, a share link's key), and routes drop it: the page is handed it
     if (target.origin === location.origin && target.hash) {
