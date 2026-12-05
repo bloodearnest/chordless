@@ -44,6 +44,7 @@ Update any already-enabled auto-merge requests to use merge commits too.
 | Unit tests | Linux, Chromium | `just test-unit` | - |
 | Coverage | Linux | `just coverage-check`, on the two runs' reports | node, unit |
 | End to end | Linux, Chromium | `just test-e2e chromium` | - |
+| Smoke test | Linux | `just smoke` (a local preview of the build, asked what a deploy's smoke test asks) | - |
 | End to end | macOS, WebKit | `just test-e2e webkit` (advisory: not in `ci-ok`) | - |
 | End to end | Windows, Edge | `just test-e2e msedge` | - |
 | Advisories | Linux | `just advisories` (advisory: not in `ci-ok`) | only when `package-lock.json` changed |
@@ -305,7 +306,7 @@ One run, in order, so a deploy never runs before what it depends on:
    has this build's hash (`force` overrides); the live site is asked, not a record kept, so a failed or
    rolled back deploy is tried again. Otherwise: the Worker's secrets are checked
    (`check-prod-secrets.ts`), `wrangler deploy` runs from the built artifact, `scripts/ci/smoke.sh` waits
-   for the site to run that hash and answer (the migrations of the register of teams' D1 database,
+   for the site to run that hash and answer (the same script runs in every pull request's checks, on a local preview of the build: `just smoke`, so a deploy does not find first that it asks for a route that is gone; the migrations of the register of teams' D1 database,
    `migrations/`, are applied between the two, after a restore point for the database is noted in the job's
    summary (D1 Time Travel: `docs/MIGRATIONS.md`, "Backing up first"); they only add, so the previous Worker still runs on
    them), and on failure `wrangler rollback` puts the previous version

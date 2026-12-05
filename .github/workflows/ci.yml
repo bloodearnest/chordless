@@ -190,6 +190,27 @@ jobs:
             test-results/
           retention-days: 7
 
+  # The deploy's smoke test (scripts/ci/smoke.sh), on a local preview of the build: a change to the Worker or to what the
+  # smoke test asks for that would have it fail a deploy and roll it back (as the removal of the Drive routes did on
+  # 2026-12-05) fails the pull request instead
+  smoke:
+    name: Smoke test
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          tools: node just
+      - run: scripts/ci/fake-dev-vars.sh
+      - run: just smoke
+
   e2e:
     name: End to end (${{ matrix.name }})
     needs: changes
@@ -366,7 +387,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, lint, node, unit, coverage, e2e-linux, e2e, infra]
+    needs: [changes, lint, node, unit, coverage, e2e-linux, smoke, e2e, infra]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
