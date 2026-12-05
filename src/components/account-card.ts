@@ -128,6 +128,7 @@ export class AccountCard extends LitElement {
       const fresh = await loadAccount()
       if (fresh) {
         this._account = fresh
+        this._emailOnly = fresh.googleEmail === null
         this.dispatchEvent(new AccountLoadedEvent(fresh))
       }
     }
@@ -137,6 +138,27 @@ export class AccountCard extends LitElement {
   async _signedInHere(): Promise<void> {
     await this.refresh()
     this._message = { text: t('account-signed-in'), type: 'success' }
+  }
+
+  async _linkGoogle(): Promise<void> {
+    this._busy = true
+    this._message = null
+    try {
+      const { linkGoogle } = await import('../js/google-auth.ts')
+      await linkGoogle()
+      await this.refresh()
+    } catch (error) {
+      this._message = {
+        type: 'error',
+        text: failedWith(
+          error,
+          t('account-signin-failed', { reason: errorMessage(error) }),
+          t('account-signin-failed-plain')
+        ),
+      }
+    } finally {
+      this._busy = false
+    }
   }
 
   async _logout(): Promise<void> {
@@ -233,6 +255,7 @@ export class AccountCard extends LitElement {
         <dd>${this._renderEmails()}</dd>
       </dl>
       <div class="actions">
+        ${this._emailOnly ? html`<button class="btn" ?disabled=${this._busy} @click=${this._linkGoogle}>${t('account-link-google')}</button>` : nothing}
         <button class="btn" id="logout" @click=${this._logout}>${t('account-logout')}</button>
       </div>
     `

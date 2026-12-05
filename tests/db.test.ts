@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing'
 import { deleteDatabase, suppressConsoleLogs, uniqueName } from './test-helpers.ts'
 
-const { describe, it, beforeEach, afterEach } = window
+const { describe, it, afterEach } = window
 
 suppressConsoleLogs()
 
@@ -68,6 +68,36 @@ describe('ChordlessDB', () => {
   })
 })
 
+describe('ChordlessDB saving a setlist', () => {
+  it('copies the title and CCLI number of each song into its entries, so the setlist reads without the songs', async () => {
+    const db = new ChordlessDB(`test-entries-${uniqueName()}`)
+    await db.init()
+    try {
+      const song = await db.saveSong(
+        makeSong({ uuid: 'song-1', id: 'title-real', title: 'Real Title', ccliNumber: '123' })
+      )
+      const setlist = createSetlist({ date: '2026-12-01' })
+      setlist.songs.push({
+        order: 0,
+        songId: song.id,
+        songUuid: song.uuid,
+        key: null,
+        tempo: null,
+        notes: '',
+        title: 'Stale',
+        ccli: null,
+      })
+      await db.saveSetlist(setlist)
+      const [entry] = must(await db.getSetlist(setlist.id)).songs
+      expect(entry.title).to.equal('Real Title')
+      expect(entry.ccli).to.equal('123')
+    } finally {
+      db.db?.close()
+      await deleteDatabase(db.dbName)
+    }
+  })
+})
+
 describe('ChordlessDB when another window upgrades the database', () => {
   it('lets go of the database, so the upgrade is not left waiting', async () => {
     const name = `TEST-${uniqueName()}`
@@ -84,19 +114,6 @@ describe('ChordlessDB when another window upgrades the database', () => {
     expect(upgraded).to.not.equal('blocked')
     ;(upgraded as IDBDatabase).close()
     indexedDB.deleteDatabase(name)
-  })
-})
-
-describe('ChordlessDB forgetting Drive', () => {
-  let db: ChordlessDB
-
-  beforeEach(async () => {
-    db = new ChordlessDB(`test-forget-${crypto.randomUUID()}`)
-    await db.init()
-  })
-
-  afterEach(async () => {
-    await deleteDatabase(db.dbName)
   })
 })
 

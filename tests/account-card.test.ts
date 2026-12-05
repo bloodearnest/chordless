@@ -331,6 +331,33 @@ describe('account-card', () => {
       }
     })
 
+    it('lets an email account retry a failed Google connection and shows its linked address', async () => {
+      signInByEmail()
+      account = { name: 'Ann Singer', emails: [], googleEmail: null }
+      routes['/oauth/link'] = () => {
+        account = {
+          name: 'Ann Singer',
+          emails: [{ email: 'bea@example.com', provider: 'google' }],
+          googleEmail: 'bea@example.com',
+        }
+        return signedIn('openid email profile')()
+      }
+      await open()
+      const connect = () =>
+        Array.from(card.shadowRoot?.querySelectorAll('button') ?? []).find(button =>
+          button.textContent?.includes('Connect Google account')
+        )
+      await until(() => connect(), 'the account linking action')
+      codeResponse = { error: 'access_denied' }
+      must(connect()).click()
+      await until(() => card._message?.type === 'error', 'the refused connection')
+      expect(card._busy).to.equal(false)
+      codeResponse = { code: 'the-code' }
+      must(connect()).click()
+      await until(() => !connect() && text().includes('bea@example.com'), 'the linked address')
+      expect(card._message).to.equal(null)
+    })
+
     it('signs in with Google, shows the account, and tells the page', async () => {
       account = {
         name: 'Bea Singer',

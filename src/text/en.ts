@@ -545,6 +545,7 @@ account-personal-hint = Your own library, just for you: try out Chordless, or ke
 # { $names } is the Teams that were put on this device, a list.
 account-device-heading = This device
 
+account-link-google = Connect Google account
 account-logout = Log out
 account-name-label = Name
 account-name-none = Not set
@@ -1718,6 +1719,19 @@ versions-original = Original
 versions-default = Default
 # { $origin } is who made the version and when ("Imported by Jo, 3/10/2026"), { $key } its key.
 versions-origin-key = { $origin }, key { $key }
+
+# What a version of a song can be played as, in the list of versions (docs/DERIVED_CHARTS.md): the chords and lyrics, the bar grid and the notation.
+versions-view-chordpro = ChordPro
+versions-view-bars = Bar grid
+versions-view-notation = Notation
+versions-view-no-sheet = This version has no lead sheet
+versions-view-other-key = The lead sheet is in another key than this chart
+# { $sections } are the sections of the chart that the lead sheet does not agree with.
+versions-view-sections = The lead sheet does not agree with { $sections }, which have no bar grid or notation
+# Where a version came from, beside its name.
+versions-badge-songselect = SongSelect
+versions-badge-matches = SongSelect, matches lead sheet
+versions-badge-based-on = Based on SongSelect
 versions-variant-name = Variant name
 versions-label-example = Alternate
 versions-admin-only = Only an admin can delete a song.

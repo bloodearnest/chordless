@@ -1,4 +1,5 @@
 import { css, html, LitElement, nothing } from 'lit'
+import './help-tooltip.ts'
 import { openDefaultSpace } from '../js/all-spaces.ts'
 import type { SongRecord } from '../js/data-types.ts'
 import type { ChordlessDB } from '../js/db.ts'
@@ -17,6 +18,7 @@ import { mayDeleteSong } from '../js/team-roles.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'
+import { type Badge, badgeOf, viewsOf } from '../js/version-views.ts'
 import { buttonStyles } from './shared-styles.ts'
 
 /** The versions of a song were changed: the page showing the song may have to look again */
@@ -46,6 +48,7 @@ export class SongVersions extends LitElement {
     songId: { attribute: false },
     db: { attribute: false },
     _variants: { state: true },
+    _withSheet: { state: true },
     _others: { state: true },
     _renaming: { state: true },
     _deleting: { state: true },
@@ -57,6 +60,8 @@ export class SongVersions extends LitElement {
   declare songId: string
   declare db: ChordlessDB | null
   declare _variants: SongRecord[]
+  /** The uuids of the versions that have a lead sheet on this device */
+  declare _withSheet: Set<string>
   /** The other songs of the library, to merge into this one: one record (the default) of each */
   declare _others: SongRecord[]
   /** The uuid of the variant being renamed, and of the one waiting to be deleted */
@@ -89,6 +94,34 @@ export class SongVersions extends LitElement {
       }
       .label {
         font-weight: 600;
+      }
+      .badge {
+        margin-left: 0.5rem;
+        padding: 0.05rem 0.5rem;
+        border-radius: 1em;
+        background: var(--surface-muted, rgba(127, 127, 127, 0.15));
+        font-size: var(--font-ui-small);
+      }
+      .views {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin-top: 0.25rem;
+        font-size: var(--font-ui-small);
+      }
+      .why {
+        --help-tooltip-max-width: 16rem;
+        --help-tooltip-white-space: normal;
+      }
+      .view {
+        padding: 0.05rem 0.5rem;
+        border: 1px solid var(--border-color);
+        border-radius: 0.25em;
+      }
+      /* (off is said by the strike-through and the dashed border, not by fading the words: they must stay readable) */
+      .view.off {
+        border-style: dashed;
+        text-decoration: line-through;
       }
       .default {
         margin-left: 0.5rem;
@@ -149,6 +182,7 @@ export class SongVersions extends LitElement {
     this.songId = ''
     this.db = null
     this._variants = []
+    this._withSheet = new Set()
     this._others = []
     this._renaming = null
     this._deleting = null
@@ -168,7 +202,12 @@ export class SongVersions extends LitElement {
   async _load(): Promise<void> {
     try {
       const db = await this._database()
-      this._variants = await variantsOf(db, this.songId)
+      const variants = await variantsOf(db, this.songId)
+      const withSheet = new Set<string>()
+      for (const variant of variants)
+        if (await db.getScore(variant.uuid)) withSheet.add(variant.uuid)
+      this._withSheet = withSheet
+      this._variants = variants
       this._mayDeleteSong = mayDeleteSong((await getSpaceById(db.spaceId))?.team?.role ?? null)
       const songs = new Map<string, SongRecord>()
       for (const record of await db.getAllSongs()) {
@@ -180,6 +219,7 @@ export class SongVersions extends LitElement {
       // (the versions are extra to what the page shows: without them it shows none)
       console.error('[SongVersions] Could not load the versions:', error)
       this._variants = []
+      this._withSheet = new Set()
       this._others = []
     }
     this._mergeFrom = ''
@@ -228,6 +268,41 @@ export class SongVersions extends LitElement {
     )
   }
 
+  _renderBadge(badge: Badge | null) {
+    if (!badge) return nothing
+    const words =
+      badge === 'songselect'
+        ? t('versions-badge-songselect')
+        : badge === 'matches'
+          ? t('versions-badge-matches')
+          : t('versions-badge-based-on')
+    return html`<span class="badge">${words}</span>`
+  }
+
+  /** What the version can be played as: the ChordPro always, the bar grid and the notation where it has a lead sheet (not in the sections that differ from it) */
+  _renderViews(variant: SongRecord) {
+    const views = viewsOf(variant, this._withSheet.has(variant.uuid))
+    const reason = !views.sheet
+      ? t('versions-view-no-sheet')
+      : views.limited?.otherKey
+        ? t('versions-view-other-key')
+        : views.limited
+          ? t('versions-view-sections', { sections: views.limited.sections.join(', ') })
+          : ''
+    const sheet = views.sheet && !views.limited?.otherKey
+    // (an off view says why on hover, and on a tap or a focus where there is no hover: a `title` is never shown on a touch screen)
+    const view = (words: string) =>
+      reason
+        ? html`<help-tooltip class="why" message=${reason}
+            ><span class="view ${sheet ? '' : 'off'}">${words}</span></help-tooltip
+          >`
+        : html`<span class="view">${words}</span>`
+    return html`<div class="views">
+      <span class="view">${t('versions-view-chordpro')}</span>
+      ${view(t('versions-view-bars'))} ${view(t('versions-view-notation'))}
+    </div>`
+  }
+
   _renderVariant(variant: SongRecord) {
     const several = this._variants.length > 1
     const renaming = this._renaming === variant.uuid
@@ -237,7 +312,9 @@ export class SongVersions extends LitElement {
         <div>
           <span class="label">${variant.variantLabel || t('versions-original')}</span>
           ${variant.isDefault ? html`<span class="default">${t('versions-default')}</span>` : nothing}
+          ${this._renderBadge(badgeOf(variant, this._withSheet.has(variant.uuid), this._variants))}
         </div>
+        ${this._renderViews(variant)}
         <div class="origin">
           ${variant.key ? t('versions-origin-key', { origin: describeOrigin(variant), key: variant.key }) : describeOrigin(variant)}
         </div>

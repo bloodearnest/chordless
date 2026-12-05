@@ -148,6 +148,32 @@ describe('google-auth', () => {
       expect(worker.stored).to.equal(undefined)
     })
 
+    it('finishes a previous session check before keeping a new sign-in', async () => {
+      signIn({})
+      let started!: () => void
+      const checking = new Promise<void>(resolve => {
+        started = resolve
+      })
+      let finish!: (response: Response) => void
+      respondTo = url => {
+        if (url === '/session/cookie') {
+          started()
+          return new Promise<Response>(resolve => {
+            finish = resolve
+          })
+        }
+        return json({ email: 'next@example.com' })
+      }
+      const previous = confirmSession()
+      await checking
+      const next = signInWithEmail('next@example.com', '123456')
+      finish(json({ error: 'signed_out' }, 401))
+      expect(await previous).to.equal('signed-out')
+      await next
+      expect(worker.stored?.metadata.user?.email).to.equal('next@example.com')
+      clearToasts()
+    })
+
     it('is signed out, asking nothing, when no one is signed in here', async () => {
       expect(await confirmSession()).to.equal('signed-out')
       expect(fetches).to.deep.equal([])
@@ -282,6 +308,9 @@ describe('google-auth', () => {
       expect(await why({ error: 'invalid_code', reason: 'expired' })).to.equal('expired')
       expect(await why({ error: 'invalid_code', reason: 'too_many' })).to.equal('too_many')
       expect(await why({ error: 'x', reason: 'odd' })).to.equal('failed')
+      respondTo = () => json({}, 401)
+      const bare = await signInWithEmail('ann@example.com', '1').catch(e => e as Error)
+      expect((bare as Error).message).to.equal('The code was not accepted')
       expect(worker.stored).to.equal(undefined)
     })
 
@@ -324,6 +353,19 @@ describe('google-auth', () => {
         expect(await isAuthenticated()).to.equal(true)
       } finally {
         await deleteBlob()
+      }
+    })
+
+    it('is signed out, and says nothing more, when the page has no service worker and the stored sign-in cannot be read', async () => {
+      setController(null)
+      const real = indexedDB.open.bind(indexedDB)
+      indexedDB.open = (() => {
+        throw new Error('storage is blocked')
+      }) as typeof indexedDB.open
+      try {
+        expect(await isAuthenticated()).to.equal(false)
+      } finally {
+        indexedDB.open = real
       }
     })
 

@@ -21,27 +21,43 @@ if [ "$live" != "$expected" ]; then
   exit 1
 fi
 
-# The page, and the Worker (the API config is the Worker's own answer, not the static assets')
+# The page, and the Worker (the API config is the Worker's own answer, not the static assets'). The same wait as the
+# files below: a location that serves the new assets can still run the old Worker for a moment, and on 2026-12-05 seven
+# deploys of a run of twenty-five were rolled back for /api answering with the app shell. Prints a line for each problem.
+api_problems() {
+  local page response code body path share
+  page=$(curl -fsS --max-time 20 "$site/") || echo "$site/ does not answer"
+  grep -qi '<title>' <<<"$page" || echo "$site/ is not the page"
+  curl -fsS --max-time 20 "$site/api/config" | jq -e . >/dev/null 2>&1 || echo "$site/api/config does not answer"
+  # An unauthenticated request must reach each API, rather than being served the SPA fallback.
+  for path in /api/churches /api/churches/smoke/teams /api/church-invites/join /api/teams/smoke/data /api/teams/smoke/library/songs /api/account/drive/token; do
+    response=$(curl -sS --max-time 20 -w $'\n%{http_code}' "$site$path") || { echo "$site$path did not answer"; continue; }
+    code=${response##*$'\n'}
+    body=${response%$'\n'*}
+    if [ "$code" != 401 ] || ! jq -e '.error | type == "string"' <<<"$body" >/dev/null 2>&1; then
+      echo "$site$path did not return the Worker's sign-in response (HTTP $code)"
+    fi
+  done
+  # A malformed share ID must still reach the existing share handler.
+  share=$(curl -sS --max-time 20 -w $'\n%{http_code}' "$site/api/share/bad") || share=
+  [ "${share##*$'\n'}" = 404 ] || echo "$site/api/share/bad did not reach the share handler"
+}
 status=0
-page=$(curl -fsS --max-time 20 "$site/") || status=1
-grep -qi '<title>' <<<"$page" || { echo "$site/ is not the page" >&2; status=1; }
-curl -fsS --max-time 20 "$site/api/config" | jq -e . >/dev/null || { echo "$site/api/config does not answer" >&2; status=1; }
-# An unauthenticated request must reach each API, rather than being served the SPA fallback.
-for path in /api/churches /api/churches/smoke/teams /api/church-invites/join /api/teams/smoke/data /api/teams/smoke/library/songs /api/account/drive/token; do
-  response=$(curl -sS --max-time 20 -w $'\n%{http_code}' "$site$path") || { echo "$site$path did not answer" >&2; status=1; continue; }
-  code=${response##*$'\n'}
-  body=${response%$'\n'*}
-  if [ "$code" != 401 ] || ! jq -e '.error | type == "string"' <<<"$body" >/dev/null; then
-    echo "$site$path did not return the Worker's sign-in response (HTTP $code)" >&2
-    status=1
-  fi
+waited=0
+problems=$(api_problems)
+while [ -n "$problems" ] && [ "$waited" -lt "$FILES_WAIT" ]; do
+  sleep 10
+  waited=$((waited + 10))
+  problems=$(api_problems)
 done
-# A malformed share ID must still reach the existing share handler.
-share_status=$(curl -sS --max-time 20 -w $'\n%{http_code}' "$site/api/share/bad") || status=1
-if [ "${share_status##*$'\n'}" != 404 ]; then
-  echo "$site/api/share/bad did not reach the share handler" >&2
+if [ -n "$problems" ]; then
+  echo "The page or the Worker did not answer as it should, after ${waited}s:" >&2
+  echo "$problems" >&2
   status=1
+elif [ "$waited" -gt 0 ]; then
+  echo "::warning::The Worker did not answer as the new build for the first ${waited}s after the deploy (a deploy reaching every location)"
 fi
+page=$(curl -fsS --max-time 20 "$site/") || { echo "$site/ does not answer" >&2; status=1; }
 # The files of the app, as the page and the service worker name them. Each must be the file: the host answers a
 # path it has not got with the app shell (200, HTML), and a page of HTML kept as the app's script blanked the
 # app on 2026-12-01. The page and the API above answered, and the app was dead: so every script is fetched.

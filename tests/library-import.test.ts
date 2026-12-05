@@ -254,6 +254,18 @@ describe('importing into a library', () => {
     })
   })
 
+  it('keeps a setlist out of the whole library when the server returns no destination team id', async () => {
+    await team('cx', 'admin', 'Unfollowed', false)
+    const registered = await registry([{ id: 'church-cx', kind: 'church', churchId: 'cx' }])
+    const exported = await anExport([{ id: 's' }], churchOf([fileTeam('one', 'New')]))
+    const result = await importIntoLibrary('church-cx', exported, registered, null, {
+      ...server().api,
+      addTeam: async () => ({ id: '' }),
+    }).catch(error => error.message)
+    expect(result).to.contain('no team')
+    expect((await stored('church-cx')).setlists).to.be.empty
+  })
+
   it('adds nothing, and says it needs the network, when a team of the file cannot be added', async () => {
     const sunday = await team('c6', 'admin', 'Sunday')
     const registered = await registry([{ id: 'church-c6', kind: 'church', churchId: 'c6' }])

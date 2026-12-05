@@ -1195,7 +1195,6 @@ function migrateSpaceData(tx: IDBTransaction): void {
         variantOf: song.variantOf,
         variantLabel: song.variantLabel,
         contentHash: song.contentHash,
-        fileRef: song.fileRef,
         version: null,
         modifiedAt: song.modifiedDate,
       }

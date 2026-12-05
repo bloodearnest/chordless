@@ -216,6 +216,39 @@ describe('teams on another device', () => {
     }
   })
 
+  it('asks the churches for the teams when it is given no list of its own, and learns nothing when they cannot be reached', async () => {
+    const list = churchClient.list
+    const teams = churchClient.teams
+    try {
+      churchClient.list = async () => {
+        throw new Error('offline')
+      }
+      expect((await addMissingTeamSpaces({ syncSpace })).added).to.deep.equal([])
+      churchClient.list = async () => [
+        {
+          id: 'church',
+          name: 'Church',
+          country: 'GB',
+          city: 'York',
+          postcode: null,
+          ccliLicence: null,
+          licences: {},
+          role: 'writer',
+        },
+      ]
+      const spaceId = `space-${crypto.randomUUID().slice(0, 8)}`
+      made.push(spaceId)
+      churchClient.teams = async () => [
+        { id: spaceId, name: unique('Morning'), archivedAt: null, followed: 1 },
+      ]
+      const { added } = await addMissingTeamSpaces({ syncSpace })
+      expect(added.map(space => space.team?.id)).to.deep.equal([spaceId])
+    } finally {
+      churchClient.list = list
+      churchClient.teams = teams
+    }
+  })
+
   it('does not make a space twice, for one it has or one just made', async () => {
     const writer = team('writer')
     await check([writer])

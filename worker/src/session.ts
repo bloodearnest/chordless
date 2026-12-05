@@ -49,21 +49,17 @@ async function accountOfGoogle(
 ): Promise<string> {
   const at = now.toISOString()
   const email = who.email.toLowerCase()
-  const existing = await db
-    .prepare("SELECT account_id FROM account_identities WHERE provider = 'google' AND sub = ?")
-    .bind(who.sub)
-    .first<{ account_id: string }>()
-  if (existing && linkTo && existing.account_id !== linkTo) {
-    throw new Refusal(409, 'google_in_use')
-  }
-  if (linkTo && !existing) {
+  if (linkTo) {
     await db
-      .prepare(
-        `INSERT OR IGNORE INTO account_identities (provider, sub, account_id, email, created_at, last_seen_at)
-          VALUES ('google', ?, ?, ?, ?, ?)`
-      )
+      .prepare(`INSERT OR IGNORE INTO account_identities (provider, sub, account_id, email, created_at, last_seen_at)
+          VALUES ('google', ?, ?, ?, ?, ?)`)
       .bind(who.sub, linkTo, email, at, at)
       .run()
+    const owner = await db
+      .prepare("SELECT account_id FROM account_identities WHERE provider = 'google' AND sub = ?")
+      .bind(who.sub)
+      .first<{ account_id: string }>()
+    if (owner?.account_id !== linkTo) throw new Refusal(409, 'google_in_use')
   }
   // (a login that is new joins the account that owns its address, if Google verified the address: the same
   // mailbox is the same person. One that is not verified makes its own, and claims nothing)
@@ -175,6 +171,10 @@ export function handleOAuthCallback(
       return jsonResponse({ error: 'Missing redirect_uri' }, 400)
     }
 
+    const linking = new URL(request.url).pathname === '/oauth/link'
+    const linkTo = linking ? await signedInAccount(request, env, now) : undefined
+    if (linking && !linkTo) throw new Refusal(401, 'Sign in first')
+
     // Exchange code for tokens; the ID token is verified (signature, issuer, audience, expiry)
     const tokens = await google.exchangeCode(code, redirectUri, env)
     const { access_token, expires_in, scope, id_token, claims: payload } = tokens
@@ -206,7 +206,7 @@ export function handleOAuthCallback(
         name: typeof payload.name === 'string' ? payload.name : undefined,
       },
       now,
-      await signedInAccount(request, env, now)
+      linkTo
     )
     const session = started?.session
     annotateRequest({ 'chordless.auth.session_result': session ? 'issued' : 'unavailable' })
