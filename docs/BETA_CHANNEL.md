@@ -126,6 +126,72 @@ API retirement.
   ready. Keep the running notes available offline. A return from Beta on the same build should still
   show the Stable summary. Release notes use the existing update flow and add no notifications.
 
+## Test the candidate on last weeks' state
+
+**Status: agreed design, not built.** A Stable release must open what a device already holds: the
+IndexedDB database, local storage, Cache Storage, the service worker registration and the session
+cookie. Before the Monday promotion, test the candidate against the browser state of the last four
+Stable releases, so that a device a month behind is tried, and a skipped release does not matter.
+`tests/db-upgrade.test.ts` already covers the IndexedDB schema version by version; this adds the whole
+browser profile and the versions skipped.
+
+**The state is a real church's, cloned and redacted.** It has the richest history. A scheduled job in the
+Worker (the daily `scheduled` handler has the pattern; this one is weekly, before the Monday run) exports
+**one church**, named by `STABLE_TEST_CHURCH` in `wrangler.toml` (an id; the maintainer's church to begin
+with), into a bucket of its own, `chordless-testdata`. It selects the same rows and library files as
+`just clone-church` (`scripts/clone-church-lib.ts`, which becomes the one code for both, over an interface
+both `node:sqlite` and Cloudflare D1 satisfy), and **redacts people's names and emails before anything is
+written** (a test fails if an address from the source survives in the output). The export has the shape
+`clone-church --backup` already reads, so a computer can use it too. It leaves out source PDFs and pad
+audio, which an upgrade does not need; charts stay, as they do in the church's own library.
+
+**How a snapshot is made.**
+
+1. Serve the current Stable build against a local Worker (the Vite plugin's local D1 and R2) holding the
+   cloned church. Restore the previous snapshot's profile if there is one; otherwise start empty.
+2. Sign in without Google: a script issues a session for a member (`issueSession`, against the local D1
+   database) and the harness adds the `chordless_session` cookie to a Playwright persistent context.
+3. Let the app sync and open songs, so most of the state comes from the server. A small script adds what
+   only the device holds: display preferences, hidden stanzas, local-only edits and edits queued offline.
+4. Save the profile (`userDataDir`) with the matching local D1 state, one snapshot for each engine
+   (Chromium and Playwright's WebKit; the profiles are not interchangeable). A snapshot is made on the
+   engine's own runner OS and Playwright version, which are pinned.
+
+**How a candidate is tested.** For each of the last four snapshots, restore it, serve the candidate
+against its paired D1 state, then against a fresh clone (the device is behind the server). Check:
+
+- the update is offered and the new service worker takes over;
+- the database opens and nothing is lost (counts, and named songs and setlists);
+- the app opens with the network blocked afterwards, and old precache entries are gone;
+- edits queued before the upgrade sync after reconnecting;
+- a second window gets `versionchange` and lets go.
+
+Also serve a snapshot's own old build against the candidate Worker, so an old client's queued edits
+are tried under the API support window. A guard test fails if the current build has an IndexedDB store,
+local storage key or cache the snapshot's step 3 does not fill.
+
+**After a promotion.** Upgrade the newest snapshot on the build just promoted and keep it as the new
+week 0; the oldest drops out of the four tested but stays stored. A rejected candidate saves nothing.
+
+**Where it runs.** The cloning and the tests are the Monday promotion workflow's, and gate it. A
+failure to restore or redact blocks the promotion; it is never a skip. The same harness runs
+on a computer with `just stable-check`, which is quicker to debug than CI.
+
+**Credentials.** CI never reads the live database or library, nor an unredacted copy of anything. Its
+token reads `chordless-testdata` only (one redacted church), and a second reads and writes the snapshot
+bucket, which is its own. Both buckets and tokens are Terraform (`infra/cloudflare/`), with expiry variables
+that `just check-gh-secrets` checks, like the state bucket's. The tokens are in a GitHub environment on
+`main`, which a pull request run never gets. The job runs inside the Worker, which already reads everything, so it
+adds no reach there.
+
+The library is small and the account is on the paid Workers plan, so the copy is expected to fit one
+scheduled run (raise its CPU limit in `wrangler.toml` if it does not); chunk it only if it ever outgrows that. Another church's data, to look
+into a reported problem, is `just clone-church --church <id>` from a local backup, not this job.
+
+Not covered here: a real iOS device. Playwright's WebKit is not iOS Safari, which can evict a
+site's data. A check on a real iPad stays a step before each promotion, and Beta devices are the
+test on real state.
+
 ## Implementation order and checks
 
 1. Add the release mechanism and compatibility controls with both channel pointers on the same build.
