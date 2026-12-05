@@ -62,7 +62,6 @@ describe('account-card', () => {
     worker.stored = {
       blob: '',
       metadata: {
-        drive,
         access_token: 'token',
         expires_at: new Date(Date.now() + expiresInMs).toISOString(),
         scope,

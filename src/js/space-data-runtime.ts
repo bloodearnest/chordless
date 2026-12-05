@@ -253,7 +253,7 @@ export async function syncSpaceDataFor(
 ): Promise<void> {
   if (!navigator.onLine) return
   const space = await getSpaceById(spaceId)
-  // A Personal space still on this device alone or on Drive moves to Chordless first, if it is to (switch-to-chordless.ts):
+  // A Personal space still on this device alone or still linked to Drive moves to Chordless first, if it is to (switch-to-chordless.ts):
   // then it syncs here like any moved one (the move syncs it, all of it)
   /* v8 ignore next 4 -- wiring to the real account and Worker: the rule is tested in switch-to-chordless.test.ts */
   if (space && !space.team && !space.server) {
@@ -389,8 +389,8 @@ async function syncOverlaysOf(
 }
 
 /**
- * Move a Personal space to the server, once and for good (space-move.ts): its songs and setlists are sent, and Drive is not
- * synced again. A space that is not a Personal one still on Drive does not move.
+ * Move a Personal space to the server, once and for good (space-move.ts): its songs and setlists are sent, and nothing is
+ * synced from Drive again. A space that is not a Personal one does not move.
  */
 export async function moveSpaceToServerNow(
   spaceId: string,
@@ -399,7 +399,7 @@ export async function moveSpaceToServerNow(
 ): Promise<void> {
   const space = await getSpaceById(spaceId)
   if (!space || space.team || space.server)
-    throw new Error('Only a Personal space on Drive can move')
+    throw new Error('Only a Personal space that is not on Chordless yet can move')
   const server = serverSteps(workerConnection())
   await moveToServer(
     {

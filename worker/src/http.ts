@@ -54,7 +54,7 @@ export class Refusal extends Error {
   }
 }
 
-/** The status to pass on for an error from further on (Drive, the storage): a 4xx it gave, else 502 */
+/** The status to pass on for an error from further on (the storage): a 4xx it gave, else 502 */
 function statusOf(error: unknown): number {
   const status = (error as { status?: unknown } | null)?.status
   return typeof status === 'number' && status >= 400 && status < 500 ? status : 502

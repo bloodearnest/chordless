@@ -44,7 +44,7 @@ must work, as must a church outside the countries CCLI serves.
 
 Who imported a song, when and from where is already kept on it (`importUser`, `importDate`,
 `importSource`). The licence a song came in under and a count of imports against the annual allowance
-remain planned. **Songs are not copied between libraries**, except in the explicit personal-to-church promotion workflow. See
+remain planned. **Songs are not copied between libraries**, except in the explicit personal-to-church promotion workflow, and a person's own personal copy of a chart they reach through their church's licence, for their own use (decided 2026-12-05, `docs/CHART_EDITOR.md`: it is never given to another church). See
 [CENTRAL_STORAGE.md](CENTRAL_STORAGE.md).
 
 ## Lead sheets

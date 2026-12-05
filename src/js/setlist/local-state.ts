@@ -1,5 +1,5 @@
 /**
- * What a setlist keeps on this device, in localStorage, and not in the setlist (so not in Drive):
+ * What a setlist keeps on this device, in localStorage, and not in the setlist (so not on the server):
  * how each part of each song is shown (the user's own choices in this setlist), and each song's
  * capo. Both are kept by the song (its uuid), not by its place in the setlist, so a setlist that
  * someone else reorders or adds to leaves them with the song they were set for. (A song that is in

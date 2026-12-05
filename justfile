@@ -85,6 +85,7 @@ ci:
     just lint test-node
     just test-unit
     just coverage-check
+    just smoke
     just test-e2e chromium
     if [ "$(state)" != "$before" ]; then
         echo "The checks changed files in the repository, which CI's must not:"
@@ -152,9 +153,22 @@ serve-live:
 build:
     npm run build
 
-# Serve the build in dist/ on port 8788
-preview: build
-    npm run preview -- --port 8788
+# Build, and serve the build in dist/ on port 8788 (or the port given)
+preview port="8788": build (preview-built port)
+
+# Serve the build already in dist/ (the Worker and the assets, as a deploy ships them); fails if the port is taken
+preview-built port="8788":
+    npm run preview -- --port {{port}} --strictPort
+
+# Make the tables of the Cloudflare D1 database (migrations/) in the local one that the build's preview uses: the
+# production configuration's, not `just db-local`'s (the dev server runs wrangler.toml's [env.dev], with a database of its own)
+db-preview:
+    npx wrangler d1 migrations apply DB --local --persist-to src/.wrangler/state
+
+# The smoke test of a deploy (scripts/ci/smoke.sh), run on a local preview of the build, as CI does (docs/CI.md).
+# Needs a .dev.vars: scripts/ci/fake-dev-vars.sh makes one
+smoke port="8793":
+    scripts/ci/smoke-local.sh {{port}}
 
 # Write .dev.vars for local development from gcloud and Terraform (docs/ENVIRONMENTS.md)
 dev-vars:
@@ -210,8 +224,9 @@ test-browser-headless *args:
     {{ if args == "" { "PLAYWRIGHT_JSON_OUTPUT_NAME=.stats/e2e.json npx playwright test --reporter=list,json" } else { "npx playwright test " + args } }}
 
 # Run the Playwright tests in one browser, chromium, webkit (Safari's engine), or chrome or msedge
-# (Google's or Microsoft's own, as installed), as CI does: just test-e2e webkit tests/app.playwright.ts
-test-e2e browser *args:
+# (Google's or Microsoft's own, as installed), as CI does (the local D1 database is made first, so that
+# the Worker's queries have their tables on a fresh runner): just test-e2e webkit tests/app.playwright.ts
+test-e2e browser *args: db-local
     CHORDLESS_BROWSER={{browser}} npx playwright test {{args}}
 
 # Run the browser tests in WebKit (Safari's engine) instead of Chromium; opt-in, as it is slow: just test-webkit tests/app.playwright.ts

@@ -59,7 +59,7 @@ import { forward, parseHeaders, type TelemetryDeps, withinLimit } from './teleme
 /** Where our spans are found in Honeycomb: a dataset of their own, apart from the native `chordless` */
 export const SERVICE_NAME = 'chordless-worker'
 
-/** A path segment that is an id (a Drive id, a UUID, a share id), not a name */
+/** A path segment that is an id (a UUID, a share id), not a name */
 const ID_SEGMENT = /^[A-Za-z0-9_-]{16,}$|^[0-9a-f]{8}-[0-9a-f-]{27}$/
 
 interface CloudflareProperties {
@@ -219,7 +219,7 @@ export function tracedFetch(
     span.setAttribute(ATTR_HTTP_RESPONSE_STATUS_CODE, response.status)
     const size = contentLength(response.headers)
     if (size !== undefined) span.setAttribute(ATTR_HTTP_RESPONSE_BODY_SIZE, size)
-    // (a 404 is how Drive says there is no such file)
+    // (a 404 is how a request says there is no such file)
     if (response.status >= 400 && response.status !== 404) {
       span.setAttribute(ATTR_ERROR_TYPE, String(response.status))
       span.setStatus({ code: SpanStatusCode.ERROR })

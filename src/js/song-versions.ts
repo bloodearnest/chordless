@@ -202,7 +202,7 @@ export async function linkSong(
 /**
  * Delete a variant. The setlists that use it use the song's default instead (keeping the key and
  * tempo they showed); if it was the default, the oldest other variant becomes it. A song's only
- * version is not deleted here. Its Drive file goes in the trash at the next sync.
+ * version is not deleted here.
  * @returns the variant the song falls back to
  */
 export async function deleteVariant(db: ChordlessDB, uuid: string): Promise<SongRecord> {
@@ -274,7 +274,7 @@ export async function setlistsUsing(db: ChordlessDB, uuid: string): Promise<numb
 
 /**
  * Delete a song's only version, which is the song: it is taken out of the setlists that have it
- * (the entries after it close up), and its Drive file goes in the trash at the next sync. A
+ * (the entries after it close up) A
  * version with others is deleted with deleteVariant, which keeps the song.
  * @returns how many setlists it was taken out of
  */

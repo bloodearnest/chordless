@@ -1,6 +1,6 @@
 /**
  * Starting a church's team afresh on this device: what the device holds of it is thrown away and fetched again from Chordless,
- * which is the one copy that counts (a Drive team could be reset from Drive; this is the same for a team Chordless holds). For a
+ * which is the one copy that counts. For a
  * device whose copy went wrong: what is on it and not yet sent is lost, which the person is told before.
  *
  * It is the team taken off the device and set up again by the check for the person's teams, so there is nothing new to go wrong

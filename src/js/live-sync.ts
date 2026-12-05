@@ -24,7 +24,7 @@ import { atLeast } from './team-roles.ts'
 /**
  * A recipient of a share fetches it this often while live, whatever the channel says: a team space has
  * the sync's minute tick as its fallback and a share has nothing else, so a "changed" that was missed
- * (the channel was down, or a Drive link's copy at the edge was still the old one) is found by this
+ * (the channel was down,) is found by this
  */
 export const SHARE_POLL_MS = 30_000
 
@@ -60,9 +60,9 @@ export interface LiveSpace {
   teamId: string
   /** Whether this person may tell the others (a reader only listens) */
   canWrite: boolean
-  /** A church's team: its room is joined as the church's (`/api/teams/<team>/live`), not the old Drive team's */
+  /** A church's team: its room is joined as the church's (`/api/teams/<team>/live`) */
   church?: boolean
-  /** The user can only read the space's Drive folder, so nothing they edit is sent: nor is a share updated */
+  /** The user can only read the space, so nothing they edit is sent: nor is a share updated */
   readOnly: boolean
 }
 
@@ -349,7 +349,7 @@ export class LiveSync {
   }
 }
 
-/** Where a channel's room is: a church team's as the church's, an old Drive team's as its space's, a share's as the share's */
+/** Where a channel's room is: a church team's as the church's, a share's as the share's */
 export function livePath(target: LiveTarget): string {
   if (target.kind !== 'team') return `/api/share/${encodeURIComponent(target.fileId)}/live`
   const team = encodeURIComponent(target.teamId)

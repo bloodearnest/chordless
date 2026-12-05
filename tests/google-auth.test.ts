@@ -96,14 +96,12 @@ describe('google-auth', () => {
     new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 
   describe('getSignInState', () => {
-    it('is signed out with no sign-in, and signed in with one, whatever its Drive', async () => {
+    it('is signed out with no sign-in, and signed in with one', async () => {
       expect(await getSignInState()).to.equal('signed-out')
-      for (const drive of [true, false]) {
-        signIn({ drive, access_token: 'old', expires_at: inFromNow(-MINUTE) })
-        respondTo = () => json({ error: 'invalid_grant' }, 401)
-        expect(await getSignInState()).to.equal('signed-in')
-      }
-      expect(fetches, 'Drive is not asked about').to.have.length(0)
+      signIn({ access_token: 'old', expires_at: inFromNow(-MINUTE) })
+      respondTo = () => json({ error: 'invalid_grant' }, 401)
+      expect(await getSignInState()).to.equal('signed-in')
+      expect(fetches, 'nothing is asked of Google').to.have.length(0)
     })
   })
 

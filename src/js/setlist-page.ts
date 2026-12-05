@@ -1211,8 +1211,8 @@ export class SetlistPage {
   /**
    * Move this setlist to another space on this device, after asking: it is added there (with
    * the charts it uses, and its leader as a person of that space), then removed from this one
-   * (its file in Drive goes to the Drive trash at the next sync). The other space sends it to its
-   * own Drive when it next syncs.
+   * (the next sync removes it there). The other space sends it to its
+   * own server when it next syncs.
    */
   async moveSetlist(spaceId: string) {
     const setlist = this.currentSetlist
@@ -2121,7 +2121,7 @@ export class SetlistPage {
    * A sync saved this page's setlist: show the new version, staying on the song being viewed and
    * saying what changed. The page works on its own copy of the setlist and saves that whole copy
    * when something changes, so a copy left as it was would overwrite what came in with the next
-   * edit. Where this device's own edits and Drive's were both made, Drive's version won, as in any
+   * edit. Where this device's own edits and the server's were both made, the server's version won, as in any
    * pull. A late song is never held back, live or not.
    */
   async applyChangedSetlist() {
@@ -2169,8 +2169,8 @@ export class SetlistPage {
    * setlist"): they may change its songs, order, keys, tempos and details for everyone, and share
    * annotations. Everyone else has what they keep for themselves, and what they added for themselves.
    * A setlist received by link is nobody's here, and nor is any in a space that does not sync back
-   * (a reader of the Drive folder or a team member who can only read): what they change would
-   * never reach the leader's file.
+   * (a team member who can only read): what they change would
+   * never reach the leader's copy.
    */
   async _decideControls(setlist: Setlist): Promise<boolean> {
     if (this._readOnly) return false

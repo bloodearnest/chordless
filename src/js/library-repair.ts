@@ -7,7 +7,7 @@
  * none) whose charts are the same once the key and the things that are not the chart are set aside
  * are one song twice: a change of key is not a variant. They are merged into the one the setlists
  * use, the setlist entries are moved to it (keeping the key and tempo they showed), and the other
- * is deleted, the deletion reaching Drive at the next sync. Charts that differ in their words or
+ * is deleted. Charts that differ in their words or
  * their chords are different arrangements and are left alone, and reported.
  *
  * **Sources.** A song whose source is not known gets one from its chart: it has the CCLI material
@@ -600,7 +600,7 @@ async function keepMelody(db: ChordlessDB, group: MergeGroup): Promise<void> {
 }
 
 /**
- * Apply a plan: set the sources, then merge. The merged songs are deleted (their Drive files go in
+ * Apply a plan: set the sources, then merge. The merged songs are deleted (their files go in
  * the trash at the next sync) and the setlists that used them are changed to use the one kept.
  */
 export async function applyRepair(db: ChordlessDB, plan: RepairPlan): Promise<RepairReport> {
