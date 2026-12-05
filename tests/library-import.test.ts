@@ -3,8 +3,8 @@ import { expect } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
 import { LibraryRegistry } from '../src/js/libraries-db.ts'
 import { importIntoLibrary, importPlanOf, type TeamAdder } from '../src/js/library-import.ts'
-import { SpaceDataStore } from '../src/js/space-data-store.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
+import { SpaceDataStore } from '../src/js/space-data-store.ts'
 import {
   createExport,
   type ExportChurch,
@@ -252,6 +252,18 @@ describe('importing into a library', () => {
       b: 'new-Youth',
       c: 'new-Kids',
     })
+  })
+
+  it('keeps a setlist out of the whole library when the server returns no destination team id', async () => {
+    await team('cx', 'admin', 'Unfollowed', false)
+    const registered = await registry([{ id: 'church-cx', kind: 'church', churchId: 'cx' }])
+    const exported = await anExport([{ id: 's' }], churchOf([fileTeam('one', 'New')]))
+    const result = await importIntoLibrary('church-cx', exported, registered, null, {
+      ...server().api,
+      addTeam: async () => ({ id: '' }),
+    }).catch(error => error.message)
+    expect(result).to.contain('no team')
+    expect((await stored('church-cx')).setlists).to.be.empty
   })
 
   it('adds nothing, and says it needs the network, when a team of the file cannot be added', async () => {
