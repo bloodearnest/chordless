@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import type { HelpTooltip } from '../src/components/help-tooltip.ts'
 import { type SongVersions, SongVersionsChangedEvent } from '../src/components/song-versions.ts'
 import '../src/components/song-versions.ts'
 import type { SongRecord } from '../src/js/data-types.ts'
@@ -101,10 +102,10 @@ describe('song-versions', () => {
     // (the chart has no lead sheet of its own here: its bar grid and notation are off, with the reason)
     expect(text(named('Original'))).to.contain('SongSelect')
     const off = (row: HTMLElement) => [...row.querySelectorAll<HTMLElement>('.view.off')]
-    expect(off(named('Original')).map(view => view.title)).to.deep.equal([
-      'This version has no lead sheet',
-      'This version has no lead sheet',
-    ])
+    expect(off(named('Original'))).to.have.length(2)
+    expect(
+      [...named('Original').querySelectorAll<HelpTooltip>('help-tooltip')].map(tip => tip.message)
+    ).to.deep.equal(['This version has no lead sheet', 'This version has no lead sheet'])
     expect(off(named('SongSelect Lead Sheet'))).to.have.length(0)
     expect(text(named('Mine'))).to.contain('Based on SongSelect')
   })
@@ -128,7 +129,7 @@ describe('song-versions', () => {
     expect(off).to.have.length(0)
     expect(text($(el, 'li'))).to.contain('SongSelect')
     expect(text($(el, 'li'))).not.to.contain('matches lead sheet')
-    expect($(el, '.view:nth-child(2)')?.title).to.contain('Bridge')
+    expect(($(el, 'help-tooltip') as HelpTooltip | null)?.message).to.contain('Bridge')
     // (and in another key, all of them are off)
     await db.updateSong('chart', song => {
       song.detection = { key: false, sections: [] }
@@ -136,7 +137,20 @@ describe('song-versions', () => {
     await el._load()
     await el.updateComplete
     expect(all(el, '.view.off')).to.have.length(2)
-    expect($(el, '.view.off')?.title).to.contain('another key')
+    expect(($(el, 'help-tooltip') as HelpTooltip | null)?.message).to.contain('another key')
+  })
+
+  it('shows the reason a view is off on a tap, where there is no hover', async () => {
+    await add('chart', { importSource: 'songselect' })
+    const el = await show()
+    const tip = must($(el, 'help-tooltip')) as HelpTooltip
+    const trigger = must(tip.shadowRoot?.querySelector<HTMLElement>('.trigger'))
+    expect(tip.shadowRoot?.querySelector('.tooltip.visible')).to.equal(null)
+    trigger.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }))
+    await tip.updateComplete
+    expect(tip.shadowRoot?.querySelector('.tooltip.visible')?.textContent).to.contain(
+      'no lead sheet'
+    )
   })
 
   it('says a SongSelect chart matches its lead sheet where the detector found no difference', async () => {

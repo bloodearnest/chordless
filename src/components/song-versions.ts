@@ -1,4 +1,5 @@
 import { css, html, LitElement, nothing } from 'lit'
+import './help-tooltip.ts'
 import { openDefaultSpace } from '../js/all-spaces.ts'
 import type { SongRecord } from '../js/data-types.ts'
 import type { ChordlessDB } from '../js/db.ts'
@@ -107,6 +108,10 @@ export class SongVersions extends LitElement {
         gap: 0.4rem;
         margin-top: 0.25rem;
         font-size: var(--font-ui-small);
+      }
+      .why {
+        --help-tooltip-max-width: 16rem;
+        --help-tooltip-white-space: normal;
       }
       .view {
         padding: 0.05rem 0.5rem;
@@ -285,10 +290,16 @@ export class SongVersions extends LitElement {
           ? t('versions-view-sections', { sections: views.limited.sections.join(', ') })
           : ''
     const sheet = views.sheet && !views.limited?.otherKey
+    // (an off view says why on hover, and on a tap or a focus where there is no hover: a `title` is never shown on a touch screen)
+    const view = (words: string) =>
+      reason
+        ? html`<help-tooltip class="why" message=${reason}
+            ><span class="view ${sheet ? '' : 'off'}">${words}</span></help-tooltip
+          >`
+        : html`<span class="view">${words}</span>`
     return html`<div class="views">
       <span class="view">${t('versions-view-chordpro')}</span>
-      <span class="view ${sheet ? '' : 'off'}" title=${reason}>${t('versions-view-bars')}</span>
-      <span class="view ${sheet ? '' : 'off'}" title=${reason}>${t('versions-view-notation')}</span>
+      ${view(t('versions-view-bars'))} ${view(t('versions-view-notation'))}
     </div>`
   }
 
