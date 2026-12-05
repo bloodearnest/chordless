@@ -74,10 +74,9 @@ export async function libraryScopeOf(spaceId: string): Promise<LibraryScope> {
     if (!library) return {}
     return { library: library.id, ...(team?.churchId ? { teamId: team.id } : {}) }
   } catch (error) {
-    // (no registry to read: the space is opened as it was)
-    console.warn('[Libraries] Could not read the libraries:', error)
+    // A failed lookup cannot tell whether this space has already moved. Retry on the next open.
     known = undefined
-    return {}
+    throw error
   }
 }
 

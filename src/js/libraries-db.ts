@@ -69,7 +69,10 @@ export class LibraryRegistry {
       }
     })
     // Another window on a newer build wants to upgrade: let go, or its open waits for ever
-    this.db.onversionchange = () => this.db?.close()
+    this.db.onversionchange = () => {
+      this.db?.close()
+      this.db = null
+    }
   }
 
   #store(name: 'libraries' | 'teams', mode: IDBTransactionMode) {
