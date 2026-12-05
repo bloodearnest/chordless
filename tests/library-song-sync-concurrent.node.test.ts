@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { SongRecord } from '../src/js/data-types.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
-import { syncPersonalLibrarySongs } from '../src/js/library-song-sync.ts'
+import { syncLibrarySongs, syncPersonalLibrarySongs } from '../src/js/library-song-sync.ts'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
 import type { WorkerConnection } from '../src/js/worker-call.ts'
 
@@ -109,6 +109,32 @@ test('a second sync of a library waits for the first, and finds nothing left to 
   // (and a third later has nothing to do)
   await syncPersonalLibrarySongs('lib', db, connection)
   assert.equal(puts, 12)
+})
+
+test('two teams opening the same church library share one song sync', async () => {
+  const sunday = {
+    dbName: 'church',
+    teamId: 'sunday',
+    getAllSongs: async () => [],
+  } as unknown as ChordlessDB
+  const youth = {
+    dbName: 'church',
+    teamId: 'youth',
+    getAllSongs: async () => [],
+  } as unknown as ChordlessDB
+  const paths: string[] = []
+  const connection: WorkerConnection = {
+    origin: 'https://example.test',
+    async fetch(input) {
+      paths.push(String(input))
+      return Response.json({ songs: [] })
+    },
+  }
+  await Promise.all([
+    syncLibrarySongs('sunday', sunday, connection),
+    syncLibrarySongs('youth', youth, connection),
+  ])
+  assert.deepEqual(paths, ['https://example.test/api/teams/sunday/library/songs'])
 })
 
 test('a sync that fails does not stop the next one from running', async () => {
@@ -276,12 +302,10 @@ test('a song the church already has, under another id, is taken in place of this
       songs.set(id, draft)
       return draft
     },
-    async getAllSetlists() {
-      return setlists
-    },
-    async updateSetlist(id: string, change: (value: (typeof setlists)[number]) => unknown) {
-      edited.push(id)
-      change(setlists.find(each => each.id === id) as (typeof setlists)[number])
+    async updateLibrarySetlists(change: (value: (typeof setlists)[number]) => boolean) {
+      for (const setlist of setlists) {
+        if (change(setlist)) edited.push(setlist.id)
+      }
     },
     async deleteSong(id: string) {
       deleted.push(id)

@@ -496,6 +496,25 @@ export interface AddChartOptions {
   sourceUrl?: string | null
 }
 
+/** Candidates for chart deduplication during one transfer. Equal hashes still require equal text. */
+export class ChartIndex {
+  byHash = new Map<string | null | undefined, SongRecord[]>()
+  bySong = new Map<string, SongRecord[]>()
+
+  constructor(songs: SongRecord[]) {
+    for (const song of songs) this.add(song)
+  }
+
+  add(song: SongRecord): void {
+    const candidates = this.byHash.get(song.contentHash) ?? []
+    candidates.push(song)
+    this.byHash.set(song.contentHash, candidates)
+    const variants = this.bySong.get(song.id) ?? []
+    variants.push(song)
+    this.bySong.set(song.id, variants)
+  }
+}
+
 /**
  * Put a chart into a database as a song, unless it already has this exact chart (then that
  * song is returned). A chart of a song the database has in another form is added as a variant
@@ -513,21 +532,26 @@ export async function addChart(
     importDate,
     importUser,
     sourceUrl,
-  }: AddChartOptions
+  }: AddChartOptions,
+  index?: ChartIndex
 ): Promise<SongRecord> {
   const contentHash = hashText(chordpro)
-  const known = await db.getAllSongs()
-  const same = known.find(existing => existing.contentHash === contentHash)
-  if (same) return same
+  const known = index ?? new ChartIndex(await db.getAllSongs())
+  for (const candidate of known.byHash.get(contentHash) ?? []) {
+    if ((await db.getChordPro(candidate.chordproFileId))?.content === chordpro) return candidate
+  }
 
   const { metadata } = parser.parse(chordpro)
   const identity = chartIdentity(metadata, { title, ccliNumber })
-  const sameSong = known.filter(existing => existing.id === identity.id)
+  const sameSong = known.bySong.get(identity.id) ?? []
   const currentDefault = sameSong.find(existing => existing.isDefault)
   const isDefault = makeDefault === 'newest' || !currentDefault
-  if (isDefault && currentDefault) await db.saveSong({ ...currentDefault, isDefault: false })
+  if (isDefault && currentDefault) {
+    await db.saveSong({ ...currentDefault, isDefault: false })
+    currentDefault.isDefault = false
+  }
 
-  return insertSong(
+  const added = await insertSong(
     db,
     chordpro,
     metadata,
@@ -544,6 +568,8 @@ export async function addChart(
       ...(importDate ? { importDate } : {}),
     }
   )
+  known.add(added)
+  return added
 }
 
 /** The song fields that come from its chart's metadata */

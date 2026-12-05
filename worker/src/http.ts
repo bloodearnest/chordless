@@ -97,3 +97,18 @@ export async function readJson(request: Request): Promise<Record<string, unknown
   if (!isRecord(body)) throw new Refusal(400, 'The body is not an object')
   return body
 }
+
+/** Apply a route's fallback cache policy to success and error responses alike. */
+export function privateResponse(
+  response: Response,
+  policy = response.headers.get('Cache-Control') ?? 'private, no-store'
+): Response {
+  const headers = new Headers(response.headers)
+  headers.set('Cache-Control', policy)
+  headers.append('Vary', 'Authorization')
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  })
+}

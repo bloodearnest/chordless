@@ -1,8 +1,8 @@
 /** Authenticated church administration and invitation calls. */
 
-import { workerConnection } from './storage/space-storage.ts'
 import type { MemberRole } from './team-roles.ts'
 import { callWorker, TeamError, type WorkerCall } from './worker-call.ts'
+import { workerConnection } from './worker-connection.ts'
 
 /** Team membership may have changed. */
 export class ChurchTeamsChangedEvent extends Event {

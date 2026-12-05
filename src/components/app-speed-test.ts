@@ -1,7 +1,7 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { withSpace } from '../js/all-spaces.ts'
 import { appUpdate } from '../js/app-update.ts'
-import { emailBody, emailLink, type SupportInfo } from '../js/contact.ts'
+import { currentSupportInfo, emailBody, emailLink, type SupportInfo } from '../js/contact.ts'
 import type { Setlist, Space } from '../js/data-types.ts'
 import { bySpaceAge, defaultSpaceOf } from '../js/default-space.ts'
 import { getTelemetryPreference } from '../js/preferences.ts'
@@ -14,8 +14,6 @@ import {
   type SpeedTestRequest,
   takeFinishedTest,
 } from '../js/speed-test/setlist-run-app.ts'
-import { deviceDetails } from '../js/telemetry/device.ts'
-import { supportId } from '../js/telemetry/ids.ts'
 import { t } from '../js/text.ts'
 import { setlistTitle } from '../js/utils/date-utils.ts'
 import { buttonStyles, fieldStyles, panelStyles } from './shared-styles.ts'
@@ -194,13 +192,7 @@ export class AppSpeedTest extends LitElement {
   }
 
   _info(): SupportInfo {
-    return {
-      supportId: supportId(),
-      version: this._version,
-      device: deviceDetails(),
-      online: navigator.onLine,
-      userAgent: navigator.userAgent,
-    }
+    return currentSupportInfo(this._version)
   }
 
   /** Run the test on a setlist: this page is left for the setlist's, and the test comes back to it */

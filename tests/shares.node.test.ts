@@ -142,6 +142,45 @@ function rig() {
   return { db, sql, env, objects, send }
 }
 
+test('shares use the current service date for lookups, cleanup and renewal, and a 304 reads no chart', async () => {
+  const { send, sql, db, env } = rig()
+  const made = await send('writer', 'POST', '/api/shares', { setlistId: 'team-set' })
+  const { shareId } = (await made.json()) as { shareId: string }
+  sql.prepare("UPDATE shares SET expires_at = '2000-01-01T00:00:00.000Z'").run()
+  sql
+    .prepare(
+      "UPDATE setlists SET date = '2099-01-01', version = version + 1 WHERE setlist_id = 'team-set'"
+    )
+    .run()
+  const lookup = await send('writer', 'GET', '/api/shares?setlistId=team-set')
+  assert.equal(
+    ((await lookup.json()) as { expiresAt: string }).expiresAt,
+    '2099-01-15T23:59:59.999Z'
+  )
+  assert.equal(await removeEndedShares(db), 0)
+  const first = await send(null, 'GET', `/api/shares/${shareId}`)
+  const headers = { 'If-None-Match': first.headers.get('ETag') ?? '' }
+  let reads = 0
+  const get = env.SONG_BUCKET.get
+  env.SONG_BUCKET.get = key => {
+    reads++
+    return get(key)
+  }
+  assert.equal((await send(null, 'GET', `/api/shares/${shareId}`, undefined, headers)).status, 304)
+  assert.equal(reads, 0)
+  sql.prepare("UPDATE accounts SET name = 'Pat' WHERE account_id = 'leader'").run()
+  assert.equal((await send(null, 'GET', `/api/shares/${shareId}`, undefined, headers)).status, 200)
+  assert.ok(reads > 0)
+  sql
+    .prepare(
+      "UPDATE setlists SET date = '2000-01-01', version = version + 1 WHERE setlist_id = 'team-set'"
+    )
+    .run()
+  const fresh = await send('writer', 'POST', '/api/shares', { setlistId: 'team-set' })
+  assert.equal(fresh.status, 201)
+  assert.notEqual(((await fresh.json()) as { shareId: string }).shareId, shareId)
+})
+
 test('a leader shares a setlist by a link anyone can open, until it ends', async () => {
   const { sql, send } = rig()
 

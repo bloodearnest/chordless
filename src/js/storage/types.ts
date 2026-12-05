@@ -24,6 +24,11 @@ export interface PadFileEntry {
  * The pad sets: audio the user uploads, one set per folder. A library keeps its own. They are large, so the Worker streams them and keeps nothing.
  */
 export interface PadStorage {
+  replaceSet?(
+    name: string,
+    files: Map<string, Uint8Array<ArrayBuffer>>,
+    progress?: (done: number, total: number) => void
+  ): Promise<string>
   listSets(): Promise<PadSetEntry[]>
   /** The set of this name, made if there is none, and marked as changed */
   ensureSet(name: string): Promise<string>

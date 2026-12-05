@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing'
+import { PAD_FILE_KEYS } from '../src/js/pad-keys.ts'
 import { LibraryPads } from '../src/js/storage/library-pads.ts'
 import { serverPadsFor } from '../src/js/storage/space-storage.ts'
 import { TeamError } from '../src/js/worker-call.ts'
@@ -56,6 +57,31 @@ describe('a moved space’s pads, through the Worker', () => {
     ])
     expect(seen[1].body).to.equal('{"name":"Warm"}')
     expect(seen[0].auth).to.equal(null)
+  })
+
+  it('only publishes after staging every key, with the revision it started from', async () => {
+    const modified = '2026-11-25T10:00:00.000Z'
+    const { storage, seen } = pads(one => {
+      if (one.path.endsWith('/stage')) return Response.json({ hash: 'stage-hash' })
+      if (one.path.endsWith('/publish')) return Response.json({ ref: 'SET1' })
+      return Response.json([{ ref: 'SET1', name: 'Warm', modified }])
+    })
+    const files = new Map(PAD_FILE_KEYS.map(key => [key, new Uint8Array([42])]))
+    const progress: number[] = []
+    expect(await storage.replaceSet('Warm', files, done => progress.push(done))).to.equal('SET1')
+    expect(progress).to.deep.equal(Array.from({ length: PAD_FILE_KEYS.length + 1 }, (_, n) => n))
+    expect(JSON.parse(seen.at(-1)?.body ?? '')).to.deep.equal({
+      name: 'Warm',
+      expected: modified,
+      files: PAD_FILE_KEYS.map(() => 'stage-hash'),
+    })
+    await storage.replaceSet('Warm', new Map()).then(
+      () => expect.fail('a missing pad should prevent publication'),
+      error => expect(error.message).to.contain('Missing pad file')
+    )
+    expect(seen.filter(call => call.path.endsWith('/publish'))).to.have.length(1)
+    await storage.replaceSet('New', files)
+    expect(JSON.parse(seen.at(-1)?.body ?? '').expected).to.equal(null)
   })
 
   it('lists a set’s files, and none for a set that is not there', async () => {

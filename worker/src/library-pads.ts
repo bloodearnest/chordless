@@ -11,11 +11,12 @@ import { PAD_FILE_KEYS } from '../../src/js/pad-keys.ts'
 import type { PadFileEntry, PadSetEntry, PadStorage } from '../../src/js/storage/types.ts'
 import type { TeamRole } from '../../src/js/team-roles.ts'
 import { ulid } from '../../src/js/ulid.ts'
+import { toHex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env, SongBucket } from './env.ts'
-import { Refusal, refusing } from './http.ts'
+import { jsonResponse, privateResponse, Refusal, readJson, refusing } from './http.ts'
 import { authorizeLibrary } from './library-songs.ts'
-import { handlePadRequest } from './team-pads.ts'
+import { handlePadRequest, padAudio, setName } from './team-pads.ts'
 
 const PATH = /^\/api\/(libraries|teams)\/([A-Za-z0-9_-]{1,64})\/(?:library\/)?(pads(?:\/.*)?)$/
 export const isLibraryPadPath = (path: string) => PATH.test(path)
@@ -29,6 +30,7 @@ interface PadSetRecord {
   id: string
   name: string
   modifiedAt: string
+  files?: Record<string, { hash: string; size: number }>
 }
 
 /** The most pad sets a library keeps: they are a list in one row */
@@ -111,8 +113,63 @@ class LibraryPads implements PadStorage {
     })
   }
 
+  #blob(hash: string) {
+    return `library/${this.#library}/pad-audio/${hash}`
+  }
+
+  async stage(audio: Blob): Promise<string> {
+    const hash = toHex(
+      new Uint8Array(await crypto.subtle.digest('SHA-256', await audio.arrayBuffer()))
+    )
+    await this.#bucket.put(this.#blob(hash), audio, { httpMetadata: { contentType: 'audio/mpeg' } })
+    return hash
+  }
+
+  async publish(name: string, hashes: unknown, expected: unknown, admin: boolean): Promise<string> {
+    if (
+      !Array.isArray(hashes) ||
+      hashes.length !== PAD_FILE_KEYS.length ||
+      !hashes.every(hash => typeof hash === 'string' && /^[0-9a-f]{64}$/.test(hash))
+    )
+      throw new Refusal(400, 'A complete set of pad files is required')
+    const files: NonNullable<PadSetRecord['files']> = {}
+    for (const [index, key] of PAD_FILE_KEYS.entries()) {
+      const hash = hashes[index] as string
+      const prefix = this.#blob(hash)
+      const { objects } = await this.#bucket.list({ prefix, limit: 1 })
+      if (objects[0]?.key !== prefix)
+        throw new Refusal(400, 'A pad file has not finished uploading')
+      files[key] = { hash, size: objects[0].size }
+    }
+    return this.#change(sets => {
+      const previous = sets.find(set => set.name === name)
+      if (previous && !admin) throw new Refusal(409, 'Only an admin can replace a pad set')
+      if ((previous?.modifiedAt ?? null) !== expected)
+        throw new Refusal(409, 'This pad set changed during the upload')
+      if (!previous && sets.length >= MAX_SETS)
+        throw new Refusal(400, 'This library has as many pad sets as it may')
+      const id = previous?.id ?? ulid()
+      const modifiedAt = new Date(
+        Math.max(Date.now(), previous ? Date.parse(previous.modifiedAt) + 1 : 0)
+      ).toISOString()
+      return {
+        sets: [...sets.filter(set => set.id !== id), { id, name, modifiedAt, files }],
+        result: id,
+      }
+    })
+  }
+
   async listFiles(set: string): Promise<PadFileEntry[]> {
     // (the routes ask only about a set that is the library's)
+    const manifest = (await this.#sets()).sets.find(each => each.id === set)?.files
+    if (manifest)
+      return Object.entries(manifest).map(([key, file]) => ({
+        ref: fileRef(set, key),
+        name: `${key}.mp3`,
+        padKey: key,
+        type: 'audio/mpeg',
+        size: file.size,
+      }))
     const prefix = this.#prefix(set)
     const { objects } = await this.#bucket.list({ prefix })
     return objects.map(object => {
@@ -128,6 +185,22 @@ class LibraryPads implements PadStorage {
   }
 
   async addFile(set: string, padKey: string, audio: Blob): Promise<void> {
+    if ((await this.#sets()).sets.find(each => each.id === set)?.files) {
+      const hash = await this.stage(audio)
+      await this.#change(sets => ({
+        sets: sets.map(each =>
+          each.id !== set
+            ? each
+            : {
+                ...each,
+                files: { ...each.files, [padKey]: { hash, size: audio.size } },
+                modifiedAt: new Date().toISOString(),
+              }
+        ),
+        result: undefined,
+      }))
+      return
+    }
     await this.#bucket.put(`${this.#prefix(set)}${padKey}.mp3`, audio, {
       httpMetadata: { contentType: 'audio/mpeg' },
     })
@@ -138,14 +211,16 @@ class LibraryPads implements PadStorage {
     // (R2 has no bin: what an admin replaces is gone, and is loaded again)
     const { objects } = await this.#bucket.list({ prefix: this.#prefix(set) })
     if (objects.length) await this.#bucket.delete(objects.map(object => object.key))
-    await this.#touch(set)
+    await this.#touch(set, true)
   }
 
   async #object(ref: string) {
     const [set, key] = ref.split(':')
     if (!set || !key || !(await this.hasSet(set)) || !PAD_FILE_KEYS.some(each => each === key))
       return null
-    return this.#bucket.get(`${this.#prefix(set)}${key}.mp3`)
+    const files = (await this.#sets()).sets.find(each => each.id === set)?.files
+    if (files && !files[key]) return null
+    return this.#bucket.get(files ? this.#blob(files[key].hash) : `${this.#prefix(set)}${key}.mp3`)
   }
 
   /* v8 ignore start -- the routes stream a file; this is the rest of the interface */
@@ -160,10 +235,14 @@ class LibraryPads implements PadStorage {
     return object.body
   }
 
-  async #touch(set: string) {
+  async #touch(set: string, clear = false) {
     const modifiedAt = new Date().toISOString()
     await this.#change(sets => ({
-      sets: sets.map(each => (each.id === set ? { ...each, modifiedAt } : each)),
+      sets: sets.map(each =>
+        each.id === set
+          ? { ...each, modifiedAt, ...(clear && each.files ? { files: {} } : {}) }
+          : each
+      ),
       result: undefined,
     }))
   }
@@ -188,6 +267,19 @@ export function handleLibraryPads(request: Request, env: Env): Promise<Response>
     const pads = new LibraryPads(db, bucket, libraryId)
     // (a person in their own library is its admin; in a church's, the role is the person's)
     const role: TeamRole = permitted.account_id !== null ? 'admin' : (permitted.role as TeamRole)
+    if (rest === 'pads/stage' && request.method === 'POST')
+      return jsonResponse({ hash: await pads.stage(await padAudio(request)) })
+    if (rest === 'pads/publish' && request.method === 'POST') {
+      const body = await readJson(request)
+      return jsonResponse({
+        ref: await pads.publish(
+          setName(body.name),
+          body.files,
+          body.expected,
+          role === 'admin' || role === 'owner'
+        ),
+      })
+    }
     const response = await handlePadRequest(request, `/${rest}`, {
       pads,
       role,
@@ -196,14 +288,5 @@ export function handleLibraryPads(request: Request, env: Env): Promise<Response>
     return response ?? new Response(JSON.stringify({ error: 'Not found' }), { status: 404 })
   })
   // The audio is the person's own and kept by the device, not by anything on the way
-  return answer.then(response => {
-    const headers = new Headers(response.headers)
-    headers.set('Cache-Control', 'private, no-store')
-    headers.append('Vary', 'Authorization')
-    return new Response(response.body, {
-      status: response.status,
-      statusText: response.statusText,
-      headers,
-    })
-  })
+  return answer.then(response => privateResponse(response, 'private, no-store'))
 }

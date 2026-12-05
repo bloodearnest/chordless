@@ -8,10 +8,11 @@
  */
 
 import type { Person, ScoreRecord, Setlist, SetlistEntry, SongRecord } from './data-types.ts'
-import type { ChordlessDB } from './db.ts'
+import { ChordlessDB } from './db.ts'
 import { findPerson, resolvePerson } from './leaders.ts'
 import { scoreRecord } from './score-record.ts'
-import { addChart } from './song-utils.ts'
+import { addChart, ChartIndex } from './song-utils.ts'
+import { sameContent } from './space-data-records.ts'
 import { ulid } from './ulid.ts'
 
 /**
@@ -31,7 +32,7 @@ export interface TransferSource {
   /** The songs' lead sheets (docs/LEAD_SHEETS.md), by the uuid of the song each belongs to; a source with none leaves this out */
   getAllScores?(): Promise<ScoreRecord[]>
   /** Only a move deletes from the source (a setlist in Drive goes to its trash at the next sync) */
-  removeSetlist?(id: string): Promise<unknown>
+  removeSetlist?(id: string, expected?: Setlist): Promise<unknown>
 }
 
 /** What a transfer did, for the user to be told */
@@ -83,28 +84,34 @@ export async function copySongs(
   const songs = defaultsFirst(
     (await source.getAllSongs()).filter(song => !wanted || wanted.has(song.uuid))
   )
-  const known = new Set((await destination.getAllSongs()).map(song => song.contentHash))
+  const existing = await destination.getAllSongs()
+  const known = new Set(existing.map(song => song.uuid))
+  const index = new ChartIndex(existing)
   const map: SongMap = new Map()
   for (const song of songs) {
     const chordpro = await source.getChordPro(song.chordproFileId)
     if (!chordpro) continue
-    const isNew = !known.has(song.contentHash)
-    const added = await addChart(destination, chordpro.content, {
-      variantLabel: song.variantLabel || 'Copied',
-      // (a copy keeps where the song came from, and when: not that it was copied)
-      importSource: song.importSource,
-      importDate: song.importDate,
-      importUser: song.importUser,
-      sourceUrl: song.sourceUrl,
-      makeDefault: 'first',
-      title: song.title,
-    })
+    const added = await addChart(
+      destination,
+      chordpro.content,
+      {
+        variantLabel: song.variantLabel || 'Copied',
+        // (a copy keeps where the song came from, and when: not that it was copied)
+        importSource: song.importSource,
+        importDate: song.importDate,
+        importUser: song.importUser,
+        sourceUrl: song.sourceUrl,
+        makeDefault: 'first',
+        title: song.title,
+      },
+      index
+    )
     map.set(song.uuid, added.uuid)
-    if (!isNew) {
+    if (known.has(added.uuid)) {
       report.songsSkipped++
       continue
     }
-    known.add(added.contentHash)
+    known.add(added.uuid)
     report.songsAdded++
     // The library's own key and tempo for the song, saved on it apart from the chart
     if (added.key !== song.key || added.tempo !== song.tempo) {
@@ -146,7 +153,7 @@ function forDestination(
     ...entry,
     songUuid: songs.get(entry.songUuid) ?? entry.songUuid,
   }))
-  const { received: _received, leaderId: _leaderId, ...content } = setlist
+  const { received: _received, version: _version, leaderId: _leaderId, ...content } = setlist
   return { ...content, id, songs: entries, ...(leaderId ? { leaderId } : {}) }
 }
 
@@ -217,19 +224,30 @@ export async function transferSetlists(
   report: TransferReport = emptyReport(),
   saveSetlist = (setlist: Setlist) => destination.saveSetlist(setlist)
 ): Promise<TransferReport> {
+  return transfer(source, destination, ids, mode, report, saveSetlist, false)
+}
+
+async function transfer(
+  source: TransferSource,
+  destination: ChordlessDB,
+  ids: string[] | null,
+  mode: TransferMode,
+  report: TransferReport,
+  saveSetlist: (setlist: Setlist) => Promise<Setlist>,
+  allSongs: boolean
+): Promise<TransferReport> {
   const wanted = ids && new Set(ids)
   const setlists = (await source.getAllSetlists()).filter(
     setlist => !setlist.deletedAt && (!wanted || wanted.has(setlist.id)) && !setlist.received
   )
   const uuids = new Set(setlists.flatMap(setlist => setlist.songs.map(entry => entry.songUuid)))
-  const songs = await copySongs(source, destination, [...uuids], report)
-  const sourceSongs = new Set((await source.getAllSongs()).map(song => song.uuid))
+  const songs = await copySongs(source, destination, allSongs ? null : [...uuids], report)
 
   const existing = await destination.getAllSetlists()
   const leaders = await leaderMapper(source, destination)
   for (const setlist of setlists) {
     for (const entry of setlist.songs) {
-      if (!sourceSongs.has(entry.songUuid)) report.entriesWithoutSong++
+      if (!songs.has(entry.songUuid)) report.entriesWithoutSong++
     }
     const made = forDestination(
       setlist,
@@ -239,10 +257,18 @@ export async function transferSetlists(
     )
     const alreadyThere =
       mode !== 'copy'
-        ? existing.some(other => other.id === made.id)
-        : existing.some(other => sameSetlist(other, made))
+        ? existing.find(other => other.id === made.id)
+        : existing.find(other => sameSetlist(other, made))
     if (alreadyThere) {
       report.setlistsSkipped++
+      if (
+        mode === 'move' &&
+        !(source instanceof ChordlessDB && source.dbName === destination.dbName) &&
+        alreadyThere.teamId === destination.teamId &&
+        sameContent(alreadyThere, { ...made, teamId: destination.teamId })
+      ) {
+        await source.removeSetlist?.(setlist.id, setlist)
+      }
       continue
     }
     await leaders.save()
@@ -250,7 +276,7 @@ export async function transferSetlists(
     existing.push(made)
     report.setlistsAdded++
     // (a source that cannot delete, an export file, keeps it: only a space's database is moved from)
-    if (mode === 'move') await source.removeSetlist?.(setlist.id)
+    if (mode === 'move') await source.removeSetlist?.(setlist.id, setlist)
   }
   return report
 }
@@ -264,17 +290,9 @@ export async function transferSpace(
   source: TransferSource,
   destination: ChordlessDB,
   mode: TransferMode,
-  saveSetlist?: (setlist: Setlist) => Promise<Setlist>
+  saveSetlist = (setlist: Setlist) => destination.saveSetlist(setlist)
 ): Promise<TransferReport> {
-  const report = emptyReport()
-  await copySongs(source, destination, null, report)
-  // The songs are in; the setlists find them as already there
-  const songsBefore = { added: report.songsAdded, skipped: report.songsSkipped }
-  await transferSetlists(source, destination, null, mode, report, saveSetlist)
-  // transferSetlists counts its songs again, all as skipped now: keep the first count
-  report.songsAdded = songsBefore.added
-  report.songsSkipped = songsBefore.skipped
-  return report
+  return transfer(source, destination, null, mode, emptyReport(), saveSetlist, true)
 }
 
 /** How much of something a space holds: its count, and about how many bytes it is */

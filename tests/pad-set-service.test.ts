@@ -24,6 +24,7 @@ import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import { SpaceDataStore } from '../src/js/space-data-store.ts'
 import type { PadStorage } from '../src/js/storage/types.ts'
 import { makePadSet } from './builders.ts'
+import { installFakeAuthWorker, sessionFor } from './fake-auth-worker.ts'
 import { MemoryStorage, PERSONAL_PADS, padSources } from './memory-storage.ts'
 import { must } from './must.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
@@ -811,6 +812,48 @@ describe('pad sets', () => {
         expect(destinations.find(each => each.name === first.name)?.team).to.equal(true)
       } finally {
         for (const space of [first, second, other]) await deleteSpace(space.id)
+      }
+    })
+
+    it('publishes a church pad set atomically even when opened through another team of that church', async () => {
+      setPadSources(null)
+      const first = await createSpace('Sunday pads')
+      const second = await createSpace('Youth pads')
+      const auth = installFakeAuthWorker()
+      const realFetch = window.fetch
+      try {
+        auth.worker.stored = {
+          blob: '',
+          metadata: { session: sessionFor('access'), scope: '' },
+          updated_at: new Date().toISOString(),
+        }
+        await updateSpace(first.id, {
+          team: { id: 'pad-first', role: 'admin', churchId: 'church-pads' },
+        })
+        await updateSpace(second.id, {
+          team: { id: 'pad-second', role: 'admin', churchId: 'church-pads' },
+        })
+        localStorage.setItem(
+          'padset-selection',
+          JSON.stringify({ id: 'chosen', spaceId: first.id })
+        )
+        const paths: string[] = []
+        window.fetch = (async (input: RequestInfo | URL) => {
+          const path = String(input)
+          paths.push(path)
+          if (path.endsWith('/stage')) return Response.json({ hash: 'audio' })
+          if (path.endsWith('/publish')) return Response.json({ ref: 'pad-set' })
+          return Response.json([])
+        }) as typeof fetch
+        expect((await upload(await zipOf(), 'Published', undefined, second.id)).id).to.equal(
+          'pad-set'
+        )
+        expect(paths.filter(path => path.endsWith('/stage'))).to.have.length(12)
+        expect(paths.at(-1)).to.contain('/api/teams/pad-second/library/pads/publish')
+      } finally {
+        auth.uninstall()
+        window.fetch = realFetch
+        for (const space of [first, second]) await deleteSpace(space.id)
       }
     })
 

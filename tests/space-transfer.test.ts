@@ -199,6 +199,29 @@ describe('Copying and moving between spaces', () => {
     ])
   })
 
+  it('keeps two different charts with colliding hashes and reuses the right one on retry', async () => {
+    const first = await addChart(source, '{title: Aa}', ADD)
+    const second = await addChart(source, '{title: BB}', ADD)
+    expect(first.contentHash).to.equal(second.contentHash)
+    expect(first.uuid).not.to.equal(second.uuid)
+    const existing = await addChart(destination, '{title: BB}', ADD)
+    const report = emptyReport()
+    const songs = await copySongs(source, destination, null, report)
+    expect(songs.get(second.uuid)).to.equal(existing.uuid)
+    expect(songs.get(first.uuid)).not.to.equal(existing.uuid)
+    expect([report.songsAdded, report.songsSkipped]).to.deep.equal([1, 1])
+    expect(await copySongs(source, destination, null)).to.deep.equal(songs)
+  })
+
+  it('finishes a move interrupted after the destination was written', async () => {
+    const song = await addChart(source, ALPHA, ADD)
+    await setlistWith('interrupted', song)
+    await transferSpace(source, destination, 'import')
+    await transferSpace(source, destination, 'move')
+    expect(await source.getSetlist('interrupted')).to.equal(undefined)
+    expect(await destination.getSetlist('interrupted')).to.exist
+  })
+
   it('counts what it added and skipped, and a second run adds nothing', async () => {
     await addChart(source, ALPHA, ADD)
     await addChart(source, BETA, ADD)

@@ -36,7 +36,7 @@ export interface PadContext {
 
 const notFound = () => jsonResponse({ error: 'No such pad set' }, 404)
 
-function setName(value: unknown): string {
+export function setName(value: unknown): string {
   const name = typeof value === 'string' ? value.trim() : ''
   if (!name || name.length > MAX_SET_NAME || /\p{Cc}/u.test(name)) {
     throw new Refusal(400, 'A pad set’s name is one line of text, up to 100 characters')
@@ -45,7 +45,7 @@ function setName(value: unknown): string {
 }
 
 /** The audio of an upload, refused if it is not a pad or is too big */
-async function padAudio(request: Request): Promise<Blob> {
+export async function padAudio(request: Request): Promise<Blob> {
   const type = request.headers.get('Content-Type')?.split(';')[0].trim()
   if (type !== 'audio/mpeg') throw new Refusal(415, 'A pad is an MP3 file (audio/mpeg)')
   const declared = Number(request.headers.get('Content-Length'))
