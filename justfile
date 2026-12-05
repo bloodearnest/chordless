@@ -210,8 +210,9 @@ test-browser-headless *args:
     {{ if args == "" { "PLAYWRIGHT_JSON_OUTPUT_NAME=.stats/e2e.json npx playwright test --reporter=list,json" } else { "npx playwright test " + args } }}
 
 # Run the Playwright tests in one browser, chromium, webkit (Safari's engine), or chrome or msedge
-# (Google's or Microsoft's own, as installed), as CI does: just test-e2e webkit tests/app.playwright.ts
-test-e2e browser *args:
+# (Google's or Microsoft's own, as installed), as CI does (the local D1 database is made first, so that
+# the Worker's queries have their tables on a fresh runner): just test-e2e webkit tests/app.playwright.ts
+test-e2e browser *args: db-local
     CHORDLESS_BROWSER={{browser}} npx playwright test {{args}}
 
 # Run the browser tests in WebKit (Safari's engine) instead of Chromium; opt-in, as it is slow: just test-webkit tests/app.playwright.ts
