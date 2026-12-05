@@ -132,10 +132,18 @@ shapes:
   variant is (the bundle, sync, the detector, versions), survives on every device, and is private by construction. Open
   points: a shared setlist's entries must name songs of its own library (the Worker's rule), so the personal layer needs a
   *substitution* (entry id to a personal song uuid) and the page must read a song from another library; the copy would show in
-  the person's library unless hidden in the same way as above; and whether a church's chart may be copied into a personal
-  library at all under the licence (`docs/CCLI.md`) has to be answered first.
+  the person's library unless hidden in the same way as above. Whether a church's chart may be copied into a personal
+  library is **answered: it may** (user, 2026-12-05): a person with access through their church's CCLI licence may store and
+  change songs for their own use. What they may not do is give them to another church. So the copy stays in the person's
+  own library and account, is never offered to a church library except by the existing explicit promotion
+  (`docs/CENTRAL_STORAGE.md`, step 9, where the receiving church's own licence is the question), and its provenance
+  (`import_source`, CCLI number, `variant_of`) is kept so the rule can be applied. Still open: what a person may keep once
+  they leave the church (`docs/CHURCH_TEAM_DESIGN.md`, membership ending), to settle before this slice.
 
 ## Decisions (2026-12-05)
+
+- A person with access through a church's licence may keep a personal copy of a church chart for their own use; it may not go
+  to another church.
 
 - One editor over a range of the source, at whole file, section, line and chord; a long press on the chart to reach it.
 - Four scopes; **fixing a song in place is admin only**, with the worship leader reaching everyone through a new version
