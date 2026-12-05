@@ -108,7 +108,7 @@ export async function updateSpace(
   return (await getSpaceDB()).updateSpace(spaceId, updates)
 }
 
-/** Record that the user can (or can only read) a space's Drive folder */
+/** Record that the user can (or can only read) a space */
 export async function setSpaceReadOnly(spaceId: string, readOnly: boolean): Promise<void> {
   const db = await getSpaceDB()
   const space = await db.getSpace(spaceId)
