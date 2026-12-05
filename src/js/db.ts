@@ -192,6 +192,17 @@ export interface LibraryScope {
   teamId?: string
 }
 
+function defaultLocalState(setlistId: string): SetlistLocalState {
+  return {
+    setlistId,
+    padsEnabled: false,
+    padSound: null,
+    clickEnabled: false,
+    sectionVisibility: {},
+    lastUsedDate: new Date().toISOString(),
+  }
+}
+
 export class ChordlessDB {
   dbName: string
   spaceId: string
@@ -622,11 +633,19 @@ export class ChordlessDB {
    * Delete a setlist, with this device's state for it.
    * @returns what was removed, for `restoreSetlist` (undefined if there was no such setlist)
    */
-  async removeSetlist(id: string): Promise<RemovedSetlist | undefined> {
-    const setlist = await this.getSetlist(id)
-    if (!setlist) return undefined
-    const local = await this.getLocalState(id)
+  async removeSetlist(id: string, expected?: Setlist): Promise<RemovedSetlist | undefined> {
     const tx = this.#transaction(['setlists', 'setlist_local'], 'readwrite')
+    const setlist = await requestResult<Setlist | undefined>(tx.objectStore('setlists').get(id))
+    if (
+      !setlist ||
+      !this.#mine(setlist) ||
+      (expected && JSON.stringify(setlist) !== JSON.stringify(expected))
+    )
+      return undefined
+    const local =
+      (await requestResult<SetlistLocalState | undefined>(
+        tx.objectStore('setlist_local').get(id)
+      )) ?? defaultLocalState(id)
     await this.#queue(tx, 'setlist', id, null)
     tx.objectStore('setlists').delete(id)
     tx.objectStore('setlist_local').delete(id)
@@ -696,14 +715,27 @@ export class ChordlessDB {
   async saveLibraryBundle(
     song: SongRecord,
     chart: ChordProRecord,
-    score: ScoreRecord | null
-  ): Promise<void> {
+    score: ScoreRecord | null,
+    expected?: { song?: SongRecord; chart?: ChordProRecord; score?: ScoreRecord }
+  ): Promise<boolean> {
     if (chart.id !== song.chordproFileId)
       throw new Error('A library chart must use the song’s chordproFileId')
     const tx = this.#transaction(['songs', 'song_index', 'chordpro', 'scores'], 'readwrite')
     const previous = (await requestResult(tx.objectStore('songs').get(song.uuid))) as
       | SongRecord
       | undefined
+    if (expected) {
+      const currentChart = previous
+        ? await requestResult(tx.objectStore('chordpro').get(previous.chordproFileId))
+        : undefined
+      const currentScore = await requestResult(tx.objectStore('scores').get(song.uuid))
+      if (
+        JSON.stringify(previous) !== JSON.stringify(expected.song) ||
+        JSON.stringify(currentChart) !== JSON.stringify(expected.chart) ||
+        JSON.stringify(currentScore) !== JSON.stringify(expected.score)
+      )
+        return false
+    }
     if (previous && previous.chordproFileId !== song.chordproFileId)
       tx.objectStore('chordpro').delete(previous.chordproFileId)
     tx.objectStore('chordpro').put(chart)
@@ -715,6 +747,7 @@ export class ChordlessDB {
     this.#changed('song', [song.uuid])
     this.#changed('chart', [chart.id])
     this.#changed('score', [song.uuid])
+    return true
   }
 
   async getAllSongIndex(): Promise<import('./data-types.ts').SongIndexRecord[]> {
@@ -792,18 +825,7 @@ export class ChordlessDB {
     const tx = this.#transaction(['setlist_local'], 'readonly')
     const store = tx.objectStore('setlist_local')
     const request = store.get(setlistId)
-    // Defaults if not found
-    return requestResult(request).then(
-      result =>
-        result || {
-          setlistId,
-          padsEnabled: false,
-          padSound: null,
-          clickEnabled: false,
-          sectionVisibility: {},
-          lastUsedDate: new Date().toISOString(),
-        }
-    )
+    return (await requestResult(request)) ?? defaultLocalState(setlistId)
   }
 
   async saveLocalState(localState: SetlistLocalState): Promise<void> {

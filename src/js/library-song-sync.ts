@@ -38,8 +38,14 @@ export class LibrarySongSyncConflict extends Error {
 
 async function localBundle(db: ChordlessDB, song: SongRecord): Promise<SongBundle | null> {
   const chart = await db.getChordPro(song.chordproFileId)
+  return bundleOf(chart, await db.getScore(song.uuid))
+}
+
+function bundleOf(
+  chart: ChordProRecord | undefined,
+  score: ScoreRecord | undefined
+): SongBundle | null {
   if (!chart) return null
-  const score = await db.getScore(song.uuid)
   return {
     format: 1,
     chordpro: chart.content,
@@ -221,7 +227,7 @@ async function download(
     ...(previous ? {} : { createdDate: now }),
     modifiedDate: now,
   }
-  const oldScore = previous ? await db.getScore(remote.songUuid) : undefined
+  const oldScore = await db.getScore(remote.songUuid)
   const score: ScoreRecord | null =
     bundle.musicxml === null
       ? null
@@ -234,8 +240,9 @@ async function download(
           contentHash: hashText(bundle.musicxml),
         }
   const current = await db.getSong(remote.songUuid)
+  const currentChart = current ? await db.getChordPro(current.chordproFileId) : undefined
   if (previous) {
-    const currentBundle = current ? await localBundle(db, current) : null
+    const currentBundle = bundleOf(currentChart, oldScore)
     if (
       !current ||
       current.modifiedDate !== previous.modifiedDate ||
@@ -248,7 +255,12 @@ async function download(
   } else if (current) {
     throw new LibrarySongSyncConflict()
   }
-  await db.saveLibraryBundle(record, chart, score)
+  const saved = await db.saveLibraryBundle(record, chart, score, {
+    song: current,
+    chart: currentChart,
+    score: oldScore,
+  })
+  if (saved === false) throw new LibrarySongSyncConflict()
 }
 
 /** Pull remote updates and push local additions/edits. D1 versions prevent either side overwriting unseen work. */

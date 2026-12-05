@@ -73,6 +73,34 @@ describe('device space data', () => {
     )
   })
 
+  it('rejects a downloaded bundle if its local chart, score or song changed before the write', async () => {
+    await open()
+    const song = await db.saveSong(makeSong({ uuid: 'song', chordproFileId: 'chart' }))
+    const chart = { id: 'chart', content: 'first', contentHash: 'hash' }
+    const pulled = { ...song, version: 2 }
+    await db.saveChordPro(chart)
+    const score = {
+      uuid: song.uuid,
+      xml: 'edited',
+      key: null,
+      createdDate: song.importDate,
+      modifiedDate: song.modifiedDate,
+      contentHash: 'edited',
+    }
+    await db.saveScore(score)
+    for (const expected of [
+      { song, chart },
+      { song, chart: { ...chart, content: 'older' }, score },
+      { song: { ...song, key: 'older' }, chart, score },
+      {},
+    ]) {
+      expect(await db.saveLibraryBundle(pulled, chart, null, expected)).to.equal(false)
+      expect(await db.getScore(song.uuid)).to.deep.equal(score)
+    }
+    expect(await db.saveLibraryBundle(pulled, chart, null, { song, chart, score })).to.equal(true)
+    expect(await db.getScore(song.uuid)).to.equal(undefined)
+  })
+
   it('seeds no outbox edits during upgrade and preserves labels for songs already missing', async () => {
     const entry = makeEntry({ title: 'Missing song', ccli: '789' })
     db = new ChordlessDB(
