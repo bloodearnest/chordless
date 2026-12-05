@@ -596,11 +596,6 @@ async function keepMelody(db: ChordlessDB, group: MergeGroup): Promise<void> {
   await db.saveScore({
     ...melody,
     uuid: group.keep.uuid,
-    fileRef: null,
-    fileRev: null,
-    fileModified: null,
-    lastSyncedAt: null,
-    syncedContentHash: null,
   })
 }
 

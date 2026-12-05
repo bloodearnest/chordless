@@ -6,7 +6,9 @@
 import { html, type TemplateResult } from 'lit'
 import type { SongRecord } from '../js/data-types.ts'
 import type { KeptMelody, LeadSheetOutcome, MelodyRead } from '../js/lead-sheet.ts'
+import type { SettledSheet } from '../js/lead-sheet-import.ts'
 import type { ChartComparison } from '../js/library-repair.ts'
+import type { Score } from '../js/score.ts'
 import { describeOrigin, SONGSELECT } from '../js/song-source.ts'
 import { t } from '../js/text.ts'
 import type { ChartLabel } from './chart-diff.ts'
@@ -44,6 +46,10 @@ export interface ImportItem {
   melody?: MelodyRead
   /** Its whole melody, in the chart's key, to be kept with the song the chart goes to (docs/LEAD_SHEETS.md) */
   notes?: KeptMelody
+  /** The score read from the lead sheet, in whatever key, to be put on the song's row or rows (docs/DERIVED_CHARTS.md) */
+  sheetScore?: Score
+  /** What came of putting it there: one version or two, and why */
+  sheet?: SettledSheet
   /** Whether it was saved just now (a new song's); undefined while it waits on a choice about a song the library has */
   melodySaved?: boolean
   /** Where the chart came from, and who is importing it */

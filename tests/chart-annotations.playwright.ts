@@ -18,8 +18,12 @@ async function openSong(page: Page) {
 const word = (page: Page, text: string) =>
   page.locator('song-section .chord-segment', { hasText: text }).first()
 
-/** Press and hold in the middle of an element, as a finger or a held mouse button would */
-async function hold(page: Page, text: string, ms = 700) {
+/**
+ * Press and hold in the middle of an element, as a finger or a held mouse button would. The app opens the editor after HOLD_MS
+ * (500) by a timer in the page; the hold is well past that, because a page busy under a full run can fire the timer late, after the
+ * button is up, and then nothing opens (it failed that way in three full runs, and never alone).
+ */
+async function hold(page: Page, text: string, ms = 1500) {
   const box = await word(page, text).boundingBox()
   if (!box) throw new Error(`No ${text}`)
   await page.mouse.move(box.x + box.width / 2, box.y + box.height - 4)

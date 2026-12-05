@@ -76,8 +76,7 @@ async function forgetSetlist(db: ChordlessDB, fileId: string): Promise<void> {
   const used = new Set(
     (await db.getAllSetlists()).flatMap(setlist => setlist.songs.map(entry => entry.songUuid))
   )
-  for (const { songUuid } of gone.songs)
-    if (!used.has(songUuid)) await db.deleteSong(songUuid, { remember: false })
+  for (const { songUuid } of gone.songs) if (!used.has(songUuid)) await db.deleteSong(songUuid)
 }
 
 /**

@@ -8,8 +8,8 @@ links to its church's page), Manage Data's Google Drive panel (reset, start over
 Connect, Reconnect and Disconnect Google Drive on the Personal card. What follows describes the page as it was; the
 redesign is to follow. **Update (2026-11-29):** a signed-in Personal space moves to Chordless at its first sync (no Move
 button), and signing in with Google asks for who the person is and nothing more (`openid email profile`): no file
-permission. Google is asked for Drive only when someone presses what still needs it (Delete Google Drive files on a
-moved space, ending an old Drive share link), at that moment.
+permission. **Update (2026-12-04):** Google is never asked for Drive: what needed it (deleting a moved space's Drive files, ending an old Drive
+share link) is gone, with Drive itself.
 
 The page at `/account` (`/storage`, its old address, still opens it): who is signed in, and the spaces
 on this device, a **Personal** space and any **Teams**, with what to do with each. Built 2026-10-22,

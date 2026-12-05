@@ -177,7 +177,7 @@ describe('song-card', () => {
         await nothingFor()
         expect((await picker(moved)).range).to.equal(null)
       } finally {
-        await db.deleteScore(uuid, { remember: false })
+        await db.deleteScore(uuid)
       }
     })
 

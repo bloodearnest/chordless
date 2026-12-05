@@ -108,11 +108,7 @@ app's own modules, imported directly: there's no build step to test around.
 - **Sync** with Chordless is tested in pieces: the outbox and the sync of a space (`space-data-*.test.ts`), what the Worker
   answers (`*.node.test.ts`, which run the real Worker in workerd), and the whole in the browser (`*.playwright.ts`).
   `device-harness.ts` gives simulated devices (`useDevices()`: `makeDevice`, each with its own database, and `addSetlist`,
-  `addSong`). The Drive that is left (signing in, deleting a moved space's files, the Worker's old share links) runs
-  against **FakeDrive** (`fake-drive.ts`), an in-memory fake of the parts of the Drive v3 API the app uses. It throws on
-  anything it doesn't model rather than guessing, and has its own tests (`fake-drive.test.ts`); `useFakeDriveRig()` installs
-  it for a test, with a check that it saw nothing it doesn't model. Pad sets run against a `MemoryStorage`
-  (`memory-storage.ts`), which `storage-conformance.ts` holds to the same behaviour as the Drive adapter.
+  `addSong`). Pad sets run against a `MemoryStorage` (`memory-storage.ts`), which counts the calls and fails the ones a test names.
 - **Routing** has pure functions (`router.test.ts`: URL to route and back, and how a move
   changes the history), and the runtime, tested with the real History API, shadow DOM and
   clicks (`app-router.test.ts`). Views are tested like components; `home-view.test.ts`

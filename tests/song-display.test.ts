@@ -5,6 +5,7 @@ import type { SongDisplay } from '../src/components/song-display.ts'
 import type { SongSection } from '../src/components/song-section.ts'
 import { ChordProParser } from '../src/js/parser.ts'
 import { attachCues } from '../src/js/score-shown.ts'
+import { bar, melodyOf, note } from './score-build.ts'
 
 const { describe, it } = window
 
@@ -188,5 +189,23 @@ describe('song-display', () => {
 
   it('has no cues to attach to content with no song in it', () => {
     expect(() => attachCues(document.createElement('div'), null)).not.to.throw()
+  })
+
+  it('gives a section the notes of its lead sheet, unless the detector found a difference in it', async () => {
+    const chart = '{title: A}\n{key: C}\n\n{comment: Intro}\n[G]\n\n{comment: Verse}\n[C]Lord'
+    const melody = melodyOf('Song', [
+      bar([note('E', 5, { cue: true, duration: 4 })], { number: 1, section: 'INTRO' }),
+      bar([note('C', 4, { duration: 4, syllables: ['Lord'] })], { number: 2, section: 'VERSE' }),
+    ])
+    const holder = document.createElement('div')
+    const display = await show({ parsed: parse(chart) })
+    holder.append(display)
+    attachCues(holder, { melody, key: 'C' })
+    expect(display.cues?.measures[0]).to.deep.equal([0])
+    // (the detector found words missing from the Intro: it shows no notes, and the rest is as it was)
+    attachCues(holder, { melody, key: 'C' }, { sections: [{ label: 'Intro', differences: 1 }] })
+    expect(display.cues).to.equal(null)
+    attachCues(holder, { melody, key: 'C' }, { sections: [{ label: 'Verse', differences: 1 }] })
+    expect(display.cues?.measures[0]).to.deep.equal([0])
   })
 })

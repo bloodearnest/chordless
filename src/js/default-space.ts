@@ -56,7 +56,7 @@ export function importTargetOf(
   chosen: string | null = getDefaultSpaceId()
 ): Space | undefined {
   const preferred = defaultSpaceOf(spaces, chosen)
-  if (!preferred || !preferred.readOnly) return preferred
+  if (!preferred?.readOnly) return preferred
   const ordered = [...spaces].sort(bySpaceAge)
   return (
     ordered.find(space => space.team && !space.readOnly) ??

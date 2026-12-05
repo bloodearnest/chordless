@@ -60,6 +60,19 @@ describe('the setlist page: a sync saves its setlist', () => {
 
   const song = (index: number) => rig.songs[index]
 
+  it('shows nothing when only what sync keeps of the setlist changed (its version), and carries it', async () => {
+    const setlist = await rig.open(2)
+    const shown = rig.page.songs
+    const latest = must(await rig.db.getSetlist(setlist.id))
+    await rig.db.saveSetlist({ ...latest, version: 7 })
+
+    await pulled([setlist.id])
+
+    expect(rig.page.songs).to.equal(shown)
+    expect(must(rig.page.currentSetlist).version).to.equal(7)
+    expect(shownToast()).to.equal(null)
+  })
+
   it('shows a song added elsewhere, stays on the song being viewed, and says what came in', async () => {
     const setlist = await rig.open(3, {}, { songIndex: 1 })
 
@@ -114,19 +127,6 @@ describe('the setlist page: a sync saves its setlist', () => {
     await pulled([setlist.id])
 
     expect(must(rig.page.currentSetlist).songs).to.have.length(3)
-  })
-
-  it('shows nothing when only what sync keeps of the file changed, and carries it', async () => {
-    const setlist = await rig.open(2)
-    const shown = rig.page.songs
-    const latest = must(await rig.db.getSetlist(setlist.id))
-    await rig.db.saveSetlist({ ...latest, fileRev: 'a-new-checksum' })
-
-    await pulled([setlist.id])
-
-    expect(rig.page.songs).to.equal(shown)
-    expect(must(rig.page.currentSetlist).fileRev).to.equal('a-new-checksum')
-    expect(shownToast()).to.equal(null)
   })
 
   it('says only that it was updated when nothing it can describe changed', async () => {

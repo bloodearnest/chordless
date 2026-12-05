@@ -453,7 +453,6 @@ export class SpaceDataStore {
           variantLabel: song.variantLabel,
           licence: song.licence,
           version: song.version,
-          fileRef: song.fileRef,
         })
     }
   }

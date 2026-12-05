@@ -7,7 +7,7 @@ suppressConsoleLogs()
 
 import { ChordlessDB, createSetlist, parseTempo } from '../src/js/db.ts'
 import { transactionDone, transactionError } from '../src/js/utils/idb.ts'
-import { makeSetlist, makeSong } from './builders.ts'
+import { makeSong } from './builders.ts'
 import { must } from './must.ts'
 
 describe('ChordlessDB', () => {
@@ -97,36 +97,6 @@ describe('ChordlessDB forgetting Drive', () => {
 
   afterEach(async () => {
     await deleteDatabase(db.dbName)
-  })
-
-  it('leaves every setlist and song as one Drive has never seen, with its content', async () => {
-    const synced = {
-      fileRef: 'file-1',
-      fileModified: '2026-10-11T10:00:00.000Z',
-      fileRev: 'abc',
-      lastSyncedAt: '2026-10-11T10:00:00.000Z',
-      syncedContentHash: 'hash',
-    }
-    await db.saveSetlist(
-      makeSetlist({
-        id: 'setlist-1',
-        name: 'Sunday',
-        ...synced,
-      })
-    )
-    await db.saveSong(makeSong({ uuid: 'song-1', title: 'Amazing', ...synced, fileProps: null }))
-
-    await db.clearFileLinks()
-
-    const setlist = must(await db.getSetlist('setlist-1'))
-    expect(setlist.name).to.equal('Sunday')
-    expect(setlist.fileRef).to.equal(null)
-    expect(setlist.syncedContentHash).to.equal(null)
-    const song = must(await db.getSong('song-1'))
-    expect(song.title).to.equal('Amazing')
-    expect(song.fileRef).to.equal(null)
-    expect(song.fileRev).to.equal(null)
-    expect(song.lastSyncedAt).to.equal(null)
   })
 })
 

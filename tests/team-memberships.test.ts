@@ -10,7 +10,7 @@ import { churchClient } from '../src/js/church-client.ts'
 import { type DataChange, DataChangeEvent } from '../src/js/data-changes.ts'
 import type { Space } from '../src/js/data-types.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
-import { createSpace, deleteSpace, getSpaceById, listSpaces, updateSpace } from '../src/js/space.ts'
+import { createSpace, deleteSpace, getSpaceById, listSpaces } from '../src/js/space.ts'
 import { removeSpaceFromDevice } from '../src/js/space-deletion.ts'
 import {
   addMissingTeamSpaces,
@@ -70,7 +70,6 @@ describe('teams on another device', () => {
     expect(added.map(space => space.name)).to.deep.equal([writer.name])
     const space = must(await getSpaceById(must(added[0]).id))
     expect(space.team).to.deep.equal({ id: writer.spaceId, role: 'writer' })
-    expect(space.rootRef).to.equal(writer.spaceId)
     expect(space.readOnly).to.equal(false)
     expect(synced).to.deep.equal([writer.name])
   })
@@ -358,7 +357,6 @@ describe('teams on another device', () => {
   it('takes a space made without a team for what it is', async () => {
     const personal = await createSpace(unique('Personal'))
     try {
-      await updateSpace(personal.id, { rootRef: 'folder-x' })
       const { added } = await check([])
       expect(added).to.deep.equal([])
     } finally {
@@ -427,7 +425,6 @@ describe('teams on another device', () => {
   it('takes a space made without a team for what it is', async () => {
     const personal = await createSpace(unique('Personal'))
     try {
-      await updateSpace(personal.id, { rootRef: 'folder-x' })
       const { added } = await check([])
       expect(added).to.deep.equal([])
     } finally {

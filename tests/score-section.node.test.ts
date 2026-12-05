@@ -246,4 +246,18 @@ describe('the cues of a song', () => {
     const bare = melodyOf('Song', [bar([note('C', 4, { duration: 4 })])])
     assert.equal(songCues({ melody: bare, key: 'C' }, parsed), null)
   })
+
+  it('gives a section nothing where the detector found a difference in it, and the others what they have', () => {
+    const none = songCues({ melody: sheet, key: 'C' }, parsed, label => label !== 'Intro')
+    assert.equal(none, null)
+    const only = songCues({ melody: sheet, key: 'C' }, parsed, () => true)
+    assert.deepEqual(only?.measures, [[0, 1], null])
+    // (a gate for a section the chart has no label for is asked with an empty label)
+    const labels: string[] = []
+    songCues({ melody: sheet, key: 'C' }, parsed, label => {
+      labels.push(label)
+      return true
+    })
+    assert.deepEqual([...new Set(labels)], ['Intro', ''])
+  })
 })

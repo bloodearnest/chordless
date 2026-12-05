@@ -126,7 +126,7 @@ test('a library song keeps one source PDF, private, replaced by the next, and re
       env
     )
   const path = '/api/libraries/library-church-a/songs/song-1/pdf'
-  const prefix = 'library/library-church-a/songs/song-1/pdf/'
+  const prefix = 'library/library-church-a/song-pdfs/ccli-1/'
   const stored = () => [...objects.keys()].filter(k => k.startsWith(prefix)).sort()
   const later = () => new Promise(done => setTimeout(done, 5))
   const pdf = await leadSheet('C4')
@@ -174,11 +174,19 @@ test('a library song keeps one source PDF, private, replaced by the next, and re
   const added = await send('writer', 'PUT', `${path}?origin=songselect&name=Holy.pdf`, pdf)
   assert.equal(added.status, 200)
   assert.equal(added.headers.get('Cache-Control'), 'private, no-store')
-  const body = (await added.json()) as { sizeBytes: number; musicxml: string }
+  const body = (await added.json()) as {
+    sizeBytes: number
+    musicxml: string
+    derived: { proposal: string; generated: string; detection: unknown }
+  }
   assert.equal(body.sizeBytes, pdf.byteLength)
   assert.match(body.musicxml, /<score-partwise/)
+  // (a song with no chart yet: the lead sheet is all it has)
+  assert.equal(body.derived.proposal, 'sheet-only')
+  assert.equal(body.derived.detection, null)
+  assert.match(body.derived.generated, /\{comment: VERSE 1\}/)
   assert.equal(stored().length, 1)
-  assert.match(stored()[0], /\/pdf\/\d{13}-[0-9a-f]{8}\.pdf$/)
+  assert.match(stored()[0], /\/song-pdfs\/ccli-1\/\d{13}-[0-9a-f]{8}\.pdf$/)
   const meta = objects.get(stored()[0])?.meta
   assert.equal(meta?.origin, 'songselect')
   assert.equal(meta?.name, 'Holy.pdf')
@@ -195,7 +203,9 @@ test('a library song keeps one source PDF, private, replaced by the next, and re
   await later()
   const replaced = await send('admin', 'PUT', path, emptyPdf())
   assert.equal(replaced.status, 200)
-  assert.equal(((await replaced.json()) as { musicxml: unknown }).musicxml, null)
+  const unread = (await replaced.json()) as { musicxml: unknown; derived: unknown }
+  assert.equal(unread.musicxml, null)
+  assert.equal(unread.derived, null, 'nothing is made of a PDF with no lead sheet in it')
   assert.equal(stored().length, 2)
   const [newest, earlier] = stored()
   assert.equal(objects.get(newest)?.meta?.origin, 'file')
@@ -226,6 +236,75 @@ test('a library song keeps one source PDF, private, replaced by the next, and re
     200
   )
   assert.equal(objects.size, 5)
+
+  // The PDF is the song's, not one chart's: another chart of the same song reaches it, and another song does not
+  sql
+    .prepare(`INSERT INTO library_songs (library_id, song_uuid, song_id, title, is_default, variant_of, modified_at)
+      VALUES ('library-church-a', 'song-1-sheet', 'ccli-1', 'A song', 0, 'song-1', ?),
+             ('library-church-a', 'song-2', 'title-a/b c', 'A/B C', 1, NULL, ?)`)
+    .run(now, now)
+  const sheetPath = '/api/libraries/library-church-a/songs/song-1-sheet/pdf'
+  assert.deepEqual(
+    new Uint8Array(await (await send('reader', 'GET', sheetPath)).arrayBuffer()),
+    new Uint8Array(await (await send('reader', 'GET', path)).arrayBuffer())
+  )
+  assert.equal(
+    (await send('reader', 'GET', '/api/libraries/library-church-a/songs/song-2/pdf')).status,
+    404
+  )
+  // (a slash in the song's id is part of one step of the key)
+  assert.equal(
+    (await send('writer', 'PUT', '/api/libraries/library-church-a/songs/song-2/pdf', pdf)).status,
+    200
+  )
+  assert.ok(
+    [...objects.keys()].some(k =>
+      k.startsWith('library/library-church-a/song-pdfs/title-a%2Fb%20c/')
+    )
+  )
+  assert.equal([...objects.keys()].filter(k => k.includes('/title-a/')).length, 0)
+
+  // What the lead sheet makes of a song that has a chart: one row where they agree, two where they do not, and one made from the sheet
+  // alone where the chart cannot be read
+  const bundleOf = (name: string, chordpro: string) => {
+    objects.set(`bundles/${name}.json`, {
+      value: JSON.stringify({ format: 1, chordpro, musicxml: null }),
+    })
+    sql
+      .prepare(`INSERT INTO library_songs (library_id, song_uuid, song_id, title, is_default, bundle_ref, modified_at)
+        VALUES ('library-church-a', ?, ?, 'Holy', 1, ?, ?)`)
+      .run(`song-${name}`, `ccli-${name}`, `bundles/${name}.json`, now)
+  }
+  bundleOf('agree', '{key: C}\n{comment: Verse 1}\n[C]Holy is He holy')
+  // (a section is "only here", and no difference, when most of its words are missing: so most of these are the sheet's, and a few
+  // are not)
+  bundleOf(
+    'differ',
+    `{key: C}\n{comment: Verse 1}\n${Array(6).fill('[C]Holy is He holy').join('\n')}\nWorthy is the Lamb who was slain for us all today`
+  )
+  bundleOf('keyed', '{key: E}\n{comment: Verse 1}\n[E]Holy is He holy')
+  const proposal = async (song: string) =>
+    (
+      (await (
+        await send('writer', 'PUT', `/api/libraries/library-church-a/songs/song-${song}/pdf`, pdf)
+      ).json()) as { derived: { proposal: string; generated: string } }
+    ).derived
+  const agree = await proposal('agree')
+  assert.equal(agree.proposal, 'one-row')
+  assert.match(agree.generated, /\{comment: Verse 1\}/)
+  assert.equal((await proposal('differ')).proposal, 'two-rows')
+  assert.equal((await proposal('keyed')).proposal, 'two-rows')
+  // (a chart whose bundle is not there, or is not JSON, or has no ChordPro, is no chart)
+  sql
+    .prepare(`INSERT INTO library_songs (library_id, song_uuid, song_id, title, is_default, bundle_ref, modified_at)
+      VALUES ('library-church-a', 'song-lost', 'ccli-lost', 'Lost', 1, 'bundles/none.json', ?),
+             ('library-church-a', 'song-junk', 'ccli-junk', 'Junk', 1, 'bundles/junk.json', ?),
+             ('library-church-a', 'song-bare', 'ccli-bare', 'Bare', 1, 'bundles/bare.json', ?)`)
+    .run(now, now, now)
+  objects.set('bundles/junk.json', { value: 'not json' })
+  objects.set('bundles/bare.json', { value: '{"format":1}' })
+  for (const song of ['lost', 'junk', 'bare'])
+    assert.equal((await proposal(song)).proposal, 'sheet-only')
 
   // A path that is not its own
   const other = await handleLibraryPdf(new Request('https://example.test/api/other'), env)

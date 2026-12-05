@@ -8,7 +8,7 @@ import { t } from '../js/text.ts'
 import { whatToSay } from '../js/utils/errors.ts'
 import { buttonStyles, fieldStyles } from './shared-styles.ts'
 
-/** A pad set was uploaded (to this device and to Google Drive when signed in) */
+/** A pad set was uploaded (to this device and to Chordless when signed in) */
 export class PadSetUploadedEvent extends Event {
   static readonly type = 'pad-set-upload:uploaded'
   constructor() {
@@ -19,7 +19,7 @@ export class PadSetUploadedEvent extends Event {
 /**
  * Uploading a pad set: a name, and a zip of the pads (all 12 keys). It is the form under the pad
  * select on the media player page, opened by the select's "Upload a new pad set…". The set is kept
- * on this device and uploaded to Google Drive when the person is signed in.
+ * on this device and uploaded to Chordless when the person is signed in.
  *
  * With more than one space on the device, "Save to" chooses where: a pad set is kept in a space's
  * folder, and for a team's is for everyone in it; it starts at the space the app is in.
@@ -43,7 +43,7 @@ export class PadSetUpload extends LitElement {
   declare _error: string
   declare _padSetName: string
   declare _fileName: string
-  /** Where a set can be saved: each space on the device that is in Google Drive */
+  /** Where a set can be saved: each space on the device that is on Chordless */
   declare _destinations: { spaceId: string; name: string; team: boolean }[]
   /** The space chosen to save to, or null when there is none to choose */
   declare _destination: string | null

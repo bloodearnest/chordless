@@ -65,6 +65,7 @@ import {
   type LeadSheetRead,
   type MelodyRead,
 } from '../js/lead-sheet.ts'
+import { type SettledSheet, settleLeadSheet } from '../js/lead-sheet-import.ts'
 import { goTo } from '../js/navigation.ts'
 import { describeSignature, noteName } from '../js/pitch.ts'
 import type { Score } from '../js/score.ts'
@@ -320,7 +321,7 @@ export class SongImport extends LitElement {
     const incoming = this._incoming
     if (this._state === 'choices') {
       for (const song of this._created) {
-        await this._database().deleteSong(song.uuid, { remember: false })
+        await this._database().deleteSong(song.uuid)
       }
     }
     this._created = []
@@ -607,7 +608,7 @@ export class SongImport extends LitElement {
           skipped.push(`${name}: ${skip || 'empty'}`)
           continue
         }
-        const { chordproText, outcome, melody, notes } = await this._chartWithRange(
+        const { chordproText, outcome, melody, notes, sheet } = await this._chartWithRange(
           incomingText,
           leadSheet
         )
@@ -627,10 +628,10 @@ export class SongImport extends LitElement {
             { ccliNumber, title, importSource: origin, importUser },
             db
           ))
-        let melodySaved: boolean | undefined
+        let kept: { sheet?: SettledSheet; saved?: boolean } = {}
         if (!existing) {
           this._created.push(song)
-          melodySaved = notes ? await this._keepMelody(song, notes) : undefined
+          kept = await this._keepSheet(song, chordproText, sheet, notes)
         }
         const item: ImportItem = {
           song,
@@ -640,7 +641,9 @@ export class SongImport extends LitElement {
           leadSheet: outcome,
           melody,
           notes,
-          melodySaved,
+          sheetScore: sheet,
+          sheet: kept.sheet,
+          melodySaved: kept.saved,
           source: origin,
           importUser,
         }
@@ -651,7 +654,9 @@ export class SongImport extends LitElement {
           if (item.comparison.verdict === 'identical') {
             // (the lead sheet may have changed, though the chart has not: the melody is not the
             // chart, and is kept with the library's song)
-            item.melodySaved = notes ? await this._keepMelody(existing, notes) : undefined
+            const again = await this._keepSheet(existing, chordproText, sheet, notes)
+            item.melodySaved = again.saved
+            item.sheet = again.sheet
             // (the same chart again: nothing to ask)
             item.choice = 'use-existing'
             // and if it is now known to be SongSelect's, the library's record of where it is from
@@ -710,6 +715,37 @@ export class SongImport extends LitElement {
     return notes ? keepMelody(this._database(), song.uuid, notes) : Promise.resolve(false)
   }
 
+  /**
+   * Put the song's lead sheet on its row or rows, if one was read (docs/DERIVED_CHARTS.md): one version where it agrees with the chart, two
+   * where it does not. A melody that came with no sheet to put (a chart that has its range already, and a sheet with nothing sung) is kept
+   * as it was.
+   */
+  async _keepSheet(
+    song: SongRecord,
+    chartText: string,
+    sheet: Score | undefined,
+    notes: KeptMelody | undefined
+  ): Promise<{ sheet?: SettledSheet; saved?: boolean }> {
+    if (!sheet) return { saved: notes ? await this._keepMelody(song, notes) : undefined }
+    const settled = await settleLeadSheet(this._database(), song, chartText, sheet)
+    return { sheet: settled, saved: settled.saved }
+  }
+
+  /** The person says the lead sheet and the chart are one version after all: the lead sheet goes on the song's own row */
+  async _oneVersion(item: ImportItem): Promise<void> {
+    if (!item.sheetScore) return
+    const settled = await settleLeadSheet(
+      this._database(),
+      item.song,
+      item.chordproText,
+      item.sheetScore,
+      'one-row'
+    )
+    this._imports = this._imports.map(i =>
+      i === item ? { ...i, sheet: settled, melodySaved: settled.saved } : i
+    )
+  }
+
   /** A song already in the library, and the same chart: nothing is asked, so it says so */
   _renderAlreadyThere(item: ImportItem) {
     if (item.auto && item.choice === 'update') {
@@ -750,7 +786,7 @@ export class SongImport extends LitElement {
     }
     const settable = !range && key && this._canSetRange(item)
     const kept = this._melodyKept(item)
-    return html`${text ? html`<p class="range">${text}</p>` : ''}${kept ? html`<p class="range">${kept}</p>` : ''}${text && melody && key ? this._renderHowRead(melody, key) : ''}${settable ? this._renderRangePickers(item, key) : ''}`
+    return html`${text ? html`<p class="range">${text}</p>` : ''}${kept ? html`<p class="range">${kept}${item.sheet?.choice === 'two-rows' && item.sheetScore ? html` <button class="btn" @click=${() => this._oneVersion(item)}>${t('import-sheet-one')}</button>` : ''}</p>` : ''}${text && melody && key ? this._renderHowRead(melody, key) : ''}${settable ? this._renderRangePickers(item, key) : ''}`
   }
 
   /** What the page says of the lead sheet's whole melody: kept with the song, or why it is not (docs/LEAD_SHEETS.md) */
@@ -758,7 +794,12 @@ export class SongImport extends LitElement {
     if (item.melodySaved === false) {
       return t('import-melody-not-saved')
     }
-    if (item.notes) {
+    if (item.sheet?.choice === 'two-rows') {
+      return item.sheet.otherKey
+        ? t('import-sheet-two-key')
+        : t('import-sheet-two-differ', { sections: item.sheet.differing.join(', ') })
+    }
+    if (item.notes || item.sheet) {
       return t('import-melody-kept')
     }
     // (a range read from the lead sheet always comes with its notes)
@@ -1174,9 +1215,9 @@ export class SongImport extends LitElement {
           song = await importAsVariant(item.song.uuid, item.chordproText, incoming, label, db)
         }
         // (the melody is kept with the song whichever chart is taken: a lead sheet may have changed)
-        await this._keepMelody(song, item.notes)
+        const kept = await this._keepSheet(song, item.chordproText, item.sheetScore, item.notes)
         this._applied = true
-        this._setChoice(item, item.pick, song)
+        this._setChoice(item, item.pick, song, { sheet: kept.sheet })
       } catch (error) {
         console.error('[Import] Failed to import a duplicate:', error)
         this._showError(
@@ -1191,8 +1232,13 @@ export class SongImport extends LitElement {
     }
   }
 
-  _setChoice(item: ImportItem, choice: DuplicateChoice, song: SongRecord = item.song): void {
-    this._imports = this._imports.map(i => (i === item ? { ...i, choice, song } : i))
+  _setChoice(
+    item: ImportItem,
+    choice: DuplicateChoice,
+    song: SongRecord = item.song,
+    more: Partial<ImportItem> = {}
+  ): void {
+    this._imports = this._imports.map(i => (i === item ? { ...i, choice, song, ...more } : i))
   }
 
   _renderChoices() {

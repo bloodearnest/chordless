@@ -20,9 +20,12 @@ export interface SpaceSong {
   isDefault: boolean
   variantOf: string | null
   variantLabel: string
+  /** Where the chart came from, whether it has a lead sheet, how it was made and what was found of it: null where not recorded (docs/DERIVED_CHARTS.md) */
+  importSource?: string | null
+  hasScore?: boolean | null
+  generator?: number | null
+  detection?: Record<string, unknown> | null
   contentHash: string | null
-  /** The Drive file that holds the chart, where there is one */
-  fileRef: string | null
   version: number
   modifiedAt: string
 }

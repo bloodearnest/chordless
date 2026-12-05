@@ -24,6 +24,8 @@ export interface RuntimeSong {
   ccliNumber?: string | null
   title: string
   parsed: ParsedChart
+  /** What the detector found between its chart and its lead sheet (docs/DERIVED_CHARTS.md) */
+  detection?: Record<string, unknown> | null
   /** Its position in the setlist */
   songIndex: number
   metadata: {
@@ -164,6 +166,7 @@ export async function buildRuntimeSongs(
     // Create song object for runtime
     songs.push({
       ...(canonicalSong.missing ? { missing: true, ccliNumber: canonicalSong.ccliNumber } : {}),
+      ...(canonicalSong.detection ? { detection: canonicalSong.detection } : {}),
       title: parsed.metadata.title || `Song ${songEntry.order + 1}`,
       parsed: parsed,
       songIndex: songEntry.order,

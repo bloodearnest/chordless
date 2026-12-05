@@ -16,7 +16,7 @@ export type EmptySpaceKind = 'syncing' | 'not-synced' | 'empty' | 'first-use'
 export function emptySpaceKind(space: Space): EmptySpaceKind {
   const fetched = Boolean(lastSyncOf(space.id))
   if (!fetched && syncRunning(space.id)) return 'syncing'
-  if (!fetched && (space.team || space.rootRef)) return 'not-synced'
+  if (!fetched && space.team) return 'not-synced'
   if (fetched || space.team) return 'empty'
   return 'first-use'
 }

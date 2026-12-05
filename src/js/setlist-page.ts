@@ -104,7 +104,7 @@ import { WindowTuner, windowLevel } from './setlist/window-tuner.ts'
 import { controlsSetlist } from './setlist-control.ts'
 import { getSongUserPrefs, setSongUserPref } from './song-user-prefs.ts'
 import { songSelectLink } from './songselect-link.ts'
-import { ensureDefaultSpace, getSpaceById, listSpaces, syncsBack } from './space.ts'
+import { ensureDefaultSpace, getSpaceById, listSpaces, onChordless, syncsBack } from './space.ts'
 import { hasUnsentChanges } from './space-data-runtime.ts'
 import { spaceTitle } from './space-label.ts'
 import { transferSetlists } from './space-transfer.ts'
@@ -1168,8 +1168,7 @@ export class SetlistPage {
   }
 
   /**
-   * Delete this setlist, after asking, and go home. One that is in Google Drive has its file
-   * put in the Drive trash at the next sync. A toast offers Undo for a while.
+   * Delete this setlist, after asking, and go home. A toast offers Undo for a while.
    */
   async deleteSetlist() {
     const setlist = this.currentSetlist
@@ -1178,7 +1177,7 @@ export class SetlistPage {
     const text = modal?.querySelector('#delete-setlist-text')
     if (text) {
       const space = await this._space()
-      text.textContent = setlist.fileRef
+      text.textContent = onChordless(space)
         ? t('confirm-setlist-delete-shared', { space: spaceTitle(space) })
         : t('confirm-setlist-delete-local')
     }
@@ -1225,10 +1224,11 @@ export class SetlistPage {
     const modal = this.root.querySelector<AppModal>('#move-setlist-modal')
     const text = modal?.querySelector('#move-setlist-text')
     if (text) {
-      text.textContent = t(
-        setlist.fileRef ? 'confirm-setlist-move-message-drive' : 'confirm-setlist-move-message',
-        { title, from: here.name, to: target.name }
-      )
+      text.textContent = t('confirm-setlist-move-message', {
+        title,
+        from: here.name,
+        to: target.name,
+      })
     }
     if (!(await modal?.ask())) return
     try {
@@ -2052,7 +2052,7 @@ export class SetlistPage {
     const content = this.root.querySelector<HTMLElement>(`#song-${index} .song-content`)
     if (!song || !content) return
     const melody = await this.melodyOf(song)
-    attachCues(content, melody)
+    attachCues(content, melody, song.detection)
     const found = this._melodyOn.has(index) ? melody : null
     // (a song with no melody stays in its lyrics)
     if (!found) this._melodyOn.delete(index)

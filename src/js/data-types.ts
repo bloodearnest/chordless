@@ -75,18 +75,6 @@ export interface SectionState {
 /** A tempo as an import, Drive or an older record may give it: a number of BPM, or a chart's text */
 export type TempoInput = number | string | null | undefined
 
-/** What a device records about a song's synced Drive file */
-export interface SongFileProps {
-  songId: string
-  songUuid: string
-  contentHash: string
-  ccliNumber: string
-  title: string
-  titleNormalized: string
-  variantLabel: string
-  appVersion?: string
-}
-
 /** A song variant: the 'songs' store (metadata only; the chart is in the chordpro store) */
 export interface SongRecord {
   /** D1 revision; absent/null until the record has synced with D1 */
@@ -118,34 +106,23 @@ export interface SongRecord {
   sourceUrl: string | null
   modifiedDate: string
 
-  fileRef: string | null
-  fileModified: string | null
-  fileRev?: string | null
-  lastSyncedAt: string | null
-  /** Hash of the chart as last synced: a change since is a local change */
-  syncedContentHash?: string | null
-  /** What this device recorded about the synced file */
-  fileProps?: SongFileProps | null
   /** SHA-256 of the last ChordPro + MusicXML bundle this device received from its library. */
   libraryHash?: string | null
   /** SHA-256 of the last shared metadata this device received from its library. */
   libraryMetadataHash?: string | null
-  /** The song's metadata as last synced, in Drive's form (sync/song-metadata.ts): a change since is told from one in Drive */
-  syncedMetadata?: Record<string, string> | null
   /**
    * When something about the song other than its chart changed (its source, say), for sync to send:
    * a change since the last sync is a local change. Not kept from Drive.
    */
   metadataChangedAt?: string | null
   contentHash: string
-}
-
-/** A file in Drive that this device has deleted the record of, to be put in the Drive trash at the next sync */
-export interface PendingDeletion {
-  /** The file's ref (a Drive file id) */
-  ref: string
-  kind: 'song' | 'setlist' | 'score'
-  deletedAt: string
+  /**
+   * The version of the generator that made this chart's ChordPro from a lead sheet; absent for a chart a person made or imported
+   * (docs/DERIVED_CHARTS.md). With `importSource` and `detection`, kept by the library with the song
+   */
+  generator?: number | null
+  /** What the difference detector found between this chart and the one made from its lead sheet, as the library keeps it */
+  detection?: Record<string, unknown> | null
 }
 
 /**
@@ -166,17 +143,6 @@ export interface ScoreRecord {
   modifiedDate: string
   /** Hash of `xml`: it differs from `syncedContentHash` when it changed here */
   contentHash: string
-  /** What it keeps of its file, as the chart's record does (docs/SYNC_ARCHITECTURE.md) */
-  fileRef?: string | null
-  fileRev?: string | null
-  fileModified?: string | null
-  lastSyncedAt?: string | null
-  syncedContentHash?: string | null
-  /**
-   * Its file in Drive still has the properties and name from before the rename (`type: 'melody'`,
-   * `.melody.mxl`): the next sync that can write gives it the new ones, and clears this
-   */
-  legacyFile?: boolean
 }
 
 /** A song as it is passed to be saved: tempos may still be a chart's text */
@@ -207,6 +173,12 @@ export interface ChordProRecord {
   modifiedDate?: string
   /** When it was last edited: a time in ms (from sync) or an ISO string */
   lastModified?: number | string
+  /**
+   * The text before the edit that `content` is, and the hash of it then: present only on an edited chart, so that it can be
+   * given back (docs/DERIVED_CHARTS.md, "Editing"). Synced in the song's bundle
+   */
+  base?: string
+  editedFrom?: string
 }
 
 // ==================== Annotations on a chart (docs/ANNOTATIONS.md) ====================
@@ -342,13 +314,6 @@ export interface Setlist {
   createdDate: string
   modifiedDate: string
 
-  fileRef?: string | null
-  fileModified?: string | null
-  fileRev?: string | null
-  lastSyncedAt?: string | null
-  syncedContentHash?: string | null
-  /** The pre-content-hash field, kept only for old records */
-  _lastSyncHash?: string | null
   deletedAt?: string | null
 }
 
@@ -394,11 +359,6 @@ export interface Space {
   name: string
   createdDate: string
   modifiedDate: string
-  rootRef?: string | null
-  /** Where sync stands in the storage's feed of changes: the next incremental sync asks from here */
-  changesToken?: string | null
-  /** The Google app (OAuth client id) that linked the folder: another app cannot see it (drive.file) */
-  driveClientId?: string | null
   members?: SpaceMember[]
   /** When `members` was last read from storage (ISO time): an incremental sync reads it again when it is old */
   membersRefreshedAt?: string
@@ -444,13 +404,6 @@ export interface Person {
   /** Set when the person was deleted: the record stays, or another device's copy would bring them back */
   deleted?: boolean
   modifiedDate: string
-
-  /** What the person keeps of its file in the space's storage (as a setlist does) */
-  fileRef?: string | null
-  fileModified?: string | null
-  fileRev?: string | null
-  lastSyncedAt?: string | null
-  syncedContentHash?: string | null
 }
 
 /**
@@ -494,6 +447,8 @@ export interface SongWithContent {
   chordpro: string
   chordproFileId: string
   parsed: ParsedChart
+  /** What the difference detector found between this chart and its lead sheet, where it has been checked (docs/DERIVED_CHARTS.md) */
+  detection?: Record<string, unknown> | null
   /** Set when the song is from another database than the space's (see other-songs.ts) */
   source?: SongSource
   /** The space a song of the library is in (not set on a song of "Shared with me") */

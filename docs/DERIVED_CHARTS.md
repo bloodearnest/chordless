@@ -86,18 +86,18 @@ goes on working. New and optional: `base`, the text before the edit (present onl
 hash when the edit was made. `musicxml` is as now (null on row A). The PDF is not in the bundle: it is up to 211 KB, immutable, and
 deliberately outside the bundle and the device sync (`docs/CENTRAL_STORAGE.md`).
 
-**The PDF is kept by song, not by row.** Today the Worker's route keeps it under the song's uuid (`library/<library>/songs/<uuid>/pdf/`),
-so two rows would have two. It moves to the song's `song_id` (the `ccli-…` or `title-…` id that all the variants of a song share), with no
-table and no pointer column. **No PDF is stored yet** (the lead sheets were read and converted to MusicXML before PDFs were kept,
-and the app does not send one to the route), so the path changes with nothing to move and no fallback to the old one. (The
-`song_id` is not always a plain path segment: encoding it is part of the slice.)
+**The PDF is kept by song, not by row.** The Worker's route (`worker/src/library-pdf.ts`) keeps it under the song's `song_id` (the
+`ccli-…` or `title-…` id that all the variants of a song share), encoded, as `library/<library>/song-pdfs/<song_id>/`, with no table
+and no pointer column; the route still names one chart's uuid and finds the song from it. It used to be under the uuid, so two rows
+would have had two. No PDF had been stored (the lead sheets were read and converted to MusicXML before PDFs were kept, and the app
+does not send one to the route), so nothing was moved and there is no fallback to the old key.
 
 **The four new columns,** all nullable, NULL for every song there is (`docs/SCHEMA_RULES.md`: only what is queried):
 
 | column | for | NULL means |
 |---|---|---|
 | `import_source` | where the chart came from, as a device's `importSource` says it (`songselect`, `file`, …), and `songselect-lead-sheet` for a generated one | not recorded yet |
-| `has_score` | the row has a score, so it can offer the lead sheet and iReal views (for the icons in a list) | not recorded yet |
+| `has_score` | the row has a score, so it can offer the lead sheet and iReal views (for the icons in a list). **The Worker sets it from the bundle on every write**, so it cannot disagree with the bundle, and no client sends it | not recorded yet |
 | `generator` | the version of the generator that made this row's ChordPro; set on row B and on a PDF-only row | a person's or SongSelect's ChordPro |
 | `detection` | what the detector found: its version, the hashes of what it compared, whether the keys agree, and per section the number of differences and variations. A JSON document: it is only read with the row, never filtered by | not checked |
 
@@ -170,11 +170,13 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
 |---|---|---|---|
 | the generator alone (the score only) | 53% | 0.69 | 3% |
 | + the ChordPro's line ends, spelling, split words, section names | 81% | 0.90 | 82% |
-| + each section aligned with its ChordPro section, near-miss words taken from it | about 85% (92% without cue lines) | not re-measured | 82% |
+| + each section aligned with its ChordPro section, near-miss words taken from it | 85% (92% without cue lines) | 0.89 | 82% |
 
 Left over (453 lines): 226 cues and directions only the ChordPro has ("(To Chorus 1a)"), 79 lines with the same words in another order
-or grouping, 76 cut differently, 67 with a word or two different, 5 of text only the ChordPro has. 63 of 137 songs reproduce 95% or
-more of their non-cue lines. These are from a prototype outside the repository, on the songs its rules were tuned on.
+or grouping, 76 cut differently, 67 with a word or two different, 5 of text only the ChordPro has. Songs by the share of their lines
+reproduced exactly (cue lines counted): 98% or more 17, 95-98% 8, 90-95% 26, 80-90% 49, under 80% 37; leaving the cue lines out, 63 of
+137 are at 95% or more. This is `reconcileChordPro` (`src/js/reconcile-chordpro.ts`), measured by `node scripts/derived-charts-report.ts <folder of
+exports>` (`src/js/chart-layout-score.ts`), on the songs its rules were tuned on.
 
 **What this means:** a generated ChordPro is not good enough to replace the SongSelect ChordPro. So it is never the default
 ChordPro of a song that has one; in case 2 it is the lead sheet version, a choice. Where a song has only a PDF it is the only
@@ -213,15 +215,15 @@ drawing).
 | # | Slice | Depends on | Approval | Done when |
 |---|---|---|---|---|
 | 0 | **Land what is built.** The generator and the detector are merged; this page. | - | merging, the user's | this page is merged |
-| 1 | **The data model.** The migration (0032) for the four columns, the Worker accepting them and the bundle's `base` and `editedFrom`, the device record having them, the sync carrying them. No behaviour. | 0 | the diagram, then the migration | a song round-trips them; old rows read as before |
-| 2 | **The PDF by song.** The Worker's route and key by `song_id` (encoded), instead of the uuid. Nothing is stored, so nothing is moved. | 0 | - | two rows of a song reach one PDF |
+| 1 | **The data model.** The migration (0032) for the four columns, the Worker accepting them and the bundle's `base` and `editedFrom`, the device record having them, the sync carrying them. No behaviour. *(Built.)* | 0 | the diagram, then the migration | a song round-trips them; old rows read as before |
+| 2 | **The PDF by song.** The Worker's key by `song_id` (encoded), instead of the uuid. Nothing is stored, so nothing is moved. *(Built.)* | 0 | - | two rows of a song reach one PDF |
 | 3 | **The generator with the ChordPro's layout,** as a tested module (from `spikes/derived-charts/reconcile4.ts`), recording which sheet steps each section came from; and a script that runs generator and detector over a folder of exports and prints the scores. Safe to import into the Worker. | 0 | - | the scores on the 137 songs are at least the table above; the module's tests pass on made-up scores |
-| 4 | **The Worker at PDF upload.** It reads the score, makes the generated ChordPro and runs the detector, and answers with the result and the proposed case. It writes nothing yet. Its CPU time is measured. | 2, 3 | - | an upload returns the score, the generated ChordPro, the detection and the case |
-| 5 | **Writing the rows.** From the proposal, the client writes case 1, case 2, a PDF alone or a ChordPro alone, with the version guard; makes row B again on a new PDF, ChordPro or generator; the changes of case on a new PDF (offered, never silent). | 1, 4 | - | each case round-trips; two devices writing at once lose cleanly |
-| 6 | **Detection after edits, and the gate.** `detection` kept and run again on save; the bar grid and notation follow it section by section. | 1 | - | a section whose text and sheet differ shows neither; nothing changes for a row with no detection |
-| 7 | **The import, extended: the review.** The existing import (`src/components/song-import.ts`) is reused: it already pairs each PDF with the ChordPro chosen with it, by the CCLI number at the foot of the sheet or else the title, and it already handles a song the library has (compare, keep both, replace: `import-duplicates`). What is added is after the pairing and that step: the PDF goes to the Worker (slice 4), the case is decided, and the user is shown it where it is not a clean match. A batch of many pairs is the normal case: the clean ones go in silently, the others wait in a queue. A replace keeps the song's uuid, so setlists keep working. Words in `src/text/en.ts`. | 5, 6 | a drawing of the review | a folder of ChordPro and PDF pairs imports, the existing songs among them, and the few that differ are reviewed |
+| 4 | **The Worker at PDF upload.** It reads the score, makes the generated ChordPro and runs the detector, and answers with the result and the proposed case. It writes nothing yet. Its CPU time is measured. *(Built, apart from the measuring: the answer to the PDF route has `derived`, with `generated`, `detection` and `proposal`; `src/js/derived-chart.ts`.)* | 2, 3 | - | an upload returns the score, the generated ChordPro, the detection and the case |
+| 5 | **Writing the rows.** From the proposal, the client writes case 1, case 2, a PDF alone or a ChordPro alone, with the version guard; makes row B again on a new PDF, ChordPro or generator; the changes of case on a new PDF (offered, never silent). *(Built in `src/js/derived-rows.ts`: `attachLeadSheet` for one row and for two, making row B again in place and keeping an edit of it. Not yet: a PDF alone, and the offers on a change of case, which the review (slice 7) makes; the sync carries what it writes.)* | 1, 4 | - | each case round-trips; two devices writing at once lose cleanly |
+| 6 | **Detection after edits, and the gate.** `detection` kept and run again on save; the bar grid and notation follow it section by section. *(Built: `src/js/detection-gate.ts` has `sectionShowsSheet`, which `songCues` asks per section (the setlist page and the library pass the song's `detection`), and `refreshDetection`, which checks a row's shown chart against its lead sheet again. Nothing calls `refreshDetection` yet: the editor (slice 9) will, on each save.)* | 1 | - | a section whose text and sheet differ shows neither; nothing changes for a row with no detection |
+| 7 | **The import, extended: the review.** The existing import (`src/components/song-import.ts`) is reused: it already pairs each PDF with the ChordPro chosen with it, by the CCLI number at the foot of the sheet or else the title, and it already handles a song the library has (compare, keep both, replace: `import-duplicates`). What is added is after the pairing and that step: the PDF goes to the Worker (slice 4), the case is decided, and the user is shown it where it is not a clean match. A batch of many pairs is the normal case: the clean ones go in silently, the others wait in a queue. A replace keeps the song's uuid, so setlists keep working. Words in `src/text/en.ts`. *(Built in the existing import: a lead sheet that was read is put on the song's own row or rows by `settleLeadSheet` (`src/js/lead-sheet-import.ts`), where a song is new, where it is the same chart again, and where a pick replaces or adds a chart; one version where the detector finds the two agree, two where it finds a difference or another key, with a notice that says which, and a button to keep them as one version, which takes the second version away unless it has an edit or a setlist plays it. `docs/DERIVED_CHARTS_IMPORT.svg` draws the notice. Not yet: the PDF is not sent to the Worker to be kept, and a PDF alone is still skipped.)* | 5, 6 | a drawing of the review | a folder of ChordPro and PDF pairs imports, the existing songs among them, and the few that differ are reviewed |
 | 8 | **Choosing a version.** The grouped card, the icons, the badge, the help text and FAQ, the choice per setlist entry. | 6 | a drawing of the card | a leader can pick and sees what it turns off |
-| 9 | **Editing.** The layer: `base`, reset, a copy as a proper variant, the flag when row B is made again under edits. Depends on the chart editor, which is not built: until it is, only the data and the plumbing. | 5, the editor | - | an edit survives a regeneration, and can be reset |
+| 9 | **Editing.** The layer: `base`, reset, a copy as a proper variant, the flag when row B is made again under edits. Depends on the chart editor, which is not built: until it is, only the data and the plumbing. *(Built, as plumbing: `src/js/chart-edit.ts` has `editChart`, `resetEdit`, `editsAreBehind`, `keepEdits` and `copyAsVariant`; each edit checks the row against its lead sheet again. Nothing calls it until the editor exists.)* | 5, the editor | - | an edit survives a regeneration, and can be reset |
 
 Slices 1, 2 and 3 can go side by side. 6 can be built before 7 and 8 and is of use alone. The user brings the ChordPro and the PDF of each song together (re-importing every song, since no PDF is kept yet and the MusicXML in the bundles was made by an older reader), so no separate path for a PDF alone is needed.
 

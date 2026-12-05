@@ -376,7 +376,7 @@ function pageOf(
   music: Map<string, number>
 ): { content: string; width: number; height: number } {
   const root = parseXml(svg)
-  if (!root || root.name !== 'svg') throw new Error('not an SVG')
+  if (root?.name !== 'svg') throw new Error('not an SVG')
   const defs = new Map<string, El>()
   const collect = (el: El) => {
     if (el.attrs.id && el.name !== 'svg') defs.set(el.attrs.id, el)

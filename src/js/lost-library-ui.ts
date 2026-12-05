@@ -41,7 +41,7 @@ export const lostLibraryDeps: LostDeps = {
     } finally {
       db.db?.close()
     }
-    await updateSpace(space.id, { server: undefined, rootRef: null, driveClientId: null })
+    await updateSpace(space.id, { server: undefined })
     forgetSync(space.id)
   },
 }

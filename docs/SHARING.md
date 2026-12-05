@@ -4,6 +4,9 @@ Share links: one setlist, with its charts, sent as a link to people who may have
 Built (see "Status"). Replaces the earlier link sharing (`share.html`,
 `share-setlist.js` and the worker's `/api/share`), which only sent song ids and never worked.
 
+> **Drive links ended (2026-12-04).** Only the kind below is left: a link to a Drive file (`/s/<file id>#key`) says "This share
+> has ended", and the key, the decryption and the setlist code of it are gone from the app. What this page says of them is history.
+>
 > **Two kinds of link (2026-12-03).** A share from a space that has moved to Chordless is **kept by the Worker**: a row
 > in D1 (`shares`) says that a setlist may be read by anyone holding the link until it ends, and `GET /api/shares/<id>`
 > reads the current setlist and its songs (ChordPro and MusicXML) and serves them. The link is `/s/sh_…`: 128 random
