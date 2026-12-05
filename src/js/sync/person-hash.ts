@@ -19,6 +19,6 @@ type SyncField = (typeof PERSON_SYNC_FIELDS)[number]
 /** A person without this device's sync state: what is stored in the space's file */
 export function personContent(person: Person): Omit<Person, SyncField> {
   const content: Partial<Person> = { ...person }
-  for (const field of PERSON_SYNC_FIELDS) delete content[field]
+  for (const field of PERSON_SYNC_FIELDS) delete (content as Record<string, unknown>)[field]
   return content as Omit<Person, SyncField>
 }

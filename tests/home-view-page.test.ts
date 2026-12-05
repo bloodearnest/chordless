@@ -140,7 +140,6 @@ describe('the home view', () => {
     const asTeam = () =>
       updateSpace(spaceId, {
         team: { id: 'space-home1234', role: 'writer' },
-        rootRef: 'space-home1234',
       })
 
     it('says a team’s files are being fetched, not the welcome, and shows the setlists when they are in', async () => {
@@ -200,7 +199,6 @@ describe('the home view', () => {
     it('offers a reader of an empty team no way to create a setlist', async () => {
       await updateSpace(spaceId, {
         team: { id: 'space-home1234', role: 'reader' },
-        rootRef: 'space-home1234',
       })
       recordSync(spaceId)
       await open()

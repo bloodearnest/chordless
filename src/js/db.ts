@@ -2,7 +2,6 @@ import { licenceOfChart } from './ccli-licence.ts'
 import { announceDataChange, type DataKind, type DataOrigin } from './data-changes.ts'
 import type {
   ChordProRecord,
-  PendingDeletion,
   Person,
   ScoreRecord,
   Setlist,
@@ -116,27 +115,6 @@ export interface SongUsage {
 
 /** What the function given to updateSetlist or updateSong returns to leave the record as it is */
 export const NO_CHANGE = Symbol('no change')
-
-/** What a setlist keeps of its file in Drive: the link, and what was last synced with it */
-const SYNC_LINK_FIELDS = [
-  'fileRef',
-  'fileModified',
-  'fileRev',
-  'lastSyncedAt',
-  'syncedContentHash',
-  '_lastSyncHash',
-] as const
-
-/** What a song keeps of its file in Drive, and of what was last sent */
-const SONG_LINK_FIELDS = [
-  'fileRef',
-  'fileModified',
-  'fileRev',
-  'fileProps',
-  'syncedMetadata',
-  'lastSyncedAt',
-  'syncedContentHash',
-] as const
 
 /** The database on this device is of a newer version than this code can read (it cannot be downgraded) */
 export class DatabaseNewerError extends Error {
@@ -448,17 +426,6 @@ export class ChordlessDB {
     const store = tx.objectStore('setlists')
     const stored = cloneForStorage(withNumericTempos(setlist)) as Setlist
     if (this.teamId) stored.teamId = this.teamId
-    // A page's copy of a setlist that was not in Drive yet has no link to its file: if a sync sent
-    // it meanwhile, saving that copy as it is would drop the link, and the next sync would send
-    // the setlist again as a second file. The link is the sync's (its own handle is a sync's)
-    if (this.origin === 'local' && !stored.fileRef) {
-      const current = (await requestResult(store.get(stored.id))) as Setlist | undefined
-      if (current?.fileRef) {
-        for (const field of SYNC_LINK_FIELDS) {
-          if (current[field] !== undefined) stored[field] = current[field]
-        }
-      }
-    }
     await fillEntryMetadata(tx, stored)
     await this.#queue(tx, 'setlist', stored.id, stored)
     store.put(stored)
@@ -492,32 +459,6 @@ export class ChordlessDB {
     const result = await transactionDone(tx, stored)
     this.#changed('setlist', [id])
     return result
-  }
-
-  /**
-   * Record that setlists were sent to Drive: what each keeps of its file is put on the setlist
-   * as it is stored now, not on the copy that was sent, so that an edit saved while it was being
-   * sent is not undone. (It is then a change the next sync sends: the content it was synced
-   * with is the content that was sent.) A setlist deleted meanwhile is not put back.
-   */
-  async saveSetlistsSent(sent: Setlist[]): Promise<void> {
-    if (sent.length === 0) return
-    const tx = this.#transaction(['setlists'], 'readwrite')
-    const store = tx.objectStore('setlists')
-    for (const setlist of sent) {
-      const current = (await requestResult(store.get(setlist.id))) as Setlist | undefined
-      if (!current) continue
-      const updated = { ...current }
-      for (const field of SYNC_LINK_FIELDS) {
-        if (setlist[field] !== undefined) updated[field] = setlist[field]
-      }
-      store.put(cloneForStorage(updated))
-    }
-    await transactionDone(tx)
-    this.#changed(
-      'setlist',
-      sent.map(setlist => setlist.id)
-    )
   }
 
   /**
@@ -678,52 +619,26 @@ export class ChordlessDB {
   }
 
   /**
-   * Delete a setlist, with this device's state for it. If it has a file in Drive, that is noted,
-   * for the next sync to put in the Drive trash (where it can be restored from): without that,
-   * the file would bring the setlist back (docs/SYNC_ARCHITECTURE.md, "Deleting setlists").
+   * Delete a setlist, with this device's state for it.
    * @returns what was removed, for `restoreSetlist` (undefined if there was no such setlist)
    */
   async removeSetlist(id: string): Promise<RemovedSetlist | undefined> {
     const setlist = await this.getSetlist(id)
     if (!setlist) return undefined
     const local = await this.getLocalState(id)
-    const tx = this.#transaction(['setlists', 'setlist_local', 'pending_deletions'], 'readwrite')
+    const tx = this.#transaction(['setlists', 'setlist_local'], 'readwrite')
     await this.#queue(tx, 'setlist', id, null)
     tx.objectStore('setlists').delete(id)
     tx.objectStore('setlist_local').delete(id)
-    if (setlist.fileRef) {
-      const pending: PendingDeletion = {
-        ref: setlist.fileRef,
-        kind: 'setlist',
-        deletedAt: new Date().toISOString(),
-      }
-      tx.objectStore('pending_deletions').put(pending)
-    }
     await transactionDone(tx)
     this.#changed('setlist', [id])
     return { setlist, local }
   }
 
-  /**
-   * Put back a setlist `removeSetlist` removed. If its file has not been put in the Drive trash
-   * yet, that is called off and the setlist is as it was. If it has, the setlist is made again
-   * without its link to the file, so the next sync sends it as a new file (the old one stays in
-   * the trash, from where it could also be restored).
-   */
+  /** Put back a setlist `removeSetlist` removed, with this device's state for it */
   async restoreSetlist(removed: RemovedSetlist): Promise<void> {
-    const { setlist, local } = removed
-    const pending = setlist.fileRef
-      ? (await this.getPendingDeletions()).find(entry => entry.ref === setlist.fileRef)
-      : undefined
-    let restored = setlist
-    if (pending) {
-      await this.clearPendingDeletion(pending.ref)
-    } else if (setlist.fileRef) {
-      restored = { ...setlist }
-      for (const field of SYNC_LINK_FIELDS) delete restored[field]
-    }
-    await this.saveSetlist(restored)
-    await this.saveLocalState(local)
+    await this.saveSetlist(removed.setlist)
+    await this.saveLocalState(removed.local)
   }
 
   // Song operations (per-space)
@@ -732,15 +647,6 @@ export class ChordlessDB {
     const tx = this.#transaction(['songs', 'song_index', 'chordpro'], 'readwrite')
     const store = tx.objectStore('songs')
     const stored = withNumericSongTempos(song)
-    // (as saveSetlist: a copy made before a sync sent the song must not drop the link to its file)
-    if (this.origin === 'local' && !stored.fileRef) {
-      const current = (await requestResult(store.get(stored.uuid))) as SongRecord | undefined
-      if (current?.fileRef) {
-        for (const field of SONG_LINK_FIELDS) {
-          if (current[field] !== undefined) Object.assign(stored, { [field]: current[field] })
-        }
-      }
-    }
     store.put(stored)
     await writeSongIndex(tx, stored)
     const result = await transactionDone(tx, stored)
@@ -765,35 +671,6 @@ export class ChordlessDB {
     const result = await transactionDone(tx, stored)
     this.#changed('song', [uuid])
     return result
-  }
-
-  /**
-   * Record that songs were sent to Drive (see saveSetlistsSent): what each keeps of its file goes
-   * on the song as stored now. A song whose details were changed while it was sent is not marked
-   * as synced, so the next sync sends it again.
-   */
-  async saveSongsSent(sent: SongRecord[]): Promise<void> {
-    if (sent.length === 0) return
-    const tx = this.#transaction(['songs', 'song_index', 'chordpro'], 'readwrite')
-    const store = tx.objectStore('songs')
-    for (const song of sent) {
-      const current = (await requestResult(store.get(song.uuid))) as SongRecord | undefined
-      if (!current) continue
-      const updated: SongRecord = { ...current }
-      for (const field of SONG_LINK_FIELDS) {
-        if (song[field] !== undefined) Object.assign(updated, { [field]: song[field] })
-      }
-      if ((current.metadataChangedAt ?? '') > (song.metadataChangedAt ?? '')) {
-        updated.lastSyncedAt = current.lastSyncedAt
-      }
-      store.put(withNumericSongTempos(updated))
-      await writeSongIndex(tx, updated)
-    }
-    await transactionDone(tx)
-    this.#changed(
-      'song',
-      sent.map(song => song.uuid)
-    )
   }
 
   async saveSongsBatch(songs: SongInput[]): Promise<void> {
@@ -975,129 +852,6 @@ export class ChordlessDB {
     return appearances.sort((a, b) => (b.setlistDate || '').localeCompare(a.setlistDate || ''))
   }
 
-  // Clear setlists, songs and charts, keeping per-setlist device state
-  // (setlist_local). Used to reset from Drive.
-  async clearSyncedData({
-    keepSpaceData = false,
-  }: {
-    keepSpaceData?: boolean
-  } = {}): Promise<void> {
-    const tx = this.#transaction(['setlists', 'songs', 'chordpro', 'people', 'scores'], 'readwrite')
-    for (const name of keepSpaceData
-      ? ['songs', 'chordpro', 'scores']
-      : ['setlists', 'songs', 'chordpro', 'people', 'scores']) {
-      tx.objectStore(name).clear()
-    }
-    await transactionDone(tx)
-    this.#changedAll()
-  }
-
-  /**
-   * Forget every link to Drive: each setlist and song is left as a new one that Drive has never
-   * seen, so the next sync uploads it all. Content stays; a setlist's share link goes, since
-   * its file was in the folder that is let go. Used to start over in a new Drive folder.
-   */
-  async clearFileLinks({ keepSpaceData = false }: { keepSpaceData?: boolean } = {}): Promise<void> {
-    const tx = this.#transaction(
-      ['setlists', 'songs', 'people', 'scores', 'song_index'],
-      'readwrite'
-    )
-    await unlinkSongIndex(tx)
-    const unlinked = {
-      fileRef: null,
-      fileModified: null,
-      fileRev: null,
-      lastSyncedAt: null,
-      syncedContentHash: null,
-    }
-    const setlists = tx.objectStore('setlists')
-    const songs = tx.objectStore('songs')
-    const setlistsRequest = setlists.getAll()
-    const songsRequest = songs.getAll()
-    setlistsRequest.onsuccess = () => {
-      for (const setlist of keepSpaceData ? [] : (setlistsRequest.result as Setlist[])) {
-        setlists.put({ ...setlist, ...unlinked, _lastSyncHash: null, share: null })
-      }
-    }
-    songsRequest.onsuccess = () => {
-      for (const song of songsRequest.result as SongRecord[]) {
-        songs.put({ ...song, ...unlinked, fileProps: null })
-      }
-    }
-    const people = tx.objectStore('people')
-    const peopleRequest = people.getAll()
-    peopleRequest.onsuccess = () => {
-      for (const person of keepSpaceData ? [] : (peopleRequest.result as Person[])) {
-        people.put({ ...person, ...unlinked })
-      }
-    }
-    const melodies = tx.objectStore('scores')
-    const melodiesRequest = melodies.getAll()
-    melodiesRequest.onsuccess = () => {
-      for (const record of melodiesRequest.result as ScoreRecord[]) {
-        melodies.put({ ...record, ...unlinked })
-      }
-    }
-    await transactionDone(tx)
-    this.#changed('setlist', null)
-    this.#changed('song', null)
-    this.#changed('person', null)
-    this.#changed('score', null)
-  }
-
-  /**
-   * Let go of the files with these refs, keeping the setlists and songs: each is as one that was
-   * never uploaded, so the next push makes a new file. For records kept although their file is
-   * gone (they were edited here), by a sync that is told of a file once and cannot list the rest.
-   * @returns how many records were let go
-   */
-  async unlinkFiles(refs: Set<string>): Promise<number> {
-    const tx = this.#transaction(['setlists', 'songs', 'scores', 'song_index'], 'readwrite')
-    await unlinkSongIndex(tx, refs)
-    const unlinked = {
-      fileRef: null,
-      fileModified: null,
-      fileRev: null,
-      lastSyncedAt: null,
-      syncedContentHash: null,
-    }
-    let count = 0
-    const setlists = tx.objectStore('setlists')
-    const songs = tx.objectStore('songs')
-    const setlistsRequest = setlists.getAll()
-    const songsRequest = songs.getAll()
-    const melodies = tx.objectStore('scores')
-    const melodiesRequest = melodies.getAll()
-    setlistsRequest.onsuccess = () => {
-      for (const setlist of setlistsRequest.result as Setlist[]) {
-        if (!setlist.fileRef || !refs.has(setlist.fileRef)) continue
-        setlists.put({ ...setlist, ...unlinked, _lastSyncHash: null })
-        count++
-      }
-    }
-    songsRequest.onsuccess = () => {
-      for (const song of songsRequest.result as SongRecord[]) {
-        if (!song.fileRef || !refs.has(song.fileRef)) continue
-        songs.put({ ...song, ...unlinked, fileProps: null })
-        count++
-      }
-    }
-    melodiesRequest.onsuccess = () => {
-      for (const record of melodiesRequest.result as ScoreRecord[]) {
-        if (!record.fileRef || !refs.has(record.fileRef)) continue
-        melodies.put({ ...record, ...unlinked })
-        count++
-      }
-    }
-    await transactionDone(tx)
-    if (count > 0) {
-      this.#changed('setlist', null)
-      this.#changed('song', null)
-      this.#changed('score', null)
-    }
-    return count
-  }
-
   // Melodies (docs/LEAD_SHEETS.md)
 
   async getScore(uuid: string): Promise<ScoreRecord | undefined> {
@@ -1117,82 +871,23 @@ export class ChordlessDB {
     this.#changed('score', [record.uuid])
   }
 
-  /**
-   * Record that melodies were sent to Drive: what each keeps of its file is put on the record as
-   * it is stored now, not on the copy that was sent, so a change saved while it was being sent is
-   * not undone (it is then a change the next sync sends). A melody deleted meanwhile is not put back.
-   */
-  async saveScoresSent(sent: ScoreRecord[]): Promise<void> {
-    if (sent.length === 0) return
+  /** Delete a melody */
+  async deleteScore(uuid: string): Promise<void> {
+    if (!(await this.getScore(uuid))) return
     const tx = this.#transaction(['scores'], 'readwrite')
-    const store = tx.objectStore('scores')
-    for (const record of sent) {
-      const current = (await requestResult(store.get(record.uuid))) as ScoreRecord | undefined
-      if (!current) continue
-      const updated: ScoreRecord = {
-        ...current,
-        fileRef: record.fileRef,
-        fileRev: record.fileRev,
-        fileModified: record.fileModified,
-        lastSyncedAt: record.lastSyncedAt,
-        syncedContentHash: record.syncedContentHash,
-      }
-      // (written with the file's new name and properties: not a legacy file now)
-      if (!record.legacyFile) delete updated.legacyFile
-      store.put(updated)
-    }
-    await transactionDone(tx)
-    this.#changed(
-      'score',
-      sent.map(record => record.uuid)
-    )
-  }
-
-  /**
-   * Delete a melody. If it has a file in Drive, that is noted, for the next sync to put in the
-   * Drive trash, or the file would bring it back. A melody deleted because Drive no longer has
-   * its file passes `remember: false`.
-   */
-  async deleteScore(uuid: string, { remember = true }: { remember?: boolean } = {}): Promise<void> {
-    const record = await this.getScore(uuid)
-    if (!record) return
-    const tx = this.#transaction(['scores', 'pending_deletions'], 'readwrite')
     tx.objectStore('scores').delete(uuid)
-    if (remember && record.fileRef) {
-      const pending: PendingDeletion = {
-        ref: record.fileRef,
-        kind: 'score',
-        deletedAt: new Date().toISOString(),
-      }
-      tx.objectStore('pending_deletions').put(pending)
-    }
     await transactionDone(tx)
     this.#changed('score', [uuid])
   }
 
-  /**
-   * Delete a song and its chart. If it has a file in Drive, that is noted, for the next sync to
-   * put in the Drive trash: without that, the file would bring the song back. A song deleted
-   * because Drive no longer has its file passes `remember: false`.
-   */
-  async deleteSong(uuid: string, { remember = true }: { remember?: boolean } = {}): Promise<void> {
+  /** Delete a song and its chart (and its melody) */
+  async deleteSong(uuid: string): Promise<void> {
     const song = await this.getSong(uuid)
     if (!song) return
-    const tx = this.#transaction(
-      ['songs', 'song_index', 'chordpro', 'pending_deletions'],
-      'readwrite'
-    )
+    const tx = this.#transaction(['songs', 'song_index', 'chordpro'], 'readwrite')
     await this.#queue(tx, 'song', uuid, null)
     tx.objectStore('songs').delete(uuid)
     tx.objectStore('song_index').delete(uuid)
-    if (remember && song.fileRef) {
-      const pending: PendingDeletion = {
-        ref: song.fileRef,
-        kind: 'song',
-        deletedAt: new Date().toISOString(),
-      }
-      tx.objectStore('pending_deletions').put(pending)
-    }
     await transactionDone(tx)
     // The chart goes too, unless another song uses it
     const shared = (await this.getAllSongs()).some(
@@ -1204,23 +899,9 @@ export class ChordlessDB {
       await transactionDone(tx2)
       this.#changed('chart', [song.chordproFileId])
     }
-    // Its melody goes with it, and its file is put in the trash even when the song's was not (a song
-    // deleted because Drive no longer has its chart left its melody's file there)
+    // Its melody goes with it
     await this.deleteScore(uuid)
     this.#changed('song', [uuid])
-  }
-
-  /** The files to be put in the Drive trash at the next sync */
-  async getPendingDeletions(): Promise<PendingDeletion[]> {
-    const tx = this.#transaction(['pending_deletions'], 'readonly')
-    return requestResult(tx.objectStore('pending_deletions').getAll())
-  }
-
-  /** Note that a file has been put in the trash (or is gone): it is no longer to be */
-  async clearPendingDeletion(ref: string): Promise<void> {
-    const tx = this.#transaction(['pending_deletions'], 'readwrite')
-    tx.objectStore('pending_deletions').delete(ref)
-    return transactionDone(tx)
   }
 
   // Clear all data (for re-import)
@@ -1371,7 +1052,6 @@ function upgradeRecords(transaction: IDBTransaction, oldVersion: number) {
   }
   if (oldVersion < 15) {
     migrateMelodiesToScores(transaction)
-    migratePendingDeletionKinds(transaction)
   }
 }
 
@@ -1396,22 +1076,8 @@ function songIndex(
     variantOf: song.variantOf,
     variantLabel: song.variantLabel,
     contentHash: song.contentHash,
-    fileRef: song.fileRef,
     version: previous?.version ?? song.version ?? null,
     modifiedAt: song.modifiedDate,
-  }
-}
-
-/** File links belong to Drive, including when the device has only the index. */
-async function unlinkSongIndex(tx: IDBTransaction, refs?: Set<string>): Promise<void> {
-  const store = tx.objectStore('song_index')
-  const records: SongIndexRecord[] = await requestResult(store.getAll())
-  for (const record of records) {
-    if (!refs || (record.fileRef && refs.has(record.fileRef))) {
-      const next = { ...record, fileRef: null }
-      await queueSpaceChange(tx, 'song', record.songUuid, next)
-      store.put(next)
-    }
   }
 }
 
@@ -1516,21 +1182,9 @@ function migrateMelodiesToScores(transaction: IDBTransaction) {
   read.onsuccess = () => {
     const scores = transaction.objectStore('scores')
     for (const record of read.result as ScoreRecord[]) {
-      scores.put(record.fileRef ? { ...record, legacyFile: true } : record)
+      scores.put(record)
     }
     transaction.db.deleteObjectStore('melodies')
-  }
-}
-
-function migratePendingDeletionKinds(transaction: IDBTransaction) {
-  const pending = transaction.objectStore('pending_deletions')
-  const cursor = pending.openCursor()
-  cursor.onsuccess = () => {
-    const at = cursor.result
-    if (!at) return
-    const entry = at.value as { kind: string }
-    if (entry.kind === 'melody') at.update({ ...entry, kind: 'score' })
-    at.continue()
   }
 }
 

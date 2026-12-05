@@ -3,7 +3,7 @@ import type { SongRecord, SpaceOutboxRecord } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { ulid } from '../src/js/ulid.ts'
 import { requestResult, transactionDone } from '../src/js/utils/idb.ts'
-import { makeEntry, makeLocalState, makeSetlist, makeSong } from './builders.ts'
+import { makeEntry, makeSetlist, makeSong } from './builders.ts'
 import { must } from './must.ts'
 import { oldDatabase, SCHEMA_V15 } from './old-database.ts'
 import { deleteDatabase } from './test-helpers.ts'
@@ -73,38 +73,6 @@ describe('device space data', () => {
     )
   })
 
-  it('upgrades existing metadata without losing charts, links, identities or local state', async () => {
-    const song = makeSong({ fileRef: 'drive-chart', ccliNumber: '123' })
-    const setlist = makeSetlist({ songs: [makeEntry({ key: 'D', tempo: 90, notes: 'Twice' })] })
-    const local = makeLocalState(setlist.id)
-    const chart = {
-      id: song.chordproFileId,
-      content: '{title: Song}\n{ccli_license: 456}\n[C]Words',
-    }
-    const name = await oldDatabase(15, SCHEMA_V15, {
-      songs: [song],
-      setlists: [setlist],
-      chordpro: [chart],
-      setlist_local: [local],
-      people: [{ id: 'person', name: 'Leader', emails: [], modifiedDate: song.modifiedDate }],
-    })
-    db = new ChordlessDB(name)
-    await db.init()
-    expect(await db.getSong(song.uuid)).to.deep.equal({ ...song, version: null })
-    expect(await db.getChordPro(chart.id)).to.deep.equal(chart)
-    expect(await db.getLocalState(setlist.id)).to.deep.equal(local)
-    expect((await db.getAllPeople())[0].version).to.equal(null)
-    expect(must(await db.getSetlist(setlist.id)).songs).to.deep.equal([
-      { ...setlist.songs[0], title: 'Song', ccli: '123' },
-    ])
-    const indexed = must(await db.getSongIndex(song.uuid))
-    expect(indexed.fileRef).to.equal('drive-chart')
-    expect(indexed.licence).to.equal('456')
-    expect(indexed.version).to.equal(null)
-    expect(indexed).not.to.have.property('copyright')
-    expect(indexed).not.to.have.property('chordproFileId')
-  })
-
   it('seeds no outbox edits during upgrade and preserves labels for songs already missing', async () => {
     const entry = makeEntry({ title: 'Missing song', ccli: '789' })
     db = new ChordlessDB(
@@ -116,27 +84,6 @@ describe('device space data', () => {
     expect(must(await db.getSetlist('setlist-1')).songs).to.deep.equal([entry])
     const tx = must(db.db).transaction('space_outbox')
     expect(await requestResult(tx.objectStore('space_outbox').count())).to.equal(0)
-  })
-
-  it('maintains the index through individual, updated, batch and Drive-acknowledged song writes', async () => {
-    await open()
-    await db.saveSong(makeSong())
-    await db.updateSong('song-uuid', song => {
-      song.title = 'Renamed'
-    })
-    expect(must(await db.getSongIndex('song-uuid')).title).to.equal('Renamed')
-    await db.saveSongsBatch([makeSong({ title: 'Batch', variantLabel: 'Acoustic' })])
-    await db.saveSongsSent([
-      makeSong({ title: 'Stale title', fileRef: 'drive-id' }) as Awaited<
-        ReturnType<ChordlessDB['saveSong']>
-      >,
-    ])
-    const indexed = must(await db.getSongIndex('song-uuid'))
-    expect(indexed.title).to.equal('Batch')
-    expect(indexed.variantLabel).to.equal('Acoustic')
-    expect(indexed.fileRef).to.equal('drive-id')
-    await db.deleteSong('song-uuid')
-    expect(await db.getSongIndex('song-uuid')).to.equal(undefined)
   })
 
   it('keeps the index readable independently of a chart and preserves its D1 revision', async () => {
@@ -220,19 +167,6 @@ describe('device space data', () => {
     )
     expect(saved.songs[0]).to.include({ songUuid: 'default', title: 'Default arrangement' })
     expect(saved.songs[1].songUuid).to.equal(undefined)
-  })
-
-  it('forgets index file links with the content links, retaining metadata and revisions', async () => {
-    await open()
-    await db.saveSongsBatch([
-      makeSong({ uuid: 'first', fileRef: 'drive-first' }),
-      makeSong({ uuid: 'second', fileRef: 'drive-second' }),
-    ])
-    await db.unlinkFiles(new Set(['drive-first']))
-    expect(must(await db.getSongIndex('first')).fileRef).to.equal(null)
-    expect(must(await db.getSongIndex('second')).fileRef).to.equal('drive-second')
-    await db.clearFileLinks()
-    expect(must(await db.getSongIndex('second'))).to.include({ title: 'Song', fileRef: null })
   })
 
   it('stores ordered outbox changes with their merge base, and clears new stores on a full reset', async () => {

@@ -65,7 +65,6 @@ describe('the setlist page: sections, key, tempo and capo', () => {
               variantOf: null,
               variantLabel: '',
               contentHash: null,
-              fileRef: null,
               version: 1,
               modifiedAt: '2026-11-20T10:00:00Z',
             },

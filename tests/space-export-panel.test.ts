@@ -270,7 +270,7 @@ describe('the export panel', () => {
       await db.saveScore(scoreRecord(song.uuid, '<score-partwise>a</score-partwise>', 'G'))
       const file = new File([await createExport(db, 'Repaired')], 'repaired.zip')
       await chart(ALPHA)
-      await db.deleteScore(song.uuid, { remember: false })
+      await db.deleteScore(song.uuid)
 
       await choose(el, file)
       await waitUntil(() => text(el).includes('Import this export'), 'the question')
@@ -550,7 +550,7 @@ describe('the export panel', () => {
       expect(
         must(el.shadowRoot?.querySelector<HTMLInputElement>('#import-pads')).disabled
       ).to.equal(true)
-      expect(text(el)).to.contain('connect with Google first')
+      expect(text(el)).to.contain('sign in first')
     })
 
     it('offers only the space’s own pad sets, a personal space’s and a team’s alike', async () => {

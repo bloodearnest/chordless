@@ -266,7 +266,7 @@ describe('a melody printed as SongSelect prints it and read back', () => {
     const rest = Array.from({ length: 24 }, (_, i) =>
       m(i + 25, ['G4:2:a', 'E4:2:b'], i === 23 ? { barline: 'final' } : {})
     )
-    const pages = [measures, rest].flatMap(part => part)
+    const pages = [measures, rest].flat()
     assert.equal(pages.length, 48)
     const engrave = async (part: typeof measures) => {
       const out = await renderScoreHere(writeMusicXml(melodyOf('Long', part)))

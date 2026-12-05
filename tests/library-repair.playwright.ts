@@ -47,9 +47,6 @@ test('previews, then applies, a repair of a library with a song twice', { tag: '
           importSource: 'drive',
           sourceUrl: null,
           modifiedDate: '2026-05-04T00:00:00Z',
-          fileRef: null,
-          fileModified: null,
-          lastSyncedAt: null,
           contentHash: hashText(text),
         })
       }

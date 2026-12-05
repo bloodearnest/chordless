@@ -146,17 +146,7 @@ function forDestination(
     ...entry,
     songUuid: songs.get(entry.songUuid) ?? entry.songUuid,
   }))
-  const {
-    fileRef: _driveFileId,
-    fileModified: _driveModifiedTime,
-    fileRev: _driveChecksum,
-    lastSyncedAt: _lastSyncedAt,
-    syncedContentHash: _syncedContentHash,
-    _lastSyncHash,
-    received: _received,
-    leaderId: _leaderId,
-    ...content
-  } = setlist
+  const { received: _received, leaderId: _leaderId, ...content } = setlist
   return { ...content, id, songs: entries, ...(leaderId ? { leaderId } : {}) }
 }
 

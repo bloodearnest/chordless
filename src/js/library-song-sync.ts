@@ -157,9 +157,6 @@ async function download(
     importSource: previous?.importSource ?? 'central-library',
     sourceUrl: previous?.sourceUrl ?? null,
     modifiedDate: now,
-    fileRef: previous?.fileRef ?? null,
-    fileModified: previous?.fileModified ?? null,
-    lastSyncedAt: previous?.lastSyncedAt ?? null,
     contentHash: chartHash,
     version: remote.version,
     licence: preserveMetadata && previous ? previous.licence : remote.licence,
@@ -524,6 +521,5 @@ export async function remapSong(db: ChordlessDB, from: string, to: string): Prom
       for (const entry of stored.songs) if (entry.songUuid === from) entry.songUuid = to
     })
   }
-  // (nothing is remembered as deleted: it was never the church's)
-  await db.deleteSong(from, { remember: false })
+  await db.deleteSong(from)
 }

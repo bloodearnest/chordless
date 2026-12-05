@@ -320,7 +320,7 @@ export class SongImport extends LitElement {
     const incoming = this._incoming
     if (this._state === 'choices') {
       for (const song of this._created) {
-        await this._database().deleteSong(song.uuid, { remember: false })
+        await this._database().deleteSong(song.uuid)
       }
     }
     this._created = []

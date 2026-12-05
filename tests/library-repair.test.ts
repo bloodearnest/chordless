@@ -618,7 +618,7 @@ describe('repairing a library', () => {
     expect(must(await db.getSetlist('uses-june')).modifiedDate).to.equal('2026-10-11T10:00:00.000Z')
   })
 
-  it('moves the melody of a copy that goes to the song kept, as a new file to upload', async () => {
+  it('moves the melody of a copy that goes to the song kept', async () => {
     await duplicated()
     const at = '2026-10-11T10:00:00.000Z'
     await db.saveScore({
@@ -628,11 +628,6 @@ describe('repairing a library', () => {
       createdDate: at,
       modifiedDate: at,
       contentHash: 'h1',
-      fileRef: 'drive-melody-may',
-      fileRev: 'r1',
-      fileModified: at,
-      lastSyncedAt: at,
-      syncedContentHash: 'h1',
     })
     await applyRepair(db, await planRepair(db, 'Simon Davy'))
     expect(await db.getScore('may')).to.equal(undefined)
@@ -641,11 +636,6 @@ describe('repairing a library', () => {
     expect(moved.contentHash).to.equal('h1')
     // (still written in the key of the copy it came from, which is not the key of the song kept)
     expect(moved.key).to.equal('G')
-    // (no file yet: the sync uploads it beside the chart that is kept)
-    expect(moved.fileRef).to.equal(null)
-    expect(moved.syncedContentHash).to.equal(null)
-    // (and the file the copy had goes in the trash)
-    expect((await db.getPendingDeletions()).map(each => each.ref)).to.include('drive-melody-may')
   })
 
   it('leaves the melody of the song kept alone', async () => {
@@ -682,16 +672,6 @@ describe('repairing a library', () => {
     await applyRepair(db, await planRepair(db, 'Simon Davy'))
     const tempos = must(await db.getSetlist('setlist-1')).songs.map(entry => entry.tempo)
     expect(tempos).to.deep.equal([null, null, 90, 80])
-  })
-
-  it('notes the Drive file of a song removed, to go in the trash, and not one that never reached Drive', async () => {
-    await duplicated()
-    const may = must(await db.getSong('may'))
-    await db.saveSong({ ...may, fileRef: 'drive-file-may' })
-    await applyRepair(db, await planRepair(db, 'Simon Davy'))
-    expect((await db.getPendingDeletions()).map(entry => entry.ref)).to.deep.equal([
-      'drive-file-may',
-    ])
   })
 
   it('marks the songs whose source was set as changed, for the next sync to send', async () => {

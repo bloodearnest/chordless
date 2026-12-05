@@ -36,7 +36,6 @@ export function sharedRecord(kind: SpaceRecordKind, value: unknown): SpaceRecord
       variantOf: song.variantOf,
       variantLabel: song.variantLabel,
       contentHash: song.contentHash,
-      fileRef: song.fileRef,
       version: song.version ?? 0,
       modifiedAt: song.modifiedAt,
     }

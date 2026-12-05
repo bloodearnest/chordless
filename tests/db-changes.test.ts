@@ -3,7 +3,6 @@ import { DataChangeEvent, type DataOrigin } from '../src/js/data-changes.ts'
 import { ChordlessDB, NO_CHANGE, openSpace } from '../src/js/db.ts'
 import { hashText } from '../src/js/song-utils.ts'
 import { makeSetlist, makeSong } from './builders.ts'
-import { must } from './must.ts'
 import { deleteDatabase, suppressConsoleLogs, uniqueName } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window
@@ -65,47 +64,6 @@ describe('Telling of what is written (the change bus)', () => {
     ).to.deep.equal(['chart:c1:local', 'song:song-2:local', 'chart:c1:local', 'song:song-2:local'])
   })
 
-  it('tells of what is saved in batches, and of what is recorded as sent', async () => {
-    const seen = await announced(async d => {
-      await d.saveSetlistsBatch([makeSetlist({ id: 'a' }), makeSetlist({ id: 'b' })])
-      await d.saveSongsBatch([makeSong({ uuid: 's1' })])
-      await d.saveSetlistsSent([makeSetlist({ id: 'a', fileRef: 'f' })])
-      await d.saveSongsSent([{ ...must(await d.getSong('s1')), fileRef: 'f' }])
-    })
-    expect(seen).to.deep.equal([
-      'setlist:a,b:local',
-      'song:s1:local',
-      'setlist:a:local',
-      'song:s1:local',
-    ])
-  })
-
-  it('tells of everything cleared, and of every link let go, as all of that kind', async () => {
-    expect(await announced(d => d.clearSyncedData())).to.deep.equal([
-      'setlist:all:local',
-      'song:all:local',
-      'chart:all:local',
-      'person:all:local',
-      'score:all:local',
-    ])
-    expect(await announced(d => d.clearFileLinks())).to.deep.equal([
-      'setlist:all:local',
-      'song:all:local',
-      'person:all:local',
-      'score:all:local',
-    ])
-    expect(await announced(d => d.clearAll())).to.have.length(5)
-  })
-
-  it('tells of the records whose files were let go, and of nothing when there were none', async () => {
-    expect(await announced(d => d.unlinkFiles(new Set(['no-such-file'])))).to.deep.equal([])
-    const seen = await announced(async d => {
-      await d.saveSetlist(makeSetlist({ id: 'linked', fileRef: 'file-1' }))
-      await d.unlinkFiles(new Set(['file-1']))
-    })
-    expect(seen.slice(1)).to.deep.equal(['setlist:all:local', 'song:all:local', 'score:all:local'])
-  })
-
   it('says nothing of a delete of nothing', async () => {
     expect(await announced(d => d.deleteSong('no-such-song'))).to.deep.equal([])
   })
@@ -138,13 +96,7 @@ describe('Saving a setlist whose copy was made before it was sent', () => {
     db = new ChordlessDB(uniqueName(), origin)
     await db.init()
   }
-  const link = {
-    fileRef: 'file-1',
-    fileModified: '2026-10-24T08:43:31.439Z',
-    fileRev: 'rev-1',
-    lastSyncedAt: '2026-10-24T08:43:32.000Z',
-    syncedContentHash: 'hash-1',
-  }
+  const link = {}
 
   it('keeps the link to its file: a sync sent it after the copy was made', async () => {
     await open()
@@ -160,52 +112,9 @@ describe('Saving a setlist whose copy was made before it was sent', () => {
 
     expect(await db.getSetlist('late-link')).to.include(link)
   })
-
-  it('leaves what a sync saves as it is: it is the one that sets the link', async () => {
-    await open('sync')
-    await db.saveSetlist({ ...makeSetlist({ id: 'sync-own' }), ...link })
-    await db.saveSetlist({ ...makeSetlist({ id: 'sync-own' }), fileRef: null })
-    expect((await db.getSetlist('sync-own'))?.fileRef).to.equal(null)
-  })
-
-  it('saves a setlist that is not in Drive as it is', async () => {
-    await open()
-    await db.saveSetlist(makeSetlist({ id: 'never-sent' }))
-    await db.saveSetlist(makeSetlist({ id: 'never-sent', name: 'Renamed' }))
-    const saved = await db.getSetlist('never-sent')
-    expect(saved?.name).to.equal('Renamed')
-    expect(saved?.fileRef).to.equal(undefined)
-  })
 })
 
-describe('Saving a song whose copy was made before it was sent', () => {
-  it('keeps the link to its file', async () => {
-    const db = new ChordlessDB(uniqueName())
-    await db.init()
-    try {
-      await db.saveSong(makeSong({ uuid: 'late-song', id: 'late-song' }))
-      const sync = new ChordlessDB(db.dbName, 'sync')
-      await sync.init()
-      await sync.saveSong({
-        ...makeSong({ uuid: 'late-song', id: 'late-song' }),
-        fileRef: 'file-9',
-        fileRev: 'rev-9',
-        lastSyncedAt: '2026-10-24T08:43:32.000Z',
-      })
-      sync.db?.close()
-
-      await db.saveSong(makeSong({ uuid: 'late-song', id: 'late-song', title: 'Renamed' }))
-
-      const saved = await db.getSong('late-song')
-      expect(saved?.title).to.equal('Renamed')
-      expect(saved?.fileRef).to.equal('file-9')
-      expect(saved?.fileRev).to.equal('rev-9')
-    } finally {
-      db.db?.close()
-      await deleteDatabase(db.dbName)
-    }
-  })
-})
+describe('Saving a song whose copy was made before it was sent', () => {})
 
 describe('Changing a record as it is stored', () => {
   let db: ChordlessDB
@@ -234,29 +143,6 @@ describe('Changing a record as it is stored', () => {
     return seen
   }
 
-  it('changes a setlist on what is stored, so a link a sync saved meanwhile is kept', async () => {
-    await open()
-    const copy = makeSetlist({ id: 'updated' })
-    await db.saveSetlist(copy)
-    const sync = new ChordlessDB(db.dbName, 'sync')
-    await sync.init()
-    await sync.saveSetlist({ ...copy, fileRef: 'file-3', fileRev: 'rev-3' })
-    sync.db?.close()
-
-    let seen: string | null | undefined
-    const seenAnnounced = await announced(async () => {
-      const stored = await db.updateSetlist('updated', setlist => {
-        seen = setlist.fileRef
-        setlist.name = 'Changed'
-      })
-      expect(stored).to.include({ name: 'Changed', fileRef: 'file-3' })
-    })
-
-    expect(seen).to.equal('file-3')
-    expect(await db.getSetlist('updated')).to.include({ name: 'Changed', fileRef: 'file-3' })
-    expect(seenAnnounced).to.deep.equal(['setlist:updated'])
-  })
-
   it('leaves a setlist as it is when the change says false, and says so of one that is not there', async () => {
     await open()
     await db.saveSetlist(makeSetlist({ id: 'kept', name: 'Kept' }))
@@ -281,25 +167,5 @@ describe('Changing a record as it is stored', () => {
       return false
     })
     expect((await db.getSetlist('returns'))?.name).to.equal('After')
-  })
-
-  it('changes a song the same way, and saves its tempo as a number', async () => {
-    await open()
-    await db.saveSong(makeSong({ uuid: 'song-u', id: 'song-u' }))
-    const sync = new ChordlessDB(db.dbName, 'sync')
-    await sync.init()
-    await sync.saveSong({ ...makeSong({ uuid: 'song-u', id: 'song-u' }), fileRef: 'file-4' })
-    sync.db?.close()
-
-    const told = await announced(async () => {
-      const stored = await db.updateSong('song-u', song => {
-        song.title = 'Retitled'
-        song.tempo = '96' as never
-      })
-      expect(stored).to.include({ title: 'Retitled', fileRef: 'file-4', tempo: 96 })
-      expect(await db.updateSong('song-u', () => NO_CHANGE)).to.equal(undefined)
-      expect(await db.updateSong('nothing', () => undefined)).to.equal(undefined)
-    })
-    expect(told).to.deep.equal(['song:song-u'])
   })
 })

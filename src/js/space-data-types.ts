@@ -21,8 +21,6 @@ export interface SpaceSong {
   variantOf: string | null
   variantLabel: string
   contentHash: string | null
-  /** The Drive file that holds the chart, where there is one */
-  fileRef: string | null
   version: number
   modifiedAt: string
 }

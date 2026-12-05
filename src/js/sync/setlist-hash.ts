@@ -33,7 +33,7 @@ const LEGACY_SYNC_FIELDS = ['driveFileId', 'driveModifiedTime', 'driveChecksum']
  */
 export function setlistContent(setlist: Setlist): Omit<Setlist, SyncField> {
   const content: Partial<Setlist> = { ...setlist }
-  for (const field of SETLIST_SYNC_FIELDS) delete content[field]
+  for (const field of SETLIST_SYNC_FIELDS) delete (content as Record<string, unknown>)[field]
   for (const field of LEGACY_SYNC_FIELDS) delete (content as Record<string, unknown>)[field]
   if (setlist.songs?.some(entry => entry.local)) {
     content.songs = setlist.songs

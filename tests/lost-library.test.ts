@@ -105,7 +105,6 @@ describe('a Personal space whose library is another account’s', () => {
     try {
       await updateSpace(made.id, {
         server: { libraryId: 'someone-elses', movedAt: '2026-11-25T10:00:00.000Z' },
-        rootRef: 'old-folder',
       })
       const db = new ChordlessDB(made.id)
       await db.init()
@@ -130,7 +129,6 @@ describe('a Personal space whose library is another account’s', () => {
       after.db?.close()
       const space = await getSpaceById(made.id)
       expect(space?.server).to.equal(undefined)
-      expect(space?.rootRef ?? null).to.equal(null)
     } finally {
       await deleteSpace(made.id)
       await deleteDatabase(made.id)

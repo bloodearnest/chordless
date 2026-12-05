@@ -423,9 +423,6 @@ async function insertSong(
     importDate: now,
     ...provenance,
     modifiedDate: now,
-    fileRef: null,
-    fileModified: null,
-    lastSyncedAt: null,
     contentHash,
   })
 }

@@ -233,7 +233,6 @@ test('a song the church already has, under another id, is taken in place of this
     variantOf: null,
     variantLabel: '',
     contentHash,
-    fileRef: null,
     version: 1,
     modifiedAt: '2026-11-27T00:00:00.000Z',
   }
@@ -256,7 +255,7 @@ test('a song the church already has, under another id, is taken in place of this
     },
     { id: 'S2', songs: [{ songUuid: 'unrelated', songId: 'title-unrelated' }] },
   ]
-  const deleted: [string, unknown][] = []
+  const deleted: string[] = []
   const edited: string[] = []
   const db = {
     async getAllSongs() {
@@ -284,8 +283,8 @@ test('a song the church already has, under another id, is taken in place of this
       edited.push(id)
       change(setlists.find(each => each.id === id) as (typeof setlists)[number])
     },
-    async deleteSong(id: string, options: unknown) {
-      deleted.push([id, options])
+    async deleteSong(id: string) {
+      deleted.push(id)
       songs.delete(id)
     },
     async saveLibraryBundle(
@@ -323,11 +322,7 @@ test('a song the church already has, under another id, is taken in place of this
     'another setlist is left as it is'
   )
   assert.deepEqual(edited, ['S1'], 'only a setlist that named the song was changed')
-  assert.deepEqual(
-    deleted,
-    [['team-b-holy', { remember: false }]],
-    'its own copy goes, and is not remembered as deleted'
-  )
+  assert.deepEqual(deleted, ['team-b-holy'], 'its own copy goes')
   assert.ok(songs.has('team-a-holy'), 'the one that is there was brought in by the pass after')
   assert.equal(songs.has('team-b-holy'), false)
 })

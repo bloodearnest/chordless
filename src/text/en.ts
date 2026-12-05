@@ -92,16 +92,7 @@ toast-teams-added-many = Added { $count } teams you are in: { $names }.
 # A space's songs and setlists could not be fetched. { $space } is its name.
 toast-space-fetch-failed = Couldn't get { $space }'s songs and setlists.
 
-## Google sign-in and Drive
-
 # Said after the sentence for what happened to the folder, in each of the messages below.
--folder-gone-safe = Your songs and setlists are safe on this device.
-
-# The folder a space is linked to in Google Drive is in the Drive trash. { $name } is the folder's name.
-
-# It was linked by an older version of the app, which Drive no longer lets see it.
-
-# Drive cannot find it: it was deleted, or the person is signed in with another Google account.
 
 ## The data on this device
 
@@ -119,9 +110,6 @@ toast-db-updated-elsewhere = Chordless was updated in another window. Reload thi
 toast-db-other-windows = Close the other Chordless windows to finish updating.
 
 ## Help (the page for each page of the app: Menu > Help)
-
-# The text of each page of help is these messages, by page, section and item; the pictures that go
-# with them are named in js/help-content.ts. A text may link inside the app: [Preferences](/preferences).
 
 ### The setlist overview
 
@@ -263,20 +251,17 @@ confirm-song-remove-message = Are you sure you want to remove "{ $title }" from 
 confirm-setlist-delete-heading = Delete Setlist?
 confirm-setlist-delete-button = Delete
 
-# For a setlist that is in Google Drive. { $space } is the space it is in.
-confirm-setlist-delete-shared = This deletes the setlist for everyone in { $space }. Its file goes to the Google Drive trash at the next sync, and it can be restored from there.
+# For a setlist of a space that syncs. { $space } is the space it is in.
+confirm-setlist-delete-shared = This deletes the setlist for everyone in { $space }.
 
-# For one that never was.
-confirm-setlist-delete-local = This deletes the setlist from this device. It was never saved to Google Drive.
+# For one of a space that does not sync (yet).
+confirm-setlist-delete-local = This deletes the setlist from this device.
 
 confirm-setlist-move-heading = Move Setlist?
 confirm-setlist-move-button = Move
 
 # { $title } is the setlist, { $from } the space it is in and { $to } the one it is going to.
 confirm-setlist-move-message = Moves { $title } from { $from } to { $to }. The charts it uses are copied, and its leader is added to { $to } if they are not there already. It is removed from { $from }.
-
-# The same for a setlist that is in Google Drive.
-confirm-setlist-move-message-drive = Moves { $title } from { $from } to { $to }. The charts it uses are copied, and its leader is added to { $to } if they are not there already. It is removed from { $from }, and its file goes to the Google Drive trash.
 
 confirm-logout-heading = Log out of Google?
 confirm-logout-button = Log Out
@@ -285,8 +270,6 @@ confirm-logout-message = This signs you out on this device only. Other devices s
 confirm-share-stop-heading = Stop sharing?
 confirm-share-stop-button = Stop sharing
 confirm-share-stop-message = Anyone with the link will lose access, and their copy is removed the next time they open it. You can make a new link later.
-
-# { $space } is the space.
 
 space-reset-heading = Reset from Chordless
 space-reset-text = Throw away this device's copy of the team and fetch it again from Chordless. For a device whose copy has gone wrong.
@@ -311,19 +294,6 @@ status-loading = Loading…
 status-checking = Checking…
 
 ## Joining a team with an invite link (src/components/team-join.ts)
-
-# Above the sign-in button when the invite was sent to a Gmail or Google Workspace address, which is then the
-# account to use. { $email } is that address.
-
-# Above the sign-in button on an Android phone, which has a Google account on it. { $email } is the address the invite was sent to.
-
-# Above the sign-in button for someone who has said they have a Google account. { $email } is the address the invite was sent to.
-
-# The same, when the address the invite was sent to is not known.
-
-# The question for someone who may not have a Google account, on a device that does not say.
-
-# { $email } is the address the invite was sent to.
 
 ## Inviting people
 
@@ -428,12 +398,12 @@ status-library-empty-detail = Import setlists to populate the song library.
 status-library-empty-modal = No songs in library
 status-library-empty-modal-detail = Import songs from the menu to fill the song library.
 
-# A space (a Team, say) whose songs and setlists are coming from Drive. { $space } is its name.
+# A space (a Team, say) whose songs and setlists are coming from Chordless. { $space } is its name.
 status-space-getting = Getting { $space }'s songs and setlists…
 # What a screen reader says of the progress bar under it.
 status-space-getting-label = Getting { $space }'s songs and setlists
 status-space-not-fetched = { $space }'s songs and setlists have not been fetched yet.
-status-space-not-fetched-detail = They come from Google Drive. You need to be online and signed in.
+status-space-not-fetched-detail = They come from Chordless. You need to be online and signed in.
 status-space-no-setlists = { $space } has no setlists yet.
 # A team with no setlists: what a team is for. { $space } is the team's name.
 status-team-no-setlists-detail = A team's setlists are shared with everyone in { $space }, so the band has the songs, in the keys they will be played, on their own devices. Create the first, and the others will see it.
@@ -509,8 +479,6 @@ space-not-synced = Not synced yet
 space-sync-starting = Starting…
 # { $reason } is what went wrong.
 space-sync-failed = Sync failed: { $reason }
-# { $name } is the name of a folder in the person's Google Drive.
-# { $name } is the name of a folder in the person's Google Drive.
 space-sync-sign-in = Sign in to sync
 # Toasts, when your Personal space was moved to Chordless on another device and this device follows it by itself.
 space-switching = Your Personal Space has moved to Chordless on another device. Switching this device too…
@@ -522,9 +490,6 @@ space-library-lost-heading = This Personal Space belongs to another account
 space-library-lost-message = The songs and setlists in { $name } on this device were synced with a different Chordless account than the one you are signed in as now, so they cannot be synced to this one. You can start a new, empty Personal Space: what is in { $name } on this device is removed, and nothing of it is sent to this account. Or leave it, and sign in as the account it belongs to.
 space-library-lost-empty = Start an empty Personal Space
 space-library-lost-later = Not now
-# Toasts, when a Personal space still kept in Google Drive moves to Chordless by itself, as Drive is no longer used to keep spaces.
-space-leaving-drive = Your Personal Space is moving from Google Drive to Chordless. Keep this page open for a minute…
-space-left-drive = Your Personal Space is now kept on Chordless. Its Google Drive files are left as they were.
 
 # How long ago a sync was, for "Synced { $when }" and "Last synced: { $when }". { $count } is the number.
 sync-time-now = Just now
@@ -592,14 +557,12 @@ name-prompt-heading = What should we call you?
 name-prompt-text = This is the name your team sees, and the one on your own setlists. You can change it any time on the Account page.
 name-prompt-later = Not now
 action-edit = Edit
-# The name of someone whose Google account gave none.
 
 # What the card says after something was done. { $reason } is what went wrong.
 account-signed-in = Signed in.
 account-signin-failed = Signing in failed: { $reason }
 account-logged-out = Logged out on this device.
 account-logout-failed = Logging out failed: { $reason }
-# { $old } and { $new } are the times the token was due to expire before and after.
 
 storage-heading = Storage Usage
 storage-browser-data = Song and setlist data
@@ -607,8 +570,6 @@ storage-app-cache = Application code
 storage-media-cache = Media Data (e.g. Pads)
 storage-unreadable = Unable to read local storage details.
 storage-footnote = Data stored on this device only.
-
-## Syncing a space with Google Drive (the panel on a space's page)
 
 ## Preferences
 
@@ -1551,8 +1512,8 @@ export-from = Exported from { $space }, { $when }: { $songs } charts, { $setlist
 export-from-pads = Exported from { $space }, { $when }: { $songs } charts, { $setlists } setlists, { $padSets } pad sets.
 export-import-note = Import adds only what is missing and deletes nothing; “Reset from this export” also replaces the charts and setlists here that differ from the file's.
 export-also-personal = Also put back the file's own settings and annotations (capo, tuning, sections shown, private annotations, songs added for the person alone). What this device already keeps is left as it is.
-export-also-pads = Also upload its pad sets to Google Drive. A pad set with the same name there is replaced.
-export-also-pads-offline = Also upload its pad sets to Google Drive (connect with Google first). A pad set with the same name there is replaced.
+export-also-pads = Also upload its pad sets to Chordless. A pad set with the same name there is replaced.
+export-also-pads-offline = Also upload its pad sets to Chordless (sign in first). A pad set with the same name there is replaced.
 export-importing = Importing…
 export-reset-start = Reset from this export…
 import-failed = Importing failed: { $reason }
@@ -1575,7 +1536,7 @@ export-pads-uploaded = { $count } pad sets uploaded
 export-reset-legend = Reset { $space } to this export
 export-reset-plan = { $songsReplaced } charts and { $setlistsReplaced } setlists here will be replaced by the file's, and { $songsAdded } charts and { $setlistsAdded } setlists added. { $same } are already the same.
 export-reset-only-here = { $songs } charts and { $setlists } setlists that are here and not in the file are kept: nothing is deleted.
-export-reset-drive = They keep their place in Drive, so sync sends the changes as edits to the same files.
+export-reset-drive = They keep their place, so sync sends the changes as edits to the same setlists.
 # { $count } things changed here after the file was made, { $labels } the first of them.
 export-reset-newer = { $count } changed here after the file was made, and the file's version will replace it: { $labels }.
 # The same, with { $more } not named.
@@ -1588,7 +1549,7 @@ export-reset-failed = Resetting failed: { $reason }
 # What a reset did: the first clause, each of the others that is so, then the last sentence.
 export-reset-done = Reset { $where } from the export: { $songsReplaced } charts and { $setlistsReplaced } setlists replaced, { $songsAdded } charts and { $setlistsAdded } setlists added, { $songsSame } charts and { $setlistsSame } setlists were already the same
 export-reset-kept = { $songs } charts and { $setlists } setlists that are not in the file were kept
-export-reset-sync = Sync sends the changes to Drive.
+export-reset-sync = Sync sends the changes to Chordless.
 
 ## Making a Team (the page that makes a Team space, and what it asks)
 
@@ -1641,7 +1602,7 @@ footer-licences = Open source licences
 footer-ios-debugging = iOS Debugging
 
 about-heading = About Chordless
-about-blurb = Chordless shows the lyrics and chords of worship songs for church, as a setlist you can arrange and play from. Chords can be hidden or shown for each verse, the key can be changed, and one touch moves between songs. It works offline, and your songs are kept in your own Google Drive.
+about-blurb = Chordless shows the lyrics and chords of worship songs for church, as a setlist you can arrange and play from. Chords can be hidden or shown for each verse, the key can be changed, and one touch moves between songs. It works offline, and your songs and setlists are kept on your device and by Chordless.
 
 home-create = Create new setlist
 home-create-submit = Create Setlist
@@ -1709,11 +1670,6 @@ export-entry-missing = That file is not a Chordless export: { $name } is missing
 export-bad-manifest = That file is not a Chordless export: its manifest cannot be read
 export-not-export = That file is not a Chordless export
 export-too-new = That export was made by a newer Chordless: update the app to import it
-
-# A reset that was stopped: { $count } changes, the first of them in { $shown } ("song Amazing Grace, setlist 12 Oct").
-# The same, when there are more than are named: { $more } of them.
-# { $count } songs and setlists are in another folder than { $folder }.
-# { $name } is the folder the space looks for.
 
 pads-set-missing-key = Pad set "{ $name }" is missing key: { $key }
 pads-set-missing-files = Pad set "{ $name }" is missing files for: { $keys }
