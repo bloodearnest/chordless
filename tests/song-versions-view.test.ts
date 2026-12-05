@@ -1,4 +1,5 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import type { HelpTooltip } from '../src/components/help-tooltip.ts'
 import { type SongVersions, SongVersionsChangedEvent } from '../src/components/song-versions.ts'
 import '../src/components/song-versions.ts'
 import type { SongRecord } from '../src/js/data-types.ts'
@@ -70,6 +71,105 @@ describe('song-versions', () => {
     new Promise<void>(resolve =>
       el.addEventListener(SongVersionsChangedEvent.type, () => resolve(), { once: true })
     )
+
+  it('says what each version can be played as, and where it came from', async () => {
+    const sheet = {
+      uuid: 'sheet',
+      xml: '<score-partwise/>',
+      key: 'G',
+      createdDate: 'c',
+      modifiedDate: 'm',
+      contentHash: 'h',
+    }
+    await add('chart', { importSource: 'songselect' })
+    await add('lead', {
+      importSource: 'songselect-lead-sheet',
+      variantOf: 'chart',
+      isDefault: false,
+      variantLabel: 'SongSelect Lead Sheet',
+      generator: 1,
+    })
+    await add('mine', {
+      importSource: 'manual',
+      variantOf: 'chart',
+      isDefault: false,
+      variantLabel: 'Mine',
+    })
+    await db.saveScore({ ...sheet, uuid: 'lead' })
+    const el = await show()
+    const rows = all(el, 'li')
+    const named = (label: string) => must(rows.find(row => text(row)?.includes(label)))
+    // (the chart has no lead sheet of its own here: its bar grid and notation are off, with the reason)
+    expect(text(named('Original'))).to.contain('SongSelect')
+    const off = (row: HTMLElement) => [...row.querySelectorAll<HTMLElement>('.view.off')]
+    expect(off(named('Original'))).to.have.length(2)
+    expect(
+      [...named('Original').querySelectorAll<HelpTooltip>('help-tooltip')].map(tip => tip.message)
+    ).to.deep.equal(['This version has no lead sheet', 'This version has no lead sheet'])
+    expect(off(named('SongSelect Lead Sheet'))).to.have.length(0)
+    expect(text(named('Mine'))).to.contain('Based on SongSelect')
+  })
+
+  it('says why a version’s lead sheet views are off where the lead sheet does not agree', async () => {
+    const score = {
+      uuid: 'chart',
+      xml: '<score-partwise/>',
+      key: 'G',
+      createdDate: 'c',
+      modifiedDate: 'm',
+      contentHash: 'h',
+    }
+    await add('chart', {
+      importSource: 'songselect',
+      detection: { key: true, sections: [{ label: 'Bridge', differences: 2 }] },
+    })
+    await db.saveScore(score)
+    const el = await show()
+    const off = all(el, '.view.off')
+    expect(off).to.have.length(0)
+    expect(text($(el, 'li'))).to.contain('SongSelect')
+    expect(text($(el, 'li'))).not.to.contain('matches lead sheet')
+    expect(($(el, 'help-tooltip') as HelpTooltip | null)?.message).to.contain('Bridge')
+    // (and in another key, all of them are off)
+    await db.updateSong('chart', song => {
+      song.detection = { key: false, sections: [] }
+    })
+    await el._load()
+    await el.updateComplete
+    expect(all(el, '.view.off')).to.have.length(2)
+    expect(($(el, 'help-tooltip') as HelpTooltip | null)?.message).to.contain('another key')
+  })
+
+  it('shows the reason a view is off on a tap, where there is no hover', async () => {
+    await add('chart', { importSource: 'songselect' })
+    const el = await show()
+    const tip = must($(el, 'help-tooltip')) as HelpTooltip
+    const trigger = must(tip.shadowRoot?.querySelector<HTMLElement>('.trigger'))
+    expect(tip.shadowRoot?.querySelector('.tooltip.visible')).to.equal(null)
+    trigger.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'touch', bubbles: true }))
+    await tip.updateComplete
+    expect(tip.shadowRoot?.querySelector('.tooltip.visible')?.textContent).to.contain(
+      'no lead sheet'
+    )
+  })
+
+  it('says a SongSelect chart matches its lead sheet where the detector found no difference', async () => {
+    await add('chart', {
+      importSource: 'songselect',
+      detection: { key: true, sections: [{ label: 'Verse', differences: 0 }] },
+    })
+    await db.saveScore({
+      uuid: 'chart',
+      xml: '<score-partwise/>',
+      key: 'G',
+      createdDate: 'c',
+      modifiedDate: 'm',
+      contentHash: 'h',
+    })
+    const el = await show()
+    expect(text($(el, '.badge'))).to.equal('SongSelect, matches lead sheet')
+    expect(all(el, '.view.off')).to.have.length(0)
+  })
 
   it('shows nothing for a song that is not there', async () => {
     const el = await show('nothing')

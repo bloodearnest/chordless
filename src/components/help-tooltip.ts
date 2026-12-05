@@ -64,7 +64,10 @@ export class HelpTooltip extends LitElement {
       border-radius: 4px;
       font-size: calc(var(--font-ui-small) * 0.85);
       line-height: 1.3;
-      white-space: nowrap;
+      /* (one line by default; a long message sets --help-tooltip-max-width and wraps) */
+      width: max-content;
+      max-width: var(--help-tooltip-max-width, none);
+      white-space: var(--help-tooltip-white-space, nowrap);
       box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
       opacity: 0;
       pointer-events: none;
