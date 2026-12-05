@@ -1,3 +1,5 @@
+import { t } from './text.ts'
+import { UserError } from './utils/errors.ts'
 /**
  * Song Utilities
  *
@@ -46,6 +48,7 @@ async function defaultDB(): Promise<ChordlessDB> {
 function songWithoutChart(song: SongIndexRecord, local?: SongRecord): SongWithContent {
   return {
     uuid: song.songUuid,
+    ...(song.deletedAt ? { deletedAt: song.deletedAt } : {}),
     id: song.songId,
     variantOf: song.variantOf,
     isDefault: song.isDefault,
@@ -101,6 +104,7 @@ export async function getSongWithContent(
   return {
     // Song identity
     uuid: song.uuid,
+    ...(song.deletedAt ? { deletedAt: song.deletedAt } : {}),
     id: song.id,
     variantOf: song.variantOf,
     isDefault: song.isDefault,
@@ -281,9 +285,14 @@ export async function songOfEntry(
   db: ChordlessDB | null = null
 ): Promise<SongWithContent> {
   const database = db ?? (await defaultDB())
-  const version = versionForEntry(entry, await database.getSongVariants(entry.songId))
+  const version = versionForEntry(
+    entry,
+    await database.getSongVariants(entry.songId, { includeDeleted: true })
+  )
   if (!version) {
-    const indexed = (await database.getAllSongIndex()).filter(song => song.songId === entry.songId)
+    const indexed = (await database.getAllSongIndex({ includeDeleted: true })).filter(
+      song => song.songId === entry.songId
+    )
     const found =
       indexed.find(song => song.songUuid === entry.songUuid) ??
       indexed.find(song => song.isDefault) ??
@@ -399,6 +408,7 @@ interface Provenance {
   sourceUrl: string | null
   /** When it was first imported, if that is not now (a copy keeps the original's) */
   importDate?: string
+  deletedAt?: string
 }
 
 /** Store a chart as a new song (and its chordpro file) */
@@ -455,6 +465,12 @@ export async function createSong(
   const { metadata } = parser.parse(chordproContent)
   const identity = chartIdentity(metadata, options)
 
+  const candidates = await db.getSongVariants(identity.id, { includeDeleted: true })
+  const hash = hashText(chordproContent)
+  for (const candidate of candidates.filter(song => song.deletedAt && song.contentHash === hash)) {
+    if ((await db.getChordPro(candidate.chordproFileId))?.content === chordproContent)
+      throw new UserError(t('import-chart-deleted'))
+  }
   const existing = await findExistingSong(identity.ccliNumber, identity.title, db)
   if (existing && !options.forceNew) {
     throw new Error(
@@ -494,6 +510,7 @@ export interface AddChartOptions {
   importDate?: string
   importUser?: string | null
   sourceUrl?: string | null
+  deletedAt?: string | null
 }
 
 /** Candidates for chart deduplication during one transfer. Equal hashes still require equal text. */
@@ -532,6 +549,7 @@ export async function addChart(
     importDate,
     importUser,
     sourceUrl,
+    deletedAt,
   }: AddChartOptions,
   index?: ChartIndex
 ): Promise<SongRecord> {
@@ -543,9 +561,9 @@ export async function addChart(
 
   const { metadata } = parser.parse(chordpro)
   const identity = chartIdentity(metadata, { title, ccliNumber })
-  const sameSong = known.bySong.get(identity.id) ?? []
+  const sameSong = (known.bySong.get(identity.id) ?? []).filter(song => !song.deletedAt)
   const currentDefault = sameSong.find(existing => existing.isDefault)
-  const isDefault = makeDefault === 'newest' || !currentDefault
+  const isDefault = !deletedAt && (makeDefault === 'newest' || !currentDefault)
   if (isDefault && currentDefault) {
     await db.saveSong({ ...currentDefault, isDefault: false })
     currentDefault.isDefault = false
@@ -566,6 +584,7 @@ export async function addChart(
       importSource: songSource(importSource),
       sourceUrl: sourceUrl ?? null,
       ...(importDate ? { importDate } : {}),
+      ...(deletedAt ? { deletedAt } : {}),
     }
   )
   known.add(added)

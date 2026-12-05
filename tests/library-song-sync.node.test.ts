@@ -68,6 +68,7 @@ test('library song sync reconciles offline charts, metadata and conflicts withou
   let invalidIndex = false
   let invalidBundle = false
   let disappearOnRead = false
+  let restoreDuringDelete = false
   let changedBeforeCommit = false
   /** How many times the song was written: a song the sync finds as it is must not be */
   let songWrites = 0
@@ -139,12 +140,31 @@ test('library song sync reconciles offline charts, metadata and conflicts withou
           ? Response.json({ song: central.song, bundle: central.bundle })
           : Response.json({ error: 'missing' }, { status: 404 })
       }
+      if (init?.method === 'PATCH') {
+        if (denyWrites) return Response.json({ error: 'reader' }, { status: 403 })
+        if (failWrites) return Response.json({ error: 'failed' }, { status: 500 })
+        const { deleted, baseVersion } = JSON.parse(String(init.body)) as {
+          deleted: boolean
+          baseVersion: number
+        }
+        assert.equal(baseVersion, central.song?.version)
+        assert.ok(central.song)
+        central.song = {
+          ...central.song,
+          deletedAt: deleted ? '2026-11-23T00:00:00.000Z' : null,
+          version: baseVersion + 1,
+        }
+        if (restoreDuringDelete && localSong)
+          localSong = { ...localSong, deletedAt: null, deletionChange: 'newer' }
+        return Response.json({ song: central.song })
+      }
       assert.equal(init?.method, 'PUT')
       if (denyWrites) return Response.json({ error: 'reader' }, { status: 403 })
       if (conflictOnWrite) return Response.json({ error: 'conflict' }, { status: 409 })
       if (failWrites) return Response.json({ error: 'failed' }, { status: 500 })
       const request = JSON.parse(String(init.body)) as {
         baseVersion: number | null
+        deleted?: boolean
         song: Omit<SpaceSong, 'songUuid' | 'version' | 'modifiedAt' | 'contentHash' | 'fileRef'>
         bundle: NonNullable<typeof central.bundle>
       }
@@ -153,6 +173,7 @@ test('library song sync reconciles offline charts, metadata and conflicts withou
       central.bundle = request.bundle
       central.song = {
         ...request.song,
+        ...(request.deleted ? { deletedAt: '2026-11-23T00:00:00.000Z' } : {}),
         songUuid: 'song-1',
         version: (central.song?.version ?? 0) + 1,
         modifiedAt: new Date().toISOString(),
@@ -437,6 +458,64 @@ test('library song sync reconciles offline charts, metadata and conflicts withou
   localChart = null
   await syncLibrarySongs('team-1', db, connection)
   assert.equal(central.song, null, 'a local record without a chart is not uploaded')
+
+  localSong = makeSong(chart('Preserved lyrics'))
+  localChart = { id: 'chart-1', content: chart('Preserved lyrics'), contentHash: 'local' }
+  await syncLibrarySongs('team-1', db, connection)
+  assert.ok(localSong && central.song)
+  const archivedAt = '2026-11-23T00:00:00.000Z'
+  localSong = { ...localSong, deletedAt: archivedAt, deletionChange: 'archive' }
+  await syncLibrarySongs('team-1', db, connection)
+  assert.equal((central.song as SpaceSong).deletedAt, archivedAt)
+  assert.equal(localSong.deletionChange, undefined)
+  assert.equal(chartNow()?.content, chart('Preserved lyrics'))
+
+  localSong = { ...localSong, deletedAt: null, deletionChange: 'restore' }
+  await syncLibrarySongs('team-1', db, connection)
+  assert.equal((central.song as SpaceSong).deletedAt, null)
+  assert.equal(localSong.deletionChange, undefined)
+
+  central.song = { ...(central.song as SpaceSong), deletedAt: archivedAt }
+  await syncLibrarySongs('team-1', db, connection)
+  assert.equal(songNow()?.deletedAt, archivedAt)
+  assert.equal(chartNow()?.content, chart('Preserved lyrics'))
+
+  localSong = undefined
+  localChart = null
+  await syncLibrarySongs('team-1', db, connection)
+  assert.equal(songNow()?.deletedAt, archivedAt, 'a fresh device takes the archived chart')
+
+  central.song = null
+  central.bundle = null
+  await syncLibrarySongs('team-1', db, connection)
+  assert.equal(
+    (central.song as unknown as SpaceSong).deletedAt,
+    archivedAt,
+    'first sync can upload an archived chart'
+  )
+
+  localSong = {
+    ...makeSong(chart('Preserved lyrics')),
+    deletedAt: null,
+    deletionChange: 'blocked-restore',
+  }
+  denyWrites = true
+  await assert.rejects(syncLibrarySongs('team-1', db, connection), /reader/)
+  assert.equal(songNow()?.deletedAt, archivedAt)
+  assert.equal(songNow()?.deletionChange, undefined)
+  denyWrites = false
+
+  localSong = { ...localSong, deletedAt: null, deletionChange: 'failed-restore' }
+  failWrites = true
+  await assert.rejects(syncLibrarySongs('team-1', db, connection), /failed/)
+  assert.equal(songNow()?.deletionChange, 'failed-restore')
+  failWrites = false
+  await syncLibrarySongs('team-1', db, connection)
+
+  localSong = { ...localSong, deletedAt: archivedAt, deletionChange: 'racing-delete' }
+  restoreDuringDelete = true
+  await syncLibrarySongs('team-1', db, connection)
+  assert.equal(songNow()?.deletionChange, 'newer', 'the reply must leave a newer restore queued')
 })
 
 test("a Personal space reads its songs from the person's own library", async () => {

@@ -1738,16 +1738,20 @@ versions-admin-only = Only an admin can delete a song.
 versions-delete = Delete
 versions-delete-song = Delete song
 versions-delete-version = Delete version
-versions-confirm-next = Delete this version? Setlists that use it will use the next version instead.
-versions-confirm-default = Delete this version? Setlists that use it will use the default instead.
-# The question to delete the only version of a song: this, then the sentence about setlists if it is in any, then the last, with a space between.
+versions-confirm-archive-version = Delete this version?
 versions-confirm-song = Delete this song?
 versions-confirm-used =
     { $count ->
-        [one] It is in 1 setlist and will be taken out of it, so it will no longer count as played there.
-       *[other] It is in { $count } setlists and will be taken out of them, so it will no longer count as played there.
+        [one] The chart stays in the setlist that uses it and is marked Deleted.
+       *[other] The chart stays in the { $count } setlists that use it and is marked Deleted.
     }
-versions-confirm-final = It cannot be undone from here.
+versions-confirm-final = You can restore it from Deleted songs in the library’s edit mode.
+setlist-deleted-song = { $title } (Deleted)
+library-deleted-songs = Deleted songs
+library-restore = Restore
+library-restore-song = Restore { $title }
+library-restore-song-failed = Could not restore the song
+import-chart-deleted = This chart is in Deleted songs. Restore it from the library.
 versions-merge = Merge another song into this one
 versions-merge-which = The song to merge in
 versions-merge-choose = Choose a song

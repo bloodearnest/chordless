@@ -167,6 +167,41 @@ describe('the library view, with a song open', function () {
     const act = (index: number, action: string) =>
       section(index).dispatchEvent(new SectionActionEvent(0, index, action))
 
+    it('offers a deleted chart in edit mode and restores the same song from the library', async () => {
+      await open()
+      const original = must(await db.getSong(keyless.uuid))
+      await db.saveSong({ ...original, variantLabel: '' })
+      await db.setSongDeleted(keyless.uuid, true)
+      try {
+        const restore = () => view.querySelector<HTMLButtonElement>('.deleted-songs button')
+        expect(restore()).to.equal(null)
+        toggleEditMode()
+        await waitUntil(() => restore())
+        expect(restore()?.getAttribute('aria-label')).to.equal('Restore No Key Song')
+        const real = db.constructor.prototype.setSongDeleted
+        db.constructor.prototype.setSongDeleted = async () => {
+          throw new Error('disk full')
+        }
+        try {
+          restore()?.click()
+          await until(
+            () => document.querySelector('app-toast')?._message === 'Could not restore the song',
+            'the restore failure to be shown'
+          )
+          expect((await db.getSong(keyless.uuid))?.deletedAt).to.be.a('string')
+        } finally {
+          db.constructor.prototype.setSongDeleted = real
+          document.querySelector('app-toast')?.remove()
+        }
+        restore()?.click()
+        await waitUntil(async () => !(await db.getSong(keyless.uuid))?.deletedAt)
+        await waitUntil(() => !restore())
+      } finally {
+        await db.setSongDeleted(keyless.uuid, false)
+        await db.saveSong(original)
+      }
+    })
+
     it('shows chords only, lyrics only, or both, as it is told', async () => {
       await open()
 

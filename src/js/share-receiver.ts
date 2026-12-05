@@ -121,6 +121,7 @@ async function store(
       order: index,
       songId: record.id,
       songUuid: record.uuid,
+      ...(song.deletedChart ? { deletedChart: true } : {}),
       key: song.key,
       tempo: song.tempo,
       notes: song.notes,
@@ -197,7 +198,12 @@ interface ServerShareBody {
       annotations?: unknown[]
     }[]
   }
-  songs: { songUuid: string; title: string; bundle: { chordpro: string } | null }[]
+  songs: {
+    songUuid: string
+    title: string
+    deletedChart?: boolean
+    bundle: { chordpro: string } | null
+  }[]
 }
 
 /**
@@ -254,7 +260,8 @@ async function openServerShare(
   const charts = new Map(body.songs.map(song => [song.songUuid, song]))
   // (a song the Worker has no chart for yet is left out: there is nothing to show of it)
   const songs = body.setlist.songs.flatMap(entry => {
-    const chordpro = charts.get(entry.songUuid)?.bundle?.chordpro
+    const chart = charts.get(entry.songUuid)
+    const chordpro = chart?.bundle?.chordpro
     return chordpro
       ? [
           {
@@ -263,6 +270,7 @@ async function openServerShare(
             tempo: entry.tempo,
             notes: entry.notes,
             chordpro,
+            ...(chart?.deletedChart ? { deletedChart: true } : {}),
             ...(entry.annotations?.length && { annotations: entry.annotations }),
           } as ShareBundle['setlist']['songs'][number],
         ]

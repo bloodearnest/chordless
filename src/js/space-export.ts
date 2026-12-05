@@ -94,6 +94,7 @@ type ExportSong = Pick<
   | 'importSource'
   | 'sourceUrl'
   | 'modifiedDate'
+  | 'deletedAt'
 > & { file: string }
 
 /** A lead sheet in an export: the song it is of (by the song's uuid in the file), its key, and its file */
@@ -161,7 +162,7 @@ export async function createExport(
   const files: ZipFile[] = []
 
   const songs: ExportSong[] = []
-  for (const song of await db.getAllSongs()) {
+  for (const song of await db.getAllSongs({ includeDeleted: true })) {
     const chordpro = await db.getChordPro(song.chordproFileId)
     if (!chordpro) continue
     const file = `songs/${slug(song.title)}-${shortId(song.uuid)}.cho`
@@ -187,6 +188,7 @@ export async function createExport(
       importSource: song.importSource,
       sourceUrl: song.sourceUrl,
       modifiedDate: song.modifiedDate,
+      ...(song.deletedAt ? { deletedAt: song.deletedAt } : {}),
       file,
     })
   }

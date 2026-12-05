@@ -246,7 +246,7 @@ describe('song-versions', () => {
     all(el, 'li')[1].querySelector<HTMLElement>('.delete')?.click()
     await new Promise(resolve => setTimeout(resolve, 30))
     await el.updateComplete
-    expect(text($(el, '.confirm'))).to.contain('will use the default')
+    expect(text($(el, '.confirm'))).to.contain('is marked Deleted')
     ;($(el, '.confirm .btn:not(.primary)') as HTMLElement).click()
     await el.updateComplete
     expect($(el, '.confirm')).to.equal(null)
@@ -258,18 +258,18 @@ describe('song-versions', () => {
     const done = changed(el)
     $(el, '.confirm-delete')?.click()
     await done
-    expect(await db.getSong('variant')).to.equal(undefined)
-    expect(must(await db.getSetlist(setlist.id)).songs[0].songUuid).to.equal('default')
+    expect((await db.getSong('variant'))?.deletedAt).to.be.a('string')
+    expect(must(await db.getSetlist(setlist.id)).songs[0].songUuid).to.equal('variant')
   })
 
-  it('says what a deleted default is replaced by', async () => {
+  it('explains how a deleted default can be restored', async () => {
     await add('default')
     await add('variant', { isDefault: false, variantOf: 'default' })
     const el = await show()
     all(el, 'li')[0].querySelector<HTMLElement>('.delete')?.click()
     await new Promise(resolve => setTimeout(resolve, 30))
     await el.updateComplete
-    expect(text($(el, '.confirm'))).to.contain('the next version')
+    expect(text($(el, '.confirm'))).to.contain('restore it from Deleted songs')
   })
 
   it('merges another song in as a variant, with the name typed', async () => {
@@ -418,7 +418,7 @@ describe('song-versions', () => {
       $(el, '.delete')?.click()
       await waitUntil(() => $(el, '.confirm'), 'the question to be asked')
       await el.updateComplete
-      expect(text($(el, '.confirm'))).to.contain('Delete this song? It is in 2 setlists')
+      expect(text($(el, '.confirm'))).to.contain('stays in the 2 setlists')
       let deleted: boolean | null = null
       el.addEventListener(
         SongVersionsChangedEvent.type,
@@ -430,8 +430,8 @@ describe('song-versions', () => {
       $(el, '.confirm-delete')?.click()
       await waitUntil(() => deleted !== null, 'the song to be deleted')
       expect(deleted).to.equal(true)
-      expect(await db.getSong('only')).to.equal(undefined)
-      expect(must(await db.getSetlist('one')).songs).to.deep.equal([])
+      expect((await db.getSong('only'))?.deletedAt).to.be.a('string')
+      expect(must(await db.getSetlist('one')).songs).to.have.length(1)
       expect($(el, 'section')).to.equal(null)
     })
 
@@ -450,7 +450,7 @@ describe('song-versions', () => {
       await waitUntil(() => $(el, '.confirm'), 'the question to be asked')
       await el.updateComplete
       expect(text($(el, '.confirm'))).to.contain(
-        'It is in 1 setlist and will be taken out of it, so it will no longer count as played there'
+        'The chart stays in the setlist that uses it and is marked Deleted'
       )
     })
 
@@ -460,15 +460,15 @@ describe('song-versions', () => {
       $(el, '.delete')?.click()
       await waitUntil(() => $(el, '.confirm'), 'the question to be asked')
       await el.updateComplete
-      const real = db.deleteSong.bind(db)
-      db.deleteSong = async () => {
+      const real = db.setSongDeleted.bind(db)
+      db.setSongDeleted = async () => {
         throw new Error('disk full')
       }
       try {
         $(el, '.confirm-delete')?.click()
         await waitUntil(() => shownToast(), 'the failure to be told')
       } finally {
-        db.deleteSong = real
+        db.setSongDeleted = real
       }
       expect(shownToast()?.message).to.contain("Couldn't delete the song")
       expect(await db.getSong('only')).to.not.equal(undefined)

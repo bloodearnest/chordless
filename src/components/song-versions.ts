@@ -361,17 +361,9 @@ export class SongVersions extends LitElement {
           deleting
             ? html`
               <div class="confirm" role="alert">
-                ${
-                  several
-                    ? t(variant.isDefault ? 'versions-confirm-next' : 'versions-confirm-default')
-                    : [
-                        t('versions-confirm-song'),
-                        this._usedIn ? t('versions-confirm-used', { count: this._usedIn }) : '',
-                        t('versions-confirm-final'),
-                      ]
-                        .filter(Boolean)
-                        .join(' ')
-                }
+                ${t(several ? 'versions-confirm-archive-version' : 'versions-confirm-song')}
+                ${this._usedIn ? t('versions-confirm-used', { count: this._usedIn }) : ''}
+                ${t('versions-confirm-final')}
                 <div class="actions">
                   <button class="btn primary confirm-delete" @click=${() =>
                     several

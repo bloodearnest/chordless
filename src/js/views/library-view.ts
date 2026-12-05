@@ -60,7 +60,9 @@ import { setSongUserPref } from '../song-user-prefs.ts'
 import { getLibrarySongs } from '../song-utils.ts'
 import * as SongViewManager from '../song-view-manager.ts'
 import { listSpaces } from '../space.ts'
+import { toast } from '../toast.ts'
 import { getAvailableKeys, transposeKeyName, transposeSong } from '../transpose.ts'
+import { errorMessage } from '../utils/errors.ts'
 import { filterSongs, warmSearch } from '../utils/song-filter.ts'
 import { PageView, type ViewState } from './page-view.ts'
 
@@ -118,7 +120,10 @@ export class LibraryView extends PageView {
     this._melody = { shown: false, unavailable: false, on: false }
     // Songs, their charts or the setlists using them were written (by the page, a sync, another
     // tab): the list is as it is now (the old one stays until then)
-    watchData(this, ['song', 'chart', 'setlist'], () => void this.#songs.run())
+    watchData(this, ['song', 'chart', 'setlist'], () => {
+      void this.#songs.run()
+      if (this._editing) void this.#deleted.run()
+    })
   }
 
   /**
@@ -155,6 +160,36 @@ export class LibraryView extends PageView {
     },
     args: () => [],
   })
+
+  #deleted = new Task(this, {
+    args: () => [this._editing],
+    task: async ([editing]) => {
+      if (!editing) return []
+      const { onePerLibrary } = await import('../library-scope.ts')
+      const spaces = (await listSpaces()).filter(
+        space => !space.readOnly && space.team?.role !== 'reader'
+      )
+      const libraries = await onePerLibrary(spaces)
+      const deleted = await Promise.all(
+        libraries.map(space =>
+          withSpace(space.id, async db =>
+            (await db.getAllSongIndex({ includeDeleted: true }))
+              .filter(song => song.deletedAt)
+              .map(song => ({ ...song, space }))
+          )
+        )
+      )
+      return deleted.flat().sort((a, b) => a.title.localeCompare(b.title))
+    },
+  })
+
+  async #restoreSong(spaceId: string, songUuid: string): Promise<void> {
+    try {
+      await withSpace(spaceId, db => db.setSongDeleted(songUuid, false))
+    } catch (error) {
+      toast(t('library-restore-song-failed'), { kind: 'error', details: errorMessage(error) })
+    }
+  }
 
   /** The place each space's songs are in, for the filter bar (kept as the list is loaded) */
   #spaceNames: ReadonlyMap<string, LibraryPlace> = new Map()
@@ -705,6 +740,30 @@ export class LibraryView extends PageView {
                 @input=${(event: Event) => this.#typed((event.target as HTMLInputElement).value)}
               />
             </div>
+            ${
+              this._editing
+                ? this.#deleted.render({
+                    complete: deleted =>
+                      deleted.length
+                        ? html`
+                <details class="deleted-songs">
+                  <summary>${t('library-deleted-songs')}</summary>
+                  <ul>${deleted.map(
+                    song => html`
+                    <li>
+                      ${song.title}
+                      <span>${spaceTitle(song.space)} ${song.variantLabel}</span>
+                      <button type="button" class="btn" aria-label=${t('library-restore-song', { title: song.title })}
+                        @click=${() => this.#restoreSong(song.space.id, song.songUuid)}>${t('library-restore')}</button>
+                    </li>
+                  `
+                  )}</ul>
+                </details>
+              `
+                        : '',
+                  })
+                : ''
+            }
             <div id="song-library-list" class="song-library-list">
               ${this.#songs.render({
                 pending: () =>

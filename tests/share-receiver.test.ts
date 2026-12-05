@@ -394,6 +394,18 @@ describe('Receiving a link to a share the Worker keeps', () => {
     expect(held.songs.map(song => song.title)).to.deep.equal(['Alpha'])
   })
 
+  it('keeps the chart of a deleted library song and marks the received setlist entry', async () => {
+    const contents = body()
+    const { fetchFile } = worker({
+      ...contents,
+      songs: contents.songs.map(song => ({ ...song, deletedChart: true })),
+    })
+    expect((await open(fetchFile)).state).to.equal('ready')
+    const held = await inside()
+    expect(held.setlists[0].songs[0].deletedChart).to.equal(true)
+    expect(held.songs.map(song => song.title)).to.deep.equal(['Alpha'])
+  })
+
   it('rechecks an expired local deadline and accepts the Worker’s extension', async () => {
     await open(worker(body({ expiresAt: new Date(Date.now() + 1000).toISOString() })).fetchFile)
     const passed = worker()

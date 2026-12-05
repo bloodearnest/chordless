@@ -60,7 +60,7 @@ export function mayChangeSetlist(role: TeamRole | null, leadsIt: boolean, madeIt
 /**
  * Whether someone may delete a song, not just one of its versions (docs/SPACES.md, "Roles"): in a
  * personal space (`role` null) its owner, in a team space an admin or the owner. Deleting a song
- * is for a bad import or a mistake, and it takes the song out of every setlist. Deleting one
+ * hides it from the library and keeps it on existing setlists. Deleting one
  * version of several is for any worship leader, so it is not asked of this.
  */
 export function mayDeleteSong(role: TeamRole | null): boolean {

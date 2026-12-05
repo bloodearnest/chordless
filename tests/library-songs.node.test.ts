@@ -424,4 +424,44 @@ test('library song bundles are private, versioned and stored under their library
     env
   )
   assert.equal(tooLarge.status, 413)
+
+  const archivedUpload = await handleLibrarySongs(
+    await request('admin', 'PUT', '/api/libraries/personal-admin/songs/archived-song', {
+      baseVersion: null,
+      song: meta,
+      bundle,
+      deleted: true,
+    }),
+    env
+  )
+  assert.equal(archivedUpload.status, 201)
+  assert.ok(((await archivedUpload.json()) as { song: { deletedAt: string } }).song.deletedAt)
+
+  const revision = (
+    await sql.prepare("SELECT version FROM library_songs WHERE song_uuid = 'song-1'").get()
+  )?.version
+  const setDeleted = async (account: string, deleted: unknown, baseVersion: unknown, of = path) =>
+    handleLibrarySongs(await request(account, 'PATCH', of, { deleted, baseVersion }), env)
+  assert.equal((await setDeleted('reader', true, revision)).status, 403)
+  assert.equal((await setDeleted('writer', true, revision)).status, 403)
+  assert.equal((await setDeleted('admin', 'yes', revision)).status, 400)
+  assert.equal((await setDeleted('admin', true, 1)).status, 409)
+  assert.equal((await setDeleted('admin', true, 1, path + '-missing')).status, 404)
+  const deleted = await setDeleted('admin', true, revision)
+  assert.equal(deleted.status, 200)
+  const archived = ((await deleted.json()) as { song: { version: number; deletedAt: string } }).song
+  assert.ok(archived.deletedAt)
+  assert.equal(
+    (await setDeleted('admin', true, revision)).status,
+    200,
+    'retry after a lost reply is safe'
+  )
+  const kept = await handleLibrarySongs(await request('reader', 'GET', `${path}/bundle`), env)
+  assert.ok(((await kept.json()) as { bundle: unknown }).bundle)
+  const restored = await setDeleted('admin', false, archived.version)
+  assert.equal(restored.status, 200)
+  assert.equal(
+    ((await restored.json()) as { song: { deletedAt?: string } }).song.deletedAt,
+    undefined
+  )
 })

@@ -46,6 +46,7 @@ interface SongRow {
   bundle_ref: string | null
   version: number
   modified_at: string
+  deleted_at: string | null
 }
 interface SongMeta {
   songId: string
@@ -90,6 +91,7 @@ function song(row: SongRow) {
     fileRef: null,
     version: row.version,
     modifiedAt: row.modified_at,
+    ...(row.deleted_at ? { deletedAt: row.deleted_at } : {}),
   }
 }
 
@@ -252,6 +254,68 @@ export function handleLibrarySongs(request: Request, env: Env): Promise<Response
       return jsonResponse({ song: song(row), bundle })
     }
 
+    if (songId && resource === undefined && request.method === 'PATCH') {
+      if (!canWrite(permitted))
+        throw new Refusal(403, 'Only a worship leader or admin can change this library')
+      const { deleted, baseVersion } = await readJson(request)
+      if (typeof deleted !== 'boolean' || !Number.isInteger(baseVersion) || Number(baseVersion) < 1)
+        throw new Refusal(400, 'A song deletion needs a state and a version')
+      const current = await db
+        .prepare('SELECT * FROM library_songs WHERE library_id = ? AND song_uuid = ?')
+        .bind(libraryId, songId)
+        .first<SongRow>()
+      if (!current) throw new Refusal(404, 'No such song')
+      if (Boolean(current.deleted_at) === deleted) return jsonResponse({ song: song(current) })
+      if (current.version !== baseVersion) throw new Refusal(409, 'Song changed elsewhere')
+      const now = new Date().toISOString()
+      // A writer can delete a variant while another active version remains. Recheck that
+      // rule and membership in the write, since both can change after the read.
+      const updated = await db
+        .prepare(`UPDATE library_songs AS target
+        SET deleted_at = ?, modified_at = ?, version = version + 1,
+          is_default = CASE WHEN ? = 0 AND EXISTS (
+            SELECT 1 FROM library_songs sibling
+            WHERE sibling.library_id = target.library_id AND sibling.song_id = target.song_id
+              AND sibling.song_uuid <> target.song_uuid AND sibling.deleted_at IS NULL
+              AND sibling.is_default = 1
+          ) THEN 0 ELSE is_default END
+        WHERE library_id = ? AND song_uuid = ? AND version = ? AND EXISTS (
+          SELECT 1 FROM libraries l WHERE l.library_id = target.library_id AND (
+            l.account_id = ? OR EXISTS (
+              SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id
+              WHERE m.church_id = l.church_id AND c.ended_at IS NULL AND m.account_id = ?
+                AND (m.role = 'admin' OR (m.role = 'writer' AND (? = 0 OR EXISTS (
+                  SELECT 1 FROM library_songs sibling
+                  WHERE sibling.library_id = target.library_id AND sibling.song_id = target.song_id
+                    AND sibling.song_uuid <> target.song_uuid AND sibling.deleted_at IS NULL
+                ))))
+            )
+          )
+        ) RETURNING *`)
+        .bind(
+          deleted ? now : null,
+          now,
+          Number(deleted),
+          libraryId,
+          songId,
+          baseVersion,
+          accountId,
+          accountId,
+          Number(deleted)
+        )
+        .first<SongRow>()
+      if (!updated) {
+        const latest = await db
+          .prepare('SELECT version FROM library_songs WHERE library_id = ? AND song_uuid = ?')
+          .bind(libraryId, songId)
+          .first<{ version: number }>()
+        if (latest?.version !== current.version) throw new Refusal(409, 'Song changed elsewhere')
+        throw new Refusal(403, 'Only an admin can delete the last version of a song')
+      }
+      await notifySongShares(env, songId)
+      return jsonResponse({ song: song(updated) })
+    }
+
     if (songId && resource === undefined && request.method === 'PUT') {
       if (!canWrite(permitted))
         throw new Refusal(403, 'Only a worship leader or admin can change this library')
@@ -287,11 +351,12 @@ export function handleLibrarySongs(request: Request, env: Env): Promise<Response
       // A chart that is in a church's library already, under another id, is not added again: the one that is there is told back, and
       // the sender takes it in place of its own (docs/CENTRAL_STORAGE.md, step 8: two teams' libraries become one). A person's own
       // library keeps what it is given
-      const church = permitted.account_id === null
+      const deleted = base === null && body.deleted === true
+      const church = permitted.account_id === null && !deleted
       const twinOf = () =>
         db
           .prepare(
-            'SELECT * FROM library_songs WHERE library_id = ? AND content_hash = ? AND song_uuid <> ? ORDER BY modified_at, song_uuid LIMIT 1'
+            'SELECT * FROM library_songs WHERE library_id = ? AND content_hash = ? AND song_uuid <> ? AND deleted_at IS NULL ORDER BY modified_at, song_uuid LIMIT 1'
           )
           .bind(libraryId, hash, songId)
           .first<SongRow>()
@@ -356,9 +421,9 @@ export function handleLibrarySongs(request: Request, env: Env): Promise<Response
             )
             .run()
         : await db
-            .prepare(`INSERT INTO library_songs (library_id, song_uuid, song_id, title, ccli, song_key, licence, is_default, variant_of, variant_label, import_source, has_score, generator, detection, content_hash, bundle_ref, version, modified_at)
-            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ? WHERE EXISTS (SELECT 1 FROM libraries l WHERE l.library_id = ? AND ${role})
-            AND (? = 0 OR NOT EXISTS (SELECT 1 FROM library_songs t WHERE t.library_id = ? AND t.content_hash = ? AND t.song_uuid <> ?))`)
+            .prepare(`INSERT INTO library_songs (library_id, song_uuid, song_id, title, ccli, song_key, licence, is_default, variant_of, variant_label, import_source, has_score, generator, detection, content_hash, bundle_ref, version, modified_at, deleted_at)
+            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ? WHERE EXISTS (SELECT 1 FROM libraries l WHERE l.library_id = ? AND ${role})
+            AND (? = 0 OR NOT EXISTS (SELECT 1 FROM library_songs t WHERE t.library_id = ? AND t.content_hash = ? AND t.song_uuid <> ? AND t.deleted_at IS NULL))`)
             .bind(
               libraryId,
               songId,
@@ -377,6 +442,7 @@ export function handleLibrarySongs(request: Request, env: Env): Promise<Response
               hash,
               key,
               now,
+              deleted ? now : null,
               libraryId,
               ...auth,
               church ? 1 : 0,

@@ -14,6 +14,7 @@ import type {
 import type { ChordlessDB } from '../db.ts'
 import type { PitchId } from '../instrument-pitch.ts'
 import { songOfEntry } from '../song-utils.ts'
+import { t } from '../text.ts'
 import { transposeSong } from '../transpose.ts'
 
 /**
@@ -163,11 +164,16 @@ export async function buildRuntimeSongs(
       }
     }
 
+    const title = parsed.metadata.title || `Song ${songEntry.order + 1}`
+
     // Create song object for runtime
     songs.push({
       ...(canonicalSong.missing ? { missing: true, ccliNumber: canonicalSong.ccliNumber } : {}),
       ...(canonicalSong.detection ? { detection: canonicalSong.detection } : {}),
-      title: parsed.metadata.title || `Song ${songEntry.order + 1}`,
+      title:
+        canonicalSong.deletedAt || songEntry.deletedChart
+          ? t('setlist-deleted-song', { title })
+          : title,
       parsed: parsed,
       songIndex: songEntry.order,
       metadata: {
