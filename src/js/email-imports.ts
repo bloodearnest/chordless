@@ -4,8 +4,8 @@
  */
 import { checkImport } from './email-link.ts'
 import type { ImportedSetlist } from './email-setlist.ts'
-import { workerConnection } from './storage/space-storage.ts'
 import { callWorker, type WorkerCall } from './worker-call.ts'
+import { workerConnection } from './worker-connection.ts'
 
 /** One waiting, as listed */
 export interface WaitingImport {

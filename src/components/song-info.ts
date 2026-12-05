@@ -1,5 +1,5 @@
 import { css, html, LitElement } from 'lit'
-import { HIGHEST_OFFERED, LOWEST_OFFERED, rangeOfMetadata, rangeSpan } from '../js/chart-range.ts'
+import { rangeOfMetadata, rangeSpan } from '../js/chart-range.ts'
 import type { SongWithContent } from '../js/data-types.ts'
 import { formatBeats, type SongMelody } from '../js/melody-analysis.ts'
 import { noteName } from '../js/pitch.ts'
@@ -7,6 +7,7 @@ import { t } from '../js/text.ts'
 import { formatSetlistDate, getWeeksAgo } from '../js/utils/date-utils.ts'
 import { describeRange, type NoteRange, octaveNearGreen, rangeStatus } from '../js/voice-range.ts'
 import { rangeBadge, rangeBadgeStyles } from './range-badge.ts'
+import { rangePickers } from './range-pickers.ts'
 import { buttonStyles } from './shared-styles.ts'
 
 /**
@@ -461,27 +462,18 @@ export class SongInfo extends LitElement {
 
   /** Two pickers of notes (named as the key names them), to set the range, change it or take it away */
   _renderRangeEditor(range: NoteRange | null, key: string) {
-    const first = Math.min(LOWEST_OFFERED, this._low, this._high)
-    const last = Math.max(HIGHEST_OFFERED, this._low, this._high)
-    const notes = Array.from({ length: last - first + 1 }, (_, index) => first + index)
-    const picker = (label: string, value: number, set: (midi: number) => void) => html`
-      <label class="range-picker">
-        ${label}
-        <select @change=${(event: Event) => set(Number((event.target as HTMLSelectElement).value))}>
-          ${notes.map(
-            midi =>
-              html`<option value=${midi} ?selected=${midi === value}>${noteName(midi, key)}</option>`
-          )}
-        </select>
-      </label>
-    `
     const wrong = this._low > this._high
     return html`
       <div class="modal-info-item">
         <div class="modal-info-label">${t('song-info-range')}</div>
         <div class="range-editor">
-          ${picker(t('import-range-lowest'), this._low, midi => (this._low = midi))}
-          ${picker(t('import-range-highest'), this._high, midi => (this._high = midi))}
+          ${rangePickers(
+            key,
+            this._low,
+            this._high,
+            midi => (this._low = midi),
+            midi => (this._high = midi)
+          )}
         </div>
         <div class="modal-info-value">${t('import-range-note', { key })}</div>
         ${wrong ? html`<div class="range-error" role="alert">${t('import-range-wrong')}</div>` : ''}

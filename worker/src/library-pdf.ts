@@ -12,7 +12,7 @@
 import type { Derived } from '../../src/js/derived-chart.ts'
 import type { Score } from '../../src/js/score.ts'
 import type { Env, SongBucket } from './env.ts'
-import { jsonResponse, Refusal, refusing } from './http.ts'
+import { jsonResponse, privateResponse, Refusal, refusing } from './http.ts'
 import { authorizeLibrary, canWrite } from './library-songs.ts'
 
 const PATH =
@@ -144,13 +144,5 @@ export function handleLibraryPdf(request: Request, env: Env): Promise<Response> 
     }
     throw new Refusal(404, 'Not found')
   })
-  return answer.then(response => {
-    const headers = new Headers(response.headers)
-    headers.set('Cache-Control', 'private, no-store')
-    return new Response(response.body, {
-      status: response.status,
-      statusText: response.statusText,
-      headers,
-    })
-  })
+  return answer.then(response => privateResponse(response, 'private, no-store'))
 }

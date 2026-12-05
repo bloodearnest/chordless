@@ -15,7 +15,15 @@ import { ulid } from '../../src/js/ulid.ts'
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
-import { etagMatches, isRecord, jsonResponse, Refusal, readJson, refusing } from './http.ts'
+import {
+  etagMatches,
+  isRecord,
+  jsonResponse,
+  privateResponse,
+  Refusal,
+  readJson,
+  refusing,
+} from './http.ts'
 import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
 import { changedSetlists, notifySetlistShares } from './share-notify.ts'
 import { Invalid, parseSetlist } from './space-data.ts'
@@ -179,14 +187,5 @@ export function handlePersonalSetlists(request: Request, env: Env): Promise<Resp
   })
   // The answer depends on who asks (the Authorization header), whatever is cached; what has no policy of its
   // own (the other calls and every refusal) is kept by nobody
-  return answer.then(response => {
-    const headers = new Headers(response.headers)
-    if (!headers.has('Cache-Control')) headers.set('Cache-Control', 'private, no-store')
-    headers.append('Vary', 'Authorization')
-    return new Response(response.body, {
-      status: response.status,
-      statusText: response.statusText,
-      headers,
-    })
-  })
+  return answer.then(privateResponse)
 }

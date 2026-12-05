@@ -92,7 +92,7 @@ export async function switchCurrentSpaceIfMoved(space: Space): Promise<boolean> 
   const [{ isAuthenticated }, { workerConnection }, { toast }, { t }, { errorMessage }] =
     await Promise.all([
       import('./google-auth.ts'),
-      import('./storage/space-storage.ts'),
+      import('./worker-connection.ts'),
       import('./toast.ts'),
       import('./text.ts'),
       import('./utils/errors.ts'),

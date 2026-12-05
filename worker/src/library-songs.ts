@@ -2,7 +2,15 @@
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env, SongBucket } from './env.ts'
-import { etagMatches, isRecord, jsonResponse, Refusal, readJson, refusing } from './http.ts'
+import {
+  etagMatches,
+  isRecord,
+  jsonResponse,
+  privateResponse,
+  Refusal,
+  readJson,
+  refusing,
+} from './http.ts'
 import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
 import { notifySongShares } from './share-notify.ts'
 
@@ -400,13 +408,5 @@ export function handleLibrarySongs(request: Request, env: Env): Promise<Response
     }
     throw new Refusal(404, 'Not found')
   })
-  return answer.then(response => {
-    const headers = new Headers(response.headers)
-    headers.set('Cache-Control', 'private, no-store')
-    return new Response(response.body, {
-      status: response.status,
-      statusText: response.statusText,
-      headers,
-    })
-  })
+  return answer.then(response => privateResponse(response, 'private, no-store'))
 }

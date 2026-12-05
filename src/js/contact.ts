@@ -3,7 +3,9 @@
  * link that starts the email. There is no contact form on a server yet (docs/OBSERVABILITY.md,
  * Identity): the page makes an email, which carries the Support ID and the device with it.
  */
-import type { DeviceDetails } from './telemetry/device.ts'
+
+import { type DeviceDetails, deviceDetails } from './telemetry/device.ts'
+import { supportId } from './telemetry/ids.ts'
 
 export const CONTACT_ADDRESS = 'bloodearnest@gmail.com'
 
@@ -15,6 +17,16 @@ export interface SupportInfo {
   device: DeviceDetails
   online: boolean
   userAgent: string
+}
+
+export function currentSupportInfo(version: string): SupportInfo {
+  return {
+    supportId: supportId(),
+    version,
+    device: deviceDetails(),
+    online: navigator.onLine,
+    userAgent: navigator.userAgent,
+  }
 }
 
 /** The lines that go under the message: plain text, so any mail app keeps them as they are */

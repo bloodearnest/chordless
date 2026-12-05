@@ -16,7 +16,7 @@ import { PERSONAL_PREFERENCE_KEYS } from '../../src/js/personal-preference-keys.
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
-import { etagMatches, isRecord, Refusal, readJson, refusing } from './http.ts'
+import { etagMatches, isRecord, privateResponse, Refusal, readJson, refusing } from './http.ts'
 import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
 
 const PATH = /^\/api\/account\/overlays$/
@@ -154,14 +154,5 @@ export function handleOverlays(request: Request, env: Env): Promise<Response> {
     throw new Refusal(404, 'Not found')
   })
   // One person's: whatever is cached must be by who asks, and what has no policy of its own is kept by nobody
-  return answer.then(response => {
-    const headers = new Headers(response.headers)
-    if (!headers.has('Cache-Control')) headers.set('Cache-Control', 'private, no-store')
-    headers.append('Vary', 'Authorization')
-    return new Response(response.body, {
-      status: response.status,
-      statusText: response.statusText,
-      headers,
-    })
-  })
+  return answer.then(privateResponse)
 }
