@@ -1,0 +1,102 @@
+/**
+ * What a lead sheet makes of a song, with the song's ChordPro to hand (`docs/DERIVED_CHARTS.md`, "Who makes what"): the ChordPro made from
+ * its score (with the layout of the song's own ChordPro, where it has one), and what the difference detector finds between the two,
+ * which decides whether the song is one row or two. The Worker runs this where it reads a PDF; nothing here reads or writes stored data.
+ */
+import { compareCharts, DETECTOR_VERSION, partsOf, type SectionComparison } from './chart-diff.ts'
+import { deriveSections, toChordPro } from './derive-chordpro.ts'
+import { reconcileChordPro } from './reconcile-chordpro.ts'
+import type { Score } from './score.ts'
+import { noteToSemitone } from './transpose.ts'
+import { sha256Hex } from './utils/bytes.ts'
+
+/** The version of the generator (`derive-chordpro.ts`, `reconcile-chordpro.ts`): raised when what it makes from a score changes */
+export const GENERATOR_VERSION = 1
+
+/** What the detector found in a section: the numbers, and the label to say them by */
+export interface SectionSummary {
+  label: string
+  differences: number
+  variations: number
+}
+
+/** What the detector found between a ChordPro and the ChordPro made from its lead sheet, as a library keeps it (`detection`) */
+export interface Detection {
+  detector: number
+  generator: number
+  /** SHA-256 of the ChordPro and of the lead sheet (MusicXML) that were compared */
+  chart: string
+  sheet: string
+  /** Whether the two are in one key: null where the ChordPro names none */
+  key: boolean | null
+  /** The sections of the ChordPro, and of the chart made from the lead sheet */
+  sections: SectionSummary[]
+  sheetSections: SectionSummary[]
+}
+
+/** What a song becomes: one row (they agree), two rows (they do not), or one row made from the lead sheet alone (there is no ChordPro) */
+export type Proposal = 'one-row' | 'two-rows' | 'sheet-only'
+
+export interface Derived {
+  /** The ChordPro made from the lead sheet, with the layout of the song's ChordPro where it has one */
+  generated: string
+  /** What the detector found: null where there is no ChordPro to compare */
+  detection: Detection | null
+  proposal: Proposal
+}
+
+/** The tonic of a ChordPro's `{key:}` as a major key (a minor key is its relative major), or null where it names none */
+function chartTonic(chordpro: string): number | null {
+  const named = /\{key:\s*([A-G][#b]?)\s*(m(?!aj)|min)?/i.exec(chordpro)
+  if (!named) return null
+  const tonic = noteToSemitone((named[1] as string).replace(/^([a-g])/, c => c.toUpperCase()))
+  return (tonic + (named[2] ? 3 : 0)) % 12
+}
+
+/** The tonic of a score's key signature, as a major key */
+function sheetTonic(score: Score): number {
+  const fifths = score.measures[0]?.fifths ?? 0
+  return (((fifths * 7) % 12) + 12) % 12
+}
+
+const summarise = (sections: SectionComparison[]): SectionSummary[] =>
+  sections.map(s => ({
+    label: s.label,
+    differences: s.differences.length,
+    variations: s.variations.length,
+  }))
+
+/**
+ * Make the ChordPro of a lead sheet and say how it differs from the song's ChordPro (`null`, or a text with no words, where the song
+ * has none). The two are compared as the sheet made them, and what is offered is made with the ChordPro's layout (its spelling and
+ * line ends would otherwise hide a difference in the words).
+ */
+export async function deriveFromLeadSheet(
+  score: Score,
+  musicxml: string,
+  chordpro: string | null
+): Promise<Derived> {
+  const sections = deriveSections(score)
+  if (!chordpro || !partsOf(chordpro).length)
+    return { generated: toChordPro(sections), detection: null, proposal: 'sheet-only' }
+  const chart = chartTonic(chordpro)
+  const shift = chart === null ? 0 : (((chart - sheetTonic(score)) % 12) + 12) % 12
+  const comparison = compareCharts(chordpro, toChordPro(sections), { shift })
+  const detection: Detection = {
+    detector: DETECTOR_VERSION,
+    generator: GENERATOR_VERSION,
+    chart: await sha256Hex(chordpro),
+    sheet: await sha256Hex(musicxml),
+    key: chart === null ? null : shift === 0,
+    sections: summarise(comparison.chart),
+    sheetSections: summarise(comparison.sheet),
+  }
+  const different =
+    detection.key === false ||
+    [...detection.sections, ...detection.sheetSections].some(s => s.differences > 0)
+  return {
+    generated: toChordPro(reconcileChordPro(sections, chordpro)),
+    detection,
+    proposal: different ? 'two-rows' : 'one-row',
+  }
+}

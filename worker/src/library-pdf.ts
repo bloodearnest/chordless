@@ -9,7 +9,9 @@
  * the lead sheet from it and answers with the MusicXML, for the song's bundle.
  * Private like the song bundles: every call rechecks the account's membership of the library.
  */
-import type { Env } from './env.ts'
+import type { Derived } from '../../src/js/derived-chart.ts'
+import type { Score } from '../../src/js/score.ts'
+import type { Env, SongBucket } from './env.ts'
 import { jsonResponse, Refusal, refusing } from './http.ts'
 import { authorizeLibrary, canWrite } from './library-songs.ts'
 
@@ -28,15 +30,48 @@ const newKey = (prefix: string) =>
 
 export const isLibraryPdfPath = (path: string) => PATH.test(path)
 
-/** The lead sheet in a PDF as MusicXML, or null when it is not one that can be read */
-async function readLeadSheet(pdf: ArrayBuffer): Promise<string | null> {
+/** The lead sheet in a PDF, as the score and as MusicXML, or null when it is not one that can be read */
+async function readLeadSheet(pdf: ArrayBuffer): Promise<{ score: Score; musicxml: string } | null> {
   // (loaded only now: it is large, and most of what the Worker does never reads a PDF)
   const [{ readScorePdf }, { writeMusicXml }] = await Promise.all([
     import('../../src/js/score-pdfjs.ts'),
     import('../../src/js/score-musicxml.ts'),
   ])
   const score = await readScorePdf(pdf)
-  return score ? writeMusicXml(score) : null
+  return score ? { score, musicxml: writeMusicXml(score) } : null
+}
+
+/** The ChordPro of the song's chart, as its bundle keeps it: null where it has none, or cannot be read */
+async function chordproOf(bucket: SongBucket, ref: string | null): Promise<string | null> {
+  if (!ref) return null
+  try {
+    const object = await bucket.get(ref)
+    const bundle = object ? JSON.parse(await object.text()) : null
+    return typeof bundle?.chordpro === 'string' ? bundle.chordpro : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * What the lead sheet makes of the song, with the song's own ChordPro (docs/DERIVED_CHARTS.md, "Who makes what"): the ChordPro made from
+ * it, what the detector found between the two, and whether that makes the song one row or two. Nothing is written: the client
+ * chooses, and writes the rows. It is an addition to the answer: whatever goes wrong here, the PDF is kept and the answer has the
+ * score, as it always had.
+ */
+async function derive(
+  lead: { score: Score; musicxml: string },
+  chordpro: string | null
+): Promise<Derived | null> {
+  try {
+    const { deriveFromLeadSheet } = await import('../../src/js/derived-chart.ts')
+    return await deriveFromLeadSheet(lead.score, lead.musicxml, chordpro)
+    /* v8 ignore start -- the generator is pure and tested over every lead sheet there is; this is only so that it can never stop a PDF being kept */
+  } catch (error) {
+    console.error('[LibraryPdf] Could not derive a chart from the lead sheet:', error)
+    return null
+  }
+  /* v8 ignore stop */
 }
 
 export function handleLibraryPdf(request: Request, env: Env): Promise<Response> {
@@ -52,9 +87,11 @@ export function handleLibraryPdf(request: Request, env: Env): Promise<Response> 
       scopeId
     )
     const song = await db
-      .prepare('SELECT song_id FROM library_songs WHERE library_id = ? AND song_uuid = ?')
+      .prepare(
+        'SELECT song_id, bundle_ref FROM library_songs WHERE library_id = ? AND song_uuid = ?'
+      )
       .bind(libraryId, songId)
-      .first<{ song_id: string }>()
+      .first<{ song_id: string; bundle_ref: string | null }>()
     if (!song) throw new Refusal(404, 'No such song')
     // (encoded: a song's id is built from its title, and a slash in it must not be a step in the key)
     const prefix = `library/${libraryId}/song-pdfs/${encodeURIComponent(song.song_id)}/`
@@ -98,9 +135,11 @@ export function handleLibraryPdf(request: Request, env: Env): Promise<Response> 
         },
       })
       // (a copy: the reader may take the bytes it is given)
+      const lead = await readLeadSheet(pdf.slice(0))
       return jsonResponse({
         sizeBytes: pdf.byteLength,
-        musicxml: await readLeadSheet(pdf.slice(0)),
+        musicxml: lead?.musicxml ?? null,
+        derived: lead ? await derive(lead, await chordproOf(bucket, song.bundle_ref)) : null,
       })
     }
     throw new Refusal(404, 'Not found')
