@@ -1,7 +1,8 @@
-import { expect } from '@open-wc/testing'
+import { expect, waitUntil } from '@open-wc/testing'
 import { type DataChange, DataChangeEvent } from '../src/js/data-changes.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
 import { songsChangedHere, syncLibrarySongs } from '../src/js/library-song-sync.ts'
+import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import {
   BackgroundSyncFailures,
   isNetworkFailure,
@@ -19,6 +20,31 @@ const { describe, it } = window
 const listed = () => new Promise(resolve => setTimeout(resolve, 0))
 
 describe('space-data automatic delivery', () => {
+  it('schedules a shared setlist edit using the owning team’s local space id', async () => {
+    const owner = await createSpace('Remote team')
+    const teamId = 'team-for-shared-edit'
+    const events = new EventTarget()
+    const sent: string[] = []
+    const sync = new SpaceDataAutoSync({
+      win: events,
+      doc: new EventTarget(),
+      visible: () => false,
+      spaces: async () => [],
+      run: id => sent.push(id),
+      every: () => () => {},
+    })
+    try {
+      await updateSpace(owner.id, { team: { id: teamId, role: 'writer' } })
+      sync.start()
+      events.dispatchEvent(new SpaceOutboxChangedEvent('source-space', teamId))
+      await waitUntil(() => sent.length > 0)
+      expect(sent).to.deep.equal([owner.id])
+    } finally {
+      sync.stop()
+      await deleteSpace(owner.id)
+    }
+  })
+
   it('refreshes every space when the app resumes', async () => {
     const win = new EventTarget()
     const doc = new EventTarget()

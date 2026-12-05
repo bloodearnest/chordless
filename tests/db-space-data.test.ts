@@ -99,6 +99,15 @@ describe('device space data', () => {
     }
     expect(await db.saveLibraryBundle(pulled, chart, null, { song, chart, score })).to.equal(true)
     expect(await db.getScore(song.uuid)).to.equal(undefined)
+    const newChart = { ...chart, id: 'downloaded-chart' }
+    expect(
+      await db.saveLibraryBundle(
+        { ...pulled, uuid: 'downloaded', chordproFileId: newChart.id },
+        newChart,
+        null,
+        {}
+      )
+    ).to.equal(true)
   })
 
   it('upgrades existing metadata without losing charts, identities or local state', async () => {

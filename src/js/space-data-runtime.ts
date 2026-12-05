@@ -111,14 +111,14 @@ export class SpaceDataAutoSync {
       this.#deps.run(id, 'edit')
     }
     if (!teamId) queued(spaceId)
-    /* v8 ignore start -- resolving a different team's committed edit through the actual space registry */ else
+    else
       void listSpaces()
         .then(spaces => {
           const owner = spaces.find(space => space.team?.id === teamId)
           if (owner) queued(owner.id)
         })
+        /* v8 ignore next -- this lookup can fail when the browser's local storage is unavailable */
         .catch(error => console.warn('[Sync] Could not find the team with an edit:', error))
-    /* v8 ignore stop */
   }
 
   #edited = (event: Event) => {
