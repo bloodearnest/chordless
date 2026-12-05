@@ -447,6 +447,8 @@ export interface SongWithContent {
   chordpro: string
   chordproFileId: string
   parsed: ParsedChart
+  /** What the difference detector found between this chart and its lead sheet, where it has been checked (docs/DERIVED_CHARTS.md) */
+  detection?: Record<string, unknown> | null
   /** Set when the song is from another database than the space's (see other-songs.ts) */
   source?: SongSource
   /** The space a song of the library is in (not set on a song of "Shared with me") */

@@ -170,11 +170,14 @@ export function chartTexts(parsed: ParsedChart): ChartText[] {
 /** The cues of a song from its melody; null if no section of the chart has notes to show */
 export function songCues(
   found: { melody: Score; key: string } | null,
-  parsed: ParsedChart | null
+  parsed: ParsedChart | null,
+  /** Whether the section with this label may show the sheet's views: the detector's say (`detection-gate.ts`) */
+  allowed: (label: string) => boolean = () => true
 ): SongCues | null {
   if (!found || !parsed?.sections) return null
   const texts = chartTexts(parsed)
-  const measures = cueMeasures(found.melody, texts)
+  const permitted = (index: number) => allowed((texts[index] as ChartText).label)
+  const measures = cueMeasures(found.melody, texts).map((cue, i) => (permitted(i) ? cue : null))
   const placements = sectionPlacements(
     found.melody,
     found.key,
@@ -182,7 +185,7 @@ export function songCues(
     parsed.sections,
     texts,
     String(parsed.metadata?.time ?? '')
-  )
+  ).map((placement, i) => (permitted(i) ? placement : null))
   return measures.some(Boolean) || placements.some(Boolean)
     ? { melody: found.melody, key: found.key, measures, placements }
     : null

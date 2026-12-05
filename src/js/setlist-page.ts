@@ -2052,7 +2052,7 @@ export class SetlistPage {
     const content = this.root.querySelector<HTMLElement>(`#song-${index} .song-content`)
     if (!song || !content) return
     const melody = await this.melodyOf(song)
-    attachCues(content, melody)
+    attachCues(content, melody, song.detection)
     const found = this._melodyOn.has(index) ? melody : null
     // (a song with no melody stays in its lyrics)
     if (!found) this._melodyOn.delete(index)
