@@ -102,7 +102,7 @@ export function withSongsFromElsewhere(
 /**
  * Add a song from another database to the space's library: a copy of its chart, which
  * is the same song if the library has that chart already, and a variant if it has the song in
- * another form. Sync takes it to Drive like any song of the library.
+ * another form. Sync takes it to the server like any song of the library.
  * @returns the library's song
  */
 export async function addToLibrary(

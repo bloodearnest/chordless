@@ -57,7 +57,6 @@ test('D1 metadata sends after the local commit without a debounce and replays of
       )
     }
     await storeSignIn('', {
-      drive: false,
       session: {
         access_token: 'account-token',
         refresh_token: 'refresh',

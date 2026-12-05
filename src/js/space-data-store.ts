@@ -28,7 +28,7 @@ import type {
 import { ulid } from './ulid.ts'
 import { requestResult, transactionDone } from './utils/idb.ts'
 
-/** A committed outbox edit is ready to send, including file links written by the Drive sync. */
+/** A committed outbox edit is ready to send. */
 export class SpaceOutboxChangedEvent extends Event {
   static readonly type = 'space-data:queued'
   readonly spaceId: string
@@ -231,7 +231,7 @@ export class SpaceDataStore {
     )
   }
 
-  /** Probe first so edits made during the first request are queued too. Drive-only spaces discard this probe. */
+  /** Probe first so edits made during the first request are queued too. */
   async probe({ onlyUnknown = false }: { onlyUnknown?: boolean } = {}): Promise<void> {
     const tx = this.#tx('readwrite')
     const store = tx.objectStore('space_data')

@@ -33,8 +33,6 @@ describe('google-auth: signing in', function () {
   const realGoogle = (window as { google?: unknown }).google
   let fetches: Array<{ url: string; body?: Record<string, unknown> }>
   let respondTo: (url: string) => Response | Promise<Response>
-  /** What the Worker says of the account (GET /api/account), which a sign-in asks after, for Drive from another device */
-  let account: { drive: { email: string } | null }
   let codeResponse: { code?: string; error?: string }
   /** What the page last asked Google for */
   let requested: CodeConfig | undefined
@@ -42,7 +40,7 @@ describe('google-auth: signing in', function () {
   const json = (body: object, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
   const SESSION = { access_token: 'session-access', refresh_token: 'id.refresh', expires_in: 900 }
-  /** The Worker's answer to the code: a session, and the Drive access token (the credential stays at the Worker) */
+  /** The Worker's answer to the code: a session */
   const answer = (extra: object = {}) =>
     json({ access_token: 'tok', expires_in: 3600, user: null, session: SESSION, ...extra })
 
@@ -51,13 +49,11 @@ describe('google-auth: signing in', function () {
     worker = installed.worker
     uninstall = installed.uninstall
     fetches = []
-    account = { drive: null }
     respondTo = () => answer()
     window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       fetches.push({ url, body: init?.body ? JSON.parse(String(init.body)) : undefined })
-      if (url === '/api/account')
-        return json({ name: null, emails: [], googleEmail: null, ...account })
+      if (url === '/api/account') return json({ name: null, emails: [], googleEmail: null })
       return respondTo(url)
     }) as typeof fetch
     codeResponse = { code: 'the-code' }

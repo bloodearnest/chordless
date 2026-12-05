@@ -8,7 +8,7 @@
  *   GET  /pads/<set>/files             the set's files
  *   PUT  /pads/<set>/files/<key>       a key's audio (audio/mpeg, up to MAX_PAD_BYTES)
  *   POST /pads/<set>/trash             admins: put the set's files in the bin, to fill it again
- *   GET  /pads/files/<ref>             a file's audio, streamed as Drive sends it
+ *   GET  /pads/files/<ref>             a file's audio, streamed from storage
  *
  * Roles (docs/SPACES.md, "Roles"): any member may read and upload, readers too, but an upload only
  * adds: a set that is already there, or a key the set has, is replaced only by an admin (who bins

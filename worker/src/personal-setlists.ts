@@ -1,6 +1,5 @@
 /**
- * A person's own library and setlists on the server (docs/CENTRAL_STORAGE.md, step 5): the personal space, kept
- * beside the Drive sync until the cutover. Only the signed-in account reads or writes its own; there is no
+ * A person's own library and setlists on the server (docs/CENTRAL_STORAGE.md, step 5): the personal space. Only the signed-in account reads or writes its own; there is no
  * team, church or role in it. Setlists are rows of `setlists` with `account_id` set and no `space_id`, and are
  * written as Team setlists are (a version to write from, and a result for each change), with these rules:
  * every song must be in the person's own library, and the leader is nobody or the person.

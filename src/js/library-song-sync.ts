@@ -538,7 +538,7 @@ async function upload(
       connection
     )
     const saved = (await response.json()) as { song: SpaceSong; mergedInto?: string }
-    // The church's library has this chart already, under another id (two Drive teams that kept the same songs): the song that is
+    // The church's library has this chart already, under another id (two teams that kept the same songs): the song that is
     // there is the one, so this device's setlists name it, and its own copy goes (the next pass brings the one there)
     if (saved.mergedInto && saved.mergedInto !== id) {
       await remapSong(db, id, saved.mergedInto)
