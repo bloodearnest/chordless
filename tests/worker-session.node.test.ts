@@ -1155,6 +1155,19 @@ describe('connecting Google to an account', () => {
     assert.equal(row?.account_id, theirs, 'it stays where it was')
   })
 
+  test('refuses an explicit link with no credentials, or a bearer without a signing key', async () => {
+    const { e } = withDb()
+    const google = googleAs({ sub: 'g-1', email: 'ann@example.com' })
+    const noCredentials = await handleOAuthCallback(
+      post('/oauth/link', { code: 'c', redirect_uri: 'https://chordless.test' }),
+      e,
+      google,
+      NOW
+    )
+    assert.equal(noCredentials.status, 401)
+    assert.equal((await callback({ ...e, SESSION_SIGNING_KEY: '' }, google, 'unused')).status, 401)
+  })
+
   test('requires a current session to link Google', async () => {
     const { e } = withDb()
     const answer = await callback(
