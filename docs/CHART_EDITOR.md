@@ -6,7 +6,7 @@ supersedes the "Editing songs" paragraph of `docs/PERSONAL_LAYER.md` and the edi
 (`editChart`, `resetEdit`, `copyAsVariant`, `keepEdits`: `docs/DERIVED_CHARTS.md`, slice 9) and `overwriteSong`.
 
 **Prerequisite (2026-12-05): `docs/LIBRARY_HISTORY.md`,** an audit log of the library's imports and edits, with revert and an
-activity feed for admins. Its slices 1 and 2 (the log, and history with restore in song info) come before slice 1 below; with
+activity feed. Its slices 1 and 2 (the log, and history with restore in song info) come before slice 1 below; with
 them an edit can be undone, and the roles here may be loosened later (the worship leader's fix in place, with an admin able
 to revert it).
 

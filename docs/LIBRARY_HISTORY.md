@@ -1,4 +1,4 @@
-# The library's history: an audit log, revert, and an activity feed for admins
+# The library's history: an audit log, revert, and an activity feed
 
 Status: **a design, nothing built.** Proposed and agreed in outline with the user on 2026-12-05; the points marked
 **proposed** are my recommendations, not yet confirmed. It is a **prerequisite of the chart editor**
@@ -80,26 +80,27 @@ beside it. Later: one section (the editor's splice, `docs/CHART_EDITOR.md`). Rev
 - The log is metadata and chart text kept in private R2, like the charts: authorised against the library, never by the object
   key. **No chart text or lyric fragment goes to telemetry, the feed's summary or an email** (`CLAUDE.md`); the feed names
   the song, the person, the kind and counts ("2 lines changed in Verse 1").
-- Who made a change is personal data: shown to admins only, nulled on account deletion, and said in the privacy copy
+- Who made a change is personal data: shown to the church's members (who may see the activity, below), nulled on account deletion, and said in the privacy copy
   (`docs/COPY.md`, `src/text/en.ts`) when it ships. A church that is deleted takes its log with it after the 30 days.
 
-## Who sees and does what (proposed)
+## Who sees and does what (user, 2026-12-05)
 
 | | sees | may revert |
 |---|---|---|
 | a Personal library's owner | its history | yes |
-| church admin | the feed, every song's history | yes |
-| worship leader | a song's history (read) | no, until the editor's roles are reviewed (below) |
-| member | nothing | no |
+| church admin | the feed, every song's history | **yes: the only role that reverts** |
+| worship leader, member | the feed, every song's history | no |
 
 The editor's decision that fixing in place is admin-only stands **until this log exists**; then it is reviewed again,
 because with the log a worship leader's fix, with an admin able to revert it, may be safe (`docs/CHART_EDITOR.md`).
 
-## The activity feed (church admin console)
+## The activity feed
 
-A page in the church admin console (`docs/CHURCH_UI.md`), server-first like the rest of it (disabled offline). Newest first,
+Every member of the church may see the activity; only an admin reverts (the user, 2026-12-05). So the feed is a page for members,
+not in the admin console (`docs/CHURCH_UI.md`), with **Revert** offered to admins alone, and the digest email (below) is for
+admins. It is server-first like the church screens (disabled offline). Newest first,
 grouped by `batch`, with filters (kind, person, song) and, on a song's entry, **Compare** and **Revert**. First an in-app
-marker, "N new since you last looked" (a per-admin watermark), which is cheap and needs no email.
+marker, "N new since you last looked" (a per-person watermark), which is cheap and needs no email.
 
 ## Email alerts
 
@@ -118,7 +119,7 @@ Each its own branch and pull request, with its tests (`docs/TESTING.md`).
 |---|---|---|---|
 | 1 | **The log.** The table; the Worker writes an entry and the revision text on every library song write (baseline on first write); none of it visible | the schema diagram, then the migration | every kind of write leaves an entry; a stale write leaves none |
 | 2 | **History and revert in song info.** A list, Compare, Restore (admin; a Personal library's owner) | a drawing | an edit is undone and the undo is itself an entry |
-| 3 | **The admin feed.** The page, filters, batches, the "new since" marker | a drawing | an admin sees and reverts an import, an edit and a delete |
+| 3 | **The activity feed.** The page, filters, batches, the "new since" marker | a drawing | a member sees an import, an edit and a delete, and an admin reverts them |
 | 4 | **Email.** The preference, the daily digest, copy and privacy text | the migration for the preference | an opted-in admin gets one email a day, deletes included, and none for their own actions |
 | 5 | **Invites and removals** (later). Their kinds, their entries in the feed and the digest | what is kept about a removed person | an admin sees who invited and who removed whom |
 
@@ -126,6 +127,5 @@ Slices 1 and 2 come before the editor's core slice. 3, 4 and 5 can follow it.
 
 ## Open
 
-- Who may see a song's history, and who may revert (the table above is a proposal).
 - What is kept of a removed person, and for how long (slice 5).
 - Whether `kind` is a `CHECK` (rebuild to add) or a lookup (decided with the schema).
