@@ -102,6 +102,15 @@ describe('launching the installed app', () => {
     expect(wentTo).to.deep.equal([])
   })
 
+  it('passes a guest-enabled setlist link intact to the app', async () => {
+    const path = '/setlist/set-1#sh_aaaaaaaaaaaaaaaaaaaaaa'
+    let received: unknown
+    await handleLaunch({ targetURL: `${location.origin}${path}` }, async (url, options) => {
+      received = { url, options }
+    })
+    expect(received).to.deep.equal({ url: path, options: { fresh: true } })
+  })
+
   it('keeps the setlist in a link from the email Worker, which a route would drop', async () => {
     const wentTo: string[] = []
     await handleLaunch({ targetURL: `${location.origin}/import-setlist#abc-123` }, async url => {

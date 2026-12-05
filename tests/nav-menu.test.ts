@@ -7,6 +7,7 @@ import {
   MenuSongClickEvent,
 } from '../src/components/nav-menu.ts'
 import { AppUpdateChangeEvent, appUpdate } from '../src/js/app-update.ts'
+import { setRouter } from '../src/js/navigation.ts'
 import { provideRoute } from '../src/js/route-context.ts'
 import { WaitingImportsEvent } from '../src/js/waiting-imports.ts'
 import { A11Y, settle } from './test-helpers.ts'
@@ -206,9 +207,45 @@ describe('nav-menu', () => {
     expect(menu.shadowRoot.querySelector('app-preferences')).to.equal(null)
 
     // Its code is loaded when first asked for, so it appears a moment after the click
-    menu.shadowRoot.querySelector('.nav-menu-item:not(a)').click()
+    const preferences = [...menu.shadowRoot.querySelectorAll('button.nav-menu-item')].find(
+      item => item.textContent.trim() === 'Preferences'
+    )
+    preferences.click()
     await waitUntil(() => menu.shadowRoot.querySelector('app-preferences'))
     expect(customElements.get('app-preferences')).to.not.equal(undefined)
+  })
+
+  it('validates a pasted setlist link and opens it with its guest token', async () => {
+    const menu = await setUp('<nav-menu></nav-menu>')
+    const button = [...menu.shadowRoot.querySelectorAll('button.nav-menu-item')].find(
+      item => item.textContent.trim() === 'Open setlist link'
+    )
+    const visits: string[] = []
+    setRouter({
+      navigate: async url => {
+        visits.push(url)
+        return true
+      },
+    })
+    try {
+      button.click()
+      const modal = menu.shadowRoot.querySelector('app-modal[heading="Open setlist link"]')
+      await waitUntil(() => modal.open)
+      const form = modal.querySelector('form')
+      const input = form.querySelector('input')
+      input.value = '/join/a-code'
+      form.requestSubmit()
+      expect(input.validationMessage).to.equal('Paste a Chordless setlist link.')
+      expect(visits).to.deep.equal([])
+
+      input.value = '/setlist/set-1#sh_aaaaaaaaaaaaaaaaaaaaaa'
+      input.dispatchEvent(new Event('input'))
+      form.requestSubmit()
+      expect(visits).to.deep.equal([`${location.origin}/setlist/set-1#sh_aaaaaaaaaaaaaaaaaaaaaa`])
+      expect(modal.open).to.equal(false)
+    } finally {
+      setRouter(null)
+    }
   })
 
   it("opens from an app-header's menu button, positioned under it", async () => {

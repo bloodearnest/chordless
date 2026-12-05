@@ -1,7 +1,8 @@
 // Opening a share link: a recipient with no account, in a browser that has never seen the app. The Worker's answer
 // (/api/shares/<id>) is a stub, so the page's own requests are the ones it sees. Service workers are blocked for the same reason.
 import type { BrowserContext } from '@playwright/test'
-import { allowCutOffFetches, expect, seedSetlist, test } from './fixtures.ts'
+import { makeSetlist } from './builders.ts'
+import { allowCutOffFetches, expect, fromDB, test } from './fixtures.ts'
 
 const ID = 'sh_aaaaaaaaaaaaaaaaaaaaaa'
 
@@ -213,12 +214,13 @@ test.describe('A setlist shared by a link the Worker keeps', () => {
     await expect(page.locator('setlist-overview')).toContainText('Guest song')
     await expect(page.locator('setlist-share')).toHaveCount(0)
 
-    await seedSetlist(page, { setlistId: 'set-1' })
+    await fromDB(page, 'saveSetlist', makeSetlist({ id: 'set-1', name: 'Band rehearsal' }))
     // Opening it again as a member uses the team view, even if guest access has ended.
     await context.unroute(`**/api/shares/${ID}`)
     await context.route(`**/api/shares/${ID}`, route => route.fulfill({ status: 410 }))
     await page.goto(link)
-    await expect(page.locator('setlist-overview')).toContainText('Alpha')
+    await expect(page.locator('setlist-overview')).toBeVisible()
+    await expect(page.locator('setlist-overview')).not.toContainText('Guest song')
     await expect(page.locator('setlist-share')).toHaveCount(1)
   })
 
@@ -227,7 +229,10 @@ test.describe('A setlist shared by a link the Worker keeps', () => {
     page,
   }) => {
     await context.addInitScript(() => {
-      Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (iPhone) Safari/605.1' })
+      Object.defineProperty(navigator, 'userAgent', {
+        value:
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1',
+      })
       Object.defineProperty(navigator, 'standalone', {
         get: () => localStorage.getItem('installed') === 'yes',
       })

@@ -169,6 +169,15 @@ export class SetlistView extends PageView {
 
   declare _state: 'loading' | 'choice' | 'ready' | 'sign-in' | 'denied' | 'unavailable'
   declare _copied: boolean
+  /** The device's copy and link handoff. Tests can supply a session and storage of their own. */
+  linkAccess = {
+    find: findSetlistSpace,
+    sync: syncLinkedSetlist,
+    /* v8 ignore next -- standalone mode and the clipboard are supplied by the browser */
+    separateBrowser: () => joinDevice().separateApp && currentInstallMode() !== 'installed',
+    /* v8 ignore next -- tests supply a clipboard */
+    copy: (text: string) => navigator.clipboard.writeText(text),
+  }
   #page = new SetlistPageHost()
   #link = ''
   #guestShare?: string
@@ -192,13 +201,9 @@ export class SetlistView extends PageView {
     this.#link = location.href
     // biome-ignore lint/plugin: the guest token is the link's fragment
     this.#guestShare = guestShareId(location.hash)
-    const local = await findSetlistSpace(this.#setlistRoute().setlistId)
+    const local = await this.linkAccess.find(this.#setlistRoute().setlistId)
     if (!this.isConnected) return
-    if (
-      (this.#guestShare || !local) &&
-      joinDevice().separateApp &&
-      currentInstallMode() !== 'installed'
-    ) {
+    if ((this.#guestShare || !local) && this.linkAccess.separateBrowser()) {
       this._state = 'choice'
     } else if (local) {
       await this.#showSetlist()
@@ -210,12 +215,12 @@ export class SetlistView extends PageView {
   async #openHere() {
     this._state = 'loading'
     const { setlistId, songIndex } = this.#setlistRoute()
-    if (await findSetlistSpace(setlistId)) {
+    if (await this.linkAccess.find(setlistId)) {
       await this.#showSetlist()
       return
     }
     if (!this.isConnected) return
-    const outcome = await syncLinkedSetlist(setlistId)
+    const outcome = await this.linkAccess.sync(setlistId)
     if (!this.isConnected) return
     if (outcome === 'ready') {
       await this.#showSetlist()
@@ -231,6 +236,7 @@ export class SetlistView extends PageView {
   async #showSetlist() {
     this._state = 'ready'
     await this.updateComplete
+    /* v8 ignore next -- the router can replace the view between the render and the page attaching */
     if (!this.isConnected) return
     const { setlistId, songIndex } = this.#setlistRoute()
     this.#page.start({ root: this, setlistId, songIndex, restoredState: this.restoredState }, () =>
@@ -240,7 +246,7 @@ export class SetlistView extends PageView {
 
   async #copyForApp() {
     try {
-      await navigator.clipboard.writeText(this.#link)
+      await this.linkAccess.copy(this.#link)
       this._copied = true
     } catch {
       this.querySelector('input')?.select()

@@ -34,6 +34,8 @@ describe('a share link of a space stored on Chordless', () => {
     expect(pastedSetlistLink('/s/legacy#key', origin)?.hash).to.equal('#key')
     expect(pastedSetlistLink('https://other.test/setlist/set-1', origin)).to.equal(null)
     expect(pastedSetlistLink('/join/code', origin)).to.equal(null)
+    expect(pastedSetlistLink(' ', origin)).to.equal(null)
+    expect(pastedSetlistLink('https://[malformed', origin)).to.equal(null)
   })
 
   it('finds the setlist’s share, and none when there is none', async () => {

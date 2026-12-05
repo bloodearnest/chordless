@@ -53,6 +53,30 @@ describe('setlist-share', () => {
     expect(el.shadowRoot?.querySelector('button[aria-label="Copy link"]')).to.not.equal(null)
   })
 
+  it('lets a read-only member copy a team link without granting guest access', async () => {
+    const el = await linked()
+    el.linkable = false
+    el.show()
+    await el.updateComplete
+    expect(el._url).to.equal(`${location.origin}/setlist/${el.setlist?.id}`)
+    expect(text(el)).to.include('Anyone who already has access')
+    expect(text(el)).not.to.include('Stop guest access')
+  })
+
+  it('discards an older share lookup once the dialog is showing another setlist', async () => {
+    const el = await linked()
+    let answer: (response: Response) => void = () => {}
+    const pending = new Promise<Response>(resolve => {
+      answer = resolve
+    })
+    el.connection = () => ({ origin: location.origin, fetch: () => pending })
+    const lookup = SetlistShare.prototype._loadServer.call(el)
+    el.setlist = createSetlist({ date: '2099-10-11' })
+    answer(Response.json({ ...SERVER, shareId: 'sh_bbbbbbbbbbbbbbbbbbbbbb' }))
+    await lookup
+    expect(el._server).to.equal(SERVER)
+  })
+
   it('has Stop guest access in its modal, and opens with show()', async () => {
     const el = await linked()
     const modal = must(el.shadowRoot?.querySelector<HTMLElement & { open: boolean }>('app-modal'))

@@ -143,10 +143,17 @@ function rig() {
 }
 
 test('a direct setlist link locates a setlist only for someone who can read it', async () => {
-  const { send, sql } = rig()
+  const { send, sql, env } = rig()
   const team = '/api/setlists/team-set/access'
   const personal = '/api/setlists/mine/access'
   assert.equal((await send(null, 'GET', team)).status, 401)
+  assert.equal((await send('reader', 'POST', team)).status, 404)
+  const unavailable = await setlistAccess(
+    new Request('https://example.test' + team),
+    { ...env, DB: undefined },
+    team
+  )
+  assert.equal(unavailable?.status, 503)
   assert.equal((await send('other', 'GET', team)).status, 404)
   const member = await send('reader', 'GET', team)
   assert.equal(member.headers.get('Cache-Control'), 'private, no-store')

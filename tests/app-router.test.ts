@@ -65,6 +65,14 @@ describe('AppRouter', () => {
       document.addEventListener(RouteChangeEvent.type, resolve, { once: true })
     )
 
+  it('preserves a pasted guest token when moving back to the setlist overview', async () => {
+    await makeRouter().navigate('/setlist/one')
+    await router.navigate('/setlist/one/song/0')
+    await router.navigate('/setlist/one#sh_aaaaaaaaaaaaaaaaaaaaaa', { fresh: true })
+    expect(location.pathname + location.hash).to.equal('/setlist/one#sh_aaaaaaaaaaaaaaaaaaaaaa')
+    expect(router.route).to.deep.equal({ name: 'setlist', setlistId: 'one', songIndex: -1 })
+  })
+
   beforeEach(() => {
     outlet = document.createElement('div')
     document.body.append(outlet)
