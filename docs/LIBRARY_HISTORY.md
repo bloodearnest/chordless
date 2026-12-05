@@ -101,10 +101,10 @@ A page in the church admin console (`docs/CHURCH_UI.md`), server-first like the 
 grouped by `batch`, with filters (kind, person, song) and, on a song's entry, **Compare** and **Revert**. First an in-app
 marker, "N new since you last looked" (a per-admin watermark), which is cheap and needs no email.
 
-## Email alerts (proposed)
+## Email alerts
 
-Opt-in **per admin, per church**. A **daily digest** (the cron sends the entries since the admin's last digest) with an
-optional **immediate** email for deletes only (recoverable for 30 days, but wanted at once). Nobody is emailed about what
+Opt-in **per admin, per church**: one **daily digest** (the cron sends the entries since the admin's last digest), deletes
+included (user, 2026-12-05; a deleted song is recoverable for 30 days, so a day's wait costs nothing). Nothing is immediate. Nobody is emailed about what
 they did themselves. An email names the church, the kinds, the songs' titles and counts, and links to the feed; it says how
 to change the setting, and carries no lyrics. The preference is a column the cron can read, so it is in D1 (a migration:
 drawn and approved first). Sending uses the existing binding; the sender's rate limits and a failed send are watched in the
@@ -119,7 +119,7 @@ Each its own branch and pull request, with its tests (`docs/TESTING.md`).
 | 1 | **The log.** The table; the Worker writes an entry and the revision text on every library song write (baseline on first write); none of it visible | the schema diagram, then the migration | every kind of write leaves an entry; a stale write leaves none |
 | 2 | **History and revert in song info.** A list, Compare, Restore (admin; a Personal library's owner) | a drawing | an edit is undone and the undo is itself an entry |
 | 3 | **The admin feed.** The page, filters, batches, the "new since" marker | a drawing | an admin sees and reverts an import, an edit and a delete |
-| 4 | **Email.** The preference, the daily digest, the immediate delete alert, copy and privacy text | the migration for the preference | an opted-in admin gets one email a day, and none for their own actions |
+| 4 | **Email.** The preference, the daily digest, copy and privacy text | the migration for the preference | an opted-in admin gets one email a day, deletes included, and none for their own actions |
 | 5 | **Invites and removals** (later). Their kinds, their entries in the feed and the digest | what is kept about a removed person | an admin sees who invited and who removed whom |
 
 Slices 1 and 2 come before the editor's core slice. 3, 4 and 5 can follow it.
@@ -127,6 +127,5 @@ Slices 1 and 2 come before the editor's core slice. 3, 4 and 5 can follow it.
 ## Open
 
 - Who may see a song's history, and who may revert (the table above is a proposal).
-- The digest's default (daily) and whether anything else is immediate.
 - What is kept of a removed person, and for how long (slice 5).
 - Whether `kind` is a `CHECK` (rebuild to add) or a lookup (decided with the schema).
