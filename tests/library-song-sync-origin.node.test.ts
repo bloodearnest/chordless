@@ -35,9 +35,6 @@ const song = (over: Partial<SongRecord> = {}): SongRecord => ({
   importSource: 'songselect',
   sourceUrl: null,
   modifiedDate: '2026-12-01T00:00:00.000Z',
-  fileRef: null,
-  fileModified: null,
-  lastSyncedAt: null,
   contentHash: hashText(CHART),
   ...over,
 })
@@ -117,7 +114,6 @@ function harness(local: SongRecord | null, chart: Partial<ChordProRecord> = {}) 
         generator: sent.generator ?? null,
         detection: sent.detection ?? null,
         contentHash: await sha256Hex(JSON.stringify(request.bundle)),
-        fileRef: null,
         version: (library.song?.version ?? 0) + 1,
         modifiedAt: new Date().toISOString(),
       } as SpaceSong
@@ -217,7 +213,6 @@ test('a bundle with a base that is not text is refused', async () => {
     contentHash: await sha256Hex(
       JSON.stringify({ format: 1, chordpro: CHART, musicxml: null, base: 5 })
     ),
-    fileRef: null,
     version: 1,
     modifiedAt: '2026-12-01T00:00:00.000Z',
   }
@@ -257,7 +252,6 @@ test('a song that is made new on this device from a library that says no origin 
     variantOf: null,
     variantLabel: '',
     contentHash: await sha256Hex(JSON.stringify({ format: 1, chordpro: CHART, musicxml: null })),
-    fileRef: null,
     version: 1,
     modifiedAt: '2026-12-01T00:00:00.000Z',
   }
