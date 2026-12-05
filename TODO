@@ -40,12 +40,13 @@ song data
 
 spaces (personal and team): the plan, the order of work and the status list are in docs/SPACES.md
 - Design a backup and recovery process for centrally stored data, including compromise and rogue deletion.
-- stable upgrade tests (docs/BETA_CHANNEL.md, "Test the candidate on last weeks' state"): `clone-church --redact` and a
-  `--remote` source (names and emails redacted, with a test that none survives; a read-only Cloudflare token for the live
-  Cloudflare D1 database and R2 bucket, first checking it can export); a script that issues a session for a member and the harness that adds
-  its cookie to a Playwright persistent context; the seed of device-only state; the snapshots of the last four Stable releases
-  in a bucket of their own; the checks, run by the Monday promotion and by `just stable-check`; the guard test that the seed
-  fills every store, key and cache
+- stable upgrade tests (docs/BETA_CHANNEL.md, "Test the candidate on last weeks' state"): in order, (1) make
+  `scripts/clone-church-lib.ts` read through an interface both `node:sqlite` and D1 satisfy, with redaction of names and
+  emails (a test that none survives); (2) the Worker's weekly export of the church named by `STABLE_TEST_CHURCH` to a
+  bucket of its own (`chordless-testdata`, Terraform, with its read token); (3) the script that issues a session for a
+  member and the harness that adds its cookie to a Playwright persistent context; (4) the seed of device-only state;
+  (5) the snapshots of the last four Stable releases in a bucket of their own; (6) the checks, run by the Monday
+  promotion and by `just stable-check`, and the guard test that the seed fills every store, key and cache
 - a team space's default pad set, chosen by a worship leader and synced with the space, which a
   device can still change for itself (today the choice is each device's: docs/SPACES.md, "Pads in
   team spaces")
