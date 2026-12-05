@@ -210,17 +210,25 @@ test.describe('A setlist shared by a link the Worker keeps', () => {
       route.fulfill({ json: body(['Guest song']) })
     )
     const link = `/setlist/set-1#${ID}`
-    await page.goto(link)
-    await expect(page.locator('setlist-overview')).toContainText('Guest song')
+    const overview = page.locator('setlist-overview')
+    const openHere = page.getByRole('button', { name: 'Open here', exact: true })
+    async function openLink() {
+      await page.goto(link)
+      // Safari on macOS also offers the handoff because Dock apps have their own data.
+      await expect(openHere.or(overview).first()).toBeVisible()
+      if (await openHere.isVisible()) await openHere.click()
+    }
+    await openLink()
+    await expect(overview).toContainText('Guest song')
     await expect(page.locator('setlist-share')).toHaveCount(0)
 
     await fromDB(page, 'saveSetlist', makeSetlist({ id: 'set-1', name: 'Band rehearsal' }))
     // Opening it again as a member uses the team view, even if guest access has ended.
     await context.unroute(`**/api/shares/${ID}`)
     await context.route(`**/api/shares/${ID}`, route => route.fulfill({ status: 410 }))
-    await page.goto(link)
-    await expect(page.locator('setlist-overview')).toBeVisible()
-    await expect(page.locator('setlist-overview')).not.toContainText('Guest song')
+    await openLink()
+    await expect(overview).toBeVisible()
+    await expect(overview).not.toContainText('Guest song')
     await expect(page.locator('setlist-share')).toHaveCount(1)
   })
 
