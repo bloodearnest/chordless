@@ -108,16 +108,11 @@ for those the space has, and the songs a person added are added again if the set
 
 ## Editing songs
 
-A song is edited in the **library**, not in a setlist, and a setlist keeps no edits of a chart of its own
-(`chordproEdits`, which nothing wrote, was removed). Two things change a chart:
-
-- **A typo fixed**: the chart changes for everyone, in every setlist that uses it.
-- **A variant made**: another version of the song, which a setlist's owner may choose for it. A person's
-  own variant that only they see is not designed.
-
-Who may: **writers and up** in a team, in their own space anyone. A reader cannot; as now, their change
-stays on the device and is held back from sync. A version and edit history, to see and undo what changed,
-belongs to the design of editing charts, which is not written.
+**Superseded by `docs/CHART_EDITOR.md` (2026-12-05).** A chart is changed in four reaches: the song fixed in place (an admin), a
+new version (a worship leader), this setlist only (a hidden variant, for those who control the setlist), and, undecided, just
+me. A setlist still keeps no text of a chart of its own (`chordproEdits`, which nothing wrote, was removed): a setlist-only
+edit is a hidden variant of the song that the entry names. A reader's change still stays on the device and is held back from
+sync. "A personal variant of a chart" (below) is the last slice of that design.
 
 ## How I play it
 

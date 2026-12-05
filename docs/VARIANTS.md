@@ -85,6 +85,10 @@ library that prompted it, it leaves the 148 songs; and the 177-record copy of it
 
 ## Editing a chart
 
+> **Superseded in part (2026-12-05).** Who may fix, make a variant or make a setlist-only change, the editor's ranges (file, section, line,
+> chord) and where each edit is kept are in `docs/CHART_EDITOR.md`; a fix in place is now an admin's, and the "first slice" plan below
+> is replaced by that page's slices. The history of the decision is kept here.
+
 The user can open a song's ChordPro and edit it on the device, for two different reasons:
 
 - **Fix** (a typo, a wrong chord): saved back to the same variant, in place (`overwriteSong`).
