@@ -235,19 +235,13 @@ export class PeopleList extends LitElement {
   }
 
   _renderEditor() {
-    const row = this._rows().find(each => each.key === this._editing)
-    if (!row) return nothing
-    return html`
-      ${
-        row.person
-          ? html`<space-people
-              .spaceId=${(this.space as Space).id}
-              .only=${row.person.id}
-              @space-people:changed=${this._onPeopleChanged}
-            ></space-people>`
-          : nothing
-      }
-    `
+    const person = this._rows().find(each => each.key === this._editing)?.person
+    if (!person) return nothing
+    return html`<space-people
+      .spaceId=${(this.space as Space).id}
+      .only=${person.id}
+      @space-people:changed=${this._onPeopleChanged}
+    ></space-people>`
   }
 
   override render() {

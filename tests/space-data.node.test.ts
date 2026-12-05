@@ -53,6 +53,7 @@ test('refuses what is not this setlist, has no date, or has songs that are not s
   )
   refused(setlist({ songs: [song({ extra: 'x' })] }), /extra/)
   refused(setlist({ songs: [song({ notes: 5 })] }), /notes/)
+  refused(setlist({ songs: [song({ title: '   ' })] }), /cannot be empty/)
 })
 
 test('takes tempo, notes, annotations and extra when they are right', () => {

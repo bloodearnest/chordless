@@ -93,6 +93,22 @@ describe('Exporting a space, and importing one', () => {
     expect(all).to.not.contain('fileRef')
   })
 
+  it('puts the people in the file, with nothing of this device in them', async () => {
+    await fill()
+    await source.savePeople([
+      {
+        id: 'ann',
+        name: 'Ann Lee',
+        emails: ['ann@example.com'],
+        modifiedDate: '2026-10-19T00:00:00Z',
+      },
+    ])
+    const zip = await readZip(await createExport(source, 'Grace Church'))
+    const entry = must(zip.entries.find(each => each.fileName === 'people.json'))
+    const people = JSON.parse(new TextDecoder().decode(await zip.read(entry)))
+    expect(people.map((person: { name: string }) => person.name)).to.deep.equal(['Ann Lee'])
+  })
+
   it('says in its manifest what it holds and where from', async () => {
     await fill()
     const exported = await readExport(
