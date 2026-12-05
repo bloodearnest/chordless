@@ -89,6 +89,11 @@ describe('MusicXML for an engraver', () => {
     assert.equal((two.match(/<accidental>/g) ?? []).length, 1)
   })
 
+  it('names no accidental for an alteration it has no name for, and writes the element all the same', () => {
+    const xml = write(measure(0, [at('C', 3)]))
+    assert.deepEqual(xml.match(/<accidental>[a-z-]*<\/accidental>/g), ['<accidental></accidental>'])
+  })
+
   it("carries a tied note's accidental over the barline unmarked", () => {
     const xml = write(
       measure(0, [at('G', 1, { tieStart: true })]),

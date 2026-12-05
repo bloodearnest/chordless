@@ -145,6 +145,96 @@ describe('song-import: corners', () => {
       expect(readMusicXml(record?.xml ?? '')?.measures).to.have.length(3)
     })
 
+    it('puts the lead sheet on the song’s own row where it agrees with the chart, and keeps what the detector found', async () => {
+      const element = await importerKeeping(async () => read())
+      await element.receive({
+        chordproText: chart(unique('Agrees')),
+        source: 'songselect',
+        leadSheet: leadSheet(),
+      })
+      const [item] = element._imports
+      expect(item.sheet?.choice).to.equal('one-row')
+      const db = await openDefaultSpace()
+      expect((await db.getAllSongs()).filter(row => row.id === item.song.id)).to.have.length(1)
+      expect(await db.getScore(item.song.uuid)).to.not.equal(undefined)
+      const found = must((await db.getSong(item.song.uuid))?.detection) as { key: boolean }
+      expect(found.key).to.equal(true)
+    })
+
+    it('keeps a lead sheet in another key as a version of its own, and says so', async () => {
+      const element = await importerKeeping(async () => read({ fifths: 2 }))
+      await element.receive({
+        chordproText: chart(unique('Another key')),
+        source: 'songselect',
+        leadSheet: leadSheet(),
+      })
+      const [item] = element._imports
+      expect(item.sheet?.choice).to.equal('two-rows')
+      const db = await openDefaultSpace()
+      const rows = (await db.getAllSongs()).filter(row => row.id === item.song.id)
+      expect(rows).to.have.length(2)
+      const own = must(rows.find(row => row.variantOf === item.song.uuid))
+      expect(own.variantLabel).to.equal('SongSelect Lead Sheet')
+      expect(own.generator).to.equal(1)
+      expect(await db.getScore(own.uuid)).to.not.equal(undefined)
+      // (the chart's own row has no lead sheet, and the song's default is still the chart)
+      expect(await db.getScore(item.song.uuid)).to.equal(undefined)
+      expect(rows.find(row => row.isDefault)?.uuid).to.equal(item.song.uuid)
+      const shown = await said(element)
+      expect(shown).to.contain('kept as two versions')
+      expect(shown).to.contain('another key')
+    })
+
+    it('keeps the two as one version when the person says so, and the second version goes', async () => {
+      const element = await importerKeeping(async () => read({ fifths: 2 }))
+      await element.receive({
+        chordproText: chart(unique('Said one')),
+        source: 'songselect',
+        leadSheet: leadSheet(),
+      })
+      const [item] = element._imports
+      await element._oneVersion(item)
+      await element.updateComplete
+      const db = await openDefaultSpace()
+      expect((await db.getAllSongs()).filter(row => row.id === item.song.id)).to.have.length(1)
+      expect(await db.getScore(item.song.uuid)).to.not.equal(undefined)
+      expect(element._imports[0].sheet?.choice).to.equal('one-row')
+      expect(await said(element)).to.contain('The lead sheet is kept with the song.')
+      // (nothing to do for an item that has no lead sheet)
+      await element._oneVersion({ ...item, sheetScore: undefined })
+    })
+
+    it('names the sections that differ, and keeps a melody of a sheet with nothing sung as it did', async () => {
+      const element = await importerKeeping(async () => read())
+      const sheet = {
+        choice: 'two-rows',
+        saved: true,
+        otherKey: false,
+        differing: ['Verse 2', 'Bridge'],
+      }
+      expect(element._melodyKept({ sheet })).to.contain('Verse 2, Bridge')
+      expect(element._melodyKept({ sheet: { ...sheet, otherKey: true } })).to.contain('another key')
+
+      // (a chart that has its range already, and a sheet with notes but none sung: the melody is kept with the song, no sheet put on it)
+      const quiet = { title: 'T', notice: [], measures: [at(1, [pitch(67, '', true)], 0)] }
+      const quietly = await importerKeeping(async () => quiet)
+      const text = `{title: ${unique('Nothing sung')}}\n{key: C}\n{x_chordless_range: D4-E5}\n\n[C]Hello`
+      await quietly.receive({ chordproText: text, source: 'songselect', leadSheet: leadSheet() })
+      const [item] = quietly._imports
+      expect(item.sheet).to.equal(undefined)
+      expect(await (await openDefaultSpace()).getScore(item.song.uuid)).to.not.equal(undefined)
+      // (and when it cannot be saved, it says so)
+      const failing = await importerKeeping(async () => quiet)
+      await whileScoresCannotBeSaved(() =>
+        failing.receive({
+          chordproText: text.replace('Nothing sung', 'Not saved either'),
+          source: 'songselect',
+          leadSheet: leadSheet(),
+        })
+      )
+      expect(failing._imports[0]?.melodySaved).to.equal(false)
+    })
+
     it('says on the page that the melody is kept, or why only the range is', async () => {
       const element = await importerKeeping(async () => read())
       await element.receive({

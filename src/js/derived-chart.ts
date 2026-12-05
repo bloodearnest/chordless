@@ -3,7 +3,7 @@
  * its score (with the layout of the song's own ChordPro, where it has one), and what the difference detector finds between the two,
  * which decides whether the song is one row or two. The Worker runs this where it reads a PDF; nothing here reads or writes stored data.
  */
-import { compareCharts, DETECTOR_VERSION, partsOf, type SectionComparison } from './chart-diff.ts'
+import { compareCharts, DETECTOR_VERSION, type SectionComparison } from './chart-diff.ts'
 import { deriveSections, toChordPro } from './derive-chordpro.ts'
 import { reconcileChordPro } from './reconcile-chordpro.ts'
 import type { Score } from './score.ts'
@@ -48,6 +48,11 @@ export interface Derived {
   /** What the detector found: null where there is no ChordPro to compare */
   detection: Detection | null
   proposal: Proposal
+}
+
+/** Whether a ChordPro has anything in it to compare (a chord or a word, not only its directives) */
+function hasContent(chordpro: string | null): chordpro is string {
+  return chordpro !== null && /\S/.test(chordpro.replace(/\{[^}]*\}/g, ''))
 }
 
 /** The names of the major keys from seven flats to seven sharps */
@@ -108,7 +113,7 @@ export async function deriveFromLeadSheet(
   chordpro: string | null
 ): Promise<Derived> {
   const sections = deriveSections(score)
-  if (!chordpro || !partsOf(chordpro).length)
+  if (!hasContent(chordpro))
     return {
       generated: toChordPro(sections),
       sheetKey: sheetKeyName(score),

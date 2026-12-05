@@ -34,6 +34,18 @@ export async function leadSheetRowOf(
   )
 }
 
+/**
+ * Whether a row made from a lead sheet can be taken away with nothing lost: nobody has edited it, and no setlist plays it. (A row
+ * that has either is left; the person decides what to do with it.)
+ */
+async function canMerge(db: ChordlessDB, row: SongRecord): Promise<boolean> {
+  const chart = await db.getChordPro(row.chordproFileId)
+  if (chart?.base !== undefined) return false
+  return !(await db.getAllSetlists()).some(setlist =>
+    setlist.songs.some(entry => entry.songUuid === row.uuid)
+  )
+}
+
 /** A ChordPro made from a lead sheet, with the song's title and the key it is written in at its head */
 function withHeader(generated: string, title: string, key: string): string {
   return `{title: ${title}}\n{key: ${key}}\n\n${generated}`
@@ -107,7 +119,8 @@ async function remakeLeadSheetRow(
 
 /**
  * Put a PDF's lead sheet on a song that has a chart (the SongSelect ChordPro), as `choice` says; the row that now has the lead sheet is
- * returned. **One row:** the score goes on the chart's own row, with what the detector found. **Two rows:** the chart's row has no score
+ * returned. **One row:** the score goes on the chart's own row, with what the detector found; a row made from an earlier sheet goes, unless
+ * it has an edit or a setlist plays it. **Two rows:** the chart's row has no score
  * (it is taken off a row that had one) and keeps what the detector found, which is why they are two; a row of its own has the score and the
  * ChordPro made from it, new, or made again in place if the song has one already.
  */
@@ -125,6 +138,9 @@ export async function attachLeadSheet(
     const saved = await db.updateSong(chart.uuid, song => {
       song.detection = detection
     })
+    // (a row made from an earlier sheet is the same song again, now that the lead sheet is on the song's own: it goes, if nothing is lost)
+    const made = await leadSheetRowOf(db, chart)
+    if (made && (await canMerge(db, made))) await db.deleteSong(made.uuid)
     return saved ?? chart
   }
   if (await db.getScore(chart.uuid)) await db.deleteScore(chart.uuid)

@@ -33,6 +33,8 @@ export interface LeadSheetRead {
   outcome?: LeadSheetOutcome
   melody?: MelodyRead
   notes?: KeptMelody
+  /** The score read from the sheet, in whatever key it is written, where it has a melody (docs/DERIVED_CHARTS.md) */
+  sheet?: Score
 }
 
 /** What was read from a sheet: the range, and enough of how to check it against the page */
@@ -115,15 +117,18 @@ export async function chartWithLeadSheet(
   // (its notes are only the chart's if it is in the chart's key)
   const inKey = melody !== null && signatureMatchesKey(melody.measures[0]?.fifths ?? 0, key)
   const notes = melody && inKey ? { melody, key } : undefined
-  if (ranged) return { chordproText, notes }
   const found = melody && readOfMelody(melody)
+  // (with a melody to speak of, the sheet is the song's lead sheet, in whatever key: the key is for the review to say)
+  const sheet = melody && found ? { sheet: melody } : {}
+  if (ranged) return { chordproText, notes, ...sheet }
   if (!found) return { chordproText, outcome: 'no-melody' }
-  if (!inKey) return { chordproText, outcome: 'other-key', melody: found }
+  if (!inKey) return { chordproText, outcome: 'other-key', melody: found, ...sheet }
   return {
     chordproText: withRange(chordproText, found, key),
     outcome: 'read',
     melody: found,
     notes,
+    ...sheet,
   }
 }
 
