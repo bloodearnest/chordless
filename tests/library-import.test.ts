@@ -3,6 +3,7 @@ import { expect } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
 import { LibraryRegistry } from '../src/js/libraries-db.ts'
 import { importIntoLibrary, importPlanOf, type TeamAdder } from '../src/js/library-import.ts'
+import { SpaceDataStore } from '../src/js/space-data-store.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import {
   createExport,
@@ -206,6 +207,21 @@ describe('importing into a library', () => {
       c: sunday.teamId,
       d: sunday.teamId,
     })
+    for (const team of [sunday, youth]) {
+      const db = new ChordlessDB(team.space.id, 'local', {
+        library: 'church-c4',
+        teamId: team.teamId,
+      })
+      await db.init()
+      try {
+        const pending = await new SpaceDataStore(db).pending()
+        expect(pending.map(entry => entry.change.id).sort()).to.deep.equal(
+          (await db.getAllSetlists()).map(list => list.id).sort()
+        )
+      } finally {
+        db.db?.close()
+      }
+    }
   })
 
   it('adds the teams of the file that the church lacks, with their colours, and puts their setlists in them', async () => {

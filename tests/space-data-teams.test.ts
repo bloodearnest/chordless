@@ -63,6 +63,32 @@ describe('two teams syncing into one library', () => {
     expect((await youthStore.state()).etag).to.equal('etag-youth')
   })
 
+  it('recovers older unqueued and library-queued imports once, respecting each team and its remote copy', async () => {
+    const whole = new ChordlessDB('old', 'local', { library })
+    await whole.init()
+    try {
+      const unscoped = new SpaceDataStore(whole)
+      await whole.saveSetlist(makeSetlist({ id: 'unqueued', teamId: sunday.teamId }))
+      await unscoped.probe()
+      for (const id of ['existing', 'missing'])
+        await whole.saveSetlist(makeSetlist({ id, teamId: sunday.teamId, name: 'Imported' }))
+      await whole.saveSetlist(makeSetlist({ id: 'other', teamId: youth.teamId }))
+      await sundayStore.apply(data('existing'), 'new')
+      expect((await sundayStore.pending()).map(entry => entry.change.id).sort()).to.deep.equal([
+        'missing',
+        'unqueued',
+      ])
+      expect((await unscoped.pending()).map(entry => entry.change.id)).to.deep.equal(['other'])
+      expect(must(await sunday.getSetlist('existing')).version).to.equal(1)
+      expect(must(await sunday.getSetlist('existing')).name).not.to.equal('Imported')
+      expect((await sundayStore.state()).importsChecked).to.equal(true)
+      await youthStore.apply(data(), 'next')
+      expect((await youthStore.pending()).map(entry => entry.change.id)).to.deep.equal(['other'])
+    } finally {
+      whole.db?.close()
+    }
+  })
+
   it('replaces only its own team’s setlists, and marks what it writes', async () => {
     await sundayStore.apply(data('a', 'a2'), 'e1')
     await youthStore.apply(data('b'), 'e2')

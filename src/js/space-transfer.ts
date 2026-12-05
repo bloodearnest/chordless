@@ -224,7 +224,8 @@ export async function transferSetlists(
   destination: ChordlessDB,
   ids: string[] | null,
   mode: TransferMode,
-  report: TransferReport = emptyReport()
+  report: TransferReport = emptyReport(),
+  saveSetlist = (setlist: Setlist) => destination.saveSetlist(setlist)
 ): Promise<TransferReport> {
   const wanted = ids && new Set(ids)
   const setlists = (await source.getAllSetlists()).filter(
@@ -255,7 +256,7 @@ export async function transferSetlists(
       continue
     }
     await leaders.save()
-    await destination.saveSetlist(made)
+    await saveSetlist(made)
     existing.push(made)
     report.setlistsAdded++
     // (a source that cannot delete, an export file, keeps it: only a space's database is moved from)
@@ -272,13 +273,14 @@ export async function transferSetlists(
 export async function transferSpace(
   source: TransferSource,
   destination: ChordlessDB,
-  mode: TransferMode
+  mode: TransferMode,
+  saveSetlist?: (setlist: Setlist) => Promise<Setlist>
 ): Promise<TransferReport> {
   const report = emptyReport()
   await copySongs(source, destination, null, report)
   // The songs are in; the setlists find them as already there
   const songsBefore = { added: report.songsAdded, skipped: report.songsSkipped }
-  await transferSetlists(source, destination, null, mode, report)
+  await transferSetlists(source, destination, null, mode, report, saveSetlist)
   // transferSetlists counts its songs again, all as skipped now: keep the first count
   report.songsAdded = songsBefore.added
   report.songsSkipped = songsBefore.skipped

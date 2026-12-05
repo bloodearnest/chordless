@@ -45,6 +45,7 @@ export interface SpaceDataState {
   probing?: boolean
   checked?: boolean
   etag: string | null
+  importsChecked?: boolean
   complete: boolean
   writableKinds?: SpaceRecordKind[]
 }
@@ -224,11 +225,13 @@ export class SpaceDataStore {
   }
 
   async state(): Promise<SpaceDataState> {
-    return (
+    const state: SpaceDataState =
       (await requestResult(
         this.#tx('readonly').objectStore('space_data').get(stateKey(this.#team))
       )) ?? emptyState(this.#team)
-    )
+    // Older devices may have an ETag from before imports went through a team's outbox.
+    if (this.#team && !state.importsChecked) return { ...state, complete: false, etag: null }
+    return state
   }
 
   /** Probe first so edits made during the first request are queued too. Drive-only spaces discard this probe. */
@@ -332,6 +335,9 @@ export class SpaceDataStore {
     const pending: SpaceOutboxRecord[] = await requestResult(
       tx.objectStore('space_outbox').getAll()
     )
+    const states = tx.objectStore('space_data')
+    const state: SpaceDataState =
+      (await requestResult(states.get(stateKey(this.#team)))) ?? emptyState(this.#team)
     for (const [kind, records] of [
       ['song', data.songs],
       ['setlist', data.setlists],
@@ -339,19 +345,52 @@ export class SpaceDataStore {
       ['pad-set', data.padSets],
     ] as const) {
       if (!this.#readKinds.includes(kind)) continue
-      const protectedIds = new Set(
-        pending.filter(entry => entry.change.kind === kind).map(entry => entry.change.id)
-      )
       const store = tx.objectStore(SPACE_STORES[kind])
       const existing = (await requestResult(store.getAll())).filter(
         (current: { teamId?: string }) => kind !== 'setlist' || current.teamId === this.#team
       )
       const incoming = new Set(records.map(record => recordId(kind, record)))
+      const repairImports = kind === 'setlist' && this.#team && !state.importsChecked
+      if (repairImports) {
+        const imported = new Set(existing.filter(row => !row.version).map(row => row.id))
+        // An older import could also queue the create on the whole library. Its team's
+        // snapshot decides whether it needs sending. Leave other teams' operations alone.
+        for (let i = pending.length - 1; i >= 0; i--) {
+          const entry = pending[i]
+          if (
+            !entry.teamId &&
+            entry.change.kind === 'setlist' &&
+            entry.change.op === 'put' &&
+            entry.change.baseVersion === null &&
+            imported.has(entry.change.id)
+          ) {
+            tx.objectStore('space_outbox').delete(entry.id)
+            pending.splice(i, 1)
+          }
+        }
+      }
+      const protectedIds = new Set(
+        pending.filter(entry => entry.change.kind === kind).map(entry => entry.change.id)
+      )
       for (const current of existing) {
         const id = kind === 'setlist' || kind === 'person' ? current.id : recordId(kind, current)
         if (protectedIds.has(id) || incoming.has(id)) continue
         if (kind === 'setlist' && data.from !== null && (current as Setlist).date < data.from)
           continue
+        // Older church imports saved a local setlist without a team outbox entry. Exports omit
+        // the server version, whereas every setlist pulled from the server has a positive version.
+        if (repairImports && !current.version && !current.deletedAt && !current.received) {
+          const record = sharedRecord('setlist', current)
+          if (record) {
+            tx.objectStore('space_outbox').put({
+              id: ulid(),
+              teamId: this.#team,
+              base: null,
+              change: { kind, id, op: 'put', baseVersion: null, record },
+            } satisfies SpaceOutboxRecord)
+            continue
+          }
+        }
         store.delete(id)
         if (kind === 'song') tx.objectStore('songs').delete(id)
       }
@@ -378,11 +417,9 @@ export class SpaceDataStore {
         await this.#put(tx, kind, record)
       }
     }
-    const state: SpaceDataState =
-      (await requestResult(tx.objectStore('space_data').get(stateKey(this.#team)))) ??
-      emptyState(this.#team)
-    tx.objectStore('space_data').put({
+    states.put({
       ...state,
+      ...(this.#team && data.from === null ? { importsChecked: true } : {}),
       enabled: true,
       checked: true,
       probing: false,

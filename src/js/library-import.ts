@@ -10,11 +10,12 @@
  * read whole to see what it has, so a setlist of another team is never taken for a missing one.
  */
 import { churchClient } from './church-client.ts'
-import type { ChordlessDB } from './db.ts'
+import { ChordlessDB } from './db.ts'
 import { defaultSpaceOf, getDefaultSpaceId } from './default-space.ts'
 import { adminChurches, openLibrary } from './device-data.ts'
 import { type LibraryRecord, LibraryRegistry } from './libraries-db.ts'
 import { isOneOfMine, listSpaces } from './space.ts'
+import { SpaceDataStore } from './space-data-store.ts'
 import { importIntoSpace, type SpaceExport } from './space-export.ts'
 import type { TransferReport } from './space-transfer.ts'
 import type { MemberRole } from './team-roles.ts'
@@ -125,21 +126,6 @@ export async function importPlanOf(
   }
 }
 
-/** The library as the import sees it: read whole, and a setlist it adds is stamped with its team (only the ones it adds are saved) */
-function intoTeams(db: ChordlessDB, teamOf: (setlist: { teamId?: string }) => string): ChordlessDB {
-  return new Proxy(db, {
-    get(target, property) {
-      if (property === 'saveSetlist')
-        return (setlist: Parameters<ChordlessDB['saveSetlist']>[0]) =>
-          target.saveSetlist({ ...setlist, teamId: teamOf(setlist) })
-      const value = Reflect.get(target, property, target)
-      // (a method is bound to the database, whose private members it needs; a property is as it is)
-      /* v8 ignore next -- the import reads no property of the database that is not a method */
-      return typeof value === 'function' ? value.bind(target) : value
-    },
-  })
-}
-
 /** Add the teams the file has that the church lacks, and say which team of the church each of the file's teams is */
 async function teamsFor(
   library: LibraryRecord,
@@ -242,11 +228,27 @@ export async function importIntoLibrary(
     const fallback = plan.team?.id ?? ids.values().next().value
     const db = await openLibrary(library)
     try {
-      const destination =
-        library.kind === 'personal'
-          ? db
-          : intoTeams(db, setlist => ids.get(setlist.teamId ?? '') ?? (fallback as string))
-      const report = await importIntoSpace(exported, destination)
+      const spaces = new Map((await teamsHere(library)).map(team => [team.id, team.spaceId]))
+      const saveToTeam: ChordlessDB['saveSetlist'] = async setlist => {
+        const teamId = ids.get(setlist.teamId ?? '') ?? fallback
+        if (!teamId) throw new UserError(t('about-data-import-no-team'))
+        const writer = new ChordlessDB(spaces.get(teamId) ?? teamId, 'local', {
+          library: library.id,
+          teamId,
+        })
+        await writer.init()
+        try {
+          await new SpaceDataStore(writer, { writeKinds: ['setlist'] }).probe({ onlyUnknown: true })
+          return await writer.saveSetlist(setlist)
+        } finally {
+          writer.db?.close()
+        }
+      }
+      const report = await importIntoSpace(
+        exported,
+        db,
+        library.kind === 'church' ? saveToTeam : undefined
+      )
       const people =
         library.kind === 'church'
           ? await peopleToInvite(library, exported, ids, plan.team, api)
