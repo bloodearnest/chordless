@@ -3,7 +3,7 @@ import type { SongRecord, SpaceOutboxRecord } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { ulid } from '../src/js/ulid.ts'
 import { requestResult, transactionDone } from '../src/js/utils/idb.ts'
-import { makeEntry, makeSetlist, makeSong } from './builders.ts'
+import { makeEntry, makeLocalState, makeSetlist, makeSong } from './builders.ts'
 import { must } from './must.ts'
 import { oldDatabase, SCHEMA_V15 } from './old-database.ts'
 import { deleteDatabase } from './test-helpers.ts'
@@ -71,6 +71,37 @@ describe('device space data', () => {
       () => expect.fail('a chart with a different id should be rejected'),
       error => expect(error.message).to.contain('chordproFileId')
     )
+  })
+
+  it('upgrades existing metadata without losing charts, identities or local state', async () => {
+    const song = makeSong({ ccliNumber: '123' })
+    const setlist = makeSetlist({ songs: [makeEntry({ key: 'D', tempo: 90, notes: 'Twice' })] })
+    const local = makeLocalState(setlist.id)
+    const chart = {
+      id: song.chordproFileId,
+      content: '{title: Song}\n{ccli_license: 456}\n[C]Words',
+    }
+    const name = await oldDatabase(15, SCHEMA_V15, {
+      songs: [song],
+      setlists: [setlist],
+      chordpro: [chart],
+      setlist_local: [local],
+      people: [{ id: 'person', name: 'Leader', emails: [], modifiedDate: song.modifiedDate }],
+    })
+    db = new ChordlessDB(name)
+    await db.init()
+    expect(await db.getSong(song.uuid)).to.deep.equal({ ...song, version: null })
+    expect(await db.getChordPro(chart.id)).to.deep.equal(chart)
+    expect(await db.getLocalState(setlist.id)).to.deep.equal(local)
+    expect((await db.getAllPeople())[0].version).to.equal(null)
+    expect(must(await db.getSetlist(setlist.id)).songs).to.deep.equal([
+      { ...setlist.songs[0], title: 'Song', ccli: '123' },
+    ])
+    const indexed = must(await db.getSongIndex(song.uuid))
+    expect(indexed.licence).to.equal('456')
+    expect(indexed.version).to.equal(null)
+    expect(indexed).not.to.have.property('copyright')
+    expect(indexed).not.to.have.property('chordproFileId')
   })
 
   it('seeds no outbox edits during upgrade and preserves labels for songs already missing', async () => {

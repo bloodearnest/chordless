@@ -308,6 +308,9 @@ describe('google-auth', () => {
       expect(await why({ error: 'invalid_code', reason: 'expired' })).to.equal('expired')
       expect(await why({ error: 'invalid_code', reason: 'too_many' })).to.equal('too_many')
       expect(await why({ error: 'x', reason: 'odd' })).to.equal('failed')
+      respondTo = () => json({}, 401)
+      const bare = await signInWithEmail('ann@example.com', '1').catch(e => e as Error)
+      expect((bare as Error).message).to.equal('The code was not accepted')
       expect(worker.stored).to.equal(undefined)
     })
 
@@ -350,6 +353,19 @@ describe('google-auth', () => {
         expect(await isAuthenticated()).to.equal(true)
       } finally {
         await deleteBlob()
+      }
+    })
+
+    it('is signed out, and says nothing more, when the page has no service worker and the stored sign-in cannot be read', async () => {
+      setController(null)
+      const real = indexedDB.open.bind(indexedDB)
+      indexedDB.open = (() => {
+        throw new Error('storage is blocked')
+      }) as typeof indexedDB.open
+      try {
+        expect(await isAuthenticated()).to.equal(false)
+      } finally {
+        indexedDB.open = real
       }
     })
 

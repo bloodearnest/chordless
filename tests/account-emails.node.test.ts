@@ -145,6 +145,80 @@ test('two first sign-ins at once on one address leave one account, and the loser
   assert.equal((sql.prepare('SELECT COUNT(*) AS n FROM accounts').get() as { n: number }).n, 1)
 })
 
+test('a login whose address another login claims just after its account was made moves to that account', async () => {
+  const { db, sql } = world()
+  const racing = {
+    prepare: db.prepare.bind(db),
+    batch: async (statements: Parameters<typeof db.batch>[0]) => {
+      const made = await db.batch(statements)
+      sql
+        .prepare('INSERT INTO accounts (account_id, created_at) VALUES (?, ?)')
+        .run('rival', NOW.toISOString())
+      sql
+        .prepare('INSERT INTO account_emails (email, account_id, created_at) VALUES (?, ?, ?)')
+        .run('ann@example.com', 'rival', NOW.toISOString())
+      return made
+    },
+  } as unknown as typeof db
+  const account = await accountOf(
+    racing,
+    { provider: 'google', sub: 'g1', email: 'ann@example.com' },
+    true,
+    NOW
+  )
+  assert.equal(account, 'rival')
+  assert.deepEqual(
+    sql
+      .prepare('SELECT account_id FROM account_identities WHERE sub = ?')
+      .all('g1')
+      .map(row => ({ ...row })),
+    [{ account_id: 'rival' }]
+  )
+  assert.equal((sql.prepare('SELECT COUNT(*) AS n FROM accounts').get() as { n: number }).n, 1)
+})
+
+test('two requests making the account of one new login at once leave one account, and the loser leaves no orphan', async () => {
+  const { db, sql } = world()
+  const racing = {
+    prepare: db.prepare.bind(db),
+    batch: async (statements: Parameters<typeof db.batch>[0]) => {
+      // (the other request has made the account and the login first)
+      sql
+        .prepare('INSERT INTO accounts (account_id, created_at) VALUES (?, ?)')
+        .run('rival', NOW.toISOString())
+      sql
+        .prepare(
+          'INSERT INTO account_identities (provider, sub, account_id, email, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?, ?)'
+        )
+        .run('google', 'g1', 'rival', 'ann@example.com', NOW.toISOString(), NOW.toISOString())
+      return db.batch(statements)
+    },
+  } as unknown as typeof db
+  const account = await accountOf(
+    racing,
+    { provider: 'google', sub: 'g1', email: 'ann@example.com' },
+    true,
+    NOW
+  )
+  assert.equal(account, 'rival')
+  assert.equal((sql.prepare('SELECT COUNT(*) AS n FROM accounts').get() as { n: number }).n, 1)
+})
+
+test('a session is its own account, an unknown login has none unless asked to make one, and one need not claim its address', async () => {
+  const { db, sql } = world()
+  assert.equal(
+    await accountOf(db, { provider: 'chordless', sub: 'acct-1', email: 'x@example.com' }, false),
+    'acct-1'
+  )
+  const login = { provider: 'google', sub: 'g9', email: 'zed@example.com' }
+  assert.equal(await accountOf(db, login, false), null)
+  const made = (await accountOf(db, login, true, NOW, false)) as string
+  assert.ok(made)
+  assert.equal(await ownerOfAddress(db, 'zed@example.com'), null, 'the address was not claimed')
+  assert.equal(await accountOf(db, login, false), made)
+  assert.equal((sql.prepare('SELECT COUNT(*) AS n FROM accounts').get() as { n: number }).n, 1)
+})
+
 describe('the migration', () => {
   test('claims each address for the oldest login that has it', () => {
     const { sql } = world()

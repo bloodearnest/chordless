@@ -3,6 +3,7 @@
  * with an editor for one person.
  */
 import { expect, waitUntil } from '@open-wc/testing'
+import { nothing } from 'lit'
 import '../src/components/people-list.ts'
 import type { PeopleList } from '../src/components/people-list.ts'
 import type { Person, Space } from '../src/js/data-types.ts'
@@ -169,6 +170,32 @@ describe('people-list', () => {
       expect(rowsText()).to.deep.equal(['Ann Lee'])
       list.space = second
       await until(() => rowsText()[0] === 'Bea Singer', 'the other space’s people')
+    })
+
+    it('marks the person the device chose as the user, and sorts the other way when a heading is pressed twice', async () => {
+      const mine = await personal()
+      await withPeople(mine, [person('ann', 'Ann Lee', []), person('bea', 'Bea Singer', [])])
+      localStorage.setItem(`chordless:me:${mine.id}`, 'bea')
+      try {
+        await open(mine)
+        expect(text()).to.contain('you')
+        expect(rowOf('Bea Singer').textContent).to.contain('you')
+        expect(rowOf('Ann Lee').textContent).to.not.contain('you')
+        button('Name').click()
+        await list.updateComplete
+        expect(rowsText()).to.deep.equal(['Bea Singer', 'Ann Lee'])
+        button('Name').click()
+        await list.updateComplete
+        expect(rowsText()).to.deep.equal(['Ann Lee', 'Bea Singer'])
+        // (another column starts again, ascending; and an editor for a person who is not there shows nothing)
+        list._sortBy('role')
+        expect(list._sort).to.equal('role')
+        expect(list._descending).to.equal(false)
+        list._editing = 'person:nobody'
+        expect(list._renderEditor()).to.equal(nothing)
+      } finally {
+        localStorage.removeItem(`chordless:me:${mine.id}`)
+      }
     })
 
     it('opens one person in an editor, reads the people again when they change, and closes when they are gone', async () => {
