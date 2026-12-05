@@ -3,8 +3,8 @@ import { expect } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
 import { LibraryRegistry } from '../src/js/libraries-db.ts'
 import { importIntoLibrary, importPlanOf, type TeamAdder } from '../src/js/library-import.ts'
-import { SpaceDataStore } from '../src/js/space-data-store.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
+import { SpaceDataStore } from '../src/js/space-data-store.ts'
 import {
   createExport,
   type ExportChurch,

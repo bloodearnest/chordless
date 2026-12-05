@@ -32,9 +32,11 @@ import { requestResult, transactionDone } from './utils/idb.ts'
 export class SpaceOutboxChangedEvent extends Event {
   static readonly type = 'space-data:queued'
   readonly spaceId: string
-  constructor(spaceId: string) {
+  readonly teamId: string | undefined
+  constructor(spaceId: string, teamId?: string) {
     super(SpaceOutboxChangedEvent.type)
     this.spaceId = spaceId
+    this.teamId = teamId
   }
 }
 
@@ -75,7 +77,9 @@ export async function queueSpaceChange(
   id: string,
   next: unknown,
   /** The team of a setlist's edit, in a church's library (docs/DEVICE_LIBRARIES.md) */
-  teamId?: string
+  teamId?: string,
+  spaceId = tx.db.name,
+  currentTeam = teamId
 ): Promise<void> {
   const state: SpaceDataState | undefined = await requestResult(
     tx.objectStore('space_data').get(stateKey(teamId))
@@ -108,7 +112,10 @@ export async function queueSpaceChange(
   outbox.put(entry)
   tx.addEventListener(
     'complete',
-    () => window.dispatchEvent(new SpaceOutboxChangedEvent(tx.db.name)),
+    () =>
+      window.dispatchEvent(
+        new SpaceOutboxChangedEvent(spaceId, currentTeam === teamId ? undefined : teamId)
+      ),
     { once: true }
   )
 }

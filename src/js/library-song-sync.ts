@@ -336,7 +336,7 @@ export function songsChangedHere(): void {
 }
 
 /** The syncs of each library that are running or waiting, newest last: one goes at a time (see `syncLibrarySongsAt`) */
-const running = new Map<string, Promise<unknown>>()
+const running = new Map<string, { turn: Promise<void>; root: string; changes: number }>()
 
 /**
  * One sync of a library's songs at a time. A move to the server sends a hundred songs one after another, which takes a
@@ -351,36 +351,43 @@ async function syncLibrarySongsAt(
   connection: WorkerConnection,
   options: SongSyncOptions = {}
 ): Promise<void> {
-  const previous = running.get(root) ?? Promise.resolve()
+  const key = db.teamId ? db.dbName : `${root}:${db.dbName ?? ''}`
+  const active = running.get(key)
+  // Two team routes can reach the same church library on this device. Its setlists still
+  // sync independently. An edit during the pass always gets another comparison.
+  if (active && active.root !== root && active.changes === changes && !options.progress)
+    return active.turn
+  const previous = active?.turn ?? Promise.resolve()
   const asked = performance.now()
   const turn = previous
     .catch(() => {})
     /* v8 ignore next 7 -- Web Locks is the browser's, for a second tab; Node has none, and the queue above is what the tests hold */
     .then(() =>
       navigator.locks
-        ? navigator.locks.request(`chordless-library-songs-${root}`, () => {
+        ? navigator.locks.request(`chordless-library-songs-${key}`, () => {
             tally('chordless.sync.songs_wait_ms', Math.round(performance.now() - asked))
-            return syncLibrarySongsNow(root, db, connection, options)
+            return syncLibrarySongsNow(root, key, db, connection, options)
           })
-        : syncLibrarySongsNow(root, db, connection, options)
+        : syncLibrarySongsNow(root, key, db, connection, options)
     )
-  running.set(root, turn)
+  running.set(key, { turn, root, changes })
   try {
     await turn
   } finally {
-    if (running.get(root) === turn) running.delete(root)
+    if (running.get(key)?.turn === turn) running.delete(key)
   }
 }
 
 async function syncLibrarySongsNow(
   root: string,
+  key: string,
   db: ChordlessDB,
   connection: WorkerConnection,
   { progress }: SongSyncOptions,
   second = false
 ): Promise<void> {
   const changesBefore = changes
-  const known = compared.get(root)
+  const known = compared.get(key)
   const indexStarted = performance.now()
   const response = await callWorker(
     {
@@ -396,7 +403,7 @@ async function syncLibrarySongsNow(
     tally('chordless.sync.songs_not_modified')
     return
   }
-  compared.delete(root)
+  compared.delete(key)
   const index = (await response.json()) as SongIndex
   if (!Array.isArray(index.songs)) throw new Error('The library returned an invalid song index')
   const remote = new Map(index.songs.map(song => [song.songUuid, song]))
@@ -523,11 +530,11 @@ async function syncLibrarySongsNow(
   })
   if (conflict) throw new LibrarySongSyncConflict()
   // (songs that were the church's already are downloaded in place of this device's own, once more through)
-  if (merged && !second) return syncLibrarySongsNow(root, db, connection, {}, true)
+  if (merged && !second) return syncLibrarySongsNow(root, key, db, connection, {}, true)
   // (a song this pass sent or merged changed the library, and its ETag with it: the next sync is a 200, and compares once
   // more to find nothing. One changed here while the pass ran may have been read before it: it is compared next time)
   const etag = response.headers.get('ETag')
-  if (etag && changes === changesBefore) compared.set(root, etag)
+  if (etag && changes === changesBefore) compared.set(key, etag)
 }
 
 async function upload(
@@ -578,11 +585,10 @@ async function upload(
 
 /** Point every setlist of this device that names a song at another song of the same chart, and drop the song it had */
 export async function remapSong(db: ChordlessDB, from: string, to: string): Promise<void> {
-  for (const setlist of await db.getAllSetlists()) {
-    if (!setlist.songs.some(entry => entry.songUuid === from)) continue
-    await db.updateSetlist(setlist.id, stored => {
-      for (const entry of stored.songs) if (entry.songUuid === from) entry.songUuid = to
-    })
-  }
+  await db.updateLibrarySetlists(setlist => {
+    const entries = setlist.songs.filter(entry => entry.songUuid === from)
+    for (const entry of entries) entry.songUuid = to
+    return entries.length > 0
+  })
   await db.deleteSong(from)
 }

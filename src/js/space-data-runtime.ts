@@ -22,13 +22,13 @@ import {
 import { SpaceDataStore, SpaceOutboxChangedEvent } from './space-data-store.ts'
 import type { SpaceRecordKind } from './space-data-types.ts'
 import { moveToServer, serverSteps } from './space-move.ts'
-import { workerConnection } from './storage/space-storage.ts'
 import { TeamSpacesAddedEvent } from './team-memberships.ts'
 import { phase, tally, traced } from './telemetry/telemetry.ts'
 import { t } from './text.ts'
 import { toast } from './toast.ts'
 import { errorMessage, UserError } from './utils/errors.ts'
 import type { WorkerConnection } from './worker-call.ts'
+import { workerConnection } from './worker-connection.ts'
 
 /**
  * A sync that sent changes made here has finished (sent on window): what the live channel waits
@@ -53,7 +53,7 @@ declare global {
 }
 
 /** Spaces with edits that are queued and not yet sent, as far as this tab knows (for the session's reports) */
-const unsent = new Set<string>()
+const unsent = new Map<string, number>()
 
 /** Whether edits made here are waiting to be sent */
 export function hasUnsentChanges(): boolean {
@@ -105,10 +105,22 @@ export class SpaceDataAutoSync {
   #online = () => this.#send('online')
   #teamsAdded = () => this.#send('other')
   #queued = (event: Event) => {
-    const { spaceId } = event as SpaceOutboxChangedEvent
-    unsent.add(spaceId)
-    this.#deps.run(spaceId, 'edit')
+    const { spaceId, teamId } = event as SpaceOutboxChangedEvent
+    const queued = (id: string) => {
+      unsent.set(id, (unsent.get(id) ?? 0) + 1)
+      this.#deps.run(id, 'edit')
+    }
+    if (!teamId) queued(spaceId)
+    /* v8 ignore start -- resolving a different team's committed edit through the actual space registry */ else
+      void listSpaces()
+        .then(spaces => {
+          const owner = spaces.find(space => space.team?.id === teamId)
+          if (owner) queued(owner.id)
+        })
+        .catch(error => console.warn('[Sync] Could not find the team with an edit:', error))
+    /* v8 ignore stop */
   }
+
   #edited = (event: Event) => {
     const { change } = event as DataChangeEvent
     // (what the next sync of a library's songs has to compare: library-song-sync.ts)
@@ -225,7 +237,6 @@ function leadersOf(db: ChordlessDB): LeaderNames {
     },
   }
 }
-const controllers = new Map<string, Promise<SpaceDataSync>>()
 const failures = new BackgroundSyncFailures()
 
 /** Manual syncs may name any space. Automatic ticks go to every space (startSpaceDataSync). */
@@ -254,65 +265,49 @@ export async function syncSpaceDataFor(
   const connection = workerConnection()
   const personal = !space.team
   const teamId = space.team?.id ?? space.id
-  // (a team that has become a church's is synced another way: a controller made for it before is not the one for it now)
-  const mode = `${spaceId}:${space.team?.churchId ?? (space.server ? 'server' : '')}`
-  let creating = controllers.get(mode)
-  if (!creating) {
-    creating = (async () => {
-      const db = await openSpace(spaceId, 'sync')
-      const church = Boolean(space.team?.churchId)
-      const store = new SpaceDataStore(
-        db,
-        personal
-          ? PERSONAL
-          : church
-            ? { readKinds: ['setlist', 'person'], writeKinds: ['setlist'] }
-            : {}
-      )
-      return new SpaceDataSync({
-        store,
-        // (a church's administration is the server's: what is sent is only what it takes, led by a worship leader or a name)
-        beforeSend: church ? async () => store.tidyForChurch(await churchLeaders(db)) : undefined,
-        online: () => navigator.onLine,
-        transport: personal
-          ? personalDataTransport(connection, leadersOf(db))
-          : spaceDataTransport(teamId, connection, Boolean(space.team?.churchId)),
-        lock: work => {
-          const asked = performance.now()
-          return navigator.locks.request(`chordless-space-data-${spaceId}`, () => {
-            // (another sync of this space, or another tab's, may have been ahead of this one)
-            tally('chordless.sync.lock_wait_ms', Math.round(performance.now() - asked))
-            return work()
-          })
-        },
-        // (a Personal space has no live room: nothing tells other devices, which find it at their next sync)
-        pushed: personal
-          ? undefined
-          : written => window.dispatchEvent(new SyncPushedEvent(teamId, written)),
-        conflict: () => toast(t('space-data-conflict')),
-        refused: reason =>
-          toast(t('space-data-refused'), {
-            kind: 'error',
-            details: reason,
-            action: {
-              label: t('action-try-again'),
-              run: () => syncSpaceDataFor(spaceId, { retryRefused: true }),
-            },
-          }),
-      })
-    })()
-    controllers.set(mode, creating)
-    void creating.catch(() => controllers.delete(mode))
-  }
-  const sync = await creating
+  const db = await openSpace(spaceId, 'sync')
+  const queuedAtStart = unsent.get(spaceId)
   try {
-    // (the songs go first: a setlist is refused for a song the library does not have; teams of a church that read one library
-    // take turns, as two reading its songs at once would write them twice)
-    const songsOf = async (read: (db: ChordlessDB) => Promise<unknown>) => {
-      const db = await openSpace(spaceId, 'sync')
-      const turn = `chordless-library-songs-${db.dbName}`
-      await (navigator.locks ? navigator.locks.request(turn, () => read(db)) : read(db))
-    }
+    const church = Boolean(space.team?.churchId)
+    const store = new SpaceDataStore(
+      db,
+      personal
+        ? PERSONAL
+        : church
+          ? { readKinds: ['setlist', 'person'], writeKinds: ['setlist'] }
+          : {}
+    )
+    const sync = new SpaceDataSync({
+      store,
+      // (a church's administration is the server's: what is sent is only what it takes, led by a worship leader or a name)
+      beforeSend: church ? async () => store.tidyForChurch(await churchLeaders(db)) : undefined,
+      online: () => navigator.onLine,
+      transport: personal
+        ? personalDataTransport(connection, leadersOf(db))
+        : spaceDataTransport(teamId, connection, Boolean(space.team?.churchId)),
+      lock: work => {
+        const asked = performance.now()
+        return navigator.locks.request(`chordless-space-data-${spaceId}`, () => {
+          // (another sync of this space, or another tab's, may have been ahead of this one)
+          tally('chordless.sync.lock_wait_ms', Math.round(performance.now() - asked))
+          return work()
+        })
+      },
+      // (a Personal space has no live room: nothing tells other devices, which find it at their next sync)
+      pushed: personal
+        ? undefined
+        : written => window.dispatchEvent(new SyncPushedEvent(teamId, written)),
+      conflict: () => toast(t('space-data-conflict')),
+      refused: reason =>
+        toast(t('space-data-refused'), {
+          kind: 'error',
+          details: reason,
+          action: {
+            label: t('action-try-again'),
+            run: () => syncSpaceDataFor(spaceId, { retryRefused: true }),
+          },
+        }),
+    })
     await inSyncSpan(
       {
         'chordless.sync.trigger': options.trigger ?? 'other',
@@ -326,31 +321,30 @@ export async function syncSpaceDataFor(
       async () => {
         if (space.server) {
           await phase('chordless.sync.songs', {}, () =>
-            songsOf(db =>
-              syncPersonalLibrarySongs(space.server?.libraryId as string, db, connection, {
-                progress: options.progress,
-              })
-            )
+            syncPersonalLibrarySongs(space.server?.libraryId as string, db, connection, {
+              progress: options.progress,
+            })
           )
         } else if (space.team?.churchId) {
-          await phase('chordless.sync.songs', {}, () =>
-            songsOf(db => syncLibrarySongs(teamId, db, connection))
-          )
+          await phase('chordless.sync.songs', {}, () => syncLibrarySongs(teamId, db, connection))
         }
         await sync.sync(options)
       }
     )
+    if ((await store.pending()).length) {
+      if (!unsent.has(spaceId)) unsent.set(spaceId, 1)
+    } else if (unsent.get(spaceId) === queuedAtStart) unsent.delete(spaceId)
   } catch (error) {
     // The Personal space was moved as another account, and this device is signed in as this one (lost-library.ts)
     if (!(space.server && isLibraryLost(error))) throw error
     const { lostLibraryDeps } = await import('./lost-library-ui.ts')
     if (!(await handleLostLibrary(space, lostLibraryDeps)))
       throw new UserError(t('space-library-lost'))
-    controllers.delete(mode)
     return syncSpaceDataFor(spaceId, options)
+  } finally {
+    db.db?.close()
   }
   failures.succeeded(spaceId)
-  unsent.delete(spaceId)
   // (the account page says when a space last synced: the every-minute sync counts)
   recordSync(spaceId)
   // (a church team's setlists' overlays too: what the person keeps for them, their own annotations among it)
@@ -383,7 +377,12 @@ async function syncOverlaysOf(
 ): Promise<void> {
   try {
     const { syncOverlays } = await import('./overlay-sync.ts')
-    await syncOverlays({ db: await openSpace(spaceId, 'sync'), connection, only })
+    const db = await openSpace(spaceId, 'sync')
+    try {
+      await syncOverlays({ db, connection, only })
+    } finally {
+      db.db?.close()
+    }
   } catch (error) {
     console.warn('[Overlays] Could not sync what you keep for yourself:', errorMessage(error))
   }
@@ -405,8 +404,14 @@ export async function moveSpaceToServerNow(
   await moveToServer(
     {
       ...server,
-      seed: async () =>
-        new SpaceDataStore(await openSpace(spaceId, 'sync'), PERSONAL).seedPersonalMove(),
+      seed: async () => {
+        const db = await openSpace(spaceId, 'sync')
+        try {
+          await new SpaceDataStore(db, PERSONAL).seedPersonalMove()
+        } finally {
+          db.db?.close()
+        }
+      },
       mark: async (libraryId, movedAt) => {
         await updateSpace(spaceId, { server: { libraryId, movedAt } })
       },

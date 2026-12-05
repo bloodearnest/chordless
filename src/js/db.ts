@@ -254,7 +254,14 @@ export class ChordlessDB {
     next: unknown
   ): Promise<void> {
     if (this.origin === 'local')
-      await queueSpaceChange(tx, kind, id, next, kind === 'setlist' ? this.teamId : undefined)
+      await queueSpaceChange(
+        tx,
+        kind,
+        id,
+        next,
+        kind === 'setlist' ? this.teamId : undefined,
+        this.spaceId
+      )
   }
 
   /** A transaction on some stores; the database must have been opened with init() */
@@ -526,11 +533,37 @@ export class ChordlessDB {
     return this.#mine(setlist) ? setlist : undefined
   }
 
-  async getAllSetlists(): Promise<Setlist[]> {
+  async getAllSetlists({ acrossLibrary = false } = {}): Promise<Setlist[]> {
     const tx = this.#transaction(['setlists'], 'readonly')
     const store = tx.objectStore('setlists')
     const all = (await requestResult(store.getAll())) as Setlist[]
-    return this.teamId ? all.filter(setlist => this.#mine(setlist)) : all
+    return this.teamId && !acrossLibrary ? all.filter(setlist => this.#mine(setlist)) : all
+  }
+
+  /** Edit references to a library's shared songs, including in other teams' setlists. */
+  async updateLibrarySetlists(change: (setlist: Setlist) => boolean): Promise<number> {
+    const tx = this.#transaction(['setlists', 'song_index'], 'readwrite')
+    const store = tx.objectStore('setlists')
+    const rows: Setlist[] = await requestResult(store.getAll())
+    const changed: string[] = []
+    for (const setlist of rows) {
+      if (setlist.deletedAt || setlist.received || !change(setlist)) continue
+      await fillEntryMetadata(tx, setlist)
+      await queueSpaceChange(
+        tx,
+        'setlist',
+        setlist.id,
+        setlist,
+        setlist.teamId,
+        this.spaceId,
+        this.teamId
+      )
+      store.put(setlist)
+      changed.push(setlist.id)
+    }
+    await transactionDone(tx)
+    if (changed.length) this.#changed('setlist', changed)
+    return changed.length
   }
 
   /**
