@@ -4,7 +4,7 @@
  * ChordPro made from the sheet). Made again for a new PDF, a row of the second kind is changed in place, and an edit of it is kept.
  * These write this device's database; the sync takes them to the library.
  */
-import type { ChordProRecord, ScoreRecord, SongRecord } from './data-types.ts'
+import type { ChordProRecord, SongRecord } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import { type Derived, GENERATOR_VERSION } from './derived-chart.ts'
 import { scoreRecord } from './score-record.ts'
@@ -35,8 +35,8 @@ export async function leadSheetRowOf(
 }
 
 /** A ChordPro made from a lead sheet, with the song's title and the key it is written in at its head */
-function withHeader(generated: string, title: string, key: string | null): string {
-  return `{title: ${title}}\n${key ? `{key: ${key}}\n` : ''}\n${generated}`
+function withHeader(generated: string, title: string, key: string): string {
+  return `{title: ${title}}\n{key: ${key}}\n\n${generated}`
 }
 
 /** What the detector's result is, as a row keeps it (`detection` is a plain object there) */
