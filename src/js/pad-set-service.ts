@@ -117,12 +117,17 @@ async function padSources(): Promise<PadSource[]> {
 
 /** Where a space's sets are kept */
 async function sourceOf(spaceId: string | null | undefined): Promise<PadSource> {
-  const sources = await padSources()
-  const source = sources.find(each => each.spaceId === spaceId)
-  if (!source) {
-    throw new UserError(t('pads-space-unavailable'))
+  if (spaceId) {
+    if (sourcesGiven) {
+      const given = sourcesGiven.find(each => each.spaceId === spaceId)
+      if (given) return given
+    } else {
+      const space = (await listSpaces()).find(each => each.id === spaceId)
+      const source = space && spaceSource(space)
+      if (source) return source
+    }
   }
-  return source
+  throw new UserError(t('pads-space-unavailable'))
 }
 
 /** The places a pad set can be uploaded to: each space on this device that is in Drive */
@@ -156,7 +161,7 @@ export function getActivePadSet(): PadSet | null {
 
 export async function listPadSets(force = false): Promise<PadSet[]> {
   const moved = new Map<string, PadSet[]>()
-  for (const space of (await listSpaces()).filter(space => space.team)) {
+  for (const space of (await listSpaces()).filter(space => space.team && !space.team.churchId)) {
     const db = await openSpace(space.id)
     try {
       const store = new SpaceDataStore(db)
@@ -248,22 +253,27 @@ export async function uploadPadSet(
   const source = await sourceOf(spaceId)
   const padStorage = source.storage
 
-  // Ensure folder exists
-  const folderId = await padStorage.ensureSet(normalizedName)
+  let folderId: string
+  if (padStorage.replaceSet)
+    folderId = await padStorage.replaceSet(normalizedName, padFiles, onProgress)
+  else {
+    // Ensure folder exists
+    folderId = await padStorage.ensureSet(normalizedName)
 
-  // Clear old contents (a set that was there: a new one has none) and cached media
-  if ((await padStorage.listFiles(folderId)).length > 0) await padStorage.trashFiles(folderId)
-  await invalidatePadSetCache(folderId)
+    // Clear old contents (a set that was there: a new one has none) and cached media
+    if ((await padStorage.listFiles(folderId)).length > 0) await padStorage.trashFiles(folderId)
 
-  // Upload each file
-  onProgress?.(0, PAD_FILE_KEYS.length)
-  for (const [index, key] of PAD_FILE_KEYS.entries()) {
-    // (every key is there: checked above)
-    const data = padFiles.get(key) as Uint8Array<ArrayBuffer>
-    const blob = new Blob([data], { type: 'audio/mpeg' })
-    await padStorage.addFile(folderId, key, blob)
-    onProgress?.(index + 1, PAD_FILE_KEYS.length)
+    // Upload each file
+    onProgress?.(0, PAD_FILE_KEYS.length)
+    for (const [index, key] of PAD_FILE_KEYS.entries()) {
+      // (every key is there: checked above)
+      const data = padFiles.get(key) as Uint8Array<ArrayBuffer>
+      const blob = new Blob([data], { type: 'audio/mpeg' })
+      await padStorage.addFile(folderId, key, blob)
+      onProgress?.(index + 1, PAD_FILE_KEYS.length)
+    }
   }
+  await invalidatePadSetCache(folderId)
 
   padSetListCache = null
   window.dispatchEvent(new PadSetListUpdatedEvent())
