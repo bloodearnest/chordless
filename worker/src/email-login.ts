@@ -280,7 +280,7 @@ async function linkRow(env: Env, id: unknown, now: Date): Promise<LinkRow | null
   )
     .bind(await hashed(env, 'link', id))
     .first<LinkRow>()
-  return row && row.address && row.expires_at > now.toISOString() ? row : null
+  return row?.address && row.expires_at > now.toISOString() ? row : null
 }
 
 /**

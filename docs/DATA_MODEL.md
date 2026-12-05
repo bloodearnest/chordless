@@ -3,8 +3,7 @@
 Chordless keeps song charts, MusicXML, source PDFs and pad audio in its own R2 storage, scoped to a church or
 personal library, with their metadata in D1 (CLAUDE.md, "Churches, spaces and copyright"; docs/CENTRAL_STORAGE.md).
 Each device keeps its own copy in IndexedDB, below, and works offline from it. (Before 2026-11-28 the songs were
-kept in the user's own Google Drive and synced from there; a space still linked to a Drive folder is the one place that
-is left, until it moves to Chordless at its next sync: docs/SYNC_ARCHITECTURE.md.)
+kept in the user's own Google Drive and synced from there; Drive is gone, and a record keeps no link to a file: 2026-12-04.)
 
 Each space (called "organisation" before 2026-10-20; some stored names still are) has an IndexedDB
 database named exactly after its `spaceId`, with eleven object stores:
