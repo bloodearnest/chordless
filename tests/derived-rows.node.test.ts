@@ -33,11 +33,17 @@ const song = (over: Partial<SongRecord> = {}): SongRecord => ({
 })
 
 /** A device's database with the methods the rows are written by, and what is in it */
-function database(songs: SongRecord[], charts: ChordProRecord[] = [], scores: ScoreRecord[] = []) {
+function database(
+  songs: SongRecord[],
+  charts: ChordProRecord[] = [],
+  scores: ScoreRecord[] = [],
+  setlists: { songs: { songUuid: string }[] }[] = []
+) {
   const state = {
     songs: new Map(songs.map(s => [s.uuid, s])),
     charts: new Map(charts.map(c => [c.id, c])),
     scores: new Map(scores.map(s => [s.uuid, s])),
+    setlists,
   }
   const db = {
     async getAllSongs() {
@@ -56,6 +62,15 @@ function database(songs: SongRecord[], charts: ChordProRecord[] = [], scores: Sc
     },
     async getChordPro(id: string) {
       return state.charts.get(id)
+    },
+    async getAllSetlists() {
+      return state.setlists
+    },
+    async deleteSong(uuid: string) {
+      const gone = state.songs.get(uuid)
+      state.songs.delete(uuid)
+      if (gone) state.charts.delete(gone.chordproFileId)
+      state.scores.delete(uuid)
     },
     async getScore(uuid: string) {
       return state.scores.get(uuid)
@@ -107,17 +122,10 @@ describe('attachLeadSheet, one row', () => {
     assert.equal(state.songs.get('chart')?.generator, undefined)
   })
 
-  it('replaces the lead sheet a row has, and leaves a row made from an earlier sheet as it is', async () => {
-    const old = song({
-      uuid: 'old',
-      variantOf: 'chart',
-      isDefault: false,
-      generator: 1,
-      chordproFileId: 'old-file',
-    })
+  it('replaces the lead sheet a row has', async () => {
     const { db, state } = database(
-      [song(), old],
-      [{ id: 'old-file', content: 'old text', contentHash: hashText('old text') }],
+      [song()],
+      [],
       [
         {
           uuid: 'chart',
@@ -132,8 +140,58 @@ describe('attachLeadSheet, one row', () => {
     await attachLeadSheet(db, song(), sheet(), 'one-row')
     assert.equal(state.scores.get('chart')?.xml, '<score-partwise>new</score-partwise>')
     assert.equal(state.scores.get('chart')?.createdDate, 'c')
-    assert.equal(state.songs.get('old')?.generator, 1)
-    assert.equal(state.charts.get('old-file')?.content, 'old text')
+  })
+
+  describe('where the song has a row made from an earlier sheet', () => {
+    const made = (over: Partial<SongRecord> = {}) =>
+      song({
+        uuid: 'old',
+        variantOf: 'chart',
+        isDefault: false,
+        generator: 1,
+        chordproFileId: 'old-file',
+        ...over,
+      })
+    const text = { id: 'old-file', content: 'old text', contentHash: hashText('old text') }
+
+    it('takes it away, with its chart and its lead sheet, if nothing is lost', async () => {
+      const { db, state } = database(
+        [song(), made()],
+        [text],
+        [{ uuid: 'old', xml: 'x', key: 'G', createdDate: 'c', modifiedDate: 'm', contentHash: 'h' }]
+      )
+      await attachLeadSheet(db, song(), sheet(), 'one-row')
+      assert.equal(state.songs.has('old'), false)
+      assert.equal(state.charts.has('old-file'), false)
+      assert.equal(state.scores.has('old'), false)
+      assert.equal(state.scores.has('chart'), true)
+    })
+
+    it('leaves it where it has been edited', async () => {
+      const { db, state } = database(
+        [song(), made()],
+        [{ ...text, base: 'before', editedFrom: 'abc' }]
+      )
+      await attachLeadSheet(db, song(), sheet(), 'one-row')
+      assert.equal(state.songs.has('old'), true)
+    })
+
+    it('leaves it where a setlist plays it', async () => {
+      const { db, state } = database(
+        [song(), made()],
+        [text],
+        [],
+        [{ songs: [{ songUuid: 'other' }, { songUuid: 'old' }] }]
+      )
+      await attachLeadSheet(db, song(), sheet(), 'one-row')
+      assert.equal(state.songs.has('old'), true)
+    })
+
+    it('takes it away where a setlist plays another song, and where it has no chart left', async () => {
+      const { db, state } = database([song(), made()], [], [], [{ songs: [{ songUuid: 'other' }] }])
+      await attachLeadSheet(db, song(), sheet(), 'one-row')
+      assert.equal(state.songs.has('old'), false)
+    })
   })
 
   it('records no detection where the sheet has none to give', async () => {

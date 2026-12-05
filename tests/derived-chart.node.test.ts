@@ -95,6 +95,16 @@ describe('deriveFromLeadSheet', () => {
     }
   })
 
+  it('compares a ChordPro that has too few words to compare by its key, and by nothing else', async () => {
+    const short = await deriveFromLeadSheet(sheet(), XML, '{key: C}\n[C]Hello')
+    assert.equal(short.proposal, 'one-row')
+    assert.equal(short.detection?.key, true)
+    assert.deepEqual(short.detection?.sections, [])
+    const other = await deriveFromLeadSheet(sheet(), XML, '{key: D}\n[D]Hello')
+    assert.equal(other.proposal, 'two-rows')
+    assert.equal(other.detection?.key, false)
+  })
+
   it('gives the same twice', async () => {
     const one = await deriveFromLeadSheet(sheet(), XML, CHART)
     assert.deepEqual(await deriveFromLeadSheet(sheet(), XML, CHART), one)

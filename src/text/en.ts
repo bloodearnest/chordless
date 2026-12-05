@@ -1053,6 +1053,10 @@ import-range-unreadable = The lead sheet could not be read, so there is no range
 import-range-none = No lead sheet came with this song, so there is no range.
 import-melody-not-saved = The lead sheet could not be saved, so the song has only its range.
 import-melody-kept = The lead sheet is kept with the song.
+# { $sections } are the sections of the chart that the lead sheet does not agree with.
+import-sheet-two-differ = The lead sheet and the chart differ in { $sections }, so they are kept as two versions: the SongSelect chart, and "SongSelect Lead Sheet", made from the lead sheet.
+import-sheet-two-key = The lead sheet is in another key than the chart, so they are kept as two versions: the SongSelect chart, and "SongSelect Lead Sheet", made from the lead sheet.
+import-sheet-one = Keep as one version
 
 import-range-set = Set the range yourself
 import-range-lowest = Lowest note

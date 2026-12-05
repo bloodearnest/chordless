@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 360" font-family="system-ui, sans-serif" font-size="14">
+  <style>
+    .card{fill:#fff;stroke:#445;stroke-width:1.4}
+    .note{fill:#f4f8ff;stroke:#2b6cb0;stroke-width:1.4}
+    .btn{fill:#fff;stroke:#445;stroke-width:1.2}
+    .t{fill:#223}.s{fill:#667;font-size:12px}.h{fill:#223;font-weight:600;font-size:16px}
+  </style>
+  <text x="20" y="28" class="h">The import, a song whose lead sheet does not agree with its chart (a proposal for approval)</text>
+  <text x="20" y="48" class="s">An item of the import's list, as it is today (the title, the status lines), with the one new notice. A sheet that agrees changes nothing: "The lead sheet is kept with the song."</text>
+
+  <rect class="card" x="20" y="64" width="720" height="262" rx="8"/>
+  <text x="40" y="94" class="h">Holy Is The Lord</text>
+  <text x="40" y="116" class="s">New song, from SongSelect</text>
+  <text x="40" y="146" class="t">Melody range D4–E5 in C, from the lead sheet.</text>
+  <text x="40" y="168" class="t">The lead sheet is in another key than the chart (2 sharps; the chart is in C), so its range was not used.</text>
+
+  <rect class="note" x="36" y="184" width="688" height="100" rx="6"/>
+  <text x="52" y="210" class="t">The lead sheet and the chart differ in Verse 2, Bridge, so they are kept as two versions:</text>
+  <text x="52" y="230" class="t">the SongSelect chart, and "SongSelect Lead Sheet", made from the lead sheet.</text>
+  <rect class="btn" x="52" y="244" width="170" height="30" rx="5"/>
+  <text x="68" y="264" class="t">Keep as one version</text>
+  <text x="240" y="264" class="s">(or the other key: "...is in another key than the chart, so they are kept as two versions...")</text>
+
+  <text x="40" y="312" class="s">The song's default version stays the SongSelect chart. The versions are listed with the song's others, as variants are (docs/VARIANTS.md).</text>
+</svg>
