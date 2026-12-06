@@ -14,6 +14,7 @@ import type { Appearance, SongRangeChangeEvent } from './song-info.ts'
 import './song-info.ts'
 import type { SongVersionsChangedEvent } from './song-versions.ts'
 import './song-versions.ts'
+import './song-history.ts'
 import './status-message.ts'
 
 /**
@@ -198,7 +199,8 @@ export class SongInfoDialog extends LitElement {
                 // (the song is gone: so is what the dialog shows)
                 if (event.songDeleted) this.close()
               }}
-            ></song-versions>`
+            ></song-versions>
+            <song-history .uuid=${song.uuid} .db=${this.db}></song-history>`
           : ''
       }
     `

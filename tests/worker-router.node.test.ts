@@ -164,6 +164,13 @@ test('library song PDF paths reach the Worker handler', async () => {
   assert.equal(response.headers.get('cache-control'), 'private, no-store')
 })
 
+test('library song history paths reach the Worker handler', async () => {
+  const { send } = setup()
+  const response = await send('/api/libraries/library-a/songs/song-1/history')
+  assert.equal(response.status, 503, 'the handler reports unavailable storage')
+  assert.equal(response.headers.get('cache-control'), 'private, no-store')
+})
+
 test('library pad paths reach the Worker handler', async () => {
   const { send } = setup()
   const response = await send('/api/libraries/library-a/pads')

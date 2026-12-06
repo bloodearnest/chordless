@@ -29,7 +29,7 @@ export interface LibraryAccess {
   account_id: string | null
   role: string | null
 }
-interface SongRow {
+export interface SongRow {
   song_uuid: string
   song_id: string
   title: string
@@ -72,7 +72,7 @@ interface SongBundle {
   editedFrom?: string
 }
 
-function song(row: SongRow) {
+export function song(row: SongRow) {
   return {
     songUuid: row.song_uuid,
     songId: row.song_id,
@@ -97,7 +97,7 @@ function song(row: SongRow) {
 }
 
 /** A song as the history compares it, before and after a write */
-function sideOf(row: SongRow): WriteSide {
+export function sideOf(row: SongRow): WriteSide {
   return {
     title: row.title,
     ccli: row.ccli,
