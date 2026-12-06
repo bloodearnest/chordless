@@ -79,6 +79,9 @@ caps it) and out of any index; **a field that has to be queried is a column**, n
 - **Additive by default**: a new table, a column with a default, an index. The Worker that was running before a
   deploy keeps running on the old schema for a moment, and again after a rollback (MIGRATIONS.md).
 - **Roll forward only**: a change is a new file, never an edit of one that has been applied.
+- **A LIKE or GLOB pattern is at most 50 bytes.** D1 refuses a longer one ("LIKE or GLOB pattern too complex") when a row is
+  written, and the SQLite the tests use does not, so a long one passes every test and then fails each write in production
+  (0034's `at` check did; 0035 put it right). Check a timestamp by round trip, `strftime('%Y-%m-%dT%H:%M:%fZ', at) IS at`, which also refuses a month 13 (`IS`, as `=` is NULL for a value it cannot read, and a CHECK passes on NULL); `????-??-??` is the shortest pattern if one is needed, and never `[0-9]` repeated. `tests/migration-patterns.node.test.ts` fails a longer one.
 - **When the shape must change in a way SQLite cannot do in place** (a foreign key, `NOT NULL`, a `CHECK` or a dropped
   column on an existing table), rebuild, as `0011` did: create every new table under a `_v2` name with its foreign
   keys pointing at the other `_v2` tables, copy parents before children, drop the old tables (nothing references them
