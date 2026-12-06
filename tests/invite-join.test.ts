@@ -241,7 +241,7 @@ describe('invite-join', () => {
       await waitUntil(() => text().includes('KXR7-M2QD'), 'the code')
       expect(copied).to.deep.equal(['KXR7-M2QD'])
       expect(text()).to.contain('The code is copied')
-      expect(text()).to.contain('I have an invite code')
+      expect(text()).to.contain('Join church with invite code')
       button('Join in this browser instead').click()
       await waitUntil(() => text().includes('Join Worship Team'), 'the button')
     })

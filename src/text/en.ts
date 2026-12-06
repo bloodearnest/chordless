@@ -536,10 +536,10 @@ church-card-songs =
         [one] { $songs } song in its library, about { $size }
        *[other] { $songs } songs in its library, about { $size }
     }
-church-card-open = Open
+church-card-open = Manage
 account-churches-your-heading = Your churches
 account-churches-none = You are not in a church yet. To join one, open the invite link its admin sent you, or make your own.
-account-churches-create = Make a church
+account-churches-create = Create a church
 account-personal-heading = Personal Space
 account-personal-hint = Your own library, just for you: try out Chordless, or keep songs and setlists for events that are not your church's, such as a wedding, a small group or a concert.
 # { $names } is the Teams that were put on this device, a list.
@@ -1865,7 +1865,7 @@ invite-message-admin = Open the link and sign in with { $email }: this invite on
 # The page an invite's link opens (/join/<code>), and where a code is typed (/join). { $team } is a team, { $church } its
 # church, { $role } the role with its article ("a worship leader"), { $email } the address the invite was sent to.
 invite-join-heading = Join with an invite
-invite-join-link = I have an invite code
+invite-join-link = Join church with invite code
 invite-join-enter = Enter the invite code from the email or message you were sent.
 invite-join-code-label = Invite code
 invite-join-continue = Continue
@@ -1882,7 +1882,7 @@ invite-join-code-intro = Enter this code in Chordless to join { $team }.
 invite-join-copied = The code is copied.
 invite-join-copy-by-hand = Copy the code by hand.
 invite-join-copy-button = Copy the code
-invite-join-code-steps = Open Chordless from your Home Screen or Dock, choose "I have an invite code" (on the welcome page, or the Churches page under Account), and enter this code. It works once, so do not also join in this browser.
+invite-join-code-steps = Open Chordless from your Home Screen or Dock, choose "Join church with invite code" (on the welcome page, or the Churches page under Account), and enter this code. It works once, so do not also join in this browser.
 invite-join-instead = Join in this browser instead
 invite-join-signin = Sign in to join:
 invite-join-button = Join { $team }
@@ -2085,6 +2085,8 @@ church-team-edit-heading = Edit team
 church-team-name = Team name
 church-team-colour-default = Use the default
 church-team-colour = Colour of its setlists
+space-colour = Colour of your setlists
+space-colour-default = Use the default
 # { $name } is the team the button is for (said by a screen reader).
 church-teams-edit-named = Edit { $name }
 church-people-heading = People

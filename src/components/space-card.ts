@@ -1,4 +1,5 @@
 import { css, html, LitElement, nothing } from 'lit'
+import { TEAM_COLOURS } from '../js/colour.ts'
 import type { Space } from '../js/data-types.ts'
 import type { SignInState } from '../js/google-auth.ts'
 import { formatSyncTime, lastSyncOf } from '../js/last-sync.ts'
@@ -26,6 +27,18 @@ export class SpaceDefaultEvent extends Event {
   constructor(spaceId: string) {
     super(SpaceDefaultEvent.type, { bubbles: true, composed: true })
     this.spaceId = spaceId
+  }
+}
+
+/** A person chose the colour of this space's setlists (`colour`, a `#rrggbb`), or took the choice back (null) */
+export class SpaceColourEvent extends Event {
+  static readonly type = 'space-card:colour'
+  readonly spaceId: string
+  readonly colour: string | null
+  constructor(spaceId: string, colour: string | null) {
+    super(SpaceColourEvent.type, { bubbles: true, composed: true })
+    this.spaceId = spaceId
+    this.colour = colour
   }
 }
 
@@ -60,6 +73,7 @@ export class SpaceCard extends LitElement {
     space: { attribute: false },
     isDefault: { type: Boolean },
     several: { type: Boolean },
+    colour: { attribute: false },
     signIn: { attribute: false },
     _summary: { state: true },
     _syncing: { state: true },
@@ -73,6 +87,8 @@ export class SpaceCard extends LitElement {
   declare isDefault: boolean
   /** Whether the device has more than one space: with one there is no default to choose */
   declare several: boolean
+  /** The colour its setlists are tagged with now (the one chosen, else the palette's) */
+  declare colour: string | null
   /** How the person is signed in, or null while that is not known yet */
   declare signIn: SignInState | null
   declare _summary: SpaceSummary | null
@@ -112,6 +128,8 @@ export class SpaceCard extends LitElement {
         border-radius: 999px;
         opacity: 0.85;
       }
+      .colour { display: flex; align-items: center; gap: 0.5rem; font-size: var(--font-ui-small); }
+      .colour input { width: 2.75rem; height: 2.75rem; padding: 0; border: none; background: none; cursor: pointer; }
       .line { font-size: var(--font-ui-small); opacity: 0.8; margin: 0; }
       .line.error { color: var(--color-danger, #e74c3c); opacity: 1; }
       .actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.25rem; }
@@ -121,6 +139,7 @@ export class SpaceCard extends LitElement {
   constructor() {
     super()
     this.signIn = null
+    this.colour = null
     this._summary = null
     this._syncing = false
     this._progress = ''
@@ -231,6 +250,21 @@ export class SpaceCard extends LitElement {
               : '…'
           }
         </p>
+        ${
+          this._isPersonal
+            ? html`<label class="colour">${t('space-colour')}
+              <input type="color" name="colour" .value=${this.colour ?? TEAM_COLOURS[0]} @change=${(event: Event) => this.dispatchEvent(new SpaceColourEvent(space.id, (event.target as HTMLInputElement).value))}>
+              ${
+                space.colour
+                  ? html`<button type="button" class="btn use-default" @click=${(event: Event) => {
+                      event.preventDefault()
+                      this.dispatchEvent(new SpaceColourEvent(space.id, null))
+                    }}>${t('space-colour-default')}</button>`
+                  : nothing
+              }
+            </label>`
+            : nothing
+        }
         ${space.ccliLicence ? html`<p class="line">${t('space-ccli', { licence: space.ccliLicence })}</p>` : nothing}
         <p class="line ${this._error ? 'error' : ''}" role=${this._error ? 'alert' : nothing}>
           ${

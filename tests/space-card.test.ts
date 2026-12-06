@@ -5,6 +5,7 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing'
 import {
   type SpaceCard,
+  SpaceColourEvent,
   SpaceDataEvent,
   SpaceDefaultEvent,
   SpaceManageEvent,
@@ -193,6 +194,21 @@ describe('space-card', () => {
     const el = await card('signed-in')
     expect(button(el, 'manage')).to.equal(null)
     expect(button(el, 'manage-data')).to.not.equal(null)
+  })
+
+  it('lets a Personal space choose the colour of its setlists, and take the choice back', async () => {
+    const el = await card('signed-in')
+    const events: SpaceColourEvent[] = []
+    el.addEventListener(SpaceColourEvent.type, event => events.push(event as SpaceColourEvent))
+    const input = must(el.shadowRoot?.querySelector<HTMLInputElement>('input[type=color]'))
+    input.value = '#112233'
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    expect(events[0]?.colour).to.equal('#112233')
+    expect(el.shadowRoot?.querySelector('.use-default')).to.equal(null)
+    el.space = { ...space, colour: '#112233' }
+    await el.updateComplete
+    must(el.shadowRoot?.querySelector<HTMLButtonElement>('.use-default')).click()
+    expect(events[1]?.colour).to.equal(null)
   })
 
   const order = (el: SpaceCard) =>
