@@ -1,5 +1,10 @@
 # Chordless development commands
 
+# Every recipe runs under the tools pinned in mise.toml (Node, shellcheck, terraform, ...), whichever shell `just` was started from
+# (scripts/just-shell.sh; not in CI, which has the tools its job installed): a shell that is not mise-activated had the system's
+# Node, and `node:sqlite` there ignored the limits that make the tests as strict as D1 (tests/d1-db.ts)
+set shell := ["scripts/just-shell.sh"]
+
 # CI's Windows job runs recipes with the runner's Git Bash, as Linux and macOS do with sh
 set windows-shell := ["bash", "-c"]
 

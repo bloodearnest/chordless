@@ -71,7 +71,8 @@ For code that doesn't run in a page:
   test and fail in production (migration 0034's long GLOB made each library song write a 500). A limit is checked when
   a statement runs, so it is a test that writes to a table that finds a bad pattern in its check. Never open a bare
   `new DatabaseSync(':memory:')` to stand in for D1. It needs the Node of `mise.toml` (one that has the `limits` option;
-  an older one ignores it, so `d1Sqlite()` throws): `mise exec -- just test-node`.
+  an older one ignores it, so `d1Sqlite()` throws). `just` runs every recipe under mise's tools (`scripts/just-shell.sh`), so
+  `just test-node` has it whatever Node the shell has; calling `node --test` yourself may not.
 - `worker.node.test.ts`: the whole Cloudflare worker in workerd, as `wrangler.toml` deploys it, through
   Wrangler's `createTestHarness()` (made-up secrets: no `.dev.vars` needed): static files, the SPA
   fallback, that the routes are wired up, the dev pages, and the email handler
