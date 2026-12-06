@@ -154,23 +154,65 @@ test('moving a chord from one key to another moves it by the distance between th
   )
 })
 
-test("a chord that is in a major key is spelled with that key's sharps or flats, never the other", () => {
-  // The notes of the major scale: a chart in Eb has no G# or D# in it, and one in E has no Ab.
-  const scale = [0, 2, 4, 5, 7, 9, 11]
-  const flatMajor = ['F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb', 'Cb']
-  const sharpMajor = ['C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#']
+const FLAT_KEYS = ['F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb', 'Cb', 'Dm', 'Gm', 'Cm', 'Fm', 'Bbm', 'Ebm', 'Abm'] // biome-ignore format: one line
+const BLACK_KEYS = new Set([1, 3, 6, 8, 10])
+/** The spelling the app means for a note not written with a sharp or flat, by its distance above the key's tonic: #1, b3, #4, b6 and b7 */
+const SPELLING_ABOVE_TONIC: Record<number, '#' | 'b'> = { 1: '#', 3: 'b', 6: '#', 8: 'b', 10: 'b' }
+const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G'] as const
+
+const accidentalOf = (note: string) => note.slice(1)
+
+test('a note written with a sharp or a flat keeps it, wherever it goes', () => {
+  // (the one a person chose, so that "Bb" is not turned into "A#" because the key has sharps)
   fc.assert(
     fc.property(
-      fc.constantFrom(...MAJOR_KEYS),
-      fc.constantFrom(...scale),
-      fc.constantFrom('A', 'B', 'C', 'D', 'E', 'F', 'G'), // (a note written with # or b keeps that: it is the one a person chose)
-      (target, degree, from) => {
-        const semitones = mod12(pitchClass(target) + degree - pitchClass(from))
-        const out = transposeChordBySemitones(from, semitones, target).chord
-        if (flatMajor.includes(target)) assert.ok(!out.includes('#'), `${out} in ${target}`)
-        if (sharpMajor.includes(target)) assert.ok(!/^[A-G]b/.test(out), `${out} in ${target}`)
+      fc.constantFrom(...LETTERS),
+      fc.constantFrom('#', 'b'),
+      semitonesArb,
+      keyArb,
+      (letter, written, n, target) => {
+        const out = split(transposeChordBySemitones(letter + written, n, target).chord)
+          .root as string
+        if (BLACK_KEYS.has(pitchClass(out))) {
+          assert.equal(
+            accidentalOf(out),
+            written,
+            `${letter}${written} by ${n} in ${target} gave ${out}`
+          )
+        }
       }
     ),
+    params
+  )
+})
+
+test('a note written plain is spelled by where it falls in the key it goes to', () => {
+  // #1, b3, #4, b6 and b7 above the tonic are spelled so; any other note that needs a sharp or a
+  // flat takes the key's own (a chart in Eb has no G# or D#; one in E has no Ab).
+  fc.assert(
+    fc.property(fc.constantFrom(...LETTERS), semitonesArb, keyArb, (letter, n, target) => {
+      const out = split(transposeChordBySemitones(letter, n, target).chord).root as string
+      const above = mod12(pitchClass(out) - pitchClass(target.replace(/m$/, '')))
+      // (B is Cb in the two keys that have it as a note, Gb and Cb, and B in all others)
+      if (pitchClass(out) === 11)
+        return assert.equal(out, ['Gb', 'Cb'].includes(target) ? 'Cb' : 'B')
+      if (!BLACK_KEYS.has(pitchClass(out))) return assert.equal(accidentalOf(out), '')
+      const want = SPELLING_ABOVE_TONIC[above] ?? (FLAT_KEYS.includes(target) ? 'b' : '#')
+      assert.equal(accidentalOf(out), want, `${letter} by ${n} in ${target} gave ${out}`)
+    }),
+    params
+  )
+})
+
+test('a chord taken apart gives back the root, extension, bass and brackets it was put together from', () => {
+  fc.assert(
+    fc.property(chordArb, chord => {
+      const parsed = split(chord.text)
+      assert.equal(parsed.root, chord.root)
+      assert.equal(parsed.extensions, chord.ext)
+      assert.equal(parsed.bass, chord.bass)
+      assert.equal(parsed.wrapperPrefix + parsed.wrapperSuffix, chord.wrapped ? '()' : '')
+    }),
     params
   )
 })
@@ -210,11 +252,35 @@ test('a key is never given more than six sharps or flats', () => {
   )
 })
 
-test('Nashville numbers and letters are the same chord, in a major key: letters to numbers and back keeps the sound', () => {
+test('a Nashville number is a degree of the major scale, counted from the relative major in a minor key', () => {
+  const MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11]
+  fc.assert(
+    fc.property(
+      fc.integer({ min: 1, max: 7 }),
+      fc.constantFrom('', '#', 'b'),
+      extensionArb,
+      keyArb,
+      (degree, accidental, ext, key) => {
+        const tonic = pitchClass(key.replace(/m$/, '')) + (key.endsWith('m') ? 3 : 0)
+        const shift = accidental === '#' ? 1 : accidental === 'b' ? -1 : 0
+        const letters = split(convertNashvilleChordToStandard(`${accidental}${degree}${ext}`, key))
+        assert.equal(
+          pitchClass(letters.root as string),
+          mod12(tonic + MAJOR_SCALE[degree - 1] + shift),
+          `${accidental}${degree} in ${key} gave ${letters.original}`
+        )
+        assert.equal(letters.extensions, ext)
+      }
+    ),
+    params
+  )
+})
+
+test('Nashville numbers and letters are the same chord, in any key (numbers count from the major scale, even in a minor key): letters to numbers and back keeps the sound', () => {
   // (a chord in no key: a bar, or anything that is not a chord, is left alone, and it is the
   // same chart that the number is read in)
   fc.assert(
-    fc.property(chordArb, fc.constantFrom(...MAJOR_KEYS), (chord, key) => {
+    fc.property(chordArb, keyArb, (chord, key) => {
       const numbers = convertChordToNashville(chord.text, key)
       assert.ok(isNashvilleChord(numbers), `${chord.text} in ${key} gave ${numbers}, no number`)
       const letters = split(convertNashvilleChordToStandard(numbers, key))
@@ -230,46 +296,15 @@ test('Nashville numbers and letters are the same chord, in a major key: letters 
   )
 })
 
-test('a chord and the same chord written in numbers move to the same sound, from a major key', () => {
+test('a chord and the same chord written in numbers move to the same sound', () => {
   fc.assert(
-    fc.property(
-      chordArb,
-      fc.constantFrom(...MAJOR_KEYS),
-      fc.constantFrom(...MAJOR_KEYS),
-      (chord, from, to) => {
-        const asLetters = split(transposeChord(chord.text, from, to).chord)
-        const numbers = convertChordToNashville(chord.text, from)
-        const asNumbers = split(
-          transposeChord(convertNashvilleChordToStandard(numbers, from), from, to).chord
-        )
-        assert.equal(pitchClass(asNumbers.root as string), pitchClass(asLetters.root as string))
-      }
-    ),
-    params
-  )
-})
-
-// Found by this test: showing a chart in numbers counts from the minor key's tonic (A in Am is
-// '1', convertChordToNashville), but reading numbers counts from its relative major (the same '1'
-// in Am is C, convertNashvilleChordToStandard, and 6m is the tonic). Which is meant is a decision
-// for the owner, so it is a todo: it runs, and says it fails, until one of them moves.
-test('Nashville numbers and letters are the same chord, in a minor key', {
-  todo: 'numbers shown and numbers read disagree in minor keys',
-}, () => {
-  // (a chord in no key: a bar, or anything that is not a chord, is left alone, and it is the
-  // same chart that the number is read in)
-  fc.assert(
-    fc.property(chordArb, fc.constantFrom(...MINOR_KEYS), (chord, key) => {
-      const numbers = convertChordToNashville(chord.text, key)
-      assert.ok(isNashvilleChord(numbers), `${chord.text} in ${key} gave ${numbers}, no number`)
-      const letters = split(convertNashvilleChordToStandard(numbers, key))
-      assert.equal(
-        pitchClass(letters.root as string),
-        pitchClass(chord.root),
-        `${chord.text} in ${key} -> ${numbers} -> ${letters.original}`
+    fc.property(chordArb, keyArb, keyArb, (chord, from, to) => {
+      const asLetters = split(transposeChord(chord.text, from, to).chord)
+      const numbers = convertChordToNashville(chord.text, from)
+      const asNumbers = split(
+        transposeChord(convertNashvilleChordToStandard(numbers, from), from, to).chord
       )
-      assert.equal(letters.extensions, chord.ext)
-      if (chord.bass) assert.equal(pitchClass(letters.bass as string), pitchClass(chord.bass))
+      assert.equal(pitchClass(asNumbers.root as string), pitchClass(asLetters.root as string))
     }),
     params
   )

@@ -562,6 +562,14 @@ export function isNashvilleChord(chordText: string | null | undefined): boolean 
 }
 
 /**
+ * The semitone Nashville numbers count from: the key's tonic, or for a minor key the tonic of its
+ * relative major (three semitones up), so `6m` is the tonic of a minor song and `1` is not
+ */
+function nashvilleOrigin(key: string, keyRoot: string): number {
+  return noteToSemitone(keyRoot) + (/^[A-G][#b♯♭]?m(?!aj)/i.test(key) ? 3 : 0)
+}
+
+/**
  * The note a Nashville number is in a key, or null if the key is not one. Numbers count from the
  * major key (the key's relative major, for a minor key: 6m is the tonic of a minor song)
  */
@@ -570,8 +578,7 @@ function convertDegreeToNote(degreeMatch: RegExpMatchArray, key: string): string
   if (!keyRoot) return null
   const accidental = accidentToOffset(degreeMatch[1])
   const offset = DEGREE_OFFSETS[Number(degreeMatch[2])]
-  const majorRoot = noteToSemitone(keyRoot) + (/^[A-G][#b♯♭]?m(?!aj)/i.test(key) ? 3 : 0)
-  const targetSemitone = majorRoot + offset + accidental
+  const targetSemitone = nashvilleOrigin(key, keyRoot) + offset + accidental
   const keyInfo = getKeyInfo(key)
   const useFlats = keyInfo?.useFlats ?? false
   return semitoneToNote(targetSemitone, useFlats, key)
@@ -639,7 +646,7 @@ export function convertChordToNashville(chordText: string, key: string | null | 
   const keyRoot = extractKeyRoot(key)
   // (a bar line, or something that is no chord, or a key that is no key, is left as it is)
   if (!parsed.root || !keyRoot) return chordText
-  const keySemitone = noteToSemitone(keyRoot)
+  const keySemitone = nashvilleOrigin(key, keyRoot)
   const degree = (note: string) => {
     const { accidental, degree } = findDegreeForSemitone(
       noteToSemitone(note) - keySemitone,
