@@ -10,6 +10,7 @@ import { handleRequest } from '../worker/src/router.ts'
 import type { TelemetryDeps } from '../worker/src/telemetry.ts'
 import {
   annotateRequest,
+  recordError,
   routeOf,
   tracedFetch,
   tracedStub,
@@ -431,6 +432,27 @@ test('an error a handler caught and answered with a 500 is an exception on the s
 
   const thrown = setup({}, () => {
     throw new Error('boom')
+  })
+  await assert.rejects(thrown.send('/somewhere', { traceparent: TRACEPARENT }))
+  assert.equal(theSpan(thrown.sent[0]).events[0].name, 'exception')
+})
+
+test('recordError copes with what is not an Error, a cause that is not one, no cause, and no traced request', async () => {
+  recordError(new Error('outside a request'))
+
+  const odd = setup({}, () => {
+    recordError('just a string')
+    recordError(new Error('has a text cause', { cause: 'plain text' }))
+    recordError(new Error('has no cause'))
+    return new Response('page')
+  })
+  await odd.send('/somewhere', { traceparent: TRACEPARENT })
+  const span = theSpan(odd.sent[0])
+  assert.equal(span.events.length, 3)
+  assert.equal(attributes(span)['chordless.error.cause'], 'plain text')
+
+  const thrown = setup({}, () => {
+    throw 'a thrown string'
   })
   await assert.rejects(thrown.send('/somewhere', { traceparent: TRACEPARENT }))
   assert.equal(theSpan(thrown.sent[0]).events[0].name, 'exception')
