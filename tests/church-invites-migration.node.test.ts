@@ -4,15 +4,16 @@
  */
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
-import { DatabaseSync } from 'node:sqlite'
+import type { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
+import { d1Sqlite } from './d1-db.ts'
 
 const MIGRATIONS = new URL('../migrations/', import.meta.url)
 const T = '2026-11-01T00:00:00.000Z'
 
 /** The database as it was before 0029, with an account, a church with two teams, and one team of no church (a Drive one) */
 function before(): DatabaseSync {
-  const sql = new DatabaseSync(':memory:')
+  const sql = d1Sqlite()
   sql.exec('PRAGMA foreign_keys = ON')
   for (const file of readdirSync(MIGRATIONS)
     .sort()
