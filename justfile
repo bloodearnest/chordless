@@ -27,19 +27,20 @@ test-unit *args:
     @echo "Running browser unit tests with Web Test Runner..."
     @{{ if args == "" { "STATS=1 npm run test:web -- --coverage" } else { "npm run test:web -- " + args } }}
 
-# Lint JS/JSON files with Biome (fast!)
-lint:
+# (`just lint` stops at the audit without the network: run this, not its steps by hand)
+# Biome, the TypeScript projects, knip and wrangler.toml: the lint checks that need no network. Run it while working
+check:
     @echo "Running Biome check..."
     npx @biomejs/biome check .
     @echo "Running the TypeScript check..."
     npx tsc -b
-    @just lint-infra
-    @just lint-actions
-    @just audit
     @echo "Running knip (unused files, exports and dependencies)..."
     npx knip --no-progress
     @echo "Checking wrangler.toml (a warning fails)..."
     scripts/lint-wrangler.sh
+
+# Lint everything: `check`, and the Terraform stacks, the workflows and the npm packages
+lint: check lint-infra lint-actions audit
 
 # Check the Terraform stacks: format and validity, no credentials needed (CI runs it when infra/ changes)
 lint-infra:
@@ -112,11 +113,11 @@ schema-diagram since:
 coverage-check:
     node scripts/coverage.ts
 
-# Run the node tests (the workers, email and share code, event names). Coverage is of worker/src and
-# of the src/ code they run, which `just coverage` adds to the browser suites
-test-node:
+# Coverage is of worker/src and of the src/ code they run, which `just coverage` adds to the browser suites
+# Run the node tests (the workers, email and share code), or only the files given with no coverage: just test-node tests/trace.node.test.ts
+test-node *args:
     @mkdir -p .stats
-    node --test --experimental-test-coverage --test-coverage-include='worker/src/**' --test-coverage-include='src/**' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=.stats/node.junit.xml --test-reporter=lcov --test-reporter-destination=.stats/node.lcov "tests/*.node.test.{js,ts}"
+    if [ -n "{{args}}" ]; then node --test {{args}}; else node --test --experimental-test-coverage --test-coverage-include='worker/src/**' --test-coverage-include='src/**' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=.stats/node.junit.xml --test-reporter=lcov --test-reporter-destination=.stats/node.lcov "tests/*.node.test.{js,ts}"; fi
 
 serve:
     npm run dev
