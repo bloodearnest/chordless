@@ -10,6 +10,7 @@ import '../src/components/account-page.ts'
 import type { AppModal } from '../src/components/app-modal.ts'
 import {
   type SpaceCard,
+  SpaceColourEvent,
   SpaceDataEvent,
   SpaceDefaultEvent,
   SpaceManageEvent,
@@ -195,6 +196,17 @@ describe('account-page', () => {
     } finally {
       setDefaultSpaceId(null)
     }
+  })
+
+  it('keeps the colour chosen for a space, and the default again when it is taken back', async () => {
+    const made = await space('Coloured')
+    const el = await page()
+    const card = () => must(cards(el).find(each => each.space.id === made.id))
+    card().dispatchEvent(new SpaceColourEvent(made.id, '#112233'))
+    await waitUntil(() => card().space.colour === '#112233')
+    expect(card().colour).to.equal('#112233')
+    card().dispatchEvent(new SpaceColourEvent(made.id, null))
+    await waitUntil(() => !card().space.colour)
   })
 
   it('reads the spaces again when a sync may have renamed one', async () => {
