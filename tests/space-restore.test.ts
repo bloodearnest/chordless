@@ -60,6 +60,22 @@ describe('Reset from import (resetToExport)', () => {
     expect(plan.setlistsReplaced).to.have.length(0)
   })
 
+  it('keeps the deletion state and unsent deletion when resetting an archived chart from export', async () => {
+    const { phone, setlist } = await library()
+    await phone.db.setSongDeleted('alpha', true)
+    const original = must(await phone.db.getSong('alpha'))
+    const exported = withChart(await fileOf(phone), 'alpha', LETTERS)
+    expect(exported.songs.find(song => song.uuid === 'alpha')?.deletedAt).to.equal(
+      original.deletedAt
+    )
+    await resetToExport(exported, phone.db)
+    expect(await phone.db.getSong('alpha')).to.include({
+      deletedAt: original.deletedAt,
+      deletionChange: original.deletionChange,
+    })
+    expect((await phone.db.getSetlist(setlist.id))?.songs[0].songUuid).to.equal('alpha')
+  })
+
   it('replaces a changed chart in place: same song, same chart record, same file in Drive', async () => {
     const { phone } = await library()
     const before = must(await phone.db.getSong('alpha'))

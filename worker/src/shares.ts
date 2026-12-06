@@ -96,6 +96,7 @@ interface SongRead {
   variant_of: string | null
   variant_label: string
   bundle_ref: string | null
+  deleted_at: string | null
   version: number
 }
 
@@ -115,7 +116,7 @@ async function read(db: D1Db, setlistId: string) {
   const uuids = [...new Set(entries.map(entry => String(entry.songUuid)))]
   const { results } = uuids.length
     ? await db
-        .prepare(`SELECT song_uuid, song_id, title, ccli, song_key, licence, is_default, variant_of, variant_label, bundle_ref, version
+        .prepare(`SELECT song_uuid, song_id, title, ccli, song_key, licence, is_default, variant_of, variant_label, bundle_ref, version, deleted_at
           FROM library_songs WHERE library_id = ? AND song_uuid IN (SELECT value FROM json_each(?))`)
         .bind(setlist.library_id, JSON.stringify(uuids))
         .all<SongRead>()
@@ -150,6 +151,7 @@ async function chartBundles(results: SongRead[], bucket: NonNullable<Env['SONG_B
         variantOf: row.variant_of,
         variantLabel: row.variant_label,
         version: row.version,
+        ...(row.deleted_at ? { deletedChart: true } : {}),
         // (a song with no chart yet is a title)
         bundle: object ? JSON.parse(await object.text()) : null,
       }

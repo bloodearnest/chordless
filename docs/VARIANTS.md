@@ -202,10 +202,13 @@ a change of key (the same song), nothing pre-selected when the words differ.
 
 The song info dialog has a **Versions** list (`song-versions.ts`, logic in `src/js/song-versions.ts`):
 each variant with who imported it, when, its source and key; **Make default**, **Rename** and
-**Delete** (a second tap; setlists that used it use the default, keeping the key and tempo they
-showed). A song's only version is deleted as the song ("Delete song": the confirmation says how many
-setlists have it, and it is taken out of them); a team's admins are meant to be the only ones who may
-delete songs (docs/SPACES.md, "Roles"), which the page checks and the Worker does not, on purpose (docs/SPACES.md, "Roles"). **Merge another song into this one** folds a song
+**Delete**. A deleted chart is hidden from the library and song picker. Setlists that already use it
+keep the same version, key and tempo, with the chart labelled **Deleted**. Use **Deleted songs** in
+the library's edit mode to restore it. Church admins can restore a deleted chart. A writer can delete a variant while another
+active version remains. Deleting the last active version requires an admin. The Cloudflare D1 database
+retains the timestamp and the R2 chart stays available for old setlists and restoration.
+
+**Merge another song into this one** folds a song
 into this one as a variant (`linkSong`): every variant of it takes this song's id, CCLI number and
 title, and the one that was its default becomes a variant of this default. The library repair does
 the same by itself for a song with no CCLI number whose title is exactly one CCLI song's

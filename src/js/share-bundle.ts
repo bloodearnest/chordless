@@ -6,6 +6,7 @@
 import type { SharedChartAnnotation } from './data-types.ts'
 
 export interface ShareSong {
+  deletedChart?: boolean
   title: string
   /** The key this setlist plays it in */
   key: string | null

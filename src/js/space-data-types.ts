@@ -9,6 +9,7 @@
 
 /** A song of a space, without its chart: the chart stays on the devices and on the server */
 export interface SpaceSong {
+  deletedAt?: string | null
   songUuid: string
   /** `ccli-<number>`, or `title-<normalised title>` (the record's deterministic id) */
   songId: string

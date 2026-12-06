@@ -27,7 +27,7 @@ import { UserError } from './utils/errors.ts'
 export interface WorkerCall {
   headers?: Record<string, string>
   allowNotModified?: boolean
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE'
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   /** From the origin: `/api/...` */
   path: string
   query?: Record<string, string>

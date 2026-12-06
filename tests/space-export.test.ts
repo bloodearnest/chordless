@@ -70,6 +70,16 @@ describe('Exporting a space, and importing one', () => {
     return { alpha, beta }
   }
 
+  it('keeps the chart and its deletion state when importing a setlist that used it', async () => {
+    const { beta } = await fill()
+    await source.setSongDeleted(beta.uuid, true)
+    const file = await readExport(await createExport(source, 'Grace Church'))
+    await importIntoSpace(file, destination)
+    const last = must(await destination.getSetlist('set-1')).songs[1]
+    expect((await destination.getSong(last.songUuid))?.deletedAt).to.be.a('string')
+    expect((await destination.getAllSongs()).map(song => song.title)).not.to.include('Beta')
+  })
+
   it('makes a zip of the charts and setlists, with nothing of Drive in it', async () => {
     await fill()
     const zip = await readZip(await createExport(source, 'Grace Church'))

@@ -24,7 +24,7 @@ export type TransferMode = 'copy' | 'move' | 'import'
 
 /** What a transfer reads from: a space's database, or an export file read into memory */
 export interface TransferSource {
-  getAllSongs(): Promise<SongRecord[]>
+  getAllSongs(options?: { includeDeleted?: boolean }): Promise<SongRecord[]>
   getChordPro(id: string): Promise<{ content: string } | undefined>
   getAllSetlists(): Promise<Setlist[]>
   /** The people who lead the setlists */
@@ -82,9 +82,11 @@ export async function copySongs(
 ): Promise<SongMap> {
   const wanted = uuids && new Set(uuids)
   const songs = defaultsFirst(
-    (await source.getAllSongs()).filter(song => !wanted || wanted.has(song.uuid))
+    (await source.getAllSongs({ includeDeleted: true })).filter(
+      song => !wanted || wanted.has(song.uuid)
+    )
   )
-  const existing = await destination.getAllSongs()
+  const existing = await destination.getAllSongs({ includeDeleted: true })
   const known = new Set(existing.map(song => song.uuid))
   const index = new ChartIndex(existing)
   const map: SongMap = new Map()
@@ -103,6 +105,7 @@ export async function copySongs(
         sourceUrl: song.sourceUrl,
         makeDefault: 'first',
         title: song.title,
+        deletedAt: song.deletedAt,
       },
       index
     )

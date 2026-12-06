@@ -118,7 +118,9 @@ export async function planReset(exported: SpaceExport, db: ChordlessDB): Promise
     setlistsOnlyHere: 0,
   }
 
-  const songsHere = new Map((await db.getAllSongs()).map(song => [song.uuid, song]))
+  const songsHere = new Map(
+    (await db.getAllSongs({ includeDeleted: true })).map(song => [song.uuid, song])
+  )
   for (const there of exported.songs) {
     const here = songsHere.get(there.uuid)
     const item = { id: there.uuid, label: there.title, newerHere: false }
@@ -192,6 +194,8 @@ export async function resetToExport(exported: SpaceExport, db: ChordlessDB): Pro
     // difference from what was last synced is what makes sync send it)
     await db.saveSong({
       ...there,
+      ...(here?.deletedAt ? { deletedAt: here.deletedAt } : {}),
+      ...(here?.deletionChange ? { deletionChange: here.deletionChange } : {}),
       chordproFileId,
       modifiedDate: now,
       metadataChangedAt: now,

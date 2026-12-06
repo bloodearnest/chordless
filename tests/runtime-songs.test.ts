@@ -92,6 +92,31 @@ describe('buildRuntimeSongs', () => {
     expect(song.currentCapo).to.equal(0)
   })
 
+  it('plays a deleted version at its original setlist position and labels it until restored', async () => {
+    const name = `Grace ${crypto.randomUUID().slice(0, 8)}`
+    const original = await createSong(`{title: ${name}}\n{key: G}\n[G]Original`)
+    const variant = await createVariant(
+      original.uuid,
+      'Alternate',
+      `{title: ${name}}\n{key: G}\n[G]Alternate`
+    )
+    const entries = [{ songId: original.id, songUuid: variant.uuid }]
+    await db.setSongDeleted(variant.uuid, true)
+    await createSong(`{title: ${name}}\n{key: G}\n[G]Alternate`, { forceNew: true }, db).then(
+      () => expect.fail('the exact chart should be restored from Deleted songs'),
+      error => expect(error.message).to.contain('Restore it from the library')
+    )
+    const [archived] = await build(entries)
+    expect(archived.title).to.equal(`${name} (Deleted)`)
+    expect(archived.sourceText).to.contain('Alternate')
+    expect((await db.getSongVariants(original.id)).map(song => song.uuid)).to.deep.equal([
+      original.uuid,
+    ])
+    await db.setSongDeleted(variant.uuid, false)
+    const [restored] = await build(entries)
+    expect(restored.title).to.equal(name)
+  })
+
   it('plays the version the entry names, though it is not the default, and the default if it is not there', async () => {
     const title = `Versions ${crypto.randomUUID().slice(0, 8)}`
     const original = await createSong(`{title: ${title}}\n{key: D}\n[D]Original words`)

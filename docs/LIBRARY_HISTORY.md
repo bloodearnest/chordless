@@ -27,7 +27,7 @@ Not covered: setlists, annotations, preferences, pads.
   a number.
 - **One writer.** The Worker is the only writer of a library song, and is where the editor's roles are enforced
   (`docs/CHART_EDITOR.md`). The log is written **in that same write**, so no path skips it.
-- **Recovery of a deleted song** (30 days, in `docs/CHURCH_TEAM_DESIGN.md`) is a revert of a "deleted" entry: one mechanism.
+- **Recovery of a deleted song** uses the library restore operation. The history feed can offer it as a revert of a "deleted" entry.
 - **Email.** `[[send_email]]` (Cloudflare Email Sending, from `signin@mail.chordless.app`) already sends the sign-in code, and a
   daily cron exists (`wrangler.toml [triggers]`), so alerts need no new vendor.
 
@@ -61,8 +61,8 @@ it), so the first edit can be undone. No backfill job.
 
 **Revert is a new entry.** Putting an old text back writes an ordinary write of that text (kind `revert`, naming the entry it
 restores); history is never rewritten or removed. First slice: the whole chart, with the existing `chart-diff` comparison
-beside it. Later: one section (the editor's splice, `docs/CHART_EDITOR.md`). Reverting a **delete** restores the song (the
-30-day recovery); restoring after the 30 days is gone, with the history (`CHURCH_TEAM_DESIGN`).
+beside it. Later: one section (the editor's splice, `docs/CHART_EDITOR.md`). Reverting a **delete** restores the same song.
+Its chart remains available on historical setlists and carries a Deleted label until restored (`CHURCH_TEAM_DESIGN`).
 
 **Imports in bulk** share a `batch`, and the feed shows them as one line ("Alex imported 137 songs"), openable.
 
@@ -105,8 +105,7 @@ marker, "N new since you last looked" (a per-person watermark), which is cheap a
 ## Email alerts
 
 Opt-in **per admin, per church**: one **daily digest** (the cron sends the entries since the admin's last digest), deletes
-included (user, 2026-12-05; a deleted song is recoverable for 30 days, so a day's wait costs nothing). Nothing is immediate. Nobody is emailed about what
-they did themselves. An email names the church, the kinds, the songs' titles and counts, and links to the feed; it says how
+included. The digest omits the recipient's own actions. An email names the church, the kinds, the songs' titles and counts, and links to the feed; it says how
 to change the setting, and carries no lyrics. The preference is a column the cron can read, so it is in D1 (a migration:
 drawn and approved first). Sending uses the existing binding; the sender's rate limits and a failed send are watched in the
 traces (`docs/OBSERVABILITY.md`) and a failed digest is retried by the next day's run from the watermark.

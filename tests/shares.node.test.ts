@@ -324,6 +324,17 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
     '2026-12-27T23:59:59.999Z'
   )
 
+  sql
+    .prepare('UPDATE library_songs SET deleted_at = ?, version = version + 1 WHERE song_uuid = ?')
+    .run(T, 'holy')
+  const stillShared = await send(null, 'GET', `/api/shares/${share.shareId}`)
+  const stillShown = (await stillShared.json()) as {
+    songs: { songUuid: string; deletedChart?: boolean; bundle: unknown }[]
+  }
+  const holy = stillShown.songs.find(song => song.songUuid === 'holy')
+  assert.equal(holy?.deletedChart, true)
+  assert.ok(holy?.bundle)
+
   // Stopped: gone at once, whenever the cleanup runs
   assert.equal((await send('reader', 'DELETE', `/api/shares/${share.shareId}`)).status, 404)
   assert.equal((await send('leader', 'DELETE', `/api/shares/${share.shareId}`)).status, 204)

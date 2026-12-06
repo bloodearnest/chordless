@@ -783,9 +783,12 @@ export class ChordlessDB {
     return true
   }
 
-  async getAllSongIndex(): Promise<import('./data-types.ts').SongIndexRecord[]> {
+  async getAllSongIndex({
+    includeDeleted = false,
+  } = {}): Promise<import('./data-types.ts').SongIndexRecord[]> {
     const tx = this.#transaction(['song_index'], 'readonly')
-    return requestResult(tx.objectStore('song_index').getAll())
+    const songs = await requestResult<SongIndexRecord[]>(tx.objectStore('song_index').getAll())
+    return includeDeleted ? songs : songs.filter(song => !song.deletedAt)
   }
 
   /** Metadata remains readable when the chart is absent. */
@@ -801,11 +804,12 @@ export class ChordlessDB {
     return requestResult(request)
   }
 
-  async getAllSongs(): Promise<SongRecord[]> {
+  async getAllSongs({ includeDeleted = false } = {}): Promise<SongRecord[]> {
     const tx = this.#transaction(['songs'], 'readonly')
     const store = tx.objectStore('songs')
     const request = store.getAll()
-    return requestResult(request).then(result => result || [])
+    const songs = await requestResult<SongRecord[]>(request)
+    return includeDeleted ? songs : songs.filter(song => !song.deletedAt)
   }
 
   async findSongByCCLI(ccliNumber: string): Promise<SongRecord[]> {
@@ -813,7 +817,7 @@ export class ChordlessDB {
     const store = tx.objectStore('songs')
     const index = store.index('ccliNumber')
     const request = index.getAll(ccliNumber)
-    return requestResult(request).then(result => result || [])
+    return (await requestResult<SongRecord[]>(request)).filter(song => !song.deletedAt)
   }
 
   async findSongByNormalizedTitle(titleNormalized: string): Promise<SongRecord[]> {
@@ -821,15 +825,16 @@ export class ChordlessDB {
     const store = tx.objectStore('songs')
     const index = store.index('titleNormalized')
     const request = index.getAll(titleNormalized)
-    return requestResult(request).then(result => result || [])
+    return (await requestResult<SongRecord[]>(request)).filter(song => !song.deletedAt)
   }
 
-  async getSongVariants(songId: string): Promise<SongRecord[]> {
+  async getSongVariants(songId: string, { includeDeleted = false } = {}): Promise<SongRecord[]> {
     const tx = this.#transaction(['songs'], 'readonly')
     const store = tx.objectStore('songs')
     const index = store.index('id')
     const request = index.getAll(songId)
-    return requestResult(request).then(result => result || [])
+    const variants = await requestResult<SongRecord[]>(request)
+    return includeDeleted ? variants : variants.filter(song => !song.deletedAt)
   }
 
   async getDefaultSongVariant(songId: string): Promise<SongRecord | null> {
@@ -935,6 +940,28 @@ export class ChordlessDB {
     this.#changed('score', [uuid])
   }
 
+  /** Hide or restore a library song. Existing setlists keep its UUID and chart. */
+  async setSongDeleted(uuid: string, deleted: boolean): Promise<void> {
+    const tx = this.#transaction(['songs', 'song_index', 'chordpro'], 'readwrite')
+    const songs = tx.objectStore('songs')
+    const song = await requestResult<SongRecord | undefined>(songs.get(uuid))
+    if (!song) throw new Error(`Song not found: ${uuid}`)
+    if (Boolean(song.deletedAt) === deleted) return
+    if (!deleted && song.isDefault) {
+      const variants = await requestResult<SongRecord[]>(songs.index('id').getAll(song.id))
+      if (
+        variants.some(variant => variant.uuid !== uuid && variant.isDefault && !variant.deletedAt)
+      )
+        song.isDefault = false
+    }
+    song.deletedAt = deleted ? new Date().toISOString() : null
+    song.deletionChange = ulid()
+    songs.put(song)
+    await writeSongIndex(tx, song)
+    await transactionDone(tx)
+    this.#changed('song', [uuid])
+  }
+
   /** Delete a song and its chart (and its melody) */
   async deleteSong(uuid: string): Promise<void> {
     const song = await this.getSong(uuid)
@@ -945,7 +972,7 @@ export class ChordlessDB {
     tx.objectStore('song_index').delete(uuid)
     await transactionDone(tx)
     // The chart goes too, unless another song uses it
-    const shared = (await this.getAllSongs()).some(
+    const shared = (await this.getAllSongs({ includeDeleted: true })).some(
       other => other.chordproFileId === song.chordproFileId
     )
     if (song.chordproFileId && !shared) {
@@ -1133,6 +1160,7 @@ function songIndex(
     contentHash: song.contentHash,
     version: previous?.version ?? song.version ?? null,
     modifiedAt: song.modifiedDate,
+    ...(song.deletedAt ? { deletedAt: song.deletedAt } : {}),
   }
 }
 

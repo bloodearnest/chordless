@@ -199,40 +199,14 @@ export async function linkSong(
   }
 }
 
-/**
- * Delete a variant. The setlists that use it use the song's default instead (keeping the key and
- * tempo they showed); if it was the default, the oldest other variant becomes it. A song's only
- * version is not deleted here.
- * @returns the variant the song falls back to
- */
+/** Hide a version while keeping the chart on the setlists that used it. */
 export async function deleteVariant(db: ChordlessDB, uuid: string): Promise<SongRecord> {
   const song = await db.getSong(uuid)
   if (!song) throw new Error(`Song not found: ${uuid}`)
   const others = (await variantsOf(db, song.id)).filter(variant => variant.uuid !== uuid)
   if (!others.length) throw new Error('A song needs at least one version')
-  const keep = others[0]
-  const now = new Date().toISOString()
-  await db.updateLibrarySetlists(setlist => {
-    const moved = moveEntries(setlist, [{ keep, remove: [song] }])
-    if (!moved) return false
-    setlist.songs = moved.setlist.songs
-    setlist.modifiedDate = now
-    return true
-  })
-  await db.deleteSong(uuid)
-  for (const variant of others) {
-    const fresh = (await db.getSong(variant.uuid)) as SongRecord
-    const wasDefault = variant.uuid === keep.uuid && song.isDefault
-    const reparent = fresh.variantOf === uuid
-    if (!wasDefault && !reparent) continue
-    await db.saveSong({
-      ...fresh,
-      ...(wasDefault ? { isDefault: true, variantOf: null } : {}),
-      ...(reparent && !wasDefault ? { variantOf: keep.uuid } : {}),
-      metadataChangedAt: now,
-    })
-  }
-  return (await db.getSong(keep.uuid)) as SongRecord
+  await db.setSongDeleted(uuid, true)
+  return others[0]
 }
 
 /** The key a song is shown in when nothing else says: its own, else the chart's */
@@ -272,26 +246,12 @@ export async function setlistsUsing(db: ChordlessDB, uuid: string): Promise<numb
   ).length
 }
 
-/**
- * Delete a song's only version, which is the song: it is taken out of the setlists that have it
- * (the entries after it close up) A
- * version with others is deleted with deleteVariant, which keeps the song.
- * @returns how many setlists it was taken out of
- */
-export async function deleteOnlyVersion(db: ChordlessDB, uuid: string): Promise<number> {
+/** Hide the only active version. Existing setlists keep the chart. */
+export async function deleteOnlyVersion(db: ChordlessDB, uuid: string): Promise<void> {
   const song = await db.getSong(uuid)
   if (!song) throw new Error(`Song not found: ${uuid}`)
   if ((await db.getSongVariants(song.id)).length > 1) {
     throw new Error('The song has other versions: delete this one as a version')
   }
-  const now = new Date().toISOString()
-  const changed = await db.updateLibrarySetlists(setlist => {
-    const songs = setlist.songs.filter(entry => entry.songUuid !== uuid)
-    if (songs.length === setlist.songs.length) return false
-    setlist.songs = songs.map((entry, order) => ({ ...entry, order }))
-    setlist.modifiedDate = now
-    return true
-  })
-  await db.deleteSong(uuid)
-  return changed
+  await db.setSongDeleted(uuid, true)
 }

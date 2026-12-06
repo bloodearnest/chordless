@@ -209,6 +209,7 @@ async function download(
     modifiedDate: now,
     contentHash: chartHash,
     version: remote.version,
+    ...(remote.deletedAt ? { deletedAt: remote.deletedAt } : {}),
     licence: preserveMetadata && previous ? previous.licence : remote.licence,
     libraryHash: remote.contentHash,
     libraryMetadataHash: sharedMetadataHash,
@@ -407,14 +408,46 @@ async function syncLibrarySongsNow(
   const index = (await response.json()) as SongIndex
   if (!Array.isArray(index.songs)) throw new Error('The library returned an invalid song index')
   const remote = new Map(index.songs.map(song => [song.songUuid, song]))
-  const local = new Map((await db.getAllSongs()).map(song => [song.uuid, song]))
+  const local = new Map(
+    (await db.getAllSongs({ includeDeleted: true })).map(song => [song.uuid, song])
+  )
   let conflict = false
   // (what this device spends on the songs itself, apart from the calls: the numbers a slow sync is looked at by)
   tally('chordless.sync.songs_index_ms', Math.round(performance.now() - indexStarted))
   tally('chordless.sync.songs_compared', remote.size)
 
-  for (const [id, server] of remote) {
-    const song = local.get(id)
+  for (const [id, indexed] of remote) {
+    let server = indexed
+    let song = local.get(id)
+    if (song && (song.deletionChange || (song.deletedAt ?? null) !== (server.deletedAt ?? null))) {
+      const change = song.deletionChange
+      let refused: TeamError | undefined
+      if (change && Boolean(song.deletedAt) !== Boolean(server.deletedAt)) {
+        try {
+          const result = await callWorker(
+            {
+              path: `${root}/${encodeURIComponent(id)}`,
+              method: 'PATCH',
+              body: { deleted: Boolean(song.deletedAt), baseVersion: server.version },
+            },
+            connection
+          )
+          server = ((await result.json()) as { song: SpaceSong }).song
+        } catch (error) {
+          if (!(error instanceof TeamError) || error.status !== 403) throw error
+          refused = error
+        }
+      }
+      const updated = await db.updateSong(id, current => {
+        if (current.deletionChange !== change) return NO_CHANGE
+        current.deletedAt = server.deletedAt ?? null
+        if (change && !current.deletedAt) current.isDefault = server.isDefault
+        delete current.deletionChange
+      })
+      if (refused) throw refused
+      if (!updated) continue
+      song = updated
+    }
     if (!song) {
       const result = await callWorker(
         { path: `${root}/${encodeURIComponent(id)}/bundle` },
@@ -552,7 +585,12 @@ async function upload(
       {
         method: 'PUT',
         path: `${root}/${encodeURIComponent(id)}`,
-        body: { baseVersion, song: metadata(snapshot), bundle },
+        body: {
+          baseVersion,
+          song: metadata(snapshot),
+          bundle,
+          ...(baseVersion === null && snapshot.deletedAt ? { deleted: true } : {}),
+        },
       },
       connection
     )

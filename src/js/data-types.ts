@@ -77,6 +77,10 @@ export type TempoInput = number | string | null | undefined
 
 /** A song variant: the 'songs' store (metadata only; the chart is in the chordpro store) */
 export interface SongRecord {
+  deletedAt?: string | null
+  /** A local delete or restore that has yet to be acknowledged by the library. */
+  deletionChange?: string
+
   /** D1 revision; absent/null until the record has synced with D1 */
   version?: number | null
   /** The CCLI licence the chart was imported under, when known */
@@ -245,6 +249,8 @@ export type SharedChartAnnotation = ChartAnnotation & { body: { kind: 'text'; te
 
 /** A song in a setlist: a reference, with this setlist's key and tempo for it */
 export interface SetlistEntry {
+  /** On a received share, where the library record is not on the device. */
+  deletedChart?: boolean
   /** Unrecognised D1 metadata retained for newer clients. Never populated from a chart. */
   spaceDataExtra?: Record<string, unknown>
   /** Kept even when this device has no chart */
@@ -409,6 +415,7 @@ export interface Person {
  * what its chart says, and the chart's text and parsed form.
  */
 export interface SongWithContent {
+  deletedAt?: string | null
   /** The index is known, but this device has no chart yet. */
   missing?: boolean
   uuid: string
