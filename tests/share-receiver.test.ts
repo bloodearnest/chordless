@@ -394,7 +394,7 @@ describe('Receiving a link to a share the Worker keeps', () => {
     expect(held.songs.map(song => song.title)).to.deep.equal(['Alpha'])
   })
 
-  it('removes the copy once the end it was given has passed, without asking the Worker', async () => {
+  it('rechecks an expired local deadline and accepts the Worker’s extension', async () => {
     await open(worker(body({ expiresAt: new Date(Date.now() + 1000).toISOString() })).fetchFile)
     const passed = worker()
     const db = new ChordlessDB(SHARED_DB_ID)
@@ -408,9 +408,26 @@ describe('Receiving a link to a share the Worker keeps', () => {
       },
     })
     db.db?.close()
-    expect(await open(passed.fetchFile)).to.deep.equal({ state: 'ended' })
-    expect(passed.calls).to.have.length(0)
-    expect((await inside()).songs).to.have.length(0)
+    expect(await tidySharedWithMe({ spaceIds: [], fetchFile: passed.fetchFile })).to.deep.equal({
+      expired: 0,
+      joined: 0,
+    })
+    expect(passed.calls).to.have.length(1)
+    const updated = must((await inside()).setlists[0])
+    expect(updated.received?.expiresAt).to.equal('2099-01-01T23:59:59.999Z')
+
+    const reopened = new ChordlessDB(SHARED_DB_ID)
+    await reopened.init()
+    await reopened.saveSetlist({
+      ...updated,
+      received: { ...must(updated.received), expiresAt: '2020-01-01T00:00:00.000Z' },
+    })
+    reopened.db?.close()
+    expect(await tidySharedWithMe({ spaceIds: [], fetchFile: offline })).to.deep.equal({
+      expired: 1,
+      joined: 0,
+    })
+    expect((await inside()).setlists).to.be.empty
   })
 
   it('shows the copy it has when the Worker cannot be reached or fails, and says so when it has none', async () => {

@@ -13,6 +13,7 @@ const realSetTimeout = window.setTimeout.bind(window)
 /** An audio element that plays at once, and tells its listeners what happens to it */
 class MockAudio {
   static failPlay = false
+  static beforePlay?: () => void
   src = ''
   loop = false
   crossOrigin: string | null = null
@@ -37,6 +38,7 @@ class MockAudio {
     for (const listener of this.listeners.get(type) ?? []) listener(event)
   }
   async play() {
+    MockAudio.beforePlay?.()
     if (MockAudio.failPlay) throw new Error('NotAllowedError')
     this.plays++
     this.paused = false
@@ -284,6 +286,41 @@ describe('PadAudioController', () => {
   })
 
   describe('stopping', () => {
+    it('does not begin a fade after cleanup during resume or play', async () => {
+      const controller = make()
+      await controller.loadPad('C', PADS)
+      context.state = 'suspended'
+      context.resume = async () => {
+        context.state = 'running'
+        controller.cleanup()
+      }
+      await controller.play()
+      expect(clock.pending).to.equal(0)
+
+      const other = make()
+      await other.loadPad('C', PADS)
+      MockAudio.beforePlay = () => other.cleanup()
+      try {
+        await other.play()
+        expect(clock.pending).to.equal(0)
+      } finally {
+        MockAudio.beforePlay = undefined
+      }
+    })
+
+    it('settles every stop when another stop, play or cleanup interrupts its fade', async () => {
+      const controller = await playing()
+      const first = controller.stop()
+      const second = controller.stop()
+      await first
+      await controller.play()
+      await second
+      const third = controller.stop()
+      controller.cleanup()
+      await third
+      expect(clock.pending).to.equal(0)
+    })
+
     it('fades out to silence, then pauses', async () => {
       const controller = await playing()
       const gain = context.gains[0]
@@ -345,6 +382,31 @@ describe('PadAudioController', () => {
   })
 
   describe('changing key', () => {
+    it('does not restart a fade after cleanup interrupts audio startup', async () => {
+      for (const fail of [false, true]) {
+        const controller = await playing()
+        MockAudio.beforePlay = () => controller.cleanup()
+        MockAudio.failPlay = fail
+        try {
+          await controller.crossfadeTo('G', PADS)
+          expect(clock.pending).to.equal(0)
+          expect(controller.isPlaying).to.equal(false)
+        } finally {
+          MockAudio.beforePlay = undefined
+          MockAudio.failPlay = false
+        }
+      }
+    })
+
+    it('leaves audio alone when cleanup interrupts the URL lookup', async () => {
+      const controller = await playing()
+      const fading = controller.crossfadeTo('G', PADS)
+      controller.cleanup()
+      await fading
+      expect(audios).to.have.length(1)
+      expect(clock.pending).to.equal(0)
+    })
+
     it('crossfades: the old pad out as the new one comes in, then stops the old', async () => {
       const controller = await playing()
       const [oldGain] = context.gains

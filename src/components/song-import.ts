@@ -1,6 +1,6 @@
 import { html, LitElement } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
-import { HIGHEST_OFFERED, LOWEST_OFFERED, rangeOfChart, withRange } from '../js/chart-range.ts'
+import { rangeOfChart, withRange } from '../js/chart-range.ts'
 import type { Person, Setlist, SongRecord, Space } from '../js/data-types.ts'
 import type { ChordlessDB } from '../js/db.ts'
 import {
@@ -39,6 +39,7 @@ import { toast } from '../js/toast.ts'
 import { formatSetlistDate, toLocalDateString } from '../js/utils/date-utils.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
 import type { AppModal } from './app-modal.ts'
+import { rangePickers } from './range-pickers.ts'
 import './app-modal.ts'
 import './chart-diff.ts'
 import './songselect-help.ts'
@@ -813,27 +814,18 @@ export class SongImport extends LitElement {
 
   /** Two pickers of notes (named as the key names them), for a song with no lead sheet to read them from */
   _renderRangePickers(item: ImportItem, key: string) {
-    const first = Math.min(LOWEST_OFFERED, this._low, this._high)
-    const last = Math.max(HIGHEST_OFFERED, this._low, this._high)
-    const notes = Array.from({ length: last - first + 1 }, (_, index) => first + index)
-    const picker = (label: string, value: number, set: (midi: number) => void) => html`
-      <label class="range-picker">
-        ${label}
-        <select @change=${(event: Event) => set(Number((event.target as HTMLSelectElement).value))}>
-          ${notes.map(
-            midi =>
-              html`<option value=${midi} ?selected=${midi === value}>${noteName(midi, key)}</option>`
-          )}
-        </select>
-      </label>
-    `
     const wrong = this._low > this._high
     return html`
       <details class="range-set">
         <summary>${t('import-range-set')}</summary>
         <div class="range-editor">
-          ${picker(t('import-range-lowest'), this._low, midi => (this._low = midi))}
-          ${picker(t('import-range-highest'), this._high, midi => (this._high = midi))}
+          ${rangePickers(
+            key,
+            this._low,
+            this._high,
+            midi => (this._low = midi),
+            midi => (this._high = midi)
+          )}
           <button
             class="btn"
             type="button"

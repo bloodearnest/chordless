@@ -143,16 +143,21 @@ describe('which database a space is opened in', () => {
     }
   })
 
-  it('is the space’s own when the libraries cannot be read', async () => {
+  it('keeps a failed registry lookup from opening a stale space, and retries on the next open', async () => {
     localStorage.setItem('libraries', '1')
     const space = await made()
+    await moved(space.id, 'personal', 'personal', [space.id])
+    let failed = false
     forgetLibraries({
       init: async () => {},
       listLibraries: async () => {
+        if (failed) return registry.listLibraries()
+        failed = true
         throw new Error('no registry')
       },
     } as unknown as LibraryRegistry)
-    expect(await libraryScopeOf(space.id)).to.deep.equal({})
+    expect(await libraryScopeOf(space.id).catch(error => error.message)).to.equal('no registry')
+    expect(await libraryScopeOf(space.id)).to.deep.equal({ library: 'personal' })
   })
 })
 

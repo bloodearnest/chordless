@@ -89,6 +89,28 @@ describe('two teams syncing into one library', () => {
     }
   })
 
+  it('queues a shared song remap for every affected team', async () => {
+    await sundayStore.apply(data(), null)
+    await youthStore.apply(data(), null)
+    for (const handle of [sunday, youth]) {
+      await handle.saveSetlist(makeSetlist({ id: handle.spaceId }))
+    }
+    const changed = await sunday.updateLibrarySetlists(setlist => {
+      setlist.name = 'Remapped'
+      return true
+    })
+    expect(changed).to.equal(2)
+    for (const [handle, store] of [
+      [sunday, sundayStore],
+      [youth, youthStore],
+    ] as const) {
+      expect((await handle.getSetlist(handle.spaceId))?.name).to.equal('Remapped')
+      const [operation] = await store.pending()
+      expect(operation.teamId).to.equal(handle.teamId)
+      expect(operation.change.record).to.include({ name: 'Remapped' })
+    }
+  })
+
   it('replaces only its own team’s setlists, and marks what it writes', async () => {
     await sundayStore.apply(data('a', 'a2'), 'e1')
     await youthStore.apply(data('b'), 'e2')

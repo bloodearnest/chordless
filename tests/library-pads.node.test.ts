@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { PAD_FILE_KEYS } from '../src/js/pad-keys.ts'
 import type { Env } from '../worker/src/env.ts'
 import { handleLibraryPads } from '../worker/src/library-pads.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
@@ -262,6 +263,71 @@ test('a library keeps its pad sets: members add, an admin replaces, nobody else 
   assert.equal(objects.size, 0)
   assert.deepEqual(await (await send('admin', 'GET', `${church}/${set}/files`)).json(), [])
   assert.equal(((await (await send('admin', 'GET', church)).json()) as unknown[]).length, 2)
+
+  const oldFiles = await send('admin', 'PUT', `${church}/${set}/files/A`, mp3, 'audio/mpeg')
+  assert.equal(oldFiles.status, 204)
+  const listedBefore = (await (await send('admin', 'GET', church)).json()) as Array<{
+    ref: string
+    modified: string
+  }>
+  const expected = listedBefore.find(entry => entry.ref === set)?.modified
+  const staged = await send(
+    'admin',
+    'POST',
+    `${church}/stage`,
+    new Uint8Array([7, 8]),
+    'audio/mpeg'
+  )
+  const { hash } = (await staged.json()) as { hash: string }
+  const publish = { name: 'Warm', expected, files: PAD_FILE_KEYS.map(() => hash) }
+  assert.equal(
+    (await send('admin', 'POST', `${church}/publish`, { ...publish, files: [hash] })).status,
+    400
+  )
+  assert.equal(
+    (
+      await send('admin', 'POST', `${church}/publish`, {
+        ...publish,
+        files: PAD_FILE_KEYS.map(() => '0'.repeat(64)),
+      })
+    ).status,
+    400
+  )
+  assert.equal((await send('reader', 'POST', `${church}/publish`, publish)).status, 409)
+  const path = `${church}/files/${encodeURIComponent(set + ':A')}`
+  assert.deepEqual(new Uint8Array(await (await send('admin', 'GET', path)).arrayBuffer()), mp3)
+  const published = await send('admin', 'POST', `${church}/publish`, publish)
+  assert.deepEqual(await published.json(), { ref: set })
+  assert.deepEqual(
+    new Uint8Array(await (await send('admin', 'GET', path)).arrayBuffer()),
+    new Uint8Array([7, 8])
+  )
+  assert.equal(
+    ((await (await send('admin', 'GET', `${church}/${set}/files`)).json()) as unknown[]).length,
+    PAD_FILE_KEYS.length
+  )
+  assert.equal((await send('admin', 'POST', `${church}/publish`, publish)).status, 409)
+  assert.equal(
+    (await send('admin', 'PUT', `${church}/${set}/files/A`, mp3, 'audio/mpeg')).status,
+    204
+  )
+  assert.deepEqual(new Uint8Array(await (await send('admin', 'GET', path)).arrayBuffer()), mp3)
+  assert.equal((await send('admin', 'POST', `${church}/${set}/trash`)).status, 204)
+  assert.equal((await send('admin', 'GET', path)).status, 404)
+
+  const newSet = { ...publish, name: 'New', expected: null }
+  assert.equal((await send('reader', 'POST', `${church}/publish`, newSet)).status, 200)
+  sql
+    .prepare("UPDATE libraries SET pad_sets = ? WHERE library_id = 'lib-church-a'")
+    .run(
+      JSON.stringify(
+        Array.from({ length: 200 }, (_, n) => ({ id: `id-${n}`, name: `Full ${n}`, modifiedAt: T }))
+      )
+    )
+  assert.equal(
+    (await send('admin', 'POST', `${church}/publish`, { ...newSet, name: 'Overflow' })).status,
+    400
+  )
 
   // A person's own library is theirs, and they are its admin; the name is the library's, so another has its own set
   const mine = '/api/libraries/lib-mine/pads'

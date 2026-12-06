@@ -3,6 +3,7 @@
  * than in a Drive folder (docs/CENTRAL_STORAGE.md, step 6). The same shapes as a team space's (`team-storage.ts`),
  * under the library's own path. A set's ref is its id, the same on every device.
  */
+import { PAD_FILE_KEYS } from '../pad-keys.ts'
 import { callWorker, TeamError, type WorkerConnection } from '../worker-call.ts'
 import type { PadFileEntry, PadSetEntry, PadStorage } from './types.ts'
 
@@ -21,6 +22,33 @@ export class LibraryPads implements PadStorage {
 
   listSets(): Promise<PadSetEntry[]> {
     return this.#json({ path: this.#base })
+  }
+
+  async replaceSet(
+    name: string,
+    files: Map<string, Uint8Array<ArrayBuffer>>,
+    progress?: (done: number, total: number) => void
+  ): Promise<string> {
+    const existing = (await this.listSets()).find(set => set.name === name)
+    const hashes: string[] = []
+    progress?.(0, PAD_FILE_KEYS.length)
+    for (const key of PAD_FILE_KEYS) {
+      const data = files.get(key)
+      if (!data) throw new Error(`Missing pad file: ${key}`)
+      const { hash } = await this.#json<{ hash: string }>({
+        method: 'POST',
+        path: `${this.#base}/stage`,
+        body: new Blob([data], { type: 'audio/mpeg' }),
+      })
+      hashes.push(hash)
+      progress?.(hashes.length, PAD_FILE_KEYS.length)
+    }
+    const { ref } = await this.#json<{ ref: string }>({
+      method: 'POST',
+      path: `${this.#base}/publish`,
+      body: { name, files: hashes, expected: existing?.modified ?? null },
+    })
+    return ref
   }
 
   async ensureSet(name: string): Promise<string> {

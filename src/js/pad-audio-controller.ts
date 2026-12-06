@@ -23,6 +23,19 @@ export class PadAudioController {
   _loadFailed: boolean
   _fadingIn: boolean
   _fadingOut: boolean
+  #fadeGeneration = 0
+  #finishFade?: () => void
+
+  #cancelFade(): number {
+    if (this._fadeInterval !== null) clearInterval(this._fadeInterval)
+    this._fadeInterval = null
+    this.#finishFade?.()
+    this.#finishFade = undefined
+    this._fadingIn = false
+    this._fadingOut = false
+    return ++this.#fadeGeneration
+  }
+
   _fadeInterval: ReturnType<typeof setInterval> | null
   _currentKey: string | null
   _activePadSet: PadSet | null
@@ -160,11 +173,13 @@ export class PadAudioController {
    * @param padSet - Optional pad set configuration
    */
   async crossfadeTo(newKey: string, padSet: PadSet | null = null): Promise<void> {
+    const generation = this.#cancelFade()
     const oldAudio = this._audio
     const oldPadGain = this._padGain
 
     // Resolve new pad URL
     const padUrl = await this._resolvePadUrl(newKey, padSet)
+    if (generation !== this.#fadeGeneration) return
     if (!padUrl) {
       console.warn('[PadAudioController] Unable to crossfade: no pad audio for new key')
       await this._fadeOutPadGain(oldPadGain, oldAudio)
@@ -196,11 +211,23 @@ export class PadAudioController {
     this._activePadSet = padSet
     this._loadFailed = false
 
+    const releaseOld = () => {
+      if (oldAudio) {
+        oldAudio.pause()
+        oldAudio.currentTime = 0
+        oldAudio.removeEventListener('error', this._boundErrorHandler)
+      }
+      oldPadGain?.disconnect()
+    }
+    this.#finishFade = releaseOld
     // Start playing the new audio
     try {
       await newAudio.play()
+      if (generation !== this.#fadeGeneration) return
       this._isPlaying = true
     } catch (e) {
+      if (generation !== this.#fadeGeneration) return
+      this.#finishFade = undefined
       console.error('[PadAudioController] Failed to start new audio:', e)
       this._loadFailed = true
       await this._fadeOutPadGain(oldPadGain, oldAudio)
@@ -213,7 +240,7 @@ export class PadAudioController {
     const fadeInterval = fadeDuration / fadeSteps
 
     let step = 0
-    const crossfadeInterval = setInterval(() => {
+    this._fadeInterval = setInterval(() => {
       step++
       const progress = step / fadeSteps
 
@@ -223,17 +250,10 @@ export class PadAudioController {
       }
 
       // Fade in new (whichever gain is current, as it always was)
-      if (this._padGain) this._padGain.gain.value = this._volume * progress
+      newPadGain.gain.value = this._volume * progress
 
       if (step >= fadeSteps) {
-        clearInterval(crossfadeInterval)
-
-        // Clean up old audio
-        if (oldAudio) {
-          oldAudio.pause()
-          oldAudio.currentTime = 0
-          oldAudio.removeEventListener('error', this._boundErrorHandler)
-        }
+        this.#cancelFade()
       }
     }, fadeInterval)
   }
@@ -377,8 +397,7 @@ export class PadAudioController {
       (event as ErrorEvent)?.error || event
     )
     this._loadFailed = true
-    this._fadingIn = false
-    this._fadingOut = false
+    this.#cancelFade()
 
     if (this._padGain) {
       this._padGain.gain.value = 0
@@ -407,16 +426,12 @@ export class PadAudioController {
 
     const fadeDuration = duration || this._fadeDuration
 
+    const generation = this.#cancelFade()
     // Resume AudioContext if suspended
     const audioContext = this._context()
     if (audioContext.state === 'suspended') {
       await audioContext.resume()
-    }
-
-    // Clear any existing fade interval
-    if (this._fadeInterval) {
-      clearInterval(this._fadeInterval)
-      this._fadeInterval = null
+      if (generation !== this.#fadeGeneration) return
     }
 
     this._fadingIn = true
@@ -453,6 +468,7 @@ export class PadAudioController {
       })
     }
 
+    if (generation !== this.#fadeGeneration) return
     // Fade in with exponential curve
     const currentVolume = padGain.gain.value
     const volumeRange = this._volume - currentVolume
@@ -486,13 +502,8 @@ export class PadAudioController {
     if (!audio) return
 
     const fadeDuration = duration || this._fadeDuration
+    this.#cancelFade()
     this._fadingOut = true
-
-    // Clear any existing fade interval
-    if (this._fadeInterval) {
-      clearInterval(this._fadeInterval)
-      this._fadeInterval = null
-    }
 
     const steps = 60
     const stepDuration = fadeDuration / steps
@@ -500,6 +511,7 @@ export class PadAudioController {
 
     let currentStep = 0
     return new Promise<void>(resolve => {
+      this.#finishFade = resolve
       this._fadeInterval = setInterval(() => {
         currentStep++
         const progress = currentStep / steps
@@ -515,6 +527,7 @@ export class PadAudioController {
           audio.pause()
           this._fadingOut = false
           this._isPlaying = false
+          this.#finishFade = undefined
           resolve()
         }
       }, stepDuration)
@@ -539,7 +552,14 @@ export class PadAudioController {
 
     let currentStep = 0
     return new Promise<void>(resolve => {
-      const fadeInterval = setInterval(() => {
+      this.#finishFade = () => {
+        padGain.gain.value = 0
+        audioElement.pause()
+        audioElement.currentTime = 0
+        audioElement.removeEventListener('error', this._boundErrorHandler)
+        resolve()
+      }
+      this._fadeInterval = setInterval(() => {
         currentStep++
         const progress = currentStep / steps
         const remaining = 1 - progress
@@ -547,12 +567,7 @@ export class PadAudioController {
         padGain.gain.value = newVolume
 
         if (currentStep >= steps || newVolume < 0.01) {
-          clearInterval(fadeInterval)
-          padGain.gain.value = 0
-          audioElement.pause()
-          audioElement.currentTime = 0
-          audioElement.removeEventListener('error', this._boundErrorHandler)
-          resolve()
+          this.#cancelFade()
         }
       }, stepDuration)
     })
@@ -562,10 +577,7 @@ export class PadAudioController {
    * Clean up resources
    */
   cleanup(): void {
-    if (this._fadeInterval) {
-      clearInterval(this._fadeInterval)
-      this._fadeInterval = null
-    }
+    this.#cancelFade()
 
     if (this._audio) {
       this._audio.pause()

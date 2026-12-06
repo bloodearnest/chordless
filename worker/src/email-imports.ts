@@ -15,7 +15,7 @@ import type { ImportedSetlist } from '../../src/js/email-setlist.ts'
 import { ulid } from '../../src/js/ulid.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
-import { jsonResponse, Refusal, refusing } from './http.ts'
+import { jsonResponse, privateResponse, Refusal, refusing } from './http.ts'
 import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
 
 const PATH = /^\/api\/email-imports(?:\/([0-9A-Z]{26}))?$/
@@ -138,14 +138,5 @@ export function handleEmailImports(
     throw new Refusal(404, 'Not found')
   })
   // One person's, so no shared cache keeps it, and nothing keeps a refusal
-  return answer.then(response => {
-    const headers = new Headers(response.headers)
-    headers.set('Cache-Control', 'private, no-store')
-    headers.append('Vary', 'Authorization')
-    return new Response(response.body, {
-      status: response.status,
-      statusText: response.statusText,
-      headers,
-    })
-  })
+  return answer.then(response => privateResponse(response, 'private, no-store'))
 }

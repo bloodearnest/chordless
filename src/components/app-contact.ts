@@ -2,13 +2,12 @@ import { css, html, LitElement } from 'lit'
 import { appUpdate } from '../js/app-update.ts'
 import {
   CONTACT_ADDRESS,
+  currentSupportInfo,
   emailBody,
   emailLink,
   type SupportInfo,
   supportDetails,
 } from '../js/contact.ts'
-import { deviceDetails } from '../js/telemetry/device.ts'
-import { supportId } from '../js/telemetry/ids.ts'
 import { t } from '../js/text.ts'
 import { buttonStyles, fieldStyles, panelStyles } from './shared-styles.ts'
 
@@ -105,13 +104,7 @@ export class AppContact extends LitElement {
 
   /** What is known now: the window can be turned or resized, and the network can go, while this is open */
   _info(): SupportInfo {
-    return {
-      supportId: supportId(),
-      version: this._version,
-      device: deviceDetails(),
-      online: navigator.onLine,
-      userAgent: navigator.userAgent,
-    }
+    return currentSupportInfo(this._version)
   }
 
   async _copyDetails(): Promise<void> {

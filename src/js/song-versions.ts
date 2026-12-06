@@ -212,10 +212,13 @@ export async function deleteVariant(db: ChordlessDB, uuid: string): Promise<Song
   if (!others.length) throw new Error('A song needs at least one version')
   const keep = others[0]
   const now = new Date().toISOString()
-  for (const setlist of await db.getAllSetlists()) {
+  await db.updateLibrarySetlists(setlist => {
     const moved = moveEntries(setlist, [{ keep, remove: [song] }])
-    if (moved) await db.saveSetlist({ ...moved.setlist, modifiedDate: now })
-  }
+    if (!moved) return false
+    setlist.songs = moved.setlist.songs
+    setlist.modifiedDate = now
+    return true
+  })
   await db.deleteSong(uuid)
   for (const variant of others) {
     const fresh = (await db.getSong(variant.uuid)) as SongRecord
@@ -264,7 +267,7 @@ export function moveEntries(
 
 /** How many setlists a song (one of its versions) is in */
 export async function setlistsUsing(db: ChordlessDB, uuid: string): Promise<number> {
-  return (await db.getAllSetlists()).filter(setlist =>
+  return (await db.getAllSetlists({ acrossLibrary: true })).filter(setlist =>
     setlist.songs.some(entry => entry.songUuid === uuid)
   ).length
 }
@@ -282,17 +285,13 @@ export async function deleteOnlyVersion(db: ChordlessDB, uuid: string): Promise<
     throw new Error('The song has other versions: delete this one as a version')
   }
   const now = new Date().toISOString()
-  let changed = 0
-  for (const setlist of await db.getAllSetlists()) {
+  const changed = await db.updateLibrarySetlists(setlist => {
     const songs = setlist.songs.filter(entry => entry.songUuid !== uuid)
-    if (songs.length === setlist.songs.length) continue
-    await db.saveSetlist({
-      ...setlist,
-      songs: songs.map((entry, order) => ({ ...entry, order })),
-      modifiedDate: now,
-    })
-    changed++
-  }
+    if (songs.length === setlist.songs.length) return false
+    setlist.songs = songs.map((entry, order) => ({ ...entry, order }))
+    setlist.modifiedDate = now
+    return true
+  })
   await db.deleteSong(uuid)
   return changed
 }
