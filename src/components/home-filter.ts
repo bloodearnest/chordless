@@ -96,7 +96,7 @@ export class HomeFilter extends LitElement {
     const chip = (id: string, label: string, colour?: string) => html`<button
       type="button"
       class=${colour ? 'tagged' : ''}
-      style=${styleMap({ '--tag': colour ?? '', '--tag-text': readableOn(colour ?? '') })}
+      style=${styleMap(colour ? { '--tag': colour, '--tag-text': readableOn(colour) } : {})}
       aria-pressed=${id === this.selected}
       @click=${() => this.#choose(id)}
     >
