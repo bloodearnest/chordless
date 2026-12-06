@@ -1758,6 +1758,47 @@ versions-merge-choose = Choose a song
 versions-fill = Fill in details one is missing (artist, copyright, tempo, time) from the other. Details already there are never changed.
 versions-merge-button = Merge as a variant
 
+## A song's history: what changed, by whom, and putting an earlier version back
+history-heading = History
+history-offline = History needs a connection.
+history-loading = Loading the history…
+history-empty = Nothing has changed yet.
+history-load-failed = Couldn't load the history.
+history-who-you = You
+history-who-someone = A member
+history-who-gone = A former member
+# { $who } is the person's name.
+history-import = { $who } added it
+history-variant = { $who } added it as a version
+history-edit = { $who } edited it
+history-regenerate = { $who } made the chart again from its lead sheet
+history-rename = { $who } renamed it
+history-default = { $who } made it the default
+history-delete = { $who } deleted it
+history-restore = { $who } restored it
+history-revert = { $who } put back an earlier version
+history-baseline = Starting point
+history-baseline-detail = The chart before the first change.
+# { $from } and { $to } are the titles.
+history-rename-detail = “{ $from }” became “{ $to }”.
+history-compare = Compare
+history-restore-song = Restore song
+history-current = Current version
+history-previous = Previous version
+history-close = Close
+history-restore-chart = Restore this chart
+history-confirm-heading = Put back the previous version?
+history-confirm-message = The current version stays in the history, so this can be undone. The title, key and licence are not changed.
+history-keep = Keep the current version as a variant
+history-keep-name = Variant name
+# { $who } is the person who last changed the chart, { $date } the day.
+history-keep-label = Edited by { $who }, { $date }
+history-restore-button = Restore
+toast-history-restored = Restored.
+toast-history-undo = Undo
+toast-history-restore-failed = Couldn't restore that version.
+toast-history-conflict = The song changed elsewhere. Look at the history again.
+
 card-local = Just me
 card-local-title = Added on this device only
 card-remove = Remove song

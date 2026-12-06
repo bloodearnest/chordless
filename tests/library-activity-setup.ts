@@ -37,6 +37,7 @@ export function setup() {
       )
       .run(account, role, now)
   const objects = new Map<string, string>()
+  const hooks: { onPut?: () => void } = {}
   const env = {
     DB: db,
     SONG_BUCKET: {
@@ -50,6 +51,8 @@ export function setup() {
       },
       async put(objectKey: string, value: string) {
         objects.set(objectKey, value)
+        // (something that happens while the Worker writes: another device saves, a person is removed)
+        hooks.onPut?.()
       },
     },
     SESSION_SIGNING_KEY: key(),
@@ -86,8 +89,8 @@ export function setup() {
         body: JSON.stringify({
           baseVersion,
           song,
-          bundle: { format: 1, chordpro: text, musicxml: null },
-          ...extra,
+          bundle: { format: 1, chordpro: text, musicxml: extra.musicxml ?? null },
+          ...Object.fromEntries(Object.entries(extra).filter(([name]) => name !== 'musicxml')),
         }),
       }),
       env
@@ -138,5 +141,5 @@ export function setup() {
       batch: string | null
       summary: string
     }[]
-  return { sql, objects, env, meta, put, patch, call, entries }
+  return { sql, objects, hooks, env, meta, put, patch, call, entries }
 }

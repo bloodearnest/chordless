@@ -1,6 +1,6 @@
 # The library's history: an audit log, revert, and an activity feed
 
-Status: **slice 1 built** (the `activity` table and the Worker writing it, `worker/src/library-activity.ts`; nothing visible yet); the rest is a design. Proposed and agreed in outline with the user on 2026-12-05; the points marked
+Status: **slices 1 and 2 built** (the `activity` table and the Worker writing it, `worker/src/library-activity.ts`; the History section of the song info and restoring a chart, `worker/src/library-history.ts`, `src/components/song-history.ts`); the rest is a design. Proposed and agreed in outline with the user on 2026-12-05; the points marked
 **proposed** are my recommendations, not yet confirmed. It is a **prerequisite of the chart editor**
 (`docs/CHART_EDITOR.md`): with a record of every change and a way back, the editor's permissions can be looser (friction
 and undo, not prohibition: `CLAUDE.md`). It also closes a gap in `docs/BACKUP.md`: R2 has no versioning, so an overwritten
@@ -101,6 +101,23 @@ that #520 has; a deleted song and its history are **kept** (below).
 
 The editor's decision that fixing in place is admin-only stands **until this log exists**; then it is reviewed again,
 because with the log a worship leader's fix, with an admin able to revert it, may be safe (`docs/CHART_EDITOR.md`).
+
+## Slice 2: history and restore in the song info (built)
+
+The song info dialog has a **History** section under Versions (`<song-history>`), for every member of the library: who did what and when
+(a rename shows the old and new title), **Compare** on an earlier chart (the existing `<chart-diff>`: *Current version* and *Previous
+version*), and, for an admin or a Personal library's owner, **Restore this chart**, asked once, with a toast to **Undo** (a restore of
+the entry the song was at: one more line, nothing rewritten). A restore may **keep the current version as a variant** (a checkbox, off,
+with a name defaulting to "Edited by <who>, <date>"): the same Worker batch writes the variant as a new song of the same `song_id`,
+not the default, `variant_of` the default, with its own R2 object and its own history. A deleted song's newest entry offers **Restore
+song**, which is #520's restore. It needs the network (a library kept on the device alone has no history); a restore reaches the
+device's copy by the ordinary sync, which the section asks for at once.
+
+Routes (`worker/src/library-history.ts`): `GET …/songs/<song>/history` (every member; each entry has who, `changedChart`, its chart's hash),
+`GET …/history/<entry>` (the chart as that entry left it, read from its immutable bundle and checked against its hash), and
+`POST …/history/<entry>/restore {baseVersion, keepAsVariant?: {label}}` (admin or a Personal library's owner; a stale `baseVersion` is a
+409). What is restored is the chart and its lead sheet; the title, key and licence are not, because an entry records which fields changed
+and not their old values. Undoing keeps a variant that was made: the undo is a restore only.
 
 ## The activity feed
 

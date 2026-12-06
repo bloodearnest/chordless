@@ -50,6 +50,8 @@ function entry(row: EntryRow, me: string) {
     batch: row.batch,
     summary,
     changedChart,
+    // (which entry the song is at now: the newest whose chart is the song's)
+    contentHash: row.hash,
     // (a name as the church's people list shows it: none where the person has not given one, and none once they are gone)
     actor: row.actorId === null ? null : { name: row.actorName, me: row.actorId === me },
   }
@@ -61,6 +63,7 @@ const bundleKey = (library: string, songUuid: string, hash: string) =>
 export function handleLibraryHistory(request: Request, env: Env): Promise<Response> {
   const answer = refusing(async () => {
     const match = PATH.exec(new URL(request.url).pathname)
+    /* v8 ignore next -- the router matched the path before this was called */
     if (!match) throw new Refusal(404, 'Not found')
     const [, scope, scopeId, songUuid, entryId, action] = match
     const { db, bucket, accountId, libraryId, permitted } = await authorizeLibrary(

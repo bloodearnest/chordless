@@ -9,6 +9,7 @@ type Entry = {
   id: string
   kind: string
   changedChart: boolean
+  contentHash: string | null
   actor: { name: string | null; me: boolean } | null
   summary: Record<string, unknown>
 }
@@ -38,6 +39,8 @@ test('every member reads the history, newest first, naming who; only an admin ma
     const { entries, mayRestore, song } = await list(account)
     assert.equal(mayRestore, account === 'admin')
     assert.equal(song.version, 4)
+    // (the entry the song is at, is the newest one with its chart)
+    assert.equal(entries[0].contentHash, song.contentHash)
     assert.deepEqual(
       entries.map(each => each.kind),
       ['edit', 'edit', 'rename', 'import']
@@ -231,5 +234,120 @@ test("a Personal library's owner restores their own song's chart, and nobody els
   assert.equal(
     sql.prepare("SELECT version FROM library_songs WHERE song_uuid = 'm1'").get()?.version,
     3
+  )
+})
+
+test('an entry whose person has gone is listed without one, and a path or method that is not a route is refused', async () => {
+  const { sql, list, call } = await threeCharts()
+  sql.exec('UPDATE activity SET actor_account_id = NULL')
+  assert.equal((await list('reader')).entries[0].actor, null)
+  assert.equal((await call(handleLibraryHistory, 'admin', 'POST', HISTORY, {})).status, 404)
+  const { entries } = await list('reader')
+  for (const method of ['DELETE', 'PUT'])
+    assert.equal(
+      (await call(handleLibraryHistory, 'admin', method, `${HISTORY}/${entries[0].id}`)).status,
+      404
+    )
+})
+
+test('an entry with no chart cannot be shown or restored', async () => {
+  const { sql, list, call } = await threeCharts()
+  const { entries } = await list('admin')
+  sql.prepare('UPDATE activity SET content_hash = NULL WHERE activity_id = ?').run(entries[1].id)
+  assert.equal(
+    (await call(handleLibraryHistory, 'admin', 'GET', `${HISTORY}/${entries[1].id}`)).status,
+    404
+  )
+  assert.equal(
+    (
+      await call(handleLibraryHistory, 'admin', 'POST', `${HISTORY}/${entries[1].id}/restore`, {
+        baseVersion: 4,
+      })
+    ).status,
+    400
+  )
+})
+
+test('a chart with a lead sheet is restored with its lead sheet noted, and one without clears it', async () => {
+  const { meta, put, call, sql } = setup()
+  await put('writer', 's1', null, meta, 'one', { musicxml: '<score-partwise/>' })
+  await put('writer', 's1', 1, meta, 'two')
+  const history = (await (await call(handleLibraryHistory, 'admin', 'GET', HISTORY)).json()) as {
+    entries: Entry[]
+  }
+  const hasScore = () =>
+    sql.prepare("SELECT has_score AS n FROM library_songs WHERE song_uuid = 's1'").get()?.n
+  assert.equal(hasScore(), 0)
+  const restore = (entry: Entry, base: number) =>
+    call(handleLibraryHistory, 'admin', 'POST', `${HISTORY}/${entry.id}/restore`, {
+      baseVersion: base,
+    })
+  assert.equal((await restore(history.entries[1], 2)).status, 200)
+  assert.equal(hasScore(), 1)
+  assert.equal((await restore(history.entries[0], 3)).status, 200)
+  assert.equal(hasScore(), 0)
+})
+
+test('a variant cannot be kept when the current chart cannot be read, and a song with none is restored without one', async () => {
+  const { sql, list, call, objects } = await threeCharts()
+  const { entries } = await list('admin')
+  const keep = (base: number) =>
+    call(handleLibraryHistory, 'admin', 'POST', `${HISTORY}/${entries[3].id}/restore`, {
+      baseVersion: base,
+      keepAsVariant: { label: 'Kept' },
+    })
+  // (the object the song points at has gone, or is not what its hash says, or the song points at none)
+  const key = sql.prepare("SELECT bundle_ref AS k FROM library_songs WHERE song_uuid = 's1'").get()
+    ?.k as string
+  const text = objects.get(key) as string
+  objects.delete(key)
+  assert.equal((await keep(4)).status, 503)
+  objects.set(key, `${text} `)
+  assert.equal((await keep(4)).status, 503)
+  objects.set(key, text)
+  sql.exec(
+    "UPDATE library_songs SET bundle_ref = NULL, version = version + 1 WHERE song_uuid = 's1'"
+  )
+  assert.equal((await keep(5)).status, 503)
+  sql.exec(
+    "UPDATE library_songs SET content_hash = NULL, version = version + 1 WHERE song_uuid = 's1'"
+  )
+  const done = await keep(6)
+  assert.equal(done.status, 200)
+  const { variant } = (await done.json()) as { variant: { contentHash: string | null } }
+  assert.equal(variant.contentHash, null)
+})
+
+test('a restore that loses a race to another save, or to losing the admin, changes nothing', async () => {
+  const { sql, list, call, hooks } = await threeCharts()
+  const { entries } = await list('admin')
+  const restore = () =>
+    call(handleLibraryHistory, 'admin', 'POST', `${HISTORY}/${entries[3].id}/restore`, {
+      baseVersion: 4,
+      keepAsVariant: { label: 'Kept' },
+    })
+  // (another device saves while the current chart is being copied: the restore is a conflict, and the variant is not made)
+  hooks.onPut = () => {
+    sql.exec("UPDATE library_songs SET version = version + 1 WHERE song_uuid = 's1'")
+    hooks.onPut = undefined
+  }
+  assert.equal((await restore()).status, 409)
+  // (the person stops being an admin in the same moment)
+  hooks.onPut = () => {
+    sql.exec("UPDATE church_members SET role = 'reader' WHERE account_id = 'admin'")
+    hooks.onPut = undefined
+  }
+  const lost = await call(
+    handleLibraryHistory,
+    'admin',
+    'POST',
+    `${HISTORY}/${entries[3].id}/restore`,
+    { baseVersion: 5, keepAsVariant: { label: 'Kept' } }
+  )
+  assert.equal(lost.status, 403)
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM library_songs').get()?.n, 1)
+  assert.equal(
+    sql.prepare("SELECT count(*) AS n FROM activity WHERE kind IN ('revert', 'variant')").get()?.n,
+    0
   )
 })
