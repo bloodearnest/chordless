@@ -69,7 +69,9 @@ else setTimeout(startMediaPlayer, 1000)
 // What the device kept from the last launch (shown on About; sent when reports are on): marks this one
 import('./storage-survival.ts').then(({ launchReport }) => launchReport()).catch(() => undefined)
 // Anonymous usage reports, if they are on (docs/OBSERVABILITY.md): the SDK loads now the page is idle
-import('./telemetry/start.ts').then(({ initTelemetry }) => initTelemetry())
+void import('./telemetry/start.ts')
+  .then(({ initTelemetry }) => initTelemetry())
+  .catch(error => console.warn('[telemetry] could not load', error))
 // Whether this device is still signed in: the session cookie, set again for another 400 days (and swapped for the
 // refresh token of a device from before it)
 import('./google-auth.ts').then(({ confirmSession }) => confirmSession())
