@@ -7,13 +7,14 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
+import { d1Sqlite } from './d1-db.ts'
 
 const DIRECTORY = new URL('../migrations/', import.meta.url)
 const THIS = '0020_setlist_leader_name.sql'
 const T = '2026-11-24T10:00:00.000Z'
 
 function migrated(upTo: 'before' | 'after'): DatabaseSync {
-  const sql = new DatabaseSync(':memory:')
+  const sql = d1Sqlite()
   sql.exec('PRAGMA foreign_keys = ON')
   for (const file of readdirSync(DIRECTORY).sort()) {
     if (upTo === 'before' && file >= THIS) break

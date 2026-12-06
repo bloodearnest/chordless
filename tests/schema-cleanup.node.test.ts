@@ -6,13 +6,14 @@ import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, test } from 'node:test'
+import { d1Sqlite } from './d1-db.ts'
 
 const DIRECTORY = new URL('../migrations/', import.meta.url)
 const T = '2026-11-01T10:00:00.000Z'
 
 /** A database with the migrations before the clean-up applied, then `before`, then the clean-up (if asked) */
 function database(before?: (sql: DatabaseSync) => void, clean = true): DatabaseSync {
-  const sql = new DatabaseSync(':memory:')
+  const sql = d1Sqlite()
   const files = readdirSync(DIRECTORY).sort()
   for (const file of files.filter(each => each < '0011')) {
     sql.exec(readFileSync(new URL(file, DIRECTORY), 'utf8'))
