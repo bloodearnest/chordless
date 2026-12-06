@@ -107,7 +107,7 @@ test('a chord moved by n semitones has its root and bass n semitones higher, and
   )
 })
 
-test('moving a chord up n and down n again brings back the same sounds (not always the same spelling)', () => {
+test('moving a chord up n and down n again brings back the same sounds (not always the same names)', () => {
   fc.assert(
     fc.property(chordArb, semitonesArb, keyArb, keyArb, (chord, n, up, down) => {
       const there = transposeChordBySemitones(chord.text, n, up).chord
@@ -162,7 +162,7 @@ const MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11]
 const letterOf = (note: string) => LETTERS.indexOf(note[0])
 const accidentalOf = (note: string) => note.slice(1)
 
-/** The scale a key is spelled in (docs/SPELLING.md): its own, or for a minor key its relative major's */
+/** The scale a key's notes are named in (docs/TRANSPOSING.md): its own, or for a minor key its relative major's */
 function scaleOf(key: string) {
   const minor = key.endsWith('m')
   const root = key.replace(/m$/, '')
@@ -287,7 +287,7 @@ test('a note in the key is named by the key, whatever it was written as', () => 
   )
 })
 
-test('a key with more than seven sharps or flats (D# major) is spelled as far as it can be, with the right sounds', () => {
+test('a key with more than seven sharps or flats (D# major) is named as far as it can be, with the right sounds', () => {
   // F## and the like are not used: the notes that would need one are named by the key's sharps
   const theoretical = ['D#', 'G#', 'A#', 'Fb', 'Dbm', 'E#m', 'Fbm']
   fc.assert(
@@ -300,7 +300,7 @@ test('a key with more than seven sharps or flats (D# major) is spelled as far as
   )
 })
 
-test('no note is spelled with more than one sharp or flat, in any key', () => {
+test('no note is named with more than one sharp or flat, in any key', () => {
   fc.assert(
     fc.property(keyArb, semitonesArb, chordArb, (key, n, chord) => {
       const out = split(transposeChordBySemitones(chord.text, n, key).chord)

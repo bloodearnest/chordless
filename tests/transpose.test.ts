@@ -373,7 +373,7 @@ describe('what is not a chord, or not a key', () => {
   })
 })
 
-describe('spelling by the key (docs/SPELLING.md)', () => {
+describe('naming notes by the key (docs/TRANSPOSING.md)', () => {
   it('names the seventh of F# major E#, and the fourth of Cb major Fb', () => {
     expect(transposeChord('B', 'C', 'F#').chord).to.equal('E#')
     expect(transposeChord('E', 'C', 'C#').chord).to.equal('E#')
@@ -429,7 +429,7 @@ describe('transposeKeyName, for other keys', () => {
     expect(transposeKeyName('X', 2)).to.equal('X')
   })
 
-  it('names the new key the way the old one was written, when two spellings are as easy', () => {
+  it('names the new key the way the old one was written, when two names are as easy', () => {
     expect(transposeKeyName('Bb', 2)).to.equal('C')
     expect(transposeKeyName('C', 1)).to.equal('Db')
     expect(transposeKeyName('Bb', 3)).to.equal('Db')

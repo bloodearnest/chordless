@@ -225,7 +225,7 @@ it once (on Linux it also needs system libraries: `sudo npx playwright install-d
 For code with rules that hold for every input (transposing, merging, parsing), a test states the
 rule and `fast-check` tries it on generated inputs, instead of a person choosing a few examples. The
 aim is for these to replace example-based unit tests where they cover the same ground: a hand-written
-example stays only when it pins a decision (a spelling that is a choice, not a law) or a bug that
+example stays only when it pins a decision (a note name that is a choice, not a law) or a bug that
 the generators could not reach.
 
 - Run in Node, as `tests/<topic>.node.test.ts`, with `numRuns` and `seed` from

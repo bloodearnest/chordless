@@ -9,7 +9,7 @@ interface KeyInfo {
   useFlats: boolean
 }
 
-/** Which way to spell a note that has two names (C# or Db) */
+/** Which way to name a note that has two names (C# or Db) */
 type Accidental = 'sharp' | 'flat'
 
 /**
@@ -123,7 +123,7 @@ const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B']
 const LETTER_PITCH = [0, 2, 4, 5, 7, 9, 11]
 const MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11]
 
-/** The name of a pitch written on a letter, or nothing if it would need a double sharp or flat (docs/SPELLING.md) */
+/** The name of a pitch written on a letter, or nothing if it would need a double sharp or flat (docs/TRANSPOSING.md) */
 function nameOnLetter(letter: number, pitch: number): string | undefined {
   const diff = (((pitch - LETTER_PITCH[letter]) % 12) + 12) % 12
   if (diff === 0) return LETTERS[letter]
@@ -135,7 +135,7 @@ function nameOnLetter(letter: number, pitch: number): string | undefined {
 /**
  * Notes outside the scale, by semitones above the tonic: the degrees (counted from 0 at the tonic's
  * letter) they can be named on, the usual first. A major key counts from its tonic, a minor key
- * from its own: ♭2, ♯3, ♯4, ♯6 and ♯7 (the notes the natural minor scale has are already spelled)
+ * from its own: ♭2, ♯3, ♯4, ♯6 and ♯7 (the notes the natural minor scale has are already named by rule 2)
  */
 const OUTSIDE_MAJOR: Record<number, number[]> = {
   1: [0, 1],
@@ -153,11 +153,11 @@ const OUTSIDE_MINOR: Record<number, number[]> = {
 }
 
 /**
- * A note named by its place in the key (docs/SPELLING.md): a note in the key's scale takes the letter
+ * A note named by its place in the key (docs/TRANSPOSING.md): a note in the key's scale takes the letter
  * of its degree; any other is a raised or lowered degree, the way it was written if it was written
  * with a sharp or a flat. Nothing when the key is not one, or nothing fits without a double accidental.
  */
-function spellInKey(pitch: number, key: string, written: Accidental | null): string | undefined {
+function nameInKey(pitch: number, key: string, written: Accidental | null): string | undefined {
   const root = extractKeyRoot(key)
   const tonic = root ? noteToSemitone(root) : -1
   if (!root || tonic === -1) return undefined
@@ -409,7 +409,7 @@ function shiftChord(
     const pitch = noteToSemitone(note) + semitones
     const written = determineAccidentalPreference(note)
     return (
-      (targetKey && spellInKey(pitch, targetKey, written)) ||
+      (targetKey && nameInKey(pitch, targetKey, written)) ||
       semitoneToNote(pitch, usesFlats(targetKey), targetKey, written)
     )
   }
@@ -498,7 +498,7 @@ export function transposeKeyName(key: string, semitones: number): string {
     return candidateRoot !== null && noteToSemitone(candidateRoot) === targetSemitone
   })
   // The key with the fewest sharps or flats (Bb up a semitone is B, not Cb): the easiest to play.
-  // Where two spellings tie (F# and Gb), the one that suits the key it came from
+  // Where two names tie (F# and Gb), the one that suits the key it came from
   const accidentals = (name: string) => {
     const info = KEY_INFO[name]
     return 'sharps' in info ? (info.sharps ?? 0) : (info.flats ?? 0)
@@ -535,7 +535,7 @@ function extractKeyRoot(key: string | null | undefined): string | null {
   return match ? match[1].replace(/♯/, '#').replace(/♭/, 'b') : null
 }
 
-/** Whether a key is written with flats (when nothing better says how to spell a note in it) */
+/** Whether a key is written with flats (when nothing better says how to name a note in it) */
 function usesFlats(key: string | null | undefined): boolean {
   return !!key && !!(KEY_INFO[key] || KEY_INFO[key.replace(/m$/, '')])?.useFlats
 }

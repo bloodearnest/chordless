@@ -1,0 +1,83 @@
+# Transposing and chord conventions
+
+How Chordless moves a chart to another key, and the music conventions it follows. The code is
+`src/js/transpose.ts`; `tests/transpose.node.test.ts` states these rules as properties, and
+`tests/transpose.test.ts` holds the examples that pin a choice (see `docs/TESTING.md`).
+
+## Keys
+
+- A key is a name such as `G`, `Bb`, `F#m`. A minor key's **relative major** is three semitones up and
+  two letters on: A minor's is C, F♯ minor's is A.
+- **The keys on offer** (`getAvailableKeys`) are twelve, one for each note, in the current key's mode:
+  C C♯ D E♭ E F F♯ G A♭ A B♭ B, or the same with `m`. There is no D♭, G♭ or C♭ (C♯, F♯ and B stand
+  for them) and no D♯m, G♯m or A♯m. The current key is in the sixth place, so five are above it and six
+  below, higher keys first. A key not on offer gets its twin's list (D♭ gets C♯'s).
+- Moving a chord by nothing, or between the same key, leaves it exactly as written. Bar lines and
+  `N.C.` are never changed; text that is not a chord is left and marked not valid.
+
+## Naming notes
+
+The same sound has two names (C♯ and D♭). Which is right depends on the key; this is notation
+convention, not taste. A note is **named by its interval from the key**:
+
+1. **Take the key's major scale.** A major key is its own scale; a minor key uses its relative major's.
+2. **A note in that scale takes the letter of its degree.** Each letter A to G is used once, in order,
+   so F♯ major is F♯ G♯ A♯ B C♯ D♯ **E♯**, and C♭ major is C♭ D♭ E♭ **F♭** G♭ A♭ B♭. No key on offer
+   needs a double sharp or flat.
+3. **A note not in the scale is a raised or lowered degree**, and takes that degree's letter, with the
+   accidental that makes the sound. Each has a usual name and an alternative:
+
+   | Above a major tonic | Usual | Alternative |
+   | --- | --- | --- |
+   | 1 semitone | ♯1 | ♭2 |
+   | 3 | ♭3 | ♯2 |
+   | 6 | ♯4 | ♭5 |
+   | 8 | ♭6 | ♯5 |
+   | 10 | ♭7 | ♯6 |
+
+   In a minor key, the notes of the natural minor scale are rule 2. The rest are measured from the
+   minor tonic: ♭2, ♯3, ♯4, ♯6 and ♯7 (G♯ in A minor, the leading tone; F♯, the raised sixth).
+4. **No double sharps or flats.** If the usual name needs one, use the alternative (in F♯ major,
+   G is ♭2, since ♯1 would be F𝄪). A theoretical key such as D♯ major, which would need them, falls back
+   to naming by the key's sharps or flats.
+5. **What the chart wrote picks between the two names of a note outside the scale, never a note in it.**
+   Bb in C is ♭7, and moved to F it is Eb; A♯ in C moved to F is D♯ (♯6). A note in the scale takes the
+   key's name whatever it was written as: Db in C, moved to A, is C♯.
+
+Not decided: a chord's **function**. `F♯7` in C may be ♯4 or the dominant of V; only the key and the sound
+are known, so it is ♯4. And correct naming gives E♯ in F♯ major, B♯ in C♯, F♭ and C♭ in C♭; a
+preference to show F, C, E and B instead is planned, not built.
+
+`pitch.ts` (instrument pitch names) and lead sheets (`noteName`, `docs/LEAD_SHEETS.md`) still name notes
+by the key's side (sharps or flats), the older rule.
+
+## Nashville numbers
+
+A number is a degree of the **major** scale, written `1` to `7` with `#` or `b` for the notes between
+(`#4`, `b7`). It names the degree's letter directly (`4` in G is C; `b7` in C♭, which would need B𝄫, falls
+back to A).
+
+In a **minor** key the numbers can count from two places, and both are in use. It is a person's
+preference (`nashville-minor`, in the preferences dialog), the relative major by default:
+
+| | `6m` | `1m` | `1` in A minor | The minor scale is |
+| --- | --- | --- | --- | --- |
+| Relative major (original system, default) | the tonic | the sixth below | C | 6 7 1 2 3 4 5 |
+| Minor tonic | | the tonic | A | 1 2 b3 4 5 b6 b7 |
+
+The preference decides how numbers are shown, how a chart written in numbers is read (a chart read
+earlier keeps the reading it was parsed with until it is parsed again), and the key it is moved from.
+A major key counts from its tonic either way.
+
+## What the tests check
+
+Properties (`tests/transpose.node.test.ts`, 1000 cases each, seeded): a chord moved by n sounds n semitones
+higher with its extension, bass and brackets kept; moves compose and round trip; 12 semitones changes
+no sound; the notes of a key are named on seven letters in order; notes outside the key take the usual
+name, or the written one; a note in the key takes the key's name; no double accidentals; a Nashville
+number is a major-scale degree from the right place; the keys on offer are as above; nothing typed into a
+chart makes transposing throw.
+
+Mutation testing over `transpose.ts` (Stryker, December 2026, a spike outside the repo): the old
+examples killed 74% of mutants, the properties alone 63%, and the properties plus the examples that
+pin a choice 81%.
