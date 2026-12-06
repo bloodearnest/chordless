@@ -17,6 +17,7 @@ import {
 import type { Env } from './env.ts'
 import type { GoogleApi } from './google-auth.ts'
 import { isCrossOrigin, jsonResponse, message } from './http.ts'
+import { handleLibraryHistory, isLibraryHistoryPath } from './library-history.ts'
 import { handleLibraryPads, isLibraryPadPath } from './library-pads.ts'
 import { handleLibraryPdf, isLibraryPdfPath } from './library-pdf.ts'
 import { handleLibrarySongs, isLibrarySongPath } from './library-songs.ts'
@@ -101,6 +102,8 @@ async function route(
     if (isChurchPath(path)) return await handleChurch(request, env)
 
     if (isLibrarySongPath(path)) return await handleLibrarySongs(request, env)
+
+    if (isLibraryHistoryPath(path)) return await handleLibraryHistory(request, env)
 
     if (isLibraryPadPath(path)) return await handleLibraryPads(request, env)
 

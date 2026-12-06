@@ -17,6 +17,7 @@ export const ACTIVITY_KINDS = [
   'default',
   'delete',
   'restore',
+  'revert',
 ] as const
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number]
 
@@ -75,8 +76,10 @@ export interface SongWrite {
   version: number
   modifiedAt: string
   batchId: string | null
-  /** Set where the write is not an edit of the song's fields: a deletion or a restore (docs/LIBRARY_HISTORY.md) */
-  kind?: 'delete' | 'restore'
+  /** Set where the write is not an edit of the song's fields: a deletion, a restore of the song, a revert of its chart (docs/LIBRARY_HISTORY.md) */
+  kind?: 'delete' | 'restore' | 'revert'
+  /** What the entry says of it, where `kind` is set (a revert names the entry it put back) */
+  summary?: Record<string, unknown>
 }
 
 const ENTRY = `INSERT INTO activity (activity_id, library_id, kind, actor_account_id, at, song_uuid, version, content_hash, batch_id, summary)
@@ -115,7 +118,7 @@ export function activityStatements(db: D1Db, write: SongWrite): D1Statement[] {
     )
   }
   const { kind, summary } = write.kind
-    ? { kind: write.kind, summary: {} }
+    ? { kind: write.kind, summary: write.summary ?? {} }
     : classifyWrite(write.before, write.after)
   statements.push(
     db
