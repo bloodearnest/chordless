@@ -80,7 +80,8 @@ the library once, into the one database.
 
 On first start after the update, once for each library, on the device alone:
 
-1. Make the new database. For a church: from each of its teams' databases copy the setlists (with `teamId`),
+1. Make the new database. Read each source in one local IndexedDB transaction so linked records such as a song and its chart
+   come from the same snapshot. For a church: from each of its teams' databases copy the setlists (with `teamId`),
    `setlist_local`, the waiting edits and the people; and the library once. A song in more than one team's database
    with the same uuid is the same song: take the one with a waiting edit, or the newer if both have one (and record
    it). The people are combined by id; a historical name in one team's database is kept.

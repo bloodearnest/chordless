@@ -36,6 +36,18 @@ export interface MoveReport {
 
 type Row = Record<string, unknown>
 
+const libraryStores = [
+  'songs',
+  'chordpro',
+  'setlists',
+  'setlist_local',
+  'scores',
+  'people',
+  'song_index',
+  'pad_sets',
+  'space_outbox',
+]
+
 /** The people and setlists and so on of one old local IndexedDB database, read whole */
 interface Source {
   space: Space
@@ -56,20 +68,33 @@ async function readSource(space: Space): Promise<Source> {
   await db.init()
   try {
     const idb = db.db as IDBDatabase
-    const all = async <T>(store: string) =>
-      (await requestResult(idb.transaction([store], 'readonly').objectStore(store).getAll())) as T[]
+    // Read linked records together so a concurrent write cannot split the copy across revisions.
+    const tx = idb.transaction(libraryStores, 'readonly')
+    const all = <T>(store: string) => requestResult<T[]>(tx.objectStore(store).getAll())
+    const [songs, chordpro, setlists, setlistLocal, scores, people, songIndex, padSets, outbox] =
+      await Promise.all([
+        all<SongRecord>('songs'),
+        all<Row>('chordpro'),
+        all<Setlist>('setlists'),
+        all<Row>('setlist_local'),
+        all<Row>('scores'),
+        all<Person>('people'),
+        all<Row>('song_index'),
+        all<Row>('pad_sets'),
+        all<SpaceOutboxRecord>('space_outbox'),
+      ])
     return {
       space,
       teamId: space.team?.id,
-      songs: await all<SongRecord>('songs'),
-      chordpro: await all<Row>('chordpro'),
-      setlists: await all<Setlist>('setlists'),
-      setlistLocal: await all<Row>('setlist_local'),
-      scores: await all<Row>('scores'),
-      people: await all<Person>('people'),
-      songIndex: await all<Row>('song_index'),
-      padSets: await all<Row>('pad_sets'),
-      outbox: await all<SpaceOutboxRecord>('space_outbox'),
+      songs,
+      chordpro,
+      setlists,
+      setlistLocal,
+      scores,
+      people,
+      songIndex,
+      padSets,
+      outbox,
     }
   } finally {
     db.db?.close()
@@ -211,18 +236,7 @@ async function writeLibrary(name: string, merged: Merged): Promise<void> {
   await db.init()
   try {
     const idb = db.db as IDBDatabase
-    const stores = [
-      'songs',
-      'chordpro',
-      'setlists',
-      'setlist_local',
-      'scores',
-      'people',
-      'song_index',
-      'pad_sets',
-      'space_outbox',
-    ]
-    const tx = idb.transaction(stores, 'readwrite')
+    const tx = idb.transaction(libraryStores, 'readwrite')
     const put = (store: string, rows: unknown[]) => {
       for (const row of rows) tx.objectStore(store).put(row)
     }

@@ -3,10 +3,11 @@
  * of its own for each test.
  */
 import { expect } from '@open-wc/testing'
-import type { Person, Setlist, Space } from '../src/js/data-types.ts'
+import type { ChordProRecord, Person, Setlist, SongRecord, Space } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { LibraryRegistry } from '../src/js/libraries-db.ts'
 import { churchLibraryName, moveToLibraries, PERSONAL_LIBRARY } from '../src/js/library-move.ts'
+import { hashText } from '../src/js/utils/hash.ts'
 import { makeEntry, makeLocalState, makeSetlist } from './builders.ts'
 import { addSong } from './device-harness.ts'
 import { must } from './must.ts'
@@ -123,6 +124,49 @@ describe('moving spaces into libraries', () => {
       movedAt: 'NOW',
       syncAfter: 'pending',
     })
+  })
+
+  it('copies a song and its chart from the same snapshot during a concurrent replacement', async () => {
+    const { space: own, db } = await space({ name: 'Personal' })
+    await addSong({ db }, song('alpha'))
+    const original = must(await db.getSong('alpha'))
+    const chart = must(await db.getChordPro(original.chordproFileId))
+    const content = '{title: alpha}\n[A]Replacement'
+    const replacement = { id: 'replacement', content, contentHash: hashText(content) }
+
+    const transaction = IDBDatabase.prototype.transaction
+    let write: Promise<boolean> | undefined
+    IDBDatabase.prototype.transaction = function (
+      this: IDBDatabase,
+      ...args: Parameters<typeof transaction>
+    ) {
+      const tx = transaction.apply(this, args)
+      if (
+        this.name === own.id &&
+        tx.mode === 'readonly' &&
+        tx.objectStoreNames.contains('songs') &&
+        !write
+      ) {
+        write = db.saveLibraryBundle(
+          { ...original, chordproFileId: replacement.id, contentHash: replacement.contentHash },
+          replacement,
+          null
+        )
+      }
+      return tx
+    }
+    try {
+      await moveToLibraries([own], registry)
+    } finally {
+      IDBDatabase.prototype.transaction = transaction
+      db.db?.close()
+    }
+
+    expect(await write).to.equal(true)
+    const [copied] = await read<SongRecord>(PERSONAL_LIBRARY, 'songs')
+    const [copiedChart] = await read<ChordProRecord>(PERSONAL_LIBRARY, 'chordpro')
+    expect(copied?.chordproFileId).to.equal(chart.id)
+    expect(copiedChart).to.deep.equal(chart)
   })
 
   it('carries the server’s library id of a Personal space that has moved, and no word of what was synced', async () => {
