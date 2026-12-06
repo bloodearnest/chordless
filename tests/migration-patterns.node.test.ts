@@ -34,7 +34,7 @@ test('no LIKE or GLOB pattern in a migration is longer than D1 allows', () => {
   assert.deepEqual(tooLong, [])
 })
 
-test('the activity table takes a Worker timestamp and refuses a malformed one, with a pattern D1 accepts', () => {
+test('the activity table takes a Worker timestamp and refuses one that is not a real date in that shape', () => {
   const { sql } = d1Db()
   sql
     .prepare('INSERT INTO accounts (account_id, created_at) VALUES (?, ?)')
@@ -48,6 +48,9 @@ test('the activity table takes a Worker timestamp and refuses a malformed one, w
   insert.run('1', new Date().toISOString())
   assert.throws(() => insert.run('2', '2026-12-06'))
   assert.throws(() => insert.run('3', '2026-12-06 00:00:00.000'))
+  assert.throws(() => insert.run('4', '2026-13-06T00:00:00.000Z'))
+  assert.throws(() => insert.run('5', '2026-02-30T00:00:00.000Z'))
+  assert.throws(() => insert.run('6', 'not a date'))
   const [index] = sql.prepare("SELECT name FROM sqlite_master WHERE name = 'activity_feed'").all()
   assert.ok(index, 'the indexes were made again')
 })
