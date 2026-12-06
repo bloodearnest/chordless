@@ -29,6 +29,7 @@
 import { provideRoute } from './route-context.ts'
 import { buildUrl, historyAction, isDescent, matchRoute, type Route } from './router.ts'
 import { guestShareId } from './setlist-link.ts'
+import { reportError } from './telemetry/telemetry.ts'
 import { t } from './text.ts'
 import type { ViewState } from './views/page-view.ts'
 
@@ -352,6 +353,7 @@ export class AppRouter {
       } catch (error) {
         // (the route's name is not put in the message: it comes from the URL, and would be read as a format string)
         console.error('[AppRouter] Failed to load a view:', route.name, error)
+        reportError(error, { 'chordless.error.where': 'router.load-view' })
         view = this.#errorView(route, error)
         // A page left open across a new version asks for files that version replaced: a reload
         // gets the new ones (once, so a network that is down is not a loop). The error shows meanwhile.

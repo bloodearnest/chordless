@@ -24,6 +24,7 @@
  */
 
 import type { SectionState } from './data-types.ts'
+import { reportError } from './telemetry/telemetry.ts'
 
 /** One song's preferences, by section index */
 export interface SongUserPrefs {
@@ -96,6 +97,7 @@ export function saveSongUserPrefs(songId: string, spaceId: string, prefs: SongUs
     localStorage.setItem(key, JSON.stringify(allPrefs))
   } catch (error) {
     console.error('[SongUserPrefs] Error saving preferences:', error)
+    reportError(error, { 'chordless.error.where': 'song-prefs.save' })
   }
 }
 
@@ -143,6 +145,7 @@ export function clearSongUserPrefs(songId: string, spaceId: string) {
     localStorage.setItem(key, JSON.stringify(allPrefs))
   } catch (error) {
     console.error('[SongUserPrefs] Error clearing preferences:', error)
+    reportError(error, { 'chordless.error.where': 'song-prefs.clear' })
   }
 }
 
@@ -159,6 +162,7 @@ export function getAllSongUserPrefs(spaceId: string): Record<string, SongUserPre
     return songsWithoutCapos(JSON.parse(localStorage.getItem(key) || '{}'))
   } catch (error) {
     console.error('[SongUserPrefs] Error loading all preferences:', error)
+    reportError(error, { 'chordless.error.where': 'song-prefs.load' })
     return {}
   }
 }

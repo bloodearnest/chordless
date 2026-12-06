@@ -23,7 +23,7 @@ import { SpaceDataStore, SpaceOutboxChangedEvent } from './space-data-store.ts'
 import type { SpaceRecordKind } from './space-data-types.ts'
 import { moveToServer, serverSteps } from './space-move.ts'
 import { TeamSpacesAddedEvent } from './team-memberships.ts'
-import { phase, tally, traced } from './telemetry/telemetry.ts'
+import { phase, reportError, tally, traced } from './telemetry/telemetry.ts'
 import { t } from './text.ts'
 import { toast } from './toast.ts'
 import { errorMessage, UserError } from './utils/errors.ts'
@@ -385,6 +385,7 @@ async function syncOverlaysOf(
     }
   } catch (error) {
     console.warn('[Overlays] Could not sync what you keep for yourself:', errorMessage(error))
+    reportError(error, { 'chordless.error.where': 'overlays.sync' })
   }
 }
 

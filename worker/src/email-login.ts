@@ -21,7 +21,7 @@ import { jsonResponse, readJson, refusing } from './http.ts'
 import { withSessionCookie } from './session-cookie.ts'
 import { issueSession } from './session-tokens.ts'
 import { accountOf } from './team-state.ts'
-import { annotateRequest } from './trace.ts'
+import { annotateRequest, recordError } from './trace.ts'
 
 /** Who the code comes from: Email Sending is enabled on this subdomain (infra/cloudflare) */
 export const LOGIN_SENDER = { email: 'signin@mail.chordless.app', name: 'Chordless' }
@@ -184,6 +184,7 @@ export function handleEmailStart(
         ...loginEmail(code, loginLink(new URL(request.url).origin, id)),
       })
     } catch (error) {
+      recordError(error)
       annotateRequest({
         'chordless.auth.email_result': 'send_failed',
         'chordless.auth.email_error': String((error as { code?: string }).code ?? 'unknown'),

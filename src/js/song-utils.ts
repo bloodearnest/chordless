@@ -23,6 +23,7 @@ import { normalizeTitle } from './db.ts'
 import { keyOfChart } from './library-repair.ts'
 import { ChordProParser } from './parser.ts'
 import { songSource } from './song-source.ts'
+import { reportError } from './telemetry/telemetry.ts'
 import { ulid } from './ulid.ts'
 import { hashText } from './utils/hash.ts'
 import type { NoteRange } from './voice-range.ts'
@@ -210,6 +211,7 @@ export async function getLibrarySongs(
       songs.push(song)
     } catch (error) {
       console.error(`Error loading song ${record.uuid}:`, error)
+      reportError(error, { 'chordless.error.where': 'song.load' })
     }
   }
 

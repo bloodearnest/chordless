@@ -169,6 +169,23 @@ export function annotateRequest(attributes: Record<string, string | number>): vo
   trace.getActiveSpan()?.setAttributes(attributes)
 }
 
+/**
+ * Record an error a handler caught and turned into a response, as an `exception` event on the request's span, so that a 500 says
+ * why in Honeycomb and not only in Workers Logs (docs/OBSERVABILITY.md). A D1 error keeps the real reason in its `cause`, so that
+ * is added as `chordless.error.cause`. Nothing happens when the request is not traced.
+ */
+export function recordError(error: unknown): void {
+  const span = trace.getActiveSpan()
+  if (!span) return
+  span.recordException(error instanceof Error ? error : new Error(String(error)))
+  const cause = error instanceof Error ? error.cause : undefined
+  if (cause !== undefined)
+    span.setAttribute(
+      'chordless.error.cause',
+      cause instanceof Error ? cause.message : String(cause)
+    )
+}
+
 /** A span for a call made while a request is traced, or null when none is (then nothing is done) */
 function startCall(name: string, attributes: Attributes): Span | null {
   const tracing = context.active().getValue(TRACING) as Tracing | undefined
@@ -334,6 +351,7 @@ export async function withWorkerSpan(
     response = await context.with(trace.setSpan(parent, span).setValue(TRACING, tracing), run)
   } catch (error) {
     thrown = error
+    span.recordException(error instanceof Error ? error : new Error(String(error)))
   }
   const status = response?.status ?? 500
   const cf = (request as { cf?: CloudflareProperties }).cf

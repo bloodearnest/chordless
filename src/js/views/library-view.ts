@@ -61,6 +61,7 @@ import { getLibrarySongs } from '../song-utils.ts'
 import * as SongViewManager from '../song-view-manager.ts'
 import { listSpaces } from '../space.ts'
 import { mayDeleteSong } from '../team-roles.ts'
+import { reportError } from '../telemetry/telemetry.ts'
 import { toast } from '../toast.ts'
 import { getAvailableKeys, transposeKeyName, transposeSong } from '../transpose.ts'
 import { errorMessage } from '../utils/errors.ts'
@@ -353,6 +354,7 @@ export class LibraryView extends PageView {
       await this.#viewSong(song)
     } catch (error) {
       console.error('Song not found:', uuid, error)
+      reportError(error, { 'chordless.error.where': 'library.open-song' })
       this.#openUuid = null
       if (sync === this.#syncing) await goTo(buildUrl({ name: 'songs' }), { replace: true })
     }
@@ -496,6 +498,7 @@ export class LibraryView extends PageView {
       await model.save()
     } catch (error) {
       console.error('Error saving library song:', error)
+      reportError(error, { 'chordless.error.where': 'library.save-song' })
     }
   }
 

@@ -4,6 +4,7 @@ import type { SongWithContent } from '../data-types.ts'
 import type { ChordlessDB } from '../db.ts'
 import { addToLibrary, getSongsElsewhere, withSongsFromElsewhere } from '../other-songs.ts'
 import { getLibrarySongs } from '../song-utils.ts'
+import { reportError } from '../telemetry/telemetry.ts'
 import { t } from '../text.ts'
 import { filterSongs, warmSearch } from '../utils/song-filter.ts'
 import { showStatusMessage } from '../utils/status-message.ts'
@@ -102,6 +103,7 @@ export class AddSongModal {
       modal.addEventListener(ModalCloseEvent.type, () => listening.abort(), { once: true })
     } catch (error) {
       console.error('[Add Song Modal] Error loading songs:', error)
+      reportError(error, { 'chordless.error.where': 'add-song.load' })
       showStatusMessage(results, {
         message: t('add-song-load-failed'),
         state: 'error',

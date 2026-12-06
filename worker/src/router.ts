@@ -35,7 +35,7 @@ import { withSharePreview } from './share-page.ts'
 import { handleShares, isSharePath } from './shares.ts'
 import { handleTeamSetlists, isTeamSetlistPath } from './team-setlists.ts'
 import { handleTelemetry, TELEMETRY_PATH, type TelemetryDeps } from './telemetry.ts'
-import { withWorkerSpan } from './trace.ts'
+import { recordError, withWorkerSpan } from './trace.ts'
 
 /** The Worker's API, which only the app's own pages may call */
 const API_PATHS = /^\/(oauth|session|api)(\/|$)/
@@ -178,6 +178,7 @@ async function route(
     return env.ASSETS.fetch(request)
   } catch (error) {
     console.error('Worker error:', message(error), error)
+    recordError(error)
     return jsonResponse({ error: 'Internal server error', message: message(error) }, 500)
   }
 }

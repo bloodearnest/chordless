@@ -1,3 +1,5 @@
+import { recordError } from './trace.ts'
+
 /**
  * The text of an error, or of whatever else was thrown. An OAuth error from Google (oauth4webapi's
  * ResponseBodyError) has the code and description Google gave, such as `invalid_client`, which its
@@ -79,6 +81,7 @@ export async function answering(label: string, run: () => Promise<Response>): Pr
     return await refusing(run)
   } catch (error) {
     console.error(`${label} error:`, message(error))
+    recordError(error)
     return jsonResponse({ error: message(error) }, statusOf(error))
   }
 }

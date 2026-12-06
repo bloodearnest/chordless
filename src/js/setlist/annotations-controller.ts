@@ -19,6 +19,7 @@ import {
   removeAnnotation,
 } from '../annotations/store.ts'
 import type { ChartAnnotation, Setlist, SharedChartAnnotation } from '../data-types.ts'
+import { reportError } from '../telemetry/telemetry.ts'
 import { t } from '../text.ts'
 import { toast } from '../toast.ts'
 import { ulid } from '../ulid.ts'
@@ -114,6 +115,7 @@ export class AnnotationsController {
         await this.#host.setAnnotations(index, healed.shared)
       } catch (error) {
         console.error('[Annotations] Could not keep where annotations are:', error)
+        reportError(error, { 'chordless.error.where': 'annotations.keep' })
       }
     }
   }

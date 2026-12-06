@@ -10,6 +10,7 @@ import type { SpaceOpResult } from '../../src/js/space-data-types.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
 import { isRecord } from './http.ts'
+import { recordError } from './trace.ts'
 
 /** The setlists a batch changed: those of its writes that were made */
 export function changedSetlists(ops: unknown[], results: SpaceOpResult[]): string[] {
@@ -55,6 +56,7 @@ async function ring(env: Env, shareIds: string[]): Promise<void> {
           .fetch(new Request('https://share-room/changed', { method: 'POST' }))
       } catch (error) {
         console.warn('[Share] Could not tell the live room of a share:', error)
+        recordError(error)
       }
     })
   )
@@ -67,6 +69,7 @@ export async function notifySetlistShares(env: Env, setlistIds: string[]): Promi
     await ring(env, await sharesOfSetlists(env.DB, setlistIds))
   } catch (error) {
     console.warn('[Share] Could not look for the shares of a setlist:', error)
+    recordError(error)
   }
 }
 
@@ -77,5 +80,6 @@ export async function notifySongShares(env: Env, songUuid: string): Promise<void
     await ring(env, await sharesOfSong(env.DB, songUuid))
   } catch (error) {
     console.warn('[Share] Could not look for the shares of a song:', error)
+    recordError(error)
   }
 }

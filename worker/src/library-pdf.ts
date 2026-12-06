@@ -14,6 +14,7 @@ import type { Score } from '../../src/js/score.ts'
 import type { Env, SongBucket } from './env.ts'
 import { jsonResponse, privateResponse, Refusal, refusing } from './http.ts'
 import { authorizeLibrary, canWrite } from './library-songs.ts'
+import { recordError } from './trace.ts'
 
 const PATH =
   /^\/api\/(libraries|teams)\/([A-Za-z0-9_-]{1,64})\/(?:library\/)?songs\/([A-Za-z0-9_-]{1,64})\/pdf$/
@@ -69,6 +70,7 @@ async function derive(
     /* v8 ignore start -- the generator is pure and tested over every lead sheet there is; this is only so that it can never stop a PDF being kept */
   } catch (error) {
     console.error('[LibraryPdf] Could not derive a chart from the lead sheet:', error)
+    recordError(error)
     return null
   }
   /* v8 ignore stop */
