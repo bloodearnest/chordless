@@ -307,4 +307,55 @@ describe('song-history', () => {
     await show()
     expect(calls[0].path).to.equal('/api/teams/t1/library/songs/s1/history')
   })
+
+  it('names a person with no name, an entry of a kind it does not know, and an empty history', async () => {
+    history = {
+      entries: [entry('E9', 'mystery', { actor: { name: null, me: false } })],
+      mayRestore: false,
+      song: song(),
+    }
+    const el = await show()
+    expect(words(el)).to.deep.equal(['mystery'])
+    history = { entries: [], mayRestore: false, song: song() }
+    expect($(await show(), '.note')?.textContent).to.contain('Nothing has changed yet')
+    history = {
+      entries: [entry('E8', 'edit', { actor: { name: null, me: false } })],
+      mayRestore: false,
+      song: song(),
+    }
+    expect(words(await show())).to.deep.equal(['A member edited it'])
+  })
+
+  it('compares nothing when no entry is the song’s own chart', async () => {
+    history = { entries: newest, mayRestore: true, song: song({ contentHash: 'nothing-like-it' }) }
+    const el = await show()
+    const before = calls.length
+    await click(el, '.compare')
+    expect(calls.length).to.equal(before)
+    expect($(el, '.comparison')).to.equal(null)
+  })
+
+  it('tells when Undo fails, and when a deleted song cannot be brought back', async () => {
+    const el = await show()
+    await click(el, '.compare')
+    await waitUntil(() => $(el, '.restore'), 'Restore')
+    await click(el, '.restore')
+    await click(el, '.confirm-restore')
+    await waitUntil(() => shownToast()?.message === 'Restored.', 'the toast')
+    const undo = shownToast()?.action
+    restoreStatus = 500
+    undo?.run()
+    await waitUntil(() => shownToast()?.kind === 'error', 'the failure')
+    expect(shownToast()?.message).to.equal("Couldn't restore that version.")
+    clearToasts()
+    history = {
+      entries: [entry('E5', 'delete', { version: 4 }), ...newest],
+      mayRestore: true,
+      song: song({ version: 4, deletedAt: '2026-12-06T00:00:00.000Z' }),
+    }
+    const deleted = await show()
+    window.fetch = async () => new Response(JSON.stringify({ error: 'no' }), { status: 500 })
+    await click(deleted, '.restore-song')
+    await waitUntil(() => shownToast()?.kind === 'error', 'the failure')
+  })
 })

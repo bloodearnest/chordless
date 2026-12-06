@@ -75,7 +75,9 @@ export class SongHistory extends LitElement {
   declare _keep: boolean
   declare _busy: boolean
 
-  #songPath: string | null = null
+  /** Where the song is on the Worker, and its space, once the history has been asked for (set before any button that uses them is drawn) */
+  #songPath = ''
+  #spaceId = ''
 
   constructor() {
     super()
@@ -152,7 +154,8 @@ export class SongHistory extends LitElement {
     this._confirming = false
     const db = this.db ?? (await openDefaultSpace())
     const path = songPath(await getSpaceById(db.spaceId), this.uuid)
-    this.#songPath = path
+    this.#songPath = path ?? ''
+    this.#spaceId = db.spaceId
     if (!path || !this.uuid) {
       this._phase = 'none'
       return
@@ -190,7 +193,8 @@ export class SongHistory extends LitElement {
   async _compare(entry: HistoryEntry): Promise<void> {
     const path = this.#songPath
     const current = this._currentEntry()
-    if (!path || !current) return
+    // (no entry is the song's own, so there is nothing to compare with)
+    if (!current) return
     this._comparing = entry
     this._charts = null
     this._confirming = false
@@ -212,17 +216,16 @@ export class SongHistory extends LitElement {
 
   async _afterWrite(): Promise<void> {
     // (the person's own copy of the library is what the page shows: it takes the restored chart from the Worker)
-    const db = this.db ?? (await openDefaultSpace())
-    await (this.pull ?? pullFromWorker)(db.spaceId).catch(() => undefined)
+    /* v8 ignore next -- the default is the app's own sync, which the tests replace */
+    await (this.pull ?? pullFromWorker)(this.#spaceId).catch(() => undefined)
     this._changed()
     await this._load()
   }
 
   async _restore(entry: HistoryEntry, keepLabel: string | undefined): Promise<void> {
     const path = this.#songPath
-    const history = this._history
-    const wasAt = this._currentEntry()
-    if (!path || !history) return
+    const history = this._history as HistoryOfSong
+    const wasAt = this._currentEntry() as HistoryEntry
     this._busy = true
     try {
       await libraryHistory.restore(path, entry.id, history.song.version, keepLabel)
@@ -230,9 +233,7 @@ export class SongHistory extends LitElement {
       this._confirming = false
       await this._afterWrite()
       toast(t('toast-history-restored'), {
-        action: wasAt
-          ? { label: t('toast-history-undo'), run: () => void this._undo(wasAt) }
-          : undefined,
+        action: { label: t('toast-history-undo'), run: () => void this._undo(wasAt) },
       })
     } catch (error) {
       this._failed(error)
@@ -244,7 +245,6 @@ export class SongHistory extends LitElement {
   /** Undo is a restore of the entry the song was at before: one more line in the history */
   async _undo(entry: HistoryEntry): Promise<void> {
     const path = this.#songPath
-    if (!path) return
     try {
       const fresh = await libraryHistory.list(path)
       await libraryHistory.restore(path, entry.id, fresh.song.version)
@@ -266,8 +266,7 @@ export class SongHistory extends LitElement {
 
   async _restoreSong(): Promise<void> {
     const path = this.#songPath
-    const history = this._history
-    if (!path || !history) return
+    const history = this._history as HistoryOfSong
     this._busy = true
     try {
       await libraryHistory.restoreSong(path, history.song.version)
