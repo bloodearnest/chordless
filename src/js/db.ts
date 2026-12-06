@@ -756,7 +756,7 @@ export class ChordlessDB {
     )
   }
 
-  /** Apply one downloaded central song bundle atomically with its metadata and optional MusicXML. */
+  /** Save a library song together with its chart and optional MusicXML in one transaction. */
   async saveLibraryBundle(
     song: SongRecord,
     chart: ChordProRecord,

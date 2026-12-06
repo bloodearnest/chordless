@@ -381,8 +381,8 @@ describe('the export panel', () => {
       await waitUntil(() => text(el).includes('Import this export'), 'the question')
       button(el, 'reset-start').click()
       await waitUntil(() => text(el).includes('to this export'), 'the plan')
-      const real = ChordlessDB.prototype.saveChordPro
-      ChordlessDB.prototype.saveChordPro = async () => {
+      const real = ChordlessDB.prototype.saveLibraryBundle
+      ChordlessDB.prototype.saveLibraryBundle = async () => {
         throw new Error('disk full')
       }
       try {
@@ -390,7 +390,7 @@ describe('the export panel', () => {
         await waitUntil(() => text(el).includes('Resetting failed.'), 'the failure')
         expect(text(el)).to.not.contain('disk full')
       } finally {
-        ChordlessDB.prototype.saveChordPro = real
+        ChordlessDB.prototype.saveLibraryBundle = real
       }
       expect(must(await db.getChordPro(song.chordproFileId)).content).to.equal(ALPHA)
     })

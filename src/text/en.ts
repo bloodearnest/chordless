@@ -1554,6 +1554,8 @@ export-resetting = Resetting…
 export-nothing = Nothing to change
 export-reset-button = Reset
 export-reset-failed = Resetting failed: { $reason }
+# A chart changed while the backup was being restored.
+export-reset-song-changed = A song changed during the reset. Review the changes and try again.
 # What a reset did: the first clause, each of the others that is so, then the last sentence.
 export-reset-done = Reset { $where } from the export: { $songsReplaced } charts and { $setlistsReplaced } setlists replaced, { $songsAdded } charts and { $setlistsAdded } setlists added, { $songsSame } charts and { $setlistsSame } setlists were already the same
 export-reset-kept = { $songs } charts and { $setlists } setlists that are not in the file were kept

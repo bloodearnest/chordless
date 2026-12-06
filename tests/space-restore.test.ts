@@ -1,8 +1,13 @@
 import { expect } from '@open-wc/testing'
+import { editChart } from '../src/js/chart-edit.ts'
+import { syncPersonalLibrarySongs } from '../src/js/library-song-sync.ts'
 import { scoreRecord } from '../src/js/score-record.ts'
 import { hashText } from '../src/js/song-utils.ts'
+import type { SpaceSong } from '../src/js/space-data-types.ts'
 import { createExport, readExport, type SpaceExport } from '../src/js/space-export.ts'
 import { planReset, resetToExport } from '../src/js/space-restore.ts'
+import { sha256Hex } from '../src/js/utils/bytes.ts'
+import type { WorkerConnection } from '../src/js/worker-call.ts'
 import { makeEntry } from './builders.ts'
 import { addSong, useDevices } from './device-harness.ts'
 import { must } from './must.ts'
@@ -89,6 +94,90 @@ describe('Reset from import (resetToExport)', () => {
     expect(after.chordproFileId).to.equal(before.chordproFileId)
     expect(must(await phone.db.getChordPro(after.chordproFileId)).content).to.equal(LETTERS)
     expect(after.contentHash).to.equal(hashText(LETTERS))
+  })
+
+  it('syncs a restored chart as an edit to the last known library version', async () => {
+    const phone = await makeDevice('phone')
+    await addSong(phone, { uuid: 'alpha', title: 'Alpha', content: NUMBERS })
+    await phone.db.updateSong('alpha', song => {
+      song.licence = '1234'
+    })
+    const backup = await fileOf(phone)
+    await editChart(phone.db, 'alpha', LETTERS)
+    const score = scoreRecord('alpha', '<score-partwise/>', 'G')
+    await phone.db.saveScore(score)
+    let remote: SpaceSong | undefined
+    const writes: {
+      baseVersion: number | null
+      song: Pick<SpaceSong, 'licence'>
+      bundle: { chordpro: string; musicxml: string | null }
+    }[] = []
+    const connection: WorkerConnection = {
+      origin: 'https://example.test',
+      async fetch(_url, init) {
+        if (init?.method === 'GET') return Response.json({ songs: remote ? [remote] : [] })
+        expect(init?.method).to.equal('PUT')
+        const { baseVersion, song, bundle } = JSON.parse(String(init?.body))
+        expect(baseVersion).to.equal(remote?.version ?? null)
+        writes.push({ baseVersion, song, bundle })
+        remote = {
+          ...song,
+          songUuid: 'alpha',
+          contentHash: await sha256Hex(JSON.stringify(bundle)),
+          version: (remote?.version ?? 0) + 1,
+          modifiedAt: new Date().toISOString(),
+        }
+        return Response.json({ song: remote })
+      },
+    }
+    await syncPersonalLibrarySongs('library-1', phone.db, connection)
+    const before = must(await phone.db.getSong('alpha'))
+
+    await resetToExport(backup, phone.db)
+    await syncPersonalLibrarySongs('library-1', phone.db, connection)
+
+    expect(before.version).to.equal(1)
+    expect(writes.map(write => write.baseVersion)).to.deep.equal([null, 1])
+    expect(writes[0]?.bundle).to.include({ chordpro: LETTERS, base: NUMBERS })
+    expect(writes[1]?.bundle).to.include({ chordpro: NUMBERS, musicxml: score.xml })
+    expect(writes[1]?.song.licence).to.equal('1234')
+    expect((await phone.db.getSong('alpha'))?.version).to.equal(2)
+  })
+
+  it('keeps an edit’s original text when a reset changes only the song details', async () => {
+    const { phone } = await library()
+    await editChart(phone.db, 'alpha', LETTERS)
+    const file = await fileOf(phone)
+    must(file.songs.find(song => song.uuid === 'alpha')).key = 'A'
+
+    await resetToExport(file, phone.db)
+
+    const song = must(await phone.db.getSong('alpha'))
+    expect(song.key).to.equal('A')
+    expect(await phone.db.getChordPro(song.chordproFileId)).to.include({
+      content: LETTERS,
+      base: NUMBERS,
+    })
+  })
+
+  it('keeps a newer change when the song changes just before the restore commits', async () => {
+    const { phone } = await library()
+    const file = withChart(await fileOf(phone), 'alpha', LETTERS)
+    const save = phone.db.saveLibraryBundle.bind(phone.db)
+    phone.db.saveLibraryBundle = async (...args) => {
+      await phone.db.updateSong('alpha', song => {
+        song.title = 'Newer title'
+      })
+      return save(...args)
+    }
+
+    await resetToExport(file, phone.db).then(
+      () => expect.fail('expected the reset to refuse a concurrent write'),
+      error => expect(error).to.have.property('name', 'UserError')
+    )
+    const song = must(await phone.db.getSong('alpha'))
+    expect(song.title).to.equal('Newer title')
+    expect((await phone.db.getChordPro(song.chordproFileId))?.content).to.equal(NUMBERS)
   })
 
   it('leaves what is the same alone', async () => {

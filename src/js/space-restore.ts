@@ -23,7 +23,9 @@ import type { Setlist, SongRecord } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import type { SpaceExport } from './space-export.ts'
 import { setlistContent, setlistContentHash } from './sync/setlist-hash.ts'
+import { t } from './text.ts'
 import { ulid } from './ulid.ts'
+import { UserError } from './utils/errors.ts'
 
 /** The fields of a chart's record that an export keeps, and a reset compares and replaces */
 const SONG_CONTENT_FIELDS = [
@@ -183,23 +185,34 @@ export async function resetToExport(exported: SpaceExport, db: ChordlessDB): Pro
     // (the chart keeps the id it has here; a new song gets one of its own: the file's is a path)
     const chordproFileId = here?.chordproFileId ?? `chordpro-${ulid()}`
     const chart = here ? await db.getChordPro(chordproFileId) : undefined
-    await db.saveChordPro({
+    const score = await db.getScore(there.uuid)
+    const restoredChart = {
+      ...(chart?.content === content ? chart : {}),
       id: chordproFileId,
       content,
       contentHash: there.contentHash,
       createdDate: chart?.createdDate ?? now,
       modifiedDate: now,
-    })
-    // (saveSong keeps the song's link to the server, since this copy has none: the
-    // difference from what was last synced is what makes sync send it)
-    await db.saveSong({
+    }
+    // A backup has no sync baseline. The one on this device makes the restore a local edit.
+    const restoredSong = {
       ...there,
       ...(here?.deletedAt ? { deletedAt: here.deletedAt } : {}),
       ...(here?.deletionChange ? { deletionChange: here.deletionChange } : {}),
       chordproFileId,
+      version: here?.version,
+      libraryHash: here?.libraryHash,
+      libraryMetadataHash: here?.libraryMetadataHash,
+      licence: here?.licence ?? there.licence,
       modifiedDate: now,
       metadataChangedAt: now,
+    }
+    const saved = await db.saveLibraryBundle(restoredSong, restoredChart, score ?? null, {
+      song: here,
+      chart,
+      score,
     })
+    if (!saved) throw new UserError(t('export-reset-song-changed'))
   }
 
   // (after the songs: a sheet is of a song that is here by now)
