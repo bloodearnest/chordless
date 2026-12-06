@@ -71,6 +71,7 @@ team ids kept in synced data, and the live-update latency.
 | `chordless.live.receive` | a follower receiving `changed` | see "Live update latency" |
 | Worker request | Cloudflare's native export | |
 | Errors | `toast()` errors, `window` `error` and `unhandledrejection`, the sync catch | an `exception` event on the active span, plus `chordless.error`; class and message only |
+| Worker errors | the router's catch (a 500) and `answering` (a 4xx or 502 from an error), `recordError` in `worker/src/trace.ts`; an error thrown past the router too | an `exception` event on the request's span, with the error's class and message, and `chordless.error.cause` for a D1 error's cause (where the real reason, such as a failed constraint, is). "Why did this 500?" is the `exception.message` of the span, not Workers Logs |
 
 The Worker's span for `/api/account/drive/token` (until 2026-11-19, `/session/refresh`) says why Google's access was refused, and how old the connection was, so
 "why did this sign-in expire?" is a query: `chordless.auth.refresh_result` (`ok`, `invalid_grant`,
