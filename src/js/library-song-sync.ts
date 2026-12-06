@@ -83,6 +83,14 @@ function originFields(
   }
 }
 
+/** The Worker keeps omitted values and clears explicit nulls when it saves a song. */
+function derivedFields({ generator, detection }: Pick<SpaceSong, 'generator' | 'detection'>) {
+  return {
+    ...(generator !== undefined ? { generator } : {}),
+    ...(detection !== undefined ? { detection } : {}),
+  }
+}
+
 function metadata(song: SongRecord) {
   return {
     songId: song.id,
@@ -122,7 +130,8 @@ function remoteMetadataFields(song: SpaceSong) {
     isDefault: song.isDefault,
     variantOf: song.variantOf,
     variantLabel: song.variantLabel,
-    ...originFields(song.importSource, song.generator, song.detection),
+    ...(song.importSource ? { importSource: song.importSource } : {}),
+    ...derivedFields(song),
   }
 }
 
@@ -234,9 +243,7 @@ async function download(
     libraryHash: remote.contentHash,
     libraryMetadataHash: sharedMetadataHash,
     // (how it was made and what was found: the library's, unless this device's own metadata is being kept)
-    ...(preserveMetadata && previous
-      ? {}
-      : originFields(undefined, remote.generator, remote.detection)),
+    ...(preserveMetadata && previous ? {} : derivedFields(remote)),
   }
   const chart: ChordProRecord = {
     id: chordproFileId,
@@ -599,7 +606,7 @@ async function upload(
         path: `${root}/${encodeURIComponent(id)}`,
         body: {
           baseVersion,
-          song: metadata(snapshot),
+          song: { ...metadata(snapshot), ...derivedFields(snapshot) },
           bundle,
           ...(baseVersion === null && snapshot.deletedAt ? { deleted: true } : {}),
         },

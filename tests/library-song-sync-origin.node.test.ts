@@ -109,10 +109,15 @@ function harness(local: SongRecord | null, chart: Partial<ChordProRecord> = {}) 
         isDefault: true,
         variantOf: null,
         variantLabel: '',
-        // (the Worker keeps what it is sent, and says null where it is not)
-        importSource: sent.importSource ?? null,
-        generator: sent.generator ?? null,
-        detection: sent.detection ?? null,
+        // The Worker keeps omitted fields and clears fields sent as null.
+        importSource:
+          sent.importSource === undefined
+            ? (library.song?.importSource ?? null)
+            : sent.importSource,
+        generator:
+          sent.generator === undefined ? (library.song?.generator ?? null) : sent.generator,
+        detection:
+          sent.detection === undefined ? (library.song?.detection ?? null) : sent.detection,
         contentHash: await sha256Hex(JSON.stringify(request.bundle)),
         version: (library.song?.version ?? 0) + 1,
         modifiedAt: new Date().toISOString(),
@@ -178,6 +183,23 @@ test('a song with none of them sends and receives the metadata it always did, so
   ])
   await syncLibrarySongs('team-1', device.db, device.connection)
   assert.equal(device.puts.length, 1)
+})
+
+test('clearing generation and comparison metadata sends null and stays cleared on the next sync', async () => {
+  const device = harness(song({ generator: 2, detection: DETECTION }))
+  await syncLibrarySongs('team-1', device.db, device.connection)
+  const local = device.local()
+  assert.ok(local)
+  local.generator = null
+  local.detection = null
+
+  await syncLibrarySongs('team-1', device.db, device.connection)
+  assert.equal(device.puts[1]?.song.generator, null)
+  assert.equal(device.puts[1]?.song.detection, null)
+  assert.equal(device.library.song?.generator, null)
+  assert.equal(device.library.song?.detection, null)
+  await syncLibrarySongs('team-1', device.db, device.connection)
+  assert.equal(device.puts.length, 2)
 })
 
 test('an edited chart keeps the text before the edit, with its hash, in the bundle and on another device', async () => {
@@ -266,6 +288,26 @@ test('a song that is made new on this device from a library that says no origin 
   assert.equal(had.chart().content, '{title: Song}\n[A]Holy')
   assert.equal(had.local()?.importSource, 'songselect')
 })
+
+for (const chartChanged of [false, true]) {
+  test(`a library clear removes stale generation and comparison metadata when the chart ${chartChanged ? 'changes' : 'stays the same'}`, async () => {
+    const device = harness(
+      song({ importSource: 'central-library', generator: 2, detection: DETECTION })
+    )
+    await syncLibrarySongs('team-1', device.db, device.connection)
+    if (chartChanged) await libraryChangesChart(device)
+    assert.ok(device.library.song)
+    device.library.song = { ...device.library.song, version: 2, generator: null, detection: null }
+
+    await syncLibrarySongs('team-1', device.db, device.connection)
+    assert.equal(device.local()?.generator, null)
+    assert.equal(device.local()?.detection, null)
+    assert.equal(device.local()?.importSource, 'central-library')
+    assert.equal(device.chart().content, chartChanged ? '{title: Song}\n[A]Holy' : CHART)
+    await syncLibrarySongs('team-1', device.db, device.connection)
+    assert.equal(device.puts.length, 1)
+  })
+}
 
 test('where this device changed the song’s details and the library changed its chart, the device’s origin is kept', async () => {
   const device = harness(song())
