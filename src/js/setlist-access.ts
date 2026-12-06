@@ -1,8 +1,8 @@
 import { findSetlistSpace } from './all-spaces.ts'
 import type { Space } from './data-types.ts'
 import { ensureDefaultSpace, listSpaces } from './space.ts'
-import { workerConnection } from './storage/space-storage.ts'
 import { callWorker, TeamError } from './worker-call.ts'
+import { workerConnection } from './worker-connection.ts'
 
 async function linkedTeam(teamId: string, deps: typeof device): Promise<Space | undefined> {
   const find = async () => (await deps.spaces()).find(space => space.team?.id === teamId)

@@ -68,6 +68,7 @@ test('library song sync reconciles offline charts, metadata and conflicts withou
   let invalidIndex = false
   let invalidBundle = false
   let disappearOnRead = false
+  let changedBeforeCommit = false
   /** How many times the song was written: a song the sync finds as it is must not be */
   let songWrites = 0
   /** The list the sync reads is from before the song was given its version: the database has it now */
@@ -113,6 +114,7 @@ test('library song sync reconciles offline charts, metadata and conflicts withou
       savedChart: NonNullable<typeof localChart>,
       savedScore: ScoreRecord | null
     ) {
+      if (changedBeforeCommit) return false
       localSong = { ...song }
       localChart = { ...savedChart }
       localScore = savedScore ?? undefined
@@ -181,6 +183,14 @@ test('library song sync reconciles offline charts, metadata and conflicts withou
     chart('Original'),
     'a concurrent local deletion is not recreated'
   )
+  changedBeforeCommit = true
+  await assert.rejects(syncLibrarySongs('team-1', db, connection), LibrarySongSyncConflict)
+  assert.equal(
+    localChart?.content,
+    chart('Original'),
+    'the transaction can refuse a stale download'
+  )
+  changedBeforeCommit = false
   central.song = initialCentralSong
   central.bundle = initialBundle
   invalidIndex = true

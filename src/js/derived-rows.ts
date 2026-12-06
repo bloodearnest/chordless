@@ -41,7 +41,7 @@ export async function leadSheetRowOf(
 async function canMerge(db: ChordlessDB, row: SongRecord): Promise<boolean> {
   const chart = await db.getChordPro(row.chordproFileId)
   if (chart?.base !== undefined) return false
-  return !(await db.getAllSetlists()).some(setlist =>
+  return !(await db.getAllSetlists({ acrossLibrary: true })).some(setlist =>
     setlist.songs.some(entry => entry.songUuid === row.uuid)
   )
 }

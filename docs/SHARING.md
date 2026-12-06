@@ -22,7 +22,9 @@ own session. Existing `/s/sh_…` links still work and can also be pasted there.
 > in D1 (`shares`) says that a setlist may be read by anyone holding the link until it ends, and `GET /api/shares/<id>`
 > reads the current setlist and its songs (ChordPro and MusicXML) and serves them. The link is `/s/sh_…`: 128 random
 > bits, no key in it, nothing encrypted or copied, and no Update, because the link always shows the setlist as it is. It
-> ends two weeks after the setlist's date, and a daily cron removes the rows a week after. The leader's dialog asks the
+> ends two weeks after the setlist's date, with a minimum of 24 hours from creation. A later setlist date can extend the link.
+> The receiver rechecks an expired cached deadline with the Worker when it can reach it. A daily cron removes ended
+> rows after a week. The leader's dialog asks the
 > Worker whether the setlist is shared, so every device sees the same link (`docs/CENTRAL_STORAGE.md`, steps 6c to 6f).
 > The rest of this page, with the encrypted file in the church's Drive and the key after the `#`, describes the
 > **older link**: made before the move, it still opens (the Worker proxies it) and can be stopped, until its Drive files are

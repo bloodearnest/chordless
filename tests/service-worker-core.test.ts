@@ -114,11 +114,15 @@ describe('the service worker', () => {
         ? ({ url: full, method: 'GET', mode: 'navigate', headers: new Headers() } as Request)
         : new Request(full, init)
     let given: Response | Promise<Response> | null = null
+    const writes: Promise<unknown>[] = []
     scope.listeners.fetch({
+      waitUntil: (promise: Promise<unknown>) => writes.push(promise),
       request,
       respondWith: (r: Response | Promise<Response>) => (given = r),
     } as never)
-    return given
+    const response = await given
+    await Promise.all(writes)
+    return response
   }
 
   const textOf = async (response: Response | null) => (await response?.text()) ?? null

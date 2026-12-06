@@ -220,23 +220,21 @@ async function openServerShare(
     db.db?.close()
     return { state: 'ended' }
   }
-  const unreachable = (reason: string, offline: boolean): ShareOpening => {
+  const expired = Boolean(known?.expiresAt && Date.now() >= Date.parse(known.expiresAt))
+  if (expired) trail['chordless.share.expired'] = true
+  const unreachable = (reason: string, offline: boolean): ShareOpening | Promise<ShareOpening> => {
     trail['chordless.share.via'] = kept ? 'local_copy' : 'none'
     trail['chordless.share.reason'] = reason
+    if (expired) return ended()
     if (kept) return { state: 'ready', db, setlist: kept, fresh: false }
     db.db?.close()
     return { state: 'unavailable', offline }
   }
 
-  if (known?.expiresAt && Date.now() >= Date.parse(known.expiresAt)) {
-    trail['chordless.share.expired'] = true
-    return ended()
-  }
-
   let response: Response
   try {
     response = await fetchFile(`/api/shares/${encodeURIComponent(shareId)}`, {
-      headers: known?.etag && !fresh ? { 'If-None-Match': known.etag } : {},
+      headers: known?.etag && !fresh && !expired ? { 'If-None-Match': known.etag } : {},
     })
   } catch {
     return unreachable('offline', true)
@@ -244,6 +242,7 @@ async function openServerShare(
   trail['chordless.share.http_status'] = response.status
   if (response.status === 404 || response.status === 410) return ended()
   if (response.status === 304 && kept) {
+    if (expired) return ended()
     trail['chordless.share.via'] = 'not_modified'
     return { state: 'ready', db, setlist: kept, fresh: false }
   }
@@ -333,8 +332,10 @@ export interface Tidied {
 export async function tidySharedWithMe({
   today = toLocalDateString(new Date()),
   spaceIds,
+  fetchFile,
 }: {
   today?: string
+  fetchFile?: typeof fetch
   spaceIds?: string[]
 } = {}): Promise<Tidied> {
   const tidied: Tidied = { expired: 0, joined: 0 }
@@ -371,7 +372,15 @@ export async function tidySharedWithMe({
 
     for (const setlist of received) {
       const share = setlist.received as ReceivedShare
-      if (isExpired(share.expires, today)) {
+      if (
+        isServerShareId(share.fileId) &&
+        share.expiresAt &&
+        Date.now() >= Date.parse(share.expiresAt)
+      ) {
+        const opening = await openServerShare(share.fileId, { fetchFile }, {})
+        if (opening.state === 'ready') opening.db.db?.close()
+        else if (opening.state === 'ended') tidied.expired++
+      } else if (!share.expiresAt && isExpired(share.expires, today)) {
         await forgetSetlist(db, share.fileId)
         tidied.expired++
       } else if (share.setlistId && have.has(share.setlistId)) {

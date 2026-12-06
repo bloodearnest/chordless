@@ -1,5 +1,5 @@
 import type { Env } from './env.ts'
-import { Refusal, refusing } from './http.ts'
+import { jsonResponse, privateResponse, Refusal, refusing } from './http.ts'
 import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
 
 const PATH = /^\/api\/setlists\/([A-Za-z0-9_-]{1,64})\/access$/
@@ -20,6 +20,6 @@ export function setlistAccess(request: Request, env: Env, path: string): Promise
       .bind(id, identity.sub, identity.sub)
       .first<{ teamId: string | null }>()
     if (!setlist) throw new Refusal(404, 'No such setlist')
-    return Response.json(setlist, { headers: { 'Cache-Control': 'private, no-store' } })
-  })
+    return jsonResponse(setlist)
+  }).then(privateResponse)
 }
