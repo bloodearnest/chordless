@@ -252,7 +252,7 @@ test-browser-headed:
     @if [ ! -d "node_modules" ]; then echo "Installing dependencies..."; npm install; fi
     npx playwright test --headed
 
-# First-time setup: npm dependencies, and Chromium for the browser tests
+# First-time setup, and in every new git worktree: the locked npm dependencies (`npm ci`), and Chromium for the browser tests
 setup: install-playwright
 
 # Install WebKit for `just test-webkit` (on Linux, add --with-deps for the system libraries; needs sudo)
@@ -261,8 +261,8 @@ install-webkit:
 
 # Install Playwright and browsers
 install-playwright:
-    @echo "Installing Playwright dependencies..."
-    npm install
+    @echo "Installing the locked dependencies..."
+    npm ci
     @echo "Installing Chromium browser..."
     npx playwright install chromium
 
