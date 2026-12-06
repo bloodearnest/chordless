@@ -1,10 +1,18 @@
 # The library's history: an audit log, revert, and an activity feed
 
-Status: **a design, nothing built.** Proposed and agreed in outline with the user on 2026-12-05; the points marked
+Status: **slice 1 built** (the `activity` table and the Worker writing it, `worker/src/library-activity.ts`; nothing visible yet); the rest is a design. Proposed and agreed in outline with the user on 2026-12-05; the points marked
 **proposed** are my recommendations, not yet confirmed. It is a **prerequisite of the chart editor**
 (`docs/CHART_EDITOR.md`): with a record of every change and a way back, the editor's permissions can be looser (friction
 and undo, not prohibition: `CLAUDE.md`). It also closes a gap in `docs/BACKUP.md`: R2 has no versioning, so an overwritten
 chart is gone today.
+
+## What it is for, and is not
+
+It exists **to help a church manage its use of Chordless, and to recover from mistakes**: see what changed, who changed it, and
+put it back (user, 2026-12-06). It is **not a compliance audit log** (nothing financial, nothing about patients or access): so no
+tamper-evidence (no hash chain), no guarantee against someone with write access to the Cloudflare D1 database, no append-only
+triggers, and no rule that keeps an entry for a regulator. Where convenience of recovery and strictness of record disagree,
+recovery wins.
 
 ## What it covers
 
@@ -27,21 +35,23 @@ Not covered: setlists, annotations, preferences, pads.
   a number.
 - **One writer.** The Worker is the only writer of a library song, and is where the editor's roles are enforced
   (`docs/CHART_EDITOR.md`). The log is written **in that same write**, so no path skips it.
-- **Recovery of a deleted song** uses the library restore operation. The history feed can offer it as a revert of a "deleted" entry.
+- **Recovery of a deleted song** (`docs/CHURCH_TEAM_DESIGN.md`) is a revert of a "deleted" entry: one mechanism.
 - **Email.** `[[send_email]]` (Cloudflare Email Sending, from `signin@mail.chordless.app`) already sends the sign-in code, and a
   daily cron exists (`wrangler.toml [triggers]`), so alerts need no new vendor.
 
 ## The model
 
-**One table, `library_activity`** (D1; `STRICT`, ULIDs, declared foreign keys: `docs/SCHEMA_RULES.md`; to be drawn and
+**One table, `activity`** (D1; `STRICT`, ULIDs, declared foreign keys: `docs/SCHEMA_RULES.md`; to be drawn and
 approved before it is built), for the feed and for each song's history:
 
 | column | what |
 |---|---|
-| id, library | the entry (ULID), the library it is in (a church's or a person's) |
+| id | the entry (ULID) |
+| library, church | exactly one is set: the library a song entry is in (a church's or a person's), or the church an entry about the church itself (invite, removal) is in |
 | kind | what happened (the kinds above) |
 | actor | the account that did it; nullable, set to NULL if the account is deleted (the feed then says "a former member") |
-| at | server time |
+| subject | for an invite or removal (later), the account it is about; nullable, NULL otherwise and once that account is deleted |
+| at | a full timestamp (ISO 8601 UTC, milliseconds), set by the Worker; the ULID orders entries and is not the time |
 | song | the song's uuid, or NULL for a kind that is not about a song (the later invites and removals) |
 | number | the song's `version` after the write |
 | content | the hash of the chart text this entry left the song with, or NULL |
@@ -52,17 +62,15 @@ approved before it is built), for the feed and for each song's history:
 to its kinds, adding one is a table rebuild: decide when the schema is drawn.) A person's entry has `song` NULL and names
 the person in `summary`; what is kept about a removed person is the minimum, to be settled with that step.
 
-**The text is in R2,** by hash, immutable: `library/<library>/history/<song>/<hash>`, written in the same Worker write as the
-row. The same text twice is one object. The song's bundle is unchanged (`base` and `editedFrom` in `DERIVED_CHARTS` stay: they
-mean "the text a regeneration starts from", not history).
+**The text is in R2 already, and is not copied** (built in slice 1): a song's bundle is stored under its own hash, `library/<library>/songs/<song>/<hash>.json`, immutable and never removed, so an entry's `content_hash` names the revision's text. **No code may delete a bundle object that an `activity` row names**, so the day a cleanup of old bundles is written, it must leave them. The same text twice is one object. The song's bundle is unchanged (`base` and `editedFrom` in `DERIVED_CHARTS` stay: they mean "the text a regeneration starts from", not history).
 
 **A song with no history yet** gets a baseline entry from the Worker on its next write (the bundle as it was just before
 it), so the first edit can be undone. No backfill job.
 
 **Revert is a new entry.** Putting an old text back writes an ordinary write of that text (kind `revert`, naming the entry it
 restores); history is never rewritten or removed. First slice: the whole chart, with the existing `chart-diff` comparison
-beside it. Later: one section (the editor's splice, `docs/CHART_EDITOR.md`). Reverting a **delete** restores the same song.
-Its chart remains available on historical setlists and carries a Deleted label until restored (`CHURCH_TEAM_DESIGN`).
+beside it. Later: one section (the editor's splice, `docs/CHART_EDITOR.md`). Reverting a **delete** restores the song (the
+30-day recovery); a deleted song and its history are **kept** (below).
 
 **Imports in bulk** share a `batch`, and the feed shows them as one line ("Alex imported 137 songs"), openable.
 
@@ -70,7 +78,7 @@ Its chart remains available on historical setlists and carries a Deleted label u
 
 **Hidden setlist-only variants** (`docs/CHART_EDITOR.md`) are logged but left out of the feed unless filtered for.
 
-**Retention:** everything is kept while the song exists, and goes with it after its 30-day recovery. Size: about 300 songs ×
+**Retention (proposed, user 2026-12-06): nothing is thinned or deleted.** A song's history and the text of every revision are kept for ever, including after the song is deleted, so a delete can be reverted at any time (the 30 days becomes only how long the song stays out of the lists' "deleted" view, if at all). Only a **source PDF** is worth deleting, and that is a later problem. **A deleted church's history goes with the church's content, after the church's 30 days** (confirmed, user 2026-12-06): the chart text in R2 under `library/<library>/history/` and the `activity` rows of its library, and its own rows (`church_id`: invites, removals), which the purge removes explicitly because the church register row stays and so its cascade does not run. This overturns `docs/CHURCH_TEAM_DESIGN.md` ("after that its stored objects and history are removed") for a song's history, and that line is not changed until the user confirms. Size: about 300 songs ×
 5 edits × 8 KB is 12 MB: R2 pennies. Thinning old entries is a later question if a library grows well past that.
 
 **A Personal library** has the same table and the same history (a History list in the song's info, with restore); no feed or email.
@@ -105,7 +113,8 @@ marker, "N new since you last looked" (a per-person watermark), which is cheap a
 ## Email alerts
 
 Opt-in **per admin, per church**: one **daily digest** (the cron sends the entries since the admin's last digest), deletes
-included. The digest omits the recipient's own actions. An email names the church, the kinds, the songs' titles and counts, and links to the feed; it says how
+included (user, 2026-12-05; a deleted song is always recoverable, so a day's wait costs nothing). Nothing is immediate. Nobody is emailed about what
+they did themselves. An email names the church, the kinds, the songs' titles and counts, and links to the feed; it says how
 to change the setting, and carries no lyrics. The preference is a column the cron can read, so it is in D1 (a migration:
 drawn and approved first). Sending uses the existing binding; the sender's rate limits and a failed send are watched in the
 traces (`docs/OBSERVABILITY.md`) and a failed digest is retried by the next day's run from the watermark.
