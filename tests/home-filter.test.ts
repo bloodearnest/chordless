@@ -53,6 +53,16 @@ describe('home filter', () => {
     expect(buttons(el)[2].style.getPropertyValue('--tag-text')).to.equal('#ffffff')
   })
 
+  it('draws All with a visible background and text when it is the one chosen', async () => {
+    const el = await fixture<HomeFilter>(html`<home-filter .chips=${CHIPS}></home-filter>`)
+    const all = buttons(el)[0]
+    // An empty custom property is still defined, so it would defeat the var() fallbacks
+    expect(all.style.getPropertyValue('--tag')).to.equal('')
+    expect(all.style.cssText).to.equal('')
+    expect(getComputedStyle(all).backgroundColor).to.not.equal('rgba(0, 0, 0, 0)')
+    expect(getComputedStyle(all).color).to.not.equal(getComputedStyle(all).backgroundColor)
+  })
+
   it('tags a chip with its colour', async () => {
     const el = await fixture<HomeFilter>(html`<home-filter .chips=${CHIPS}></home-filter>`)
     expect(buttons(el)[1].style.getPropertyValue('--tag')).to.equal('#2477ad')
