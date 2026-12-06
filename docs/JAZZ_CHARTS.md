@@ -15,7 +15,7 @@ shows the same chords as the lyric view; the score says where the bars and beats
 - **The score (MusicXML)** has the measures, the chords in each with their beat (`ScoreMeasure.chords`), the
   barlines, repeats, endings and section names. It has to be matched to the chart's section first (`matchChart`:
   by the lyrics); a verse the chart writes out twice is the sheet's one set of measures played twice.
-- **The chart (ChordPro)** has the chords as its author spells them, with bars only where marked, mostly the
+- **The chart (ChordPro)** has the chords as its author writes them, with bars only where marked, mostly the
   instrumental sections. A sung section is lyrics with chords over them and no timing.
 
 The two often differ in what they say (a lead sheet is arranged on its own: `E7` where the chart has `E°7`, `D/G` for `D/F#`,
@@ -74,7 +74,7 @@ held, where any chord is found). The sections of a chart also run in the order t
 step, and every two that follow one another) are chosen together, as the best run in order, with a little extra for the step the
 lyrics gave; this decides only where the section's place alone is not perfect (`sectionPlacements`). Matching the words of each line
 to the sheet's, syllable by syllable, was considered and not needed: the chords and the order told every case found so far.
-A chord the two spell differently is one: a major triad over the bass a fifth below it is that bass with a sus (`Eb/Bb` is `Bbsus`).
+A chord the two write differently is one: a major triad over the bass a fifth below it is that bass with a sus (`Eb/Bb` is `Bbsus`).
 
 **A section the chart author barred** (`[|][C] [|][G]`, `[||:]`…`[:||]`, with no words) is drawn from those bars, as authored,
 with no guess from the sheet (`chartBars`): its bars are the author's. A bar of several chords has them spread over its beats.

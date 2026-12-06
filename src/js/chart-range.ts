@@ -2,7 +2,7 @@
  * A chart's melody range, as the `{x_chordless_range: D4-E5}` directive in its ChordPro:
  * docs/RANGE.md. ChordPro reserves the `x_` prefix for an application's own directives, so other
  * programs ignore it. The notes are in the chart's own `{key:}`, and are names with an octave
- * (middle C is C4), spelled the way the key spells them.
+ * (middle C is C4), named the way the key names them.
  */
 import type { ChartMetadata } from './data-types.ts'
 import { keyOfChart } from './library-repair.ts'

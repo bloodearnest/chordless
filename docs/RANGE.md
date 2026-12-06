@@ -18,7 +18,7 @@ ChordPro has no range directive. It reserves the `x_` prefix for an application'
 programs ignore, and asks for the application's name after it. The notes are in the chart's own
 `{key:}`, so the range needs no key of its own: a key's range is the written one moved by the
 distance between the keys, so transposing a song moves its range with it, and nothing else needs
-storing per key. Notes are names with an octave (middle C is C4), spelled the way the key spells
+storing per key. Notes are names with an octave (middle C is C4), named the way the key names
 them (F#5 in G, Eb5 in Bb), and read as MIDI numbers (60 is middle C) for the check below.
 Because it is in the chart, it travels with the file: Drive, an export, a share link, a backup, a
 copy in another ChordPro program. It is per chart, so an arrangement (a variant) can have its own.
@@ -61,7 +61,7 @@ words). A song with no range, or no key to measure it from, shows the picker as 
   colour, which reads the same on the popup's navy and on the lighter row of the key in use
   (coloured text on that row fails the contrast check).
 - **The notes, to say what the colour means.** Each key's row also says the lead sheet's lowest and
-  highest note in that key ("E4–F#5", spelled as the key spells them), with the one that is out of
+  highest note in that key ("E4–F#5", named as the key names them), with the one that is out of
   range in bold: A is red because the top is F#5. The screen-reader label has the same text, as it
   must contain what is shown ("A +2, E4–F#5, too high"). The notes are in the full text colour: a
   muted one fails the contrast check on the lighter row of the key in use.

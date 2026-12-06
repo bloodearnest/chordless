@@ -104,7 +104,7 @@ function alterations(h: El): string {
 /** The chord symbol a `<harmony>` writes: the root, what follows it, and the bass */
 function chordText(h: El): string {
   const kind = child(h, 'kind')
-  // (a symbol that was not a chord of our spelling is written whole, as the text of kind "other")
+  // (a symbol that was not a chord of our naming is written whole, as the text of kind "other")
   if (textOf(kind) === 'other' && kind?.attrs.text) return kind.attrs.text
   const name = (step: El | undefined, alter: El | undefined) => {
     const a = Math.round(numberOf(alter, 0))

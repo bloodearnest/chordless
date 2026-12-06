@@ -131,7 +131,7 @@ function quality(extension: string): string {
 }
 
 /**
- * What makes two chords the same chord: the root, the quality and the bass, whatever the spelling (`Eb` is
+ * What makes two chords the same chord: the root, the quality and the bass, whatever the note names (`Eb` is
  * `D#`; `Am7`, `A-7` and `Amin7` agree; `Bbmaj7` and `BbΔ7` agree). `shift` moves the chord by that many
  * semitones first, for a lead sheet in another key than the chart. "N.C." (no chord) is one, for the bar of rest it
  * stands for; null for what is not (a bar sign, a held-beat dot).
@@ -183,9 +183,9 @@ export interface ChordCheck {
   agree: boolean
   /** Chords in both, in the same order */
   matched: number
-  /** Chords the chart has and the score does not, as the chart spells them */
+  /** Chords the chart has and the score does not, as the chart writes them */
   onlyChart: string[]
-  /** Chords the score has and the chart does not, as the score spells them */
+  /** Chords the score has and the chart does not, as the score writes them */
   onlyScore: string[]
 }
 
@@ -365,11 +365,11 @@ export type Placed = 'exact' | 'near' | 'inferred'
 
 export interface PlacedChord {
   beat: number
-  /** The chart's chord, as the chart spells it: it is what the lyric view shows too */
+  /** The chart's chord, as the chart writes it: it is what the lyric view shows too */
   text: string
   /** `exact`: the score has the same chord there. `near`: the same root, or the same chord with another quality or bass. `inferred`: the score has none, so it goes beside its neighbours */
   how: Placed
-  /** The chord the lead sheet has there, as it spells it, for a chord that was placed by one (`exact` or `near`) */
+  /** The chord the lead sheet has there, as it writes it, for a chord that was placed by one (`exact` or `near`) */
   sheet?: string
 }
 
@@ -451,7 +451,7 @@ function alignChords(chords: string[], events: string[], scoreShift: number): (n
 /**
  * The chart's chords in the score's bars: each chart chord goes where the score's best-matching chord is, in
  * order (the chords of the two are aligned, with a gap costing less than a chord that is not alike), and is drawn as
- * the chart spells it. The score's chords the chart lacks are left out (their beats carry on the chord before); a chart
+ * the chart writes it. The score's chords the chart lacks are left out (their beats carry on the chord before); a chart
  * chord the score has nothing for is `inferred`, beside the chord before it. The score may be longer than the chart's
  * section at either end (a section of the chart is a part of the sheet's): the bars run from the first chord placed to
  * the last. `scoreShift` is the semitones from the lead sheet's key to the chart's.

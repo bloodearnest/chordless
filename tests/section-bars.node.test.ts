@@ -34,7 +34,7 @@ describe('chordKey', () => {
     assert.equal(chordKey('C/G'), chordKey('C/G'))
   })
 
-  it('treats the spellings of one chord as the same', () => {
+  it('treats the ways of writing one chord as the same', () => {
     assert.equal(chordKey('Am7'), chordKey('A-7'))
     assert.equal(chordKey('Am7'), chordKey('Amin7'))
     assert.equal(chordKey('Bbmaj7'), chordKey('BbΔ7'))
@@ -64,7 +64,7 @@ describe('chordKey', () => {
 })
 
 describe('checkChords', () => {
-  it('agrees when the same chords come in the same order, whatever the spelling', () => {
+  it('agrees when the same chords come in the same order, whatever the note names', () => {
     const check = checkChords(['Dm', 'Bbmaj7', 'F', 'C/E'], ['D-', 'BbΔ7', 'F', 'C/E'])
     assert.deepEqual(check, { agree: true, matched: 4, onlyChart: [], onlyScore: [] })
   })
@@ -158,7 +158,7 @@ describe('placeChords', () => {
   const shown = (p: ReturnType<typeof placeChords>) =>
     p.bars.map(b => b.chords.map(c => `${c.beat}:${c.text}:${c.how}`).join(' '))
 
-  it('puts the chart’s chord where the score has it, in the chart’s spelling', () => {
+  it('puts the chart’s chord where the score has it, as the chart writes it', () => {
     const p = placeChords(
       ['Dm', 'Bb', 'F'],
       [
@@ -186,7 +186,7 @@ describe('placeChords', () => {
     assert.deepEqual(shown(p), ['0:Eb:exact 2:E°7:near'])
   })
 
-  it('takes the score’s place for a chord the two spell differently, and says it is near', () => {
+  it('takes the score’s place for a chord the two write differently, and says it is near', () => {
     const p = placeChords(['D/F#', 'Eb'], [bar([[0, 'D/G']]), bar([[0, 'Ebmaj7']])])
     assert.deepEqual(shown(p), ['0:D/F#:near', '0:Eb:near'])
   })

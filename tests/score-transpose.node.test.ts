@@ -11,7 +11,7 @@ describe('transposing a melody', () => {
   const tune = (notes: ScoreNote[], chord = 'G'): Score =>
     melodyOf(null, [bar(notes, { fifths: 1, chords: [{ start: 0, text: chord }] })])
 
-  it('moves the notes, respells them, and gives the key signature and chords of the new key', () => {
+  it('moves the notes, renames them, and gives the key signature and chords of the new key', () => {
     // G major, D4 to B4, up a fourth to C: G4 to E5, already in the green
     const out = transposeScore(tune([note('D', 4), note('B', 4)]), 'G', 'C')
     const events = out.measures[0].voices[0] as ScoreNote[]
@@ -26,7 +26,7 @@ describe('transposing a melody', () => {
     assert.equal(out.measures[0].chords[0].text, 'C')
   })
 
-  it('spells for the key: flats in a flat key, sharps in a sharp one', () => {
+  it('names notes for the key: flats in a flat key, sharps in a sharp one', () => {
     const flat = transposeScore(tune([note('G', 4), note('A', 4)]), 'G', 'Bb')
     assert.deepEqual(
       (flat.measures[0].voices[0] as ScoreNote[]).map(n => [n.step, n.alter]),
