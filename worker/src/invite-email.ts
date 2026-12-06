@@ -13,7 +13,7 @@ import type { MemberRole } from '../../src/js/team-roles.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
 import type { Identity } from './identity.ts'
-import { annotateRequest } from './trace.ts'
+import { annotateRequest, recordError } from './trace.ts'
 
 /** Who invitations come from: the same Email Sending subdomain as the sign-in codes (infra/cloudflare) */
 export const INVITE_SENDER = { email: 'invites@mail.chordless.app', name: 'Chordless' }
@@ -121,6 +121,7 @@ export async function sendInviteEmail(
       ...inviteEmail(input),
     })
   } catch (error) {
+    recordError(error)
     annotateRequest({
       'chordless.invite.email': 'send_failed',
       'chordless.invite.email_error': String((error as { code?: string }).code ?? 'unknown'),

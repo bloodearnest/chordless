@@ -25,7 +25,7 @@ import {
   answerAuthMessage,
 } from './auth-messages.ts'
 import { jwtClaims } from './base64url.ts'
-import { timedFetch, traced } from './telemetry/telemetry.ts'
+import { reportError, timedFetch, traced } from './telemetry/telemetry.ts'
 import { t } from './text.ts'
 import { errorMessage, UserError } from './utils/errors.ts'
 
@@ -115,6 +115,7 @@ export async function getCurrentUserInfo(): Promise<UserInfo | null> {
     return formatUserInfoForUI(user)
   } catch (error) {
     console.error('[Auth] Failed to get user info:', error)
+    reportError(error, { 'chordless.error.where': 'auth.user-info' })
     return null
   }
 }
@@ -411,6 +412,7 @@ export async function isAuthenticated(): Promise<boolean> {
     return response.success && response.data != null
   } catch (error) {
     console.error('[Auth] Error checking auth status:', error)
+    reportError(error, { 'chordless.error.where': 'auth.status' })
     return false
   }
 }

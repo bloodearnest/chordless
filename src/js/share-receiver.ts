@@ -16,7 +16,7 @@ import { ChordlessDB } from './db.ts'
 import { isExpired, type ShareBundle } from './share-bundle.ts'
 import { addChart } from './song-utils.ts'
 import { listSpaces } from './space.ts'
-import { recordSpan } from './telemetry/telemetry.ts'
+import { recordSpan, reportError } from './telemetry/telemetry.ts'
 import { toLocalDateString } from './utils/date-utils.ts'
 
 /** The database of received setlists and their songs (one for all shares) */
@@ -373,6 +373,7 @@ export async function tidySharedWithMe({
         }
       } catch (error) {
         console.error('[Share] Could not look in a space for a received setlist:', error)
+        reportError(error, { 'chordless.error.where': 'share.space-lookup' })
       } finally {
         spaceDb.db?.close()
       }
@@ -398,6 +399,7 @@ export async function tidySharedWithMe({
     }
   } catch (error) {
     console.error('[Share] Could not tidy the received setlists:', error)
+    reportError(error, { 'chordless.error.where': 'share.tidy' })
   } finally {
     db.db?.close()
   }

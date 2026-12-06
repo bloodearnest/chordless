@@ -7,6 +7,7 @@
  */
 import type { ChartAnnotation, SectionState } from '../data-types.ts'
 import { normalizePitch, type PitchId } from '../instrument-pitch.ts'
+import { reportError } from '../telemetry/telemetry.ts'
 import { normalizeTuning, type Tuning } from '../tuning.ts'
 
 /** Per song index, then per section index */
@@ -188,6 +189,7 @@ export function saveSetlistTuning(
     localStorage.setItem(keyFor(setlistId), JSON.stringify(stored))
   } catch (error) {
     console.error('Failed to save the setlist tuning:', error)
+    reportError(error, { 'chordless.error.where': 'local-state.tuning' })
   }
 }
 
@@ -211,6 +213,7 @@ export function saveSetlistPitch(
     localStorage.setItem(keyFor(setlistId), JSON.stringify(stored))
   } catch (error) {
     console.error('Failed to save the setlist pitch:', error)
+    reportError(error, { 'chordless.error.where': 'local-state.pitch' })
   }
 }
 
@@ -245,6 +248,7 @@ export function saveSongPitch(
     localStorage.setItem(keyFor(setlistId), JSON.stringify(stored))
   } catch (error) {
     console.error('Failed to save the song pitch:', error)
+    reportError(error, { 'chordless.error.where': 'local-state.song-pitch' })
   }
 }
 
@@ -275,6 +279,7 @@ export function saveSetlistAnnotations(
     localStorage.setItem(keyFor(setlistId), JSON.stringify(stored))
   } catch (error) {
     console.error('Failed to save the annotations:', error)
+    reportError(error, { 'chordless.error.where': 'local-state.annotations' })
   }
 }
 
@@ -304,6 +309,7 @@ export function saveSetlistLocalState(
     localStorage.setItem(keyFor(setlistId), JSON.stringify(stored))
   } catch (error) {
     console.error('Failed to save the setlist state:', error)
+    reportError(error, { 'chordless.error.where': 'local-state.setlist' })
   }
 }
 

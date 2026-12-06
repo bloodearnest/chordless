@@ -15,6 +15,7 @@ import type { Space } from './data-types.ts'
 import { listSpaces, updateSpace } from './space.ts'
 import type { TeamRole } from './team-roles.ts'
 import { createLocalTeamSpace, syncTeamSpace, withMembershipLock } from './team-spaces.ts'
+import { reportError } from './telemetry/telemetry.ts'
 import { t } from './text.ts'
 import { toast } from './toast.ts'
 
@@ -129,6 +130,7 @@ export async function addMissingTeamSpaces(options: CheckOptions = {}): Promise<
           known.delete(space.team.id)
         } catch (error) {
           console.warn(`[TeamMemberships] Could not take ${space.name} off this device:`, error)
+          reportError(error, { 'chordless.error.where': 'team-memberships.remove' })
         }
       }
     }
