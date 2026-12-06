@@ -13,9 +13,10 @@ import type {
 } from '../data-types.ts'
 import type { ChordlessDB } from '../db.ts'
 import type { PitchId } from '../instrument-pitch.ts'
+import { getNashvilleMinor } from '../preferences.ts'
 import { songOfEntry } from '../song-utils.ts'
 import { t } from '../text.ts'
-import { transposeSong } from '../transpose.ts'
+import { type NashvilleMinor, transposeSong } from '../transpose.ts'
 
 /**
  * A song of a setlist as the page works with it (see buildRuntimeSongs).
@@ -94,7 +95,10 @@ export function parseTempoMetadata(raw: TempoInput): {
  */
 export async function buildRuntimeSongs(
   setlist: Setlist,
-  { db, parser }: { db: ChordlessDB; parser: { parse: (text: string) => ParsedChart } }
+  {
+    db,
+    parser,
+  }: { db: ChordlessDB; parser: { parse: (text: string, minor?: NashvilleMinor) => ParsedChart } }
 ): Promise<RuntimeSong[]> {
   const songs: RuntimeSong[] = []
 
@@ -110,9 +114,10 @@ export async function buildRuntimeSongs(
     const sourceText = canonicalSong.chordpro
 
     // Parse the chordpro
+    const minor = getNashvilleMinor()
     const parsed = canonicalSong.missing
       ? structuredClone(canonicalSong.parsed)
-      : parser.parse(sourceText)
+      : parser.parse(sourceText, minor)
 
     // Capture original key from ChordPro file (for transposition reference)
     const originalKey = parsed.metadata.key || null
@@ -123,7 +128,7 @@ export async function buildRuntimeSongs(
 
     // Apply transposition if requested and we have a reference key
     if (targetKey && originalKey && targetKey !== originalKey) {
-      transposeSong(parsed, originalKey, targetKey)
+      transposeSong(parsed, originalKey, targetKey, minor)
       parsed.metadata.key = targetKey
     } else if (targetKey && !originalKey) {
       // Still reflect the requested key in metadata even if we can't transpose

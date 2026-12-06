@@ -53,6 +53,7 @@ import {
   CapoPreferenceEvent,
   getCapoPreference,
   getLearnedWindowLevel,
+  getNashvilleMinor,
   getPitchControlsPreference,
   getPitchPreference,
   getScrollToTopOnSwipe,
@@ -1928,12 +1929,13 @@ export class SetlistPage {
     if (!songEntry) return
 
     // Re-parse from source
-    const parsed = this.parser.parse(song.sourceText)
+    const minor = getNashvilleMinor()
+    const parsed = this.parser.parse(song.sourceText, minor)
 
     // Apply transposition if targetKey is set
     const targetKey = songEntry.key
     if (targetKey && targetKey !== song.originalKey) {
-      transposeSong(parsed, song.originalKey, targetKey)
+      transposeSong(parsed, song.originalKey, targetKey, minor)
       parsed.metadata.key = targetKey
     }
 

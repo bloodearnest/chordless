@@ -217,6 +217,15 @@ describe('Nashville numbers', () => {
     expect(convertChordToNashville('C', 'Am')).to.equal('1')
     expect(convertChordToNashville('F', 'Gm')).to.equal('5')
   })
+  it('counts from the minor tonic when that is chosen, and reads it back', () => {
+    expect(convertChordToNashville('Am', 'Am', 'tonic')).to.equal('1m')
+    expect(convertChordToNashville('C', 'Am', 'tonic')).to.equal('b3')
+    expect(convertChordToNashville('G', 'Am', 'tonic')).to.equal('b7')
+    expect(convertNashvilleChordToStandard('1m', 'Gm', 'tonic')).to.equal('Gm')
+    expect(convertNashvilleChordToStandard('b7', 'Gm', 'tonic')).to.equal('F')
+    // a major key is the same either way
+    expect(convertChordToNashville('G', 'C', 'tonic')).to.equal('5')
+  })
   it("convertNashvilleChordToStandard('#4sus', 'C')", () => {
     const converted = convertNashvilleChordToStandard('#4sus', 'C')
     assertEquals(converted, 'F#sus', 'Nashville #4sus in C -> F#sus')

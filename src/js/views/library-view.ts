@@ -51,7 +51,12 @@ import {
 } from '../library-spaces.ts'
 import { goTo } from '../navigation.ts'
 import { withSongsFromElsewhere, withSpaceName } from '../other-songs.ts'
-import { getDevicePitchUp, PitchControlsEvent, PitchPreferenceEvent } from '../preferences.ts'
+import {
+  getDevicePitchUp,
+  getNashvilleMinor,
+  PitchControlsEvent,
+  PitchPreferenceEvent,
+} from '../preferences.ts'
 import { buildUrl, type Route } from '../router.ts'
 import { attachCues, scoreWithKey, shownSheet, showScore } from '../score-shown.ts'
 import { isEditMode, setBodyEditMode } from '../setlist/edit-mode-ui.ts'
@@ -555,7 +560,7 @@ export class LibraryView extends PageView {
     const parsed = structuredClone(this.#parsed as ParsedChart)
     const originalKey = parsed.metadata.key
     if (originalKey && targetKey && targetKey !== originalKey) {
-      transposeSong(parsed, originalKey, targetKey)
+      transposeSong(parsed, originalKey, targetKey, getNashvilleMinor())
     }
     parsed.metadata.key = targetKey
     this.#key = targetKey

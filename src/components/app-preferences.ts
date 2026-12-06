@@ -7,6 +7,7 @@ import {
   getKeepAwakePreference,
   getLyricsOnlyPreference,
   getMusicianType,
+  getNashvilleMinor,
   getPitchControlsPreference,
   getPitchPreference,
   getRealBookPreference,
@@ -24,6 +25,7 @@ import {
   setKeepAwakePreference,
   setLyricsOnlyPreference,
   setMusicianType,
+  setNashvilleMinor,
   setPitchControlsPreference,
   setPitchPreference,
   setRealBookPreference,
@@ -34,6 +36,7 @@ import {
   setWindowSetting,
 } from '../js/preferences.ts'
 import { t } from '../js/text.ts'
+import type { NashvilleMinor } from '../js/transpose.ts'
 import { TUNINGS, type Tuning } from '../js/tuning.ts'
 import { WakeLockController, WakeLockStateEvent, wakeLock } from '../js/wake-lock.ts'
 import { PLAYS } from '../js/what-do-you-play.ts'
@@ -61,6 +64,7 @@ const WINDOW_CHOICES = [
 export class AppPreferences extends LitElement {
   static override properties = {
     useNashville: { type: Boolean, attribute: false },
+    nashvilleMinor: { type: String, attribute: false },
     useUnicodeAccidentals: { type: Boolean, attribute: false },
     realBook: { type: Boolean, attribute: false },
     musicianType: { type: String, attribute: false },
@@ -76,6 +80,7 @@ export class AppPreferences extends LitElement {
   }
 
   declare useNashville: boolean
+  declare nashvilleMinor: NashvilleMinor
   declare useUnicodeAccidentals: boolean
   declare realBook: boolean
   declare musicianType: MusicianType
@@ -238,6 +243,7 @@ export class AppPreferences extends LitElement {
   constructor() {
     super()
     this.useNashville = getUseNashvilleNumbers()
+    this.nashvilleMinor = getNashvilleMinor()
     this.useUnicodeAccidentals = getUseUnicodeAccidentals()
     this.realBook = getRealBookPreference()
     this.musicianType = getMusicianType()
@@ -507,6 +513,17 @@ export class AppPreferences extends LitElement {
               />
               <span>${t('pref-nashville')}</span>
             </label>
+            <label class="field" for="nashville-minor">
+              <span>${t('pref-nashville-minor')}</span>
+              <select id="nashville-minor" name="nashville-minor" @change=${this._onNashvilleMinorChange}>
+                <option value="relative-major" ?selected=${this.nashvilleMinor === 'relative-major'}>
+                  ${t('pref-nashville-minor-relative')}
+                </option>
+                <option value="tonic" ?selected=${this.nashvilleMinor === 'tonic'}>
+                  ${t('pref-nashville-minor-tonic')}
+                </option>
+              </select>
+            </label>
             <label class="toggle" for="toggle-unicode-accidentals">
               <input
                 type="checkbox"
@@ -638,6 +655,13 @@ export class AppPreferences extends LitElement {
     const value = (event.currentTarget as HTMLInputElement).checked
     this.lyricsOnly = value
     setLyricsOnlyPreference(value)
+  }
+
+  _onNashvilleMinorChange(event: Event): void {
+    const value =
+      (event.currentTarget as HTMLSelectElement).value === 'tonic' ? 'tonic' : 'relative-major'
+    this.nashvilleMinor = value
+    setNashvilleMinor(value)
   }
 
   _onNashvilleToggle(event: Event): void {

@@ -614,6 +614,9 @@ tuning-b = B standard (-5)
 
 pref-chords-heading = Chords
 pref-nashville = Nashville numbers instead of letter names
+pref-nashville-minor = In a minor key, count numbers from
+pref-nashville-minor-relative = The relative major (6m is the tonic)
+pref-nashville-minor-tonic = The minor tonic (1m is the tonic)
 pref-unicode = Unicode accidentals (♯/♭)
 pref-leadsheets-heading = Lead sheets
 pref-real-book = Real Book style: handwritten notation and chords conventions (-7, ø7, °)

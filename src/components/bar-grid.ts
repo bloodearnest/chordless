@@ -16,6 +16,7 @@ import {
   type PlacedBar,
   type PlacedChord,
 } from '../js/section-bars.ts'
+import { DEFAULT_NASHVILLE_MINOR, type NashvilleMinor } from '../js/transpose.ts'
 import './chord-display.ts'
 
 /** Where a bar is in its line of bars */
@@ -53,6 +54,8 @@ export class BarGrid extends LitElement implements Columned {
   static override properties = {
     bars: { attribute: false },
     displayAsNashville: { type: Boolean, attribute: 'display-as-nashville' },
+    /** Where the numbers of a minor key count from */
+    nashvilleMinor: { type: String, attribute: false },
     unicodeAccidentals: { type: Boolean, attribute: 'unicode-accidentals' },
     displayKey: { type: String, attribute: 'display-key' },
     capo: { type: Number },
@@ -68,6 +71,7 @@ export class BarGrid extends LitElement implements Columned {
 
   declare bars: PlacedBar[]
   declare displayAsNashville: boolean
+  declare nashvilleMinor: NashvilleMinor
   declare unicodeAccidentals: boolean
   declare displayKey: string
   declare capo: number
@@ -300,6 +304,7 @@ export class BarGrid extends LitElement implements Columned {
     super()
     this.bars = []
     this.displayAsNashville = false
+    this.nashvilleMinor = DEFAULT_NASHVILLE_MINOR
     this.unicodeAccidentals = false
     this.displayKey = ''
     this.capo = 0
@@ -478,6 +483,7 @@ export class BarGrid extends LitElement implements Columned {
         .chord=${chord.text}
         .displayKey=${this.displayKey}
         .displayAsNashville=${this.displayAsNashville}
+        .nashvilleMinor=${this.nashvilleMinor}
         .unicodeAccidentals=${this.unicodeAccidentals}
         .capo=${this.capo}
         .capoKey=${this.capoKey}

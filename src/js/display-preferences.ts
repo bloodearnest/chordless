@@ -4,18 +4,21 @@ import {
   AccidentalsPreferenceEvent,
   CapoPreferenceEvent,
   getCapoPreference,
+  getNashvilleMinor,
   getPitchControlsPreference,
   getPitchPreference,
   getRealBookPreference,
   getTuningPreference,
   getUseNashvilleNumbers,
   getUseUnicodeAccidentals,
+  NashvilleMinorPreferenceEvent,
   NashvillePreferenceEvent,
   PitchControlsEvent,
   PitchPreferenceEvent,
   RealBookPreferenceEvent,
   TuningPreferenceEvent,
 } from './preferences.ts'
+import type { NashvilleMinor } from './transpose.ts'
 import type { Tuning } from './tuning.ts'
 
 /**
@@ -31,6 +34,8 @@ import type { Tuning } from './tuning.ts'
 /** How chords are shown */
 export interface DisplayPreferences {
   nashville: boolean
+  /** Where the numbers of a minor key count from */
+  nashvilleMinor?: NashvilleMinor
   unicodeAccidentals: boolean
   /** The device's tuning, when the capo and tuning controls are on (else standard): docs/PERSONAL_LAYER.md */
   tuning: Tuning
@@ -47,6 +52,7 @@ export const displayPreferencesContext = createContext<DisplayPreferences>(
 function current(): DisplayPreferences {
   return {
     nashville: getUseNashvilleNumbers(),
+    nashvilleMinor: getNashvilleMinor(),
     unicodeAccidentals: getUseUnicodeAccidentals(),
     tuning: getCapoPreference() ? getTuningPreference() : 0,
     pitch: getPitchControlsPreference() ? getPitchPreference() : 'concert',
@@ -61,6 +67,7 @@ const provider = new ContextProvider(document.documentElement, {
 
 for (const type of [
   NashvillePreferenceEvent.type,
+  NashvilleMinorPreferenceEvent.type,
   AccidentalsPreferenceEvent.type,
   TuningPreferenceEvent.type,
   CapoPreferenceEvent.type,

@@ -16,6 +16,7 @@ import {
   convertNashvilleChordToStandard,
   getKeyOffset,
   isNashvilleChord,
+  type NashvilleMinor,
   noteToSemitone,
   parseChord,
   transposeChord,
@@ -53,6 +54,7 @@ const MINOR_KEYS = ['Am', 'Em', 'Bm', 'F#m', 'C#m', 'G#m', 'D#m', 'A#m', 'Dm', '
 const KEYS = [...MAJOR_KEYS, ...MINOR_KEYS]
 
 const keyArb = fc.constantFrom(...KEYS)
+const minorArb = fc.constantFrom<NashvilleMinor>('relative-major', 'tonic')
 const semitonesArb = fc.integer({ min: -30, max: 30 })
 const noteArb = fc
   .tuple(fc.constantFrom('A', 'B', 'C', 'D', 'E', 'F', 'G'), fc.constantFrom('', '#', 'b'))
@@ -252,7 +254,7 @@ test('a key is never given more than six sharps or flats', () => {
   )
 })
 
-test('a Nashville number is a degree of the major scale, counted from the relative major in a minor key', () => {
+test('a Nashville number is a degree of the major scale, counted from the relative major or the minor tonic in a minor key, as is chosen', () => {
   const MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11]
   fc.assert(
     fc.property(
@@ -260,14 +262,18 @@ test('a Nashville number is a degree of the major scale, counted from the relati
       fc.constantFrom('', '#', 'b'),
       extensionArb,
       keyArb,
-      (degree, accidental, ext, key) => {
-        const tonic = pitchClass(key.replace(/m$/, '')) + (key.endsWith('m') ? 3 : 0)
+      minorArb,
+      (degree, accidental, ext, key, minor) => {
+        const relative = key.endsWith('m') && minor === 'relative-major'
+        const tonic = pitchClass(key.replace(/m$/, '')) + (relative ? 3 : 0)
         const shift = accidental === '#' ? 1 : accidental === 'b' ? -1 : 0
-        const letters = split(convertNashvilleChordToStandard(`${accidental}${degree}${ext}`, key))
+        const letters = split(
+          convertNashvilleChordToStandard(`${accidental}${degree}${ext}`, key, minor)
+        )
         assert.equal(
           pitchClass(letters.root as string),
           mod12(tonic + MAJOR_SCALE[degree - 1] + shift),
-          `${accidental}${degree} in ${key} gave ${letters.original}`
+          `${accidental}${degree} in ${key} (${minor}) gave ${letters.original}`
         )
         assert.equal(letters.extensions, ext)
       }
@@ -280,14 +286,14 @@ test('Nashville numbers and letters are the same chord, in any key (numbers coun
   // (a chord in no key: a bar, or anything that is not a chord, is left alone, and it is the
   // same chart that the number is read in)
   fc.assert(
-    fc.property(chordArb, keyArb, (chord, key) => {
-      const numbers = convertChordToNashville(chord.text, key)
+    fc.property(chordArb, keyArb, minorArb, (chord, key, minor) => {
+      const numbers = convertChordToNashville(chord.text, key, minor)
       assert.ok(isNashvilleChord(numbers), `${chord.text} in ${key} gave ${numbers}, no number`)
-      const letters = split(convertNashvilleChordToStandard(numbers, key))
+      const letters = split(convertNashvilleChordToStandard(numbers, key, minor))
       assert.equal(
         pitchClass(letters.root as string),
         pitchClass(chord.root),
-        `${chord.text} in ${key} -> ${numbers} -> ${letters.original}`
+        `${chord.text} in ${key} (${minor}) -> ${numbers} -> ${letters.original}`
       )
       assert.equal(letters.extensions, chord.ext)
       if (chord.bass) assert.equal(pitchClass(letters.bass as string), pitchClass(chord.bass))

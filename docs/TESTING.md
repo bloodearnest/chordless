@@ -239,7 +239,11 @@ the generators could not reach.
 - A bug a generator finds is kept as an example test as well, and logged in
   `docs/test-catches.jsonl`.
 - A property that cannot fail is no property: break the code on purpose once and see it fail.
-- `tests/transpose.node.test.ts` is the first.
+- `tests/transpose.node.test.ts` is the first. Mutation-tested once with Stryker over `transpose.ts`
+  (December 2026, a spike, not in the repo): the old examples killed 74% of mutants, the properties
+  alone 63%, the two together 81%, and the committed mix (properties plus the examples that pin a
+  choice) 81% with 300 fewer lines of examples. So properties do not replace examples one for one: what
+  they miss is the lists and edge cases nobody states as a rule (the keys on offer, special chords).
 
 ## The search, over many words
 

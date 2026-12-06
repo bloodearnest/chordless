@@ -1,5 +1,6 @@
 import { css, html, LitElement } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
+import { DEFAULT_NASHVILLE_MINOR, type NashvilleMinor } from '../js/transpose.ts'
 import { isBarMarker } from '../js/utils/chord-utils.ts'
 import './chord-display.ts'
 
@@ -19,6 +20,8 @@ export class BarGroup extends LitElement {
   static override properties = {
     data: { type: Object, attribute: false },
     displayAsNashville: { type: Boolean, attribute: 'display-as-nashville' },
+    /** Where the numbers of a minor key count from */
+    nashvilleMinor: { type: String, attribute: false },
     /** Show accidentals as ♯ and ♭ */
     unicodeAccidentals: { type: Boolean, attribute: 'unicode-accidentals' },
     displayKey: { type: String, attribute: 'display-key' },
@@ -28,6 +31,7 @@ export class BarGroup extends LitElement {
 
   declare data: BarGroupData | null
   declare displayAsNashville: boolean
+  declare nashvilleMinor: NashvilleMinor
   declare unicodeAccidentals: boolean
   declare displayKey: string
   declare capo: number
@@ -120,6 +124,7 @@ export class BarGroup extends LitElement {
     super()
     this.data = null
     this.displayAsNashville = false
+    this.nashvilleMinor = DEFAULT_NASHVILLE_MINOR
     this.unicodeAccidentals = false
     this.displayKey = ''
     this.capo = 0
@@ -191,6 +196,7 @@ export class BarGroup extends LitElement {
           .chord=${chordText}
           .displayKey=${this.displayKey}
           .displayAsNashville=${this.displayAsNashville}
+          .nashvilleMinor=${this.nashvilleMinor}
           .unicodeAccidentals=${this.unicodeAccidentals}
           .capo=${this.capo}
           .capoKey=${this.capoKey}
