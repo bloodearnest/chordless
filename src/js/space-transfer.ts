@@ -105,7 +105,10 @@ export async function copySongs(
         sourceUrl: song.sourceUrl,
         makeDefault: 'first',
         title: song.title,
+        ccliNumber: song.ccliNumber,
         deletedAt: song.deletedAt,
+        generator: song.generator,
+        detection: song.detection,
       },
       index
     )

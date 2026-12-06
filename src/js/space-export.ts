@@ -95,6 +95,8 @@ type ExportSong = Pick<
   | 'sourceUrl'
   | 'modifiedDate'
   | 'deletedAt'
+  | 'generator'
+  | 'detection'
 > & { file: string }
 
 /** A lead sheet in an export: the song it is of (by the song's uuid in the file), its key, and its file */
@@ -189,6 +191,8 @@ export async function createExport(
       sourceUrl: song.sourceUrl,
       modifiedDate: song.modifiedDate,
       ...(song.deletedAt ? { deletedAt: song.deletedAt } : {}),
+      generator: song.generator,
+      detection: song.detection,
       file,
     })
   }

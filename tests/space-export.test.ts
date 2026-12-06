@@ -1,5 +1,7 @@
 import { expect } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
+import { GENERATOR_VERSION } from '../src/js/derived-chart.ts'
+import { attachLeadSheet, leadSheetRowOf } from '../src/js/derived-rows.ts'
 import { PAD_FILE_KEYS } from '../src/js/pad-keys.ts'
 import { listPadSets, padSetSize, setPadSources, uploadPadSet } from '../src/js/pad-set-service.ts'
 import { collectPersonalLayer, restorePersonalLayer } from '../src/js/personal-layer.ts'
@@ -236,6 +238,45 @@ describe('Exporting a space, and importing one', () => {
       expect(there.xml).to.equal(SHEET)
       expect(there.key).to.equal('G')
       expect(await destination.getAllScores()).to.have.length(1)
+    })
+
+    it('restores a generated chart as a variant of its original song with its lead sheet', async () => {
+      const original = await addChart(source, `${ALPHA}\nCCLI Song # 1234`, ADD)
+      const detection = {
+        detector: 1,
+        generator: GENERATOR_VERSION,
+        chart: 'chart-hash',
+        sheet: 'sheet-hash',
+        key: false,
+        sections: [],
+        sheetSections: [],
+      }
+      await attachLeadSheet(
+        source,
+        original,
+        {
+          musicxml: SHEET,
+          derived: {
+            generated: '[A]Alpha from its lead sheet',
+            sheetKey: 'A',
+            detection,
+            proposal: 'two-rows',
+          },
+        },
+        'two-rows'
+      )
+
+      const exported = await readExport(await createExport(source, 'Grace Church'))
+      await importIntoSpace(exported, destination)
+
+      const songs = await destination.getAllSongs()
+      expect(songs.map(song => song.id)).to.deep.equal(['ccli-1234', 'ccli-1234'])
+      const imported = must(songs.find(song => song.isDefault))
+      expect(imported.detection).to.deep.equal(detection)
+      const variant = must(await leadSheetRowOf(destination, imported))
+      expect(variant.ccliNumber).to.equal('1234')
+      expect(variant.generator).to.equal(GENERATOR_VERSION)
+      expect((await destination.getScore(variant.uuid))?.xml).to.equal(SHEET)
     })
 
     it('adds none the second time, and replaces none the space has', async () => {

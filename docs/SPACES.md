@@ -49,6 +49,10 @@ The About page's data section (`docs/CHURCH_UI.md`): a person's own Personal lib
 setlists, teams, people) can be exported to a zip and imported again; an import adds what is missing and deletes nothing, and lists the
 people in a church's file who are not members yet, to be invited one by one.
 
+A newly imported chart keeps its song's CCLI number if the chart text omits it, along with the generator version and lead sheet
+comparison saved on the chart. Those details let a generated chart stay with its song and preserve any recorded differences
+between the chart and its lead sheet.
+
 ## Where it is in the code
 
 `src/js/space.ts` (the registry), `db.ts` (a space's database), `team-memberships.ts` (the teams the person follows),
