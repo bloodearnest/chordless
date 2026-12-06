@@ -100,6 +100,12 @@ export async function waitForServiceWorker(page) {
   )
 }
 
+async function openForSeeding(page) {
+  if (!(await appIsOpen(page))) await openApp(page, '/songs')
+  // Service worker control can arrive before startup finishes moving spaces into libraries.
+  await page.waitForFunction(() => window.chordlessBooted === true)
+}
+
 /**
  * Open the app (unless it is open already), so it sets up its space and database, then add a
  * test song (Info Test Song, in G: [G]Amazing [C]grace), and optionally a setlist containing it.
@@ -108,7 +114,7 @@ export async function seedSong(
   page,
   { setlistId = null, range = null }: { setlistId?: string | null; range?: string | null } = {}
 ) {
-  if (!(await appIsOpen(page))) await openApp(page, '/songs')
+  await openForSeeding(page)
   const chordpro = {
     id: 'chordpro-info-test',
     content: `{title: Info Test Song}\n{key: G}\n${range ? `{x_chordless_range: ${range}}\n` : ''}\n[G]Amazing [C]grace`,
@@ -169,7 +175,7 @@ export const SETLIST_SONGS = [
  * them in that order, each in its own key. Returns the setlist's URL.
  */
 export async function seedSetlist(page, { setlistId = 'seeded-setlist' } = {}) {
-  if (!(await appIsOpen(page))) await openApp(page, '/songs')
+  await openForSeeding(page)
   const chordpros: ChordProRecord[] = []
   const songs: SongInput[] = []
   SETLIST_SONGS.forEach((song, index) => {
