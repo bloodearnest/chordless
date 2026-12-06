@@ -44,7 +44,7 @@ export const tuningLabel = (value: unknown): string => TUNINGS[normalizeTuning(v
  * the shapes are the song's key moved up (by the guitar's tuning, and the instrument's pitch) and then
  * down by the capo. `up` is the semitones up, whatever made them. `capo` is the
  * fret of the one capo that does the same (the chords are the same wherever the shift is made, an
- * octave apart), and `key` the key the shapes are in (to spell the chords by), or '' for none.
+ * octave apart), and `key` the key the shapes are in (to name the chords by), or '' for none.
  */
 export function shapesFor(
   up: number,

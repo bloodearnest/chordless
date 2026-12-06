@@ -13,6 +13,7 @@ export const PERSONAL_PREFERENCE_KEYS = [
   'chart_colours_dark',
   // (how the chart is written: Nashville numbers, unicode accidentals, the Real Book lead sheet style)
   'use-nashville',
+  'nashville-minor',
   'use-unicode-accidentals',
   'lead-sheet-real-book',
 ] as const

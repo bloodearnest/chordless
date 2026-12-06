@@ -5,12 +5,17 @@ import type {
   ChartSegment,
   ParsedChart,
 } from './data-types.ts'
-import { normalizeSongChordsToStandard } from './transpose.ts'
+import {
+  DEFAULT_NASHVILLE_MINOR,
+  type NashvilleMinor,
+  normalizeSongChordsToStandard,
+} from './transpose.ts'
 
 // Custom ChordPro parser for SongSelect format files
 
 export class ChordProParser {
-  parse(content: string): ParsedChart {
+  /** @param minor where the Nashville numbers of a minor key count from, when the chart is written in them */
+  parse(content: string, minor: NashvilleMinor = DEFAULT_NASHVILLE_MINOR): ParsedChart {
     const lines = content.split('\n')
     const metadata: ChartMetadata = {}
     const sections: ChartSection[] = []
@@ -111,7 +116,7 @@ export class ChordProParser {
 
     const parsed: ParsedChart = { metadata, sections }
     if (parsed.metadata.key) {
-      normalizeSongChordsToStandard(parsed, parsed.metadata.key)
+      normalizeSongChordsToStandard(parsed, parsed.metadata.key, minor)
     }
     return parsed
   }

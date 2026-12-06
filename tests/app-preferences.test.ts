@@ -11,6 +11,7 @@ suppressConsoleLogs()
 
 const KEYS = [
   'use-nashville',
+  'nashville-minor',
   'use-unicode-accidentals',
   'musician_type',
   'section_defaults',
@@ -194,6 +195,19 @@ describe('app-preferences', () => {
         control<HTMLInputElement>(el, id).click()
         expect(localStorage.getItem(key), id).to.equal(value)
       }
+    })
+
+    it('keeps where Nashville numbers count from in a minor key', async () => {
+      const el = await show()
+      const select = control<HTMLSelectElement>(el, '#nashville-minor')
+      expect(select.value).to.equal('relative-major')
+      select.value = 'tonic'
+      select.dispatchEvent(new Event('change'))
+      expect(localStorage.getItem('nashville-minor')).to.equal('tonic')
+      expect(el.nashvilleMinor).to.equal('tonic')
+      select.value = 'relative-major'
+      select.dispatchEvent(new Event('change'))
+      expect(el.nashvilleMinor).to.equal('relative-major')
     })
 
     it('keeps how far ahead songs are drawn, and puts back automatic', async () => {

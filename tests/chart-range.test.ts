@@ -40,12 +40,12 @@ const CHART = `{title: Washed}
 `
 
 describe('chart-range', () => {
-  it('spells notes the way the key spells them', () => {
+  it('names notes the way the key names them', () => {
     expect(formatRange(range('D4', 'F#5'), 'G')).to.equal('D4-F#5')
     expect(formatRange(range('Bb3', 'Eb5'), 'Bb')).to.equal('Bb3-Eb5')
     expect(formatRange(range('G#3', 'C#5'), 'A')).to.equal('G#3-C#5')
     expect(formatRange(range('Ab3', 'Db5'), 'Ab')).to.equal('Ab3-Db5')
-    // a note outside the key keeps the key's usual spelling
+    // a note outside the key keeps the key's usual name
     expect(formatRange(range('Bb3', 'F#5'), 'C')).to.equal('Bb3-F#5')
     // B is Cb in a very flat key, and the octave number follows the name
     expect(formatRange(range('B3', 'C5'), 'Gb')).to.equal('Cb4-C5')

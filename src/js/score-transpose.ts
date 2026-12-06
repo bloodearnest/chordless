@@ -1,6 +1,6 @@
 /**
  * A melody in another key: docs/LEAD_SHEETS.md, "Transposing". The notes move by the interval and are
- * respelled for the new key; the chord symbols go through the app's own transposer, so they read
+ * renamed for the new key; the chord symbols go through the app's own transposer, so they read
  * as the chart's do. Nothing else about the song changes.
  *
  * A key is a pitch class, so the same key can be had an octave up or down. The notes go where the
@@ -72,14 +72,14 @@ export function melodyExtremes(melody: Score): MelodyExtremes | null {
   return { ...range, lowBeats, highBeats }
 }
 
-/** The note at a new pitch, spelled in a key */
-function respell(note: ScoreNote, midi: number, key: string): ScoreNote {
+/** The note at a new pitch, named in a key */
+function renameNote(note: ScoreNote, midi: number, key: string): ScoreNote {
   const [, step, accidental, octave] = /^([A-G])([#b]?)(-?\d+)$/.exec(
     noteName(midi, key)
   ) as RegExpExecArray
   const alter = accidental === '#' ? 1 : accidental === 'b' ? -1 : 0
-  const spelled = { step: step as ScoreNote['step'], alter, octave: Number(octave) }
-  return { ...note, ...spelled, midi: midiOf(spelled.step, alter, spelled.octave) }
+  const renamed = { step: step as ScoreNote['step'], alter, octave: Number(octave) }
+  return { ...note, ...renamed, midi: midiOf(renamed.step, alter, renamed.octave) }
 }
 
 /**
@@ -96,7 +96,7 @@ export function transposeScore(melody: Score, from: string, to: string): Score {
     ? octaveNearGreen({ low: range.low + nearest, high: range.high + nearest }).low - range.low
     : nearest
   const move = (e: ScoreEvent): ScoreEvent =>
-    e.kind === 'note' ? respell(e, e.midi + shift, to) : e
+    e.kind === 'note' ? renameNote(e, e.midi + shift, to) : e
   return {
     ...melody,
     measures: melody.measures.map(m => ({

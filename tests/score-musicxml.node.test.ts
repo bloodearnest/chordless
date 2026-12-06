@@ -7,7 +7,7 @@ import { writeMusicXml, writeSectionsMusicXml } from '../src/js/score-musicxml.t
 import { bar, measure, melodyOf, note, rest } from './score-build.ts'
 
 describe('MusicXML', () => {
-  it('writes the notes, their pitch spelling and a key', () => {
+  it('writes the notes, their pitch names and a key', () => {
     const xml = writeMusicXml(melodyOf(null, [measure(1, ['E4', 'F4', 'G4', 'A4'])]))
     assert.match(xml, /<score-partwise version="4.0">/)
     assert.equal((xml.match(/<note>/g) ?? []).length, 4)

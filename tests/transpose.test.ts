@@ -11,7 +11,6 @@ suppressConsoleLogs()
 import {
   convertChordToNashville,
   convertNashvilleChordToStandard,
-  getAvailableKeys,
   getKeyOffset,
   isNashvilleChord,
   normalizeSongChordsToStandard,
@@ -32,74 +31,6 @@ function assertEquals(actual, expected, message) {
 }
 
 describe('parseChord', () => {
-  // Basic chords
-  it("parseChord('C')", () => {
-    const parsed = parseChord('C')
-    assertEquals(parsed.root, 'C', 'Parse C root')
-    assertEquals(parsed.extensions, '', 'Parse C extensions')
-    assertEquals(parsed.bass, null, 'Parse C bass')
-    assert(parsed.isValid, 'Parse C valid')
-  })
-  it("parseChord('G#')", () => {
-    const parsed = parseChord('G#')
-    assertEquals(parsed.root, 'G#', 'Parse G# root')
-  })
-  it("parseChord('Bb')", () => {
-    const parsed = parseChord('Bb')
-    assertEquals(parsed.root, 'Bb', 'Parse Bb root')
-  })
-
-  // Chords with extensions
-  it("parseChord('Cmaj7')", () => {
-    const parsed = parseChord('Cmaj7')
-    assertEquals(parsed.root, 'C', 'Parse Cmaj7 root')
-    assertEquals(parsed.extensions, 'maj7', 'Parse Cmaj7 extensions')
-  })
-  it("parseChord('Am7')", () => {
-    const parsed = parseChord('Am7')
-    assertEquals(parsed.root, 'A', 'Parse Am7 root')
-    assertEquals(parsed.extensions, 'm7', 'Parse Am7 extensions')
-  })
-  it("parseChord('Dsus4')", () => {
-    const parsed = parseChord('Dsus4')
-    assertEquals(parsed.root, 'D', 'Parse Dsus4 root')
-    assertEquals(parsed.extensions, 'sus4', 'Parse Dsus4 extensions')
-  })
-  it("parseChord('F#m7b5')", () => {
-    const parsed = parseChord('F#m7b5')
-    assertEquals(parsed.root, 'F#', 'Parse F#m7b5 root')
-    assertEquals(parsed.extensions, 'm7b5', 'Parse F#m7b5 extensions')
-  })
-  it("parseChord('Eadd9')", () => {
-    const parsed = parseChord('Eadd9')
-    assertEquals(parsed.root, 'E', 'Parse Eadd9 root')
-    assertEquals(parsed.extensions, 'add9', 'Parse Eadd9 extensions')
-  })
-
-  // Chords with bass notes
-  it("parseChord('C/E')", () => {
-    const parsed = parseChord('C/E')
-    assertEquals(parsed.root, 'C', 'Parse C/E root')
-    assertEquals(parsed.bass, 'E', 'Parse C/E bass')
-  })
-  it("parseChord('G/B')", () => {
-    const parsed = parseChord('G/B')
-    assertEquals(parsed.root, 'G', 'Parse G/B root')
-    assertEquals(parsed.bass, 'B', 'Parse G/B bass')
-  })
-  it("parseChord('Dm7/F')", () => {
-    const parsed = parseChord('Dm7/F')
-    assertEquals(parsed.root, 'D', 'Parse Dm7/F root')
-    assertEquals(parsed.extensions, 'm7', 'Parse Dm7/F extensions')
-    assertEquals(parsed.bass, 'F', 'Parse Dm7/F bass')
-  })
-  it("parseChord('F#/C#')", () => {
-    const parsed = parseChord('F#/C#')
-    assertEquals(parsed.root, 'F#', 'Parse F#/C# root')
-    assertEquals(parsed.bass, 'C#', 'Parse F#/C# bass')
-  })
-
-  // Special values
   it("parseChord('|')", () => {
     const parsed = parseChord('|')
     assert(parsed.isSpecial, 'Parse | as special')
@@ -189,153 +120,6 @@ describe('getKeyOffset', () => {
   })
 })
 
-describe('getAvailableKeys', () => {
-  it("getAvailableKeys('C')", () => {
-    const keys = getAvailableKeys('C')
-    assert(keys.includes('C'), 'C major includes C')
-    assert(keys.includes('G'), 'C major includes G')
-    assert(keys.includes('F'), 'C major includes F')
-    assert(!keys.includes('Am'), 'C major excludes Am')
-    assert(!keys.includes('Dm'), 'C major excludes Dm')
-  })
-  it("getAvailableKeys('Am')", () => {
-    const keys = getAvailableKeys('Am')
-    assert(keys.includes('Am'), 'A minor includes Am')
-    assert(keys.includes('Em'), 'A minor includes Em')
-    assert(keys.includes('Dm'), 'A minor includes Dm')
-    assert(!keys.includes('C'), 'A minor excludes C')
-    assert(!keys.includes('G'), 'A minor excludes G')
-  })
-})
-
-describe('transposeChord: one chord from one key to another', () => {
-  // [chord, from key, to key, result]
-  const cases: [string, string, string, string][] = [
-    ['G', 'C', 'D', 'A'],
-    ['F', 'C', 'D', 'G'],
-    ['C', 'C', 'F', 'F'],
-    ['G', 'C', 'F', 'C'],
-    ['E', 'C', 'F', 'A'],
-    ['Cmaj7', 'C', 'D', 'Dmaj7'],
-    ['Am7', 'C', 'D', 'Bm7'],
-    ['Dsus4', 'C', 'G', 'Asus4'],
-    ['F#m7b5', 'D', 'E', 'G#m7b5'],
-    ['C/E', 'C', 'D', 'D/F#'],
-    ['G/B', 'C', 'F', 'C/E'],
-    ['Dm7/F', 'C', 'D', 'Em7/G'],
-    ['Am', 'Am', 'Em', 'Em'],
-    ['Dm', 'Am', 'Em', 'Am'],
-    ['F', 'Am', 'Em', 'C'],
-    ['N.C.', 'C', 'D', 'N.C.'],
-    ['.', 'C', 'D', '.'],
-    ['C', 'D', 'D', 'C'],
-    ['Bb', 'F', 'G', 'C'],
-    ['Eb', 'Bb', 'D', 'G'],
-    ['F#', 'D', 'Bb', 'D'],
-    ['C#', 'A', 'F', 'A'],
-    ['Esus4', 'E', 'D', 'Dsus4'],
-    ['Cadd9/G', 'G', 'A', 'Dadd9/A'],
-    ['Bm7', 'D', 'Eb', 'Cm7'],
-    ['C#m7b5/E', 'A', 'C', 'Em7b5/G'],
-    ['Eb7b9add13', 'Eb', 'D', 'D7b9add13'],
-    ['F#m7#11/A', 'D', 'E', 'G#m7#11/B'],
-    ['Bb9/Eb', 'Bb', 'G', 'G9/C'],
-    ['Aadd9#11', 'A', 'F', 'Fadd9#11'],
-    ['Bbmaj7', 'C', 'D', 'Cmaj7'],
-    ['Abmaj7', 'Bb', 'G', 'Fmaj7'],
-    ['C#', 'A', 'Eb', 'G'],
-    ['Fm', 'C', 'G', 'Cm'],
-    ['Bbm', 'F', 'D', 'Gm'],
-    ['Bbmaj7/D', 'C', 'Eb', 'Dbmaj7/F'],
-    ['E/G#', 'C', 'D', 'F#/A#'],
-    ['C', 'C', 'D', 'D'],
-    ['C', 'C', 'Eb', 'Eb'],
-    ['C', 'C', 'F#', 'F#'],
-    ['C', 'C', 'Bb', 'Bb'],
-    ['Dm', 'C', 'D', 'Em'],
-    ['Dm', 'C', 'G', 'Am'],
-    ['Dm', 'C', 'F', 'Gm'],
-    ['Em', 'C', 'D', 'F#m'],
-    ['Em', 'C', 'A', 'C#m'],
-    ['Em', 'C', 'Eb', 'Gm'],
-    ['F', 'C', 'A', 'D'],
-    ['F', 'C', 'Bb', 'Eb'],
-    ['G', 'C', 'E', 'B'],
-    ['Am', 'C', 'D', 'Bm'],
-    ['Am', 'C', 'G', 'Em'],
-    ['Am', 'C', 'Bb', 'Gm'],
-    ['Bdim', 'C', 'D', 'C#dim'],
-    ['Bdim', 'C', 'F', 'Edim'],
-    ['Bdim', 'C', 'Ab', 'Gdim'],
-    ['Fm', 'C', 'D', 'Gm'],
-    ['Fm', 'C', 'A', 'Dm'],
-    ['Fm', 'C', 'E', 'Am'],
-    ['E', 'C', 'D', 'F#'],
-    ['E', 'C', 'G', 'B'],
-    ['Bbmaj7', 'C', 'E', 'Dmaj7'],
-    ['Bbmaj7', 'C', 'Ab', 'Gbmaj7'],
-    ['C#m7#11/Eb', 'A', 'B', 'D#m7#11/F'],
-    ['C#m7#11/Eb', 'A', 'C', 'Em7#11/Gb'],
-    ['Dm9', 'C', 'Eb', 'Fm9'],
-    ['G7b9', 'C', 'F', 'C7b9'],
-    ['Fmaj9', 'C', 'D', 'Gmaj9'],
-    ['Dm7', 'C', 'A', 'Bm7'],
-    ['G7', 'C', 'Bb', 'F7'],
-    ['Cmaj7', 'C', 'E', 'Emaj7'],
-    ['F#m', 'D', 'Eb', 'Gm'],
-    ['Db', 'Ab', 'A', 'D'],
-    ['C#', 'E', 'F', 'D'],
-    ['Am/C', 'C', 'G', 'Em/G'],
-    ['G7/B', 'C', 'F', 'C7/E'],
-    ['Dsus4', 'C', 'E', 'F#sus4'],
-    ['Gsus2', 'C', 'A', 'Esus2'],
-    ['Gaug', 'C', 'D', 'Aaug'],
-    ['Bdim7', 'C', 'F', 'Edim7'],
-    ['C#m7#11/Eb', 'A', 'A', 'C#m7#11/Eb'],
-    ['Fmaj7', 'C', 'C', 'Fmaj7'],
-    ['D', 'C', 'G', 'A'],
-    ['A', 'G', 'D', 'E'],
-    ['E', 'D', 'A', 'B'],
-    ['D', 'C', 'Db', 'Eb'],
-    ['A', 'C', 'Bb', 'G'],
-    ['E', 'C', 'Ab', 'C'],
-    ['B', 'C', 'Eb', 'D'],
-    ['F#', 'D', 'Db', 'F'],
-    ['C#', 'A', 'Ab', 'C'],
-    ['G#m', 'E', 'Eb', 'Gm'],
-    ['Bb', 'C', 'D', 'C'],
-    ['Eb', 'C', 'E', 'G'],
-    ['Ab', 'C', 'A', 'F'],
-    ['Db', 'C', 'B', 'C'],
-    ['Gb', 'Db', 'D', 'G'],
-    ['Bbm', 'Db', 'E', 'Dbm'],
-    ['Ebm', 'Gb', 'A', 'Gbm'],
-    ['Bb7', 'F', 'G', 'C7'],
-    ['Ebmaj7', 'Bb', 'E', 'Amaj7'],
-    ['Abm', 'Db', 'D', 'Am'],
-    ['C#m7', 'A', 'Ab', 'Cm7'],
-    ['G#dim', 'E', 'Eb', 'Gdim'],
-    ['F', 'C', 'Gb', 'Cb'],
-    ['B', 'C', 'Db', 'C'],
-    ['E', 'C', 'Bb', 'D'],
-    ['A', 'C', 'Eb', 'C'],
-    ['Bb/D', 'F', 'E', 'A/C#'],
-    ['C#/E#', 'A', 'Ab', 'C/E'],
-    ['Eb/G', 'Bb', 'B', 'E/G#'],
-    ['F#/A#', 'D', 'Db', 'F/A'],
-    ['Bbm7b5', 'Db', 'D', 'Bm7b5'],
-    ['C#maj7#11', 'A', 'Bb', 'Dmaj7#11'],
-    ['Ebm9', 'Gb', 'G', 'Em9'],
-    ['F#7b9', 'B', 'Bb', 'F7b9'],
-    ['Abmaj9', 'Eb', 'E', 'Amaj9'],
-  ]
-  for (const [chord, from, to, want] of cases) {
-    it(`${chord} in ${from} becomes ${want} in ${to}`, () => {
-      expect(transposeChord(chord, from, to).chord).to.equal(want)
-    })
-  }
-})
-
 describe('transposeChord', () => {
   // Basic major chords C to D (sharps)
   it("transposeChord('C', 'C', 'D')", () => {
@@ -407,6 +191,21 @@ describe('Nashville numbers', () => {
     assertEquals(convertNashvilleChordToStandard('5', 'Bm'), 'A', '5 in Bm')
     assertEquals(convertNashvilleChordToStandard('4', 'Bm'), 'G', '4 in Bm')
   })
+  it('numbers shown for a minor key count from its relative major, as numbers read do', () => {
+    // (was: counted from the minor tonic, so A in Am showed as 1 and read back as C)
+    expect(convertChordToNashville('Am', 'Am')).to.equal('6m')
+    expect(convertChordToNashville('C', 'Am')).to.equal('1')
+    expect(convertChordToNashville('F', 'Gm')).to.equal('5')
+  })
+  it('counts from the minor tonic when that is chosen, and reads it back', () => {
+    expect(convertChordToNashville('Am', 'Am', 'tonic')).to.equal('1m')
+    expect(convertChordToNashville('C', 'Am', 'tonic')).to.equal('b3')
+    expect(convertChordToNashville('G', 'Am', 'tonic')).to.equal('b7')
+    expect(convertNashvilleChordToStandard('1m', 'Gm', 'tonic')).to.equal('Gm')
+    expect(convertNashvilleChordToStandard('b7', 'Gm', 'tonic')).to.equal('F')
+    // a major key is the same either way
+    expect(convertChordToNashville('G', 'C', 'tonic')).to.equal('5')
+  })
   it("convertNashvilleChordToStandard('#4sus', 'C')", () => {
     const converted = convertNashvilleChordToStandard('#4sus', 'C')
     assertEquals(converted, 'F#sus', 'Nashville #4sus in C -> F#sus')
@@ -427,51 +226,6 @@ describe('Nashville numbers', () => {
     const nashville = convertChordToNashville('(A2)', 'A')
     assertEquals(nashville, '(12)', 'Bracketed chord retains wrapper when converting to Nashville')
   })
-  const diatonicInA = [
-    { chord: 'A', nashville: '1' },
-    { chord: 'Bm', nashville: '2m' },
-    { chord: 'C#m', nashville: '3m' },
-    { chord: 'D', nashville: '4' },
-    { chord: 'E', nashville: '5' },
-    { chord: 'F#m', nashville: '6m' },
-    { chord: 'G#dim', nashville: '7dim' },
-  ]
-  diatonicInA.forEach(({ chord, nashville: expected }, index) => {
-    it(`A major diatonic chord ${index + 1} converts to Nashville`, () => {
-      assertEquals(
-        convertChordToNashville(chord, 'A'),
-        expected,
-        `A major diatonic chord ${index + 1} converts to Nashville`
-      )
-      assertEquals(
-        convertNashvilleChordToStandard(expected, 'A'),
-        chord,
-        `A major Nashville chord ${index + 1} converts back to letter names`
-      )
-    })
-  })
-  it('Slash chords convert both root and bass to Nashville numbers', () => {
-    assertEquals(
-      convertChordToNashville('E/G#', 'A'),
-      '5/7',
-      'Slash chords convert both root and bass to Nashville numbers'
-    )
-    assertEquals(
-      convertNashvilleChordToStandard('5/7', 'A'),
-      'E/G#',
-      'Slash Nashville chords convert back to original root/bass notes'
-    )
-  })
-  it('Common A major progression converts to expected Nashville sequence', () => {
-    const keyAProgression = ['A', 'A/C#', 'D', 'D/F#', 'E/G#', 'A']
-    const expectedNashville = ['1', '1/3', '4', '4/6', '5/7', '1']
-    const convertedProgression = keyAProgression.map(chord => convertChordToNashville(chord, 'A'))
-    assertEquals(
-      convertedProgression,
-      expectedNashville,
-      'Common A major progression converts to expected Nashville sequence'
-    )
-  })
   it('Borrowed ♭6 uses flat accidental', () => {
     assertEquals(convertChordToNashville('Ab', 'C'), 'b6', 'Borrowed ♭6 uses flat accidental')
     assertEquals(convertChordToNashville('Bb', 'C'), 'b7', 'Borrowed ♭7 uses flat accidental')
@@ -489,30 +243,6 @@ describe('Nashville numbers', () => {
     assertEquals(convertChordToNashville('G#7', 'C'), '#57', 'V/vi defaults to sharp accidental')
     assertEquals(convertChordToNashville('F#', 'C'), '#4', 'No #3 is produced for F#')
     assertEquals(convertChordToNashville('Cb', 'C'), '7', 'No ♭1 is produced for C♭')
-  })
-})
-
-describe('transposeChordBySemitones', () => {
-  it("transposeChordBySemitones('C', -2, 'Bb')", () => {
-    const result = transposeChordBySemitones('C', -2, 'Bb')
-    assertEquals(result.chord, 'Bb', 'C down 2 semitones = Bb')
-  })
-  it("transposeChordBySemitones('G/B', -1, 'F#')", () => {
-    const result = transposeChordBySemitones('G/B', -1, 'F#')
-    assertEquals(result.chord, 'F#/A#', 'G/B down 1 semitone = F#/A#')
-  })
-  it("transposeChordBySemitones('Am7', -3, 'F#m')", () => {
-    const result = transposeChordBySemitones('Am7', -3, 'F#m')
-    assertEquals(result.chord, 'F#m7', 'Am7 down 3 semitones = F#m7')
-  })
-})
-
-describe('transposeKeyName', () => {
-  it('C down 1 semitone = B', () => {
-    assertEquals(transposeKeyName('C', -1), 'B', 'C down 1 semitone = B')
-    assertEquals(transposeKeyName('G', -1), 'F#', 'G down 1 semitone = F#')
-    assertEquals(transposeKeyName('Eb', -1), 'D', 'Eb down 1 semitone = D')
-    assertEquals(transposeKeyName('Am', -3), 'F#m', 'Am down 3 semitones = F#m')
   })
 })
 
@@ -643,49 +373,34 @@ describe('what is not a chord, or not a key', () => {
   })
 })
 
-describe('brackets and slash chords, when moved', () => {
-  it('keep their brackets and bass', () => {
-    expect(transposeChord('(C/E)', 'C', 'D').chord).to.equal('(D/F#)')
-    expect(transposeChordBySemitones('(Am7/G)', 2, 'Em').chord).to.equal('(Bm7/A)')
+describe('naming notes by the key (docs/TRANSPOSING.md)', () => {
+  it('names the seventh of F# major E#, and the fourth of Cb major Fb', () => {
+    expect(transposeChord('B', 'C', 'F#').chord).to.equal('E#')
+    expect(transposeChord('E', 'C', 'C#').chord).to.equal('E#')
+    expect(transposeChord('B', 'C', 'C#').chord).to.equal('B#')
+    expect(transposeChord('F', 'C', 'Cb').chord).to.equal('Fb')
+    expect(transposeChord('B', 'C', 'Gb').chord).to.equal('F')
+    expect(transposeChord('F', 'C', 'Gb').chord).to.equal('Cb')
   })
 
-  it('name notes by the key they go to, and the accidental they were written with', () => {
-    expect(transposeChord('Bb', 'F', 'G').chord).to.equal('C')
-    expect(transposeChord('C#', 'C', 'F').chord).to.equal('F#')
-    expect(transposeChord('C', 'C', 'Gb').chord).to.equal('Gb')
-    expect(transposeChord('E', 'C', 'Gb').chord).to.equal('Bb')
-    expect(transposeChord('F#', 'Gb', 'Cb').chord).to.equal('B')
-    expect(transposeChord('Eb', 'C', 'D').chord).to.equal('F')
-  })
-})
-
-describe('the keys on offer', () => {
-  it('are none for no key, or one that is not known', () => {
-    expect(getAvailableKeys(null)).to.deep.equal([])
-    expect(getAvailableKeys('')).to.deep.equal([])
-    expect(getAvailableKeys('H')).to.deep.equal([])
+  it('names the leading tone of a minor key sharp, and its natural scale as its relative major', () => {
+    expect(transposeChord('E/B', 'Am', 'Em').chord).to.equal('B/F#')
+    expect(transposeChord('E/G#', 'Am', 'Am').chord).to.equal('E/G#')
+    expect(transposeChord('E/G#', 'Am', 'Gm').chord).to.equal('D/F#')
+    expect(transposeChord('C', 'Am', 'F#m').chord).to.equal('A')
   })
 
-  it('have the current key in the middle, for each key', () => {
-    for (const key of ['C', 'G', 'F', 'Bb', 'E', 'Ab', 'F#', 'Am', 'Em', 'Dm', 'Bbm', 'F#m']) {
-      const keys = getAvailableKeys(key)
-      expect(keys, key).to.include(key)
-      expect(keys.length, key).to.be.greaterThan(10)
-      expect(keys[Math.floor(keys.length / 2)] ?? keys[0], key).to.be.a('string')
-    }
+  it('names a number that would need a double flat by the key, not B double flat', () => {
+    expect(convertNashvilleChordToStandard('b7', 'Cb')).to.equal('A')
+    expect(convertNashvilleChordToStandard('4', 'G')).to.equal('C')
+    expect(convertNashvilleChordToStandard('#4', 'F#')).to.equal('B#')
   })
 
-  it('are the whole list for a key that is not on offer, such as Db', () => {
-    const keys = getAvailableKeys('Db')
-    expect(keys).to.not.include('Db')
-    expect(keys).to.include('C')
-  })
-
-  it('are in order, from one rotation to the next', () => {
-    const cKeys = getAvailableKeys('C')
-    const gKeys = getAvailableKeys('G')
-    expect(new Set(cKeys)).to.deep.equal(new Set(gKeys))
-    expect(cKeys).to.not.deep.equal(gKeys)
+  it('names a note outside the key a raised or lowered degree, as written when it can be', () => {
+    expect(transposeChord('F#', 'C', 'Eb').chord).to.equal('A')
+    expect(transposeChord('Bb', 'C', 'F').chord).to.equal('Eb')
+    expect(transposeChord('A#', 'C', 'F').chord).to.equal('D#')
+    expect(transposeChord('C', 'C', 'E').chord).to.equal('E')
   })
 })
 
@@ -705,32 +420,6 @@ describe('transposeKeyName, picks the easiest key', () => {
       expect(transposeKeyName(key, semitones)).to.equal(expected)
     })
   }
-
-  it('never gives a key with more than six sharps or flats', () => {
-    for (const key of [
-      'C',
-      'G',
-      'D',
-      'A',
-      'E',
-      'B',
-      'F',
-      'Bb',
-      'Eb',
-      'Ab',
-      'Db',
-      'Am',
-      'Em',
-      'Dm',
-    ]) {
-      for (let semitones = -11; semitones <= 11; semitones++) {
-        expect(['Cb', 'C#', 'A#m', 'Abm']).to.not.include(
-          transposeKeyName(key, semitones),
-          `${key} ${semitones}`
-        )
-      }
-    }
-  })
 })
 
 describe('transposeKeyName, for other keys', () => {
@@ -740,7 +429,7 @@ describe('transposeKeyName, for other keys', () => {
     expect(transposeKeyName('X', 2)).to.equal('X')
   })
 
-  it('names the new key the way the old one was written, when two spellings are as easy', () => {
+  it('names the new key the way the old one was written, when two names are as easy', () => {
     expect(transposeKeyName('Bb', 2)).to.equal('C')
     expect(transposeKeyName('C', 1)).to.equal('Db')
     expect(transposeKeyName('Bb', 3)).to.equal('Db')

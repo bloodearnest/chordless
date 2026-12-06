@@ -7,7 +7,7 @@ import { displayPreferencesContext } from '../js/display-preferences.ts'
 import { type PitchId, pitchSemitones } from '../js/instrument-pitch.ts'
 import type { SongCues } from '../js/score-section.ts'
 import { isEditMode } from '../js/setlist/edit-mode-ui.ts'
-import { transposeKeyName } from '../js/transpose.ts'
+import { DEFAULT_NASHVILLE_MINOR, transposeKeyName } from '../js/transpose.ts'
 import { shapesFor, type Tuning } from '../js/tuning.ts'
 import { annotationStyles, renderAnnotations } from './chart-annotation.ts'
 import { AnnotationRequestEvent } from './song-section.ts'
@@ -15,6 +15,7 @@ import { AnnotationRequestEvent } from './song-section.ts'
 /** How chords are shown before the page has said */
 const NO_DISPLAY_PREFERENCES = {
   nashville: false,
+  nashvilleMinor: DEFAULT_NASHVILLE_MINOR,
   unicodeAccidentals: false,
   tuning: 0 as Tuning,
   pitch: 'concert' as PitchId,
@@ -163,7 +164,7 @@ export class SongDisplay extends LitElement {
 
   _renderSection(section: ChartSection, index: number) {
     /* v8 ignore next 2 -- the page provides these as soon as display-preferences loads */
-    const { nashville, unicodeAccidentals, tuning, pitch } =
+    const { nashville, nashvilleMinor, unicodeAccidentals, tuning, pitch } =
       this._display.value ?? NO_DISPLAY_PREFERENCES
     const displayKey = this.parsed?.metadata?.key || ''
     const capoValue = Number.isFinite(this.capo)
@@ -184,6 +185,7 @@ export class SongDisplay extends LitElement {
         .songIndex=${this.songIndex}
         .sectionIndex=${index}
         .displayAsNashville=${nashville}
+        .nashvilleMinor=${nashvilleMinor ?? DEFAULT_NASHVILLE_MINOR}
         .unicodeAccidentals=${unicodeAccidentals}
         .displayKey=${displayKey}
         .capo=${shapes.capo}

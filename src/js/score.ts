@@ -3,8 +3,8 @@
  * as JSON, and no XML: MusicXML is written from it and read into it at the edges
  * (`score-musicxml.ts`).
  *
- * Times are in quarter notes from the start of the measure. Pitch is spelled (step, alter, octave)
- * as the sheet spells it; `midi` is derived and kept because analysis and checks want the number.
+ * Times are in quarter notes from the start of the measure. Pitch is written as (step, alter, octave)
+ * as the sheet writes it; `midi` is derived and kept because analysis and checks want the number.
  */
 import type { Step } from './pitch.ts'
 

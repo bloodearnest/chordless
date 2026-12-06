@@ -104,14 +104,14 @@ Looking at the lead sheet viewer on SongSelect (the song's Lead tab, which is no
   note ids, `restsOn`/`restsOff`, `measureOn`, `tstamp` ms, `qstamp` quarter notes, `tempo`),
   `defaultBpm`, `defaultKey`, `numPages`. Checked on Holy Forever (a 1.1 MB response): the MIDI holds 299 notes with pitch
   and time, and every one of the timemap's 362 note ids is an element id in the SVG, so a MIDI
-  pitch can be tied to its spelled notehead, lyric and bar. The playback samples are one piano
+  pitch can be tied to its written notehead, lyric and bar. The playback samples are one piano
   `.ogg` per note from `cdn.ccli.com`.
 
 If the response is, or holds, the SVG, **the reader is a DOM walk, not a PDF reader**: the same
 checks apply (measure sums), but the hard column of the table below, note lengths and rests, becomes
 a lookup of glyph names, and beams, ties, lyrics and chords are already grouped. If it also holds a
 MIDI, the pitches, lengths and start times are given outright, and the SVG adds what MIDI does not
-have: the spelling, the lyrics, the sections, which notes are cue size. The PDF reader stays as the
+have: the note names, the lyrics, the sections, which notes are cue size. The PDF reader stays as the
 fallback for a song whose preview cannot be had, and for a PDF that was downloaded by hand.
 
 ### It checks itself
@@ -135,18 +135,18 @@ Two layers, and not one.
    import, and as the file in Drive. It is the interchange format every notation program speaks, so
    the user's file stays one they can open without us, and there is one format at the edge, not two. It is
    62 KB at the median (151 KB at most) and 3 KB gzipped. MEI is the other candidate (it is what Verovio
-   uses); MusicXML is the one other programs open. MIDI is not enough: it has no spelling (F# or Gb), no
+   uses); MusicXML is the one other programs open. MIDI is not enough: it has no note names (F# or Gb), no
    lyrics, no sections.
 
-Transposing is the notes moved by the interval and respelled for the new key, which
+Transposing is the notes moved by the interval and renamed for the new key, which
 `transposeNote`/`noteName` already do for chords. Nothing else about the song changes.
 
 `transposeScore` (`src/js/score-transpose.ts`) does it. The notes go through `octaveNearGreen`, the same
 rule as the key picker: a key is a pitch class, so of the shift and the octave either side of it the one
 that sits least outside the green range wins, and a sheet and the picker never show different octaves. The
-chords take the plain nearest interval (they have no octave) through `transposeChord`. Notes are spelled
-with `noteName`, so a sharp key gets sharps and a flat key flats; the unusual keys (F# major's E#) are spelled
-as the chord transposer spells them. The range is of the sung notes: cue notes are not counted.
+chords take the plain nearest interval (they have no octave) through `transposeChord`. Notes are named
+with `noteName`, so a sharp key gets sharps and a flat key flats; the unusual keys (F# major's E#) are named
+as the chord transposer names them (`docs/TRANSPOSING.md`). The range is of the sung notes: cue notes are not counted.
 
 ## Where it is kept
 
@@ -230,7 +230,7 @@ CCLI's terms for keeping and transposing a lead sheet are in [CCLI.md](CCLI.md),
 - **View, as first planned**: a lead sheet view in the key in use, rendered by **Verovio**, the engraver SongSelect uses
   (chosen; see "Rendering with Verovio" in the spike results), so a transposed sheet looks like
   the original. Lazy loaded, and never on the path of the lyrics screen. The chord symbols are
-  written into the MusicXML as `<harmony>` from our own transposer, so Nashville numbers and spelling
+  written into the MusicXML as `<harmony>` from our own transposer, so Nashville numbers and note names
   are the app's and not the renderer's. The notice (above) goes under it.
 - **Play it**: the lead sheet as notes, for finding the starting pitch and for practice. Small, and
   only if wanted.

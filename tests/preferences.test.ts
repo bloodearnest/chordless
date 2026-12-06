@@ -11,6 +11,7 @@ type Preferences = typeof preferencesModule
 
 const KEYS = [
   'use-nashville',
+  'nashville-minor',
   'use-unicode-accidentals',
   'musician_type',
   'section_defaults',
@@ -89,6 +90,22 @@ describe('preferences', () => {
       preferences.setUseNashvilleNumbers(false)
       expect(localStorage.getItem('use-nashville')).to.equal('0')
       expect(localStorage.getItem('use-unicode-accidentals')).to.equal('0')
+    })
+  })
+
+  describe('where Nashville numbers count from in a minor key', () => {
+    it('is the relative major unless the tonic is chosen, and said on window', async () => {
+      const preferences = await fresh()
+      expect(preferences.getNashvilleMinor()).to.equal('relative-major')
+      const heardMinor = heard<InstanceType<Preferences['NashvilleMinorPreferenceEvent']>>(
+        'preferences:nashville-minor-changed',
+        () => preferences.setNashvilleMinor('tonic')
+      )
+      expect(heardMinor.map(event => event.minor)).to.deep.equal(['tonic'])
+      expect(localStorage.getItem('nashville-minor')).to.equal('tonic')
+      expect(preferences.getNashvilleMinor()).to.equal('tonic')
+      localStorage.setItem('nashville-minor', 'nonsense')
+      expect(preferences.getNashvilleMinor()).to.equal('relative-major')
     })
   })
 

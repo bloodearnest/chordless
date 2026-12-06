@@ -7,6 +7,7 @@ import {
 } from './chart-colours.ts'
 import type { FontArea } from './fonts.ts'
 import { normalizePitch, type PitchId, pitchSemitones } from './instrument-pitch.ts'
+import { DEFAULT_NASHVILLE_MINOR, type NashvilleMinor } from './transpose.ts'
 import { normalizeTuning, type Tuning } from './tuning.ts'
 
 /**
@@ -44,6 +45,16 @@ export class NashvillePreferenceEvent extends Event {
   constructor(enabled: boolean) {
     super(NashvillePreferenceEvent.type)
     this.enabled = enabled
+  }
+}
+
+/** Where the Nashville numbers of a minor key count from changed (sent on window) */
+export class NashvilleMinorPreferenceEvent extends Event {
+  static readonly type = 'preferences:nashville-minor-changed'
+  readonly minor: NashvilleMinor
+  constructor(minor: NashvilleMinor) {
+    super(NashvilleMinorPreferenceEvent.type)
+    this.minor = minor
   }
 }
 
@@ -210,6 +221,13 @@ const flag = (key: string, changed: (on: boolean) => Event) =>
   })
 
 const nashville = flag('use-nashville', on => new NashvillePreferenceEvent(on))
+const nashvilleMinor = definePreference<NashvilleMinor>({
+  keys: ['nashville-minor'],
+  read: ([stored]) => (stored === 'tonic' ? 'tonic' : DEFAULT_NASHVILLE_MINOR),
+  write: minor => minor,
+  blocked: DEFAULT_NASHVILLE_MINOR,
+  changed: minor => new NashvilleMinorPreferenceEvent(minor),
+})
 const accidentals = flag('use-unicode-accidentals', on => new AccidentalsPreferenceEvent(on))
 const realBook = flag('lead-sheet-real-book', on => new RealBookPreferenceEvent(on))
 
@@ -386,6 +404,10 @@ export const setFontChoice = (area: FontArea, id: string) => fontChoices[area].s
 export const getUseNashvilleNumbers = (): boolean => nashville.get()
 export const setUseNashvilleNumbers = (value: boolean) => nashville.set(!!value)
 
+/** Where the Nashville numbers of a minor key count from: the relative major (the original system, and the default) or the minor tonic */
+export const getNashvilleMinor = (): NashvilleMinor => nashvilleMinor.get()
+export const setNashvilleMinor = (value: NashvilleMinor) => nashvilleMinor.set(value)
+
 export const getUseUnicodeAccidentals = (): boolean => accidentals.get()
 export const setUseUnicodeAccidentals = (value: boolean) => accidentals.set(!!value)
 
@@ -496,6 +518,7 @@ declare global {
     [KeepAwakeLimitEvent.type]: KeepAwakeLimitEvent
     [KeepAwakePreferenceEvent.type]: KeepAwakePreferenceEvent
     [NashvillePreferenceEvent.type]: NashvillePreferenceEvent
+    [NashvilleMinorPreferenceEvent.type]: NashvilleMinorPreferenceEvent
     [AccidentalsPreferenceEvent.type]: AccidentalsPreferenceEvent
     [RealBookPreferenceEvent.type]: RealBookPreferenceEvent
     [SectionDefaultsEvent.type]: SectionDefaultsEvent

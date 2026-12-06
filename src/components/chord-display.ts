@@ -1,7 +1,9 @@
 import { html, LitElement } from 'lit'
 import {
   convertChordToNashville,
+  DEFAULT_NASHVILLE_MINOR,
   isNashvilleChord,
+  type NashvilleMinor,
   transposeChordBySemitones,
 } from '../js/transpose.ts'
 import { convertAccidentalsToSymbols, isBarMarker } from '../js/utils/chord-utils.ts'
@@ -19,6 +21,8 @@ export class ChordDisplay extends LitElement {
     chord: { type: String },
     invalid: { type: Boolean, reflect: true },
     displayAsNashville: { type: Boolean, attribute: 'display-as-nashville' },
+    /** Where the numbers of a minor key count from */
+    nashvilleMinor: { type: String, attribute: false },
     displayKey: { type: String, attribute: 'display-key' },
     unicodeAccidentals: { type: Boolean, attribute: 'unicode-accidentals' },
     capo: { type: Number },
@@ -28,6 +32,7 @@ export class ChordDisplay extends LitElement {
   declare chord: string
   declare invalid: boolean
   declare displayAsNashville: boolean
+  declare nashvilleMinor: NashvilleMinor
   declare displayKey: string
   declare unicodeAccidentals: boolean
   declare capo: number
@@ -38,6 +43,7 @@ export class ChordDisplay extends LitElement {
     this.chord = ''
     this.invalid = false
     this.displayAsNashville = false
+    this.nashvilleMinor = DEFAULT_NASHVILLE_MINOR
     this.displayKey = ''
     this.unicodeAccidentals = false
     this.capo = 0
@@ -70,7 +76,7 @@ export class ChordDisplay extends LitElement {
   _getDisplayText() {
     if (!this.chord) return ''
     if (this.displayAsNashville && this.displayKey) {
-      return convertChordToNashville(this.chord, this.displayKey)
+      return convertChordToNashville(this.chord, this.displayKey, this.nashvilleMinor)
     }
     const capoShift = this._getCapoShift()
     if (capoShift !== 0) {

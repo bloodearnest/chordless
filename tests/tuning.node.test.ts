@@ -29,7 +29,7 @@ describe('tuning', () => {
     assert.equal(tuningLabel('x'), 'Standard (E)')
   })
 
-  test('moves the chords up by the tuning and down by the capo, as one capo and the key to spell by', () => {
+  test('moves the chords up by the tuning and down by the capo, as one capo and the key to name notes by', () => {
     const key = (semitones: number) => transposeKeyName('G', semitones)
     assert.deepEqual(shapesFor(0, 0, key), { capo: 0, key: '' })
     // (the capo alone is as it was)

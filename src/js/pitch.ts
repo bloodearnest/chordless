@@ -19,7 +19,7 @@ const SHARP_ORDER: readonly Step[] = ['F', 'C', 'G', 'D', 'A', 'E', 'B']
 /** Fifths from C of each letter's major key */
 const FIFTHS_OF_LETTER: Record<Step, number> = { F: -1, C: 0, G: 1, D: 2, A: 3, E: 4, B: 5 }
 
-/** The MIDI number of a spelled note */
+/** The MIDI number of a named note */
 export function midiOf(step: Step, alter: number, octave: number): number {
   return (octave + 1) * 12 + SEMITONES[step] + alter
 }
@@ -49,7 +49,7 @@ export function fifthsOfKey(key: string): number | null {
  */
 export function signatureMatchesKey(signature: number, key: string): boolean {
   const fifths = fifthsOfKey(key)
-  // (signatures twelve fifths apart are the same keys spelled another way)
+  // (signatures twelve fifths apart are the same keys named another way)
   return fifths === null || (((signature - fifths) % 12) + 12) % 12 === 0
 }
 

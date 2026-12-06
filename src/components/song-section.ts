@@ -6,7 +6,7 @@ import { nudgeLine } from '../js/annotations/nudge.ts'
 import type { ChartLine, ChartSegment, HideMode, ShownAnnotation } from '../js/data-types.ts'
 import type { Score } from '../js/score.ts'
 import { t } from '../js/text.ts'
-import { transposeKeyName } from '../js/transpose.ts'
+import { DEFAULT_NASHVILLE_MINOR, type NashvilleMinor, transposeKeyName } from '../js/transpose.ts'
 import { chordFitsOverWords, groupSegmentsIntoUnits } from '../js/utils/chart-line-units.ts'
 import { isBarMarker } from '../js/utils/chord-utils.ts'
 import {
@@ -127,6 +127,8 @@ export class SongSection extends LitElement {
     lines: { attribute: false },
     /** @type {boolean} Display chords as Nashville numbers */
     displayAsNashville: { type: Boolean, attribute: 'display-as-nashville' },
+    /** Where the numbers of a minor key count from */
+    nashvilleMinor: { type: String, attribute: false },
     /** Show accidentals as ♯ and ♭ */
     unicodeAccidentals: { type: Boolean, attribute: 'unicode-accidentals' },
     /** @type {string} Key used for Nashville conversion */
@@ -157,6 +159,7 @@ export class SongSection extends LitElement {
   declare note: string
   declare titleAnnotations: ShownAnnotation[]
   declare displayAsNashville: boolean
+  declare nashvilleMinor: NashvilleMinor
   declare unicodeAccidentals: boolean
   declare displayKey: string
   declare capo: number
@@ -663,6 +666,7 @@ export class SongSection extends LitElement {
     this._onControlClick = this._onControlClick.bind(this)
     this._onSummaryClick = this._onSummaryClick.bind(this)
     this.displayAsNashville = false
+    this.nashvilleMinor = DEFAULT_NASHVILLE_MINOR
     this.unicodeAccidentals = false
     this.displayKey = ''
     this.capo = 0
@@ -1023,6 +1027,7 @@ export class SongSection extends LitElement {
         .bars=${this.placement.bars}
         .meter=${this.time}
         .displayAsNashville=${this.displayAsNashville}
+        .nashvilleMinor=${this.nashvilleMinor}
         .unicodeAccidentals=${this.unicodeAccidentals}
         .displayKey=${this.displayKey}
         .capo=${this.capo}
@@ -1041,6 +1046,7 @@ export class SongSection extends LitElement {
         return html`<bar-group
           .data=${block.data}
           .displayAsNashville=${this.displayAsNashville}
+          .nashvilleMinor=${this.nashvilleMinor}
           .unicodeAccidentals=${this.unicodeAccidentals}
           .displayKey=${this.displayKey}
           .capo=${this.capo}
@@ -1165,6 +1171,7 @@ export class SongSection extends LitElement {
           .chord=${chordText}
           .displayKey=${this.displayKey}
           .displayAsNashville=${this.displayAsNashville}
+          .nashvilleMinor=${this.nashvilleMinor}
           .unicodeAccidentals=${this.unicodeAccidentals}
           .invalid=${!!isInvalid}
           .capo=${this.capo}

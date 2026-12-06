@@ -144,7 +144,7 @@ describe('key-selector', () => {
       expect(notesOf('A').textContent).to.equal('E4–F#5')
       expect(notesOf('G').textContent).to.equal('D4–E5')
       expect(notesOf('E').textContent).to.equal('B3–C#5')
-      // spelled as the key spells them
+      // named as the key names them
       expect(notesOf('Eb').textContent).to.equal('Bb3–C5')
       expect(notesOf('F#').textContent).to.equal('C#4–D#5')
     })
