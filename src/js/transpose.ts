@@ -119,6 +119,67 @@ function semitoneToNote(
   return note
 }
 
+const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B']
+const LETTER_PITCH = [0, 2, 4, 5, 7, 9, 11]
+const MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11]
+
+/** The name of a pitch written on a letter, or nothing if it would need a double sharp or flat (docs/SPELLING.md) */
+function nameOnLetter(letter: number, pitch: number): string | undefined {
+  const diff = (((pitch - LETTER_PITCH[letter]) % 12) + 12) % 12
+  if (diff === 0) return LETTERS[letter]
+  if (diff === 1) return `${LETTERS[letter]}#`
+  if (diff === 11) return `${LETTERS[letter]}b`
+  return undefined
+}
+
+/**
+ * Notes outside the scale, by semitones above the tonic: the degrees (counted from 0 at the tonic's
+ * letter) they can be named on, the usual first. A major key counts from its tonic, a minor key
+ * from its own: ♭2, ♯3, ♯4, ♯6 and ♯7 (the notes the natural minor scale has are already spelled)
+ */
+const OUTSIDE_MAJOR: Record<number, number[]> = {
+  1: [0, 1],
+  3: [2, 1],
+  6: [3, 4],
+  8: [5, 4],
+  10: [6, 5],
+}
+const OUTSIDE_MINOR: Record<number, number[]> = {
+  1: [1, 0],
+  4: [2, 3],
+  6: [3, 4],
+  9: [5, 6],
+  11: [6, 0],
+}
+
+/**
+ * A note named by its place in the key (docs/SPELLING.md): a note in the key's scale takes the letter
+ * of its degree; any other is a raised or lowered degree, the way it was written if it was written
+ * with a sharp or a flat. Nothing when the key is not one, or nothing fits without a double accidental.
+ */
+function spellInKey(pitch: number, key: string, written: Accidental | null): string | undefined {
+  const root = extractKeyRoot(key)
+  const tonic = root ? noteToSemitone(root) : -1
+  if (!root || tonic === -1) return undefined
+  const minor = /^[A-G][#b♯♭]?m(?!aj)/i.test(key)
+  const tonicLetter = LETTERS.indexOf(root[0])
+  // (the scale is the key's own, or a minor key's relative major, two letters and three semitones up)
+  const scaleLetter = (tonicLetter + (minor ? 2 : 0)) % 7
+  const scalePitch = tonic + (minor ? 3 : 0)
+  const above = (((pitch - scalePitch) % 12) + 12) % 12
+  const degree = MAJOR_SCALE.indexOf(above)
+  if (degree !== -1) return nameOnLetter((scaleLetter + degree) % 7, pitch)
+
+  const fromTonic = (((pitch - tonic) % 12) + 12) % 12
+  // (the tables hold every note the scale has not)
+  const candidates = (minor ? OUTSIDE_MINOR : OUTSIDE_MAJOR)[minor ? fromTonic : above] as number[]
+  const names = candidates
+    .map(candidate => nameOnLetter((tonicLetter + candidate) % 7, pitch))
+    .filter((name): name is string => name !== undefined)
+  const wanted = written === 'sharp' ? '#' : written === 'flat' ? 'b' : null
+  return names.find(name => wanted && name.endsWith(wanted)) ?? names[0]
+}
+
 /** A chord taken apart (see parseChord) */
 export interface ParsedChord {
   root: string | null
@@ -394,11 +455,7 @@ export function transposeChord(
     }
   }
 
-  // Determine whether to use flats or sharps
-  const toKeyInfo = toKey ? KEY_INFO[toKey] : undefined
-  const useFlats = toKeyInfo ? toKeyInfo.useFlats : false
-
-  return { chord: shiftChord(parsed, semitones, useFlats, toKey), transposed: true, valid: true }
+  return { chord: shiftChord(parsed, semitones, toKey), transposed: true, valid: true }
 }
 
 /**
@@ -408,17 +465,17 @@ export function transposeChord(
 function shiftChord(
   parsed: ParsedChord,
   semitones: number,
-  useFlats: boolean,
   targetKey: string | null | undefined
 ): string {
   // (a valid chord's root and bass are notes we can name: parseChord only takes A to G)
-  const shift = (note: string) =>
-    semitoneToNote(
-      noteToSemitone(note) + semitones,
-      useFlats,
-      targetKey,
-      determineAccidentalPreference(note)
+  const shift = (note: string) => {
+    const pitch = noteToSemitone(note) + semitones
+    const written = determineAccidentalPreference(note)
+    return (
+      (targetKey && spellInKey(pitch, targetKey, written)) ||
+      semitoneToNote(pitch, usesFlats(targetKey), targetKey, written)
     )
+  }
   const bass = parsed.bass ? `/${shift(parsed.bass)}` : ''
   return `${parsed.wrapperPrefix}${shift(parsed.root as string)}${parsed.extensions}${bass}${parsed.wrapperSuffix}`
 }
@@ -454,11 +511,8 @@ export function transposeChordBySemitones(
     }
   }
 
-  const toKeyInfo = targetKey ? KEY_INFO[targetKey] : null
-  const useFlats = toKeyInfo ? toKeyInfo.useFlats : false
-
   return {
-    chord: shiftChord(parsed, semitones, useFlats, targetKey),
+    chord: shiftChord(parsed, semitones, targetKey),
     transposed: true,
     valid: true,
   }
@@ -544,8 +598,9 @@ function extractKeyRoot(key: string | null | undefined): string | null {
   return match ? match[1].replace(/♯/, '#').replace(/♭/, 'b') : null
 }
 
-function getKeyInfo(key: string): KeyInfo | null {
-  return KEY_INFO[key] || KEY_INFO[key.replace(/m$/, '')] || null
+/** Whether a key is written with flats (when nothing better says how to spell a note in it) */
+function usesFlats(key: string | null | undefined): boolean {
+  return !!key && !!(KEY_INFO[key] || KEY_INFO[key.replace(/m$/, '')])?.useFlats
 }
 
 function accidentToOffset(accidental: string | undefined): number {
@@ -592,10 +647,15 @@ function convertDegreeToNote(
   if (!keyRoot) return null
   const accidental = accidentToOffset(degreeMatch[1])
   const offset = DEGREE_OFFSETS[Number(degreeMatch[2])]
-  const targetSemitone = nashvilleOrigin(key, keyRoot, minor) + offset + accidental
-  const keyInfo = getKeyInfo(key)
-  const useFlats = keyInfo?.useFlats ?? false
-  return semitoneToNote(targetSemitone, useFlats, key)
+  const origin = nashvilleOrigin(key, keyRoot, minor)
+  const targetSemitone = origin + offset + accidental
+  // (a number is a degree, so it takes that degree's letter: 4 in G is C)
+  const isMinor = /^[A-G][#b♯♭]?m(?!aj)/i.test(key)
+  const originLetter =
+    (LETTERS.indexOf(keyRoot[0]) + (isMinor && minor === 'relative-major' ? 2 : 0)) % 7
+  const named = nameOnLetter((originLetter + Number(degreeMatch[2]) - 1) % 7, targetSemitone)
+  if (named) return named
+  return semitoneToNote(targetSemitone, usesFlats(key), key)
 }
 
 export function convertNashvilleChordToStandard(

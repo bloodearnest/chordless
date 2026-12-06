@@ -393,6 +393,37 @@ describe('what is not a chord, or not a key', () => {
   })
 })
 
+describe('spelling by the key (docs/SPELLING.md)', () => {
+  it('names the seventh of F# major E#, and the fourth of Cb major Fb', () => {
+    expect(transposeChord('B', 'C', 'F#').chord).to.equal('E#')
+    expect(transposeChord('E', 'C', 'C#').chord).to.equal('E#')
+    expect(transposeChord('B', 'C', 'C#').chord).to.equal('B#')
+    expect(transposeChord('F', 'C', 'Cb').chord).to.equal('Fb')
+    expect(transposeChord('B', 'C', 'Gb').chord).to.equal('F')
+    expect(transposeChord('F', 'C', 'Gb').chord).to.equal('Cb')
+  })
+
+  it('names the leading tone of a minor key sharp, and its natural scale as its relative major', () => {
+    expect(transposeChord('E/B', 'Am', 'Em').chord).to.equal('B/F#')
+    expect(transposeChord('E/G#', 'Am', 'Am').chord).to.equal('E/G#')
+    expect(transposeChord('E/G#', 'Am', 'Gm').chord).to.equal('D/F#')
+    expect(transposeChord('C', 'Am', 'F#m').chord).to.equal('A')
+  })
+
+  it('names a number that would need a double flat by the key, not B double flat', () => {
+    expect(convertNashvilleChordToStandard('b7', 'Cb')).to.equal('A')
+    expect(convertNashvilleChordToStandard('4', 'G')).to.equal('C')
+    expect(convertNashvilleChordToStandard('#4', 'F#')).to.equal('B#')
+  })
+
+  it('names a note outside the key a raised or lowered degree, as written when it can be', () => {
+    expect(transposeChord('F#', 'C', 'Eb').chord).to.equal('A')
+    expect(transposeChord('Bb', 'C', 'F').chord).to.equal('Eb')
+    expect(transposeChord('A#', 'C', 'F').chord).to.equal('D#')
+    expect(transposeChord('C', 'C', 'E').chord).to.equal('E')
+  })
+})
+
 describe('the keys on offer', () => {
   it('are none for no key, or one that is not known', () => {
     expect(getAvailableKeys(null)).to.deep.equal([])

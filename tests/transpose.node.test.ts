@@ -156,51 +156,156 @@ test('moving a chord from one key to another moves it by the distance between th
   )
 })
 
-const FLAT_KEYS = ['F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb', 'Cb', 'Dm', 'Gm', 'Cm', 'Fm', 'Bbm', 'Ebm', 'Abm'] // biome-ignore format: one line
-const BLACK_KEYS = new Set([1, 3, 6, 8, 10])
-/** The spelling the app means for a note not written with a sharp or flat, by its distance above the key's tonic: #1, b3, #4, b6 and b7 */
-const SPELLING_ABOVE_TONIC: Record<number, '#' | 'b'> = { 1: '#', 3: 'b', 6: '#', 8: 'b', 10: 'b' }
-const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G'] as const
-
+const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B']
+const MAJOR_SCALE = [0, 2, 4, 5, 7, 9, 11]
+const letterOf = (note: string) => LETTERS.indexOf(note[0])
 const accidentalOf = (note: string) => note.slice(1)
 
-test('a note written with a sharp or a flat keeps it, wherever it goes', () => {
-  // (the one a person chose, so that "Bb" is not turned into "A#" because the key has sharps)
+/** The scale a key is spelled in (docs/SPELLING.md): its own, or for a minor key its relative major's */
+function scaleOf(key: string) {
+  const minor = key.endsWith('m')
+  const root = key.replace(/m$/, '')
+  return {
+    minor,
+    tonicLetter: letterOf(root),
+    tonic: pitchClass(root),
+    letter: (letterOf(root) + (minor ? 2 : 0)) % 7,
+    pitch: mod12(pitchClass(root) + (minor ? 3 : 0)),
+  }
+}
+
+/** The note a plain letter becomes, moved to a pitch in a key */
+const moved = (letter: string, pitch: number, key: string, written = '') => {
+  // (a move of nothing leaves a chord as written, so a whole octave is moved instead)
+  const semitones = mod12(pitch - pitchClass(letter + written)) || 12
+  return split(transposeChordBySemitones(letter + written, semitones, key).chord).root as string
+}
+
+test("the notes of a key are named on seven different letters, in order, from the scale's tonic", () => {
+  // (F# major has E#; C♭ major has F♭; A minor, the scale of C, has no accidentals)
   fc.assert(
     fc.property(
-      fc.constantFrom(...LETTERS),
-      fc.constantFrom('#', 'b'),
-      semitonesArb,
       keyArb,
-      (letter, written, n, target) => {
-        const out = split(transposeChordBySemitones(letter + written, n, target).chord)
-          .root as string
-        if (BLACK_KEYS.has(pitchClass(out))) {
-          assert.equal(
-            accidentalOf(out),
-            written,
-            `${letter}${written} by ${n} in ${target} gave ${out}`
-          )
-        }
+      fc.integer({ min: 0, max: 6 }),
+      fc.constantFrom(...LETTERS),
+      fc.constantFrom('', '#', 'b'),
+      (key, degree, letter, written) => {
+        const scale = scaleOf(key)
+        const pitch = mod12(scale.pitch + MAJOR_SCALE[degree])
+        const out = moved(letter, pitch, key, written)
+        assert.equal(
+          out[0],
+          LETTERS[(scale.letter + degree) % 7],
+          `${letter}${written} in ${key} gave ${out}`
+        )
+        assert.equal(pitchClass(out), pitch)
       }
     ),
     params
   )
 })
 
-test('a note written plain is spelled by where it falls in the key it goes to', () => {
-  // #1, b3, #4, b6 and b7 above the tonic are spelled so; any other note that needs a sharp or a
-  // flat takes the key's own (a chart in Eb has no G# or D#; one in E has no Ab).
+// What a note outside the scale is named: by semitones above the tonic, the degrees it can be on, the usual first
+const OUTSIDE_MAJOR: Record<number, number[]> = { 1: [0, 1], 3: [2, 1], 6: [3, 4], 8: [5, 4], 10: [6, 5] } // biome-ignore format: one line
+const OUTSIDE_MINOR: Record<number, number[]> = { 1: [1, 0], 4: [2, 3], 6: [3, 4], 9: [5, 6], 11: [6, 0] } // biome-ignore format: one line
+
+/** The names a note outside a key's scale may have, as a person would write them, usual first, none needing a double accidental */
+function outsideNames(key: string, pitch: number): string[] {
+  const scale = scaleOf(key)
+  const place = scale.minor ? mod12(pitch - scale.tonic) : mod12(pitch - scale.pitch)
+  const degrees = (scale.minor ? OUTSIDE_MINOR : OUTSIDE_MAJOR)[place] ?? []
+  const names: string[] = []
+  for (const degree of degrees) {
+    const letter = (scale.tonicLetter + degree) % 7
+    const diff = mod12(pitch - pitchClassOfLetter(letter))
+    if (diff === 0) names.push(LETTERS[letter])
+    else if (diff === 1) names.push(`${LETTERS[letter]}#`)
+    else if (diff === 11) names.push(`${LETTERS[letter]}b`)
+  }
+  return names
+}
+const pitchClassOfLetter = (letter: number) => pitchClass(LETTERS[letter])
+
+test('a note outside the key is a raised or lowered degree, the usual one unless that needs a double accidental', () => {
   fc.assert(
-    fc.property(fc.constantFrom(...LETTERS), semitonesArb, keyArb, (letter, n, target) => {
-      const out = split(transposeChordBySemitones(letter, n, target).chord).root as string
-      const above = mod12(pitchClass(out) - pitchClass(target.replace(/m$/, '')))
-      // (B is Cb in the two keys that have it as a note, Gb and Cb, and B in all others)
-      if (pitchClass(out) === 11)
-        return assert.equal(out, ['Gb', 'Cb'].includes(target) ? 'Cb' : 'B')
-      if (!BLACK_KEYS.has(pitchClass(out))) return assert.equal(accidentalOf(out), '')
-      const want = SPELLING_ABOVE_TONIC[above] ?? (FLAT_KEYS.includes(target) ? 'b' : '#')
-      assert.equal(accidentalOf(out), want, `${letter} by ${n} in ${target} gave ${out}`)
+    fc.property(
+      keyArb,
+      fc.integer({ min: 0, max: 11 }),
+      fc.constantFrom(...LETTERS),
+      (key, pitch, letter) => {
+        const scale = scaleOf(key)
+        fc.pre(!MAJOR_SCALE.includes(mod12(pitch - scale.pitch)))
+        const out = moved(letter, pitch, key)
+        const names = outsideNames(key, pitch)
+        assert.equal(
+          out,
+          names[0],
+          `${letter} to pitch ${pitch} in ${key} gave ${out}, not ${names}`
+        )
+      }
+    ),
+    params
+  )
+})
+
+test('what a chart wrote as a sharp or a flat picks between the two names of a note outside the key', () => {
+  fc.assert(
+    fc.property(
+      keyArb,
+      fc.integer({ min: 0, max: 11 }),
+      fc.constantFrom(...LETTERS),
+      fc.constantFrom('#', 'b'),
+      (key, pitch, letter, written) => {
+        const scale = scaleOf(key)
+        fc.pre(!MAJOR_SCALE.includes(mod12(pitch - scale.pitch)))
+        const out = moved(letter, pitch, key, written)
+        const names = outsideNames(key, pitch)
+        assert.ok(names.includes(out), `${out} is not one of ${names} in ${key}`)
+        const wanted = names.filter(name => accidentalOf(name) === written)
+        if (wanted.length > 0) assert.equal(out, wanted[0], `${letter}${written} in ${key}`)
+      }
+    ),
+    params
+  )
+})
+
+test('a note in the key is named by the key, whatever it was written as', () => {
+  // (a flat written in a chart in C, moved to A, is still C#, not Db)
+  fc.assert(
+    fc.property(
+      keyArb,
+      fc.integer({ min: 0, max: 6 }),
+      fc.constantFrom(...LETTERS),
+      (key, degree, letter) => {
+        const pitch = mod12(scaleOf(key).pitch + MAJOR_SCALE[degree])
+        const names = new Set(['', '#', 'b'].map(written => moved(letter, pitch, key, written)))
+        assert.equal(names.size, 1, `${[...names]} in ${key}`)
+      }
+    ),
+    params
+  )
+})
+
+test('a key with more than seven sharps or flats (D# major) is spelled as far as it can be, with the right sounds', () => {
+  // F## and the like are not used: the notes that would need one are named by the key's sharps
+  const theoretical = ['D#', 'G#', 'A#', 'Fb', 'Dbm', 'E#m', 'Fbm']
+  fc.assert(
+    fc.property(chordArb, semitonesArb, fc.constantFrom(...theoretical), (chord, n, key) => {
+      const out = split(transposeChordBySemitones(chord.text, n, key).chord)
+      assert.match(out.root as string, /^[A-G][#b]?$/)
+      assert.equal(pitchClass(out.root as string), mod12(pitchClass(chord.root) + n))
+    }),
+    params
+  )
+})
+
+test('no note is spelled with more than one sharp or flat, in any key', () => {
+  fc.assert(
+    fc.property(keyArb, semitonesArb, chordArb, (key, n, chord) => {
+      const out = split(transposeChordBySemitones(chord.text, n, key).chord)
+      for (const note of [out.root, out.bass]) {
+        if (note) assert.match(note, /^[A-G][#b]?$/)
+      }
     }),
     params
   )
@@ -276,6 +381,13 @@ test('a Nashville number is a degree of the major scale, counted from the relati
           `${accidental}${degree} in ${key} (${minor}) gave ${letters.original}`
         )
         assert.equal(letters.extensions, ext)
+        // (a number is a degree: it takes that degree's letter, unless that needs a double accidental)
+        const letter = (letterOf(key) + (relative ? 2 : 0) + degree - 1) % 7
+        const pitchOfLetter = pitchClass(LETTERS[letter])
+        const diff = mod12(mod12(tonic + MAJOR_SCALE[degree - 1] + shift) - pitchOfLetter)
+        if (diff === 0 || diff === 1 || diff === 11) {
+          assert.equal((letters.root as string)[0], LETTERS[letter], letters.original)
+        }
       }
     ),
     params
