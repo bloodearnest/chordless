@@ -25,6 +25,25 @@ async function throwAndLeave(page: Page) {
   })
 }
 
+test('the app starts when the telemetry module cannot be loaded', { tag: '@logic' }, async ({
+  page,
+}) => {
+  await page.route(
+    url => url.pathname === '/js/telemetry/start.ts',
+    route => route.abort('internetdisconnected')
+  )
+  const handled = page.waitForEvent('console', {
+    predicate: message =>
+      message.type() === 'warning' && message.text().startsWith('[telemetry] could not load'),
+  })
+  await page.goto('/')
+  await handled
+  await expect(page.locator('home-view')).toBeVisible()
+  await page.getByRole('button', { name: 'Navigation menu' }).click()
+  await page.locator('nav-menu').getByRole('link', { name: 'Song Library' }).click()
+  await expect(page.locator('library-view')).toBeVisible()
+})
+
 test('an error in the page is reported, with the device and the page it was on', async ({
   page,
 }) => {
