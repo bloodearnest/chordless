@@ -11,10 +11,6 @@ export interface ServerShare {
   expiresAt: string
 }
 
-/** The link to give out for a share */
-export const serverShareUrl = (origin: string, shareId: string) =>
-  `${origin}/s/${encodeURIComponent(shareId)}`
-
 /** The setlist's live share, or null if it has none */
 export async function findServerShare(
   connection: WorkerConnection,

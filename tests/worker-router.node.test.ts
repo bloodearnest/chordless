@@ -57,6 +57,12 @@ const crossOrigin: Record<string, string>[] = [
   { 'Sec-Fetch-Site': 'same-site' },
 ]
 
+test('setlist access reaches the Worker handler instead of the app shell', async () => {
+  const { send, assetRequests } = setup()
+  assert.equal((await send('/api/setlists/set-1/access')).status, 503)
+  assert.deepEqual(assetRequests, [])
+})
+
 test('the API is refused to a page from another origin, before it is routed', async () => {
   const { send, assetRequests } = setup()
   for (const path of [

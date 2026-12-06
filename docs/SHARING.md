@@ -4,6 +4,17 @@ Share links: one setlist, with its charts, sent as a link to people who may have
 Built (see "Status"). Replaces the earlier link sharing (`share.html`,
 `share-setlist.js` and the worker's `/api/share`), which only sent song ids and never worked.
 
+**Setlists stored on Chordless.** Copy the link from the setlist's Share dialog to send its regular
+`/setlist/<id>` address to people who already have access. A leader can enable guest access, which
+adds an unguessable token after `#` to the link they send. Members open the setlist in their space,
+with their usual permissions and preferences, even after guest access ends. If the setlist hasn't
+synced yet, the Worker checks access and the app syncs the setlist's space. Other people with the
+token get the existing read-only view until the share expires or the leader stops it.
+
+On iOS, Safari can open the link itself or let the person copy it for Chordless on the Home Screen.
+In the installed app, **Open setlist link** in the menu takes the whole link and uses that app's
+own session. Existing `/s/sh_…` links still work and can also be pasted there.
+
 > **Drive links ended (2026-12-04).** Only the kind below is left: a link to a Drive file (`/s/<file id>#key`) says "This share
 > has ended", and the key, the decryption and the setlist code of it are gone from the app. What this page says of them is history.
 >

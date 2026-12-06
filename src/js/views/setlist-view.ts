@@ -9,11 +9,19 @@ import '../../components/musical-metadata-display.ts'
 import '../../components/setlist-info-dialog.ts'
 import '../../components/setlist-overview.ts'
 import '../../components/setlist-share.ts'
+import '../../components/sign-in-form.ts'
 import '../../components/song-card.ts'
 import '../../components/song-display.ts'
 import '../../components/song-info-dialog.ts'
 import '../../components/song-section.ts'
 import '../../components/song-settings-popover.ts'
+import { findSetlistSpace } from '../all-spaces.ts'
+import { currentInstallMode } from '../install.ts'
+import { joinDevice } from '../join-device.ts'
+import { goTo } from '../navigation.ts'
+import { buildUrl } from '../router.ts'
+import { syncLinkedSetlist } from '../setlist-access.ts'
+import { guestShareId } from '../setlist-link.ts'
 import { wakeLock } from '../wake-lock.ts'
 import { PageView } from './page-view.ts'
 import { SetlistPageHost } from './setlist-page-host.ts'
@@ -153,7 +161,32 @@ export function setlistTemplate({
  * it is left, so nothing it did to the window, <body> or the menu is left behind.
  */
 export class SetlistView extends PageView {
+  static override properties = {
+    ...PageView.properties,
+    _state: { state: true },
+    _copied: { state: true },
+  }
+
+  declare _state: 'loading' | 'choice' | 'ready' | 'sign-in' | 'denied' | 'unavailable'
+  declare _copied: boolean
+  /** The device's copy and link handoff. Tests can supply a session and storage of their own. */
+  linkAccess = {
+    find: findSetlistSpace,
+    sync: syncLinkedSetlist,
+    /* v8 ignore next -- standalone mode and the clipboard are supplied by the browser */
+    separateBrowser: () => joinDevice().separateApp && currentInstallMode() !== 'installed',
+    /* v8 ignore next -- tests supply a clipboard */
+    copy: (text: string) => navigator.clipboard.writeText(text),
+  }
   #page = new SetlistPageHost()
+  #link = ''
+  #guestShare?: string
+
+  constructor() {
+    super()
+    this._state = 'loading'
+    this._copied = false
+  }
 
   /** This view is only shown for the setlist route */
   #setlistRoute() {
@@ -163,12 +196,61 @@ export class SetlistView extends PageView {
     return route
   }
 
-  override firstUpdated() {
+  override async firstUpdated() {
     wakeLock.hold()
+    this.#link = location.href
+    // biome-ignore lint/plugin: the guest token is the link's fragment
+    this.#guestShare = guestShareId(location.hash)
+    const local = await this.linkAccess.find(this.#setlistRoute().setlistId)
+    if (!this.isConnected) return
+    if ((this.#guestShare || !local) && this.linkAccess.separateBrowser()) {
+      this._state = 'choice'
+    } else if (local) {
+      await this.#showSetlist()
+    } else {
+      await this.#openHere()
+    }
+  }
+
+  async #openHere() {
+    this._state = 'loading'
+    const { setlistId, songIndex } = this.#setlistRoute()
+    if (await this.linkAccess.find(setlistId)) {
+      await this.#showSetlist()
+      return
+    }
+    if (!this.isConnected) return
+    const outcome = await this.linkAccess.sync(setlistId)
+    if (!this.isConnected) return
+    if (outcome === 'ready') {
+      await this.#showSetlist()
+    } else if (this.#guestShare && outcome !== 'sync-failed') {
+      await goTo(buildUrl({ name: 'share', fileId: this.#guestShare, songIndex }), {
+        replace: true,
+      })
+    } else {
+      this._state = outcome === 'sync-failed' ? 'unavailable' : outcome
+    }
+  }
+
+  async #showSetlist() {
+    this._state = 'ready'
+    await this.updateComplete
+    /* v8 ignore next -- the router can replace the view between the render and the page attaching */
+    if (!this.isConnected) return
     const { setlistId, songIndex } = this.#setlistRoute()
     this.#page.start({ root: this, setlistId, songIndex, restoredState: this.restoredState }, () =>
       this.#setlistRoute()
     )
+  }
+
+  async #copyForApp() {
+    try {
+      await this.linkAccess.copy(this.#link)
+      this._copied = true
+    } catch {
+      this.querySelector('input')?.select()
+    }
   }
 
   /** How far each song (and the overview) was scrolled */
@@ -188,7 +270,37 @@ export class SetlistView extends PageView {
   }
 
   override render() {
-    return setlistTemplate({ editable: true, shareable: true })
+    if (this._state === 'ready') return setlistTemplate({ editable: true, shareable: true })
+
+    const heading = {
+      loading: t('status-setlist-loading'),
+      choice: t('setlist-link-heading'),
+      'sign-in': t('setlist-link-sign-in'),
+      denied: t('setlist-not-found'),
+      unavailable: t('share-unreachable'),
+    }[this._state]
+    return html`
+      <app-header heading=${heading}></app-header>
+      <main class="home-content">
+        ${
+          this._state === 'choice'
+            ? html`
+                <p>${t('setlist-link-handoff')}</p>
+                <input readonly aria-label=${t('share-link-label')} .value=${this.#link}
+                  @focus=${(event: FocusEvent) => (event.target as HTMLInputElement).select()} />
+                <p>
+                  <button class="btn" @click=${this.#copyForApp}>${this._copied ? t('storage-copied') : t('setlist-link-copy-for-app')}</button>
+                  <button class="btn primary" @click=${this.#openHere}>${t('setlist-link-open-here')}</button>
+                </p>`
+            : nothing
+        }
+        ${
+          this._state === 'sign-in'
+            ? html`<sign-in-form .next=${buildUrl(this.#setlistRoute())} @email-code:signed-in=${this.#openHere}></sign-in-form>`
+            : nothing
+        }
+        ${this._state === 'unavailable' ? html`<button class="btn" @click=${this.#openHere}>${t('action-try-again')}</button>` : nothing}
+      </main>`
   }
 }
 customElements.define('setlist-view', SetlistView)

@@ -1,7 +1,8 @@
 // Opening a share link: a recipient with no account, in a browser that has never seen the app. The Worker's answer
 // (/api/shares/<id>) is a stub, so the page's own requests are the ones it sees. Service workers are blocked for the same reason.
 import type { BrowserContext } from '@playwright/test'
-import { allowCutOffFetches, expect, test } from './fixtures.ts'
+import { makeSetlist } from './builders.ts'
+import { allowCutOffFetches, expect, fromDB, test } from './fixtures.ts'
 
 const ID = 'sh_aaaaaaaaaaaaaaaaaaaaaa'
 
@@ -198,5 +199,71 @@ test.describe('A setlist shared by a link the Worker keeps', () => {
     await expect(page.locator('song-card', { hasText: 'Be Still' })).toHaveCount(0)
     await expect(page.locator('song-card', { hasText: 'Amazing Grace' })).toHaveCount(0)
     await expect(page.locator('#add-to-library')).toHaveCount(0)
+  })
+
+  test('the same setlist link opens the guest view or the member’s local setlist', async ({
+    context,
+    page,
+  }) => {
+    await context.route('**/api/setlists/set-1/access', route => route.fulfill({ status: 401 }))
+    await context.route(`**/api/shares/${ID}`, route =>
+      route.fulfill({ json: body(['Guest song']) })
+    )
+    const link = `/setlist/set-1#${ID}`
+    const overview = page.locator('setlist-overview')
+    const openHere = page.getByRole('button', { name: 'Open here', exact: true })
+    async function openLink() {
+      await page.goto(link)
+      // Safari on macOS also offers the handoff because Dock apps have their own data.
+      await expect(openHere.or(overview).first()).toBeVisible()
+      if (await openHere.isVisible()) await openHere.click()
+    }
+    await openLink()
+    await expect(overview).toContainText('Guest song')
+    await expect(page.locator('setlist-share')).toHaveCount(0)
+
+    await fromDB(page, 'saveSetlist', makeSetlist({ id: 'set-1', name: 'Band rehearsal' }))
+    // Opening it again as a member uses the team view, even if guest access has ended.
+    await context.unroute(`**/api/shares/${ID}`)
+    await context.route(`**/api/shares/${ID}`, route => route.fulfill({ status: 410 }))
+    await openLink()
+    await expect(overview).toBeVisible()
+    await expect(overview).not.toContainText('Guest song')
+    await expect(page.locator('setlist-share')).toHaveCount(1)
+  })
+
+  test('Safari offers the handoff and the installed app can open a pasted setlist link', async ({
+    context,
+    page,
+  }) => {
+    await context.addInitScript(() => {
+      Object.defineProperty(navigator, 'userAgent', {
+        value:
+          'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1',
+      })
+      Object.defineProperty(navigator, 'standalone', {
+        get: () => localStorage.getItem('installed') === 'yes',
+      })
+    })
+    await context.route('**/api/setlists/set-1/access', route => route.fulfill({ status: 401 }))
+    await context.route(`**/api/shares/${ID}`, route =>
+      route.fulfill({ json: body(['Guest song']) })
+    )
+    await page.goto(`/setlist/set-1#${ID}`)
+    await expect(
+      page.getByRole('button', { name: 'Copy link for the installed app' })
+    ).toBeVisible()
+    const link = await page.getByRole('textbox', { name: 'Share link' }).inputValue()
+
+    await page.evaluate(() => localStorage.setItem('installed', 'yes'))
+    await page.goto('/about')
+    await page
+      .locator('app-header')
+      .getByRole('button', { name: 'Navigation menu', exact: true })
+      .click()
+    await page.getByRole('button', { name: 'Open setlist link' }).click()
+    await page.getByLabel('Paste a Chordless setlist link').fill(link)
+    await page.getByRole('button', { name: 'Open setlist', exact: true }).click()
+    await expect(page.locator('setlist-overview')).toContainText('Guest song')
   })
 })
