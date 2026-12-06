@@ -394,9 +394,9 @@ function sourceOf(exported: SpaceExport): TransferSource {
 export function importIntoSpace(
   exported: SpaceExport,
   destination: ChordlessDB,
-  saveSetlist?: ChordlessDB['saveSetlist']
+  addSetlist?: ChordlessDB['addSetlist']
 ): Promise<TransferReport> {
-  return transferSpace(sourceOf(exported), destination, 'import', saveSetlist)
+  return transferSpace(sourceOf(exported), destination, 'import', addSetlist)
 }
 
 /**

@@ -441,6 +441,18 @@ export class ChordlessDB {
   /** Save a setlist (its songs' tempos as numbers); resolves with what was stored */
   async saveSetlist(setlist: Setlist): Promise<Setlist> {
     const tx = this.#transaction(['setlists', 'song_index'], 'readwrite')
+    return this.#writeSetlist(tx, setlist)
+  }
+
+  /** Insert a setlist only if its id is free in the whole library, including other teams. */
+  async addSetlist(setlist: Setlist): Promise<Setlist | undefined> {
+    const tx = this.#transaction(['setlists', 'song_index'], 'readwrite')
+    const store = tx.objectStore('setlists')
+    if ((await requestResult(store.getKey(setlist.id))) !== undefined) return undefined
+    return this.#writeSetlist(tx, setlist)
+  }
+
+  async #writeSetlist(tx: IDBTransaction, setlist: Setlist): Promise<Setlist> {
     const store = tx.objectStore('setlists')
     const stored = cloneForStorage(withNumericTempos(setlist)) as Setlist
     if (this.teamId) stored.teamId = this.teamId
