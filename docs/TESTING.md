@@ -220,6 +220,27 @@ what every iPhone and iPad browser uses. It is opt-in, not part of `just test`: 
 the run. Use it for layout and modal problems reported on Apple devices. `just install-webkit` fetches
 it once (on Linux it also needs system libraries: `sudo npx playwright install-deps webkit`).
 
+## Property tests
+
+For code with rules that hold for every input (transposing, merging, parsing), a test states the
+rule and `fast-check` tries it on generated inputs, instead of a person choosing a few examples. The
+aim is for these to replace example-based unit tests where they cover the same ground: a hand-written
+example stays only when it pins a decision (a spelling that is a choice, not a law) or a bug that
+the generators could not reach.
+
+- Run in Node, as `tests/<topic>.node.test.ts`, with `numRuns` and `seed` from
+  `CHORDLESS_FUZZ_RUNS` and `CHORDLESS_FUZZ_SEED`: seeded by default, so `just test` is the same every
+  run, and a long run with a new seed (`CHORDLESS_FUZZ_RUNS=30000 CHORDLESS_FUZZ_SEED=$RANDOM`)
+  looks further. A failure prints the smallest input and the seed and path that replay it.
+- State what is true of every input (a round trip, a shift by n moves every note by n, nothing
+  throws), not what the code does. Where the code and the rule disagree, either the code is wrong
+  or the rule is: `{ todo: '...' }` keeps a disagreement that is for the owner to decide in view
+  (it runs, reports, and does not fail the suite) until it is settled.
+- A bug a generator finds is kept as an example test as well, and logged in
+  `docs/test-catches.jsonl`.
+- A property that cannot fail is no property: break the code on purpose once and see it fail.
+- `tests/transpose.node.test.ts` is the first.
+
 ## The search, over many words
 
 A search is tried with a word picked by hand, then another, and the next bug is in a word nobody
