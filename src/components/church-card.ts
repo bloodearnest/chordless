@@ -66,8 +66,17 @@ export class ChurchCard extends LitElement {
         border-radius: 999px;
         opacity: 0.85;
       }
-      .teams { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
-      .team { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+      .teams {
+        list-style: none; margin: 0; padding: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        align-items: center;
+        gap: 0.35rem 0.75rem;
+      }
+      .team { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; }
+      .team .btn { padding: 0.15rem 0.6rem; min-height: 0; font-size: var(--font-ui-small); justify-self: end; }
+      .team .chip { justify-self: end; }
+      .team .name { overflow-wrap: anywhere; }
       .team .name { font-weight: 500; }
       .team .count { font-size: var(--font-ui-small); opacity: 0.75; }
       .line { font-size: var(--font-ui-small); opacity: 0.8; margin: 0; }
@@ -175,7 +184,7 @@ export class ChurchCard extends LitElement {
             const summary = this._summaries.get(space.id)
             return html`<li class="team" data-team=${space.id}>
               <span class="name">${space.name}</span>
-              ${summary ? html`<span class="count">${t('church-card-setlists', { count: summary.setlists })}</span>` : nothing}
+              <span class="count">${summary ? t('church-card-setlists', { count: summary.setlists }) : ''}</span>
               ${
                 space.id === this.defaultId
                   ? html`<span class="chip default">${t('space-default')}</span>`

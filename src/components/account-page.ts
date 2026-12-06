@@ -4,7 +4,8 @@ import type { Space } from '../js/data-types.ts'
 import { defaultSpaceOf, setDefaultSpaceId } from '../js/default-space.ts'
 import type { SignInState } from '../js/google-auth.ts'
 import { goTo } from '../js/navigation.ts'
-import { isOneOfMine, listSpaces } from '../js/space.ts'
+import { isOneOfMine, listSpaces, updateSpace } from '../js/space.ts'
+import { teamColours } from '../js/team-colours.ts'
 import { TeamSpacesAddedEvent } from '../js/team-memberships.ts'
 import { t } from '../js/text.ts'
 import { AccountStateEvent } from './account-card.ts'
@@ -14,6 +15,7 @@ import type { AppModal } from './app-modal.ts'
 import './app-modal.ts'
 import { buttonStyles, panelStyles } from './shared-styles.ts'
 import {
+  SpaceColourEvent,
   SpaceDataEvent,
   SpaceDefaultEvent,
   SpaceManageEvent,
@@ -109,6 +111,7 @@ export class AccountPage extends LitElement {
     this.addEventListener(SpaceSyncedEvent.type, this._onSynced)
     this.addEventListener(SpaceDefaultEvent.type, this._onDefault)
     this.addEventListener(SpaceManageEvent.type, this._onManage)
+    this.addEventListener(SpaceColourEvent.type, this._onColour)
     this.addEventListener(SpaceDataEvent.type, this._onData)
     this.addEventListener(SpaceGoneEvent.type, this._onGone)
     window.addEventListener(TeamSpacesAddedEvent.type, this._onTeamsAdded)
@@ -120,6 +123,7 @@ export class AccountPage extends LitElement {
     this.removeEventListener(SpaceSyncedEvent.type, this._onSynced)
     this.removeEventListener(SpaceDefaultEvent.type, this._onDefault)
     this.removeEventListener(SpaceManageEvent.type, this._onManage)
+    this.removeEventListener(SpaceColourEvent.type, this._onColour)
     this.removeEventListener(SpaceDataEvent.type, this._onData)
     this.removeEventListener(SpaceGoneEvent.type, this._onGone)
     window.removeEventListener(TeamSpacesAddedEvent.type, this._onTeamsAdded)
@@ -144,6 +148,13 @@ export class AccountPage extends LitElement {
     const id = (event as SpaceDefaultEvent).spaceId
     setDefaultSpaceId(id)
     this._defaultId = id
+  }
+
+  /** A personal space's setlist colour was chosen (or taken back): keep it, and read the list again */
+  _onColour = async (event: Event): Promise<void> => {
+    const { spaceId, colour } = event as SpaceColourEvent
+    await updateSpace(spaceId, { colour: colour ?? undefined })
+    await this.load()
   }
 
   /** A space's data (export, import, reset from Drive, delete) in a dialogue over the list */
@@ -196,6 +207,7 @@ export class AccountPage extends LitElement {
   override render() {
     const signedIn = this._signIn === 'signed-in'
     const churches = this._churches
+    const colours = teamColours(this._spaces)
     return html`
       <div class="content">
         <account-card></account-card>
@@ -209,6 +221,7 @@ export class AccountPage extends LitElement {
                 space => html`<space-card
                 .space=${space}
                 .signIn=${this._signIn}
+                .colour=${colours.get(space.id) ?? null}
                 ?isDefault=${space.id === this._defaultId}
                 ?several=${this._spaces.length > 1}
               ></space-card>`

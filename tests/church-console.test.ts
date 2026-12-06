@@ -233,7 +233,7 @@ describe('the list of churches', () => {
     expect(element.shadowRoot?.textContent).to.contain('Sign in')
     // (a code is typed with or without being signed in: the page it opens signs them in)
     expect(element.shadowRoot?.querySelector('a[href="/join"]')?.textContent).to.contain(
-      'I have an invite code'
+      'Join church with invite code'
     )
     element.authenticated = async () => {
       throw new Error('offline')
