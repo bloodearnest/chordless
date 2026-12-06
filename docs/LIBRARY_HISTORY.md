@@ -35,7 +35,7 @@ Not covered: setlists, annotations, preferences, pads.
   a number.
 - **One writer.** The Worker is the only writer of a library song, and is where the editor's roles are enforced
   (`docs/CHART_EDITOR.md`). The log is written **in that same write**, so no path skips it.
-- **Recovery of a deleted song** (`docs/CHURCH_TEAM_DESIGN.md`) is a revert of a "deleted" entry: one mechanism.
+- **Soft deletion** (#520). A delete is `PATCH …/songs/<id>` setting `library_songs.deleted_at` and advancing the version, and a restore clears it; the song, its chart and its R2 objects stay. The Worker logs each as a `delete` or `restore` entry in the same batch (slice 1), and **reverting a delete is the existing restore, not a new write**: one mechanism. Who may do what is as #520 has it (a writer may delete a variant while another version is active; the last version, and any restore, is an admin's), which is also who may revert.
 - **Email.** `[[send_email]]` (Cloudflare Email Sending, from `signin@mail.chordless.app`) already sends the sign-in code, and a
   daily cron exists (`wrangler.toml [triggers]`), so alerts need no new vendor.
 
@@ -69,8 +69,8 @@ it), so the first edit can be undone. No backfill job.
 
 **Revert is a new entry.** Putting an old text back writes an ordinary write of that text (kind `revert`, naming the entry it
 restores); history is never rewritten or removed. First slice: the whole chart, with the existing `chart-diff` comparison
-beside it. Later: one section (the editor's splice, `docs/CHART_EDITOR.md`). Reverting a **delete** restores the song (the
-30-day recovery); a deleted song and its history are **kept** (below).
+beside it. Later: one section (the editor's splice, `docs/CHART_EDITOR.md`). Reverting a **delete** is the restore
+that #520 has; a deleted song and its history are **kept** (below).
 
 **Imports in bulk** share a `batch`, and the feed shows them as one line ("Alex imported 137 songs"), openable.
 
@@ -78,7 +78,7 @@ beside it. Later: one section (the editor's splice, `docs/CHART_EDITOR.md`). Rev
 
 **Hidden setlist-only variants** (`docs/CHART_EDITOR.md`) are logged but left out of the feed unless filtered for.
 
-**Retention (proposed, user 2026-12-06): nothing is thinned or deleted.** A song's history and the text of every revision are kept for ever, including after the song is deleted, so a delete can be reverted at any time (the 30 days becomes only how long the song stays out of the lists' "deleted" view, if at all). Only a **source PDF** is worth deleting, and that is a later problem. **A deleted church's history goes with the church's content, after the church's 30 days** (confirmed, user 2026-12-06): the chart text in R2 under `library/<library>/history/` and the `activity` rows of its library, and its own rows (`church_id`: invites, removals), which the purge removes explicitly because the church register row stays and so its cascade does not run. This overturns `docs/CHURCH_TEAM_DESIGN.md` ("after that its stored objects and history are removed") for a song's history, and that line is not changed until the user confirms. Size: about 300 songs ×
+**Retention (proposed, user 2026-12-06): nothing is thinned or deleted.** A song's history and the text of every revision are kept for ever, including after the song is deleted, so a delete can be reverted at any time (soft deletion keeps the song, #520). Only a **source PDF** is worth deleting, and that is a later problem. **A deleted church's history goes with the church's content, after the church's 30 days** (confirmed, user 2026-12-06): the song bundles in R2 and the `activity` rows of its library, and its own rows (`church_id`: invites, removals), which the purge removes explicitly because the church register row stays and so its cascade does not run. This overturns `docs/CHURCH_TEAM_DESIGN.md` ("after that its stored objects and history are removed") for a song's history, and that line is not changed until the user confirms. Size: about 300 songs ×
 5 edits × 8 KB is 12 MB: R2 pennies. Thinning old entries is a later question if a library grows well past that.
 
 **A Personal library** has the same table and the same history (a History list in the song's info, with restore); no feed or email.

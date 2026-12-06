@@ -12,6 +12,7 @@ import {
   refusing,
 } from './http.ts'
 import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
+import { activityStatements, parseBatchId, type WriteSide } from './library-activity.ts'
 import { notifySongShares } from './share-notify.ts'
 
 const PATH =
@@ -92,6 +93,21 @@ function song(row: SongRow) {
     version: row.version,
     modifiedAt: row.modified_at,
     ...(row.deleted_at ? { deletedAt: row.deleted_at } : {}),
+  }
+}
+
+/** A song as the history compares it, before and after a write */
+function sideOf(row: SongRow): WriteSide {
+  return {
+    title: row.title,
+    ccli: row.ccli,
+    key: row.song_key,
+    licence: row.licence,
+    isDefault: row.is_default === 1,
+    variantOf: row.variant_of,
+    variantLabel: row.variant_label,
+    generator: row.generator,
+    contentHash: row.content_hash,
   }
 }
 
@@ -270,7 +286,7 @@ export function handleLibrarySongs(request: Request, env: Env): Promise<Response
       const now = new Date().toISOString()
       // A writer can delete a variant while another active version remains. Recheck that
       // rule and membership in the write, since both can change after the read.
-      const updated = await db
+      const updateStatement = db
         .prepare(`UPDATE library_songs AS target
         SET deleted_at = ?, modified_at = ?, version = version + 1,
           is_default = CASE WHEN ? = 0 AND EXISTS (
@@ -303,7 +319,23 @@ export function handleLibrarySongs(request: Request, env: Env): Promise<Response
           accountId,
           Number(deleted)
         )
-        .first<SongRow>()
+      // A deletion or restore is a write of the song too, so it is in the history in the same batch
+      const [change] = await db.batch([
+        updateStatement,
+        ...activityStatements(db, {
+          libraryId,
+          songUuid: songId,
+          actorAccountId: accountId,
+          before: sideOf(current),
+          beforeVersion: current.version,
+          after: sideOf(current),
+          version: current.version + 1,
+          modifiedAt: now,
+          batchId: null,
+          kind: deleted ? 'delete' : 'restore',
+        }),
+      ])
+      const updated = (change.results[0] as SongRow | undefined) ?? null
       if (!updated) {
         const latest = await db
           .prepare('SELECT version FROM library_songs WHERE library_id = ? AND song_uuid = ?')
@@ -329,6 +361,7 @@ export function handleLibrarySongs(request: Request, env: Env): Promise<Response
       if (!(base === null || (Number.isInteger(base) && (base as number) >= 1)))
         throw new Refusal(400, 'Invalid base version')
       const meta = parseMeta(body.song)
+      const batchId = parseBatchId(body.batch)
       const bundle = parseBundle(body.bundle)
       const serialized = JSON.stringify(bundle)
       const hash = await sha256Hex(serialized)
@@ -399,8 +432,8 @@ export function handleLibrarySongs(request: Request, env: Env): Promise<Response
           ? 'l.account_id = ?'
           : "EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = l.church_id AND m.account_id = ? AND m.role IN ('writer','admin') AND c.ended_at IS NULL)"
       const auth = permitted.account_id !== null ? [identity.sub] : [identity.sub]
-      const result = current
-        ? await db
+      const songWrite = current
+        ? db
             .prepare(`UPDATE library_songs SET song_id = ?, title = ?, ccli = ?, song_key = ?, licence = ?, is_default = ?, variant_of = ?, variant_label = ?, import_source = ?, has_score = ?, generator = ?, detection = ?, content_hash = ?, bundle_ref = ?, version = version + 1, modified_at = ?
             WHERE library_id = ? AND song_uuid = ? AND version = ? AND EXISTS (SELECT 1 FROM libraries l WHERE l.library_id = library_songs.library_id AND ${role})`)
             .bind(
@@ -424,8 +457,7 @@ export function handleLibrarySongs(request: Request, env: Env): Promise<Response
               base,
               ...auth
             )
-            .run()
-        : await db
+        : db
             .prepare(`INSERT INTO library_songs (library_id, song_uuid, song_id, title, ccli, song_key, licence, is_default, variant_of, variant_label, import_source, has_score, generator, detection, content_hash, bundle_ref, version, modified_at, deleted_at)
             SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ? WHERE EXISTS (SELECT 1 FROM libraries l WHERE l.library_id = ? AND ${role})
             AND (? = 0 OR NOT EXISTS (SELECT 1 FROM library_songs t WHERE t.library_id = ? AND t.content_hash = ? AND t.song_uuid <> ? AND t.deleted_at IS NULL))`)
@@ -455,7 +487,31 @@ export function handleLibrarySongs(request: Request, env: Env): Promise<Response
               hash,
               songId
             )
-            .run()
+      // The history is written in the same batch (docs/LIBRARY_HISTORY.md): an entry is only made where this write took, so a refused one leaves none
+      const [result] = await db.batch([
+        songWrite,
+        ...activityStatements(db, {
+          libraryId,
+          songUuid: songId,
+          actorAccountId: accountId,
+          before: current ? sideOf(current) : null,
+          beforeVersion: current?.version ?? null,
+          after: {
+            title: meta.title,
+            ccli: meta.ccli,
+            key: meta.key,
+            licence: meta.licence,
+            isDefault: meta.isDefault,
+            variantOf: meta.variantOf,
+            variantLabel: meta.variantLabel,
+            generator,
+            contentHash: hash,
+          },
+          version: current ? current.version + 1 : 1,
+          modifiedAt: now,
+          batchId,
+        }),
+      ])
       if (!result.meta.changes) {
         const fresh = await db
           .prepare('SELECT * FROM library_songs WHERE library_id = ? AND song_uuid = ?')
