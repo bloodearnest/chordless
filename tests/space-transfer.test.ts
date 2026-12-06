@@ -132,15 +132,18 @@ describe('Copying and moving between spaces', () => {
       const beta = await addChart(source, BETA, ADD)
       await source.saveScore(scoreRecord(alpha.uuid, SHEET, 'G'))
       await source.saveScore(scoreRecord(beta.uuid, SHEET, 'D'))
+      await source.saveSong({ ...beta, detection: { key: true } })
       const there = await addChart(destination, ALPHA, ADD)
       const bethere = await addChart(destination, BETA, ADD)
       await destination.saveScore(scoreRecord(bethere.uuid, OTHER_SHEET, 'D'))
+      await destination.saveSong({ ...bethere, detection: { key: false } })
 
       const report = emptyReport()
       await copySongs(source, destination, null, report)
 
       expect(must(await destination.getScore(there.uuid)).xml).to.equal(SHEET)
       expect(must(await destination.getScore(bethere.uuid)).xml).to.equal(OTHER_SHEET)
+      expect((await destination.getSong(bethere.uuid))?.detection).to.deep.equal({ key: false })
       expect(report.scoresAdded).to.equal(1)
     })
 

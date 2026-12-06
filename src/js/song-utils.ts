@@ -404,7 +404,7 @@ interface Placement {
 }
 
 /** Where a new song came from */
-interface Provenance {
+interface Provenance extends Pick<SongRecord, 'generator' | 'detection'> {
   importUser: string | null
   importSource: string
   sourceUrl: string | null
@@ -499,7 +499,7 @@ export async function createSong(
 }
 
 /** How addChart treats a chart of a song the database already has in another form */
-export interface AddChartOptions {
+export interface AddChartOptions extends Pick<Provenance, 'generator' | 'detection'> {
   variantLabel: string
   importSource: string
   /** The new chart becomes the song's default ('newest'), or only if it is the first ('first') */
@@ -552,6 +552,8 @@ export async function addChart(
     importUser,
     sourceUrl,
     deletedAt,
+    generator,
+    detection,
   }: AddChartOptions,
   index?: ChartIndex
 ): Promise<SongRecord> {
@@ -587,6 +589,8 @@ export async function addChart(
       sourceUrl: sourceUrl ?? null,
       ...(importDate ? { importDate } : {}),
       ...(deletedAt ? { deletedAt } : {}),
+      ...(generator !== undefined ? { generator } : {}),
+      ...(detection !== undefined ? { detection } : {}),
     }
   )
   known.add(added)
