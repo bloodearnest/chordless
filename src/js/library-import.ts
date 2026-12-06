@@ -229,7 +229,7 @@ export async function importIntoLibrary(
     const db = await openLibrary(library)
     try {
       const spaces = new Map((await teamsHere(library)).map(team => [team.id, team.spaceId]))
-      const saveToTeam: ChordlessDB['saveSetlist'] = async setlist => {
+      const addToTeam: ChordlessDB['addSetlist'] = async setlist => {
         const teamId = ids.get(setlist.teamId ?? '') ?? fallback
         if (!teamId) throw new UserError(t('about-data-import-no-team'))
         const writer = new ChordlessDB(spaces.get(teamId) ?? teamId, 'local', {
@@ -239,7 +239,7 @@ export async function importIntoLibrary(
         await writer.init()
         try {
           await new SpaceDataStore(writer, { writeKinds: ['setlist'] }).probe({ onlyUnknown: true })
-          return await writer.saveSetlist(setlist)
+          return await writer.addSetlist(setlist)
         } finally {
           writer.db?.close()
         }
@@ -247,7 +247,7 @@ export async function importIntoLibrary(
       const report = await importIntoSpace(
         exported,
         db,
-        library.kind === 'church' ? saveToTeam : undefined
+        library.kind === 'church' ? addToTeam : undefined
       )
       const people =
         library.kind === 'church'

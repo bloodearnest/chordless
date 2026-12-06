@@ -401,7 +401,8 @@ describe('the home view', () => {
 
     it('lists what was shared with the person among the rest, tagged Shared, with a chip of its own', async () => {
       await received('theirs')
-      await db.saveSetlist(makeSetlist({ id: 'mine', date: '2001-03-04' }))
+      // Keep the personal and team setlists in the same month so both load at first.
+      await db.saveSetlist(makeSetlist({ id: 'mine', date: '2001-05-07' }))
       await team('Sunday', 'sunday-1')
       try {
         await open()

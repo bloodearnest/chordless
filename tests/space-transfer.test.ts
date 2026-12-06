@@ -2,6 +2,7 @@ import { expect } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
 import { scoreRecord } from '../src/js/score-record.ts'
 import { addChart } from '../src/js/song-utils.ts'
+import { SpaceDataStore } from '../src/js/space-data-store.ts'
 import {
   bringAcross,
   contentsOf,
@@ -332,6 +333,28 @@ describe('Copying and moving between spaces', () => {
     expect(report.setlistsSkipped).to.equal(1)
     expect((await destination.getSetlist('set-1'))?.name).to.equal('Theirs')
     expect(await source.getSetlist('set-1')).to.not.equal(undefined)
+  })
+
+  it('preserves both setlists when the destination gets the same id during a move', async () => {
+    await setlistWith('set-1')
+    const sourceCopy = await source.getSetlist('set-1')
+    const sync = new SpaceDataStore(destination)
+    await sync.probe()
+    let pending: Awaited<ReturnType<typeof sync.pending>> = []
+    const getAllSetlists = destination.getAllSetlists.bind(destination)
+    destination.getAllSetlists = async () => {
+      const snapshot = await getAllSetlists()
+      await destination.saveSetlist(makeSetlist({ id: 'set-1', name: 'Newer destination copy' }))
+      pending = await sync.pending()
+      return snapshot
+    }
+
+    const report = await transferSetlists(source, destination, null, 'move')
+    expect([report.setlistsAdded, report.setlistsSkipped]).to.deep.equal([0, 1])
+    expect((await destination.getSetlist('set-1'))?.name).to.equal('Newer destination copy')
+    expect(await source.getSetlist('set-1')).to.deep.equal(sourceCopy)
+    expect(pending).to.have.length(1)
+    expect(await sync.pending()).to.deep.equal(pending)
   })
 
   it('does not take a received setlist or a deleted one', async () => {

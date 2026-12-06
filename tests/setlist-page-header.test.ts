@@ -1394,13 +1394,12 @@ describe('the setlist page: header, menu and keys', () => {
       it('says what went wrong, and keeps it here, when the other space cannot be written', async () => {
         const { setlist } = await ready()
         must($<AppModal>('#move-setlist-modal')).ask = async () => true
-        const real = Object.getPrototypeOf(destination).saveSetlist
-        Object.getPrototypeOf(destination).saveSetlist = () =>
-          Promise.reject(new Error('disk full'))
+        const real = ChordlessDB.prototype.addSetlist
+        ChordlessDB.prototype.addSetlist = () => Promise.reject(new Error('disk full'))
         try {
           await rig.page.moveSetlist(target.id)
         } finally {
-          Object.getPrototypeOf(destination).saveSetlist = real
+          ChordlessDB.prototype.addSetlist = real
         }
         expect(shownToast()).to.include({ kind: 'error', details: 'disk full' })
         expect(await rig.db.getSetlist(setlist.id)).to.not.equal(undefined)

@@ -224,6 +224,34 @@ describe('importing into a library', () => {
     }
   })
 
+  it('leaves a setlist that arrives on another team while the import prepares to write', async () => {
+    const sunday = await team('c1', 'admin', 'Sunday')
+    const youth = await team('c1', 'admin', 'Youth')
+    const registered = await registry([{ id: 'church-c1', kind: 'church', churchId: 'c1' }])
+    const exported = await anExport([{ id: 's1' }])
+    const otherTeam = new ChordlessDB(youth.space.id, 'sync', {
+      library: 'church-c1',
+      teamId: youth.teamId,
+    })
+    await otherTeam.init()
+    const probe = SpaceDataStore.prototype.probe
+    SpaceDataStore.prototype.probe = async function (options) {
+      await otherTeam.saveSetlist(makeSetlist({ id: 's1', name: 'Youth’s own' }))
+      return probe.call(this, options)
+    }
+    try {
+      const report = await importIntoLibrary('church-c1', exported, registered, sunday.space.id)
+      expect([report.setlistsAdded, report.setlistsSkipped]).to.deep.equal([0, 1])
+      const { setlists } = await stored('church-c1')
+      expect(setlists.map(({ id, teamId, name }) => [id, teamId, name])).to.deep.equal([
+        ['s1', youth.teamId, 'Youth’s own'],
+      ])
+    } finally {
+      SpaceDataStore.prototype.probe = probe
+      otherTeam.db?.close()
+    }
+  })
+
   it('adds the teams of the file that the church lacks, with their colours, and puts their setlists in them', async () => {
     const sunday = await team('c5', 'admin', 'Sunday')
     const registered = await registry([{ id: 'church-c5', kind: 'church', churchId: 'c5' }])

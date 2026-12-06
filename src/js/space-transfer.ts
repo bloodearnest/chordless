@@ -223,10 +223,9 @@ export async function transferSetlists(
   destination: ChordlessDB,
   ids: string[] | null,
   mode: TransferMode,
-  report: TransferReport = emptyReport(),
-  saveSetlist = (setlist: Setlist) => destination.saveSetlist(setlist)
+  report: TransferReport = emptyReport()
 ): Promise<TransferReport> {
-  return transfer(source, destination, ids, mode, report, saveSetlist, false)
+  return transfer(source, destination, ids, mode, report, false)
 }
 
 async function transfer(
@@ -235,8 +234,8 @@ async function transfer(
   ids: string[] | null,
   mode: TransferMode,
   report: TransferReport,
-  saveSetlist: (setlist: Setlist) => Promise<Setlist>,
-  allSongs: boolean
+  allSongs: boolean,
+  addSetlist: ChordlessDB['addSetlist'] = setlist => destination.addSetlist(setlist)
 ): Promise<TransferReport> {
   const wanted = ids && new Set(ids)
   const setlists = (await source.getAllSetlists()).filter(
@@ -274,7 +273,11 @@ async function transfer(
       continue
     }
     await leaders.save()
-    await saveSetlist(made)
+    const added = await addSetlist(made)
+    if (!added) {
+      report.setlistsSkipped++
+      continue
+    }
     existing.push(made)
     report.setlistsAdded++
     // (a source that cannot delete, an export file, keeps it: only a space's database is moved from)
@@ -292,9 +295,9 @@ export async function transferSpace(
   source: TransferSource,
   destination: ChordlessDB,
   mode: TransferMode,
-  saveSetlist = (setlist: Setlist) => destination.saveSetlist(setlist)
+  addSetlist?: ChordlessDB['addSetlist']
 ): Promise<TransferReport> {
-  return transfer(source, destination, null, mode, emptyReport(), saveSetlist, true)
+  return transfer(source, destination, null, mode, emptyReport(), true, addSetlist)
 }
 
 /** How much of something a space holds: its count, and about how many bytes it is */
