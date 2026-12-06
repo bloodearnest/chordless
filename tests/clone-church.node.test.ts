@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
-import { DatabaseSync } from 'node:sqlite'
+import type { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 import {
   chooseChurch,
@@ -13,12 +13,13 @@ import {
   cloneOf,
   insertOf,
 } from '../scripts/clone-church-lib.ts'
+import { d1Sqlite } from './d1-db.ts'
 
 const DIRECTORY = new URL('../migrations/', import.meta.url)
 const T = '2026-11-25T10:00:00.000Z'
 
 function database(): DatabaseSync {
-  const sql = new DatabaseSync(':memory:')
+  const sql = d1Sqlite()
   sql.exec('PRAGMA foreign_keys = ON')
   for (const file of readdirSync(DIRECTORY).sort())
     sql.exec(readFileSync(new URL(file, DIRECTORY), 'utf8'))
@@ -160,7 +161,7 @@ test('writes tables in an order their keys allow, and each row replaces one with
   assert.ok(order.indexOf('teams') < order.indexOf('setlists'))
 
   // (and they can be written to a database with the same tables, twice)
-  const target = new DatabaseSync(':memory:')
+  const target = d1Sqlite()
   target.exec('PRAGMA foreign_keys = ON')
   for (const file of readdirSync(DIRECTORY).sort())
     target.exec(readFileSync(new URL(file, DIRECTORY), 'utf8'))
