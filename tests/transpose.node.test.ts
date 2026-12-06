@@ -14,6 +14,7 @@ import type { ParsedChart } from '../src/js/data-types.ts'
 import {
   convertChordToNashville,
   convertNashvilleChordToStandard,
+  getAvailableKeys,
   getKeyOffset,
   isNashvilleChord,
   type NashvilleMinor,
@@ -345,6 +346,49 @@ test('a key moved by n and then by -n is the same key sounding, and by a whole o
     }),
     params
   )
+})
+
+// The keys a person is offered: one for each of the twelve notes, in each mode (no Db, Gb, Cb, D#m, G#m, A#m)
+const ON_OFFER = new Set(['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B', 'Cm', 'C#m', 'Dm', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'Abm', 'Am', 'Bbm', 'Bm']) // biome-ignore format: one line
+
+test("the keys on offer are one for each note, in the key's own mode, from five above it down to six below", () => {
+  fc.assert(
+    fc.property(keyArb, key => {
+      const keys = getAvailableKeys(key)
+      assert.equal(keys.length, 12, `${key}: ${keys}`)
+      for (const offered of keys) {
+        assert.ok(ON_OFFER.has(offered), `${offered} is not a key on offer`)
+        assert.equal(
+          offered.endsWith('m'),
+          key.endsWith('m'),
+          `${offered} is not in the mode of ${key}`
+        )
+      }
+      assert.equal(new Set(keys.map(k => pitchClass(k.replace(/m$/, '')))).size, 12, `${keys}`)
+      // each a semitone below the last, with the key itself in the middle (a key not on offer, Db, in the place of its twin, C#)
+      keys.forEach((offered, i) => {
+        const wanted = mod12(pitchClass(key.replace(/m$/, '')) + 5 - i)
+        assert.equal(pitchClass(offered.replace(/m$/, '')), wanted, `${key}: ${keys}`)
+      })
+      if (ON_OFFER.has(key)) assert.equal(keys[5], key)
+    }),
+    params
+  )
+})
+
+test('no keys are offered for no key, or what is not one', () => {
+  fc.assert(
+    fc.property(
+      fc.oneof(fc.string({ maxLength: 6 }), fc.constantFrom('', 'H', 'Hm', 'X#')),
+      text => {
+        fc.pre(!KEYS.includes(text))
+        assert.deepEqual(getAvailableKeys(text), [])
+      }
+    ),
+    params
+  )
+  assert.deepEqual(getAvailableKeys(null), [])
+  assert.deepEqual(getAvailableKeys(undefined), [])
 })
 
 test('a key is never given more than six sharps or flats', () => {

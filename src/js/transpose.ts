@@ -316,84 +316,21 @@ export function transposeNote(
   return semitoneToNote(newSemitone, useFlats, targetKey, preferredAccidental)
 }
 
+/** The keys a person is offered, from C up a semitone at a time: no Db, Gb or Cb (C#, F# and B stand for them), nor D#m, G#m or A#m */
+const OFFERED_MAJOR = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
+const OFFERED_MINOR = ['Cm', 'C#m', 'Dm', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm', 'Abm', 'Am', 'Bbm', 'Bm']
+
 /**
- * Get available keys for transposition
- * Returns only major keys if current is major, minor if current is minor
- * Sorted in chromatic order, rotated so current key is in the middle
- * Excludes uncommon enharmonic keys (Db, Gb, Cb, D#m, G#m, A#m) from UI selection
+ * The keys offered for moving a song from a key: the twelve in the key's own mode, one for each
+ * note, with the key in the middle (the sixth, so five are above it and six below) and higher keys
+ * first. A key that is not offered (Db) has its twin (C#) in its place. None for what is not a key.
  */
 export function getAvailableKeys(currentKey: string | null | undefined): string[] {
-  if (!currentKey) return []
-
-  const keyInfo = KEY_INFO[currentKey]
-  if (!keyInfo) return []
-
-  // Keys to exclude from UI (but keep in KEY_INFO for transposition logic)
-  const excludedKeys = ['Db', 'Gb', 'Cb', 'D#m', 'G#m', 'A#m']
-
-  // Fixed chromatic order starting from Ab
-  // Includes enharmonic equivalents (Db/C#, Gb/F#, Cb/B) for complete key coverage
-  const majorOrder = [
-    'Ab',
-    'A',
-    'Bb',
-    'B',
-    'Cb',
-    'C',
-    'Db',
-    'C#',
-    'D',
-    'Eb',
-    'E',
-    'F',
-    'Gb',
-    'F#',
-    'G',
-  ]
-  const minorOrder = [
-    'Abm',
-    'Am',
-    'Bbm',
-    'Bm',
-    'Cm',
-    'C#m',
-    'Dm',
-    'Ebm',
-    'D#m',
-    'Em',
-    'Fm',
-    'F#m',
-    'Gm',
-    'G#m',
-    'A#m',
-  ]
-
-  const order = keyInfo.mode === 'major' ? majorOrder : minorOrder
-
-  // Get sorted list of available keys, excluding uncommon enharmonic keys
-  const keys = Object.keys(KEY_INFO)
-    .filter(key => KEY_INFO[key].mode === keyInfo.mode && !excludedKeys.includes(key))
-    .sort((a, b) => {
-      const aIndex = order.indexOf(a)
-      const bIndex = order.indexOf(b)
-      if (aIndex === -1) return 1
-      if (bIndex === -1) return -1
-      return aIndex - bIndex
-    })
-
-  // Find current key index
-  const currentIndex = keys.indexOf(currentKey)
-  if (currentIndex === -1) return keys
-
-  // Rotate so current key is in the middle
-  const middleIndex = Math.floor(keys.length / 2)
-  const rotateAmount = currentIndex - middleIndex
-
-  // Rotate left by N (move the first N to the end), or right (the last N to the start) if N is negative
-  const rotated = [...keys.slice(rotateAmount), ...keys.slice(0, rotateAmount)]
-
-  // Reverse so higher keys are above, lower keys are below
-  return rotated.reverse()
+  const keyInfo = currentKey ? KEY_INFO[currentKey] : undefined
+  if (!currentKey || !keyInfo) return []
+  const offered = keyInfo.mode === 'major' ? OFFERED_MAJOR : OFFERED_MINOR
+  const tonic = noteToSemitone(currentKey.replace(/m$/, ''))
+  return offered.map((_, place) => offered[(((tonic + 5 - place) % 12) + 12) % 12])
 }
 
 /**

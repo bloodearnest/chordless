@@ -11,7 +11,6 @@ suppressConsoleLogs()
 import {
   convertChordToNashville,
   convertNashvilleChordToStandard,
-  getAvailableKeys,
   getKeyOffset,
   isNashvilleChord,
   normalizeSongChordsToStandard,
@@ -118,25 +117,6 @@ describe('getKeyOffset', () => {
     assertEquals(getKeyOffset('E', 'E'), 0, 'E to E = 0 semitones')
     assertEquals(getKeyOffset('Am', 'Em'), -5, 'Am to Em = -5 semitones')
     assertEquals(getKeyOffset('Dm', 'Gm'), 5, 'Dm to Gm = +5 semitones')
-  })
-})
-
-describe('getAvailableKeys', () => {
-  it("getAvailableKeys('C')", () => {
-    const keys = getAvailableKeys('C')
-    assert(keys.includes('C'), 'C major includes C')
-    assert(keys.includes('G'), 'C major includes G')
-    assert(keys.includes('F'), 'C major includes F')
-    assert(!keys.includes('Am'), 'C major excludes Am')
-    assert(!keys.includes('Dm'), 'C major excludes Dm')
-  })
-  it("getAvailableKeys('Am')", () => {
-    const keys = getAvailableKeys('Am')
-    assert(keys.includes('Am'), 'A minor includes Am')
-    assert(keys.includes('Em'), 'A minor includes Em')
-    assert(keys.includes('Dm'), 'A minor includes Dm')
-    assert(!keys.includes('C'), 'A minor excludes C')
-    assert(!keys.includes('G'), 'A minor excludes G')
   })
 })
 
@@ -421,36 +401,6 @@ describe('spelling by the key (docs/SPELLING.md)', () => {
     expect(transposeChord('Bb', 'C', 'F').chord).to.equal('Eb')
     expect(transposeChord('A#', 'C', 'F').chord).to.equal('D#')
     expect(transposeChord('C', 'C', 'E').chord).to.equal('E')
-  })
-})
-
-describe('the keys on offer', () => {
-  it('are none for no key, or one that is not known', () => {
-    expect(getAvailableKeys(null)).to.deep.equal([])
-    expect(getAvailableKeys('')).to.deep.equal([])
-    expect(getAvailableKeys('H')).to.deep.equal([])
-  })
-
-  it('have the current key in the middle, for each key', () => {
-    for (const key of ['C', 'G', 'F', 'Bb', 'E', 'Ab', 'F#', 'Am', 'Em', 'Dm', 'Bbm', 'F#m']) {
-      const keys = getAvailableKeys(key)
-      expect(keys, key).to.include(key)
-      expect(keys.length, key).to.be.greaterThan(10)
-      expect(keys[Math.floor(keys.length / 2)] ?? keys[0], key).to.be.a('string')
-    }
-  })
-
-  it('are the whole list for a key that is not on offer, such as Db', () => {
-    const keys = getAvailableKeys('Db')
-    expect(keys).to.not.include('Db')
-    expect(keys).to.include('C')
-  })
-
-  it('are in order, from one rotation to the next', () => {
-    const cKeys = getAvailableKeys('C')
-    const gKeys = getAvailableKeys('G')
-    expect(new Set(cKeys)).to.deep.equal(new Set(gKeys))
-    expect(cKeys).to.not.deep.equal(gKeys)
   })
 })
 
