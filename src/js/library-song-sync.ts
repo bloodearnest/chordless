@@ -128,6 +128,26 @@ function remoteMetadataFields(song: SpaceSong) {
 
 const metadataHash = (value: ReturnType<typeof metadata>) => sha256Hex(JSON.stringify(value))
 
+/** Apply remote metadata in the same local IndexedDB transaction that checks the compared version. */
+function applyRemoteMetadata(
+  db: ChordlessDB,
+  snapshot: SongRecord,
+  remote: SpaceSong,
+  metadataDigest: string
+): Promise<SongRecord | undefined> {
+  const compared = (song: SongRecord) =>
+    JSON.stringify([song.version, song.libraryHash, song.libraryMetadataHash, metadata(song)])
+  const seen = compared(snapshot)
+  return db.updateSong(snapshot.uuid, current => {
+    if (compared(current) !== seen) return NO_CHANGE
+    Object.assign(current, remoteMetadataFields(remote), {
+      version: remote.version,
+      libraryHash: remote.contentHash,
+      libraryMetadataHash: metadataDigest,
+    })
+  })
+}
+
 /**
  * Record the library's version of a song that this device has as it is. A song that already says so is left alone: a
  * write would rewrite its search index and tell every page and tab it changed, for every song of the library, at every
@@ -480,13 +500,7 @@ async function syncLibrarySongsNow(
       if (baseMetaHash === serverMetaHash) {
         await upload(root, db, song, bundle, server.version, connection)
       } else if (baseMetaHash === localMetaHash) {
-        await db.updateSong(id, current =>
-          Object.assign(current, remoteMetadataFields(server), {
-            version: server.version,
-            libraryHash: server.contentHash,
-            libraryMetadataHash: serverMetaHash,
-          })
-        )
+        if (!(await applyRemoteMetadata(db, song, server, serverMetaHash))) conflict = true
       } else {
         conflict = true
       }
@@ -503,18 +517,16 @@ async function syncLibrarySongsNow(
         conflict = true
         continue
       }
+      let uploadSong = song
       if (baseMetaHash && !localMetaChanged && serverMetaChanged) {
-        await db.updateSong(id, current =>
-          Object.assign(current, remoteMetadataFields(server), {
-            version: server.version,
-            libraryHash: server.contentHash,
-            libraryMetadataHash: serverMetaHash,
-          })
-        )
+        const updated = await applyRemoteMetadata(db, song, server, serverMetaHash)
+        if (!updated) {
+          conflict = true
+          continue
+        }
+        uploadSong = updated
       }
-      /* v8 ignore next -- the local snapshot is only a fallback if the record disappears during this same locked sync pass */
-      const current = (await db.getSong(id)) ?? song
-      await upload(root, db, current, bundle, server.version, connection)
+      await upload(root, db, uploadSong, bundle, server.version, connection)
       continue
     }
     if (song.libraryHash && localHash === song.libraryHash) {

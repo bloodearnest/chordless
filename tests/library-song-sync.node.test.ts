@@ -70,6 +70,7 @@ test('library song sync reconciles offline charts, metadata and conflicts withou
   let disappearOnRead = false
   let restoreDuringDelete = false
   let changedBeforeCommit = false
+  let beforeSongWrite: ((song: SongRecord) => void) | undefined
   /** How many times the song was written: a song the sync finds as it is must not be */
   let songWrites = 0
   /** The list the sync reads is from before the song was given its version: the database has it now */
@@ -104,6 +105,8 @@ test('library song sync reconciles offline charts, metadata and conflicts withou
     },
     async updateSong(id: string, change: (song: SongRecord) => unknown) {
       if (!localSong || localSong.uuid !== id) return undefined
+      beforeSongWrite?.(localSong)
+      beforeSongWrite = undefined
       const draft = { ...localSong }
       if (change(draft) === NO_CHANGE) return undefined
       songWrites++
@@ -238,6 +241,13 @@ test('library song sync reconciles offline charts, metadata and conflicts withou
 
   assert.ok(central.song)
   central.song = { ...central.song, key: 'B', version: 3 }
+  beforeSongWrite = song => {
+    song.key = 'F'
+  }
+  await assert.rejects(syncLibrarySongs('team-1', db, connection), LibrarySongSyncConflict)
+  assert.equal(songNow()?.key, 'F', 'a metadata pull leaves a later edit on the device')
+  assert.equal(songNow()?.version, 2, 'a rejected pull keeps its previous sync version')
+  localSong = { ...(localSong as SongRecord), key: 'A' }
   await syncLibrarySongs('team-1', db, connection)
   assert.equal(localSong?.key, 'B', 'remote metadata changes apply')
 
@@ -364,6 +374,17 @@ test('library song sync reconciles offline charts, metadata and conflicts withou
     contentHash: hashText(chart('Metadata merge chart edit')),
   }
   central.song = { ...central.song, key: 'G' }
+  beforeSongWrite = song => {
+    song.title = 'My new title'
+  }
+  await assert.rejects(syncLibrarySongs('team-1', db, connection), LibrarySongSyncConflict)
+  assert.equal(
+    songNow()?.title,
+    'My new title',
+    'a chart upload leaves a later local title edit in place'
+  )
+  assert.deepEqual(central.bundle, centralBundle, 'the conflicted chart is not uploaded')
+  localSong = { ...(localSong as SongRecord), title: 'Song' }
   await syncLibrarySongs('team-1', db, connection)
   assert.equal(localSong?.key, 'G', 'remote metadata applies alongside a local chart edit')
 
