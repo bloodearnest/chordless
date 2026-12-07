@@ -86,6 +86,82 @@ function entries(base: SpaceSetlistSong[], local: SpaceSetlistSong[], remote: Sp
   return { songs: order.map(id => kept.get(id) as SpaceSetlistSong), conflict }
 }
 
+/** A cell of a record that the server shows as something this device sent is, for this device, as it sent it */
+function sentCells(base: Fields, attempts: Fields[], fresh: Fields): Fields {
+  const record = { ...base }
+  const keys = new Set([
+    ...Object.keys(base),
+    ...Object.keys(fresh),
+    ...attempts.flatMap(Object.keys),
+  ])
+  for (const key of keys) {
+    if (key === 'version' || key === 'modifiedAt') continue
+    if (!attempts.some(sent => sameContent(sent[key], fresh[key]))) continue
+    if (fresh[key] === undefined) delete record[key]
+    else record[key] = fresh[key]
+  }
+  return record
+}
+
+/** The same for the entries of a setlist: each by its id, and their order */
+function sentEntries(
+  base: SpaceSetlistSong[],
+  attempts: SpaceSetlistSong[][],
+  fresh: SpaceSetlistSong[]
+): SpaceSetlistSong[] {
+  const byId = (list: SpaceSetlistSong[]) => new Map(list.map(entry => [entry.songId, entry]))
+  const [before, now] = [byId(base), byId(fresh)]
+  const sent = attempts.map(byId)
+  const kept = new Map<string, SpaceSetlistSong>()
+  for (const id of new Set([
+    ...before.keys(),
+    ...now.keys(),
+    ...sent.flatMap(m => [...m.keys()]),
+  ])) {
+    const shown = sent.some(m => sameContent(m.get(id), now.get(id)))
+    const entry = shown ? now.get(id) : before.get(id)
+    if (entry) kept.set(id, entry)
+  }
+  const ids = (list: SpaceSetlistSong[]) => list.map(entry => entry.songId)
+  const among = (list: string[], others: string[]) => list.filter(id => others.includes(id))
+  // (the order the server has is this device's own, if it is the order of the entries in a write it sent)
+  const reordered = attempts.some(sentList => {
+    const order = ids(sentList)
+    return sameContent(among(order, ids(fresh)), among(ids(fresh), order))
+  })
+  const [first, second] = reordered ? [ids(fresh), ids(base)] : [ids(base), ids(fresh)]
+  const order = [...new Set([...first, ...second])].filter(id => kept.has(id))
+  return order.map(id => kept.get(id) as SpaceSetlistSong)
+}
+
+/**
+ * What to merge from when a write conflicts: the version this edit began from, except for what the server shows as something
+ * this device sent before. A write the server applied whose answer was lost is on the server as this device wrote it, so an edit
+ * made since (one that puts a field back, say) is a change from that, not from the version before the lost write. Each field, body
+ * key and entry is looked at on its own: another device may have edited others meanwhile.
+ */
+export function baseAfterAttempts(
+  kind: SpaceRecordKind,
+  base: SpaceRecord | null,
+  attempts: unknown[] | undefined,
+  fresh: SpaceRecord
+): SpaceRecord | null {
+  if (!attempts?.length) return base
+  const [old, sent, current] = [
+    (base ?? {}) as unknown as Fields,
+    attempts as Fields[],
+    fresh as unknown as Fields,
+  ]
+  if (kind !== 'setlist') return sentCells(old, sent, current) as unknown as SpaceRecord
+  const list = (record: Fields) => (record.songs ?? []) as SpaceSetlistSong[]
+  const body = (record: Fields) => (record.body ?? {}) as Fields
+  return {
+    ...sentCells({ ...old, songs: undefined, body: undefined }, sent.map(r => ({ ...r, songs: undefined, body: undefined })), { ...current, songs: undefined, body: undefined }), // biome-ignore format: one line
+    body: sentCells(body(old), sent.map(body), body(current)),
+    songs: sentEntries(list(old), sent.map(list), list(current)),
+  } as unknown as SpaceRecord
+}
+
 export function mergeSpaceRecord(
   kind: SpaceRecordKind,
   base: SpaceRecord | null,

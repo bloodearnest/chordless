@@ -266,9 +266,13 @@ the generators could not reach.
   every answer, and what each then holds, to be the same. Break the fake's version rules on purpose
   and that test fails. The fake does not validate (the Worker's records are valid by construction,
   which the contract test checks with the Worker's `parseSetlist`), and a team's server keeps no leader
-  name, so a name is not sent to it. It found a bug: a write the server applied but whose answer was lost is unknown to the
-  device, so an edit made after it that undoes it is lost (a skipped test in the file shows it; lost
-  answers are left out of the random runs until it is fixed).
+  name, so a name is not sent to it. It found a bug (fixed, see
+  docs/SYNC_ARCHITECTURE.md): a write the server applied but whose answer was lost was unknown to the
+  device, so an edit made after it that undoes it was lost. It was found in three steps: by the
+  random runs; by a small world (one setlist, two fields) where a pattern of a few steps comes up
+  often, after a bigger world with many fields missed the two-device form of it in 2000 runs; and
+  only once the fields could be set back to their starting values, which the first generator never did.
+  A property that never produces the case cannot find it.
 - `tests/transpose.node.test.ts` is the first. Mutation-tested once with Stryker over `transpose.ts`
   (December 2026, a spike, not in the repo): the old examples killed 74% of mutants, the properties
   alone 63%, the two together 81%, and the committed mix (properties plus the examples that pin a

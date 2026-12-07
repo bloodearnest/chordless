@@ -481,4 +481,10 @@ export interface SpaceOutboxRecord {
   teamId?: string
   /** A permanent refusal stays local and protects the record from snapshot replacement. */
   refusal?: { status: string; reason: string }
+  /**
+   * The records sent for this edit, and for the edits it replaced, with no answer known (the last few, newest first). A write the
+   * server applied whose answer was lost looks, on the next conflict, like another device's edit, and an edit made since that
+   * undoes it would be lost; knowing what was sent lets the device see that the server's record is its own.
+   */
+  attempts?: unknown[]
 }

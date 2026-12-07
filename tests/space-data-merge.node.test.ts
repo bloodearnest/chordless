@@ -14,7 +14,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import fc from 'fast-check'
-import { mergeSpaceRecord } from '../src/js/space-data-merge.ts'
+import { baseAfterAttempts, mergeSpaceRecord } from '../src/js/space-data-merge.ts'
 import type { SpaceRecord } from '../src/js/space-data-records.ts'
 import { sameContent } from '../src/js/space-data-records.ts'
 import type { SpacePerson, SpaceSetlist, SpaceSetlistSong } from '../src/js/space-data-types.ts'
@@ -497,4 +497,124 @@ test("an entry added here goes straight after the entry before it in this device
     }),
     params
   )
+})
+
+test('with nothing sent before, a conflict is merged from where the edit began', () => {
+  fc.assert(
+    fc.property(baseArb, editsArb, (base, edits) => {
+      const fresh = applyAll({ ...base, version: 2 }, edits)
+      assert.deepEqual(baseAfterAttempts('setlist', base as unknown as SpaceRecord, undefined, fresh as unknown as SpaceRecord), base) // biome-ignore format: one line
+      assert.deepEqual(baseAfterAttempts('setlist', base as unknown as SpaceRecord, [], fresh as unknown as SpaceRecord), base) // biome-ignore format: one line
+    }),
+    params
+  )
+})
+
+test('a write whose answer was lost is as one whose answer arrived: the edits made since are all kept', () => {
+  fc.assert(
+    fc.property(disjointArb, fc.nat(6), ({ base, mine, theirs }, cut) => {
+      // this device wrote `sent` and the server applied it, but the answer was lost; it then edited on (`since`, which may
+      // put things back), and another device edited other things (`theirs`) and sent them
+      const [sentEdits, since] = [mine.slice(0, cut), mine.slice(cut)]
+      const sent = applyAll(base, sentEdits)
+      const fresh = applyAll({ ...sent, version: 3 }, theirs)
+      const local = applyAll(base, mine)
+      const from = baseAfterAttempts(
+        'setlist',
+        base as unknown as SpaceRecord,
+        [sent],
+        fresh as unknown as SpaceRecord
+      )
+      const result = merge(from as unknown as SpaceSetlist, local, fresh)
+      assert.deepEqual(
+        content(result.record),
+        content(applyAll(applyAll(base, mine), theirs)),
+        JSON.stringify({ sentEdits, since, theirs })
+      )
+      assert.equal(result.conflict, false)
+    }),
+    params
+  )
+})
+
+test('only what the server shows as sent is taken as sent: a write that did not arrive is not', () => {
+  fc.assert(
+    fc.property(disjointArb, fc.nat(6), ({ base, mine, theirs }, cut) => {
+      // the first write never reached the server: the server holds the base and what the other device did
+      const sent = applyAll(base, mine.slice(0, cut))
+      const fresh = applyAll({ ...base, version: 2 }, theirs)
+      const local = applyAll(base, mine)
+      const from = baseAfterAttempts(
+        'setlist',
+        base as unknown as SpaceRecord,
+        [sent],
+        fresh as unknown as SpaceRecord
+      )
+      const result = merge(from as unknown as SpaceSetlist, local, fresh)
+      assert.deepEqual(content(result.record), content(applyAll(applyAll(base, mine), theirs)))
+    }),
+    params
+  )
+})
+
+test('after several writes were sent, one of which the server applied, the rest are not taken for applied', () => {
+  fc.assert(
+    fc.property(
+      disjointArb,
+      fc.array(fc.nat(6), { minLength: 1, maxLength: 3 }),
+      fc.nat(2),
+      ({ base, mine, theirs }, cuts, which) => {
+        // writes were sent after the first n of this device's edits, for several n; the server applied only one of them, and the answers were lost
+        const sentAfter = [...new Set(cuts)]
+          .sort((a, b) => a - b)
+          .map(cut => applyAll(base, mine.slice(0, cut)))
+        const applied = sentAfter[which % sentAfter.length]
+        const fresh = applyAll({ ...applied, version: 3 }, theirs)
+        const local = applyAll(base, mine)
+        const from = baseAfterAttempts(
+          'setlist',
+          base as unknown as SpaceRecord,
+          sentAfter.reverse(),
+          fresh as unknown as SpaceRecord
+        )
+        const result = merge(from as unknown as SpaceSetlist, local, fresh)
+        assert.deepEqual(content(result.record), content(applyAll(applyAll(base, mine), theirs)))
+      }
+    ),
+    params
+  )
+})
+
+test('a person is merged from what was sent in the same way', () => {
+  const person = (over: Partial<SpacePerson>): SpacePerson => ({
+    personId: 'p', name: 'Ann', emails: [], teamMember: null, mergedInto: null, version: 1, modifiedAt: 'then', ...over,
+  }) // biome-ignore format: one line
+  const base = person({})
+  const sent = person({ name: 'Anne', emails: ['a@x.org'] })
+  const fresh = person({ name: 'Anne', emails: ['a@x.org'], teamMember: 'google:1', version: 3 })
+  // the person put the name back after the write whose answer was lost, and another device set teamMember
+  const local = person({ name: 'Ann', emails: ['a@x.org'] })
+  const from = baseAfterAttempts(
+    'person',
+    base as unknown as SpaceRecord,
+    [sent],
+    fresh as unknown as SpaceRecord
+  )
+  const result = mergeSpaceRecord(
+    'person',
+    from,
+    local as unknown as SpaceRecord,
+    fresh as unknown as SpaceRecord
+  )
+  assert.deepEqual(
+    {
+      name: (result.record as SpacePerson).name,
+      emails: (result.record as SpacePerson).emails,
+      teamMember: (result.record as SpacePerson).teamMember,
+    },
+    { name: 'Ann', emails: ['a@x.org'], teamMember: 'google:1' }
+  )
+  assert.equal('songs' in (result.record as object), false, 'no setlist fields on a person')
+  assert.equal('body' in (result.record as object), false)
+  assert.equal(result.conflict, false)
 })
