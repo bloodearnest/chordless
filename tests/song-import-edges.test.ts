@@ -114,6 +114,22 @@ describe('song-import: corners', () => {
       return { element, reads }
     }
 
+    it('holds the lead sheet to send to the server, for the song it made, and sends none for a space on this device alone', async () => {
+      const { element } = await importerReading(async () => read())
+      const pdf = leadSheet()
+      await element.receive({
+        chordproText: chart(unique('Kept PDF')),
+        source: 'songselect',
+        leadSheet: pdf,
+      })
+      const [item] = element._imports
+      expect(item.pdf).to.equal(pdf)
+      // (this space is not on the server: there is nowhere to send it, and nothing is said)
+      expect([...element._pdfs.keys()]).to.deep.equal([item.song.uuid])
+      expect(element._error).to.equal('')
+      expect(shownToast()).to.equal(null)
+    })
+
     it('puts the melody range in the chart it came with, in the chart key', async () => {
       const { element, reads } = await importerReading(async () => read())
       await element.receive({

@@ -35,9 +35,11 @@ import {
 } from '../js/song-utils.ts'
 import { songSelectLink } from '../js/songselect-link.ts'
 import { t } from '../js/text.ts'
+import { sendSourcePdfs } from '../js/source-pdf.ts'
 import { toast } from '../js/toast.ts'
 import { formatSetlistDate, toLocalDateString } from '../js/utils/date-utils.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
+import { workerConnection } from '../js/worker-connection.ts'
 import type { AppModal } from './app-modal.ts'
 import { rangePickers } from './range-pickers.ts'
 import './app-modal.ts'
@@ -115,7 +117,7 @@ export interface IncomingSong {
   source?: string
   /** Why it cannot be imported, if it cannot */
   skip?: string
-  /** The song's SongSelect lead sheet (a PDF), in the chart's key: read for the melody's range, and not kept */
+  /** The song's SongSelect lead sheet (a PDF), in the chart's key: read for the melody's range, and sent to the server to be kept */
   leadSheet?: ArrayBuffer
 }
 
@@ -199,6 +201,8 @@ export class SongImport extends LitElement {
   _incoming: IncomingSong[] = []
   /** The songs this import made new in the space (taken back if it is changed) */
   _created: SongRecord[] = []
+  /** The lead sheet PDFs not yet sent to the server, by the uuid of the song they belong to */
+  _pdfs = new Map<string, { pdf: ArrayBuffer; name: string }>()
   /** Whether a choice about a duplicate has been carried out: the space can no longer be changed */
   _applied = false
   declare _newSetlist: Partial<Setlist> | null
@@ -632,6 +636,7 @@ export class SongImport extends LitElement {
         let kept: { sheet?: SettledSheet; saved?: boolean } = {}
         if (!existing) {
           this._created.push(song)
+          this._keepPdf(song, title, leadSheet)
           kept = await this._keepSheet(song, chordproText, sheet, notes)
         }
         const item: ImportItem = {
@@ -643,6 +648,7 @@ export class SongImport extends LitElement {
           melody,
           notes,
           sheetScore: sheet,
+          pdf: leadSheet,
           sheet: kept.sheet,
           melodySaved: kept.saved,
           source: origin,
@@ -657,6 +663,7 @@ export class SongImport extends LitElement {
             // chart, and is kept with the library's song)
             const again = await this._keepSheet(existing, chordproText, sheet, notes)
             item.melodySaved = again.saved
+            this._keepPdf(existing, title, leadSheet)
             item.sheet = again.sheet
             // (the same chart again: nothing to ask)
             item.choice = 'use-existing'
@@ -691,6 +698,7 @@ export class SongImport extends LitElement {
         item.auto = true
       }
       await this._applyPicks(same)
+      await this._sendPdfs()
     } catch (error) {
       console.error('[Import] Failed to process song:', error)
       this._showError(
@@ -1182,6 +1190,36 @@ export class SongImport extends LitElement {
     } finally {
       this._applying = ''
     }
+    await this._sendPdfs()
+  }
+
+  /** Remember a song's lead sheet PDF, to send it to the server once the song is there */
+  _keepPdf(song: SongRecord, title: string, pdf: ArrayBuffer | undefined): void {
+    if (pdf) this._pdfs.set(song.uuid, { pdf, name: `${title}.pdf` })
+  }
+
+  /**
+   * Send the lead sheet PDFs that wait to the server, which keeps them (`source-pdf.ts`): the songs are synced first, as it can only
+   * keep a PDF for a song it has. A space that is only on this device has nowhere to keep them. A failure is a toast with a way to
+   * try again: the PDFs are still here.
+   */
+  async _sendPdfs(): Promise<void> {
+    try {
+      await sendSourcePdfs(
+        await getSpaceById(this._spaceId),
+        this._pdfs,
+        /* v8 ignore next 3 -- wiring to the real sync: the order (sync, then each upload) is tested in source-pdf.node.test.ts */
+        async spaceId => (await import('../js/space-data-runtime.ts')).syncSpaceDataFor(spaceId),
+        workerConnection()
+      )
+    } catch (error) {
+      console.error('[Import] Could not keep the lead sheet PDFs:', error)
+      toast(t('import-pdf-failed', { n: this._pdfs.size }), {
+        kind: 'error',
+        details: errorMessage(error),
+        action: { label: t('action-try-again'), run: () => this._sendPdfs() },
+      })
+    }
   }
 
   async _carryOutPicks(items: ImportItem[]): Promise<void> {
@@ -1206,6 +1244,7 @@ export class SongImport extends LitElement {
           // (the library's chart stays the song the setlists see; the new variant is its own)
           song = await importAsVariant(item.song.uuid, item.chordproText, incoming, label, db)
         }
+        this._keepPdf(song, song.title, item.pdf)
         // (the melody is kept with the song whichever chart is taken: a lead sheet may have changed)
         const kept = await this._keepSheet(song, item.chordproText, item.sheetScore, item.notes)
         this._applied = true
