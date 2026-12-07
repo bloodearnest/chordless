@@ -15,12 +15,21 @@ import {
 class MockAudioContext implements ClickAudioContext {
   state: string
   resumeCalled: boolean
-  currentTime: number
+  /** Seconds, running with real time unless a test sets it */
+  #fixed: number | null = null
+  #origin = performance.now()
   oscillators: MockOscillator[] = []
   constructor(state = 'running') {
     this.state = state
     this.resumeCalled = false
-    this.currentTime = 0
+  }
+
+  get currentTime() {
+    return this.#fixed ?? (performance.now() - this.#origin) / 1000
+  }
+
+  set currentTime(seconds: number) {
+    this.#fixed = seconds
   }
 
   resume() {
@@ -48,6 +57,8 @@ class MockOscillator implements ClickOscillator {
   frequency: { value: number }
   started: boolean
   stopped: boolean
+  /** The time the click was scheduled for */
+  startedAt: number | undefined
   constructor() {
     this.frequency = { value: 0 }
     this.started = false
@@ -57,8 +68,9 @@ class MockOscillator implements ClickOscillator {
   connect() {}
   disconnect() {}
 
-  start() {
+  start(when?: number) {
     this.started = true
+    this.startedAt = when
   }
 
   stop() {
@@ -244,13 +256,74 @@ describe('MetronomeController, the details of timing and stopping', () => {
     const ctx = new MockAudioContext()
     const controller = make(ctx)
     controller.start(600, '4/4', '1/4')
-    expect(ctx.oscillators).to.have.length(1)
+    expect(ctx.oscillators.length, 'the first click is at once').to.be.at.least(1)
     await waitUntil(() => ctx.oscillators.length >= 3, 'three clicks')
     controller.stop()
     const clicks = ctx.oscillators.length
     expect(clicks).to.be.at.least(3)
     await nothingFor(200)
     expect(ctx.oscillators.length, 'no more once stopped').to.equal(clicks)
+  })
+
+  describe('scheduling on the audio clock', () => {
+    const times = (ctx: MockAudioContext) => ctx.oscillators.map(o => o.startedAt)
+
+    it('schedules the clicks due in the look-ahead at exact times, whatever the timers do', () => {
+      const ctx = new MockAudioContext()
+      ctx.currentTime = 10
+      const controller = make(ctx)
+      controller.start(600, '4/4', '1/4') // a click every 0.1s
+      // The look-ahead is longer than one beat: the first two are already scheduled
+      expect(times(ctx)[0]).to.equal(10)
+      expect(times(ctx)[1]).to.be.closeTo(10.1, 1e-9)
+      ctx.currentTime = 10.2
+      controller._scheduleNextClick()
+      controller.stop()
+      const scheduled = times(ctx) as number[]
+      scheduled.forEach((when, i) => {
+        expect(when, `click ${i}`).to.be.closeTo(10 + i * 0.1, 1e-9)
+      })
+      expect(scheduled.length).to.be.at.least(4)
+    })
+
+    it('does not schedule a click twice when the timer comes early', () => {
+      const ctx = new MockAudioContext()
+      ctx.currentTime = 0
+      const controller = make(ctx)
+      controller.start(60, '4/4', '1/4') // a click every second
+      const before = ctx.oscillators.length
+      controller._scheduleNextClick()
+      controller._scheduleNextClick()
+      controller.stop()
+      expect(ctx.oscillators).to.have.length(before)
+    })
+
+    it('carries on from now, not in a burst, after the page was stalled', () => {
+      const ctx = new MockAudioContext()
+      ctx.currentTime = 0
+      const controller = make(ctx)
+      controller.start(120, '4/4', '1/4')
+      const before = ctx.oscillators.length
+      ctx.currentTime = 30 // the tab was asleep
+      controller._scheduleNextClick()
+      controller.stop()
+      const after = ctx.oscillators.slice(before) as MockOscillator[]
+      expect(after[0].startedAt).to.equal(30)
+      expect(after.length).to.be.at.most(2)
+    })
+
+    it('stops the clicks scheduled ahead that have not sounded yet', () => {
+      const ctx = new MockAudioContext()
+      ctx.currentTime = 0
+      const controller = make(ctx)
+      controller.start(600, '4/4', '1/4')
+      const scheduled = [...ctx.oscillators]
+      controller.stop()
+      expect(scheduled.length).to.be.at.least(2)
+      scheduled.forEach(oscillator => {
+        expect(oscillator.stopped).to.equal(true)
+      })
+    })
   })
 
   it('does not schedule a click when it is not running', () => {

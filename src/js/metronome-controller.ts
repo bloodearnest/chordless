@@ -3,8 +3,20 @@
  *
  * Handles metronome timing, click scheduling, and audio playback.
  * Supports complex time signatures, compound time, and tempo notes.
+ *
+ * Timing is on the Web Audio clock, not on timers: a timer wakes every TICK_MS and schedules
+ * every click that falls in the next LOOKAHEAD_S seconds at its exact time
+ * (`oscillator.start(when)`), so a busy main thread or a late timer moves no click. The
+ * look-ahead is half a second: a click or two at worship tempos (up to about 150 bpm), and
+ * long enough to ride out a main thread that stalls. Only how far ahead we have scheduled
+ * depends on the timer.
  */
 type ClickType = 'heavy' | 'medium' | 'light'
+
+/** How often the timer wakes to schedule clicks, in milliseconds */
+const TICK_MS = 25
+/** How far ahead of the audio clock clicks are scheduled, in seconds */
+const LOOKAHEAD_S = 0.5
 
 /*
  * The parts of Web Audio the metronome uses. A real AudioContext and GainNode satisfy these,
@@ -85,6 +97,8 @@ export class MetronomeController {
   _beatInterval: number | null
   _metronomeInterval: ReturnType<typeof setTimeout> | null
   _metronomeBeat: number
+  /** When the next click sounds, in seconds on the audio context's clock */
+  _nextClickTime: number
   _activeOscillators: ClickOscillator[]
   _timeSignature: string | null
   _beatsPerBar: number
@@ -112,6 +126,7 @@ export class MetronomeController {
     this._beatInterval = null
     this._metronomeInterval = null
     this._metronomeBeat = 0
+    this._nextClickTime = 0
     this._activeOscillators = []
     this._timeSignature = null
     this._beatsPerBar = 0
@@ -176,8 +191,9 @@ export class MetronomeController {
     this._beatInterval = beatInterval
     this._isRunning = true
 
-    // Start the metronome - play first click immediately, then schedule subsequent clicks
-    this._playClick()
+    // The first click is now (the scheduler brings a time in the past up to now), and the rest
+    // are at exact multiples of the interval after it
+    this._nextClickTime = 0
     this._scheduleNextClick()
 
     return true
@@ -299,24 +315,33 @@ export class MetronomeController {
   }
 
   /**
-   * Schedule the next click
+   * Schedule every click due within the look-ahead, then wake again in TICK_MS
    * @private
    */
   _scheduleNextClick(): void {
-    if (!this._beatInterval || !this._isRunning) return
+    if (!this._beatInterval || !this._isRunning || !this._audioContext) return
+
+    const now = this._audioContext.currentTime
+    // The page was stalled or hidden for longer than the look-ahead: carry on from now, not
+    // with a burst of clicks all at once to catch up
+    if (this._nextClickTime < now) this._nextClickTime = now
+
+    const intervalSeconds = this._beatInterval / 1000
+    while (this._nextClickTime < now + LOOKAHEAD_S) {
+      this._playClick(this._nextClickTime)
+      this._nextClickTime += intervalSeconds
+    }
 
     // (stop() clears the timer, so this runs only while running)
-    this._metronomeInterval = setTimeout(() => {
-      this._playClick()
-      this._scheduleNextClick()
-    }, this._beatInterval)
+    this._metronomeInterval = setTimeout(() => this._scheduleNextClick(), TICK_MS)
   }
 
   /**
    * Play a single click sound
+   * @param when - When it sounds, in seconds on the audio context's clock (default: now)
    * @private
    */
-  _playClick(): void {
+  _playClick(when?: number): void {
     if (!this._audioContext || !this._clickGain || !this._timeSignature) return
 
     const [beatsPerBar, noteValue] = this._timeSignature.split('/').map(Number)
@@ -360,24 +385,28 @@ export class MetronomeController {
     }
 
     const now = this._audioContext.currentTime
-    oscillator.start(now)
+    const start = when ?? now
+    oscillator.start(start)
 
     // Quick decay envelope for sharp click
-    envelope.gain.setValueAtTime(envelope.gain.value, now)
-    envelope.gain.exponentialRampToValueAtTime(0.01, now + 0.03)
+    envelope.gain.setValueAtTime(envelope.gain.value, start)
+    envelope.gain.exponentialRampToValueAtTime(0.01, start + 0.03)
 
-    oscillator.stop(now + 0.03)
+    oscillator.stop(start + 0.03)
 
     // Track this oscillator for cleanup
     this._activeOscillators.push(oscillator)
 
-    // Remove from tracking after it stops
-    setTimeout(() => {
-      const index = this._activeOscillators.indexOf(oscillator)
-      if (index > -1) {
-        this._activeOscillators.splice(index, 1)
-      }
-    }, 50)
+    // Remove from tracking after it stops (it has not started yet if it is scheduled ahead)
+    setTimeout(
+      () => {
+        const index = this._activeOscillators.indexOf(oscillator)
+        if (index > -1) {
+          this._activeOscillators.splice(index, 1)
+        }
+      },
+      Math.max(0, start - now) * 1000 + 50
+    )
 
     // Increment beat counter (only after the half beat, when doubled)
     if (this._doubleClick) this._offHalf = !this._offHalf
