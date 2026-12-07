@@ -18,6 +18,10 @@ import { recordError } from './trace.ts'
 
 const PATH =
   /^\/api\/(libraries|teams)\/([A-Za-z0-9_-]{1,64})\/(?:library\/)?songs\/([A-Za-z0-9_-]{1,64})\/pdf$/
+/** Where an import stages a PDF, before the song it belongs to is known (docs/DERIVED_CHARTS.md, "The staged import") */
+const STAGE_PATH = /^\/api\/(libraries|teams)\/([A-Za-z0-9_-]{1,64})\/(?:library\/)?import\/pdfs$/
+/** A staged PDF nobody imported is taken away after this long */
+const STAGED_FOR_MS = 3 * 24 * 60 * 60 * 1000
 
 /** A lead sheet is about 125 KB, and the largest of 137 was 211 KB */
 const MAX_PDF_BYTES = 1024 * 1024
@@ -29,7 +33,7 @@ const MAX_PDF_BYTES = 1024 * 1024
 const newKey = (prefix: string) =>
   `${prefix}${String(9_999_999_999_999 - Date.now()).padStart(13, '0')}-${crypto.randomUUID().slice(0, 8)}.pdf`
 
-export const isLibraryPdfPath = (path: string) => PATH.test(path)
+export const isLibraryPdfPath = (path: string) => PATH.test(path) || STAGE_PATH.test(path)
 
 /** The lead sheet in a PDF, as the score and as MusicXML, or null when it is not one that can be read */
 async function readLeadSheet(pdf: ArrayBuffer): Promise<{ score: Score; musicxml: string } | null> {
@@ -76,9 +80,82 @@ async function derive(
   /* v8 ignore stop */
 }
 
+/** The PDF's own text, as the import pairs it with a ChordPro: the title, the key and the CCLI number printed on it */
+async function textOf(pdf: ArrayBuffer, name: string) {
+  const [{ readPdfText }, { parseChartText }] = await Promise.all([
+    import('../../src/js/pdf-text.ts'),
+    import('../../src/js/email-setlist.ts'),
+  ])
+  const { title, textTitle, key, ccli } = parseChartText(await readPdfText(pdf.slice(0)), name)
+  return { title, textTitle: textTitle ?? null, key, ccli }
+}
+
+/** Take away the staged PDFs that nobody imported (the oldest are listed first; a few at a time is enough, as each import comes here) */
+async function sweepStaged(bucket: SongBucket, prefix: string): Promise<void> {
+  const { objects } = await bucket.list({ prefix, limit: 20 })
+  const old = objects.filter(
+    object => object.uploaded && Date.now() - object.uploaded.getTime() > STAGED_FOR_MS
+  )
+  if (old.length) await bucket.delete(old.map(object => object.key))
+}
+
+/**
+ * Stage a PDF for an import: it is kept under the library's staging prefix, read here (its lead sheet as MusicXML, and its own text),
+ * and the answer is what the import needs to pair it with its ChordPro and to build the song. Nothing is a song yet: it becomes the
+ * song's PDF when the import puts it there (`PUT .../songs/<uuid>/pdf?stage=<id>`). Only the account that staged it may use it.
+ */
+async function stage(
+  request: Request,
+  env: Env,
+  scope: string,
+  scopeId: string
+): Promise<Response> {
+  if (request.method !== 'POST') throw new Refusal(404, 'Not found')
+  const { bucket, accountId, libraryId, permitted } = await authorizeLibrary(
+    request,
+    env,
+    scope,
+    scopeId
+  )
+  if (!canWrite(permitted))
+    throw new Refusal(403, 'Only a worship leader or admin can change this library')
+  const pdf = await readPdfBody(request)
+  const name = new URL(request.url).searchParams.get('name') ?? ''
+  if (name.length > 200) throw new Refusal(400, 'Invalid file name')
+  const prefix = `library/${libraryId}/staging/`
+  const id = crypto.randomUUID()
+  await bucket.put(`${prefix}${id}.pdf`, pdf, {
+    httpMetadata: { contentType: 'application/pdf' },
+    customMetadata: { importedBy: accountId, importedAt: new Date().toISOString() },
+  })
+  await sweepStaged(bucket, prefix)
+  const lead = await readLeadSheet(pdf.slice(0))
+  return jsonResponse({
+    stageId: id,
+    sizeBytes: pdf.byteLength,
+    musicxml: lead?.musicxml ?? null,
+    text: await textOf(pdf, name),
+  })
+}
+
+/** The body of a PDF upload, if it is one the Worker will take */
+async function readPdfBody(request: Request): Promise<ArrayBuffer> {
+  if (!/^application\/pdf\b/i.test(request.headers.get('Content-Type') ?? ''))
+    throw new Refusal(415, 'A source must be a PDF')
+  if (Number(request.headers.get('Content-Length')) > MAX_PDF_BYTES)
+    throw new Refusal(413, 'The PDF is too large')
+  const pdf = await request.arrayBuffer()
+  if (pdf.byteLength > MAX_PDF_BYTES) throw new Refusal(413, 'The PDF is too large')
+  if (new TextDecoder().decode(pdf.slice(0, 5)) !== '%PDF-')
+    throw new Refusal(400, 'That is not a PDF')
+  return pdf
+}
+
 export function handleLibraryPdf(request: Request, env: Env): Promise<Response> {
   const answer = refusing(async () => {
     const url = new URL(request.url)
+    const staging = STAGE_PATH.exec(url.pathname)
+    if (staging) return stage(request, env, staging[1], staging[2])
     const match = PATH.exec(url.pathname)
     if (!match) throw new Refusal(404, 'Not found')
     const [, scope, scopeId, songId] = match
@@ -113,14 +190,19 @@ export function handleLibraryPdf(request: Request, env: Env): Promise<Response> 
     if (request.method === 'PUT') {
       if (!canWrite(permitted))
         throw new Refusal(403, 'Only a worship leader or admin can change this library')
-      if (!/^application\/pdf\b/i.test(request.headers.get('Content-Type') ?? ''))
-        throw new Refusal(415, 'A source must be a PDF')
-      if (Number(request.headers.get('Content-Length')) > MAX_PDF_BYTES)
-        throw new Refusal(413, 'The PDF is too large')
-      const pdf = await request.arrayBuffer()
-      if (pdf.byteLength > MAX_PDF_BYTES) throw new Refusal(413, 'The PDF is too large')
-      if (new TextDecoder().decode(pdf.slice(0, 5)) !== '%PDF-')
-        throw new Refusal(400, 'That is not a PDF')
+      // (a staged PDF is taken from the staging area: nothing is sent again)
+      const staged = url.searchParams.get('stage')
+      let pdf: ArrayBuffer
+      let stagedKey: string | null = null
+      if (staged !== null) {
+        if (!/^[A-Za-z0-9-]{8,64}$/.test(staged)) throw new Refusal(400, 'Invalid stage')
+        stagedKey = `library/${libraryId}/staging/${staged}.pdf`
+        const object = await bucket.get(stagedKey)
+        // (another account's staged PDF is as good as none)
+        if (!object || object.customMetadata?.importedBy !== accountId)
+          throw new Refusal(404, 'No such staged PDF')
+        pdf = await object.arrayBuffer()
+      } else pdf = await readPdfBody(request)
       const origin = url.searchParams.get('origin') ?? 'file'
       if (!/^[a-z][a-z0-9-]{0,31}$/.test(origin)) throw new Refusal(400, 'Invalid origin')
       const name = url.searchParams.get('name')
@@ -136,6 +218,7 @@ export function handleLibraryPdf(request: Request, env: Env): Promise<Response> 
           importedAt: new Date().toISOString(),
         },
       })
+      if (stagedKey) await bucket.delete([stagedKey])
       // (a copy: the reader may take the bytes it is given)
       const lead = await readLeadSheet(pdf.slice(0))
       return jsonResponse({

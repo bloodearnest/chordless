@@ -2,6 +2,7 @@ import { expect } from '@open-wc/testing'
 import { SongImportedEvent } from '../src/components/song-import.ts'
 import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import { createSetlist, normalizeTitle } from '../src/js/db.ts'
+import { parseChartText } from '../src/js/email-setlist.ts'
 import { offerIncoming } from '../src/js/incoming-songs.ts'
 import type { ScoreEvent } from '../src/js/score.ts'
 import { readMusicXml } from '../src/js/score-musicxml-read.ts'
@@ -15,6 +16,7 @@ import {
   chart,
   importer,
   said,
+  staging,
   unique,
   waitFor,
   whileScoresCannotBeSaved,
@@ -105,8 +107,8 @@ describe('song-import: corners', () => {
     async function importerReading(read: (pdf: ArrayBuffer) => Promise<unknown>) {
       const element = await importer()
       const reads: ArrayBuffer[] = []
-      element.loadMelodyPdfReader = async () => ({
-        readScorePdf: async (pdf: ArrayBuffer) => {
+      element.stage = staging({
+        read: async pdf => {
           reads.push(pdf)
           return read(pdf)
         },
@@ -114,31 +116,34 @@ describe('song-import: corners', () => {
       return { element, reads }
     }
 
-    it('holds the lead sheet to send to the server, for the song it made, and sends none for a space on this device alone', async () => {
+    it('holds the staged lead sheet for the song it made, and has it made the song’s PDF once the song is there', async () => {
       const { element } = await importerReading(async () => read())
-      const pdf = leadSheet()
+      const moved: string[][] = []
+      element.adopt = async (_space: unknown, waiting: Map<string, string>) => {
+        moved.push([...waiting.values()])
+        waiting.clear()
+      }
       await element.receive({
         chordproText: chart(unique('Kept PDF')),
         source: 'songselect',
-        leadSheet: pdf,
+        leadSheet: leadSheet(),
       })
       const [item] = element._imports
-      expect(item.pdf).to.equal(pdf)
-      // (this space is not on the server: there is nowhere to send it, and nothing is said)
-      expect([...element._pdfs.keys()]).to.deep.equal([item.song.uuid])
-      expect(element._error).to.equal('')
+      expect(item.stageId).to.equal('stage-1')
+      expect(moved).to.deep.equal([['stage-1']])
+      expect(element._staged.size).to.equal(0)
       expect(shownToast()).to.equal(null)
     })
 
-    it('says when the lead sheets could not be kept, and sends them again when asked', async () => {
+    it('says when the lead sheets could not be kept, and moves them again when asked', async () => {
       clearToasts()
       const { element } = await importerReading(async () => read())
-      const sent: string[][] = []
       let refuse = true
-      element.sendPdfs = async (_space, pending) => {
-        sent.push([...pending.keys()])
+      const moved: string[][] = []
+      element.adopt = async (_space: unknown, waiting: Map<string, string>) => {
+        moved.push([...waiting.values()])
         if (refuse) throw new Error('Only a worship leader can change this library')
-        pending.clear()
+        waiting.clear()
       }
       await element.receive({
         chordproText: chart(unique('Refused PDF')),
@@ -150,9 +155,8 @@ describe('song-import: corners', () => {
       expect(toast.details).to.contain('worship leader')
       refuse = false
       await must(toast.action).run()
-      expect(sent).to.have.length(2)
-      expect(sent[1]).to.deep.equal(sent[0])
-      expect(element._pdfs.size).to.equal(0)
+      expect(moved).to.deep.equal([['stage-1'], ['stage-1']])
+      expect(element._staged.size).to.equal(0)
     })
 
     it('puts the melody range in the chart it came with, in the chart key', async () => {
@@ -673,9 +677,9 @@ describe('song-import: corners', () => {
       }
     })
 
-    it('imports the song without a range when the reader cannot be loaded', async () => {
+    it('imports the song without a range when the lead sheet cannot be staged', async () => {
       const element = await importer()
-      element.loadMelodyPdfReader = async () => {
+      element.stage = async () => {
         throw new Error('offline')
       }
       const text = chart(unique('No reader'))
@@ -683,15 +687,15 @@ describe('song-import: corners', () => {
       expect(element._imports[0].chordproText).to.equal(text)
     })
 
-    it('is not read when there is no key to put its notes in', async () => {
+    it('is staged, to be kept, but gives no range when there is no key to put its notes in', async () => {
       const { element, reads } = await importerReading(async () => read())
       const noKey = `{title: ${unique('No key')}}\n\n[C]Hello`
       await element.receive({ chordproText: noKey, source: 'songselect', leadSheet: leadSheet() })
       expect(element._imports[0].chordproText).to.equal(noKey)
-      expect(reads).to.have.length(0)
+      expect(reads).to.have.length(1)
     })
 
-    it('is not read when it is not a PDF in a buffer, or is far too big', async () => {
+    it('is not sent when it is not a PDF in a buffer, or is far too big', async () => {
       const { element, reads } = await importerReading(async () => read())
       for (const sent of ['%PDF', { byteLength: 5 }, new ArrayBuffer(9 * 1024 * 1024)]) {
         const text = chart(unique('Not a lead sheet'))
@@ -718,11 +722,9 @@ describe('song-import: corners', () => {
         ranges: Record<string, { low: number; high: number }>
       ) {
         const element = await importer()
-        element.loadPdfReader = async () => ({
-          readPdfText: async (bytes: ArrayBuffer) => texts[markerOf(bytes)] ?? '',
-        })
-        element.loadMelodyPdfReader = async () => ({
-          readScorePdf: async (bytes: ArrayBuffer) => {
+        element.stage = staging({
+          text: bytes => texts[markerOf(bytes)] ?? '',
+          read: async bytes => {
             const range = ranges[markerOf(bytes)]
             return range ? read(range) : null
           },
@@ -769,12 +771,9 @@ describe('song-import: corners', () => {
         expect(rangeIn(named, 0)).to.equal('D4-E5')
       })
 
-      it('pairs by filename when the PDF reader cannot be loaded', async () => {
-        const title = unique('No reader')
+      it('pairs by filename when the PDF has no text', async () => {
+        const title = unique('No text')
         const element = await importerForSheets({}, { X: { low: 62, high: 76 } })
-        element.loadPdfReader = async () => {
-          throw new Error('offline')
-        }
         await element.importFiles([cho(title), pdf(`${title}.pdf`, 'X')])
         expect(rangeIn(element, 0)).to.equal('D4-E5')
       })
@@ -813,13 +812,13 @@ describe('song-import: corners', () => {
         const element = await importerForSheets({}, {})
         let finish: (text: string) => void = () => {}
         let started = false
-        element.loadPdfReader = async () => ({
-          readPdfText: () =>
-            new Promise<string>(resolve => {
-              finish = resolve
-              started = true
-            }),
-        })
+        element.stage = async (_space: unknown, _pdf: ArrayBuffer, name: string) => {
+          started = true
+          const text = await new Promise<string>(resolve => {
+            finish = resolve
+          })
+          return { stageId: 'slow', score: null, chart: parseChartText(text, name) }
+        }
         const done = element.importFiles([cho(title), pdf(`${title}.pdf`, 'X')])
         await waitFor(() => started)
         await element.updateComplete
@@ -842,11 +841,6 @@ describe('song-import: corners', () => {
         await waitFor(() => element._state === 'choices')
         expect(rangeIn(element, 0)).to.equal('D4-E5')
       })
-    })
-
-    it('is read by the real reader, which loads in the browser', async () => {
-      const element = await importer()
-      expect((await element.loadMelodyPdfReader()).readScorePdf).to.be.a('function')
     })
 
     it('comes from the bookmarklet in its message', async () => {
@@ -897,9 +891,9 @@ describe('song-import: corners', () => {
       await opened(async () => {
         const element = await importer()
         let finish: (value: unknown) => void = () => {}
-        element.loadMelodyPdfReader = () =>
+        element.stage = () =>
           new Promise(resolve => {
-            finish = () => resolve({ readScorePdf: async () => null })
+            finish = () => resolve({ stageId: 'slow', score: null, chart: parseChartText('', '') })
           })
         message({
           type: 'CHORDLESS_IMPORT',

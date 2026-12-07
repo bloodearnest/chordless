@@ -10,7 +10,7 @@ import {
   normalizeTitle,
   openSpace,
 } from '../js/db.ts'
-import { parseChartText, songOfChart } from '../js/email-setlist.ts'
+import { type ChartInfo, parseChartText, songOfChart } from '../js/email-setlist.ts'
 import { type LibrarySong, matchLibrary } from '../js/import-plan.ts'
 import { libraryForMatching } from '../js/import-setlist.ts'
 import { IncomingSongsEvent, takeIncoming } from '../js/incoming-songs.ts'
@@ -34,7 +34,13 @@ import {
   setSongRange,
 } from '../js/song-utils.ts'
 import { songSelectLink } from '../js/songselect-link.ts'
-import { type PendingPdfs, sendSourcePdfs } from '../js/source-pdf.ts'
+import {
+  adoptStagedPdfs,
+  NoStagingError,
+  type StagedPdf,
+  type StagedPdfs,
+  stagePdf,
+} from '../js/stage-pdf.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { formatSetlistDate, toLocalDateString } from '../js/utils/date-utils.ts'
@@ -117,9 +123,14 @@ export interface IncomingSong {
   source?: string
   /** Why it cannot be imported, if it cannot */
   skip?: string
-  /** The song's SongSelect lead sheet (a PDF), in the chart's key: read for the melody's range, and sent to the server to be kept */
+  /** The song's SongSelect lead sheet (a PDF), in the chart's key: read for the melody's range, and not kept */
   leadSheet?: ArrayBuffer
+  /** The lead sheet once it is staged and read by the Worker (a PDF chosen with its ChordPro is staged to be paired with it) */
+  staged?: StagedPdf
 }
+
+/** The most the Worker takes of a PDF (`worker/src/library-pdf.ts`) */
+const MAX_STAGED_PDF = 1024 * 1024
 
 /** Up to this many songs imported at once are listed; more are folded behind a count of what came of them */
 const MANY_SONGS = 8
@@ -201,10 +212,10 @@ export class SongImport extends LitElement {
   _incoming: IncomingSong[] = []
   /** The songs this import made new in the space (taken back if it is changed) */
   _created: SongRecord[] = []
-  /** The lead sheet PDFs not yet sent to the server, by the uuid of the song they belong to */
-  _pdfs: PendingPdfs = new Map()
-  /** Sends the PDFs that wait (a test swaps it) */
-  sendPdfs = sendSourcePdfs
+  /** The staged PDFs not yet made their songs' PDFs, by the uuid of the song */
+  _staged: StagedPdfs = new Map()
+  /** Makes the staged PDFs the songs' PDFs (a test swaps it) */
+  adopt = adoptStagedPdfs
   /** Whether a choice about a duplicate has been carried out: the space can no longer be changed */
   _applied = false
   declare _newSetlist: Partial<Setlist> | null
@@ -216,14 +227,8 @@ export class SongImport extends LitElement {
 
   static override styles = songImportStyles
 
-  /** Loads the PDF reader, which is large and wanted only for a shared PDF (a test gives its own) */
-  loadPdfReader: () => Promise<{ readPdfText(pdf: ArrayBuffer): Promise<string> }> = () =>
-    import('../js/pdf-text.ts')
-
-  /** Loads the reader of a lead sheet's whole melody: notes, words, chords and structure (a test gives its own) */
-  loadMelodyPdfReader: () => Promise<{
-    readScorePdf(pdf: ArrayBuffer): Promise<Score | null>
-  }> = () => import('../js/score-pdfjs.ts')
+  /** Stages a PDF with the Worker, which reads it: the browser does not (a test gives its own) */
+  stage: typeof stagePdf = stagePdf
 
   constructor() {
     super()
@@ -370,17 +375,11 @@ export class SongImport extends LitElement {
    */
   async _pairLeadSheets(songs: IncomingSong[], pdfs: File[]): Promise<File[]> {
     if (!pdfs.length || !songs.some(song => song.chordproText)) return pdfs
-    let readPdf = async (_pdf: ArrayBuffer) => ''
-    try {
-      readPdf = (await this.loadPdfReader()).readPdfText
-    } catch (error) {
-      console.warn('[Import] Could not load the PDF reader, using filenames:', error)
-    }
     const unpaired: File[] = []
     for (const pdf of pdfs) {
       const bytes = await pdf.arrayBuffer()
-      // (the reader may take the buffer it is given)
-      const chart = parseChartText(await readPdf(bytes.slice(0)), pdf.name)
+      const staged = await this._stagePdf(bytes, pdf.name)
+      const chart = staged.chart
       const titles = [chart.title, chart.textTitle]
         .filter(Boolean)
         .map(title => normalizeTitle(title as string))
@@ -393,8 +392,10 @@ export class SongImport extends LitElement {
       const match =
         open.find(song => chart.ccli && about(song).ccli === chart.ccli) ??
         open.find(song => titles.includes(normalizeTitle(about(song).title)))
-      if (match) match.leadSheet = bytes
-      else unpaired.push(pdf)
+      if (match) {
+        match.leadSheet = bytes
+        match.staged = staged
+      } else unpaired.push(pdf)
     }
     return unpaired
   }
@@ -409,16 +410,10 @@ export class SongImport extends LitElement {
       const db = await this._targetDB()
       this._db = db
       const library = await libraryForMatching(db)
-      let readPdf = async (_pdf: ArrayBuffer) => ''
-      try {
-        readPdf = (await this.loadPdfReader()).readPdfText
-      } catch (error) {
-        console.warn('[Import] Could not load the PDF reader, using filenames:', error)
-      }
       const found: { uuid: string; key: string | null }[] = []
       const unmatched: UnmatchedChart[] = []
       for (const pdf of pdfs) {
-        const chart = parseChartText(await readPdf(await pdf.arrayBuffer()), pdf.name)
+        const chart = await this._chartOfPdf(await pdf.arrayBuffer(), pdf.name)
         const song = songOfChart(chart)
         const match = matchLibrary(song, library)
         if (match.kind === 'ccli' || match.kind === 'title')
@@ -609,15 +604,17 @@ export class SongImport extends LitElement {
         name,
         skip,
         leadSheet,
+        staged: paired,
       } of songs) {
         const incomingText = chartText || (songDetails && songDetailsToChordpro(songDetails)) || ''
         if (skip || !incomingText.trim()) {
           skipped.push(`${name}: ${skip || 'empty'}`)
           continue
         }
-        const { chordproText, outcome, melody, notes, sheet } = await this._chartWithRange(
+        const { chordproText, outcome, melody, notes, sheet, staged } = await this._chartWithRange(
           incomingText,
-          leadSheet
+          leadSheet,
+          paired
         )
         // As createSong does: the chart's own title and CCLI number win
         const parsed = parser.parse(chordproText).metadata
@@ -638,7 +635,7 @@ export class SongImport extends LitElement {
         let kept: { sheet?: SettledSheet; saved?: boolean } = {}
         if (!existing) {
           this._created.push(song)
-          this._keepPdf(song, title, leadSheet)
+          this._keepStaged(song, staged)
           kept = await this._keepSheet(song, chordproText, sheet, notes)
         }
         const item: ImportItem = {
@@ -650,7 +647,7 @@ export class SongImport extends LitElement {
           melody,
           notes,
           sheetScore: sheet,
-          pdf: leadSheet,
+          stageId: staged?.stageId,
           sheet: kept.sheet,
           melodySaved: kept.saved,
           source: origin,
@@ -665,7 +662,7 @@ export class SongImport extends LitElement {
             // chart, and is kept with the library's song)
             const again = await this._keepSheet(existing, chordproText, sheet, notes)
             item.melodySaved = again.saved
-            this._keepPdf(existing, title, leadSheet)
+            this._keepStaged(existing, staged)
             item.sheet = again.sheet
             // (the same chart again: nothing to ask)
             item.choice = 'use-existing'
@@ -712,12 +709,77 @@ export class SongImport extends LitElement {
     }
   }
 
-  /** The chart with its melody's range in it, from the song's lead sheet, and the melody to keep (lead-sheet.ts) */
-  _chartWithRange(chordproText: string, leadSheet: unknown): Promise<LeadSheetRead> {
-    return chartWithLeadSheet(chordproText, leadSheet, async pdf => {
+  /**
+   * The chart with its melody's range in it, from the song's lead sheet, and the melody to keep (lead-sheet.ts). The lead sheet is read
+   * by the Worker, which keeps the PDF: staged here, unless it was staged already to be paired with its chart. One that could not be
+   * staged is one that could not be read.
+   */
+  async _chartWithRange(
+    chordproText: string,
+    leadSheet: unknown,
+    staged?: StagedPdf
+  ): Promise<LeadSheetRead & { staged?: StagedPdf }> {
+    let failure: unknown
+    // (a lead sheet is about 125 KB: one over what the Worker takes is not one, and is not sent)
+    if (!staged && leadSheet instanceof ArrayBuffer && leadSheet.byteLength <= MAX_STAGED_PDF) {
       this._progress = t('import-reading-leadsheet')
-      return (await this.loadMelodyPdfReader()).readScorePdf(pdf)
+      try {
+        staged = await this._stagePdf(leadSheet, '')
+      } catch (error) {
+        failure = error
+      }
+    }
+    const read = await chartWithLeadSheet(chordproText, leadSheet, async () => {
+      if (failure) throw failure
+      return staged?.score ?? null
     })
+    return { ...read, staged }
+  }
+
+  /**
+   * What a PDF chart says of itself, to find its song in the library: read by the Worker where the space is on the server, and else from
+   * its filename (the chart is never imported, so nothing needs the server)
+   */
+  async _chartOfPdf(pdf: ArrayBuffer, name: string): Promise<ChartInfo> {
+    try {
+      return (await this._stagePdf(pdf, name)).chart
+    } catch (error) {
+      if (error instanceof NoStagingError) return parseChartText('', name)
+      throw error
+    }
+  }
+
+  /** Stage a PDF in the space the import goes to, which keeps it and reads it */
+  async _stagePdf(pdf: ArrayBuffer, name: string): Promise<StagedPdf> {
+    return this.stage(await getSpaceById(this._spaceId), pdf, name, workerConnection())
+  }
+
+  /** Remember a song's staged PDF, to make it the song's PDF once the song is on the server */
+  _keepStaged(song: SongRecord, staged: StagedPdf | undefined): void {
+    if (staged) this._staged.set(song.uuid, staged.stageId)
+  }
+
+  /**
+   * Make the staged PDFs the PDFs of their songs (`stage-pdf.ts`): the space's songs are synced first, as the Worker can only keep a PDF
+   * for a song it has. A failure is a toast with a way to try again: they are still staged, and wait here.
+   */
+  async _adoptPdfs(): Promise<void> {
+    try {
+      await this.adopt(
+        await getSpaceById(this._spaceId),
+        this._staged,
+        /* v8 ignore next 3 -- wiring to the real sync: the order (sync, then each move) is tested in stage-pdf.node.test.ts */
+        async spaceId => (await import('../js/space-data-runtime.ts')).syncSpaceDataFor(spaceId),
+        workerConnection()
+      )
+    } catch (error) {
+      console.error('[Import] Could not keep the lead sheet PDFs:', error)
+      toast(t('import-pdf-failed', { n: this._staged.size }), {
+        kind: 'error',
+        details: errorMessage(error),
+        action: { label: t('action-try-again'), run: () => this._adoptPdfs() },
+      })
+    }
   }
 
   /** Keep the melody with the song (replacing the one it had), to be synced beside the chart */
@@ -1191,36 +1253,7 @@ export class SongImport extends LitElement {
     } finally {
       this._applying = ''
     }
-    await this._sendPdfs()
-  }
-
-  /** Remember a song's lead sheet PDF, to send it to the server once the song is there */
-  _keepPdf(song: SongRecord, title: string, pdf: ArrayBuffer | undefined): void {
-    if (pdf) this._pdfs.set(song.uuid, { pdf, name: `${title}.pdf` })
-  }
-
-  /**
-   * Send the lead sheet PDFs that wait to the server, which keeps them (`source-pdf.ts`): the songs are synced first, as it can only
-   * keep a PDF for a song it has. A space that is only on this device has nowhere to keep them. A failure is a toast with a way to
-   * try again: the PDFs are still here.
-   */
-  async _sendPdfs(): Promise<void> {
-    try {
-      await this.sendPdfs(
-        await getSpaceById(this._spaceId),
-        this._pdfs,
-        /* v8 ignore next 3 -- wiring to the real sync: the order (sync, then each upload) is tested in source-pdf.node.test.ts */
-        async spaceId => (await import('../js/space-data-runtime.ts')).syncSpaceDataFor(spaceId),
-        workerConnection()
-      )
-    } catch (error) {
-      console.error('[Import] Could not keep the lead sheet PDFs:', error)
-      toast(t('import-pdf-failed', { n: this._pdfs.size }), {
-        kind: 'error',
-        details: errorMessage(error),
-        action: { label: t('action-try-again'), run: () => this._sendPdfs() },
-      })
-    }
+    await this._adoptPdfs()
   }
 
   async _carryOutPicks(items: ImportItem[]): Promise<void> {
@@ -1245,8 +1278,8 @@ export class SongImport extends LitElement {
           // (the library's chart stays the song the setlists see; the new variant is its own)
           song = await importAsVariant(item.song.uuid, item.chordproText, incoming, label, db)
         }
-        this._keepPdf(song, song.title, item.pdf)
         // (the melody is kept with the song whichever chart is taken: a lead sheet may have changed)
+        if (item.stageId) this._staged.set(song.uuid, item.stageId)
         const kept = await this._keepSheet(song, item.chordproText, item.sheetScore, item.notes)
         this._applied = true
         this._setChoice(item, item.pick, song, { sheet: kept.sheet })

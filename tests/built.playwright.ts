@@ -84,10 +84,10 @@ test('the heavy files are fetched after the page has loaded, and work with no ne
 }) => {
   await page.goto('/')
   await waitForServiceWorker(page)
-  const expected = readdirSync('dist/client/assets').filter(name =>
-    /^(score-)?pdfjs-|^verovio-/.test(name)
-  ).length
+  const expected = readdirSync('dist/client/assets').filter(name => /^verovio-/.test(name)).length
   expect(expected).toBeGreaterThan(1)
+  // (the app does not read PDFs: the Worker does, so pdf.js is not in the build)
+  expect(readdirSync('dist/client/assets').filter(name => /pdfjs/.test(name))).toEqual([])
   // (the page asks once it is idle; asking again is what a later load does, and costs nothing)
   const progress = await page.evaluate(async () => {
     const { controller } = navigator.serviceWorker
@@ -106,7 +106,6 @@ test('the heavy files are fetched after the page has loaded, and work with no ne
     return (await cache.keys()).map(request => new URL(request.url).pathname)
   })
   expect(kept.filter(path => /verovio-/.test(path)).length).toBeGreaterThan(0)
-  expect(kept.filter(path => /pdfjs-/.test(path)).length).toBeGreaterThan(0)
   expect(kept.filter(path => path.startsWith('/help/')).length).toBeGreaterThan(0)
 
   // A kept file is served from the cache, and a Help picture opens offline

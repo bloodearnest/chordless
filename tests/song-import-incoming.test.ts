@@ -12,7 +12,9 @@ import { offerIncoming, takeIncoming } from '../src/js/incoming-songs.ts'
 import { setRouter } from '../src/js/navigation.ts'
 import { createSong } from '../src/js/song-utils.ts'
 import { createSpace, deleteSpace } from '../src/js/space.ts'
+import { stagePdf } from '../src/js/stage-pdf.ts'
 import { must } from './must.ts'
+import { staging } from './song-import-helpers.ts'
 import { nothingFor, suppressConsoleLogs } from './test-helpers.ts'
 import '../src/components/song-import.ts'
 
@@ -56,6 +58,7 @@ describe('song-import: songs that arrive', () => {
 
   async function open() {
     importer = await fixture<SongImport>(html`<song-import></song-import>`)
+    importer.stage = staging()
     return importer
   }
   const text = () => importer.shadowRoot?.textContent?.replace(/\s+/g, ' ') ?? ''
@@ -165,21 +168,28 @@ describe('song-import: songs that arrive', () => {
       expect(importer._state).to.equal('pick')
     })
 
-    it('uses the filename when the PDF reader cannot be loaded', async () => {
+    it('uses the filename when the PDF has no text', async () => {
       await createSong(chart('Amazing Grace'), {})
       await open()
-      importer.loadPdfReader = () => Promise.reject(new Error('no reader'))
+      // (a PDF with no text in it is known by its filename)
+      await importer._matchCharts([pdf('Amazing Grace.pdf')])
+      expect(importer._imports.map(item => item.song.title)).to.deep.equal(['Amazing Grace'])
+    })
+
+    it('uses the filename where the space is not on the server, so there is no one to read the PDF', async () => {
+      await createSong(chart('Amazing Grace'), {})
+      await open()
+      // (the real staging: this space is only on this device)
+      importer.stage = stagePdf
       await importer._matchCharts([pdf('Amazing Grace.pdf')])
       expect(importer._imports.map(item => item.song.title)).to.deep.equal(['Amazing Grace'])
     })
 
     it('says so when it cannot read the chart', async () => {
       await open()
-      importer.loadPdfReader = async () => ({
-        readPdfText: async () => {
-          throw new Error('damaged')
-        },
-      })
+      importer.stage = async () => {
+        throw new Error('damaged')
+      }
       await importer._matchCharts([pdf('Broken.pdf')])
       expect(importer._error).to.contain('Failed to read the chart.')
       expect(importer._error).to.not.contain('damaged')
