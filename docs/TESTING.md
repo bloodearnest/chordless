@@ -272,7 +272,9 @@ the generators could not reach.
   random runs; by a small world (one setlist, two fields) where a pattern of a few steps comes up
   often, after a bigger world with many fields missed the two-device form of it in 2000 runs; and
   only once the fields could be set back to their starting values, which the first generator never did.
-  A property that never produces the case cannot find it.
+  A property that never produces the case cannot find it. A second property adds setlists made and
+  deleted: it found a setlist deleted on one device and edited on another leaving the devices apart for
+  good (the edit was refused and kept), now settled by "an edit beats a delete".
 - `tests/transpose.node.test.ts` is the first. Mutation-tested once with Stryker over `transpose.ts`
   (December 2026, a spike, not in the repo): the old examples killed 74% of mutants, the properties
   alone 63%, the two together 81%, and the committed mix (properties plus the examples that pin a

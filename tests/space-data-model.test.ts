@@ -25,7 +25,7 @@ import { SpaceDataSync, type SpaceDataTransport } from '../src/js/space-data.ts'
 import { sameContent, sharedRecord } from '../src/js/space-data-records.ts'
 import { SpaceDataStore } from '../src/js/space-data-store.ts'
 import type { SpaceSetlist } from '../src/js/space-data-types.ts'
-import { makeEntry } from './builders.ts'
+import { makeEntry, makeSetlist } from './builders.ts'
 import { initialSetlist as initial, MODEL, FakeServer as Server } from './space-server-fake.ts'
 import { deleteDatabase } from './test-helpers.ts'
 
@@ -251,6 +251,24 @@ async function settle(server: Server, devices: Device[]) {
   throw new Error(`never settled: ${previous}`)
 }
 
+/** Every device holds exactly what the server holds, in the same order, with nothing left unsent and no entry doubled */
+async function expectConverged(server: Server, devices: Device[]) {
+  for (const device of devices) {
+    const mine = await held(device)
+    expect([...mine.keys()].sort(), `${device.name}'s setlists`).to.deep.equal([...server.setlists.keys()].sort()) // biome-ignore format: one line
+    for (const [id, list] of server.setlists) {
+      const there = mine.get(id) as SpaceSetlist
+      expect(sameContent(shape(there), shape(list)), `${device.name} differs on ${id}: ${JSON.stringify(shape(there))} / ${JSON.stringify(shape(list))}`).to.equal(true) // biome-ignore format: one line
+      expect(there.songs.map(entry => entry.songId), `${device.name}'s order of ${id}`).to.deep.equal(list.songs.map(entry => entry.songId)) // biome-ignore format: one line
+    }
+    expect(await device.store.pending(), `${device.name} has edits left unsent or refused`).to.deep.equal([]) // biome-ignore format: one line
+  }
+  for (const list of server.setlists.values()) {
+    const ids = list.songs.map(entry => entry.songId)
+    expect(new Set(ids).size, `doubled entries: ${ids}`).to.equal(ids.length)
+  }
+}
+
 describe('devices and a server, run through random edits and faults', () => {
   async function run(actions: Action[], disjoint: boolean, lists: readonly string[] = LISTS) {
     const server = new Server()
@@ -299,26 +317,7 @@ describe('devices and a server, run through random edits and faults', () => {
       }
       await settle(server, devices)
 
-      // convergence: each device holds what the server holds
-      for (const device of devices) {
-        const mine = await held(device)
-        expect([...mine.keys()].sort(), `${device.name}'s setlists`).to.deep.equal(
-          [...server.setlists.keys()].sort()
-        )
-        for (const [id, list] of server.setlists) {
-          const there = mine.get(id) as SpaceSetlist
-          expect(sameContent(shape(there), shape(list)), `${device.name} differs on ${id}: ${JSON.stringify(shape(there))} / ${JSON.stringify(shape(list))}`).to.equal(true) // biome-ignore format: one line
-          expect(there.songs.map(entry => entry.songId), `${device.name}'s order of ${id}`).to.deep.equal(list.songs.map(entry => entry.songId)) // biome-ignore format: one line
-        }
-        expect(await device.store.pending(), `${device.name} has edits left unsent`).to.deep.equal(
-          []
-        )
-      }
-      // no entry doubled
-      for (const list of server.setlists.values()) {
-        const ids = list.songs.map(entry => entry.songId)
-        expect(new Set(ids).size, `doubled entries: ${ids}`).to.equal(ids.length)
-      }
+      await expectConverged(server, devices)
       if (disjoint) {
         // no edit lost: the same as every edit applied in turn
         for (const [id, list] of server.setlists)
@@ -340,6 +339,91 @@ describe('devices and a server, run through random edits and faults', () => {
       for (const device of devices) await device.close()
     }
   }
+
+  // ---- setlists made and deleted ----
+
+  type LifeAction =
+    | { do: 'create'; device: number; list: string }
+    | { do: 'delete'; device: number; list: string }
+    | { do: 'edit'; device: number; list: string; edit: Edit }
+    | { do: 'sync'; device: number }
+    | { do: 'sync-with-fault'; device: number; fault: Exclude<Fault, null> }
+    | { do: 'offline'; device: number; on: boolean }
+
+  const POOL = ['L1', 'N1'] // (L1 is there from the start; N1 is made by a device)
+  const lifeEditArb: fc.Arbitrary<Edit> = fc.oneof(
+    smallEditArb,
+    fc.record({ kind: fc.constant('entry-field' as const), id: fc.constantFrom('a', 'b'), field: fc.constant('notes' as const), value: fc.constantFrom('x', '') }) // biome-ignore format: one line
+  )
+  const lifeActionArb: fc.Arbitrary<LifeAction> = fc.oneof(
+    { weight: 3, arbitrary: fc.record({ do: fc.constantFrom('create' as const, 'delete' as const), device: fc.nat(DEVICES - 1), list: fc.constantFrom(...POOL) }) }, // biome-ignore format: one line
+    { weight: 4, arbitrary: fc.record({ do: fc.constant('edit' as const), device: fc.nat(DEVICES - 1), list: fc.constantFrom(...POOL), edit: lifeEditArb }) }, // biome-ignore format: one line
+    {
+      weight: 4,
+      arbitrary: fc.record({ do: fc.constant('sync' as const), device: fc.nat(DEVICES - 1) }),
+    },
+    { weight: 2, arbitrary: fc.record({ do: fc.constant('sync-with-fault' as const), device: fc.nat(DEVICES - 1), fault: fc.constantFrom(...FAULTS) }) }, // biome-ignore format: one line
+    { weight: 1, arbitrary: fc.record({ do: fc.constant('offline' as const), device: fc.nat(DEVICES - 1), on: fc.boolean() }) } // biome-ignore format: one line
+  )
+
+  /** A new setlist, as a person makes one: the same as the model's start, so that a field put back is as it began */
+  const fresh = (id: string): Setlist =>
+    makeSetlist({
+      id,
+      name: 'start',
+      date: MODEL.dates[0],
+      songs: SONGS.slice(0, 2).map((song, order) =>
+        makeEntry({ songId: song, songUuid: `uuid-${song}`, title: `Song ${song}`, order })
+      ),
+    })
+
+  async function runLife(actions: LifeAction[]) {
+    const server = new Server()
+    server.setlists.set('L1', initial('L1'))
+    const devices = Array.from({ length: DEVICES }, (_, i) => new Device(`d${i}`, server))
+    try {
+      for (const device of devices) await device.open()
+      const written = new Map<string, Set<unknown>>()
+      for (const action of actions) {
+        const device = devices[action.device]
+        if (action.do === 'sync') await device.trySync()
+        else if (action.do === 'sync-with-fault') {
+          device.fault = action.fault
+          await device.trySync()
+          device.fault = null
+        } else if (action.do === 'offline') device.online = !action.on
+        else if (action.do === 'create') {
+          // (a person makes a setlist that is not there, and does not make one over another)
+          if (!(await device.db.getSetlist(action.list)))
+            await device.db.saveSetlist(fresh(action.list))
+        } else if (action.do === 'delete') await device.db.deleteSetlist(action.list)
+        else {
+          await edit(device, action.list, action.edit)
+          const cell = `${action.list}:${cellOf(action.edit)}:${(action.edit as { field?: string }).field ?? ''}`
+          if (!written.has(cell)) written.set(cell, new Set())
+          written.get(cell)?.add((action.edit as { value?: unknown }).value)
+        }
+      }
+      await settle(server, devices)
+      await expectConverged(server, devices)
+      // no value invented
+      for (const [id, list] of server.setlists)
+        for (const field of ['name', 'time'] as const) {
+          const seen = written.get(`${id}:scalar:${field}:${field}`)
+          expect(list[field] === shape(initial(id))[field] || seen?.has(list[field]), `${id}.${field} is ${list[field]}`).to.equal(true) // biome-ignore format: one line
+        }
+    } finally {
+      for (const device of devices) await device.close()
+    }
+  }
+
+  it('settles to the same when setlists are made, edited and deleted on different devices', async function () {
+    this.timeout(120000)
+    await fc.assert(
+      fc.asyncProperty(fc.array(lifeActionArb, { maxLength: 16 }), actions => runLife(actions)),
+      params
+    )
+  })
 
   it('settles to the same on every device and the server, and loses no edit that did not clash', async function () {
     this.timeout(120000)
@@ -453,4 +537,34 @@ describe('a write whose answer was lost', () => {
       await second.close()
     }
   })
+})
+
+describe('a setlist deleted on one device and edited on another', () => {
+  // An edit beats a delete, whichever device sends first: a late edit is never silently thrown away.
+  for (const [name, deleteFirst] of [
+    ['the delete reaches the server first: the edit makes the setlist again', true],
+    ['the edit reaches the server first: the delete is dropped', false],
+  ] as const) {
+    it(`keeps the setlist, as edited, when ${name}`, async () => {
+      const server = new Server()
+      server.setlists.set('L1', initial('L1'))
+      const deleter = new Device('d0', server)
+      const editor = new Device('d1', server)
+      try {
+        await deleter.open()
+        await editor.open()
+        await deleter.db.deleteSetlist('L1')
+        await edit(editor, 'L1', { kind: 'scalar', field: 'name', value: 'x' })
+        await (deleteFirst ? deleter : editor).trySync()
+        await (deleteFirst ? editor : deleter).trySync()
+        await settle(server, [deleter, editor])
+        expect(server.setlists.get('L1')?.name).to.equal('x')
+        expect((await held(deleter)).get('L1')?.name, 'on the device that deleted it').to.equal('x')
+        expect((await held(editor)).get('L1')?.name).to.equal('x')
+      } finally {
+        await deleter.close()
+        await editor.close()
+      }
+    })
+  }
 })

@@ -34,6 +34,15 @@ entry that the server shows as something sent before counts as it was sent (`bas
 Another device's edits to other things in the meantime do not hide it. The record of what was sent is dropped when an
 answer is known. Found by `tests/space-data-model.test.ts`.
 
+## A setlist deleted on one device and edited on another
+
+An edit beats a delete, whichever device sends first, so that a late edit is never silently thrown away. If the delete
+reaches the server first, the server answers the edit with "missing", and the store makes the setlist again from the edit
+(a write with no version, as a new setlist is). If the edit reaches the server first, the delete conflicts, and the store
+drops it and keeps the server's setlist (`settle`, `space-data-store.ts`); either way the person is told of a conflict. This
+is for setlists: other records keep a refused edit as before. Found by the lifecycle property of
+`tests/space-data-model.test.ts`, where the two devices had stayed apart for good.
+
 ## What is not synced
 
 Source PDFs, and what belongs to the device: fonts and sizes, the theme, keep-awake, the media player's settings and
