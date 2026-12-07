@@ -132,14 +132,16 @@ library has none. It is server-first, like the church screens: it needs a connec
   query to the Worker, so a page is a page of what was asked for. "Load older" pages back.
 - **A song opens its info on its History**, from this device's copy of the church's library: Compare and Restore are only there (an admin
   restores), so the feed has no mechanism of its own.
-- **"New since you last looked"** is kept on the device (`localStorage`, `activity-seen-<church>`: the newest entry shown), not synced:
-  it is a count of what *this* device has not shown, and it cannot conflict. An item is new if it is newer than that and not the
-  person's own. Showing the unfiltered feed marks it seen; the line stays for that visit. Syncing it between a person's devices can
-  come later.
+- **"New since you last looked"** is kept on the server with the person's membership (`church_members.activity_seen_id`, migration 0036), so
+  a tablet and a desktop agree and nothing shows twice. It is the newest entry the person has been shown; it **only moves forward** (the
+  Worker writes it where the stored one is older), so a device that looks later at less changes nothing. An item is new if it is newer
+  than that and not the person's own; a person who has never looked has all of it new, once. Showing the unfiltered feed marks it read
+  (`POST …/activity/seen`), and the feed's answer says where it was, so the line stays for that visit. It needs a connection, like the
+  feed; the church page shows no count offline. Only the person can see it, and it goes when they leave the church.
 
 Routes (`worker/src/church-activity.ts`, a member of the church only; any other is a 404): `GET /api/churches/<id>/activity?limit&before&kinds&person&song`,
-`GET …/activity/new?since=<entry>` (how many items are new and not the person's own) and `GET …/activity/batch/<batch>` (the songs of one
-import). No migration.
+`GET …/activity/new` (how many items are new to the person, and not their own), `POST …/activity/seen {entry}` (the person has read as far as this entry) and `GET …/activity/batch/<batch>` (the songs of one
+import). One column, `church_members.activity_seen_id`, for the marker (migration 0036); slice 4's digest is meant to keep its own opt-in and watermark there too.
 
 ## Email alerts
 

@@ -5,8 +5,6 @@ import {
   churchActivity,
   KIND_GROUPS,
   type KindGroup,
-  lastSeen,
-  markSeen,
 } from '../js/church-activity.ts'
 import { type ChurchMember, churchClient } from '../js/church-client.ts'
 import { openSpace } from '../js/db.ts'
@@ -43,8 +41,8 @@ type BatchSongs = { uuid: string; songId: string | null; title: string | null }[
 /**
  * What changed in a church's library, newest first (docs/LIBRARY_HISTORY.md, slice 3), for every member of the church: who did what to
  * which song and when. An import of many songs is one line that opens to list them. A song opens its info, on its History, where an
- * admin compares and restores. It can be filtered by what changed, by whom and by song; the items new since this device last showed it
- * are marked, and showing it marks them seen on this device.
+ * admin compares and restores. It can be filtered by what changed, by whom and by song; the items newer than what the person has read
+ * (on any of their devices) are marked, and showing the feed marks them read.
  *
  * Usage:
  *   <church-activity .churchId=${id}></church-activity>
@@ -77,8 +75,9 @@ export class ChurchActivity extends LitElement {
   declare _batchSongs: BatchSongs | null
   declare _busy: boolean
 
-  /** The newest entry this device had shown when the page opened: what is new is newer than it, and stays marked for this visit */
+  /** How far the person had read when the page opened: what is newer than it, and not theirs, is new, and stays marked for this visit */
   #since: string | null = null
+  #sinceKnown = false
   #dialog = createRef<SongInfoDialog>()
 
   constructor() {
@@ -165,7 +164,7 @@ export class ChurchActivity extends LitElement {
   }
 
   async _start(): Promise<void> {
-    this.#since = lastSeen(this.churchId)
+    this.#sinceKnown = false
     // (the people to filter by: names only, as any member sees them; the feed itself is there without them)
     churchClient
       .members(this.churchId)
@@ -190,7 +189,13 @@ export class ChurchActivity extends LitElement {
       this._items = page.items
       this._more = page.more
       this._phase = 'ready'
-      if (this._unfiltered() && page.items[0]) markSeen(this.churchId, page.items[0].id)
+      if (!this.#sinceKnown) {
+        this.#since = page.seen
+        this.#sinceKnown = true
+      }
+      // (the unfiltered feed, as far as it has been shown: the same on the person's other devices)
+      if (this._unfiltered() && page.items[0])
+        void churchActivity.markSeen(this.churchId, page.items[0].id).catch(() => undefined)
     } catch (error) {
       console.error('[ChurchActivity] Could not load the activity:', error)
       this._phase = 'failed'
@@ -255,7 +260,7 @@ export class ChurchActivity extends LitElement {
   }
 
   _isNew(item: ActivityItem): boolean {
-    return this.#since !== null ? item.id > this.#since && !item.actor?.me : false
+    return (this.#since === null || item.id > this.#since) && !item.actor?.me
   }
 
   _heading(item: ActivityItem): string {

@@ -1,6 +1,6 @@
 /**
- * A church's activity feed, asked of the Worker (docs/LIBRARY_HISTORY.md, slice 3; worker/src/church-activity.ts), and what this device
- * has seen of it. It is server-first: it needs a connection.
+ * A church's activity feed, asked of the Worker (docs/LIBRARY_HISTORY.md, slice 3; worker/src/church-activity.ts), and how far the person has
+ * read it, which the Worker keeps with their membership so that every device of theirs agrees. It is server-first: it needs a connection.
  */
 import { callWorker } from './worker-call.ts'
 import { workerConnection } from './worker-connection.ts'
@@ -37,8 +37,13 @@ export interface ActivityQuery {
   before?: string
 }
 
-async function call<T>(path: string, query: Record<string, string> = {}): Promise<T> {
-  const response = await callWorker({ path, method: 'GET', query }, workerConnection())
+async function call<T>(
+  path: string,
+  query: Record<string, string> = {},
+  body?: unknown
+): Promise<T> {
+  const method = body === undefined ? 'GET' : 'POST'
+  const response = await callWorker({ path, method, query, body }, workerConnection())
   return response.json() as Promise<T>
 }
 
@@ -46,15 +51,18 @@ const church = (id: string) => `/api/churches/${encodeURIComponent(id)}/activity
 
 export const churchActivity = {
   list: (churchId: string, { group = 'all', person, song, before }: ActivityQuery = {}) =>
-    call<{ items: ActivityItem[]; more: boolean }>(church(churchId), {
+    call<{ items: ActivityItem[]; more: boolean; seen: string | null }>(church(churchId), {
       ...(group === 'all' ? {} : { kinds: KIND_GROUPS[group].join(',') }),
       ...(person ? { person } : {}),
       ...(song ? { song } : {}),
       ...(before ? { before } : {}),
     }),
-  /** How many items are new to this person since the entry (none given: all of them) */
-  newCount: async (churchId: string, since: string | null) =>
-    (await call<{ count: number }>(`${church(churchId)}/new`, since ? { since } : {})).count,
+  /** How many items are new to this person: newer than what they have read, and not their own */
+  newCount: async (churchId: string) =>
+    (await call<{ count: number }>(`${church(churchId)}/new`)).count,
+  /** The person has been shown the feed as far as this entry: on every device of theirs, and never moving back */
+  markSeen: (churchId: string, entry: string) =>
+    call<{ seen: string }>(`${church(churchId)}/seen`, {}, { entry }),
   /** The songs one import added */
   batch: async (churchId: string, batch: string) =>
     (
@@ -62,23 +70,4 @@ export const churchActivity = {
         `${church(churchId)}/batch/${encodeURIComponent(batch)}`
       )
     ).songs,
-}
-
-const seenKey = (churchId: string) => `activity-seen-${churchId}`
-
-/** The newest entry this device has shown the person, for a church (kept on the device alone) */
-export function lastSeen(churchId: string): string | null {
-  try {
-    return localStorage.getItem(seenKey(churchId))
-  } catch {
-    return null
-  }
-}
-
-export function markSeen(churchId: string, entry: string): void {
-  try {
-    localStorage.setItem(seenKey(churchId), entry)
-  } catch {
-    // (a device that will not keep it: the marker is as it was, which is only a count that stays up)
-  }
 }

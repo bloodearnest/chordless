@@ -34,6 +34,7 @@ async function busyChurch() {
     (await (await call(handleChurchActivity, account, 'GET', `${FEED}${query}`)).json()) as {
       items: Item[]
       more: boolean
+      seen: string | null
     }
   return { ...harness, feed }
 }
@@ -130,12 +131,7 @@ test('it pages back, and filters by kind, person and song', async () => {
 
 test('a bad query is refused, not run', async () => {
   const { call } = await busyChurch()
-  for (const query of [
-    '?before=nope',
-    '?kinds=import,nonsense',
-    `?song=${'x'.repeat(41)}`,
-    '/new?since=nope',
-  ])
+  for (const query of ['?before=nope', '?kinds=import,nonsense', `?song=${'x'.repeat(41)}`])
     assert.equal(
       (await call(handleChurchActivity, 'reader', 'GET', `${FEED}${query}`)).status,
       400,
@@ -143,11 +139,11 @@ test('a bad query is refused, not run', async () => {
     )
 })
 
-test('it counts what is new to this person, not what they did themselves', async () => {
-  const { call, feed } = await busyChurch()
-  const count = async (account: string, since = '') =>
+test('it counts what is new to this person since they read, not what they did themselves', async () => {
+  const { call, feed, sql } = await busyChurch()
+  const count = async (account: string) =>
     (
-      (await (await call(handleChurchActivity, account, 'GET', `${FEED}/new${since}`)).json()) as {
+      (await (await call(handleChurchActivity, account, 'GET', `${FEED}/new`)).json()) as {
         count: number
       }
     ).count
@@ -156,8 +152,50 @@ test('it counts what is new to this person, not what they did themselves', async
   assert.equal(await count('writer'), 1)
   assert.equal(await count('admin'), 3)
   const { items } = await feed('reader')
-  assert.equal(await count('reader', `?since=${items[1].id}`), 1)
-  assert.equal(await count('reader', `?since=${items[0].id}`), 0)
+  const mark = (account: string, entry: unknown) =>
+    call(handleChurchActivity, account, 'POST', `${FEED}/seen`, { entry })
+  assert.equal((await mark('reader', items[1].id)).status, 200)
+  assert.equal(await count('reader'), 1)
+  // (what a person has read is theirs: the others' counts are as they were)
+  assert.equal(await count('admin'), 3)
+  assert.equal((await feed('reader')).seen, items[1].id)
+  assert.equal((await feed('admin')).seen, null)
+  assert.equal((await mark('reader', items[0].id)).status, 200)
+  assert.equal(await count('reader'), 0)
+  // (it only moves forward: a device that looks later at less changes nothing)
+  const back = await mark('reader', items[3].id)
+  assert.equal(((await back.json()) as { seen: string }).seen, items[0].id)
+  assert.equal(await count('reader'), 0)
+  assert.equal(
+    sql
+      .prepare("SELECT activity_seen_id AS n FROM church_members WHERE account_id = 'reader'")
+      .get()?.n,
+    items[0].id
+  )
+})
+
+test('marking the feed read is for a member, with an entry of the church’s own', async () => {
+  const { call, feed, sql } = await busyChurch()
+  const mark = (account: string, entry: unknown, path = `${FEED}/seen`) =>
+    call(handleChurchActivity, account, 'POST', path, { entry })
+  const [latest] = (await feed('reader')).items
+  assert.equal((await mark('outsider', latest.id)).status, 404)
+  assert.equal((await mark('reader', 'nope')).status, 400)
+  assert.equal((await mark('reader', undefined)).status, 400)
+  assert.equal((await mark('reader', '7ZZZZZZZZZZZZZZZZZZZZZZZZZ')).status, 404)
+  assert.equal((await call(handleChurchActivity, 'reader', 'GET', `${FEED}/seen`)).status, 405)
+  assert.equal((await call(handleChurchActivity, 'reader', 'POST', `${FEED}/new`, {})).status, 405)
+  // (the person leaving takes it with them: and an entry that goes, with its library, clears it)
+  assert.equal((await mark('reader', latest.id)).status, 200)
+  sql.exec('PRAGMA foreign_keys = ON')
+  sql.exec("DELETE FROM library_songs WHERE library_id = 'lib'")
+  sql.exec("DELETE FROM activity WHERE library_id = 'lib'")
+  assert.equal(
+    sql
+      .prepare("SELECT activity_seen_id AS n FROM church_members WHERE account_id = 'reader'")
+      .get()?.n,
+    null
+  )
 })
 
 test('it names the songs of one import, and a deleted song as deleted', async () => {

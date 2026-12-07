@@ -1,10 +1,10 @@
 import { css, html, LitElement, nothing } from 'lit'
-import { churchActivity, lastSeen } from '../js/church-activity.ts'
+import { churchActivity } from '../js/church-activity.ts'
 import { t } from '../js/text.ts'
 import { panelStyles } from './shared-styles.ts'
 
 /**
- * The link from a church's page to its activity feed, with how many items are new since this device last showed the person the feed
+ * The link from a church's page to its activity feed, with how many items are new since the person last looked, on any of their devices
  * (docs/LIBRARY_HISTORY.md, slice 3). The count is found when the page is shown, and left out where it cannot be (offline: the
  * link is still there).
  *
@@ -53,7 +53,7 @@ export class ChurchActivityLink extends LitElement {
     this._count = 0
     if (!this.churchId || !navigator.onLine) return
     try {
-      this._count = await churchActivity.newCount(this.churchId, lastSeen(this.churchId))
+      this._count = await churchActivity.newCount(this.churchId)
     } catch {
       // (the feed is one tap away: it says what is wrong itself)
     }

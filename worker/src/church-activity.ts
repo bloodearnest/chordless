@@ -4,17 +4,21 @@
  * the rows of one import, which share a batch, are one item, and the baselines (the chart before a first change) are not shown.
  *
  *   GET /api/churches/<church>/activity?limit&before&kinds&person&song   the items, newest first
- *   GET /api/churches/<church>/activity/new?since=<entry>                how many items are new, not by this person
+ *   GET /api/churches/<church>/activity/new                              how many items are new to this person, not their own
  *   GET /api/churches/<church>/activity/batch/<batch>                    the songs of one import
+ *   POST /api/churches/<church>/activity/seen {entry}                    the person has been shown the feed as far as this entry
+ *
+ * How far a person has read is kept with their membership (`church_members.activity_seen_id`), so it is the same on every device, and it
+ * only moves forward.
  */
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
-import { jsonResponse, privateResponse, Refusal, refusing } from './http.ts'
+import { jsonResponse, privateResponse, Refusal, readJson, refusing } from './http.ts'
 import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
 import { ACTIVITY_KINDS } from './library-activity.ts'
 
 const PATH =
-  /^\/api\/churches\/([A-Za-z0-9_-]{1,64})\/activity(?:\/(new)|\/batch\/([0-9A-HJKMNP-TV-Z]{26}))?$/
+  /^\/api\/churches\/([A-Za-z0-9_-]{1,64})\/activity(?:\/(new|seen)|\/batch\/([0-9A-HJKMNP-TV-Z]{26}))?$/
 const ENTRY_ID = /^[0-9A-HJKMNP-TV-Z]{26}$/
 const DEFAULT_LIMIT = 30
 const MAX_LIMIT = 100
@@ -69,18 +73,19 @@ export function handleChurchActivity(request: Request, env: Env): Promise<Respon
     const url = new URL(request.url)
     // (the router matched the path before this was called)
     const match = PATH.exec(url.pathname) as RegExpExecArray
-    if (request.method !== 'GET') throw new Refusal(405, 'Method not allowed')
-    const [, church, isNew, batch] = match
+    const [, church, sub, batch] = match
+    if (request.method !== (sub === 'seen' ? 'POST' : 'GET'))
+      throw new Refusal(405, 'Method not allowed')
     if (!env.DB) throw new Refusal(503, 'The activity is not available')
     const identity = await authenticate(request, [sessionProvider(env)])
     if (!identity || identity.provider !== SESSION_PROVIDER) throw new Refusal(401, 'Sign in first')
     const db: D1Db = env.DB
     const library = await db
-      .prepare(`SELECT l.library_id AS id FROM libraries l JOIN churches c ON c.church_id = l.church_id
+      .prepare(`SELECT l.library_id AS id, m.activity_seen_id AS seen FROM libraries l JOIN churches c ON c.church_id = l.church_id
         JOIN church_members m ON m.church_id = l.church_id
         WHERE l.church_id = ? AND c.ended_at IS NULL AND m.account_id = ?`)
       .bind(church, identity.sub)
-      .first<{ id: string }>()
+      .first<{ id: string; seen: string | null }>()
     if (!library) throw new Refusal(404, 'No such church')
     const params = url.searchParams
 
@@ -94,9 +99,27 @@ export function handleChurchActivity(request: Request, env: Env): Promise<Respon
       return jsonResponse({ songs: results })
     }
 
-    if (isNew) {
-      const since = params.get('since')
-      if (since !== null && !ENTRY_ID.test(since)) throw new Refusal(400, 'Invalid entry')
+    if (sub === 'seen') {
+      const { entry } = await readJson(request)
+      if (typeof entry !== 'string' || !ENTRY_ID.test(entry))
+        throw new Refusal(400, 'Invalid entry')
+      const known = await db
+        .prepare('SELECT 1 AS found FROM activity WHERE activity_id = ? AND library_id = ?')
+        .bind(entry, library.id)
+        .first()
+      if (!known) throw new Refusal(404, 'No such entry')
+      // (only forward: a device that looks later at less must not move it back)
+      await db
+        .prepare(
+          'UPDATE church_members SET activity_seen_id = ? WHERE church_id = ? AND account_id = ? AND (activity_seen_id IS NULL OR activity_seen_id < ?)'
+        )
+        .bind(entry, church, identity.sub, entry)
+        .run()
+      return jsonResponse({ seen: entry > (library.seen ?? '') ? entry : library.seen })
+    }
+
+    if (sub === 'new') {
+      const since = library.seen
       const counted = await db
         .prepare(`SELECT count(*) AS n FROM activity a WHERE a.library_id = ? AND ${ITEMS}
           AND (? IS NULL OR a.activity_id > ?) AND (a.actor_account_id IS NULL OR a.actor_account_id <> ?)`)
@@ -145,6 +168,8 @@ export function handleChurchActivity(request: Request, env: Env): Promise<Respon
     return jsonResponse({
       items: results.slice(0, limit).map(row => item(row, identity.sub)),
       more: results.length > limit,
+      // (how far this person had read when they asked: what is newer than it is new to them)
+      seen: library.seen,
     })
   })
   return answer.then(response => privateResponse(response, 'private, no-store'))

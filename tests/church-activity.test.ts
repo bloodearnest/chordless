@@ -1,10 +1,10 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing'
-import { ChurchActivity } from '../src/components/church-activity.ts'
+import type { ChurchActivity } from '../src/components/church-activity.ts'
 import '../src/components/church-activity.ts'
 import '../src/components/church-activity-link.ts'
 import type { ChurchActivityLink } from '../src/components/church-activity-link.ts'
 import type { SongInfoDialog } from '../src/components/song-info-dialog.ts'
-import { type ActivityItem, lastSeen, markSeen } from '../src/js/church-activity.ts'
+import type { ActivityItem } from '../src/js/church-activity.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import { installFakeAuthWorker, sessionFor } from './fake-auth-worker.ts'
 import { clearToasts, shownToast, suppressConsoleLogs } from './test-helpers.ts'
@@ -32,10 +32,13 @@ describe('church-activity', () => {
   let items: ActivityItem[]
   let more = false
   let failing = false
+  let seenFails = false
   let newCount = 0
+  /** How far the person had read, as the Worker says; and what the page told it they had read */
+  let seen: string | null = null
+  const marked: string[] = []
 
   beforeEach(() => {
-    localStorage.clear()
     const auth = installFakeAuthWorker()
     uninstall = auth.uninstall
     auth.worker.stored = {
@@ -45,8 +48,11 @@ describe('church-activity', () => {
     }
     calls.length = 0
     failing = false
+    seenFails = false
     more = false
     newCount = 0
+    seen = null
+    marked.length = 0
     items = [
       item('E5', 'delete', { actor: { name: null, me: true } }),
       item('E4', 'rename', { summary: { title: { from: 'Amazing grace', to: 'Amazing Grace' } } }),
@@ -58,9 +64,16 @@ describe('church-activity', () => {
         actor: { name: null, me: false },
       }),
     ]
-    window.fetch = async input => {
+    window.fetch = async (input, init) => {
       const url = new URL(String(input))
       calls.push({ path: url.pathname, query: url.searchParams })
+      if (url.pathname.endsWith('/seen')) {
+        marked.push((JSON.parse(String(init?.body)) as { entry: string }).entry)
+        return new Response(JSON.stringify({ seen: marked.at(-1) }), {
+          status: seenFails ? 503 : 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
       const json = (data: unknown, status = 200) =>
         new Response(JSON.stringify(data), {
           status,
@@ -81,7 +94,7 @@ describe('church-activity', () => {
             { uuid: 'b', songId: null, title: null },
           ],
         })
-      return json({ items, more })
+      return json({ items, more, seen })
     }
   })
 
@@ -89,7 +102,6 @@ describe('church-activity', () => {
     clearToasts()
     window.fetch = original
     uninstall()
-    localStorage.clear()
   })
 
   const show = async () => {
@@ -132,18 +144,29 @@ describe('church-activity', () => {
     expect(first?.query.has('kinds')).to.equal(false)
   })
 
-  it('marks what this device had not shown, with the count, and marks it seen', async () => {
-    markSeen('c1', 'E3')
+  it('marks what the person had not read, with the count, and marks it read for every device', async () => {
+    seen = 'E3'
     const el = await show()
     // (E5 is the person’s own, and does not count)
     expect($(el, '.since')?.textContent).to.contain('1 new since you last looked')
     expect(all(el, 'li.new').length).to.equal(1)
-    expect(lastSeen('c1')).to.equal('E5')
-    // (a device that has shown none of it has no line, and no item new)
-    localStorage.clear()
+    await waitUntil(() => marked.length === 1, 'the marker')
+    expect(marked).to.deep.equal(['E5'])
+    expect(calls.some(call => call.path.endsWith('/seen'))).to.equal(true)
+    // (a person who has read none of it has all of it new, but their own)
+    seen = null
     const first = await show()
-    expect($(first, '.since')).to.equal(null)
-    expect(lastSeen('c1')).to.equal('E5')
+    expect($(first, '.since')?.textContent).to.contain('5 new since you last looked')
+    // (and one who has read it all has no line)
+    seen = 'E5'
+    expect($(await show(), '.since')).to.equal(null)
+  })
+
+  it('goes on when the marker cannot be written', async () => {
+    seenFails = true
+    const el = await show()
+    await waitUntil(() => marked.length === 1, 'the marker')
+    expect(words(el).length).to.equal(6)
   })
 
   it('filters by what changed, by who and by song, and says when nothing matches', async () => {
@@ -162,11 +185,11 @@ describe('church-activity', () => {
     await change(el, 'input[name=song]', 'nothing')
     await waitUntil(() => $(el, '.note'), 'the note')
     expect($(el, '.note')?.textContent).to.contain('Nothing matches')
-    // (filtered, it does not mark anything seen)
-    localStorage.clear()
+    // (filtered, it does not mark anything read)
+    marked.length = 0
     items = [item('E9', 'edit')]
     await change(el, 'input[name=song]', 'x')
-    expect(lastSeen('c1')).to.equal(null)
+    expect(marked.length).to.equal(0)
   })
 
   it('says so when the library has had no changes', async () => {
@@ -269,13 +292,12 @@ describe('church-activity', () => {
       return el
     }
 
-    it('says how many are new since this device last showed the feed', async () => {
+    it('says how many are new since the person last looked', async () => {
       newCount = 4
-      markSeen('c1', 'E1')
       const el = await link()
       expect($(el, 'a')?.getAttribute('href')).to.equal('/account/church/c1/activity')
       expect($(el, '.new')?.textContent).to.equal('4 new since you last looked')
-      expect(calls.at(-1)?.query.get('since')).to.equal('E1')
+      expect(calls.at(-1)?.path).to.equal('/api/churches/c1/activity/new')
     })
 
     it('is a link still, with no count, when there is none or it cannot be had', async () => {
@@ -300,26 +322,5 @@ describe('church-activity', () => {
         if (online) Object.defineProperty(Navigator.prototype, 'onLine', online)
       }
     })
-  })
-
-  it('keeps what it has seen on the device, and copes with a device that will not', () => {
-    markSeen('c9', 'E1')
-    expect(lastSeen('c9')).to.equal('E1')
-    const original = Storage.prototype.getItem
-    const originalSet = Storage.prototype.setItem
-    Storage.prototype.getItem = () => {
-      throw new Error('blocked')
-    }
-    Storage.prototype.setItem = () => {
-      throw new Error('blocked')
-    }
-    try {
-      expect(lastSeen('c9')).to.equal(null)
-      markSeen('c9', 'E2')
-    } finally {
-      Storage.prototype.getItem = original
-      Storage.prototype.setItem = originalSet
-    }
-    expect(ChurchActivity).to.be.a('function')
   })
 })
