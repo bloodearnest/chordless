@@ -177,3 +177,14 @@ test('it names the songs of one import, and a deleted song as deleted', async ()
   assert.equal(gone.song?.title, null)
   assert.equal(gone.song?.deleted, false)
 })
+
+test('an entry with no song or no person is still an item', async () => {
+  const { sql, feed } = await busyChurch()
+  // (as an entry about the library itself would be, and one whose person has gone)
+  sql.exec(
+    "INSERT INTO activity (activity_id, library_id, kind, at, summary) VALUES ('7ZZZZZZZZZZZZZZZZZZZZZZZZZ', 'lib', 'edit', '2026-12-06T00:00:00.000Z', '{}')"
+  )
+  const [latest] = (await feed('reader')).items
+  assert.equal(latest.song, null)
+  assert.equal(latest.actor, null)
+})

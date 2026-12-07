@@ -19,6 +19,7 @@ import { errorMessage } from '../js/utils/errors.ts'
 import type { AppModal } from './app-modal.ts'
 import './app-modal.ts'
 import { type ChurchDetailsDialog, ChurchDetailsEvent } from './church-details-dialog.ts'
+import './church-activity-link.ts'
 import './church-details-dialog.ts'
 import {
   ChurchInviteCopiedEvent,
@@ -415,6 +416,7 @@ export class ChurchPage extends LitElement {
     const me = this._members.find(member => member.me)
     return html`${this.renderHead(church)}
       <church-teams .teams=${this._teams} ?admin=${this._admin} ?locked=${this._locked}></church-teams>
+      <church-activity-link .churchId=${church.id}></church-activity-link>
       <church-people .members=${this._members} .invites=${this._invites} .teams=${this._teams} ?admin=${this._admin} ?locked=${this._locked}></church-people>
       ${me ? html`<section class="panel"><button class="btn danger" id="leave-church" ?disabled=${this._locked} @click=${() => this.leave(church, me)}>${t('church-console-leave')}</button></section>` : nothing}
       ${

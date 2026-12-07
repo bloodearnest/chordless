@@ -67,9 +67,8 @@ function item(row: Row, me: string) {
 export function handleChurchActivity(request: Request, env: Env): Promise<Response> {
   const answer = refusing(async () => {
     const url = new URL(request.url)
-    const match = PATH.exec(url.pathname)
-    /* v8 ignore next -- the router matched the path before this was called */
-    if (!match) throw new Refusal(404, 'Not found')
+    // (the router matched the path before this was called)
+    const match = PATH.exec(url.pathname) as RegExpExecArray
     if (request.method !== 'GET') throw new Refusal(405, 'Method not allowed')
     const [, church, isNew, batch] = match
     if (!env.DB) throw new Refusal(503, 'The activity is not available')
@@ -103,7 +102,7 @@ export function handleChurchActivity(request: Request, env: Env): Promise<Respon
           AND (? IS NULL OR a.activity_id > ?) AND (a.actor_account_id IS NULL OR a.actor_account_id <> ?)`)
         .bind(library.id, since, since, identity.sub)
         .first<{ n: number }>()
-      return jsonResponse({ count: counted?.n ?? 0 })
+      return jsonResponse({ count: (counted as { n: number }).n })
     }
 
     const limit = Math.min(Math.max(Number(params.get('limit')) || DEFAULT_LIMIT, 1), MAX_LIMIT)

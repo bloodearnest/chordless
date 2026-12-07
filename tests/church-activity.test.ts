@@ -1,0 +1,325 @@
+import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { ChurchActivity } from '../src/components/church-activity.ts'
+import '../src/components/church-activity.ts'
+import '../src/components/church-activity-link.ts'
+import type { ChurchActivityLink } from '../src/components/church-activity-link.ts'
+import type { SongInfoDialog } from '../src/components/song-info-dialog.ts'
+import { type ActivityItem, lastSeen, markSeen } from '../src/js/church-activity.ts'
+import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
+import { installFakeAuthWorker, sessionFor } from './fake-auth-worker.ts'
+import { clearToasts, shownToast, suppressConsoleLogs } from './test-helpers.ts'
+
+const { describe, it, beforeEach, afterEach } = window
+
+suppressConsoleLogs()
+
+const item = (id: string, kind: string, over: Partial<ActivityItem> = {}): ActivityItem => ({
+  id,
+  kind,
+  at: '2026-12-05T09:14:00.000Z',
+  summary: {},
+  batch: null,
+  count: 1,
+  song: { uuid: `u-${id}`, songId: `ccli-${id}`, title: `Song ${id}`, deleted: false },
+  actor: { name: 'Sam', me: false },
+  ...over,
+})
+
+describe('church-activity', () => {
+  let uninstall: () => void
+  const original = window.fetch
+  const calls: { path: string; query: URLSearchParams }[] = []
+  let items: ActivityItem[]
+  let more = false
+  let failing = false
+  let newCount = 0
+
+  beforeEach(() => {
+    localStorage.clear()
+    const auth = installFakeAuthWorker()
+    uninstall = auth.uninstall
+    auth.worker.stored = {
+      blob: '',
+      metadata: { session: sessionFor('access') },
+      updated_at: new Date().toISOString(),
+    }
+    calls.length = 0
+    failing = false
+    more = false
+    newCount = 0
+    items = [
+      item('E5', 'delete', { actor: { name: null, me: true } }),
+      item('E4', 'rename', { summary: { title: { from: 'Amazing grace', to: 'Amazing Grace' } } }),
+      item('E3', 'import', { batch: 'B1', count: 3, actor: null }),
+      item('E2', 'edit', { song: { uuid: 'u', songId: null, title: null, deleted: false } }),
+      item('E1', 'mystery', { song: null }),
+      item('E0', 'edit', {
+        song: { uuid: 'z', songId: 'ccli-z', title: null, deleted: false },
+        actor: { name: null, me: false },
+      }),
+    ]
+    window.fetch = async input => {
+      const url = new URL(String(input))
+      calls.push({ path: url.pathname, query: url.searchParams })
+      const json = (data: unknown, status = 200) =>
+        new Response(JSON.stringify(data), {
+          status,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      if (failing) return json({ error: 'down' }, 503)
+      if (url.pathname.endsWith('/members'))
+        return json([
+          { id: 'p1', name: 'Sam', role: 'writer', joinedAt: 'x' },
+          { id: 'p2', name: null, email: 'ann@example.com', role: 'reader', joinedAt: 'x' },
+          { id: 'p3', name: null, role: 'reader', joinedAt: 'x' },
+        ])
+      if (url.pathname.endsWith('/new')) return json({ count: newCount })
+      if (url.pathname.includes('/batch/'))
+        return json({
+          songs: [
+            { uuid: 'a', songId: 'ccli-a', title: 'Oceans' },
+            { uuid: 'b', songId: null, title: null },
+          ],
+        })
+      return json({ items, more })
+    }
+  })
+
+  afterEach(() => {
+    clearToasts()
+    window.fetch = original
+    uninstall()
+    localStorage.clear()
+  })
+
+  const show = async () => {
+    const el = await fixture<ChurchActivity>(
+      html`<church-activity .churchId=${'c1'}></church-activity>`
+    )
+    await waitUntil(() => el._phase !== 'loading', 'the feed')
+    await el.updateComplete
+    return el
+  }
+  const $ = (el: Element, selector: string) => el.shadowRoot?.querySelector(selector) ?? null
+  const all = (el: Element, selector: string) => [
+    ...(el.shadowRoot?.querySelectorAll(selector) ?? []),
+  ]
+  const words = (el: ChurchActivity) =>
+    all(el, 'ul > li > .what').map(each => each.textContent?.trim())
+  const change = async (el: ChurchActivity, selector: string, value: string) => {
+    const control = $(el, selector) as HTMLSelectElement | HTMLInputElement
+    const before = calls.length
+    control.value = value
+    control.dispatchEvent(new Event('change'))
+    await waitUntil(() => calls.length > before, 'the request')
+    await waitUntil(() => el._phase !== 'loading', 'the feed')
+    await el.updateComplete
+  }
+
+  it('says who did what to which song, newest first, as the person is named', async () => {
+    const el = await show()
+    expect(words(el)).to.deep.equal([
+      'You deleted Song E5',
+      'Sam renamed Song E4',
+      'A former member added 3 songs',
+      'Sam edited a song that is no longer here',
+      'mystery',
+      'A member edited a song that is no longer here',
+    ])
+    expect($(el, '.detail')?.textContent).to.equal('“Amazing grace” → “Amazing Grace”')
+    const first = calls.find(call => call.path.endsWith('/activity'))
+    expect(first?.path).to.equal('/api/churches/c1/activity')
+    expect(first?.query.has('kinds')).to.equal(false)
+  })
+
+  it('marks what this device had not shown, with the count, and marks it seen', async () => {
+    markSeen('c1', 'E3')
+    const el = await show()
+    // (E5 is the person’s own, and does not count)
+    expect($(el, '.since')?.textContent).to.contain('1 new since you last looked')
+    expect(all(el, 'li.new').length).to.equal(1)
+    expect(lastSeen('c1')).to.equal('E5')
+    // (a device that has shown none of it has no line, and no item new)
+    localStorage.clear()
+    const first = await show()
+    expect($(first, '.since')).to.equal(null)
+    expect(lastSeen('c1')).to.equal('E5')
+  })
+
+  it('filters by what changed, by who and by song, and says when nothing matches', async () => {
+    const el = await show()
+    await change(el, 'select[name=kind]', 'deletions')
+    expect(calls.at(-1)?.query.get('kinds')).to.equal('delete,restore')
+    await waitUntil(() => all(el, 'select[name=person] option').length > 1, 'the people')
+    await change(el, 'select[name=person]', 'p1')
+    expect(calls.at(-1)?.query.get('person')).to.equal('p1')
+    expect(
+      all(el, 'select[name=person] option').map(each => each.textContent?.trim())
+    ).to.deep.equal(['Everyone', 'Sam', 'ann@example.com', 'A member'])
+    await change(el, 'input[name=song]', ' grace ')
+    expect(calls.at(-1)?.query.get('song')).to.equal('grace')
+    items = []
+    await change(el, 'input[name=song]', 'nothing')
+    await waitUntil(() => $(el, '.note'), 'the note')
+    expect($(el, '.note')?.textContent).to.contain('Nothing matches')
+    // (filtered, it does not mark anything seen)
+    localStorage.clear()
+    items = [item('E9', 'edit')]
+    await change(el, 'input[name=song]', 'x')
+    expect(lastSeen('c1')).to.equal(null)
+  })
+
+  it('says so when the library has had no changes', async () => {
+    items = []
+    expect($(await show(), '.note')?.textContent).to.contain(
+      'Nothing has changed in the library yet'
+    )
+  })
+
+  it('opens an import to list its songs, and closes it', async () => {
+    const el = await show()
+    ;($(el, '.open-batch') as HTMLElement).click()
+    await waitUntil(() => $(el, '.batch'), 'the songs')
+    expect(all(el, '.batch .song').map(each => each.textContent?.trim())).to.deep.equal([
+      'Oceans',
+      'a song that is no longer here',
+    ])
+    expect(calls.at(-1)?.path).to.equal('/api/churches/c1/activity/batch/B1')
+    ;($(el, '.open-batch') as HTMLElement).click()
+    await el.updateComplete
+    expect($(el, '.batch')).to.equal(null)
+  })
+
+  it('loads older items below the newest, and says when that fails', async () => {
+    more = true
+    const el = await show()
+    items = [item('E0', 'edit')]
+    more = false
+    ;($(el, '.more') as HTMLElement).click()
+    await waitUntil(() => words(el).length === 7, 'older')
+    expect(calls.at(-1)?.query.get('before')).to.equal('E0')
+    expect($(el, '.more')).to.equal(null)
+    more = true
+    items = [item('Ex', 'edit')]
+    const again = await show()
+    failing = true
+    ;($(again, '.more') as HTMLElement).click()
+    await waitUntil(() => shownToast(), 'the toast')
+    expect(shownToast()?.kind).to.equal('error')
+  })
+
+  it('says when it cannot be had, or the device is offline', async () => {
+    failing = true
+    expect($(await show(), '.note')?.textContent).to.contain("Couldn't load the activity")
+    failing = false
+    const online = Object.getOwnPropertyDescriptor(Navigator.prototype, 'onLine')
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false })
+    try {
+      expect($(await show(), '.note')?.textContent).to.contain('needs a connection')
+    } finally {
+      delete (navigator as { onLine?: boolean }).onLine
+      if (online) Object.defineProperty(Navigator.prototype, 'onLine', online)
+    }
+  })
+
+  it('tells of an import whose songs cannot be listed, and opens a song’s info from the church’s own copy', async () => {
+    const space = await createSpace(`Church ${crypto.randomUUID().slice(0, 8)}`)
+    await updateSpace(space.id, { team: { id: 't1', role: 'admin', churchId: 'c1' } })
+    try {
+      const el = await show()
+      ;($(el, '.song') as HTMLElement).click()
+      const dialog = $(el, 'song-info-dialog') as SongInfoDialog
+      await waitUntil(() => dialog.db, 'the dialog')
+      expect(dialog._shown).to.deep.equal(['ccli-E5', 'Song E5'])
+      failing = true
+      ;($(el, '.open-batch') as HTMLElement).click()
+      await waitUntil(() => shownToast(), 'the toast')
+      expect(shownToast()?.kind).to.equal('error')
+    } finally {
+      await deleteSpace(space.id)
+    }
+  })
+
+  it('opens a song of a device with no copy of the church, and none with no song id', async () => {
+    const el = await show()
+    ;($(el, '.song') as HTMLElement).click()
+    const dialog = $(el, 'song-info-dialog') as SongInfoDialog
+    await waitUntil(() => dialog._shown, 'the dialog')
+    expect(dialog.db).to.equal(null)
+    expect(all(el, '.song').length).to.equal(3)
+    // (a song that is gone from the church has a name to open by, and a song with no id opens nothing)
+    ;(all(el, '.song')[2] as HTMLElement).click()
+    await waitUntil(() => dialog._shown?.[0] === 'ccli-z', 'the song')
+    expect(dialog._shown).to.deep.equal(['ccli-z', ''])
+    ;($(el, '.open-batch') as HTMLElement).click()
+    await waitUntil(() => $(el, '.batch'), 'the songs')
+    const before = dialog._shown
+    ;(all(el, '.batch .song')[1] as HTMLElement).click()
+    await el.updateComplete
+    expect(dialog._shown).to.equal(before)
+  })
+
+  describe('the link from the church page', () => {
+    const link = async () => {
+      const el = await fixture<ChurchActivityLink>(
+        html`<church-activity-link .churchId=${'c1'}></church-activity-link>`
+      )
+      await new Promise(resolve => setTimeout(resolve, 50))
+      await el.updateComplete
+      return el
+    }
+
+    it('says how many are new since this device last showed the feed', async () => {
+      newCount = 4
+      markSeen('c1', 'E1')
+      const el = await link()
+      expect($(el, 'a')?.getAttribute('href')).to.equal('/account/church/c1/activity')
+      expect($(el, '.new')?.textContent).to.equal('4 new since you last looked')
+      expect(calls.at(-1)?.query.get('since')).to.equal('E1')
+    })
+
+    it('is a link still, with no count, when there is none or it cannot be had', async () => {
+      expect($(await link(), '.new')).to.equal(null)
+      newCount = 3
+      failing = true
+      expect($(await link(), '.new')).to.equal(null)
+      const none = await fixture<ChurchActivityLink>(
+        html`<church-activity-link></church-activity-link>`
+      )
+      expect(none.shadowRoot?.querySelector('a')).to.equal(null)
+    })
+
+    it('has no count while the device is offline', async () => {
+      newCount = 3
+      const online = Object.getOwnPropertyDescriptor(Navigator.prototype, 'onLine')
+      Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false })
+      try {
+        expect($(await link(), '.new')).to.equal(null)
+      } finally {
+        delete (navigator as { onLine?: boolean }).onLine
+        if (online) Object.defineProperty(Navigator.prototype, 'onLine', online)
+      }
+    })
+  })
+
+  it('keeps what it has seen on the device, and copes with a device that will not', () => {
+    markSeen('c9', 'E1')
+    expect(lastSeen('c9')).to.equal('E1')
+    const original = Storage.prototype.getItem
+    const originalSet = Storage.prototype.setItem
+    Storage.prototype.getItem = () => {
+      throw new Error('blocked')
+    }
+    Storage.prototype.setItem = () => {
+      throw new Error('blocked')
+    }
+    try {
+      expect(lastSeen('c9')).to.equal(null)
+      markSeen('c9', 'E2')
+    } finally {
+      Storage.prototype.getItem = original
+      Storage.prototype.setItem = originalSet
+    }
+    expect(ChurchActivity).to.be.a('function')
+  })
+})

@@ -18,6 +18,7 @@ URLs are paths; the router doesn't use `#hashes` (a lint rule forbids them).
 | `/setlist/<id>`, `/setlist/<id>/song/<n>`, `/setlist/<id>/song/<n>?melody` | `setlist` (`songIndex` -1 is the overview; `melody: true` is the song as its lead sheet) | `setlist-view.ts` |
 | `/join/<code>` (a church team's invite link: a short code; bare `/join` is where one is typed), `/join/<space id>/<code>` (an older link, which goes on to the church's page) | `join` with `code`, and `teamId` for an older one | `join-view.ts` |
 | `/account/church/<id>` (one church: its details, teams, people and invites: docs/CHURCH_UI.md) | `church` with `churchId` | `church-view.ts` |
+| `/account/church/<id>/activity` (what changed in a church's library, for every member: docs/LIBRARY_HISTORY.md) | `church-activity` with `churchId` | `church-activity-view.ts` |
 | `/account/space/<id>` (one space: its people, licence, storage and data: docs/ACCOUNT.md) | `space` with `spaceId` | `space-view.ts` |
 | `/sign-in/<id>` (the link in the sign-in email; bare `/sign-in` is the form to ask for one: docs/SPACES.md) | `sign-in` with `linkId` | `sign-in-view.ts` |
 | `/s/<id>`, `/s/<id>/song/<n>` (a received share, read-only: docs/SHARING.md) | `share` | `share-view.ts` |

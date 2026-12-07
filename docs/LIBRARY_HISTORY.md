@@ -1,6 +1,6 @@
 # The library's history: an audit log, revert, and an activity feed
 
-Status: **slices 1 and 2 built** (the `activity` table and the Worker writing it, `worker/src/library-activity.ts`; the History section of the song info and restoring a chart, `worker/src/library-history.ts`, `src/components/song-history.ts`); the rest is a design. Proposed and agreed in outline with the user on 2026-12-05; the points marked
+Status: **slices 1 to 3 built** (the `activity` table and the Worker writing it, `worker/src/library-activity.ts`; the History section of the song info and restoring a chart, `worker/src/library-history.ts`, `src/components/song-history.ts`); the activity feed, `worker/src/church-activity.ts`, `src/components/church-activity.ts`; the rest is a design. Proposed and agreed in outline with the user on 2026-12-05; the points marked
 **proposed** are my recommendations, not yet confirmed. It is a **prerequisite of the chart editor**
 (`docs/CHART_EDITOR.md`): with a record of every change and a way back, the editor's permissions can be looser (friction
 and undo, not prohibition: `CLAUDE.md`). It also closes a gap in `docs/BACKUP.md`: R2 has no versioning, so an overwritten
@@ -119,13 +119,27 @@ Routes (`worker/src/library-history.ts`): `GET …/songs/<song>/history` (every 
 409). What is restored is the chart and its lead sheet; the title, key and licence are not, because an entry records which fields changed
 and not their old values. Undoing keeps a variant that was made: the undo is a restore only.
 
-## The activity feed
+## The activity feed (slice 3, built)
 
-Every member of the church may see the activity; only an admin reverts (the user, 2026-12-05). So the feed is a page for members,
-not in the admin console (`docs/CHURCH_UI.md`), with **Revert** offered to admins alone, and the digest email (below) is for
-admins. It is server-first like the church screens (disabled offline). Newest first,
-grouped by `batch`, with filters (kind, person, song) and, on a song's entry, **Compare** and **Revert**. First an in-app
-marker, "N new since you last looked" (a per-person watermark), which is cheap and needs no email.
+A page for every member of a church, a reader too, at `/account/church/<id>/activity` (`church-activity-view.ts`), linked from the
+church page by a row that says how many items are new ("4 new since you last looked"). It is not in the admin console, and a Personal
+library has none. It is server-first, like the church screens: it needs a connection and says so offline.
+
+- **Items, newest first.** Each is who did what to which song and when, from the church library's `activity` rows. The rows of one
+  import share a `batch` and are **one item** ("Jo added 137 songs"), which opens to list its songs. Baselines are not shown; a rename
+  shows the old and new title.
+- **Filters:** what changed (all, added, edited, deleted and restored), who (the church's people), and a word of the song's title, each a
+  query to the Worker, so a page is a page of what was asked for. "Load older" pages back.
+- **A song opens its info on its History**, from this device's copy of the church's library: Compare and Restore are only there (an admin
+  restores), so the feed has no mechanism of its own.
+- **"New since you last looked"** is kept on the device (`localStorage`, `activity-seen-<church>`: the newest entry shown), not synced:
+  it is a count of what *this* device has not shown, and it cannot conflict. An item is new if it is newer than that and not the
+  person's own. Showing the unfiltered feed marks it seen; the line stays for that visit. Syncing it between a person's devices can
+  come later.
+
+Routes (`worker/src/church-activity.ts`, a member of the church only; any other is a 404): `GET /api/churches/<id>/activity?limit&before&kinds&person&song`,
+`GET …/activity/new?since=<entry>` (how many items are new and not the person's own) and `GET …/activity/batch/<batch>` (the songs of one
+import). No migration.
 
 ## Email alerts
 

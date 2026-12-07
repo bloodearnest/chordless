@@ -79,6 +79,11 @@ export const views: Record<string, ViewEntry> = {
     () => import('./church-view.ts'),
     () => t('title-church')
   ),
+  'church-activity': view(
+    'church-activity-view',
+    () => import('./church-activity-view.ts'),
+    () => t('title-church-activity')
+  ),
   space: view(
     'space-view',
     () => import('./space-view.ts'),
