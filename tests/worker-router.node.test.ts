@@ -171,6 +171,15 @@ test('library song history paths reach the Worker handler', async () => {
   assert.equal(response.headers.get('cache-control'), 'private, no-store')
 })
 
+test('a church’s activity paths reach the Worker handler', async () => {
+  const { send } = setup()
+  for (const path of ['/api/churches/church-a/activity', '/api/churches/church-a/activity/new']) {
+    const response = await send(path)
+    assert.equal(response.status, 503, path)
+    assert.equal(response.headers.get('cache-control'), 'private, no-store', path)
+  }
+})
+
 test('library pad paths reach the Worker handler', async () => {
   const { send } = setup()
   const response = await send('/api/libraries/library-a/pads')

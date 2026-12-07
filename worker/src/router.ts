@@ -6,6 +6,7 @@
 
 import { ACCOUNT_PATH, handleAccount } from './account.ts'
 import { handleChurch, isChurchPath } from './church.ts'
+import { handleChurchActivity, isChurchActivityPath } from './church-activity.ts'
 import { churchLivePath, handleChurchLive } from './church-team-live.ts'
 import { handleEmailImports, isEmailImportPath } from './email-imports.ts'
 import {
@@ -98,6 +99,8 @@ async function route(
     if (path === ACCOUNT_PATH && (request.method === 'GET' || request.method === 'PUT')) {
       return await handleAccount(request, env)
     }
+
+    if (isChurchActivityPath(path)) return await handleChurchActivity(request, env)
 
     if (isChurchPath(path)) return await handleChurch(request, env)
 
