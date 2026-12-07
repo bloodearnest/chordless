@@ -246,6 +246,14 @@ the generators could not reach.
   doubled; order is kept. Mutation-tested with Stryker (a spike, not in the repo): 98% of the merge's
   mutants killed by these properties alone, from 82% for the first version, which missed the conflict
   cases and field removal until a survivor list said so.
+- `tests/space-data-model.test.ts` (a browser test: the store runs on IndexedDB) runs two devices and an
+  in-memory server that follows the Worker's rules through random edits, syncs, lost requests and
+  going offline, then settles them. Every device must end holding what the server holds, with no
+  entry doubled; when the devices edited different things no edit may be lost, and when they edited the
+  same things every value must be one that was written. `?runs=` and `?seed=` on the test page look
+  further. It found a bug: a write the server applied but whose answer was lost is unknown to the
+  device, so an edit made after it that undoes it is lost (a skipped test in the file shows it; lost
+  answers are left out of the random runs until it is fixed).
 - `tests/transpose.node.test.ts` is the first. Mutation-tested once with Stryker over `transpose.ts`
   (December 2026, a spike, not in the repo): the old examples killed 74% of mutants, the properties
   alone 63%, the two together 81%, and the committed mix (properties plus the examples that pin a
