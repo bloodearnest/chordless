@@ -1,4 +1,6 @@
-.claude
+.claude/*
+# (the settings are shared: they hold the hook that asks for `just ci` before a push)
+!.claude/settings.json
 .opencode
 .playwright-mcp
 .chordless-export*.zip
