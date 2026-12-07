@@ -43,7 +43,7 @@ const SONGS: readonly string[] = MODEL.songs
 
 // ---- a device ----
 
-type Fault = 'drop' | 'lose-response' | null
+type Fault = 'drop' | 'lose-response' | 'read-fails' | null
 
 class Device {
   online = true
@@ -64,6 +64,10 @@ class Device {
     const transport: SpaceDataTransport = {
       read: async options => {
         if (!this.online) throw new Error('offline')
+        if (this.fault === 'read-fails') {
+          this.fault = null
+          throw new Error('read failed')
+        }
         return server.read(options)
       },
       write: async ops => {
@@ -71,8 +75,9 @@ class Device {
         const during = this.midFlight
         this.midFlight = null
         await during?.()
-        const fault = this.fault
-        this.fault = null
+        // (a failing read leaves the fault for the read that follows the writes)
+        const fault = this.fault === 'read-fails' ? null : this.fault
+        if (fault) this.fault = null
         if (fault === 'drop') throw new Error('request lost')
         const results = server.write(clone(ops))
         if (fault === 'lose-response') throw new Error('response lost')
@@ -145,9 +150,9 @@ const editArb: fc.Arbitrary<Edit> = fc.oneof(
   fc.record({ kind: fc.constant('move' as const), id: fc.constantFrom(...SONGS), to: fc.nat(4) })
 )
 
-const DEVICES = 2
-/** What goes wrong with a write: it never arrives, or it arrives and its answer is lost */
-const FAULTS = ['drop', 'lose-response'] as const
+const DEVICES = 3
+/** What goes wrong: a write never arrives, or arrives and its answer is lost, or the read that follows the writes fails */
+const FAULTS = ['drop', 'lose-response', 'read-fails'] as const
 const actionsFor = (edits: fc.Arbitrary<Edit>, lists: readonly string[]): fc.Arbitrary<Action> =>
   fc.oneof(
     { weight: 5, arbitrary: fc.record({ do: fc.constant('edit' as const), device: fc.nat(DEVICES - 1), list: fc.constantFrom(...lists), edit: edits }) }, // biome-ignore format: one line
@@ -343,7 +348,7 @@ describe('devices and a server, run through random edits and faults', () => {
   // ---- setlists made and deleted ----
 
   type LifeAction =
-    | { do: 'create'; device: number; list: string }
+    | { do: 'create'; device: number; list: string; name: string; songs: number }
     | { do: 'delete'; device: number; list: string }
     | { do: 'edit'; device: number; list: string; edit: Edit }
     | { do: 'sync'; device: number }
@@ -356,7 +361,8 @@ describe('devices and a server, run through random edits and faults', () => {
     fc.record({ kind: fc.constant('entry-field' as const), id: fc.constantFrom('a', 'b'), field: fc.constant('notes' as const), value: fc.constantFrom('x', '') }) // biome-ignore format: one line
   )
   const lifeActionArb: fc.Arbitrary<LifeAction> = fc.oneof(
-    { weight: 3, arbitrary: fc.record({ do: fc.constantFrom('create' as const, 'delete' as const), device: fc.nat(DEVICES - 1), list: fc.constantFrom(...POOL) }) }, // biome-ignore format: one line
+    { weight: 2, arbitrary: fc.record({ do: fc.constant('create' as const), device: fc.nat(DEVICES - 1), list: fc.constantFrom(...POOL), name: fc.constantFrom('start', 'x', 'y'), songs: fc.integer({ min: 0, max: 3 }) }) }, // biome-ignore format: one line
+    { weight: 1, arbitrary: fc.record({ do: fc.constant('delete' as const), device: fc.nat(DEVICES - 1), list: fc.constantFrom(...POOL) }) }, // biome-ignore format: one line
     { weight: 4, arbitrary: fc.record({ do: fc.constant('edit' as const), device: fc.nat(DEVICES - 1), list: fc.constantFrom(...POOL), edit: lifeEditArb }) }, // biome-ignore format: one line
     {
       weight: 4,
@@ -367,12 +373,12 @@ describe('devices and a server, run through random edits and faults', () => {
   )
 
   /** A new setlist, as a person makes one: the same as the model's start, so that a field put back is as it began */
-  const fresh = (id: string): Setlist =>
+  const fresh = (id: string, name = 'start', songs = 2): Setlist =>
     makeSetlist({
       id,
-      name: 'start',
+      name,
       date: MODEL.dates[0],
-      songs: SONGS.slice(0, 2).map((song, order) =>
+      songs: SONGS.slice(0, songs).map((song, order) =>
         makeEntry({ songId: song, songUuid: `uuid-${song}`, title: `Song ${song}`, order })
       ),
     })
@@ -394,8 +400,12 @@ describe('devices and a server, run through random edits and faults', () => {
         } else if (action.do === 'offline') device.online = !action.on
         else if (action.do === 'create') {
           // (a person makes a setlist that is not there, and does not make one over another)
-          if (!(await device.db.getSetlist(action.list)))
-            await device.db.saveSetlist(fresh(action.list))
+          if (!(await device.db.getSetlist(action.list))) {
+            await device.db.saveSetlist(fresh(action.list, action.name, action.songs))
+            const cell = `${action.list}:scalar:name:name`
+            if (!written.has(cell)) written.set(cell, new Set())
+            written.get(cell)?.add(action.name)
+          }
         } else if (action.do === 'delete') await device.db.deleteSetlist(action.list)
         else {
           await edit(device, action.list, action.edit)
