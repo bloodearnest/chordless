@@ -112,7 +112,8 @@ test('a PDF chart shared to the app finds its song in the library', async ({ pag
     await openDefaultSpace() // opens the library the song is saved to
     await createSong('{title: Great Is He}\n{key: D}\n[D]Words here', { title: 'Great Is He' })
   })
-  await sharePdf(page, 'Great Is He - G.pdf', ['Great Is He', 'Key of G'])
+  // (named as an emailed chart is, which gives its title and its key)
+  await sharePdf(page, 'Great Is He-chords-G.pdf', ['Great Is He', 'Key of G'])
   await expect(page.locator('song-import')).toContainText('Great Is He')
   await expect(page.locator('song-import')).toContainText('Save to Library Only')
 
