@@ -206,6 +206,14 @@ test('an import stages a PDF: kept apart, read, private to who staged it, moved 
   const freshId = ((await fresh.json()) as { stageId: string }).stageId
   assert.deepEqual(staged(), [`library/lib-a/staging/${freshId}.pdf`])
 
+  // A PDF with no lead sheet in it is staged all the same, and says so
+  const plain = new TextEncoder().encode(
+    '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\ntrailer<</Root 1 0 R/Size 4>>\n%%EOF'
+  ).buffer as ArrayBuffer
+  const empty = await send('writer', 'POST', stagePath, plain)
+  assert.equal(empty.status, 200)
+  assert.equal(((await empty.json()) as { musicxml: unknown }).musicxml, null)
+
   // An object with no date or no record of who staged it is not swept, and is no one's to take
   objects.set('library/lib-a/staging/00000000-odd.pdf', {
     value: pdf,
