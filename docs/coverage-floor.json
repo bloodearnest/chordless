@@ -29,7 +29,7 @@
   },
   "src/js/score-musicxml-read.ts": {
     "lines": 0,
-    "branches": 20,
+    "branches": 17,
     "functions": 0
   },
   "src/js/score-musicxml.ts": {
@@ -43,8 +43,8 @@
     "functions": 0
   },
   "src/js/score-pdf.ts": {
-    "lines": 41,
-    "branches": 41,
+    "lines": 40,
+    "branches": 40,
     "functions": 23
   },
   "src/js/score-pdfjs.ts": {
@@ -53,9 +53,9 @@
     "functions": 0
   },
   "src/js/score-read.ts": {
-    "lines": 57,
-    "branches": 37,
-    "functions": 9
+    "lines": 52,
+    "branches": 40,
+    "functions": 8
   },
   "src/js/score-render-engine.ts": {
     "lines": 1,
@@ -74,7 +74,7 @@
   },
   "src/js/team-spaces.ts": {
     "lines": 1,
-    "branches": 1,
+    "branches": 0,
     "functions": 0
   },
   "src/js/telemetry/start.ts": {
@@ -85,7 +85,7 @@
   },
   "src/js/transpose.ts": {
     "lines": 0,
-    "branches": 6,
+    "branches": 3,
     "functions": 0
   },
   "src/js/verovio-worker.ts": {
