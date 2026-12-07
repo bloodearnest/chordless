@@ -51,6 +51,7 @@ out by its own width (a container query), so nothing runs off the side and every
   takes the new name at its next check of the teams), the colour of its setlists, and **Archive** (after asking). Archived teams
   are in a collapsed group, restorable or deletable (after asking). There is no default control here: the default is on the
   Account page's cards.
+- **Activity:** a row between Teams and People, for every member, that opens `/account/church/<id>/activity`: what changed in the church's library, newest first (`docs/LIBRARY_HISTORY.md`), with "N new since you last looked".
 - **People:** one table of name, church role (Member, Worship leader, Admin) and the teams each is on. Narrow, it is a card for
   each person. An admin's **Edit** opens a dialog for the person's role and teams, with Remove from church (after asking), and
   **Invite someone** opens a dialog for the address, the role and **one or more teams**. The invitations that have not been
