@@ -305,15 +305,33 @@ describe('D1 device data sync and outbox', () => {
     expect(await store.pending()).to.deep.equal([])
   })
 
-  for (const status of ['forbidden', 'invalid', 'missing'] as const) {
+  it('makes a setlist again, as edited, when an edit of it finds it deleted: an edit beats a delete', async () => {
+    const { db, store } = await ready(spaceData([remote()]))
+    await db.updateSetlist('setlist-1', row => {
+      row.name = 'Local choice'
+    })
+    const sent = (await store.pending())[0]
+    const result = await store.settle(sent, { status: 'missing' })
+    expect(result).to.deep.equal({ conflict: true, refusal: undefined })
+    const [again] = await store.pending()
+    expect(again.refusal).to.equal(undefined)
+    expect(again.change).to.include({ op: 'put', baseVersion: null })
+    expect(must(await db.getSetlist('setlist-1')).name).to.equal('Local choice')
+    const server = new Server()
+    server.data = spaceData([])
+    await engine(store, server).sync()
+    expect(server.data.setlists.map(row => row.name)).to.deep.equal(['Local choice'])
+    expect(await store.pending()).to.deep.equal([])
+  })
+
+  for (const status of ['forbidden', 'invalid'] as const) {
     it(`keeps a ${status} edit local and retries only when asked`, async () => {
       const { db, store } = await ready(spaceData([remote()]))
       await db.updateSetlist('setlist-1', row => {
         row.name = 'Local choice'
       })
       const sent = (await store.pending())[0]
-      const refused: SpaceOpResult =
-        status === 'missing' ? { status } : { status, error: 'Refused' }
+      const refused: SpaceOpResult = { status, error: 'Refused' }
       await store.settle(sent, refused)
       await store.apply(spaceData([remote({ name: 'Server', version: 2 })]), 'updated')
       expect(must(await db.getSetlist('setlist-1')).name).to.equal('Local choice')
@@ -723,7 +741,7 @@ describe('space-data retries and record kinds', () => {
     expect(await store.pending()).to.deep.equal([])
   })
 
-  it('rebases deletions against the current version and never recreates a remotely removed record', async () => {
+  it('drops a deletion that finds the setlist edited meanwhile (an edit beats a delete), and makes a deleted one again when it is restored', async () => {
     const { db, store } = await ready(spaceData([remote()]))
     const removed = must(await db.removeSetlist('setlist-1'))
     const sent = (await store.pending())[0]
@@ -732,10 +750,11 @@ describe('space-data retries and record kinds', () => {
       current: remote({ name: 'Updated', version: 2 }),
     })
     expect(conflict.conflict).to.equal(true)
-    const next = (await store.pending())[0]
-    expect(next.change).to.include({ op: 'delete', baseVersion: 2 })
-    expect(await db.getSetlist('setlist-1')).to.equal(undefined)
-    await store.settle(next, { status: 'ok', version: 0 })
+    expect(await store.pending()).to.deep.equal([])
+    expect(must(await db.getSetlist('setlist-1')).name).to.equal('Updated')
+    // (a deletion nobody edited against goes through, and putting the setlist back is making it again)
+    await db.removeSetlist('setlist-1')
+    await store.settle((await store.pending())[0], { status: 'ok', version: 0 })
     await db.restoreSetlist(removed)
     expect((await store.pending())[0].change.baseVersion).to.equal(null)
   })

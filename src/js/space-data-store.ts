@@ -551,7 +551,11 @@ export class SpaceDataStore {
             )
           : { record: fresh, conflict: !sameContent(current.base, fresh) }
       conflict = merge.conflict
-      if (current.change.op === 'put' && sameContent(merge.record, fresh)) {
+      if (current.change.op === 'delete' && kind === 'setlist' && conflict) {
+        // An edit beats a delete: a setlist deleted here that was edited elsewhere since is kept, as edited there.
+        outbox.delete(current.id)
+        await this.#put(tx, kind, fresh)
+      } else if (current.change.op === 'put' && sameContent(merge.record, fresh)) {
         outbox.delete(current.id)
         await this.#put(tx, kind, fresh)
       } else {
@@ -570,6 +574,17 @@ export class SpaceDataStore {
         outbox.delete(current.id)
         if (current.change.op === 'put') await this.#put(tx, kind, record)
       }
+    } else if (result.status === 'missing' && current.change.op === 'put' && kind === 'setlist') {
+      // An edit beats a delete: a setlist deleted elsewhere that is edited here is made again, as edited here.
+      const { attempts: _unknown, ...unsent } = current
+      outbox.delete(current.id)
+      outbox.put({
+        ...unsent,
+        id: ulid(),
+        base: null,
+        change: { ...current.change, baseVersion: null },
+      })
+      conflict = true
     } else if (current.id === sent.id) {
       refusal =
         result.status === 'invalid' || result.status === 'forbidden' ? result.error : result.status
