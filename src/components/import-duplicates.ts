@@ -22,6 +22,8 @@ export type DuplicateChoice = 'as-original' | 'as-variant' | 'update' | 'use-exi
 
 /** A song that was imported, and what to do if it was already in the library */
 export interface ImportItem {
+  /** The song's lead sheet PDF as it came, to be sent to the server to be kept */
+  pdf?: ArrayBuffer
   song: SongRecord
   chordproText: string
   isDuplicate: boolean
