@@ -92,6 +92,22 @@ and no pointer column; the route still names one chart's uuid and finds the song
 would have had two. No PDF had been stored (the lead sheets were read and converted to MusicXML before PDFs were kept, and the app
 does not send one to the route), so nothing was moved and there is no fallback to the old key.
 
+**The import is staged, and it is online only.** An import is an online activity: it does not work offline, and nothing about it is built to
+(the import view says so and takes no files; a lone device with no connection has no import, only its setlists). So the PDF is read
+by the Worker, never by the browser, and the app does not carry pdf.js. Two steps:
+
+1. **Stage** (`POST /api/libraries/<id>/import/pdfs`, or `/api/teams/<id>/library/import/pdfs`, `worker/src/library-pdf.ts`): the
+   PDF goes to the library's staging prefix, `library/<library>/staging/<id>.pdf` (R2 only, no table), and the answer has what the
+   Worker read from it: the lead sheet as MusicXML (null if it has none), and the PDF's own text as the import pairs it with a ChordPro
+   (`title`, `textTitle`, `key`, `ccli`). Only the account that staged it may use it. A staged PDF nobody imported is swept after three
+   days, by the next stage.
+2. **Import** (`PUT .../songs/<uuid>/pdf?stage=<id>`): the staged PDF becomes the song's PDF, with nothing sent again, and the answer
+   is the one an upload always had. The device writes the rows from the MusicXML it was given (`attachLeadSheet`), as before; only the
+   reading of a PDF moved.
+
+The reading is not slow (23 to 177 ms a sheet), so stage is an ordinary request and the batch of a hundred and thirty-seven is sent
+four at a time. `unpdf` stays a dependency (the Worker and the email Worker read PDFs with it) but leaves the browser bundle.
+
 **The four new columns,** all nullable, NULL for every song there is (`docs/SCHEMA_RULES.md`: only what is queried):
 
 | column | for | NULL means |

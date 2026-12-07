@@ -20,12 +20,14 @@ export interface SongBucket {
     arrayBuffer(): Promise<ArrayBuffer>
     /** The object as it arrives (a pad is streamed to the device, not held) */
     body: ReadableStream<Uint8Array>
+    /** What was kept with it when it was put */
+    customMetadata?: Record<string, string>
   } | null>
   /** The objects under a prefix, in key order */
   list(options: {
     prefix: string
     limit?: number
-  }): Promise<{ objects: { key: string; size: number }[] }>
+  }): Promise<{ objects: { key: string; size: number; uploaded?: Date }[] }>
   put(
     key: string,
     value: string | ArrayBuffer | Blob,
