@@ -280,6 +280,14 @@ the generators could not reach.
   is closed and opened again (a new database handle, store and sync on the same IndexedDB), and an
   edit that lands while a pull is in flight, passed the same way. The one thing that broke is a read limited
   to a window of dates, which the Worker does not do yet (docs/SYNC_ARCHITECTURE.md): skipped tests show it.
+- `tests/library-song-model.test.ts` does the same for the songs of a library (`library-song-sync.ts`): three devices on IndexedDB,
+  the real sync and `overwriteSong`, random chart edits, edits of a song's key, deletions and restores, syncs, lost requests and
+  going offline; every device must end holding what the library holds, with no edit lost when each song is changed by one device,
+  and no device left different without having been told of a conflict when they share songs. Its server is
+  `tests/library-server-fake.ts`, which `tests/library-server-contract.node.test.ts` checks against the Worker's own handler
+  as the setlists' is. It found two bugs: a key change kept while a chart was taken was never sent (fixed: the ETag was cached
+  after a pass that left it to send), and an upload whose answer was lost causes a conflict that does not clear (a skipped
+  test: not fixed).
 - `tests/transpose.node.test.ts` is the first. Mutation-tested once with Stryker over `transpose.ts`
   (December 2026, a spike, not in the repo): the old examples killed 74% of mutants, the properties
   alone 63%, the two together 81%, and the committed mix (properties plus the examples that pin a
