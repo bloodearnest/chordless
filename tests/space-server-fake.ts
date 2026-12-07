@@ -26,6 +26,8 @@ export const MODEL = {
   setlists: ['L1', 'L2'],
   songs: ['a', 'b', 'c', 'd'],
   dates: ['2026-12-06', '2026-12-13', '2026-12-20', '2026-12-27'],
+  /** Before the start of the window a read may be limited to (the first date is its start) */
+  oldDate: '2026-01-01',
   words: ['x', 'y', 'z', 'w'],
 } as const
 
@@ -67,18 +69,23 @@ export const initialSetlist = (id: string): SpaceSetlist => ({
 
 export class FakeServer {
   setlists = new Map<string, SpaceSetlist>()
+  /** When set, a read that does not ask for everything answers only the setlists dated from this day on, as the Worker does */
+  windowFrom: string | null = null
   #etag = 1
   #clock = 0
 
   /** What a read of the space's data answers with (a 304 for the version the device has) */
   read({ all, etag }: { all: boolean; etag: string | null }) {
     if (!all && etag === `e${this.#etag}`) return { unchanged: true as const }
+    const from = all ? null : this.windowFrom
     const data: SpaceData = {
       songs: [],
-      setlists: [...this.setlists.values()].map(clone),
+      setlists: [...this.setlists.values()]
+        .filter(list => from === null || list.date >= from)
+        .map(clone),
       people: [],
       padSets: [],
-      from: null,
+      from,
     }
     return { data, etag: `e${this.#etag}` }
   }

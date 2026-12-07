@@ -43,6 +43,16 @@ drops it and keeps the server's setlist (`settle`, `space-data-store.ts`); eithe
 is for setlists: other records keep a refused edit as before. Found by the lifecycle property of
 `tests/space-data-model.test.ts`, where the two devices had stayed apart for good.
 
+## Reads limited to a window of dates (not used yet)
+
+The device is ready for a read that answers only the setlists dated from a day on (`SpaceData.from`): it keeps a local
+setlist older than that, and takes one inside the window that the answer lacks for deleted. The Worker does not do this
+today: its answers have `from: null` and hold every setlist. If it starts to, one case breaks: another device moves a
+setlist's date to before the window, and a device that holds the setlist reads its absence as a deletion and drops it,
+though the server still holds it (until a read of everything restores it). `tests/space-data-model.test.ts` has this as two
+skipped tests; they pass once the device does not drop what an answer lacks merely for being out of the window (for
+instance by asking for everything before it drops one).
+
 ## What is not synced
 
 Source PDFs, and what belongs to the device: fonts and sizes, the theme, keep-awake, the media player's settings and
