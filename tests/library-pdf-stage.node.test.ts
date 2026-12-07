@@ -205,4 +205,13 @@ test('an import stages a PDF: kept apart, read, private to who staged it, moved 
   const fresh = await send('writer', 'POST', stagePath, pdf)
   const freshId = ((await fresh.json()) as { stageId: string }).stageId
   assert.deepEqual(staged(), [`library/lib-a/staging/${freshId}.pdf`])
+
+  // An object with no date or no record of who staged it is not swept, and is no one's to take
+  objects.set('library/lib-a/staging/00000000-odd.pdf', {
+    value: pdf,
+    uploaded: undefined as unknown as Date,
+  })
+  assert.equal((await take('writer', '00000000-odd')).status, 404)
+  await send('writer', 'POST', stagePath, pdf)
+  assert.ok(objects.has('library/lib-a/staging/00000000-odd.pdf'))
 })
