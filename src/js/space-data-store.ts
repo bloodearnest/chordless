@@ -8,7 +8,7 @@ import type {
   SpaceOutboxRecord,
 } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
-import { mergeSpaceRecord } from './space-data-merge.ts'
+import { baseAfterAttempts, mergeSpaceRecord } from './space-data-merge.ts'
 import {
   localRecord,
   recordId,
@@ -70,6 +70,9 @@ const storeNames = [
   'pad_sets',
 ]
 
+/** How many records sent with no answer are remembered for an edit */
+const MAX_ATTEMPTS = 5
+
 /** Called BEFORE replacing a record, in the very transaction that makes the local edit. */
 export async function queueSpaceChange(
   tx: IDBTransaction,
@@ -108,6 +111,8 @@ export async function queueSpaceChange(
       baseVersion: first ? first.change.baseVersion : previous?.version || null,
       ...(record ? { record } : {}),
     },
+    // (what was sent for the edit this one replaces may have reached the server: that is still not known)
+    ...(first?.attempts ? { attempts: first.attempts } : {}),
   }
   outbox.put(entry)
   tx.addEventListener(
@@ -464,6 +469,30 @@ export class SpaceDataStore {
     }
   }
 
+  /**
+   * Note what is about to be sent, on the edit that is waiting for each of these records. It is the edit now waiting, which an
+   * edit made while the request is in flight replaces, that must remember it: if the answer is lost, that is the one left.
+   */
+  async markSent(sending: SpaceOutboxRecord[]): Promise<void> {
+    const tx = this.#tx('readwrite')
+    const outbox = tx.objectStore('space_outbox')
+    for (const sent of sending) {
+      if (sent.change.op !== 'put') continue
+      const waiting: SpaceOutboxRecord[] = await requestResult(
+        outbox.index('record').getAll([sent.change.kind, sent.change.id])
+      )
+      const current = waiting.find(this.#mine)
+      if (current) {
+        const before = current.attempts ?? []
+        const attempts = before.some(record => sameContent(record, sent.change.record))
+          ? before
+          : [sent.change.record, ...before].slice(0, MAX_ATTEMPTS)
+        outbox.put({ ...current, attempts })
+      }
+    }
+    await transactionDone(tx)
+  }
+
   /** Apply one response without erasing edits saved while the request was in flight. */
   async settle(
     sent: SpaceOutboxRecord,
@@ -494,8 +523,9 @@ export class SpaceDataStore {
         if (server) await this.#put(tx, kind, server)
       } else {
         // The newer edit already contains the accepted edit; its base is now the accepted row.
+        const { attempts: _known, ...newer } = current
         outbox.put({
-          ...current,
+          ...newer,
           base: server,
           change: { ...current.change, baseVersion: version || null },
         })
@@ -510,11 +540,12 @@ export class SpaceDataStore {
       tx.objectStore('space_data').put({ ...state, etag: null })
     } else if (result.status === 'conflict' && fresh) {
       // Use the latest pending edit, which may be newer than the one that received the 409.
+      // (and what was sent before, if the server's record is that: it is this device's own write, whose answer was lost)
       const merge =
         current.change.op === 'put'
           ? mergeSpaceRecord(
               kind,
-              current.base as SpaceRecord | null,
+              baseAfterAttempts(kind, current.base as SpaceRecord | null, current.attempts, fresh),
               current.change.record as SpaceRecord,
               fresh
             )
@@ -525,8 +556,9 @@ export class SpaceDataStore {
         await this.#put(tx, kind, fresh)
       } else {
         const record = { ...merge.record, version: fresh.version }
+        const { attempts: _answered, ...unsent } = current
         outbox.put({
-          ...current,
+          ...unsent,
           id: ulid(),
           base: fresh,
           change: {

@@ -23,6 +23,17 @@ git history if they are needed.
   that was away (`learnOfMove`, `team-memberships.ts`).
 - **Live:** the channel carries only "changed" (which may name a setlist's id and its version number), never a setlist, chart or key (docs/LIVE_SYNC.md).
 
+## When the answer to a write is lost
+
+A write the server applied, whose answer never reached the device, is unknown to the device: the edit is still in
+the outbox. If the person then changes things again, the next write conflicts against the device's *own* earlier write,
+and a three-way merge from the version before it would take a field the person had put back as "unchanged" and keep the
+server's value. So before each send the store notes the record it is sending (`attempts` on the outbox entry, the last five,
+kept across the edits that replace the entry), and on a conflict it merges from a base in which every field, body key and
+entry that the server shows as something sent before counts as it was sent (`baseAfterAttempts`, `space-data-merge.ts`).
+Another device's edits to other things in the meantime do not hide it. The record of what was sent is dropped when an
+answer is known. Found by `tests/space-data-model.test.ts`.
+
 ## What is not synced
 
 Source PDFs, and what belongs to the device: fonts and sizes, the theme, keep-awake, the media player's settings and

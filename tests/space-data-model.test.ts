@@ -107,7 +107,7 @@ class Device {
 
 type Edit =
   | { kind: 'scalar'; field: 'name' | 'time' | 'type' | 'date'; value: string }
-  | { kind: 'entry-field'; id: string; field: 'key' | 'notes'; value: string }
+  | { kind: 'entry-field'; id: string; field: 'key' | 'notes'; value: string | null }
   | { kind: 'add'; id: string }
   | { kind: 'remove'; id: string }
   | { kind: 'move'; id: string; to: number }
@@ -124,37 +124,65 @@ type Action =
   | { do: 'edit'; device: number; list: string; edit: Edit }
   | { do: 'edit-in-flight'; device: number; list: string; edit: Edit }
   | { do: 'sync'; device: number }
-  | { do: 'fault'; device: number; fault: Exclude<Fault, null> }
+  | { do: 'sync-with-fault'; device: number; fault: Exclude<Fault, null> }
   | { do: 'offline'; device: number; on: boolean }
 
 const token = fc.constantFrom('x', 'y', 'z', 'w')
+// (what a field starts as is among what it can be set to, so that an edit can put it back as it was)
+const STARTS = { name: 'start', time: '10:30', type: 'Church Service' }
+const valueFor = (field: 'name' | 'time' | 'type') => fc.oneof(token, fc.constant(STARTS[field]))
 const editArb: fc.Arbitrary<Edit> = fc.oneof(
   fc.oneof(
-    fc.record({ kind: fc.constant('scalar' as const), field: fc.constantFrom('name', 'time', 'type'), value: token }), // biome-ignore format: one line
+    fc
+      .constantFrom('name', 'time', 'type' as const)
+      .chain(field => valueFor(field).map(value => ({ kind: 'scalar' as const, field, value }))),
     fc.record({ kind: fc.constant('scalar' as const), field: fc.constant('date' as const), value: fc.constantFrom(...MODEL.dates) }) // biome-ignore format: one line
   ),
-  fc.record({ kind: fc.constant('entry-field' as const), id: fc.constantFrom(...SONGS), field: fc.constantFrom('key', 'notes'), value: token }), // biome-ignore format: one line
+  fc.record({ kind: fc.constant('entry-field' as const), id: fc.constantFrom(...SONGS), field: fc.constant('key' as const), value: fc.oneof(token, fc.constant(null)) }), // biome-ignore format: one line
+  fc.record({ kind: fc.constant('entry-field' as const), id: fc.constantFrom(...SONGS), field: fc.constant('notes' as const), value: fc.oneof(token, fc.constant('')) }), // biome-ignore format: one line
   fc.record({ kind: fc.constant('add' as const), id: fc.constantFrom(...SONGS) }),
   fc.record({ kind: fc.constant('remove' as const), id: fc.constantFrom(...SONGS) }),
   fc.record({ kind: fc.constant('move' as const), id: fc.constantFrom(...SONGS), to: fc.nat(4) })
 )
 
 const DEVICES = 2
-/**
- * The faults the random runs use. A response lost after the server applied the write ('lose-response') is left
- * out until the bug in "a write whose answer was lost" (below) is fixed: it makes the runs fail at once
- */
-const FAULTS = ['drop'] as const
-const actionArb: fc.Arbitrary<Action> = fc.oneof(
-  { weight: 5, arbitrary: fc.record({ do: fc.constant('edit' as const), device: fc.nat(DEVICES - 1), list: fc.constantFrom(...LISTS), edit: editArb }) }, // biome-ignore format: one line
-  { weight: 1, arbitrary: fc.record({ do: fc.constant('edit-in-flight' as const), device: fc.nat(DEVICES - 1), list: fc.constantFrom(...LISTS), edit: editArb }) }, // biome-ignore format: one line
-  {
-    weight: 4,
-    arbitrary: fc.record({ do: fc.constant('sync' as const), device: fc.nat(DEVICES - 1) }),
-  },
-  { weight: 2, arbitrary: fc.record({ do: fc.constant('fault' as const), device: fc.nat(DEVICES - 1), fault: fc.constantFrom(...FAULTS) }) }, // biome-ignore format: one line
-  { weight: 1, arbitrary: fc.record({ do: fc.constant('offline' as const), device: fc.nat(DEVICES - 1), on: fc.boolean() }) } // biome-ignore format: one line
+/** What goes wrong with a write: it never arrives, or it arrives and its answer is lost */
+const FAULTS = ['drop', 'lose-response'] as const
+const actionsFor = (edits: fc.Arbitrary<Edit>, lists: readonly string[]): fc.Arbitrary<Action> =>
+  fc.oneof(
+    { weight: 5, arbitrary: fc.record({ do: fc.constant('edit' as const), device: fc.nat(DEVICES - 1), list: fc.constantFrom(...lists), edit: edits }) }, // biome-ignore format: one line
+    { weight: 1, arbitrary: fc.record({ do: fc.constant('edit-in-flight' as const), device: fc.nat(DEVICES - 1), list: fc.constantFrom(...lists), edit: edits }) }, // biome-ignore format: one line
+    {
+      weight: 4,
+      arbitrary: fc.record({ do: fc.constant('sync' as const), device: fc.nat(DEVICES - 1) }),
+    },
+    { weight: 4, arbitrary: fc.record({ do: fc.constant('sync-with-fault' as const), device: fc.nat(DEVICES - 1), fault: fc.constantFrom(...FAULTS) }) }, // biome-ignore format: one line
+    { weight: 1, arbitrary: fc.record({ do: fc.constant('offline' as const), device: fc.nat(DEVICES - 1), on: fc.boolean() }) } // biome-ignore format: one line
+  )
+const actionArb = actionsFor(editArb, LISTS)
+
+/** A small world: one setlist, two fields, each of two values or its start: so that a pattern of a few steps comes up often */
+const smallEditArb: fc.Arbitrary<Edit> = fc
+  .constantFrom('name' as const, 'time' as const)
+  .chain(field =>
+    fc
+      .constantFrom('x', 'y', STARTS[field])
+      .map(value => ({ kind: 'scalar' as const, field, value }))
+  )
+const smallActionArb = actionsFor(smallEditArb, ['L1'])
+
+/** The same for the entries of a setlist: two songs, added, removed, edited and moved */
+const smallEntryEditArb: fc.Arbitrary<Edit> = fc.oneof(
+  fc.record({ kind: fc.constant('add' as const), id: fc.constantFrom('a', 'c') }),
+  fc.record({ kind: fc.constant('remove' as const), id: fc.constantFrom('a', 'b', 'c') }),
+  fc.record({
+    kind: fc.constant('move' as const),
+    id: fc.constantFrom('a', 'b', 'c'),
+    to: fc.nat(2),
+  }),
+  fc.record({ kind: fc.constant('entry-field' as const), id: fc.constantFrom('a', 'b', 'c'), field: fc.constant('notes' as const), value: fc.constantFrom('x', '') }) // biome-ignore format: one line
 )
+const smallEntryActionArb = actionsFor(smallEntryEditArb, ['L1'])
 
 /** What the edit does to a setlist, as a person editing it on a device would */
 function change(row: Setlist, edit: Edit): void {
@@ -164,7 +192,8 @@ function change(row: Setlist, edit: Edit): void {
       row[edit.field] = edit.value
       break
     case 'entry-field':
-      if (at >= 0) row.songs[at][edit.field] = edit.value
+      // (the notes are never none: only the key can be)
+      if (at >= 0) (row.songs[at] as unknown as Record<string, unknown>)[edit.field] = edit.value
       break
     case 'add':
       if (row.songs.findIndex(entry => entry.songId === edit.id) < 0)
@@ -223,22 +252,30 @@ async function settle(server: Server, devices: Device[]) {
 }
 
 describe('devices and a server, run through random edits and faults', () => {
-  async function run(actions: Action[], disjoint: boolean) {
+  async function run(actions: Action[], disjoint: boolean, lists: readonly string[] = LISTS) {
     const server = new Server()
-    for (const id of LISTS) server.setlists.set(id, initial(id))
+    for (const id of lists) server.setlists.set(id, initial(id))
     const devices = Array.from({ length: DEVICES }, (_, i) => new Device(`d${i}`, server))
     try {
       for (const device of devices) await device.open()
       // (what the world would be if every edit were applied in turn, to compare with when the edits are all of different things)
-      const model = new Map(LISTS.map(id => [id, shape(initial(id))]))
+      const model = new Map(lists.map(id => [id, shape(initial(id))]))
       const written = new Map<string, Set<unknown>>()
+      const owners = new Map<string, number>()
       for (const action of actions) {
         const device = devices[action.device]
         if (action.do === 'sync') await device.trySync()
-        else if (action.do === 'fault') device.fault = action.fault
-        else if (action.do === 'offline') device.online = !action.on
+        else if (action.do === 'sync-with-fault') {
+          // (the next write goes wrong: so the sync is run now, or the fault would wait for any later one)
+          device.fault = action.fault
+          await device.trySync()
+          device.fault = null
+        } else if (action.do === 'offline') device.online = !action.on
         else {
-          const owner = disjoint ? devices[hash(cellOf(action.edit)) % DEVICES] : device
+          // (when the devices are to edit different things, each thing goes to the device that first edited it, by turns)
+          if (disjoint && !owners.has(cellOf(action.edit)))
+            owners.set(cellOf(action.edit), owners.size % DEVICES)
+          const owner = disjoint ? devices[owners.get(cellOf(action.edit)) as number] : device
           const apply = () => edit(owner, action.list, action.edit)
           if (action.do === 'edit-in-flight') {
             owner.midFlight = apply
@@ -312,6 +349,26 @@ describe('devices and a server, run through random edits and faults', () => {
     )
   })
 
+  it('settles to the same, losing no edit, in a small world where a few steps in a row come up often', async function () {
+    this.timeout(120000)
+    await fc.assert(
+      fc.asyncProperty(fc.array(smallActionArb, { maxLength: 14 }), actions =>
+        run(actions, true, ['L1'])
+      ),
+      params
+    )
+  })
+
+  it('settles to the same, losing no edit, in a small world of entries added, removed, edited and moved', async function () {
+    this.timeout(120000)
+    await fc.assert(
+      fc.asyncProperty(fc.array(smallEntryActionArb, { maxLength: 14 }), actions =>
+        run(actions, true, ['L1'])
+      ),
+      params
+    )
+  })
+
   it('settles to the same on every device and the server, whatever clashed, inventing no value', async function () {
     this.timeout(120000)
     await fc.assert(
@@ -320,12 +377,6 @@ describe('devices and a server, run through random edits and faults', () => {
     )
   })
 })
-
-function hash(text: string): number {
-  let sum = 0
-  for (const char of text) sum = (sum * 31 + char.charCodeAt(0)) >>> 0
-  return sum
-}
 
 /** The model's step: an edit applied to the content of a setlist (a separate copy of `change`, on content) */
 async function modelStep(
@@ -339,7 +390,8 @@ async function modelStep(
       next[edit.field] = edit.value
       break
     case 'entry-field':
-      if (entries[edit.id]) entries[edit.id][edit.field] = edit.value
+      if (entries[edit.id])
+        (entries[edit.id] as unknown as Record<string, unknown>)[edit.field] = edit.value
       break
     case 'add':
       if (!entries[edit.id])
@@ -355,8 +407,7 @@ async function modelStep(
 }
 
 describe('a write whose answer was lost', () => {
-  // KNOWN BUG, not fixed yet: skipped so that CI passes; it fails today with 'x' (the revert is lost)
-  it.skip('does not undo an edit made after it that reverts it', async () => {
+  it('does not undo an edit made after it that reverts it', async () => {
     // A device renames a setlist and the server applies it, but the answer is lost. The person then
     // puts the name back. The device has nothing to say its first edit reached the server, so the
     // name it sends is "unchanged" from where it started, and the server's name wins.
@@ -375,6 +426,31 @@ describe('a write whose answer was lost', () => {
       expect((await held(device)).get('L1')?.name).to.equal('start')
     } finally {
       await device.close()
+    }
+  })
+  it('still does not undo a revert when another device has edited something else meanwhile', async () => {
+    // As above, but before the person puts the name back another device changes the time and sends it,
+    // so the server's record is no longer exactly what the first device sent.
+    const server = new Server()
+    server.setlists.set('L1', initial('L1'))
+    const first = new Device('d0', server)
+    const second = new Device('d1', server)
+    try {
+      await first.open()
+      await second.open()
+      await edit(first, 'L1', { kind: 'scalar', field: 'name', value: 'x' })
+      first.fault = 'lose-response'
+      await first.trySync()
+      await edit(second, 'L1', { kind: 'scalar', field: 'time', value: 'y' })
+      await second.trySync()
+      await edit(first, 'L1', { kind: 'scalar', field: 'name', value: 'start' })
+      await settle(server, [first, second])
+      const list = server.setlists.get('L1')
+      expect(list?.name, 'the revert').to.equal('start')
+      expect(list?.time, 'the other device’s edit').to.equal('y')
+    } finally {
+      await first.close()
+      await second.close()
     }
   })
 })

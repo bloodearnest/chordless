@@ -220,6 +220,7 @@ export class SpaceDataSync {
       for (let pass = 0; pass < 10 && this.#online(); pass++) {
         const pending = (await this.#store.pending()).filter(entry => !entry.refusal).slice(0, 100)
         if (!pending.length) break
+        await this.#store.markSent(pending)
         const results = await this.#transport.write(pending.map(entry => entry.change))
         if (results.length !== pending.length) throw new Error('Invalid space write response')
         const written: Written = { setlists: [], other: false }
