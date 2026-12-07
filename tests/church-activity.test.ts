@@ -1,6 +1,8 @@
 import { expect, fixture, html, waitUntil } from '@open-wc/testing'
 import type { ChurchActivity } from '../src/components/church-activity.ts'
 import '../src/components/church-activity.ts'
+import type { ChurchActivityDigest } from '../src/components/church-activity-digest.ts'
+import '../src/components/church-activity-digest.ts'
 import '../src/components/church-activity-link.ts'
 import type { ChurchActivityLink } from '../src/components/church-activity-link.ts'
 import type { SongInfoDialog } from '../src/components/song-info-dialog.ts'
@@ -33,6 +35,8 @@ describe('church-activity', () => {
   let more = false
   let failing = false
   let seenFails = false
+  let digest = false
+  let digestFails = false
   let newCount = 0
   /** How far the person had read, as the Worker says; and what the page told it they had read */
   let seen: string | null = null
@@ -49,6 +53,8 @@ describe('church-activity', () => {
     calls.length = 0
     failing = false
     seenFails = false
+    digest = false
+    digestFails = false
     more = false
     newCount = 0
     seen = null
@@ -86,6 +92,13 @@ describe('church-activity', () => {
           { id: 'p2', name: null, email: 'ann@example.com', role: 'reader', joinedAt: 'x' },
           { id: 'p3', name: null, role: 'reader', joinedAt: 'x' },
         ])
+      if (url.pathname.endsWith('/digest')) {
+        if (init?.method === 'PUT') {
+          if (digestFails) return json({ error: 'down' }, 503)
+          digest = (JSON.parse(String(init.body)) as { enabled: boolean }).enabled
+        }
+        return json({ enabled: digest, mayEnable: true })
+      }
       if (url.pathname.endsWith('/new')) return json({ count: newCount })
       if (url.pathname.includes('/batch/'))
         return json({
@@ -321,6 +334,56 @@ describe('church-activity', () => {
         delete (navigator as { onLine?: boolean }).onLine
         if (online) Object.defineProperty(Navigator.prototype, 'onLine', online)
       }
+    })
+  })
+
+  describe('the daily email', () => {
+    const toggle = async (admin = true) => {
+      const el = await fixture<ChurchActivityDigest>(
+        html`<church-activity-digest .churchId=${'c1'} ?admin=${admin}></church-activity-digest>`
+      )
+      await new Promise(resolve => setTimeout(resolve, 50))
+      await el.updateComplete
+      return el
+    }
+    const box = (el: Element) => $(el, 'input') as HTMLInputElement
+
+    it('is an admin’s choice, off until they turn it on, and turned off again', async () => {
+      const el = await toggle()
+      expect(box(el).checked).to.equal(false)
+      expect($(el, 'p')?.textContent).to.contain('never lyrics or charts')
+      box(el).click()
+      await waitUntil(() => digest, 'the choice')
+      await el.updateComplete
+      expect(box(el).checked).to.equal(true)
+      expect(calls.at(-1)?.path).to.equal('/api/churches/c1/activity/digest')
+      box(el).click()
+      await waitUntil(() => !digest, 'off again')
+    })
+
+    it('shows the choice made, and cannot be changed while the page is locked', async () => {
+      digest = true
+      const el = await toggle()
+      expect(box(el).checked).to.equal(true)
+      el.locked = true
+      await el.updateComplete
+      expect(box(el).disabled).to.equal(true)
+    })
+
+    it('shows nothing to anyone but an admin, or where it cannot be had', async () => {
+      expect((await toggle(false)).shadowRoot?.querySelector('input')).to.equal(null)
+      failing = true
+      expect((await toggle()).shadowRoot?.querySelector('input')).to.equal(null)
+    })
+
+    it('tells when the choice cannot be saved, and leaves it as it was', async () => {
+      const el = await toggle()
+      digestFails = true
+      box(el).click()
+      await waitUntil(() => shownToast(), 'the toast')
+      expect(shownToast()?.message).to.equal("Couldn't change the daily email.")
+      await el.updateComplete
+      expect(box(el).checked).to.equal(false)
     })
   })
 })

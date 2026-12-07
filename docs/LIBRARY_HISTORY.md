@@ -1,6 +1,6 @@
 # The library's history: an audit log, revert, and an activity feed
 
-Status: **slices 1 to 3 built** (the `activity` table and the Worker writing it, `worker/src/library-activity.ts`; the History section of the song info and restoring a chart, `worker/src/library-history.ts`, `src/components/song-history.ts`); the activity feed, `worker/src/church-activity.ts`, `src/components/church-activity.ts`; the rest is a design. Proposed and agreed in outline with the user on 2026-12-05; the points marked
+Status: **slices 1 to 4 built** (the `activity` table and the Worker writing it, `worker/src/library-activity.ts`; the History section of the song info and restoring a chart, `worker/src/library-history.ts`, `src/components/song-history.ts`); the activity feed, `worker/src/church-activity.ts`, `src/components/church-activity.ts`; the daily email, `worker/src/activity-digest.ts`; only invites and removals (slice 5) are still a design. Proposed and agreed in outline with the user on 2026-12-05; the points marked
 **proposed** are my recommendations, not yet confirmed. It is a **prerequisite of the chart editor**
 (`docs/CHART_EDITOR.md`): with a record of every change and a way back, the editor's permissions can be looser (friction
 and undo, not prohibition: `CLAUDE.md`). It also closes a gap in `docs/BACKUP.md`: R2 has no versioning, so an overwritten
@@ -143,14 +143,31 @@ Routes (`worker/src/church-activity.ts`, a member of the church only; any other 
 `GET …/activity/new` (how many items are new to the person, and not their own), `POST …/activity/seen {entry}` (the person has read as far as this entry) and `GET …/activity/batch/<batch>` (the songs of one
 import). One column, `church_members.activity_seen_id`, for the marker (migration 0036); slice 4's digest is meant to keep its own opt-in and watermark there too.
 
-## Email alerts
+## Email alerts (slice 4, built)
 
-Opt-in **per admin, per church**: one **daily digest** (the cron sends the entries since the admin's last digest), deletes
-included (user, 2026-12-05; a deleted song is always recoverable, so a day's wait costs nothing). Nothing is immediate. Nobody is emailed about what
-they did themselves. An email names the church, the kinds, the songs' titles and counts, and links to the feed; it says how
-to change the setting, and carries no lyrics. The preference is a column the cron can read, so it is in D1 (a migration:
-drawn and approved first). Sending uses the existing binding; the sender's rate limits and a failed send are watched in the
-traces (`docs/OBSERVABILITY.md`) and a failed digest is retried by the next day's run from the watermark.
+An admin can ask for **one email a day** for a church, with a switch on the church's page (`<church-activity-digest>`, shown to admins only, off until they
+turn it on). It is per admin and per church, so it is kept with the membership: `church_members.activity_digest` and `activity_digest_id` (migration
+0037). The daily cron (`wrangler.toml [triggers]`, 03:17 UTC, after the shares cleanup) sends each admin who asked one email per church, to
+the address they last signed in with (`account_identities`, by `last_seen_at`), from `activity@mail.chordless.app`, through the existing `EMAIL` binding.
+
+- **What is in it:** the church's name, the kinds of change (Added, Changed, Deleted, Restored), the songs' titles and counts (an import
+  is one line; up to twenty titles a section, then "and N more"), a link to the feed and a link to the church's page to turn it off. No
+  lyrics, no chart and not who did what. Deletes are in it (a deleted song is always restorable, so a day's wait costs nothing). Nothing is
+  immediate.
+- **What is left out:** the admin's own changes, and baselines. When there is nothing to say, nothing is sent (and where only their own
+  changes came, their place moves on).
+- **Where it has got to** is `activity_digest_id`: the newest entry the last email covered. Turning the email on sets it to the newest entry
+  then, so the first email is of what comes after, and turning it on again while on keeps it. It moves only once Cloudflare has taken the
+  message, so **an email that could not be sent is sent again the next day**, from the same place.
+- **A failure** is on the run's trace and in the log: the daily run is a span of its own, `chordless.worker.daily` (`worker/src/daily.ts`,
+  `withJobSpan` in `trace.ts`), with `chordless.digest.sent` and `chordless.digest.failed` and the exceptions recorded on it, and the Workers
+  Log has the sender's code (`[ActivityDigest]`) and nothing of the email. One church's trouble, a D1 error say, does not stop the others,
+  and the shares cleanup and the summaries do not stop each other (the run then fails, so the cron is seen to). At most 500 admins are
+  written to in a run, and the rest the next day.
+- **Turning it off** is the church page's switch, reached by the link in every email (a sign-in first): a one-click link would need a signed
+  token, which is more to secure for a small audience. Only an admin can turn it on (`PUT …/activity/digest`, a 403 for anyone else); a person
+  who stops being an admin, or whose church ends, is skipped.
+- The privacy page says that the history records who changed a song, that an admin may ask for the email, and what is in it.
 
 ## Slices
 

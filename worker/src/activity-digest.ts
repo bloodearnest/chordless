@@ -6,10 +6,11 @@
  *
  * Where the email has got to is kept with the membership (`church_members.activity_digest_id`) and moves only once Cloudflare has taken the
  * message, so one that could not be sent is sent again the next day. A failure is logged with its code and nothing of the email, since a cron
- * has no request to trace.
+ * has no request: the daily run is a span of its own (`daily.ts`), and a failure is recorded on it as well.
  */
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
+import { recordError } from './trace.ts'
 
 /** Who the summary comes from: the same Email Sending subdomain as the sign-in codes and invites (infra/cloudflare) */
 export const DIGEST_SENDER = { email: 'activity@mail.chordless.app', name: 'Chordless' }
@@ -118,6 +119,7 @@ async function digestFor(
     try {
       await env.EMAIL.send({ to: address.email, from: DIGEST_SENDER, ...email })
     } catch (error) {
+      recordError(error)
       // (the code says why; nothing of the email, or of who it was for, is logged)
       console.error(
         '[ActivityDigest] An email could not be sent:',
@@ -156,6 +158,7 @@ export async function runActivityDigests(
       if (outcome === 'sent') counts.sent++
       else if (outcome === 'failed') counts.failed++
     } catch (error) {
+      recordError(error)
       // (one church's trouble, a D1 error say, is not the others')
       console.error(
         '[ActivityDigest] A summary could not be made:',

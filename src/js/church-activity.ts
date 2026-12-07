@@ -40,9 +40,9 @@ export interface ActivityQuery {
 async function call<T>(
   path: string,
   query: Record<string, string> = {},
-  body?: unknown
+  body?: unknown,
+  method: 'GET' | 'POST' | 'PUT' = body === undefined ? 'GET' : 'POST'
 ): Promise<T> {
-  const method = body === undefined ? 'GET' : 'POST'
   const response = await callWorker({ path, method, query, body }, workerConnection())
   return response.json() as Promise<T>
 }
@@ -63,6 +63,16 @@ export const churchActivity = {
   /** The person has been shown the feed as far as this entry: on every device of theirs, and never moving back */
   markSeen: (churchId: string, entry: string) =>
     call<{ seen: string }>(`${church(churchId)}/seen`, {}, { entry }),
+  /** Whether this person gets the daily email of what changed (an admin's to turn on), and whether they may */
+  digest: (churchId: string) =>
+    call<{ enabled: boolean; mayEnable: boolean }>(`${church(churchId)}/digest`),
+  setDigest: (churchId: string, enabled: boolean) =>
+    call<{ enabled: boolean; mayEnable: boolean }>(
+      `${church(churchId)}/digest`,
+      {},
+      { enabled },
+      'PUT'
+    ),
   /** The songs one import added */
   batch: async (churchId: string, batch: string) =>
     (

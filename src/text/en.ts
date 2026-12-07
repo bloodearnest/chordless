@@ -1838,6 +1838,9 @@ activity-song-gone = a song that is no longer here
 activity-open = Open
 activity-close = Close
 activity-more = Load older
+activity-digest-label = Email me a daily summary of changes to the library
+activity-digest-hint = One email a day, to the address you signed in with, and only on a day when something changed. It lists the songs and what happened to them, never lyrics or charts.
+toast-activity-digest-failed = Couldn't change the daily email.
 
 card-local = Just me
 card-local-title = Added on this device only

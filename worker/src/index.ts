@@ -10,12 +10,11 @@
 
 /* v8 ignore start -- needs `cloudflare:email` and the Workers cache: only workerd has them (worker.node.test.ts runs it there, unmeasured) */
 import { EmailMessage } from 'cloudflare:email'
-import { runActivityDigests } from './activity-digest.ts'
 import { misconfigured } from './config.ts'
+import { runDaily } from './daily.ts'
 import { handleEmail, type IncomingEmail } from './email.ts'
 import type { Env } from './env.ts'
 import { handleRequest } from './router.ts'
-import { removeEndedShares } from './shares.ts'
 
 export { ShareRoom } from './share-room.ts'
 export { TeamRoom } from './team-room.ts'
@@ -31,8 +30,7 @@ export default {
 
   /** The daily cleanup of shares that have ended, and the summaries admins asked for (wrangler.toml `[triggers]`) */
   async scheduled(_event: unknown, env: Env) {
-    if (env.DB) await removeEndedShares(env.DB)
-    await runActivityDigests(env)
+    await runDaily(env)
   },
 
   /** An email sent to the import address (Cloudflare Email Routing): its setlist held, and answered */
