@@ -439,6 +439,8 @@ async function syncLibrarySongsNow(
     (await db.getAllSongs({ includeDeleted: true })).map(song => [song.uuid, song])
   )
   let conflict = false
+  // Whether this pass left something of this device's to send (a song's details kept while its chart was taken from the library)
+  let unfinished = false
   // (what this device spends on the songs itself, apart from the calls: the numbers a slow sync is looked at by)
   tally('chordless.sync.songs_index_ms', Math.round(performance.now() - indexStarted))
   tally('chordless.sync.songs_compared', remote.size)
@@ -546,6 +548,8 @@ async function syncLibrarySongsNow(
         connection
       )
       const preserveMetadata = localMetaChanged && !serverMetaChanged
+      // (this device's details are kept, and sent by the next pass: which must not be told that the library is as it was)
+      if (preserveMetadata) unfinished = true
       await download(
         db,
         (await result.json()) as BundleResponse,
@@ -586,7 +590,7 @@ async function syncLibrarySongsNow(
   // (a song this pass sent or merged changed the library, and its ETag with it: the next sync is a 200, and compares once
   // more to find nothing. One changed here while the pass ran may have been read before it: it is compared next time)
   const etag = response.headers.get('ETag')
-  if (etag && changes === changesBefore) compared.set(key, etag)
+  if (etag && changes === changesBefore && !unfinished) compared.set(key, etag)
 }
 
 async function upload(

@@ -53,6 +53,23 @@ though the server still holds it (until a read of everything restores it). `test
 skipped tests; they pass once the device does not drop what an answer lacks merely for being out of the window (for
 instance by asking for everything before it drops one).
 
+## The songs of a library
+
+A library's songs sync apart from the setlists (`library-song-sync.ts`): a chart and its lead sheet are one bundle with a hash, and a
+song's details (its key, title, variant) have a hash of their own; the device remembers the hashes the library had when it last
+agreed with it, and compares three ways. A change on one side alone is taken or sent; a change to the chart on both is a
+conflict, the device's own kept, and told (`LibrarySongSyncConflict`). To spare the library the cost of a compare every minute,
+the sync remembers the library's ETag and a later sync that finds it unchanged compares nothing, until a song is changed here
+(`songsChangedHere`). A pass that leaves something of this device's to send (a song's details kept while its chart was taken from
+the library) therefore does not remember the ETag: it would hide that from the next sync, and the change would not be sent.
+Found by `tests/library-song-model.test.ts`.
+
+Not fixed: **an upload whose answer was lost**. The library applied it, the device never heard, so it does not know the version
+it uploaded; after another edit it finds the library's chart is not the one it began from, and says that two edits were made
+offline: a conflict that does not clear, with the new edit never sent. The setlists had the same fault (see above); the fix there
+was to remember what was sent, and the same would do here (the hashes of what a device has uploaded with no answer). The model
+test has it as a skipped test, and leaves lost answers out of its random runs.
+
 ## What is not synced
 
 Source PDFs, and what belongs to the device: fonts and sizes, the theme, keep-awake, the media player's settings and
