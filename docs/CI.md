@@ -9,6 +9,11 @@ so what CI runs can be run, and fixed, locally.
    Commit as you go, one logical step per commit.
 2. Before asking for review: run `just ci` on the commits being submitted, then push the branch.
    Open the pull request with `gh pr create`, using the template (ready for review; a draft only for a spike).
+   For an agent this is enforced: `just ci` leaves the commit's SHA in `ci-passed` in the checkout's git directory when it passes
+   with nothing uncommitted, and a Claude Code hook (`.claude/settings.json`, `scripts/require-ci.sh`) refuses `git push` and
+   `gh pr create` while the stamp is not this commit's (a new commit needs a new run). A change that touches only `docs/`,
+   `.github/`, `TODO` or Markdown at the root is not checked by CI either, and goes without. The hook is a guard against
+   skipping the run, not a substitute for reading its result.
 3. The pull request needs `ci-ok` to pass, CodeQL's findings below the ruleset's thresholds, and the
    approvals the ruleset asks for. It need not be up to date with `main` (that would cost another run of
    CI per merge): the checks on `main` after a merge, which the deploy waits for, catch what slips in. It is merged with **Create a merge commit**: no rebase or squash. "Enable auto-merge"

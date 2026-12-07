@@ -98,6 +98,14 @@ ci:
         git status --short
         exit 1
     fi
+    # Passed: say so for this commit, which scripts/require-ci.sh (the hook on `git push` and `gh pr create`) asks for.
+    # Not with uncommitted changes: it was not these commits that were checked.
+    if [ -n "$(git status --porcelain)" ]; then
+        echo "Passed, but with uncommitted changes, so the commit is not marked as checked: commit them and run it again."
+    else
+        git rev-parse HEAD > "$(git rev-parse --git-path ci-passed)"
+        echo "Passed on $(git rev-parse --short HEAD)."
+    fi
 
 # Format project files with Biome
 format:

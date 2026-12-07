@@ -140,7 +140,7 @@ Changes reach `main` only through pull requests (`docs/CI.md`): never commit to 
   tools then quietly use the primary checkout's, which can be a different version (the browser tests
   looked for a Chromium build that was not installed). It runs `npm ci` and installs Chromium.
 - Commit as you go, one logical step per commit; keep other people's uncommitted work out of them.
-- Before asking for review: run `just ci` (the checks CI runs, on Linux), and push the branch.
+- Before asking for review: run `just ci` (the checks CI runs, on Linux), and push the branch. A hook refuses `git push` and `gh pr create` until `just ci` has passed on the commit (`docs/CI.md`): fix what fails, never work around it.
   Stacked PRs target the branch below them; merge from the bottom up without rebasing merely because
   a lower PR landed. Rebase only when changes or conflicts require it, then rerun checks.
   Open the pull request with `gh pr create`, ready for review (a draft only for a spike).
