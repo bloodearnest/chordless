@@ -7,6 +7,7 @@
  *   GET /api/churches/<church>/activity/new                              how many items are new to this person, not their own
  *   GET /api/churches/<church>/activity/batch/<batch>                    the songs of one import
  *   POST /api/churches/<church>/activity/seen {entry}                    the person has been shown the feed as far as this entry
+ *   GET|PUT /api/churches/<church>/activity/digest {enabled}              the daily email of what changed: an admin's, and only theirs to turn on
  *
  * How far a person has read is kept with their membership (`church_members.activity_seen_id`), so it is the same on every device, and it
  * only moves forward.
@@ -18,7 +19,7 @@ import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
 import { ACTIVITY_KINDS } from './library-activity.ts'
 
 const PATH =
-  /^\/api\/churches\/([A-Za-z0-9_-]{1,64})\/activity(?:\/(new|seen)|\/batch\/([0-9A-HJKMNP-TV-Z]{26}))?$/
+  /^\/api\/churches\/([A-Za-z0-9_-]{1,64})\/activity(?:\/(new|seen|digest)|\/batch\/([0-9A-HJKMNP-TV-Z]{26}))?$/
 const ENTRY_ID = /^[0-9A-HJKMNP-TV-Z]{26}$/
 const DEFAULT_LIMIT = 30
 const MAX_LIMIT = 100
@@ -74,18 +75,18 @@ export function handleChurchActivity(request: Request, env: Env): Promise<Respon
     // (the router matched the path before this was called)
     const match = PATH.exec(url.pathname) as RegExpExecArray
     const [, church, sub, batch] = match
-    if (request.method !== (sub === 'seen' ? 'POST' : 'GET'))
-      throw new Refusal(405, 'Method not allowed')
+    const allowed = sub === 'seen' ? ['POST'] : sub === 'digest' ? ['GET', 'PUT'] : ['GET']
+    if (!allowed.includes(request.method)) throw new Refusal(405, 'Method not allowed')
     if (!env.DB) throw new Refusal(503, 'The activity is not available')
     const identity = await authenticate(request, [sessionProvider(env)])
     if (!identity || identity.provider !== SESSION_PROVIDER) throw new Refusal(401, 'Sign in first')
     const db: D1Db = env.DB
     const library = await db
-      .prepare(`SELECT l.library_id AS id, m.activity_seen_id AS seen FROM libraries l JOIN churches c ON c.church_id = l.church_id
+      .prepare(`SELECT l.library_id AS id, m.activity_seen_id AS seen, m.role, m.activity_digest AS digest FROM libraries l JOIN churches c ON c.church_id = l.church_id
         JOIN church_members m ON m.church_id = l.church_id
         WHERE l.church_id = ? AND c.ended_at IS NULL AND m.account_id = ?`)
       .bind(church, identity.sub)
-      .first<{ id: string; seen: string | null }>()
+      .first<{ id: string; seen: string | null; role: string; digest: number }>()
     if (!library) throw new Refusal(404, 'No such church')
     const params = url.searchParams
 
@@ -97,6 +98,24 @@ export function handleChurchActivity(request: Request, env: Env): Promise<Respon
         .bind(library.id, batch)
         .all<{ uuid: string; songId: string | null; title: string | null }>()
       return jsonResponse({ songs: results })
+    }
+
+    if (sub === 'digest') {
+      const admin = library.role === 'admin'
+      if (request.method === 'GET')
+        return jsonResponse({ enabled: library.digest === 1, mayEnable: admin })
+      if (!admin) throw new Refusal(403, 'Only an admin can ask for the daily email')
+      const { enabled } = await readJson(request)
+      if (typeof enabled !== 'boolean') throw new Refusal(400, 'Invalid setting')
+      // (turned on, it starts from the newest entry, so the first email is of what comes after; asked for again, it keeps its place)
+      await db
+        .prepare(`UPDATE church_members SET activity_digest = ?,
+          activity_digest_id = CASE WHEN ? = 1 AND activity_digest = 0
+            THEN (SELECT max(activity_id) FROM activity WHERE library_id = ?) ELSE activity_digest_id END
+          WHERE church_id = ? AND account_id = ? AND role = 'admin'`)
+        .bind(enabled ? 1 : 0, enabled ? 1 : 0, library.id, church, identity.sub)
+        .run()
+      return jsonResponse({ enabled, mayEnable: true })
     }
 
     if (sub === 'seen') {
