@@ -1,0 +1,292 @@
+/**
+ * The in-memory server the sync model test runs against (`space-server-fake.ts`) is checked here
+ * against the Worker's own handler for a person's setlists (`worker/src/personal-setlists.ts`), over the
+ * real migrations on SQLite (`d1-db.ts`). The same random changes go to both, and every answer
+ * (made, at what version, refused as stale, missing, or a conflict with what record) and what each then
+ * holds must be the same. Where they differ, the fake is wrong, and a test run against it proves nothing.
+ *
+ * Also checked: that the records the model test makes are ones the Worker accepts, as the fake
+ * does not validate.
+ *
+ * Seeded; `CHORDLESS_FUZZ_RUNS` and `CHORDLESS_FUZZ_SEED` look further.
+ */
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import fc from 'fast-check'
+import type { SpaceOp, SpaceOpResult, SpaceSetlist } from '../src/js/space-data-types.ts'
+import { handleChurch } from '../worker/src/church.ts'
+import type { Env } from '../worker/src/env.ts'
+import { handlePersonalSetlists } from '../worker/src/personal-setlists.ts'
+import { signAccessToken } from '../worker/src/session-tokens.ts'
+import { parseSetlist } from '../worker/src/space-data.ts'
+import { handleTeamSetlists } from '../worker/src/team-setlists.ts'
+import { d1Db } from './d1-db.ts'
+import { entryFor, FakeServer, initialSetlist, MODEL } from './space-server-fake.ts'
+
+const params = {
+  numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 200),
+  seed: Number(process.env.CHORDLESS_FUZZ_SEED ?? 20261207),
+}
+
+const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
+
+const PERSONAL_LEADERS: Leaders = [
+  { leaderId: null, leaderName: null },
+  { leaderId: 'me', leaderName: null },
+  { leaderId: null, leaderName: 'Sam' },
+]
+// (a team's leader is always a person: the Worker keeps no name for it, so a name is not sent to it)
+const CHURCH_LEADERS: Leaders = [{ leaderId: null, leaderName: null }]
+
+type Leaders = { leaderId: string | null; leaderName: string | null }[]
+
+/** A server to compare with: what it writes, and what it holds */
+interface RealServer {
+  write(ops: SpaceOp[]): Promise<SpaceOpResult[]>
+  list(): Promise<SpaceSetlist[]>
+}
+
+/** The Worker, with a person who has a library holding the model's songs */
+async function personalServer(): Promise<RealServer> {
+  const { db, sql } = d1Db()
+  const env = {
+    DB: db,
+    SESSION_SIGNING_KEY: key(),
+    GOOGLE_CLIENT_ID: 'test',
+    GOOGLE_CLIENT_SECRET: 'test',
+    JWE_ENCRYPTION_KEY: key(),
+    ASSETS: { fetch: async () => new Response() },
+  } satisfies Env
+  const now = new Date().toISOString()
+  sql.prepare('INSERT INTO accounts (account_id, created_at) VALUES (?, ?)').run('me', now)
+  const token = await signAccessToken(
+    { accountId: 'me', sessionId: 's', email: 'me@example.com' },
+    env
+  )
+  const send = (method: string, path: string, body?: unknown) =>
+    handlePersonalSetlists(
+      new Request(`https://example.test${path}`, {
+        method,
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+      env
+    )
+  const library = (await (await send('PUT', '/api/account/library')).json()) as {
+    libraryId: string
+  }
+  for (const song of MODEL.songs)
+    sql
+      .prepare(
+        `INSERT INTO library_songs (library_id, song_uuid, song_id, title, is_default, modified_at) VALUES (?, ?, ?, 'S', 1, ?)`
+      )
+      .run(library.libraryId, `uuid-${song}`, song, now)
+  return {
+    async write(ops: SpaceOp[]): Promise<SpaceOpResult[]> {
+      const response = await send('POST', '/api/account/setlists/batch', { ops })
+      assert.equal(response.status, 200)
+      return ((await response.json()) as { results: SpaceOpResult[] }).results
+    },
+    async list(): Promise<SpaceSetlist[]> {
+      return (
+        (await (await send('GET', '/api/account/setlists')).json()) as { setlists: SpaceSetlist[] }
+      ).setlists
+    },
+  }
+}
+
+/** The Worker, for a church's team: an administrator writing to its setlists, in a library holding the model's songs */
+async function churchServer(): Promise<RealServer> {
+  const { db, sql } = d1Db()
+  const env = {
+    DB: db,
+    SESSION_SIGNING_KEY: key(),
+    GOOGLE_CLIENT_ID: 'test',
+    GOOGLE_CLIENT_SECRET: 'test',
+    JWE_ENCRYPTION_KEY: key(),
+    ASSETS: { fetch: async () => new Response() },
+  } satisfies Env
+  const now = new Date().toISOString()
+  sql.prepare('INSERT INTO accounts (account_id, created_at) VALUES (?, ?)').run('admin', now)
+  const token = await signAccessToken(
+    { accountId: 'admin', sessionId: 's', email: 'admin@example.com' },
+    env
+  )
+  const request = (method: string, path: string, body?: unknown) =>
+    new Request(`https://example.test${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    })
+  const made = await handleChurch(
+    request('POST', '/api/churches', { name: 'Church', country: 'GB', city: 'York' }),
+    env
+  )
+  const { id } = (await made.json()) as { id: string }
+  const team = sql.prepare('SELECT space_id FROM teams WHERE church_id = ?').get(id)
+    ?.space_id as string
+  const library = sql.prepare('SELECT library_id FROM libraries WHERE church_id = ?').get(id)
+    ?.library_id as string
+  for (const song of MODEL.songs)
+    sql
+      .prepare(
+        `INSERT INTO library_songs (library_id, song_uuid, song_id, title, is_default, modified_at) VALUES (?, ?, ?, 'S', 1, ?)`
+      )
+      .run(library, `uuid-${song}`, song, now)
+  return {
+    async write(ops) {
+      const response = await handleTeamSetlists(
+        request('POST', `/api/teams/${team}/batch`, { ops }),
+        env
+      )
+      assert.equal(response.status, 200)
+      return ((await response.json()) as { results: SpaceOpResult[] }).results
+    },
+    async list() {
+      const response = await handleTeamSetlists(
+        request('GET', `/api/teams/${team}/data?all=1`),
+        env
+      )
+      assert.equal(response.status, 200)
+      return ((await response.json()) as { setlists: SpaceSetlist[] }).setlists
+    },
+  }
+}
+
+// ---- what is sent ----
+
+const word = fc.constantFrom(...MODEL.words)
+const recordArb = (id: string, leaders: Leaders) =>
+  fc
+    .record({
+      date: fc.constantFrom(...MODEL.dates),
+      time: fc.constantFrom('', '10:30'),
+      type: word,
+      name: word,
+      leader: fc.constantFrom(...leaders),
+      body: fc.record({ k1: fc.nat(9), k2: fc.nat(9) }, { requiredKeys: [] }),
+      songs: fc.uniqueArray(
+        fc.record({
+          id: fc.constantFrom(...MODEL.songs),
+          key: fc.constantFrom(null, 'D', 'G'),
+          tempo: fc.constantFrom(null, 90, 120),
+          notes: fc.constantFrom('', 'n'),
+        }),
+        { selector: song => song.id, maxLength: 4 }
+      ),
+    })
+    .map(r => ({
+      setlistId: id,
+      date: r.date,
+      time: r.time,
+      type: r.type,
+      name: r.name,
+      ...r.leader,
+      createdBy: 'me@example.com',
+      createdAt: '2026-12-01T00:00:00.000Z',
+      body: { ...r.body },
+      songs: r.songs.map(song =>
+        entryFor(song.id, { key: song.key, tempo: song.tempo, notes: song.notes })
+      ),
+      version: 0,
+      modifiedAt: '',
+    }))
+
+/** How a change names the version it is based on, relative to what is held when it is sent */
+const baseArb = fc.constantFrom('none', 'current', 'stale', 'ahead', 'first')
+type Base = typeof baseArb extends fc.Arbitrary<infer T> ? T : never
+
+const opArb = (leaders: Leaders) =>
+  fc
+    .record({
+      id: fc.constantFrom(...MODEL.setlists),
+      op: fc.constantFrom('put', 'put', 'put', 'delete'),
+      base: baseArb,
+    })
+    .chain(op => recordArb(op.id, leaders).map(record => ({ ...op, record })))
+
+const batchesArb = (leaders: Leaders) =>
+  fc.array(fc.array(opArb(leaders), { minLength: 1, maxLength: 3 }), { maxLength: 10 })
+
+function resolve(base: Base, held: SpaceSetlist | undefined): number | null {
+  const current = held?.version ?? 0
+  switch (base) {
+    case 'none':
+      return null
+    case 'current':
+      return current || null
+    case 'stale':
+      return current > 1 ? current - 1 : 1
+    case 'ahead':
+      return current + 1
+    case 'first':
+      return 1
+  }
+}
+
+/** A setlist as content, without when it was written */
+const content = (list: SpaceSetlist) => {
+  const { modifiedAt: _modified, ...rest } = list
+  return JSON.parse(JSON.stringify(rest))
+}
+const sameResult = (a: SpaceOpResult, b: SpaceOpResult) => {
+  assert.equal(a.status, b.status, `${JSON.stringify(a)} / ${JSON.stringify(b)}`)
+  if (a.status === 'ok' && b.status === 'ok') assert.equal(a.version, b.version)
+  if (a.status === 'conflict' && b.status === 'conflict')
+    assert.deepEqual(a.current ? content(a.current as SpaceSetlist) : null, b.current ? content(b.current as SpaceSetlist) : null) // biome-ignore format: one line
+}
+
+for (const [name, make, leaders] of [
+  ["a person's setlists", personalServer, PERSONAL_LEADERS],
+  ["a church team's setlists", churchServer, CHURCH_LEADERS],
+] as const) {
+  test(`the fake server answers every change, and holds what results, as the Worker does for ${name}`, async () => {
+    await fc.assert(
+      fc.asyncProperty(batchesArb(leaders), async batches => {
+        const real = await make()
+        const fake = new FakeServer()
+        for (const batch of batches) {
+          // (the base versions are resolved against what the fake holds: if the two ever differ, the lists below say so)
+          const ops: SpaceOp[] = batch.map(op => {
+            const base = resolve(op.base, fake.setlists.get(op.id))
+            return op.op === 'delete'
+              ? {
+                  kind: 'setlist',
+                  op: 'delete',
+                  id: op.id,
+                  baseVersion: op.base === 'none' ? undefined : base,
+                }
+              : { kind: 'setlist', op: 'put', id: op.id, baseVersion: base, record: op.record }
+          }) as SpaceOp[]
+          const fromReal = await real.write(ops)
+          const fromFake = fake.write(structuredClone(ops))
+          assert.equal(fromReal.length, fromFake.length)
+          fromReal.forEach((result, i) => {
+            sameResult(result, fromFake[i])
+          })
+          const held = (await real.list())
+            .map(content)
+            .sort((a, b) => a.setlistId.localeCompare(b.setlistId))
+          const model = [...fake.setlists.values()]
+            .map(content)
+            .sort((a, b) => a.setlistId.localeCompare(b.setlistId))
+          assert.deepEqual(held, model)
+        }
+      }),
+      params
+    )
+  })
+}
+
+test('the records the sync model makes are ones the Worker accepts', () => {
+  for (const id of MODEL.setlists) {
+    const start = initialSetlist(id)
+    parseSetlist(start, id)
+    for (const date of MODEL.dates) parseSetlist({ ...start, date }, id)
+    for (const value of MODEL.words)
+      parseSetlist({ ...start, name: value, time: value, type: value }, id)
+    for (const song of MODEL.songs)
+      for (const w of MODEL.words)
+        parseSetlist({ ...start, songs: [entryFor(song, { key: w, notes: w })] }, id)
+  }
+})

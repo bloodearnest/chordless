@@ -251,7 +251,13 @@ the generators could not reach.
   going offline, then settles them. Every device must end holding what the server holds, with no
   entry doubled; when the devices edited different things no edit may be lost, and when they edited the
   same things every value must be one that was written. `?runs=` and `?seed=` on the test page look
-  further. It found a bug: a write the server applied but whose answer was lost is unknown to the
+  further. The server is `tests/space-server-fake.ts`, which is not trusted on its own:
+  `tests/space-server-contract.node.test.ts` sends the same random changes to it and to the Worker's own
+  handlers (a person's setlists and a church team's, over the real migrations on SQLite) and requires
+  every answer, and what each then holds, to be the same. Break the fake's version rules on purpose
+  and that test fails. The fake does not validate (the Worker's records are valid by construction,
+  which the contract test checks with the Worker's `parseSetlist`), and a team's server keeps no leader
+  name, so a name is not sent to it. It found a bug: a write the server applied but whose answer was lost is unknown to the
   device, so an edit made after it that undoes it is lost (a skipped test in the file shows it; lost
   answers are left out of the random runs until it is fixed).
 - `tests/transpose.node.test.ts` is the first. Mutation-tested once with Stryker over `transpose.ts`

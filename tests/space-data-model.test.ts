@@ -21,15 +21,12 @@ import { expect } from '@open-wc/testing'
 import fc from 'fast-check'
 import type { Setlist, SetlistEntry } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
-import {
-  type SpaceDataResponse,
-  SpaceDataSync,
-  type SpaceDataTransport,
-} from '../src/js/space-data.ts'
+import { SpaceDataSync, type SpaceDataTransport } from '../src/js/space-data.ts'
 import { sameContent, sharedRecord } from '../src/js/space-data-records.ts'
 import { SpaceDataStore } from '../src/js/space-data-store.ts'
-import type { SpaceOp, SpaceOpResult, SpaceSetlist } from '../src/js/space-data-types.ts'
-import { makeEntry, makeSetlist } from './builders.ts'
+import type { SpaceSetlist } from '../src/js/space-data-types.ts'
+import { makeEntry } from './builders.ts'
+import { initialSetlist as initial, MODEL, FakeServer as Server } from './space-server-fake.ts'
 import { deleteDatabase } from './test-helpers.ts'
 
 const { describe, it } = window
@@ -41,52 +38,8 @@ const params = {
 }
 
 const clone = <T>(value: T): T => structuredClone(value)
-const LISTS = ['L1', 'L2']
-const SONGS = ['a', 'b', 'c', 'd']
-
-// ---- the server ----
-
-/** The server's rules for a setlist, as the Worker has them */
-class Server {
-  setlists = new Map<string, SpaceSetlist>()
-  #etag = 1
-  clock = 0
-
-  read({ all, etag }: { all: boolean; etag: string | null }): SpaceDataResponse {
-    if (!all && etag === `e${this.#etag}`) return { unchanged: true }
-    return {
-      data: { songs: [], setlists: [...this.setlists.values()].map(clone), people: [], padSets: [], from: null },
-      etag: `e${this.#etag}`,
-    } // biome-ignore format: one line
-  }
-
-  write(ops: SpaceOp[]): SpaceOpResult[] {
-    return ops.map(op => {
-      const current = this.setlists.get(op.id)
-      const base = op.baseVersion ?? null
-      if (op.op === 'delete') {
-        if (!current) return { status: 'ok', version: 0 }
-        if (base !== null && current.version !== base)
-          return { status: 'conflict', current: clone(current) }
-        this.setlists.delete(op.id)
-        this.#etag++
-        return { status: 'ok', version: 0 }
-      }
-      if (base === null && current) return { status: 'conflict', current: clone(current) }
-      if (base !== null && !current) return { status: 'missing' }
-      if (base !== null && current && current.version !== base)
-        return { status: 'conflict', current: clone(current) }
-      const next = {
-        ...clone(op.record as SpaceSetlist),
-        version: (current?.version ?? 0) + 1,
-        modifiedAt: `t${++this.clock}`,
-      }
-      this.setlists.set(op.id, next)
-      this.#etag++
-      return { status: 'ok', version: next.version }
-    })
-  }
-}
+const LISTS: readonly string[] = MODEL.setlists
+const SONGS: readonly string[] = MODEL.songs
 
 // ---- a device ----
 
@@ -176,7 +129,10 @@ type Action =
 
 const token = fc.constantFrom('x', 'y', 'z', 'w')
 const editArb: fc.Arbitrary<Edit> = fc.oneof(
-  fc.record({ kind: fc.constant('scalar' as const), field: fc.constantFrom('name', 'time', 'type', 'date'), value: token }), // biome-ignore format: one line
+  fc.oneof(
+    fc.record({ kind: fc.constant('scalar' as const), field: fc.constantFrom('name', 'time', 'type'), value: token }), // biome-ignore format: one line
+    fc.record({ kind: fc.constant('scalar' as const), field: fc.constant('date' as const), value: fc.constantFrom(...MODEL.dates) }) // biome-ignore format: one line
+  ),
   fc.record({ kind: fc.constant('entry-field' as const), id: fc.constantFrom(...SONGS), field: fc.constantFrom('key', 'notes'), value: token }), // biome-ignore format: one line
   fc.record({ kind: fc.constant('add' as const), id: fc.constantFrom(...SONGS) }),
   fc.record({ kind: fc.constant('remove' as const), id: fc.constantFrom(...SONGS) }),
@@ -234,12 +190,6 @@ async function edit(device: Device, list: string, what: Edit) {
 }
 
 // ---- what the world should come to ----
-
-const initial = (id: string): SpaceSetlist => ({
-  ...(sharedRecord('setlist', makeSetlist({ id, name: 'start', songs: SONGS.slice(0, 2).map((song, order) => makeEntry({ songId: song, songUuid: `uuid-${song}`, title: `Song ${song}`, order })) })) as SpaceSetlist), // biome-ignore format: one line
-  version: 1,
-  modifiedAt: 't0',
-})
 
 /** A server record as content to compare: no bookkeeping, entries by id */
 const shape = (list: SpaceSetlist) => ({
@@ -406,7 +356,7 @@ async function modelStep(
 
 describe('a write whose answer was lost', () => {
   // KNOWN BUG, not fixed yet: skipped so that CI passes; it fails today with 'x' (the revert is lost)
-  it.skip('does not undo an edit made after it that reverts it', async function () {
+  it.skip('does not undo an edit made after it that reverts it', async () => {
     // A device renames a setlist and the server applies it, but the answer is lost. The person then
     // puts the name back. The device has nothing to say its first edit reached the server, so the
     // name it sends is "unchanged" from where it started, and the server's name wins.
