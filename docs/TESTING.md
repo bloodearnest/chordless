@@ -255,7 +255,7 @@ the generators could not reach.
   doubled; order is kept. Mutation-tested with Stryker (a spike, not in the repo): 98% of the merge's
   mutants killed by these properties alone, from 82% for the first version, which missed the conflict
   cases and field removal until a survivor list said so.
-- `tests/space-data-model.test.ts` (a browser test: the store runs on IndexedDB) runs two devices and an
+- `tests/space-data-model.test.ts` (a browser test: the store runs on IndexedDB) runs three devices and an
   in-memory server that follows the Worker's rules through random edits, syncs, lost requests and
   going offline, then settles them. Every device must end holding what the server holds, with no
   entry doubled; when the devices edited different things no edit may be lost, and when they edited the
@@ -274,7 +274,9 @@ the generators could not reach.
   only once the fields could be set back to their starting values, which the first generator never did.
   A property that never produces the case cannot find it. A second property adds setlists made and
   deleted: it found a setlist deleted on one device and edited on another leaving the devices apart for
-  good (the edit was refused and kept), now settled by "an edit beats a delete".
+  good (the edit was refused and kept), now settled by "an edit beats a delete". Three devices, a setlist
+  made on two devices at once with different names and songs, and a failing read after the writes
+  were added next: they passed on three seeds of 400 runs, and are kept to stay that way.
 - `tests/transpose.node.test.ts` is the first. Mutation-tested once with Stryker over `transpose.ts`
   (December 2026, a spike, not in the repo): the old examples killed 74% of mutants, the properties
   alone 63%, the two together 81%, and the committed mix (properties plus the examples that pin a
