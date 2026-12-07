@@ -282,7 +282,7 @@ test('the records the sync model makes are ones the Worker accepts', () => {
   for (const id of MODEL.setlists) {
     const start = initialSetlist(id)
     parseSetlist(start, id)
-    for (const date of MODEL.dates) parseSetlist({ ...start, date }, id)
+    for (const date of [...MODEL.dates, MODEL.oldDate]) parseSetlist({ ...start, date }, id)
     for (const value of MODEL.words)
       parseSetlist({ ...start, name: value, time: value, type: value }, id)
     for (const song of MODEL.songs)

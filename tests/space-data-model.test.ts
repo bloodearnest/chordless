@@ -51,19 +51,34 @@ class Device {
   fault: Fault = null
   /** Run in the middle of the next write, as an edit made while a request is in flight */
   midFlight: (() => Promise<void>) | null = null
-  readonly db: ChordlessDB
-  readonly store: SpaceDataStore
-  readonly sync: SpaceDataSync
+  /** Run in the middle of the next read, as an edit made while a pull is in flight */
+  midRead: (() => Promise<void>) | null = null
+  db!: ChordlessDB
+  store!: SpaceDataStore
+  sync!: SpaceDataSync
 
   readonly name: string
+  readonly #dbName: string
+  readonly #server: Server
 
   constructor(name: string, server: Server) {
     this.name = name
-    this.db = new ChordlessDB(`model-${name}-${crypto.randomUUID()}`)
+    this.#dbName = `model-${name}-${crypto.randomUUID()}`
+    this.#server = server
+    this.#build()
+  }
+
+  /** The database handle, the store and the sync, made new on the same IndexedDB: as when the app is opened again */
+  #build() {
+    const server = this.#server
+    this.db = new ChordlessDB(this.#dbName)
     this.store = new SpaceDataStore(this.db)
     const transport: SpaceDataTransport = {
       read: async options => {
         if (!this.online) throw new Error('offline')
+        const during = this.midRead
+        this.midRead = null
+        await during?.()
         if (this.fault === 'read-fails') {
           this.fault = null
           throw new Error('read failed')
@@ -97,6 +112,16 @@ class Device {
     await this.trySync()
   }
 
+  /** The app closed and opened again: nothing held in memory is kept, only what is in IndexedDB */
+  async restart() {
+    this.db.db?.close()
+    this.midFlight = null
+    this.midRead = null
+    this.fault = null
+    this.#build()
+    await this.db.init()
+  }
+
   /** A sync as the app runs it: a failure is for the next one to put right */
   async trySync() {
     await this.sync.sync({ retryRefused: true }).catch(() => undefined)
@@ -104,7 +129,7 @@ class Device {
 
   async close() {
     this.db.db?.close()
-    await deleteDatabase(this.db.dbName)
+    await deleteDatabase(this.#dbName)
   }
 }
 
@@ -274,6 +299,34 @@ async function expectConverged(server: Server, devices: Device[]) {
   }
 }
 
+/**
+ * With reads limited to a window of dates: every setlist of the server inside it is on every device as the server has it,
+ * nothing a device held has gone while the server still holds it (a setlist whose date was moved out of the window by
+ * another device is not deleted), and a device holds nothing the server lacks except what is before the window
+ */
+async function expectConvergedInWindow(
+  server: Server,
+  devices: Device[],
+  before: Map<Device, Set<string>>,
+  from: string
+) {
+  for (const device of devices) {
+    const mine = await held(device)
+    for (const [id, list] of server.setlists) {
+      if (list.date >= from) {
+        const there = mine.get(id)
+        expect(there, `${device.name} lacks ${id}, which is in the window`).to.not.equal(undefined)
+        expect(sameContent(shape(there as SpaceSetlist), shape(list)), `${device.name} differs on ${id}`).to.equal(true) // biome-ignore format: one line
+      }
+      if (before.get(device)?.has(id))
+        expect(mine.has(id), `${device.name} lost ${id} (dated ${list.date}), which the server still holds`).to.equal(true) // biome-ignore format: one line
+    }
+    for (const [id, there] of mine)
+      if (!server.setlists.has(id)) expect(there.date < from, `${device.name} holds ${id}, which the server lacks`).to.equal(true) // biome-ignore format: one line
+    expect(await device.store.pending(), `${device.name} has edits left unsent or refused`).to.deep.equal([]) // biome-ignore format: one line
+  }
+}
+
 describe('devices and a server, run through random edits and faults', () => {
   async function run(actions: Action[], disjoint: boolean, lists: readonly string[] = LISTS) {
     const server = new Server()
@@ -351,6 +404,8 @@ describe('devices and a server, run through random edits and faults', () => {
     | { do: 'create'; device: number; list: string; name: string; songs: number }
     | { do: 'delete'; device: number; list: string }
     | { do: 'edit'; device: number; list: string; edit: Edit }
+    | { do: 'edit-during-read'; device: number; list: string; edit: Edit }
+    | { do: 'restart'; device: number }
     | { do: 'sync'; device: number }
     | { do: 'sync-with-fault'; device: number; fault: Exclude<Fault, null> }
     | { do: 'offline'; device: number; on: boolean }
@@ -360,16 +415,32 @@ describe('devices and a server, run through random edits and faults', () => {
     smallEditArb,
     fc.record({ kind: fc.constant('entry-field' as const), id: fc.constantFrom('a', 'b'), field: fc.constant('notes' as const), value: fc.constantFrom('x', '') }) // biome-ignore format: one line
   )
-  const lifeActionArb: fc.Arbitrary<LifeAction> = fc.oneof(
-    { weight: 2, arbitrary: fc.record({ do: fc.constant('create' as const), device: fc.nat(DEVICES - 1), list: fc.constantFrom(...POOL), name: fc.constantFrom('start', 'x', 'y'), songs: fc.integer({ min: 0, max: 3 }) }) }, // biome-ignore format: one line
-    { weight: 1, arbitrary: fc.record({ do: fc.constant('delete' as const), device: fc.nat(DEVICES - 1), list: fc.constantFrom(...POOL) }) }, // biome-ignore format: one line
-    { weight: 4, arbitrary: fc.record({ do: fc.constant('edit' as const), device: fc.nat(DEVICES - 1), list: fc.constantFrom(...POOL), edit: lifeEditArb }) }, // biome-ignore format: one line
-    {
-      weight: 4,
-      arbitrary: fc.record({ do: fc.constant('sync' as const), device: fc.nat(DEVICES - 1) }),
-    },
-    { weight: 2, arbitrary: fc.record({ do: fc.constant('sync-with-fault' as const), device: fc.nat(DEVICES - 1), fault: fc.constantFrom(...FAULTS) }) }, // biome-ignore format: one line
-    { weight: 1, arbitrary: fc.record({ do: fc.constant('offline' as const), device: fc.nat(DEVICES - 1), on: fc.boolean() }) } // biome-ignore format: one line
+  const lifeActionsFor = (edits: fc.Arbitrary<Edit>): fc.Arbitrary<LifeAction> =>
+    fc.oneof(
+      { weight: 2, arbitrary: fc.record({ do: fc.constant('create' as const), device: fc.nat(DEVICES - 1), list: fc.constantFrom(...POOL), name: fc.constantFrom('start', 'x', 'y'), songs: fc.integer({ min: 0, max: 3 }) }) }, // biome-ignore format: one line
+      { weight: 1, arbitrary: fc.record({ do: fc.constant('delete' as const), device: fc.nat(DEVICES - 1), list: fc.constantFrom(...POOL) }) }, // biome-ignore format: one line
+      { weight: 4, arbitrary: fc.record({ do: fc.constant('edit' as const), device: fc.nat(DEVICES - 1), list: fc.constantFrom(...POOL), edit: edits }) }, // biome-ignore format: one line
+      { weight: 1, arbitrary: fc.record({ do: fc.constant('edit-during-read' as const), device: fc.nat(DEVICES - 1), list: fc.constantFrom(...POOL), edit: edits }) }, // biome-ignore format: one line
+      {
+        weight: 1,
+        arbitrary: fc.record({ do: fc.constant('restart' as const), device: fc.nat(DEVICES - 1) }),
+      },
+      {
+        weight: 4,
+        arbitrary: fc.record({ do: fc.constant('sync' as const), device: fc.nat(DEVICES - 1) }),
+      },
+      { weight: 2, arbitrary: fc.record({ do: fc.constant('sync-with-fault' as const), device: fc.nat(DEVICES - 1), fault: fc.constantFrom(...FAULTS) }) }, // biome-ignore format: one line
+      { weight: 1, arbitrary: fc.record({ do: fc.constant('offline' as const), device: fc.nat(DEVICES - 1), on: fc.boolean() }) } // biome-ignore format: one line
+    )
+  const lifeActionArb = lifeActionsFor(lifeEditArb)
+  // (dates among the edits, one of them before the window)
+  const windowActionArb = lifeActionsFor(
+    fc.oneof(
+      lifeEditArb,
+      fc
+        .constantFrom(...MODEL.dates, MODEL.oldDate)
+        .map(value => ({ kind: 'scalar' as const, field: 'date' as const, value }))
+    )
   )
 
   /** A new setlist, as a person makes one: the same as the model's start, so that a field put back is as it began */
@@ -383,8 +454,9 @@ describe('devices and a server, run through random edits and faults', () => {
       ),
     })
 
-  async function runLife(actions: LifeAction[]) {
+  async function runLife(actions: LifeAction[], windowFrom: string | null = null) {
     const server = new Server()
+    server.windowFrom = windowFrom
     server.setlists.set('L1', initial('L1'))
     const devices = Array.from({ length: DEVICES }, (_, i) => new Device(`d${i}`, server))
     try {
@@ -393,7 +465,22 @@ describe('devices and a server, run through random edits and faults', () => {
       for (const action of actions) {
         const device = devices[action.device]
         if (action.do === 'sync') await device.trySync()
-        else if (action.do === 'sync-with-fault') {
+        else if (action.do === 'restart') await device.restart()
+        else if (action.do === 'edit-during-read') {
+          // (the edit lands while the pull is in flight: if no pull is made, it is made after)
+          const apply = async () => {
+            await edit(device, action.list, action.edit)
+            const cell = `${action.list}:${cellOf(action.edit)}:${(action.edit as { field?: string }).field ?? ''}`
+            if (!written.has(cell)) written.set(cell, new Set())
+            written.get(cell)?.add((action.edit as { value?: unknown }).value)
+          }
+          device.midRead = apply
+          await device.trySync()
+          if (device.midRead) {
+            device.midRead = null
+            await apply()
+          }
+        } else if (action.do === 'sync-with-fault') {
           device.fault = action.fault
           await device.trySync()
           device.fault = null
@@ -414,8 +501,12 @@ describe('devices and a server, run through random edits and faults', () => {
           written.get(cell)?.add((action.edit as { value?: unknown }).value)
         }
       }
+      const before = new Map(
+        await Promise.all(devices.map(async d => [d, new Set((await held(d)).keys())] as const))
+      )
       await settle(server, devices)
-      await expectConverged(server, devices)
+      if (windowFrom === null) await expectConverged(server, devices)
+      else await expectConvergedInWindow(server, devices, before, windowFrom)
       // no value invented
       for (const [id, list] of server.setlists)
         for (const field of ['name', 'time'] as const) {
@@ -426,6 +517,18 @@ describe('devices and a server, run through random edits and faults', () => {
       for (const device of devices) await device.close()
     }
   }
+
+  // LATENT, not fixed (docs/SYNC_ARCHITECTURE.md): the Worker answers every setlist today (`from: null`), so nothing
+  // is limited to a window yet; this fails as soon as it is
+  it.skip('settles to the same inside the window of a read, and nothing disappears that the server still holds', async function () {
+    this.timeout(120000)
+    await fc.assert(
+      fc.asyncProperty(fc.array(windowActionArb, { maxLength: 16 }), actions =>
+        runLife(actions, MODEL.dates[0])
+      ),
+      params
+    )
+  })
 
   it('settles to the same when setlists are made, edited and deleted on different devices', async function () {
     this.timeout(120000)
@@ -577,4 +680,30 @@ describe('a setlist deleted on one device and edited on another', () => {
       }
     })
   }
+})
+
+describe('a setlist whose date another device moves out of the window of a read', () => {
+  // LATENT, not fixed: skipped; it fails today, but the Worker does not limit reads to a window yet
+  it.skip('stays on the devices that hold it, as the server still holds it', async () => {
+    // Reads that do not ask for everything answer only the setlists dated from a day on. A device that
+    // holds a setlist inside that window, and then reads an answer without it, must not take it for deleted
+    // when the reason is that another device moved its date to before the window.
+    const server = new Server()
+    server.windowFrom = MODEL.dates[0]
+    server.setlists.set('L1', initial('L1'))
+    const mover = new Device('d0', server)
+    const holder = new Device('d1', server)
+    try {
+      await mover.open()
+      await holder.open()
+      await edit(mover, 'L1', { kind: 'scalar', field: 'date', value: MODEL.oldDate })
+      await settle(server, [mover, holder])
+      expect(server.setlists.get('L1')?.date, 'the server has it, moved').to.equal(MODEL.oldDate)
+      expect((await held(mover)).has('L1'), 'on the device that moved it').to.equal(true)
+      expect((await held(holder)).has('L1'), 'on the device that holds it').to.equal(true)
+    } finally {
+      await mover.close()
+      await holder.close()
+    }
+  })
 })

@@ -276,7 +276,10 @@ the generators could not reach.
   deleted: it found a setlist deleted on one device and edited on another leaving the devices apart for
   good (the edit was refused and kept), now settled by "an edit beats a delete". Three devices, a setlist
   made on two devices at once with different names and songs, and a failing read after the writes
-  were added next: they passed on three seeds of 400 runs, and are kept to stay that way.
+  were added next: they passed on three seeds of 400 runs, and are kept to stay that way. A device that
+  is closed and opened again (a new database handle, store and sync on the same IndexedDB), and an
+  edit that lands while a pull is in flight, passed the same way. The one thing that broke is a read limited
+  to a window of dates, which the Worker does not do yet (docs/SYNC_ARCHITECTURE.md): skipped tests show it.
 - `tests/transpose.node.test.ts` is the first. Mutation-tested once with Stryker over `transpose.ts`
   (December 2026, a spike, not in the repo): the old examples killed 74% of mutants, the properties
   alone 63%, the two together 81%, and the committed mix (properties plus the examples that pin a
