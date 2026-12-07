@@ -78,15 +78,20 @@ export async function stagePdf(
 /** The staged PDFs waiting for their songs, by the uuid of the song each is the PDF of */
 export type StagedPdfs = Map<string, string>
 
-/** Make each staged PDF its song's PDF, once the space's songs are synced (the Worker can only keep a PDF for a song it has); each one moved is taken out of `waiting` */
-export async function adoptStagedPdfs(
+/**
+ * Make what the import wrote on this device reach the server: the space's songs are synced, and then each staged PDF is made its song's
+ * PDF (the Worker can only keep a PDF for a song it has); each one moved is taken out of `waiting`. It throws if either step fails, with
+ * the songs still on this device and the PDFs still waiting, so that it can be asked again. A space that is not on the server has
+ * nowhere to send them, and nothing is done for it.
+ */
+export async function keepOnServer(
   space: Space | undefined,
   waiting: StagedPdfs,
   sync: (spaceId: string) => Promise<unknown>,
   connection: WorkerConnection
 ): Promise<void> {
   const root = importRoot(space)
-  if (!waiting.size || !space || !root) return
+  if (!space || !root) return
   await sync(space.id)
   for (const [uuid, stageId] of [...waiting]) {
     await callWorker(

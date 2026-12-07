@@ -119,7 +119,7 @@ describe('song-import: corners', () => {
     it('holds the staged lead sheet for the song it made, and has it made the song’s PDF once the song is there', async () => {
       const { element } = await importerReading(async () => read())
       const moved: string[][] = []
-      element.adopt = async (_space: unknown, waiting: Map<string, string>) => {
+      element.keep = async (_space: unknown, waiting: Map<string, string>) => {
         moved.push([...waiting.values()])
         waiting.clear()
       }
@@ -135,12 +135,12 @@ describe('song-import: corners', () => {
       expect(shownToast()).to.equal(null)
     })
 
-    it('says when the lead sheets could not be kept, and moves them again when asked', async () => {
+    it('says when the import is not on the server yet, and sends it again when asked', async () => {
       clearToasts()
       const { element } = await importerReading(async () => read())
       let refuse = true
       const moved: string[][] = []
-      element.adopt = async (_space: unknown, waiting: Map<string, string>) => {
+      element.keep = async (_space: unknown, waiting: Map<string, string>) => {
         moved.push([...waiting.values()])
         if (refuse) throw new Error('Only a worship leader can change this library')
         waiting.clear()
@@ -151,7 +151,7 @@ describe('song-import: corners', () => {
         leadSheet: leadSheet(),
       })
       const toast = must(shownToast())
-      expect(toast.message).to.contain('could not be kept')
+      expect(toast.message).to.contain('saved on this device')
       expect(toast.details).to.contain('worship leader')
       refuse = false
       await must(toast.action).run()

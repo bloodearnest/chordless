@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Space } from '../src/js/data-types.ts'
 import { writeMusicXml } from '../src/js/score-musicxml.ts'
-import { adoptStagedPdfs, importRoot, type StagedPdfs, stagePdf } from '../src/js/stage-pdf.ts'
+import { importRoot, keepOnServer, type StagedPdfs, stagePdf } from '../src/js/stage-pdf.ts'
 import type { WorkerConnection } from '../src/js/worker-call.ts'
 import { measure as m, melodyOf } from './score-build.ts'
 
@@ -86,7 +86,7 @@ describe('staging a PDF', () => {
   })
 })
 
-describe('adopting staged PDFs', () => {
+describe('keeping an import on the server', () => {
   it('syncs first, then moves each to its song, and takes out of what waits only those moved', async () => {
     const waiting: StagedPdfs = new Map([
       ['a/1', 's1'],
@@ -94,7 +94,7 @@ describe('adopting staged PDFs', () => {
     ])
     const order: string[] = []
     const { connection, calls } = connecting({ sizeBytes: 1 })
-    await adoptStagedPdfs(personal, waiting, async id => order.push(`sync ${id}`), connection)
+    await keepOnServer(personal, waiting, async id => order.push(`sync ${id}`), connection)
     assert.deepEqual(order, ['sync p'])
     assert.equal(waiting.size, 0)
     assert.deepEqual(
@@ -106,20 +106,29 @@ describe('adopting staged PDFs', () => {
     )
   })
 
-  it('keeps what waits when the server refuses, and moves nothing for no space, none waiting, or a local one', async () => {
+  it('keeps what waits when the server refuses, and does nothing for no space or a local one, and still syncs where none waits', async () => {
     const waiting: StagedPdfs = new Map([['a', 's1']])
     const { connection: refusing } = connecting({ error: 'No such staged PDF' }, 404)
     await assert.rejects(
-      adoptStagedPdfs(church, waiting, async () => {}, refusing),
+      keepOnServer(church, waiting, async () => {}, refusing),
       /No such staged PDF/
     )
     assert.equal(waiting.size, 1)
+    // (a sync that fails sends nothing, and leaves them waiting)
+    const { connection: quiet, calls } = connecting({})
+    await assert.rejects(
+      keepOnServer(personal, waiting, async () => Promise.reject(new Error('offline')), quiet),
+      /offline/
+    )
+    assert.equal(calls.length, 0)
+    assert.equal(waiting.size, 1)
     const synced: string[] = []
     const sync = async (id: string) => synced.push(id)
-    await adoptStagedPdfs(local, waiting, sync, refusing)
-    await adoptStagedPdfs(undefined, waiting, sync, refusing)
-    await adoptStagedPdfs(personal, new Map(), sync, refusing)
+    await keepOnServer(local, waiting, sync, refusing)
+    await keepOnServer(undefined, waiting, sync, refusing)
     assert.deepEqual(synced, [])
+    await keepOnServer(personal, new Map(), sync, refusing)
+    assert.deepEqual(synced, ['p'])
     assert.equal(waiting.size, 1)
   })
 })
