@@ -239,6 +239,13 @@ the generators could not reach.
 - A bug a generator finds is kept as an example test as well, and logged in
   `docs/test-catches.jsonl`.
 - A property that cannot fail is no property: break the code on purpose once and see it fail.
+- `tests/space-data-merge.node.test.ts` checks the three-way merge of a space record
+  (`mergeSpaceRecord`, which lays this device's edits over the server's) with generated edits: an edit
+  nobody else made is kept; edits to different fields or entries all land, whichever device merges;
+  an edit to the same thing on both sides is a conflict and this device wins; no entry is lost or
+  doubled; order is kept. Mutation-tested with Stryker (a spike, not in the repo): 98% of the merge's
+  mutants killed by these properties alone, from 82% for the first version, which missed the conflict
+  cases and field removal until a survivor list said so.
 - `tests/transpose.node.test.ts` is the first. Mutation-tested once with Stryker over `transpose.ts`
   (December 2026, a spike, not in the repo): the old examples killed 74% of mutants, the properties
   alone 63%, the two together 81%, and the committed mix (properties plus the examples that pin a
