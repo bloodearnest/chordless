@@ -34,8 +34,8 @@ import {
   setSongRange,
 } from '../js/song-utils.ts'
 import { songSelectLink } from '../js/songselect-link.ts'
+import { type PendingPdfs, sendSourcePdfs } from '../js/source-pdf.ts'
 import { t } from '../js/text.ts'
-import { sendSourcePdfs } from '../js/source-pdf.ts'
 import { toast } from '../js/toast.ts'
 import { formatSetlistDate, toLocalDateString } from '../js/utils/date-utils.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
@@ -202,7 +202,9 @@ export class SongImport extends LitElement {
   /** The songs this import made new in the space (taken back if it is changed) */
   _created: SongRecord[] = []
   /** The lead sheet PDFs not yet sent to the server, by the uuid of the song they belong to */
-  _pdfs = new Map<string, { pdf: ArrayBuffer; name: string }>()
+  _pdfs: PendingPdfs = new Map()
+  /** Sends the PDFs that wait (a test swaps it) */
+  sendPdfs = sendSourcePdfs
   /** Whether a choice about a duplicate has been carried out: the space can no longer be changed */
   _applied = false
   declare _newSetlist: Partial<Setlist> | null
@@ -698,7 +700,6 @@ export class SongImport extends LitElement {
         item.auto = true
       }
       await this._applyPicks(same)
-      await this._sendPdfs()
     } catch (error) {
       console.error('[Import] Failed to process song:', error)
       this._showError(
@@ -1205,7 +1206,7 @@ export class SongImport extends LitElement {
    */
   async _sendPdfs(): Promise<void> {
     try {
-      await sendSourcePdfs(
+      await this.sendPdfs(
         await getSpaceById(this._spaceId),
         this._pdfs,
         /* v8 ignore next 3 -- wiring to the real sync: the order (sync, then each upload) is tested in source-pdf.node.test.ts */

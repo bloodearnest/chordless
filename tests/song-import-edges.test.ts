@@ -130,6 +130,31 @@ describe('song-import: corners', () => {
       expect(shownToast()).to.equal(null)
     })
 
+    it('says when the lead sheets could not be kept, and sends them again when asked', async () => {
+      clearToasts()
+      const { element } = await importerReading(async () => read())
+      const sent: string[][] = []
+      let refuse = true
+      element.sendPdfs = async (_space, pending) => {
+        sent.push([...pending.keys()])
+        if (refuse) throw new Error('Only a worship leader can change this library')
+        pending.clear()
+      }
+      await element.receive({
+        chordproText: chart(unique('Refused PDF')),
+        source: 'songselect',
+        leadSheet: leadSheet(),
+      })
+      const toast = must(shownToast())
+      expect(toast.message).to.contain('could not be kept')
+      expect(toast.details).to.contain('worship leader')
+      refuse = false
+      await must(toast.action).run()
+      expect(sent).to.have.length(2)
+      expect(sent[1]).to.deep.equal(sent[0])
+      expect(element._pdfs.size).to.equal(0)
+    })
+
     it('puts the melody range in the chart it came with, in the chart key', async () => {
       const { element, reads } = await importerReading(async () => read())
       await element.receive({
