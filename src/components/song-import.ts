@@ -10,7 +10,7 @@ import {
   normalizeTitle,
   openSpace,
 } from '../js/db.ts'
-import { songOfChart } from '../js/email-setlist.ts'
+import { type ChartInfo, parseChartText, songOfChart } from '../js/email-setlist.ts'
 import { type LibrarySong, matchLibrary } from '../js/import-plan.ts'
 import { libraryForMatching } from '../js/import-setlist.ts'
 import { IncomingSongsEvent, takeIncoming } from '../js/incoming-songs.ts'
@@ -34,7 +34,13 @@ import {
   setSongRange,
 } from '../js/song-utils.ts'
 import { songSelectLink } from '../js/songselect-link.ts'
-import { adoptStagedPdfs, type StagedPdf, type StagedPdfs, stagePdf } from '../js/stage-pdf.ts'
+import {
+  adoptStagedPdfs,
+  NoStagingError,
+  type StagedPdf,
+  type StagedPdfs,
+  stagePdf,
+} from '../js/stage-pdf.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { formatSetlistDate, toLocalDateString } from '../js/utils/date-utils.ts'
@@ -407,7 +413,7 @@ export class SongImport extends LitElement {
       const found: { uuid: string; key: string | null }[] = []
       const unmatched: UnmatchedChart[] = []
       for (const pdf of pdfs) {
-        const { chart } = await this._stagePdf(await pdf.arrayBuffer(), pdf.name)
+        const chart = await this._chartOfPdf(await pdf.arrayBuffer(), pdf.name)
         const song = songOfChart(chart)
         const match = matchLibrary(song, library)
         if (match.kind === 'ccli' || match.kind === 'title')
@@ -728,6 +734,19 @@ export class SongImport extends LitElement {
       return staged?.score ?? null
     })
     return { ...read, staged }
+  }
+
+  /**
+   * What a PDF chart says of itself, to find its song in the library: read by the Worker where the space is on the server, and else from
+   * its filename (the chart is never imported, so nothing needs the server)
+   */
+  async _chartOfPdf(pdf: ArrayBuffer, name: string): Promise<ChartInfo> {
+    try {
+      return (await this._stagePdf(pdf, name)).chart
+    } catch (error) {
+      if (error instanceof NoStagingError) return parseChartText('', name)
+      throw error
+    }
   }
 
   /** Stage a PDF in the space the import goes to, which keeps it and reads it */

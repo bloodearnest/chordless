@@ -12,6 +12,7 @@ import { offerIncoming, takeIncoming } from '../src/js/incoming-songs.ts'
 import { setRouter } from '../src/js/navigation.ts'
 import { createSong } from '../src/js/song-utils.ts'
 import { createSpace, deleteSpace } from '../src/js/space.ts'
+import { stagePdf } from '../src/js/stage-pdf.ts'
 import { must } from './must.ts'
 import { staging } from './song-import-helpers.ts'
 import { nothingFor, suppressConsoleLogs } from './test-helpers.ts'
@@ -171,6 +172,15 @@ describe('song-import: songs that arrive', () => {
       await createSong(chart('Amazing Grace'), {})
       await open()
       // (a PDF with no text in it is known by its filename)
+      await importer._matchCharts([pdf('Amazing Grace.pdf')])
+      expect(importer._imports.map(item => item.song.title)).to.deep.equal(['Amazing Grace'])
+    })
+
+    it('uses the filename where the space is not on the server, so there is no one to read the PDF', async () => {
+      await createSong(chart('Amazing Grace'), {})
+      await open()
+      // (the real staging: this space is only on this device)
+      importer.stage = stagePdf
       await importer._matchCharts([pdf('Amazing Grace.pdf')])
       expect(importer._imports.map(item => item.song.title)).to.deep.equal(['Amazing Grace'])
     })

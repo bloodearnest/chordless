@@ -10,6 +10,14 @@ import type { Score } from './score.ts'
 import { readMusicXml } from './score-musicxml-read.ts'
 import { callWorker, type WorkerConnection } from './worker-call.ts'
 
+/** The space has nowhere to stage a PDF: it is not on the server (or is read only) */
+export class NoStagingError extends Error {
+  constructor() {
+    super('This space does not keep lead sheets')
+    this.name = 'NoStagingError'
+  }
+}
+
 /** What the Worker read from a staged PDF, and the id to import it by */
 export interface StagedPdf {
   stageId: string
@@ -41,7 +49,7 @@ export async function stagePdf(
   connection: WorkerConnection
 ): Promise<StagedPdf> {
   const root = importRoot(space)
-  if (!root) throw new Error('This space does not keep lead sheets')
+  if (!root) throw new NoStagingError()
   const response = await callWorker(
     {
       method: 'POST',
