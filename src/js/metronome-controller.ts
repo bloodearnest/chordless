@@ -6,15 +6,17 @@
  *
  * Timing is on the Web Audio clock, not on timers: a timer wakes every TICK_MS and schedules
  * every click that falls in the next LOOKAHEAD_S seconds at its exact time
- * (`oscillator.start(when)`), so a busy main thread or a late timer moves no click. Only
- * how far ahead we have scheduled depends on the timer.
+ * (`oscillator.start(when)`), so a busy main thread or a late timer moves no click. The
+ * look-ahead is half a second: a click or two at worship tempos (up to about 150 bpm), and
+ * long enough to ride out a main thread that stalls. Only how far ahead we have scheduled
+ * depends on the timer.
  */
 type ClickType = 'heavy' | 'medium' | 'light'
 
 /** How often the timer wakes to schedule clicks, in milliseconds */
 const TICK_MS = 25
-/** How far ahead of the audio clock clicks are scheduled, in seconds: more than a few ticks, so a late one still finds clicks already scheduled */
-const LOOKAHEAD_S = 0.15
+/** How far ahead of the audio clock clicks are scheduled, in seconds */
+const LOOKAHEAD_S = 0.5
 
 /*
  * The parts of Web Audio the metronome uses. A real AudioContext and GainNode satisfy these,
