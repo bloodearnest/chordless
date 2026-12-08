@@ -7,10 +7,16 @@ import { workerConnection } from './worker-connection.ts'
 
 export interface ActivityItem {
   id: string
-  /** 'import', 'variant', 'edit', 'regenerate', 'rename', 'default', 'delete', 'restore' or 'revert' */
+  /** 'import', 'variant', 'edit', 'regenerate', 'rename', 'default', 'delete', 'restore', 'revert', or about the church's people: 'invited', 'joined', 'removed' or 'left' */
   kind: string
   at: string
-  summary: { fields?: string[]; title?: { from: string; to: string } }
+  summary: {
+    fields?: string[]
+    title?: { from: string; to: string }
+    /** For the church's people: the role they were invited to, or had; and, for an admin, the address an invitation was for (for a month) */
+    role?: string
+    email?: string
+  }
   /** Shared by the entries of one import, which are one item; `count` is how many songs it had (1 for an entry of its own) */
   batch: string | null
   count: number
@@ -18,6 +24,8 @@ export interface ActivityItem {
   song: { uuid: string; songId: string | null; title: string | null; deleted: boolean } | null
   /** Who did it: null once they are gone; `name` is null where they have not given one */
   actor: { name: string | null; me: boolean } | null
+  /** The person a change to the church's people was about (the one invited has no account yet); null once they are gone */
+  subject: { name: string | null; me: boolean } | null
 }
 
 /** The kinds the filter offers together: 'all' is no filter */
@@ -26,6 +34,7 @@ export const KIND_GROUPS = {
   imports: ['import', 'variant'],
   edits: ['edit', 'regenerate', 'rename', 'default', 'revert'],
   deletions: ['delete', 'restore'],
+  people: ['invited', 'joined', 'removed', 'left'],
 } as const
 export type KindGroup = keyof typeof KIND_GROUPS
 

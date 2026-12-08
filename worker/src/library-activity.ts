@@ -18,6 +18,11 @@ export const ACTIVITY_KINDS = [
   'delete',
   'restore',
   'revert',
+  // (about the church's people, not a song: docs/LIBRARY_HISTORY.md, slice 5)
+  'invited',
+  'joined',
+  'removed',
+  'left',
 ] as const
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number]
 
@@ -138,4 +143,54 @@ export function activityStatements(db: D1Db, write: SongWrite): D1Statement[] {
       )
   )
   return statements
+}
+
+/** What a church's own entries are: about its people, with no song */
+export type PeopleKind = 'invited' | 'joined' | 'removed' | 'left'
+
+/** How long an invited address stays in the entry, in days: after that the entry says someone was invited, and not who */
+export const INVITE_ADDRESS_DAYS = 30
+
+/**
+ * An entry about the church's people, to go in the same batch as the change it records, and made only where `guard` (a condition in SQL,
+ * with its values) holds, so that a change that did not take leaves none. The person it is about is `subject` (null for an invitation, whose
+ * person has no account yet); what is kept of them is that, the role, and, for an invitation, the address (see `INVITE_ADDRESS_DAYS`).
+ */
+export function peopleEntry(
+  db: D1Db,
+  entry: {
+    church: string
+    kind: PeopleKind
+    actor: string
+    subject: string | null
+    summary: Record<string, unknown>
+    at: string
+  },
+  guard: { sql: string; values: unknown[] }
+): D1Statement {
+  return db
+    .prepare(`INSERT INTO activity (activity_id, church_id, kind, actor_account_id, subject_account_id, at, summary)
+      SELECT ?, ?, ?, ?, ?, ?, ? WHERE ${guard.sql}`)
+    .bind(
+      ulid(),
+      entry.church,
+      entry.kind,
+      entry.actor,
+      entry.subject,
+      entry.at,
+      JSON.stringify(entry.summary),
+      ...guard.values
+    )
+}
+
+/** The daily run takes the address out of invitations older than `INVITE_ADDRESS_DAYS`; how many it blanked */
+export async function blankOldInviteAddresses(db: D1Db, now: Date = new Date()): Promise<number> {
+  const before = new Date(now.getTime() - INVITE_ADDRESS_DAYS * 24 * 60 * 60 * 1000).toISOString()
+  const result = await db
+    .prepare(
+      "UPDATE activity SET summary = json_remove(summary, '$.email') WHERE kind = 'invited' AND at < ? AND json_extract(summary, '$.email') IS NOT NULL"
+    )
+    .bind(before)
+    .run()
+  return result.meta.changes
 }

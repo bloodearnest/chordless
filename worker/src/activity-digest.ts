@@ -34,6 +34,13 @@ const SECTIONS: { heading: string; kinds: string[] }[] = [
   { heading: 'Deleted', kinds: ['delete'] },
   { heading: 'Restored', kinds: ['restore'] },
 ]
+/** The church's people are said in numbers, not names: an email is a less private place than the app, and the link goes to the names */
+const PEOPLE: [string, string][] = [
+  ['invited', 'invited'],
+  ['joined', 'joined'],
+  ['removed', 'removed'],
+  ['left', 'left'],
+]
 
 /** The email for a church: null where there is nothing to say */
 export function digestEmail(
@@ -57,6 +64,14 @@ export function digestEmail(
         `  ${item.count > 1 ? `${item.count} songs, imported together` : (item.title ?? 'a song that is no longer here')}`
       )
     if (section.length > MAX_TITLES) lines.push(`  and ${section.length - MAX_TITLES} more`)
+    lines.push('')
+  }
+  const people = PEOPLE.map(
+    ([kind, word]) => [word, items.filter(item => item.kind === kind).length] as const
+  ).filter(([, n]) => n > 0)
+  if (people.length) {
+    lines.push('People')
+    for (const [word, n] of people) lines.push(`  ${n} ${n === 1 ? 'person' : 'people'} ${word}`)
     lines.push('')
   }
   const church_ = `${origin}/account/church/${encodeURIComponent(church.id)}`
@@ -92,8 +107,8 @@ async function digestFor(
   origin: string
 ): Promise<'sent' | 'nothing' | 'failed'> {
   const newest = await db
-    .prepare('SELECT max(activity_id) AS id FROM activity WHERE library_id = ?')
-    .bind(recipient.library)
+    .prepare('SELECT max(activity_id) AS id FROM activity WHERE library_id = ? OR church_id = ?')
+    .bind(recipient.library, recipient.church)
     .first<{ id: string | null }>()
   const upTo = (newest as { id: string | null }).id
   if (upTo === null || upTo === recipient.after) return 'nothing'
@@ -101,11 +116,18 @@ async function digestFor(
     .prepare(`SELECT a.kind, s.title,
       CASE WHEN a.batch_id IS NULL THEN 1 ELSE (SELECT count(*) FROM activity b WHERE b.library_id = a.library_id AND b.batch_id = a.batch_id) END AS count
       FROM activity a LEFT JOIN library_songs s ON s.library_id = a.library_id AND s.song_uuid = a.song_uuid
-      WHERE a.library_id = ? AND a.activity_id <= ? AND (? IS NULL OR a.activity_id > ?) AND a.kind <> 'baseline'
+      WHERE (a.library_id = ? OR a.church_id = ?) AND a.activity_id <= ? AND (? IS NULL OR a.activity_id > ?) AND a.kind <> 'baseline'
         AND (a.actor_account_id IS NULL OR a.actor_account_id <> ?)
         AND (a.batch_id IS NULL OR a.activity_id = (SELECT max(b.activity_id) FROM activity b WHERE b.library_id = a.library_id AND b.batch_id = a.batch_id))
       ORDER BY a.activity_id LIMIT ${MAX_ITEMS}`)
-    .bind(recipient.library, upTo, recipient.after, recipient.after, recipient.account)
+    .bind(
+      recipient.library,
+      recipient.church,
+      upTo,
+      recipient.after,
+      recipient.after,
+      recipient.account
+    )
     .all<DigestItem>()
   const email = digestEmail(origin, { id: recipient.church, name: recipient.name }, results)
   if (email) {

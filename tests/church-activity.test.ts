@@ -24,6 +24,7 @@ const item = (id: string, kind: string, over: Partial<ActivityItem> = {}): Activ
   count: 1,
   song: { uuid: `u-${id}`, songId: `ccli-${id}`, title: `Song ${id}`, deleted: false },
   actor: { name: 'Sam', me: false },
+  subject: null,
   ...over,
 })
 
@@ -155,6 +156,49 @@ describe('church-activity', () => {
     const first = calls.find(call => call.path.endsWith('/activity'))
     expect(first?.path).to.equal('/api/churches/c1/activity')
     expect(first?.query.has('kinds')).to.equal(false)
+  })
+
+  it('says what happened to the church’s people, by name, and who an invitation was for only where it is known', async () => {
+    items = [
+      item('P5', 'left', {
+        song: null,
+        actor: { name: 'Jo', me: false },
+        subject: { name: 'Jo', me: false },
+      }),
+      item('P4', 'removed', {
+        song: null,
+        summary: { role: 'reader' },
+        subject: { name: null, me: false },
+      }),
+      item('P3', 'removed', { song: null, subject: null }),
+      item('P2', 'joined', {
+        song: null,
+        summary: { role: 'writer' },
+        actor: { name: 'Jo', me: false },
+        subject: { name: 'Jo', me: false },
+      }),
+      item('P1', 'invited', { song: null, summary: { role: 'admin', email: 'jo@example.com' } }),
+      item('P0', 'invited', { song: null, summary: { role: 'mystery' }, subject: null }),
+      item('PY', 'removed', {
+        song: null,
+        subject: { name: 'Sam', me: true },
+        actor: { name: 'Alex', me: false },
+      }),
+    ]
+    const el = await show()
+    expect(words(el)).to.deep.equal([
+      'Jo left the church',
+      'Sam removed a member',
+      'Sam removed a former member',
+      'Jo joined as a worship leader',
+      'Sam invited jo@example.com as an admin',
+      'Sam invited someone as a member',
+      'Alex removed you',
+    ])
+    // (nothing of a song, so nothing to open)
+    expect(all(el, '.song').length).to.equal(0)
+    await change(el, 'select[name=kind]', 'people')
+    expect(calls.at(-1)?.query.get('kinds')).to.equal('invited,joined,removed,left')
   })
 
   it('marks what the person had not read, with the count, and marks it read for every device', async () => {

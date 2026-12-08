@@ -27,12 +27,22 @@ const KIND_TEXT: Record<string, Parameters<typeof t>[0]> = {
   delete: 'activity-delete',
   restore: 'activity-restore',
   revert: 'activity-revert',
+  invited: 'activity-invited',
+  joined: 'activity-joined',
+  removed: 'activity-removed',
+  left: 'activity-left',
+}
+const ROLE_TEXT: Record<string, Parameters<typeof t>[0]> = {
+  admin: 'activity-role-admin',
+  writer: 'activity-role-writer',
+  reader: 'activity-role-reader',
 }
 const GROUP_TEXT: Record<KindGroup, Parameters<typeof t>[0]> = {
   all: 'activity-kind-all',
   imports: 'activity-kind-imports',
   edits: 'activity-kind-edits',
   deletions: 'activity-kind-deletions',
+  people: 'activity-kind-people',
 }
 
 type Phase = 'loading' | 'offline' | 'failed' | 'ready'
@@ -263,12 +273,27 @@ export class ChurchActivity extends LitElement {
     return (this.#since === null || item.id > this.#since) && !item.actor?.me
   }
 
+  /** A person a change was about, as the feed says them */
+  _subject(item: ActivityItem): string {
+    if (item.kind === 'invited') return item.summary.email ?? t('activity-someone')
+    if (!item.subject) return t('activity-person-gone')
+    if (item.subject.me) return t('activity-you')
+    return item.subject.name ?? t('activity-person-member')
+  }
+
   _heading(item: ActivityItem): string {
     const who = this._who(item)
     if (item.batch && item.count > 1) return t('activity-import-many', { who, count: item.count })
-    const title = item.song?.title ?? t('activity-song-gone')
     const text = KIND_TEXT[item.kind]
-    return text ? t(text, { who, title }) : item.kind
+    if (!text) return item.kind
+    // (a change to the church's people, which is about a person and not a song)
+    if (!item.song && ['invited', 'joined', 'removed', 'left'].includes(item.kind))
+      return t(text, {
+        who,
+        person: this._subject(item),
+        role: t(ROLE_TEXT[item.summary.role ?? ''] ?? 'activity-role-reader'),
+      })
+    return t(text, { who, title: item.song?.title ?? t('activity-song-gone') })
   }
 
   _renderItem(item: ActivityItem) {

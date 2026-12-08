@@ -1839,6 +1839,20 @@ activity-song-gone = a song that is no longer here
 activity-open = Open
 activity-close = Close
 activity-more = Load older
+activity-kind-people = People joining and leaving
+activity-you = you
+activity-someone = someone
+activity-person-member = a member
+activity-person-gone = a former member
+activity-role-admin = an admin
+activity-role-writer = a worship leader
+activity-role-reader = a member
+# { $person } is who was invited: their address, which only an admin sees, or "someone".
+activity-invited = { $who } invited { $person } as { $role }
+activity-joined = { $who } joined as { $role }
+# { $person } is who was removed.
+activity-removed = { $who } removed { $person }
+activity-left = { $who } left the church
 activity-digest-label = Email me a daily summary of changes to the library
 activity-digest-hint = One email a day, to the address you signed in with, and only on a day when something changed. It lists the songs and what happened to them, never lyrics or charts.
 toast-activity-digest-failed = Couldn't change the daily email.
