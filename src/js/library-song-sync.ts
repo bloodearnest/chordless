@@ -59,6 +59,15 @@ function bundleOf(
 
 const bundleHash = (bundle: SongBundle) => sha256Hex(JSON.stringify(bundle))
 
+/** Whether this device uploaded this chart (or these details) to its library with no answer */
+function sentBefore(song: SongRecord, field: 'hash' | 'metadata', value: string | null): boolean {
+  for (const attempt of song.libraryAttempts ?? []) if (attempt[field] === value) return true
+  return false
+}
+
+/** How many uploads sent with no answer a song remembers */
+const MAX_ATTEMPTS = 5
+
 /** What a song says it came from, not how it reached this device (`central-library` is only what a download writes where it knows no origin) */
 function originOf(song: SongRecord): string | null {
   const source = songSource(song.importSource)
@@ -173,13 +182,16 @@ async function saveVersion(
   const isSaved = (song: SongRecord) =>
     song.version === version &&
     song.libraryHash === hash &&
-    song.libraryMetadataHash === sharedMetadataHash
+    song.libraryMetadataHash === sharedMetadataHash &&
+    !song.libraryAttempts
   if (known && isSaved(known)) return
   await db.updateSong(id, song => {
     if (isSaved(song)) return NO_CHANGE
     song.version = version
     song.libraryHash = hash
     song.libraryMetadataHash = sharedMetadataHash
+    // (what the library holds is known now: nothing sent before is waiting for an answer)
+    delete song.libraryAttempts
   })
 }
 
@@ -245,6 +257,7 @@ async function download(
     // (how it was made and what was found: the library's, unless this device's own metadata is being kept)
     ...(preserveMetadata && previous ? {} : derivedFields(remote)),
   }
+  delete record.libraryAttempts
   const chart: ChordProRecord = {
     id: chordproFileId,
     content: bundle.chordpro,
@@ -500,6 +513,23 @@ async function syncLibrarySongsNow(
     const localMetaHash = await metadataHash(metadata(song))
     const serverMetaHash = await metadataHash(remoteMetadata(server))
     tally('chordless.sync.songs_local_ms', Math.round(performance.now() - localStarted))
+    // What the library holds may be an upload of this device's whose answer was lost: then that is where this device began,
+    // and what it has changed since is its own to send, not a clash with another device's edit
+    const sentChart = sentBefore(song, 'hash', server.contentHash)
+    const sentDetails = sentBefore(song, 'metadata', serverMetaHash)
+    const baseHash = sentChart ? server.contentHash : song.libraryHash
+    if (baseHash && (sentChart || sentDetails)) {
+      // (a song with a library hash has a metadata hash too: they are always saved together)
+      const baseDetails = sentDetails ? serverMetaHash : (song.libraryMetadataHash as string)
+      await saveVersion(db, id, server.version, baseHash, baseDetails)
+      const { libraryAttempts: _answered, ...settled } = song
+      song = {
+        ...settled,
+        version: server.version,
+        libraryHash: baseHash,
+        libraryMetadataHash: baseDetails,
+      }
+    }
     const baseMetaHash = song.libraryMetadataHash
     if (localHash === server.contentHash && localMetaHash === serverMetaHash) {
       await saveVersion(db, id, server.version, server.contentHash, serverMetaHash, song)
@@ -604,6 +634,20 @@ async function upload(
   tally('chordless.sync.songs_up')
   const id = snapshot.uuid
   try {
+    // (noted before it is sent: if the library applies it and the answer is lost, this is what says that what it holds is ours)
+    const [sentHash, sentMetadata] = [
+      await bundleHash(bundle),
+      await metadataHash(metadata(snapshot)),
+    ]
+    await db.updateSong(id, song => {
+      const before = song.libraryAttempts ?? []
+      if (before.some(attempt => attempt.hash === sentHash && attempt.metadata === sentMetadata))
+        return NO_CHANGE
+      song.libraryAttempts = [{ hash: sentHash, metadata: sentMetadata }, ...before].slice(
+        0,
+        MAX_ATTEMPTS
+      )
+    })
     const response = await callWorker(
       {
         method: 'PUT',

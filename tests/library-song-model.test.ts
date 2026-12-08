@@ -44,8 +44,8 @@ const DEVICES = 3
 const KEYS = ['G', 'D', 'A']
 const WORDS = ['x', 'y', 'z']
 type Fault = 'drop' | 'lose-response'
-/** The faults the random runs use: a response lost after the server applied a write is left out until the bug below is fixed */
-const FAULTS = ['drop'] as const
+/** What goes wrong with a write: it never arrives, or it arrives and its answer is lost */
+const FAULTS = ['drop', 'lose-response'] as const
 
 /** The text of a chart: the same head for a song, and something that changes */
 const chartOf = (uuid: string, word: string) => `{title: Song ${uuid}}\n{key: G}\n${word}`
@@ -294,10 +294,9 @@ describe('devices and the song library, run through random edits and faults', ()
 })
 
 describe('an upload whose answer was lost', () => {
-  // KNOWN BUG, not fixed yet: skipped so that CI passes. The server applied the upload and the device never heard, so it has no
-  // record of the version it uploaded; after another edit it finds the server's chart is not the one it started from, and says
-  // that two edits were made offline: a conflict that does not clear, with the new edit never sent.
-  it.skip("is not taken for another device's edit when the song is edited again", async () => {
+  // The library applied the upload and the device never heard, so it has no record of the version it uploaded: after another
+  // edit the library's chart is not the one it began from, and it must still see that the library's chart is its own.
+  it("is not taken for another device's edit when the song is edited again", async () => {
     const server = new FakeLibrary()
     const device = new LibraryDevice('d0', server)
     const other = new LibraryDevice('d1', server)
@@ -313,6 +312,74 @@ describe('an upload whose answer was lost', () => {
       expect(device.conflicted, "no conflict: it was this device's own upload").to.equal(false)
       await other.sync()
       expect(server.songs.get('s1')?.bundle.chordpro, 'the server has the new text').to.contain('z')
+    } finally {
+      await device.close()
+      await other.close()
+    }
+  })
+
+  it('is not taken for another device’s edit when a song that was in the library is edited twice', async () => {
+    const server = new FakeLibrary()
+    const device = new LibraryDevice('d0', server)
+    try {
+      await device.open()
+      await device.create('s1', 'x')
+      await device.sync()
+      await device.editChart('s1', 'y')
+      device.fault = 'lose-response'
+      await device.sync()
+      await device.editChart('s1', 'z')
+      await device.sync()
+      expect(device.conflicted, 'no conflict').to.equal(false)
+      expect(server.songs.get('s1')?.bundle.chordpro).to.contain('z')
+      expect(server.songs.get('s1')?.version, 'x, then y, then z').to.equal(3)
+    } finally {
+      await device.close()
+    }
+  })
+
+  it('is not taken for another device’s edit when only the details were uploaded', async () => {
+    const server = new FakeLibrary()
+    const device = new LibraryDevice('d0', server)
+    try {
+      await device.open()
+      await device.create('s1', 'x')
+      await device.sync()
+      await device.editKey('s1', 'D')
+      device.fault = 'lose-response'
+      await device.sync()
+      expect(server.songs.get('s1')?.key, 'the library has D').to.equal('D')
+      await device.editKey('s1', 'A')
+      await device.sync()
+      expect(device.conflicted, 'no conflict').to.equal(false)
+      expect(server.songs.get('s1')?.key).to.equal('A')
+    } finally {
+      await device.close()
+    }
+  })
+
+  it('still tells of a conflict when another device did change the chart after the lost upload', async () => {
+    const server = new FakeLibrary()
+    const device = new LibraryDevice('d0', server)
+    const other = new LibraryDevice('d1', server)
+    try {
+      await device.open()
+      await other.open()
+      await device.create('s1', 'x')
+      await device.sync()
+      await other.sync()
+      await device.editChart('s1', 'y')
+      device.fault = 'lose-response'
+      await device.sync()
+      await other.sync()
+      await other.editChart('s1', 'w')
+      await other.sync()
+      await device.editChart('s1', 'z')
+      await device.sync()
+      expect(device.conflicted, 'two devices edited the chart from y: a real conflict').to.equal(
+        true
+      )
+      expect(await device.chartText(must(await device.db.getSong('s1'))), 'and this device keeps its own').to.contain('z') // biome-ignore format: one line
     } finally {
       await device.close()
       await other.close()
