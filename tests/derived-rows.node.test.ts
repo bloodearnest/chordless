@@ -142,6 +142,20 @@ describe('attachLeadSheet, one row', () => {
     assert.deepEqual(writes, ['saveScore', 'updateSong'])
   })
 
+  it('treats no finding and a missing one as the same, when the same lead sheet comes again', async () => {
+    const { db, state } = database([song({ detection: undefined })])
+    const none = sheet({ detection: null })
+    await attachLeadSheet(db, song(), none, 'one-row')
+    const writes: string[] = []
+    const real = db.updateSong.bind(db)
+    db.updateSong = (...args: Parameters<typeof real>) => {
+      writes.push('updateSong')
+      return real(...args)
+    }
+    await attachLeadSheet(db, state.songs.get('chart') as SongRecord, none, 'one-row')
+    assert.deepEqual(writes, [])
+  })
+
   it('replaces the lead sheet a row has', async () => {
     const { db, state } = database(
       [song()],
