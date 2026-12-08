@@ -1,11 +1,11 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { expect, fixture, html } from '@open-wc/testing'
 import type { WelcomeCard } from '../src/components/welcome-card.ts'
 import { CreateSetlistEvent } from '../src/js/create-setlist-event.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import { INSTALL_CHANGE_EVENT } from '../src/js/install.ts'
 import { setRouter } from '../src/js/navigation.ts'
 import { createSpace, deleteSpace } from '../src/js/space.ts'
-import { suppressConsoleLogs } from './test-helpers.ts'
+import { suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 import '../src/components/welcome-card.ts'
 
 const { describe, it, beforeEach, afterEach } = window

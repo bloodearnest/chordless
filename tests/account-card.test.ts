@@ -3,14 +3,14 @@
  * Disable), signing in, and logging out. The service worker that keeps the sign-in is a fake one (fake-auth-worker.ts), and the
  * Worker's account is a fetch that answers from what the test gives it.
  */
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import { type AccountCard, AccountStateEvent } from '../src/components/account-card.ts'
 import type { AppModal } from '../src/components/app-modal.ts'
 import '../src/components/account-card.ts'
 import { type AccountInfo, setAccountStorageKey } from '../src/js/account-info.ts'
 import { type FakeAuthWorker, installFakeAuthWorker, sessionFor } from './fake-auth-worker.ts'
 import { must } from './must.ts'
-import { nothingFor, suppressConsoleLogs } from './test-helpers.ts'
+import { nothingFor, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 

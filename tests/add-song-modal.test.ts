@@ -1,11 +1,11 @@
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import '../src/components/app-modal.ts'
 import type { SongWithContent } from '../src/js/data-types.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
 import { AddSongModal } from '../src/js/setlist/add-song-modal.ts'
 import { createSong } from '../src/js/song-utils.ts'
-import { settle, suppressConsoleLogs } from './test-helpers.ts'
+import { settle, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 

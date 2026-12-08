@@ -2,12 +2,12 @@
  * The setlist page when a sync saves its setlist while it is showing it: it follows the new
  * version, on the song being viewed, and says what changed (docs/SYNC_ARCHITECTURE.md).
  */
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import { announceDataChange, type DataChange, DataChangeEvent } from '../src/js/data-changes.ts'
 import { loadSetlistLocalState } from '../src/js/setlist/local-state.ts'
 import { makeEntry } from './builders.ts'
 import { must, useSetlistPage } from './setlist-page-harness.ts'
-import { clearToasts, shownToast } from './test-helpers.ts'
+import { clearToasts, shownToast, waitUntil } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window
 

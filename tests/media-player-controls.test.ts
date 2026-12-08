@@ -2,7 +2,7 @@
  * The media player's own controls: what it does with the settings, dragging it about, the volume
  * knobs, and what it shows. (Starting and stopping songs is in media-player-playback.test.ts.)
  */
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import '../src/components/media-player.ts'
 import type { MediaPlayer } from '../src/components/media-player.ts'
 import { MediaSettingsChangeEvent } from '../src/components/media-player-settings.ts'
@@ -12,7 +12,7 @@ import { normalizeTempoNote } from '../src/js/metronome-controller.ts'
 import { PadAudioController } from '../src/js/pad-audio-controller.ts'
 import { listPadSets, PadSetChangedEvent, setPadSources } from '../src/js/pad-set-service.ts'
 import { MemoryStorage, padSources } from './memory-storage.ts'
-import { nothingFor, suppressConsoleLogs } from './test-helpers.ts'
+import { nothingFor, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window
 

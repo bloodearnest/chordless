@@ -1,8 +1,8 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { expect, fixture, html } from '@open-wc/testing'
 import type { AppAbout } from '../src/components/app-about.ts'
 import { AppUpdateChangeEvent, appUpdate } from '../src/js/app-update.ts'
 import { INSTALL_CHANGE_EVENT } from '../src/js/install.ts'
-import { suppressConsoleLogs } from './test-helpers.ts'
+import { suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 import '../src/components/app-about.ts'
 
 const { describe, it, afterEach } = window

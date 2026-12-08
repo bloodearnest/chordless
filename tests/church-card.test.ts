@@ -1,5 +1,5 @@
 /** A church on the Account page (church-card.ts): its teams, what is in it, Sync for every team, and Open */
-import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { expect, fixture, html } from '@open-wc/testing'
 import type { ChurchCard } from '../src/components/church-card.ts'
 import '../src/components/church-card.ts'
 import { SpaceDefaultEvent, SpaceSyncedEvent } from '../src/components/space-card.ts'
@@ -10,7 +10,7 @@ import { addChart } from '../src/js/song-utils.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import { makeSetlist } from './builders.ts'
 import { must } from './must.ts'
-import { suppressConsoleLogs } from './test-helpers.ts'
+import { suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window
 

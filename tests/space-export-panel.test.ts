@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { expect, fixture, html } from '@open-wc/testing'
 import {
   megabytes,
   type SpaceExportPanel,
@@ -16,7 +16,7 @@ import { createExport } from '../src/js/space-export.ts'
 import { makeEntry, makeSetlist } from './builders.ts'
 import { MemoryStorage, PERSONAL_PADS, padSources } from './memory-storage.ts'
 import { must } from './must.ts'
-import { deleteDatabase, nothingFor, suppressConsoleLogs } from './test-helpers.ts'
+import { deleteDatabase, nothingFor, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 import { buildZip } from './zip.ts'
 
 const { describe, it, beforeEach, afterEach } = window

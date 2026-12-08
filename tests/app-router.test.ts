@@ -1,9 +1,10 @@
 import { ContextConsumer } from '@lit/context'
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import { LitElement } from 'lit'
 import { AppRouter, pageTitle, RouteChangeEvent } from '../src/js/app-router.ts'
 import { routeContext } from '../src/js/route-context.ts'
 import { must } from './must.ts'
+import { waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 

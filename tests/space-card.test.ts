@@ -2,7 +2,7 @@
  * One space's card on Account and Teams: what it says of the space, and its Sync. The spaces
  * are real ones in the spaces database.
  */
-import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { expect, fixture, html } from '@open-wc/testing'
 import {
   type SpaceCard,
   SpaceColourEvent,
@@ -21,7 +21,7 @@ import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import { makeSetlist } from './builders.ts'
 import { installFakeAuthWorker } from './fake-auth-worker.ts'
 import { must } from './must.ts'
-import { suppressConsoleLogs } from './test-helpers.ts'
+import { suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 

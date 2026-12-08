@@ -3,10 +3,11 @@
  * before it draws or takes any away, and asks for the layout to be checked when it opens and after the
  * first swipe (docs/LAZY_SONGS.md).
  */
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import { setScrollToTopOnSwipe } from '../src/js/preferences.ts'
 import { SCROLL_SETTLE_MS } from '../src/js/setlist/song-window.ts'
 import { must, useSetlistPage } from './setlist-page-harness.ts'
+import { waitUntil } from './test-helpers.ts'
 
 const { describe, it } = window
 

@@ -2,7 +2,7 @@
  * The people who lead a space's setlists, in the modal behind a space's "Leaders" button
  * (space-people.ts, docs/IDENTITIES.md): changing a name and addresses, merging and deleting.
  */
-import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { expect, fixture, html } from '@open-wc/testing'
 import type { AppModal } from '../src/components/app-modal.ts'
 import type { SpacePeople } from '../src/components/space-people.ts'
 import type { Person } from '../src/js/data-types.ts'
@@ -11,7 +11,7 @@ import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import { makeSetlist } from './builders.ts'
 import { installFakeAuthWorker } from './fake-auth-worker.ts'
 import { must } from './must.ts'
-import { suppressConsoleLogs } from './test-helpers.ts'
+import { suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 import '../src/components/space-people.ts'
 
 const { describe, it, beforeEach, afterEach } = window

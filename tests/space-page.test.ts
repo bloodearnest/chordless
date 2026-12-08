@@ -3,14 +3,14 @@
  * from this device or the person leaves the Team. The sign-in is the fake service worker's.
  */
 
-import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { expect, fixture, html } from '@open-wc/testing'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import '../src/components/space-page.ts'
 import type { SpacePage } from '../src/components/space-page.ts'
 import type { Route } from '../src/js/router.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import { installFakeAuthWorker } from './fake-auth-worker.ts'
-import { suppressConsoleLogs } from './test-helpers.ts'
+import { suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 

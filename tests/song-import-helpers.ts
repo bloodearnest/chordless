@@ -1,10 +1,11 @@
 /** What the tests of the import page (song-import.ts) share: songs to import, the page, and reading it */
-import { fixture, html, waitUntil } from '@open-wc/testing'
+import { fixture, html } from '@open-wc/testing'
 import '../src/components/song-import.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { parseChartText } from '../src/js/email-setlist.ts'
 import type { Score } from '../src/js/score.ts'
 import type { StagedPdf } from '../src/js/stage-pdf.ts'
+import { waitUntil } from './test-helpers.ts'
 
 /** A title no other test uses: the tests share this browser's database */
 export const unique = (name: string) => `${name} ${crypto.randomUUID().slice(0, 8)}`

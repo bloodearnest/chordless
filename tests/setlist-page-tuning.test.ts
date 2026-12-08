@@ -2,10 +2,11 @@
  * How far ahead of the song in view the setlist page draws is pinned in Preferences, or tuned to the
  * device and kept for the next time (docs/LAZY_SONGS.md).
  */
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import { getLearnedWindowLevel } from '../src/js/preferences.ts'
 import { LONG_FRAME_MS } from '../src/js/telemetry/frames.ts'
 import { useSetlistPage } from './setlist-page-harness.ts'
+import { waitUntil } from './test-helpers.ts'
 
 const { describe, it } = window
 

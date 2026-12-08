@@ -2,7 +2,7 @@
  * The setlist page's remaining corners: the controls that fade with edit mode, collapsing a
  * section, and the overview's drag and add-song wiring, driven as a user does.
  */
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import { EditModeToggleEvent } from '../src/components/app-header.ts'
 import { SongSettingsClickEvent } from '../src/components/musical-metadata-display.ts'
 import { SongSelectEvent } from '../src/components/song-list.ts'
@@ -17,7 +17,7 @@ import { setCapoPreference } from '../src/js/preferences.ts'
 import { SetlistPage } from '../src/js/setlist-page.ts'
 import { getSongWithContent } from '../src/js/song-utils.ts'
 import { must, useSetlistPage } from './setlist-page-harness.ts'
-import { nothingFor } from './test-helpers.ts'
+import { nothingFor, waitUntil } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window
 

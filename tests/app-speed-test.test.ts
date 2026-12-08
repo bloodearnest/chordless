@@ -2,7 +2,7 @@
  * The speed test's page (src/components/app-speed-test.ts, docs/SPEED_TEST.md): the setlists to choose from, what it asks
  * the test to do, and what a test that came back found.
  */
-import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { expect, fixture, html } from '@open-wc/testing'
 import { AppSpeedTest } from '../src/components/app-speed-test.ts'
 import { withSpace } from '../src/js/all-spaces.ts'
 import { appUpdate } from '../src/js/app-update.ts'
@@ -19,7 +19,7 @@ import {
 } from '../src/js/speed-test/setlist-run-app.ts'
 import { deviceDetails } from '../src/js/telemetry/device.ts'
 import { fakeSetlistPage } from './fake-setlist-page.ts'
-import { suppressConsoleLogs } from './test-helpers.ts'
+import { suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 import '../src/components/app-speed-test.ts'
 
 const { describe, it, beforeEach, afterEach } = window

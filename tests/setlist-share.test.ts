@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { expect, fixture, html } from '@open-wc/testing'
 import {
   qrDataUrl,
   SetlistShare,
@@ -10,6 +10,7 @@ import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import '../src/components/setlist-share.ts'
 import { must } from './must.ts'
+import { waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 

@@ -1,10 +1,10 @@
 /** The list of the person's churches, and where to make or join one (church-console.ts); a church's own page is church-page.test.ts */
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import type { ChurchConsole } from '../src/components/church-console.ts'
 import '../src/components/church-console.ts'
 import type { ChurchInfo } from '../src/js/church-client.ts'
 import { must } from './must.ts'
-import { clearToasts, shownToast } from './test-helpers.ts'
+import { clearToasts, shownToast, waitUntil } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window
 const elements: ChurchConsole[] = []

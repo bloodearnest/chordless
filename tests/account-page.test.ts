@@ -2,7 +2,7 @@
  * Account and Teams (account-page.ts): the account, then the spaces on this device with the one in
  * use first, switching, and the link that makes a Team. The sign-in is the fake service worker's.
  */
-import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { expect, fixture, html } from '@open-wc/testing'
 import { AccountStateEvent } from '../src/components/account-card.ts'
 import type { AccountPage } from '../src/components/account-page.ts'
 import type { ChurchCard } from '../src/components/church-card.ts'
@@ -22,7 +22,7 @@ import { createSpace, deleteSpace, renameSpace } from '../src/js/space.ts'
 import { TeamSpacesAddedEvent } from '../src/js/team-memberships.ts'
 import { installFakeAuthWorker } from './fake-auth-worker.ts'
 import { must } from './must.ts'
-import { nextTimestamp, suppressConsoleLogs } from './test-helpers.ts'
+import { nextTimestamp, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 

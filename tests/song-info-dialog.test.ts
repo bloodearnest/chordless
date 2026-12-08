@@ -1,10 +1,10 @@
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import '../src/components/song-info-dialog.ts'
 import { SongRangeChangeEvent } from '../src/components/song-info.ts'
 import { SongRangeChangedEvent } from '../src/components/song-info-dialog.ts'
 import { SongVersionsChangedEvent } from '../src/components/song-versions.ts'
 import { must } from './must.ts'
-import { A11Y, clearToasts, settle, shownToast } from './test-helpers.ts'
+import { A11Y, clearToasts, settle, shownToast, waitUntil } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window
 

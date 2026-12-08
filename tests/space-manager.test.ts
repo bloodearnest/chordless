@@ -2,7 +2,7 @@
  * One space's data (space-manager.ts): what it shows for a Personal space and for a Team. The sign-in is the fake service
  * worker's.
  */
-import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { expect, fixture, html } from '@open-wc/testing'
 import type { AppModal } from '../src/components/app-modal.ts'
 import { SpaceImportedEvent } from '../src/components/space-export-panel.ts'
 import { SpaceGoneEvent, type SpaceManager } from '../src/components/space-manager.ts'
@@ -15,7 +15,7 @@ import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import { makeSetlist } from './builders.ts'
 import { installFakeAuthWorker } from './fake-auth-worker.ts'
 import { must } from './must.ts'
-import { suppressConsoleLogs } from './test-helpers.ts'
+import { suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 

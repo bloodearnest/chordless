@@ -1,5 +1,5 @@
 /** The view of a setlist someone shared by link, with a receiver that says what each link holds */
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
 import { setRouter } from '../src/js/navigation.ts'
 import type { ShareOpening } from '../src/js/share-receiver.ts'
@@ -7,7 +7,13 @@ import { shareSetlistId } from '../src/js/share-receiver.ts'
 import '../src/js/views/share-view.ts'
 import type { ShareView } from '../src/js/views/share-view.ts'
 import { makeSetlist } from './builders.ts'
-import { deleteDatabase, nothingFor, settle, suppressConsoleLogs } from './test-helpers.ts'
+import {
+  deleteDatabase,
+  nothingFor,
+  settle,
+  suppressConsoleLogs,
+  waitUntil,
+} from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 

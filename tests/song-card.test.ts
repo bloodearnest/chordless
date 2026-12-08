@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { expect, fixture, html } from '@open-wc/testing'
 import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import '../src/components/song-card.ts'
 import { KeyChangeEvent, type KeySelector } from '../src/components/key-selector.ts'
@@ -14,7 +14,7 @@ import {
 import { ChordProParser } from '../src/js/parser.ts'
 import { must } from './must.ts'
 import { sampleRecord } from './score-sample.ts'
-import { nothingFor } from './test-helpers.ts'
+import { nothingFor, waitUntil } from './test-helpers.ts'
 
 const { describe, it } = window
 

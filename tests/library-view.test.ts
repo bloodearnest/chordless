@@ -4,7 +4,7 @@
  * song-filter.test.ts, view-teardown.test.ts and the Playwright tests.)
  */
 
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import type { AppHeader } from '../src/components/app-header.ts'
 import type { AppModal } from '../src/components/app-modal.ts'
 import { KeyChangeEvent, type KeySelector } from '../src/components/key-selector.ts'
@@ -25,7 +25,7 @@ import '../src/js/views/library-view.ts'
 import type { LibraryView } from '../src/js/views/library-view.ts'
 import { makeSong } from './builders.ts'
 import { must } from './must.ts'
-import { nothingFor, settle, suppressConsoleLogs } from './test-helpers.ts'
+import { nothingFor, settle, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, before, beforeEach, afterEach } = window
 

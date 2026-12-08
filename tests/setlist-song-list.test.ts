@@ -1,7 +1,8 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { expect, fixture, html } from '@open-wc/testing'
 import { SetlistShare } from '../src/components/setlist-share.ts'
 import type { Setlist } from '../src/js/data-types.ts'
 import { songListHtml, songListText, ukDate } from '../src/js/setlist/song-list-text.ts'
+import { waitUntil } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window
 

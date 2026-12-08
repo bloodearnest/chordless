@@ -5,7 +5,7 @@
  * app must look as it did before.
  */
 
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import '../src/components/nav-menu.ts'
 
@@ -20,7 +20,7 @@ import '../src/js/views/setlist-view.ts'
 import '../src/js/views/account-view.ts'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
 import { must } from './must.ts'
-import { settle, suppressConsoleLogs } from './test-helpers.ts'
+import { settle, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, before, after, beforeEach, afterEach } = window
 

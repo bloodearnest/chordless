@@ -1,4 +1,4 @@
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import {
   announceDataChange,
   type DataChange,
@@ -6,7 +6,7 @@ import {
   listenForOtherTabs,
   touches,
 } from '../src/js/data-changes.ts'
-import { nothingFor } from './test-helpers.ts'
+import { nothingFor, waitUntil } from './test-helpers.ts'
 
 const { describe, it } = window
 

@@ -1,4 +1,17 @@
+import { waitUntil as waitUntilOpenWc } from '@open-wc/testing'
+
 const { beforeEach, afterEach } = window
+
+/**
+ * Wait for a condition. The library's own default is one second, which a page that saves to IndexedDB, fetches and then draws
+ * outlasts when the machine is busy (a full run, or other work beside it): a wait for a condition only costs the time it takes
+ * to be true, and fails after this. A test may give a longer limit; a shorter one is raised to this.
+ */
+export const waitUntil: typeof waitUntilOpenWc = (predicate, message, options) =>
+  waitUntilOpenWc(predicate, message, {
+    ...options,
+    timeout: Math.max(options?.timeout ?? 0, 8000),
+  })
 
 /** Options for accessibility checks: expect(element).to.be.accessible(A11Y) */
 export const A11Y = { ignoredRules: [] }

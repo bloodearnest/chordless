@@ -4,7 +4,7 @@
  * every span. A database newer than the code is told to the person, and so is one that another
  * window upgraded.
  */
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import { trace } from '@opentelemetry/api'
 import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace'
 import {
@@ -18,7 +18,7 @@ import { setTelemetryPreference } from '../src/js/preferences.ts'
 import { baselineAttributes } from '../src/js/telemetry/baseline.ts'
 import { setAmbient } from '../src/js/telemetry/context.ts'
 import { oldDatabase, SCHEMA_V14 } from './old-database.ts'
-import { clearToasts, deleteDatabase, shownToast } from './test-helpers.ts'
+import { clearToasts, deleteDatabase, shownToast, waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 

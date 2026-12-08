@@ -1,5 +1,5 @@
-import { expect, waitUntil } from '@open-wc/testing'
-import { nothingFor, suppressConsoleLogs } from './test-helpers.ts'
+import { expect } from '@open-wc/testing'
+import { nothingFor, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it } = window
 

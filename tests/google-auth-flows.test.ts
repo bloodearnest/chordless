@@ -2,7 +2,7 @@
  * Signing in: loading Google's script, the code client, the exchange at the Worker, and what is
  * kept. (Tokens and the stored user are in google-auth.test.ts.)
  */
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import {
   authorizeWithGoogle,
   GoogleInUseError,
@@ -11,7 +11,7 @@ import {
   linkGoogle,
 } from '../src/js/google-auth.ts'
 import { type FakeAuthWorker, installFakeAuthWorker } from './fake-auth-worker.ts'
-import { settleSignIn, suppressConsoleLogs } from './test-helpers.ts'
+import { settleSignIn, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 

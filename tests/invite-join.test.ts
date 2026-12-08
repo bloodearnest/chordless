@@ -3,13 +3,14 @@
  * anyone has signed in, signs them in if need be, and joins them. On an iPhone or iPad's browser it asks whether to join
  * there or in the installed app, which has storage of its own, and for the app it shows the code to type.
  */
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import '../src/components/invite-join.ts'
 import type { InviteJoin } from '../src/components/invite-join.ts'
 import type { ChurchInviteLookup } from '../src/js/church-client.ts'
 import type { JoinOs } from '../src/js/join-device.ts'
 import { TeamError } from '../src/js/worker-call.ts'
 import { must } from './must.ts'
+import { waitUntil } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window
 

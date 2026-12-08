@@ -3,7 +3,7 @@
  * Drive. It is the form under the pad select on the media player page.
  */
 
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import '../src/components/pad-set-upload.ts'
 import { type PadSetUpload, PadSetUploadedEvent } from '../src/components/pad-set-upload.ts'
 import { setDefaultSpaceId } from '../src/js/default-space.ts'
@@ -12,7 +12,7 @@ import { listPadSets, setPadSources } from '../src/js/pad-set-service.ts'
 import { createSpace, deleteSpace } from '../src/js/space.ts'
 import { MemoryStorage, PERSONAL_PADS, padSources } from './memory-storage.ts'
 import { must } from './must.ts'
-import { suppressConsoleLogs } from './test-helpers.ts'
+import { suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 import { buildZip } from './zip.ts'
 
 const { describe, it, beforeEach, afterEach } = window

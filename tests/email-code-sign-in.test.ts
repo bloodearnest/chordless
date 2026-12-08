@@ -2,11 +2,12 @@
  * Signing in with an emailed code (email-code-sign-in.ts): the address, then the code. Asking for the code and
  * checking it are the component's own functions here, so that what it shows can be seen without a Worker.
  */
-import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { expect, fixture, html } from '@open-wc/testing'
 import '../src/components/email-code-sign-in.ts'
 import { type EmailCodeSignIn, SignedInEvent } from '../src/components/email-code-sign-in.ts'
 import { EmailCodeError } from '../src/js/google-auth.ts'
 import { must } from './must.ts'
+import { waitUntil } from './test-helpers.ts'
 
 const { describe, it } = window
 
