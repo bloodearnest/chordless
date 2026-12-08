@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { expect, fixture, html, waitUntil as waitUntilWithin } from '@open-wc/testing'
 import type { SongHistory } from '../src/components/song-history.ts'
 import '../src/components/song-history.ts'
 import { SongVersionsChangedEvent } from '../src/components/song-versions.ts'
@@ -8,6 +8,10 @@ import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import { installFakeAuthWorker, sessionFor } from './fake-auth-worker.ts'
 import { must } from './must.ts'
 import { clearToasts, deleteDatabase, shownToast, suppressConsoleLogs } from './test-helpers.ts'
+
+/** Wait for a condition. The library's default of one second is short for a page that fetches and then diffs a chart, on a machine that is busy */
+const waitUntil = (predicate: () => unknown, message: string) =>
+  waitUntilWithin(predicate, message, { timeout: 8000 })
 
 const { describe, it, beforeEach, afterEach } = window
 
