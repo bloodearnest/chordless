@@ -64,6 +64,7 @@ test('the daily run is a span of its own, with how many summaries were sent and 
     'chordless.job': 'daily',
     'cloudflare.script_version.id': 'version-1',
     'chordless.shares.removed': 0,
+    'chordless.invites.blanked': 0,
     'chordless.digest.sent': 1,
     'chordless.digest.failed': 0,
   })
@@ -124,4 +125,23 @@ test('a job that throws something that is not an Error is recorded as one, and s
   assert.equal(span.name, 'chordless.worker.odd')
   assert.deepEqual(span.status, { code: 2 })
   assert.equal(attributes(span.events[0])['exception.message'], 'plain words')
+})
+
+test('the old invitations’ addresses failing to be taken out is on the span, and the summaries are still made', async () => {
+  const { deps, spans, trace } = traced()
+  const { env } = setup()
+  Object.assign(env, trace)
+  const real = env.DB
+  env.DB = {
+    prepare: (text: string) => {
+      if (text.includes('json_remove')) throw new Error('D1 is down')
+      return (real as NonNullable<typeof real>).prepare(text)
+    },
+    batch: statements => (real as NonNullable<typeof real>).batch(statements),
+  }
+  await assert.rejects(runDaily(env as Env, deps), /D1 is down/)
+  const [span] = spans()
+  assert.deepEqual(span.status, { code: 2 })
+  // (the summaries were still tried: the count is there)
+  assert.equal(attributes(span)['chordless.digest.sent'], 0)
 })

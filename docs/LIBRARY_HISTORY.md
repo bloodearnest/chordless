@@ -1,6 +1,6 @@
 # The library's history: an audit log, revert, and an activity feed
 
-Status: **slices 1 to 4 built** (the `activity` table and the Worker writing it, `worker/src/library-activity.ts`; the History section of the song info and restoring a chart, `worker/src/library-history.ts`, `src/components/song-history.ts`); the activity feed, `worker/src/church-activity.ts`, `src/components/church-activity.ts`; the daily email, `worker/src/activity-digest.ts`; only invites and removals (slice 5) are still a design. Proposed and agreed in outline with the user on 2026-12-05; the points marked
+Status: **all five slices built** (the `activity` table and the Worker writing it, `worker/src/library-activity.ts`; the History section of the song info and restoring a chart, `worker/src/library-history.ts`, `src/components/song-history.ts`); the activity feed, `worker/src/church-activity.ts`, `src/components/church-activity.ts`; the daily email, `worker/src/activity-digest.ts`; invitations, joins, removals and leaving (slice 5) are in the feed and the email too. Proposed and agreed in outline with the user on 2026-12-05; the points marked
 **proposed** are my recommendations, not yet confirmed. It is a **prerequisite of the chart editor**
 (`docs/CHART_EDITOR.md`): with a record of every change and a way back, the editor's permissions can be looser (friction
 and undo, not prohibition: `CLAUDE.md`). It also closes a gap in `docs/BACKUP.md`: R2 has no versioning, so an overwritten
@@ -169,6 +169,26 @@ the address they last signed in with (`account_identities`, by `last_seen_at`), 
   who stops being an admin, or whose church ends, is skipped.
 - The privacy page says that the history records who changed a song, that an admin may ask for the email, and what is in it.
 
+## The church's people (slice 5, built)
+
+Four kinds of entry about the church itself, which have `church_id` and no `library_id` and no song: **`invited`** (an admin invited an
+address: the role, how many teams, and the address), **`joined`** (the person accepted: actor and subject are them), **`removed`** (an admin
+removed a member: actor the admin, subject the person) and **`left`** (a member left of their own accord). Roles and licences are not logged.
+Each is written in the same D1 batch as the change, and only where it took (`peopleEntry`): a removal refused as the last admin's leaves none,
+a code that was already used leaves none. The ones already there are not backfilled.
+
+- **What is kept about a person** (decided with the user, 2026-12-08): the entry points at their account (`subject_account_id`) and says the role
+  they had; their name is read from the account when the feed is shown, so it says "a former member" once the account is deleted, and nothing else
+  is copied. It lasts as long as the church. An invitation's person has no account, so its entry keeps the **address**, which the daily run
+  takes out after 30 days (`INVITE_ADDRESS_DAYS`; the entry then says someone was invited); the address is an admin's to see, as the
+  invitations list is.
+- **Who sees them:** every member sees the **names** of people in the feed (who joined, left or was removed, and by whom); only an admin sees an
+  address. They are one more filter ("People joining and leaving").
+- **In the daily email:** counts only ("2 people joined, 1 person removed"), no names: an email is a less private place than the app.
+- **Church deletion** is not built (docs/CHURCH_TEAM_DESIGN.md): when its purge is, it removes the church's own entries explicitly, since the
+  register row stays and the cascade does not run.
+- The privacy page says what is recorded and that an address goes after 30 days.
+
 ## Slices
 
 Each its own branch and pull request, with its tests (`docs/TESTING.md`).
@@ -179,11 +199,10 @@ Each its own branch and pull request, with its tests (`docs/TESTING.md`).
 | 2 | **History and revert in song info.** A list, Compare, Restore (admin; a Personal library's owner) | a drawing | an edit is undone and the undo is itself an entry |
 | 3 | **The activity feed.** The page, filters, batches, the "new since" marker | a drawing | a member sees an import, an edit and a delete, and an admin reverts them |
 | 4 | **Email.** The preference, the daily digest, copy and privacy text | the migration for the preference | an opted-in admin gets one email a day, deletes included, and none for their own actions |
-| 5 | **Invites and removals** (later). Their kinds, their entries in the feed and the digest | what is kept about a removed person | an admin sees who invited and who removed whom |
+| 5 | **Invites and removals** (built). Their kinds, their entries in the feed and the digest | what is kept about a removed person | an admin sees who invited and who removed whom |
 
 Slices 1 and 2 come before the editor's core slice. 3, 4 and 5 can follow it.
 
 ## Open
 
-- What is kept of a removed person, and for how long (slice 5).
-- Whether `kind` is a `CHECK` (rebuild to add) or a lookup (decided with the schema).
+Nothing: `kind` is not a `CHECK` (adding the people's kinds needed no rebuild).

@@ -1,5 +1,5 @@
 /**
- * A church's activity feed (docs/LIBRARY_HISTORY.md, slice 3): what changed in its library, by whom, newest first. Every member of the church
+ * A church's activity feed (docs/LIBRARY_HISTORY.md, slice 3): what changed in its library, and who joined, was invited, left or was removed, by whom, newest first. Every member of the church
  * reads it, a reader too (restoring is the admin's, in the song's History). It is made of the `activity` rows of the church's library:
  * the rows of one import, which share a batch, are one item, and the baselines (the chart before a first change) are not shown.
  *
@@ -42,18 +42,23 @@ interface Row {
   summary: string
   actorId: string | null
   actorName: string | null
+  subjectId: string | null
+  subjectName: string | null
 }
 
 /** One item of the feed per batch (its newest row), and every row that is not in one; baselines are never shown */
 const ITEMS = `a.kind <> 'baseline' AND (a.batch_id IS NULL OR a.activity_id = (
   SELECT max(b.activity_id) FROM activity b WHERE b.library_id = a.library_id AND b.batch_id = a.batch_id))`
 
-function item(row: Row, me: string) {
+function item(row: Row, me: string, admin: boolean) {
+  const summary = JSON.parse(row.summary) as Record<string, unknown>
+  // (the address an invitation was for is an admin's to see, as the invitations list is; everyone sees the names of people)
+  if (!admin) delete summary.email
   return {
     id: row.id,
     kind: row.kind,
     at: row.at,
-    summary: JSON.parse(row.summary) as unknown,
+    summary,
     batch: row.batch,
     // (how many songs the import had: 1 for an entry that is not part of one)
     count: row.count,
@@ -66,6 +71,8 @@ function item(row: Row, me: string) {
         }
       : null,
     actor: row.actorId === null ? null : { name: row.actorName, me: row.actorId === me },
+    // (the person a change to the church's people was about, once they are gone: none)
+    subject: row.subjectId === null ? null : { name: row.subjectName, me: row.subjectId === me },
   }
 }
 
@@ -123,8 +130,10 @@ export function handleChurchActivity(request: Request, env: Env): Promise<Respon
       if (typeof entry !== 'string' || !ENTRY_ID.test(entry))
         throw new Refusal(400, 'Invalid entry')
       const known = await db
-        .prepare('SELECT 1 AS found FROM activity WHERE activity_id = ? AND library_id = ?')
-        .bind(entry, library.id)
+        .prepare(
+          'SELECT 1 AS found FROM activity WHERE activity_id = ? AND (library_id = ? OR church_id = ?)'
+        )
+        .bind(entry, library.id, church)
         .first()
       if (!known) throw new Refusal(404, 'No such entry')
       // (only forward: a device that looks later at less must not move it back)
@@ -140,9 +149,9 @@ export function handleChurchActivity(request: Request, env: Env): Promise<Respon
     if (sub === 'new') {
       const since = library.seen
       const counted = await db
-        .prepare(`SELECT count(*) AS n FROM activity a WHERE a.library_id = ? AND ${ITEMS}
+        .prepare(`SELECT count(*) AS n FROM activity a WHERE (a.library_id = ? OR a.church_id = ?) AND ${ITEMS}
           AND (? IS NULL OR a.activity_id > ?) AND (a.actor_account_id IS NULL OR a.actor_account_id <> ?)`)
-        .bind(library.id, since, since, identity.sub)
+        .bind(library.id, church, since, since, identity.sub)
         .first<{ n: number }>()
       return jsonResponse({ count: (counted as { n: number }).n })
     }
@@ -156,8 +165,8 @@ export function handleChurchActivity(request: Request, env: Env): Promise<Respon
     const person = params.get('person')
     const search = (params.get('song') ?? '').trim()
     if (search.length > MAX_SONG_SEARCH) throw new Refusal(400, 'That song search is too long')
-    const where = [`a.library_id = ?`, ITEMS]
-    const values: unknown[] = [library.id]
+    const where = ['(a.library_id = ? OR a.church_id = ?)', ITEMS]
+    const values: unknown[] = [library.id, church]
     if (before) {
       where.push('a.activity_id < ?')
       values.push(before)
@@ -177,15 +186,17 @@ export function handleChurchActivity(request: Request, env: Env): Promise<Respon
     const { results } = await db
       .prepare(`SELECT a.activity_id AS id, a.kind, a.at, a.song_uuid AS songUuid, s.song_id AS songId, s.title,
         s.deleted_at AS deletedAt, a.batch_id AS batch, a.summary, a.actor_account_id AS actorId, p.name AS actorName,
+        a.subject_account_id AS subjectId, sp.name AS subjectName,
         CASE WHEN a.batch_id IS NULL THEN 1 ELSE (SELECT count(*) FROM activity b WHERE b.library_id = a.library_id AND b.batch_id = a.batch_id) END AS count
         FROM activity a
         LEFT JOIN library_songs s ON s.library_id = a.library_id AND s.song_uuid = a.song_uuid
         LEFT JOIN accounts p ON p.account_id = a.actor_account_id
+        LEFT JOIN accounts sp ON sp.account_id = a.subject_account_id
         WHERE ${where.join(' AND ')} ORDER BY a.activity_id DESC LIMIT ${limit + 1}`)
       .bind(...values)
       .all<Row>()
     return jsonResponse({
-      items: results.slice(0, limit).map(row => item(row, identity.sub)),
+      items: results.slice(0, limit).map(row => item(row, identity.sub, library.role === 'admin')),
       more: results.length > limit,
       // (how far this person had read when they asked: what is newer than it is new to them)
       seen: library.seen,

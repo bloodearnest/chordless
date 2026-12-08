@@ -13,6 +13,7 @@ import type { Env } from './env.ts'
 import { isRecord, jsonResponse, Refusal, readJson, refusing } from './http.ts'
 import { authenticate, type Identity, SESSION_PROVIDER, sessionProvider } from './identity.ts'
 import { sendInviteEmail } from './invite-email.ts'
+import { peopleEntry } from './library-activity.ts'
 
 export const CHURCHES_PATH = '/api/churches'
 export const isChurchPath = (path: string) =>
@@ -256,6 +257,22 @@ async function manageMembers(
                 'DELETE FROM followed_teams WHERE account_id = ? AND space_id IN (SELECT space_id FROM teams WHERE church_id = ?) AND NOT EXISTS (SELECT 1 FROM church_members WHERE church_id = ? AND account_id = ?)'
               )
               .bind(target, church, church, target),
+            // (in the history, once they are gone: a removal that was refused, as the last admin's, leaves none)
+            peopleEntry(
+              db,
+              {
+                church,
+                kind: leaving ? 'left' : 'removed',
+                actor: account,
+                subject: target,
+                summary: { role: existing.role },
+                at: new Date().toISOString(),
+              },
+              {
+                sql: 'NOT EXISTS (SELECT 1 FROM church_members WHERE church_id = ? AND account_id = ?)',
+                values: [church, target],
+              }
+            ),
           ])
         )[0]
       : await mutation.run()
@@ -408,21 +425,36 @@ async function createInvite(
     code = newShortCode()
     hash = await sha256Hex(code)
     try {
-      result = await insert
-        .bind(
-          hash,
-          listed,
-          email,
-          role,
-          actor.email.toLowerCase(),
-          now.toISOString(),
-          expires,
-          church,
-          actor.sub,
-          listed,
-          teams.length
-        )
-        .run()
+      result = (
+        await db.batch([
+          insert.bind(
+            hash,
+            listed,
+            email,
+            role,
+            actor.email.toLowerCase(),
+            now.toISOString(),
+            expires,
+            church,
+            actor.sub,
+            listed,
+            teams.length
+          ),
+          // (made only if the invitation was: it is in the history with the address, which the daily run takes out after a month)
+          peopleEntry(
+            db,
+            {
+              church,
+              kind: 'invited',
+              actor: actor.sub,
+              subject: null,
+              summary: { role, teams: teams.length, email },
+              at: now.toISOString(),
+            },
+            { sql: 'EXISTS (SELECT 1 FROM church_invites WHERE id = ?)', values: [hash] }
+          ),
+        ])
+      )[0]
     } catch (error) {
       if (attempt >= 4 || !/UNIQUE/i.test(String(error))) throw error
     }
@@ -618,6 +650,22 @@ async function joinChurch(
         'DELETE FROM church_invites WHERE id = ? AND expires_at > ? AND EXISTS (SELECT 1 FROM church_members WHERE church_id = church_invites.church_id AND account_id = ?)'
       )
       .bind(hash, now, identity.sub),
+    // (only for one who has just become a member: `joined_at` is the moment of this join)
+    peopleEntry(
+      db,
+      {
+        church: invite.church_id,
+        kind: 'joined',
+        actor: identity.sub,
+        subject: identity.sub,
+        summary: { role: invite.role },
+        at: now,
+      },
+      {
+        sql: 'EXISTS (SELECT 1 FROM church_members WHERE church_id = ? AND account_id = ? AND joined_at = ?)',
+        values: [invite.church_id, identity.sub, now],
+      }
+    ),
   ])
   // (someone who is a member joins nothing: it is the invitation that was used or not)
   /* v8 ignore next 2 -- a concurrent redemption can consume the invite after it was read */
