@@ -64,11 +64,13 @@ the sync remembers the library's ETag and a later sync that finds it unchanged c
 the library) therefore does not remember the ETag: it would hide that from the next sync, and the change would not be sent.
 Found by `tests/library-song-model.test.ts`.
 
-Not fixed: **an upload whose answer was lost**. The library applied it, the device never heard, so it does not know the version
-it uploaded; after another edit it finds the library's chart is not the one it began from, and says that two edits were made
-offline: a conflict that does not clear, with the new edit never sent. The setlists had the same fault (see above); the fix there
-was to remember what was sent, and the same would do here (the hashes of what a device has uploaded with no answer). The model
-test has it as a skipped test, and leaves lost answers out of its random runs.
+**An upload whose answer was lost** is the same fault as the setlists' (above), and has the same remedy. The library applied the
+upload, the device never heard, so it did not know the version it had uploaded; after another edit it found the library's chart
+was not the one it began from, and said that two edits were made offline: a conflict that did not clear, with the new edit never
+sent. Now a song remembers the hashes it has uploaded with no answer (`libraryAttempts`, the last five, noted before the
+upload), and a compare in which the library's chart hash, or its details hash, is one of them takes that as where this device
+began (`syncLibrarySongsNow`); an answer, or a download, drops them. A conflict that is real (another device changed the chart
+after the lost upload) is still told.
 
 ## What is not synced
 

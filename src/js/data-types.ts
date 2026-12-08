@@ -115,6 +115,12 @@ export interface SongRecord {
   /** SHA-256 of the last shared metadata this device received from its library. */
   libraryMetadataHash?: string | null
   /**
+   * The hashes of what this device has uploaded to its library with no answer (the last few, newest first). A write the library
+   * applied whose answer was lost looks, at the next compare, like another device's edit, and a conflict that does not clear;
+   * knowing what was sent lets the device see that what the library holds is its own. Dropped when an answer is known.
+   */
+  libraryAttempts?: { hash: string; metadata: string }[]
+  /**
    * When something about the song other than its chart changed (its source, say), for sync to send:
    * a change since the last sync is a local change. Not kept from the server.
    */
