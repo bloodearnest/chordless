@@ -61,11 +61,8 @@ describe('space-people', () => {
       `the card of ${name}`
     )
   const stored = async (id: string) => must(await db.getPerson(id))
-  const settled = async () => {
-    await element.updateComplete
-    await new Promise(resolve => setTimeout(resolve, 60))
-    await element.updateComplete
-  }
+  /** Whatever the page was asked to do is done: not a fixed wait, which a busy machine outlasts */
+  const settled = () => element.whenIdle()
   /** Answer the question the modal asks */
   const answer = async (yes: boolean) => {
     const modal = must(element.shadowRoot?.querySelector<AppModal>('app-modal'))
@@ -177,6 +174,26 @@ describe('space-people', () => {
       again.dispatchEvent(new Event('change'))
       await settled()
       expect(again.value).to.equal('Anne Lee')
+      expect((await stored('ann')).name).to.equal('Anne Lee')
+    })
+
+    it('is not idle until a slow save is done', async () => {
+      // (a save that takes as long as a busy machine makes it: a fixed wait would have given up on it)
+      await db.savePeople([ann])
+      await open()
+      const real = Object.getPrototypeOf(db).savePeople
+      Object.getPrototypeOf(db).savePeople = async function (this: unknown, ...args: unknown[]) {
+        await new Promise(resolve => setTimeout(resolve, 250))
+        return real.apply(this, args)
+      }
+      try {
+        const name = card('Ann Lee').querySelector<HTMLInputElement>('.name') as HTMLInputElement
+        name.value = 'Anne Lee'
+        name.dispatchEvent(new Event('change'))
+        await settled()
+      } finally {
+        Object.getPrototypeOf(db).savePeople = real
+      }
       expect((await stored('ann')).name).to.equal('Anne Lee')
     })
 
