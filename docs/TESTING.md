@@ -246,6 +246,8 @@ it once (on Linux it also needs system libraries: `sudo npx playwright install-d
 
 ## Property tests
 
+What the approach found in this app, what it cost, and how to write one: `docs/PROPERTY_TESTS.md`.
+
 For code with rules that hold for every input (transposing, merging, parsing), a test states the
 rule and `fast-check` tries it on generated inputs, instead of a person choosing a few examples. The
 aim is for these to replace example-based unit tests where they cover the same ground: a hand-written
