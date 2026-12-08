@@ -17,6 +17,9 @@ ${['G', 'A', 'B', 'D']
   .join('\n')}
 </measure></part></score-partwise>`
 
+/** How long a lead sheet may take to be engraved: Verovio (WebAssembly) starts and works on the page's own CPU, which a busy machine gives little of */
+const ENGRAVE_MS = 20_000
+
 test('a song with a melody can be shown as its sheet, and back to its lyrics', async ({ page }) => {
   const consoleErrors: string[] = []
   page.on('console', message => {
@@ -37,7 +40,7 @@ test('a song with a melody can be shown as its sheet, and back to its lyrics', a
 
   // the sheet is engraved by Verovio in its worker, in the key the song is in in this setlist (A)
   const sheet = page.locator('score-view')
-  await expect(sheet.locator('.notehead')).toHaveCount(4)
+  await expect(sheet.locator('.notehead')).toHaveCount(4, { timeout: ENGRAVE_MS })
   await expect(sheet).toContainText('© Public domain')
   await expect(page).toHaveURL(/\/setlist\/melody-setlist\/song\/0\?melody$/)
   await expect(page.getByRole('button', { name: 'Show the lyrics' })).toHaveAttribute(
@@ -47,7 +50,7 @@ test('a song with a melody can be shown as its sheet, and back to its lyrics', a
 
   // a reload stays on the sheet
   await page.reload()
-  await expect(page.locator('score-view .notehead')).toHaveCount(4)
+  await expect(page.locator('score-view .notehead')).toHaveCount(4, { timeout: ENGRAVE_MS })
 
   await page.getByRole('button', { name: 'Show the lyrics' }).click()
   await expect(page.locator('song-display')).toBeVisible()
@@ -69,7 +72,7 @@ test('in a dark theme the sheet has the whole page below the header, in its dimm
   }, MUSIC_XML)
   await page.goto('/setlist/melody-setlist/song/0?melody')
   await page.reload()
-  await expect(page.locator('score-view .notehead')).toHaveCount(4)
+  await expect(page.locator('score-view .notehead')).toHaveCount(4, { timeout: ENGRAVE_MS })
 
   const background = (selector: string) =>
     page.locator(selector).evaluate(e => getComputedStyle(e).backgroundColor)
@@ -97,10 +100,10 @@ test('the library shows a song as its sheet too, in its own key', async ({ page 
   await page.goto('/songs/info-test-song')
   await page.reload()
   await page.getByRole('button', { name: 'Show the lead sheet' }).click()
-  await expect(page.locator('score-view .notehead')).toHaveCount(4)
+  await expect(page.locator('score-view .notehead')).toHaveCount(4, { timeout: ENGRAVE_MS })
   await expect(page).toHaveURL(/\/songs\/info-test-song\?melody$/)
   await page.reload()
-  await expect(page.locator('score-view .notehead')).toHaveCount(4)
+  await expect(page.locator('score-view .notehead')).toHaveCount(4, { timeout: ENGRAVE_MS })
   await page.getByRole('button', { name: 'Show the lyrics' }).click()
   await expect(page.locator('score-view')).toBeHidden()
   await expect(page.locator('#library-song-content song-display')).toBeVisible()
@@ -178,9 +181,9 @@ test('an instrumental part shows chords by default, and melody when chosen', asy
   await expect(introChord).toBeVisible()
 
   await melody.click()
-  await expect(intro.locator('score-view .notehead')).toHaveCount(4)
+  await expect(intro.locator('score-view .notehead')).toHaveCount(4, { timeout: ENGRAVE_MS })
   await page.reload()
-  await expect(intro.locator('score-view .notehead')).toHaveCount(4)
+  await expect(intro.locator('score-view .notehead')).toHaveCount(4, { timeout: ENGRAVE_MS })
   await enterEditMode(page)
   await chords.click()
   await expect(introChord).toBeVisible()

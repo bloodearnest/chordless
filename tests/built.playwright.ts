@@ -25,6 +25,9 @@ const VIEWS = [
   ['/no/such/page', 'not-found-view'],
 ]
 
+/** How long a lead sheet may take to be engraved: Verovio (WebAssembly) starts and works on the page's own CPU, which a busy machine gives little of */
+const ENGRAVE_MS = 20_000
+
 test('the service worker is a classic script, which older browsers can run', async ({ page }) => {
   const source = await (await page.request.get('/service-worker.js')).text()
   expect(source).not.toMatch(/^\s*(import|export)\s/m)
@@ -82,6 +85,8 @@ test('the heavy files are fetched after the page has loaded, and work with no ne
   page,
   context,
 }) => {
+  // (the files are fetched in the background and work with no network: more than the default time when the machine is busy)
+  test.setTimeout(90_000)
   await page.goto('/')
   await waitForServiceWorker(page)
   const expected = readdirSync('dist/client/assets').filter(name => /^verovio-/.test(name)).length
@@ -554,7 +559,7 @@ test('the melody sheet is engraved under the page policy, by a worker with a pol
 
   await page.goto(`/songs/${song.uuid}?melody`)
   // (Verovio is WebAssembly, which the page's own policy does not allow: the worker has its own)
-  await expect(page.locator('score-view .notehead')).toHaveCount(3)
+  await expect(page.locator('score-view .notehead')).toHaveCount(3, { timeout: ENGRAVE_MS })
   expect(violations).toEqual([])
 
   // The page's policy has no wasm-unsafe-eval; the worker's files have only the tight one
