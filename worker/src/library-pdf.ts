@@ -3,14 +3,17 @@
  * It belongs to the song, not to one chart of it: the key is the song's `song_id`, which every variant of
  * the song shares, so two rows of one song (a ChordPro and its lead sheet version,
  * docs/DERIVED_CHARTS.md) reach the same PDF. The route still names one chart's uuid, and finds the song from it.
- * Every import is kept, under a key that sorts newest first, and the newest is the song's PDF: nothing
- * is overwritten, so a mistaken import can be undone, and two at once are two objects, not a clash.
+ * Every import that says something new is kept, under a key that sorts newest first, and the newest is the song's PDF: nothing
+ * is overwritten, so a mistaken import can be undone, and two at once are two objects, not a clash. An import of the same PDF, or of
+ * another that reads as the same lead sheet (the same MusicXML), is kept nowhere: it is no change (`unchanged` in the answer).
  * Who imported it, how and when are the object's own metadata: there is no table. The Worker reads
  * the lead sheet from it and answers with the MusicXML, for the song's bundle.
  * Private like the song bundles: every call rechecks the account's membership of the library.
  */
+
 import type { Derived } from '../../src/js/derived-chart.ts'
 import type { Score } from '../../src/js/score.ts'
+import { sha256Hex, toHex } from '../../src/js/utils/bytes.ts'
 import type { Env, SongBucket } from './env.ts'
 import { jsonResponse, privateResponse, Refusal, refusing } from './http.ts'
 import { authorizeLibrary, canWrite } from './library-songs.ts'
@@ -209,20 +212,34 @@ export function handleLibraryPdf(request: Request, env: Env): Promise<Response> 
       if (name !== null && (name.length < 1 || name.length > 200))
         throw new Refusal(400, 'Invalid file name')
 
-      await bucket.put(newKey(prefix), pdf, {
-        httpMetadata: { contentType: 'application/pdf' },
-        customMetadata: {
-          origin,
-          ...(name === null ? {} : { name }),
-          importedBy: accountId,
-          importedAt: new Date().toISOString(),
-        },
-      })
-      if (stagedKey) await bucket.delete([stagedKey])
       // (a copy: the reader may take the bytes it is given)
       const lead = await readLeadSheet(pdf.slice(0))
+      const pdfSha = toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', pdf)))
+      const musicxmlSha = lead ? await sha256Hex(lead.musicxml) : null
+      // An import of what the song already has is no import: the same PDF, or another PDF that says the same lead sheet (a sheet
+      // printed again), keeps nothing new. What is kept is each PDF that says something new, and the newest is the song's.
+      const [newest] = (await bucket.list({ prefix, limit: 1 })).objects
+      const known = newest && (await bucket.get(newest.key))?.customMetadata
+      const unchanged =
+        Boolean(known) &&
+        (known?.pdfSha === pdfSha || (musicxmlSha !== null && known?.musicxmlSha === musicxmlSha))
+      if (!unchanged) {
+        await bucket.put(newKey(prefix), pdf, {
+          httpMetadata: { contentType: 'application/pdf' },
+          customMetadata: {
+            origin,
+            ...(name === null ? {} : { name }),
+            importedBy: accountId,
+            importedAt: new Date().toISOString(),
+            pdfSha,
+            ...(musicxmlSha === null ? {} : { musicxmlSha }),
+          },
+        })
+      }
+      if (stagedKey) await bucket.delete([stagedKey])
       return jsonResponse({
         sizeBytes: pdf.byteLength,
+        unchanged,
         musicxml: lead?.musicxml ?? null,
         derived: lead ? await derive(lead, await chordproOf(bucket, song.bundle_ref)) : null,
       })

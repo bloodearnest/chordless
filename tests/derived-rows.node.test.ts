@@ -122,6 +122,26 @@ describe('attachLeadSheet, one row', () => {
     assert.equal(state.songs.get('chart')?.generator, undefined)
   })
 
+  it('writes nothing when it is given the same lead sheet again', async () => {
+    const { db, state } = database([song()])
+    await attachLeadSheet(db, song(), sheet(), 'one-row')
+    const writes: string[] = []
+    for (const name of ['saveScore', 'updateSong', 'saveLibraryBundle', 'deleteSong'] as const) {
+      const real = db[name].bind(db) as (...args: unknown[]) => Promise<unknown>
+      ;(db as unknown as Record<string, unknown>)[name] = (...args: unknown[]) => {
+        writes.push(name)
+        return real(...args)
+      }
+    }
+    const kept = state.songs.get('chart') as SongRecord
+    const row = await attachLeadSheet(db, kept, sheet(), 'one-row')
+    assert.deepEqual(writes, [])
+    assert.equal(row, kept)
+    // (and another sheet, or another finding, is written)
+    await attachLeadSheet(db, kept, sheet({}, '<score-partwise>other</score-partwise>'), 'one-row')
+    assert.deepEqual(writes, ['saveScore', 'updateSong'])
+  })
+
   it('replaces the lead sheet a row has', async () => {
     const { db, state } = database(
       [song()],
@@ -256,6 +276,28 @@ describe('attachLeadSheet, two rows', () => {
     )
     await attachLeadSheet(db, song(), sheet(), 'two-rows')
     assert.equal(state.scores.has('chart'), false)
+  })
+
+  it('writes nothing when the row is made from the same lead sheet again', async () => {
+    const { db, state } = database([song()])
+    const first = await attachLeadSheet(db, song(), sheet(), 'two-rows')
+    const writes: string[] = []
+    for (const name of ['saveScore', 'updateSong', 'saveLibraryBundle', 'deleteScore'] as const) {
+      const real = db[name].bind(db) as (...args: unknown[]) => Promise<unknown>
+      ;(db as unknown as Record<string, unknown>)[name] = (...args: unknown[]) => {
+        writes.push(name)
+        return real(...args)
+      }
+    }
+    const again = await attachLeadSheet(
+      db,
+      state.songs.get('chart') as SongRecord,
+      sheet(),
+      'two-rows'
+    )
+    assert.deepEqual(writes, [])
+    assert.equal(again.uuid, first.uuid)
+    assert.equal(again.modifiedDate, first.modifiedDate)
   })
 
   it('makes the row again in place for a new PDF, with the same uuid', async () => {

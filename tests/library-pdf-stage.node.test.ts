@@ -11,11 +11,11 @@ import { svgToPdf } from './score-svg-pdf.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
 
-async function leadSheet(): Promise<ArrayBuffer> {
+async function leadSheetFrom(first: string): Promise<ArrayBuffer> {
   const out = await renderScoreHere(
     writeMusicXml(
       melodyOf('Holy', [
-        m(1, ['C4:1:Ho-', 'D4:1:ly', 'E4:1:is', 'F4:1:He'], { section: 'VERSE 1' }),
+        m(1, [`${first}:1:Ho-`, 'D4:1:ly', 'E4:1:is', 'F4:1:He'], { section: 'VERSE 1' }),
         m(2, ['G4:2:ho-', 'E4:1:ly', 'r:1'], { barline: 'final' }),
       ])
     )
@@ -122,7 +122,7 @@ test('an import stages a PDF: kept apart, read, private to who staged it, moved 
   const stagePath = '/api/libraries/lib-a/import/pdfs'
   const songPath = '/api/libraries/lib-a/songs/song-1/pdf'
   const staged = () => [...objects.keys()].filter(k => k.startsWith('library/lib-a/staging/'))
-  const pdf = await leadSheet()
+  const pdf = await leadSheetFrom('C4')
 
   assert.equal(isLibraryPdfPath(stagePath), true)
   assert.equal(isLibraryPdfPath('/api/teams/t1/library/import/pdfs'), true)
@@ -205,6 +205,43 @@ test('an import stages a PDF: kept apart, read, private to who staged it, moved 
   const fresh = await send('writer', 'POST', stagePath, pdf)
   const freshId = ((await fresh.json()) as { stageId: string }).stageId
   assert.deepEqual(staged(), [`library/lib-a/staging/${freshId}.pdf`])
+
+  // An import of what the song already has is no import: the same PDF again, or another PDF that says the same lead sheet
+  const songPdfs = () => [...objects.keys()].filter(k => k.includes('/song-pdfs/'))
+  const before = songPdfs().length
+  const stageAndTake = async (bytes: ArrayBuffer) => {
+    const staged = (await (await send('writer', 'POST', stagePath, bytes)).json()) as {
+      stageId: string
+    }
+    const taken = await take('writer', staged.stageId)
+    assert.equal(taken.status, 200)
+    return (await taken.json()) as { unchanged: boolean; musicxml: string | null }
+  }
+  const again = await stageAndTake(pdf)
+  assert.equal(again.unchanged, true)
+  assert.equal(songPdfs().length, before, 'the same PDF is kept once')
+  assert.deepEqual(
+    staged(),
+    [`library/lib-a/staging/${freshId}.pdf`],
+    'and the staged one is taken away'
+  )
+  // (the same sheet printed again: other bytes, the same lead sheet)
+  const reprinted = new Uint8Array([
+    ...new Uint8Array(pdf),
+    ...new TextEncoder().encode('\n%printed again\n'),
+  ]).buffer as ArrayBuffer
+  const same = await stageAndTake(reprinted)
+  assert.equal(same.unchanged, true)
+  assert.match(
+    same.musicxml ?? '',
+    /<score-partwise/,
+    'it is still read, so the import has its lead sheet'
+  )
+  assert.equal(songPdfs().length, before)
+  // (a PDF that says something else is kept, and is then the song's)
+  const other = await stageAndTake(await leadSheetFrom('D4'))
+  assert.equal(other.unchanged, false)
+  assert.equal(songPdfs().length, before + 1)
 
   // A PDF with no lead sheet in it is staged all the same, and says so
   const plain = new TextEncoder().encode(
