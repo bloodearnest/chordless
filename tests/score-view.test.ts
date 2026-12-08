@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { expect, fixture, html } from '@open-wc/testing'
 import { trace } from '@opentelemetry/api'
 import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace'
 import { type ScoreView, ScoreViewErrorEvent } from '../src/components/score-view.ts'
@@ -6,6 +6,7 @@ import '../src/components/score-view.ts'
 import { setRealBookPreference, setUseUnicodeAccidentals } from '../src/js/preferences.ts'
 import { resetTelemetryState } from '../src/js/telemetry/telemetry.ts'
 import { sampleScore } from './score-sample.ts'
+import { waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 

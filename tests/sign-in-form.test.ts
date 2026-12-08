@@ -1,8 +1,8 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { expect, fixture, html } from '@open-wc/testing'
 import '../src/components/sign-in-form.ts'
 import { StepEvent } from '../src/components/email-code-sign-in.ts'
 import type { SignInForm } from '../src/components/sign-in-form.ts'
-import { suppressConsoleLogs } from './test-helpers.ts'
+import { suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it } = window
 

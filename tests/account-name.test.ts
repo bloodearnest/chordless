@@ -1,12 +1,12 @@
 /** Asking for their name once they are signed in with none (account-name.ts, name-prompt.ts). */
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import '../src/components/name-prompt.ts'
 import type { NamePrompt } from '../src/components/name-prompt.ts'
 import { type AccountInfo, setAccountStorageKey } from '../src/js/account-info.ts'
 import { maybeAskName } from '../src/js/account-name.ts'
 import { type FakeAuthWorker, installFakeAuthWorker, sessionFor } from './fake-auth-worker.ts'
 import { must } from './must.ts'
-import { suppressConsoleLogs } from './test-helpers.ts'
+import { suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 

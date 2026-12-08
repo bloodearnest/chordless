@@ -2,7 +2,7 @@
  * The speed test in the app (src/js/speed-test/setlist-run-app.ts, docs/SPEED_TEST.md): it opens the setlist by its
  * routes, runs through it with a banner, stops at a touch, and comes back to where it was with what it found.
  */
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import { trace } from '@opentelemetry/api'
 import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace'
 import { setTelemetryPreference } from '../src/js/preferences.ts'
@@ -15,7 +15,7 @@ import {
 } from '../src/js/speed-test/setlist-run-app.ts'
 import { deviceDetails } from '../src/js/telemetry/device.ts'
 import { fakeSetlistPage } from './fake-setlist-page.ts'
-import { suppressConsoleLogs } from './test-helpers.ts'
+import { suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 

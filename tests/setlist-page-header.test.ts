@@ -4,7 +4,7 @@
  * setlist-page.test.ts; sections, keys and tempo in setlist-page-songs.test.ts.)
  */
 
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import type { AppHeader } from '../src/components/app-header.ts'
 import { EditModeToggleEvent, HeaderInfoClickEvent } from '../src/components/app-header.ts'
 import type { AppModal } from '../src/components/app-modal.ts'
@@ -46,7 +46,7 @@ import { installFakeAuthWorker } from './fake-auth-worker.ts'
 import { measure, melodyOf } from './score-build.ts'
 import { sampleRecord } from './score-sample.ts'
 import { must, useSetlistPage } from './setlist-page-harness.ts'
-import { nextTimestamp, nothingFor, shownToast } from './test-helpers.ts'
+import { nextTimestamp, nothingFor, shownToast, waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 

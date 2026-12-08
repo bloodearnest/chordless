@@ -1,9 +1,10 @@
 /** One church's page (church-view.ts): it is the church the route names */
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import type { ChurchPage } from '../src/components/church-page.ts'
 import '../src/js/views/church-view.ts'
 import type { ChurchView } from '../src/js/views/church-view.ts'
 import { must } from './must.ts'
+import { waitUntil } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window
 

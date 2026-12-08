@@ -3,7 +3,7 @@
  * scope, a fake fetch, and the page's own Cache API under names of the test's own. The real
  * worker, installed in a browser, is in service-worker.playwright.ts.
  */
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import type * as AuthDB from '../src/js/auth-db.ts'
 import {
   startServiceWorker,
@@ -11,7 +11,7 @@ import {
   type WorkerScope,
 } from '../src/js/service-worker-core.ts'
 import { SHARED_CACHE_NAME, takeShared } from '../src/js/shared-incoming.ts'
-import { deleteDatabase, nothingFor, suppressConsoleLogs } from './test-helpers.ts'
+import { deleteDatabase, nothingFor, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 

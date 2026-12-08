@@ -4,7 +4,7 @@
  * library-view.test.ts.)
  */
 
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import type { LitElement } from 'lit'
 import type { AppHeader } from '../src/components/app-header.ts'
 import { SongSelectEvent } from '../src/components/song-list.ts'
@@ -19,7 +19,7 @@ import { addChart } from '../src/js/song-utils.ts'
 import { createSpace, deleteSpace, setSpaceReadOnly } from '../src/js/space.ts'
 import { LibraryView } from '../src/js/views/library-view.ts'
 import { must } from './must.ts'
-import { deleteDatabase, nothingFor, suppressConsoleLogs, wait } from './test-helpers.ts'
+import { deleteDatabase, nothingFor, suppressConsoleLogs, wait, waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 

@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { expect, fixture, html } from '@open-wc/testing'
 import type { ChurchActivity } from '../src/components/church-activity.ts'
 import '../src/components/church-activity.ts'
 import type { ChurchActivityDigest } from '../src/components/church-activity-digest.ts'
@@ -9,7 +9,7 @@ import type { SongInfoDialog } from '../src/components/song-info-dialog.ts'
 import type { ActivityItem } from '../src/js/church-activity.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import { installFakeAuthWorker, sessionFor } from './fake-auth-worker.ts'
-import { clearToasts, shownToast, suppressConsoleLogs } from './test-helpers.ts'
+import { clearToasts, shownToast, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 

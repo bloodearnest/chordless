@@ -248,7 +248,34 @@ export class SpacePeople extends LitElement {
   }
 
   /** Change the people in the space's database, then read them again; a failure is said in a toast */
-  async _change(
+  /** The changes being made, and the questions asked before them: what `whenIdle` waits for */
+  readonly #working = new Set<Promise<unknown>>()
+
+  #track<T>(work: Promise<T>): Promise<T> {
+    this.#working.add(work)
+    const done = () => this.#working.delete(work)
+    work.then(done, done)
+    return work
+  }
+
+  /**
+   * Resolves when nothing is being changed (a rename, an address, a merge, a deletion, and the reading of the people again
+   * after it) and the page is drawn: for a caller that must know the change is made, such as a test, which would otherwise wait
+   * a fixed time for a save that takes as long as the machine is busy
+   */
+  async whenIdle(): Promise<void> {
+    while (this.#working.size) await Promise.allSettled([...this.#working])
+    await this.updateComplete
+  }
+
+  _change(
+    failure: string,
+    work: (db: Awaited<ReturnType<typeof openSpace>>) => Promise<unknown>
+  ): Promise<void> {
+    return this.#track(this.#changeNow(failure, work))
+  }
+
+  async #changeNow(
     failure: string,
     work: (db: Awaited<ReturnType<typeof openSpace>>) => Promise<unknown>
   ) {
@@ -301,7 +328,11 @@ export class SpacePeople extends LitElement {
     )
   }
 
-  async _merge(person: Person, event: Event): Promise<void> {
+  _merge(person: Person, event: Event): Promise<void> {
+    return this.#track(this.#merge(person, event))
+  }
+
+  async #merge(person: Person, event: Event): Promise<void> {
     const select = event.target as HTMLSelectElement
     const into = this._people.find(each => each.id === select.value)
     select.value = ''
@@ -314,7 +345,11 @@ export class SpacePeople extends LitElement {
     await this._change('toast-people-merge-failed', db => mergePersonInto(db, person.id, into.id))
   }
 
-  async _delete(person: Person): Promise<void> {
+  _delete(person: Person): Promise<void> {
+    return this.#track(this.#delete(person))
+  }
+
+  async #delete(person: Person): Promise<void> {
     const modal = this._confirm.value as AppModal
     modal.heading = t('confirm-person-delete-heading')
     modal.confirmLabel = t('confirm-person-delete-button')

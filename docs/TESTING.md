@@ -19,6 +19,21 @@ timeout to match.
 | Browser unit | Web Test Runner, in Chromium | `tests/*.test.ts` (not `*.node.test.ts`) | `just test-unit` |
 | End to end | Playwright, against `just serve` | `tests/*.playwright.ts` | `just test-browser-headless` |
 
+Flaky tests, and what has fixed them so far (December 2026), since the same causes come back:
+- **A fixed wait for work that takes as long as the machine is busy** (`setTimeout(60)` after a save). The page says when it is
+  done (`SpacePeople.whenIdle()`), and the test waits for that; a test where the work is made slow on purpose fails with the
+  old wait.
+- **A press measured before the layout stops moving** (a resized window, text fitted to the screen). Wait until the element's
+  box is the same twice, measure then, and make the gesture again if it opens nothing (`hold` in `chart-annotations`).
+- **Asserting what depends on the machine** (how many songs were drawn at first: the window tuner steps in when frames run long).
+  Assert what must hold for every machine.
+- **The library's one second for `waitUntil`**, which a page that saves to IndexedDB, fetches and then draws outlasts on a busy
+  machine: `waitUntil` is `tests/test-helpers.ts`'s, which gives it eight (a wait for a condition costs only the time it takes).
+- **A limit for slow work**: Verovio engraving, a page's first load, the background fetch of the heavy files. A named, larger
+  limit for that work (`ENGRAVE_MS`), not a larger one for everything.
+A way to find them: run the suite again and again with more workers than cores (`just test-e2e chromium --repeat-each 3 --workers 20`),
+on a machine nothing else is using: a machine already busy kills the web server, and every test after it fails.
+
 New test files are picked up by their name; there's no list to add them to.
 
 `just test` ends with `just stats`, which records each suite's test count, failures, run time and

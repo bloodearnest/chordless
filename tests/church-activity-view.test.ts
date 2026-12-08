@@ -1,9 +1,10 @@
 /** What changed in a church's library (church-activity-view.ts): it is the church the route names */
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import type { ChurchActivity } from '../src/components/church-activity.ts'
 import '../src/js/views/church-activity-view.ts'
 import type { ChurchActivityView } from '../src/js/views/church-activity-view.ts'
 import { must } from './must.ts'
+import { waitUntil } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window
 

@@ -4,7 +4,7 @@
  * Worker, is in import-setlist.playwright.ts.)
  */
 
-import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { expect, fixture, html } from '@open-wc/testing'
 import {
   type SetlistEmailImport,
   SetlistEmailImportedEvent,
@@ -28,7 +28,7 @@ import { makeEntry, makeImportedSong, makeSetlist } from './builders.ts'
 import { addSong } from './device-harness.ts'
 import { FakeAuthWorker, installFakeAuthWorker } from './fake-auth-worker.ts'
 import { must } from './must.ts'
-import { deleteDatabase, nothingFor, suppressConsoleLogs } from './test-helpers.ts'
+import { deleteDatabase, nothingFor, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 import '../src/components/setlist-email-import.ts'
 
 const { describe, it, beforeEach, afterEach } = window

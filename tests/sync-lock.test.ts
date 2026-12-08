@@ -1,5 +1,6 @@
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import { withSyncLock } from '../src/js/sync-lock.ts'
+import { waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 

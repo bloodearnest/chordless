@@ -1,4 +1,4 @@
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import { openSpace } from '../src/js/db.ts'
 import { PadAudioController } from '../src/js/pad-audio-controller.ts'
 import { PAD_FILE_KEYS } from '../src/js/pad-keys.ts'
@@ -27,7 +27,7 @@ import { makePadSet } from './builders.ts'
 import { installFakeAuthWorker, sessionFor } from './fake-auth-worker.ts'
 import { MemoryStorage, PERSONAL_PADS, padSources } from './memory-storage.ts'
 import { must } from './must.ts'
-import { suppressConsoleLogs } from './test-helpers.ts'
+import { suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 import { buildZip, type ZipEntry } from './zip.ts'
 
 const { describe, it, beforeEach, afterEach } = window

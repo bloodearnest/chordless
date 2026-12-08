@@ -2,7 +2,7 @@
  * One church's page (church-page.ts and the parts it is made of): its details, teams and people, the dialogs for changing a
  * person and inviting someone, and the rule that a change to a church is made online or not at all.
  */
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import type { ChurchDetailsDialog } from '../src/components/church-details-dialog.ts'
 import { readChurchDetails } from '../src/components/church-fields.ts'
 import type { ChurchInviteDialog } from '../src/components/church-invite-dialog.ts'
@@ -19,7 +19,7 @@ import type {
   ChurchTeam,
 } from '../src/js/church-client.ts'
 import { must } from './must.ts'
-import { clearToasts, shownToast } from './test-helpers.ts'
+import { clearToasts, shownToast, waitUntil } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window
 const elements: ChurchPage[] = []

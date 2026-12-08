@@ -1,4 +1,4 @@
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import '../src/components/app-header.ts'
 import '../src/components/nav-menu.ts'
 import {
@@ -10,7 +10,7 @@ import { AppUpdateChangeEvent, appUpdate } from '../src/js/app-update.ts'
 import { setRouter } from '../src/js/navigation.ts'
 import { provideRoute } from '../src/js/route-context.ts'
 import { WaitingImportsEvent } from '../src/js/waiting-imports.ts'
-import { A11Y, settle } from './test-helpers.ts'
+import { A11Y, settle, waitUntil } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window
 

@@ -1,13 +1,13 @@
 import { ChordlessDB } from '../src/js/db.ts'
 import { SpaceDataStore } from '../src/js/space-data-store.ts'
 import { makeEntry } from './builders.ts'
-import { deleteDatabase } from './test-helpers.ts'
+import { deleteDatabase, waitUntil } from './test-helpers.ts'
 /**
  * What the setlist page does with a song's sections, key, tempo, capo and settings, and the state
  * it keeps. (Moving between songs and the header are in setlist-page-header.test.ts.)
  */
 
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import type { AppModal } from '../src/components/app-modal.ts'
 import { CapoChangeEvent } from '../src/components/capo-selector.ts'
 import { KeyChangeEvent } from '../src/components/key-selector.ts'

@@ -1,6 +1,6 @@
 /** The home page as it is shown: the setlists, the welcome card, and creating a setlist */
 
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import type { AppModal } from '../src/components/app-modal.ts'
 import type { SetlistDetailsForm } from '../src/components/setlist-details-form.ts'
 import {
@@ -22,7 +22,13 @@ import { type HomeView, sharedRow } from '../src/js/views/home-view.ts'
 import { makeSetlist } from './builders.ts'
 import { FakeAuthWorker, installFakeAuthWorker } from './fake-auth-worker.ts'
 import { must } from './must.ts'
-import { clearToasts, deleteDatabase, shownToast, suppressConsoleLogs } from './test-helpers.ts'
+import {
+  clearToasts,
+  deleteDatabase,
+  shownToast,
+  suppressConsoleLogs,
+  waitUntil,
+} from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 

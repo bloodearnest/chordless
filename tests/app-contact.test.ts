@@ -1,9 +1,9 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { expect, fixture, html } from '@open-wc/testing'
 import { AppContact } from '../src/components/app-contact.ts'
 import { appUpdate } from '../src/js/app-update.ts'
 import { CONTACT_ADDRESS } from '../src/js/contact.ts'
 import { setTelemetryPreference } from '../src/js/preferences.ts'
-import { suppressConsoleLogs } from './test-helpers.ts'
+import { suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 import '../src/components/app-contact.ts'
 
 const { describe, it, beforeEach } = window

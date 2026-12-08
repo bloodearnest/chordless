@@ -1,4 +1,4 @@
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import { LitElement } from 'lit'
 import { PAD_FILE_KEYS } from '../src/js/pad-keys.ts'
 import {
@@ -11,7 +11,7 @@ import {
 import { PadSetsController } from '../src/js/pad-sets-controller.ts'
 import { makePadSet } from './builders.ts'
 import { MemoryStorage, padSources } from './memory-storage.ts'
-import { suppressConsoleLogs } from './test-helpers.ts'
+import { suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window
 

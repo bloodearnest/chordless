@@ -2,7 +2,7 @@
  * The setlist page draws only the songs near the one in view (docs/LAZY_SONGS.md): a place in the row
  * for every song, and the chart of the ones near it, drawn before it is scrolled to, and ahead of a swipe.
  */
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import type { SongDisplay } from '../src/components/song-display.ts'
 import type { SongSection } from '../src/components/song-section.ts'
 import {
@@ -11,6 +11,7 @@ import {
   setTelemetryPreference,
 } from '../src/js/preferences.ts'
 import { must, useSetlistPage } from './setlist-page-harness.ts'
+import { waitUntil } from './test-helpers.ts'
 
 const { describe, it } = window
 

@@ -2,10 +2,10 @@
  * The app's notice of setlists from email waiting to be made (src/js/waiting-imports.ts): a toast the first time
  * this device sees each, and the event the menu's dot and item follow.
  */
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import type { WaitingImport } from '../src/js/email-imports.ts'
 import { WaitingImports, WaitingImportsEvent } from '../src/js/waiting-imports.ts'
-import { suppressConsoleLogs } from './test-helpers.ts'
+import { suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 

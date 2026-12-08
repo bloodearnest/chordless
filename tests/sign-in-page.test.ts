@@ -3,12 +3,13 @@
  * whether this browser or the installed app is the one to sign in (they keep separate sign-ins), and does not use
  * the link up until told to.
  */
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import '../src/components/sign-in-page.ts'
 import type { SignInPage } from '../src/components/sign-in-page.ts'
 import { EmailCodeError } from '../src/js/google-auth.ts'
 import type { JoinOs } from '../src/js/join-device.ts'
 import { must } from './must.ts'
+import { waitUntil } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window
 

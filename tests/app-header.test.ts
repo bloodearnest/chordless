@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { expect, fixture, html } from '@open-wc/testing'
 import {
   type AppHeader,
   EditModeToggleEvent,
@@ -8,7 +8,7 @@ import {
 } from '../src/components/app-header.ts'
 import { AppUpdateChangeEvent } from '../src/js/app-update.ts'
 import { WaitingImportsEvent } from '../src/js/waiting-imports.ts'
-import { nothingFor, wait } from './test-helpers.ts'
+import { nothingFor, wait, waitUntil } from './test-helpers.ts'
 import '../src/components/app-header.ts'
 
 import { must } from './must.ts'

@@ -2,14 +2,14 @@
  * Which spaces are syncing now (sync-status.ts), what a space with no setlists is (empty-space-kind.ts)
  * and what the home page shows for it (components/empty-space.ts).
  */
-import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { expect, fixture, html } from '@open-wc/testing'
 import '../src/components/empty-space.ts'
 import type { EmptySpace } from '../src/components/empty-space.ts'
 import type { Space } from '../src/js/data-types.ts'
 import { emptySpaceKind } from '../src/js/empty-space-kind.ts'
 import { forgetSync, lastSyncOf, recordSync } from '../src/js/last-sync.ts'
 import { SyncStatusEvent, syncRunning, trackSync } from '../src/js/sync-status.ts'
-import { clearToasts, shownToast, suppressConsoleLogs } from './test-helpers.ts'
+import { clearToasts, shownToast, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 

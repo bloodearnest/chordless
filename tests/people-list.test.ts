@@ -2,7 +2,7 @@
  * A Personal space's list of people (people-list.ts): the people who lead its setlists, in one table that sorts and searches,
  * with an editor for one person.
  */
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import { nothing } from 'lit'
 import '../src/components/people-list.ts'
 import type { PeopleList } from '../src/components/people-list.ts'
@@ -10,7 +10,7 @@ import type { Person, Space } from '../src/js/data-types.ts'
 import { openSpace } from '../src/js/db.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
 import { must } from './must.ts'
-import { clearToasts, suppressConsoleLogs } from './test-helpers.ts'
+import { clearToasts, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window
 

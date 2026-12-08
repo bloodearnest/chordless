@@ -7,7 +7,7 @@
  * space's database under a name of its own.
  */
 
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import { render } from 'lit'
 import type { MusicalMetadataDisplay } from '../src/components/musical-metadata-display.ts'
 import type { SongDisplay } from '../src/components/song-display.ts'
@@ -39,7 +39,7 @@ import { getSongUserPrefs } from '../src/js/song-user-prefs.ts'
 import { setlistTemplate } from '../src/js/views/setlist-view.ts'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
 import { must } from './must.ts'
-import { clearToasts, settle, shownToast, suppressConsoleLogs } from './test-helpers.ts'
+import { clearToasts, settle, shownToast, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, before, beforeEach, afterEach } = window
 

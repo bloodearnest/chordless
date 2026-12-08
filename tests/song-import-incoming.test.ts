@@ -2,7 +2,7 @@
  * The import page's other ways in: what the system opens or another app shares (files, text, and
  * PDF charts), choosing files, and making a setlist for the songs.
  */
-import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { expect, fixture, html } from '@open-wc/testing'
 import type { SongImport } from '../src/components/song-import.ts'
 import { SongImportedEvent } from '../src/components/song-import.ts'
 import { openDefaultSpace } from '../src/js/all-spaces.ts'
@@ -15,7 +15,7 @@ import { createSpace, deleteSpace } from '../src/js/space.ts'
 import { stagePdf } from '../src/js/stage-pdf.ts'
 import { must } from './must.ts'
 import { staging } from './song-import-helpers.ts'
-import { nothingFor, suppressConsoleLogs } from './test-helpers.ts'
+import { nothingFor, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 import '../src/components/song-import.ts'
 
 const { describe, it, beforeEach, afterEach } = window

@@ -1,4 +1,4 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { expect, fixture, html } from '@open-wc/testing'
 import type { HelpTooltip } from '../src/components/help-tooltip.ts'
 import { type SongVersions, SongVersionsChangedEvent } from '../src/components/song-versions.ts'
 import '../src/components/song-versions.ts'
@@ -14,6 +14,7 @@ import {
   deleteDatabase,
   shownToast,
   suppressConsoleLogs,
+  waitUntil,
 } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window

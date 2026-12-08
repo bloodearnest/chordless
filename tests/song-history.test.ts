@@ -1,5 +1,6 @@
-import { expect, fixture, html, waitUntil } from '@open-wc/testing'
+import { expect, fixture, html } from '@open-wc/testing'
 import type { SongHistory } from '../src/components/song-history.ts'
+import { waitUntil } from './test-helpers.ts'
 import '../src/components/song-history.ts'
 import { SongVersionsChangedEvent } from '../src/components/song-versions.ts'
 import { ChordlessDB } from '../src/js/db.ts'

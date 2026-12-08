@@ -1,4 +1,4 @@
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import { setRouter } from '../src/js/navigation.ts'
 import { createSpace, deleteSpace } from '../src/js/space.ts'
@@ -6,7 +6,7 @@ import '../src/js/views/setlist-view.ts'
 import type { SetlistView } from '../src/js/views/setlist-view.ts'
 import { makeSetlist } from './builders.ts'
 import { must } from './must.ts'
-import { settle } from './test-helpers.ts'
+import { settle, waitUntil } from './test-helpers.ts'
 
 const { it, describe, beforeEach, afterEach } = window
 const guest = '#sh_aaaaaaaaaaaaaaaaaaaaaa'

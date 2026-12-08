@@ -3,7 +3,7 @@
  * happened as attributes, and nothing at all when reports are off. The SDK that sends them is not
  * loaded here: spans go to an in-memory exporter.
  */
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import { context, propagation, ROOT_CONTEXT, SpanKind, trace } from '@opentelemetry/api'
 import type { FetchInstrumentation } from '@opentelemetry/browser-instrumentation/experimental/fetch'
 import { W3CTraceContextPropagator } from '@opentelemetry/core'
@@ -32,7 +32,7 @@ import {
   timedFetch as timedFetchNow,
   traced as tracedNow,
 } from '../src/js/telemetry/telemetry.ts'
-import { suppressConsoleLogs } from './test-helpers.ts'
+import { suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 

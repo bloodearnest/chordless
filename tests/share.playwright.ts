@@ -133,17 +133,23 @@ test.describe('A setlist shared by a link the Worker keeps', () => {
   }) => {
     await serveShare(context)
     await page.goto(`/s/${ID}`)
-    await expect(page.locator('setlist-overview')).toContainText('Amazing Grace')
+    await expect(page.locator('setlist-overview')).toContainText('Amazing Grace', {
+      timeout: 15_000,
+    })
     await serveShare(context, { status: 410 })
     await page.goto(`/s/${ID}`)
-    await expect(page.locator('#share-status')).toHaveText('This share has ended')
+    await expect(page.locator('#share-status')).toHaveText('This share has ended', {
+      timeout: 15_000,
+    })
   })
 
   test('says a link to a Drive file has ended: Drive is gone', { tag: '@logic' }, async ({
     page,
   }) => {
     await page.goto('/s/1gaujHBXmLfJDPtBn5plrCrTukHnkIB8Y#abc')
-    await expect(page.locator('#share-status')).toHaveText('This share has ended')
+    await expect(page.locator('#share-status')).toHaveText('This share has ended', {
+      timeout: 15_000,
+    })
   })
 
   test('does not open a share that has already expired', { tag: '@logic' }, async ({
@@ -158,7 +164,9 @@ test.describe('A setlist shared by a link the Worker keeps', () => {
       })
     )
     await page.goto(`/s/${ID}`)
-    await expect(page.locator('#share-status')).toHaveText('This share has ended')
+    await expect(page.locator('#share-status')).toHaveText('This share has ended', {
+      timeout: 15_000,
+    })
   })
 
   test('is listed under "Shared with me" on the home page, until it ends', async ({
@@ -182,7 +190,9 @@ test.describe('A setlist shared by a link the Worker keeps', () => {
 
     await serveShare(context, { status: 404 })
     await page.goto(`/s/${ID}`)
-    await expect(page.locator('#share-status')).toHaveText('This share has ended')
+    await expect(page.locator('#share-status')).toHaveText('This share has ended', {
+      timeout: 15_000,
+    })
     await page.goto('/')
     await expect(page.locator('setlist-group', { hasText: 'Shared with me' })).toHaveCount(0)
   })

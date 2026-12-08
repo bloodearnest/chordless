@@ -1,5 +1,5 @@
 /** What this device keeps, for the About page (device-data.ts, device-data.ts's component): the storage figures and each library's contents */
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import type { DeviceData } from '../src/components/device-data.ts'
 import '../src/components/device-data.ts'
 import { churchClient } from '../src/js/church-client.ts'
@@ -13,7 +13,13 @@ import { type ExportChurch, readExport, type SpaceExport } from '../src/js/space
 import { makeSetlist } from './builders.ts'
 import { addSong } from './device-harness.ts'
 import { must } from './must.ts'
-import { clearToasts, deleteDatabase, shownToast, suppressConsoleLogs } from './test-helpers.ts'
+import {
+  clearToasts,
+  deleteDatabase,
+  shownToast,
+  suppressConsoleLogs,
+  waitUntil,
+} from './test-helpers.ts'
 
 const { describe, it, afterEach, beforeEach } = window
 

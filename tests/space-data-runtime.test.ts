@@ -1,4 +1,4 @@
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import { type DataChange, DataChangeEvent } from '../src/js/data-changes.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
 import { songsChangedHere, syncLibrarySongs } from '../src/js/library-song-sync.ts'
@@ -13,6 +13,7 @@ import {
 } from '../src/js/space-data-runtime.ts'
 import { SpaceOutboxChangedEvent } from '../src/js/space-data-store.ts'
 import { TeamSpacesAddedEvent } from '../src/js/team-memberships.ts'
+import { waitUntil } from './test-helpers.ts'
 
 const { describe, it } = window
 

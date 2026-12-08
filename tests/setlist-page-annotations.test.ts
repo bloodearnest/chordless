@@ -3,7 +3,7 @@
  * a spot on a chart opens it, and what it answers is kept where the annotation's kind says and drawn.
  * How the editor looks is in annotation-editor.test.ts; a hold becoming a request in chart-annotations-display.test.ts.
  */
-import { expect, waitUntil } from '@open-wc/testing'
+import { expect } from '@open-wc/testing'
 import type { AnnotationEditor } from '../src/components/annotation-editor.ts'
 import type { SongDisplay } from '../src/components/song-display.ts'
 import { AnnotationRequestEvent, type SongSection } from '../src/components/song-section.ts'
@@ -15,7 +15,7 @@ import {
 } from '../src/js/setlist/local-state.ts'
 import { makeAnnotation, makeEntry } from './builders.ts'
 import { must, useSetlistPage } from './setlist-page-harness.ts'
-import { clearToasts, shownToast } from './test-helpers.ts'
+import { clearToasts, shownToast, waitUntil } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window
 
