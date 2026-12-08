@@ -105,6 +105,12 @@ by the Worker, never by the browser, and the app does not carry pdf.js. Two step
    is the one an upload always had. The device writes the rows from the MusicXML it was given (`attachLeadSheet`), as before; only the
    reading of a PDF moved.
 
+**An import of what the song has is no import.** The same ChordPro is "the same song again" and asks nothing. The Worker keeps a PDF only if it says
+something new: the SHA-256 of the PDF and of the MusicXML read from it are kept with each stored PDF (object metadata), and a PDF with the same
+bytes, or another with the same MusicXML (a sheet printed again), is not kept, and the answer says `unchanged`. On the device the same lead
+sheet again writes nothing (`attachLeadSheet`): neither a row, a score nor a detection is rewritten, so nothing is marked changed. A PDF
+kept before the hashes were recorded is compared by none, so the first import of it again keeps one more.
+
 What the import wrote is on the device first, and reaches the server when the space is synced; the import asks for that sync itself, then
 moves the staged PDFs, and says so when it could not ("saved on this device, but not on the server yet", with Try again). Nothing is
 lost, and importing the song again is the same song. Songs are not written by the Worker: that would be a second copy of the row logic, and

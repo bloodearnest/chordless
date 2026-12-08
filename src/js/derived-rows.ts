@@ -86,6 +86,10 @@ function newLeadSheetRow(chart: SongRecord, sheet: LeadSheet, text: string): Son
   }
 }
 
+/** Whether what the detector found is the same as what a row keeps (the objects are plain JSON) */
+const sameFound = (kept: unknown, found: unknown) =>
+  JSON.stringify(kept ?? null) === JSON.stringify(found ?? null)
+
 /** Make the row of a song's lead sheet again for a new PDF: its text is replaced, and an edit of it is kept, with the new text beside it */
 async function remakeLeadSheetRow(
   db: ChordlessDB,
@@ -95,6 +99,15 @@ async function remakeLeadSheetRow(
 ): Promise<SongRecord> {
   const chart = (await db.getChordPro(row.chordproFileId)) as ChordProRecord
   const edited = chart.base !== undefined
+  // (the same sheet again: the row is as it would be made, so nothing is written, and nothing is marked as changed)
+  const score = await db.getScore(row.uuid)
+  if (
+    !edited &&
+    chart.content === text &&
+    score?.xml === sheet.musicxml &&
+    row.generator === GENERATOR_VERSION
+  )
+    return row
   const saved: ChordProRecord = {
     ...chart,
     modifiedDate: new Date().toISOString(),
@@ -132,9 +145,14 @@ export async function attachLeadSheet(
 ): Promise<SongRecord> {
   const detection = asDetection(sheet.derived)
   if (choice === 'one-row') {
-    await db.saveScore(
-      scoreRecord(chart.uuid, sheet.musicxml, chart.key, await db.getScore(chart.uuid))
-    )
+    const had = await db.getScore(chart.uuid)
+    // (the same sheet again, and what was found of it the same: nothing is written)
+    if (had?.xml === sheet.musicxml && sameFound(chart.detection, detection)) {
+      const made = await leadSheetRowOf(db, chart)
+      if (made && (await canMerge(db, made))) await db.deleteSong(made.uuid)
+      return chart
+    }
+    await db.saveScore(scoreRecord(chart.uuid, sheet.musicxml, chart.key, had))
     const saved = await db.updateSong(chart.uuid, song => {
       song.detection = detection
     })
@@ -144,9 +162,10 @@ export async function attachLeadSheet(
     return saved ?? chart
   }
   if (await db.getScore(chart.uuid)) await db.deleteScore(chart.uuid)
-  await db.updateSong(chart.uuid, song => {
-    song.detection = detection
-  })
+  if (!sameFound(chart.detection, detection))
+    await db.updateSong(chart.uuid, song => {
+      song.detection = detection
+    })
   const existing = await leadSheetRowOf(db, chart)
   const text = withHeader(sheet.derived.generated, chart.title, sheet.derived.sheetKey)
   if (existing) return remakeLeadSheetRow(db, existing, sheet, text)
