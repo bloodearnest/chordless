@@ -292,6 +292,76 @@ export function tracedStub<T extends object>(stub: T, className: string): T {
 }
 
 /**
+ * A provider for one request or one job: these are few, and nothing is held between them. The batch goes at the end, in one call, when it
+ * is shut down.
+ */
+function providerFor(
+  env: Env & { OTLP_ENDPOINT?: string; OTLP_HEADERS?: string },
+  deps: TelemetryDeps | undefined,
+  allowed: Promise<boolean>
+): TracerProvider {
+  const version = env.CF_VERSION_METADATA?.id
+  return new TracerProvider({
+    resource: resourceFromAttributes({
+      [ATTR_SERVICE_NAME]: SERVICE_NAME,
+      ...(version ? { [ATTR_SERVICE_VERSION]: version } : {}),
+    }),
+    spanProcessors: [
+      new BatchSpanProcessor({
+        exporter: new ForwardingExporter(
+          env.OTLP_ENDPOINT as string,
+          env.OTLP_HEADERS as string,
+          deps,
+          allowed
+        ),
+        scheduledDelayMillis: 60_000,
+      }),
+    ],
+  })
+}
+
+/**
+ * Run work the Worker starts by itself, which has no request to carry a trace (the daily cron), under a span of its own, the active one
+ * while it runs (so `annotateRequest` and `recordError` reach it), and send it when it ends. A failure is recorded and thrown again.
+ * Nothing is done where no destination is set up.
+ */
+export async function withJobSpan<T>(
+  env: Env,
+  deps: TelemetryDeps | undefined,
+  name: string,
+  run: () => Promise<T>
+): Promise<T> {
+  if (!env.OTLP_ENDPOINT?.startsWith('https://') || !env.OTLP_HEADERS) return run()
+  const provider = providerFor(env, deps, Promise.resolve(true))
+  const tracer = provider.getTracer(SERVICE_NAME)
+  const span = tracer.startSpan(
+    `chordless.worker.${name}`,
+    { kind: SpanKind.INTERNAL },
+    ROOT_CONTEXT
+  )
+  span.setAttribute('chordless.job', name)
+  const version = env.CF_VERSION_METADATA?.id
+  if (version) span.setAttribute('cloudflare.script_version.id', version)
+  const tracing: Tracing = { tracer, children: 0 }
+  // (a cron can wait for the send: there is no response to hurry)
+  const finish = async () => {
+    span.end()
+    await provider.shutdown()
+  }
+  let result: T
+  try {
+    result = await context.with(trace.setSpan(ROOT_CONTEXT, span).setValue(TRACING, tracing), run)
+  } catch (error) {
+    span.recordException(error instanceof Error ? error : new Error(String(error)))
+    span.setStatus({ code: SpanStatusCode.ERROR })
+    await finish()
+    throw error
+  }
+  await finish()
+  return result
+}
+
+/**
  * Run the request, and if it carried the page's trace context, make our span for it, the active one
  * while it runs (so the calls it makes are children: `tracedFetch`, `tracedStub`), and send it after.
  * Nothing is done for a request without one (the static files, a share link, the live socket), or
@@ -322,25 +392,7 @@ export async function withWorkerSpan(
   }
 
   const version = env.CF_VERSION_METADATA?.id
-  // (a provider for the one request: these are few, and nothing is held between them. The batch
-  // goes at the end, in one call, when it is shut down)
-  const provider = new TracerProvider({
-    resource: resourceFromAttributes({
-      [ATTR_SERVICE_NAME]: SERVICE_NAME,
-      ...(version ? { [ATTR_SERVICE_VERSION]: version } : {}),
-    }),
-    spanProcessors: [
-      new BatchSpanProcessor({
-        exporter: new ForwardingExporter(
-          env.OTLP_ENDPOINT,
-          env.OTLP_HEADERS,
-          deps,
-          withinLimit(request, env)
-        ),
-        scheduledDelayMillis: 60_000,
-      }),
-    ],
-  })
+  const provider = providerFor(env, deps, withinLimit(request, env))
   const tracer = provider.getTracer(SERVICE_NAME)
   const span = tracer.startSpan('chordless.worker.handle', { kind: SpanKind.SERVER }, parent)
   const tracing: Tracing = { tracer, children: 0 }

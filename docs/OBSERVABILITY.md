@@ -388,6 +388,16 @@ from 1 December 2026 Cloudflare bills the traces it stores. Whether an incoming 
 honoured is not documented, so the first thing to check is that a page's trace and the Worker's span
 share a trace id in Honeycomb.
 
+## The daily run (a job with no request)
+
+The Worker's cron (`wrangler.toml [triggers]`, once a day) has no request to carry the page's trace, so `withJobSpan` (`worker/src/trace.ts`)
+makes the run a root span of its own, `chordless.worker.daily`, kind internal, sent when it ends (a cron may wait for the send), by the same
+forwarding exporter and with the same destination as the request spans, and not at all where none is set up. `annotateRequest` and
+`recordError` reach it while it runs. It carries `chordless.job`, the version, `chordless.shares.removed` (the shares cleaned up),
+`chordless.digest.sent` and `chordless.digest.failed` (the summaries of library activity, docs/LIBRARY_HISTORY.md, slice 4), and an
+`exception` event for each failure, with the span in error if either half failed (the other half still runs). No address, title or text
+of an email is on it.
+
 ## If volume grows
 
 Honeycomb bills by event, and we do not sample. If that has to change, in this order:
