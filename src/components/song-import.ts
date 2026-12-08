@@ -35,7 +35,7 @@ import {
 } from '../js/song-utils.ts'
 import { songSelectLink } from '../js/songselect-link.ts'
 import {
-  adoptStagedPdfs,
+  keepOnServer,
   NoStagingError,
   type StagedPdf,
   type StagedPdfs,
@@ -214,8 +214,8 @@ export class SongImport extends LitElement {
   _created: SongRecord[] = []
   /** The staged PDFs not yet made their songs' PDFs, by the uuid of the song */
   _staged: StagedPdfs = new Map()
-  /** Makes the staged PDFs the songs' PDFs (a test swaps it) */
-  adopt = adoptStagedPdfs
+  /** Makes what was imported reach the server (a test swaps it) */
+  keep = keepOnServer
   /** Whether a choice about a duplicate has been carried out: the space can no longer be changed */
   _applied = false
   declare _newSetlist: Partial<Setlist> | null
@@ -760,12 +760,12 @@ export class SongImport extends LitElement {
   }
 
   /**
-   * Make the staged PDFs the PDFs of their songs (`stage-pdf.ts`): the space's songs are synced first, as the Worker can only keep a PDF
-   * for a song it has. A failure is a toast with a way to try again: they are still staged, and wait here.
+   * Make what was imported reach the server (`stage-pdf.ts`): the songs are synced, and the staged PDFs made their songs' PDFs. The import
+   * is written on this device first, so a failure says so, with a way to try again: nothing is lost, and what is waiting is still here.
    */
-  async _adoptPdfs(): Promise<void> {
+  async _keepOnServer(): Promise<void> {
     try {
-      await this.adopt(
+      await this.keep(
         await getSpaceById(this._spaceId),
         this._staged,
         /* v8 ignore next 3 -- wiring to the real sync: the order (sync, then each move) is tested in stage-pdf.node.test.ts */
@@ -773,11 +773,11 @@ export class SongImport extends LitElement {
         workerConnection()
       )
     } catch (error) {
-      console.error('[Import] Could not keep the lead sheet PDFs:', error)
-      toast(t('import-pdf-failed', { n: this._staged.size }), {
+      console.error('[Import] Could not save the import to the server:', error)
+      toast(t('import-not-on-server'), {
         kind: 'error',
         details: errorMessage(error),
-        action: { label: t('action-try-again'), run: () => this._adoptPdfs() },
+        action: { label: t('action-try-again'), run: () => this._keepOnServer() },
       })
     }
   }
@@ -1253,7 +1253,7 @@ export class SongImport extends LitElement {
     } finally {
       this._applying = ''
     }
-    await this._adoptPdfs()
+    await this._keepOnServer()
   }
 
   async _carryOutPicks(items: ImportItem[]): Promise<void> {

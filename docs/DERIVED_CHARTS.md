@@ -105,6 +105,11 @@ by the Worker, never by the browser, and the app does not carry pdf.js. Two step
    is the one an upload always had. The device writes the rows from the MusicXML it was given (`attachLeadSheet`), as before; only the
    reading of a PDF moved.
 
+What the import wrote is on the device first, and reaches the server when the space is synced; the import asks for that sync itself, then
+moves the staged PDFs, and says so when it could not ("saved on this device, but not on the server yet", with Try again). Nothing is
+lost, and importing the song again is the same song. Songs are not written by the Worker: that would be a second copy of the row logic, and
+would make songs online-first to create and offline-first to edit.
+
 The reading is not slow (23 to 177 ms a sheet), so stage is an ordinary request and the batch of a hundred and thirty-seven is sent
 four at a time. `unpdf` stays a dependency (the Worker and the email Worker read PDFs with it) but leaves the browser bundle.
 

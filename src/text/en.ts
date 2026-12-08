@@ -1060,11 +1060,7 @@ import-melody-kept = The lead sheet is kept with the song.
 # { $sections } are the sections of the chart that the lead sheet does not agree with.
 import-sheet-two-differ = The lead sheet and the chart differ in { $sections }, so they are kept as two versions: the SongSelect chart, and "SongSelect Lead Sheet", made from the lead sheet.
 import-sheet-two-key = The lead sheet is in another key than the chart, so they are kept as two versions: the SongSelect chart, and "SongSelect Lead Sheet", made from the lead sheet.
-# { $n } is how many of the lead sheet PDFs have not been kept.
-import-pdf-failed = { $n ->
-    [one] A lead sheet PDF could not be kept on the server
-   *[other] { $n } lead sheet PDFs could not be kept on the server
-}
+import-not-on-server = The import is saved on this device, but not on the server yet. Nothing is lost.
 import-sheet-one = Keep as one version
 
 import-range-set = Set the range yourself
