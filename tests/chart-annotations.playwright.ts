@@ -19,17 +19,39 @@ const word = (page: Page, text: string) =>
   page.locator('song-section .chord-segment', { hasText: text }).first()
 
 /**
- * Press and hold in the middle of an element, as a finger or a held mouse button would. The app opens the editor after HOLD_MS
- * (500) by a timer in the page; the hold is well past that, because a page busy under a full run can fire the timer late, after the
- * button is up, and then nothing opens (it failed that way in three full runs, and never alone).
+ * Press and hold in the middle of a word, as a finger or a held mouse button would, until the editor opens. The app opens the
+ * editor after HOLD_MS (500) by a timer in the page, which a page busy under a full run can fire late, after the button is up,
+ * and then nothing opens; and a layout still fitting the text to the screen (a resized window) moves the word after it is
+ * measured, so the press lands where it was. So the word is measured once it has stopped moving, the hold is well past the
+ * timer, and a hold that opens nothing is made again (it failed both ways in full runs, and never alone).
  */
 async function hold(page: Page, text: string, ms = 1500) {
-  const box = await word(page, text).boundingBox()
-  if (!box) throw new Error(`No ${text}`)
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 4)
-  await page.mouse.down()
-  await page.waitForTimeout(ms)
-  await page.mouse.up()
+  for (let attempt = 0; attempt < 4; attempt++) {
+    let before = ''
+    await expect
+      .poll(
+        async () => {
+          const now = JSON.stringify(await word(page, text).boundingBox())
+          const still = now === before
+          before = now
+          return still
+        },
+        { intervals: [150], message: `${text} to stop moving` }
+      )
+      .toBe(true)
+    const box = await word(page, text).boundingBox()
+    if (!box) throw new Error(`No ${text}`)
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height - 4)
+    await page.mouse.down()
+    await page.waitForTimeout(ms)
+    await page.mouse.up()
+    try {
+      await expect(editor(page)).toBeVisible({ timeout: 1500 })
+      return
+    } catch {
+      // (nothing opened: measure the word again, and hold it again)
+    }
+  }
 }
 
 const editor = (page: Page) => page.locator('annotation-editor dialog')
