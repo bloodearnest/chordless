@@ -203,9 +203,15 @@ test('a setlist session: opened, then left, with the same session id on both and
     intValue: expect.any(Number),
   })
   // (how many songs were drawn at first, and the frames on each song in turn: the overview, then the song)
-  // (a device with no history is drawn three ahead, the widest, which it is tuned down from)
-  expect(open?.attributes['chordless.setlist.drawn']).toEqual({ intValue: 3 })
-  expect(open?.attributes['chordless.setlist.window']).toEqual({ stringValue: 'auto:2' })
+  // (a device with no history starts at the widest window, three ahead, and the tuner steps it in when frames run long as songs
+  // are drawn: a busy machine makes them, so this holds that the window is the tuner's and that something, and no more than the
+  // widest, was drawn, and not which level it had come to)
+  const drawn = open?.attributes['chordless.setlist.drawn'] as { intValue: number } | undefined
+  expect(drawn?.intValue).toBeGreaterThanOrEqual(1)
+  expect(drawn?.intValue).toBeLessThanOrEqual(3)
+  expect(open?.attributes['chordless.setlist.window']).toEqual({
+    stringValue: expect.stringMatching(/^auto:[012]$/),
+  })
   expect(leave?.attributes['chordless.perf.by_song']).toEqual({
     stringValue: expect.stringMatching(/^-1:\d+\/\d+@\d+(,1:\d+\/\d+@\d+)?$/),
   })
