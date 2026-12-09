@@ -113,7 +113,8 @@ function derivedFields({ generator, detection }: Pick<SpaceSong, 'generator' | '
   }
 }
 
-function metadata(song: SongRecord) {
+/** The details of a song that are compared with the library's, and hashed: a stored format (see `docs/SYNC_ARCHITECTURE.md`) */
+export function metadata(song: SongRecord) {
   return {
     songId: song.id,
     title: song.title,
@@ -127,7 +128,7 @@ function metadata(song: SongRecord) {
   }
 }
 
-function remoteMetadata(song: SpaceSong) {
+export function remoteMetadata(song: SpaceSong) {
   return {
     songId: song.songId,
     title: song.title,
@@ -157,14 +158,14 @@ function remoteMetadataFields(song: SpaceSong) {
   }
 }
 
-const metadataHash = (value: ReturnType<typeof metadata>) => sha256Hex(JSON.stringify(value))
+export const metadataHash = (value: ReturnType<typeof metadata>) => sha256Hex(JSON.stringify(value))
 
 /**
  * The hash the details had before they said where a chart came from, how it was made and what was found of it: the same
  * fields, in the same order, without those. A device that last agreed with the library before that remembers this one, so a
  * song it has not touched hashes differently now, and looks changed here. It is the same song: told apart by this.
  */
-const legacyMetadataHash = (value: ReturnType<typeof metadata>) => {
+export const legacyMetadataHash = (value: ReturnType<typeof metadata>) => {
   const {
     importSource: _source,
     generator: _generator,
