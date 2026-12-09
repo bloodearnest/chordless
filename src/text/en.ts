@@ -1042,7 +1042,7 @@ import-use = Use { $title }
 import-find = Find it on SongSelect ↗
 
 import-already-updated = This song was already in your library, as the same song. It has been updated.
-import-already-identical = An identical version of this song is already in your library, nothing to import.
+import-already-identical = Nothing has changed.
 # Added to the sentence above, with a space.
 import-already-source = Its source is now recorded as SongSelect.
 
@@ -1055,13 +1055,42 @@ import-range-other-key = The lead sheet is in another key than the chart ({ $sig
 import-range-no-melody = The lead sheet had no melody to read, so there is no range.
 import-range-unreadable = The lead sheet could not be read, so there is no range.
 import-range-none = No lead sheet came with this song, so there is no range.
+# What the import says of a song the library has, and of a lead sheet that does not match its ChordPro chart (docs/DERIVED_CHARTS_IMPORT_REVIEW.svg)
+import-in-library = ℹ️ { $title } is already in your library
+import-in-library-changed = 🔄 { $title } is already in your library
+import-imported = ✅ Imported: { $title }
+import-line-chordpro-unchanged = ChordPro: unchanged.
+import-line-sheet-unchanged = Lead sheet: unchanged.
+import-line-sheet-added = Lead sheet: added. It matches the ChordPro chart, so there is nothing to choose.
+import-line-sheet-updated = Lead sheet: updated. It matches the ChordPro chart.
+# { $sections } are the sections of the ChordPro chart that the lead sheet does not match.
+import-line-sheet-differs = Lead sheet: updated. It does not match the ChordPro chart in { $sections }.
+import-line-sheet-key = Lead sheet: updated. It is in a different key from the ChordPro chart.
+import-sheet-heading = { $title }
+import-sheet-which = Choose which to keep.
+import-sheet-compare = Compare the two
+import-sheet-label-chordpro = SongSelect ChordPro chart
+import-sheet-label-sheet = Made from the lead sheet
+import-sheet-legend = What would you like to keep?
+import-sheet-both = Both as two separate versions of the song
+import-sheet-both-help = The ChordPro chart as it is, and the lead sheet as a second version. Either can go in a setlist.
+import-sheet-chordpro = Only the ChordPro chart
+import-sheet-chordpro-help = The ChordPro chart from SongSelect. The lead sheet is not used, so this song has no bar grid or sheet music.
+import-sheet-sheet = Only the lead sheet's version
+import-sheet-sheet-help = The lead sheet's version takes the place of the SongSelect ChordPro chart, with bar grid and sheet music.
+import-sheet-replaces = This replaces what the library has for this song now. Setlists that use it keep working.
+import-sheet-saves = The lead sheet is not saved until you choose.
+import-sheet-button = Import this song
+import-sheet-saved-both = Saved as two versions: the SongSelect ChordPro chart, and "SongSelect Lead Sheet", made from the lead sheet.
+import-sheet-saved-chordpro = Saved as the SongSelect ChordPro chart only.
+import-sheet-saved-sheet = Saved as the lead sheet's version only.
+import-which-version = Which version?
+import-version-chordpro = ChordPro chart
+import-version-sheet = Lead sheet version
 import-melody-not-saved = The lead sheet could not be saved, so the song has only its range.
 import-melody-kept = The lead sheet is kept with the song.
 # { $sections } are the sections of the chart that the lead sheet does not agree with.
-import-sheet-two-differ = The lead sheet and the chart differ in { $sections }, so they are kept as two versions: the SongSelect chart, and "SongSelect Lead Sheet", made from the lead sheet.
-import-sheet-two-key = The lead sheet is in another key than the chart, so they are kept as two versions: the SongSelect chart, and "SongSelect Lead Sheet", made from the lead sheet.
 import-not-on-server = The import is saved on this device, but not on the server yet. Nothing is lost.
-import-sheet-one = Keep as one version
 
 import-range-set = Set the range yourself
 import-range-lowest = Lowest note
@@ -1137,9 +1166,7 @@ import-add-to-setlist = Add to Setlist
 import-add = Add
 setlist-create-heading = Create New Setlist
 import-create-add-one = Create & Add Song
-import-create-add-many = Create & Add Songs
 import-fresh-one = Start a fresh setlist with this song
-import-fresh-many = Start a fresh setlist with these songs
 import-save-library = Save to Library Only
 import-no-setlist = Don't add to any setlist
 import-go-library = Go to the Library
@@ -1150,6 +1177,7 @@ import-nothing-many = Nothing to save: they are all in the library
 
 # What came of each song, in the list of them (and counted: "3 new; 2 updated"). Lower case: it follows the song's name.
 import-status-new = new
+import-status-choose = needs a choice
 import-status-updated = updated
 import-status-original = imported as the original
 import-status-variant = imported as a variant

@@ -6,7 +6,7 @@
 import { html, type TemplateResult } from 'lit'
 import type { SongRecord } from '../js/data-types.ts'
 import type { KeptMelody, LeadSheetOutcome, MelodyRead } from '../js/lead-sheet.ts'
-import type { SettledSheet } from '../js/lead-sheet-import.ts'
+import type { SettledSheet, SheetAnalysis, SheetPick } from '../js/lead-sheet-import.ts'
 import type { ChartComparison } from '../js/library-repair.ts'
 import type { Score } from '../js/score.ts'
 import { describeOrigin, SONGSELECT } from '../js/song-source.ts'
@@ -50,8 +50,10 @@ export interface ImportItem {
   notes?: KeptMelody
   /** The score read from the lead sheet, in whatever key, to be put on the song's row or rows (docs/DERIVED_CHARTS.md) */
   sheetScore?: Score
-  /** What came of putting it there: one version or two, and why */
+  /** What came of putting it there: what was kept, and why */
   sheet?: SettledSheet
+  /** The lead sheet does not match the ChordPro chart: what the person is to choose between, what they have picked, and whether it is done */
+  decision?: { analysis: SheetAnalysis; pick: SheetPick; done?: boolean }
   /** Whether it was saved just now (a new song's); undefined while it waits on a choice about a song the library has */
   melodySaved?: boolean
   /** Where the chart came from, and who is importing it */
@@ -78,6 +80,7 @@ export function statusOf(item: ImportItem): string {
     'as-variant': t('import-status-variant'),
     'use-existing': t('import-status-not-imported'),
   }
+  if (item.decision && !item.decision.done) return t('import-status-choose')
   if (!item.isDuplicate) return t('import-status-new')
   if (item.auto && item.choice === 'update') return t('import-status-same-song')
   if (item.comparison?.verdict === 'identical') {

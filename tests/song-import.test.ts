@@ -305,7 +305,7 @@ describe('song-import', () => {
       expect(element._imports[0].sourceSet).to.equal(true)
       expect(await sourceOf(song.uuid)).to.equal('songselect')
       expect(await said(element)).to.contain(
-        'nothing to import. Its source is now recorded as SongSelect.'
+        'Nothing has changed. Its source is now recorded as SongSelect.'
       )
     })
 

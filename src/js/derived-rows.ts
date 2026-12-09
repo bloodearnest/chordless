@@ -47,7 +47,7 @@ async function canMerge(db: ChordlessDB, row: SongRecord): Promise<boolean> {
 }
 
 /** A ChordPro made from a lead sheet, with the song's title and the key it is written in at its head */
-function withHeader(generated: string, title: string, key: string): string {
+export function withHeader(generated: string, title: string, key: string): string {
   return `{title: ${title}}\n{key: ${key}}\n\n${generated}`
 }
 
@@ -182,5 +182,52 @@ export async function attachLeadSheet(
     chartRecord,
     scoreRecord(row.uuid, sheet.musicxml, sheet.derived.sheetKey)
   )
+  return row
+}
+
+/**
+ * Keep only the ChordPro chart of a song (the person chose it where the lead sheet did not match): the lead sheet is taken off the song's
+ * own row, with what the detector found, and the version made from it goes unless it has an edit or a setlist plays it.
+ */
+export async function keepOnlyChordPro(db: ChordlessDB, chart: SongRecord): Promise<SongRecord> {
+  if (await db.getScore(chart.uuid)) await db.deleteScore(chart.uuid)
+  const saved = chart.detection
+    ? await db.updateSong(chart.uuid, song => {
+        song.detection = null
+      })
+    : chart
+  const made = await leadSheetRowOf(db, chart)
+  if (made && (await canMerge(db, made))) await db.deleteSong(made.uuid)
+  return saved ?? chart
+}
+
+/**
+ * Keep only the lead sheet's version of a song (the person chose it where the lead sheet did not match): the ChordPro made from the sheet
+ * takes the place of the song's own chart, on the same row, so setlists keep working, and the version made from it before goes.
+ */
+export async function keepOnlyLeadSheet(
+  db: ChordlessDB,
+  chart: SongRecord,
+  sheet: LeadSheet
+): Promise<SongRecord> {
+  const text = withHeader(sheet.derived.generated, chart.title, sheet.derived.sheetKey)
+  const record = (await db.getChordPro(chart.chordproFileId)) as ChordProRecord
+  const { base: _base, editedFrom: _editedFrom, ...plain } = record
+  const now = new Date().toISOString()
+  const row: SongRecord = {
+    ...chart,
+    key: sheet.derived.sheetKey,
+    generator: GENERATOR_VERSION,
+    detection: null,
+    modifiedDate: now,
+    contentHash: hashText(text),
+  }
+  await db.saveLibraryBundle(
+    row,
+    { ...plain, content: text, contentHash: row.contentHash, modifiedDate: now },
+    scoreRecord(chart.uuid, sheet.musicxml, sheet.derived.sheetKey, await db.getScore(chart.uuid))
+  )
+  const made = await leadSheetRowOf(db, chart)
+  if (made && (await canMerge(db, made))) await db.deleteSong(made.uuid)
   return row
 }

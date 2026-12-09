@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing'
+import { statusOf } from '../src/components/import-duplicates.ts'
 import { SongImportedEvent } from '../src/components/song-import.ts'
 import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import { createSetlist, normalizeTitle } from '../src/js/db.ts'
@@ -198,7 +199,7 @@ describe('song-import: corners', () => {
         leadSheet: leadSheet(),
       })
       const [item] = element._imports
-      expect(item.sheet?.choice).to.equal('one-row')
+      expect(item.sheet?.outcome).to.equal('matched')
       const db = await openDefaultSpace()
       expect((await db.getAllSongs()).filter(row => row.id === item.song.id)).to.have.length(1)
       expect(await db.getScore(item.song.uuid)).to.not.equal(undefined)
@@ -206,7 +207,7 @@ describe('song-import: corners', () => {
       expect(found.key).to.equal(true)
     })
 
-    it('keeps a lead sheet in another key as a version of its own, and says so', async () => {
+    it('asks what to keep of a lead sheet in another key, and saves none of it until the person chooses', async () => {
       const element = await importerKeeping(async () => read({ fifths: 2 }))
       await element.receive({
         chordproText: chart(unique('Another key')),
@@ -214,7 +215,38 @@ describe('song-import: corners', () => {
         leadSheet: leadSheet(),
       })
       const [item] = element._imports
-      expect(item.sheet?.choice).to.equal('two-rows')
+      // (the ChordPro chart is saved as it came; the lead sheet is not, and the person is shown both)
+      expect(item.sheet).to.equal(undefined)
+      expect(item.decision.pick).to.equal('both')
+      const db = await openDefaultSpace()
+      expect((await db.getAllSongs()).filter(row => row.id === item.song.id)).to.have.length(1)
+      expect(await db.getScore(item.song.uuid)).to.equal(undefined)
+      const shown = await said(element)
+      expect(shown).to.contain(
+        'Lead sheet: updated. It is in a different key from the ChordPro chart.'
+      )
+      expect(shown).to.contain('Both as two separate versions of the song')
+      expect(shown).to.contain('Only the ChordPro chart')
+      expect(shown).to.contain("Only the lead sheet's version")
+      expect(shown).to.contain('Import this song')
+      expect($(element, 'chart-diff')).to.exist
+      // (and nothing to add to a setlist until it is done)
+      expect($(element, '.add-to-setlist')).to.equal(null)
+      expect(statusOf(item)).to.equal('needs a choice')
+    })
+
+    it('keeps both as two versions where that is chosen, and the default is both', async () => {
+      const element = await importerKeeping(async () => read({ fifths: 2 }))
+      await element.receive({
+        chordproText: chart(unique('Both')),
+        source: 'songselect',
+        leadSheet: leadSheet(),
+      })
+      expect($(element, '.sheet-pick-both').checked).to.equal(true)
+      $(element, '.apply-sheet').click()
+      await waitFor(() => element._imports[0].decision.done)
+      const [item] = element._imports
+      expect(item.sheet.outcome).to.equal('both')
       const db = await openDefaultSpace()
       const rows = (await db.getAllSongs()).filter(row => row.id === item.song.id)
       expect(rows).to.have.length(2)
@@ -222,19 +254,78 @@ describe('song-import: corners', () => {
       expect(own.variantLabel).to.equal('SongSelect Lead Sheet')
       expect(own.generator).to.equal(1)
       expect(await db.getScore(own.uuid)).to.not.equal(undefined)
-      // (the chart's own row has no lead sheet, and the song's default is still the chart)
+      // (the chart's own row has no lead sheet, and the song's default is still the ChordPro chart)
       expect(await db.getScore(item.song.uuid)).to.equal(undefined)
       expect(rows.find(row => row.isDefault)?.uuid).to.equal(item.song.uuid)
-      const shown = await said(element)
-      expect(shown).to.contain('kept as two versions')
-      expect(shown).to.contain('another key')
+      expect(await said(element)).to.contain('Saved as two versions')
     })
 
-    it('splits a song already in the library as one row, with its old lead sheet, when the lead sheet does not agree with the chart', async () => {
+    it('keeps only the ChordPro chart where that is chosen', async () => {
+      const element = await importerKeeping(async () => read({ fifths: 2 }))
+      await element.receive({
+        chordproText: chart(unique('Only chart')),
+        source: 'songselect',
+        leadSheet: leadSheet(),
+      })
+      $(element, '.sheet-pick-chordpro').click()
+      await element.updateComplete
+      $(element, '.apply-sheet').click()
+      await waitFor(() => element._imports[0].decision.done)
+      const [item] = element._imports
+      const db = await openDefaultSpace()
+      expect((await db.getAllSongs()).filter(row => row.id === item.song.id)).to.have.length(1)
+      expect(await db.getScore(item.song.uuid)).to.equal(undefined)
+      expect(await said(element)).to.contain('Saved as the SongSelect ChordPro chart only.')
+    })
+
+    it('keeps only the lead sheet’s version where that is chosen, on the song’s own row', async () => {
+      const element = await importerKeeping(async () => read({ fifths: 2 }))
+      await element.receive({
+        chordproText: chart(unique('Only sheet')),
+        source: 'songselect',
+        leadSheet: leadSheet(),
+      })
+      $(element, '.sheet-pick-sheet').click()
+      await element.updateComplete
+      $(element, '.apply-sheet').click()
+      await waitFor(() => element._imports[0].decision.done)
+      const [item] = element._imports
+      const db = await openDefaultSpace()
+      expect((await db.getAllSongs()).filter(row => row.id === item.song.id)).to.have.length(1)
+      expect(await db.getScore(item.song.uuid)).to.not.equal(undefined)
+      expect((await db.getSong(item.song.uuid))?.generator).to.equal(1)
+      expect(await said(element)).to.contain("Saved as the lead sheet's version only.")
+    })
+
+    it('puts the version of the setlist’s choice in it, where both were kept, and asks for a version only then', async () => {
+      const db = await openDefaultSpace()
+      const setlist = createSetlist({ date: '2099-06-06' })
+      await db.saveSetlist(setlist)
+      const element = await importerKeeping(async () => read({ fifths: 2 }))
+      await element.receive({
+        chordproText: chart(unique('Which version')),
+        source: 'songselect',
+        leadSheet: leadSheet(),
+      })
+      $(element, '.apply-sheet').click()
+      await waitFor(() => element._imports[0].decision.done)
+      await element.updateComplete
+      expect($(element, '.version-chordpro').checked).to.equal(true)
+      $(element, '.version-sheet').click()
+      await element.updateComplete
+      const [item] = element._imports
+      element._finish = async () => {}
+      await element._addToSetlist(setlist.id)
+      const saved = must(await db.getSetlist(setlist.id))
+      expect(saved.songs[0].songUuid).to.equal(item.sheet.version.uuid)
+      expect(saved.songs[0].key).to.equal(item.sheet.version.key)
+    })
+
+    it('asks what to keep for a song already in the library as one row, with its old lead sheet, when the new one does not match', async () => {
       const text = chart(unique('Already one row'))
       const old = await createSong(text)
       const db = await openDefaultSpace()
-      // (imported before: the same chart, with the lead sheet the older reader made on the song's own row)
+      // (imported before: the same ChordPro chart, with the lead sheet the older reader made on the song's own row)
       await db.saveScore({
         uuid: old.uuid,
         xml: '<score-partwise>old</score-partwise>',
@@ -246,48 +337,52 @@ describe('song-import: corners', () => {
       const element = await importerKeeping(async () => read({ fifths: 2 }))
       await element.receive({ chordproText: text, source: 'songselect', leadSheet: leadSheet() })
       const [item] = element._imports
-      // (the chart is the same: nothing is asked, and the lead sheet is looked at again)
+      // (the ChordPro chart is the same, so only the lead sheet is asked about, and until then the song is as it was)
       expect(item.comparison.verdict).to.equal('identical')
-      expect(item.sheet?.choice).to.equal('two-rows')
+      expect(item.decision).to.not.equal(undefined)
+      expect((await db.getAllSongs()).filter(row => row.id === old.id)).to.have.length(1)
+      expect((await db.getScore(old.uuid))?.xml).to.equal('<score-partwise>old</score-partwise>')
+      const shown = await said(element)
+      expect(shown).to.contain('is already in your library')
+      expect(shown).to.contain('ChordPro: unchanged.')
+      $(element, '.apply-sheet').click()
+      await waitFor(() => element._imports[0].decision.done)
       const rows = (await db.getAllSongs()).filter(row => row.id === old.id)
       expect(rows).to.have.length(2)
-      const own = must(rows.find(row => row.variantOf === old.uuid))
-      expect(own.variantLabel).to.equal('SongSelect Lead Sheet')
-      expect(await db.getScore(own.uuid)).to.not.equal(undefined)
-      // (and the song's own row no longer has the lead sheet it had)
       expect(await db.getScore(old.uuid)).to.equal(undefined)
-      expect(await said(element)).to.contain('kept as two versions')
     })
 
-    it('keeps the two as one version when the person says so, and the second version goes', async () => {
+    it('says nothing has changed when the same pair comes again, and asks nothing again', async () => {
+      const text = chart(unique('Twice'))
       const element = await importerKeeping(async () => read({ fifths: 2 }))
-      await element.receive({
-        chordproText: chart(unique('Said one')),
-        source: 'songselect',
-        leadSheet: leadSheet(),
-      })
-      const [item] = element._imports
-      await element._oneVersion(item)
-      await element.updateComplete
-      const db = await openDefaultSpace()
-      expect((await db.getAllSongs()).filter(row => row.id === item.song.id)).to.have.length(1)
-      expect(await db.getScore(item.song.uuid)).to.not.equal(undefined)
-      expect(element._imports[0].sheet?.choice).to.equal('one-row')
-      expect(await said(element)).to.contain('The lead sheet is kept with the song.')
-      // (nothing to do for an item that has no lead sheet)
-      await element._oneVersion({ ...item, sheetScore: undefined })
+      await element.receive({ chordproText: text, source: 'songselect', leadSheet: leadSheet() })
+      $(element, '.apply-sheet').click()
+      await waitFor(() => element._imports[0].decision.done)
+      const again = await importerKeeping(async () => read({ fifths: 2 }))
+      await again.receive({ chordproText: text, source: 'songselect', leadSheet: leadSheet() })
+      expect(again._imports[0].decision).to.equal(undefined)
+      const shown = await said(again)
+      expect(shown).to.contain('is already in your library')
+      expect(shown).to.contain('Nothing has changed.')
     })
 
-    it('names the sections that differ, and keeps a melody of a sheet with nothing sung as it did', async () => {
+    it('says what was kept, and keeps a melody of a sheet with nothing sung as it did', async () => {
       const element = await importerKeeping(async () => read())
       const sheet = {
-        choice: 'two-rows',
+        outcome: 'both',
         saved: true,
         otherKey: false,
+        unchanged: false,
+        had: false,
         differing: ['Verse 2', 'Bridge'],
       }
-      expect(element._melodyKept({ sheet })).to.contain('Verse 2, Bridge')
-      expect(element._melodyKept({ sheet: { ...sheet, otherKey: true } })).to.contain('another key')
+      expect(element._melodyKept({ sheet })).to.contain('two versions')
+      expect(element._melodyKept({ sheet: { ...sheet, outcome: 'chordpro' } })).to.contain(
+        'ChordPro chart only'
+      )
+      expect(element._melodyKept({ sheet: { ...sheet, outcome: 'sheet' } })).to.contain(
+        "lead sheet's version only"
+      )
 
       // (a chart that has its range already, and a sheet with notes but none sung: the melody is kept with the song, no sheet put on it)
       const quiet = { title: 'T', notice: [], measures: [at(1, [pitch(67, '', true)], 0)] }
@@ -328,6 +423,7 @@ describe('song-import: corners', () => {
       const shown = await said(other)
       expect(shown).to.contain('in another key than the chart')
       expect(shown).to.not.contain('is kept with the song')
+      expect(shown).to.not.contain('Saved as')
 
       // and when saving it fails, the page does not say it is kept
       const failing = await importerKeeping(async () => read())
@@ -497,16 +593,17 @@ describe('song-import: corners', () => {
       expect(await said(element)).to.contain('The lead sheet is kept with the song.')
     })
 
-    it('says when the song is already in the library and the chart is the same', async () => {
+    it('says what the lead sheet did when the song is already in the library and the ChordPro chart is the same', async () => {
       const title = unique('Same again')
       const { element } = await importerReading(async () => read())
       const text = chart(title)
       await createSong(`${text.replace('{key: C}', '{key: C}\n{x_chordless_range: D4-E5}')}`)
       await element.receive({ chordproText: text, source: 'songselect', leadSheet: leadSheet() })
       expect(element._imports[0].comparison.verdict).to.equal('identical')
-      expect(await said(element)).to.contain(
-        'An identical version of this song is already in your library, nothing to import.'
-      )
+      const shown = await said(element)
+      expect(shown).to.contain('is already in your library')
+      expect(shown).to.contain('ChordPro: unchanged.')
+      expect(shown).to.contain('Lead sheet: added.')
       // (nothing to save, but a way on: to the library, said as that and not as saving)
       expect($(element, '.library-only .title').textContent.trim()).to.equal('Go to the Library')
       expect($(element, '.library-only .subtitle').textContent.trim()).to.equal(
@@ -1070,7 +1167,7 @@ describe('song-import: corners', () => {
     expect(element._error).to.contain('Failed to import the song')
   })
 
-  it('names setlists with a name, and asks about several songs already in the library', async () => {
+  it('asks about several songs already in the library, and offers no setlist for several songs, only the library', async () => {
     const db = await openDefaultSpace()
     const setlist = createSetlist({ date: '2099-02-02', name: unique('Named') })
     await db.saveSetlist(setlist)
@@ -1090,7 +1187,20 @@ describe('song-import: corners', () => {
     await element.updateComplete
     $(element, '.apply-all').click()
     await waitFor(() => $(element, '.choices'))
-    expect($(element, 'select').textContent).to.contain(setlist.name)
+    // (a setlist is for one song: several go to the library)
+    expect($(element, '.add-to-setlist')).to.equal(null)
+    expect($(element, '.new-setlist')).to.equal(null)
+    expect($(element, '.library-only')).to.exist
+  })
+
+  it('names setlists with a name, for one song', async () => {
+    const db = await openDefaultSpace()
+    const setlist = createSetlist({ date: '2099-02-03', name: unique('Named') })
+    await db.saveSetlist(setlist)
+    const element = await importer()
+    await element.receive({ chordproText: chart(unique('Named one')), source: 'paste' })
+    await element.updateComplete
+    expect($(element, '#setlist').textContent).to.contain(setlist.name)
   })
 
   it('offers "Other…" for a leader in a space of the person’s own, and not in a church’s team', async () => {
@@ -1135,7 +1245,7 @@ describe('song-import: corners', () => {
     let auth: ReturnType<typeof installFakeAuthWorker>
     afterEach(() => auth?.uninstall())
 
-    it('starts a new setlist led by them, for several songs, and saves it', async () => {
+    it('starts a new setlist led by them, for a song, and saves it', async () => {
       auth = installFakeAuthWorker()
       auth.worker.stored = {
         blob: 'blob',
@@ -1156,16 +1266,13 @@ describe('song-import: corners', () => {
       const db = await openDefaultSpace()
       await db.saveSetlist(createSetlist({ date: '2099-04-04' }))
       const element = await importer()
-      await element.receiveAll([
-        { name: 'a', chordproText: chart(unique('Many A')), source: 'paste' },
-        { name: 'b', chordproText: chart(unique('Many B')), source: 'paste' },
-      ])
+      await element.receiveAll([{ name: 'a', chordproText: chart(unique('One')), source: 'paste' }])
       await element.updateComplete
-      expect($(element, 'select').textContent).to.contain('2099')
+      expect($(element, '#setlist').textContent).to.contain('2099')
       await element._openNewSetlist()
       const ann = must((await db.getAllPeople()).find(each => each.name === 'Ann Singer'))
       expect(element._newSetlist.leaderId).to.equal(ann.id)
-      expect($(element, 'setlist-details-form').getAttribute('submit-label')).to.contain('Songs')
+      expect($(element, 'setlist-details-form').getAttribute('submit-label')).to.contain('Song')
       const url = new Promise<string>(resolve =>
         element.addEventListener(
           SongImportedEvent.type,
