@@ -504,7 +504,7 @@ test('library song sync reconciles offline charts, metadata and conflicts withou
   assert.equal((central.song as SpaceSong).deletedAt, null)
   assert.equal(localSong.deletionChange, undefined)
 
-  central.song = { ...(central.song as SpaceSong), deletedAt: archivedAt }
+  central.song = { ...(central.song as unknown as SpaceSong), deletedAt: archivedAt }
   await syncLibrarySongs('team-1', db, connection)
   assert.equal(songNow()?.deletedAt, archivedAt)
   assert.equal(chartNow()?.content, chart('Preserved lyrics'))
@@ -577,7 +577,7 @@ test('library song sync reconciles offline charts, metadata and conflicts withou
   }
   central.bundle = bundle
   central.song = {
-    ...(central.song as SpaceSong),
+    ...(central.song as unknown as SpaceSong),
     deletedAt: null,
     contentHash: agreed,
     version: 2,
