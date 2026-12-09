@@ -67,7 +67,7 @@
   <text x="230" y="963" class="s">Nothing is saved until you choose. Many songs: the ones that need a choice wait in a list.</text>
 
   <!-- 3b -->
-  <text x="20" y="1012" class="k">3b. Below it, "Add to setlist" asks which version, but only where "Both" was chosen (as the song then has two)</text>
+  <text x="20" y="1012" class="k">3b. One song only: "Add to setlist" asks which version where "Both" was chosen (the song then has two)</text>
   <rect class="card" x="20" y="1020" width="760" height="150" rx="8"/>
   <text x="40" y="1050" class="k">📋  Add to Setlist</text>
   <rect class="off" x="40" y="1062" width="470" height="34" rx="5"/>
@@ -79,7 +79,7 @@
   <text x="166" y="1126" class="k">◉  ChordPro chart</text>
   <rect class="off" x="394" y="1106" width="230" height="30" rx="15"/>
   <text x="410" y="1126" class="t">○  Lead sheet version</text>
-  <text x="40" y="1158" class="s">The ChordPro chart is chosen to begin with, as it is the song's own. Songs kept as one version do not ask.</text>
+  <text x="40" y="1158" class="s">The ChordPro chart is chosen to begin with, as it is the song's own. A song kept as one version does not ask.</text>
 
   <!-- 4 -->
   <text x="20" y="1210" class="k">4. Already in the library, and the lead sheet matches the ChordPro chart</text>
@@ -89,7 +89,7 @@
   <text x="40" y="1296" class="t">Lead sheet: added. It matches the ChordPro chart, so there is nothing to choose.</text>
 
   <text x="20" y="1354" class="s">The words and the order of the lines stay as in the page today; "How the lead sheet was read" and the melody range sit under each</text>
-  <text x="20" y="1372" class="s">case, folded away. Then, as for every song: Add to setlist, Create new setlist, Go to the library.</text>
+  <text x="20" y="1372" class="s">case, folded away. Then, for a single song: Add to setlist, Create new setlist, Go to the library. Several songs at once: only Go to the library.</text>
   <text x="20" y="1402" class="s">Not drawn: a ChordPro chart whose words changed keeps the page it has today (compare, keep both, replace), with its "Lead sheet: …" line</text>
   <text x="20" y="1420" class="s">under the choice; and "ChordPro: updated" where only its formatting changed and the library's ChordPro chart was replaced.</text>
 </svg>
