@@ -307,7 +307,7 @@ the generators could not reach.
   device now remembers what it uploaded with no answer).
 - `tests/overlay-sync-model.test.ts` does the same for what a person keeps for themselves (`overlay-sync.ts`), against
   `tests/overlay-server-fake.ts`, which `tests/overlay-server-contract.node.test.ts` checks against the Worker's handler. It found
-  four faults, two fixed and two open (docs/SYNC_ARCHITECTURE.md: skipped tests show the open ones).
+  four faults, three fixed and one open (docs/SYNC_ARCHITECTURE.md: a skipped test shows the open one).
 - `tests/transpose.node.test.ts` is the first. Mutation-tested once with Stryker over `transpose.ts`
   (December 2026, a spike, not in the repo): the old examples killed 74% of mutants, the properties
   alone 63%, the two together 81%, and the committed mix (properties plus the examples that pin a
