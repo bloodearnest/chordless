@@ -403,7 +403,7 @@ describe('keepOnlyChordPro and keepOnlyLeadSheet', () => {
     assert.equal(state.songs.has(made.uuid), false)
     assert.equal(row.detection, null)
     // (a song that has nothing to take off is as it was)
-    assert.equal(await keepOnlyChordPro(db, row), row)
+    assert.deepEqual(await keepOnlyChordPro(db, row), row)
   })
 
   it('leaves the version made from the lead sheet where it was edited or a setlist plays it', async () => {

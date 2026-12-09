@@ -191,14 +191,13 @@ export async function attachLeadSheet(
  */
 export async function keepOnlyChordPro(db: ChordlessDB, chart: SongRecord): Promise<SongRecord> {
   if (await db.getScore(chart.uuid)) await db.deleteScore(chart.uuid)
-  const saved = chart.detection
-    ? await db.updateSong(chart.uuid, song => {
-        song.detection = null
-      })
-    : chart
+  if (chart.detection)
+    await db.updateSong(chart.uuid, song => {
+      song.detection = null
+    })
   const made = await leadSheetRowOf(db, chart)
   if (made && (await canMerge(db, made))) await db.deleteSong(made.uuid)
-  return saved ?? chart
+  return { ...chart, detection: null }
 }
 
 /**

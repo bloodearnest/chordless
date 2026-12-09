@@ -1060,7 +1060,6 @@ import-in-library = ℹ️ { $title } is already in your library
 import-in-library-changed = 🔄 { $title } is already in your library
 import-imported = ✅ Imported: { $title }
 import-line-chordpro-unchanged = ChordPro: unchanged.
-import-line-sheet-unchanged = Lead sheet: unchanged.
 import-line-sheet-added = Lead sheet: added. It matches the ChordPro chart, so there is nothing to choose.
 import-line-sheet-updated = Lead sheet: updated. It matches the ChordPro chart.
 # { $sections } are the sections of the ChordPro chart that the lead sheet does not match.

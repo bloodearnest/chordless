@@ -260,6 +260,32 @@ describe('song-import: corners', () => {
       expect(await said(element)).to.contain('Saved as two versions')
     })
 
+    it('asks about each of several songs, and does what is chosen for one without touching another', async () => {
+      const element = await importerKeeping(async () => read({ fifths: 2 }))
+      await element.receiveAll([
+        {
+          name: 'a',
+          chordproText: chart(unique('Several A')),
+          source: 'songselect',
+          leadSheet: leadSheet(),
+        },
+        {
+          name: 'b',
+          chordproText: chart(unique('Several B')),
+          source: 'songselect',
+          leadSheet: leadSheet(),
+        },
+      ])
+      await element.updateComplete
+      expect(element.shadowRoot.querySelectorAll('.apply-sheet')).to.have.length(2)
+      // (no setlist for several songs, and neither asked about nor saved until chosen)
+      expect($(element, '.add-to-setlist')).to.equal(null)
+      element.shadowRoot.querySelector('.apply-sheet').click()
+      await waitFor(() => element._imports[0].decision.done)
+      expect(element._imports[1].decision.done).to.equal(undefined)
+      expect(element.shadowRoot.querySelectorAll('.apply-sheet')).to.have.length(1)
+    })
+
     it('keeps only the ChordPro chart where that is chosen', async () => {
       const element = await importerKeeping(async () => read({ fifths: 2 }))
       await element.receive({

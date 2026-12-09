@@ -19,19 +19,14 @@ export function isUndecided(item: ImportItem): boolean {
   return Boolean(item.decision && !item.decision.done)
 }
 
-/** What the lead sheet did to the song, as lines: the ChordPro chart, then the lead sheet (what the page says first of every song the library has) */
-export function sheetLines(analysis: SheetAnalysis | undefined, matches: boolean) {
-  if (!analysis) return []
-  const lines = [t('import-line-chordpro-unchanged')]
-  if (analysis.differs) {
-    lines.push(
-      analysis.otherKey
-        ? t('import-line-sheet-key')
-        : t('import-line-sheet-differs', { sections: analysis.differing.join(', ') })
-    )
-  } else if (analysis.unchanged) lines.push(t('import-line-sheet-unchanged'))
-  else lines.push(matches ? t('import-line-sheet-added') : t('import-line-sheet-updated'))
-  return lines
+/** What the lead sheet did to the song, as lines: the ChordPro chart, then the lead sheet that does not match it */
+function sheetLines(analysis: SheetAnalysis) {
+  return [
+    t('import-line-chordpro-unchanged'),
+    analysis.otherKey
+      ? t('import-line-sheet-key')
+      : t('import-line-sheet-differs', { sections: analysis.differing.join(', ') }),
+  ]
 }
 
 /** The choice for one song */
@@ -52,7 +47,7 @@ export function renderSheetChoice(item: ImportItem, index: number, on: SheetChoi
   return html`
     <div class="sheet-choice">
       <h3>${t('import-sheet-heading', { title: item.song.title })}</h3>
-      ${sheetLines(analysis, false).map(line => html`<p class="already">${line}</p>`)}
+      ${sheetLines(analysis).map(line => html`<p class="already">${line}</p>`)}
       <p>${t('import-sheet-which')}</p>
       <details open>
         <summary>${t('import-sheet-compare')}</summary>
