@@ -6,7 +6,7 @@ import { ChordProParser } from './parser.ts'
 import { songSource } from './song-source.ts'
 import { chartFields } from './song-utils.ts'
 import type { SpaceSong } from './space-data-types.ts'
-import { tally } from './telemetry/telemetry.ts'
+import { recordSpan, tally } from './telemetry/telemetry.ts'
 import { t } from './text.ts'
 import { ulid } from './ulid.ts'
 import { sha256Hex } from './utils/bytes.ts'
@@ -30,9 +30,16 @@ interface BundleResponse {
 }
 
 export class LibrarySongSyncConflict extends Error {
-  constructor() {
-    super(t('library-song-sync-conflict'))
+  /** Which songs clashed and why (ids and reason codes, never titles or chart text): so a conflict that does not clear can be found */
+  readonly songs: string[]
+  constructor(songs: string[] = []) {
+    super(
+      songs.length
+        ? `${t('library-song-sync-conflict')} (${songs.join('; ')})`
+        : t('library-song-sync-conflict')
+    )
     this.name = 'LibrarySongSyncConflict'
+    this.songs = songs
   }
 }
 
@@ -451,7 +458,7 @@ async function syncLibrarySongsNow(
   const local = new Map(
     (await db.getAllSongs({ includeDeleted: true })).map(song => [song.uuid, song])
   )
-  let conflict = false
+  const conflicts: string[] = []
   // Whether this pass left something of this device's to send (a song's details kept while its chart was taken from the library)
   let unfinished = false
   // (what this device spends on the songs itself, apart from the calls: the numbers a slow sync is looked at by)
@@ -539,9 +546,10 @@ async function syncLibrarySongsNow(
       if (baseMetaHash === serverMetaHash) {
         await upload(root, db, song, bundle, server.version, connection)
       } else if (baseMetaHash === localMetaHash) {
-        if (!(await applyRemoteMetadata(db, song, server, serverMetaHash))) conflict = true
+        if (!(await applyRemoteMetadata(db, song, server, serverMetaHash)))
+          conflicts.push(`${id}: details changed here meanwhile`)
       } else {
-        conflict = true
+        conflicts.push(`${id}: details changed on both, chart the same`)
       }
       continue
     }
@@ -549,18 +557,18 @@ async function syncLibrarySongsNow(
     const serverMetaChanged = Boolean(baseMetaHash && serverMetaHash !== baseMetaHash)
     if (song.libraryHash === server.contentHash) {
       if (!baseMetaHash && localMetaHash !== serverMetaHash) {
-        conflict = true
+        conflicts.push(`${id}: chart edited here, details differ, no common details`)
         continue
       }
       if (localMetaChanged && serverMetaChanged && localMetaHash !== serverMetaHash) {
-        conflict = true
+        conflicts.push(`${id}: chart edited here, details changed on both`)
         continue
       }
       let uploadSong = song
       if (baseMetaHash && !localMetaChanged && serverMetaChanged) {
         const updated = await applyRemoteMetadata(db, song, server, serverMetaHash)
         if (!updated) {
-          conflict = true
+          conflicts.push(`${id}: details changed here meanwhile (chart edited here)`)
           continue
         }
         uploadSong = updated
@@ -570,7 +578,7 @@ async function syncLibrarySongsNow(
     }
     if (song.libraryHash && localHash === song.libraryHash) {
       if (localMetaChanged && serverMetaChanged && localMetaHash !== serverMetaHash) {
-        conflict = true
+        conflicts.push(`${id}: chart taken, details changed on both`)
         continue
       }
       const result = await callWorker(
@@ -595,7 +603,9 @@ async function syncLibrarySongsNow(
       (song.libraryHash !== server.contentHash && localHash !== song.libraryHash)
     ) {
       // A new device with an existing local chart, or two edits made offline: keep the local copy.
-      conflict = true
+      conflicts.push(
+        `${id}: ${song.libraryHash ? 'chart edited on both' : 'chart here never synced and differs'}`
+      )
     }
   }
 
@@ -614,7 +624,15 @@ async function syncLibrarySongsNow(
     if (await upload(root, db, song, bundle, null, connection)) merged = true
     progress?.(++sent, toSend.length)
   })
-  if (conflict) throw new LibrarySongSyncConflict()
+  if (conflicts.length) {
+    // (a conflict that does not clear comes back every sync: which songs, and why, is what finds it)
+    recordSpan('chordless.sync.song_conflict', {
+      'chordless.sync.conflict_count': conflicts.length,
+      'chordless.sync.conflicts': conflicts.slice(0, 10).join('; '),
+      'chordless.sync.library_root': root,
+    })
+    throw new LibrarySongSyncConflict(conflicts)
+  }
   // (songs that were the church's already are downloaded in place of this device's own, once more through)
   if (merged && !second) return syncLibrarySongsNow(root, key, db, connection, {}, true)
   // (a song this pass sent or merged changed the library, and its ETag with it: the next sync is a 200, and compares once
