@@ -32,6 +32,9 @@ interface BundleResponse {
 /** The most songs of one pass given a span of their own: the rest are in the list on the pass's span */
 const MAX_CLASH_SPANS = 25
 
+/** A fact for a span, which has no null: nothing is an empty string */
+const fact = (value: string | number | null | undefined): string | number => value ?? ''
+
 export class LibrarySongSyncConflict extends Error {
   /** Which songs clashed and why (ids and reason codes, never titles or chart text): so a conflict that does not clear can be found */
   readonly songs: string[]
@@ -550,15 +553,15 @@ async function syncLibrarySongsNow(
         'conflict.reason': reason,
         'local.chart_hash': localHash,
         'local.details_hash': localMetaHash,
-        'local.version': song.version ?? -1,
-        'local.library_hash': song.libraryHash ?? '',
-        'local.library_details_hash': baseMetaHash ?? '',
+        'local.version': fact(song.version),
+        'local.library_hash': fact(song.libraryHash),
+        'local.library_details_hash': fact(baseMetaHash),
         'local.deleted': Boolean(song.deletedAt),
         'local.deletion_pending': Boolean(song.deletionChange),
-        'local.attempts': song.libraryAttempts?.length ?? 0,
+        'local.has_unanswered_upload': Boolean(song.libraryAttempts),
         'local.is_default': Boolean(song.isDefault),
         'local.has_score': bundle.musicxml !== null,
-        'server.chart_hash': server.contentHash ?? '',
+        'server.chart_hash': fact(server.contentHash),
         'server.details_hash': serverMetaHash,
         'server.version': server.version,
         'server.deleted': Boolean(server.deletedAt),
