@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { ChordProRecord, ScoreRecord, SongRecord } from '../src/js/data-types.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
-import { settleLeadSheet } from '../src/js/lead-sheet-import.ts'
+import { analyseLeadSheet, settleLeadSheet } from '../src/js/lead-sheet-import.ts'
 import { measure, melodyOf } from './score-build.ts'
 
 const score = (fifths = 0) =>
@@ -45,6 +45,9 @@ const song = (): SongRecord =>
 function database(options: { fail?: boolean; missing?: boolean } = {}) {
   const scores = new Map<string, ScoreRecord>()
   const songs = new Map<string, SongRecord>([['chart', song()]])
+  const charts = new Map<string, ChordProRecord>([
+    ['chart-file', { id: 'chart-file', content: '{key: C}', contentHash: 'h' } as ChordProRecord],
+  ])
   const db = {
     async getSong(uuid: string) {
       return options.missing ? undefined : songs.get(uuid)
@@ -68,68 +71,128 @@ function database(options: { fail?: boolean; missing?: boolean } = {}) {
       songs.set(uuid, draft)
       return draft
     },
-    async getChordPro() {
-      return undefined as ChordProRecord | undefined
+    async getChordPro(id: string) {
+      return charts.get(id)
     },
     async getAllSetlists() {
       return []
     },
     async deleteSong() {},
-    async saveLibraryBundle(s: SongRecord, _c: ChordProRecord, sc: ScoreRecord | null) {
+    async saveLibraryBundle(s: SongRecord, c: ChordProRecord, sc: ScoreRecord | null) {
       songs.set(s.uuid, s)
+      charts.set(c.id, c)
       if (sc) scores.set(sc.uuid, sc)
     },
   } as unknown as ChordlessDB
-  return { db, scores, songs }
+  return { db, scores, songs, charts }
 }
 
 const CHART = '{key: C}\n{comment: Verse 1}\n[C]Holy is the Lord God Almighty'
 
+const analyse = (db: ChordlessDB, text: string, sheet = score()) =>
+  analyseLeadSheet(db, song(), text, sheet)
+
+describe('analyseLeadSheet', () => {
+  it('finds a lead sheet that agrees, and writes nothing', async () => {
+    const { db, scores } = database()
+    const found = await analyse(db, CHART)
+    assert.equal(found.differs, false)
+    assert.equal(found.unchanged, false)
+    assert.equal(found.had, false)
+    assert.match(found.musicxml, /<score-partwise/)
+    assert.equal(scores.size, 0)
+  })
+
+  it('finds one in another key, and names the sections that differ, and has the ChordPro made from it to show', async () => {
+    const { db } = database()
+    const key = await analyse(db, CHART, score(2))
+    assert.equal(key.differs, true)
+    assert.equal(key.otherKey, true)
+    assert.match(key.preview, /^\{title: Holy\}\n\{key: D\}/)
+    const chart = `${CHART}\nWorthy is the Lamb who was slain for us all today\n${CHART.split('\n')[2]}\n${CHART.split('\n')[2]}\n${CHART.split('\n')[2]}\n${CHART.split('\n')[2]}`
+    assert.deepEqual((await analyse(db, chart)).differing, ['Verse 1'])
+  })
+
+  it('says the song has the lead sheet already: on its own row, or on the version made from it', async () => {
+    const own = database()
+    await settleLeadSheet(own.db, song(), await analyse(own.db, CHART))
+    const again = await analyse(own.db, CHART)
+    assert.equal(again.unchanged, true)
+    assert.equal(again.had, true)
+    const split = database()
+    await settleLeadSheet(split.db, song(), await analyse(split.db, CHART, score(2)), 'both')
+    const twice = await analyse(split.db, CHART, score(2))
+    assert.equal(twice.unchanged, true)
+    assert.equal(twice.had, true)
+  })
+})
+
 describe('settleLeadSheet', () => {
   it('puts a lead sheet that agrees on the song’s own row', async () => {
     const { db, scores } = database()
-    const settled = await settleLeadSheet(db, song(), CHART, score(), undefined)
-    assert.deepEqual(settled, { choice: 'one-row', saved: true, differing: [], otherKey: false })
+    const settled = await settleLeadSheet(db, song(), await analyse(db, CHART))
+    assert.deepEqual(settled, {
+      outcome: 'matched',
+      saved: true,
+      differing: [],
+      otherKey: false,
+      unchanged: false,
+      had: false,
+    })
     assert.equal(scores.has('chart'), true)
   })
 
-  it('makes a version of its own for one in another key, and says it is the key', async () => {
+  it('keeps both as two versions where the person says so, and gives the version made from the sheet', async () => {
     const { db, songs, scores } = database()
-    const settled = await settleLeadSheet(db, song(), CHART, score(2))
-    assert.equal(settled.choice, 'two-rows')
+    const settled = await settleLeadSheet(db, song(), await analyse(db, CHART, score(2)), 'both')
+    assert.equal(settled.outcome, 'both')
     assert.equal(settled.otherKey, true)
     assert.equal(songs.size, 2)
     assert.equal(scores.has('chart'), false)
+    const version = settled.version as { uuid: string; key: string }
+    assert.equal(songs.get(version.uuid)?.variantOf, 'chart')
+    assert.equal(version.key, 'D')
   })
 
-  it('is one version where the person says so, whatever the detector found', async () => {
+  it('keeps only the ChordPro chart: no lead sheet on the song, and none made', async () => {
     const { db, songs, scores } = database()
-    const settled = await settleLeadSheet(db, song(), CHART, score(2), 'one-row')
-    assert.equal(settled.choice, 'one-row')
+    await settleLeadSheet(db, song(), await analyse(db, CHART))
+    const settled = await settleLeadSheet(
+      db,
+      song(),
+      await analyse(db, CHART, score(2)),
+      'chordpro'
+    )
+    assert.equal(settled.outcome, 'chordpro')
     assert.equal(songs.size, 1)
+    assert.equal(scores.has('chart'), false)
+    assert.equal(settled.version, undefined)
+  })
+
+  it('keeps only the lead sheet’s version: on the song’s own row, so setlists keep working', async () => {
+    const { db, songs, scores, charts } = database()
+    const settled = await settleLeadSheet(db, song(), await analyse(db, CHART, score(2)), 'sheet')
+    assert.equal(settled.outcome, 'sheet')
+    assert.equal(songs.size, 1)
+    assert.match(charts.get('chart-file')?.content ?? '', /^\{title: Holy\}\n\{key: D\}/)
+    assert.equal(songs.get('chart')?.key, 'D')
+    assert.equal(songs.get('chart')?.generator, 1)
     assert.equal(scores.has('chart'), true)
   })
 
-  it('names the sections that differ', async () => {
+  it('has nothing to say of a chart with no content, and is one row', async () => {
     const { db } = database()
-    const chart = `${CHART}\nWorthy is the Lamb who was slain for us all today\n${CHART.split('\n')[2]}\n${CHART.split('\n')[2]}\n${CHART.split('\n')[2]}\n${CHART.split('\n')[2]}`
-    const settled = await settleLeadSheet(db, song(), chart, score())
-    assert.deepEqual(settled.differing, ['Verse 1'])
-    assert.equal(settled.choice, 'two-rows')
-  })
-
-  it('has nothing to say of a chart with no content, and is one version', async () => {
-    const { db } = database()
-    const settled = await settleLeadSheet(db, song(), '{title: x}', score())
-    assert.deepEqual(settled, { choice: 'one-row', saved: true, differing: [], otherKey: false })
+    const settled = await settleLeadSheet(db, song(), await analyse(db, '{title: x}'))
+    assert.equal(settled.outcome, 'matched')
+    assert.deepEqual(settled.differing, [])
   })
 
   it('says it could not be kept when the database cannot, and uses the song it was given when it is not there', async () => {
     const failing = database({ fail: true })
-    const failed = await settleLeadSheet(failing.db, song(), CHART, score())
+    const failed = await settleLeadSheet(failing.db, song(), await analyse(failing.db, CHART))
     assert.equal(failed.saved, false)
     const gone = database({ missing: true })
-    const settled = await settleLeadSheet(gone.db, song(), CHART, score())
+    const settled = await settleLeadSheet(gone.db, song(), await analyse(gone.db, CHART))
     assert.equal(settled.saved, true)
   })
 })

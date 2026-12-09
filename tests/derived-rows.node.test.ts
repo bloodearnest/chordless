@@ -3,7 +3,13 @@ import { describe, it } from 'node:test'
 import type { ChordProRecord, ScoreRecord, SongRecord } from '../src/js/data-types.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
 import { type Derived, GENERATOR_VERSION } from '../src/js/derived-chart.ts'
-import { attachLeadSheet, LEAD_SHEET_SOURCE, leadSheetRowOf } from '../src/js/derived-rows.ts'
+import {
+  attachLeadSheet,
+  keepOnlyChordPro,
+  keepOnlyLeadSheet,
+  LEAD_SHEET_SOURCE,
+  leadSheetRowOf,
+} from '../src/js/derived-rows.ts'
 import { hashText } from '../src/js/utils/hash.ts'
 
 const song = (over: Partial<SongRecord> = {}): SongRecord => ({
@@ -362,6 +368,76 @@ describe('attachLeadSheet, two rows', () => {
     assert.equal(kept?.editedFrom, 'abc')
     assert.equal(again.key, 'F')
     assert.equal(again.contentHash, hashText('EDITED'))
+  })
+})
+
+describe('keepOnlyChordPro and keepOnlyLeadSheet', () => {
+  const chartOf = (fileId: string, content: string): ChordProRecord => ({
+    id: fileId,
+    content,
+    contentHash: hashText(content),
+    createdDate: 'c',
+    modifiedDate: 'm',
+  })
+
+  it('keeps only the ChordPro chart: the lead sheet comes off the song, and the version made from it goes', async () => {
+    const { db, state } = database(
+      [song({ detection: { key: true } })],
+      [chartOf('chart-file', 'text')],
+      [
+        {
+          uuid: 'chart',
+          xml: 'old',
+          key: 'G',
+          createdDate: 'c',
+          modifiedDate: 'm',
+          contentHash: 'h',
+        },
+      ]
+    )
+    const made = await attachLeadSheet(db, song(), sheet(), 'two-rows')
+    assert.equal(state.songs.size, 2)
+    const row = await keepOnlyChordPro(db, state.songs.get('chart') as SongRecord)
+    assert.equal(state.songs.size, 1)
+    assert.equal(state.scores.has('chart'), false)
+    assert.equal(state.songs.has(made.uuid), false)
+    assert.equal(row.detection, null)
+    // (a song that has nothing to take off is as it was)
+    assert.deepEqual(await keepOnlyChordPro(db, row), row)
+  })
+
+  it('leaves the version made from the lead sheet where it was edited or a setlist plays it', async () => {
+    const { db, state } = database([song()], [chartOf('chart-file', 'text')])
+    const made = await attachLeadSheet(db, song(), sheet(), 'two-rows')
+    state.setlists.push({ songs: [{ songUuid: made.uuid }] })
+    await keepOnlyChordPro(db, state.songs.get('chart') as SongRecord)
+    assert.equal(state.songs.has(made.uuid), true)
+  })
+
+  it('keeps only the lead sheet’s version: its ChordPro takes the place of the song’s, on the same row', async () => {
+    const { db, state } = database([song()], [chartOf('chart-file', 'SongSelect text')])
+    state.charts.set('chart-file', {
+      ...(state.charts.get('chart-file') as ChordProRecord),
+      base: 'older',
+      editedFrom: 'x',
+    })
+    const made = await attachLeadSheet(db, song(), sheet(), 'two-rows')
+    const row = await keepOnlyLeadSheet(
+      db,
+      state.songs.get('chart') as SongRecord,
+      sheet(
+        { generated: '{comment: VERSE}\n[A]Holy', sheetKey: 'A' },
+        '<score-partwise>sheet</score-partwise>'
+      )
+    )
+    assert.equal(row.uuid, 'chart')
+    assert.equal(row.key, 'A')
+    assert.equal(row.generator, GENERATOR_VERSION)
+    const kept = state.charts.get('chart-file') as ChordProRecord
+    assert.equal(kept.content, '{title: Holy}\n{key: A}\n\n{comment: VERSE}\n[A]Holy')
+    assert.equal(kept.base, undefined)
+    assert.equal(state.scores.get('chart')?.xml, '<score-partwise>sheet</score-partwise>')
+    assert.equal(state.songs.has(made.uuid), false)
   })
 })
 
