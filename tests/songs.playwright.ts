@@ -388,7 +388,7 @@ test.describe('Song import', () => {
     return { name, mimeType, buffer: Buffer.from(content) }
   }
 
-  test('imports several files into a new setlist, skipping ones that are not text', async ({
+  test('imports several files into the library, skipping ones that are not text', async ({
     page,
   }) => {
     await seedSong(page)
@@ -406,16 +406,14 @@ test.describe('Song import', () => {
     await expect(songImport.locator('.songs')).toContainText('Second Song')
     await expect(songImport).toContainText('Not imported: photo.png: not a text file')
 
-    await songImport.getByRole('button', { name: /Create New Setlist/ }).click()
-    const modal = songImport.locator('app-modal')
-    await expect(modal).toHaveAttribute('open', '')
-    await modal.getByLabel('Name (optional)').fill('Files Test')
-    await modal.getByRole('button', { name: /Create & Add Song/ }).click()
-    await page.waitForURL(/\/setlist\//)
-
-    const setlistId = new URL(page.url()).pathname.split('/').pop()
-    const setlist = await fromDB(page, 'getSetlist', setlistId)
-    expect(setlist.songs.map(s => s.songId)).toEqual(['title-firstsong', 'title-secondsong'])
+    // (a setlist is for one song: several go to the library)
+    await expect(songImport.getByRole('button', { name: /Create New Setlist/ })).toHaveCount(0)
+    await songImport.getByRole('button', { name: /Save to Library Only/ }).click()
+    await page.waitForURL(/\/songs$/)
+    const songs = await fromDB(page, 'getAllSongs', undefined)
+    expect(songs.map(s => s.id)).toEqual(
+      expect.arrayContaining(['title-firstsong', 'title-secondsong'])
+    )
   })
 
   test('imports pasted ChordPro into an existing setlist', { tag: '@logic' }, async ({ page }) => {
