@@ -159,6 +159,21 @@ function remoteMetadataFields(song: SpaceSong) {
 
 const metadataHash = (value: ReturnType<typeof metadata>) => sha256Hex(JSON.stringify(value))
 
+/**
+ * The hash the details had before they said where a chart came from, how it was made and what was found of it: the same
+ * fields, in the same order, without those. A device that last agreed with the library before that remembers this one, so a
+ * song it has not touched hashes differently now, and looks changed here. It is the same song: told apart by this.
+ */
+const legacyMetadataHash = (value: ReturnType<typeof metadata>) => {
+  const {
+    importSource: _source,
+    generator: _generator,
+    detection: _detection,
+    ...rest
+  } = value as Record<string, unknown>
+  return sha256Hex(JSON.stringify(rest))
+}
+
 /** Apply remote metadata in the same local IndexedDB transaction that checks the compared version. */
 function applyRemoteMetadata(
   db: ChordlessDB,
@@ -546,6 +561,15 @@ async function syncLibrarySongsNow(
       }
     }
     const baseMetaHash = song.libraryMetadataHash
+    // (not changed since the two last agreed: by the hash they had then, or by the one the details had before they said where the chart came from)
+    const localDetailsKept =
+      Boolean(baseMetaHash) &&
+      (localMetaHash === baseMetaHash ||
+        (await legacyMetadataHash(metadata(song))) === baseMetaHash)
+    const serverDetailsKept =
+      Boolean(baseMetaHash) &&
+      (serverMetaHash === baseMetaHash ||
+        (await legacyMetadataHash(remoteMetadata(server))) === baseMetaHash)
     const clash = (reason: string): void => {
       conflicts.push(`${id}: ${reason}`)
       clashes.push({
@@ -572,6 +596,8 @@ async function syncLibrarySongsNow(
         'details.same_as_server': localMetaHash === serverMetaHash,
         'details.same_as_base': localMetaHash === baseMetaHash,
         'details.server_same_as_base': serverMetaHash === baseMetaHash,
+        'details.local_kept': localDetailsKept,
+        'details.server_kept': serverDetailsKept,
       })
     }
     if (localHash === server.contentHash && localMetaHash === serverMetaHash) {
@@ -581,16 +607,18 @@ async function syncLibrarySongsNow(
     if (localHash === server.contentHash) {
       if (baseMetaHash === serverMetaHash) {
         await upload(root, db, song, bundle, server.version, connection)
-      } else if (baseMetaHash === localMetaHash) {
+      } else if (localDetailsKept) {
         if (!(await applyRemoteMetadata(db, song, server, serverMetaHash)))
           clash(`details changed here meanwhile`)
+      } else if (serverDetailsKept) {
+        await upload(root, db, song, bundle, server.version, connection)
       } else {
         clash(`details changed on both, chart the same`)
       }
       continue
     }
-    const localMetaChanged = Boolean(baseMetaHash && localMetaHash !== baseMetaHash)
-    const serverMetaChanged = Boolean(baseMetaHash && serverMetaHash !== baseMetaHash)
+    const localMetaChanged = Boolean(baseMetaHash && !localDetailsKept)
+    const serverMetaChanged = Boolean(baseMetaHash && !serverDetailsKept)
     if (song.libraryHash === server.contentHash) {
       if (!baseMetaHash && localMetaHash !== serverMetaHash) {
         clash(`chart edited here, details differ, no common details`)

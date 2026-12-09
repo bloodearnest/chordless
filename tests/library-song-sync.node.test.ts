@@ -545,6 +545,47 @@ test('library song sync reconciles offline charts, metadata and conflicts withou
   restoreDuringDelete = true
   await syncLibrarySongs('team-1', db, connection)
   assert.equal(songNow()?.deletionChange, 'newer', 'the reply must leave a newer restore queued')
+
+  // A song the device last agreed on before the details said where a chart came from, not touched since: its hash now
+  // differs from the one remembered, which is not an edit. The library has since changed only where it came from.
+  const bundle = { format: 1 as const, chordpro: chart('Agreed long ago'), musicxml: null }
+  const agreed = await sha256Hex(JSON.stringify(bundle))
+  const beforeOrigin = await sha256Hex(
+    JSON.stringify({
+      songId: 'title-song',
+      title: 'Song',
+      ccli: null,
+      key: 'G',
+      licence: null,
+      isDefault: true,
+      variantOf: null,
+      variantLabel: '',
+    })
+  )
+  localScore = undefined
+  localChart = {
+    id: 'chart-1',
+    content: bundle.chordpro,
+    contentHash: hashText(bundle.chordpro),
+  }
+  localSong = {
+    ...makeSong(bundle.chordpro),
+    importSource: 'songselect',
+    version: 1,
+    libraryHash: agreed,
+    libraryMetadataHash: beforeOrigin,
+  }
+  central.bundle = bundle
+  central.song = {
+    ...(central.song as SpaceSong),
+    deletedAt: null,
+    contentHash: agreed,
+    version: 2,
+    importSource: 'manual',
+  }
+  await syncLibrarySongs('team-1', db, connection)
+  assert.equal(songNow()?.importSource, 'manual', 'the library changed it, and this device had not')
+  assert.equal(songNow()?.version, 2)
 })
 
 test("a Personal space reads its songs from the person's own library", async () => {
