@@ -25,6 +25,7 @@ import { stampSpans } from '../src/js/telemetry/span-processor.ts'
 import {
   countCall,
   phase,
+  recordSpan,
   reportError,
   resetTelemetryState,
   TICK_SAMPLE,
@@ -245,6 +246,20 @@ describe('traced', () => {
     expect(result).to.equal('done')
     expect(finished()).to.have.length(0)
     expect(seen).to.equal('00000000000000000000000000000000')
+  })
+})
+
+describe('a span for something that happened', () => {
+  it('is made and ended at once, with its facts', () => {
+    recordSpan('chordless.test.happened', { 'chordless.test.fact': 'x' })
+    expect(finished()).to.have.length(1)
+    expect(finished()[0].attributes['chordless.test.fact']).to.equal('x')
+  })
+
+  it('is not made when reports are off', () => {
+    setTelemetryPreference(false)
+    recordSpan('chordless.test.happened', {})
+    expect(finished()).to.have.length(0)
   })
 })
 

@@ -310,7 +310,15 @@ test('library song sync reconciles offline charts, metadata and conflicts withou
     version: 7,
     contentHash: await sha256Hex(JSON.stringify(central.bundle)),
   }
-  await assert.rejects(syncLibrarySongs('team-1', db, connection), LibrarySongSyncConflict)
+  await assert.rejects(
+    syncLibrarySongs('team-1', db, connection),
+    (error: unknown) =>
+      error instanceof LibrarySongSyncConflict &&
+      error.songs.length === 1 &&
+      error.songs[0].endsWith(': chart edited on both') &&
+      error.message.includes(error.songs[0]),
+    'a conflict says which song, and why'
+  )
   assert.equal(chartNow()?.content, chart('Changed here'))
 
   assert.ok(localSong)
