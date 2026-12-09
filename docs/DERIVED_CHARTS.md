@@ -156,7 +156,7 @@ as it does the PDF reader.
 When the sources come in (a ChordPro, a PDF, or both) the detector decides the case and the user is shown it. **A clean match is
 silent** and one row is made. **Where the detector finds a difference, or there is no ChordPro or no score to compare, the user is
 guided:** the differences listed by section, **what each would offer** (the differing sections of each side by side with what differs marked, and
-each whole song to open in the normal viewer), and **the choice, made before anything is saved**: keep **both** (the ChordPro, and a
+each whole song to open in the normal viewer), and **the choice, made before the lead sheet is saved** (a new song's ChordPro chart is saved as it came, so that the page has a song to be about; the choice then adds to it or replaces it): keep **both** (the ChordPro, and a
 version made from the lead sheet), **only the ChordPro** (no lead sheet, so no bar grid or notation), or **only the lead sheet's version**
 (the chart made from the lead sheet takes the place of the SongSelect ChordPro, with the bar grid and notation). "One version" is never
 the ChordPro with the sheet attached and the differing sections switched off: when they differ, the person says which they want. The

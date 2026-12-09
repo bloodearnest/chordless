@@ -29,7 +29,7 @@
   <text x="40" y="294" class="t">Nothing has changed.</text>
 
   <!-- 3 -->
-  <text x="20" y="340" class="k">3. Already in the library, and the lead sheet does not match the ChordPro chart: nothing is saved until a choice is made</text>
+  <text x="20" y="340" class="k">3. Already in the library, and the lead sheet does not match the ChordPro chart: the lead sheet is not saved until a choice is made</text>
   <rect class="card" x="20" y="348" width="760" height="640" rx="8"/>
   <text x="40" y="378" class="big">🔄  When I Survey is already in your library</text>
   <text x="40" y="404" class="t">ChordPro: unchanged.</text>
@@ -64,7 +64,7 @@
   <text x="40" y="928" class="s">This replaces what the library has for this song now. Setlists that use it keep working.</text>
   <rect class="btn" x="40" y="942" width="170" height="32" rx="5"/>
   <text x="64" y="963" class="wt">Import this song</text>
-  <text x="230" y="963" class="s">Nothing is saved until you choose. Many songs: the ones that need a choice wait in a list.</text>
+  <text x="230" y="963" class="s">The lead sheet is not saved until you choose. Many songs: the ones that need a choice wait.</text>
 
   <!-- 3b -->
   <text x="20" y="1012" class="k">3b. One song only: "Add to setlist" asks which version where "Both" was chosen (the song then has two)</text>
