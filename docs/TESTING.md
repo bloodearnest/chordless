@@ -272,6 +272,10 @@ the generators could not reach.
   doubled; order is kept. Mutation-tested with Stryker (a spike, not in the repo): 98% of the merge's
   mutants killed by these properties alone, from 82% for the first version, which missed the conflict
   cases and field removal until a survivor list said so.
+- `tests/church-teams-model.test.ts` (a browser test) is the same for a church's teams: one IndexedDB database per
+  device holds the library, each team has its own handle, store and server stream, and after random edits,
+  syncs, faults, restarts and a team taken off a device every team must equal its server, with no setlist of
+  one team on another's server or held under another's name.
 - `tests/space-data-model.test.ts` (a browser test: the store runs on IndexedDB) runs three devices and an
   in-memory server that follows the Worker's rules through random edits, syncs, lost requests and
   going offline, then settles them. Every device must end holding what the server holds, with no
