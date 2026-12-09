@@ -499,6 +499,23 @@ describe('settings changed on two devices before either has synced', () => {
     }
   })
 
+  it('leave the server’s document when the device that sent one removes it', async () => {
+    const server = new FakeOverlays()
+    const device = new OverlayDevice('d0', server)
+    try {
+      await device.open()
+      device.setSetting(SETTINGS[0], '1')
+      device.setSetting(SETTINGS[1], '0')
+      await device.sync()
+      device.setSetting(SETTINGS[0], null)
+      await device.sync()
+      const document = (await server.handle('GET', '/api/account/overlays', null)).body as { body: { settings: Record<string, string> } } // biome-ignore format: one line
+      expect(document.body.settings).to.deep.equal({ [SETTINGS[1]]: '0' })
+    } finally {
+      await device.close()
+    }
+  })
+
   it('are not taken for deleted by a device that last synced when they were one item', async () => {
     // A device that synced before each setting was an item kept a record of one item, `preferences`. With the settings kept here
     // and no such item, that record would read as a deletion of every setting.
