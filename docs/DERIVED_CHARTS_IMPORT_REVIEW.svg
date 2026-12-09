@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1190" font-family="system-ui, sans-serif" font-size="14">
+  <style>
+    .card{fill:#fff;stroke:#445;stroke-width:1.4}
+    .note{fill:#f4f8ff;stroke:#2b6cb0;stroke-width:1.4}
+    .pick{fill:#eaf3ff;stroke:#2b6cb0;stroke-width:2}
+    .off{fill:#fff;stroke:#99a;stroke-width:1.2}
+    .ver{fill:#fafafa;stroke:#445;stroke-width:1.2}
+    .t{fill:#223}.s{fill:#667;font-size:12px}.h{fill:#223;font-weight:600;font-size:17px}.k{fill:#223;font-weight:600}
+    .big{fill:#223;font-weight:700;font-size:15px}
+  </style>
+  <text x="20" y="26" class="h">The import, one song of the list: four cases (a proposal for approval)</text>
+  <text x="20" y="46" class="s">A new song and one already there are told apart by the heading and the icon, and "already in your library"</text>
+  <text x="20" y="62" class="s">always says what the import did to the ChordPro and to the lead sheet, each on a line of its own.</text>
+
+  <!-- 1 -->
+  <text x="20" y="92" class="k">1. A new song</text>
+  <rect class="card" x="20" y="100" width="760" height="100" rx="8"/>
+  <text x="40" y="130" class="big">✅  Imported: When I Survey</text>
+  <text x="40" y="154" class="t">The lead sheet is kept with the song.</text>
+  <text x="40" y="178" class="s">▸ How the lead sheet was read  ·  Melody range G3–G5 in C</text>
+
+  <!-- 2 -->
+  <text x="20" y="228" class="k">2. Already in the library, and nothing changed</text>
+  <rect class="card" x="20" y="236" width="760" height="112" rx="8"/>
+  <text x="40" y="266" class="big">ℹ️  When I Survey is already in your library</text>
+  <text x="40" y="292" class="t">ChordPro: unchanged.</text>
+  <text x="40" y="314" class="t">Lead sheet: unchanged.</text>
+  <text x="230" y="314" class="s">(nothing was written, and the PDF is not kept again)</text>
+
+  <!-- 3 -->
+  <text x="20" y="376" class="k">3. Already in the library, the lead sheet is new and differs from the chart</text>
+  <rect class="card" x="20" y="384" width="760" height="520" rx="8"/>
+  <text x="40" y="414" class="big">🔄  When I Survey is already in your library</text>
+  <text x="40" y="440" class="t">ChordPro: unchanged.</text>
+  <text x="40" y="462" class="t">Lead sheet: updated. It differs from the chart in Verse 1.</text>
+
+  <text x="40" y="496" class="k">So the song is kept as two versions</text>
+  <rect class="ver" x="40" y="508" width="340" height="108" rx="6"/>
+  <text x="56" y="534" class="k">SongSelect chart</text>
+  <text x="56" y="556" class="s">your default version</text>
+  <text x="56" y="582" class="t">Plays as: ChordPro</text>
+  <text x="56" y="602" class="s">(bars, notation: not on this version)</text>
+  <rect class="ver" x="400" y="508" width="360" height="108" rx="6"/>
+  <text x="416" y="534" class="k">SongSelect Lead Sheet</text>
+  <text x="416" y="556" class="s">new, made from the lead sheet</text>
+  <text x="416" y="582" class="t">Plays as: ChordPro · bars · notation</text>
+
+  <text x="40" y="654" class="k">Keep it as</text>
+  <rect class="pick" x="40" y="666" width="350" height="86" rx="8"/>
+  <text x="58" y="694" class="k">◉  Two versions</text>
+  <text x="76" y="716" class="s">The lead sheet gets a version of its own.</text>
+  <text x="76" y="734" class="s">The chart keeps its words as SongSelect has them.</text>
+  <rect class="off" x="410" y="666" width="350" height="86" rx="8"/>
+  <text x="428" y="694" class="k">○  One version</text>
+  <text x="446" y="716" class="s">The lead sheet goes on the chart.</text>
+  <text x="446" y="734" class="s">Verse 1: bars and notation are off there.</text>
+
+  <text x="40" y="786" class="s">▸ How the lead sheet was read  ·  Melody range G3–G5 in C</text>
+  <text x="40" y="814" class="s">The choice is made already (two versions): choosing the other changes it at once, and it can be changed back.</text>
+  <text x="40" y="832" class="s">The same words are used where the lead sheet is in another key than the chart ("It is in another key than the chart").</text>
+  <text x="40" y="866" class="s">Then, as for every song: Add to setlist, Create new setlist, Go to the library.</text>
+
+  <!-- 4 -->
+  <text x="20" y="936" class="k">4. Already in the library, the lead sheet is new and agrees with the chart</text>
+  <rect class="card" x="20" y="944" width="760" height="120" rx="8"/>
+  <text x="40" y="974" class="big">🔄  When I Survey is already in your library</text>
+  <text x="40" y="1000" class="t">ChordPro: unchanged.</text>
+  <text x="40" y="1022" class="t">Lead sheet: added to the chart. They agree, so it is one version.</text>
+  <text x="40" y="1046" class="s">▸ How the lead sheet was read  ·  Melody range G3–G5 in C  (no choice: nothing to decide)</text>
+
+  <text x="20" y="1100" class="s">Not drawn: a chart that differs from the library's (words changed) keeps the compare / keep both / replace page it has</text>
+  <text x="20" y="1118" class="s">today, with its lead sheet line ("Lead sheet: updated, differs in …") below the choice; and "ChordPro: updated" where only</text>
+  <text x="20" y="1136" class="s">its formatting or directives changed and the library's chart was replaced.</text>
+</svg>
