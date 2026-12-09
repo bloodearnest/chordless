@@ -155,8 +155,15 @@ as it does the PDF reader.
 
 When the sources come in (a ChordPro, a PDF, or both) the detector decides the case and the user is shown it. **A clean match is
 silent** and one row is made. **Where the detector finds a difference, or there is no ChordPro or no score to compare, the user is
-guided:** the differences listed by section, what each row would offer, and the choice (one row, or two). The user may override the
-detector either way, and that is recorded in `detection`. A fix to the generated ChordPro is an edit (above), made later in the editor. **In bulk** (a folder of ChordPro and PDF pairs, the songs the library has among them) the clean ones go in without asking and the others wait in a queue. This is the existing import with the case decided after its pairing and its step for a song the library has (slice 7).
+guided:** the differences listed by section, **what each would offer** (the differing sections of each side by side with what differs marked, and
+each whole song to open in the normal viewer), and **the choice, made before anything is saved**: keep **both** (the ChordPro, and a
+version made from the lead sheet), **only the ChordPro** (no lead sheet, so no bar grid or notation), or **only the lead sheet's version**
+(the chart made from the lead sheet takes the place of the SongSelect ChordPro, with the bar grid and notation). "One version" is never
+the ChordPro with the sheet attached and the differing sections switched off: when they differ, the person says which they want. The
+choice replaces the song's current SongSelect versions (the song's row keeps its uuid, so setlists keep working; hand-made variants are
+left alone). The user may override the detector the other way too (a song it finds in agreement can be kept as two), and that is recorded
+in `detection`. The drawing is `docs/DERIVED_CHARTS_IMPORT_REVIEW.svg`. Gating by section (below) remains for a ChordPro that was
+edited after the import and no longer agrees with its sheet, not for the import's choice. A fix to the generated ChordPro is an edit (above), made later in the editor. **In bulk** (a folder of ChordPro and PDF pairs, the songs the library has among them) the clean ones go in without asking and the others wait in a queue. This is the existing import with the case decided after its pairing and its step for a song the library has (slice 7).
 
 ## The detector
 
