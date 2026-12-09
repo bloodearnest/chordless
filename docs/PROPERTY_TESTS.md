@@ -35,7 +35,8 @@ rule, and a **bug** that was found (so that it is a plain test of exactly that, 
 | `transpose.node.test.ts` | the real transposer on generated chords, keys and charts | none | #534 |
 | `space-data-merge.node.test.ts` | the real three-way merge on generated edits | none | #541, #545 |
 | `space-data-model.test.ts` (browser) | three devices on IndexedDB, the real store and sync, random edits, syncs, lost requests and answers, going offline, restarts, edits during a pull, setlists made and deleted | `space-server-fake.ts` | #542, #545 to #548 |
-| `overlay-sync-model.test.ts` (browser) | the same for a person's overlays (`overlay-sync.ts`): a setlist's state and songs added for oneself, a song's choices, the settings | `overlay-server-fake.ts` | this change |
+| `overlay-sync-model.test.ts` (browser) | the same for a person's overlays (`overlay-sync.ts`): a setlist's state and songs added for oneself, a song's choices, the settings | `overlay-server-fake.ts` | #559, #561 |
+| `church-teams-model.test.ts` (browser) | two devices, each with one IndexedDB database for a church's library and a handle, store and sync per team (`teamId`), against one server stream per team: edits, syncs, faults, restarts, a team taken off a device; each team converges to its server and no setlist crosses to another team | `space-server-fake.ts` | this change |
 | `library-song-model.test.ts` (browser) | the same for a library's songs (`library-song-sync.ts`) | `library-server-fake.ts` | #550, #554 |
 | `space-server-contract.node.test.ts`, `library-server-contract.node.test.ts`, `overlay-server-contract.node.test.ts` | the same random operations sent to a fake and to the Worker's own handler, over the real migrations; every answer must be the same | | #542, #550 |
 
@@ -112,6 +113,6 @@ Almost none of it was writing properties. It was these.
 
 ## Not done
 
-The church teams' own setlist streams (`teamId`), people and pad sets are not modelled.
+People and pad sets are not modelled.
 The pure modules with strong oracles that were listed and not done: the ChordPro parser round trip, `chart-diff`, the
 encodings (`base64url`, the invite code, the share bundle), capo and instrument pitch.
