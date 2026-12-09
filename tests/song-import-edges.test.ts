@@ -230,6 +230,35 @@ describe('song-import: corners', () => {
       expect(shown).to.contain('another key')
     })
 
+    it('splits a song already in the library as one row, with its old lead sheet, when the lead sheet does not agree with the chart', async () => {
+      const text = chart(unique('Already one row'))
+      const old = await createSong(text)
+      const db = await openDefaultSpace()
+      // (imported before: the same chart, with the lead sheet the older reader made on the song's own row)
+      await db.saveScore({
+        uuid: old.uuid,
+        xml: '<score-partwise>old</score-partwise>',
+        key: 'C',
+        createdDate: 'c',
+        modifiedDate: 'm',
+        contentHash: 'h',
+      })
+      const element = await importerKeeping(async () => read({ fifths: 2 }))
+      await element.receive({ chordproText: text, source: 'songselect', leadSheet: leadSheet() })
+      const [item] = element._imports
+      // (the chart is the same: nothing is asked, and the lead sheet is looked at again)
+      expect(item.comparison.verdict).to.equal('identical')
+      expect(item.sheet?.choice).to.equal('two-rows')
+      const rows = (await db.getAllSongs()).filter(row => row.id === old.id)
+      expect(rows).to.have.length(2)
+      const own = must(rows.find(row => row.variantOf === old.uuid))
+      expect(own.variantLabel).to.equal('SongSelect Lead Sheet')
+      expect(await db.getScore(own.uuid)).to.not.equal(undefined)
+      // (and the song's own row no longer has the lead sheet it had)
+      expect(await db.getScore(old.uuid)).to.equal(undefined)
+      expect(await said(element)).to.contain('kept as two versions')
+    })
+
     it('keeps the two as one version when the person says so, and the second version goes', async () => {
       const element = await importerKeeping(async () => read({ fifths: 2 }))
       await element.receive({
