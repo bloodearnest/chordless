@@ -1133,7 +1133,6 @@ import-read-lowest = Lowest note { $note }: bar { $bar }.
 import-read-highest = Highest note { $note }: bar { $bar }.
 
 # The heading once songs have come in: { $title } for one, { $count } for several.
-import-done-one = ✅ { $title }
 import-done-many = ✅ { $count } songs
 import-progress = Importing { $n } of { $total }…
 import-show-songs = Show the { $count } songs
