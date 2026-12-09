@@ -72,6 +72,40 @@ upload), and a compare in which the library's chart hash, or its details hash, i
 began (`syncLibrarySongsNow`); an answer, or a download, drops them. A conflict that is real (another device changed the chart
 after the lost upload) is still told.
 
+## What a person keeps for themselves (the overlays)
+
+The overlay of each setlist (its state, the songs added for oneself), of each song (the choices made for it) and the settings
+that describe the person sync through their account, to their other devices, as one document with a version (`overlay-sync.ts`,
+`worker/src/overlays.ts`). A device keeps a hash of each item as it last sent or took it; a sync sends what changed here, takes
+what changed elsewhere, and where both changed keeps what is here and sends it over the other. A write names the version it was
+made from and is refused (409) if another device wrote first; the sync reads and goes again.
+
+Three faults are fixed, all found by `tests/overlay-sync-model.test.ts` (the third, the settings', is after the first two):
+
+- **A write whose answer was lost** (the same fault as the setlists' and the songs'): the server applied it, the device did not
+  hear, and an item put back as it was since looked "unchanged here, changed there", and was taken from the server, losing the
+  change. The device now keeps the hashes of what it sent with no answer (`overlay-attempts-<space>`, the last five for each
+  item); an item on the server that is one of them is what this device sent.
+- **Items taken, and then a write that fails**: what was taken from the server was applied but the record of it was kept only
+  after the write succeeded. If the write failed, the next sync found the taken items "never sent or taken", took the stale
+  copy here for the winner, and put it over what the server held, which was newer. What was taken is recorded as soon as it is.
+
+Each item is a setlist's overlay (`setlist:<id>`), a song's (`song:<uuid>`) or **one setting** (`setting:<name>`): the document
+holds the settings per key already, so a setting is an item of its own and two devices that change different settings both
+keep theirs. (They were one item, `preferences`, which the second device to sync replaced whole: the first device's setting was
+not on the server, and it kept it, taking the item without removing what it lacked and recording itself in step, so the devices
+ended apart with no conflict told. A device that last synced before the change has a record of that one item, which would read
+as the deletion of every setting; it is dropped when the record is loaded, and each setting is put together with what the server
+holds as one never seen.)
+
+One problem is not fixed (a skipped test in the model says how):
+
+- **An item that is deleted comes back.** A deletion that takes the last thing from an item (clears a setlist's state, removes
+  its last song added for oneself) takes the item out of the document. Another device that still has it reads that as "the server
+  stopped showing it", which the code keeps as it is for the case of a church the person has left, forgets it ever sent it, and
+  sends it again; the first device then takes it back. A deletion needs to be a thing the document says (an empty item), apart
+  from an item the server cannot show.
+
 ## What is not synced
 
 Source PDFs, and what belongs to the device: fonts and sizes, the theme, keep-awake, the media player's settings and

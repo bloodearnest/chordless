@@ -25,7 +25,7 @@ import { withoutCapo } from './song-user-prefs.ts'
 import { sha256Hex } from './utils/bytes.ts'
 import { callWorker, TeamError, type WorkerConnection } from './worker-call.ts'
 
-/** What each item is called here: `setlist:<id>`, `song:<uuid>` or `preferences` */
+/** What each item is called here: `setlist:<id>`, `song:<uuid>` or `setting:<name>` (one for each setting) */
 type ItemKey = string
 
 /** The server's document (worker/src/overlays.ts): the settings, and the overlay of each setlist and song */
@@ -47,6 +47,7 @@ type Snapshot = Record<ItemKey, string>
 type KeyValues = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 const snapshotKey = (spaceId: string) => `overlay-sync-${spaceId}`
+const attemptsKey = (spaceId: string) => `overlay-attempts-${spaceId}`
 const stateKey = (setlistId: string) => `state-${setlistId}`
 const songPrefsKey = (spaceId: string) => `song-prefs-${spaceId}`
 
@@ -64,8 +65,23 @@ function readJson(storage: KeyValues, key: string): unknown {
 
 function loadSnapshot(storage: KeyValues, spaceId: string): Snapshot {
   const value = readJson(storage, snapshotKey(spaceId))
-  return isRecord(value) ? (value as Snapshot) : {}
+  const seen = isRecord(value) ? (value as Snapshot) : {}
+  // (the settings were one item, `preferences`, before each was its own: a record of that one would read, with no such item kept
+  // here now, as a deletion of every setting; dropped, each setting is put together with what is on the server as one never seen)
+  delete seen.preferences
+  return seen
 }
+
+/** What this device sent for an item with no answer (a hash for each, the last few): see `syncOverlays` */
+type Attempts = Record<ItemKey, string[]>
+
+function loadAttempts(storage: KeyValues, spaceId: string): Attempts {
+  const value = readJson(storage, attemptsKey(spaceId))
+  return isRecord(value) ? (value as Attempts) : {}
+}
+
+/** How many items sent with no answer an item remembers */
+const MAX_ATTEMPTS = 5
 
 interface Local {
   body: Record<string, unknown>
@@ -115,12 +131,10 @@ async function collect({
     }
   }
 
-  const preferences: Record<string, string> = {}
   for (const key of PERSONAL_PREFERENCE_KEYS) {
     const value = storage.getItem(key)
-    if (value !== null) preferences[key] = value
+    if (value !== null) await add(`setting:${key}`, { value })
   }
-  if (Object.keys(preferences).length > 0) await add('preferences', preferences)
   return items
 }
 
@@ -166,10 +180,9 @@ async function take(
     storage.setItem(songPrefsKey(db.spaceId), JSON.stringify(next))
     return true
   }
-  for (const preference of PERSONAL_PREFERENCE_KEYS) {
-    const value = body[preference]
-    if (typeof value === 'string') storage.setItem(preference, value)
-  }
+  // (a setting: only those that describe the person, and only text)
+  const known: readonly string[] = PERSONAL_PREFERENCE_KEYS
+  if (known.includes(id) && typeof body.value === 'string') storage.setItem(id, body.value)
   return true
 }
 
@@ -186,19 +199,23 @@ function withoutSongCapos(document: Document): Document {
   return { ...document, songs }
 }
 
-/** The document's items by key: `preferences`, `setlist:<id>` and `song:<uuid>` */
+/** The document's items by key: `setting:<name>`, `setlist:<id>` and `song:<uuid>` */
 function itemsOf(document: Document): Map<ItemKey, Record<string, unknown>> {
   const items = new Map<ItemKey, Record<string, unknown>>()
-  if (Object.keys(document.settings).length) items.set('preferences', document.settings)
+  for (const [name, value] of Object.entries(document.settings))
+    items.set(`setting:${name}`, { value })
   for (const [id, body] of Object.entries(document.setlists)) items.set(`setlist:${id}`, body)
   for (const [id, body] of Object.entries(document.songs)) items.set(`song:${id}`, body)
   return items
 }
 
-/** Put an item in the document, or take it out (a document of nothing for the settings is no settings) */
+/** Put an item in the document, or take it out */
 function place(document: Document, key: ItemKey, body: Record<string, unknown> | null) {
-  if (key === 'preferences') document.settings = (body ?? {}) as Record<string, string>
-  else {
+  if (key.startsWith('setting:')) {
+    const name = key.slice('setting:'.length)
+    if (typeof body?.value === 'string') document.settings[name] = body.value
+    else delete document.settings[name]
+  } else {
     const into = key.startsWith('setlist:') ? document.setlists : document.songs
     const id = key.slice(key.indexOf(':') + 1)
     if (body) into[id] = body
@@ -247,6 +264,10 @@ const ATTEMPTS = 3
 export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncReport> {
   const { db, connection, storage = localStorage } = input
   const seen = loadSnapshot(storage, db.spaceId)
+  // What was sent for an item and not answered (a write the server applied whose answer was lost looks, at the next sync, like
+  // another device's change: an item put back as it was since would be "unchanged here, changed there" and be taken, and the
+  // change lost). If what the server holds for an item is one of these, that is what this device sent: where it began.
+  const attempts = loadAttempts(storage, db.spaceId)
   const report: OverlaySyncReport = { sent: 0, taken: 0 }
 
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
@@ -268,8 +289,12 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
       if (!deals(input, key)) continue
       const here = local.get(key)
       const remoteBody = there.get(key)
-      const before = seen[key] ?? null
       const remoteHash = remoteBody ? await hashOf(remoteBody) : null
+      if (remoteHash !== null && attempts[key]?.includes(remoteHash)) {
+        seen[key] = remoteHash
+        delete attempts[key]
+      }
+      const before = seen[key] ?? null
       if (here && remoteBody && before === null) {
         // (kept here and there, and never sent or taken: the two put together, here and, if it differs, there)
         if (here.hash !== remoteHash)
@@ -282,7 +307,10 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
       } else if (remoteHash !== before) {
         // changed elsewhere, and not here: take it (what the server stopped showing is kept here, and forgotten)
         if (!remoteBody) delete seen[key]
-        else if (await take(input, key, remoteBody)) takenKeys.push(key)
+        else if (await take(input, key, remoteBody)) {
+          takenKeys.push(key)
+          delete attempts[key]
+        }
       }
     }
 
@@ -306,10 +334,18 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
       }
     }
 
+    // (what was taken is kept as taken now, not after the write: if the write fails, the next sync must not find items here that
+    // it has no record of, and put these, older than what is there, over what the server holds)
+    storage.setItem(snapshotKey(db.spaceId), JSON.stringify(seen))
     if (!pushed.length && !cleaned) {
-      storage.setItem(snapshotKey(db.spaceId), JSON.stringify(seen))
+      storage.setItem(attemptsKey(db.spaceId), JSON.stringify(attempts))
       return { ...report, taken: report.taken + taken }
     }
+    // (noted before it is sent: if the server applies it and the answer is lost, this is what says that what it holds is ours)
+    for (const [key, hash] of pushed)
+      if (hash !== null && !attempts[key]?.includes(hash))
+        attempts[key] = [hash, ...(attempts[key] ?? [])].slice(0, MAX_ATTEMPTS)
+    storage.setItem(attemptsKey(db.spaceId), JSON.stringify(attempts))
     try {
       await callWorker(
         {
@@ -327,8 +363,10 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
     for (const [key, hash] of pushed) {
       if (hash === null) delete seen[key]
       else seen[key] = hash
+      delete attempts[key]
     }
     storage.setItem(snapshotKey(db.spaceId), JSON.stringify(seen))
+    storage.setItem(attemptsKey(db.spaceId), JSON.stringify(attempts))
     return { sent: pushed.length, taken: report.taken + taken }
   }
   throw new Error('The overlays keep changing on another device')

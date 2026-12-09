@@ -305,6 +305,9 @@ the generators could not reach.
   as the setlists' is. It found two bugs, both fixed: a key change kept while a chart was taken was never sent (the ETag was
   cached after a pass that left it to send), and an upload whose answer was lost caused a conflict that does not clear (the
   device now remembers what it uploaded with no answer).
+- `tests/overlay-sync-model.test.ts` does the same for what a person keeps for themselves (`overlay-sync.ts`), against
+  `tests/overlay-server-fake.ts`, which `tests/overlay-server-contract.node.test.ts` checks against the Worker's handler. It found
+  four faults, three fixed and one open (docs/SYNC_ARCHITECTURE.md: a skipped test shows the open one).
 - `tests/transpose.node.test.ts` is the first. Mutation-tested once with Stryker over `transpose.ts`
   (December 2026, a spike, not in the repo): the old examples killed 74% of mutants, the properties
   alone 63%, the two together 81%, and the committed mix (properties plus the examples that pin a

@@ -92,7 +92,8 @@ describe('syncing what a person keeps for themselves', () => {
     one.storage.setItem('lead-sheet-real-book', '0')
     one.storage.setItem('theme', 'dark')
     one.storage.setItem('font_lyrics', 'serif')
-    expect(await one.sync()).to.deep.equal({ sent: 3, taken: 0 })
+    // (the setlist, the song and each of the three settings: a setting is an item of its own)
+    expect(await one.sync()).to.deep.equal({ sent: 5, taken: 0 })
     expect(server.body).to.deep.equal({
       settings: { musician_type: 'guitarist', 'use-nashville': '1', 'lead-sheet-real-book': '0' },
       setlists: { set: { state: { capo: 2, annotations: ['a'] } } },
