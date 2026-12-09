@@ -54,7 +54,7 @@
   },
   "src/js/score-read.ts": {
     "lines": 52,
-    "branches": 40,
+    "branches": 42,
     "functions": 8
   },
   "src/js/score-render-engine.ts": {
