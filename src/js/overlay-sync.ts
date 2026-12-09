@@ -25,7 +25,7 @@ import { withoutCapo } from './song-user-prefs.ts'
 import { sha256Hex } from './utils/bytes.ts'
 import { callWorker, TeamError, type WorkerConnection } from './worker-call.ts'
 
-/** What each item is called here: `setlist:<id>`, `song:<uuid>` or `preferences` */
+/** What each item is called here: `setlist:<id>`, `song:<uuid>` or `setting:<name>` (one for each setting) */
 type ItemKey = string
 
 /** The server's document (worker/src/overlays.ts): the settings, and the overlay of each setlist and song */
@@ -65,7 +65,11 @@ function readJson(storage: KeyValues, key: string): unknown {
 
 function loadSnapshot(storage: KeyValues, spaceId: string): Snapshot {
   const value = readJson(storage, snapshotKey(spaceId))
-  return isRecord(value) ? (value as Snapshot) : {}
+  const seen = isRecord(value) ? (value as Snapshot) : {}
+  // (the settings were one item, `preferences`, before each was its own: a record of that one would read, with no such item kept
+  // here now, as a deletion of every setting; dropped, each setting is put together with what is on the server as one never seen)
+  delete seen.preferences
+  return seen
 }
 
 /** What this device sent for an item with no answer (a hash for each, the last few): see `syncOverlays` */
@@ -127,12 +131,10 @@ async function collect({
     }
   }
 
-  const preferences: Record<string, string> = {}
   for (const key of PERSONAL_PREFERENCE_KEYS) {
     const value = storage.getItem(key)
-    if (value !== null) preferences[key] = value
+    if (value !== null) await add(`setting:${key}`, { value })
   }
-  if (Object.keys(preferences).length > 0) await add('preferences', preferences)
   return items
 }
 
@@ -178,10 +180,9 @@ async function take(
     storage.setItem(songPrefsKey(db.spaceId), JSON.stringify(next))
     return true
   }
-  for (const preference of PERSONAL_PREFERENCE_KEYS) {
-    const value = body[preference]
-    if (typeof value === 'string') storage.setItem(preference, value)
-  }
+  // (a setting: only those that describe the person, and only text)
+  const known: readonly string[] = PERSONAL_PREFERENCE_KEYS
+  if (known.includes(id) && typeof body.value === 'string') storage.setItem(id, body.value)
   return true
 }
 
@@ -198,19 +199,23 @@ function withoutSongCapos(document: Document): Document {
   return { ...document, songs }
 }
 
-/** The document's items by key: `preferences`, `setlist:<id>` and `song:<uuid>` */
+/** The document's items by key: `setting:<name>`, `setlist:<id>` and `song:<uuid>` */
 function itemsOf(document: Document): Map<ItemKey, Record<string, unknown>> {
   const items = new Map<ItemKey, Record<string, unknown>>()
-  if (Object.keys(document.settings).length) items.set('preferences', document.settings)
+  for (const [name, value] of Object.entries(document.settings))
+    items.set(`setting:${name}`, { value })
   for (const [id, body] of Object.entries(document.setlists)) items.set(`setlist:${id}`, body)
   for (const [id, body] of Object.entries(document.songs)) items.set(`song:${id}`, body)
   return items
 }
 
-/** Put an item in the document, or take it out (a document of nothing for the settings is no settings) */
+/** Put an item in the document, or take it out */
 function place(document: Document, key: ItemKey, body: Record<string, unknown> | null) {
-  if (key === 'preferences') document.settings = (body ?? {}) as Record<string, string>
-  else {
+  if (key.startsWith('setting:')) {
+    const name = key.slice('setting:'.length)
+    if (typeof body?.value === 'string') document.settings[name] = body.value
+    else delete document.settings[name]
+  } else {
     const into = key.startsWith('setlist:') ? document.setlists : document.songs
     const id = key.slice(key.indexOf(':') + 1)
     if (body) into[id] = body

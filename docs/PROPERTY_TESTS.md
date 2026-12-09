@@ -53,7 +53,7 @@ rule, and a **bug** that was found (so that it is a plain test of exactly that, 
 | The same lost answer, for a person's overlays: an item put back as it was was taken from the server, losing the change | the overlay model, in a small world | this change |
 | Items taken, then a write that fails: the record of them was not kept, and the next sync put the stale copies over the server's newer ones | the overlay model, in 9 runs | this change |
 | Open: an item that is deleted comes back from another device | the overlay model, in its first runs | skipped test |
-| Open: settings changed on two devices before either syncs leave them apart with no conflict | the overlay model | skipped test |
+| Settings changed on two devices before either syncs left them apart with no conflict: they were one item, which the second device replaced whole | the overlay model | this change (each setting is an item) |
 | Latent: a read limited to a window of dates would drop a setlist another device moved out of it (the Worker does not limit reads yet) | the sync model with a window | skipped tests (#548) |
 
 The contract tests found that the fakes were wrong in places (a team's server keeps no leader name; the model's first

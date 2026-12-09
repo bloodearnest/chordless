@@ -163,12 +163,10 @@ class OverlayDevice {
     ) as Record<string, unknown>
     for (const uuid of SONGS)
       if (prefs[`title-${uuid}`]) items.set(`song:${uuid}`, prefs[`title-${uuid}`])
-    const settings: Record<string, string> = {}
     for (const setting of SETTINGS) {
       const value = this.storage.getItem(setting)
-      if (value !== null) settings[setting] = value
+      if (value !== null) items.set(`setting:${setting}`, { value })
     }
-    if (Object.keys(settings).length) items.set('preferences', settings)
     return items
   }
 }
@@ -195,7 +193,8 @@ function serverItems(
     })
   }
   for (const [uuid, body] of Object.entries(document.songs)) items.set(`song:${uuid}`, body)
-  if (Object.keys(document.settings).length) items.set('preferences', document.settings)
+  for (const [name, value] of Object.entries(document.settings))
+    items.set(`setting:${name}`, { value })
   return items
 }
 
@@ -235,8 +234,6 @@ const changesFor = (emptying: boolean, settings = true): fc.Arbitrary<Change> =>
     fc.record({ kind: fc.constant('local' as const), list: fc.constantFrom(...SETLISTS), words: fc.uniqueArray(fc.constantFrom(...WORDS), { minLength: emptying ? 0 : 1, maxLength: 2 }) }), // biome-ignore format: one line
     fc.record({ kind: fc.constant('song' as const), song: fc.constantFrom(...SONGS), value: word }),
   ]
-  // (settings are one item, which the last writer replaces whole: devices that change different settings before either syncs
-  // end apart, which is the skipped test below, so only the properties that have one device to a setting make them)
   if (settings)
     kinds.push(
       fc.record({
@@ -269,7 +266,7 @@ const itemOf = (change: Change) =>
     ? `setlist:${change.list}`
     : change.kind === 'song'
       ? `song:${change.song}`
-      : 'preferences'
+      : `setting:${change.setting}`
 
 describe('devices and the overlays of an account, run through random changes and faults', () => {
   async function settle(devices: OverlayDevice[], server: FakeOverlays) {
@@ -362,12 +359,10 @@ describe('devices and the overlays of an account, run through random changes and
           const value = model.song.get(uuid) ?? null
           if (value !== null) expected.set(`song:${uuid}`, { note: value })
         }
-        const settings: Record<string, string> = {}
         for (const setting of SETTINGS) {
           const value = model.setting.get(setting) ?? null
-          if (value !== null) settings[setting] = value
+          if (value !== null) expected.set(`setting:${setting}`, { value })
         }
-        if (Object.keys(settings).length) expected.set('preferences', settings)
         expect([...there.keys()].sort(), 'the items the server holds').to.deep.equal(
           [...expected.keys()].sort()
         )
@@ -400,7 +395,7 @@ describe('devices and the overlays of an account, run through random changes and
   it('settles to the same on every device and the server, whoever changed what', async function () {
     this.timeout(120000)
     await fc.assert(
-      fc.asyncProperty(fc.array(actionsFor(false, false), { maxLength: 18 }), actions =>
+      fc.asyncProperty(fc.array(actionsFor(false), { maxLength: 18 }), actions =>
         run(actions, false)
       ),
       params
@@ -477,10 +472,9 @@ describe('an item that is deleted on one device', () => {
 })
 
 describe('settings changed on two devices before either has synced', () => {
-  // KNOWN BUG, not fixed: skipped so that CI passes (docs/SYNC_ARCHITECTURE.md). The settings are one item, which the second device
-  // to sync replaces whole: the first device's setting is not on the server, and the first device keeps it, taking the server's
-  // item without removing what it lacks and recording itself as in step: the devices end apart, with no conflict told.
-  it.skip('end alike', async () => {
+  // Each setting is an item of its own, so a change to another setting on another device does not take it: they end alike with both
+  // (they were one item, which the second device to sync replaced whole, and the first kept its setting here and not on the server)
+  it('end alike, with both', async () => {
     const server = new FakeOverlays()
     const [one, other] = [new OverlayDevice('d0', server), new OverlayDevice('d1', server)]
     try {
@@ -495,8 +489,56 @@ describe('settings changed on two devices before either has synced', () => {
         await other.sync()
       }
       expect([...(await one.items())]).to.deep.equal([...(await other.items())])
+      expect(Object.fromEntries([...(await one.items())])).to.deep.equal({
+        [`setting:${SETTINGS[0]}`]: { value: '0' },
+        [`setting:${SETTINGS[1]}`]: { value: '0' },
+      })
     } finally {
       await one.close()
+      await other.close()
+    }
+  })
+
+  it('leave the server’s document when the device that sent one removes it', async () => {
+    const server = new FakeOverlays()
+    const device = new OverlayDevice('d0', server)
+    try {
+      await device.open()
+      device.setSetting(SETTINGS[0], '1')
+      device.setSetting(SETTINGS[1], '0')
+      await device.sync()
+      device.setSetting(SETTINGS[0], null)
+      await device.sync()
+      const document = (await server.handle('GET', '/api/account/overlays', null)).body as { body: { settings: Record<string, string> } } // biome-ignore format: one line
+      expect(document.body.settings).to.deep.equal({ [SETTINGS[1]]: '0' })
+    } finally {
+      await device.close()
+    }
+  })
+
+  it('are not taken for deleted by a device that last synced when they were one item', async () => {
+    // A device that synced before each setting was an item kept a record of one item, `preferences`. With the settings kept here
+    // and no such item, that record would read as a deletion of every setting.
+    const server = new FakeOverlays()
+    const [old, other] = [new OverlayDevice('d0', server), new OverlayDevice('d1', server)]
+    try {
+      await old.open()
+      await other.open()
+      other.setSetting(SETTINGS[0], '1')
+      other.setSetting(SETTINGS[1], '0')
+      await other.sync()
+      old.setSetting(SETTINGS[0], '1')
+      old.storage.setItem(
+        `overlay-sync-${old.db.spaceId}`,
+        JSON.stringify({ preferences: 'a hash of the one item' })
+      )
+      await old.sync()
+      await other.sync()
+      const document = (await server.handle('GET', '/api/account/overlays', null)).body as { body: { settings: Record<string, string> } } // biome-ignore format: one line
+      expect(document.body.settings).to.deep.equal({ [SETTINGS[0]]: '1', [SETTINGS[1]]: '0' })
+      expect([...(await old.items())]).to.deep.equal([...(await other.items())])
+    } finally {
+      await old.close()
       await other.close()
     }
   })
