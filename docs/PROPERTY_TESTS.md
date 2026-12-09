@@ -35,8 +35,9 @@ rule, and a **bug** that was found (so that it is a plain test of exactly that, 
 | `transpose.node.test.ts` | the real transposer on generated chords, keys and charts | none | #534 |
 | `space-data-merge.node.test.ts` | the real three-way merge on generated edits | none | #541, #545 |
 | `space-data-model.test.ts` (browser) | three devices on IndexedDB, the real store and sync, random edits, syncs, lost requests and answers, going offline, restarts, edits during a pull, setlists made and deleted | `space-server-fake.ts` | #542, #545 to #548 |
+| `overlay-sync-model.test.ts` (browser) | the same for a person's overlays (`overlay-sync.ts`): a setlist's state and songs added for oneself, a song's choices, the settings | `overlay-server-fake.ts` | this change |
 | `library-song-model.test.ts` (browser) | the same for a library's songs (`library-song-sync.ts`) | `library-server-fake.ts` | #550, #554 |
-| `space-server-contract.node.test.ts`, `library-server-contract.node.test.ts` | the same random operations sent to a fake and to the Worker's own handler, over the real migrations; every answer must be the same | | #542, #550 |
+| `space-server-contract.node.test.ts`, `library-server-contract.node.test.ts`, `overlay-server-contract.node.test.ts` | the same random operations sent to a fake and to the Worker's own handler, over the real migrations; every answer must be the same | | #542, #550 |
 
 ## What it found
 
@@ -49,6 +50,10 @@ rule, and a **bug** that was found (so that it is a plain test of exactly that, 
 | A setlist deleted on one device and edited on another: the devices stayed apart for good | the sync model with deletes, in 15 runs | #546 (an edit beats a delete) |
 | A song's key kept while its chart was taken from the library was never sent: the ETag was cached after a pass that left it to send | the song model, in 231 runs | #550 |
 | The same lost answer, for a song upload: a conflict that never clears | the song model | #554 |
+| The same lost answer, for a person's overlays: an item put back as it was was taken from the server, losing the change | the overlay model, in a small world | this change |
+| Items taken, then a write that fails: the record of them was not kept, and the next sync put the stale copies over the server's newer ones | the overlay model, in 9 runs | this change |
+| Open: an item that is deleted comes back from another device | the overlay model, in its first runs | skipped test |
+| Open: settings changed on two devices before either syncs leave them apart with no conflict | the overlay model | skipped test |
 | Latent: a read limited to a window of dates would drop a setlist another device moved out of it (the Worker does not limit reads yet) | the sync model with a window | skipped tests (#548) |
 
 The contract tests found that the fakes were wrong in places (a team's server keeps no leader name; the model's first
@@ -107,6 +112,6 @@ Almost none of it was writing properties. It was these.
 
 ## Not done
 
-Personal overlays (`overlay-sync.ts`), the church teams' own setlist streams (`teamId`), people and pad sets are not modelled.
+The church teams' own setlist streams (`teamId`), people and pad sets are not modelled.
 The pure modules with strong oracles that were listed and not done: the ChordPro parser round trip, `chart-diff`, the
 encodings (`base64url`, the invite code, the share bundle), capo and instrument pitch.

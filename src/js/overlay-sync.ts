@@ -47,6 +47,7 @@ type Snapshot = Record<ItemKey, string>
 type KeyValues = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 const snapshotKey = (spaceId: string) => `overlay-sync-${spaceId}`
+const attemptsKey = (spaceId: string) => `overlay-attempts-${spaceId}`
 const stateKey = (setlistId: string) => `state-${setlistId}`
 const songPrefsKey = (spaceId: string) => `song-prefs-${spaceId}`
 
@@ -66,6 +67,17 @@ function loadSnapshot(storage: KeyValues, spaceId: string): Snapshot {
   const value = readJson(storage, snapshotKey(spaceId))
   return isRecord(value) ? (value as Snapshot) : {}
 }
+
+/** What this device sent for an item with no answer (a hash for each, the last few): see `syncOverlays` */
+type Attempts = Record<ItemKey, string[]>
+
+function loadAttempts(storage: KeyValues, spaceId: string): Attempts {
+  const value = readJson(storage, attemptsKey(spaceId))
+  return isRecord(value) ? (value as Attempts) : {}
+}
+
+/** How many items sent with no answer an item remembers */
+const MAX_ATTEMPTS = 5
 
 interface Local {
   body: Record<string, unknown>
@@ -247,6 +259,10 @@ const ATTEMPTS = 3
 export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncReport> {
   const { db, connection, storage = localStorage } = input
   const seen = loadSnapshot(storage, db.spaceId)
+  // What was sent for an item and not answered (a write the server applied whose answer was lost looks, at the next sync, like
+  // another device's change: an item put back as it was since would be "unchanged here, changed there" and be taken, and the
+  // change lost). If what the server holds for an item is one of these, that is what this device sent: where it began.
+  const attempts = loadAttempts(storage, db.spaceId)
   const report: OverlaySyncReport = { sent: 0, taken: 0 }
 
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
@@ -268,8 +284,12 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
       if (!deals(input, key)) continue
       const here = local.get(key)
       const remoteBody = there.get(key)
-      const before = seen[key] ?? null
       const remoteHash = remoteBody ? await hashOf(remoteBody) : null
+      if (remoteHash !== null && attempts[key]?.includes(remoteHash)) {
+        seen[key] = remoteHash
+        delete attempts[key]
+      }
+      const before = seen[key] ?? null
       if (here && remoteBody && before === null) {
         // (kept here and there, and never sent or taken: the two put together, here and, if it differs, there)
         if (here.hash !== remoteHash)
@@ -282,7 +302,10 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
       } else if (remoteHash !== before) {
         // changed elsewhere, and not here: take it (what the server stopped showing is kept here, and forgotten)
         if (!remoteBody) delete seen[key]
-        else if (await take(input, key, remoteBody)) takenKeys.push(key)
+        else if (await take(input, key, remoteBody)) {
+          takenKeys.push(key)
+          delete attempts[key]
+        }
       }
     }
 
@@ -306,10 +329,18 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
       }
     }
 
+    // (what was taken is kept as taken now, not after the write: if the write fails, the next sync must not find items here that
+    // it has no record of, and put these, older than what is there, over what the server holds)
+    storage.setItem(snapshotKey(db.spaceId), JSON.stringify(seen))
     if (!pushed.length && !cleaned) {
-      storage.setItem(snapshotKey(db.spaceId), JSON.stringify(seen))
+      storage.setItem(attemptsKey(db.spaceId), JSON.stringify(attempts))
       return { ...report, taken: report.taken + taken }
     }
+    // (noted before it is sent: if the server applies it and the answer is lost, this is what says that what it holds is ours)
+    for (const [key, hash] of pushed)
+      if (hash !== null && !attempts[key]?.includes(hash))
+        attempts[key] = [hash, ...(attempts[key] ?? [])].slice(0, MAX_ATTEMPTS)
+    storage.setItem(attemptsKey(db.spaceId), JSON.stringify(attempts))
     try {
       await callWorker(
         {
@@ -327,8 +358,10 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
     for (const [key, hash] of pushed) {
       if (hash === null) delete seen[key]
       else seen[key] = hash
+      delete attempts[key]
     }
     storage.setItem(snapshotKey(db.spaceId), JSON.stringify(seen))
+    storage.setItem(attemptsKey(db.spaceId), JSON.stringify(attempts))
     return { sent: pushed.length, taken: report.taken + taken }
   }
   throw new Error('The overlays keep changing on another device')
