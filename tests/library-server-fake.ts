@@ -5,8 +5,9 @@
  * It is checked against the Worker's own handler by `library-server-contract.node.test.ts`, over the real migrations,
  * so that what a test of the device proves is about the server and not about this fake's author.
  *
- * Left out: who may write (a reader's 403), the twin of a chart already in a church library (`mergedInto`),
- * and the history, none of which the device's song sync model makes use of.
+ * Left out: who may write (but for one switch: `readOnly`, which answers every write with the 403 a reader gets, in the
+ * Worker's words, and which the contract test does not check), the twin of a chart already in a church library
+ * (`mergedInto`), and the history, none of which the device's song sync model makes use of.
  */
 import { sha256Hex } from '../src/js/utils/bytes.ts'
 
@@ -72,6 +73,8 @@ const PATH =
 
 export class FakeLibrary {
   songs = new Map<string, Row>()
+  /** Every write is refused, as a reader's is (the switch of a test of what a device does then) */
+  readOnly = false
   #clock = 0
   /** How many requests were made (a test of what a sync costs may ask) */
   requests = 0
@@ -96,6 +99,12 @@ export class FakeLibrary {
       const etag = `"${await sha256Hex(JSON.stringify(data))}"`
       return ifNoneMatch === etag ? { status: 304, etag } : { status: 200, etag, body: data }
     }
+
+    if (this.readOnly && (method === 'PUT' || method === 'PATCH'))
+      return {
+        status: 403,
+        body: { error: 'Only a worship leader or admin can change this library' },
+      }
 
     const row = uuid ? this.songs.get(uuid) : undefined
 

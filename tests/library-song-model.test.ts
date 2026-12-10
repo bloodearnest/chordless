@@ -558,6 +558,30 @@ describe('a deletion that the library refuses because the song has changed', () 
   })
 })
 
+describe('a deletion by someone who may only read the library', () => {
+  // The library refuses it (403): the song is as the library has it, the person is told by the sync failing, and it is not a conflict
+  it('is undone, and the sync says it was refused', async () => {
+    const server = new FakeLibrary()
+    const device = new LibraryDevice('d0', server)
+    try {
+      await device.open()
+      await device.create('s1', 'x')
+      await device.sync()
+      await device.setDeleted('s1', true)
+      server.readOnly = true
+      await device.sync()
+      expect(device.conflicted, 'a refusal is not a conflict').to.equal(false)
+      expect(device.synced, 'the sync failed').to.equal(false)
+      const song = must(await device.db.getSong('s1'))
+      expect(Boolean(song.deletedAt), 'the song is as the library has it').to.equal(false)
+      expect(song.deletionChange, 'and nothing is left to send').to.equal(undefined)
+      expect(Boolean(server.songs.get('s1')?.deletedAt)).to.equal(false)
+    } finally {
+      await device.close()
+    }
+  })
+})
+
 describe('an upload whose answer was lost', () => {
   // The library applied the upload and the device never heard, so it has no record of the version it uploaded: after another
   // edit the library's chart is not the one it began from, and it must still see that the library's chart is its own.
