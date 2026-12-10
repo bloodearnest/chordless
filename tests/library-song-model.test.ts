@@ -17,9 +17,11 @@
 import { expect } from '@open-wc/testing'
 import fc from 'fast-check'
 import type { SongRecord } from '../src/js/data-types.ts'
-import { ChordlessDB } from '../src/js/db.ts'
+import { ChordlessDB, NO_CHANGE } from '../src/js/db.ts'
 import {
   LibrarySongSyncConflict,
+  legacyMetadataHash,
+  metadata,
   songsChangedHere,
   syncPersonalLibrarySongs,
 } from '../src/js/library-song-sync.ts'
@@ -35,7 +37,7 @@ const { describe, it } = window
 
 const page = new URLSearchParams(window.location.search)
 const params = {
-  numRuns: Number(page.get('runs') ?? 40),
+  numRuns: Number(page.get('runs') ?? 300),
   seed: Number(page.get('seed') ?? 20261208),
 }
 
@@ -81,13 +83,46 @@ class LibraryDevice {
     await this.db.init()
   }
 
+  /** Whether the last sync ran to the end */
+  synced = false
+
   /** A sync as the app runs it: a failure is for the next one to put right, and a conflict is told */
   async sync() {
     try {
       await syncPersonalLibrarySongs('lib1', this.db, this.connection)
       this.conflicted = false
+      this.synced = true
     } catch (error) {
       this.conflicted = error instanceof LibrarySongSyncConflict
+      this.synced = false
+    }
+  }
+
+  /**
+   * The device is updated to a build that hashes a song's details differently than the one that last agreed with the library:
+   * what it remembers of each song is what the details hashed as then (`legacyMetadataHash`), and it starts afresh, as an
+   * app that has been reloaded does. A device with songs it has not agreed on yet has nothing of that to remember.
+   */
+  async updateBuild() {
+    await this.sync()
+    if (!this.synced) return
+    for (const song of await this.db.getAllSongs({ includeDeleted: true })) {
+      const was = await legacyMetadataHash(metadata(song))
+      await this.db.updateSong(song.uuid, current => {
+        if (current.libraryMetadataHash === undefined) return NO_CHANGE
+        current.libraryMetadataHash = was
+      })
+    }
+    this.#changed()
+  }
+
+  /** A lead sheet is imported, or removed: where the song came from is not what it was, and goes to the library with the rest */
+  async changeOrigin(uuid: string) {
+    if (await this.db.getSong(uuid)) {
+      await this.db.updateSong(uuid, song => {
+        song.importSource = song.importSource === 'manual' ? 'songselect' : 'manual'
+      })
+      this.#changed()
     }
   }
 
@@ -101,7 +136,7 @@ class LibraryDevice {
     songsChangedHere()
   }
 
-  /** A person adds a song with a chart */
+  /** A person adds a song with a chart (as the import does: from SongSelect, which is a real origin, one that the details hash has) */
   async create(uuid: string, word: string) {
     if (await this.db.getSong(uuid)) return
     const content = chartOf(uuid, word)
@@ -112,7 +147,7 @@ class LibraryDevice {
       contentHash: hashText(content),
     } as never)
     await this.db.saveSong(
-      makeSong({ uuid, id: `title-${uuid}`, title: `Song ${uuid}`, chordproFileId, key: 'G', originalKey: 'G', contentHash: hashText(content) }) // biome-ignore format: one line
+      makeSong({ uuid, id: `title-${uuid}`, title: `Song ${uuid}`, chordproFileId, key: 'G', originalKey: 'G', importSource: 'songselect', contentHash: hashText(content) }) // biome-ignore format: one line
     )
     this.#changed()
   }
@@ -150,6 +185,8 @@ type Action =
   | { do: 'edit-chart'; device: number; song: string; word: string }
   | { do: 'edit-key'; device: number; song: string; key: string }
   | { do: 'delete'; device: number; song: string; deleted: boolean }
+  | { do: 'change-origin'; device: number; song: string }
+  | { do: 'update-build'; device: number }
   | { do: 'sync'; device: number }
   | { do: 'sync-with-fault'; device: number; fault: Fault }
   | { do: 'offline'; device: number; on: boolean }
@@ -161,6 +198,8 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
   { weight: 4, arbitrary: fc.record({ do: fc.constant('edit-chart' as const), device: dev, song, word: fc.constantFrom(...WORDS) }) }, // biome-ignore format: one line
   { weight: 2, arbitrary: fc.record({ do: fc.constant('edit-key' as const), device: dev, song, key: fc.constantFrom(...KEYS) }) }, // biome-ignore format: one line
   { weight: 1, arbitrary: fc.record({ do: fc.constant('delete' as const), device: dev, song, deleted: fc.boolean() }) }, // biome-ignore format: one line
+  { weight: 1, arbitrary: fc.record({ do: fc.constant('change-origin' as const), device: dev, song }) }, // biome-ignore format: one line
+  { weight: 1, arbitrary: fc.record({ do: fc.constant('update-build' as const), device: dev }) }, // biome-ignore format: one line
   { weight: 4, arbitrary: fc.record({ do: fc.constant('sync' as const), device: dev }) },
   { weight: 3, arbitrary: fc.record({ do: fc.constant('sync-with-fault' as const), device: dev, fault: fc.constantFrom(...FAULTS) as fc.Arbitrary<Fault> }) }, // biome-ignore format: one line
   { weight: 1, arbitrary: fc.record({ do: fc.constant('offline' as const), device: dev, on: fc.boolean() }) } // biome-ignore format: one line
@@ -201,7 +240,10 @@ describe('devices and the song library, run through random edits and faults', ()
       const owner = (uuid: string) => devices[SONGS.indexOf(uuid) % DEVICES]
       const written = new Set<string>()
       /** The last thing the owner did to each song */
-      const last = new Map<string, { text?: string; key?: string; deleted?: boolean }>()
+      const last = new Map<
+        string,
+        { text?: string; key?: string; deleted?: boolean; origin?: string }
+      >()
       for (const action of actions) {
         const device = devices[action.device]
         if (action.do === 'sync') await device.sync()
@@ -210,6 +252,7 @@ describe('devices and the song library, run through random edits and faults', ()
           await device.sync()
           device.fault = null
         } else if (action.do === 'offline') device.online = !action.on
+        else if (action.do === 'update-build') await device.updateBuild()
         else {
           const who = disjoint ? owner(action.song) : device
           if (action.do === 'create') {
@@ -224,6 +267,11 @@ describe('devices and the song library, run through random edits and faults', ()
               written.add(chartOf(action.song, action.word))
               // (a chart edit takes the song's key back from the chart: overwriteSong)
               last.set(action.song, { ...last.get(action.song), text: chartOf(action.song, action.word), key: 'G' }) // biome-ignore format: one line
+            }
+          } else if (action.do === 'change-origin') {
+            if (await who.db.getSong(action.song)) {
+              await who.changeOrigin(action.song)
+              last.set(action.song, { ...last.get(action.song), origin: (await who.db.getSong(action.song))?.importSource ?? undefined }) // biome-ignore format: one line
             }
           } else if (action.do === 'edit-key') {
             if (await who.db.getSong(action.song)) {
@@ -268,6 +316,7 @@ describe('devices and the song library, run through random edits and faults', ()
           if (want?.text !== undefined) expect(there.bundle.chordpro, `the last chart of ${uuid}`).to.equal(want.text) // biome-ignore format: one line
           if (want?.key !== undefined)
             expect(there.key, `the last key of ${uuid}`).to.equal(want.key)
+          if (want?.origin !== undefined) expect(there.importSource, `the last origin of ${uuid}`).to.equal(want.origin) // biome-ignore format: one line
           if (want?.deleted !== undefined) expect(Boolean(there.deletedAt), `the last deletion of ${uuid}`).to.equal(want.deleted) // biome-ignore format: one line
         }
       }
@@ -290,6 +339,35 @@ describe('devices and the song library, run through random edits and faults', ()
       fc.asyncProperty(fc.array(actionArb, { maxLength: 18 }), actions => run(actions, false)),
       params
     )
+  })
+})
+
+describe('a device updated to a build that hashes the details differently', () => {
+  // What a device remembers of a song, from when it last agreed with the library, was made by the build it had then. A
+  // song it has not touched is not changed here because the new build hashes it differently (5 Dec 2026: the origin
+  // was added to the details' hash, and a song from SongSelect, which has one, began to clash for good).
+  it("takes the library's details for a song it has not edited", async () => {
+    const server = new FakeLibrary()
+    const owner = new LibraryDevice('d0', server)
+    const other = new LibraryDevice('d1', server)
+    try {
+      await owner.open()
+      await other.open()
+      await owner.create('s1', 'x')
+      await owner.sync()
+      await other.sync()
+      await other.updateBuild()
+      await owner.changeOrigin('s1')
+      await owner.sync()
+      await other.sync()
+      expect(other.conflicted, 'no conflict: this device did not touch the song').to.equal(false)
+      expect((await other.db.getSong('s1'))?.importSource, "the library's origin").to.equal(
+        'manual'
+      )
+    } finally {
+      await owner.close()
+      await other.close()
+    }
   })
 })
 

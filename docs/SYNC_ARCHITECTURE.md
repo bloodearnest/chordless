@@ -106,6 +106,18 @@ One problem is not fixed (a skipped test in the model says how):
   sends it again; the first device then takes it back. A deletion needs to be a thing the document says (an empty item), apart
   from an item the server cannot show.
 
+**What a stored hash is made of is a stored format.** A device keeps the hash of a song's chart and of its details from when it last
+agreed with the library, and compares a new one at every sync. If a build changes what goes into the hash, a song the device has
+not touched hashes differently from what it remembers, and looks edited here; with the library's copy changed too, that is a
+conflict that never clears. This happened on 5 Dec 2026, when the origin fields (`importSource`, `generator`, `detection`) were
+added to the details: every song from SongSelect on a device that had last synced before then. The device cannot rebuild what it
+remembers (it keeps the hash, not the details), so a migration cannot put it right. Instead: keep the old definition as a
+`legacy…` hash that the compare also tries (`legacyMetadataHash`; a side that matches what was remembered by either is
+unchanged), add it to `PAST_DEFINITIONS` in `tests/library-metadata-hash.node.test.ts` with the hash it gave, and update the
+golden values there on purpose, not to make the test pass. The song model test (`library-song-model.test.ts`) has a device
+update its build (`update-build`) and a song's origin change (`change-origin`) for this; it is run with enough runs (300) to
+find it.
+
 ## What is not synced
 
 Source PDFs, and what belongs to the device: fonts and sizes, the theme, keep-awake, the media player's settings and

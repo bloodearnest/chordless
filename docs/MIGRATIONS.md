@@ -156,3 +156,9 @@ with a sign-in and without), `.old_version` (when there was one), `.drive` (`too
 `AbortError`, ...) and `.error_message`. Every browser span carries `chordless.db.version`, the version of the database
 last opened, so how far the devices have been upgraded is a query (COUNT_DISTINCT `device.id` by
 `chordless.db.version`), and a smeared rollout can be seen to finish. See `docs/OBSERVABILITY.md`.
+
+## A hash that a device remembers
+
+A record's shape changes with a migration (above). What a stored hash is *made of* is also a stored format, and cannot be
+migrated: the device keeps the hash, not what was hashed. Changing it needs the old definition kept for the compare, and a pinned
+test of both: see "What a stored hash is made of" in `docs/SYNC_ARCHITECTURE.md`.
