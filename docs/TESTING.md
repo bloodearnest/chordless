@@ -338,6 +338,11 @@ It is for two things the random-edit model tests cannot do:
 - **The random-edit model.** The song model test (`library-song-model.test.ts`) takes its songs from `generateLibrary`, a
   pool of five that the seed fast-check draws changes: so a song has an origin that can change, a lead sheet, a variant, as a
   church's does. With songs of one kind, the same faults needed five times the runs to find, or were never reached.
+- **Where the devices begin.** The song model test starts each run with some of the pool already on the library and on every
+  device, each device remembering them as a random build left them (`PAST_BUILDS`, or the current one), so a device that has
+  not synced since an older build is in every run, and not only after an `update-build` action. It found, in 900 runs, a
+  second fault in the fix for the 5 Dec one (a device's own deletion raises the library's version, which was taken for the
+  library having moved on).
 - **The setlist model.** `space-data-model.test.ts` also runs the setlists of a realistic library (`churchArb`): three weeks of
   them, with their times and names, entries with keys, tempos, notes and annotations, and edits over the songs that library has.
   A setlist holds a song once, by its id (the variants of a song share it, and sync merges entries by it), so the generator
