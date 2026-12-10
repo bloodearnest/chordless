@@ -444,32 +444,10 @@ export const songImportStyles = [
       margin: 0.75rem 0;
     }
 
-    .version-pick {
+    .version-choices {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
       gap: 0.5rem;
-      margin: 0 0 0.75rem;
-      padding: 0;
-      border: none;
-    }
-
-    .version-pick legend {
-      float: left;
-      padding: 0 0.5rem 0 0;
-      font-weight: 600;
-    }
-
-    .pill {
-      padding: 0.3rem 0.9rem;
-      border: 1px solid var(--border-color);
-      border-radius: 999px;
-      cursor: pointer;
-    }
-
-    .pill:has(input:checked) {
-      border-color: var(--color-info);
-      background: color-mix(in srgb, var(--color-info) 12%, transparent);
     }
   `,
 ]

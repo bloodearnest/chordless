@@ -67,19 +67,14 @@
   <text x="230" y="963" class="s">The lead sheet is not saved until you choose. Many songs: the ones that need a choice wait.</text>
 
   <!-- 3b -->
-  <text x="20" y="1012" class="k">3b. One song only: "Add to setlist" asks which version where "Both" was chosen (the song then has two)</text>
-  <rect class="card" x="20" y="1020" width="760" height="150" rx="8"/>
-  <text x="40" y="1050" class="k">📋  Add to Setlist</text>
-  <rect class="off" x="40" y="1062" width="470" height="34" rx="5"/>
-  <text x="56" y="1084" class="t">Sun, Dec 13</text>
-  <rect class="btn" x="524" y="1062" width="80" height="34" rx="5"/>
-  <text x="546" y="1084" class="wt">Add</text>
-  <text x="40" y="1124" class="k">Which version?</text>
-  <rect class="pick" x="150" y="1106" width="230" height="30" rx="15"/>
-  <text x="166" y="1126" class="k">◉  ChordPro chart</text>
-  <rect class="off" x="394" y="1106" width="230" height="30" rx="15"/>
-  <text x="410" y="1126" class="t">○  Lead sheet version</text>
-  <text x="40" y="1158" class="s">The ChordPro chart is chosen to begin with, as it is the song's own. A song kept as one version does not ask.</text>
+  <text x="20" y="1012" class="k">3b. One song only. The page does not ask which version. Pressing Add (or Create New Setlist) asks, and only where "Both" was kept:</text>
+  <rect class="card" x="200" y="1030" width="400" height="140" rx="10"/>
+  <text x="220" y="1062" class="big">Which version?</text>
+  <text x="220" y="1088" class="s">This song has two versions. Which one do you want to use?</text>
+  <rect class="pick" x="220" y="1106" width="170" height="36" rx="6"/>
+  <text x="238" y="1129" class="k">ChordPro chart</text>
+  <rect class="off" x="404" y="1106" width="180" height="36" rx="6"/>
+  <text x="418" y="1129" class="k">Lead sheet version</text>
 
   <!-- 4 -->
   <text x="20" y="1210" class="k">4. Already in the library, and the lead sheet matches the ChordPro chart</text>

@@ -162,8 +162,11 @@ version made from the lead sheet), **only the ChordPro** (no lead sheet, so no b
 the ChordPro with the sheet attached and the differing sections switched off: when they differ, the person says which they want. The
 choice replaces the song's current SongSelect versions (the song's row keeps its uuid, so setlists keep working; hand-made variants are
 left alone). The user may override the detector the other way too (a song it finds in agreement can be kept as two), and that is recorded
-in `detection`. Where the choice is both, "Add to setlist" on the same page asks which version (the ChordPro chart to begin with, as the song's own); a
-song kept as one version does not ask. "Add to setlist" and "Create new setlist" are for **one song** (which may make two versions): an import of several songs at once offers only "Go to the library", so no choice of version has to be made for a batch. The page says "ChordPro chart" wherever it means that, never "chart" alone. The drawing is `docs/DERIVED_CHARTS_IMPORT_REVIEW.svg`. Gating by section (below) remains for a ChordPro that was
+in `detection`. Where the choice is both (or the song already had both), the page does not ask which version: pressing "Add to Setlist" or "Create New
+Setlist" does, in a small question (the ChordPro chart to begin with, as the song's own), and a song kept as one version never asks. "Add to
+setlist" and "Create new setlist" are for **one song** (which may make two versions): an import of several songs at once offers only "Go to the
+library". **Nothing is acted on for a song that needs a choice**: the song is not saved, its PDF is not made its own, its source and its
+church's licence are not recorded, and nothing is synced, until the choice is made. The page says "ChordPro chart" wherever it means that, never "chart" alone. The drawing is `docs/DERIVED_CHARTS_IMPORT_REVIEW.svg`. Gating by section (below) remains for a ChordPro that was
 edited after the import and no longer agrees with its sheet, not for the import's choice. A fix to the generated ChordPro is an edit (above), made later in the editor. **In bulk** (a folder of ChordPro and PDF pairs, the songs the library has among them) the clean ones go in without asking and the others wait in a queue. This is the existing import with the case decided after its pairing and its step for a song the library has (slice 7).
 
 ## The detector
