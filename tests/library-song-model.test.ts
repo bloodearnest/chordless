@@ -494,6 +494,32 @@ describe('a device updated to a build that hashes the details differently, then 
   })
 })
 
+describe('a deletion that does not reach the library', () => {
+  // The request is lost: the sync fails (it is not told as a conflict), the deletion stays to be sent, and the next sync sends it
+  it('is kept, and sent by the next sync', async () => {
+    const server = new FakeLibrary()
+    const device = new LibraryDevice('d0', server)
+    try {
+      await device.open()
+      await device.create('s1', 'x')
+      await device.sync()
+      await device.setDeleted('s1', true)
+      device.fault = 'drop'
+      await device.sync()
+      expect(device.conflicted, 'a lost request is not a conflict').to.equal(false)
+      expect(device.synced, 'the sync did not finish').to.equal(false)
+      expect(Boolean(server.songs.get('s1')?.deletedAt), 'the library does not have it deleted yet').to.equal(false) // biome-ignore format: one line
+      expect((await device.db.getSong('s1'))?.deletionChange, 'the deletion waits to be sent').to.not.equal(undefined) // biome-ignore format: one line
+      await device.sync()
+      expect(Boolean(server.songs.get('s1')?.deletedAt), 'and the next sync sends it').to.equal(
+        true
+      )
+    } finally {
+      await device.close()
+    }
+  })
+})
+
 describe('an upload whose answer was lost', () => {
   // The library applied the upload and the device never heard, so it has no record of the version it uploaded: after another
   // edit the library's chart is not the one it began from, and it must still see that the library's chart is its own.
