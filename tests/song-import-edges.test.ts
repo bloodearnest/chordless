@@ -260,6 +260,38 @@ describe('song-import: corners', () => {
       ).to.equal(true)
     })
 
+    it('asks about the lead sheet after a pick for a song whose words differ, and saves nothing of the sheet until then', async () => {
+      const title = unique('Words differ')
+      const old = await createSong(chart(title, '[C]Old words here'))
+      const element = await importerKeeping(async () => read({ fifths: 2 }))
+      await element.receive({
+        chordproText: chart(title, '[C]New words here'),
+        source: 'songselect',
+        leadSheet: leadSheet(),
+      })
+      // (the ChordPro chart is asked about first, as it always was)
+      expect(element._imports[0].decision).to.equal(undefined)
+      element._pick(element._imports[0], 'update')
+      await element.updateComplete
+      element._applyPicks([element._imports[0]])
+      await waitFor(() => element._imports[0].decision)
+      expect(element._imports[0].decision.done).to.equal(undefined)
+      expect(element._staged.size).to.equal(0)
+      const db = await openDefaultSpace()
+      expect(await db.getScore(old.uuid)).to.equal(undefined)
+    })
+
+    it('says so when the song cannot be saved once the person has chosen', async () => {
+      const text = chart(unique('Cannot save'))
+      const element = await importerKeeping(async () => read({ fifths: 2 }))
+      await element.receive({ chordproText: text, source: 'songselect', leadSheet: leadSheet() })
+      // (the same song arrived by another way in the meantime)
+      await createSong(text)
+      $(element, '.apply-sheet').click()
+      await waitFor(() => element._error)
+      expect(element._error).to.contain('Failed to import the song')
+    })
+
     it('keeps the PDF out when only the ChordPro chart is kept', async () => {
       const element = await importerKeeping(async () => read({ fifths: 2 }))
       element.keep = async () => {}
