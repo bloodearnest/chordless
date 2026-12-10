@@ -30,6 +30,7 @@ import { hashText } from '../src/js/utils/hash.ts'
 import type { WorkerConnection } from '../src/js/worker-call.ts'
 import { makeSong } from './builders.ts'
 import { FakeLibrary } from './library-server-fake.ts'
+import { type GeneratedSong, generateLibrary } from './realistic-library.ts'
 import { must } from './must.ts'
 import { deleteDatabase } from './test-helpers.ts'
 
@@ -41,7 +42,8 @@ const params = {
   seed: Number(page.get('seed') ?? 20261208),
 }
 
-const SONGS = ['s1', 's2']
+/** How many songs of a realistic library the random runs choose among (more than a device has to itself) */
+const POOL = 5
 const DEVICES = 3
 const KEYS = ['G', 'D', 'A']
 const WORDS = ['x', 'y', 'z']
@@ -152,9 +154,25 @@ class LibraryDevice {
     this.#changed()
   }
 
+  /** A person adds a song of a realistic library (`realistic-library.ts`): with its origin, lead sheet and the rest of what one has */
+  async createFrom({ song, chart, score }: GeneratedSong) {
+    if (await this.db.getSong(song.uuid)) return
+    await this.db.saveChordPro({ id: song.chordproFileId, content: chart, contentHash: hashText(chart) } as never) // biome-ignore format: one line
+    if (score) await this.db.saveScore(score)
+    // (deleting is an action of its own: a song is not made deleted)
+    const { deletedAt: _deleted, ...alive } = song
+    await this.db.saveSong(alive)
+    this.#changed()
+  }
+
   async editChart(uuid: string, word: string) {
+    await this.editChartText(uuid, chartOf(uuid, word))
+  }
+
+  /** A chart edited to this text (the random runs edit the chart of a realistic song) */
+  async editChartText(uuid: string, text: string) {
     if (await this.db.getSong(uuid)) {
-      await overwriteSong(uuid, chartOf(uuid, word), this.db)
+      await overwriteSong(uuid, text, this.db)
       this.#changed()
     }
   }
@@ -181,25 +199,25 @@ class LibraryDevice {
 // ---- what a person does ----
 
 type Action =
-  | { do: 'create'; device: number; song: string; word: string }
-  | { do: 'edit-chart'; device: number; song: string; word: string }
-  | { do: 'edit-key'; device: number; song: string; key: string }
-  | { do: 'delete'; device: number; song: string; deleted: boolean }
-  | { do: 'change-origin'; device: number; song: string }
+  | { do: 'create'; device: number; song: number; word: string }
+  | { do: 'edit-chart'; device: number; song: number; word: string }
+  | { do: 'edit-key'; device: number; song: number; key: string }
+  | { do: 'delete'; device: number; song: number; deleted: boolean }
+  | { do: 'change-origin'; device: number; song: number }
   | { do: 'update-build'; device: number }
   | { do: 'sync'; device: number }
   | { do: 'sync-with-fault'; device: number; fault: Fault }
   | { do: 'offline'; device: number; on: boolean }
 
 const dev = fc.nat(DEVICES - 1)
-const song = fc.constantFrom(...SONGS)
+const song = fc.nat(POOL - 1)
 const actionArb: fc.Arbitrary<Action> = fc.oneof(
   { weight: 3, arbitrary: fc.record({ do: fc.constant('create' as const), device: dev, song, word: fc.constantFrom(...WORDS) }) }, // biome-ignore format: one line
   { weight: 4, arbitrary: fc.record({ do: fc.constant('edit-chart' as const), device: dev, song, word: fc.constantFrom(...WORDS) }) }, // biome-ignore format: one line
   { weight: 2, arbitrary: fc.record({ do: fc.constant('edit-key' as const), device: dev, song, key: fc.constantFrom(...KEYS) }) }, // biome-ignore format: one line
   { weight: 1, arbitrary: fc.record({ do: fc.constant('delete' as const), device: dev, song, deleted: fc.boolean() }) }, // biome-ignore format: one line
-  { weight: 1, arbitrary: fc.record({ do: fc.constant('change-origin' as const), device: dev, song }) }, // biome-ignore format: one line
-  { weight: 1, arbitrary: fc.record({ do: fc.constant('update-build' as const), device: dev }) }, // biome-ignore format: one line
+  { weight: 3, arbitrary: fc.record({ do: fc.constant('change-origin' as const), device: dev, song }) }, // biome-ignore format: one line
+  { weight: 3, arbitrary: fc.record({ do: fc.constant('update-build' as const), device: dev }) }, // biome-ignore format: one line
   { weight: 4, arbitrary: fc.record({ do: fc.constant('sync' as const), device: dev }) },
   { weight: 3, arbitrary: fc.record({ do: fc.constant('sync-with-fault' as const), device: dev, fault: fc.constantFrom(...FAULTS) as fc.Arbitrary<Fault> }) }, // biome-ignore format: one line
   { weight: 1, arbitrary: fc.record({ do: fc.constant('offline' as const), device: dev, on: fc.boolean() }) } // biome-ignore format: one line
@@ -231,13 +249,17 @@ describe('devices and the song library, run through random edits and faults', ()
     throw new Error(`never settled: ${previous}`)
   }
 
-  async function run(actions: Action[], disjoint: boolean) {
+  /** A chart edit: the song's own chart, with a word more (the key and title are the chart's, as `overwriteSong` takes them) */
+  const edited = (entry: GeneratedSong, word: string) => `${entry.chart}\n{comment: ${word}}`
+
+  /** `pool` is the library the songs are from: a person's songs are of a church's kind (see `realistic-library.ts`) */
+  async function run(actions: Action[], disjoint: boolean, pool: GeneratedSong[]) {
     const server = new FakeLibrary()
     const devices = Array.from({ length: DEVICES }, (_, i) => new LibraryDevice(`d${i}`, server))
     try {
       for (const device of devices) await device.open()
       /** Who looks after a song, when each is looked after by one device */
-      const owner = (uuid: string) => devices[SONGS.indexOf(uuid) % DEVICES]
+      const owner = (index: number) => devices[index % DEVICES]
       const written = new Set<string>()
       /** The last thing the owner did to each song */
       const last = new Map<
@@ -255,32 +277,35 @@ describe('devices and the song library, run through random edits and faults', ()
         else if (action.do === 'update-build') await device.updateBuild()
         else {
           const who = disjoint ? owner(action.song) : device
+          const entry = pool[action.song]
+          const uuid = entry.song.uuid
+          const key = entry.song.key ?? undefined
           if (action.do === 'create') {
-            if (!(await who.db.getSong(action.song))) {
-              await who.create(action.song, action.word)
-              written.add(chartOf(action.song, action.word))
-              last.set(action.song, { text: chartOf(action.song, action.word), key: 'G', deleted: false }) // biome-ignore format: one line
+            if (!(await who.db.getSong(uuid))) {
+              await who.createFrom(entry)
+              written.add(entry.chart)
+              last.set(uuid, { text: entry.chart, key, deleted: false })
             }
           } else if (action.do === 'edit-chart') {
-            if (await who.db.getSong(action.song)) {
-              await who.editChart(action.song, action.word)
-              written.add(chartOf(action.song, action.word))
+            if (await who.db.getSong(uuid)) {
+              await who.editChartText(uuid, edited(entry, action.word))
+              written.add(edited(entry, action.word))
               // (a chart edit takes the song's key back from the chart: overwriteSong)
-              last.set(action.song, { ...last.get(action.song), text: chartOf(action.song, action.word), key: 'G' }) // biome-ignore format: one line
+              last.set(uuid, { ...last.get(uuid), text: edited(entry, action.word), key })
             }
           } else if (action.do === 'change-origin') {
-            if (await who.db.getSong(action.song)) {
-              await who.changeOrigin(action.song)
-              last.set(action.song, { ...last.get(action.song), origin: (await who.db.getSong(action.song))?.importSource ?? undefined }) // biome-ignore format: one line
+            if (await who.db.getSong(uuid)) {
+              await who.changeOrigin(uuid)
+              last.set(uuid, { ...last.get(uuid), origin: (await who.db.getSong(uuid))?.importSource ?? undefined }) // biome-ignore format: one line
             }
           } else if (action.do === 'edit-key') {
-            if (await who.db.getSong(action.song)) {
-              await who.editKey(action.song, action.key)
-              last.set(action.song, { ...last.get(action.song), key: action.key })
+            if (await who.db.getSong(uuid)) {
+              await who.editKey(uuid, action.key)
+              last.set(uuid, { ...last.get(uuid), key: action.key })
             }
-          } else if (await who.db.getSong(action.song)) {
-            await who.setDeleted(action.song, action.deleted)
-            last.set(action.song, { ...last.get(action.song), deleted: action.deleted })
+          } else if (await who.db.getSong(uuid)) {
+            await who.setDeleted(uuid, action.deleted)
+            last.set(uuid, { ...last.get(uuid), deleted: action.deleted })
           }
         }
       }
@@ -328,7 +353,9 @@ describe('devices and the song library, run through random edits and faults', ()
   it('settles to the same, with no edit lost and no conflict, when each song is changed by one device', async function () {
     this.timeout(120000)
     await fc.assert(
-      fc.asyncProperty(fc.array(actionArb, { maxLength: 18 }), actions => run(actions, true)),
+      fc.asyncProperty(fc.nat(99999), fc.array(actionArb, { maxLength: 18 }), (seed, actions) =>
+        run(actions, true, generateLibrary(seed, { songs: POOL, weeks: 0 }).songs)
+      ),
       params
     )
   })
@@ -336,7 +363,9 @@ describe('devices and the song library, run through random edits and faults', ()
   it('leaves no device different from the server without telling of a conflict, whoever changed what', async function () {
     this.timeout(120000)
     await fc.assert(
-      fc.asyncProperty(fc.array(actionArb, { maxLength: 18 }), actions => run(actions, false)),
+      fc.asyncProperty(fc.nat(99999), fc.array(actionArb, { maxLength: 18 }), (seed, actions) =>
+        run(actions, false, generateLibrary(seed, { songs: POOL, weeks: 0 }).songs)
+      ),
       params
     )
   })
@@ -367,6 +396,28 @@ describe('a device updated to a build that hashes the details differently', () =
     } finally {
       await owner.close()
       await other.close()
+    }
+  })
+})
+
+describe('a device updated to a build that hashes the details differently, and then edited the song', () => {
+  // The old hash does not see where a song came from, so what a device remembers cannot tell a song it has not touched from one
+  // whose origin it changed. With the library as it was when they agreed, the difference can only be the device's.
+  it('sends its own change of where a song came from, when the library has not changed', async () => {
+    const server = new FakeLibrary()
+    const device = new LibraryDevice('d0', server)
+    try {
+      await device.open()
+      await device.create('s1', 'x')
+      await device.updateBuild()
+      await device.changeOrigin('s1')
+      const origin = (await device.db.getSong('s1'))?.importSource
+      await device.sync()
+      expect(device.conflicted, 'no conflict').to.equal(false)
+      expect(server.songs.get('s1')?.importSource, 'the library has the origin set here').to.equal(origin) // biome-ignore format: one line
+      expect((await device.db.getSong('s1'))?.importSource, 'and the device keeps it').to.equal(origin) // biome-ignore format: one line
+    } finally {
+      await device.close()
     }
   })
 })

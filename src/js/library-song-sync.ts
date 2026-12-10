@@ -563,10 +563,13 @@ async function syncLibrarySongsNow(
     }
     const baseMetaHash = song.libraryMetadataHash
     // (not changed since the two last agreed: by the hash they had then, or by the one the details had before they said where the chart came from)
+    // (by the old hash, the origin is not seen: so a song that differs only in that, with the library as it was when they agreed,
+    // is one that was changed here; and with the library moved on, the difference is taken to be the library's)
     const localDetailsKept =
       Boolean(baseMetaHash) &&
       (localMetaHash === baseMetaHash ||
-        (await legacyMetadataHash(metadata(song))) === baseMetaHash)
+        (server.version !== song.version &&
+          (await legacyMetadataHash(metadata(song))) === baseMetaHash))
     const serverDetailsKept =
       Boolean(baseMetaHash) &&
       (serverMetaHash === baseMetaHash ||

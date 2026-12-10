@@ -335,6 +335,9 @@ It is for two things the random-edit model tests cannot do:
   from, a chart, a lead sheet, a deletion), and `library-upgrade.test.ts` then syncs and checks that the device took it all,
   with no conflict, and kept its own setlists. **When you change what the app stores or hashes, add the build you left to
   `PAST_BUILDS`**: the test is then run from it.
+- **The random-edit model.** The song model test (`library-song-model.test.ts`) takes its songs from `generateLibrary`, a
+  pool of five that the seed fast-check draws changes: so a song has an origin that can change, a lead sheet, a variant, as a
+  church's does. With songs of one kind, the same faults needed five times the runs to find, or were never reached.
 - **Size.** A library of a few hundred songs and a year of setlists, for what a sync, a search or a list costs.
 
 One thing to know when you write one: the device's first sync after an update heals what the new build hashes differently,
