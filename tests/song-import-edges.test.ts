@@ -249,8 +249,8 @@ describe('song-import: corners', () => {
       })
       expect(sent).to.deep.equal([])
       $(element, '.apply-sheet').click()
-      await waitFor(() => element._imports[0].decision.done)
       // (the song is saved now, with its PDF to go with it)
+      await waitFor(() => sent.length > 0)
       expect(sent).to.deep.equal([1])
       expect(element._imports[0].song.uuid).to.not.contain('unsaved')
       expect(
