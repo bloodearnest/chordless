@@ -159,6 +159,9 @@ authors published (a fork's commit can be reached through the parent repository'
 The npm packages get the same care (`just audit`, `scripts/audit-deps.sh`): each must come from the
 npm registry with a sha512 hash (`scripts/check-lockfile.sh`, so a lockfile change cannot point one at a
 tarball elsewhere), and must carry the registry's signature (and its provenance, where it publishes one).
+The registry sometimes answers the signature check with something that is not JSON, and npm fails with `FETCH_ERROR` for a run and
+not the next; the script tries that again (four attempts), and only that: a wrong signature, or a registry that never answers,
+fails (`tests/audit-deps.node.test.ts`).
 Those are in `just lint`. Known advisories are not: a new one fails with no change of ours, and would
 block every pull request and deploy until fixed. `just advisories` (`scripts/audit-deps.ts`) is a
 CI job only when a pull request changes `package-lock.json` (the new versions are then its doing), shown
