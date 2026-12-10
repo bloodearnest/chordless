@@ -318,6 +318,32 @@ the generators could not reach.
   choice) 81% with 300 fewer lines of examples. So properties do not replace examples one for one: what
   they miss is the lists and edge cases nobody states as a rule (the keys on offer, special chords).
 
+## Realistic data
+
+A test with a song or two does not find what a library of a church's size and age does. `tests/realistic-library.ts` makes
+a library that looks like one: songs from SongSelect with CCLI numbers and copyright lines, charts typed by hand, variants
+of a song, lead sheets, deleted songs, and weeks of setlists that use them. It is made from a seed (`generateLibrary(seed,
+{ songs, weeks })`): the same seed gives the same library, and a failure names it. Its text is made from a small vocabulary,
+so none of it is anyone's; do not add a real chart to it.
+
+It is for two things the random-edit model tests cannot do:
+
+- **Upgrades.** What a device remembers of a library, from when it last agreed with it, is made by the build it had then, and
+  a build that changes what it stores (what is hashed: `docs/SYNC_ARCHITECTURE.md`) makes everything the device has not touched
+  look different. `PAST_BUILDS` lists those builds; `installLibrary(db, library, server, { as: build })` puts the library on a
+  device as that build left it, `moveServerOn(server, seed)` changes the library as other devices do (a key, where a song came
+  from, a chart, a lead sheet, a deletion), and `library-upgrade.test.ts` then syncs and checks that the device took it all,
+  with no conflict, and kept its own setlists. **When you change what the app stores or hashes, add the build you left to
+  `PAST_BUILDS`**: the test is then run from it.
+- **Size.** A library of a few hundred songs and a year of setlists, for what a sync, a search or a list costs.
+
+One thing to know when you write one: the device's first sync after an update heals what the new build hashes differently,
+for every song the library has not changed. A test that syncs once before it changes the library has hidden the fault it
+meant to find (`library-upgrade.test.ts` found this out the hard way). The library must have moved on before the first sync.
+
+Check that such a test can fail: take the fix out and run it. The upgrade test does fail with `legacyMetadataHash` left out of
+the compare.
+
 ## The search, over many words
 
 A search is tried with a word picked by hand, then another, and the next bug is in a word nobody
