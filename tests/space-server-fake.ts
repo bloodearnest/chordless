@@ -9,6 +9,7 @@
  * It does not validate (the device's records are valid by construction, which the contract test
  * checks against the Worker's own `parseSetlist`), and it has no library to hold songs in.
  */
+import type { Setlist } from '../src/js/data-types.ts'
 import { sharedRecord } from '../src/js/space-data-records.ts'
 import type {
   SpaceData,
@@ -49,9 +50,15 @@ export const entryFor = (
 })
 
 /** A setlist at the start: the first two songs of the model, at version 1 */
-export const initialSetlist = (id: string): SpaceSetlist => ({
-  ...(sharedRecord(
-    'setlist',
+/** A setlist as the server holds it when it has it from the start: its first version */
+export const serverSetlist = (setlist: Setlist): SpaceSetlist => ({
+  ...(sharedRecord('setlist', setlist) as SpaceSetlist),
+  version: 1,
+  modifiedAt: 't0',
+})
+
+export const initialSetlist = (id: string): SpaceSetlist =>
+  serverSetlist(
     makeSetlist({
       id,
       name: 'start',
@@ -62,10 +69,7 @@ export const initialSetlist = (id: string): SpaceSetlist => ({
           makeEntry({ songId: song, songUuid: `uuid-${song}`, title: `Song ${song}`, order })
         ),
     })
-  ) as SpaceSetlist),
-  version: 1,
-  modifiedAt: 't0',
-})
+  )
 
 export class FakeServer {
   setlists = new Map<string, SpaceSetlist>()

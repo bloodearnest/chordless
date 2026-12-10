@@ -26,7 +26,13 @@ import { sameContent, sharedRecord } from '../src/js/space-data-records.ts'
 import { SpaceDataStore } from '../src/js/space-data-store.ts'
 import type { SpaceSetlist } from '../src/js/space-data-types.ts'
 import { makeEntry, makeSetlist } from './builders.ts'
-import { initialSetlist as initial, MODEL, FakeServer as Server } from './space-server-fake.ts'
+import { generateLibrary } from './realistic-library.ts'
+import {
+  initialSetlist as initial,
+  MODEL,
+  serverSetlist,
+  FakeServer as Server,
+} from './space-server-fake.ts'
 import { deleteDatabase } from './test-helpers.ts'
 
 const { describe, it } = window
@@ -161,19 +167,22 @@ const token = fc.constantFrom('x', 'y', 'z', 'w')
 // (what a field starts as is among what it can be set to, so that an edit can put it back as it was)
 const STARTS = { name: 'start', time: '10:30', type: 'Church Service' }
 const valueFor = (field: 'name' | 'time' | 'type') => fc.oneof(token, fc.constant(STARTS[field]))
-const editArb: fc.Arbitrary<Edit> = fc.oneof(
+/** The edits a person makes, over these songs and these dates: the model's own, or those of a realistic library's */
+const editArbFor = (songs: readonly string[], dates: readonly string[]): fc.Arbitrary<Edit> =>
   fc.oneof(
-    fc
-      .constantFrom('name', 'time', 'type' as const)
-      .chain(field => valueFor(field).map(value => ({ kind: 'scalar' as const, field, value }))),
-    fc.record({ kind: fc.constant('scalar' as const), field: fc.constant('date' as const), value: fc.constantFrom(...MODEL.dates) }) // biome-ignore format: one line
-  ),
-  fc.record({ kind: fc.constant('entry-field' as const), id: fc.constantFrom(...SONGS), field: fc.constant('key' as const), value: fc.oneof(token, fc.constant(null)) }), // biome-ignore format: one line
-  fc.record({ kind: fc.constant('entry-field' as const), id: fc.constantFrom(...SONGS), field: fc.constant('notes' as const), value: fc.oneof(token, fc.constant('')) }), // biome-ignore format: one line
-  fc.record({ kind: fc.constant('add' as const), id: fc.constantFrom(...SONGS) }),
-  fc.record({ kind: fc.constant('remove' as const), id: fc.constantFrom(...SONGS) }),
-  fc.record({ kind: fc.constant('move' as const), id: fc.constantFrom(...SONGS), to: fc.nat(4) })
-)
+    fc.oneof(
+      fc
+        .constantFrom('name', 'time', 'type' as const)
+        .chain(field => valueFor(field).map(value => ({ kind: 'scalar' as const, field, value }))),
+      fc.record({ kind: fc.constant('scalar' as const), field: fc.constant('date' as const), value: fc.constantFrom(...dates) }) // biome-ignore format: one line
+    ),
+    fc.record({ kind: fc.constant('entry-field' as const), id: fc.constantFrom(...songs), field: fc.constant('key' as const), value: fc.oneof(token, fc.constant(null)) }), // biome-ignore format: one line
+    fc.record({ kind: fc.constant('entry-field' as const), id: fc.constantFrom(...songs), field: fc.constant('notes' as const), value: fc.oneof(token, fc.constant('')) }), // biome-ignore format: one line
+    fc.record({ kind: fc.constant('add' as const), id: fc.constantFrom(...songs) }),
+    fc.record({ kind: fc.constant('remove' as const), id: fc.constantFrom(...songs) }),
+    fc.record({ kind: fc.constant('move' as const), id: fc.constantFrom(...songs), to: fc.nat(4) })
+  )
+const editArb = editArbFor(SONGS, MODEL.dates)
 
 const DEVICES = 3
 /** What goes wrong: a write never arrives, or arrives and its answer is lost, or the read that follows the writes fails */
@@ -328,14 +337,19 @@ async function expectConvergedInWindow(
 }
 
 describe('devices and a server, run through random edits and faults', () => {
-  async function run(actions: Action[], disjoint: boolean, lists: readonly string[] = LISTS) {
+  async function run(
+    actions: Action[],
+    disjoint: boolean,
+    lists: readonly string[] = LISTS,
+    start: (id: string) => SpaceSetlist = initial
+  ) {
     const server = new Server()
-    for (const id of lists) server.setlists.set(id, initial(id))
+    for (const id of lists) server.setlists.set(id, start(id))
     const devices = Array.from({ length: DEVICES }, (_, i) => new Device(`d${i}`, server))
     try {
       for (const device of devices) await device.open()
       // (what the world would be if every edit were applied in turn, to compare with when the edits are all of different things)
-      const model = new Map(lists.map(id => [id, shape(initial(id))]))
+      const model = new Map(lists.map(id => [id, shape(start(id))]))
       const written = new Map<string, Set<unknown>>()
       const owners = new Map<string, number>()
       for (const action of actions) {
@@ -385,9 +399,9 @@ describe('devices and a server, run through random edits and faults', () => {
         for (const [id, list] of server.setlists) {
           for (const field of ['name', 'time', 'type', 'date'] as const) {
             const seen = written.get(`${id}:scalar:${field}:${field}`)
-            const start = shape(initial(id))[field]
+            const began = shape(start(id))[field]
             expect(
-              list[field] === start || seen?.has(list[field]),
+              list[field] === began || seen?.has(list[field]),
               `${id}.${field} is ${list[field]}`
             ).to.equal(true)
           }
@@ -545,6 +559,28 @@ describe('devices and a server, run through random edits and faults', () => {
       params
     )
   })
+
+  /** A church's setlists (a realistic library's, `realistic-library.ts`): the weeks it has, with the songs it plays and the notes on them */
+  const churchArb = fc.nat(99999).chain(seed => {
+    const library = generateLibrary(seed, { songs: 10, weeks: 3 })
+    const lists = library.setlists.map(setlist => setlist.id)
+    const songs = [...new Set(library.songs.filter(entry => !entry.song.deletedAt).map(entry => entry.song.id))] // biome-ignore format: one line
+    const dates = [...new Set([...library.setlists.map(setlist => setlist.date), ...MODEL.dates])]
+    const start = (id: string) => serverSetlist(library.setlists.find(setlist => setlist.id === id) as Setlist) // biome-ignore format: one line
+    return fc
+      .array(actionsFor(editArbFor(songs, dates), lists), { maxLength: 24 })
+      .map(actions => ({ actions, lists, start }))
+  })
+
+  for (const disjoint of [true, false]) {
+    it(`settles to the same with a church's own setlists, ${disjoint ? 'losing no edit that did not clash' : 'whatever clashed, inventing no value'}`, async function () {
+      this.timeout(120000)
+      await fc.assert(
+        fc.asyncProperty(churchArb, ({ actions, lists, start }) => run(actions, disjoint, lists, start)), // biome-ignore format: one line
+        params
+      )
+    })
+  }
 
   it('settles to the same, losing no edit, in a small world where a few steps in a row come up often', async function () {
     this.timeout(120000)
