@@ -114,9 +114,13 @@ added to the details: every song from SongSelect on a device that had last synce
 remembers (it keeps the hash, not the details), so a migration cannot put it right. Instead: keep the old definition as a
 `legacy…` hash that the compare also tries (`legacyMetadataHash`; a side that matches what was remembered by either is
 unchanged), add it to `PAST_DEFINITIONS` in `tests/library-metadata-hash.node.test.ts` with the hash it gave, and update the
-golden values there on purpose, not to make the test pass. The song model test (`library-song-model.test.ts`) has a device
-update its build (`update-build`) and a song's origin change (`change-origin`) for this; it is run with enough runs (300) to
-find it.
+golden values there on purpose, not to make the test pass. The old hash cannot see what it did not hash, so a song that matches
+what was remembered by the old hash alone is *unchanged here* only if the library has moved on since they agreed (its version is
+not the one the device has): then the difference is the library's. With the library as it was, the difference can only be the
+device's own, and is sent. (Found by the song model test: a device that changed only where a song came from, before its first
+sync after an update, had that overwritten.) The song model test (`library-song-model.test.ts`) draws its songs from a
+realistic library (`tests/realistic-library.ts`), has a device update its build (`update-build`) and a song's origin change
+(`change-origin`), and is run with enough runs (300) to find these; a hand-written scenario of each is beside it.
 
 ## What is not synced
 
