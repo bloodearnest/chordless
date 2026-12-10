@@ -520,6 +520,44 @@ describe('a deletion that does not reach the library', () => {
   })
 })
 
+describe('a deletion that the library refuses because the song has changed', () => {
+  // Between the device reading the library's index and sending the deletion, another device changes the song: the library answers
+  // 409. The sync fails (not as a conflict), the deletion stays, and the next sync sends it, with the other device's change kept.
+  it('is sent again by the next sync, and the other change is kept', async () => {
+    const server = new FakeLibrary()
+    const device = new LibraryDevice('d0', server)
+    try {
+      await device.open()
+      await device.create('s1', 'x')
+      await device.sync()
+      await device.setDeleted('s1', true)
+      const send = device.connection.fetch
+      let changed = false
+      device.connection.fetch = async (input, init) => {
+        if (init?.method === 'PATCH' && !changed) {
+          changed = true
+          const row = must(server.songs.get('s1'))
+          await server.handle('PUT', '/api/libraries/lib1/songs/s1', null, {
+            baseVersion: row.version,
+            song: { songId: row.songId, title: row.title, ccli: row.ccli, key: 'D', licence: row.licence, isDefault: row.isDefault, variantOf: row.variantOf, variantLabel: row.variantLabel, importSource: row.importSource }, // biome-ignore format: one line
+            bundle: row.bundle,
+          })
+        }
+        return send(input, init)
+      }
+      await device.sync()
+      expect(changed, 'the other device changed the song in between').to.equal(true)
+      expect(device.synced, 'the sync did not finish').to.equal(false)
+      expect(Boolean(server.songs.get('s1')?.deletedAt), 'the deletion was refused').to.equal(false)
+      await device.sync()
+      expect(Boolean(server.songs.get('s1')?.deletedAt), 'and is sent by the next sync').to.equal(true) // biome-ignore format: one line
+      expect(server.songs.get('s1')?.key, "with the other device's change kept").to.equal('D')
+    } finally {
+      await device.close()
+    }
+  })
+})
+
 describe('an upload whose answer was lost', () => {
   // The library applied the upload and the device never heard, so it has no record of the version it uploaded: after another
   // edit the library's chart is not the one it began from, and it must still see that the library's chart is its own.
