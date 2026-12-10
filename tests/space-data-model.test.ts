@@ -30,8 +30,8 @@ import { generateLibrary } from './realistic-library.ts'
 import {
   initialSetlist as initial,
   MODEL,
-  serverSetlist,
   FakeServer as Server,
+  serverSetlist,
 } from './space-server-fake.ts'
 import { deleteDatabase } from './test-helpers.ts'
 
