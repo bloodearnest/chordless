@@ -30,8 +30,8 @@ import { hashText } from '../src/js/utils/hash.ts'
 import type { WorkerConnection } from '../src/js/worker-call.ts'
 import { makeSong } from './builders.ts'
 import { FakeLibrary } from './library-server-fake.ts'
-import { type GeneratedSong, generateLibrary } from './realistic-library.ts'
 import { must } from './must.ts'
+import { type GeneratedSong, generateLibrary } from './realistic-library.ts'
 import { deleteDatabase } from './test-helpers.ts'
 
 const { describe, it } = window
