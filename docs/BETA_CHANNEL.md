@@ -128,12 +128,39 @@ API retirement.
 
 ## Test the candidate on last weeks' state
 
-**Status: agreed design, not built.** A Stable release must open what a device already holds: the
+**Status: agreed design, not built** (the real-church tier, and the browser-profile tier below it, which was added on 10 Dec
+2026 after the song sync fault of 5 Dec and has not been agreed in detail). What exists is the pure test of an upgrade from
+each past build, `tests/library-upgrade.test.ts`. A Stable release must open what a device already holds: the
 IndexedDB database, local storage, Cache Storage, the service worker registration and the session
 cookie. Before the Monday promotion, test the candidate against the browser state of the last four
 Stable releases, so that a device a month behind is tried, and a skipped release does not matter.
 `tests/db-upgrade.test.ts` already covers the IndexedDB schema version by version; this adds the whole
 browser profile and the versions skipped.
+
+There are two tiers, because the real church's state cannot go where a pull request runs (see Credentials):
+
+- **Every pull request: a profile of a real old build, with made-up data** (below, "Tier 1"). Cheap, on Linux Chromium,
+  and it needs no secret.
+- **Weekly, before the promotion, and after each merge to `main`: a real church's state** (the rest of this section). The
+  slow one, with real history, and it gates the Monday promotion.
+
+The reason for both is 5 Dec 2026. A change to what a song's details hash was made, and a device that last synced on the
+build before it had a song it had not touched that looked edited, so a song the library had changed too clashed on every sync,
+for good. The model tests could not find it (no device in them held state from an older build) and no check here would have
+either: the checks below say the database opens and nothing is lost, which was true. See
+[Sync architecture](SYNC_ARCHITECTURE.md), "What a stored hash is made of".
+
+### Tier 1: a real old build on made-up data, in every pull request
+
+For each of the last four Stable releases, check out its tag, serve it, and drive it with Playwright over a library from
+`tests/realistic-library.ts` (docs/TESTING.md, "Realistic data"): the old build itself writes the profile, so the state is
+what it really leaves (IndexedDB, local storage, caches, the service worker), with nothing for us to emulate and nothing
+private in it. Keep the profiles as CI cache entries or release assets, one for each release and engine, made when a Stable is
+promoted and not at each pull request; they are tied to the engine, the OS and the Playwright version, which are pinned (a
+change to a pin remakes them), and a guard test fails if one was made from a different shape of the generator's library. A pull
+request restores each, applies the changes of "The library moves on" below, serves the pull request's build, and runs the
+checks below, on Linux Chromium only. The pure test of the same thing, with no browser, is `library-upgrade.test.ts`
+(`PAST_BUILDS`): it is quicker and runs in every unit run, and this tier is what finds what we did not know to put there.
 
 **The state is a real church's, cloned and redacted.** It has the richest history. A scheduled job in the
 Worker (the daily `scheduled` handler has the pattern; this one is weekly, before the Monday run) exports
@@ -164,11 +191,26 @@ against its paired D1 state, then against a fresh clone (the device is behind th
 - the database opens and nothing is lost (counts, and named songs and setlists);
 - the app opens with the network blocked afterwards, and old precache entries are gone;
 - edits queued before the upgrade sync after reconnecting;
-- a second window gets `versionchange` and lets go.
+- a second window gets `versionchange` and lets go;
+- **the device and the library agree, and nobody is told otherwise**: after the upgrade and a sync, no
+  `LibrarySongSyncConflict` was thrown (the telemetry's `chordless.sync.song_clash` spans, none), no error toast is shown, and
+  every song and setlist on the device equals the library's, apart from what only the device holds. A song that is merely
+  not lost is not enough: the 5 Dec fault lost nothing.
+
+**The library moves on.** What the clone holds a week later is what that week's use changed, which may not include the change
+that breaks an upgrade (a song's origin, say, when a lead sheet was imported). So before the candidate is served, the harness
+applies changes of its own to the cloned church, chosen by a seed that is in the failure message: a key, where a song came
+from, a chart, a lead sheet added, a song deleted and restored, a setlist edited on the library's side. They are
+`moveServerOn` in `tests/realistic-library.ts`, over the real handlers (the tests there use a fake checked against them), so
+this tier and the pull request tier try the same.
 
 Also serve a snapshot's own old build against the candidate Worker, so an old client's queued edits
 are tried under the API support window. A guard test fails if the current build has an IndexedDB store,
-local storage key or cache the snapshot's step 3 does not fill.
+local storage key or cache the snapshot's step 3 does not fill. Another fails if what the current build hashes or stores about
+a song's agreement with the library (`libraryHash`, `libraryMetadataHash`) is not one of the definitions in `PAST_BUILDS`
+(`tests/library-metadata-hash.node.test.ts` pins the details hash), and a snapshot's stored hashes are checked against those
+definitions: a hash a real old build wrote is what `PAST_BUILDS` says that build wrote, so the table cannot drift from the
+builds it describes.
 
 **After a promotion.** Upgrade the newest snapshot on the build just promoted and keep it as the new
 week 0; the oldest drops out of the four tested but stays stored. A rejected candidate saves nothing.
