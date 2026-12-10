@@ -498,6 +498,22 @@ export async function createSong(
   )
 }
 
+/**
+ * A song as the page can talk about it before it is saved: its title and id, and nothing that is stored (the import shows a song whose
+ * lead sheet does not match its ChordPro chart, and saves nothing until the person has chosen). Saving it is `createSong`.
+ */
+export function unsavedSong(chordproContent: string, options: CreateSongOptions = {}): SongRecord {
+  const identity = chartIdentity(parser.parse(chordproContent).metadata, options)
+  return {
+    uuid: `unsaved-${crypto.randomUUID()}`,
+    id: identity.id,
+    title: identity.title,
+    ccliNumber: identity.ccliNumber,
+    importSource: options.importSource ?? 'manual',
+    importUser: options.importUser ?? null,
+  } as SongRecord
+}
+
 /** How addChart treats a chart of a song the database already has in another form */
 export interface AddChartOptions extends Pick<Provenance, 'generator' | 'detection'> {
   variantLabel: string

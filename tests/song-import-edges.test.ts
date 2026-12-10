@@ -215,12 +215,13 @@ describe('song-import: corners', () => {
         leadSheet: leadSheet(),
       })
       const [item] = element._imports
-      // (the ChordPro chart is saved as it came; the lead sheet is not, and the person is shown both)
+      // (nothing is saved: not the song, not its lead sheet, not its PDF; the person is shown both)
       expect(item.sheet).to.equal(undefined)
       expect(item.decision.pick).to.equal('both')
       const db = await openDefaultSpace()
-      expect((await db.getAllSongs()).filter(row => row.id === item.song.id)).to.have.length(1)
-      expect(await db.getScore(item.song.uuid)).to.equal(undefined)
+      expect((await db.getAllSongs()).filter(row => row.id === item.song.id)).to.have.length(0)
+      expect(element._created).to.have.length(0)
+      expect(element._staged.size).to.equal(0)
       const shown = await said(element)
       expect(shown).to.contain(
         'Lead sheet: updated. It is in a different key from the ChordPro chart.'
@@ -233,6 +234,77 @@ describe('song-import: corners', () => {
       // (and nothing to add to a setlist until it is done)
       expect($(element, '.add-to-setlist')).to.equal(null)
       expect(statusOf(item)).to.equal('needs a choice')
+    })
+
+    it('sends nothing to the server until the choice is made, and then saves the song and sends it', async () => {
+      const element = await importerKeeping(async () => read({ fifths: 2 }))
+      const sent: number[] = []
+      element.keep = async (_space: unknown, waiting: Map<string, string>) => {
+        sent.push(waiting.size)
+      }
+      await element.receive({
+        chordproText: chart(unique('Waits')),
+        source: 'songselect',
+        leadSheet: leadSheet(),
+      })
+      expect(sent).to.deep.equal([])
+      $(element, '.apply-sheet').click()
+      // (the song is saved now, with its PDF to go with it)
+      await waitFor(() => sent.length > 0)
+      expect(sent).to.deep.equal([1])
+      expect(element._imports[0].song.uuid).to.not.contain('unsaved')
+      expect(
+        (await (await openDefaultSpace()).getAllSongs()).some(
+          row => row.id === element._imports[0].song.id
+        )
+      ).to.equal(true)
+    })
+
+    it('asks about the lead sheet after a pick for a song whose words differ, and saves nothing of the sheet until then', async () => {
+      const title = unique('Words differ')
+      const old = await createSong(chart(title, '[C]Old words here'))
+      const element = await importerKeeping(async () => read({ fifths: 2 }))
+      await element.receive({
+        chordproText: chart(title, '[C]New words here'),
+        source: 'songselect',
+        leadSheet: leadSheet(),
+      })
+      // (the ChordPro chart is asked about first, as it always was)
+      expect(element._imports[0].decision).to.equal(undefined)
+      element._pick(element._imports[0], 'update')
+      await element.updateComplete
+      element._applyPicks([element._imports[0]])
+      await waitFor(() => element._imports[0].decision)
+      expect(element._imports[0].decision.done).to.equal(undefined)
+      expect(element._staged.size).to.equal(0)
+      const db = await openDefaultSpace()
+      expect(await db.getScore(old.uuid)).to.equal(undefined)
+    })
+
+    it('says so when the song cannot be saved once the person has chosen', async () => {
+      const text = chart(unique('Cannot save'))
+      const element = await importerKeeping(async () => read({ fifths: 2 }))
+      await element.receive({ chordproText: text, source: 'songselect', leadSheet: leadSheet() })
+      // (the same song arrived by another way in the meantime)
+      await createSong(text)
+      $(element, '.apply-sheet').click()
+      await waitFor(() => element._error)
+      expect(element._error).to.contain('Failed to import the song')
+    })
+
+    it('keeps the PDF out when only the ChordPro chart is kept', async () => {
+      const element = await importerKeeping(async () => read({ fifths: 2 }))
+      element.keep = async () => {}
+      await element.receive({
+        chordproText: chart(unique('No PDF')),
+        source: 'songselect',
+        leadSheet: leadSheet(),
+      })
+      $(element, '.sheet-pick-chordpro').click()
+      await element.updateComplete
+      $(element, '.apply-sheet').click()
+      await waitFor(() => element._imports[0].decision.done)
+      expect(element._staged.size).to.equal(0)
     })
 
     it('keeps both as two versions where that is chosen, and the default is both', async () => {
@@ -323,7 +395,7 @@ describe('song-import: corners', () => {
       expect(await said(element)).to.contain("Saved as the lead sheet's version only.")
     })
 
-    it('puts the version of the setlist’s choice in it, where both were kept, and asks for a version only then', async () => {
+    it('asks which version when adding to a setlist, where both were kept, and puts that one in it', async () => {
       const db = await openDefaultSpace()
       const setlist = createSetlist({ date: '2099-06-06' })
       await db.saveSetlist(setlist)
@@ -336,12 +408,18 @@ describe('song-import: corners', () => {
       $(element, '.apply-sheet').click()
       await waitFor(() => element._imports[0].decision.done)
       await element.updateComplete
-      expect($(element, '.version-chordpro').checked).to.equal(true)
-      $(element, '.version-sheet').click()
-      await element.updateComplete
+      // (the question is not on the page: it is asked when a setlist is what is wanted)
+      expect($(element, '.version-chordpro').closest('app-modal')?.hasAttribute('open')).to.equal(
+        false
+      )
       const [item] = element._imports
       element._finish = async () => {}
-      await element._addToSetlist(setlist.id)
+      element._setlistSelect.value.value = setlist.id
+      element._addToChosenSetlist()
+      await element.updateComplete
+      expect($(element, 'app-modal').hasAttribute('open')).to.equal(true)
+      $(element, '.version-sheet').click()
+      await waitFor(async () => (await db.getSetlist(setlist.id))?.songs.length === 1)
       const saved = must(await db.getSetlist(setlist.id))
       expect(saved.songs[0].songUuid).to.equal(item.sheet.version.uuid)
       expect(saved.songs[0].key).to.equal(item.sheet.version.key)

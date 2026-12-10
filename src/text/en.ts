@@ -1084,6 +1084,7 @@ import-sheet-saved-both = Saved as two versions: the SongSelect ChordPro chart, 
 import-sheet-saved-chordpro = Saved as the SongSelect ChordPro chart only.
 import-sheet-saved-sheet = Saved as the lead sheet's version only.
 import-which-version = Which version?
+import-which-version-help = This song has two versions. Which one do you want to use?
 import-version-chordpro = ChordPro chart
 import-version-sheet = Lead sheet version
 import-melody-not-saved = The lead sheet could not be saved, so the song has only its range.

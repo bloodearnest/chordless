@@ -10,6 +10,7 @@ import type { SettledSheet, SheetAnalysis, SheetPick } from '../js/lead-sheet-im
 import type { ChartComparison } from '../js/library-repair.ts'
 import type { Score } from '../js/score.ts'
 import { describeOrigin, SONGSELECT } from '../js/song-source.ts'
+import type { CreateSongOptions } from '../js/song-utils.ts'
 import { t } from '../js/text.ts'
 import type { ChartLabel } from './chart-diff.ts'
 
@@ -54,6 +55,8 @@ export interface ImportItem {
   sheet?: SettledSheet
   /** The lead sheet does not match the ChordPro chart: what the person is to choose between, what they have picked, and whether it is done */
   decision?: { analysis: SheetAnalysis; pick: SheetPick; done?: boolean }
+  /** The song is not saved yet (it waits on the decision): what to save it with */
+  create?: { options: CreateSongOptions; origin?: string }
   /** Whether it was saved just now (a new song's); undefined while it waits on a choice about a song the library has */
   melodySaved?: boolean
   /** Where the chart came from, and who is importing it */
