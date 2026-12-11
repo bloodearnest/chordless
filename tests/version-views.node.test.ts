@@ -16,40 +16,9 @@ const song = (over: Partial<SongRecord> = {}): SongRecord =>
 const clean = { key: true, sections: [{ label: 'Verse 1', differences: 0, variations: 2 }] }
 
 describe('viewsOf', () => {
-  it('has no lead sheet views where it has no lead sheet', () => {
-    assert.deepEqual(viewsOf(song({ detection: clean }), false), { sheet: false, limited: null })
-  })
-
-  it('has them all where it has one that was not checked, or agrees', () => {
-    assert.deepEqual(viewsOf(song(), true), { sheet: true, limited: null })
-    assert.deepEqual(viewsOf(song({ detection: clean }), true), { sheet: true, limited: null })
-  })
-
-  it('says the sections that differ, and the other key', () => {
-    const differing = {
-      sections: [
-        { label: 'Verse 2', differences: 1 },
-        { label: 'Bridge', differences: 2 },
-        { label: 'Chorus', differences: 0 },
-      ],
-    }
-    assert.deepEqual(viewsOf(song({ detection: differing }), true).limited, {
-      otherKey: false,
-      sections: ['Verse 2', 'Bridge'],
-    })
-    assert.deepEqual(viewsOf(song({ detection: { key: false, sections: [] } }), true).limited, {
-      otherKey: true,
-      sections: [],
-    })
-  })
-
-  it('reads a result of another shape as nothing to limit', () => {
-    assert.deepEqual(viewsOf(song({ detection: { sections: 'none' } }), true).limited, null)
-    assert.deepEqual(
-      viewsOf(song({ detection: { sections: [{ differences: 'x' }, { differences: 1 }] } }), true)
-        .limited,
-      { otherKey: false, sections: [''] }
-    )
+  it('has the lead sheet views where it has a lead sheet, whatever the chart says, and none where it has none', () => {
+    assert.deepEqual(viewsOf(true), { sheet: true })
+    assert.deepEqual(viewsOf(false), { sheet: false })
   })
 })
 

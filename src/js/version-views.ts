@@ -1,30 +1,27 @@
 /**
  * What a version of a song offers, and where it came from (`docs/DERIVED_CHARTS.md`, "What users see"): the views it can be played as (the
- * ChordPro always; the bar grid and the notation where it has a lead sheet, and not in the sections that differ from it), and a badge that
+ * ChordPro always; the bar grid and the notation where it has a lead sheet: they are drawn from it, whatever the chart says), and a badge that
  * says it is SongSelect's, SongSelect's and in agreement with its lead sheet, or made from SongSelect's. Pure: the list says it.
  */
 import type { SongRecord } from './data-types.ts'
 import { LEAD_SHEET_SOURCE } from './derived-rows.ts'
 import { SONGSELECT, songSource } from './song-source.ts'
 
-/** What of the lead sheet's views a version has */
-export interface VersionViews {
-  /** Whether it has a lead sheet at all (the bar grid and the notation need one) */
-  sheet: boolean
-  /** Where it has one but not all of it: the sections that differ from it, and whether it is in another key than the lead sheet */
-  limited: { otherKey: boolean; sections: string[] } | null
+/** What a version offers, given whether this device has a lead sheet for it: the bar grid and the notation need one */
+export function viewsOf(hasScore: boolean): { sheet: boolean } {
+  return { sheet: hasScore }
 }
 
-/** What a version offers, given whether this device has a lead sheet for it */
-export function viewsOf(song: SongRecord, hasScore: boolean): VersionViews {
-  if (!hasScore) return { sheet: false, limited: null }
-  const detection = song.detection
-  const otherKey = detection?.key === false
-  const sections = (Array.isArray(detection?.sections) ? (detection.sections as unknown[]) : [])
-    .map(section => section as { label?: unknown; differences?: unknown })
-    .filter(section => typeof section.differences === 'number' && section.differences > 0)
-    .map(section => String(section.label ?? ''))
-  return { sheet: true, limited: otherKey || sections.length ? { otherKey, sections } : null }
+/** Whether what the detector found is a difference: another key, or a section that differs (read carefully: a result of another shape is none) */
+function differs(detection: NonNullable<SongRecord['detection']>): boolean {
+  const sections = Array.isArray(detection.sections) ? (detection.sections as unknown[]) : []
+  return (
+    detection.key === false ||
+    sections.some(section => {
+      const found = section as { differences?: unknown } | null
+      return typeof found?.differences === 'number' && found.differences > 0
+    })
+  )
 }
 
 /** Where a version comes from, as the list says it */
@@ -42,11 +39,10 @@ const isSongSelect = (song: SongRecord) => {
  */
 export function badgeOf(song: SongRecord, hasScore: boolean, all: SongRecord[]): Badge | null {
   if (isSongSelect(song)) {
-    const views = viewsOf(song, hasScore)
     return songSource(song.importSource) === SONGSELECT &&
       song.detection &&
-      views.sheet &&
-      !views.limited
+      hasScore &&
+      !differs(song.detection)
       ? 'matches'
       : 'songselect'
   }

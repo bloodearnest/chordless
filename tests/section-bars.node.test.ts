@@ -753,6 +753,51 @@ describe('sectionPlacements', () => {
     assert.equal(placed[0], null)
   })
 
+  it("draws the sheet's chords, not the chart's: the chart says where the section is, the sheet what is played there", () => {
+    const jazz = melodyOf('Song', [
+      measure(1, ['C4:4'], {
+        chords: [
+          [0, 'Cmaj7'],
+          [2, 'A7'],
+        ],
+        section: 'VERSE',
+      }),
+      measure(2, ['C4:4'], {
+        chords: [
+          [0, 'Dm7'],
+          [2, 'G7'],
+        ],
+        barline: 'final',
+      }),
+    ])
+    // (the chart has a plainer version of the same progression)
+    const placed = sectionPlacements(
+      jazz,
+      'C',
+      'C',
+      [chartSection('Verse', 'C', 'A7', 'Dm', 'G')],
+      []
+    )
+    const drawn = placed[0]?.bars.map(b => b.chords.map(c => `${c.beat}:${c.text}:${c.how}`))
+    assert.deepEqual(drawn, [
+      ['0:Cmaj7:exact', '2:A7:exact'],
+      ['0:Dm7:exact', '2:G7:exact'],
+    ])
+    assert.equal(placed[0]?.bars[0]?.sheetChords, undefined)
+  })
+
+  it("draws the sheet's chords in the key the chart is in, and keeps the chart's where the sheet is silent in a bar", () => {
+    const held = melodyOf('Song', [
+      measure(1, ['C4:4'], { chords: [[0, 'C']], section: 'VERSE' }),
+      measure(2, ['C4:4'], { barline: 'final' }),
+    ])
+    const placed = sectionPlacements(held, 'C', 'D', [chartSection('Verse', 'D')], [])
+    assert.deepEqual(
+      placed[0]?.bars.map(b => b.chords.map(c => c.text)),
+      [['D'], []]
+    )
+  })
+
   it('takes a part of the sheet in the transposed key for a chart in another', () => {
     const placed = sectionPlacements(sheet(), 'C', 'D', [chartSection('Verse', 'D', 'A')], [])
     assert.deepEqual(first(placed, 0), [0, 1])

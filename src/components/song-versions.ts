@@ -279,17 +279,10 @@ export class SongVersions extends LitElement {
     return html`<span class="badge">${words}</span>`
   }
 
-  /** What the version can be played as: the ChordPro always, the bar grid and the notation where it has a lead sheet (not in the sections that differ from it) */
+  /** What the version can be played as: the ChordPro always, the bar grid and the notation where it has a lead sheet */
   _renderViews(variant: SongRecord) {
-    const views = viewsOf(variant, this._withSheet.has(variant.uuid))
-    const reason = !views.sheet
-      ? t('versions-view-no-sheet')
-      : views.limited?.otherKey
-        ? t('versions-view-other-key')
-        : views.limited
-          ? t('versions-view-sections', { sections: views.limited.sections.join(', ') })
-          : ''
-    const sheet = views.sheet && !views.limited?.otherKey
+    const sheet = viewsOf(this._withSheet.has(variant.uuid)).sheet
+    const reason = sheet ? '' : t('versions-view-no-sheet')
     // (an off view says why on hover, and on a tap or a focus where there is no hover: a `title` is never shown on a touch screen)
     const view = (words: string) =>
       reason

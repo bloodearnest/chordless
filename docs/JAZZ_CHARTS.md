@@ -9,8 +9,11 @@ timing the chart does not have. (`melody`, the notes, stays as the other way to 
 
 ## Where the bars come from: the score's bars, the chart's chords
 
-Both sources hold the chords. Only the score holds the bars. **The chart's chords are what is drawn, so a section
-shows the same chords as the lyric view; the score says where the bars and beats are.**
+Both sources hold the chords. Only the score holds the bars. **The score is what is drawn: the bars and the chords in them, as the sheet writes them
+(in the key the chart is shown in), whatever the chart says. The chart finds the section's place in the sheet, and
+stands for the chords of a bar the sheet is silent in.** (It was the other way round at first: the chart's chords
+were drawn, so as to agree with the lyric view. A lead sheet and a chart that differ are settled at import, where
+the person chooses which versions to keep (`docs/DERIVED_CHARTS.md`); the grid does not wait on that.)
 
 - **The score (MusicXML)** has the measures, the chords in each with their beat (`ScoreMeasure.chords`), the
   barlines, repeats, endings and section names. It has to be matched to the chart's section first (`matchChart`:
@@ -24,9 +27,11 @@ The two often differ in what they say (a lead sheet is arranged on its own: `E7`
 1. Align the chart section's chords with the score's, in order (Needleman-Wunsch): the same chord scores 3, the same root
    and bass 2, the same root 1, a different root -2, and a gap -1. Score chords at either end are free, so a chart section that is a
    part of the sheet's section finds its bars, and the bars run from the first chord placed to the last.
-2. A chart chord takes the bar and beat of the score chord it is aligned with: `exact` or `near`.
-3. A chart chord with none is `inferred`: beside the chord before it, a beat on for each. A score chord the chart lacks is
-   left out, and its beats carry on the chord before (`/`).
+2. A chart chord takes the bar and beat of the score chord it is aligned with: `exact` or `near`. This **finds the section's bars**;
+   what is drawn in them is then the sheet's own chords (`fromSheet`), all of them, so `E7` is drawn where the sheet has `E7` and the
+   chart `E°7`.
+3. A bar the sheet has no chord in keeps the chart's chords placed there: one with none is `inferred`, beside the chord before it, a
+   beat on for each; otherwise the bar's beats carry on the chord before (`/`).
 4. **Too few matches: the current rendering.** A section whose chords are matched (exact or near) for under a threshold of
    the chart's chords keeps the line of chords as it is today; it is never drawn as a grid it does not fit. No score, or no
    match to the sheet's sections: the same.

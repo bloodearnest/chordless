@@ -6,7 +6,6 @@
 import type { ScoreView } from '../components/score-view.ts'
 import type { SongDisplay } from '../components/song-display.ts'
 import type { ScoreRecord } from './data-types.ts'
-import { type StoredDetection, sectionShowsSheet } from './detection-gate.ts'
 import { melodyOfRecord } from './melody-analysis.ts'
 import type { Score } from './score.ts'
 import { songCues } from './score-section.ts'
@@ -70,11 +69,8 @@ export function shownSheet(content: ParentNode | null | undefined): HTMLElement 
  */
 export function attachCues(
   content: ParentNode,
-  found: { melody: Score; key: string } | null,
-  /** What the detector found of the song's chart: a section with a difference shows neither the bar grid nor the notation */
-  detection?: StoredDetection
+  found: { melody: Score; key: string } | null
 ): void {
   const display = content.querySelector<SongDisplay>('song-display')
-  if (display)
-    display.cues = songCues(found, display.parsed, label => sectionShowsSheet(detection, label))
+  if (display) display.cues = songCues(found, display.parsed)
 }

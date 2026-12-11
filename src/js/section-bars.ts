@@ -375,6 +375,8 @@ export interface PlacedChord {
 
 export interface PlacedBar extends Omit<Bar, 'chords'> {
   chords: PlacedChord[]
+  /** The chords the lead sheet has in this bar, as it writes them, for a bar that came from it (`fromSheet`) */
+  sheetChords?: BarChord[]
 }
 
 export interface Placement {
@@ -511,7 +513,9 @@ export function placeChords(
     })
   )
     end++
-  const out: PlacedBar[] = bars.slice(first.bar, end + 1).map(b => ({ ...b, chords: [] }))
+  const out: PlacedBar[] = bars
+    .slice(first.bar, end + 1)
+    .map(b => ({ ...b, chords: [], sheetChords: b.chords }))
   const keep = new Set(matchedAt)
   // A run of chords after the last one placed that is the same as the run before it is the chart writing a second ending
   // out again, which the sheet writes once: it has no bars of its own, and is left out
@@ -655,6 +659,39 @@ export const MIN_PLACED_ELSEWHERE = 0.9
  */
 function tooMessy(placed: Placement): boolean {
   return placed.bars.some(bar => bar.chords.filter(c => c.how === 'inferred').length >= 3)
+}
+
+/**
+ * A placement drawn from the lead sheet: where the sheet has chords in a bar they are the bar's, as it writes them (in the chart's key),
+ * and the chart's chords placed there only stand where the sheet is silent in a bar (the chord held, which the chart writes out again).
+ * The chart finds the section's place in the sheet; the sheet says what is played there.
+ */
+export function fromSheet(
+  placement: Placement,
+  scoreShift: number,
+  chartKey: string | null
+): Placement {
+  return {
+    ...placement,
+    bars: placement.bars.map(bar => {
+      const { sheetChords, ...rest } = bar
+      const own = (sheetChords ?? []).filter(c => chordKey(c.text) !== null)
+      if (!own.length) return rest
+      const chords: PlacedChord[] = spreadChords(
+        own.map(c => {
+          const text = scoreShift
+            ? transposeChordBySemitones(c.text, scoreShift, chartKey).chord
+            : c.text
+          return { beat: c.beat, text, how: 'exact' as const, sheet: text }
+        }),
+        bar.beats
+      )
+      // (the silent beats of a pickup are no chord: shown as such)
+      if (bar.lead && (chords[0] as PlacedChord).beat >= bar.lead)
+        chords.unshift({ beat: 0, text: 'N.C.', how: 'exact' })
+      return { ...rest, chords }
+    }),
+  }
 }
 
 /** The semitone of a key's tonic ("Bb", "F#m"), or -1 */
@@ -805,7 +842,7 @@ export function sectionPlacements(
       c = (back[i] as number[])[c + 1] as number
     }
   }
-  return sections.map((section, i) => {
+  const placed = sections.map((section, i) => {
     const marked = chartBars(section, time)
     if (marked) {
       const total = marked.reduce((n, b) => n + b.chords.length, 0)
@@ -857,4 +894,5 @@ export function sectionPlacements(
       return inOrder
     return alone ?? inOrder
   })
+  return placed.map(p => (p ? fromSheet(p, shift, chartKey) : null))
 }

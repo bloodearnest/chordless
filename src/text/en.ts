@@ -1756,9 +1756,6 @@ versions-view-chordpro = ChordPro
 versions-view-bars = Bar grid
 versions-view-notation = Notation
 versions-view-no-sheet = This version has no lead sheet
-versions-view-other-key = The lead sheet is in another key than this chart
-# { $sections } are the sections of the chart that the lead sheet does not agree with.
-versions-view-sections = The lead sheet does not agree with { $sections }, which have no bar grid or notation
 # Where a version came from, beside its name.
 versions-badge-songselect = SongSelect
 versions-badge-matches = SongSelect, matches lead sheet
