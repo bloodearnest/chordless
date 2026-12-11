@@ -273,6 +273,8 @@ test("a church team's worship leader is found by the address of an import's lead
   // A team of a church the person is not in, or no team
   assert.equal(await leaderOf('me', pats, 'team-two'), null)
   assert.equal(await leaderOf('me', pats, ''), null)
+  const unasked = await send('me', 'GET', `/api/email-imports/${pats}/leader`)
+  assert.deepEqual(await unasked.json(), { leaderId: null })
   // Someone else's import: nothing, even for a member of the church
   assert.equal(await leaderOf('you', pats, 'team-one'), null)
   // An ended team
