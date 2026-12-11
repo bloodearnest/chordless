@@ -8,8 +8,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ChordProParser } from '../src/js/parser.ts'
-import { songCues } from '../src/js/score-section.ts'
 import { readScorePdf } from '../src/js/score-pdfjs.ts'
+import { songCues } from '../src/js/score-section.ts'
 import { chordKey } from '../src/js/section-bars.ts'
 
 const folder = process.argv[2]
