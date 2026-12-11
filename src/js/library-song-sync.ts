@@ -872,7 +872,6 @@ async function recordClashes(
   for (const [id, song] of local) {
     if (!song.libraryClash || !remote.has(id) || found.has(id) || racing.has(id)) continue
     await db.updateSong(id, current => {
-      if (!current.libraryClash) return NO_CHANGE
       delete current.libraryClash
     })
   }

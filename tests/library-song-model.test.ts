@@ -789,6 +789,51 @@ describe('a song changed in two places', () => {
     }
   })
 
+  it('is not decided when the library changes while the choice is being sent', async () => {
+    const { server, here, there } = await clashOfCharts()
+    try {
+      const send = here.connection.fetch
+      let changed = false
+      here.connection.fetch = async (input, init) => {
+        if (init?.method === 'PUT' && !changed) {
+          changed = true
+          const row = must(server.songs.get('s1'))
+          await server.handle('PUT', '/api/libraries/lib1/songs/s1', null, {
+            baseVersion: row.version,
+            song: { songId: row.songId, title: row.title, ccli: row.ccli, key: row.key, licence: row.licence, isDefault: row.isDefault, variantOf: row.variantOf, variantLabel: row.variantLabel, importSource: row.importSource }, // biome-ignore format: one line
+            bundle: { ...row.bundle, chordpro: `${row.bundle.chordpro}\n{comment: w}` },
+          })
+        }
+        return send(input, init)
+      }
+      const refused = await here.resolve('s1', 'device', true).then(() => undefined, error => error) // biome-ignore format: one line
+      expect(changed, 'the library changed in between').to.equal(true)
+      expect(refused, 'the choice is refused').to.be.instanceOf(LibraryClashChanged)
+      expect(server.songs.get('s1')?.bundle.chordpro, "and the library keeps the other's").to.contain('{comment: w}') // biome-ignore format: one line
+      expect(await here.clashed(), 'the song still clashes').to.have.length(1)
+    } finally {
+      await close(here, there)
+    }
+  })
+
+  it('is not decided by a request that is lost, and can be chosen again', async () => {
+    const { server, here, there } = await clashOfCharts()
+    try {
+      here.fault = 'drop'
+      const refused = await here.resolve('s1', 'device', true).then(() => undefined, error => error) // biome-ignore format: one line
+      expect(refused, 'it failed').to.be.instanceOf(Error)
+      expect(refused, 'and is not a change of the library').to.not.be.instanceOf(
+        LibraryClashChanged
+      )
+      expect(await here.clashed(), 'the song still clashes').to.have.length(1)
+      await here.resolve('s1', 'device', true)
+      expect(server.songs.get('s1')?.bundle.chordpro, 'chosen again, it is sent').to.contain('y')
+      expect(await here.clashed()).to.deep.equal([])
+    } finally {
+      await close(here, there)
+    }
+  })
+
   it('is no longer one when the two have come to the same', async () => {
     const { server, here, there } = await clashOfCharts()
     try {
