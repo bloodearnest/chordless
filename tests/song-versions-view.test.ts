@@ -111,7 +111,7 @@ describe('song-versions', () => {
     expect(text(named('Mine'))).to.contain('Based on SongSelect')
   })
 
-  it('says why a version’s lead sheet views are off where the lead sheet does not agree', async () => {
+  it('keeps the lead sheet views on where the lead sheet does not agree with the chart: that was settled at import, and it is not "matches lead sheet"', async () => {
     const score = {
       uuid: 'chart',
       xml: '<score-partwise/>',
@@ -126,19 +126,17 @@ describe('song-versions', () => {
     })
     await db.saveScore(score)
     const el = await show()
-    const off = all(el, '.view.off')
-    expect(off).to.have.length(0)
+    expect(all(el, '.view.off')).to.have.length(0)
+    expect($(el, 'help-tooltip')).to.equal(null)
     expect(text($(el, 'li'))).to.contain('SongSelect')
     expect(text($(el, 'li'))).not.to.contain('matches lead sheet')
-    expect(($(el, 'help-tooltip') as HelpTooltip | null)?.message).to.contain('Bridge')
-    // (and in another key, all of them are off)
+    // (nor in another key: the sheet is drawn in the chart's)
     await db.updateSong('chart', song => {
       song.detection = { key: false, sections: [] }
     })
     await el._load()
     await el.updateComplete
-    expect(all(el, '.view.off')).to.have.length(2)
-    expect(($(el, 'help-tooltip') as HelpTooltip | null)?.message).to.contain('another key')
+    expect(all(el, '.view.off')).to.have.length(0)
   })
 
   it('shows the reason a view is off on a tap, where there is no hover', async () => {
