@@ -7,6 +7,9 @@
  *   GET    /api/email-imports        the signed-in account's: [{ id, receivedAt, name, date, songs }], newest first
  *   GET    /api/email-imports/<id>   one of them: { id, receivedAt, setlist }
  *   DELETE /api/email-imports/<id>   made, or not wanted
+ *   GET    /api/email-imports/<id>/leader?team=<space id>
+ *                                    which of the team's worship leaders the email's leader is, by their address:
+ *                                    { leaderId } (an account id), or { leaderId: null } for none of them
  *
  * What is held is what the reply says (titles, keys, CCLI numbers, the date, the leader's name and address); never a
  * chart, a PDF or the email. The page checks it as it checks a link (checkImport, src/js/email-link.ts).
@@ -18,7 +21,7 @@ import type { Env } from './env.ts'
 import { jsonResponse, privateResponse, Refusal, refusing } from './http.ts'
 import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
 
-const PATH = /^\/api\/email-imports(?:\/([0-9A-Z]{26}))?$/
+const PATH = /^\/api\/email-imports(?:\/([0-9A-Z]{26})(\/leader)?)?$/
 export const isEmailImportPath = (path: string) => PATH.test(path)
 
 /** How long one is kept for */
@@ -132,9 +135,30 @@ export function handleEmailImports(
     if (!identity || identity.provider !== SESSION_PROVIDER) throw new Refusal(401, 'Sign in first')
     const match = PATH.exec(new URL(request.url).pathname)
     if (!match) throw new Refusal(404, 'Not found')
-    const [, id] = match
+    const [, id, leader] = match
     const db = env.DB
     const at = now().toISOString()
+
+    if (id && leader && request.method === 'GET') {
+      // A church's team is led only by its worship leaders, whose addresses a device is never given (team-setlists.ts): so
+      // the Worker says which of them the email's leader is. Only for an import of the person's own, and a team of a church
+      // they are in, so that it says nothing of an address they did not have already in an email they forwarded.
+      const team = new URL(request.url).searchParams.get('team') ?? ''
+      const row = await db
+        .prepare(
+          `SELECT lead.account_id AS leader FROM email_imports i
+            JOIN account_emails e ON e.email = lower(trim(json_extract(i.body, '$.leader.email')))
+            JOIN teams t ON t.space_id = ? AND t.ended_at IS NULL
+            JOIN churches c ON c.church_id = t.church_id AND c.ended_at IS NULL
+            JOIN church_members me ON me.church_id = c.church_id AND me.account_id = ?
+            JOIN church_members lead ON lead.church_id = c.church_id AND lead.account_id = e.account_id
+              AND lead.role IN ('writer', 'admin')
+            WHERE i.import_id = ? AND ${OWN}`
+        )
+        .bind(team, identity.sub, id, identity.sub, at)
+        .first<{ leader: string }>()
+      return jsonResponse({ leaderId: row?.leader ?? null })
+    }
 
     if (!id && request.method === 'GET') {
       const { results } = await db

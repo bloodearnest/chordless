@@ -41,7 +41,13 @@ Chordless makes a setlist from it. Two ways in, one review page.
 
 **The leader, so the setlist always syncs.** In a Personal space (or an older team) the email's leader is
 found among the space's people, or made one, as anywhere. A **church's team** is led only by its worship
-leaders' accounts, which the Worker checks: there the email's leader is matched only among them, nobody is
+leaders' accounts, which the Worker checks: there the email's leader is matched only among them. **By their address first**,
+which only the Worker can do, since a device is given no address of a church's people but its own: for a setlist waiting on
+the Worker, the page asks `GET /api/email-imports/<id>/leader?team=<team>`, which answers with the worship leader of that team's
+church whose account has the leader's address (`account_emails`), or none. It answers only the import's own sender, for a team
+of a church they are in, so it says nothing of an address they did not already have. So a leader is found whatever their email
+calls them ("david j lloyd" for David Lloyd). **Then by the email's name**, as anywhere: when the Worker knows nobody by that
+address, cannot be asked (offline), or the setlist came from an old link. Nobody is
 made or given an address on the device, "Other…" is not offered, and a leader who is not one of them is
 **just the name** (`Setlist.leaderName`), which the Worker takes for a team's setlist. Choosing a leader later
 replaces the name. Whatever is chosen, the setlist can sync.

@@ -170,7 +170,7 @@ export class SetlistEmailImport extends LitElement {
   device: JoinDevice = joinDevice()
   standalone: boolean = window.matchMedia('(display-mode: standalone)').matches
   /** The Worker's setlists from email (a test gives its own) */
-  imports: Pick<typeof emailImports, 'list' | 'get' | 'remove'> = emailImports
+  imports: Pick<typeof emailImports, 'list' | 'get' | 'remove' | 'leader'> = emailImports
   signedInUser: () => Promise<{ email: string } | null> = getSignedInUser
   go: (url: string, options?: GoOptions) => Promise<unknown> = goTo
 
@@ -619,7 +619,7 @@ export class SetlistEmailImport extends LitElement {
     this._stored = people
     this._who = { name: email.leader.name.trim(), email: normalizeEmail(email.leader.email) }
     this._newLeader = newPerson(this._who)
-    this._match = resolveLeader(people, this._who)
+    this._match = (await this._leaderByAddress(people)) ?? resolveLeader(people, this._who)
     const date = email.date || nearestSunday()
     this._setlist = {
       date,
@@ -647,6 +647,23 @@ export class SetlistEmailImport extends LitElement {
     this._target = mine.length === 1 ? mine[0].id : 'new'
     this._state = 'review'
     this._keep()
+  }
+
+  /**
+   * For a church's team, the worship leader the email's leader is, by their address, which only the Worker can tell (a device
+   * has nobody's address but its own): for a setlist waiting on the Worker, whose email had an address. Null otherwise, or when
+   * the Worker cannot be asked (offline): then they are found by name, as anywhere.
+   */
+  async _leaderByAddress(people: Person[]): Promise<LeaderMatch | null> {
+    if (!this._inChurch || !this._shownId || !this._who.email) return null
+    try {
+      const id = await this.imports.leader(this._shownId, this._spaceId)
+      const person = people.find(each => each.id === id)
+      return person ? { kind: 'match', person, by: 'email' } : null
+    } catch (error) {
+      console.warn('[EmailImport] Could not ask who leads it, so it is by name:', error)
+      return null
+    }
   }
 
   /**

@@ -35,6 +35,16 @@ export const emailImports = {
     const { setlist } = (await call(path(id))) as { setlist: unknown }
     return checkImport(setlist)
   },
+  /**
+   * Which of a church team's worship leaders the email's leader is, found by their address on the Worker (a device is not
+   * given other people's addresses): their id, or null for none of them
+   */
+  async leader(id: string, team: string): Promise<string | null> {
+    const { leaderId } = (await call(`${path(id)}/leader?team=${encodeURIComponent(team)}`)) as {
+      leaderId: unknown
+    }
+    return typeof leaderId === 'string' && leaderId ? leaderId : null
+  },
   async remove(id: string): Promise<void> {
     await call(path(id), 'DELETE')
   },

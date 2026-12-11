@@ -195,3 +195,87 @@ test('a setlist too big to keep is refused', async () => {
   const big = setlist('x'.repeat(300 * 1024))
   await assert.rejects(holdImport(db, 'me@example.com', big), /too big/)
 })
+
+test("a church team's worship leader is found by the address of an import's leader, for its sender alone", async () => {
+  const { db, sql, send } = setUp()
+  const at = new Date().toISOString()
+  for (const id of ['pat', 'ann', 'outsider'])
+    sql.prepare('INSERT INTO accounts (account_id, created_at) VALUES (?, ?)').run(id, at)
+  const address = sql.prepare(
+    'INSERT INTO account_emails (email, account_id, created_at) VALUES (?, ?, ?)'
+  )
+  address.run('pat@example.com', 'pat', at)
+  address.run('ann@example.com', 'ann', at)
+  address.run('out@example.com', 'outsider', at)
+  const church = (id: string) =>
+    sql
+      .prepare(
+        "INSERT INTO churches (church_id, name, country, city, created_at, updated_at) VALUES (?, 'Church', 'GB', 'York', ?, ?)"
+      )
+      .run(id, at, at)
+  church('c-one')
+  church('c-two')
+  const team = (id: string, churchId: string) =>
+    sql
+      .prepare(
+        "INSERT INTO teams (space_id, name, owner_account_id, owner_email, created_at, updated_at, church_id) VALUES (?, 'Team', 'me', 'me@example.com', ?, ?, ?)"
+      )
+      .run(id, at, at, churchId)
+  team('team-one', 'c-one')
+  team('team-two', 'c-two')
+  const member = sql.prepare(
+    'INSERT INTO church_members (church_id, account_id, role, joined_at) VALUES (?, ?, ?, ?)'
+  )
+  member.run('c-one', 'me', 'reader', at)
+  member.run('c-one', 'you', 'writer', at)
+  member.run('c-one', 'pat', 'writer', at)
+  member.run('c-one', 'ann', 'reader', at)
+  member.run('c-two', 'outsider', 'admin', at)
+  const leaderOf = async (who: string, id: string, team: string) => {
+    const response = await send(who, 'GET', `/api/email-imports/${id}/leader?team=${team}`)
+    assert.equal(response.status, 200)
+    return ((await response.json()) as { leaderId: string | null }).leaderId
+  }
+  const led = (email: string) => ({ ...setlist('Sunday'), leader: { name: 'p j', email } })
+
+  // The address is the leader's, whatever the email calls them, and in any case
+  const pats = await holdImport(db, 'me@example.com', led(' Pat@Example.com '))
+  assert.equal(await leaderOf('me', pats, 'team-one'), 'pat')
+  // Not one who leads; another church's; an address nobody has; no address at all
+  assert.equal(
+    await leaderOf(
+      'me',
+      await holdImport(db, 'me@example.com', led('ann@example.com')),
+      'team-one'
+    ),
+    null
+  )
+  assert.equal(
+    await leaderOf(
+      'me',
+      await holdImport(db, 'me@example.com', led('out@example.com')),
+      'team-one'
+    ),
+    null
+  )
+  assert.equal(
+    await leaderOf(
+      'me',
+      await holdImport(db, 'me@example.com', led('who@example.com')),
+      'team-one'
+    ),
+    null
+  )
+  assert.equal(
+    await leaderOf('me', await holdImport(db, 'me@example.com', led('')), 'team-one'),
+    null
+  )
+  // A team of a church the person is not in, or no team
+  assert.equal(await leaderOf('me', pats, 'team-two'), null)
+  assert.equal(await leaderOf('me', pats, ''), null)
+  // Someone else's import: nothing, even for a member of the church
+  assert.equal(await leaderOf('you', pats, 'team-one'), null)
+  // An ended team
+  sql.prepare("UPDATE teams SET ended_at = ? WHERE space_id = 'team-one'").run(at)
+  assert.equal(await leaderOf('me', pats, 'team-one'), null)
+})
