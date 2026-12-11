@@ -16,7 +16,7 @@ import { createExport } from '../src/js/space-export.ts'
 import { makeEntry, makeSetlist } from './builders.ts'
 import { MemoryStorage, PERSONAL_PADS, padSources } from './memory-storage.ts'
 import { must } from './must.ts'
-import { deleteDatabase, nothingFor, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
+import { deleteDatabase, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 import { buildZip } from './zip.ts'
 
 const { describe, it, beforeEach, afterEach } = window
@@ -581,7 +581,9 @@ describe('the export panel', () => {
         const failing = await fixture<SpaceExportPanel>(
           html`<space-export-panel .space=${{ ...space, team: { id: 'team-1', role: 'owner' } }} signed-in show-pads></space-export-panel>`
         )
-        await nothingFor()
+        // (the load that fails, waited for: none is shown before it ends either)
+        await failing._loadPadSets()
+        await failing.updateComplete
         expect(failing.shadowRoot?.querySelector('#include-pads')).to.equal(null)
       } finally {
         setPadSources(null)
@@ -592,7 +594,8 @@ describe('the export panel', () => {
       const broken = { ...storage.pads, listSets: async () => Promise.reject(new Error('no')) }
       setPadSources([{ spaceId, name: 'Personal', team: false, storage: broken as never }])
       const el = await mount({ signedIn: true })
-      await nothingFor()
+      await el._loadPadSets()
+      await el.updateComplete
       expect(el.shadowRoot?.querySelector('#include-pads')).to.equal(null)
       // and when the user signs out
       el.signedIn = false
