@@ -26,6 +26,7 @@ import {
   resolvePersonalSongClash,
   songsChangedHere,
   syncPersonalLibrarySongs,
+  viewSongClash,
 } from '../src/js/library-song-sync.ts'
 import { overwriteSong } from '../src/js/song-utils.ts'
 import { hashText } from '../src/js/utils/hash.ts'
@@ -829,6 +830,22 @@ describe('a song changed in two places', () => {
       await here.resolve('s1', 'device', true)
       expect(server.songs.get('s1')?.bundle.chordpro, 'chosen again, it is sent').to.contain('y')
       expect(await here.clashed()).to.deep.equal([])
+    } finally {
+      await close(here, there)
+    }
+  })
+
+  it("is shown as this device's version and the library's as it is now, and not at all when there is no clash", async () => {
+    const { server, here, there } = await clashOfCharts()
+    try {
+      const shown = await viewSongClash('/api/libraries/lib1/songs', here.db, here.connection, 's1')
+      expect(shown?.deviceChart, "this device's chart").to.contain('y')
+      expect(shown?.library.chart, "the library's chart").to.contain('z')
+      expect(shown?.library.song.version, "the library's version").to.equal(server.songs.get('s1')?.version) // biome-ignore format: one line
+      expect(shown?.song.libraryClash?.kind).to.equal('chart')
+      // (a song that does not clash has nothing to choose)
+      expect(await viewSongClash('/api/libraries/lib1/songs', there.db, there.connection, 's1')).to.equal(undefined) // biome-ignore format: one line
+      expect(await viewSongClash('/api/libraries/lib1/songs', here.db, here.connection, 'nope')).to.equal(undefined) // biome-ignore format: one line
     } finally {
       await close(here, there)
     }

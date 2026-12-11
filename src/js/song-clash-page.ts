@@ -38,27 +38,28 @@ export interface ClashListItem {
 }
 
 /** Where a space's songs are kept by the library, or nothing for a space with no library on the server */
-function rootOf(space: Space): string | null {
+export function libraryRootOf(space: Space): string | null {
   if (space.team?.churchId) return libraryRoot.team(space.team.id)
   if (space.server) return libraryRoot.personal(space.server.libraryId)
   return null
 }
 
-const libraryName = (space: Space) =>
+export const libraryNameOf = (space: Space) =>
   space.team?.churchId
     ? space.team.churchName
       ? t('song-clash-library-church', { church: space.team.churchName })
       : t('song-clash-library-church-unnamed')
     : t('song-clash-library-personal')
 
-function dataOf(view: SongClashView, space: Space): ClashPageData {
+/** What the page shows of a song that clashes, from what the sync read, and the space the song is in */
+export function clashPageData(view: SongClashView, space: Space): ClashPageData {
   const { song, library } = view
   const clash = song.libraryClash as NonNullable<typeof song.libraryClash>
   return {
     uuid: song.uuid,
     title: song.title,
     kind: clash.kind,
-    library: libraryName(space),
+    library: libraryNameOf(space),
     shownVersion: library.song.version,
     device: {
       chart: view.deviceChart,
@@ -86,12 +87,12 @@ function dataOf(view: SongClashView, space: Space): ClashPageData {
 /** The song that clashes, and the library's version of it now, or nothing if it does not clash (any longer) */
 export async function loadClash(uuid: string): Promise<ClashPageData | undefined> {
   const found = await findSong(uuid)
-  const root = found ? rootOf(found.space) : null
+  const root = found ? libraryRootOf(found.space) : null
   if (!found || !root) return undefined
   const view = await withSpace(found.space.id, db =>
     viewSongClash(root, db, workerConnection(), uuid)
   )
-  return view ? dataOf(view, found.space) : undefined
+  return view ? clashPageData(view, found.space) : undefined
 }
 
 /** The person's choice, over the version they were shown */
@@ -100,7 +101,7 @@ export async function chooseClash(
   resolution: Pick<ClashResolution, 'choice' | 'keepDevice'>
 ): Promise<void> {
   const found = await findSong(data.uuid)
-  const root = found ? rootOf(found.space) : null
+  const root = found ? libraryRootOf(found.space) : null
   if (!found || !root) throw new Error('The song is not in a library on the server')
   await withSpace(found.space.id, db =>
     resolveSongClash(root, db, workerConnection(), data.uuid, {
@@ -117,7 +118,7 @@ export async function listClashes(): Promise<ClashListItem[]> {
     const songs = await withSpace(space.id, db => db.getAllSongs())
     for (const song of songs)
       if (song.libraryClash)
-        items.push({ uuid: song.uuid, title: song.title, library: libraryName(space) })
+        items.push({ uuid: song.uuid, title: song.title, library: libraryNameOf(space) })
   }
   return items
 }

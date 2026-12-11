@@ -178,6 +178,103 @@ describe('song-clash', () => {
     ])
   })
 
+  it('lists every detail that differs, with the origins in words', async () => {
+    const same = side(CHART)
+    const { element } = await page(
+      data({
+        kind: 'details',
+        device: {
+          ...same,
+          title: 'Old name',
+          variantLabel: '',
+          isDefault: false,
+          origin: 'songselect-lead-sheet',
+        },
+        other: {
+          ...same,
+          title: 'New name',
+          variantLabel: 'Capo 2',
+          isDefault: true,
+          origin: null,
+        },
+      })
+    )
+    const rows = [...(element.shadowRoot?.querySelectorAll('tbody tr') ?? [])].map(row =>
+      [...row.children].map(cell => cell.textContent?.trim())
+    )
+    expect(rows).to.deep.equal([
+      ['Title', 'Old name', 'New name'],
+      ['Name of this version', 'None', 'Capo 2'],
+      ['Shown first', 'No', 'Yes'],
+      ['Where it came from', 'SongSelect lead sheet', 'None'],
+    ])
+    const origins = async (device: string | null, other: string | null) => {
+      const { element: shown } = await page(
+        data({
+          kind: 'details',
+          device: { ...same, origin: device },
+          other: { ...same, origin: other },
+        })
+      )
+      return [...(shown.shadowRoot?.querySelectorAll('tbody tr td') ?? [])].map(cell =>
+        cell.textContent?.trim()
+      )
+    }
+    expect(await origins('file', 'paste')).to.deep.equal(['A file', 'Typed or pasted'])
+    expect(await origins('a-new-source', 'manual')).to.deep.equal([
+      'a-new-source',
+      'Typed or pasted',
+    ])
+  })
+
+  it('says what discarding loses only while it is chosen, and keeps the version when that is chosen again', async () => {
+    const { element } = await page(data())
+    const radios = () => [...(element.shadowRoot?.querySelectorAll('input[type=radio]') ?? [])] as HTMLInputElement[] // biome-ignore format: one line
+    radios()[1].click()
+    await element.updateComplete
+    expect(text(element)).to.contain("can't be undone")
+    radios()[0].click()
+    await element.updateComplete
+    expect(text(element)).to.not.contain("can't be undone")
+    expect(buttons(element)[1].textContent?.trim()).to.equal(
+      "Use the version in Grace Church's library"
+    )
+  })
+
+  it('offers to try a choice again when it could not be made, and does it', async () => {
+    routed()
+    let tries = 0
+    const { element } = await page(data(), {
+      choose: async () => {
+        if (++tries === 1) throw new Error('offline')
+      },
+    })
+    buttons(element)[0].click()
+    await new Promise(resolve => setTimeout(resolve, 30))
+    expect(tries).to.equal(1)
+    const toast = document.querySelector('app-toast') as HTMLElement
+    const again = [...(toast.shadowRoot?.querySelectorAll('button') ?? [])].find(button =>
+      button.textContent?.includes('Try again')
+    )
+    expect(again, 'the toast offers to try again').to.not.equal(undefined)
+    again?.click()
+    await new Promise(resolve => setTimeout(resolve, 30))
+    expect(tries, 'and it does').to.equal(2)
+    expect(went).to.deep.equal(['/songs/s1'])
+  })
+
+  it('says the list could not be read, when it cannot', async () => {
+    const element = await fixture<SongClash>(html`<song-clash
+      .uuid=${''}
+      .list=${async () => {
+        throw new Error('offline')
+      }}
+    ></song-clash>`)
+    await new Promise(resolve => setTimeout(resolve, 20))
+    await element.updateComplete
+    expect(text(element)).to.contain('could not be compared')
+  })
+
   it('says so, and offers the way back, when the song does not need a choice', async () => {
     const { element } = await page(undefined)
     expect(text(element)).to.contain('This song does not need a choice now.')

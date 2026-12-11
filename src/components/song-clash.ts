@@ -148,7 +148,7 @@ export class SongClash extends LitElement {
         min-height: 44px;
         box-sizing: border-box;
         cursor: pointer;
-        color: var(--link-color, #1d4f91);
+        color: var(--link-color, #2477ad);
       }
       details chart-diff {
         margin-top: 0.5rem;
@@ -256,7 +256,7 @@ export class SongClash extends LitElement {
         display: inline-flex;
         align-items: center;
         min-height: 44px;
-        color: var(--link-color, #1d4f91);
+        color: var(--link-color, #2477ad);
       }
       ul {
         list-style: none;
@@ -269,7 +269,7 @@ export class SongClash extends LitElement {
       li a {
         display: block;
         padding: 0.8rem 0.25rem;
-        color: var(--link-color, #1d4f91);
+        color: var(--link-color, #2477ad);
       }
       li .where {
         display: block;
@@ -300,9 +300,7 @@ export class SongClash extends LitElement {
   }
 
   /** The person's choice: made over the version they were shown, and then they are taken to the song */
-  async _choose(choice: 'device' | 'library'): Promise<void> {
-    const data = this._data
-    if (!data) return
+  async _choose(data: ClashPageData, choice: 'device' | 'library'): Promise<void> {
     const keepDevice = !this._discard
     const keepsChart = choice === 'library' && keepDevice && data.device.chart !== data.other.chart
     this._phase = 'working'
@@ -319,7 +317,7 @@ export class SongClash extends LitElement {
       toast(t('song-clash-choice-failed'), {
         kind: 'error',
         details: errorMessage(error),
-        action: { label: t('action-try-again'), run: () => void this._choose(choice) },
+        action: { label: t('action-try-again'), run: () => void this._choose(data, choice) },
       })
       return
     }
@@ -343,7 +341,7 @@ export class SongClash extends LitElement {
       case 'none':
         return html`<p class="none">${t('song-clash-none')}</p>${this._back()}`
       default:
-        return this._data ? this._renderChoice(this._data) : nothing
+        return this._renderChoice(this._data as ClashPageData)
     }
   }
 
@@ -433,7 +431,7 @@ export class SongClash extends LitElement {
       ${
         data.canSend
           ? html`<section class="choice">
-              <button class="btn primary" ?disabled=${working} @click=${() => this._choose('device')}>
+              <button class="btn primary" ?disabled=${working} @click=${() => this._choose(data, 'device')}>
                 ${t('song-clash-use-device')}
               </button>
               <p class="text">${t('song-clash-use-device-text', { library })}</p>
@@ -444,7 +442,7 @@ export class SongClash extends LitElement {
         <button
           class="btn ${this._discard && chartDiffers ? 'danger' : 'primary'}"
           ?disabled=${working}
-          @click=${() => this._choose('library')}
+          @click=${() => this._choose(data, 'library')}
         >
           ${
             this._discard && chartDiffers
