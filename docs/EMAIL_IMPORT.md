@@ -74,6 +74,16 @@ it, not the leader inside). Without a pass, the reply says it could not confirm 
 is held. Cloudflare's `reply()` needs a DMARC pass too. An address keeps its newest 20; expired ones are
 swept when the next is held.
 
+**An email is taken whatever happens to its reply.** An email handler that throws makes Cloudflare give the sending server a
+temporary failure, and it tries again, every ten to thirty minutes, for days: when `reply()` was refused ("original email is not
+repliable or exceeds reply limit"), every delivery held the setlist again, and a person found dozens waiting (December 2026). So
+`handleEmail` never throws over the reply: a refused reply is recorded (`chordless.worker.email`, docs/OBSERVABILITY.md) and the
+setlist waits in the app all the same, which tells the person. **The same email is held once**: the held import keeps a hash of the
+email's `Message-ID` in its body (`messageKey`), and an email whose setlist is already held for that sender is taken without being
+read or answered again. (Once the setlist is made or dismissed its row is gone, and with it the hash: an email delivered again after
+that would be held again. Nothing retries now, so that is left.) The reply's `References` are worked out as Cloudflare does (RFC
+5322: the email's own, else its one `In-Reply-To`, then its `Message-ID`), since any other is refused.
+
 ### Setting it up
 
 Email Routing is on the domain, so it is Terraform, not `wrangler.toml`: `infra/cloudflare/main.tf`
