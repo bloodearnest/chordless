@@ -72,6 +72,15 @@ describe('what the page shows of a song that clashes', () => {
     })
   })
 
+  it('has no origin for a song that came from nowhere known, on either side', () => {
+    const none = view()
+    const { importSource: _device, ...song } = none.song
+    const { importSource: _library, ...librarySong } = none.library.song
+    const data = clashPageData({ ...none, song, library: { ...none.library, song: librarySong } } as SongClashView, personal) // biome-ignore format: one line
+    expect(data.device.origin).to.equal(null)
+    expect(data.other.origin).to.equal(null)
+  })
+
   it('lets everyone but a reader of a church’s library send this device’s version', () => {
     expect(clashPageData(view(), personal).canSend).to.equal(true)
     expect(clashPageData(view(), church('admin')).canSend).to.equal(true)
