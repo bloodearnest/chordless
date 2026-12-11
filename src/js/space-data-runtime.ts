@@ -8,6 +8,7 @@ import {
   songsChangedHere,
   syncLibrarySongs,
   syncPersonalLibrarySongs,
+  syncSongsThen,
 } from './library-song-sync.ts'
 import { handleLostLibrary, isLibraryLost } from './lost-library.ts'
 import { personFor } from './people.ts'
@@ -319,16 +320,22 @@ export async function syncSpaceDataFor(
             : 'team',
       },
       async () => {
-        if (space.server) {
-          await phase('chordless.sync.songs', {}, () =>
-            syncPersonalLibrarySongs(space.server?.libraryId as string, db, connection, {
-              progress: options.progress,
-            })
-          )
-        } else if (space.team?.churchId) {
-          await phase('chordless.sync.songs', {}, () => syncLibrarySongs(teamId, db, connection))
-        }
-        await sync.sync(options)
+        // (a song changed in two places waits for a choice: it does not hold up the space's setlists, docs/SONG_CLASH.md)
+        const songs = async (run: () => Promise<void>) => phase('chordless.sync.songs', {}, run)
+        await syncSongsThen(
+          async () => {
+            if (space.server) {
+              await songs(() =>
+                syncPersonalLibrarySongs(space.server?.libraryId as string, db, connection, {
+                  progress: options.progress,
+                })
+              )
+            } else if (space.team?.churchId) {
+              await songs(() => syncLibrarySongs(teamId, db, connection))
+            }
+          },
+          () => sync.sync(options)
+        )
       }
     )
     if ((await store.pending()).length) {

@@ -7,6 +7,7 @@ import {
   songsChangedHere,
   syncLibrarySongs,
   syncPersonalLibrarySongs,
+  syncSongsThen,
 } from '../src/js/library-song-sync.ts'
 import type { SpaceSong } from '../src/js/space-data-types.ts'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
@@ -664,4 +665,45 @@ test('a song changed here while a sync compares them is compared again at the ne
   assert.equal(library.reads(), 2)
   await syncLibrarySongs('raced-team', library.db, library.connection)
   assert.equal(library.reads(), 2)
+})
+
+test('a song changed in two places does not hold up what is synced with the songs, and is told after', async () => {
+  const done: string[] = []
+  const clash = new LibrarySongSyncConflict(['song: chart edited on both'])
+  await assert.rejects(
+    syncSongsThen(
+      async () => {
+        done.push('songs')
+        throw clash
+      },
+      async () => {
+        done.push('setlists')
+      }
+    ),
+    error => error === clash
+  )
+  assert.deepEqual(done, ['songs', 'setlists'], 'the setlists are synced')
+
+  // Any other failure of the songs is as it was: the rest is not run
+  const rest: string[] = []
+  await assert.rejects(
+    syncSongsThen(
+      async () => {
+        throw new Error('offline')
+      },
+      async () => {
+        rest.push('setlists')
+      }
+    ),
+    /offline/
+  )
+  assert.deepEqual(rest, [])
+
+  // And the songs that sync are followed by the rest, with nothing thrown
+  const ok: string[] = []
+  await syncSongsThen(
+    async () => void ok.push('songs'),
+    async () => void ok.push('setlists')
+  )
+  assert.deepEqual(ok, ['songs', 'setlists'])
 })
