@@ -1,7 +1,27 @@
-/** `.mxl` (src/js/mxl.ts): the zip a notation program writes, and the one Chordless writes */
+/**
+ * `.mxl` (src/js/mxl.ts): the zip a notation program writes, and the one Chordless writes. The properties: any score
+ * comes back as it was written; the app's other zip reader (src/js/utils/zip.ts, written apart from this) reads it; and
+ * a file that is cut short or damaged has a score or none, never an error. Seeded, so every run is the same. To look
+ * further:
+ *   CHORDLESS_FUZZ_RUNS=5000 CHORDLESS_FUZZ_SEED=$RANDOM just test-node tests/mxl.node.test.ts
+ */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import fc from 'fast-check'
 import { isZip, readMxl, readScoreFile, writeMxl } from '../src/js/mxl.ts'
+import { readZip } from '../src/js/utils/zip.ts'
+
+const params = {
+  numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 200),
+  seed: Number(process.env.CHORDLESS_FUZZ_SEED ?? 20261211),
+}
+/** A score's text: no byte order mark at its start, which the reader drops */
+const scoreText = fc
+  .oneof(
+    fc.string({ unit: 'grapheme', maxLength: 400 }),
+    fc.string({ unit: fc.constantFrom('<note/>', '<pitch>', 'é', '♯', '\n'), maxLength: 300 })
+  )
+  .filter(text => !text.startsWith('\uFEFF'))
 
 /** Zips made by Python's zipfile, with the score at a path container.xml names (and another XML file that is not it) */
 const DEFLATED =
@@ -12,6 +32,41 @@ const SCORE = `<score-partwise><part-list/>${'<!-- é -->'.repeat(20)}</score-pa
 const bytes = (base64: string) => Uint8Array.from(Buffer.from(base64, 'base64'))
 
 describe('.mxl', () => {
+  it('reads back any score it wrote, and so does the other zip reader', async () => {
+    await fc.assert(
+      fc.asyncProperty(scoreText, async xml => {
+        const mxl = await writeMxl(xml)
+        assert.ok(isZip(mxl))
+        assert.equal(await readMxl(mxl), xml)
+        assert.equal(await readScoreFile(mxl), xml)
+        const zip = await readZip(new Blob([mxl as BlobPart]))
+        const score = zip.entries.find(entry => entry.fileName === 'score.xml')
+        assert.ok(score)
+        assert.equal(new TextDecoder().decode(await zip.read(score)), xml)
+      }),
+      params
+    )
+  })
+
+  it('has a score or none in a file cut short or damaged anywhere, never an error', async () => {
+    const files = [await writeMxl(SCORE), bytes(DEFLATED), bytes(STORED)]
+    await fc.assert(
+      fc.asyncProperty(
+        fc.constantFrom(...files.keys()),
+        fc.array(fc.tuple(fc.nat(), fc.integer({ min: 0, max: 255 })), { maxLength: 6 }),
+        fc.option(fc.nat()),
+        async (which, changes, cut) => {
+          const file = (files[which] as Uint8Array).slice()
+          for (const [at, value] of changes) file[at % file.length] = value
+          const damaged = cut === null ? file : file.subarray(0, cut % file.length)
+          const score = await readMxl(damaged)
+          assert.ok(score === null || typeof score === 'string')
+        }
+      ),
+      { ...params, numRuns: params.numRuns * 5 }
+    )
+  })
+
   it('writes a zip that reads back to the same score, and is far smaller', async () => {
     const xml = `<?xml version="1.0" encoding="UTF-8"?><score-partwise>${'<note><pitch><step>C</step></pitch></note>'.repeat(2000)} é ♯</score-partwise>`
     const mxl = await writeMxl(xml)
