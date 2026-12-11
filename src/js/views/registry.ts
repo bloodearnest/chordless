@@ -44,6 +44,11 @@ export const views: Record<string, ViewEntry> = {
     sameView: (previous, next) =>
       previous.name === 'share' && next.name === 'share' && previous.fileId === next.fileId,
   },
+  'song-clash': view(
+    'song-clash-view',
+    () => import('./song-clash-view.ts'),
+    () => t('title-song-clash')
+  ),
   'not-found': view(
     'not-found-view',
     () => import('./not-found-view.ts'),

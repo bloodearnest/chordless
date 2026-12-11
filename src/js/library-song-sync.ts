@@ -784,6 +784,39 @@ export interface ClashResolution {
   shownVersion?: number
 }
 
+/** Where a library's songs are asked for: a Personal space's own, and a church team's */
+export const libraryRoot = {
+  personal: (libraryId: string) => `/api/libraries/${encodeURIComponent(libraryId)}/songs`,
+  team: (teamId: string) => `/api/teams/${encodeURIComponent(teamId)}/library/songs`,
+}
+
+/** What the page that asks the person to choose shows of a song that clashes: this device's, and the library's as it is now */
+export interface SongClashView {
+  song: SongRecord
+  /** The ChordPro text of this device's chart */
+  deviceChart: string
+  library: { song: SpaceSong; chart: string }
+}
+
+/** The song as this device has it and as the library has it now, or nothing if it does not clash (any longer) */
+export async function viewSongClash(
+  root: string,
+  db: ChordlessDB,
+  connection: WorkerConnection,
+  uuid: string
+): Promise<SongClashView | undefined> {
+  const song = await db.getSong(uuid)
+  if (!song?.libraryClash) return undefined
+  const library = (await (
+    await callWorker({ path: `${root}/${encodeURIComponent(uuid)}/bundle` }, connection)
+  ).json()) as BundleResponse
+  return {
+    song,
+    deviceChart: (await db.getChordPro(song.chordproFileId))?.content ?? '',
+    library: { song: library.song, chart: library.bundle.chordpro },
+  }
+}
+
 export function resolvePersonalSongClash(
   libraryId: string,
   db: ChordlessDB,
@@ -791,10 +824,10 @@ export function resolvePersonalSongClash(
   uuid: string,
   resolution: ClashResolution
 ): Promise<void> {
-  return resolveSongClash(`/api/libraries/${encodeURIComponent(libraryId)}/songs`, db, connection, uuid, resolution) // biome-ignore format: one line
+  return resolveSongClash(libraryRoot.personal(libraryId), db, connection, uuid, resolution)
 }
 
-async function resolveSongClash(
+export async function resolveSongClash(
   root: string,
   db: ChordlessDB,
   connection: WorkerConnection,

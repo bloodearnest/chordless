@@ -2149,6 +2149,97 @@ space-data-conflict = Another device changed the same details. Your later change
 # The name of the version of a song that keeps what was changed on this device, when the person chooses the library's version of a song that was changed in two places (docs/SONG_CLASH.md)
 library-clash-kept-version = From this device
 
+# The page where the person chooses between the two versions of a song that was changed in two places (docs/SONG_CLASH.md)
+title-song-clash = Choose a version - Chordless
+page-song-clash = Choose a version
+
+# Where the other version is, in the sentences of that page: a Personal space's library, a church's (named, when its name is known: { $church }), and a church's not named
+song-clash-library-personal = your library
+song-clash-library-church = { $church }'s library
+song-clash-library-church-unnamed = your church's library
+
+# The heading of the page; { $title } is the song
+song-clash-heading = "{ $title }" was changed in two places
+
+# Under the heading; { $library } says where the other version is (song-clash-library-personal, song-clash-library-church)
+song-clash-intro = This device and { $library } each have their own version. Until you choose, this device keeps showing its own, and nothing is overwritten.
+
+# The tabs of the two charts, and the columns of the details that differ; { $library } as above
+song-clash-on-device = On this device
+song-clash-in-library = In { $library }
+
+# Under the intro: the lines of the chart that are on one side and not the other; { $library } as above. The lines are the chart's own
+song-clash-lines-device = Only on this device
+song-clash-lines-library = Only in { $library }
+
+# After the lines of one side, when there are more than are shown; { $count } is how many more
+song-clash-lines-more = { $count ->
+    [one] …and 1 more line
+   *[other] …and { $count } more lines
+}
+
+# The button that opens the two whole charts, to look at them one after the other
+song-clash-show-charts = Look at both charts
+
+# The details of a song that differ between the two versions, one line each: what it is called
+song-clash-field-title = Title
+song-clash-field-key = Key
+song-clash-field-variant = Name of this version
+song-clash-field-default = Shown first
+song-clash-field-origin = Where it came from
+song-clash-yes = Yes
+
+# Where a song came from, as the details that differ say it (a name not here is shown as it is)
+song-clash-origin-songselect = SongSelect
+song-clash-origin-lead-sheet = SongSelect lead sheet
+song-clash-origin-typed = Typed or pasted
+song-clash-origin-file = A file
+song-clash-no = No
+song-clash-nothing = None
+
+# The first choice: send this device's version; { $library } as above
+song-clash-use-device = Use the version on this device
+song-clash-use-device-text = { $library } will be changed to match this device. Its current version stays in the song's history.
+
+# The second choice: take the library's version; { $library } as above
+song-clash-use-library = Use the version in { $library }
+song-clash-use-library-text = This device will change to match it.
+song-clash-use-library-text-details = This device will change to match it. The details on this device are replaced.
+
+# The two things that can happen to this device's chart when the library's version is taken
+song-clash-keep = Keep the version on this device as another version of the song
+song-clash-discard = Discard the changes made on this device
+
+# Shown when discarding is chosen; { $title } is the song
+song-clash-discard-warning = This device's changes to "{ $title }" will be deleted. This can't be undone.
+
+# The second choice's button when discarding is chosen; { $library } as above
+song-clash-discard-and-use-library = Discard and use the version in { $library }
+
+# Leave without choosing
+song-clash-later = Decide later
+
+# Told after a choice; { $title } is the song, { $library } as above
+song-clash-done-device = "{ $title }" in { $library } now matches this device.
+song-clash-done-library = "{ $title }" on this device now matches { $library }.
+song-clash-done-library-kept = "{ $title }" on this device now matches { $library }. What was on this device is kept as another version of the song.
+
+# Shown instead of the choice when the song does not need one (it was chosen already, or the two have come to the same)
+song-clash-none = This song does not need a choice now.
+song-clash-back = Back to the song
+
+# Shown while the other version is being fetched, and when it cannot be
+song-clash-loading = Looking at the two versions…
+song-clash-failed = The two versions could not be compared. Your changes on this device are safe.
+
+# A toast when a choice could not be made, with the reason behind Details; nothing was changed
+song-clash-choice-failed = That choice could not be made. Nothing was changed.
+
+# The page that lists the songs waiting for a choice
+song-clash-list-heading = Songs changed in two places
+song-clash-list-empty = No songs are waiting for a choice.
+song-clash-list-item = Choose a version of "{ $title }"
+
 # Shown when the person chooses between the two versions of a song changed in two places, and the library's has changed again since the page showed it (docs/SONG_CLASH.md)
 library-clash-changed = This song was changed again in the library while you were choosing. Look at it again, and then choose.
 
