@@ -76,6 +76,13 @@ describe('matchRoute', () => {
 
     // A song of the library
     ['/songs/abc-123', { name: 'songs', songUuid: 'abc-123' }],
+    // A song changed in two places is chosen over on a page of its own, and the songs waiting for that are listed
+    ['/songs/abc-123?clash', { name: 'song-clash', songUuid: 'abc-123' }],
+    ['/songs/a%20b?clash', { name: 'song-clash', songUuid: 'a b' }],
+    ['/songs?clash', { name: 'song-clash' }],
+    ['/songs/?clash', { name: 'song-clash' }],
+    ['/songs/abc-123?melody&clash', { name: 'song-clash', songUuid: 'abc-123' }],
+    ['/setlist/abc/song/2?clash', { name: 'setlist', setlistId: 'abc', songIndex: 2 }], // only a library song has the page
     ['/songs/abc-123?q=grace', { name: 'songs', songUuid: 'abc-123' }], // the search is the list's
     ['/songs/abc-123/', { name: 'songs', songUuid: 'abc-123' }],
 
@@ -156,6 +163,9 @@ describe('buildUrl', () => {
       '/setlist/abc/song/4?melody',
     ],
     [{ name: 'songs', songUuid: 'abc-123', melody: true }, '/songs/abc-123?melody'],
+    [{ name: 'song-clash', songUuid: 'abc-123' }, '/songs/abc-123?clash'],
+    [{ name: 'song-clash' }, '/songs?clash'],
+    [{ name: 'song-clash', songUuid: 'a b' }, '/songs/a%20b?clash'], // ids are encoded
     [{ name: 'share', fileId: 'abc', songIndex: -1 }, '/s/abc'],
     [{ name: 'share', fileId: 'abc', songIndex: 3 }, '/s/abc/song/3'],
     [{ name: 'not-found', path: '/nope' }, '/nope'],

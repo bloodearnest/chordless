@@ -1,7 +1,7 @@
 # A song changed in two places
 
-Status: **designed with the user on 2026-12-11; slice 1, the engine, is built** (below, "Built"); the page, the toast and the
-marker (slice 2) are not. The wording of what the person reads is settled (below); the rest is a recommendation until built.
+Status: **designed with the user on 2026-12-11; slice 1, the engine, and the page of slice 2 are built** (below, "Built"); the
+toast and the marker are not. The wording of what the person reads is settled (below); the rest is a recommendation until built.
 
 ## Why
 
@@ -47,6 +47,23 @@ doing is not one either (`legacyMetadataHash`).
   for and differed. Scenarios for each kind and choice, a choice over a version the person was not shown, and a clash that stops
   being one. With the engine broken three ways (nothing sent, nothing kept, nothing recorded) the random run fails.
 - **Telemetry:** `chordless.sync.song_clash_resolved`, with every fact of the choice.
+
+## Built: the page (slice 2, first part)
+
+- **The route** `song-clash`: `/songs/<uuid>?clash` and `/songs?clash` (`docs/ROUTING.md`), the view `song-clash-view.ts`, and the
+  component `<song-clash>` (`src/components/song-clash.ts`). What it reads and does are properties (`load`, `choose`, `list`),
+  the app's by default (`src/js/song-clash-page.ts`), so that it is tested, and photographed, with a song that clashes and no
+  library.
+- **What differs, not two whole charts.** Seen on a phone, a full chart pushed the choice a song's scroll below the heading, and
+  two tabs show one chart at a time, so what changed has to be found by flipping between them. The page opens with the chart's
+  lines that are only on this device and only in the library (`js/line-diff.ts`, the first eight of each, the rest counted),
+  the details that differ as a short table, and the choice; the two whole charts (`chart-diff`) are behind "Look at both charts".
+  The whole choice is on the first screen of a phone.
+- **Each side by where it is**: "this device", and "your library" or "{ church }'s library" (`churchName`, else "your church's
+  library"). A reader of a church's library is offered only the library's version.
+- **Left for the rest of slice 2:** the toast, the marker on the song and in the library list, the church team's wrapper where
+  a church space is concerned (`resolveSongClash` takes any root, and the page picks it from the space), and a Playwright test of
+  the page in the app with a real clash.
 
 ## What the person is told, and where they choose
 

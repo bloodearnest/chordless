@@ -10,6 +10,8 @@
  *   { name: 'home', shared: true }            /?shared: the home page of what was shared by link
  *   { name: 'songs', songUuid?: string, melody?: true }  /songs, /songs/<song uuid> (?melody: the song's melody sheet, not its lyrics)
  *   { name: 'songs', search: string }        /songs?q=<search>: the list, searched
+ *   { name: 'song-clash', songUuid?: string } /songs/<song uuid>?clash (a song changed in two places: which version to use),
+ *                                             /songs?clash (the songs waiting for that choice)
  *   { name: 'preferences' | 'account' | 'import-song' | 'import-setlist' | 'about' | 'contact' | 'speed-test' | 'media' }
  *                                             /account is Account and Teams (/storage still opens it);
  *                                             /join is a team space's invite link
@@ -55,6 +57,7 @@ export type Route =
   | { name: 'church-activity'; churchId: string }
   | { name: 'space'; spaceId: string }
   | { name: 'songs'; songUuid?: string; search?: string; melody?: true }
+  | { name: 'song-clash'; songUuid?: string }
   | { name: 'setlist'; setlistId: string; songIndex: number; melody?: true }
   | { name: 'share'; fileId: string; songIndex: number }
   | { name: 'not-found'; path: string }
@@ -91,6 +94,7 @@ export const ROUTE_NAMES: Route['name'][] = [
   ...Object.values(PAGES),
   'setlist',
   'share',
+  'song-clash',
   'church',
   'church-activity',
   'space',
@@ -148,6 +152,13 @@ export function matchRoute(location: string | { pathname: string; search?: strin
   }
   const normalized = normalizePath(pathname)
   const path = ALIASES[normalized] ?? normalized
+
+  // A song changed in two places is chosen over on a page of its own: /songs/<uuid>?clash, and the list of them, /songs?clash
+  if (new URLSearchParams(search).has('clash')) {
+    if (path === '/songs') return { name: 'song-clash' }
+    const song = path.match(SONGS_SONG_PATH)
+    if (song) return { name: 'song-clash', songUuid: decode(song[1]) }
+  }
 
   const page = PAGES[path]
   // The library list can be searched: /songs?q=...
@@ -223,6 +234,8 @@ export function buildUrl(route: Route): string {
         return `/songs/${encodeURIComponent(route.songUuid)}${route.melody ? '?melody' : ''}`
       }
       return route.search ? `/songs?q=${encodeURIComponent(route.search)}` : '/songs'
+    case 'song-clash':
+      return route.songUuid ? `/songs/${encodeURIComponent(route.songUuid)}?clash` : '/songs?clash'
     case 'setlist': {
       const base = `/setlist/${encodeURIComponent(route.setlistId)}`
       return route.songIndex >= 0
