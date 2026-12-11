@@ -57,3 +57,29 @@ it('lists, reads and removes the setlists waiting, with the signed-in session', 
     uninstall()
   }
 })
+
+it('asks which worship leader leads one, for a team, and takes only an id', async () => {
+  const { worker, uninstall } = installFakeAuthWorker()
+  worker.stored = {
+    blob: '',
+    metadata: { session: sessionFor('access') },
+    updated_at: new Date().toISOString(),
+  }
+  const original = window.fetch
+  const asked: string[] = []
+  const answers: unknown[] = [{ leaderId: 'acct-pat' }, { leaderId: null }, { leaderId: 7 }]
+  window.fetch = async input => {
+    const url = new URL(String(input))
+    asked.push(url.pathname + url.search)
+    return Response.json(answers.shift())
+  }
+  try {
+    expect(await emailImports.leader('01ONE', 'team one')).to.equal('acct-pat')
+    expect(await emailImports.leader('01ONE', 'team-one')).to.equal(null)
+    expect(await emailImports.leader('01ONE', 'team-one')).to.equal(null)
+    expect(asked[0]).to.equal('/api/email-imports/01ONE/leader?team=team%20one')
+  } finally {
+    window.fetch = original
+    uninstall()
+  }
+})

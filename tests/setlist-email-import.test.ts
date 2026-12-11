@@ -61,6 +61,9 @@ describe('setlist-email-import', () => {
   let held: Map<string, ImportedSetlist>
   let removed: string[]
   let user: { email: string } | null
+  /** Who the Worker says leads each held import, by team ("<id> <team>"), and what it was asked */
+  let leaders: Map<string, string | null | Error>
+  let askedLeader: string[]
   const fakeImports = {
     list: async () =>
       [...held].map(([id, setlist]) => ({
@@ -79,6 +82,12 @@ describe('setlist-email-import', () => {
       removed.push(id)
       held.delete(id)
     },
+    leader: async (id: string, team: string) => {
+      askedLeader.push(`${id} ${team}`)
+      const found = leaders.get(`${id} ${team}`) ?? null
+      if (found instanceof Error) throw found
+      return found
+    },
   }
   const startUrl = window.location.pathname + window.location.search
 
@@ -86,6 +95,8 @@ describe('setlist-email-import', () => {
     visited = []
     held = new Map()
     removed = []
+    leaders = new Map()
+    askedLeader = []
     user = null
     setRouter({
       navigate: async (url: string) => {
@@ -431,6 +442,57 @@ describe('setlist-email-import', () => {
         expect(people.find(person => person.id === 'acct-pat')?.emails).to.deep.equal([
           'pat@example.com',
         ])
+      })
+
+      /** A setlist waiting on the Worker, opened as the page opens one, and made for the team */
+      const openHeld = async (leader: { name: string; email: string }) => {
+        user = { email: 'me@example.com' }
+        held.set('01ONE', email({ leader }))
+        await open('/import-setlist/01ONE')
+        await waitUntil(() => importer._state === 'review', 'the review')
+        await importer._chooseSpace(teamId)
+        await importer.updateComplete
+      }
+
+      it('is led by the worship leader the Worker finds by the email’s address, whatever the email calls them', async () => {
+        // (a device has no address but its own for a church's people: only the Worker can tell)
+        leaders.set(`01ONE ${teamId}`, 'acct-pat')
+        await openHeld({ name: 'p j leader', email: 'pat.other@example.com' })
+        expect(askedLeader).to.include(`01ONE ${teamId}`)
+        expect(importer._match.kind).to.equal('match')
+        expect(importer._setlist.leaderId).to.equal('acct-pat')
+        await importer._save()
+        const { setlists } = await made()
+        expect(setlists[0]?.leaderId).to.equal('acct-pat')
+        expect(setlists[0]?.leaderName).to.equal(undefined)
+      })
+
+      it('is found by the email’s name when the Worker knows no worship leader by that address', async () => {
+        await openHeld({ name: 'Pat Leader', email: 'someone@example.com' })
+        expect(askedLeader).to.include(`01ONE ${teamId}`)
+        expect(importer._setlist.leaderId).to.equal('acct-pat')
+      })
+
+      it('is found by name when the Worker cannot be asked, and the name in words if nobody has it', async () => {
+        leaders.set(`01ONE ${teamId}`, new Error('offline'))
+        await openHeld({ name: 'Someone Else', email: 'someone@example.com' })
+        expect(importer._setlist.leaderId).to.not.equal('acct-pat')
+        await importer._save()
+        const { setlists } = await made()
+        expect(setlists[0]?.leaderName).to.equal('Someone Else')
+      })
+
+      it('does not ask the Worker of an email with no address', async () => {
+        await openHeld({ name: 'Pat Leader', email: '' })
+        expect(importer._setlist.leaderId).to.equal('acct-pat')
+        expect(askedLeader).to.deep.equal([])
+      })
+
+      it('does not ask the Worker of a setlist from an old link, which it does not hold', async () => {
+        await review(email({ leader: { name: 'Pat Leader', email: 'pat.other@example.com' } }))
+        await importer._chooseSpace(teamId)
+        expect(importer._setlist.leaderId).to.equal('acct-pat')
+        expect(askedLeader).to.deep.equal([])
       })
     })
 
