@@ -21,7 +21,7 @@ function item<T>(items: ArrayLike<T>, i: number): T {
 }
 
 /** The version of these rules: a result kept with a chart says which made it, and is made again by a later one (docs/DERIVED_CHARTS.md) */
-export const DETECTOR_VERSION = 1
+export const DETECTOR_VERSION = 2
 
 /** A word of a section with the chords that begin on it (as `chordKey`s, and as written) */
 interface Word {
@@ -371,26 +371,68 @@ function swaps(a: string[], b: string[]): number {
   return count
 }
 
-/** The words of the other chart that are about this one (for its chord run), for a section whose words are in it */
-function regionOf(part: ChartPart, others: ChartPart[]): Word[] {
-  const flat = others.flatMap(o => o.words)
+/** Where a section's word pairs are in some words, in order: the first and last place, and how many of its pairs were found */
+function spanIn(part: ChartPart, words: Word[]): { lo: number; hi: number; found: number } | null {
   const at = new Map<string, number[]>()
-  flat.slice(1).forEach((x, i) => {
-    const k = pairKey(flat[i] as Word, x)
+  words.slice(1).forEach((x, i) => {
+    const k = pairKey(words[i] as Word, x)
     at.set(k, [...(at.get(k) ?? []), i])
   })
   let last = -1
   let lo = Number.POSITIVE_INFINITY
   let hi = -1
+  let found = 0
   part.words.slice(1).forEach((x, i) => {
     const places = at.get(pairKey(part.words[i] as Word, x))
     if (!places) return
+    found++
     const next = places.find(p => p > last) ?? (places[places.length - 1] as number)
     last = next
     lo = Math.min(lo, next)
     hi = Math.max(hi, next + 1)
   })
-  return hi < 0 ? [] : flat.slice(Math.max(0, lo - 2), hi + 3)
+  return hi < 0 ? null : { lo, hi, found }
+}
+
+/** How many words before and after the words found are taken with them: a chord a little early or late is the same chord */
+const BEFORE = 2
+const AFTER = 3
+
+/**
+ * The words of the other chart that are about this one (for its chord run), for a section whose words are in it. Never the
+ * words of a section next to them: its chords are not this section's. Where a section of the other chart has all of them, the
+ * region is in that section, and where several do (a chorus sung twice), the one whose chords are nearest: a repeat is
+ * matched with itself. Otherwise the words are across sections, and the region is from the first of them to the last.
+ */
+function regionOf(part: ChartPart, others: ChartPart[]): Word[] {
+  const flat = others.flatMap(o => o.words)
+  const whole = spanIn(part, flat)
+  if (!whole) return []
+  const here = chordRun(part.words)
+  let best: Word[] | null = null
+  let fewest = Number.POSITIVE_INFINITY
+  for (const other of others) {
+    const span = spanIn(part, other.words)
+    if (!span || span.found < whole.found) continue
+    const region = other.words.slice(Math.max(0, span.lo - BEFORE), span.hi + AFTER)
+    const count = chordVariations(here, chordRun(region)).length
+    if (count < fewest) {
+      best = region
+      fewest = count
+    }
+  }
+  if (best) return best
+  // (the sections the words begin and end in, as places in `flat`)
+  let start = 0
+  let end = flat.length
+  let offset = 0
+  for (const other of others) {
+    const next = offset + other.words.length
+    if (whole.lo >= offset && whole.lo < next) start = offset
+    if (whole.hi >= offset && whole.hi < next) end = next
+    offset = next
+  }
+  return flat.slice(Math.max(start, whole.lo - BEFORE), Math.min(end, whole.hi + AFTER))
 }
 
 /** Sections whose words are only the singing of a part that is not in the words: ad-libs, and the like */
