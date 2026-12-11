@@ -311,7 +311,10 @@ export interface InstallOptions {
   as?: PastBuild
 }
 
-/** The device's records of the library, and the library's own copy, as when they last agreed */
+/**
+ * The device's records of the library, and the library's own copy, as when they last agreed. The library is made on the first
+ * device it is given to; a later device holds the same, with what it remembers made by the build it is given.
+ */
 export async function installLibrary(
   db: ChordlessDB,
   library: GeneratedLibrary,
@@ -322,12 +325,14 @@ export async function installLibrary(
     await db.saveChordPro({ id: song.chordproFileId, content: chart, contentHash: hashText(chart) } as never) // biome-ignore format: one line
     if (score) await db.saveScore(score)
     await db.saveSong(song)
-    await server.handle('PUT', `/api/libraries/lib1/songs/${song.uuid}`, null, {
-      baseVersion: null,
-      song: metadata(song as never),
-      bundle: { format: 1, chordpro: chart, musicxml: score?.xml ?? null },
-      ...(song.deletedAt ? { deleted: true } : {}),
-    })
+    // (the library has it once: another device that is given the library finds it there, as it would)
+    if (!server.songs.has(song.uuid))
+      await server.handle('PUT', `/api/libraries/lib1/songs/${song.uuid}`, null, {
+        baseVersion: null,
+        song: metadata(song as never),
+        bundle: { format: 1, chordpro: chart, musicxml: score?.xml ?? null },
+        ...(song.deletedAt ? { deleted: true } : {}),
+      })
   }
   for (const setlist of library.setlists) await db.saveSetlist(setlist)
 

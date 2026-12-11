@@ -31,7 +31,12 @@ import type { WorkerConnection } from '../src/js/worker-call.ts'
 import { makeSong } from './builders.ts'
 import { FakeLibrary } from './library-server-fake.ts'
 import { must } from './must.ts'
-import { type GeneratedSong, generateLibrary } from './realistic-library.ts'
+import {
+  type GeneratedSong,
+  generateLibrary,
+  installLibrary,
+  PAST_BUILDS,
+} from './realistic-library.ts'
 import { deleteDatabase } from './test-helpers.ts'
 
 const { describe, it } = window
@@ -223,6 +228,12 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
   { weight: 1, arbitrary: fc.record({ do: fc.constant('offline' as const), device: dev, on: fc.boolean() }) } // biome-ignore format: one line
 )
 
+/** How much of the church's library is already on the devices, and by which build each device last agreed with it */
+const startArb: fc.Arbitrary<{ installed: number; builds: number[] }> = fc.record({
+  installed: fc.nat(POOL),
+  builds: fc.array(fc.nat(PAST_BUILDS.length), { minLength: DEVICES, maxLength: DEVICES }),
+})
+
 describe('devices and the song library, run through random edits and faults', () => {
   /** Every device online and synced until nothing changes */
   async function settle(server: FakeLibrary, devices: LibraryDevice[]) {
@@ -253,11 +264,34 @@ describe('devices and the song library, run through random edits and faults', ()
   const edited = (entry: GeneratedSong, word: string) => `${entry.chart}\n{comment: ${word}}`
 
   /** `pool` is the library the songs are from: a person's songs are of a church's kind (see `realistic-library.ts`) */
-  async function run(actions: Action[], disjoint: boolean, pool: GeneratedSong[]) {
+  /**
+   * Where the devices begin: the first `installed` songs of the pool are the church's already, on the library and on every
+   * device, which remembers them as the build it had when it last agreed with the library left them (0: the current build,
+   * and n the nth of `PAST_BUILDS`). The rest are made by the actions.
+   */
+  interface Start {
+    installed: number
+    builds: number[]
+  }
+  const noStart: Start = { installed: 0, builds: [] }
+
+  async function run(
+    actions: Action[],
+    disjoint: boolean,
+    pool: GeneratedSong[],
+    start: Start = noStart
+  ) {
     const server = new FakeLibrary()
     const devices = Array.from({ length: DEVICES }, (_, i) => new LibraryDevice(`d${i}`, server))
     try {
       for (const device of devices) await device.open()
+      const church = { seed: 0, songs: pool.slice(0, start.installed), setlists: [] }
+      for (const [index, device] of devices.entries()) {
+        const build = start.builds[index] ?? 0
+        await installLibrary(device.db, church, server, { as: build ? PAST_BUILDS[build - 1] : undefined }) // biome-ignore format: one line
+      }
+      // (the app has been opened since: nothing held in memory is kept)
+      if (start.installed) songsChangedHere()
       /** Who looks after a song, when each is looked after by one device */
       const owner = (index: number) => devices[index % DEVICES]
       const written = new Set<string>()
@@ -266,6 +300,11 @@ describe('devices and the song library, run through random edits and faults', ()
         string,
         { text?: string; key?: string; deleted?: boolean; origin?: string }
       >()
+      for (const { song, chart } of church.songs) {
+        written.add(chart)
+        const origin = song.importSource && song.importSource !== 'central-library' ? song.importSource : undefined // biome-ignore format: one line
+        last.set(song.uuid, { text: chart, key: song.key ?? undefined, deleted: Boolean(song.deletedAt), origin }) // biome-ignore format: one line
+      }
       for (const action of actions) {
         const device = devices[action.device]
         if (action.do === 'sync') await device.sync()
@@ -353,8 +392,12 @@ describe('devices and the song library, run through random edits and faults', ()
   it('settles to the same, with no edit lost and no conflict, when each song is changed by one device', async function () {
     this.timeout(120000)
     await fc.assert(
-      fc.asyncProperty(fc.nat(99999), fc.array(actionArb, { maxLength: 18 }), (seed, actions) =>
-        run(actions, true, generateLibrary(seed, { songs: POOL, weeks: 0 }).songs)
+      fc.asyncProperty(
+        fc.nat(99999),
+        startArb,
+        fc.array(actionArb, { maxLength: 18 }),
+        (seed, start, actions) =>
+          run(actions, true, generateLibrary(seed, { songs: POOL, weeks: 0 }).songs, start)
       ),
       params
     )
@@ -363,8 +406,12 @@ describe('devices and the song library, run through random edits and faults', ()
   it('leaves no device different from the server without telling of a conflict, whoever changed what', async function () {
     this.timeout(120000)
     await fc.assert(
-      fc.asyncProperty(fc.nat(99999), fc.array(actionArb, { maxLength: 18 }), (seed, actions) =>
-        run(actions, false, generateLibrary(seed, { songs: POOL, weeks: 0 }).songs)
+      fc.asyncProperty(
+        fc.nat(99999),
+        startArb,
+        fc.array(actionArb, { maxLength: 18 }),
+        (seed, start, actions) =>
+          run(actions, false, generateLibrary(seed, { songs: POOL, weeks: 0 }).songs, start)
       ),
       params
     )
@@ -416,6 +463,119 @@ describe('a device updated to a build that hashes the details differently, and t
       expect(device.conflicted, 'no conflict').to.equal(false)
       expect(server.songs.get('s1')?.importSource, 'the library has the origin set here').to.equal(origin) // biome-ignore format: one line
       expect((await device.db.getSong('s1'))?.importSource, 'and the device keeps it').to.equal(origin) // biome-ignore format: one line
+    } finally {
+      await device.close()
+    }
+  })
+})
+
+describe('a device updated to a build that hashes the details differently, then edited and deleted the song', () => {
+  // Sending the deletion raises the library's version: that is the device's own change, and not the library having moved on
+  it('keeps its own change of where a song came from when it also deletes the song', async () => {
+    const server = new FakeLibrary()
+    const device = new LibraryDevice('d0', server)
+    try {
+      await device.open()
+      await device.create('s1', 'x')
+      await device.updateBuild()
+      await device.changeOrigin('s1')
+      const origin = (await device.db.getSong('s1'))?.importSource
+      await device.setDeleted('s1', true)
+      await device.sync()
+      expect(device.conflicted, 'no conflict').to.equal(false)
+      expect(Boolean(server.songs.get('s1')?.deletedAt), 'the library has it deleted').to.equal(
+        true
+      )
+      expect(server.songs.get('s1')?.importSource, 'with the origin set here').to.equal(origin)
+      expect((await device.db.getSong('s1'))?.importSource, 'and the device keeps it').to.equal(origin) // biome-ignore format: one line
+    } finally {
+      await device.close()
+    }
+  })
+})
+
+describe('a deletion that does not reach the library', () => {
+  // The request is lost: the sync fails (it is not told as a conflict), the deletion stays to be sent, and the next sync sends it
+  it('is kept, and sent by the next sync', async () => {
+    const server = new FakeLibrary()
+    const device = new LibraryDevice('d0', server)
+    try {
+      await device.open()
+      await device.create('s1', 'x')
+      await device.sync()
+      await device.setDeleted('s1', true)
+      device.fault = 'drop'
+      await device.sync()
+      expect(device.conflicted, 'a lost request is not a conflict').to.equal(false)
+      expect(device.synced, 'the sync did not finish').to.equal(false)
+      expect(Boolean(server.songs.get('s1')?.deletedAt), 'the library does not have it deleted yet').to.equal(false) // biome-ignore format: one line
+      expect((await device.db.getSong('s1'))?.deletionChange, 'the deletion waits to be sent').to.not.equal(undefined) // biome-ignore format: one line
+      await device.sync()
+      expect(Boolean(server.songs.get('s1')?.deletedAt), 'and the next sync sends it').to.equal(
+        true
+      )
+    } finally {
+      await device.close()
+    }
+  })
+})
+
+describe('a deletion that the library refuses because the song has changed', () => {
+  // Between the device reading the library's index and sending the deletion, another device changes the song: the library answers
+  // 409. The sync fails (not as a conflict), the deletion stays, and the next sync sends it, with the other device's change kept.
+  it('is sent again by the next sync, and the other change is kept', async () => {
+    const server = new FakeLibrary()
+    const device = new LibraryDevice('d0', server)
+    try {
+      await device.open()
+      await device.create('s1', 'x')
+      await device.sync()
+      await device.setDeleted('s1', true)
+      const send = device.connection.fetch
+      let changed = false
+      device.connection.fetch = async (input, init) => {
+        if (init?.method === 'PATCH' && !changed) {
+          changed = true
+          const row = must(server.songs.get('s1'))
+          await server.handle('PUT', '/api/libraries/lib1/songs/s1', null, {
+            baseVersion: row.version,
+            song: { songId: row.songId, title: row.title, ccli: row.ccli, key: 'D', licence: row.licence, isDefault: row.isDefault, variantOf: row.variantOf, variantLabel: row.variantLabel, importSource: row.importSource }, // biome-ignore format: one line
+            bundle: row.bundle,
+          })
+        }
+        return send(input, init)
+      }
+      await device.sync()
+      expect(changed, 'the other device changed the song in between').to.equal(true)
+      expect(device.synced, 'the sync did not finish').to.equal(false)
+      expect(Boolean(server.songs.get('s1')?.deletedAt), 'the deletion was refused').to.equal(false)
+      await device.sync()
+      expect(Boolean(server.songs.get('s1')?.deletedAt), 'and is sent by the next sync').to.equal(true) // biome-ignore format: one line
+      expect(server.songs.get('s1')?.key, "with the other device's change kept").to.equal('D')
+    } finally {
+      await device.close()
+    }
+  })
+})
+
+describe('a deletion by someone who may only read the library', () => {
+  // The library refuses it (403): the song is as the library has it, the person is told by the sync failing, and it is not a conflict
+  it('is undone, and the sync says it was refused', async () => {
+    const server = new FakeLibrary()
+    const device = new LibraryDevice('d0', server)
+    try {
+      await device.open()
+      await device.create('s1', 'x')
+      await device.sync()
+      await device.setDeleted('s1', true)
+      server.readOnly = true
+      await device.sync()
+      expect(device.conflicted, 'a refusal is not a conflict').to.equal(false)
+      expect(device.synced, 'the sync failed').to.equal(false)
+      const song = must(await device.db.getSong('s1'))
+      expect(Boolean(song.deletedAt), 'the song is as the library has it').to.equal(false)
+      expect(song.deletionChange, 'and nothing is left to send').to.equal(undefined)
+      expect(Boolean(server.songs.get('s1')?.deletedAt)).to.equal(false)
     } finally {
       await device.close()
     }

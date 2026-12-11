@@ -568,7 +568,8 @@ async function syncLibrarySongsNow(
     const localDetailsKept =
       Boolean(baseMetaHash) &&
       (localMetaHash === baseMetaHash ||
-        (server.version !== song.version &&
+        // (the version the index gave: a deletion or restore sent from here has raised the library's own, which says nothing of others)
+        (indexed.version !== song.version &&
           (await legacyMetadataHash(metadata(song))) === baseMetaHash))
     const serverDetailsKept =
       Boolean(baseMetaHash) &&
