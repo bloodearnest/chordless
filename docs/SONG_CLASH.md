@@ -1,7 +1,7 @@
 # A song changed in two places
 
-Status: **designed with the user on 2026-12-11; slice 1, the engine, and the page of slice 2 are built** (below, "Built"); the
-toast and the marker are not. The wording of what the person reads is settled (below); the rest is a recommendation until built.
+Status: **designed with the user on 2026-12-11; built: the engine, the page, and the toast and marker that lead to it** (below,
+"Built"). Left: a church team's wrapper and a Playwright test of the page in the app with a real clash. The wording of what the person reads is settled (below); the rest is a recommendation until built.
 
 ## Why
 
@@ -64,6 +64,21 @@ doing is not one either (`legacyMetadataHash`).
 - **Left for the rest of slice 2:** the toast, the marker on the song and in the library list, the church team's wrapper where
   a church space is concerned (`resolveSongClash` takes any root, and the page picks it from the space), and a Playwright test of
   the page in the app with a real clash.
+
+## Built: the toast and the marker (slice 2, the rest)
+
+- **A toast, once for each new set** (`js/song-clash-telling.ts`, wired in `space-data-runtime.ts`): when a background sync ends
+  with `LibrarySongSyncConflict` it is no longer *"This change is saved on this device, but could not be synced"* (which a clash
+  is not), but *"{ title }" was changed in two places. This device keeps its own version until you choose.* or, for several, the
+  count, with one action, **Choose**, to the song's page or to the list. `ClashTelling` remembers what was told of for each
+  space, by song and the library's version when found: the same songs found again at the next sync are not news, one whose
+  library version changed is, and one chosen over is forgotten, so it is told of again if it clashes again. A sync that finishes
+  with nothing waiting lets a space be told of afresh. A race with a change made here (not recorded on a song: see above) is
+  not told: the next sync does not find it.
+- **A marker on the song in the library list** (*Changed in two places* beside its title, on the card) and **a banner over the
+  open song** (`<song-clash-banner>`, a link to its page): so a person who missed the toast finds it where the song is.
+  `libraryClash` goes with the song as the page and the list read it (`SongWithContent`).
+- Not on the setlist: the setlist is for playing, and the song there is this device's own version, as it was.
 
 ## What the person is told, and where they choose
 

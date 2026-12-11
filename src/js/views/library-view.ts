@@ -10,7 +10,7 @@
 
 import { Task } from '@lit/task'
 import type { PropertyValues } from 'lit'
-import { html } from 'lit'
+import { html, nothing } from 'lit'
 import { classMap } from 'lit/directives/class-map.js'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { styleMap } from 'lit/directives/style-map.js'
@@ -21,6 +21,7 @@ import type { AppModal } from '../../components/app-modal.ts'
 import '../../components/app-modal.ts'
 import type { KeyChangeEvent, KeySelector } from '../../components/key-selector.ts'
 import '../../components/key-selector.ts'
+import '../../components/song-clash-banner.ts'
 import type { LeftOutChangeEvent } from '../../components/library-space-filter.ts'
 import '../../components/library-space-filter.ts'
 import '../../components/song-card.ts'
@@ -86,6 +87,7 @@ export class LibraryView extends PageView {
     _meta: { state: true },
     _editing: { state: true },
     _melody: { state: true },
+    _clash: { state: true },
   }
 
   declare _search: string
@@ -101,6 +103,8 @@ export class LibraryView extends PageView {
   declare _editing: boolean
   /** The header's melody button: shown (for an open song), whether the song has a melody, and whether the sheet is shown */
   declare _melody: { shown: boolean; unavailable: boolean; on: boolean }
+  /** The open song is changed in two places and waits for a choice: its uuid, for the banner over it (docs/SONG_CLASH.md) */
+  declare _clash: string | null
 
   #libraryList = createRef<HTMLElement>()
   #songView = createRef<HTMLElement>()
@@ -125,6 +129,7 @@ export class LibraryView extends PageView {
     this._meta = ''
     this._editing = isEditMode()
     this._melody = { shown: false, unavailable: false, on: false }
+    this._clash = null
     // Songs, their charts or the setlists using them were written (by the page, a sync, another
     // tab): the list is as it is now (the old one stays until then)
     watchData(this, ['song', 'chart', 'setlist'], () => {
@@ -405,6 +410,7 @@ export class LibraryView extends PageView {
 
   async #viewSong(song: SongWithContent): Promise<void> {
     this.#song = song
+    this._clash = song.libraryClash ? song.uuid : null
     this.#melodyOn = Boolean(this.#route.melody)
     if (!song.chordpro) {
       console.error('Song has no ChordPro content!', song)
@@ -435,6 +441,7 @@ export class LibraryView extends PageView {
     this._heading = t('menu-library')
     this.#setEditMode(false)
     this.#song = null
+    this._clash = null
     this.#melodyOn = false
     this._melody = { shown: false, unavailable: false, on: false }
   }
@@ -793,6 +800,7 @@ export class LibraryView extends PageView {
 
           <!-- The song (slides in from the right) -->
           <div id="library-song-view" class="library-song-view" ${ref(this.#songView)}>
+            ${this._clash ? html`<song-clash-banner .uuid=${this._clash}></song-clash-banner>` : nothing}
             <div
               id="library-song-content"
               class="library-song-content"

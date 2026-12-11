@@ -647,6 +647,32 @@ describe('the library view, with a song open', function () {
     })
   })
 
+  describe('a song changed in two places', () => {
+    it('has a banner over it that leads to the page that chooses, and an ordinary song has none', async () => {
+      await db.updateSong(song.uuid, current => {
+        current.libraryClash = { kind: 'chart', version: 3, found: '2026-12-11T10:00:00.000Z' }
+      })
+      try {
+        await open()
+        await until(() => view.querySelector('song-clash-banner'), 'the banner')
+        const banner = must(view.querySelector<HTMLElement & { uuid: string }>('song-clash-banner'))
+        expect(banner.uuid).to.equal(song.uuid)
+        view.remove()
+        await db.updateSong(song.uuid, current => {
+          delete current.libraryClash
+        })
+        await open()
+        expect(view.querySelector('song-clash-banner'), 'none once it is chosen over').to.equal(
+          null
+        )
+      } finally {
+        await db.updateSong(song.uuid, current => {
+          delete current.libraryClash
+        })
+      }
+    })
+  })
+
   describe('corners', () => {
     it('ignores a key change with no key', async () => {
       await open()

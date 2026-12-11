@@ -37,6 +37,20 @@ describe('song-card', () => {
   const text = (card: SongCard, selector: string) =>
     card.shadowRoot?.querySelector(selector)?.textContent?.replace(/\s+/g, ' ').trim()
 
+  describe('a song changed in two places', () => {
+    it('is marked, with what to do about it, and an ordinary song is not', async () => {
+      const card = await show({
+        song: song({ libraryClash: { kind: 'chart', version: 3, found: 'now' } }),
+      })
+      expect(text(card, '.clash-mark')).to.equal('Changed in two places')
+      expect(card.shadowRoot?.querySelector('.clash-mark')?.getAttribute('title')).to.contain(
+        'Open it to choose'
+      )
+      const ordinary = await show({ song: song() })
+      expect(ordinary.shadowRoot?.querySelector('.clash-mark')).to.equal(null)
+    })
+  })
+
   describe('what it shows', () => {
     it('says so when it has no song', async () => {
       expect(text(await show(), '.title')).to.equal('No song data')
