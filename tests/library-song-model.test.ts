@@ -19,9 +19,11 @@ import fc from 'fast-check'
 import type { SongRecord } from '../src/js/data-types.ts'
 import { ChordlessDB, NO_CHANGE } from '../src/js/db.ts'
 import {
+  LibraryClashChanged,
   LibrarySongSyncConflict,
   legacyMetadataHash,
   metadata,
+  resolvePersonalSongClash,
   songsChangedHere,
   syncPersonalLibrarySongs,
 } from '../src/js/library-song-sync.ts'
@@ -159,6 +161,16 @@ class LibraryDevice {
     this.#changed()
   }
 
+  /** The songs this device has been told clash with the library's (docs/SONG_CLASH.md) */
+  async clashed(): Promise<SongRecord[]> {
+    return (await this.db.getAllSongs({ includeDeleted: true })).filter(song => song.libraryClash)
+  }
+
+  /** The person chooses, over what the library has now */
+  async resolve(uuid: string, choice: 'device' | 'library', keepDevice: boolean) {
+    await resolvePersonalSongClash('lib1', this.db, this.connection, uuid, { choice, keepDevice })
+  }
+
   /** A person adds a song of a realistic library (`realistic-library.ts`): with its origin, lead sheet and the rest of what one has */
   async createFrom({ song, chart, score }: GeneratedSong) {
     if (await this.db.getSong(song.uuid)) return
@@ -228,6 +240,15 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
   { weight: 1, arbitrary: fc.record({ do: fc.constant('offline' as const), device: dev, on: fc.boolean() }) } // biome-ignore format: one line
 )
 
+/** What the person chooses over each song that clashes, in turn */
+const picksArb = fc.array(
+  fc.record({
+    choice: fc.constantFrom('device' as const, 'library' as const),
+    keepDevice: fc.boolean(),
+  }),
+  { minLength: 1, maxLength: 6 }
+)
+
 /** How much of the church's library is already on the devices, and by which build each device last agreed with it */
 const startArb: fc.Arbitrary<{ installed: number; builds: number[] }> = fc.record({
   installed: fc.nat(POOL),
@@ -264,6 +285,60 @@ describe('devices and the song library, run through random edits and faults', ()
   const edited = (entry: GeneratedSong, word: string) => `${entry.chart}\n{comment: ${word}}`
 
   /** `pool` is the library the songs are from: a person's songs are of a church's kind (see `realistic-library.ts`) */
+  /** A choice over a song that clashes: whose version, and whether the device's chart is kept as another version when it is not */
+  type Pick = { choice: 'device' | 'library'; keepDevice: boolean }
+
+  /**
+   * Every song that clashes is chosen over, one pick after another, and the devices settle: nothing clashes after, and every device
+   * holds what the library holds. Each choice does what it says: the device's version is what the library has, or the library's is
+   * what the device has, and where the device's chart differed and it was asked to keep it, it is still there, as a version of
+   * the song of its own.
+   */
+  async function resolveAll(server: FakeLibrary, devices: LibraryDevice[], picks: Pick[]) {
+    let made = 0
+    for (let round = 0; round < 6; round++) {
+      let any = false
+      for (const device of devices) {
+        for (const song of await device.clashed()) {
+          any = true
+          const pick = picks[made++ % picks.length]
+          const mine = await device.chartText(song)
+          const key = song.key
+          const library = server.songs.get(song.uuid)
+          const differed = mine !== library?.bundle.chordpro
+          await device.resolve(song.uuid, pick.choice, pick.keepDevice)
+          const said = `${device.name} chose ${JSON.stringify(pick)} over ${song.uuid}`
+          const after = must(await device.db.getSong(song.uuid))
+          expect(after.libraryClash, `${said}: it still clashes`).to.equal(undefined)
+          if (pick.choice === 'device') {
+            expect(server.songs.get(song.uuid)?.bundle.chordpro, `${said}: the library has this device's chart`).to.equal(mine) // biome-ignore format: one line
+            expect(server.songs.get(song.uuid)?.key, `${said}: and its key`).to.equal(key)
+          } else {
+            const now = server.songs.get(song.uuid)
+            expect(await device.chartText(after), `${said}: this device has the library's chart`).to.equal(now?.bundle.chordpro) // biome-ignore format: one line
+            const kept = (await device.db.getAllSongs({ includeDeleted: true })).filter(s => s.variantOf === song.uuid) // biome-ignore format: one line
+            const texts = await Promise.all(kept.map(s => device.chartText(s)))
+            if (pick.keepDevice && differed) expect(texts, `${said}: this device's chart is kept as another version`).to.include(mine) // biome-ignore format: one line
+            if (!pick.keepDevice || !differed) expect(texts, `${said}: nothing is kept that was not asked for`).to.not.include(mine) // biome-ignore format: one line
+          }
+        }
+      }
+      if (!any) break
+      await settle(server, devices)
+    }
+    for (const device of devices) {
+      expect(await device.clashed(), `${device.name} still has a clash after the choices`).to.deep.equal([]) // biome-ignore format: one line
+      const local = new Map((await device.db.getAllSongs({ includeDeleted: true })).map(s => [s.uuid, s])) // biome-ignore format: one line
+      for (const [uuid, there] of server.songs) {
+        const mine = local.get(uuid)
+        expect(mine, `${device.name} lacks ${uuid} after the choices`).to.not.equal(undefined)
+        if (!mine) continue
+        expect(await device.chartText(mine), `${device.name}'s chart of ${uuid} after the choices`).to.equal(there.bundle.chordpro) // biome-ignore format: one line
+        expect(mine.key, `${device.name}'s key of ${uuid} after the choices`).to.equal(there.key)
+      }
+    }
+  }
+
   /**
    * Where the devices begin: the first `installed` songs of the pool are the church's already, on the library and on every
    * device, which remembers them as the build it had when it last agreed with the library left them (0: the current build,
@@ -279,7 +354,8 @@ describe('devices and the song library, run through random edits and faults', ()
     actions: Action[],
     disjoint: boolean,
     pool: GeneratedSong[],
-    start: Start = noStart
+    start: Start = noStart,
+    picks: Pick[] = []
   ) {
     const server = new FakeLibrary()
     const devices = Array.from({ length: DEVICES }, (_, i) => new LibraryDevice(`d${i}`, server))
@@ -357,8 +433,11 @@ describe('devices and the song library, run through random edits and faults', ()
           if (!there) continue
           const text = await device.chartText(mine)
           const same = text === there.bundle.chordpro && mine.key === there.key && Boolean(mine.deletedAt) === Boolean(there.deletedAt) // biome-ignore format: one line
-          if (!same)
+          if (!same) {
             expect(device.conflicted, `${device.name} differs on ${uuid} with no conflict told: ${JSON.stringify([text, mine.key, mine.deletedAt])} / ${JSON.stringify([there.bundle.chordpro, there.key, there.deletedAt])}`).to.equal(true) // biome-ignore format: one line
+            // (and the song says so, so that the person can be shown it, and can choose)
+            expect(mine.libraryClash, `${device.name} differs on ${uuid}, and the song does not clash`).to.not.equal(undefined) // biome-ignore format: one line
+          }
         }
         if (disjoint) {
           // (each song changed by one device: every device has every song the server has, as the server has it)
@@ -384,6 +463,8 @@ describe('devices and the song library, run through random edits and faults', ()
           if (want?.deleted !== undefined) expect(Boolean(there.deletedAt), `the last deletion of ${uuid}`).to.equal(want.deleted) // biome-ignore format: one line
         }
       }
+      // (what was left clashing is chosen, and everything comes to the same)
+      if (!disjoint) await resolveAll(server, devices, picks)
     } finally {
       for (const device of devices) await device.close()
     }
@@ -410,8 +491,9 @@ describe('devices and the song library, run through random edits and faults', ()
         fc.nat(99999),
         startArb,
         fc.array(actionArb, { maxLength: 18 }),
-        (seed, start, actions) =>
-          run(actions, false, generateLibrary(seed, { songs: POOL, weeks: 0 }).songs, start)
+        picksArb,
+        (seed, start, actions, picks) =>
+          run(actions, false, generateLibrary(seed, { songs: POOL, weeks: 0 }).songs, start, picks)
       ),
       params
     )
@@ -578,6 +660,145 @@ describe('a deletion by someone who may only read the library', () => {
       expect(Boolean(server.songs.get('s1')?.deletedAt)).to.equal(false)
     } finally {
       await device.close()
+    }
+  })
+})
+
+describe('a song changed in two places', () => {
+  // docs/SONG_CLASH.md: the song says so, nothing is overwritten meanwhile, and the person chooses
+  async function clashOfCharts() {
+    const server = new FakeLibrary()
+    const here = new LibraryDevice('d0', server)
+    const there = new LibraryDevice('d1', server)
+    await here.open()
+    await there.open()
+    await here.create('s1', 'x')
+    await here.sync()
+    await there.sync()
+    await here.editChart('s1', 'y')
+    await there.editChart('s1', 'z')
+    await there.sync()
+    await here.sync()
+    return { server, here, there }
+  }
+  const close = async (...devices: LibraryDevice[]) => {
+    for (const device of devices) await device.close()
+  }
+
+  it("is recorded on the song, with the library's version, and this device's chart is kept meanwhile", async () => {
+    const { server, here, there } = await clashOfCharts()
+    try {
+      expect(here.conflicted).to.equal(true)
+      const [song] = await here.clashed()
+      expect(song.libraryClash?.kind).to.equal('chart')
+      expect(song.libraryClash?.version, "the library's version").to.equal(server.songs.get('s1')?.version) // biome-ignore format: one line
+      expect(await here.chartText(song), 'nothing is overwritten').to.contain('y')
+      expect(server.songs.get('s1')?.bundle.chordpro, "and the library keeps the other's").to.contain('z') // biome-ignore format: one line
+    } finally {
+      await close(here, there)
+    }
+  })
+
+  it("sends this device's version, when that is chosen", async () => {
+    const { server, here, there } = await clashOfCharts()
+    try {
+      await here.resolve('s1', 'device', true)
+      expect(server.songs.get('s1')?.bundle.chordpro, 'the library has it').to.contain('y')
+      expect(await here.clashed()).to.deep.equal([])
+      await there.sync()
+      expect(await there.chartText(must(await there.db.getSong('s1')))).to.contain('y')
+      expect(there.conflicted, 'and the other device takes it').to.equal(false)
+    } finally {
+      await close(here, there)
+    }
+  })
+
+  it("takes the library's, and keeps this device's chart as another version, when that is chosen", async () => {
+    const { server, here, there } = await clashOfCharts()
+    try {
+      await here.resolve('s1', 'library', true)
+      expect(await here.chartText(must(await here.db.getSong('s1')))).to.contain('z')
+      const [kept] = (await here.db.getAllSongs()).filter(song => song.variantOf === 's1')
+      expect(kept, "this device's chart is a version of the song").to.not.equal(undefined)
+      expect(await here.chartText(kept)).to.contain('y')
+      expect(kept.variantLabel).to.equal('From this device')
+      await here.sync()
+      expect(server.songs.get(kept.uuid)?.bundle.chordpro, 'and the library has it too').to.contain('y') // biome-ignore format: one line
+      expect(server.songs.get('s1')?.bundle.chordpro, 'the song is as it was there').to.contain('z')
+    } finally {
+      await close(here, there)
+    }
+  })
+
+  it("takes the library's, and drops this device's changes, when that is chosen", async () => {
+    const { here, there } = await clashOfCharts()
+    try {
+      await here.resolve('s1', 'library', false)
+      expect(await here.chartText(must(await here.db.getSong('s1')))).to.contain('z')
+      expect((await here.db.getAllSongs()).filter(song => song.variantOf === 's1'), 'nothing is kept').to.deep.equal([]) // biome-ignore format: one line
+      expect(await here.clashed()).to.deep.equal([])
+    } finally {
+      await close(here, there)
+    }
+  })
+
+  it('is not decided over a version the person was not shown', async () => {
+    const { server, here, there } = await clashOfCharts()
+    try {
+      const shown = server.songs.get('s1')?.version as number
+      // (the library changes again while the person is choosing)
+      await there.editChart('s1', 'w')
+      await there.sync()
+      const refused = await resolvePersonalSongClash('lib1', here.db, here.connection, 's1', {
+        choice: 'device',
+        shownVersion: shown,
+      }).then(
+        () => undefined,
+        error => error
+      )
+      expect(refused, 'it is refused').to.be.instanceOf(LibraryClashChanged)
+      expect(server.songs.get('s1')?.bundle.chordpro, "and the library is as the other device left it").to.contain('w') // biome-ignore format: one line
+      expect(await here.clashed(), 'the song still clashes').to.have.length(1)
+      expect(await here.chartText(must(await here.db.getSong('s1'))), "and this device keeps its chart").to.contain('y') // biome-ignore format: one line
+    } finally {
+      await close(here, there)
+    }
+  })
+
+  it('is a clash of the details when the chart is the same, and nothing is kept of the chart', async () => {
+    const server = new FakeLibrary()
+    const here = new LibraryDevice('d0', server)
+    const there = new LibraryDevice('d1', server)
+    try {
+      await here.open()
+      await there.open()
+      await here.create('s1', 'x')
+      await here.sync()
+      await there.sync()
+      await here.editKey('s1', 'D')
+      await there.editKey('s1', 'A')
+      await there.sync()
+      await here.sync()
+      const [song] = await here.clashed()
+      expect(song.libraryClash?.kind).to.equal('details')
+      await here.resolve('s1', 'library', true)
+      expect(must(await here.db.getSong('s1')).key, "the library's key").to.equal('A')
+      expect((await here.db.getAllSongs()).filter(candidate => candidate.variantOf === 's1'), 'no chart to keep').to.deep.equal([]) // biome-ignore format: one line
+    } finally {
+      await close(here, there)
+    }
+  })
+
+  it('is no longer one when the two have come to the same', async () => {
+    const { server, here, there } = await clashOfCharts()
+    try {
+      // (the person puts this device's chart back as the library has it)
+      await here.editChartText('s1', must(server.songs.get('s1')).bundle.chordpro)
+      await here.sync()
+      expect(await here.clashed(), 'the song says so no longer').to.deep.equal([])
+      expect(here.conflicted).to.equal(false)
+    } finally {
+      await close(here, there)
     }
   })
 })

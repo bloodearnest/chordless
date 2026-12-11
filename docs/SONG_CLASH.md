@@ -1,7 +1,7 @@
 # A song changed in two places
 
-Status: **design, agreed in outline with the user on 2026-12-11; not built.** The wording of what the person reads is settled
-(below); the rest is a recommendation until the first slice is built.
+Status: **designed with the user on 2026-12-11; slice 1, the engine, is built** (below, "Built"); the page, the toast and the
+marker (slice 2) are not. The wording of what the person reads is settled (below); the rest is a recommendation until built.
 
 ## Why
 
@@ -24,6 +24,29 @@ One song, with something changed here and in the library since they agreed:
 
 A change in one place only is not a clash: it is taken or sent. A change that looks like one but is the old hash definition's
 doing is not one either (`legacyMetadataHash`).
+
+## Built: the engine (slice 1)
+
+- **`libraryClash` on the song** (`LibraryClash` in `data-types.ts`: the kind, the library's version when found, when first
+  found), written by the song sync at the end of a pass for each song it found clashing, and taken off one that no longer does.
+  A song already recorded as it is now is not written. A moment's race with a change made here while the pass ran is told, as
+  before, and is not recorded.
+- **`resolvePersonalSongClash`** (`library-song-sync.ts`), over the library's current version: `device` sends this device's
+  version, based on the library's current one; `library` takes the library's, and with `keepDevice` (the default) first keeps this
+  device's chart as another version of the song, labelled "From this device", when it differs (`copyAsVariant`). It is refused
+  with `LibraryClashChanged` when `shownVersion` is not the library's, and leaves everything as it was. A church team's
+  `resolveTeamSongClash` is for the page to add, when a church space has one to call it.
+- **A clash no longer holds up the space's setlists.** The songs were synced first, and a clash ended the sync there with an
+  error, so `sync.sync` for the setlists was never reached: for as long as a clash lasted, **none of that space's setlists
+  synced**, in either direction (seen in the traces of 2026-12-09, which have no `chordless.sync.pull` or `push` for the
+  failing runs). `syncSongsThen` runs the setlists after the songs whether or not they clash, and throws the clash after, so the
+  failure is told as it was until the toast of slice 2 replaces it.
+- **Tests.** The song model test records and resolves: a device that differs from the library must say so on the song, and after
+  the run every clashing song is chosen over, with random choices and settings, then everything settles: nothing clashes, every
+  device holds what the library holds, a choice does what it says, and a chart is kept as a version exactly when it was asked
+  for and differed. Scenarios for each kind and choice, a choice over a version the person was not shown, and a clash that stops
+  being one. With the engine broken three ways (nothing sent, nothing kept, nothing recorded) the random run fails.
+- **Telemetry:** `chordless.sync.song_clash_resolved`, with every fact of the choice.
 
 ## What the person is told, and where they choose
 
@@ -119,8 +142,8 @@ All of it in `src/text/en.ts`, asked for by name (`docs/COPY.md`): whole sentenc
 
 ## Order of building
 
-1. **The engine**, `resolveClash`, with the clash recorded on the song, the `resolve` action in the model test and the
-   scenarios. No page yet; nothing the person sees changes except that the repeated failure becomes a recorded clash.
+1. **The engine** (built), with the clash recorded on the song, the resolve phase in the model test and the scenarios. No page
+   yet; what the person sees changes only in that the setlists of a space with a clash sync again.
 2. **The page**, `?clash`, with the choice, and the toast and marker.
 3. Later, if wanted: a local-only copy for a reader; the clash list's marker in the setlist's overview.
 

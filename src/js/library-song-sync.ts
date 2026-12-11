@@ -1,5 +1,12 @@
 /** Church library charts sync as one versioned ChordPro/MusicXML bundle. PDFs stay out of this path. */
-import type { ChordProRecord, ScoreRecord, SongRecord } from './data-types.ts'
+import { copyAsVariant } from './chart-edit.ts'
+import type {
+  ChordProRecord,
+  LibraryClash,
+  LibraryClashKind,
+  ScoreRecord,
+  SongRecord,
+} from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import { NO_CHANGE, normalizeTitle, parseTempo } from './db.ts'
 import { ChordProParser } from './parser.ts'
@@ -287,6 +294,8 @@ async function download(
     ...(preserveMetadata && previous ? {} : derivedFields(remote)),
   }
   delete record.libraryAttempts
+  // (the library's version is what this device has now: nothing clashes)
+  delete record.libraryClash
   const chart: ChordProRecord = {
     id: chordproFileId,
     content: bundle.chordpro,
@@ -481,6 +490,10 @@ async function syncLibrarySongsNow(
     (await db.getAllSongs({ includeDeleted: true })).map(song => [song.uuid, song])
   )
   const conflicts: string[] = []
+  /** The songs that clash, by what the clash is: recorded on each at the end of the pass */
+  const found = new Map<string, LibraryClash>()
+  /** Songs where a clash was only a race with a change made here while the pass ran: neither recorded nor cleared */
+  const racing = new Set<string>()
   // (everything the compare knew of a song when it found it clashing: hashes and versions, never titles or chart text)
   const clashes: Record<string, string | number | boolean>[] = []
   // Whether this pass left something of this device's to send (a song's details kept while its chart was taken from the library)
@@ -575,8 +588,12 @@ async function syncLibrarySongsNow(
       Boolean(baseMetaHash) &&
       (serverMetaHash === baseMetaHash ||
         (await legacyMetadataHash(remoteMetadata(server))) === baseMetaHash)
-    const clash = (reason: string): void => {
+    // (`kind` is null for what is a moment's race with this device's own change, which the next sync will not find again: it is
+    // told, as before, and is not recorded on the song)
+    const clash = (reason: string, kind: LibraryClashKind | null): void => {
       conflicts.push(`${id}: ${reason}`)
+      if (kind) found.set(id, { kind, version: server.version, found: new Date().toISOString() })
+      else racing.add(id)
       clashes.push({
         'song.id': id,
         'conflict.reason': reason,
@@ -614,11 +631,11 @@ async function syncLibrarySongsNow(
         await upload(root, db, song, bundle, server.version, connection)
       } else if (localDetailsKept) {
         if (!(await applyRemoteMetadata(db, song, server, serverMetaHash)))
-          clash(`details changed here meanwhile`)
+          clash(`details changed here meanwhile`, null)
       } else if (serverDetailsKept) {
         await upload(root, db, song, bundle, server.version, connection)
       } else {
-        clash(`details changed on both, chart the same`)
+        clash(`details changed on both, chart the same`, 'details')
       }
       continue
     }
@@ -626,18 +643,18 @@ async function syncLibrarySongsNow(
     const serverMetaChanged = Boolean(baseMetaHash && !serverDetailsKept)
     if (song.libraryHash === server.contentHash) {
       if (!baseMetaHash && localMetaHash !== serverMetaHash) {
-        clash(`chart edited here, details differ, no common details`)
+        clash(`chart edited here, details differ, no common details`, 'details')
         continue
       }
       if (localMetaChanged && serverMetaChanged && localMetaHash !== serverMetaHash) {
-        clash(`chart edited here, details changed on both`)
+        clash(`chart edited here, details changed on both`, 'details')
         continue
       }
       let uploadSong = song
       if (baseMetaHash && !localMetaChanged && serverMetaChanged) {
         const updated = await applyRemoteMetadata(db, song, server, serverMetaHash)
         if (!updated) {
-          clash(`details changed here meanwhile (chart edited here)`)
+          clash(`details changed here meanwhile (chart edited here)`, null)
           continue
         }
         uploadSong = updated
@@ -647,7 +664,7 @@ async function syncLibrarySongsNow(
     }
     if (song.libraryHash && localHash === song.libraryHash) {
       if (localMetaChanged && serverMetaChanged && localMetaHash !== serverMetaHash) {
-        clash(`chart taken, details changed on both`)
+        clash(`chart taken, details changed on both`, 'details')
         continue
       }
       const result = await callWorker(
@@ -672,7 +689,9 @@ async function syncLibrarySongsNow(
       (song.libraryHash !== server.contentHash && localHash !== song.libraryHash)
     ) {
       // A new device with an existing local chart, or two edits made offline: keep the local copy.
-      clash(song.libraryHash ? 'chart edited on both' : 'chart here never synced and differs')
+      song.libraryHash
+        ? clash('chart edited on both', 'chart')
+        : clash('chart here never synced and differs', 'unsynced')
     }
   }
 
@@ -691,6 +710,7 @@ async function syncLibrarySongsNow(
     if (await upload(root, db, song, bundle, null, connection)) merged = true
     progress?.(++sent, toSend.length)
   })
+  await recordClashes(db, found, racing, local, remote)
   if (conflicts.length) {
     // (a conflict that does not clear comes back every sync: which songs, and why, is what finds it)
     const where = {
@@ -720,6 +740,142 @@ async function syncLibrarySongsNow(
   // more to find nothing. One changed here while the pass ran may have been read before it: it is compared next time)
   const etag = response.headers.get('ETag')
   if (etag && changes === changesBefore && !unfinished) compared.set(key, etag)
+}
+
+/**
+ * The songs of a library are synced, and then what goes with them (a space's setlists). A song changed in two places ends the
+ * sync of the songs with `LibrarySongSyncConflict`, and must not hold the rest up: it waits for a choice, and the setlists are
+ * synced meanwhile (they were not, and a clash that was not resolved stopped them for as long as it lasted). The clash is thrown
+ * after, so that it is told as it always was.
+ */
+export async function syncSongsThen(
+  songs: () => Promise<void>,
+  then: () => Promise<void>
+): Promise<void> {
+  let clash: LibrarySongSyncConflict | undefined
+  try {
+    await songs()
+  } catch (error) {
+    if (!(error instanceof LibrarySongSyncConflict)) throw error
+    clash = error
+  }
+  await then()
+  if (clash) throw clash
+}
+
+/** The library's version of a song is not the one the person chose over: what there is now has to be looked at again */
+export class LibraryClashChanged extends Error {
+  constructor() {
+    super(t('library-clash-changed'))
+    this.name = 'LibraryClashChanged'
+  }
+}
+
+/**
+ * How a song that was changed here and in the library is put right (docs/SONG_CLASH.md): `device` sends this device's version to
+ * the library, which keeps the one it had in the song's history; `library` takes the library's, and by default (`keepDevice`)
+ * keeps this device's chart as another version of the song, so that nothing the person wrote is lost: it is dropped only when
+ * they say so. `shownVersion` is the library's version of the song that the person was shown: if it is not the one the library
+ * has now, nothing is done, and `LibraryClashChanged` says so.
+ */
+export interface ClashResolution {
+  choice: 'device' | 'library'
+  keepDevice?: boolean
+  shownVersion?: number
+}
+
+export function resolvePersonalSongClash(
+  libraryId: string,
+  db: ChordlessDB,
+  connection: WorkerConnection,
+  uuid: string,
+  resolution: ClashResolution
+): Promise<void> {
+  return resolveSongClash(`/api/libraries/${encodeURIComponent(libraryId)}/songs`, db, connection, uuid, resolution) // biome-ignore format: one line
+}
+
+async function resolveSongClash(
+  root: string,
+  db: ChordlessDB,
+  connection: WorkerConnection,
+  uuid: string,
+  { choice, keepDevice = true, shownVersion }: ClashResolution
+): Promise<void> {
+  const song = await db.getSong(uuid)
+  const clash = song?.libraryClash
+  // (nothing to put right: another sync found that it no longer clashes, or it was chosen already)
+  if (!song || !clash) return
+  const library = (await (
+    await callWorker({ path: `${root}/${encodeURIComponent(uuid)}/bundle` }, connection)
+  ).json()) as BundleResponse
+  if (shownVersion !== undefined && library.song.version !== shownVersion)
+    throw new LibraryClashChanged()
+  const mine = (await db.getChordPro(song.chordproFileId))?.content
+  const sameChart = mine === library.bundle.chordpro
+  let keptAsVersion = false
+  try {
+    if (choice === 'device') {
+      const bundle = await localBundle(db, song)
+      if (!bundle) throw new Error('This device has no chart of the song to send')
+      await upload(root, db, song, bundle, library.song.version, connection)
+      await db.updateSong(uuid, current => {
+        delete current.libraryClash
+      })
+    } else {
+      // (before the chart is replaced: what was written here is a version of the song of its own, then)
+      if (keepDevice && mine !== undefined && !sameChart) {
+        await copyAsVariant(db, uuid, t('library-clash-kept-version'))
+        keptAsVersion = true
+      }
+      await download(db, library, (await db.getSong(uuid)) ?? song)
+    }
+  } catch (error) {
+    // (the library, or this device, changed while the choice was being made)
+    if (error instanceof LibrarySongSyncConflict) throw new LibraryClashChanged()
+    throw error
+  }
+  songsChangedHere()
+  recordSpan('chordless.sync.song_clash_resolved', {
+    'chordless.sync.library_root': root,
+    'chordless.sync.song.id': uuid,
+    'chordless.sync.clash.kind': clash.kind,
+    'chordless.sync.clash.found': clash.found,
+    'chordless.sync.clash.version_found': clash.version,
+    'chordless.sync.clash.version_now': library.song.version,
+    'chordless.sync.clash.version_shown': shownVersion ?? -1,
+    'chordless.sync.clash.choice': choice,
+    'chordless.sync.clash.keep_device': keepDevice,
+    'chordless.sync.clash.same_chart': sameChart,
+    'chordless.sync.clash.kept_as_version': keptAsVersion,
+  })
+}
+
+/**
+ * Write what this pass found of the songs that clash onto the songs themselves (so that the person can be told, and can choose:
+ * docs/SONG_CLASH.md), and take it off a song that no longer does. A song already recorded as it is now is not written, as a
+ * write tells every page and tab that the song changed.
+ */
+async function recordClashes(
+  db: ChordlessDB,
+  found: Map<string, LibraryClash>,
+  racing: Set<string>,
+  local: Map<string, SongRecord>,
+  remote: Map<string, unknown>
+): Promise<void> {
+  for (const [id, clash] of found) {
+    await db.updateSong(id, song => {
+      const was = song.libraryClash
+      if (was && was.kind === clash.kind && was.version === clash.version) return NO_CHANGE
+      song.libraryClash = { ...clash, found: was?.found ?? clash.found }
+    })
+  }
+  for (const [id, song] of local) {
+    if (!song.libraryClash || !remote.has(id) || found.has(id) || racing.has(id)) continue
+    await db.updateSong(id, current => {
+      if (!current.libraryClash) return NO_CHANGE
+      delete current.libraryClash
+    })
+  }
 }
 
 async function upload(

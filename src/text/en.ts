@@ -2145,6 +2145,13 @@ library-sync-failed = Your library could not be checked against the server. Your
 
 # D1 space data sync
 space-data-conflict = Another device changed the same details. Your later changes were kept.
+
+# The name of the version of a song that keeps what was changed on this device, when the person chooses the library's version of a song that was changed in two places (docs/SONG_CLASH.md)
+library-clash-kept-version = From this device
+
+# Shown when the person chooses between the two versions of a song changed in two places, and the library's has changed again since the page showed it (docs/SONG_CLASH.md)
+library-clash-changed = This song was changed again in the library while you were choosing. Look at it again, and then choose.
+
 space-data-refused = This change is saved on this device, but could not be synced.
 library-song-sync-conflict = A song changed on another device. This device's copy is safe; resolve the difference before syncing again.
 space-data-get-song = Get this song

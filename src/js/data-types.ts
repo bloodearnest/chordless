@@ -76,6 +76,17 @@ export interface SectionState {
 export type TempoInput = number | string | null | undefined
 
 /** A song variant: the 'songs' store (metadata only; the chart is in the chordpro store) */
+/** What changed in both places: the chart, the details (the key, the title and the like), or a song this device never agreed on with the library */
+export type LibraryClashKind = 'chart' | 'details' | 'unsynced'
+
+export interface LibraryClash {
+  kind: LibraryClashKind
+  /** The library's version of the song when the clash was found: a choice is made over a version the person was shown */
+  version: number
+  /** When it was first found (ISO time) */
+  found: string
+}
+
 export interface SongRecord {
   deletedAt?: string | null
   /** A local delete or restore that has yet to be acknowledged by the library. */
@@ -120,6 +131,11 @@ export interface SongRecord {
    * knowing what was sent lets the device see that what the library holds is its own. Dropped when an answer is known.
    */
   libraryAttempts?: { hash: string; metadata: string }[]
+  /**
+   * The song was changed here and in the library since they last agreed, and the sync cannot merge the two: this device's copy is
+   * kept, and the person chooses which to use (docs/SONG_CLASH.md). Cleared when the song is resolved, or is found not to clash.
+   */
+  libraryClash?: LibraryClash
   /**
    * When something about the song other than its chart changed (its source, say), for sync to send:
    * a change since the last sync is a local change. Not kept from the server.
