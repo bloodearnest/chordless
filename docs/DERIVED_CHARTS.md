@@ -184,6 +184,10 @@ count: bands rearrange a song, and a planned feature lets a leader set the struc
 - **Chords.** Only a chord clashing with the sheet's counts: a different root where the sheet has a chord and the chart's is not one
   of its neighbours. Quality, bass note, extra chords, small timing differences and a relative major or minor are the same. The sheet
   is the more precise on timing.
+  The chords a section is compared with are those of the words it has in the other chart (and a few words either side, for
+  timing), never those of the section next to them; where the other has the words twice (a chorus sung again), the nearer
+  chords. A chart has no differences and no variations from itself (`tests/chart-diff.node.test.ts`; before version 2 of the
+  detector, every section was told of the chords that begin the next).
 - **Key.** The two must be in the same key (a check, not a difference).
 
 **"They agree"** (case 1) is: no section with a difference, and the same key. Variations do not count.

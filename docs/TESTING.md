@@ -316,6 +316,10 @@ the generators could not reach.
 - The encodings (`base64url`, `invite-code`, `email-link`, `zip` and `mxl`, each `tests/<name>.node.test.ts`) are checked
   against an encoder that is not theirs where there is one (Node's base64url, zlib's CRC-32, the app's other zip reader),
   and given what a person types or a link could hold: what is read is within its limits and reads the same again.
+- `tests/chart-diff.node.test.ts` checks the detector (docs/DERIVED_CHARTS.md) on generated charts: a chart has no
+  differences and no variations from itself, in any key once the shift is given; its sections shuffled, sung twice or broken
+  in other places make no difference; a section of words the other has nowhere is told. Words of a section are made from
+  syllables, and an extra section from letters the others do not use, so that it is certain to be missing.
 - `tests/transpose.node.test.ts` is the first. Mutation-tested once with Stryker over `transpose.ts`
   (December 2026, a spike, not in the repo): the old examples killed 74% of mutants, the properties
   alone 63%, the two together 81%, and the committed mix (properties plus the examples that pin a
