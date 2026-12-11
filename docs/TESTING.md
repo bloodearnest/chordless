@@ -320,6 +320,9 @@ the generators could not reach.
   differences and no variations from itself, in any key once the shift is given; its sections shuffled, sung twice or broken
   in other places make no difference; a section of words the other has nowhere is told. Words of a section are made from
   syllables, and an extra section from letters the others do not use, so that it is certain to be missing.
+- `tests/parser.node.test.ts` checks the ChordPro parser with a model: a chart is generated (directives, sections with a
+  label and a note, lines of chords and words), written as ChordPro with any line ends, blank lines and indentation, and must
+  be read back as it was; and any text is read without an error, losing nothing of a line but its brackets and spaces.
 - `tests/transpose.node.test.ts` is the first. Mutation-tested once with Stryker over `transpose.ts`
   (December 2026, a spike, not in the repo): the old examples killed 74% of mutants, the properties
   alone 63%, the two together 81%, and the committed mix (properties plus the examples that pin a
