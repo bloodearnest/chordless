@@ -1,0 +1,131 @@
+# A song changed in two places
+
+Status: **design, agreed in outline with the user on 2026-12-11; not built.** The wording of what the person reads is settled
+(below); the rest is a recommendation until the first slice is built.
+
+## Why
+
+When a song's chart or details are changed on this device **and** in the library since they last agreed, the song sync cannot
+merge them (it keeps a hash of what was agreed, not the text: `docs/SYNC_ARCHITECTURE.md`, "The songs of a library"). It keeps
+this device's copy, ends the sync with `LibrarySongSyncConflict`, and does so again at every sync. The person is told
+"This change is saved on this device, but could not be synced", with the reason behind Details, and has **no way to resolve it**.
+A dead end, which `CLAUDE.md` rules out ("friction, not prohibition… never a dead end"). It was found on 2026-12-09 on a clash
+that was not even real (`docs/SYNC_ARCHITECTURE.md`, "What a stored hash is made of"), which is how long it can go on.
+
+## What a clash is
+
+One song, with something changed here and in the library since they agreed:
+
+- **The chart changed in both places.**
+- **The details changed in both places** (key, title, variant label, whether it is the default, where it came from), the chart
+  being the same.
+- **A song this device has, that it never agreed on with the library, and that differs from the library's** (a device that had
+  the song before it was in the library).
+
+A change in one place only is not a clash: it is taken or sent. A change that looks like one but is the old hash definition's
+doing is not one either (`legacyMetadataHash`).
+
+## What the person is told, and where they choose
+
+Nothing here navigates by itself, and nothing stops the setlist: until a choice is made, **this device keeps showing, and
+playing, its own version**, and nothing is overwritten on either side.
+
+- **A toast, once for each new set of clashes**, not at every sync, with one action:
+  - one song: *"{ $title }" was changed in two places. This device keeps its own version until you choose.*
+  - several: *{ $count } songs were changed in two places. This device keeps its own versions until you choose.*
+  - the action: **Choose**.
+- **A marker where the song is:** on its row in the library list and a banner on its page: *This song was changed in two places.
+  Choose which version to use.* (Not on the setlist: the setlist is for playing.)
+- **A page, not a modal:** `/songs/<uuid>?clash` for one song (beside `?melody`, `docs/ROUTING.md`), and `/songs?clash` for the
+  list of songs waiting for a choice, so several are taken one after another. The comparison needs the width (the song's
+  history compares in a modal today, and is cramped on a phone), it has a back button, it can be linked to from the toast and
+  the banner, and it survives a reload. Preferences are a modal because they must not interrupt a live setlist; this is not
+  needed mid-song, because the device's copy plays meanwhile.
+
+## The choice
+
+The page shows the two versions: a chart with `chart-diff` (`src/components/chart-diff.ts`), details as a short list of only
+the fields that differ, one column *On this device* and one *In { $library }*. `{ $library }` is "your library" in a Personal
+space and the church's name ("Grace Church's library") in a church: each side is named by where it is, never as "yours" or
+"the library's".
+
+> **"{ $title }" was changed in two places**
+>
+> This device and { $library } each have their own version. Until you choose, this device keeps showing its own, and nothing is
+> overwritten.
+>
+> - **Use the version on this device**
+>   { $library } will be changed to match this device. Its current version stays in the song's history.
+> - **Use the version in { $library }**
+>   This device will change to match it.
+>   - ◉ Keep the version on this device as another version of the song *(the default)*
+>   - ○ Discard the changes made on this device
+>     *This device's changes to "{ $title }" will be deleted. This can't be undone.*
+> - **Decide later**
+
+- **The safe choice is the default**, so a quick press destroys nothing. Choosing "Discard" changes the button to **Discard and
+  use the version in { $library }**, which names the loss, and shows the warning: that is the friction for the one thing that
+  cannot be undone afterwards (the library's history has only what was synced, so this device's unsynced changes are in no
+  history; see `docs/LIBRARY_HISTORY.md`).
+- A clash **in the details only** has no chart to keep or discard: the radios do not appear, and the second choice says *The
+  details on this device are replaced.*
+- "Use the version on this device" is an ordinary write, based on the library's **current** version (the Worker rejects a
+  stale one, so it cannot overwrite what it has not seen), and the library's history records it, so it can be put back.
+- Keeping this device's chart as another version is `copyAsVariant` (`chart-edit.ts`): the song gains a version labelled for
+  where it came from, as the lead sheet one is. It is made only when the text differs.
+- **Someone who may only read the library** (a reader of a church's library) is offered only "Use the version in
+  { $library }": `CLAUDE.md` says read-only should stop writing back, never local edits, so keeping a local-only copy is a
+  separate piece of work, left out of the first version.
+- **No server change.** A resolution is a write the Worker already takes, or a download the device already makes.
+
+## What is recorded
+
+The clash is recorded **on the song** (`libraryClash`: which kind, and the library's version when it was found), so that:
+
+- the sync no longer ends with an error for it at every pass (the song is not failing: it is waiting for a choice), and it
+  carries on with every other song; the generic "could not be synced" toast is no longer shown for a clash;
+- the toast is told once for a new set, and the marker has something to read;
+- when the library's version changes again before the choice, the clash is **updated** (the comparison on the page is of what
+  there is now), and never decided on what was seen earlier.
+
+A clash that is no longer one (the other side has since taken what this device has, or the person has changed this device's
+copy back to the library's) is cleared by the next sync.
+
+## The engine first
+
+`resolveClash(song, 'device' | 'library', { keepDevice })` in `library-song-sync.ts`, with the page and the toast built on it.
+It is where a fault would lose someone's edit, so it has the strongest tests before any page exists:
+
+- The song model test (`library-song-model.test.ts`) gains a **`resolve` action**: a device with a clashed song chooses at
+  random, with either setting. Properties: after it, and a settle, **no clash outlives its resolution**; the devices and the
+  library agree; choosing the device's leaves the library with the device's version; choosing the library's with
+  `keepDevice` leaves this device's text **as another version** (no edit lost), and without it leaves the device equal to the
+  library. The generator's songs (`tests/realistic-library.ts`), with devices that begin as older builds left them, are what
+  it runs on.
+- Scenarios beside it for each kind of clash and each choice, and for the library changing between finding a clash and
+  choosing (the choice is refused, and the page shows what there is now).
+- A **choice is refused rather than applied** when the library's version is not the one the page showed.
+
+## Telemetry
+
+A span for each clash found (the song, its kind, the hashes and versions: everything the compare knew, as
+`chordless.sync.song_clash` records today), one for each time the page is shown, and one for each choice with the setting
+and the outcome. Never the text of a chart.
+
+## Words
+
+All of it in `src/text/en.ts`, asked for by name (`docs/COPY.md`): whole sentences, the count a selector, `{ $library }` and
+`{ $title }` given by the code. No fragment is joined to another in code.
+
+## Order of building
+
+1. **The engine**, `resolveClash`, with the clash recorded on the song, the `resolve` action in the model test and the
+   scenarios. No page yet; nothing the person sees changes except that the repeated failure becomes a recorded clash.
+2. **The page**, `?clash`, with the choice, and the toast and marker.
+3. Later, if wanted: a local-only copy for a reader; the clash list's marker in the setlist's overview.
+
+## Not decided here
+
+- Whether a clash that has waited a long time should say so (a song changed in two places a month ago is probably forgotten).
+- Whether a church's admin should see which songs have clashes on which devices: it would need the clash on the server, which
+  today knows nothing of it, and it would send a title or a key to Honeycomb or the Worker, which `CLAUDE.md` rules about.

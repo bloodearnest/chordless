@@ -58,7 +58,8 @@ instance by asking for everything before it drops one).
 A library's songs sync apart from the setlists (`library-song-sync.ts`): a chart and its lead sheet are one bundle with a hash, and a
 song's details (its key, title, variant) have a hash of their own; the device remembers the hashes the library had when it last
 agreed with it, and compares three ways. A change on one side alone is taken or sent; a change to the chart on both is a
-conflict, the device's own kept, and told (`LibrarySongSyncConflict`). To spare the library the cost of a compare every minute,
+conflict, the device's own kept, and told (`LibrarySongSyncConflict`; there is no way yet to resolve one: the design of it is
+`docs/SONG_CLASH.md`). To spare the library the cost of a compare every minute,
 the sync remembers the library's ETag and a later sync that finds it unchanged compares nothing, until a song is changed here
 (`songsChangedHere`). A pass that leaves something of this device's to send (a song's details kept while its chart was taken from
 the library) therefore does not remember the ETag: it would hide that from the next sync, and the change would not be sent.
