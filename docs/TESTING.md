@@ -157,7 +157,8 @@ app's own modules, imported directly: there's no build step to test around.
 - `suppressConsoleLogs()` (`test-helpers.js`) hides the app's logging, printing it
   only for tests that fail.
 
-Run one file with `just test-unit tests/db.test.ts`.
+Run one file with `just test-unit tests/db.test.ts`. It serves on port 9010; when another worktree's run holds it,
+`CHORDLESS_WTR_PORT=<port> just test-unit` (or `just ci`) uses another: one that `ss -ltn` shows is free.
 
 A full run starts the slowest files first, by the times of the last full run
 (`.stats/unit-files.json`, written by `scripts/wtr-stats-reporter.js`): one page holds one file,
@@ -312,6 +313,9 @@ the generators could not reach.
 - `tests/overlay-sync-model.test.ts` does the same for what a person keeps for themselves (`overlay-sync.ts`), against
   `tests/overlay-server-fake.ts`, which `tests/overlay-server-contract.node.test.ts` checks against the Worker's handler. It found
   four faults, three fixed and one open (docs/SYNC_ARCHITECTURE.md: a skipped test shows the open one).
+- The encodings (`base64url`, `invite-code`, `email-link`, `zip` and `mxl`, each `tests/<name>.node.test.ts`) are checked
+  against an encoder that is not theirs where there is one (Node's base64url, zlib's CRC-32, the app's other zip reader),
+  and given what a person types or a link could hold: what is read is within its limits and reads the same again.
 - `tests/transpose.node.test.ts` is the first. Mutation-tested once with Stryker over `transpose.ts`
   (December 2026, a spike, not in the repo): the old examples killed 74% of mutants, the properties
   alone 63%, the two together 81%, and the committed mix (properties plus the examples that pin a

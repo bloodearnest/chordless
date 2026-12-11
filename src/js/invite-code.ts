@@ -27,12 +27,14 @@ export function newShortCode(): string {
 /**
  * The code a person typed, or the one in a link, as the Worker keeps it: a short code is upper case with no spaces or
  * dashes (so `kxr7 m2qd` and `KXR7-M2QD` are the same), a long one is as it is (its case matters). Null if it is neither.
+ * A short code is tried first: typed with dashes it can be long enough to look like a long one (`K--X--R-7--M2-QD`),
+ * and a long code (22 random characters) is not 8 of the short alphabet once its dashes are taken out.
  */
 export function normalizeInviteCode(text: string): string | null {
   const trimmed = text.trim()
-  if (LONG.test(trimmed)) return trimmed
   const short = trimmed.replace(/[\s-]+/g, '').toUpperCase()
-  return SHORT.test(short) ? short : null
+  if (SHORT.test(short)) return short
+  return LONG.test(trimmed) ? trimmed : null
 }
 
 /** A short code as shown: `KXR7-M2QD` (a long one is shown as it is) */

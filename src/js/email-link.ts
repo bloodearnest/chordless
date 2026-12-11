@@ -38,7 +38,9 @@ const date = (value: unknown): string =>
 
 function person(value: unknown): EmailPerson {
   const have = (value ?? {}) as Record<string, unknown>
-  return { name: text(have.name), email: text(have.email).toLowerCase() }
+  // (lower case before the cut: a letter can be longer in lower case, İ is i and a dot)
+  const email = typeof have.email === 'string' ? have.email.toLowerCase() : have.email
+  return { name: text(have.name), email: text(email) }
 }
 
 function song(value: unknown): ImportedSong {

@@ -22,7 +22,7 @@ export function jwtClaims(token: string): Record<string, unknown> | null {
     const claims: unknown = JSON.parse(
       new TextDecoder().decode(fromBase64Url(token.split('.')[1] ?? ''))
     )
-    return typeof claims === 'object' && claims !== null
+    return typeof claims === 'object' && claims !== null && !Array.isArray(claims)
       ? (claims as Record<string, unknown>)
       : null
   } catch {

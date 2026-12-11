@@ -69,7 +69,8 @@ export default {
     }),
   ],
   hostname: '127.0.0.1',
-  port: 9010,
+  // (when another worktree's run holds 9010: CHORDLESS_WTR_PORT=<a free port> just ci)
+  port: Number(process.env.CHORDLESS_WTR_PORT) || 9010,
   testFramework: {
     config: {
       ui: 'bdd',
