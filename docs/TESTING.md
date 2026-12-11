@@ -157,7 +157,8 @@ app's own modules, imported directly: there's no build step to test around.
 - `suppressConsoleLogs()` (`test-helpers.js`) hides the app's logging, printing it
   only for tests that fail.
 
-Run one file with `just test-unit tests/db.test.ts`.
+Run one file with `just test-unit tests/db.test.ts`. It serves on port 9010; when another worktree's run holds it,
+`CHORDLESS_WTR_PORT=<port> just test-unit` (or `just ci`) uses another: one that `ss -ltn` shows is free.
 
 A full run starts the slowest files first, by the times of the last full run
 (`.stats/unit-files.json`, written by `scripts/wtr-stats-reporter.js`): one page holds one file,
