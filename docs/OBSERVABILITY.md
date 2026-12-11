@@ -398,6 +398,12 @@ forwarding exporter and with the same destination as the request spans, and not 
 `exception` event for each failure, with the span in error if either half failed (the other half still runs). No address, title or text
 of an email is on it.
 
+An email to the import address (docs/EMAIL_IMPORT.md) is handled under one too, `chordless.worker.email`: Cloudflare's own `email` span
+says who sent it and that it failed, not why. Ours carries `chordless.email.size`, `.has_message_id`, `.references` and `.in_reply_to`
+(how many ids the email's headers have), `.reply_references` (how many the reply's References have), `.vouched` (a DMARC pass:
+the setlist can be held), `.outcome` (`answered`, `reply-refused` or `seen-before`), `.reply_error` (the `code` of Cloudflare's refusal, if
+it had one) and an `exception` event for a refused reply. No address, subject or Message-ID.
+
 ## If volume grows
 
 Honeycomb bills by event, and we do not sample. If that has to change, in this order:

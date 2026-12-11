@@ -9,6 +9,7 @@ import {
   handleEmail,
   type IncomingEmail,
   type Keeper,
+  referencesFor,
   replyMessage,
 } from '../worker/src/email.ts'
 import { d1Db } from './d1-db.ts'
@@ -18,6 +19,7 @@ import { email } from './make-email.ts'
 const keeper = (account = true): Keeper & { held: ImportedSetlist[] } => ({
   sender: 'one@example.com',
   held: [],
+  seen: async () => false,
   async hold(setlist) {
     this.held.push(setlist)
     return { account }
@@ -308,4 +310,83 @@ test('an email Cloudflare vouches for is held in D1 for the address in its From:
   await handleEmail(unvouched, () => ({}), 'https://chordless.test', {}, db)
   assert.equal((sql.prepare('SELECT count(*) AS n FROM email_imports').get() as { n: number }).n, 1)
   assert.equal(unvouched.replied, true, 'the sender is still told why')
+})
+
+/** A vouched-for email, as it comes from Email Routing, held in D1 */
+const vouched = (headers: Record<string, string>, reply?: IncomingEmail['reply']) => {
+  const message = fakeIncoming({
+    raw: Buffer.concat([Buffer.from(PASSED), email('Sunday 25th October', ['1. Alpha Song in G'])]),
+    headers,
+  })
+  if (reply) message.reply = reply
+  return message
+}
+const heldCount = (sql: ReturnType<typeof d1Db>['sql']) =>
+  (sql.prepare('SELECT count(*) AS n FROM email_imports').get() as { n: number }).n
+
+test('an email whose reply Cloudflare refuses is still taken, its setlist waiting: the handler does not throw', async () => {
+  const { db, sql } = d1Db()
+  const message = vouched({ 'Message-ID': '<abc@example.com>' }, async () => {
+    throw Object.assign(new Error('original email is not repliable or exceeds reply limit'), {
+      code: 'E_REPLY_REFUSED',
+    })
+  })
+  // (a handler that throws has the sending server try again, for days: each time the setlist was held again)
+  await handleEmail(message, () => ({}), 'https://chordless.test', {}, db)
+  assert.equal(heldCount(sql), 1)
+  // (and one refused with no code to say why)
+  const plain = vouched({ 'Message-ID': '<def@example.com>' }, async () => {
+    throw new Error('refused')
+  })
+  await handleEmail(plain, () => ({}), 'https://chordless.test', {}, db)
+  assert.equal(heldCount(sql), 2)
+})
+
+test('the same email delivered again is not held again, nor answered again', async () => {
+  const { db, sql } = d1Db()
+  const first = vouched({ 'Message-ID': '<abc@example.com>' })
+  await handleEmail(first, () => ({}), 'https://chordless.test', {}, db)
+  const again = vouched({ 'Message-ID': ' <abc@example.com>' })
+  await handleEmail(again, () => ({}), 'https://chordless.test', {}, db)
+  assert.equal(heldCount(sql), 1)
+  assert.equal(first.replied, true)
+  assert.equal(again.replied, false)
+  // The Message-ID is not kept, only a hash of it; and the page is not given it as part of the setlist
+  const body = (sql.prepare('SELECT body FROM email_imports').get() as { body: string }).body
+  assert.ok(!body.includes('abc@example.com'))
+  assert.match((JSON.parse(body) as { messageKey: string }).messageKey, /^[0-9a-f]{64}$/)
+
+  // Another email (another Message-ID), or one with none, is held
+  await handleEmail(
+    vouched({ 'Message-ID': '<def@example.com>' }),
+    () => ({}),
+    'https://chordless.test',
+    {},
+    db
+  )
+  await handleEmail(vouched({}), () => ({}), 'https://chordless.test', {}, db)
+  await handleEmail(vouched({}), () => ({}), 'https://chordless.test', {}, db)
+  assert.equal(heldCount(sql), 4)
+})
+
+test("a reply's References are the email's own, or its one In-Reply-To, then its Message-ID, however they were folded", () => {
+  const headers = (fields: Record<string, string>) => ({
+    get: (name: string) => fields[name] ?? null,
+  })
+  assert.equal(
+    referencesFor(
+      headers({ 'Message-ID': '<c@x>', References: '<a@x>\r\n <b@x>', 'In-Reply-To': '<b@x>' })
+    ),
+    '<a@x> <b@x> <c@x>'
+  )
+  assert.equal(
+    referencesFor(headers({ 'Message-ID': '<c@x>', 'In-Reply-To': '<b@x>' })),
+    '<b@x> <c@x>'
+  )
+  // (an In-Reply-To of more than one says nothing of which came before)
+  assert.equal(
+    referencesFor(headers({ 'Message-ID': '<c@x>', 'In-Reply-To': '<a@x> <b@x>' })),
+    '<c@x>'
+  )
+  assert.equal(referencesFor(headers({})), '')
 })

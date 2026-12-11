@@ -15,6 +15,7 @@ import { runDaily } from './daily.ts'
 import { handleEmail, type IncomingEmail } from './email.ts'
 import type { Env } from './env.ts'
 import { handleRequest } from './router.ts'
+import { withJobSpan } from './trace.ts'
 
 export { ShareRoom } from './share-room.ts'
 export { TeamRoom } from './team-room.ts'
@@ -33,14 +34,19 @@ export default {
     await runDaily(env)
   },
 
-  /** An email sent to the import address (Cloudflare Email Routing): its setlist held, and answered */
+  /**
+   * An email sent to the import address (Cloudflare Email Routing): its setlist held, and answered, under a span of ours
+   * (`chordless.worker.email`) that says what the email was like and how it went (never who sent it)
+   */
   async email(message: IncomingEmail, env: Env) {
-    await handleEmail(
-      message,
-      (from, to, raw) => new EmailMessage(from, to, raw),
-      env.APP_ORIGIN ?? 'https://chordless.app',
-      { perSender: env.EMAIL_PER_SENDER, overall: env.EMAIL_OVERALL },
-      env.DB
+    await withJobSpan(env, undefined, 'email', () =>
+      handleEmail(
+        message,
+        (from, to, raw) => new EmailMessage(from, to, raw),
+        env.APP_ORIGIN ?? 'https://chordless.app',
+        { perSender: env.EMAIL_PER_SENDER, overall: env.EMAIL_OVERALL },
+        env.DB
+      )
     )
   },
 }

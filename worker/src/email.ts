@@ -13,9 +13,10 @@ import { readEmail } from '../../src/js/email-mime.ts'
 import { cleanSubject, type ImportedSetlist, importFromEmail } from '../../src/js/email-setlist.ts'
 import { readPdfText } from '../../src/js/pdf-text.ts'
 import type { D1Db } from './d1.ts'
-import { holdImport } from './email-imports.ts'
+import { holdImport, isHeld, messageKey } from './email-imports.ts'
 import { trustedSender } from './email-sender.ts'
 import { ownerOfAddress } from './team-state.ts'
+import { annotateRequest, recordError } from './trace.ts'
 
 /** The part of Cloudflare's ForwardableEmailMessage used here */
 export interface IncomingEmail {
@@ -116,18 +117,29 @@ const FOOTNOTE =
 export interface Keeper {
   /** The address it came from, vouched for by its domain (DMARC) */
   sender: string
+  /** Is this email's setlist held already? (The same email delivered again: see handleEmail) */
+  seen(): Promise<boolean>
   /** Keep it for that address; says whether an account has the address yet */
   hold(setlist: ImportedSetlist): Promise<{ account: boolean }>
 }
 
-/** A Keeper in D1, for an email whose sender can be trusted, or null */
-export function keeperFor(db: D1Db | undefined, raw: ArrayBuffer): Keeper | null {
+/** A Keeper in D1, for an email whose sender can be trusted, or null. The email is known by its Message-ID, if it has one. */
+export function keeperFor(
+  db: D1Db | undefined,
+  raw: ArrayBuffer,
+  messageId: string | null = null
+): Keeper | null {
   const sender = trustedSender(raw)
   if (!db || !sender) return null
+  const key = messageId?.trim() ? messageKey(messageId) : Promise.resolve(null)
   return {
     sender,
+    async seen() {
+      const known = await key
+      return known !== null && (await isHeld(db, sender, known))
+    },
     async hold(setlist) {
-      await holdImport(db, sender, setlist)
+      await holdImport(db, sender, setlist, new Date(), await key)
       return { account: (await ownerOfAddress(db, sender)) !== null }
     },
   }
@@ -266,6 +278,26 @@ async function allowed(sender: string, limits: EmailLimits): Promise<boolean> {
   }
 }
 
+/** The Message-IDs in a header's value (`<a@b> <c@d>`), however it was folded */
+const messageIds = (value: string | null): string[] => value?.match(/<[^<>\s]+>/g) ?? []
+
+/**
+ * The References a reply to this email must have, as Cloudflare works them out (RFC 5322, 3.6.4): the email's own References, or
+ * if it has none, its In-Reply-To when that is one id; then its Message-ID. Cloudflare refuses a reply with any other.
+ */
+export function referencesFor(headers: { get(name: string): string | null }): string {
+  const own = messageIds(headers.get('References'))
+  const inReplyTo = messageIds(headers.get('In-Reply-To'))
+  const earlier = own.length ? own : inReplyTo.length === 1 ? inReplyTo : []
+  return [...earlier, ...messageIds(headers.get('Message-ID'))].join(' ')
+}
+
+/**
+ * Answer an email to the import address. It never throws: an email handler that throws makes Cloudflare give the sending server
+ * a temporary failure, which it retries for days, and each time the setlist would be held again (and nothing would be better
+ * the next time). So an email whose reply Cloudflare refuses is still taken, its setlist waiting in the app, and an email
+ * already held (the same Message-ID, from the same sender) is taken and not read or answered again.
+ */
 export async function handleEmail(
   message: IncomingEmail,
   makeReply: MakeReply,
@@ -279,14 +311,25 @@ export async function handleEmail(
     return
   }
   const raw = await new Response(message.raw).arrayBuffer()
-  const answer = await answerFor(raw, origin, keeperFor(db, raw))
+  const messageId = message.headers.get('Message-ID')
+  const references = referencesFor(message.headers)
+  annotateRequest({
+    'chordless.email.size': message.rawSize,
+    'chordless.email.has_message_id': String(Boolean(messageId?.trim())),
+    'chordless.email.references': messageIds(message.headers.get('References')).length,
+    'chordless.email.in_reply_to': messageIds(message.headers.get('In-Reply-To')).length,
+    'chordless.email.reply_references': references ? references.split(' ').length : 0,
+  })
+  const keeper = keeperFor(db, raw, messageId)
+  annotateRequest({ 'chordless.email.vouched': String(keeper !== null) })
+  if (keeper && (await keeper.seen())) {
+    annotateRequest({ 'chordless.email.outcome': 'seen-before' })
+    console.warn('[email] already held: not read or answered again')
+    return
+  }
+  const answer = await answerFor(raw, origin, keeper)
   // The subject of the email it came from, so a mail program puts the reply in its conversation
   const subject = `Re: ${cleanSubject(message.headers.get('Subject') ?? '') || 'your setlist'}`
-  const messageId = message.headers.get('Message-ID')
-  // Cloudflare refuses a reply whose References are not the email's own followed by its
-  // Message-ID: a forwarded email has others before it
-  const earlier = message.headers.get('References')?.trim()
-  const references = [earlier, messageId].filter(Boolean).join(' ')
   // Always to the sender of this email: the reply cannot be sent anywhere else
   const reply = replyMessage({
     from: message.to,
@@ -296,5 +339,17 @@ export async function handleEmail(
     references,
     answer,
   })
-  await message.reply(makeReply(message.to, message.from, reply))
+  try {
+    await message.reply(makeReply(message.to, message.from, reply))
+    annotateRequest({ 'chordless.email.outcome': 'answered' })
+  } catch (error) {
+    // (taken all the same: see above. Its setlist, if it had one, waits in the app, which says so)
+    const code = (error as { code?: unknown } | null)?.code
+    annotateRequest({
+      'chordless.email.outcome': 'reply-refused',
+      ...(typeof code === 'string' ? { 'chordless.email.reply_error': code } : {}),
+    })
+    recordError(error)
+    console.error('[email] the reply was refused:', error)
+  }
 }

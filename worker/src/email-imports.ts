@@ -35,14 +35,45 @@ async function sweep(db: D1Db, now: Date): Promise<void> {
   await db.prepare('DELETE FROM email_imports WHERE expires_at <= ?').bind(now.toISOString()).run()
 }
 
-/** Keep a setlist read from an email from this address; returns its id */
+/**
+ * What an email is known by while its setlist is held: a hash of its Message-ID, so the same email delivered again (a mail
+ * server retries one it was not sure arrived) is recognised, without keeping the Message-ID itself
+ */
+export async function messageKey(messageId: string): Promise<string> {
+  const bytes = new TextEncoder().encode(messageId.trim())
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+  return Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
+/** Is a setlist from this email (by `messageKey`) already held for this address? */
+export async function isHeld(
+  db: D1Db,
+  sender: string,
+  key: string,
+  now = new Date()
+): Promise<boolean> {
+  const row = await db
+    .prepare(
+      `SELECT 1 AS held FROM email_imports
+        WHERE sender_email = ? AND expires_at > ? AND json_extract(body, '$.messageKey') = ?`
+    )
+    .bind(sender.toLowerCase(), now.toISOString(), key)
+    .first<{ held: number }>()
+  return row !== null
+}
+
+/**
+ * Keep a setlist read from an email from this address; returns its id. The email's `messageKey`, if it had a Message-ID, is
+ * kept in the body with it (`isHeld`): the page's `checkImport` leaves it out.
+ */
 export async function holdImport(
   db: D1Db,
   sender: string,
   setlist: ImportedSetlist,
-  now = new Date()
+  now = new Date(),
+  key: string | null = null
 ): Promise<string> {
-  const body = JSON.stringify(setlist)
+  const body = JSON.stringify(key ? { ...setlist, messageKey: key } : setlist)
   if (body.length > MOST_BYTES) throw new Error('That setlist is too big to keep')
   await sweep(db, now)
   const id = ulid(now.getTime())

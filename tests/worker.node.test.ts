@@ -213,15 +213,23 @@ async function migratedDb() {
 /** Cloudflare's results, first in the message as Email Routing puts them */
 const PASSED = 'Authentication-Results: mx.cloudflare.net; spf=pass; dkim=pass; dmarc=pass\r\n'
 
+/** How many emails have been sent: each has a Message-ID of its own, as a real mail server gives (the same one is held once) */
+let sent = 0
+
 /** An email to the import address, with the Message-ID the runtime wants, as a real mail server gives */
-const emailTo = async (subject: string, list: string[], vouched = true) => {
+const emailTo = async (
+  subject: string,
+  list: string[],
+  vouched = true,
+  messageId = `<test-${++sent}@example.com>`
+) => {
   await migratedDb()
   return worker.getWorker().email({
     from: 'sender@example.com',
     to: 'import@chordless.test',
     raw: new Response(
       Buffer.concat([
-        Buffer.from(`${vouched ? PASSED : ''}Message-ID: <test-1@example.com>\r\n`),
+        Buffer.from(`${vouched ? PASSED : ''}Message-ID: ${messageId}\r\n`),
         email(subject, list),
       ])
     ).body as ReadableStream<Uint8Array>,
@@ -246,7 +254,7 @@ test('an email to the import address is held for its sender in the real runtime,
   assert.equal(reply.sender, 'import@chordless.test')
   assert.match(reply.raw, /^To: sender@example\.com\r?$/m)
   assert.match(reply.raw, /^Subject: Re: Sunday 25th October\r?$/m)
-  assert.match(reply.raw, /^In-Reply-To: <test-1@example\.com>\r?$/m)
+  assert.match(reply.raw, /^In-Reply-To: <test-\d+@example\.com>\r?$/m)
 
   // The readable version holds the setlist and where it waits
   const text = plainTextOf(reply.raw)
@@ -257,6 +265,25 @@ test('an email to the import address is held for its sender in the real runtime,
     .prepare('SELECT sender_email FROM email_imports')
     .all<{ sender_email: string }>()
   assert.ok(held.results.some(row => row.sender_email === 'one@example.com'))
+})
+
+test('the same email delivered again is taken, and not held or answered again', async () => {
+  const first = await emailTo(
+    'Sunday 1st November',
+    ['1. Alpha Song in G'],
+    true,
+    '<again@example.com>'
+  )
+  const again = await emailTo(
+    'Sunday 1st November',
+    ['1. Alpha Song in G'],
+    true,
+    '<again@example.com>'
+  )
+  assert.equal(first.outcome, 'ok')
+  assert.equal(first.replies.length, 1)
+  assert.equal(again.outcome, 'ok', 'taken: a failure would have it sent again')
+  assert.equal(again.replies.length, 0)
 })
 
 test('an email Cloudflare did not vouch for is not held, and the sender is told', async () => {
