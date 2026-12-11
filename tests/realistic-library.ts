@@ -200,7 +200,7 @@ export function generateLibrary(seed: number, shape: LibraryShape = {}): Generat
         song: {
           ...base,
           uuid: variantUuid,
-          variantOf: id,
+          variantOf: uuid,
           isDefault: false,
           variantLabel: `Key of ${other}`,
           chordproFileId: `chordpro-${variantUuid}`,
@@ -227,16 +227,34 @@ export function generateLibrary(seed: number, shape: LibraryShape = {}): Generat
   const setlists: Setlist[] = Array.from({ length: weeks }, (_, week) => {
     const date = new Date(Date.UTC(2026, 8, 6 + week * 7)).toISOString().slice(0, 10)
     const chosen = Array.from({ length: rng.int(3, 6) }, () => rng.pick(live))
-    const entries: SetlistEntry[] = [...new Set(chosen)].map((entry, order) => ({
+    // (a song once: the variants of a song share its id, and a setlist's entries are told apart, and merged, by it)
+    const once = [...new Map(chosen.map(entry => [entry.song.id, entry])).values()]
+    const entries: SetlistEntry[] = once.map((entry, order) => ({
       order,
       songId: entry.song.id,
       songUuid: entry.song.uuid,
       key: rng.chance(0.3) ? rng.pick(KEYS) : null,
-      tempo: null,
+      tempo: rng.chance(0.2) ? rng.int(60, 140) : null,
       notes: rng.chance(0.25) ? 'Repeat the chorus twice' : '',
       title: entry.song.title,
       ccli: entry.song.ccliNumber,
-    }))
+      // what the leader writes on the chart for everyone (docs/ANNOTATIONS.md)
+      ...(rng.chance(0.2)
+        ? {
+            annotations: [
+              {
+                id: `note-${rng.int(1000, 9999)}`,
+                anchor: { kind: 'song' },
+                body: {
+                  kind: 'text',
+                  text: rng.pick(['Drop out here', 'Repeat 4 times', 'Band only']),
+                },
+                modified: '2026-09-01T10:00:00.000Z',
+              },
+            ],
+          }
+        : {}),
+    })) as SetlistEntry[]
     const at = `${date}T08:00:00.000Z`
     return {
       id: `setlist-${seed}-${week}`,
