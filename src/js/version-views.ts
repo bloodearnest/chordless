@@ -65,7 +65,7 @@ export function badgeOf(song: SongRecord, hasScore: boolean, all: SongRecord[]):
  */
 export function nameOf(song: SongRecord, all: SongRecord[]): string {
   if (song.variantLabel && song.variantLabel !== 'Original') return song.variantLabel
-  if (songSource(song.importSource) !== SONGSELECT) return song.variantLabel
+  if (songSource(song.importSource) !== SONGSELECT) return t('versions-original')
   return all.some(each => songSource(each.importSource) === LEAD_SHEET_SOURCE)
     ? t('variant-songselect-chordpro')
     : t('variant-songselect')

@@ -82,7 +82,12 @@ describe('badgeOf', () => {
 })
 
 describe('nameOf', () => {
-  const sheet = song({ uuid: 'b', importSource: 'songselect-lead-sheet', isDefault: false })
+  const sheet = song({
+    uuid: 'b',
+    importSource: 'songselect-lead-sheet',
+    isDefault: false,
+    variantLabel: 'SongSelect Lead Sheet',
+  })
 
   it('calls a SongSelect version "SongSelect", and its ChordPro "SongSelect ChordPro" beside one made from the lead sheet', () => {
     const own = song({ variantLabel: 'Original' })
@@ -98,6 +103,6 @@ describe('nameOf', () => {
     assert.equal(nameOf(sheet, [sheet]), sheet.variantLabel)
     const manual = song({ variantLabel: 'Original', importSource: 'manual' })
     assert.equal(nameOf(manual, [manual]), 'Original')
-    assert.equal(nameOf(song({ variantLabel: '', importSource: 'manual' }), []), '')
+    assert.equal(nameOf(song({ variantLabel: '', importSource: 'manual' }), []), 'Original')
   })
 })

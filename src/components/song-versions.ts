@@ -303,7 +303,7 @@ export class SongVersions extends LitElement {
     return html`
       <li>
         <div>
-          <span class="label">${nameOf(variant, this._variants) || t('versions-original')}</span>
+          <span class="label">${nameOf(variant, this._variants)}</span>
           ${variant.isDefault ? html`<span class="default">${t('versions-default')}</span>` : nothing}
           ${this._renderBadge(badgeOf(variant, this._withSheet.has(variant.uuid), this._variants))}
         </div>
