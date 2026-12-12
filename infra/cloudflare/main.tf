@@ -138,6 +138,18 @@ resource "cloudflare_dns_record" "google_site_verification" {
   ttl     = 3600
 }
 
+# The DMARC policy of chordless.app's own mail: the import address's replies (docs/EMAIL_IMPORT.md), which
+# Cloudflare sends with SPF and a DKIM signature (cf2024-1) both aligned to chordless.app, as a reply's headers
+# showed (2026-12-11). Without a policy, Gmail and Yahoo put them in spam; with one they pass, and anything else
+# claiming to be from chordless.app is quarantined. (mail.chordless.app has its own, `mail_dmarc` below.)
+resource "cloudflare_dns_record" "dmarc" {
+  zone_id = var.zone_id
+  name    = "_dmarc.chordless.app"
+  type    = "TXT"
+  content = "\"v=DMARC1; p=quarantine;\""
+  ttl     = 1
+}
+
 # Sending the sign-in code (docs/SPACES.md, "Signing in without Google"): Cloudflare Email Sending, on a
 # subdomain of its own so that the sending reputation and the DMARC policy are apart from chordless.app's
 # (whose mail is only the import address). Enabled with `wrangler email sending enable mail.chordless.app`,

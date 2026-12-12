@@ -94,7 +94,8 @@ that would be held again. Nothing retries now, so that is left.) The reply's `Re
 
 Email Routing is on the domain, so it is Terraform, not `wrangler.toml`: `infra/cloudflare/main.tf`
 (`cloudflare_email_routing_settings`, the `import` rule that sends `import@chordless.app` to the Worker
-`chordless`, and the catch-all). Deploy the Worker as usual.
+`chordless`, and the catch-all). The replies are sent with SPF and DKIM aligned to `chordless.app`, and `_dmarc.chordless.app` says
+`p=quarantine` (`cloudflare_dns_record.dmarc`): without a DMARC policy, Gmail and Yahoo put them in spam. Deploy the Worker as usual.
 
 The address is public: anyone who knows it can email it and get a reply to the address they sent from.
 The reply is short and goes only to the sender. Two rate limits (`EMAIL_PER_SENDER`, `EMAIL_OVERALL`, in
