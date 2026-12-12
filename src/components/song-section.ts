@@ -195,7 +195,12 @@ export class SongSection extends LitElement {
 
     /* On paper a part goes whole onto the next page, not cut across two (docs/PRINTING.md) */
     @media print {
+      /* (a custom element is inline until it is told otherwise, and an inline box is never kept whole) */
       :host {
+        display: block;
+        break-inside: avoid;
+      }
+      .song-section-wrapper {
         break-inside: avoid;
       }
     }

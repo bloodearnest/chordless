@@ -109,4 +109,64 @@ test.describe('Printing a setlist', () => {
     })
     expect(colours).toEqual(['#000', '#000', '#000'])
   })
+
+  test('keeps each part whole on a page, moving it to the next page when it does not fit', async ({
+    page,
+    browserName,
+  }) => {
+    // (only Chromium can make a PDF)
+    test.skip(browserName !== 'chromium')
+    // (a window a different height from the paper: the paper's pages are what they are laid out in)
+    await page.setViewportSize({ width: 1100, height: 520 })
+    await openApp(page, '/')
+    await seedSetlist(page)
+    const verses = Array.from(
+      { length: 9 },
+      (_, i) =>
+        `{comment: Verse ${i + 1}}\n[D]First line of verse ${i + 1}\n[G]Second line\n[A]Third line\n[D]Last line ${i + 1} ends`
+    ).join('\n\n')
+    await page.evaluate(async verses => {
+      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const db = await openDefaultSpace()
+      await db.saveChordPro({
+        id: 'chordpro-alphasong',
+        lastModified: Date.now(),
+        contentHash: 'long',
+        content: `{title: Alpha Song}\n{key: G}\n\n${verses}`,
+      })
+    }, verses)
+    await page.goto('/setlist/seeded-setlist')
+    await page.evaluate(() => {
+      window.print = () => {}
+    })
+    await page.locator('#print-button').click()
+    await page.locator('setlist-print-dialog button.primary').click()
+    await expect(page.locator('setlist-print section.song')).toHaveCount(3)
+    await page.emulateMedia({ media: 'print' })
+    // (no browser header or footer: it prints none where there is no page margin, so the page has none to
+    // leave room for; the songs have their own)
+    const margin = await page.evaluate(() => {
+      const song = document
+        .querySelector('setlist-print')
+        ?.shadowRoot?.querySelector('section.song')
+      return song ? getComputedStyle(song).paddingTop : ''
+    })
+    expect(Number.parseFloat(margin)).toBeGreaterThan(30)
+    const pdf = await page.pdf({ format: 'Letter' })
+
+    const { extractText, getDocumentProxy } = await import('unpdf')
+    const { text } = await extractText(await getDocumentProxy(new Uint8Array(pdf)), {
+      mergePages: false,
+    })
+    const pages = text as string[]
+    expect(pages.length).toBeGreaterThan(3)
+    // (every heading is on the page its last line is on: no part is cut across two)
+    for (const [index, words] of pages.entries()) {
+      // (the other songs have parts of their own)
+      if (/Bravo Song|Charlie Song/.test(words)) continue
+      const headings = [...words.matchAll(/Verse (\d)/g)].map(match => match[1])
+      const ends = [...words.matchAll(/Last line (\d) ends/g)].map(match => match[1])
+      expect(headings, `page ${index + 1}`).toEqual(ends)
+    }
+  })
 })
