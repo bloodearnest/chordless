@@ -33,7 +33,12 @@ const params = {
 
 const SETLISTS = ['L1', 'L2']
 const SONGS = ['s1', 's2']
-const SETTINGS = PERSONAL_PREFERENCE_KEYS.slice(0, 2)
+/** Two settings, each with the values it takes: a switch, and how notes are named (docs/TRANSPOSING.md) */
+const SETTINGS = [PERSONAL_PREFERENCE_KEYS[0], 'note-names'] as const
+const SETTING_VALUES: Record<(typeof SETTINGS)[number], readonly [string, string]> = {
+  [SETTINGS[0]]: ['0', '1'],
+  'note-names': ['scale', 'plain'],
+}
 const DEVICES = 3
 const WORDS = ['x', 'y', 'z']
 type Fault = 'drop' | 'lose-response' | 'read-fails'
@@ -222,9 +227,6 @@ const changesFor = (emptying: boolean, settings = true): fc.Arbitrary<Change> =>
   const word = emptying
     ? fc.option(fc.constantFrom(...WORDS), { nil: null })
     : fc.constantFrom(...WORDS)
-  const value = emptying
-    ? fc.option(fc.constantFrom('0', '1'), { nil: null })
-    : fc.constantFrom('0', '1')
   const kinds: fc.Arbitrary<Change>[] = [
     fc.record({
       kind: fc.constant('state' as const),
@@ -236,11 +238,15 @@ const changesFor = (emptying: boolean, settings = true): fc.Arbitrary<Change> =>
   ]
   if (settings)
     kinds.push(
-      fc.record({
-        kind: fc.constant('setting' as const),
-        setting: fc.constantFrom(...SETTINGS),
-        value,
-      })
+      fc.constantFrom(...SETTINGS).chain(setting =>
+        fc.record({
+          kind: fc.constant('setting' as const),
+          setting: fc.constant(setting),
+          value: emptying
+            ? fc.option(fc.constantFrom(...SETTING_VALUES[setting]), { nil: null })
+            : fc.constantFrom(...SETTING_VALUES[setting]),
+        })
+      )
     )
   return fc.oneof(...kinds)
 }
@@ -481,7 +487,7 @@ describe('settings changed on two devices before either has synced', () => {
       await one.open()
       await other.open()
       other.setSetting(SETTINGS[0], '1')
-      one.setSetting(SETTINGS[1], '0')
+      one.setSetting(SETTINGS[1], 'plain')
       await other.sync()
       other.setSetting(SETTINGS[0], '0')
       for (let round = 0; round < 4; round++) {
@@ -491,7 +497,7 @@ describe('settings changed on two devices before either has synced', () => {
       expect([...(await one.items())]).to.deep.equal([...(await other.items())])
       expect(Object.fromEntries([...(await one.items())])).to.deep.equal({
         [`setting:${SETTINGS[0]}`]: { value: '0' },
-        [`setting:${SETTINGS[1]}`]: { value: '0' },
+        [`setting:${SETTINGS[1]}`]: { value: 'plain' },
       })
     } finally {
       await one.close()
@@ -505,12 +511,12 @@ describe('settings changed on two devices before either has synced', () => {
     try {
       await device.open()
       device.setSetting(SETTINGS[0], '1')
-      device.setSetting(SETTINGS[1], '0')
+      device.setSetting(SETTINGS[1], 'plain')
       await device.sync()
       device.setSetting(SETTINGS[0], null)
       await device.sync()
       const document = (await server.handle('GET', '/api/account/overlays', null)).body as { body: { settings: Record<string, string> } } // biome-ignore format: one line
-      expect(document.body.settings).to.deep.equal({ [SETTINGS[1]]: '0' })
+      expect(document.body.settings).to.deep.equal({ [SETTINGS[1]]: 'plain' })
     } finally {
       await device.close()
     }
@@ -525,7 +531,7 @@ describe('settings changed on two devices before either has synced', () => {
       await old.open()
       await other.open()
       other.setSetting(SETTINGS[0], '1')
-      other.setSetting(SETTINGS[1], '0')
+      other.setSetting(SETTINGS[1], 'plain')
       await other.sync()
       old.setSetting(SETTINGS[0], '1')
       old.storage.setItem(
@@ -535,7 +541,7 @@ describe('settings changed on two devices before either has synced', () => {
       await old.sync()
       await other.sync()
       const document = (await server.handle('GET', '/api/account/overlays', null)).body as { body: { settings: Record<string, string> } } // biome-ignore format: one line
-      expect(document.body.settings).to.deep.equal({ [SETTINGS[0]]: '1', [SETTINGS[1]]: '0' })
+      expect(document.body.settings).to.deep.equal({ [SETTINGS[0]]: '1', [SETTINGS[1]]: 'plain' })
       expect([...(await old.items())]).to.deep.equal([...(await other.items())])
     } finally {
       await old.close()
