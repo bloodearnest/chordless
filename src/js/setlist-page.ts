@@ -20,6 +20,7 @@ import {
   SetlistInfoMoveEvent,
   SetlistInfoSaveEvent,
 } from '../components/setlist-info-dialog.ts'
+import { PrintRequestEvent, type SetlistPrintDialog } from '../components/setlist-print-dialog.ts'
 import { type SetlistShare, SetlistShareChangeEvent } from '../components/setlist-share.ts'
 import type { SongDisplay } from '../components/song-display.ts'
 import { type SongInfoDialog, SongRangeChangedEvent } from '../components/song-info-dialog.ts'
@@ -91,6 +92,12 @@ import {
   saveSongPitch,
 } from './setlist/local-state.ts'
 import { OverviewController } from './setlist/overview-controller.ts'
+import {
+  buildPrintSongs,
+  type PrintHost,
+  printChoices,
+  printSongs,
+} from './setlist/print-controller.ts'
 import { buildRuntimeSongs, parseTempoMetadata, type RuntimeSong } from './setlist/runtime-songs.ts'
 import { isJump } from './setlist/scroll-distance.ts'
 import { SectionController } from './setlist/section-controller.ts'
@@ -1004,6 +1011,70 @@ export class SetlistPage {
     }
   }
 
+  /** What printing takes from the page: the songs as they are shown now (docs/PRINTING.md) */
+  _printHost(): PrintHost {
+    return {
+      songs: this.songs,
+      setlistName: () => (this.currentSetlist ? setlistTitle(this.currentSetlist, 'short') : ''),
+      melodyOf: song => this.melodyOf(song),
+      shownAsSheet: song => this.isMelodyOn(song),
+      sheetKey: (song, written) =>
+        transposeKeyName(song.currentKey ?? written, this._pitchUpFor(song)),
+      capo: song => (this._capoEnabled ? song.currentCapo || 0 : 0),
+      tuning: () => this._tuningForDisplay(),
+      pitch: song => this._pitchForDisplay(song),
+      annotations: index => this.annotations.chartAnnotations(index),
+      licence: async () => (await this._space()).ccliLicence ?? '',
+      resolve: (songIndex, sectionIndex, section) =>
+        this.sections.resolve(songIndex, sectionIndex, section),
+    }
+  }
+
+  /** The print button opens the choices, and the choices print */
+  _listenToPrint(signal: AbortSignal) {
+    const button = this.root.querySelector<HTMLElement>('#print-button')
+    const dialog = this.root.querySelector<SetlistPrintDialog>('#setlist-print-dialog')
+    if (!button || !dialog) return
+    button.addEventListener(
+      'click',
+      () => {
+        dialog.choices = []
+        dialog.show()
+        // (opened at once: which songs have a lead sheet is read from this device's copy)
+        void printChoices(this._printHost()).then(choices => {
+          dialog.choices = choices
+        })
+      },
+      { signal }
+    )
+    dialog.addEventListener(
+      PrintRequestEvent.type,
+      event => {
+        const { mode, contents, blackAndWhite } = event as PrintRequestEvent
+        const host = this._printHost()
+        dialog.busy = true
+        void buildPrintSongs(host, mode, contents)
+          .then(songs =>
+            printSongs(songs, {
+              mode,
+              blackAndWhite,
+              setlistName: host.setlistName(),
+              resolve: host.resolve,
+            })
+          )
+          .then(() => dialog.close())
+          .catch(error => {
+            console.error('[SetlistPage] Could not print:', error)
+            toast(t('toast-print-failed'), { kind: 'error', details: errorMessage(error) })
+          })
+          .finally(() => {
+            dialog.busy = false
+          })
+      },
+      { signal }
+    )
+  }
+
   /**
    * Listen to the header and its controls, once, for as long as the page is shown: the buttons
    * (live, share, differs, edit mode, info), the song's settings, and the key and capo pickers.
@@ -1051,6 +1122,7 @@ export class SetlistPage {
       )
     }
 
+    this._listenToPrint(signal)
     this._listenToHeader(signal)
 
     $<KeySelector>('#key-selector')?.addEventListener(

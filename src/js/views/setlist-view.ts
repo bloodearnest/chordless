@@ -8,6 +8,7 @@ import '../../components/pitch-selector.ts'
 import '../../components/musical-metadata-display.ts'
 import '../../components/setlist-info-dialog.ts'
 import '../../components/setlist-overview.ts'
+import '../../components/setlist-print-dialog.ts'
 import '../../components/setlist-share.ts'
 import '../../components/sign-in-form.ts'
 import '../../components/song-card.ts'
@@ -58,6 +59,16 @@ export function setlistTemplate({
         >
           <app-icon name="radio" size="24"></app-icon>
         </button>
+        <button
+          slot="tools"
+          class="share-button"
+          id="print-button"
+          aria-label=${t('setlist-print')}
+          title=${t('setlist-print')}
+          hidden
+        >
+          <app-icon name="printer" size="24"></app-icon>
+        </button>
         ${
           shareable
             ? html`<button
@@ -101,6 +112,7 @@ export function setlistTemplate({
       <song-info-dialog id="song-info-dialog"></song-info-dialog>
       <setlist-info-dialog id="setlist-info-dialog"></setlist-info-dialog>
       ${shareable ? html`<setlist-share id="setlist-share"></setlist-share>` : nothing}
+      <setlist-print-dialog id="setlist-print-dialog"></setlist-print-dialog>
 
       <app-modal
         id="reset-confirm-modal"
