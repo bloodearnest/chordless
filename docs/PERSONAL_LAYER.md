@@ -84,7 +84,8 @@ Through the account (`overlay-sync.ts`, the Worker's `/api/account/overlays`, on
   songs are shared by its teams and would be sent by each;
 - the **settings that describe the person**, not the device (`PERSONAL_PREFERENCE_KEYS`): what they play (`musician_type`,
   the section defaults, the capo and pitch switches, `tuning`, `pitch`), the chart's colours, and how it is written
-  (Nashville numbers, where they count from in a minor key, unicode accidentals, the Real Book lead sheet style).
+  (Nashville numbers, where they count from in a minor key, unicode accidentals, plain note names, the Real Book lead sheet
+  style).
 
 Kept on the device, whoever signs in: fonts and sizes, the theme, keeping the screen awake, how far ahead songs are drawn,
 the media player's settings and state (pads, the click), the default space and the person's id in each space. A person

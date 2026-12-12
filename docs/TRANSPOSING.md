@@ -45,8 +45,15 @@ convention, not taste. A note is **named by its interval from the key**:
    key's name whatever it was written as: Db in C, moved to A, is C♯.
 
 Not decided: a chord's **function**. `F♯7` in C may be ♯4 or the dominant of V; only the key and the sound
-are known, so it is ♯4. And correct naming gives E♯ in F♯ major, B♯ in C♯, F♭ and C♭ in C♭; a
-preference to show F, C, E and B instead is planned, not built (TODO).
+are known, so it is ♯4.
+
+**Plain names**, a preference (`note-names`: Preferences, Chords; it syncs with the person's other settings): correct naming
+gives E♯ in F♯ major, B♯ in C♯, F♭ and C♭ in C♭, which some players do not read easily. With plain names they are shown as
+the white notes they sound, F, C, E and B, in chords (`plainChord`, applied last in `chord-display`, after the capo) and in
+ranges (`noteName(midi, key, 'plain')`). Nothing else changes: no other note has another name, a Nashville number is a
+number, and what is kept stays by the scale (a chart's range directive, a lead sheet, whose staff needs no sign for E♯ in F♯
+major where F would need a natural). `tests/transpose.node.test.ts`, `tests/pitch.node.test.ts` and
+`tests/tuning.node.test.ts` check that a note or chord named plainly sounds the same, with all else as it was.
 
 Notes on their own (a range, a lead sheet's notes: `noteName` in `pitch.ts`, through `noteInKey`) are named by the same
 rule, with the octave of the letter: B♯3 is the C of octave 4 by its number. Before December 2026 they were named by the

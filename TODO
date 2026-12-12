@@ -7,9 +7,6 @@ editing
 
 song data
 - chart editor (fix a typo in place): plan in docs/VARIANTS.md, "Editing a chart", not built
-- a preference to show plain note names (F, C, E and B) where the scale names a note E♯, B♯, F♭ or C♭ (F♯ and C♯ major, C♭ major,
-  and the minors D♯, A♯ and A♭): chords, ranges and lead sheets all name notes by the key's scale now
-  (docs/TRANSPOSING.md, "Naming notes"), which is right but unfamiliar to some players. Planned, not built
 - the import page's "Create New Setlist" may offer the people of the space the app is in, not the one being
   imported into: getSpacePeople now takes the database, but still reads the current space too; check
 - at import, when the chart's CCLI number finds a song and a song with no CCLI number has the same title,
