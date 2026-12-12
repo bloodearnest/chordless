@@ -1,9 +1,12 @@
+import { ContextConsumer } from '@lit/context'
 import { css, html, LitElement } from 'lit'
 import { rangeOfMetadata, rangeSpan } from '../js/chart-range.ts'
 import type { SongWithContent } from '../js/data-types.ts'
+import { displayPreferencesContext } from '../js/display-preferences.ts'
 import { formatBeats, type SongMelody } from '../js/melody-analysis.ts'
 import { noteName } from '../js/pitch.ts'
 import { t } from '../js/text.ts'
+import type { NoteNames } from '../js/transpose.ts'
 import { formatSetlistDate, getWeeksAgo } from '../js/utils/date-utils.ts'
 import { describeRange, type NoteRange, octaveNearGreen, rangeStatus } from '../js/voice-range.ts'
 import { rangeBadge, rangeBadgeStyles } from './range-badge.ts'
@@ -263,6 +266,13 @@ export class SongInfo extends LitElement {
   `,
   ]
 
+  /** How notes are named (docs/TRANSPOSING.md), as the page's display preferences have it, kept current */
+  #display = new ContextConsumer(this, { context: displayPreferencesContext, subscribe: true })
+  get #names(): NoteNames {
+    /* v8 ignore next -- the page provides it as soon as display-preferences loads, which this imports */
+    return this.#display.value?.noteNames ?? 'scale'
+  }
+
   constructor() {
     super()
     this.song = null
@@ -424,7 +434,7 @@ export class SongInfo extends LitElement {
       <div class="modal-info-item">
         <div class="modal-info-label">${t('song-info-range')}</div>
         <div class="modal-info-value range-line">
-          <span>${noteName(range.low, key)}–${noteName(range.high, key)}${chartKey ? ` ${t('song-info-range-in-key', { key: chartKey })}` : ''}</span>
+          <span>${noteName(range.low, key, this.#names)}–${noteName(range.high, key, this.#names)}${chartKey ? ` ${t('song-info-range-in-key', { key: chartKey })}` : ''}</span>
           ${chartKey ? html`${rangeBadge(note)}<span>${note.words || t('range-in-range')}${octaves ? `, ${t(octaves < 0 ? 'song-info-octaves-lower' : 'song-info-octaves-higher', { count: Math.abs(octaves) })}` : ''}</span>` : ''}
           ${key ? html`<button class="btn" type="button" @click=${() => this._editRange(range)}>${t('song-info-range-edit')}</button>` : ''}
         </div>
@@ -442,7 +452,7 @@ export class SongInfo extends LitElement {
     if (!extremes || !key) return ''
     const line = (messageId: string, midi: number, beats: number) =>
       t(messageId, {
-        note: noteName(midi, this.melody?.rangeKey || key),
+        note: noteName(midi, this.melody?.rangeKey || key, this.#names),
         shown: formatBeats(beats),
         beats,
       })
@@ -472,7 +482,8 @@ export class SongInfo extends LitElement {
             this._low,
             this._high,
             midi => (this._low = midi),
-            midi => (this._high = midi)
+            midi => (this._high = midi),
+            this.#names
           )}
         </div>
         <div class="modal-info-value">${t('import-range-note', { key })}</div>

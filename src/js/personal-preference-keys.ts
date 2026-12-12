@@ -11,10 +11,11 @@ export const PERSONAL_PREFERENCE_KEYS = [
   'chord_tint',
   'chart_colours_light',
   'chart_colours_dark',
-  // (how the chart is written: Nashville numbers, unicode accidentals, the Real Book lead sheet style)
+  // (how the chart is written: Nashville numbers, unicode accidentals, plain note names, the Real Book lead sheet style)
   'use-nashville',
   'nashville-minor',
   'use-unicode-accidentals',
+  'note-names',
   'lead-sheet-real-book',
 ] as const
 

@@ -13,6 +13,7 @@ const KEYS = [
   'use-nashville',
   'nashville-minor',
   'use-unicode-accidentals',
+  'note-names',
   'musician_type',
   'section_defaults',
   'enable_capo',
@@ -188,6 +189,7 @@ describe('app-preferences', () => {
       for (const [id, key, value] of [
         ['#toggle-use-nashville', 'use-nashville', '1'],
         ['#toggle-unicode-accidentals', 'use-unicode-accidentals', '1'],
+        ['#toggle-plain-names', 'note-names', 'plain'],
         ['#toggle-real-book', 'lead-sheet-real-book', '1'],
         ['#toggle-keep-awake', 'keep_screen_awake', 'false'],
         ['#toggle-scroll-to-top', 'scroll_to_top_on_swipe', 'false'],
@@ -195,6 +197,18 @@ describe('app-preferences', () => {
         control<HTMLInputElement>(el, id).click()
         expect(localStorage.getItem(key), id).to.equal(value)
       }
+    })
+
+    it('keeps plain note names, and names by the scale again when they are turned off', async () => {
+      const el = await show()
+      const toggle = control<HTMLInputElement>(el, '#toggle-plain-names')
+      expect(toggle.checked).to.equal(false)
+      toggle.click()
+      expect(localStorage.getItem('note-names')).to.equal('plain')
+      expect(el.plainNames).to.equal(true)
+      toggle.click()
+      expect(localStorage.getItem('note-names')).to.equal('scale')
+      expect(el.plainNames).to.equal(false)
     })
 
     it('keeps where Nashville numbers count from in a minor key', async () => {

@@ -1,8 +1,11 @@
+import { ContextConsumer } from '@lit/context'
 import { rangeOfMetadata } from '../js/chart-range.ts'
 import type { ChartMetadata, ScoreRecord } from '../js/data-types.ts'
+import { displayPreferencesContext } from '../js/display-preferences.ts'
 import { songMelody } from '../js/melody-analysis.ts'
 import { noteName, semitonesBetween } from '../js/pitch.ts'
 import { t } from '../js/text.ts'
+import type { NoteNames } from '../js/transpose.ts'
 import { describeRange, type NoteRange, octaveNearGreen, rangeStatus } from '../js/voice-range.ts'
 import { OptionPicker, type PickerOption } from './option-picker.ts'
 
@@ -50,6 +53,12 @@ export class KeySelector extends OptionPicker<string> {
   declare originalKey: string
   declare range: NoteRange | null
   declare rangeKey: string
+
+  /** How notes are named (docs/TRANSPOSING.md), as the page's display preferences have it, kept current */
+  #display = new ContextConsumer(this, { context: displayPreferencesContext, subscribe: true })
+  get #names(): NoteNames {
+    return this.#display.value?.noteNames ?? 'scale'
+  }
 
   /** Counts the songs asked for by `showRangeOf`, so an answer for an earlier one is dropped */
   #asked = 0
@@ -109,7 +118,10 @@ export class KeySelector extends OptionPicker<string> {
         const moved = octaveNearGreen(shifted(this.range, semitonesBetween(this.rangeKey, key)))
         option.range = describeRange(rangeStatus(moved))
         // the notes it comes to in this key, to show what the colour means
-        option.notes = { low: noteName(moved.low, key), high: noteName(moved.high, key) }
+        option.notes = {
+          low: noteName(moved.low, key, this.#names),
+          high: noteName(moved.high, key, this.#names),
+        }
       }
       return option
     })

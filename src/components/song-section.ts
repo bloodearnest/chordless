@@ -131,6 +131,7 @@ export class SongSection extends LitElement {
     nashvilleMinor: { type: String, attribute: false },
     /** Show accidentals as ♯ and ♭ */
     unicodeAccidentals: { type: Boolean, attribute: 'unicode-accidentals' },
+    plainNames: { type: Boolean, attribute: 'plain-names' },
     /** @type {string} Key used for Nashville conversion */
     displayKey: { type: String, attribute: 'display-key' },
     /** @type {number} Capo value for display-only transposition */
@@ -161,6 +162,8 @@ export class SongSection extends LitElement {
   declare displayAsNashville: boolean
   declare nashvilleMinor: NashvilleMinor
   declare unicodeAccidentals: boolean
+  /** Notes named plainly (F, not E♯ in F♯ major): docs/TRANSPOSING.md */
+  declare plainNames: boolean
   declare displayKey: string
   declare capo: number
   declare capoKey: string
@@ -668,6 +671,7 @@ export class SongSection extends LitElement {
     this.displayAsNashville = false
     this.nashvilleMinor = DEFAULT_NASHVILLE_MINOR
     this.unicodeAccidentals = false
+    this.plainNames = false
     this.displayKey = ''
     this.capo = 0
     this.capoKey = ''
@@ -1029,6 +1033,7 @@ export class SongSection extends LitElement {
         .displayAsNashville=${this.displayAsNashville}
         .nashvilleMinor=${this.nashvilleMinor}
         .unicodeAccidentals=${this.unicodeAccidentals}
+        .plainNames=${this.plainNames}
         .displayKey=${this.displayKey}
         .capo=${this.capo}
         .capoKey=${this.capoKey}
@@ -1048,6 +1053,7 @@ export class SongSection extends LitElement {
           .displayAsNashville=${this.displayAsNashville}
           .nashvilleMinor=${this.nashvilleMinor}
           .unicodeAccidentals=${this.unicodeAccidentals}
+          .plainNames=${this.plainNames}
           .displayKey=${this.displayKey}
           .capo=${this.capo}
           .capoKey=${this.capoKey}
@@ -1173,6 +1179,7 @@ export class SongSection extends LitElement {
           .displayAsNashville=${this.displayAsNashville}
           .nashvilleMinor=${this.nashvilleMinor}
           .unicodeAccidentals=${this.unicodeAccidentals}
+          .plainNames=${this.plainNames}
           .invalid=${!!isInvalid}
           .capo=${this.capo}
           .capoKey=${this.capoKey}

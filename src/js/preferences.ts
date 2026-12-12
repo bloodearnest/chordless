@@ -7,7 +7,7 @@ import {
 } from './chart-colours.ts'
 import type { FontArea } from './fonts.ts'
 import { normalizePitch, type PitchId, pitchSemitones } from './instrument-pitch.ts'
-import { DEFAULT_NASHVILLE_MINOR, type NashvilleMinor } from './transpose.ts'
+import { DEFAULT_NASHVILLE_MINOR, type NashvilleMinor, type NoteNames } from './transpose.ts'
 import { normalizeTuning, type Tuning } from './tuning.ts'
 
 /**
@@ -65,6 +65,16 @@ export class AccidentalsPreferenceEvent extends Event {
   constructor(enabled: boolean) {
     super(AccidentalsPreferenceEvent.type)
     this.enabled = enabled
+  }
+}
+
+/** Whether notes are named by the key's scale or plainly changed (sent on window) */
+export class NoteNamesPreferenceEvent extends Event {
+  static readonly type = 'preferences:note-names-changed'
+  readonly names: NoteNames
+  constructor(names: NoteNames) {
+    super(NoteNamesPreferenceEvent.type)
+    this.names = names
   }
 }
 
@@ -229,6 +239,13 @@ const nashvilleMinor = definePreference<NashvilleMinor>({
   changed: minor => new NashvilleMinorPreferenceEvent(minor),
 })
 const accidentals = flag('use-unicode-accidentals', on => new AccidentalsPreferenceEvent(on))
+const noteNames = definePreference<NoteNames>({
+  keys: ['note-names'],
+  read: ([stored]) => (stored === 'plain' ? 'plain' : 'scale'),
+  write: names => names,
+  blocked: 'scale',
+  changed: names => new NoteNamesPreferenceEvent(names),
+})
 const realBook = flag('lead-sheet-real-book', on => new RealBookPreferenceEvent(on))
 
 const MUSICIAN_TYPE_KEY = 'musician_type'
@@ -411,6 +428,11 @@ export const setNashvilleMinor = (value: NashvilleMinor) => nashvilleMinor.set(v
 export const getUseUnicodeAccidentals = (): boolean => accidentals.get()
 export const setUseUnicodeAccidentals = (value: boolean) => accidentals.set(!!value)
 
+/** How notes are named: by the key's scale (E♯ in F♯ major, the default) or plainly (F): docs/TRANSPOSING.md */
+export const getNoteNames = (): NoteNames => noteNames.get()
+export const setNoteNames = (value: NoteNames) =>
+  noteNames.set(value === 'plain' ? 'plain' : 'scale')
+
 /** Whether lead sheets are engraved by hand, in the style of a Real Book (docs/LEAD_SHEETS.md) */
 export const getRealBookPreference = (): boolean => realBook.get()
 export const setRealBookPreference = (value: boolean) => realBook.set(!!value)
@@ -520,6 +542,7 @@ declare global {
     [NashvillePreferenceEvent.type]: NashvillePreferenceEvent
     [NashvilleMinorPreferenceEvent.type]: NashvilleMinorPreferenceEvent
     [AccidentalsPreferenceEvent.type]: AccidentalsPreferenceEvent
+    [NoteNamesPreferenceEvent.type]: NoteNamesPreferenceEvent
     [RealBookPreferenceEvent.type]: RealBookPreferenceEvent
     [SectionDefaultsEvent.type]: SectionDefaultsEvent
     [CapoPreferenceEvent.type]: CapoPreferenceEvent

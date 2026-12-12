@@ -149,6 +149,27 @@ describe('key-selector', () => {
       expect(notesOf('F#').textContent).to.equal('C#4–D#5')
     })
 
+    it('names the notes plainly when the person chooses, at once', async () => {
+      const { setNoteNames } = await import('../src/js/preferences.ts')
+      // (F♯4 to E5 in G is E♯4 to D♯5 in F♯ major)
+      await withRange({ low: 66, high: 76 })
+      const notesOf = (key: string) =>
+        must(optionOf(key)?.querySelector('.option-notes')).textContent
+      expect(notesOf('F#')).to.equal('E#4–D#5')
+      try {
+        setNoteNames('plain')
+        await settle()
+        await selector.updateComplete
+        expect(notesOf('F#')).to.equal('F4–D#5')
+      } finally {
+        setNoteNames('scale')
+        localStorage.removeItem('note-names')
+      }
+      await settle()
+      await selector.updateComplete
+      expect(notesOf('F#')).to.equal('E#4–D#5')
+    })
+
     it('puts the note that is out of range in bold, and none when the key fits', async () => {
       await withRange(D4_TO_E5)
       const outOf = (key: string) =>

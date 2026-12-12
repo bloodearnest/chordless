@@ -13,6 +13,7 @@ const KEYS = [
   'use-nashville',
   'nashville-minor',
   'use-unicode-accidentals',
+  'note-names',
   'musician_type',
   'section_defaults',
   'enable_capo',
@@ -106,6 +107,25 @@ describe('preferences', () => {
       expect(preferences.getNashvilleMinor()).to.equal('tonic')
       localStorage.setItem('nashville-minor', 'nonsense')
       expect(preferences.getNashvilleMinor()).to.equal('relative-major')
+    })
+  })
+
+  describe('how notes are named', () => {
+    it('is by the scale unless plain names are chosen, and said on window', async () => {
+      const preferences = await fresh()
+      expect(preferences.getNoteNames()).to.equal('scale')
+      const names = heard<InstanceType<Preferences['NoteNamesPreferenceEvent']>>(
+        'preferences:note-names-changed',
+        () => preferences.setNoteNames('plain')
+      )
+      expect(names.map(event => event.names)).to.deep.equal(['plain'])
+      expect(localStorage.getItem('note-names')).to.equal('plain')
+      expect(preferences.getNoteNames()).to.equal('plain')
+      // (anything else is the scale's names)
+      preferences.setNoteNames('nonsense' as never)
+      expect(localStorage.getItem('note-names')).to.equal('scale')
+      localStorage.setItem('note-names', 'nonsense')
+      expect(preferences.getNoteNames()).to.equal('scale')
     })
   })
 

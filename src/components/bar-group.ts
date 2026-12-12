@@ -24,6 +24,7 @@ export class BarGroup extends LitElement {
     nashvilleMinor: { type: String, attribute: false },
     /** Show accidentals as ♯ and ♭ */
     unicodeAccidentals: { type: Boolean, attribute: 'unicode-accidentals' },
+    plainNames: { type: Boolean, attribute: 'plain-names' },
     displayKey: { type: String, attribute: 'display-key' },
     capo: { type: Number },
     capoKey: { type: String, attribute: 'capo-key' },
@@ -33,6 +34,8 @@ export class BarGroup extends LitElement {
   declare displayAsNashville: boolean
   declare nashvilleMinor: NashvilleMinor
   declare unicodeAccidentals: boolean
+  /** Notes named plainly (F, not E♯ in F♯ major): docs/TRANSPOSING.md */
+  declare plainNames: boolean
   declare displayKey: string
   declare capo: number
   declare capoKey: string
@@ -126,6 +129,7 @@ export class BarGroup extends LitElement {
     this.displayAsNashville = false
     this.nashvilleMinor = DEFAULT_NASHVILLE_MINOR
     this.unicodeAccidentals = false
+    this.plainNames = false
     this.displayKey = ''
     this.capo = 0
     this.capoKey = ''
@@ -198,6 +202,7 @@ export class BarGroup extends LitElement {
           .displayAsNashville=${this.displayAsNashville}
           .nashvilleMinor=${this.nashvilleMinor}
           .unicodeAccidentals=${this.unicodeAccidentals}
+          .plainNames=${this.plainNames}
           .capo=${this.capo}
           .capoKey=${this.capoKey}
         ></chord-display>
