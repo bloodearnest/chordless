@@ -1663,7 +1663,8 @@ body.edit-mode .key-selector:focus {
   }
 
   body:has(> setlist-print) {
-    height: auto;
+    /* (100%, of the page: the paper's songs are a page tall, and the notice is at its foot) */
+    height: 100%;
     max-width: none;
     overflow: visible;
     box-shadow: none;
@@ -1673,6 +1674,7 @@ body.edit-mode .key-selector:focus {
   }
 
   html:has(body > setlist-print) {
+    height: 100%;
     overflow: visible;
     background: #fff;
   }

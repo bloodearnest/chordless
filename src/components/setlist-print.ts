@@ -116,6 +116,7 @@ export class SetlistPrint extends LitElement {
         --font-ui-small: 9pt;
         --song-margin: 0;
         line-height: 1.35;
+        height: 100%;
       }
     }
 
@@ -140,12 +141,13 @@ export class SetlistPrint extends LitElement {
     }
 
     /* A song is at least a page tall, with its notice at the foot of its last page (as on SongSelect's
-       charts). In print 100vh is the height of the page's content area; a hair less, so rounding never
-       makes a page of its own. A song longer than a page has its notice after its last part. */
+       charts). The height is a percentage, of the page's content area (style.css gives <html>, <body> and
+       this a height of 100% in print): not vh, which a browser's print takes from the window, not the page.
+       A song longer than a page has its notice after its last part. */
     .song {
       display: flex;
       flex-direction: column;
-      min-height: calc(100vh - 2px);
+      min-height: 100%;
       break-after: page;
     }
     .song .notice {

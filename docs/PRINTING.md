@@ -44,9 +44,10 @@ the foot of every song. The licence is the space's `ccliLicence`, else the one t
   neither the dark theme, the reader's own chord and annotation colours, their tints (chord and annotation highlights) nor the screen's
   text size reaches the page. Tints are for the screen: they are reset on the paper, and a test checks it. Custom properties inherit into the charts'
   shadow roots, which is how it reaches them.
-- A part is not cut across two pages (`break-inside: avoid` in `song-section`), and a song's title is kept with its first part.
+- A part is not cut across two pages: `song-section` is `display: block` in print with `break-inside: avoid` (a custom element is inline by default, and an inline box is never kept whole), so a part that does not fit goes to the next page whole. A part longer than a page has to be cut. A song's title is kept with its first part.
+- The browser's own header and footer (date, address, page number) are the print window's "Headers and footers" option, not ours.
 
 ## Not done
 
-- The notice is at the foot of a song's last page (each song is at least a page tall: `min-height` of the page's `100vh`, which Chromium takes as the page's height when printing; checked in A4 and Letter). Where a browser reads `vh` differently in print, it sits just under the song instead.
+- The notice is at the foot of a song's last page: each song is at least a page tall (`min-height: 100%`, with `<html>`, `<body>` and the paper at `height: 100%` in print, so it is the page's, whatever the size of the window; `100vh` was tried first and is the window's height in a real print, though it is the page's in headless Chromium). A song longer than a page has its notice after its last part, and if that part fills the page the notice has a page of its own (a flex item cannot be kept with the part before it).
 - Whether a browser says "after print" differs (iOS Safari may not): the paper then stays, hidden, until the next print replaces it.
