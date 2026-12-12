@@ -20,6 +20,7 @@ import {
   type NashvilleMinor,
   noteToSemitone,
   parseChord,
+  plainChord,
   transposeChord,
   transposeChordBySemitones,
   transposeKeyName,
@@ -310,6 +311,38 @@ test('no note is named with more than one sharp or flat, in any key', () => {
     }),
     params
   )
+})
+
+test('with plain names, a moved chord sounds the same and keeps all else, but is never named E♯, B♯, F♭ or C♭', () => {
+  fc.assert(
+    fc.property(keyArb, semitonesArb, chordArb, (key, n, chord) => {
+      const scale = transposeChordBySemitones(chord.text, n, key).chord
+      const plain = plainChord(scale)
+      const [a, b] = [split(scale), split(plain)]
+      assert.equal(
+        pitchClass(b.root as string),
+        pitchClass(a.root as string),
+        `${scale} / ${plain}`
+      )
+      assert.equal(b.bass === null, a.bass === null)
+      if (a.bass) assert.equal(pitchClass(b.bass as string), pitchClass(a.bass))
+      assert.equal(b.extensions, a.extensions)
+      assert.equal(b.wrapperPrefix + b.wrapperSuffix, a.wrapperPrefix + a.wrapperSuffix)
+      for (const note of [b.root, b.bass])
+        if (note) assert.doesNotMatch(note, /^(E#|B#|Fb|Cb)$/, plain)
+      // (a chord with none of the four is as it was, letter for letter)
+      if (![a.root, a.bass].some(note => note && /^(E#|B#|Fb|Cb)$/.test(note)))
+        assert.equal(plain, scale)
+    }),
+    params
+  )
+})
+
+test('what is not a chord is left as it is by plain names', () => {
+  for (const text of ['', '|', 'N.C.', '%', 'x', 'Hm', '(']) assert.equal(plainChord(text), text)
+  // (and the chords the transposer names in F♯ and C♭)
+  assert.equal(plainChord('E#m7/B#'), 'Fm7/C')
+  assert.equal(plainChord('(Cb/Fb)'), '(B/E)')
 })
 
 test('a chord taken apart gives back the root, extension, bass and brackets it was put together from', () => {
