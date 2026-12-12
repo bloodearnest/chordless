@@ -1666,12 +1666,15 @@ body.edit-mode .key-selector:focus {
 /* Printing a setlist (docs/PRINTING.md). <setlist-print> is put in <body> for the time it takes to print:
    everything else is taken out of the page, and the page is paper, whatever the theme. */
 @media print {
+  /* No page margin: a browser prints its own header and footer (the date, the address, "1/16") in the
+     margin, and none when there is none. The margin is the songs' padding instead (<setlist-print>). */
   @page {
-    margin: 14mm;
+    margin: 0;
   }
 
   body:has(> setlist-print) {
-    height: auto;
+    /* (100%, of the page: the paper's songs are a page tall, and the notice is at its foot) */
+    height: 100%;
     max-width: none;
     overflow: visible;
     box-shadow: none;
@@ -1681,6 +1684,7 @@ body.edit-mode .key-selector:focus {
   }
 
   html:has(body > setlist-print) {
+    height: 100%;
     overflow: visible;
     background: #fff;
   }
