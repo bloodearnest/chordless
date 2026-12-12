@@ -3,7 +3,7 @@
  * its readers and writers all need. A note is a MIDI number (60 is middle C, C4); a key signature
  * is its count of sharps (positive) or flats (negative), MusicXML's `fifths`.
  */
-import { getKeyOffset, transposeNote } from './transpose.ts'
+import { getKeyOffset, noteInKey } from './transpose.ts'
 
 export type Step = 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'B'
 
@@ -76,15 +76,13 @@ export function describeSignature(signature: number): string {
   return `${accidentals} (${MAJOR_OF_SIGNATURE[at]} major or ${MINOR_OF_SIGNATURE[at]} minor)`
 }
 
-/** A key written with flats (F and the flat keys, and D, G and C minor), so its notes are too */
-const FLAT_KEY = /^(?:[A-G]b|F)m?$|^(?:Dm|Gm|Cm)$/
-
-/** A note's name in a key, with its octave: 'F#5' in G, 'Eb5' in Bb */
+/** A note's name in a key, with its octave: 'F#5' in G, 'Eb5' in Bb, 'E#4' in F# (docs/TRANSPOSING.md, "Naming notes") */
 export function noteName(midi: number, key: string): string {
-  const pitchClass = ((midi % 12) + 12) % 12
-  const name = transposeNote('C', pitchClass, FLAT_KEY.test(key), key) as string
-  // B is Cb in a very flat key, and that is an octave up in the number
-  return `${name}${Math.floor(midi / 12) - 1 + (name === 'Cb' ? 1 : 0)}`
+  const name = noteInKey(midi, key)
+  const step = name[0] as Step
+  // (the octave of the letter: B♯3 is the C of octave 4 by its number, C♭5 the B of octave 4)
+  const octave = (midi - SEMITONES[step] - alterOf(name[1])) / 12 - 1
+  return `${name}${octave}`
 }
 
 /**

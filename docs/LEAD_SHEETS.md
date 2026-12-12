@@ -145,8 +145,8 @@ Transposing is the notes moved by the interval and renamed for the new key, whic
 rule as the key picker: a key is a pitch class, so of the shift and the octave either side of it the one
 that sits least outside the green range wins, and a sheet and the picker never show different octaves. The
 chords take the plain nearest interval (they have no octave) through `transposeChord`. Notes are named
-with `noteName`, so a sharp key gets sharps and a flat key flats; the unusual keys (F# major's E#) are named
-as the chord transposer names them (`docs/TRANSPOSING.md`). The range is of the sung notes: cue notes are not counted.
+with `noteName`, by the rule chords are named by (`docs/TRANSPOSING.md`, "Naming notes"): a note's letter is its place in
+the key's scale, so F♯ major has E♯ and G♯ minor F♯. The range is of the sung notes: cue notes are not counted.
 
 ## Where it is kept
 

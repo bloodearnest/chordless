@@ -46,11 +46,11 @@ convention, not taste. A note is **named by its interval from the key**:
 
 Not decided: a chord's **function**. `F♯7` in C may be ♯4 or the dominant of V; only the key and the sound
 are known, so it is ♯4. And correct naming gives E♯ in F♯ major, B♯ in C♯, F♭ and C♭ in C♭; a
-preference to show F, C, E and B instead is planned, not built.
+preference to show F, C, E and B instead is planned, not built (TODO).
 
-`pitch.ts` (instrument pitch names) and lead sheets (`noteName`, `docs/LEAD_SHEETS.md`) still name notes
-by the key's side (sharps or flats), the older rule: a `todo` test in `tests/pitch.node.test.ts` shows where they differ
-(F for E♯ in F♯ major, G♭ for F♯ in G♯ minor).
+Notes on their own (a range, a lead sheet's notes: `noteName` in `pitch.ts`, through `noteInKey`) are named by the same
+rule, with the octave of the letter: B♯3 is the C of octave 4 by its number. Before December 2026 they were named by the
+key's side (sharps or flats), so F♯ major had F for E♯ and G♯ minor G♭ for F♯ (`tests/pitch.node.test.ts`).
 
 ## Nashville numbers
 
