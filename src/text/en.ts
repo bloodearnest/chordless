@@ -1080,7 +1080,7 @@ import-sheet-sheet-help = The lead sheet's version takes the place of the SongSe
 import-sheet-replaces = This replaces what the library has for this song now. Setlists that use it keep working.
 import-sheet-saves = The lead sheet is not saved until you choose.
 import-sheet-button = Import this song
-import-sheet-saved-both = Saved as two versions: the SongSelect ChordPro chart, and "SongSelect Lead Sheet", made from the lead sheet.
+import-sheet-saved-both = Saved as two versions: "SongSelect ChordPro", and "SongSelect Lead Sheet", made from the lead sheet.
 import-sheet-saved-chordpro = Saved as the SongSelect ChordPro chart only.
 import-sheet-saved-sheet = Saved as the lead sheet's version only.
 import-which-version = Which version?
@@ -1229,6 +1229,9 @@ origin-unknown = Importer unknown
 
 # The name of a song's version made from its SongSelect lead sheet, when it is not the same as the SongSelect ChordPro (docs/DERIVED_CHARTS.md)
 variant-songselect-lead-sheet = SongSelect Lead Sheet
+
+# The name of a song's version that is the SongSelect ChordPro, once the song has a version made from its lead sheet too: it was "Original" until then
+variant-songselect-chordpro = SongSelect ChordPro
 
 ## Importing a setlist from an email (the page the reply Chordless sends links to, where the setlist waits)
 

@@ -287,7 +287,7 @@ export class SongVersions extends LitElement {
     const view = (words: string) =>
       reason
         ? html`<help-tooltip class="why" message=${reason}
-            ><span class="view ${sheet ? '' : 'off'}">${words}</span></help-tooltip
+            ><span class="view off">${words}</span></help-tooltip
           >`
         : html`<span class="view">${words}</span>`
     return html`<div class="views">

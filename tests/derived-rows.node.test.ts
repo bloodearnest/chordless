@@ -261,6 +261,8 @@ describe('attachLeadSheet, two rows', () => {
     assert.equal(row.variantOf, 'chart')
     assert.equal(row.isDefault, false)
     assert.equal(row.variantLabel, 'SongSelect Lead Sheet')
+    // (the chart's version, "Original" until now, is named for what it is next to the other; a name the person gave is kept)
+    assert.equal(state.songs.get('chart')?.variantLabel, 'SongSelect ChordPro')
     assert.equal(row.importSource, LEAD_SHEET_SOURCE)
     assert.equal(row.generator, GENERATOR_VERSION)
     assert.equal(row.detection, null)

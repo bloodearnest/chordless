@@ -162,9 +162,12 @@ export async function attachLeadSheet(
     return saved ?? chart
   }
   if (await db.getScore(chart.uuid)) await db.deleteScore(chart.uuid)
-  if (!sameFound(chart.detection, detection))
+  // (the two versions are told apart by name: the chart's is called "Original" until it is named, which says nothing next to the other)
+  const unnamed = !chart.variantLabel || chart.variantLabel === 'Original'
+  if (unnamed || !sameFound(chart.detection, detection))
     await db.updateSong(chart.uuid, song => {
       song.detection = detection
+      if (unnamed) song.variantLabel = t('variant-songselect-chordpro')
     })
   const existing = await leadSheetRowOf(db, chart)
   const text = withHeader(sheet.derived.generated, chart.title, sheet.derived.sheetKey)

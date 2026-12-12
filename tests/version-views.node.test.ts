@@ -22,6 +22,21 @@ describe('viewsOf', () => {
   })
 })
 
+describe('badgeOf and a result of another shape', () => {
+  it('reads sections that are not a list, or not numbers, as no difference', () => {
+    assert.equal(badgeOf(song({ detection: { sections: 'none' } }), true, []), 'matches')
+    assert.equal(
+      badgeOf(song({ detection: { sections: [null, { differences: 'x' }] } }), true, []),
+      'matches'
+    )
+    assert.equal(
+      badgeOf(song({ detection: { sections: [{ differences: 1 }] } }), true, []),
+      'songselect'
+    )
+    assert.equal(badgeOf(song({ detection: { key: false } }), true, []), 'songselect')
+  })
+})
+
 describe('badgeOf', () => {
   it('says SongSelect for a SongSelect chart, and that it matches where its lead sheet agrees', () => {
     assert.equal(badgeOf(song(), false, []), 'songselect')
