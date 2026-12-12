@@ -68,6 +68,23 @@ the session; `chordless.perf.by_song`, below, can. So:
   (and the first swipe on the iPad stopped between two songs; the layout check below is for that).
   The song that is about to be seen is the exception: it is drawn at once, as before.
 
+## Not painted: the songs that are drawn and far
+
+Where the browser has no `content-visibility` (Safari before 18), a song that is drawn and off the screen is
+still composited and painted: each is a scroller with a layer and tiles of its own. A recording from an iPad
+on iOS 17 (Safari's Web Inspector, `/ios-debugging.html`) showed the compositing, not scripts or layout, as the
+cost that grew through the setlist, and a few frames at songs 11 and 12 of 16 about a quarter slower.
+
+- **Hidden, not undrawn.** `_showNear(index)` (called at the start of `_drawAround`, so before the scroll) sets
+  `data-near` on the songs within `NEAR_RADIUS` (1) of the one in view; `style.css` hides the others
+  (`visibility: hidden`) when the row has `data-hide-far`, which the page sets where
+  `CSS.supports('content-visibility', 'auto')` is false. A hidden song keeps its size and its place, so the snap
+  points and the observer do not change, and it is shown before it is swiped to.
+- **It does not replace drawing only the near songs.** Hiding skips painting and compositing, not making the
+  elements, their layout and their memory: that is what the window and taking songs away are for.
+- A guess, not a measured fix: whether it helps shows in `chordless.perf.by_song` for iPads
+  after it is deployed.
+
 ## Tuned to the device
 
 A fast device can draw songs ahead without a long frame, and should draw further, so that a swipe never

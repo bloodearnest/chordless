@@ -56,6 +56,39 @@ describe('the setlist page draws the songs near the one in view', () => {
     expect(drawn()).to.deep.equal([0, 1, 2, 3])
   })
 
+  describe('hiding the songs that are drawn and far', () => {
+    /** The songs marked as the ones to paint, by place */
+    const near = () =>
+      rig
+        .$$('.section[id^="song-"]')
+        .flatMap(section =>
+          section.hasAttribute('data-near') ? [Number(section.id.slice(5))] : []
+        )
+
+    it('marks the song next to the overview, and then the ones next to the song shown', async () => {
+      await rig.open(4, {}, windowed)
+      expect(near()).to.deep.equal([0])
+      rig.page.showSong(2, true)
+      expect(near()).to.deep.equal([1, 2, 3])
+      rig.page.showSong(0, true)
+      expect(near()).to.deep.equal([0, 1])
+    })
+
+    it('marks them before the scroll, so that the song swiped to is never hidden', async () => {
+      await rig.open(4, {}, windowed)
+      rig.page.showSong(3, true)
+      // (in the same turn as the move: no frame shows it hidden)
+      expect(near()).to.include(3)
+    })
+
+    it('says on the row that the far songs are hidden, where the browser has no content-visibility', async () => {
+      await rig.open(4, {}, windowed)
+      expect(rig.$('.song-container')?.hasAttribute('data-hide-far')).to.equal(
+        !CSS.supports('content-visibility', 'auto')
+      )
+    })
+  })
+
   it('draws the songs near the one swiped to', async () => {
     await rig.open(4, {}, windowed)
     await waitUntil(() => drawn().length === 2)

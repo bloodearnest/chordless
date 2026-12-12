@@ -52,4 +52,27 @@ test.describe('a setlist draws the songs near the one in view', () => {
     // (the overview is the one in view, and is not one of the songs' places)
     await expect(page.locator('#overview')).not.toHaveCSS('content-visibility', 'auto')
   })
+
+  test('hides the songs that are drawn and not next to the one in view, and shows them when they are', {
+    tag: '@logic',
+  }, async ({ page }) => {
+    await openApp(page, '/songs')
+    // (pinned at three ahead, so that all three songs are drawn: the far one is drawn, and hidden)
+    await page.evaluate(() => localStorage.setItem('setlist_window', '2'))
+    const url = await seedSetlist(page)
+    await page.goto(`${url}/song/0`)
+    await expect(page.locator('#song-2 song-display')).toBeAttached()
+    // (the rule is for browsers with no content-visibility, and the page asks for it there: this one
+    // has it, so ask for it here)
+    await page.locator('.song-container').evaluate(row => row.setAttribute('data-hide-far', ''))
+    await expect(page.locator('#song-0')).toHaveCSS('visibility', 'visible')
+    await expect(page.locator('#song-1')).toHaveCSS('visibility', 'visible')
+    await expect(page.locator('#song-2')).toHaveCSS('visibility', 'hidden')
+    // Moving on to the next song shows the one after it, and keeps the one before
+    await page.keyboard.press('ArrowRight')
+    await expect(page.locator('#app-header')).toContainText('Bravo Song')
+    await expect(page.locator('#song-2')).toHaveCSS('visibility', 'visible')
+    await expect(page.locator('#song-0')).toHaveCSS('visibility', 'visible')
+    await expect(page.locator('#song-1')).toBeInViewport()
+  })
 })
