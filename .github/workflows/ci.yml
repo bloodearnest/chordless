@@ -70,6 +70,7 @@ jobs:
         uses: ./.github/actions/setup
         with:
           tools: node just actionlint zizmor shellcheck terraform
+          signatures: "true"
       - run: just lint
         env:
           # zizmor's online audits (impostor-commit) read the actions' repositories

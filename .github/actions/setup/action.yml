@@ -15,6 +15,9 @@ inputs:
   browser:
     description: The Playwright browser (chromium, webkit, chrome, msedge), or none
     default: none
+  signatures:
+    description: Restore what scripts/audit-deps.sh remembers of a lockfile whose npm signatures were checked ("true" or "false")
+    default: "false"
 
 outputs:
   save:
@@ -43,6 +46,8 @@ runs:
           echo "npm=npm-$PLATFORM-$LOCK_HASH"
           echo "npm-prefix=npm-$PLATFORM-"
           echo "browser=browser-$PLATFORM-$BROWSER-$LOCK_HASH"
+          # the stamp that says this lockfile's signatures were checked (scripts/audit-deps.sh): of the lockfile alone, whatever the platform
+          echo "signatures=npm-signatures-$LOCK_HASH"
           # the providers the stacks lock (scripts/infra-check.sh reads and fills this directory)
           echo "terraform=terraform-providers-$PLATFORM-$TF_HASH"
         } >>"$GITHUB_OUTPUT"
@@ -53,6 +58,14 @@ runs:
       with:
         path: ${{ runner.os == 'Windows' && '~\AppData\Local\mise' || '~/.local/share/mise' }}
         key: ${{ steps.keys.outputs.tools }}
+
+    - name: Restore what the signature check remembers
+      id: signatures-cache
+      if: inputs.signatures == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/chordless
+        key: ${{ steps.keys.outputs.signatures }}
 
     - name: Install the tools
       shell: bash
@@ -115,9 +128,10 @@ runs:
         TERRAFORM: ${{ contains(inputs.tools, 'terraform') && steps.terraform-cache.outputs.cache-hit != 'true' }}
         MODULES: ${{ inputs.npm == 'true' && steps.modules-cache.outputs.cache-hit != 'true' }}
         BROWSER: ${{ (inputs.browser == 'chromium' || inputs.browser == 'webkit') && steps.browser-cache.outputs.cache-hit != 'true' }}
+        SIGNATURES: ${{ inputs.signatures == 'true' && steps.signatures-cache.outputs.cache-hit != 'true' }}
       run: |
         echo "json=$(jq -c \
           --argjson tools "$([ "$TOOLS_HIT" = true ] && echo false || echo true)" \
           --argjson modules "$MODULES" --argjson browser "$BROWSER" \
-          --argjson terraform "$TERRAFORM" \
-          '. + {save_tools: $tools, save_modules: $modules, save_browser: $browser, save_terraform: $terraform}' <<<"$KEYS")" >>"$GITHUB_OUTPUT"
+          --argjson terraform "$TERRAFORM" --argjson signatures "$SIGNATURES" \
+          '. + {save_tools: $tools, save_modules: $modules, save_browser: $browser, save_terraform: $terraform, save_signatures: $signatures}' <<<"$KEYS")" >>"$GITHUB_OUTPUT"
