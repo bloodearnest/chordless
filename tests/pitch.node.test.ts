@@ -85,11 +85,7 @@ test('a note named in any key reads back as the same note, octave and all', () =
   )
 })
 
-test('the seven notes of a key’s scale are named with seven different letters', {
-  todo:
-    'noteName names by the key’s side (sharps or flats), the older rule docs/TRANSPOSING.md says it still uses: F in F♯ ' +
-    'major (E♯), F and C in C♯ (E♯, B♯), E in C♭ (F♭), G♭ in G♯ minor (F♯), and more in D♯ and A♯ minor',
-}, () => {
+test('the seven notes of a key’s scale are named with seven different letters', () => {
   for (const key of KEYS) {
     const tonic = tonicOf(key)
     const scale = tonic.minor ? MINOR_SCALE : MAJOR_SCALE
@@ -142,4 +138,16 @@ test('the step from one key to another is the nearest way round, and lands on it
     }),
     params
   )
+})
+
+test('a note is named by its place in the key, with the octave of its letter', () => {
+  // (found by the property above: these were F4, C4, G♭4, E4 and B4, by the key's sharps or flats)
+  assert.equal(noteName(65, 'F#'), 'E#4')
+  assert.equal(noteName(60, 'C#'), 'B#3')
+  assert.equal(noteName(66, 'G#m'), 'F#4')
+  assert.equal(noteName(64, 'Cb'), 'Fb4')
+  assert.equal(noteName(71, 'Abm'), 'Cb5')
+  // (and a note outside the scale as the rule names it: ♭7 in C, ♯4 in G)
+  assert.equal(noteName(70, 'C'), 'Bb4')
+  assert.equal(noteName(73, 'G'), 'C#5')
 })

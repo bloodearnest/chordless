@@ -180,6 +180,15 @@ function nameInKey(pitch: number, key: string, written: Accidental | null): stri
   return names.find(name => wanted && name.endsWith(wanted)) ?? names[0]
 }
 
+/**
+ * A note (a pitch, any octave) named in a key by the rule chords are named by (docs/TRANSPOSING.md): its letter from its
+ * place in the key's scale, so F♯ major has E♯ and C♭ major F♭; by the key's side (sharps or flats) where the rule has no
+ * name without a double sharp or flat, or the key is not one
+ */
+export function noteInKey(pitch: number, key: string): string {
+  return nameInKey(pitch, key, null) ?? semitoneToNote(pitch, usesFlats(key), key, null)
+}
+
 /** A chord taken apart (see parseChord) */
 export interface ParsedChord {
   root: string | null
