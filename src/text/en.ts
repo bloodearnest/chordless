@@ -1653,6 +1653,43 @@ home-shared = Shared with me
 home-more-loading = Loading earlier setlists…
 home-month-unknown = No date
 setlist-share = Share setlist
+
+## Printing a setlist (docs/PRINTING.md)
+
+# The button by Share, and the heading of the dialog it opens
+setlist-print = Print setlist
+print-heading = Print setlist
+print-intro = Each song starts on a page of its own, in the key, capo and tuning shown now. Your browser's print window opens next: choose "Save as PDF" there for one PDF file, or a printer.
+print-mode-heading = What to print
+print-mode-everything = Every part of every song
+print-mode-everything-note = Ignores what is hidden or collapsed. Choose what each song prints as below.
+print-mode-as-set = As shown now
+print-mode-as-set-note = Each part as you have it set: hidden parts left out, chords or lyrics only as chosen. A song shown as its lead sheet prints the lead sheet.
+print-songs-heading = Each song prints as
+# The choices for one song. Lyrics and chords is the default.
+print-content-both = Lyrics and chords
+print-content-lyrics = Lyrics
+print-content-chords = Chords
+print-content-sheet = Lead sheet
+# Shown where a song has no lead sheet
+print-no-sheet = No lead sheet for this song
+# The setlist has no songs to print
+print-empty = There are no songs to print.
+print-button = Print
+print-preparing = Getting the pages ready…
+# A toast: the pages could not be made. The reason is behind Details.
+toast-print-failed = Couldn't get the setlist ready to print.
+# Under each song's title on a printed page: its key, tempo, time and capo, joined with " | ".
+# { $key } is a key such as G or F#m, { $tempo } beats per minute, { $time } a time signature such as 4/4, { $capo } a fret.
+print-key = Key - { $key }
+print-tempo = Tempo - { $tempo }
+print-time = Time - { $time }
+print-capo = Capo - { $capo }
+# At the foot of a printed chart that has no notice of its own. { $number } is the CCLI song number, or the church's licence number.
+print-ccli-song = CCLI Song # { $number }
+print-ccli-licence = CCLI License # { $number }
+# At the very foot of each printed page. { $setlist } is the setlist's name, { $number } the song's place and { $total } how many songs.
+print-footer = { $setlist } - song { $number } of { $total }
 songs-search = Search songs by title, artist, or lyrics...
 songs-search-start = Start typing to search songs...
 

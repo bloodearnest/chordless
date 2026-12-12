@@ -315,7 +315,20 @@ export class ScoreView extends LitElement {
     }
   }
 
-  async _engrave(): Promise<void> {
+  /** Resolves once the sheet that was asked for last is engraved (or has failed): a printout waits for it */
+  async settled(): Promise<void> {
+    await this.updateComplete
+    await this._engraving
+    await this.updateComplete
+  }
+  _engraving: Promise<void> = Promise.resolve()
+
+  _engrave(): Promise<void> {
+    this._engraving = this._engraveNow()
+    return this._engraving
+  }
+
+  async _engraveNow(): Promise<void> {
     const melody = this.melody
     if (!melody) {
       this._pages = []

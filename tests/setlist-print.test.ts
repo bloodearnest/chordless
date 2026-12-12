@@ -1,0 +1,114 @@
+import { expect, fixture, html } from '@open-wc/testing'
+import '../src/components/setlist-print.ts'
+import type { PrintSong, SetlistPrint } from '../src/components/setlist-print.ts'
+import type { SongDisplay } from '../src/components/song-display.ts'
+import type { SongSection } from '../src/components/song-section.ts'
+import { ChordProParser } from '../src/js/parser.ts'
+import type { PrintContent } from '../src/js/setlist/print-plan.ts'
+
+const { describe, it } = window
+
+const CHART =
+  '{title: One}\n{key: G}\n\n{comment: Verse}\n[G]Amazing [C]grace\n\n{comment: Chorus}\n[D]Sing it'
+
+function song(index: number, set: Partial<PrintSong> = {}): PrintSong {
+  return {
+    songIndex: index,
+    title: `Song ${index + 1}`,
+    author: 'A. Writer',
+    meta: 'Key - G | Tempo - 72',
+    parsed: new ChordProParser().parse(CHART),
+    capo: 0,
+    tuning: null,
+    pitch: null,
+    annotations: null,
+    cues: null,
+    content: 'both' as PrintContent,
+    sheet: null,
+    notice: ['CCLI Song # 1', 'CCLI License # 2'],
+    ...set,
+  }
+}
+
+describe('setlist-print', () => {
+  async function show(set: Partial<SetlistPrint>) {
+    const paper = await fixture<SetlistPrint>(html`<setlist-print></setlist-print>`)
+    Object.assign(paper, set)
+    await paper.ready()
+    return paper
+  }
+  const sections = (paper: SetlistPrint, index: number) =>
+    Array.from(
+      paper.renderRoot
+        .querySelectorAll<SongDisplay>('song-display')
+        [index].shadowRoot?.querySelectorAll<SongSection>('song-section') ?? []
+    )
+
+  it('is not shown on the screen, only on paper', async () => {
+    const paper = await show({ songs: [song(0)] })
+    expect(getComputedStyle(paper).display).to.equal('none')
+  })
+
+  it('starts each song in a section of its own, with its title, writers, key and notice', async () => {
+    const paper = await show({ songs: [song(0), song(1)], setlistName: 'Sunday' })
+    const pages = paper.renderRoot.querySelectorAll('section.song')
+    expect(pages).to.have.length(2)
+    expect(pages[1].querySelector('h1')?.textContent).to.equal('Song 2')
+    expect(pages[0].querySelector('.author')?.textContent).to.equal('A. Writer')
+    expect(pages[0].querySelector('.meta')?.textContent).to.equal('Key - G | Tempo - 72')
+    expect(pages[0].querySelector('.notice')?.textContent).to.contain('CCLI License # 2')
+    expect(pages[1].querySelector('.where')?.textContent).to.equal('Sunday - song 2 of 2')
+  })
+
+  it('leaves out the writers and key when it has none', async () => {
+    const paper = await show({ songs: [song(0, { author: '', meta: '' })] })
+    expect(paper.renderRoot.querySelector('.author')).to.equal(null)
+    expect(paper.renderRoot.querySelector('.meta')).to.equal(null)
+  })
+
+  it('everything: shows every part, however the song is set on the screen', async () => {
+    const paper = await show({
+      mode: 'everything',
+      songs: [song(0)],
+      // (what the screen has is not asked for)
+      resolve: () => ({ hideMode: 'hide', isCollapsed: true, isHidden: true }),
+    })
+    expect(sections(paper, 0).map(section => section.isHidden)).to.deep.equal([false, false])
+    expect(sections(paper, 0).map(section => section.hideMode)).to.deep.equal(['none', 'none'])
+    expect(sections(paper, 0).every(section => !section.editMode)).to.equal(true)
+  })
+
+  it('everything: prints each song as lyrics only, or chords only, as chosen', async () => {
+    const paper = await show({
+      mode: 'everything',
+      songs: [song(0, { content: 'lyrics' }), song(1, { content: 'chords' })],
+    })
+    expect(sections(paper, 0).map(section => section.hideMode)).to.deep.equal(['chords', 'chords'])
+    expect(sections(paper, 1).map(section => section.hideMode)).to.deep.equal(['lyrics', 'lyrics'])
+  })
+
+  it('as set: each part is as the screen has it, a hidden part too', async () => {
+    const asked: [number, number][] = []
+    const paper = await show({
+      mode: 'as-set',
+      songs: [song(3, { content: 'sheet' })],
+      resolve: (songIndex, sectionIndex) => {
+        asked.push([songIndex, sectionIndex])
+        return sectionIndex === 0
+          ? { hideMode: 'lyrics', isCollapsed: false, isHidden: false }
+          : { hideMode: 'hide', isCollapsed: false, isHidden: true }
+      },
+    })
+    expect(asked).to.deep.equal([
+      [3, 0],
+      [3, 1],
+    ])
+    expect(sections(paper, 0).map(section => section.hideMode)).to.deep.equal(['lyrics', 'hide'])
+    expect(sections(paper, 0).map(section => section.isHidden)).to.deep.equal([false, true])
+  })
+
+  it('has nothing to wait for with no songs', async () => {
+    const paper = await show({ songs: [] })
+    expect(paper.renderRoot.querySelectorAll('section.song')).to.have.length(0)
+  })
+})

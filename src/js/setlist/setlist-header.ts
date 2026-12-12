@@ -264,9 +264,11 @@ export class SetlistHeader {
     this.showCurrentCapo()
   }
 
-  /** The share button: on the overview only. Share is lit while the setlist is shared */
+  /** The share and print buttons: on the overview only. Share is lit while the setlist is shared */
   showButtons(show: boolean) {
     this.refreshLive()
+    const print = this.#find('#print-button')
+    if (print) print.hidden = !show
     const share = this.#find('#share-button')
     if (!share) return
     share.hidden = !show

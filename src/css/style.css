@@ -1654,3 +1654,30 @@ body.edit-mode .key-selector:focus {
   background-color: var(--bg-secondary, #f8f9fa);
   color: var(--text-color);
 }
+
+/* Printing a setlist (docs/PRINTING.md). <setlist-print> is put in <body> for the time it takes to print:
+   everything else is taken out of the page, and the page is paper, whatever the theme. */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  body:has(> setlist-print) {
+    height: auto;
+    max-width: none;
+    overflow: visible;
+    box-shadow: none;
+    background: #fff;
+    color: #000;
+    font-size: initial;
+  }
+
+  html:has(body > setlist-print) {
+    overflow: visible;
+    background: #fff;
+  }
+
+  body:has(> setlist-print) > :not(setlist-print) {
+    display: none !important;
+  }
+}

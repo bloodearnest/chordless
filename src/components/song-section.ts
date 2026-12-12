@@ -190,6 +190,13 @@ export class SongSection extends LitElement {
         background-color 0.25s ease-in-out;
     }
 
+    /* On paper a part goes whole onto the next page, not cut across two (docs/PRINTING.md) */
+    @media print {
+      :host {
+        break-inside: avoid;
+      }
+    }
+
     @media (min-width: 48rem) {
       .song-section-wrapper {
         padding: 0rem 0.5rem;
