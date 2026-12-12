@@ -1,11 +1,11 @@
 import { availableParallelism } from 'node:os'
 import { defineConfig, devices } from '@playwright/test'
 
-// The tests run their own servers, on ports of their own: 8787 is the development server's
-// (the origin the browser's data belongs to) and 8788 is `just preview`'s, and a test run
-// must never meet either
-const DEV_PORT = 8791
-const BUILT_PORT = 8792
+import { BUILT_PORT, DEV_PORT } from './playwright.ports.ts'
+
+// The tests run their own servers, on ports of their own, chosen at random for each run
+// (playwright.ports.ts): a run must never meet the development server on 8787 (the origin the
+// browser's data belongs to), `just preview` on 8788, or another run's servers
 
 // The built app is a `vite build` away: skip it when the run names test files, or the chromium
 // project, and none of them is the built one (`just test-browser-headless tests/live.playwright.ts`)
@@ -39,9 +39,10 @@ if (!(browser in BROWSERS)) {
 const name = (project: string) =>
   browser === 'chromium' ? project : project === 'built' ? `built-${browser}` : browser
 
-// A server already on its port is used rather than started: always where `just test` started them
-// (scripts/test-all.sh), and outside CI, where a fresh machine has none to find
-const reuseServers = !process.env.CI || process.env.CHORDLESS_SERVERS_STARTED === '1'
+// A server already on its port is used rather than started only where `just test` started them
+// (scripts/test-all.sh, which names their ports in the environment). Nothing else is on a port chosen
+// at random, so a server found there is not this run's to take
+const reuseServers = process.env.CHORDLESS_SERVERS_STARTED === '1'
 
 export default defineConfig({
   testDir: './tests',
@@ -101,7 +102,7 @@ export default defineConfig({
   webServer: [
     {
       command: 'npm run dev',
-      env: { CHORDLESS_PORT: String(DEV_PORT) },
+      env: { CHORDLESS_PORT: String(DEV_PORT), CHORDLESS_VITE_CACHE: 'e2e' },
       url: `http://localhost:${DEV_PORT}`,
       reuseExistingServer: reuseServers,
       timeout: 120 * 1000,
