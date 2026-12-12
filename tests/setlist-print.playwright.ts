@@ -143,6 +143,15 @@ test.describe('Printing a setlist', () => {
     await page.locator('setlist-print-dialog button.primary').click()
     await expect(page.locator('setlist-print section.song')).toHaveCount(3)
     await page.emulateMedia({ media: 'print' })
+    // (no browser header or footer: it prints none where there is no page margin, so the page has none to
+    // leave room for; the songs have their own)
+    const margin = await page.evaluate(() => {
+      const song = document
+        .querySelector('setlist-print')
+        ?.shadowRoot?.querySelector('section.song')
+      return song ? getComputedStyle(song).paddingTop : ''
+    })
+    expect(Number.parseFloat(margin)).toBeGreaterThan(30)
     const pdf = await page.pdf({ format: 'Letter' })
 
     const { extractText, getDocumentProxy } = await import('unpdf')

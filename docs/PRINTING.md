@@ -38,14 +38,14 @@ the foot of every song. The licence is the space's `ccliLicence`, else the one t
 - `<setlist-print>` (`src/components/`) is the paper. `printSongs` puts it in `<body>` just before `window.print()` and takes it out on
   `afterprint`; it is `display: none` on screen. `ready()` waits for every chart to be drawn, every part to be in its state, and every
   lead sheet to be engraved.
-- `style.css` (the `@media print` block) hides everything in `<body>` but the paper and removes the app's fixed height. `@page` margins
-  are there too.
+- `style.css` (the `@media print` block) hides everything in `<body>` but the paper and removes the app's fixed height. `@page` (no margin: see below)
+  is there too.
 - **Always light.** The paper sets the light theme's colours, a fixed text size in points, and `color-scheme: light` on itself, so
   neither the dark theme, the reader's own chord and annotation colours, their tints (chord and annotation highlights) nor the screen's
   text size reaches the page. Tints are for the screen: they are reset on the paper, and a test checks it. Custom properties inherit into the charts'
   shadow roots, which is how it reaches them.
 - A part is not cut across two pages: `song-section` is `display: block` in print with `break-inside: avoid` (a custom element is inline by default, and an inline box is never kept whole), so a part that does not fit goes to the next page whole. A part longer than a page has to be cut. A song's title is kept with its first part.
-- The browser's own header and footer (date, address, page number) are the print window's "Headers and footers" option, not ours.
+- **No browser header or footer.** A browser prints its own line (the date, the address, "1/16") in the page's margin, and none where the page has no margin. So `@page` has a margin of 0 (`style.css`) and the margin is padding on each song (14mm, `box-decoration-break: clone` so that it is on every page a song runs onto). The person can still turn the browser's line on in the print window, which then prints over the padding.
 
 ## Not done
 

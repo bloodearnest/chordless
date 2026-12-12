@@ -144,10 +144,16 @@ export class SetlistPrint extends LitElement {
        charts). The height is a percentage, of the page's content area (style.css gives <html>, <body> and
        this a height of 100% in print): not vh, which a browser's print takes from the window, not the page.
        A song longer than a page has its notice after its last part. */
+    /* (the page margin, as padding that is repeated on every page the song is on, as the page has no margin
+       of its own: style.css) */
     .song {
       display: flex;
       flex-direction: column;
+      box-sizing: border-box;
       min-height: 100%;
+      padding: 14mm;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
       break-after: page;
     }
     .song .notice {
