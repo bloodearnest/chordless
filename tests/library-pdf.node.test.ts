@@ -218,10 +218,14 @@ test('a library song keeps one source PDF, private, replaced by the next, and re
     new Uint8Array(emptyPdf())
   )
 
-  // Two at once that say something new are two objects, and neither is lost; one that says what the song has already is no change
+  // Two at once that say something new, each other thing than the other and than what the song has, are two objects, and neither is lost
+  // (one that said what the other says would be no change or a new object by which of them got there first: not a thing to test)
   await later()
-  await Promise.all([send('writer', 'PUT', path, pdf), send('admin', 'PUT', path, emptyPdf())])
-  assert.equal(stored().length, 3)
+  await Promise.all([
+    send('writer', 'PUT', path, pdf),
+    send('admin', 'PUT', path, await leadSheet('D4')),
+  ])
+  assert.equal(stored().length, 4)
 
   // One library's PDF is not another's
   assert.equal(
@@ -236,7 +240,7 @@ test('a library song keeps one source PDF, private, replaced by the next, and re
     (await send('admin', 'PUT', '/api/libraries/personal-admin/songs/song-1/pdf', pdf)).status,
     200
   )
-  assert.equal(objects.size, 4)
+  assert.equal(objects.size, 5)
 
   // The PDF is the song's, not one chart's: another chart of the same song reaches it, and another song does not
   sql
