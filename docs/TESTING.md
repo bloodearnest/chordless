@@ -310,7 +310,8 @@ the generators could not reach.
   as the setlists' is. It found two bugs, both fixed: a key change kept while a chart was taken was never sent (the ETag was
   cached after a pass that left it to send), and an upload whose answer was lost caused a conflict that does not clear (the
   device now remembers what it uploaded with no answer).
-- `tests/overlay-sync-model.test.ts` does the same for what a person keeps for themselves (`overlay-sync.ts`), against
+- `tests/overlay-sync-model.test.ts` does the same for what a person keeps for themselves (`overlay-sync.ts`; its two settings
+  are a switch and how notes are named, with the values each takes), against
   `tests/overlay-server-fake.ts`, which `tests/overlay-server-contract.node.test.ts` checks against the Worker's handler. It found
   four faults, three fixed and one open (docs/SYNC_ARCHITECTURE.md: a skipped test shows the open one).
 - The encodings (`base64url`, `invite-code`, `email-link`, `zip` and `mxl`, each `tests/<name>.node.test.ts`) are checked

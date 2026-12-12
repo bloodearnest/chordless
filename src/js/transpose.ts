@@ -184,6 +184,36 @@ export function noteInKey(pitch: number, key: string): string {
   return nameInKey(pitch, key, null) ?? semitoneToNote(pitch, usesFlats(key), key, null)
 }
 
+/** How notes are named for a person: by the key's scale (E♯ in F♯ major, docs/TRANSPOSING.md), or plain (F) */
+export type NoteNames = 'scale' | 'plain'
+
+/** The four names a scale can give that a plain name avoids, and the white notes they sound */
+const PLAIN: Record<string, string> = {
+  'E#': 'F',
+  'E♯': 'F',
+  'B#': 'C',
+  'B♯': 'C',
+  Fb: 'E',
+  'F♭': 'E',
+  Cb: 'B',
+  'C♭': 'B',
+}
+
+/** A note's plain name: E♯, B♯, F♭ and C♭ as the white notes they sound (F, C, E, B), any other as it is */
+export function plainNote(name: string): string {
+  return PLAIN[name] ?? name
+}
+
+/** A chord with its root and bass by their plain names (`E#m7/B#` is `Fm7/C`); anything else as it is */
+export function plainChord(chord: string): string {
+  const parsed = parseChord(chord)
+  if (!parsed.isValid || parsed.isSpecial || !parsed.root) return chord
+  const root = plainNote(parsed.root)
+  const bass = parsed.bass ? plainNote(parsed.bass) : null
+  if (root === parsed.root && bass === parsed.bass) return chord
+  return `${parsed.wrapperPrefix}${root}${parsed.extensions}${bass ? `/${bass}` : ''}${parsed.wrapperSuffix}`
+}
+
 /** A chord taken apart (see parseChord) */
 export interface ParsedChord {
   root: string | null

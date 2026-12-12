@@ -35,6 +35,22 @@ describe('chord-display', () => {
     expect(text(await show({ chord: ' ' }))).to.equal('')
   })
 
+  it('names E♯, B♯, F♭ and C♭ plainly if asked to, after the capo has moved it, and leaves numbers alone', async () => {
+    expect(text(await show({ chord: 'E#m7' }))).to.equal('E#m7')
+    expect(text(await show({ chord: 'E#m7', plainNames: true }))).to.equal('Fm7')
+    expect(text(await show({ chord: 'Cb/Fb', plainNames: true }))).to.equal('B/E')
+    // (F♯ with a capo at 1, in C♯, is the shape E♯)
+    expect(text(await show({ chord: 'F#', capo: 1, capoKey: 'C#' }))).to.equal('E#')
+    expect(text(await show({ chord: 'F#', capo: 1, capoKey: 'C#', plainNames: true }))).to.equal(
+      'F'
+    )
+    expect(
+      text(
+        await show({ chord: 'E#', displayAsNashville: true, displayKey: 'F#', plainNames: true })
+      )
+    ).to.equal('7')
+  })
+
   it('shows sharps and flats as the signs, if asked to', async () => {
     expect(text(await show({ chord: 'F#m7' }))).to.equal('F#m7')
     expect(text(await show({ chord: 'F#m7', unicodeAccidentals: true }))).to.equal('F♯m7')

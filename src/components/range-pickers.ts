@@ -2,13 +2,15 @@ import { html } from 'lit'
 import { HIGHEST_OFFERED, LOWEST_OFFERED } from '../js/chart-range.ts'
 import { noteName } from '../js/pitch.ts'
 import { t } from '../js/text.ts'
+import type { NoteNames } from '../js/transpose.ts'
 
 export function rangePickers(
   key: string,
   low: number,
   high: number,
   setLow: (note: number) => void,
-  setHigh: (note: number) => void
+  setHigh: (note: number) => void,
+  names: NoteNames = 'scale'
 ) {
   const first = Math.min(LOWEST_OFFERED, low, high)
   const last = Math.max(HIGHEST_OFFERED, low, high)
@@ -19,7 +21,7 @@ export function rangePickers(
         <select @change=${(event: Event) => set(Number((event.target as HTMLSelectElement).value))}>
           ${notes.map(
             midi =>
-              html`<option value=${midi} ?selected=${midi === value}>${noteName(midi, key)}</option>`
+              html`<option value=${midi} ?selected=${midi === value}>${noteName(midi, key, names)}</option>`
           )}
         </select>
       </label>

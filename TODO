@@ -7,9 +7,6 @@ editing
 
 song data
 - chart editor (fix a typo in place): plan in docs/VARIANTS.md, "Editing a chart", not built
-- a preference to show plain note names (F, C, E and B) where the scale names a note E♯, B♯, F♭ or C♭ (F♯ and C♯ major, C♭ major,
-  and the minors D♯, A♯ and A♭): chords, ranges and lead sheets all name notes by the key's scale now
-  (docs/TRANSPOSING.md, "Naming notes"), which is right but unfamiliar to some players. Planned, not built
 - the import page's "Create New Setlist" may offer the people of the space the app is in, not the one being
   imported into: getSpacePeople now takes the database, but still reads the current space too; check
 - at import, when the chart's CCLI number finds a song and a song with no CCLI number has the same title,
@@ -103,6 +100,10 @@ ui (Lit components: CLAUDE.md, "UI is Lit components"; each hand-built place is 
   textContent, classList): consider a second rule for that once the setlist page is moved
 
 bugs
+- tests/library-view.test.ts "leaves the key picker alone when the song is closed while it is drawn again" closes the song
+  by a route change and hopes it lands while the redraw awaits: whether it does is timing, so the coverage of #changeKey's
+  "song closed" branch comes and goes (it failed coverage-check on 12 Dec). Hold the redraw from the test (renderSongView is
+  a module function, so it needs a seam in library-view) and wait for the close
 - tests are checked with strict on except noImplicitAny (tsconfig.tests.json, tsconfig.node.json):
   about 1,000 untyped helper parameters and `let`s remain. Turn it on file by file (it was 721
   errors in 50 files when tried); typed builders (tests/builders.ts) and must() are in place

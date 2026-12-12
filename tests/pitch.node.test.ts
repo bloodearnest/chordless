@@ -85,6 +85,24 @@ test('a note named in any key reads back as the same note, octave and all', () =
   )
 })
 
+test('with plain names, a note reads back as the same note, and is never E♯, B♯, F♭ or C♭', () => {
+  fc.assert(
+    fc.property(fc.integer({ min: 12, max: 120 }), keyArb, (midi, key) => {
+      const scale = noteName(midi, key)
+      const plain = noteName(midi, key, 'plain')
+      const { step, alter, octave } = readName(plain)
+      assert.equal(midiOf(step, alter, octave), midi, `${midi} in ${key} is ${plain}`)
+      assert.doesNotMatch(plain, /^(E#|B#|Fb|Cb)/, `${midi} in ${key}`)
+      // (the same name as the scale's, but for those four)
+      if (!/^(E#|B#|Fb|Cb)/.test(scale)) assert.equal(plain, scale)
+    }),
+    params
+  )
+  assert.equal(noteName(65, 'F#', 'plain'), 'F4')
+  assert.equal(noteName(60, 'C#', 'plain'), 'C4')
+  assert.equal(noteName(71, 'Abm', 'plain'), 'B4')
+})
+
 test('the seven notes of a key’s scale are named with seven different letters', () => {
   for (const key of KEYS) {
     const tonic = tonicOf(key)

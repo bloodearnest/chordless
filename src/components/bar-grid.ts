@@ -57,6 +57,7 @@ export class BarGrid extends LitElement implements Columned {
     /** Where the numbers of a minor key count from */
     nashvilleMinor: { type: String, attribute: false },
     unicodeAccidentals: { type: Boolean, attribute: 'unicode-accidentals' },
+    plainNames: { type: Boolean, attribute: 'plain-names' },
     displayKey: { type: String, attribute: 'display-key' },
     capo: { type: Number },
     capoKey: { type: String, attribute: 'capo-key' },
@@ -73,6 +74,8 @@ export class BarGrid extends LitElement implements Columned {
   declare displayAsNashville: boolean
   declare nashvilleMinor: NashvilleMinor
   declare unicodeAccidentals: boolean
+  /** Notes named plainly (F, not E♯ in F♯ major): docs/TRANSPOSING.md */
+  declare plainNames: boolean
   declare displayKey: string
   declare capo: number
   declare capoKey: string
@@ -306,6 +309,7 @@ export class BarGrid extends LitElement implements Columned {
     this.displayAsNashville = false
     this.nashvilleMinor = DEFAULT_NASHVILLE_MINOR
     this.unicodeAccidentals = false
+    this.plainNames = false
     this.displayKey = ''
     this.capo = 0
     this.capoKey = ''
@@ -485,6 +489,7 @@ export class BarGrid extends LitElement implements Columned {
         .displayAsNashville=${this.displayAsNashville}
         .nashvilleMinor=${this.nashvilleMinor}
         .unicodeAccidentals=${this.unicodeAccidentals}
+        .plainNames=${this.plainNames}
         .capo=${this.capo}
         .capoKey=${this.capoKey}
       ></chord-display

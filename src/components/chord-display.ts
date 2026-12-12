@@ -4,6 +4,7 @@ import {
   DEFAULT_NASHVILLE_MINOR,
   isNashvilleChord,
   type NashvilleMinor,
+  plainChord,
   transposeChordBySemitones,
 } from '../js/transpose.ts'
 import { convertAccidentalsToSymbols, isBarMarker } from '../js/utils/chord-utils.ts'
@@ -25,6 +26,7 @@ export class ChordDisplay extends LitElement {
     nashvilleMinor: { type: String, attribute: false },
     displayKey: { type: String, attribute: 'display-key' },
     unicodeAccidentals: { type: Boolean, attribute: 'unicode-accidentals' },
+    plainNames: { type: Boolean, attribute: 'plain-names' },
     capo: { type: Number },
     capoKey: { type: String, attribute: 'capo-key' },
   }
@@ -35,6 +37,8 @@ export class ChordDisplay extends LitElement {
   declare nashvilleMinor: NashvilleMinor
   declare displayKey: string
   declare unicodeAccidentals: boolean
+  /** Notes named plainly (F, not E♯ in F♯ major): docs/TRANSPOSING.md */
+  declare plainNames: boolean
   declare capo: number
   declare capoKey: string
 
@@ -46,6 +50,7 @@ export class ChordDisplay extends LitElement {
     this.nashvilleMinor = DEFAULT_NASHVILLE_MINOR
     this.displayKey = ''
     this.unicodeAccidentals = false
+    this.plainNames = false
     this.capo = 0
     this.capoKey = ''
   }
@@ -79,13 +84,12 @@ export class ChordDisplay extends LitElement {
       return convertChordToNashville(this.chord, this.displayKey, this.nashvilleMinor)
     }
     const capoShift = this._getCapoShift()
-    if (capoShift !== 0) {
-      const result = transposeChordBySemitones(this.chord, capoShift, this.capoKey || null)
-      if (result?.chord) {
-        return result.chord
-      }
-    }
-    return this.chord
+    const shown =
+      (capoShift !== 0 &&
+        transposeChordBySemitones(this.chord, capoShift, this.capoKey || null)?.chord) ||
+      this.chord
+    // (last, so a chord moved for the capo is named plainly too)
+    return this.plainNames ? plainChord(shown) : shown
   }
 
   _getCapoShift() {

@@ -1,3 +1,4 @@
+import { ContextConsumer } from '@lit/context'
 import { html, LitElement } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import { rangeOfChart, withRange } from '../js/chart-range.ts'
@@ -69,6 +70,7 @@ import type {
 } from './setlist-details-form.ts'
 import './setlist-details-form.ts'
 import { importTargetOf } from '../js/default-space.ts'
+import { displayPreferencesContext } from '../js/display-preferences.ts'
 import {
   chartWithLeadSheet,
   type KeptMelody,
@@ -89,6 +91,7 @@ import type { Score } from '../js/score.ts'
 import { SONGSELECT } from '../js/song-source.ts'
 import { ensureDefaultSpace, getSpaceById, isOneOfMine, listSpaces } from '../js/space.ts'
 import { noteLicence } from '../js/space-licence.ts'
+import type { NoteNames } from '../js/transpose.ts'
 import { WaitingImportsEvent, waitingImports } from '../js/waiting-imports.ts'
 import { renderImportTarget } from './import-target.ts'
 import { songImportStyles } from './song-import-styles.ts'
@@ -248,6 +251,12 @@ export class SongImport extends LitElement {
 
   /** Stages a PDF with the Worker, which reads it: the browser does not (a test gives its own) */
   stage: typeof stagePdf = stagePdf
+
+  /** How notes are named (docs/TRANSPOSING.md), as the page's display preferences have it, kept current */
+  #display = new ContextConsumer(this, { context: displayPreferencesContext, subscribe: true })
+  get #names(): NoteNames {
+    return this.#display.value?.noteNames ?? 'scale'
+  }
 
   constructor() {
     super()
@@ -938,7 +947,7 @@ export class SongImport extends LitElement {
     const { melody } = item
     let text = ''
     if (range && key) {
-      const notes = `${noteName(range.low, key)}–${noteName(range.high, key)}`
+      const notes = `${noteName(range.low, key, this.#names)}–${noteName(range.high, key, this.#names)}`
       text = t(
         item.rangeSetByHand
           ? 'import-range-by-hand'
@@ -997,7 +1006,8 @@ export class SongImport extends LitElement {
             this._low,
             this._high,
             midi => (this._low = midi),
-            midi => (this._high = midi)
+            midi => (this._high = midi),
+            this.#names
           )}
           <button
             class="btn"
@@ -1056,8 +1066,8 @@ export class SongImport extends LitElement {
             }
           </li>
           <li>${t('import-read-key', { signature: describeSignature(melody.keySignature), key })}</li>
-          <li>${t('import-read-lowest', { note: noteName(melody.low, key), bar: melody.lowAt })}</li>
-          <li>${t('import-read-highest', { note: noteName(melody.high, key), bar: melody.highAt })}</li>
+          <li>${t('import-read-lowest', { note: noteName(melody.low, key, this.#names), bar: melody.lowAt })}</li>
+          <li>${t('import-read-highest', { note: noteName(melody.high, key, this.#names), bar: melody.highAt })}</li>
         </ul>
       </details>
     `

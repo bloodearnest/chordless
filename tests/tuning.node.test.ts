@@ -6,6 +6,7 @@ import { PITCHES, pitchSemitones } from '../src/js/instrument-pitch.ts'
 import {
   noteToSemitone,
   parseChord,
+  plainChord,
   transposeChordBySemitones,
   transposeKeyName,
 } from '../src/js/transpose.ts'
@@ -105,7 +106,7 @@ describe('shapes, over every tuning, pitch and capo', () => {
   const ROOTS = ['C', 'C#', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B']
   const pc = (n: number) => ((n % 12) + 12) % 12
 
-  test('a chord shown as a shape sounds as the song’s chord, and the capo is a fret', () => {
+  test('a chord shown as a shape sounds as the song’s chord, named by the scale or plainly, and the capo is a fret', () => {
     fc.assert(
       fc.property(
         fc.constantFrom(...KEYS),
@@ -115,7 +116,8 @@ describe('shapes, over every tuning, pitch and capo', () => {
         fc.constantFrom(...TUNINGS.map(each => each.semitones)),
         fc.constantFrom(...PITCHES.map(each => each.id)),
         fc.oneof(fc.integer({ min: 0, max: 11 }), fc.double({ min: -3, max: 14, noNaN: true })),
-        (key, root, quality, bass, tuning, pitch, capo) => {
+        fc.boolean(),
+        (key, root, quality, bass, tuning, pitch, capo, plain) => {
           const up = tuning + pitchSemitones(pitch)
           // (song-display gives it a fret from 0 to 11, as normalizeCapo makes one)
           const shapes = shapesFor(up, normalizeCapo(capo), semitones =>
@@ -127,9 +129,11 @@ describe('shapes, over every tuning, pitch and capo', () => {
           )
           // (as the chord display moves a chord: down by the capo it is given, in the key it is given)
           const chord = `${root}${quality}${bass ? `/${bass}` : ''}`
-          const shown = shapes.capo
+          const moved = shapes.capo
             ? transposeChordBySemitones(chord, -shapes.capo, shapes.key || null).chord
             : chord
+          // (and named plainly, last, if the person wants: F for E♯)
+          const shown = plain ? plainChord(moved) : moved
           const parsed = parseChord(shown)
           assert.equal(parsed.extensions, quality, shown)
           // (the shape, played with the capo the person has on and the guitar tuned down, is the chord a semitone

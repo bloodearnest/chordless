@@ -5,6 +5,7 @@ import {
   CapoPreferenceEvent,
   getCapoPreference,
   getNashvilleMinor,
+  getNoteNames,
   getPitchControlsPreference,
   getPitchPreference,
   getRealBookPreference,
@@ -13,12 +14,13 @@ import {
   getUseUnicodeAccidentals,
   NashvilleMinorPreferenceEvent,
   NashvillePreferenceEvent,
+  NoteNamesPreferenceEvent,
   PitchControlsEvent,
   PitchPreferenceEvent,
   RealBookPreferenceEvent,
   TuningPreferenceEvent,
 } from './preferences.ts'
-import type { NashvilleMinor } from './transpose.ts'
+import type { NashvilleMinor, NoteNames } from './transpose.ts'
 import type { Tuning } from './tuning.ts'
 
 /**
@@ -37,6 +39,8 @@ export interface DisplayPreferences {
   /** Where the numbers of a minor key count from */
   nashvilleMinor?: NashvilleMinor
   unicodeAccidentals: boolean
+  /** Notes named by the key's scale (E♯ in F♯ major) or plainly (F) */
+  noteNames?: NoteNames
   /** The device's tuning, when the capo and tuning controls are on (else standard): docs/PERSONAL_LAYER.md */
   tuning: Tuning
   /** The device's instrument pitch, when the pitch controls are on (else concert pitch) */
@@ -54,6 +58,7 @@ function current(): DisplayPreferences {
     nashville: getUseNashvilleNumbers(),
     nashvilleMinor: getNashvilleMinor(),
     unicodeAccidentals: getUseUnicodeAccidentals(),
+    noteNames: getNoteNames(),
     tuning: getCapoPreference() ? getTuningPreference() : 0,
     pitch: getPitchControlsPreference() ? getPitchPreference() : 'concert',
     realBook: getRealBookPreference(),
@@ -69,6 +74,7 @@ for (const type of [
   NashvillePreferenceEvent.type,
   NashvilleMinorPreferenceEvent.type,
   AccidentalsPreferenceEvent.type,
+  NoteNamesPreferenceEvent.type,
   TuningPreferenceEvent.type,
   CapoPreferenceEvent.type,
   PitchControlsEvent.type,

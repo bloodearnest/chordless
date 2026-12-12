@@ -3,7 +3,7 @@
  * its readers and writers all need. A note is a MIDI number (60 is middle C, C4); a key signature
  * is its count of sharps (positive) or flats (negative), MusicXML's `fifths`.
  */
-import { getKeyOffset, noteInKey } from './transpose.ts'
+import { getKeyOffset, type NoteNames, noteInKey, plainNote } from './transpose.ts'
 
 export type Step = 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'B'
 
@@ -76,9 +76,14 @@ export function describeSignature(signature: number): string {
   return `${accidentals} (${MAJOR_OF_SIGNATURE[at]} major or ${MINOR_OF_SIGNATURE[at]} minor)`
 }
 
-/** A note's name in a key, with its octave: 'F#5' in G, 'Eb5' in Bb, 'E#4' in F# (docs/TRANSPOSING.md, "Naming notes") */
-export function noteName(midi: number, key: string): string {
-  const name = noteInKey(midi, key)
+/**
+ * A note's name in a key, with its octave: 'F#5' in G, 'Eb5' in Bb, 'E#4' in F# (docs/TRANSPOSING.md, "Naming notes"), or
+ * 'F4' there when the person wants plain names. A score is written by the scale whatever is wanted: on a staff E♯ in F♯
+ * major needs no sign, and F would need a natural.
+ */
+export function noteName(midi: number, key: string, names: NoteNames = 'scale'): string {
+  const scale = noteInKey(midi, key)
+  const name = names === 'plain' ? plainNote(scale) : scale
   const step = name[0] as Step
   // (the octave of the letter: B♯3 is the C of octave 4 by its number, C♭5 the B of octave 4)
   const octave = (midi - SEMITONES[step] - alterOf(name[1])) / 12 - 1

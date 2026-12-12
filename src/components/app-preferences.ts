@@ -8,6 +8,7 @@ import {
   getLyricsOnlyPreference,
   getMusicianType,
   getNashvilleMinor,
+  getNoteNames,
   getPitchControlsPreference,
   getPitchPreference,
   getRealBookPreference,
@@ -26,6 +27,7 @@ import {
   setLyricsOnlyPreference,
   setMusicianType,
   setNashvilleMinor,
+  setNoteNames,
   setPitchControlsPreference,
   setPitchPreference,
   setRealBookPreference,
@@ -66,6 +68,7 @@ export class AppPreferences extends LitElement {
     useNashville: { type: Boolean, attribute: false },
     nashvilleMinor: { type: String, attribute: false },
     useUnicodeAccidentals: { type: Boolean, attribute: false },
+    plainNames: { type: Boolean, attribute: false },
     realBook: { type: Boolean, attribute: false },
     musicianType: { type: String, attribute: false },
     capoEnabled: { type: Boolean, attribute: false },
@@ -82,6 +85,8 @@ export class AppPreferences extends LitElement {
   declare useNashville: boolean
   declare nashvilleMinor: NashvilleMinor
   declare useUnicodeAccidentals: boolean
+  /** Notes named plainly (F, not E♯ in F♯ major): docs/TRANSPOSING.md */
+  declare plainNames: boolean
   declare realBook: boolean
   declare musicianType: MusicianType
   declare capoEnabled: boolean
@@ -245,6 +250,7 @@ export class AppPreferences extends LitElement {
     this.useNashville = getUseNashvilleNumbers()
     this.nashvilleMinor = getNashvilleMinor()
     this.useUnicodeAccidentals = getUseUnicodeAccidentals()
+    this.plainNames = getNoteNames() === 'plain'
     this.realBook = getRealBookPreference()
     this.musicianType = getMusicianType()
     this.capoEnabled = getCapoPreference()
@@ -534,6 +540,17 @@ export class AppPreferences extends LitElement {
               />
               <span>${t('pref-unicode')}</span>
             </label>
+            <label class="toggle" for="toggle-plain-names">
+              <input
+                type="checkbox"
+                id="toggle-plain-names"
+                name="plain-note-names"
+                ?checked=${this.plainNames}
+                @change=${this._onPlainNamesToggle}
+              />
+              <span>${t('pref-plain-names')}</span>
+            </label>
+            <p>${t('pref-plain-names-text')}</p>
           </section>
 
           <section class="group">
@@ -674,6 +691,12 @@ export class AppPreferences extends LitElement {
     const value = (event.currentTarget as HTMLInputElement).checked
     this.useUnicodeAccidentals = value
     setUseUnicodeAccidentals(value)
+  }
+
+  _onPlainNamesToggle(event: Event): void {
+    const plain = (event.currentTarget as HTMLInputElement).checked
+    this.plainNames = plain
+    setNoteNames(plain ? 'plain' : 'scale')
   }
 
   _onRealBookToggle(event: Event): void {

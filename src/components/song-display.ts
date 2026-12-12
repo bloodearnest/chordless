@@ -17,6 +17,7 @@ const NO_DISPLAY_PREFERENCES = {
   nashville: false,
   nashvilleMinor: DEFAULT_NASHVILLE_MINOR,
   unicodeAccidentals: false,
+  noteNames: 'scale' as const,
   tuning: 0 as Tuning,
   pitch: 'concert' as PitchId,
 }
@@ -164,7 +165,7 @@ export class SongDisplay extends LitElement {
 
   _renderSection(section: ChartSection, index: number) {
     /* v8 ignore next 2 -- the page provides these as soon as display-preferences loads */
-    const { nashville, nashvilleMinor, unicodeAccidentals, tuning, pitch } =
+    const { nashville, nashvilleMinor, unicodeAccidentals, noteNames, tuning, pitch } =
       this._display.value ?? NO_DISPLAY_PREFERENCES
     const displayKey = this.parsed?.metadata?.key || ''
     const capoValue = Number.isFinite(this.capo)
@@ -187,6 +188,7 @@ export class SongDisplay extends LitElement {
         .displayAsNashville=${nashville}
         .nashvilleMinor=${nashvilleMinor ?? DEFAULT_NASHVILLE_MINOR}
         .unicodeAccidentals=${unicodeAccidentals}
+        .plainNames=${noteNames === 'plain'}
         .displayKey=${displayKey}
         .capo=${shapes.capo}
         .capoKey=${shapes.key}

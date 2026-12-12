@@ -95,6 +95,37 @@ describe('song-display', () => {
     host.remove()
   })
 
+  it('names notes plainly in its sections when the person has chosen to', async () => {
+    const { displayPreferencesContext } = await import('../src/js/display-preferences.ts')
+    const host = document.createElement('div')
+    const provider = new ContextProvider(host, {
+      context: displayPreferencesContext,
+      initialValue: {
+        nashville: false,
+        unicodeAccidentals: false,
+        noteNames: 'plain',
+        tuning: 0,
+        pitch: 'concert',
+      },
+    })
+    document.body.append(host)
+    const display = document.createElement('song-display')
+    display.parsed = parse(CHART)
+    host.append(display)
+    await display.updateComplete
+    expect(sections(display)[0].plainNames).to.equal(true)
+    provider.setValue({
+      nashville: false,
+      unicodeAccidentals: false,
+      noteNames: 'scale',
+      tuning: 0,
+      pitch: 'concert',
+    })
+    await display.updateComplete
+    expect(sections(display)[0].plainNames).to.equal(false)
+    host.remove()
+  })
+
   it('moves the chords up by the instrument pitch, the song’s or the setlist’s over the device’s', async () => {
     const { displayPreferencesContext } = await import('../src/js/display-preferences.ts')
     const host = document.createElement('div')
