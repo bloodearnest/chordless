@@ -16,7 +16,8 @@ import {
 export class ChordProParser {
   /** @param minor where the Nashville numbers of a minor key count from, when the chart is written in them */
   parse(content: string, minor: NashvilleMinor = DEFAULT_NASHVILLE_MINOR): ParsedChart {
-    const lines = content.split('\n')
+    // (any line end: Windows, Unix, and the \r of an old Mac)
+    const lines = content.split(/\r\n?|\n/)
     const metadata: ChartMetadata = {}
     const sections: ChartSection[] = []
     let currentSection: ChartSection | null = null
@@ -101,11 +102,13 @@ export class ChordProParser {
         }
       }
 
-      currentSection.lines.push(this.parseLine(line))
+      // (a line with nothing in it, such as an empty chord "[]", is no line)
+      const parsedLine = this.parseLine(line)
+      if (parsedLine.segments.length) currentSection.lines.push(parsedLine)
     }
 
-    // Add final section
-    if (currentSection && currentSection.lines.length > 0) {
+    // Add final section (one with no lines too, as one before it is: a label a person typed is kept)
+    if (currentSection) {
       sections.push(currentSection)
     }
 
@@ -127,9 +130,16 @@ export class ChordProParser {
     let currentLyrics = ''
     let inChord = false
     let i = 0
+    // A [ that is not closed (the line ends, or another [ comes) is words, not a chord: the words of the segment before it go on
+    const notAChord = () => {
+      const before = segments.pop()
+      currentLyrics = `${before?.lyrics ?? ''}[${currentChord}`
+      currentChord = before?.chord ?? ''
+    }
 
     while (i < line.length) {
       if (line[i] === '[') {
+        if (inChord) notAChord()
         // Save any accumulated lyrics with the previous chord
         if (currentChord || currentLyrics) {
           // Collapse multiple spaces in lyrics to single space
@@ -151,6 +161,8 @@ export class ChordProParser {
         i++
       }
     }
+
+    if (inChord) notAChord()
 
     // Add final segment
     if (currentChord || currentLyrics) {
