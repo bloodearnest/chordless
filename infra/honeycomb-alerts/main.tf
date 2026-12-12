@@ -131,3 +131,83 @@ resource "honeycombio_trigger" "repair_failed" {
     id = honeycombio_email_recipient.owner.id
   }
 }
+
+# --- An email to the import address was not answered (docs/EMAIL_IMPORT.md) ---
+# In November 2026 Cloudflare refused the replies to some emails, the handler threw, and the senders' servers delivered
+# them again for days, each time holding the setlist again: weeks went by before a person told us. Emails are few, so one
+# failure is worth a look. Two triggers, as a trigger is on one dataset:
+#
+# - ours (chordless-worker): the span `chordless.worker.email` is an error when the reply was refused (`error.type`
+#   `reply-refused`, the email taken all the same) or the handler threw. By chordless.email.outcome and the exception
+#   event's message for why; chordless.email.references and .in_reply_to say what the email's headers were like.
+# - Cloudflare's (chordless, its automatic `email` span): an error when the handler threw, so the sender will deliver it
+#   again. There even if our tracing is not; it is what showed the November loop.
+data "honeycombio_query_specification" "email_failed" {
+  calculation {
+    op = "COUNT"
+  }
+  filter {
+    column = "name"
+    op     = "="
+    value  = "chordless.worker.email"
+  }
+  filter {
+    column = "error"
+    op     = "="
+    value  = "true"
+  }
+  time_range = 3600
+}
+
+resource "honeycombio_trigger" "email_failed" {
+  name        = "An email to the import address was not answered"
+  description = "chordless.worker.email in error: the reply was refused (error.type reply-refused; the setlist still waits in the app) or the handler threw (the sender will deliver it again). See chordless.email.outcome, the exception event, and docs/EMAIL_IMPORT.md."
+  dataset     = "chordless-worker"
+  query_json  = data.honeycombio_query_specification.email_failed.json
+  frequency   = 900
+  alert_type  = "on_change"
+
+  threshold {
+    op    = ">="
+    value = 1
+  }
+
+  recipient {
+    id = honeycombio_email_recipient.owner.id
+  }
+}
+
+data "honeycombio_query_specification" "email_handler_threw" {
+  calculation {
+    op = "COUNT"
+  }
+  filter {
+    column = "name"
+    op     = "="
+    value  = "email"
+  }
+  filter {
+    column = "error"
+    op     = "="
+    value  = "true"
+  }
+  time_range = 3600
+}
+
+resource "honeycombio_trigger" "email_handler_threw" {
+  name        = "The email handler failed (the sender will deliver it again)"
+  description = "Cloudflare's own email span in error: the Worker's email handler threw, so Cloudflare told the sending server to try again later, and it will, every few minutes, for days. By exception.message and cloudflare.email.from; docs/EMAIL_IMPORT.md."
+  dataset     = "chordless"
+  query_json  = data.honeycombio_query_specification.email_handler_threw.json
+  frequency   = 900
+  alert_type  = "on_change"
+
+  threshold {
+    op    = ">="
+    value = 1
+  }
+
+  recipient {
+    id = honeycombio_email_recipient.owner.id
+  }
+}

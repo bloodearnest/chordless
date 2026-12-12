@@ -186,6 +186,18 @@ export function recordError(error: unknown): void {
     )
 }
 
+/**
+ * Mark the span of the work being done as failed (`error.type`, and the error status that Honeycomb's `error` is), for a failure
+ * the work carries on from without throwing: a reply Cloudflare refused, whose email must still be taken (email.ts), so that a
+ * trigger sees it. Nothing happens when nothing is traced.
+ */
+export function markFailed(type: string): void {
+  const span = trace.getActiveSpan()
+  if (!span) return
+  span.setAttribute(ATTR_ERROR_TYPE, type)
+  span.setStatus({ code: SpanStatusCode.ERROR })
+}
+
 /** A span for a call made while a request is traced, or null when none is (then nothing is done) */
 function startCall(name: string, attributes: Attributes): Span | null {
   const tracing = context.active().getValue(TRACING) as Tracing | undefined
