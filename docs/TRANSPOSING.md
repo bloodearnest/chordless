@@ -49,7 +49,8 @@ are known, so it is ♯4. And correct naming gives E♯ in F♯ major, B♯ in C
 preference to show F, C, E and B instead is planned, not built.
 
 `pitch.ts` (instrument pitch names) and lead sheets (`noteName`, `docs/LEAD_SHEETS.md`) still name notes
-by the key's side (sharps or flats), the older rule.
+by the key's side (sharps or flats), the older rule: a `todo` test in `tests/pitch.node.test.ts` shows where they differ
+(F for E♯ in F♯ major, G♭ for F♯ in G♯ minor).
 
 ## Nashville numbers
 

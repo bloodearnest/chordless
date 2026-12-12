@@ -323,6 +323,11 @@ the generators could not reach.
 - `tests/parser.node.test.ts` checks the ChordPro parser with a model: a chart is generated (directives, sections with a
   label and a note, lines of chords and words), written as ChordPro with any line ends, blank lines and indentation, and must
   be read back as it was; and any text is read without an error, losing nothing of a line but its brackets and spaces.
+- `tests/pitch.node.test.ts`, `tests/tuning.node.test.ts` and `tests/instrument-pitch.node.test.ts` check notes and keys
+  against the scales worked out in the test: a note named in any key reads back as the same note; a key signature makes its
+  key's scale; the step between two keys is the nearest; and a chord shown as a shape, moved by the real transposer, sounds as
+  the song's chord for every tuning, instrument pitch and capo. A `todo` test shows `noteName` spelling by the key's side, not
+  its scale (docs/TRANSPOSING.md).
 - `tests/transpose.node.test.ts` is the first. Mutation-tested once with Stryker over `transpose.ts`
   (December 2026, a spike, not in the repo): the old examples killed 74% of mutants, the properties
   alone 63%, the two together 81%, and the committed mix (properties plus the examples that pin a
