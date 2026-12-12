@@ -1,8 +1,16 @@
 /** How a guitar is tuned (src/js/tuning.ts), and how that joins the capo */
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { transposeKeyName } from '../src/js/transpose.ts'
+import fc from 'fast-check'
+import { PITCHES, pitchSemitones } from '../src/js/instrument-pitch.ts'
+import {
+  noteToSemitone,
+  parseChord,
+  transposeChordBySemitones,
+  transposeKeyName,
+} from '../src/js/transpose.ts'
 import { normalizeTuning, shapesFor, TUNINGS, tuningLabel } from '../src/js/tuning.ts'
+import { normalizeCapo } from '../src/js/utils/capo.ts'
 
 describe('tuning', () => {
   test('is standard or down one to five semitones, and standard for anything else', () => {
@@ -61,5 +69,96 @@ describe('shapes for any number of semitones up', () => {
     assert.deepEqual(shapesFor(9, 3, key), { capo: 6, key: key(6) })
     // (up a whole octave is none)
     assert.deepEqual(shapesFor(12, 0, key), { capo: 0, key: '' })
+  })
+})
+
+/**
+ * Over every tuning, instrument pitch and capo (see "Property tests" in docs/TESTING.md): a chord shown as a shape, moved as
+ * the chord display moves it, sounds as the song's chord once the tuning, the pitch and the capo are played. Seeded:
+ *   CHORDLESS_FUZZ_RUNS=20000 CHORDLESS_FUZZ_SEED=$RANDOM just test-node tests/tuning.node.test.ts
+ */
+describe('shapes, over every tuning, pitch and capo', () => {
+  const params = {
+    numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 1000),
+    seed: Number(process.env.CHORDLESS_FUZZ_SEED ?? 20261211),
+  }
+  const KEYS = [
+    'C',
+    'G',
+    'D',
+    'A',
+    'E',
+    'B',
+    'F#',
+    'Db',
+    'Ab',
+    'Eb',
+    'Bb',
+    'F',
+    'Am',
+    'Em',
+    'F#m',
+    'C#m',
+    'Dm',
+    'Bbm',
+  ]
+  const ROOTS = ['C', 'C#', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B']
+  const pc = (n: number) => ((n % 12) + 12) % 12
+
+  test('a chord shown as a shape sounds as the song’s chord, and the capo is a fret', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom(...KEYS),
+        fc.constantFrom(...ROOTS),
+        fc.constantFrom('', 'm', '7', 'maj7', 'sus4', 'm7'),
+        fc.option(fc.constantFrom(...ROOTS), { freq: 4 }),
+        fc.constantFrom(...TUNINGS.map(each => each.semitones)),
+        fc.constantFrom(...PITCHES.map(each => each.id)),
+        fc.oneof(fc.integer({ min: 0, max: 11 }), fc.double({ min: -3, max: 14, noNaN: true })),
+        (key, root, quality, bass, tuning, pitch, capo) => {
+          const up = tuning + pitchSemitones(pitch)
+          // (song-display gives it a fret from 0 to 11, as normalizeCapo makes one)
+          const shapes = shapesFor(up, normalizeCapo(capo), semitones =>
+            transposeKeyName(key, semitones)
+          )
+          assert.ok(
+            Number.isInteger(shapes.capo) && shapes.capo >= 0 && shapes.capo <= 11,
+            String(shapes.capo)
+          )
+          // (as the chord display moves a chord: down by the capo it is given, in the key it is given)
+          const chord = `${root}${quality}${bass ? `/${bass}` : ''}`
+          const shown = shapes.capo
+            ? transposeChordBySemitones(chord, -shapes.capo, shapes.key || null).chord
+            : chord
+          const parsed = parseChord(shown)
+          assert.equal(parsed.extensions, quality, shown)
+          // (the shape, played with the capo the person has on and the guitar tuned down, is the chord a semitone
+          // count up for the instrument: what a B♭ player reads, or a guitar tuned down plays, is up)
+          const played = (note: string) => pc(noteToSemitone(note) + normalizeCapo(capo) - tuning)
+          const sounds = (note: string) => pc(noteToSemitone(note) + pitchSemitones(pitch))
+          assert.equal(played(parsed.root as string), sounds(root), `${chord} shown as ${shown}`)
+          if (bass)
+            assert.equal(played(parsed.bass as string), sounds(bass), `${chord} shown as ${shown}`)
+        }
+      ),
+      params
+    )
+  })
+
+  test('a capo from anything stored is a whole fret from 0 to 11, and stays one', () => {
+    fc.assert(
+      fc.property(
+        fc.oneof(fc.anything(), fc.double(), fc.integer({ min: -5, max: 20 }).map(String)),
+        value => {
+          const fret = normalizeCapo(value)
+          assert.ok(
+            Number.isInteger(fret) && fret >= 0 && fret <= 11,
+            `${String(value)} is ${fret}`
+          )
+          assert.equal(normalizeCapo(fret), fret)
+        }
+      ),
+      params
+    )
   })
 })
