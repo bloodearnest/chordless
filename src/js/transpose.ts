@@ -109,14 +109,9 @@ function semitoneToNote(
     }
   }
 
-  let note = useFlatNaming ? NOTES_FLAT[normalized] : NOTES_SHARP[normalized]
-
-  // In keys Gb and Cb, use Cb instead of B
-  if (note === 'B' && useFlatNaming && targetKey && (targetKey === 'Gb' || targetKey === 'Cb')) {
-    note = 'Cb'
-  }
-
-  return note
+  // (a note in a key is named by its scale first, nameInKey: this is for what that cannot name, so the Cb of Gb and Cb
+  // major is not needed here)
+  return useFlatNaming ? NOTES_FLAT[normalized] : NOTES_SHARP[normalized]
 }
 
 const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B']

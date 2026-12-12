@@ -150,4 +150,9 @@ test('a note is named by its place in the key, with the octave of its letter', (
   // (and a note outside the scale as the rule names it: ♭7 in C, ♯4 in G)
   assert.equal(noteName(70, 'C'), 'Bb4')
   assert.equal(noteName(73, 'G'), 'C#5')
+  // (a theoretical key, which would need a double sharp, names that note by its sharps: C𝄪 in D♯ major is D; and what is
+  // not a key, by sharps)
+  assert.equal(noteName(62, 'D#'), 'D4')
+  assert.equal(noteName(60, 'D#'), 'B#3')
+  assert.equal(noteName(61, 'H'), 'C#4')
 })
