@@ -1,10 +1,11 @@
 // Takes the pictures the Help pages show (`just help-images`, which `just test` runs first): see
 // tests/help-images.shots.ts. A config of its own, as it writes files rather than tests the app.
 import { defineConfig, devices } from '@playwright/test'
+import { DEV_PORT as PORT } from './playwright.ports.ts'
 
-// The Playwright tests' development server (playwright.config.ts): `just test` starts it before
-// these pictures are taken, and the tests that follow use it too
-const PORT = 8791
+// The Playwright tests' development server (playwright.config.ts, on a port chosen for the run:
+// playwright.ports.ts): `just test` starts it before these pictures are taken, and the tests
+// that follow use it too
 
 export default defineConfig({
   testDir: './tests',
@@ -31,10 +32,10 @@ export default defineConfig({
   ],
   webServer: {
     command: 'npm run dev',
-    env: { CHORDLESS_PORT: String(PORT) },
+    env: { CHORDLESS_PORT: String(PORT), CHORDLESS_VITE_CACHE: 'e2e' },
     url: `http://localhost:${PORT}`,
     // (`just test` starts it first, scripts/test-all.sh: see playwright.config.ts)
-    reuseExistingServer: !process.env.CI || process.env.CHORDLESS_SERVERS_STARTED === '1',
+    reuseExistingServer: process.env.CHORDLESS_SERVERS_STARTED === '1',
     timeout: 120 * 1000,
   },
 })

@@ -8,13 +8,20 @@ set -uo pipefail
 
 mkdir -p .stats
 
-# The servers the Playwright runs use (the ports of playwright.config.ts), started first so they
-# start while other things run: a run uses a server that is already on its port. Each in a session
-# of its own, so it can be stopped with what it started (vite, workerd)
+# The servers the Playwright runs use, on ports chosen for this run (playwright.ports.ts reads them
+# from the environment), started first so they start while other things run: a run uses a server
+# that is already on its port. Each in a session of its own, so it can be stopped with what it
+# started (vite, workerd)
 export CHORDLESS_SERVERS_STARTED=1
-CHORDLESS_PORT=8791 setsid npm run dev >.stats/dev-server.log 2>&1 &
+CHORDLESS_E2E_PORT=$(node scripts/free-port.ts)
+CHORDLESS_E2E_BUILT_PORT=$(node scripts/free-port.ts)
+while [ "$CHORDLESS_E2E_BUILT_PORT" = "$CHORDLESS_E2E_PORT" ]; do
+  CHORDLESS_E2E_BUILT_PORT=$(node scripts/free-port.ts)
+done
+export CHORDLESS_E2E_PORT CHORDLESS_E2E_BUILT_PORT
+CHORDLESS_PORT=$CHORDLESS_E2E_PORT CHORDLESS_VITE_CACHE=e2e setsid npm run dev >.stats/dev-server.log 2>&1 &
 servers=($!)
-setsid bash -c 'npm run build && npm run preview -- --port 8792 --strictPort' >.stats/built-server.log 2>&1 &
+setsid bash -c 'npm run build && npm run preview -- --port "$CHORDLESS_E2E_BUILT_PORT" --strictPort' >.stats/built-server.log 2>&1 &
 servers+=($!)
 stop_servers() {
   for server in "${servers[@]}"; do kill -- -"$server" 2>/dev/null; done
@@ -35,9 +42,9 @@ node=$!
 just test-unit >.stats/unit.log 2>&1 &
 unit=$!
 
-wait_for http://localhost:8791 dev-server.log &&
+wait_for "http://localhost:$CHORDLESS_E2E_PORT" dev-server.log &&
   just help-images &&
-  wait_for http://localhost:8792 built-server.log &&
+  wait_for "http://localhost:$CHORDLESS_E2E_BUILT_PORT" built-server.log &&
   just test-browser-headless
 e2e=$?
 wait $node

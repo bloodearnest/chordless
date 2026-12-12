@@ -31,10 +31,15 @@ export default defineConfig(({ command, isPreview }) => {
     publicDir: '../public',
     // A server started for the tests (CHORDLESS_PORT) keeps its dependency cache apart: sharing
     // one with the development server on 8787 makes each rewrite the other's, and the browser
-    // is left with "504 Outdated Optimize Dep" and a blank page
+    // is left with "504 Outdated Optimize Dep" and a blank page. It is named by what the server
+    // is for (CHORDLESS_VITE_CACHE: the e2e tests' port is another at each run, and a cache for
+    // each would be a cold start, and a directory, for each), else by its port
     ...(process.env.CHORDLESS_PORT && {
       cacheDir: fileURLToPath(
-        new URL(`./node_modules/.vite-${process.env.CHORDLESS_PORT}`, import.meta.url)
+        new URL(
+          `./node_modules/.vite-${process.env.CHORDLESS_VITE_CACHE || process.env.CHORDLESS_PORT}`,
+          import.meta.url
+        )
       ),
     }),
     build: {

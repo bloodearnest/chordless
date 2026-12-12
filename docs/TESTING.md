@@ -169,9 +169,17 @@ component's own pauses (a message shown for two seconds) shortened in its tests,
 
 ## End-to-end tests
 
-Playwright drives the app as a user would, served by a dev server of their own
-(`localhost:8791`, so they never meet `just serve` on 8787), with the service worker and real page loads. Tests run fully in
-parallel, each in its own browser context.
+Playwright drives the app as a user would, served by a dev server of their own, with the service worker and real page loads.
+Tests run fully in parallel, each in its own browser context.
+
+**The ports are chosen at random for each run** (`playwright.ports.ts`, which asks `scripts/free-port.ts` for them and puts
+them in `CHORDLESS_E2E_PORT` and `CHORDLESS_E2E_BUILT_PORT`, so that the workers and the servers find the same ones), so that a
+run never meets `just serve` on 8787, `just preview` on 8788, or another run's servers: with fixed ports (8791 and 8792) two runs
+on one machine (two worktrees, or an agent's session and a person's) shared a server, and the second tested the first's code,
+and passed or failed on it, with nothing to say so. A server already on a port is used only where `just test` started it
+(`scripts/test-all.sh`, which chooses its ports the same way and says so in the same variables). Name the ports to look at a
+run's server: `CHORDLESS_E2E_PORT=5000 just test-e2e chromium …`. The servers' dependency cache is the same for every run
+(`node_modules/.vite-e2e`), so a run does not start cold; one run at a time in a worktree.
 
 | File | Covers |
 | --- | --- |
@@ -189,7 +197,7 @@ parallel, each in its own browser context.
 | `share.playwright.ts`, `share-button.playwright.ts`, `share-and-open.playwright.ts` | Opening a share link; the share button; songs shared to the app or opened with it |
 | `read-only.playwright.ts`, `setlist-title.playwright.ts` | A read-only space (edits still work); a setlist's title in the header |
 | `wake-lock.playwright.ts` | Keeping the screen awake |
-| `built.playwright.ts` | The production build (the `built` project, port 8792): the precache, offline, security headers, CSP |
+| `built.playwright.ts` | The production build (the `built` project, on its own port): the precache, offline, security headers, CSP |
 
 Two projects: `chromium` (everything else, against the dev server) and `built` (only
 `built.playwright.ts`, against `vite build` and `vite preview`). A run that names test files,

@@ -14,7 +14,7 @@
 set -euo pipefail
 
 # Not 8787, so that a `just serve` can run beside it: Google sees only the tailnet name's origin
-# (https://<machine>.<tailnet>.ts.net, port 443), never this port. (8791 and 8792 are the e2e tests'.)
+# (https://<machine>.<tailnet>.ts.net, port 443), never this port. (The e2e tests' ports are chosen at random for each run: playwright.ports.ts.)
 port=${CHORDLESS_PREVIEW_PORT:-8790}
 
 # The primary checkout, wherever this is run from (a worktree has its own top level)
