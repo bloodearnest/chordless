@@ -21,6 +21,10 @@ import { errorMessage } from '../js/utils/errors.ts'
 import { type Badge, badgeOf, nameOf, viewsOf } from '../js/version-views.ts'
 import { buttonStyles } from './shared-styles.ts'
 
+/** A view the version cannot be played as, with the reason on hover (and on a tap or a focus, where there is no hover) */
+const offView = (words: string, reason: string) =>
+  html`<help-tooltip class="why" message=${reason}><span class="view off">${words}</span></help-tooltip>`
+
 /** The versions of a song were changed: the page showing the song may have to look again */
 export class SongVersionsChangedEvent extends Event {
   static readonly type = 'song-versions:changed'
@@ -285,11 +289,7 @@ export class SongVersions extends LitElement {
     const reason = sheet ? '' : t('versions-view-no-sheet')
     // (an off view says why on hover, and on a tap or a focus where there is no hover: a `title` is never shown on a touch screen)
     const view = (words: string) =>
-      reason
-        ? html`<help-tooltip class="why" message=${reason}
-            ><span class="view off">${words}</span></help-tooltip
-          >`
-        : html`<span class="view">${words}</span>`
+      reason ? offView(words, reason) : html`<span class="view">${words}</span>`
     return html`<div class="views">
       <span class="view">${t('versions-view-chordpro')}</span>
       ${view(t('versions-view-bars'))} ${view(t('versions-view-notation'))}
