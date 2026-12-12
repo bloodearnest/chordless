@@ -272,7 +272,7 @@ export class LibraryView extends PageView {
     )
     // (the song may have changed while this was read)
     if (this.#song !== song) return
-    if (this.#content.value) attachCues(this.#content.value, found, song.detection)
+    if (this.#content.value) attachCues(this.#content.value, found)
     if (!found) this.#melodyOn = false
     this._melody = { shown: true, unavailable: !found, on: this.#melodyOn }
     if (!content) return

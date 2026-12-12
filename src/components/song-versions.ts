@@ -18,8 +18,12 @@ import { mayDeleteSong } from '../js/team-roles.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'
-import { type Badge, badgeOf, viewsOf } from '../js/version-views.ts'
+import { type Badge, badgeOf, nameOf, viewsOf } from '../js/version-views.ts'
 import { buttonStyles } from './shared-styles.ts'
+
+/** A view the version cannot be played as, with the reason on hover (and on a tap or a focus, where there is no hover) */
+const offView = (words: string, reason: string) =>
+  html`<help-tooltip class="why" message=${reason}><span class="view off">${words}</span></help-tooltip>`
 
 /** The versions of a song were changed: the page showing the song may have to look again */
 export class SongVersionsChangedEvent extends Event {
@@ -279,24 +283,13 @@ export class SongVersions extends LitElement {
     return html`<span class="badge">${words}</span>`
   }
 
-  /** What the version can be played as: the ChordPro always, the bar grid and the notation where it has a lead sheet (not in the sections that differ from it) */
+  /** What the version can be played as: the ChordPro always, the bar grid and the notation where it has a lead sheet */
   _renderViews(variant: SongRecord) {
-    const views = viewsOf(variant, this._withSheet.has(variant.uuid))
-    const reason = !views.sheet
-      ? t('versions-view-no-sheet')
-      : views.limited?.otherKey
-        ? t('versions-view-other-key')
-        : views.limited
-          ? t('versions-view-sections', { sections: views.limited.sections.join(', ') })
-          : ''
-    const sheet = views.sheet && !views.limited?.otherKey
+    const sheet = viewsOf(this._withSheet.has(variant.uuid)).sheet
+    const reason = sheet ? '' : t('versions-view-no-sheet')
     // (an off view says why on hover, and on a tap or a focus where there is no hover: a `title` is never shown on a touch screen)
     const view = (words: string) =>
-      reason
-        ? html`<help-tooltip class="why" message=${reason}
-            ><span class="view ${sheet ? '' : 'off'}">${words}</span></help-tooltip
-          >`
-        : html`<span class="view">${words}</span>`
+      reason ? offView(words, reason) : html`<span class="view">${words}</span>`
     return html`<div class="views">
       <span class="view">${t('versions-view-chordpro')}</span>
       ${view(t('versions-view-bars'))} ${view(t('versions-view-notation'))}
@@ -310,7 +303,7 @@ export class SongVersions extends LitElement {
     return html`
       <li>
         <div>
-          <span class="label">${variant.variantLabel || t('versions-original')}</span>
+          <span class="label">${nameOf(variant, this._variants)}</span>
           ${variant.isDefault ? html`<span class="default">${t('versions-default')}</span>` : nothing}
           ${this._renderBadge(badgeOf(variant, this._withSheet.has(variant.uuid), this._variants))}
         </div>

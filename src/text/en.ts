@@ -1082,7 +1082,7 @@ import-sheet-sheet-help = The lead sheet's version takes the place of the SongSe
 import-sheet-replaces = This replaces what the library has for this song now. Setlists that use it keep working.
 import-sheet-saves = The lead sheet is not saved until you choose.
 import-sheet-button = Import this song
-import-sheet-saved-both = Saved as two versions: the SongSelect ChordPro chart, and "SongSelect Lead Sheet", made from the lead sheet.
+import-sheet-saved-both = Saved as two versions: "SongSelect ChordPro", and "SongSelect Lead Sheet", made from the lead sheet.
 import-sheet-saved-chordpro = Saved as the SongSelect ChordPro chart only.
 import-sheet-saved-sheet = Saved as the lead sheet's version only.
 import-which-version = Which version?
@@ -1231,6 +1231,10 @@ origin-unknown = Importer unknown
 
 # The name of a song's version made from its SongSelect lead sheet, when it is not the same as the SongSelect ChordPro (docs/DERIVED_CHARTS.md)
 variant-songselect-lead-sheet = SongSelect Lead Sheet
+
+# What a version the person has not named is called in the list of versions, where it came from SongSelect: the only version of the song, or (with one made from its lead sheet too) its ChordPro (docs/DERIVED_CHARTS.md)
+variant-songselect = SongSelect
+variant-songselect-chordpro = SongSelect ChordPro
 
 ## Importing a setlist from an email (the page the reply Chordless sends links to, where the setlist waits)
 
@@ -1797,9 +1801,6 @@ versions-view-chordpro = ChordPro
 versions-view-bars = Bar grid
 versions-view-notation = Notation
 versions-view-no-sheet = This version has no lead sheet
-versions-view-other-key = The lead sheet is in another key than this chart
-# { $sections } are the sections of the chart that the lead sheet does not agree with.
-versions-view-sections = The lead sheet does not agree with { $sections }, which have no bar grid or notation
 # Where a version came from, beside its name.
 versions-badge-songselect = SongSelect
 versions-badge-matches = SongSelect, matches lead sheet

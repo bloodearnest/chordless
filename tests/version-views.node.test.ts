@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { SongRecord } from '../src/js/data-types.ts'
-import { badgeOf, viewsOf } from '../src/js/version-views.ts'
+import { badgeOf, nameOf, viewsOf } from '../src/js/version-views.ts'
 
 const song = (over: Partial<SongRecord> = {}): SongRecord =>
   ({
@@ -16,40 +16,24 @@ const song = (over: Partial<SongRecord> = {}): SongRecord =>
 const clean = { key: true, sections: [{ label: 'Verse 1', differences: 0, variations: 2 }] }
 
 describe('viewsOf', () => {
-  it('has no lead sheet views where it has no lead sheet', () => {
-    assert.deepEqual(viewsOf(song({ detection: clean }), false), { sheet: false, limited: null })
+  it('has the lead sheet views where it has a lead sheet, whatever the chart says, and none where it has none', () => {
+    assert.deepEqual(viewsOf(true), { sheet: true })
+    assert.deepEqual(viewsOf(false), { sheet: false })
   })
+})
 
-  it('has them all where it has one that was not checked, or agrees', () => {
-    assert.deepEqual(viewsOf(song(), true), { sheet: true, limited: null })
-    assert.deepEqual(viewsOf(song({ detection: clean }), true), { sheet: true, limited: null })
-  })
-
-  it('says the sections that differ, and the other key', () => {
-    const differing = {
-      sections: [
-        { label: 'Verse 2', differences: 1 },
-        { label: 'Bridge', differences: 2 },
-        { label: 'Chorus', differences: 0 },
-      ],
-    }
-    assert.deepEqual(viewsOf(song({ detection: differing }), true).limited, {
-      otherKey: false,
-      sections: ['Verse 2', 'Bridge'],
-    })
-    assert.deepEqual(viewsOf(song({ detection: { key: false, sections: [] } }), true).limited, {
-      otherKey: true,
-      sections: [],
-    })
-  })
-
-  it('reads a result of another shape as nothing to limit', () => {
-    assert.deepEqual(viewsOf(song({ detection: { sections: 'none' } }), true).limited, null)
-    assert.deepEqual(
-      viewsOf(song({ detection: { sections: [{ differences: 'x' }, { differences: 1 }] } }), true)
-        .limited,
-      { otherKey: false, sections: [''] }
+describe('badgeOf and a result of another shape', () => {
+  it('reads sections that are not a list, or not numbers, as no difference', () => {
+    assert.equal(badgeOf(song({ detection: { sections: 'none' } }), true, []), 'matches')
+    assert.equal(
+      badgeOf(song({ detection: { sections: [null, { differences: 'x' }] } }), true, []),
+      'matches'
     )
+    assert.equal(
+      badgeOf(song({ detection: { sections: [{ differences: 1 }] } }), true, []),
+      'songselect'
+    )
+    assert.equal(badgeOf(song({ detection: { key: false } }), true, []), 'songselect')
   })
 })
 
@@ -94,5 +78,31 @@ describe('badgeOf', () => {
     assert.equal(badgeOf(loop, false, [loop, loop2]), null)
     // (an origin that is how it arrived is no origin)
     assert.equal(badgeOf(song({ importSource: 'drive' }), false, []), null)
+  })
+})
+
+describe('nameOf', () => {
+  const sheet = song({
+    uuid: 'b',
+    importSource: 'songselect-lead-sheet',
+    isDefault: false,
+    variantLabel: 'SongSelect Lead Sheet',
+  })
+
+  it('calls a SongSelect version "SongSelect", and its ChordPro "SongSelect ChordPro" beside one made from the lead sheet', () => {
+    const own = song({ variantLabel: 'Original' })
+    assert.equal(nameOf(own, [own]), 'SongSelect')
+    assert.equal(nameOf(song({ variantLabel: '' }), [own]), 'SongSelect')
+    assert.equal(nameOf(own, [own, song({ uuid: 'c', variantLabel: 'Capo 2' })]), 'SongSelect')
+    assert.equal(nameOf(own, [own, sheet]), 'SongSelect ChordPro')
+  })
+
+  it('keeps a name the person gave, and leaves other versions as they are', () => {
+    const named = song({ variantLabel: 'Capo 2' })
+    assert.equal(nameOf(named, [named, sheet]), 'Capo 2')
+    assert.equal(nameOf(sheet, [sheet]), sheet.variantLabel)
+    const manual = song({ variantLabel: 'Original', importSource: 'manual' })
+    assert.equal(nameOf(manual, [manual]), 'Original')
+    assert.equal(nameOf(song({ variantLabel: '', importSource: 'manual' }), []), 'Original')
   })
 })

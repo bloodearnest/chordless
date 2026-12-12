@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { ChordProRecord, ScoreRecord, SongRecord } from '../src/js/data-types.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
-import { refreshDetection, sectionShowsSheet } from '../src/js/detection-gate.ts'
+import { refreshDetection } from '../src/js/detection-gate.ts'
 import { writeMusicXml } from '../src/js/score-musicxml.ts'
 import { measure, melodyOf } from './score-build.ts'
 
@@ -14,37 +14,6 @@ const found = (over: Record<string, unknown> = {}) => ({
     { label: 'Bridge', differences: 2, variations: 0 },
   ],
   ...over,
-})
-
-describe('sectionShowsSheet', () => {
-  it('shows the views for a chart that has not been checked, as it did before', () => {
-    assert.equal(sectionShowsSheet(null, 'Verse 1'), true)
-    assert.equal(sectionShowsSheet(undefined, 'Verse 1'), true)
-  })
-
-  it('takes them from a section with a difference, and leaves them to the rest', () => {
-    assert.equal(sectionShowsSheet(found(), 'Bridge'), false)
-    assert.equal(sectionShowsSheet(found(), 'Verse 1'), true)
-  })
-
-  it('leaves them to a section the detector did not name', () => {
-    assert.equal(sectionShowsSheet(found(), 'Chorus'), true)
-    assert.equal(sectionShowsSheet(found(), ''), true)
-  })
-
-  it('takes them from every section of a chart in another key than its sheet', () => {
-    assert.equal(sectionShowsSheet(found({ key: false }), 'Verse 1'), false)
-    assert.equal(sectionShowsSheet(found({ key: null }), 'Verse 1'), true)
-  })
-
-  it('reads what a row keeps carefully: a result of another shape takes nothing away', () => {
-    assert.equal(sectionShowsSheet({ sections: 'none' }, 'Bridge'), true)
-    assert.equal(sectionShowsSheet({ sections: [null, 5, { label: 'Bridge' }] }, 'Bridge'), true)
-    assert.equal(
-      sectionShowsSheet({ sections: [{ label: 'Bridge', differences: '2' }] }, 'Bridge'),
-      true
-    )
-  })
 })
 
 describe('refreshDetection', () => {
