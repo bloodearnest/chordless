@@ -5,13 +5,17 @@ import { type ChordlessDB, openSpace } from './db.ts'
 import { isAuthenticated } from './google-auth.ts'
 import { recordSync } from './last-sync.ts'
 import {
+  LibrarySongSyncConflict,
   songsChangedHere,
   syncLibrarySongs,
   syncPersonalLibrarySongs,
   syncSongsThen,
 } from './library-song-sync.ts'
 import { handleLostLibrary, isLibraryLost } from './lost-library.ts'
+import { goTo } from './navigation.ts'
 import { personFor } from './people.ts'
+import { waitingClashes } from './song-clash-page.ts'
+import { ClashTelling, clashToast } from './song-clash-telling.ts'
 import { getSpaceById, listSpaces, updateSpace } from './space.ts'
 import {
   type LeaderNames,
@@ -239,6 +243,16 @@ function leadersOf(db: ChordlessDB): LeaderNames {
   }
 }
 const failures = new BackgroundSyncFailures()
+/** Which songs changed in two places the person has been told of, for each space: once for each new set (docs/SONG_CLASH.md) */
+const clashTelling = new ClashTelling()
+
+/** Songs that wait for a choice are told of once, with the way to choose; not as a failure of the sync, which they are not */
+async function tellClashes(spaceId: string): Promise<void> {
+  const waiting = await waitingClashes(spaceId)
+  if (!clashTelling.isNews(spaceId, waiting)) return
+  const [message, options] = clashToast(waiting, url => void goTo(url))
+  toast(message, options)
+}
 
 /** Manual syncs may name any space. Automatic ticks go to every space (startSpaceDataSync). */
 export async function syncSpaceDataFor(
@@ -352,6 +366,7 @@ export async function syncSpaceDataFor(
     db.db?.close()
   }
   failures.succeeded(spaceId)
+  clashTelling.forget(spaceId)
   // (the account page says when a space last synced: the every-minute sync counts)
   recordSync(spaceId)
   // (a church team's setlists' overlays too: what the person keeps for them, their own annotations among it)
@@ -434,6 +449,10 @@ export async function moveSpaceToServerNow(
 function send(spaceId: string | undefined, trigger: SyncTrigger): void {
   if (!spaceId) return
   void syncSpaceDataFor(spaceId, { trigger }).catch(error => {
+    if (error instanceof LibrarySongSyncConflict) {
+      void tellClashes(spaceId)
+      return
+    }
     const reason = failures.failed(spaceId, error)
     if (reason === null) return
     toast(t('space-data-refused'), {

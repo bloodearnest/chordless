@@ -11,6 +11,7 @@ import {
   type SongClashView,
   viewSongClash,
 } from './library-song-sync.ts'
+import type { ClashedSong } from './song-clash-telling.ts'
 import { listSpaces } from './space.ts'
 import { t } from './text.ts'
 import { workerConnection } from './worker-connection.ts'
@@ -121,6 +122,18 @@ export async function listClashes(): Promise<ClashListItem[]> {
         items.push({ uuid: song.uuid, title: song.title, library: libraryNameOf(space) })
   }
   return items
+}
+
+/** The songs of a space that wait for a choice, for the toast that tells of them */
+export async function waitingClashes(spaceId: string): Promise<ClashedSong[]> {
+  const songs = await withSpace(spaceId, db => db.getAllSongs())
+  return songs
+    .filter(song => song.libraryClash)
+    .map(song => ({
+      uuid: song.uuid,
+      title: song.title,
+      version: (song.libraryClash as NonNullable<typeof song.libraryClash>).version,
+    }))
 }
 
 /* v8 ignore stop */

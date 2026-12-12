@@ -438,6 +438,8 @@ export interface Person {
  */
 export interface SongWithContent {
   deletedAt?: string | null
+  /** Changed here and in the library, and waiting for a choice (docs/SONG_CLASH.md) */
+  libraryClash?: LibraryClash
   /** The index is known, but this device has no chart yet. */
   missing?: boolean
   uuid: string

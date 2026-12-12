@@ -15,6 +15,8 @@ import './key-selector.ts'
 /** A song as the card shows it: from the library (with its last use) or a setlist (with its key) */
 export interface SongCardSong {
   missing?: boolean
+  /** Changed here and in the library, and waiting for a choice (docs/SONG_CLASH.md) */
+  libraryClash?: unknown
   ccliNumber?: string | null
   title: string
   artist?: string | null
@@ -221,7 +223,8 @@ export class SongCard extends LitElement {
     }
 
     .variant-label,
-    .local-mark {
+    .local-mark,
+    .clash-mark {
       align-self: center;
       max-width: 50%;
       padding: 0.05rem 0.5rem;
@@ -232,6 +235,12 @@ export class SongCard extends LitElement {
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+
+    .clash-mark {
+      color: var(--color-warning, #b24a00);
+      border-color: currentColor;
+      font-weight: 600;
     }
 
     .artist {
@@ -493,6 +502,7 @@ export class SongCard extends LitElement {
               <div class="title" part="title">${this._mark(this.song.title)}</div>
               ${this._renderVariantLabel()}
               ${this.local ? html`<span class="local-mark" title=${t('card-local-title')}>${t('card-local')}</span>` : ''}
+              ${this.song.libraryClash ? html`<span class="clash-mark" title=${t('card-clash-title')}>${t('card-clash')}</span>` : ''}
               ${
                 this.variant !== 'setlist' && this.song.artist
                   ? html`

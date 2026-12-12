@@ -1884,6 +1884,8 @@ activity-digest-label = Email me a daily summary of changes to the library
 activity-digest-hint = One email a day, to the address you signed in with, and only on a day when something changed. It lists the songs and what happened to them, never lyrics or charts.
 toast-activity-digest-failed = Couldn't change the daily email.
 
+card-clash = Changed in two places
+card-clash-title = This song was changed on this device and in the library. Open it to choose which version to use.
 card-local = Just me
 card-local-title = Added on this device only
 card-remove = Remove song
@@ -2234,6 +2236,16 @@ song-clash-failed = The two versions could not be compared. Your changes on this
 
 # A toast when a choice could not be made, with the reason behind Details; nothing was changed
 song-clash-choice-failed = That choice could not be made. Nothing was changed.
+
+# The banner over a song that was changed in two places, a link to the page where the person chooses (docs/SONG_CLASH.md)
+song-clash-banner = This song was changed in two places. Choose which version to use.
+
+# A toast when songs were found changed in two places; { $count } is how many wait for a choice, { $title } the song when it is one
+toast-song-clash = { $count ->
+    [one] "{ $title }" was changed in two places. This device keeps its own version until you choose.
+   *[other] { $count } songs were changed in two places. This device keeps its own versions until you choose.
+}
+action-song-clash-choose = Choose
 
 # The page that lists the songs waiting for a choice
 song-clash-list-heading = Songs changed in two places

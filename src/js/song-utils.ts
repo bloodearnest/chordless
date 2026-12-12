@@ -106,6 +106,7 @@ export async function getSongWithContent(
     // Song identity
     uuid: song.uuid,
     ...(song.deletedAt ? { deletedAt: song.deletedAt } : {}),
+    ...(song.libraryClash ? { libraryClash: song.libraryClash } : {}),
     id: song.id,
     variantOf: song.variantOf,
     isDefault: song.isDefault,
