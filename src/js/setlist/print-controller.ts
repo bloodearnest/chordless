@@ -8,7 +8,6 @@ import type { SongSection } from '../../components/song-section.ts'
 import type { ChartAnnotations } from '../annotations/shown.ts'
 import { licenceOfChart } from '../ccli-licence.ts'
 import type { SectionState } from '../data-types.ts'
-import { type StoredDetection, sectionShowsSheet } from '../detection-gate.ts'
 import type { PitchId } from '../instrument-pitch.ts'
 import type { Score } from '../score.ts'
 import { songCues } from '../score-section.ts'
@@ -79,7 +78,6 @@ export async function buildPrintSongs(
         hasSheet: Boolean(found),
         shownAsSheet: host.shownAsSheet(song),
       })
-      const detection = song.detection as StoredDetection
       return {
         songIndex: song.songIndex,
         title: song.title,
@@ -95,7 +93,7 @@ export async function buildPrintSongs(
         tuning: host.tuning(),
         pitch: host.pitch(song),
         annotations: host.annotations(song.songIndex),
-        cues: songCues(found, song.parsed, label => sectionShowsSheet(detection, label)),
+        cues: songCues(found, song.parsed),
         content,
         sheet:
           asSheet && found
