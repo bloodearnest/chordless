@@ -223,6 +223,7 @@ calls ci) needs it in both. A new workflow that runs mise needs it too.
 | Terraform's providers | the OS, the stacks' `.terraform.lock.hcl` files (jobs that install `terraform`) |
 | npm's downloads | the OS, `package-lock.json` (or the newest older one) |
 | Playwright's browser | the OS, the browser, `package-lock.json` |
+| The npm signature check's stamp | `package-lock.json` (jobs that run `just audit`: Lint) |
 
 `node_modules` can be cached whole because no install script runs (`.npmrc`): it depends on nothing
 but the key. On a hit, `npm ci` is skipped.
@@ -231,6 +232,14 @@ The providers are a plugin cache directory (`TF_PLUGIN_CACHE_DIR`, `~/.terraform
 by `scripts/infra-check.sh`, which also keeps one on a developer's machine): `terraform init` takes a
 locked provider from it and goes to the registry only for one it lacks, so a blip of the registry's
 network cannot fail the lint of a run that has them. The lockfile's hashes still check what is used.
+
+The stamp is a file, `~/.cache/chordless/npm-signatures-verified`, holding the hash of the `package-lock.json` whose signatures
+`npm audit signatures` last found right (`scripts/audit-deps.sh`). The signatures of a published package do not change, so a
+lockfile that was verified once is not asked of the registry again: on 11 and 12 Dec 2026 the registry answered `OK`, not JSON,
+to the attestations of one package, from GitHub's runners and for longer than the script's retries last (and not from a
+laptop), and that failed the Lint of every pull request in that time. A lockfile that changed has another hash, and another
+key, and is checked in full, so a new or updated dependency is always verified; the stamp is written only by a check that
+passed. The same stamp spares a developer's `just lint` the network once a lockfile has passed (delete the file to check again).
 
 A pull request can read `main`'s caches but not save any, and `main` never reads a pull request's, so
 nothing a pull request does can end up in what `main` builds. Caches are saved on `main` only, by one

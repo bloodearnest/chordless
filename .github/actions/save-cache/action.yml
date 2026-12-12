@@ -2,7 +2,7 @@
 # saves each cache, and only on main, so pull requests read main's caches and never write any
 # (docs/CI.md). Takes the setup step's outputs.
 name: Save cache
-description: Save the tools, Terraform providers, npm packages and browser that the setup step had to fetch
+description: Save the tools, Terraform providers, npm packages, browser and signature check that the setup step had to fetch or make
 
 inputs:
   setup:
@@ -46,3 +46,10 @@ runs:
       with:
         path: ${{ runner.os == 'Windows' && '~\AppData\Local\ms-playwright' || runner.os == 'macOS' && '~/Library/Caches/ms-playwright' || '~/.cache/ms-playwright' }}
         key: ${{ fromJSON(inputs.setup).browser }}
+
+    - name: Save what the signature check remembers
+      if: fromJSON(inputs.setup).save_signatures
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/chordless
+        key: ${{ fromJSON(inputs.setup).signatures }}
