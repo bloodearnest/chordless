@@ -44,18 +44,22 @@ export interface PrintSong {
  * set here, so nothing of the dark theme, a chosen tint or the text size of the screen reaches the paper.
  *
  * @property {PrintSong[]} songs
+ * @property {boolean} blackAndWhite - Every colour is black
  * @property {'everything'|'as-set'} mode - `as-set` takes the state of each part from `resolve`
  */
 export class SetlistPrint extends LitElement {
   static override properties = {
     songs: { attribute: false },
     mode: { type: String },
+    blackAndWhite: { type: Boolean, reflect: true, attribute: 'black-and-white' },
     setlistName: { type: String, attribute: 'setlist-name' },
     resolve: { attribute: false },
   }
 
   declare songs: PrintSong[]
   declare mode: PrintMode
+  /** Every colour is black */
+  declare blackAndWhite: boolean
   declare setlistName: string
   /** The state of a part as the screen has it (the page's section controller), for `as-set` */
   declare resolve:
@@ -66,6 +70,7 @@ export class SetlistPrint extends LitElement {
     super()
     this.songs = []
     this.mode = 'everything'
+    this.blackAndWhite = false
     this.setlistName = ''
     this.resolve = null
   }
@@ -100,6 +105,8 @@ export class SetlistPrint extends LitElement {
         --sheet-notice: #333;
         --chord-tint-bg: initial;
         --chord-tint-ink: initial;
+        --annotation-tint-bg: initial;
+        --annotation-tint-ink: initial;
         --font-scale: 1;
         --font-base: 12pt;
         --font-lyrics: 12pt;
@@ -109,6 +116,26 @@ export class SetlistPrint extends LitElement {
         --font-ui-small: 9pt;
         --song-margin: 0;
         line-height: 1.35;
+      }
+    }
+
+    /* Black and white: every colour the charts take from the page is black (the chords, annotations,
+       titles and the small print), for a printer that has no colour or a page that is to be copied */
+    @media print {
+      :host([black-and-white]) {
+        --chord-color: #000;
+        --annotation-private-color: #000;
+        --annotation-shared-color: #000;
+        --text-secondary: #000;
+        --text-tertiary: #000;
+        --text-muted: #000;
+        --sheet-notice: #000;
+        --border-color: #000;
+      }
+      :host([black-and-white]) .meta,
+      :host([black-and-white]) .notice,
+      :host([black-and-white]) .notice .where {
+        color: #000;
       }
     }
 
@@ -144,8 +171,6 @@ export class SetlistPrint extends LitElement {
     }
     .notice {
       margin-top: 1.2em;
-      padding-top: 0.5em;
-      border-top: 1px solid #bbb;
       font-family: Times, 'Times New Roman', serif;
       font-size: 8pt;
       line-height: 1.3;

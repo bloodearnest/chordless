@@ -1666,6 +1666,8 @@ print-mode-everything-note = Ignores what is hidden or collapsed. Choose what ea
 print-mode-as-set = As shown now
 print-mode-as-set-note = Each part as you have it set: hidden parts left out, chords or lyrics only as chosen. A song shown as its lead sheet prints the lead sheet.
 print-songs-heading = Each song prints as
+# A checkbox: every colour on the page is printed black, for a black and white printer or to copy the page
+print-black-and-white = Black and white (chords, notes and everything else in black)
 # The choices for one song. Lyrics and chords is the default.
 print-content-both = Lyrics and chords
 print-content-lyrics = Lyrics

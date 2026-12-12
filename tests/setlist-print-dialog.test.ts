@@ -56,6 +56,25 @@ describe('setlist-print-dialog', () => {
     expect(asked?.contents).to.deep.equal({ 0: 'sheet', 1: 'chords' })
   })
 
+  it('asks for black and white when it is ticked, and is unticked each time it is opened', async () => {
+    const dialog = await show()
+    const box = () => dialog.shadowRoot?.querySelector('input[type=checkbox]') as HTMLInputElement
+    expect(box().checked).to.equal(false)
+    box().click()
+    let asked: PrintRequestEvent | undefined
+    dialog.addEventListener(PrintRequestEvent.type, event => {
+      asked = event as PrintRequestEvent
+    })
+    button(dialog).click()
+    expect(asked?.blackAndWhite).to.equal(true)
+    dialog.close()
+    dialog.show()
+    await dialog.updateComplete
+    expect(box().checked).to.equal(false)
+    button(dialog).click()
+    expect(asked?.blackAndWhite).to.equal(false)
+  })
+
   it('as shown now: no choices for each song, and asks for it', async () => {
     const dialog = await show()
     const asShown = dialog.shadowRoot?.querySelectorAll<HTMLInputElement>('input[type=radio]')[1]

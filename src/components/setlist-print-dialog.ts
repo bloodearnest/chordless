@@ -18,10 +18,12 @@ export class PrintRequestEvent extends Event {
   static readonly type = 'setlist-print:print'
   readonly mode: PrintMode
   readonly contents: Record<number, PrintContent>
-  constructor(mode: PrintMode, contents: Record<number, PrintContent>) {
+  readonly blackAndWhite: boolean
+  constructor(mode: PrintMode, contents: Record<number, PrintContent>, blackAndWhite = false) {
     super(PrintRequestEvent.type, { bubbles: true, composed: true })
     this.mode = mode
     this.contents = contents
+    this.blackAndWhite = blackAndWhite
   }
 }
 
@@ -40,6 +42,7 @@ export class SetlistPrintDialog extends LitElement {
     busy: { type: Boolean },
     _mode: { state: true },
     _contents: { state: true },
+    _blackAndWhite: { state: true },
     _opened: { state: true },
   }
 
@@ -47,6 +50,7 @@ export class SetlistPrintDialog extends LitElement {
   declare busy: boolean
   declare _mode: PrintMode
   declare _contents: Record<number, PrintContent>
+  declare _blackAndWhite: boolean
   /** How many times it has been opened: what a person changed in the controls is not kept to the next time */
   declare _opened: number
   _modal: Ref<AppModal> = createRef()
@@ -95,6 +99,12 @@ export class SetlistPrintDialog extends LitElement {
       .note {
         opacity: 0.7;
       }
+      label.check {
+        display: flex;
+        gap: 0.6rem;
+        align-items: center;
+        font-size: var(--font-ui-small);
+      }
       .song {
         display: flex;
         align-items: center;
@@ -130,6 +140,7 @@ export class SetlistPrintDialog extends LitElement {
     this.busy = false
     this._mode = 'everything'
     this._contents = {}
+    this._blackAndWhite = false
     this._opened = 0
   }
 
@@ -137,6 +148,7 @@ export class SetlistPrintDialog extends LitElement {
   show() {
     this._mode = 'everything'
     this._contents = {}
+    this._blackAndWhite = false
     this._opened++
     this._modal.value?.show()
   }
@@ -153,7 +165,7 @@ export class SetlistPrintDialog extends LitElement {
   }
 
   _print() {
-    this.dispatchEvent(new PrintRequestEvent(this._mode, this._contents))
+    this.dispatchEvent(new PrintRequestEvent(this._mode, this._contents, this._blackAndWhite))
   }
 
   _contentLabel(content: PrintContent) {
@@ -222,6 +234,19 @@ export class SetlistPrintDialog extends LitElement {
                       </fieldset>`
                     : nothing
                 }
+                <label class="check">
+                  ${keyed(
+                    this._opened,
+                    html`<input
+                      type="checkbox"
+                      .checked=${this._blackAndWhite}
+                      @change=${(event: Event) => {
+                        this._blackAndWhite = (event.target as HTMLInputElement).checked
+                      }}
+                    />`
+                  )}
+                  <span>${t('print-black-and-white')}</span>
+                </label>
                 <div class="actions">
                   <button class="btn primary" ?disabled=${this.busy} @click=${this._print}>
                     ${this.busy ? t('print-preparing') : t('print-button')}

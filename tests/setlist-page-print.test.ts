@@ -85,10 +85,11 @@ describe('the setlist page: printing', () => {
     stubPrint(() => {
       seen = paper()
     })
-    dialog().dispatchEvent(new PrintRequestEvent('as-set', {}))
+    dialog().dispatchEvent(new PrintRequestEvent('as-set', {}, true))
     await waitUntil(() => printed === 1, 'it printed')
     const paperSeen = must(seen as SetlistPrint | null)
     expect(paperSeen.mode).to.equal('as-set')
+    expect(paperSeen.blackAndWhite).to.equal(true)
     expect(paperSeen.songs.map(song => Boolean(song.sheet))).to.deep.equal([true, false])
     // (a part is as the screen has it)
     expect(

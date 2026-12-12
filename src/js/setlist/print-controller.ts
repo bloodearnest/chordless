@@ -130,6 +130,7 @@ export async function printSongs(
   songs: PrintSong[],
   options: {
     mode: PrintMode
+    blackAndWhite?: boolean
     setlistName: string
     resolve: PrintHost['resolve']
   }
@@ -139,6 +140,7 @@ export async function printSongs(
   const paper: SetlistPrint = document.createElement('setlist-print')
   paper.songs = songs
   paper.mode = options.mode
+  paper.blackAndWhite = options.blackAndWhite ?? false
   paper.setlistName = options.setlistName
   paper.resolve = options.resolve
   document.body.append(paper)

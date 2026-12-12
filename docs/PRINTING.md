@@ -20,6 +20,9 @@ Two choices (`PrintMode`, `print-plan.ts`):
 
 The key, capo, tuning and instrument pitch are the ones on screen.
 
+A **Black and white** box (off each time the dialog opens) makes the chords, annotations, grey text and small print all black, for a
+printer with no colour or a page to be copied (`black-and-white` on `<setlist-print>`).
+
 ## The notice
 
 `printNotice`: a chart that came from SongSelect keeps its own trailer, line for line (`CCLI Song #`, the writers, the copyright,
@@ -38,11 +41,12 @@ the foot of every song. The licence is the space's `ccliLicence`, else the one t
 - `style.css` (the `@media print` block) hides everything in `<body>` but the paper and removes the app's fixed height. `@page` margins
   are there too.
 - **Always light.** The paper sets the light theme's colours, a fixed text size in points, and `color-scheme: light` on itself, so
-  neither the dark theme, a chosen chord tint nor the screen's text size reaches the page. Custom properties inherit into the charts'
+  neither the dark theme, the reader's own chord and annotation colours, their tints (chord and annotation highlights) nor the screen's
+  text size reaches the page. Tints are for the screen: they are reset on the paper, and a test checks it. Custom properties inherit into the charts'
   shadow roots, which is how it reaches them.
 - A part is not cut across two pages (`break-inside: avoid` in `song-section`), and a song's title is kept with its first part.
 
 ## Not done
 
-- The notice is under the song, not at the very foot of the page as on SongSelect's: a page's height is the printer's.
+- The notice is under the song (with no rule above it), not at the very foot of the page as on SongSelect's: a page's height is the printer's.
 - Whether a browser says "after print" differs (iOS Safari may not): the paper then stays, hidden, until the next print replaces it.

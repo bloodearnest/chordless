@@ -1030,12 +1030,17 @@ export class SetlistPage {
     dialog.addEventListener(
       PrintRequestEvent.type,
       event => {
-        const { mode, contents } = event as PrintRequestEvent
+        const { mode, contents, blackAndWhite } = event as PrintRequestEvent
         const host = this._printHost()
         dialog.busy = true
         void buildPrintSongs(host, mode, contents)
           .then(songs =>
-            printSongs(songs, { mode, setlistName: host.setlistName(), resolve: host.resolve })
+            printSongs(songs, {
+              mode,
+              blackAndWhite,
+              setlistName: host.setlistName(),
+              resolve: host.resolve,
+            })
           )
           .then(() => dialog.close())
           .catch(error => {
