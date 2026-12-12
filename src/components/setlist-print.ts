@@ -139,8 +139,17 @@ export class SetlistPrint extends LitElement {
       }
     }
 
+    /* A song is at least a page tall, with its notice at the foot of its last page (as on SongSelect's
+       charts). In print 100vh is the height of the page's content area; a hair less, so rounding never
+       makes a page of its own. A song longer than a page has its notice after its last part. */
     .song {
+      display: flex;
+      flex-direction: column;
+      min-height: calc(100vh - 2px);
       break-after: page;
+    }
+    .song .notice {
+      margin-top: auto;
     }
     .song:last-child {
       break-after: auto;
@@ -170,7 +179,7 @@ export class SetlistPrint extends LitElement {
       padding-bottom: 0;
     }
     .notice {
-      margin-top: 1.2em;
+      padding-top: 1.2em;
       font-family: Times, 'Times New Roman', serif;
       font-size: 8pt;
       line-height: 1.3;

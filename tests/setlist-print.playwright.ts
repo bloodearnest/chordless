@@ -53,6 +53,13 @@ test.describe('Printing a setlist', () => {
       color: 'rgb(0, 0, 0)',
       scheme: 'light',
     })
+    // (a short song's notice is at the foot of its page, not just under its last line)
+    const foot = await paper.evaluate(element => {
+      const song = element.shadowRoot?.querySelector('section[data-song-index="1"]')
+      const notice = song?.querySelector('.notice')?.getBoundingClientRect()
+      return { bottom: notice?.bottom ?? 0, page: window.innerHeight }
+    })
+    expect(foot.page - foot.bottom).toBeLessThan(40)
     const tints = await paper.evaluate(element => {
       const style = getComputedStyle(element)
       return [

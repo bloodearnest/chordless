@@ -48,5 +48,5 @@ the foot of every song. The licence is the space's `ccliLicence`, else the one t
 
 ## Not done
 
-- The notice is under the song (with no rule above it), not at the very foot of the page as on SongSelect's: a page's height is the printer's.
+- The notice is at the foot of a song's last page (each song is at least a page tall: `min-height` of the page's `100vh`, which Chromium takes as the page's height when printing; checked in A4 and Letter). Where a browser reads `vh` differently in print, it sits just under the song instead.
 - Whether a browser says "after print" differs (iOS Safari may not): the paper then stays, hidden, until the next print replaces it.
