@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { SongRecord } from '../src/js/data-types.ts'
-import { badgeOf, viewsOf } from '../src/js/version-views.ts'
+import { badgeOf, nameOf, viewsOf } from '../src/js/version-views.ts'
 
 const song = (over: Partial<SongRecord> = {}): SongRecord =>
   ({
@@ -78,5 +78,26 @@ describe('badgeOf', () => {
     assert.equal(badgeOf(loop, false, [loop, loop2]), null)
     // (an origin that is how it arrived is no origin)
     assert.equal(badgeOf(song({ importSource: 'drive' }), false, []), null)
+  })
+})
+
+describe('nameOf', () => {
+  const sheet = song({ uuid: 'b', importSource: 'songselect-lead-sheet', isDefault: false })
+
+  it('calls a SongSelect version "SongSelect", and its ChordPro "SongSelect ChordPro" beside one made from the lead sheet', () => {
+    const own = song({ variantLabel: 'Original' })
+    assert.equal(nameOf(own, [own]), 'SongSelect')
+    assert.equal(nameOf(song({ variantLabel: '' }), [own]), 'SongSelect')
+    assert.equal(nameOf(own, [own, song({ uuid: 'c', variantLabel: 'Capo 2' })]), 'SongSelect')
+    assert.equal(nameOf(own, [own, sheet]), 'SongSelect ChordPro')
+  })
+
+  it('keeps a name the person gave, and leaves other versions as they are', () => {
+    const named = song({ variantLabel: 'Capo 2' })
+    assert.equal(nameOf(named, [named, sheet]), 'Capo 2')
+    assert.equal(nameOf(sheet, [sheet]), sheet.variantLabel)
+    const manual = song({ variantLabel: 'Original', importSource: 'manual' })
+    assert.equal(nameOf(manual, [manual]), 'Original')
+    assert.equal(nameOf(song({ variantLabel: '', importSource: 'manual' }), []), '')
   })
 })

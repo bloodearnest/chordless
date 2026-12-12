@@ -6,6 +6,7 @@
 import type { SongRecord } from './data-types.ts'
 import { LEAD_SHEET_SOURCE } from './derived-rows.ts'
 import { SONGSELECT, songSource } from './song-source.ts'
+import { t } from './text.ts'
 
 /** What a version offers, given whether this device has a lead sheet for it: the bar grid and the notation need one */
 export function viewsOf(hasScore: boolean): { sheet: boolean } {
@@ -56,4 +57,16 @@ export function badgeOf(song: SongRecord, hasScore: boolean, all: SongRecord[]):
     from = parent.variantOf
   }
   return null
+}
+
+/**
+ * What a version is called in the list. A version the person has not named is "Original", which says nothing: a SongSelect one is "SongSelect"
+ * unless the song has another made from its lead sheet, and then "SongSelect ChordPro". A name the person gave is kept.
+ */
+export function nameOf(song: SongRecord, all: SongRecord[]): string {
+  if (song.variantLabel && song.variantLabel !== 'Original') return song.variantLabel
+  if (songSource(song.importSource) !== SONGSELECT) return song.variantLabel
+  return all.some(each => songSource(each.importSource) === LEAD_SHEET_SOURCE)
+    ? t('variant-songselect-chordpro')
+    : t('variant-songselect')
 }

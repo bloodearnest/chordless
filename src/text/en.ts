@@ -1230,7 +1230,8 @@ origin-unknown = Importer unknown
 # The name of a song's version made from its SongSelect lead sheet, when it is not the same as the SongSelect ChordPro (docs/DERIVED_CHARTS.md)
 variant-songselect-lead-sheet = SongSelect Lead Sheet
 
-# The name of a song's version that is the SongSelect ChordPro, once the song has a version made from its lead sheet too: it was "Original" until then
+# What a version the person has not named is called in the list of versions, where it came from SongSelect: the only version of the song, or (with one made from its lead sheet too) its ChordPro (docs/DERIVED_CHARTS.md)
+variant-songselect = SongSelect
 variant-songselect-chordpro = SongSelect ChordPro
 
 ## Importing a setlist from an email (the page the reply Chordless sends links to, where the setlist waits)

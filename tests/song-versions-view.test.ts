@@ -100,12 +100,14 @@ describe('song-versions', () => {
     const el = await show()
     const rows = all(el, 'li')
     const named = (label: string) => must(rows.find(row => text(row)?.includes(label)))
-    // (the chart has no lead sheet of its own here: its bar grid and notation are off, with the reason)
-    expect(text(named('Original'))).to.contain('SongSelect')
+    // (an unnamed SongSelect version beside one made from its lead sheet is its ChordPro; it has no lead sheet of its own here: its bar grid and notation are off, with the reason)
+    expect(text(named('SongSelect ChordPro'))).to.contain('SongSelect')
     const off = (row: HTMLElement) => [...row.querySelectorAll<HTMLElement>('.view.off')]
-    expect(off(named('Original'))).to.have.length(2)
+    expect(off(named('SongSelect ChordPro'))).to.have.length(2)
     expect(
-      [...named('Original').querySelectorAll<HelpTooltip>('help-tooltip')].map(tip => tip.message)
+      [...named('SongSelect ChordPro').querySelectorAll<HelpTooltip>('help-tooltip')].map(
+        tip => tip.message
+      )
     ).to.deep.equal(['This version has no lead sheet', 'This version has no lead sheet'])
     expect(off(named('SongSelect Lead Sheet'))).to.have.length(0)
     expect(text(named('Mine'))).to.contain('Based on SongSelect')
@@ -187,7 +189,7 @@ describe('song-versions', () => {
     const el = await show()
     const items = all(el, 'li')
     expect(items.map(item => text(item.querySelector('.label')))).to.deep.equal([
-      'Original',
+      'SongSelect',
       'Capo 3',
     ])
     expect(text(items[0].querySelector('.default'))).to.equal('Default')

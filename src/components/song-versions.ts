@@ -18,7 +18,7 @@ import { mayDeleteSong } from '../js/team-roles.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'
-import { type Badge, badgeOf, viewsOf } from '../js/version-views.ts'
+import { type Badge, badgeOf, nameOf, viewsOf } from '../js/version-views.ts'
 import { buttonStyles } from './shared-styles.ts'
 
 /** The versions of a song were changed: the page showing the song may have to look again */
@@ -303,7 +303,7 @@ export class SongVersions extends LitElement {
     return html`
       <li>
         <div>
-          <span class="label">${variant.variantLabel || t('versions-original')}</span>
+          <span class="label">${nameOf(variant, this._variants) || t('versions-original')}</span>
           ${variant.isDefault ? html`<span class="default">${t('versions-default')}</span>` : nothing}
           ${this._renderBadge(badgeOf(variant, this._withSheet.has(variant.uuid), this._variants))}
         </div>
