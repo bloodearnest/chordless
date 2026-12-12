@@ -83,7 +83,7 @@ swept when the next is held.
 **An email is taken whatever happens to its reply.** An email handler that throws makes Cloudflare give the sending server a
 temporary failure, and it tries again, every ten to thirty minutes, for days: when `reply()` was refused ("original email is not
 repliable or exceeds reply limit"), every delivery held the setlist again, and a person found dozens waiting (December 2026). So
-`handleEmail` never throws over the reply: a refused reply is recorded (`chordless.worker.email`, docs/OBSERVABILITY.md) and the
+`handleEmail` never throws over the reply: a refused reply is recorded (`chordless.worker.email`, docs/OBSERVABILITY.md, in error so that the trigger in `infra/honeycomb-alerts/` mails us) and the
 setlist waits in the app all the same, which tells the person. **The same email is held once**: the held import keeps a hash of the
 email's `Message-ID` in its body (`messageKey`), and an email whose setlist is already held for that sender is taken without being
 read or answered again. (Once the setlist is made or dismissed its row is gone, and with it the hash: an email delivered again after

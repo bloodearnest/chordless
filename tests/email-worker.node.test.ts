@@ -54,7 +54,8 @@ const fakeIncoming = ({
     rawSize,
     raw: new Response(typeof raw === 'string' ? raw : new Uint8Array(raw))
       .body as ReadableStream<Uint8Array>,
-    headers: { get: name => headers[name] ?? null },
+    // (a Headers, as Cloudflare's: a name is found whatever its case)
+    headers: new Headers(headers),
     replied: false,
     sent: undefined,
     reply: async reply => {
@@ -389,4 +390,72 @@ test("a reply's References are the email's own, or its one In-Reply-To, then its
     '<c@x>'
   )
   assert.equal(referencesFor(headers({})), '')
+})
+
+/**
+ * The threading headers of emails as leaders' mail programs really write them (from leaders' emails of 2025 and 2026, the ids made
+ * up but of the same form), in a `Headers` as Cloudflare hands them over: a name is found whatever its case.
+ */
+const REAL = {
+  // iPhone Mail, sent through Gmail: `Message-Id`, and nothing else
+  apple: { 'Message-Id': '<5C1E2A90-7D3B-4F6E-9A21-0B8C4D6E2F13@gmail.com>' },
+  // Gmail, a new email
+  gmail: { 'Message-ID': '<CABx-uQr7Kp=2YdNw9Lm_Tz4Vq8Hs1Gf+Jc6Xe3Ra5Ub0Wn7Ik@mail.gmail.com>' },
+  // Gmail, a reply: one id in each
+  gmailReply: {
+    References: '<CABx-uQpE4m=Hk2Rz8Wq_Lc5Vn1Ty7Gd+Js3Xa9Ob6Uf0Ni4Mh@mail.gmail.com>',
+    'In-Reply-To': '<CABx-uQpE4m=Hk2Rz8Wq_Lc5Vn1Ty7Gd+Js3Xa9Ob6Uf0Ni4Mh@mail.gmail.com>',
+    'Message-ID': '<CABx-uQs9Zt=Wd4Ka1Pq_Mx7Ce2Ln5Hb+Rv8Gy3Jf6Su0Oi1Ex@mail.gmail.com>',
+  },
+  // Gmail, forwarding an iPhone's email to the import address: as the one whose reply Cloudflare accepted (30 November)
+  gmailForward: {
+    References: '<5C1E2A90-7D3B-4F6E-9A21-0B8C4D6E2F13@gmail.com>',
+    'Message-ID': '<CAHq=Wn4Rt8Lx2Pb6Kz_Vc1Ys9Md3Gf+Ja7Xe5Ub0Oh2Ti6Nk@mail.gmail.com>',
+  },
+}
+
+test('a reply’s References, for emails as leaders’ mail programs write them', () => {
+  const of = (fields: Record<string, string>) => referencesFor(new Headers(fields))
+  assert.equal(of(REAL.apple), '<5C1E2A90-7D3B-4F6E-9A21-0B8C4D6E2F13@gmail.com>')
+  assert.equal(of(REAL.gmail), REAL.gmail['Message-ID'])
+  assert.equal(
+    of(REAL.gmailReply),
+    `${REAL.gmailReply.References} ${REAL.gmailReply['Message-ID']}`
+  )
+  // (what Cloudflare took: the forward's References, then its Message-ID)
+  assert.equal(
+    of(REAL.gmailForward),
+    `${REAL.gmailForward.References} ${REAL.gmailForward['Message-ID']}`
+  )
+})
+
+test('an iPhone’s email (its `Message-Id` not in the usual case) is answered in reply to it, and held once', async () => {
+  const { db, sql } = d1Db()
+  const sent: string[] = []
+  const deliver = () =>
+    handleEmail(
+      fakeIncoming({
+        raw: Buffer.concat([
+          Buffer.from(PASSED),
+          email('Sunday 25th October', ['1. Alpha Song in G']),
+        ]),
+        headers: { ...REAL.apple, Subject: 'Sunday 25th October' },
+      }),
+      (_from, _to, raw) => {
+        sent.push(raw)
+        return {}
+      },
+      'https://chordless.test',
+      {},
+      db
+    )
+  await deliver()
+  assert.equal(sent.length, 1)
+  const id = REAL.apple['Message-Id']
+  assert.match(sent[0] ?? '', new RegExp(`^In-Reply-To: ${id}\r$`, 'm'))
+  assert.match(sent[0] ?? '', new RegExp(`^References: ${id}\r$`, 'm'))
+  // Delivered again: the same email, known by its `Message-Id`
+  await deliver()
+  assert.equal(sent.length, 1)
+  assert.equal((sql.prepare('SELECT count(*) AS n FROM email_imports').get() as { n: number }).n, 1)
 })

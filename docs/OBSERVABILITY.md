@@ -402,7 +402,10 @@ An email to the import address (docs/EMAIL_IMPORT.md) is handled under one too, 
 says who sent it and that it failed, not why. Ours carries `chordless.email.size`, `.has_message_id`, `.references` and `.in_reply_to`
 (how many ids the email's headers have), `.reply_references` (how many the reply's References have), `.vouched` (a DMARC pass:
 the setlist can be held), `.outcome` (`answered`, `reply-refused` or `seen-before`), `.reply_error` (the `code` of Cloudflare's refusal, if
-it had one) and an `exception` event for a refused reply. No address, subject or Message-ID.
+it had one) and an `exception` event for a refused reply, which also puts the span in error (`error.type` `reply-refused`, by `markFailed`:
+the email is taken all the same), so that a trigger sees it: `infra/honeycomb-alerts/` mails on any `chordless.worker.email` in
+error, and on any of Cloudflare's own `email` spans in error (the handler threw, so the sender will deliver it again). No address,
+subject or Message-ID.
 
 ## If volume grows
 

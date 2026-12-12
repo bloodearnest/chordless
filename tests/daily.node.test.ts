@@ -5,7 +5,7 @@ import { handleChurchActivity } from '../worker/src/church-activity.ts'
 import { runDaily } from '../worker/src/daily.ts'
 import type { Env } from '../worker/src/env.ts'
 import type { TelemetryDeps } from '../worker/src/telemetry.ts'
-import { withJobSpan } from '../worker/src/trace.ts'
+import { markFailed, withJobSpan } from '../worker/src/trace.ts'
 import { setup } from './library-activity-setup.ts'
 
 const attributes = (span: Record<string, any>) =>
@@ -144,4 +144,22 @@ test('the old invitations’ addresses failing to be taken out is on the span, a
   assert.deepEqual(span.status, { code: 2 })
   // (the summaries were still tried: the count is there)
   assert.equal(attributes(span)['chordless.digest.sent'], 0)
+})
+
+test('a job marked failed without throwing is sent as an error, and goes on; outside a job, marking does nothing', async () => {
+  const { deps, spans, trace } = traced()
+  const { env } = setup()
+  Object.assign(env, trace)
+  markFailed('outside')
+  assert.equal(
+    await withJobSpan(env as Env, deps, 'email', async () => {
+      markFailed('reply-refused')
+      return 'taken'
+    }),
+    'taken'
+  )
+  const [span] = spans()
+  assert.equal(span.name, 'chordless.worker.email')
+  assert.equal(span.status.code, 2)
+  assert.equal(attributes(span)['error.type'], 'reply-refused')
 })

@@ -16,7 +16,7 @@ import type { D1Db } from './d1.ts'
 import { holdImport, isHeld, messageKey } from './email-imports.ts'
 import { trustedSender } from './email-sender.ts'
 import { ownerOfAddress } from './team-state.ts'
-import { annotateRequest, recordError } from './trace.ts'
+import { annotateRequest, markFailed, recordError } from './trace.ts'
 
 /** The part of Cloudflare's ForwardableEmailMessage used here */
 export interface IncomingEmail {
@@ -350,6 +350,8 @@ export async function handleEmail(
       ...(typeof code === 'string' ? { 'chordless.email.reply_error': code } : {}),
     })
     recordError(error)
+    // (an error, for the trigger in infra/honeycomb-alerts, though the email is taken)
+    markFailed('reply-refused')
     console.error('[email] the reply was refused:', error)
   }
 }
