@@ -112,6 +112,8 @@ describe('setlist-print-dialog', () => {
   it('where the device cannot print, makes a PDF first and shares it with the next tap, until a choice changes', async () => {
     const dialog = await show({ choices: CHOICES, pdfApp: true })
     expect(button(dialog).textContent?.trim()).to.equal('Make PDF')
+    // (no symbol until there is something to share)
+    expect(button(dialog).querySelector('app-icon')).to.equal(null)
     expect(dialog.shadowRoot?.querySelector('section p')?.textContent).to.contain('makes a PDF')
     const asked: boolean[] = []
     dialog.addEventListener(PrintRequestEvent.type, event => {
@@ -122,6 +124,8 @@ describe('setlist-print-dialog', () => {
     dialog.pdfReady = true
     await dialog.updateComplete
     expect(button(dialog).textContent?.trim()).to.equal('Share PDF')
+    // (with iOS's share symbol, the one people know the share sheet by)
+    expect(button(dialog).querySelector('app-icon')?.getAttribute('name')).to.equal('share-up')
     button(dialog).click()
     expect(asked).to.deep.equal([false, true])
 

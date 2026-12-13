@@ -238,14 +238,18 @@ test.describe('Printing a setlist', () => {
       await seedSetlist(page)
       await page.goto('/setlist/seeded-setlist')
       await expect(page.locator('#print-button')).toBeVisible()
+      await page.locator('#print-button').click()
+      await expect(page.locator('setlist-print-dialog details.songs')).toBeVisible()
+      // (set after it is opened: opening it asks the device whether it can print, and says so)
       await page.evaluate(pdf => {
         const dialog = document.querySelector('setlist-print-dialog') as HTMLElement & {
           pdfApp: boolean
         }
         dialog.pdfApp = pdf
       }, pdfApp)
-      await page.locator('#print-button').click()
-      await expect(page.locator('setlist-print-dialog details.songs')).toBeVisible()
+      await expect(page.locator('setlist-print-dialog')).toContainText(
+        pdfApp ? 'iOS does not let an installed web app print' : 'The print window opens next'
+      )
       const overflow = () =>
         page.evaluate(() => {
           const dialog = document.querySelector('setlist-print-dialog')

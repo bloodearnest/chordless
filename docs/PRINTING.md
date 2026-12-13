@@ -65,7 +65,7 @@ prints). `runningAsIosApp()` (`install.ts`) says so, and then the dialog says "M
    Rendering (`[browser]` in `wrangler.toml`, `@cloudflare/puppeteer`), calls `renderPrint(payload)`, which draws `<setlist-print>` and
    resolves when it is ready, and prints the page with `page.pdf()`: the same stylesheet and the same component as a browser's print,
    so the pages are the same. It keeps nothing and reads nothing from D1 or R2: the songs are the caller's own copy.
-3. **Share.** The dialog's button is then "Share PDF": a second tap, as the share sheet has to be asked for by a tap, and the render
+3. **Share.** The dialog's button is then "Share PDF", with iOS's own share symbol (the square with an arrow rising from it: the `share-up` icon, not the three joined circles that the setlist's Share button has) so that it is the button people know opens the share sheet: a second tap, as the share sheet has to be asked for by a tap, and the render
    takes several seconds. `sharePdf` gives it to `navigator.share` (Print, Save to Files and AirPrint are in the sheet), or opens it
    where there is no share sheet for files. Changing a choice in the dialog makes the PDF stale: the button says "Make PDF" again.
 
