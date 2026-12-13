@@ -480,10 +480,6 @@ space-sync-starting = Starting…
 # { $reason } is what went wrong.
 space-sync-failed = Sync failed: { $reason }
 space-sync-sign-in = Sign in to sync
-# Toasts, when your Personal space was moved to Chordless on another device and this device follows it by itself.
-space-switching = Your Personal Space has moved to Chordless on another device. Switching this device too…
-space-switched = This device now uses Chordless for your Personal Space, like your other device.
-space-switch-failed = Could not switch this device to Chordless. It will try again.
 # A Personal space that was moved to Chordless as another account (docs/ACCOUNT.md)
 space-library-lost = This Personal Space belongs to a different Chordless account than the one you are signed in as, so it cannot sync. Sign in as that account, or start a new Personal Space from the Account page.
 space-library-lost-heading = This Personal Space belongs to another account
