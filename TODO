@@ -333,7 +333,7 @@ sharing
 UI
 - an install nag that insists on iOS: a plan in docs/OFFLINE_STORAGE.md, with the usage it is for (an iPad opened every 3 to
   4 weeks, on poor wifi). Recovery after Safari clears the storage is now signing in again (the data is on Chordless); whether
-  a sign-in could survive an eviction is open there, and would need an auth review before it is built
+  a sign-in could survive an eviction is open there (the cookie may: `chordless.storage.evicted` will say), and would need an auth review before it is built
 
 - email replies: a logo where Gmail shows a profile picture needs BIMI, and BIMI needs a VMC or CMC
   certificate (from a CA such as DigiCert or Entrust, a yearly cost; Let's Encrypt cannot issue it).
