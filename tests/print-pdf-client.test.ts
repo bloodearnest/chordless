@@ -4,9 +4,12 @@
  * print-pdf.node.test.ts; the headless browser is Cloudflare's, and is not run.
  */
 import { expect } from '@open-wc/testing'
+import { trace } from '@opentelemetry/api'
+import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace'
 import type { PrintSong } from '../src/components/setlist-print.ts'
 import { ChordProParser } from '../src/js/parser.ts'
 import { makePdf, sharePdf } from '../src/js/setlist/print-controller.ts'
+import { resetTelemetryState } from '../src/js/telemetry/telemetry.ts'
 import { type FakeAuthWorker, installFakeAuthWorker, sessionFor } from './fake-auth-worker.ts'
 import { suppressConsoleLogs } from './test-helpers.ts'
 
@@ -139,6 +142,67 @@ describe('making a PDF through the Worker', () => {
       failure = error as Error
     }
     expect(failure?.message).to.contain('Too many PDFs')
+  })
+})
+
+describe('its report (docs/OBSERVABILITY.md)', () => {
+  const exporter = new InMemorySpanExporter()
+  const realFetch = window.fetch
+  let uninstallWorker: () => void
+  let answer: () => Response
+
+  beforeEach(() => {
+    localStorage.clear()
+    trace.disable()
+    exporter.reset()
+    resetTelemetryState()
+    trace.setGlobalTracerProvider(
+      new TracerProvider({ spanProcessors: [new SimpleSpanProcessor({ exporter })] })
+    )
+    const auth = installFakeAuthWorker()
+    uninstallWorker = auth.uninstall
+    auth.worker.stored = {
+      blob: '',
+      metadata: { scope: '', session: sessionFor('access-1') },
+      updated_at: new Date().toISOString(),
+    }
+    answer = () => new Response('%PDF-1.4 setlist')
+    window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
+      new URL(String(input), location.href).pathname === '/api/print/pdf'
+        ? answer()
+        : realFetch(input, init)) as typeof fetch
+  })
+
+  afterEach(() => {
+    window.fetch = realFetch
+    uninstallWorker()
+    trace.disable()
+    localStorage.clear()
+    for (const paper of document.querySelectorAll('setlist-print')) paper.remove()
+  })
+
+  const span = () => exporter.getFinishedSpans().find(s => s.name === 'chordless.print.pdf')
+
+  it('is a span for the PDF: how many songs, how it is drawn, how big it came back, and how it ended', async () => {
+    await makePdf([song(0), song(1)], options({ blackAndWhite: true }))
+    expect(span()?.attributes).to.include({
+      'chordless.print.songs': 2,
+      'chordless.print.mode': 'everything',
+      'chordless.print.black_and_white': true,
+      'chordless.print.pdf_bytes': 16,
+      'chordless.outcome': 'ok',
+    })
+  })
+
+  it('records the failure on it, with the reason', async () => {
+    answer = () => Response.json({ error: 'The PDF could not be made: try again' }, { status: 502 })
+    try {
+      await makePdf([song(0)], options())
+    } catch {
+      // (the page says so in a toast)
+    }
+    expect(span()?.attributes['chordless.outcome']).to.equal('error')
+    expect(span()?.events.some(event => event.name === 'exception')).to.equal(true)
   })
 })
 
