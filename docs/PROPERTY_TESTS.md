@@ -42,6 +42,7 @@ rule, and a **bug** that was found (so that it is a plain test of exactly that, 
 | `overlay-sync-model.test.ts` (browser) | the same for a person's overlays (`overlay-sync.ts`): a setlist's state and songs added for oneself, a song's choices, the settings | `overlay-server-fake.ts` | #559, #561 |
 | `church-teams-model.test.ts` (browser) | two devices, each with one IndexedDB database for a church's library and a handle, store and sync per team (`teamId`), against one server stream per team: edits, syncs, faults, restarts, a team taken off a device; each team converges to its server and no setlist crosses to another team | `space-server-fake.ts` | this change |
 | `library-song-model.test.ts` (browser) | the same for a library's songs (`library-song-sync.ts`) | `library-server-fake.ts` | #550, #554 |
+| `pad-sets-model.test.ts` (browser) | a device's pad sets (`pad-set-service.ts`: the list, the set chosen, each key's audio in the Cache API) through the real client, while other devices publish, replace and half-upload sets and some reads fail | `pad-server-fake.ts`, checked by `pad-server-contract.node.test.ts` | this change |
 | `space-server-contract.node.test.ts`, `library-server-contract.node.test.ts`, `overlay-server-contract.node.test.ts` | the same random operations sent to a fake and to the Worker's own handler, over the real migrations; every answer must be the same | | #542, #550 |
 
 ## What it found
@@ -63,6 +64,7 @@ rule, and a **bug** that was found (so that it is a plain test of exactly that, 
 | An imported leader's email was cut to its limit and then lower-cased; a letter longer in lower case (İ) took it past the limit, and it read differently when checked again | whatever a link holds is within the limits and reads the same again | this change |
 | The detector took the chords of the sections next to one (two words before, three after) as that section's: in 137 real songs, 135 charts had variations against themselves, 6,021 of them | a chart has no variations from itself | this change (variations against the lead sheets fell from 16,845 to 6,528; the differences were the same in every song) |
 | The parser: a `[` that is not closed made the rest of its line a chord (a `[` inside one lost the first); a line of an empty chord (`[]`) was a line with nothing in it; the `\r` of an old Mac's file was not a line end (the file was one line); a last label with no lines was dropped, where one before it was kept | the parser's round trip, and nothing on a line lost but its brackets and spaces | this change (none of these is in the 141 SongSelect charts of the local export: they are for charts typed by hand) |
+| A pad set replaced on another device: a device kept the keys it had fetched and fetched the rest new, so the pad changed sound from song to song; and it never caught up, as the set chosen kept the version it was chosen at | the pad model, in 13 runs once each run started with a set chosen (60 before) | this change (a file names its audio's hash; a new version is taken whole when listed) |
 | `noteName` (ranges, lead sheets) spelled by the key's side, not its scale: F in F♯ major for E♯, G♭ in G♯ minor for F♯, and more in C♯, C♭, D♯ minor and A♯ minor (docs/TRANSPOSING.md said it still used the older rule) | the seven notes of a key's scale take seven letters | this change (by the chords' rule; a preference for plain names is in the TODO) |
 | Settings changed on two devices before either syncs left them apart with no conflict: they were one item, which the second device replaced whole | the overlay model | this change (each setting is an item) |
 | Latent: a read limited to a window of dates would drop a setlist another device moved out of it (the Worker does not limit reads yet) | the sync model with a window | skipped tests (#548) |
@@ -123,6 +125,7 @@ Almost none of it was writing properties. It was these.
 
 ## Not done
 
-People and pad sets are not modelled.
+People are not modelled: they are not synced from devices (a church's are changed on Chordless first, and a Personal space
+keeps none), so what there is to check is the church's rules on the server, as a stateful test of its handlers.
 The pure modules with strong oracles that were listed are done. (The share bundle has no encoding of its own on the device: its one rule, when a share has ended,
 is a comparison of dates.)
