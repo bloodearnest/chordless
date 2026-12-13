@@ -67,6 +67,10 @@ export interface Env extends GoogleEnv {
   EMAIL_OVERALL?: RateLimit
   /** Limit on the page's telemetry, by sender address (wrangler.toml [[ratelimits]]): unset in tests and dev */
   TELEMETRY?: RateLimit
+  /** Limit on making a setlist's PDF, by account (wrangler.toml [[ratelimits]]): unset in tests and dev */
+  PRINT_PDF?: RateLimit
+  /** A headless browser the Worker drives (wrangler.toml `[browser]`, Cloudflare Browser Rendering): unset in tests and dev */
+  BROWSER?: unknown
   /** Limit on looking an invite up before signing in, by sender address (wrangler.toml [[ratelimits]]): unset in tests and dev */
   INVITE_LOOKUP?: RateLimit
   /** Sends the sign-in code (wrangler.toml `[[send_email]]`: Cloudflare Email Sending, from mail.chordless.app); unset in tests and dev */

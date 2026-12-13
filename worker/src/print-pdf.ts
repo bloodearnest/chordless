@@ -1,0 +1,154 @@
+/**
+ * A setlist as a PDF, for a device whose browser cannot print: the home-screen app on an iPhone or iPad has no
+ * `window.print()` (docs/PRINTING.md, "Where the browser cannot print").
+ *
+ * `POST /api/print/pdf` takes what the page would have printed (the songs as `<setlist-print>` draws them: parsed
+ * charts, the state of each part, the options) and answers a PDF. The Worker opens `/print.html` (a page of the app
+ * that draws only that) in a headless Chrome (Cloudflare Browser Rendering), gives it the songs, and prints it with
+ * the same stylesheet a browser's print uses, so the pages are the pages Chrome would have printed. The Worker keeps
+ * nothing and reads nothing from D1 or R2: the songs are the caller's own copy, and the caller must be signed in.
+ *
+ * Lead sheets are not drawn (a song printed as one is sent as its chart).
+ */
+import type { Env } from './env.ts'
+import { jsonResponse, Refusal, refusing } from './http.ts'
+import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
+import { annotateRequest } from './trace.ts'
+
+export const PRINT_PDF_PATH = '/api/print/pdf'
+
+/** The most that is taken: a setlist's charts are a few kilobytes each, and this is a long way past a setlist */
+const MAX_BYTES = 4_000_000
+const MAX_SONGS = 60
+/** How long the page may take to draw, and the whole job to be made */
+const DRAW_MS = 20_000
+const JOB_MS = 45_000
+
+/** What the print page draws (src/js/print-page.ts): checked here only so that a bad body is a 400, not a blank page */
+export interface PrintPayload {
+  mode: 'everything' | 'as-set'
+  blackAndWhite: boolean
+  setlistName: string
+  display: Record<string, unknown>
+  songs: Record<string, unknown>[]
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** The payload if it is what the print page draws; a `Refusal` (400) if it is not */
+export function printPayload(body: unknown): PrintPayload {
+  if (!isRecord(body)) throw new Refusal(400, 'The body is not an object')
+  const { mode, blackAndWhite, setlistName, display, songs } = body
+  if (mode !== 'everything' && mode !== 'as-set') throw new Refusal(400, 'The mode is not known')
+  if (!Array.isArray(songs) || songs.length === 0 || songs.length > MAX_SONGS)
+    throw new Refusal(400, `A setlist of 1 to ${MAX_SONGS} songs is needed`)
+  const checked = songs.map((song, place) => {
+    const sections = isRecord(song) && isRecord(song.parsed) ? song.parsed.sections : undefined
+    if (!isRecord(song) || typeof song.title !== 'string' || !Array.isArray(sections))
+      throw new Refusal(400, `Song ${place + 1} is not a chart`)
+    // (the Worker draws charts only: a lead sheet, and the notes a chart takes from one, are the device's)
+    return { ...song, sheet: null, cues: null }
+  })
+  return {
+    mode,
+    blackAndWhite: blackAndWhite === true,
+    setlistName: typeof setlistName === 'string' ? setlistName.slice(0, 200) : '',
+    display: isRecord(display) ? display : {},
+    songs: checked,
+  }
+}
+
+/** What makes the PDF from the payload: the headless browser, or a stand-in in tests */
+export type RenderPdf = (env: Env, origin: string, payload: PrintPayload) => Promise<Uint8Array>
+
+/* v8 ignore start -- needs Cloudflare's browser binding: only the deployed Worker has it (the route is tested with a stand-in) */
+export const renderWithBrowser: RenderPdf = async (env, origin, payload) => {
+  // (loaded here: the Worker's modules are also run in Node, which has no browser to drive)
+  const { default: puppeteer } = await import('@cloudflare/puppeteer')
+  const browser = await puppeteer.launch(env.BROWSER as never)
+  try {
+    const page = await browser.newPage()
+    await page.goto(`${origin}/print.html`, { waitUntil: 'load', timeout: DRAW_MS })
+    // (`renderPrint` is the page's: it resolves once every chart is drawn and each part is in its state. `globalThis`
+    // is the page's window there, and is all the Worker's types know of it)
+    await page.waitForFunction(
+      () => typeof (globalThis as unknown as { renderPrint?: unknown }).renderPrint === 'function',
+      { timeout: DRAW_MS }
+    )
+    await page.evaluate(
+      request =>
+        (globalThis as unknown as { renderPrint(request: unknown): Promise<void> }).renderPrint(
+          request
+        ),
+      payload as never
+    )
+    return await page.pdf({ preferCSSPageSize: true, printBackground: false })
+  } finally {
+    await browser.close()
+  }
+}
+/* v8 ignore stop */
+
+/** POST /api/print/pdf */
+export function handlePrintPdf(
+  request: Request,
+  env: Env,
+  render: RenderPdf = renderWithBrowser
+): Promise<Response> {
+  return refusing(async () => {
+    if (request.method !== 'POST') return jsonResponse({ error: 'Use POST' }, 405)
+    if (!env.DB || !env.SESSION_SIGNING_KEY) return jsonResponse({ error: 'Not set up' }, 503)
+    const identity = await authenticate(request, [sessionProvider(env)])
+    if (!identity || identity.provider !== SESSION_PROVIDER) throw new Refusal(401, 'Sign in first')
+    if (!env.BROWSER) return jsonResponse({ error: 'A PDF cannot be made here' }, 503)
+    if (env.PRINT_PDF) {
+      const allowed = await env.PRINT_PDF.limit({ key: identity.sub }).catch(() => ({
+        success: true,
+      }))
+      if (allowed.success === false)
+        throw new Refusal(429, 'Too many PDFs just now: try again in a minute')
+    }
+
+    const declared = Number(request.headers.get('Content-Length') ?? 0)
+    if (declared > MAX_BYTES) throw new Refusal(413, 'That is too much to print')
+    const text = await request.text()
+    if (text.length > MAX_BYTES) throw new Refusal(413, 'That is too much to print')
+    let body: unknown
+    try {
+      body = JSON.parse(text)
+    } catch {
+      throw new Refusal(400, 'The body is not JSON')
+    }
+    const payload = printPayload(body)
+
+    const started = Date.now()
+    let pdf: Uint8Array
+    try {
+      pdf = await Promise.race([
+        render(env, env.APP_ORIGIN ?? new URL(request.url).origin, payload),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('The PDF took too long')), JOB_MS)
+        ),
+      ])
+    } catch (error) {
+      annotateRequest({
+        'chordless.print.songs': payload.songs.length,
+        'chordless.print.bytes': text.length,
+        'chordless.print.ms': Date.now() - started,
+        'chordless.print.error': error instanceof Error ? error.message : String(error),
+      })
+      return jsonResponse({ error: 'The PDF could not be made: try again' }, 502)
+    }
+    annotateRequest({
+      'chordless.print.songs': payload.songs.length,
+      'chordless.print.mode': payload.mode,
+      'chordless.print.bytes': text.length,
+      'chordless.print.pdf_bytes': pdf.byteLength,
+      'chordless.print.ms': Date.now() - started,
+    })
+    return new Response(new Uint8Array(pdf), {
+      headers: { 'Content-Type': 'application/pdf', 'Cache-Control': 'private, no-store' },
+    })
+  })
+}

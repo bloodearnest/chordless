@@ -42,6 +42,7 @@ import type {
   Space,
 } from './data-types.ts'
 import { type ChordlessDB, NO_CHANGE, openSpace, type RemovedSetlist } from './db.ts'
+import { runningAsIosApp } from './install.ts'
 import { type PitchId, pitchSemitones } from './instrument-pitch.ts'
 import { leaderName, normalizeEmail, resolvePerson } from './leaders.ts'
 import { goLive, leaveLive } from './live.ts'
@@ -94,9 +95,11 @@ import {
 import { OverviewController } from './setlist/overview-controller.ts'
 import {
   buildPrintSongs,
+  makePdf,
   type PrintHost,
   printChoices,
   printSongs,
+  sharePdf,
 } from './setlist/print-controller.ts'
 import { buildRuntimeSongs, parseTempoMetadata, type RuntimeSong } from './setlist/runtime-songs.ts'
 import { isJump } from './setlist/scroll-distance.ts'
@@ -1035,10 +1038,15 @@ export class SetlistPage {
     const button = this.root.querySelector<HTMLElement>('#print-button')
     const dialog = this.root.querySelector<SetlistPrintDialog>('#setlist-print-dialog')
     if (!button || !dialog) return
+    // (the PDF the Worker made for what is chosen, until it is shared or what is chosen changes)
+    let pdf: Blob | null = null
     button.addEventListener(
       'click',
       () => {
         dialog.choices = []
+        // (the installed app on an iPhone or iPad has no print window: the Worker makes a PDF to share)
+        dialog.pdfApp = runningAsIosApp()
+        pdf = null
         dialog.show()
         // (opened at once: which songs have a lead sheet is read from this device's copy)
         void printChoices(this._printHost()).then(choices => {
@@ -1050,22 +1058,39 @@ export class SetlistPage {
     dialog.addEventListener(
       PrintRequestEvent.type,
       event => {
-        const { mode, contents, blackAndWhite } = event as PrintRequestEvent
+        const { mode, contents, blackAndWhite, share } = event as PrintRequestEvent
         const host = this._printHost()
+        const options = {
+          mode,
+          blackAndWhite,
+          setlistName: host.setlistName(),
+          resolve: host.resolve,
+        }
+        // (the second tap: the PDF is ready, and the share sheet has to be asked for by a tap of its own)
+        if (dialog.pdfApp && share && pdf) {
+          void sharePdf(pdf, options.setlistName || 'Setlist').catch(error => {
+            console.error('[SetlistPage] Could not share the PDF:', error)
+            toast(t('toast-print-failed'), { kind: 'error', details: errorMessage(error) })
+          })
+          return
+        }
         dialog.busy = true
         void buildPrintSongs(host, mode, contents)
-          .then(songs =>
-            printSongs(songs, {
-              mode,
-              blackAndWhite,
-              setlistName: host.setlistName(),
-              resolve: host.resolve,
-            })
-          )
-          .then(() => dialog.close())
+          .then(async songs => {
+            if (!dialog.pdfApp) {
+              await printSongs(songs, options)
+              dialog.close()
+              return
+            }
+            pdf = await makePdf(songs, options)
+            dialog.pdfReady = true
+          })
           .catch(error => {
             console.error('[SetlistPage] Could not print:', error)
-            toast(t('toast-print-failed'), { kind: 'error', details: errorMessage(error) })
+            toast(t(dialog.pdfApp ? 'toast-print-pdf-failed' : 'toast-print-failed'), {
+              kind: 'error',
+              details: errorMessage(error),
+            })
           })
           .finally(() => {
             dialog.busy = false

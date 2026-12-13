@@ -70,6 +70,19 @@ name = "EMAIL_LOGIN_OVERALL"
 namespace_id = "7306"
 simple = { limit = 30, period = 60 }
 
+# A PDF of a setlist, made for a device whose browser cannot print (the home-screen app on an iPhone or iPad:
+# worker/src/print-pdf.ts, docs/PRINTING.md), by account. A person makes one now and then; a few in a minute is a
+# retry, and each takes a headless browser, which is billed by the hour.
+[[ratelimits]]
+name = "PRINT_PDF"
+namespace_id = "7307"
+simple = { limit = 6, period = 60 }
+
+# A headless Chrome the Worker drives (Cloudflare Browser Rendering, billed by the browser hour: the paid plan
+# includes ten a month), to print a setlist's pages to a PDF (worker/src/print-pdf.ts)
+[browser]
+binding = "BROWSER"
+
 # Sends the sign-in code: Cloudflare Email Sending, from signin@mail.chordless.app (infra/cloudflare owns
 # the subdomain's DNS). No key: the binding is the permission.
 [[send_email]]
@@ -186,6 +199,15 @@ simple = { limit = 10, period = 60 }
 name = "EMAIL_LOGIN_OVERALL"
 namespace_id = "7306"
 simple = { limit = 30, period = 60 }
+
+[[env.dev.ratelimits]]
+name = "PRINT_PDF"
+namespace_id = "7307"
+simple = { limit = 6, period = 60 }
+
+# (development runs the browser on this computer, if it has Chrome; without it the route answers that it cannot)
+[env.dev.browser]
+binding = "BROWSER"
 
 # (local development writes the code's email to the terminal's log, it sends nothing)
 [[env.dev.send_email]]

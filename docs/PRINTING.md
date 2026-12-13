@@ -47,7 +47,35 @@ the foot of every song. The licence is the space's `ccliLicence`, else the one t
 - A part is not cut across two pages: `song-section` is `display: block` in print with `break-inside: avoid` (a custom element is inline by default, and an inline box is never kept whole), so a part that does not fit goes to the next page whole. A part longer than a page has to be cut. A song's title is kept with its first part.
 - **No browser header or footer.** A browser prints its own line (the date, the address, "1/16") in the page's margin, and none where the page has no margin. So `@page` has a margin of 0 (`style.css`) and the margin is padding on each song (14mm, `box-decoration-break: clone` so that it is on every page a song runs onto). The person can still turn the browser's line on in the print window, which then prints over the padding.
 
+## Where the browser cannot print
+
+The installed app on an iPhone or iPad has no print window: `window.print()` does nothing in a home-screen web app (a Safari tab
+prints). `runningAsIosApp()` (`install.ts`) says so, and then the dialog says "Make PDF", not "Print":
+
+1. **Make.** `makePdf` (`print-controller.ts`) draws the paper here first, for the state each part is in (`collectStates`), then
+   sends the songs as data to `POST /api/print/pdf` (`worker/src/print-pdf.ts`): the same `PrintSong` list, with `states`, the
+   options and how the chords are shown (`currentDisplayPreferences`). A lead sheet is not sent: a song that was to print as one
+   is its chart. The Worker needs a session, takes at most 60 songs and 4 MB, and is limited to 6 a minute per account (`PRINT_PDF`).
+2. **The Worker** opens `/print.html` (`src/print.html`, `print-page.ts`: nothing but `renderPrint`) in Cloudflare Browser
+   Rendering (`[browser]` in `wrangler.toml`, `@cloudflare/puppeteer`), calls `renderPrint(payload)`, which draws `<setlist-print>` and
+   resolves when it is ready, and prints the page with `page.pdf()`: the same stylesheet and the same component as a browser's print,
+   so the pages are the same. It keeps nothing and reads nothing from D1 or R2: the songs are the caller's own copy.
+3. **Share.** The dialog's button is then "Share PDF": a second tap, as the share sheet has to be asked for by a tap, and the render
+   takes several seconds. `sharePdf` gives it to `navigator.share` (Print, Save to Files and AirPrint are in the sheet), or opens it
+   where there is no share sheet for files. Changing a choice in the dialog makes the PDF stale: the button says "Make PDF" again.
+
+Cost: Browser Rendering is billed by the browser hour (10 a month are included in the Workers Paid plan, then $0.09 an hour, with
+10 concurrent browsers included, at 2026-12-13: check the current pricing page). A PDF takes a few seconds, so use is a rounding error.
+The privacy page says what is sent (`src/privacy.html`, "Printing a setlist"). Offline, or signed out, it fails with a toast.
+
+Not run in tests: Cloudflare's browser (the Worker's route is tested with a stand-in, `tests/print-pdf.node.test.ts`) and the share
+sheet. What is tested is that the page the Worker prints from, given a payload, prints to the right PDF in Chromium
+(`tests/setlist-print.playwright.ts`), and that the client sends what the Worker takes.
+
 ## Not done
 
 - The notice is at the foot of a song's last page: each song is at least a page tall (`min-height: 100%`, with `<html>`, `<body>` and the paper at `height: 100%` in print, so it is the page's, whatever the size of the window; `100vh` was tried first and is the window's height in a real print, though it is the page's in headless Chromium). A song longer than a page has its notice after its last part, and if that part fills the page the notice has a page of its own (a flex item cannot be kept with the part before it).
 - Whether a browser says "after print" differs (iOS Safari may not): the paper then stays, hidden, until the next print replaces it.
+- The PDF the Worker makes has no lead sheets (a song that was to be one is its chart): Verovio in Cloudflare's browser is untried.
+  The route itself was never run against the real Browser Rendering by the tests; the first deploy is the first run. The fonts there are
+  its own, so lyrics may be set in a different typeface from the screen's.

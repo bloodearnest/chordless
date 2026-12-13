@@ -65,6 +65,11 @@ function current(): DisplayPreferences {
   }
 }
 
+/** How chords are shown now (what the Worker is told, to draw a PDF the same way: docs/PRINTING.md) */
+export function currentDisplayPreferences(): DisplayPreferences {
+  return current()
+}
+
 const provider = new ContextProvider(document.documentElement, {
   context: displayPreferencesContext,
   initialValue: current(),
@@ -82,4 +87,12 @@ for (const type of [
   RealBookPreferenceEvent.type,
 ]) {
   window.addEventListener(type, () => provider.setValue(current()))
+}
+
+/**
+ * Set how chords are shown, in place of what this device's preferences say: for the print page the Worker draws a PDF from
+ * (src/js/print-page.ts), which is not a device of anyone's and is told how the person has theirs
+ */
+export function setDisplayPreferences(value: DisplayPreferences): void {
+  provider.setValue(value)
 }

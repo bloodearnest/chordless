@@ -24,6 +24,7 @@ import { handleLibraryPdf, isLibraryPdfPath } from './library-pdf.ts'
 import { handleLibrarySongs, isLibrarySongPath } from './library-songs.ts'
 import { handleOverlays, isOverlayPath } from './overlays.ts'
 import { handlePersonalSetlists, isPersonalSetlistPath } from './personal-setlists.ts'
+import { handlePrintPdf, PRINT_PDF_PATH } from './print-pdf.ts'
 import {
   handleOAuthCallback,
   handleSessionCookie,
@@ -99,6 +100,9 @@ async function route(
     if (path === ACCOUNT_PATH && (request.method === 'GET' || request.method === 'PUT')) {
       return await handleAccount(request, env)
     }
+
+    // A setlist as a PDF, for a device that cannot print (docs/PRINTING.md)
+    if (path === PRINT_PDF_PATH) return await handlePrintPdf(request, env)
 
     if (isChurchActivityPath(path)) return await handleChurchActivity(request, env)
 

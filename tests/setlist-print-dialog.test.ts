@@ -108,4 +108,49 @@ describe('setlist-print-dialog', () => {
     const empty = await show({ choices: [] })
     expect(empty.shadowRoot?.querySelector('button.primary')).to.equal(null)
   })
+
+  it('where the device cannot print, makes a PDF first and shares it with the next tap, until a choice changes', async () => {
+    const dialog = await show({ choices: CHOICES, pdfApp: true })
+    expect(button(dialog).textContent?.trim()).to.equal('Make PDF')
+    expect(dialog.shadowRoot?.querySelector('section p')?.textContent).to.contain('makes a PDF')
+    const asked: boolean[] = []
+    dialog.addEventListener(PrintRequestEvent.type, event => {
+      asked.push((event as PrintRequestEvent).share)
+    })
+    button(dialog).click()
+    // (the page makes it, and says so)
+    dialog.pdfReady = true
+    await dialog.updateComplete
+    expect(button(dialog).textContent?.trim()).to.equal('Share PDF')
+    button(dialog).click()
+    expect(asked).to.deep.equal([false, true])
+
+    // (what it holds is for what was chosen: a change is a PDF to make again)
+    selects(dialog)[0].value = 'lyrics'
+    selects(dialog)[0].dispatchEvent(new Event('change'))
+    await dialog.updateComplete
+    expect(dialog.pdfReady).to.equal(false)
+    expect(button(dialog).textContent?.trim()).to.equal('Make PDF')
+    dialog.pdfReady = true
+    dialog.shadowRoot?.querySelector<HTMLInputElement>('input[type=checkbox]')?.click()
+    expect(dialog.pdfReady).to.equal(false)
+    dialog.pdfReady = true
+    dialog.shadowRoot?.querySelectorAll<HTMLInputElement>('input[type=radio]')[1].click()
+    expect(dialog.pdfReady).to.equal(false)
+    dialog.pdfReady = true
+    dialog.close()
+    dialog.show()
+    expect(dialog.pdfReady).to.equal(false)
+  })
+
+  it('where a browser prints, never offers to share', async () => {
+    const dialog = await show({ choices: CHOICES, pdfReady: true })
+    expect(button(dialog).textContent?.trim()).to.equal('Print')
+    let share: boolean | undefined
+    dialog.addEventListener(PrintRequestEvent.type, event => {
+      share = (event as PrintRequestEvent).share
+    })
+    button(dialog).click()
+    expect(share).to.equal(false)
+  })
 })

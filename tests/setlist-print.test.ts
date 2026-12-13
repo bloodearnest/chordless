@@ -111,4 +111,36 @@ describe('setlist-print', () => {
     const paper = await show({ songs: [] })
     expect(paper.renderRoot.querySelectorAll('section.song')).to.have.length(0)
   })
+
+  it('draws the states a song comes with, not asking the screen, and says the states it drew', async () => {
+    let asked = 0
+    const states = [
+      { hideMode: 'lyrics' as const, isCollapsed: false, isHidden: false },
+      { hideMode: 'hide' as const, isCollapsed: false, isHidden: true },
+    ]
+    const paper = await show({
+      mode: 'as-set',
+      songs: [song(0, { states }), song(1)],
+      resolve: () => {
+        asked++
+        return { hideMode: 'none', isCollapsed: false, isHidden: false }
+      },
+    })
+    expect(sections(paper, 0).map(section => section.hideMode)).to.deep.equal(['lyrics', 'hide'])
+    // (the other song has none, so the screen is asked, for its two parts)
+    expect(asked).to.equal(2)
+    expect(paper.collectStates()).to.deep.equal({
+      0: states,
+      1: [
+        { hideMode: 'none', isCollapsed: false, isHidden: false },
+        { hideMode: 'none', isCollapsed: false, isHidden: false },
+      ],
+    })
+  })
+
+  it('says no states for a song that is drawn as a lead sheet, which has no parts', async () => {
+    const sheet = { melody: null, key: 'G', songKey: 'G' } as unknown as PrintSong['sheet']
+    const paper = await show({ songs: [song(0, { sheet }), song(1)] })
+    expect(Object.keys(paper.collectStates())).to.deep.equal(['1'])
+  })
 })

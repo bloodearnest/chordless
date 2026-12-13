@@ -31,14 +31,24 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
 }
 
+/** An iPhone or iPad (iPadOS reports itself as a Mac, but a Mac has no touch screen) */
+function isIos({ userAgent, maxTouchPoints }: InstallEnvironment): boolean {
+  return /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1)
+}
+
+/**
+ * Whether this is the installed app on an iPhone or iPad. Its web view has no print window (`window.print()` does
+ * nothing there), where the same page in a Safari tab prints: a setlist is printed another way (docs/PRINTING.md)
+ */
+export function isIosApp(env: InstallEnvironment): boolean {
+  return env.standalone && isIos(env)
+}
+
 export function installModeFor(env: InstallEnvironment): InstallMode {
   if (env.standalone) return 'installed'
   if (env.hasPrompt) return 'prompt'
   const { userAgent } = env
-  // iPadOS reports itself as a Mac, but a Mac has no touch screen
-  const isIos =
-    /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && env.maxTouchPoints > 1)
-  if (isIos) return 'ios'
+  if (isIos(env)) return 'ios'
   const isSafari =
     /Safari\//.test(userAgent) && !/Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS/.test(userAgent)
   if (/Macintosh/.test(userAgent) && isSafari) return 'mac-safari'
@@ -63,8 +73,8 @@ window.addEventListener('appinstalled', () => {
   window.dispatchEvent(new Event(INSTALL_CHANGE_EVENT))
 })
 
-export function currentInstallMode(): InstallMode {
-  return installModeFor({
+function currentEnvironment(): InstallEnvironment {
+  return {
     standalone:
       installed ||
       window.matchMedia('(display-mode: standalone)').matches ||
@@ -72,7 +82,16 @@ export function currentInstallMode(): InstallMode {
     hasPrompt: deferredPrompt !== null,
     userAgent: navigator.userAgent,
     maxTouchPoints: navigator.maxTouchPoints,
-  })
+  }
+}
+
+export function currentInstallMode(): InstallMode {
+  return installModeFor(currentEnvironment())
+}
+
+/** Whether this is the installed app on an iPhone or iPad (`isIosApp`) */
+export function runningAsIosApp(): boolean {
+  return isIosApp(currentEnvironment())
 }
 
 /** Show the browser's install prompt. @returns whether the user accepted */

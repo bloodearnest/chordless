@@ -27,6 +27,8 @@ const NEVER_CACHED = (path: string) =>
   // The repair page and its script are for when what the worker kept is wrong: always the network's
   path === 'repair.html' ||
   path === 'repair.js' ||
+  // The page the Worker draws a PDF from in its own browser: nobody opens it
+  path === 'print.html' ||
   path.endsWith('.map') ||
   path.startsWith('icons/splash/')
 
