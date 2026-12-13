@@ -115,6 +115,16 @@ describe('setlist-print-dialog', () => {
     // (no symbol until there is something to share)
     expect(button(dialog).querySelector('app-icon')).to.equal(null)
     expect(dialog.shadowRoot?.querySelector('section p')?.textContent).to.contain('makes a PDF')
+    // (said plainly: no lead sheets, and not offered, though the song has one)
+    expect(dialog.shadowRoot?.querySelector('section p')?.textContent).to.contain(
+      'does not support printing lead sheets, only ChordPro charts'
+    )
+    expect(dialog.shadowRoot?.textContent).to.not.contain('A song shown as its lead sheet')
+    expect(
+      selects(dialog).map(
+        select => select.querySelector<HTMLOptionElement>('option[value=sheet]')?.disabled
+      )
+    ).to.deep.equal([true, true])
     const asked: boolean[] = []
     dialog.addEventListener(PrintRequestEvent.type, event => {
       asked.push((event as PrintRequestEvent).share)
