@@ -21,8 +21,14 @@ import { handlePadRequest, padAudio, setName } from './team-pads.ts'
 const PATH = /^\/api\/(libraries|teams)\/([A-Za-z0-9_-]{1,64})\/(?:library\/)?(pads(?:\/.*)?)$/
 export const isLibraryPadPath = (path: string) => PATH.test(path)
 
-/** A file's ref is its set and its key: `<set>:<key>` */
-const fileRef = (set: string, key: string) => `${set}:${key}`
+/**
+ * A file's ref is its set and its key, `<set>:<key>`, and for a set published whole the audio's hash too,
+ * `<set>:<key>:<hash>`: that audio, whatever the set holds now. So a device reads every key of the version it listed, and
+ * not some keys of a version published since (docs/STORAGE_API.md). A ref with no hash reads what the set holds now.
+ */
+const fileRef = (set: string, key: string, hash?: string) =>
+  hash ? `${set}:${key}:${hash}` : `${set}:${key}`
+const HASH = /^[0-9a-f]{64}$/
 const SET_ID = /^[A-Za-z0-9_-]{1,64}$/
 
 /** A pad set as the library keeps it (its audio is in R2) */
@@ -164,7 +170,7 @@ class LibraryPads implements PadStorage {
     const manifest = (await this.#sets()).sets.find(each => each.id === set)?.files
     if (manifest)
       return Object.entries(manifest).map(([key, file]) => ({
-        ref: fileRef(set, key),
+        ref: fileRef(set, key, file.hash),
         name: `${key}.mp3`,
         padKey: key,
         type: 'audio/mpeg',
@@ -215,9 +221,11 @@ class LibraryPads implements PadStorage {
   }
 
   async #object(ref: string) {
-    const [set, key] = ref.split(':')
+    const [set, key, hash] = ref.split(':')
     if (!set || !key || !(await this.hasSet(set)) || !PAD_FILE_KEYS.some(each => each === key))
       return null
+    // (the audio of a version the device listed: kept when a newer one is published, until the storage is cleaned)
+    if (hash !== undefined) return HASH.test(hash) ? this.#bucket.get(this.#blob(hash)) : null
     const files = (await this.#sets()).sets.find(each => each.id === set)?.files
     if (files && !files[key]) return null
     return this.#bucket.get(files ? this.#blob(files[key].hash) : `${this.#prefix(set)}${key}.mp3`)

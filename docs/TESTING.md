@@ -318,6 +318,11 @@ the generators could not reach.
   as the setlists' is. It found two bugs, both fixed: a key change kept while a chart was taken was never sent (the ETag was
   cached after a pass that left it to send), and an upload whose answer was lost caused a conflict that does not clear (the
   device now remembers what it uploaded with no answer).
+- `tests/pad-sets-model.test.ts` does the same for a device's pad sets (`pad-set-service.ts`: the list, the set chosen, each
+  key's audio kept in the Cache API), with other devices publishing, replacing and half-uploading sets against
+  `tests/pad-server-fake.ts`, which `tests/pad-server-contract.node.test.ts` checks against the Worker through the page's own
+  client. What the device holds for its set must be one version, and the newest once it has listed the sets again. It found
+  a device mixing two versions of a set, and never catching up (docs/STORAGE_API.md, "A set replaced on another device").
 - `tests/overlay-sync-model.test.ts` does the same for what a person keeps for themselves (`overlay-sync.ts`; its two settings
   are a switch and how notes are named, with the values each takes), against
   `tests/overlay-server-fake.ts`, which `tests/overlay-server-contract.node.test.ts` checks against the Worker's handler. It found

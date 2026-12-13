@@ -26,4 +26,19 @@ are retained pending storage cleanup.
 
 The page's implementation is `src/js/storage/library-pads.ts` (calls to the Worker); the Worker's routes are `worker/src/library-pads.ts`
 and the rules in `worker/src/team-pads.ts` (any member adds a set or a key it lacks; only an admin replaces one). The tests keep sets in
-memory (`tests/memory-storage.ts`).
+memory (`tests/memory-storage.ts`, and `tests/pad-server-fake.ts`, which `tests/pad-server-contract.node.test.ts` checks against the Worker).
+
+## A set replaced on another device
+
+A set keeps its id when it is replaced, so what a device keeps of it (each key's audio in the Cache API, the list of its files) is
+of the version it listed. Two rules keep a device from playing two versions at once (a pad that changes sound from one song to the
+next, mid-service), found by `tests/pad-sets-model.test.ts`:
+
+- **A file names its version.** The file of a set published whole is `<set>:<key>:<hash>`, and reading it gives that audio, whatever
+  has been published since (the superseded audio stays in R2 until a cleanup). So a key not yet fetched is of the version the
+  device listed, like the keys it holds. A ref with no hash (a set filled a key at a time, or a list kept from before) reads what the
+  set holds now.
+- **A new version is taken whole.** When the device lists the sets (as it does each time the page is loaded) and a set's version
+  (`modified`) is not the one it kept, it forgets that set's files and audio together, and a set chosen is now that version (with
+  `PadSetChangedEvent`). A file that is gone (its version cleaned away) does the same. Between listings the device plays the version
+  it had.

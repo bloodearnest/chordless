@@ -221,6 +221,24 @@ describe('pad sets', () => {
       expect(await isPadKeyCached(padSet, 'C')).to.equal(true)
     })
 
+    it('keeps what it has of a set listed with no version: there is nothing to tell a newer one by', async () => {
+      const padSet = await makeDrivePadSet()
+      await ensurePadKeyCached(padSet, 'D')
+      // (a storage that gives no time a set changed: what is kept is good for any)
+      const unversioned: PadStorage = {
+        ...storage.pads,
+        listSets: async () =>
+          (await storage.pads.listSets()).map(set => ({ ...set, modified: '' })),
+        listFiles: ref => storage.pads.listFiles(ref),
+        read: ref => storage.pads.read(ref),
+      }
+      setPadSources([
+        { spaceId: PERSONAL_PADS, name: 'Personal', team: false, storage: unversioned },
+      ])
+      await listPadSets(true)
+      expect(await cachedBytes(padSet, 'D')).to.deep.equal(audioOf('D'))
+    })
+
     it('shares one download between asks that overlap', async () => {
       const padSet = await makeDrivePadSet()
       await Promise.all([
