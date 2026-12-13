@@ -214,6 +214,7 @@ export async function listPadSets(force = false): Promise<PadSet[]> {
       }
     }
 
+    await forgetChangedSets(sets)
     padSetListCache = sets
     padSetListPromise = null
     return sets
@@ -364,10 +365,11 @@ export async function ensurePadKeyCached(padSet: PadSet, key: string): Promise<v
 
     const { storage } = await sourceOf(padSet.spaceId)
     const buffer = await storage.read(entry.fileId).catch(async error => {
-      // (a file this device knew of that the storage does not have, or that the team service has
-      // not been shown yet: the set is listed again, and its file for the key read once more)
+      // (a file this device knew of that the storage does not have: a version of the set since replaced, whose audio has
+      // been cleaned away. What was kept of that version goes too, so that no key of it plays beside one of the new: the
+      // set is listed again, and its file for the key read once more)
       if ((error as { status?: number }).status !== 404) throw error
-      forgetPadSetFiles(padSet.id)
+      await invalidatePadSetCache(padSet.id)
       // (a set listed again has every key, or it would have thrown)
       const again = (await ensurePadSetMetadata(padSet))[normalizedKey] as PadFile
       return storage.read(again.fileId)
@@ -538,6 +540,26 @@ function forgetPadSetFiles(padSetId: string): void {
   if (cacheState[padSetId]) {
     delete cacheState[padSetId]
     saveCacheState(cacheState)
+  }
+}
+
+/**
+ * Sets listed with a version (`modifiedTime`) other than the one this device kept files and audio of: replaced on another
+ * device. What was kept of them goes, all at once, so that the next key played is of the new version and no key of the old
+ * one is left beside it; and the set chosen, if it is one, is now that version (docs/STORAGE_API.md).
+ */
+async function forgetChangedSets(sets: PadSet[]): Promise<void> {
+  const kept = getCacheState()
+  const active = getActivePadSet()
+  for (const set of sets) {
+    if (!set.modifiedTime) continue
+    const known = PAD_SET_METADATA_CACHE.get(set.id)?.modifiedTime ?? kept[set.id]?.modifiedTime
+    if (known && known !== set.modifiedTime) await invalidatePadSetCache(set.id)
+    if (active?.id === set.id && active.modifiedTime !== set.modifiedTime) {
+      const chosen = { ...active, ...set }
+      writeLocalStorage(PAD_SET_SELECTION_KEY, JSON.stringify(chosen))
+      window.dispatchEvent(new PadSetChangedEvent(chosen))
+    }
   }
 }
 
