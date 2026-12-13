@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import type { Env } from '../worker/src/env.ts'
 import { handlePrintPdf, type PrintPayload, printPayload } from '../worker/src/print-pdf.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
+import { withWorkerSpan } from '../worker/src/trace.ts'
 import { d1Db } from './d1-db.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
@@ -191,4 +192,95 @@ test('a browser that fails with something that is not an Error is still a 502', 
     },
   })
   assert.equal(answer.status, 502)
+})
+
+/** The request's span, as the Worker sends it for the PDF route, whatever the stand-in browser does */
+async function spanOf(render: Parameters<typeof handlePrintPdf>[2]) {
+  const { db } = d1Db()
+  const env = {
+    DB: db,
+    SESSION_SIGNING_KEY: key(),
+    JWE_ENCRYPTION_KEY: key(),
+    GOOGLE_CLIENT_ID: 'test.apps.googleusercontent.com',
+    GOOGLE_CLIENT_SECRET: 'test-secret',
+    ASSETS: { fetch: async () => new Response() },
+    BROWSER: {},
+    OTLP_ENDPOINT: 'https://api.eu1.honeycomb.test/v1/traces',
+    OTLP_HEADERS: 'x-honeycomb-team=hcaik_test',
+  } satisfies Env
+  const sent: Record<string, any>[] = []
+  const pending: Promise<unknown>[] = []
+  const request = new Request('https://chordless.app/api/print/pdf', {
+    method: 'POST',
+    headers: {
+      traceparent: `00-${'a'.repeat(32)}-${'b'.repeat(16)}-01`,
+      Authorization: `Bearer ${await signAccessToken({ accountId: 'ann', sessionId: 's', email: 'ann@example.com' }, env)}`,
+    },
+    body: JSON.stringify(body()),
+  })
+  const answer = await withWorkerSpan(
+    request,
+    env,
+    { waitUntil: (promise: Promise<unknown>) => void pending.push(promise) },
+    {
+      async fetch(_url, init) {
+        sent.push(JSON.parse(String(init.body)))
+        return new Response('{}')
+      },
+    },
+    () => handlePrintPdf(request, env, render)
+  )
+  await Promise.all(pending)
+  const span = sent[0].resourceSpans[0].scopeSpans[0].spans[0]
+  const attributes = Object.fromEntries(
+    span.attributes.map((a: any) => [
+      a.key,
+      a.value.stringValue ?? a.value.intValue ?? a.value.doubleValue ?? a.value.boolValue,
+    ])
+  )
+  return { answer, span, attributes }
+}
+
+test('the span says how long each step of the browser took, and what came of it', async () => {
+  const { answer, attributes } = await spanOf(async (_env, _origin, _payload, progress) => {
+    for (const phase of ['launch', 'load', 'draw', 'print'] as const) {
+      progress.phase(phase)
+      await new Promise(done => setTimeout(done, 3))
+    }
+    return new TextEncoder().encode('%PDF-1.4 a setlist')
+  })
+  assert.equal(answer.status, 200)
+  assert.equal(attributes['chordless.print.songs'], 2)
+  assert.equal(attributes['chordless.print.mode'], 'everything')
+  assert.equal(attributes['chordless.print.black_and_white'], 0)
+  assert.equal(attributes['chordless.print.pdf_bytes'], 18)
+  for (const step of ['launch', 'load', 'draw', 'print'])
+    assert.ok(Number(attributes[`chordless.print.${step}_ms`]) >= 2, `${step} took time`)
+  assert.equal(attributes['chordless.print.failed_in'], undefined)
+})
+
+test('a failed PDF’s span says the step it was in, the page’s error, and carries the exception', async () => {
+  const { answer, span, attributes } = await spanOf(async (_env, _origin, _payload, progress) => {
+    progress.phase('launch')
+    progress.phase('load')
+    progress.phase('draw')
+    progress.pageError('x'.repeat(500))
+    progress.pageError('a second error is not kept')
+    throw new Error('renderPrint is not a function')
+  })
+  assert.equal(answer.status, 502)
+  assert.equal(attributes['chordless.print.failed_in'], 'draw')
+  assert.equal(String(attributes['chordless.print.page_error']).length, 300)
+  // (a 5xx is a failed span: the Worker's own span says so)
+  assert.equal(attributes['error.type'], '502')
+  assert.equal(span.status.code, 2)
+  assert.ok(span.events.some((event: any) => event.name === 'exception'))
+  assert.equal(attributes['chordless.print.pdf_bytes'], undefined)
+})
+
+test('a render that fails before it began says it was at the start', async () => {
+  const { attributes } = await spanOf(async () => {
+    throw new Error('no browser')
+  })
+  assert.equal(attributes['chordless.print.failed_in'], 'start')
 })

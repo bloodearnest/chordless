@@ -13,7 +13,7 @@
 import type { Env } from './env.ts'
 import { jsonResponse, Refusal, refusing } from './http.ts'
 import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
-import { annotateRequest } from './trace.ts'
+import { annotateRequest, recordError } from './trace.ts'
 
 export const PRINT_PDF_PATH = '/api/print/pdf'
 
@@ -59,16 +59,34 @@ export function printPayload(body: unknown): PrintPayload {
   }
 }
 
+/** How far the render has got, for the span (`chordless.print.*_ms`, and where it was when it failed) */
+export interface RenderProgress {
+  /** The step now begun: `launch` (the browser), `load` (the print page), `draw` (the songs), `print` (the PDF) */
+  phase(name: 'launch' | 'load' | 'draw' | 'print'): void
+  /** A script error in the print page (the first is kept: a page that cannot draw says why here) */
+  pageError(message: string): void
+}
+
 /** What makes the PDF from the payload: the headless browser, or a stand-in in tests */
-export type RenderPdf = (env: Env, origin: string, payload: PrintPayload) => Promise<Uint8Array>
+export type RenderPdf = (
+  env: Env,
+  origin: string,
+  payload: PrintPayload,
+  progress: RenderProgress
+) => Promise<Uint8Array>
 
 /* v8 ignore start -- needs Cloudflare's browser binding: only the deployed Worker has it (the route is tested with a stand-in) */
-export const renderWithBrowser: RenderPdf = async (env, origin, payload) => {
+export const renderWithBrowser: RenderPdf = async (env, origin, payload, progress) => {
   // (loaded here: the Worker's modules are also run in Node, which has no browser to drive)
   const { default: puppeteer } = await import('@cloudflare/puppeteer')
+  progress.phase('launch')
   const browser = await puppeteer.launch(env.BROWSER as never)
   try {
     const page = await browser.newPage()
+    page.on('pageerror', error =>
+      progress.pageError(error instanceof Error ? error.message : String(error))
+    )
+    progress.phase('load')
     await page.goto(`${origin}/print.html`, { waitUntil: 'load', timeout: DRAW_MS })
     // (`renderPrint` is the page's: it resolves once every chart is drawn and each part is in its state. `globalThis`
     // is the page's window there, and is all the Worker's types know of it)
@@ -76,6 +94,7 @@ export const renderWithBrowser: RenderPdf = async (env, origin, payload) => {
       () => typeof (globalThis as unknown as { renderPrint?: unknown }).renderPrint === 'function',
       { timeout: DRAW_MS }
     )
+    progress.phase('draw')
     await page.evaluate(
       request =>
         (globalThis as unknown as { renderPrint(request: unknown): Promise<void> }).renderPrint(
@@ -83,6 +102,7 @@ export const renderWithBrowser: RenderPdf = async (env, origin, payload) => {
         ),
       payload as never
     )
+    progress.phase('print')
     return await page.pdf({ preferCSSPageSize: true, printBackground: false })
   } finally {
     await browser.close()
@@ -123,30 +143,50 @@ export function handlePrintPdf(
     const payload = printPayload(body)
 
     const started = Date.now()
+    // (when each step began, and the first error the page threw: the span says where a slow or failed PDF spent its time)
+    const phases: [string, number][] = []
+    let pageError = ''
+    const progress: RenderProgress = {
+      phase: name => phases.push([name, Date.now()]),
+      pageError: message => {
+        pageError ||= message.slice(0, 300)
+      },
+    }
+    const facts = (): Record<string, string | number> => {
+      const ended = Date.now()
+      const steps = Object.fromEntries(
+        phases.map(([name, at], index) => [
+          `chordless.print.${name}_ms`,
+          (phases[index + 1]?.[1] ?? ended) - at,
+        ])
+      )
+      return {
+        'chordless.print.songs': payload.songs.length,
+        'chordless.print.mode': payload.mode,
+        'chordless.print.black_and_white': payload.blackAndWhite ? 1 : 0,
+        'chordless.print.bytes': text.length,
+        'chordless.print.ms': ended - started,
+        ...steps,
+        ...(pageError ? { 'chordless.print.page_error': pageError } : {}),
+      }
+    }
     let pdf: Uint8Array
     try {
       pdf = await Promise.race([
-        render(env, env.APP_ORIGIN ?? new URL(request.url).origin, payload),
+        render(env, env.APP_ORIGIN ?? new URL(request.url).origin, payload, progress),
         new Promise<never>((_, reject) =>
           setTimeout(() => reject(new Error('The PDF took too long')), JOB_MS)
         ),
       ])
     } catch (error) {
       annotateRequest({
-        'chordless.print.songs': payload.songs.length,
-        'chordless.print.bytes': text.length,
-        'chordless.print.ms': Date.now() - started,
-        'chordless.print.error': error instanceof Error ? error.message : String(error),
+        ...facts(),
+        'chordless.print.failed_in': phases.at(-1)?.[0] ?? 'start',
       })
+      recordError(error)
       return jsonResponse({ error: 'The PDF could not be made: try again' }, 502)
     }
-    annotateRequest({
-      'chordless.print.songs': payload.songs.length,
-      'chordless.print.mode': payload.mode,
-      'chordless.print.bytes': text.length,
-      'chordless.print.pdf_bytes': pdf.byteLength,
-      'chordless.print.ms': Date.now() - started,
-    })
+    annotateRequest({ ...facts(), 'chordless.print.pdf_bytes': pdf.byteLength })
     return new Response(new Uint8Array(pdf), {
       headers: { 'Content-Type': 'application/pdf', 'Cache-Control': 'private, no-store' },
     })

@@ -12,6 +12,7 @@ import { currentDisplayPreferences } from '../display-preferences.ts'
 import type { PitchId } from '../instrument-pitch.ts'
 import type { Score } from '../score.ts'
 import { songCues } from '../score-section.ts'
+import { traced } from '../telemetry/telemetry.ts'
 import type { Tuning } from '../tuning.ts'
 import { callWorker } from '../worker-call.ts'
 import { workerConnection } from '../worker-connection.ts'
@@ -127,7 +128,31 @@ export async function buildPrintSongs(
  * here first (the parts in the state they are printed in need the page's own rules), and what is drawn, as data, is sent.
  * A lead sheet is not sent: a song that was to be printed as one is its chart. Needs a connection and a session.
  */
-export async function makePdf(
+export function makePdf(
+  songs: PrintSong[],
+  options: {
+    mode: PrintMode
+    blackAndWhite: boolean
+    setlistName: string
+    resolve: PrintHost['resolve']
+  }
+): Promise<Blob> {
+  return traced(
+    'chordless.print.pdf',
+    {
+      'chordless.print.songs': songs.length,
+      'chordless.print.mode': options.mode,
+      'chordless.print.black_and_white': options.blackAndWhite,
+    },
+    async span => {
+      const pdf = await makePdfNow(songs, options)
+      span.setAttribute('chordless.print.pdf_bytes', pdf.size)
+      return pdf
+    }
+  )
+}
+
+async function makePdfNow(
   songs: PrintSong[],
   options: {
     mode: PrintMode
