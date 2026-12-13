@@ -192,10 +192,10 @@ export class SetlistPrint extends LitElement {
       padding-bottom: 0;
     }
     .notice {
-      padding-top: 1.2em;
+      padding-top: 0.8em;
       font-family: Times, 'Times New Roman', serif;
-      font-size: 8pt;
-      line-height: 1.3;
+      font-size: 7pt;
+      line-height: 1.2;
       text-align: center;
       color: #333;
       break-inside: avoid;

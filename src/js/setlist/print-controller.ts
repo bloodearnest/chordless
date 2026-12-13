@@ -82,10 +82,11 @@ export async function buildPrintSongs(
         hasSheet: Boolean(found),
         shownAsSheet: host.shownAsSheet(song),
       })
+      const author = printAuthor(song.parsed.metadata, song._canonicalSong?.author)
       return {
         songIndex: song.songIndex,
         title: song.title,
-        author: printAuthor(song.parsed.metadata, song._canonicalSong?.author),
+        author,
         meta: printMeta({
           key: song.currentKey,
           tempo: song.currentBPM,
@@ -116,7 +117,8 @@ export async function buildPrintSongs(
             },
             ccliNumber: song.ccliNumber ?? song._canonicalSong?.ccliNumber,
           },
-          licence || licenceOfChart(song.sourceText)
+          licence || licenceOfChart(song.sourceText),
+          author
         ),
       }
     })
