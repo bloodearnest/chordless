@@ -43,6 +43,7 @@ rule, and a **bug** that was found (so that it is a plain test of exactly that, 
 | `church-teams-model.test.ts` (browser) | two devices, each with one IndexedDB database for a church's library and a handle, store and sync per team (`teamId`), against one server stream per team: edits, syncs, faults, restarts, a team taken off a device; each team converges to its server and no setlist crosses to another team | `space-server-fake.ts` | this change |
 | `library-song-model.test.ts` (browser) | the same for a library's songs (`library-song-sync.ts`) | `library-server-fake.ts` | #550, #554 |
 | `pad-sets-model.test.ts` (browser) | a device's pad sets (`pad-set-service.ts`: the list, the set chosen, each key's audio in the Cache API) through the real client, while other devices publish, replace and half-upload sets and some reads fail | `pad-server-fake.ts`, checked by `pad-server-contract.node.test.ts` | this change |
+| `church-rules-model.node.test.ts` | the Worker's church handler (`church.ts`) over the real migrations: random role changes, removals and leaving, teams made, archived, restored, renamed and deleted, people on and off teams, invitations made, cancelled and joined, by four accounts; every answer and what the church holds must be a model's of its rules | none: the model is of the rules, written in the test | this change |
 | `space-server-contract.node.test.ts`, `library-server-contract.node.test.ts`, `overlay-server-contract.node.test.ts` | the same random operations sent to a fake and to the Worker's own handler, over the real migrations; every answer must be the same | | #542, #550 |
 
 ## What it found
@@ -125,7 +126,8 @@ Almost none of it was writing properties. It was these.
 
 ## Not done
 
-People are not modelled: they are not synced from devices (a church's are changed on Chordless first, and a Personal space
-keeps none), so what there is to check is the church's rules on the server, as a stateful test of its handlers.
+Everything listed is done. People are not synced from devices (a church's are changed on Chordless first, and a Personal space
+keeps none), so their test is of the church's rules on the server (`church-rules-model.node.test.ts`), not a model of devices.
+Not modelled: a device's own pad upload (`uploadPadSet`), a church's settings and colours, and invitations running out.
 The pure modules with strong oracles that were listed are done. (The share bundle has no encoding of its own on the device: its one rule, when a share has ended,
 is a comparison of dates.)
