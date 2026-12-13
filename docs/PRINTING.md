@@ -81,6 +81,6 @@ sheet. What is tested is that the page the Worker prints from, given a payload, 
 
 - The notice is at the foot of a song's last page: each song is at least a page tall (`min-height: 100%`, with `<html>`, `<body>` and the paper at `height: 100%` in print, so it is the page's, whatever the size of the window; `100vh` was tried first and is the window's height in a real print, though it is the page's in headless Chromium). A song longer than a page has its notice after its last part, and if that part fills the page the notice has a page of its own (a flex item cannot be kept with the part before it).
 - Whether a browser says "after print" differs (iOS Safari may not): the paper then stays, hidden, until the next print replaces it.
-- The PDF the Worker makes has no lead sheets (a song that was to be one is its chart): Verovio in Cloudflare's browser is untried.
+- The PDF the Worker makes has no lead sheets, and the dialog says so ("does not support printing lead sheets, only ChordPro charts", the lead sheet choice is off for every song and the as-shown-now note leaves it out; `makePdf` still sends a chart if one is asked for anyway): Verovio in Cloudflare's browser is untried.
   The route itself was never run against the real Browser Rendering by the tests; the first deploy is the first run. The fonts there are
   its own, so lyrics may be set in a different typeface from the screen's.

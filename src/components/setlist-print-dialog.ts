@@ -233,6 +233,8 @@ export class SetlistPrintDialog extends LitElement {
   }
 
   _renderSong(choice: PrintChoice) {
+    // (a PDF made by the Worker has charts only: a lead sheet is not offered, whatever the song has)
+    const noSheet = !choice.hasSheet || this.pdfApp
     const chosen = this._contents[choice.songIndex] ?? DEFAULT_PRINT_CONTENT
     return html`<div class="song">
       <span class="title">${choice.songIndex + 1}. ${choice.title}</span>
@@ -240,14 +242,14 @@ export class SetlistPrintDialog extends LitElement {
         this._opened,
         html`<select
         aria-label=${choice.title}
-        title=${choice.hasSheet ? '' : t('print-no-sheet')}
+        title=${this.pdfApp ? t('print-no-sheet-pdf') : choice.hasSheet ? '' : t('print-no-sheet')}
         @change=${(event: Event) => this._pick(choice.songIndex, event)}
       >
         ${PRINT_CONTENTS.map(
           content => html`<option
             value=${content}
             .selected=${content === chosen}
-            ?disabled=${content === 'sheet' && !choice.hasSheet}
+            ?disabled=${content === 'sheet' && noSheet}
           >${this._contentLabel(content)}</option>`
         )}
       </select>`
@@ -280,7 +282,7 @@ export class SetlistPrintDialog extends LitElement {
                 <fieldset>
                   <legend>${t('print-mode-heading')}</legend>
                   ${mode('everything', t('print-mode-everything'), t('print-mode-everything-note'))}
-                  ${mode('as-set', t('print-mode-as-set'), t('print-mode-as-set-note'))}
+                  ${mode('as-set', t('print-mode-as-set'), t(this.pdfApp ? 'print-mode-as-set-note-pdf' : 'print-mode-as-set-note'))}
                 </fieldset>
                 ${
                   this._mode === 'everything'
