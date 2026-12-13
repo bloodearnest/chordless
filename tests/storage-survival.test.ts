@@ -7,7 +7,12 @@ import { trace } from '@opentelemetry/api'
 import { InMemorySpanExporter, SimpleSpanProcessor, TracerProvider } from '@opentelemetry/sdk-trace'
 import { setTelemetryPreference } from '../src/js/preferences.ts'
 import { checkLaunch, launchReport, type SurvivalEnvironment } from '../src/js/storage-survival.ts'
-import { launchAttributes, reportLaunch } from '../src/js/telemetry/launch.ts'
+import {
+  launchAttributes,
+  reportLaunch,
+  sessionCookieValid,
+  shouldAskCookie,
+} from '../src/js/telemetry/launch.ts'
 import { deleteDatabase } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
@@ -147,10 +152,35 @@ describe('the launch report as a span', () => {
       'chordless.storage.persisted': false,
       'chordless.storage.caches': 3,
       'chordless.storage.signed_in_record': true,
+      'chordless.storage.evicted': false,
     })
     expect(launchAttributes({ ...report, launches: 1, previous: null }, null, now)).to.include({
       'chordless.storage.fresh': true,
     })
+  })
+
+  it('says the sign-in was evicted only when the cookie is valid and the record is gone', () => {
+    const evicted = (signedIn: boolean | null, cookie: boolean | null) =>
+      launchAttributes(report, signedIn, now, cookie)['chordless.storage.evicted']
+    expect(evicted(false, true)).to.equal(true)
+    expect(evicted(false, false)).to.equal(false)
+    expect(evicted(false, null)).to.equal(false)
+    expect(evicted(true, true)).to.equal(false)
+    expect(evicted(null, true)).to.equal(false)
+    expect(launchAttributes(report, false, now, true)).to.include({
+      'chordless.storage.cookie_valid': true,
+    })
+    expect(launchAttributes(report, false, now)).to.not.have.property(
+      'chordless.storage.cookie_valid'
+    )
+  })
+
+  it('asks about the cookie only for a device with no sign-in and a store that lost its marker', () => {
+    expect(shouldAskCookie(report, false)).to.equal(true) // (indexeddb is 'new')
+    expect(shouldAskCookie({ ...report, indexedDb: 'kept' }, false)).to.equal(false)
+    expect(shouldAskCookie({ ...report, localStorage: 'new' }, false)).to.equal(true)
+    expect(shouldAskCookie(report, true)).to.equal(false)
+    expect(shouldAskCookie(report, null)).to.equal(false)
   })
 
   it('leaves out what is not known', () => {
@@ -255,13 +285,80 @@ describe('the launch of this page', () => {
     )
     exporter.reset()
   })
+  const realFetch = window.fetch
+  /** The Worker's answer to `POST /session/cookie` (a number is a status, `'down'` is no connection) */
+  const cookieAnswers = (answer: number | 'down') => {
+    window.fetch = async (input, init) => {
+      if (String(input).endsWith('/session/cookie')) {
+        if (answer === 'down') throw new TypeError('offline')
+        return new Response('{}', { status: answer })
+      }
+      return realFetch(input, init)
+    }
+  }
   afterEach(async () => {
+    window.fetch = realFetch
     trace.disable()
     localStorage.clear()
     await deleteDatabase('chordless-launch')
   })
 
+  it("reads the Worker's answer about the cookie as yes, no, or not known", async () => {
+    cookieAnswers(200)
+    expect(await sessionCookieValid()).to.equal(true)
+    cookieAnswers(401)
+    expect(await sessionCookieValid()).to.equal(false)
+    cookieAnswers(500)
+    expect(await sessionCookieValid()).to.equal(null)
+    cookieAnswers('down')
+    expect(await sessionCookieValid()).to.equal(null)
+    // (offline, it is not asked at all)
+    let asked = false
+    window.fetch = async () => {
+      asked = true
+      return new Response('{}', { status: 200 })
+    }
+    expect(await sessionCookieValid(false)).to.equal(null)
+    expect(asked).to.equal(false)
+  })
+
+  it('reports a lost sign-in with a kept cookie as evicted', async () => {
+    cookieAnswers(200)
+    await reportLaunch()
+    const [span] = exporter
+      .getFinishedSpans()
+      .filter(finished => finished.name === 'chordless.storage.launch')
+    expect(span.attributes['chordless.storage.signed_in_record']).to.equal(false)
+    expect(span.attributes['chordless.storage.cookie_valid']).to.equal(true)
+    expect(span.attributes['chordless.storage.evicted']).to.equal(true)
+  })
+
+  it('does not ask about the cookie when every store kept its marker', async () => {
+    let asked = false
+    window.fetch = async () => {
+      asked = true
+      return new Response('{}', { status: 200 })
+    }
+    await reportLaunch(async () => ({
+      localStorage: 'kept',
+      indexedDb: 'kept',
+      launches: 5,
+      firstSeen: '2026-10-30T10:00:00.000Z',
+      previous: '2026-11-01T09:00:00.000Z',
+      persisted: true,
+      controlled: true,
+      caches: 1,
+    }))
+    const [span] = exporter
+      .getFinishedSpans()
+      .filter(finished => finished.name === 'chordless.storage.launch')
+    expect(asked).to.equal(false)
+    expect(span.attributes).to.not.have.property('chordless.storage.cookie_valid')
+    expect(span.attributes['chordless.storage.evicted']).to.equal(false)
+  })
+
   it('is checked once however many ask, and reported as a span', async () => {
+    cookieAnswers(401)
     const first = launchReport()
     expect(launchReport()).to.equal(first)
     const report = await first

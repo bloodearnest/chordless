@@ -211,3 +211,45 @@ resource "honeycombio_trigger" "email_handler_threw" {
     id = honeycombio_email_recipient.owner.id
   }
 }
+
+# --- A device lost its sign-in, and the browser still has the session cookie (docs/OFFLINE_STORAGE.md) ---
+# `chordless.storage.evicted` (the launch's span, src/js/telemetry/launch.ts) is true when the device holds no sign-in
+# record, a store lost the marker the last launch left, and the Worker says the browser's `HttpOnly` session cookie is
+# still good: Safari (or the person) cleared what script wrote and left what the server set. It is what a restore of the
+# sign-in from the cookie would act on, so how often it happens, and on which `os.name` and `chordless.display_mode`, is
+# what decides whether to build one. The column exists from the first launch of a build with this change (it is sent on
+# every one, false or true), so apply this after that build has been used once.
+data "honeycombio_query_specification" "storage_evicted" {
+  calculation {
+    op = "COUNT"
+  }
+  filter {
+    column = "name"
+    op     = "="
+    value  = "chordless.storage.launch"
+  }
+  filter {
+    column = "chordless.storage.evicted"
+    op     = "="
+    value  = "true"
+  }
+  time_range = 86400
+}
+
+resource "honeycombio_trigger" "storage_evicted" {
+  name        = "A device lost its sign-in but kept its session cookie"
+  description = "chordless.storage.launch with evicted = true: no sign-in record on the device, a launch marker gone, the cookie still valid. Group by os.name, chordless.display_mode, chordless.storage.persisted and chordless.storage.previous_s (docs/OFFLINE_STORAGE.md)."
+  dataset     = local.dataset
+  query_json  = data.honeycombio_query_specification.storage_evicted.json
+  frequency   = 900
+  alert_type  = "on_change"
+
+  threshold {
+    op    = ">="
+    value = 1
+  }
+
+  recipient {
+    id = honeycombio_email_recipient.owner.id
+  }
+}

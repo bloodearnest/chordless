@@ -10,6 +10,8 @@
  * (not one of the app's), so that it cannot upgrade or damage the data it is checking on.
  */
 
+import { ensurePersistentStorage } from './utils/persistence.ts'
+
 /** What was found in a store when the app started */
 export type Survival =
   /** The last launch's marker was there */
@@ -169,9 +171,12 @@ const here = (): SurvivalEnvironment => ({
   })(),
   indexedDB: typeof indexedDB === 'undefined' ? null : indexedDB,
   now: () => new Date(),
+  // (asks the browser to keep the data, once for the page, and reports the answer: asking first means the
+  // report is not made before the browser has answered, which is what an iOS app may or may not be granted)
   persisted: async () => {
     try {
-      return (await navigator.storage?.persisted?.()) ?? null
+      if (!navigator.storage?.persist) return null
+      return await ensurePersistentStorage('launch report')
     } catch {
       return null
     }

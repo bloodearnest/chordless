@@ -22,7 +22,9 @@ macOS) deletes a site's script-writable storage (IndexedDB, localStorage, the se
 and its caches) after 7 days of Safari use without the user interacting with the site (days
 the browser is used, not calendar days: a rarely used iPad is not wiped just by sitting idle,
 but Safari use on other days counts; WebKit's "Full Third-Party Cookie Blocking and More"
-post, 2020; not re-checked since) unless the site is added to the Home Screen, which has its
+post, 2020; re-checked 2026-12-13: it says a Home Screen web app has its own days-of-use counter and that deleting
+its data would be a bug, and the 2023 "Updates to Storage Policy" post separately allows eviction under storage
+pressure or long disuse unless storage is persistent, which it grants by heuristic, e.g. for a Home Screen web app) unless the site is added to the Home Screen, which has its
 own counter. What is lost: the sign-in, the device's copy of the library, unsynced changes, and what only the device kept; and at
 church, with poor wifi, the setlists are gone until the person signs in and the device syncs.
 On iOS and iPadOS in a Safari tab (not navigator.standalone) it should INSIST: not a corner
@@ -55,3 +57,17 @@ Safari web app (File, Add to Dock) that opened as a first use every time. A page
 the marker is the app's own: it is not in the databases it checks on, and holds nothing of the person's.
 It cannot tell a first launch from everything cleared, so a "nothing from an earlier launch" is worth
 reading with what the person says. This is the detection that recovery would start from.
+
+## Restoring the sign-in after a wipe (open: needs an auth review before it is built)
+
+`confirmSession` (`src/js/google-auth.ts`) starts from the device's own sign-in record and says `signed-out` when there is
+none, without asking the Worker, so a session cookie the browser still holds is never used after the device's storage is
+cleared. The cookie (`worker/src/session-cookie.ts`) is `HttpOnly`, set by the Worker and not script-writable, so the
+7-day cap does not apply to it, and it may outlive an eviction. Whether it does on iOS is not known: `chordless.storage.launch`
+now says (`.cookie_valid`, `.evicted`) and a trigger watches it. Build the restore only if that shows it happens.
+
+The restore, if built: with no local record, `confirmSession` asks the Worker (the cookie goes with the request); a valid
+cookie returns who the person is, the page rebuilds its sign-in record and the sync pulls the library and setlists back;
+an invalid or absent one changes nothing. Review points: the cookie is already a bearer credential the browser sends on
+every request, so this adds no reach, but a wiped shared or borrowed device would sign in as the last person without
+being asked, so it needs a plain "Signed in as X: not you?" with one-tap sign-out.
