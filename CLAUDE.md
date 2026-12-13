@@ -48,6 +48,23 @@ Everything the app shows is a Lit component (`src/components/`, and the views in
   The places still built by hand are marked "not yet a Lit component" and listed in the TODO under
   "ui": move them, do not add to them.
 
+### UI is fluid: never a fixed layout
+
+A page or a dialog is laid out by its content and the room it is in, never by a number made for one screen. It never
+scrolls sideways, on a phone as narrow as 320px, and a dialog's content never scrolls up and down on the smallest phone that
+runs iOS 17 (375 x 667) in its usual state: a long part of it (a list of songs) is folded away or wraps, not squeezed.
+
+- Lay out with what gives way: `flex-wrap`, `grid-template-columns: minmax(0, 1fr)` or `repeat(auto-fit, minmax(min(100%, 12rem), 1fr))`,
+  `min-width: 0` on a flex or grid child that holds text, `overflow-wrap: anywhere` on titles and names, and caps (`max-width`,
+  `min(400px, 90%)`), not a `width` or `min-width`. A fixed width of 15rem (240px) or more is refused by
+  `tests/fluid-layout.node.test.ts` unless it says in `ALLOWED` what keeps it on a screen. A small control (an icon, a button) may have a size.
+- **A page or a dialog that is added is tested on a phone.** `tests/mobile-layout.playwright.ts` visits every page of
+  `tests/mobile-pages.ts` at 320 x 568, 375 x 667 and 390 x 844 (Chromium, and WebKit in the iOS job), fails on anything that
+  scrolls sideways, and opens every `<app-modal>` on the page to measure it. A new route fails the node test until it is in that
+  list (or says why it cannot be). A dialog on a page the test visits is opened by it; one that only has its content after something
+  happens (data, a choice) also gets a test of its own at 320px, as the print dialog's (`tests/setlist-print.playwright.ts`).
+- Run it with `just test-e2e chromium tests/mobile-layout.playwright.ts` (and `webkit` before a pull request that changes a layout).
+
 ### Pragmatic, not dogmatic: be permissive in the moment
 
 Edit mode guards against *accidents*; it is not a rule about what users may do. People use the app
