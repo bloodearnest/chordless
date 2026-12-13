@@ -11,6 +11,9 @@
  *   PUT /api/account/overlays   { baseVersion, body } → { version }, or 409 with { current: { version, body } }
  *
  * body: { settings: { <setting>: text }, setlists: { <setlist id>: {…} }, songs: { <song uuid>: {…} } }
+ *
+ * A deletion is said, not left out (docs/SYNC_ARCHITECTURE.md): a setting deleted is `null`, a setlist's or song's overlay with
+ * nothing left is `{}`. What is left out is what the account cannot reach, which a device keeps.
  */
 import {
   PERSONAL_PREFERENCE_KEYS,
@@ -30,7 +33,8 @@ export const isOverlayPath = (path: string) => PATH.test(path)
 const MAX_BYTES = 1024 * 1024
 
 interface Overlays {
-  settings: Record<string, string>
+  /** A setting's text, or null where it was deleted */
+  settings: Record<string, string | null>
   setlists: Record<string, Record<string, unknown>>
   songs: Record<string, Record<string, unknown>>
 }
@@ -48,7 +52,8 @@ function parse(value: unknown): Overlays | string {
   for (const [key, text] of Object.entries(settings)) {
     // (a retired setting, from a device not yet updated, is dropped below: it is no reason to refuse the rest)
     if (RETIRED_PREFERENCE_KEYS.includes(key)) continue
-    if (!known.includes(key) || typeof text !== 'string') return `Not a setting: ${key}`
+    if (!known.includes(key) || (typeof text !== 'string' && text !== null))
+      return `Not a setting: ${key}`
   }
   for (const [id, overlay] of Object.entries(setlists))
     if (!ID.test(id) || !isRecord(overlay)) return `Not a setlist overlay: ${id}`
