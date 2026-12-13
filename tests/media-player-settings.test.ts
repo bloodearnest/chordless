@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing'
 import '../src/components/media-player-settings.ts'
 import { PadSetUploadedEvent } from '../src/components/pad-set-upload.ts'
-import { A11Y } from './test-helpers.ts'
+import { A11Y, waitUntil } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window
 
@@ -95,7 +95,8 @@ describe('media-player-settings', () => {
     settings = document.createElement('media-player-settings')
     document.body.appendChild(settings)
     await settings.updateComplete
-    await new Promise(resolve => setTimeout(resolve, 50))
+    // (its pad sets' first load ends before a test sets them by hand: a load that ended after would put them back)
+    await waitUntil(() => !settings._padSets.loading, 'the pad sets loaded')
     return settings
   }
   const switchFor = (label: string) =>
