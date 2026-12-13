@@ -32,6 +32,11 @@ export interface PrintSong {
   sheet: ShownScore | null
   /** The lines at the foot of the page: the copyright, CCLI Song #, CCLI License # */
   notice: string[]
+  /**
+   * The state each part is printed in, where it is already worked out (what the Worker is sent: it has no screen to
+   * ask, docs/PRINTING.md); otherwise the mode and `resolve` say
+   */
+  states?: SectionState[]
 }
 
 /**
@@ -222,11 +227,11 @@ export class SetlistPrint extends LitElement {
       const sections = [
         ...(display.shadowRoot as ShadowRoot).querySelectorAll<SongSection>('song-section'),
       ]
-      const states = everythingStates(song.content, sections.length)
+      const states = song.states ?? everythingStates(song.content, sections.length)
       const resolve = this.resolve
       sections.forEach((section, index) => {
         const state =
-          this.mode === 'as-set' && resolve
+          !song.states && this.mode === 'as-set' && resolve
             ? resolve(song.songIndex, index, section)
             : states[index]
         section.hideMode = state.hideMode
@@ -238,6 +243,24 @@ export class SetlistPrint extends LitElement {
     }
     const sheets = [...this.renderRoot.querySelectorAll<ScoreView>('score-view')]
     await Promise.all(sheets.map(sheet => sheet.settled()))
+  }
+
+  /**
+   * The state each part of each song is in now (after `ready()`), by the song's place in the setlist: for the Worker, which
+   * draws the same parts in the same states and has nothing on screen to resolve them from
+   */
+  collectStates(): Record<number, SectionState[]> {
+    const states: Record<number, SectionState[]> = {}
+    for (const song of this.songs) {
+      const display = this.renderRoot.querySelector<SongDisplay>(
+        `section[data-song-index="${song.songIndex}"] song-display`
+      )
+      if (!display) continue
+      states[song.songIndex] = [
+        ...(display.shadowRoot as ShadowRoot).querySelectorAll<SongSection>('song-section'),
+      ].map(({ hideMode, isCollapsed, isHidden }) => ({ hideMode, isCollapsed, isHidden }))
+    }
+    return states
   }
 
   override render() {

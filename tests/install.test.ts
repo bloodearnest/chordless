@@ -4,6 +4,7 @@ import {
   INSTALL_CHANGE_EVENT,
   type InstallEnvironment,
   installModeFor,
+  isIosApp,
   promptInstall,
 } from '../src/js/install.ts'
 
@@ -104,5 +105,20 @@ describe('the install prompt', () => {
     expect(seen).to.have.length(1)
     expect(currentInstallMode()).to.equal('installed')
     expect(await promptInstall()).to.equal(false)
+  })
+})
+
+describe('isIosApp', () => {
+  it('is the installed app on an iPhone, and on an iPad that calls itself a Mac', () => {
+    expect(isIosApp(env({ standalone: true, userAgent: IPHONE, maxTouchPoints: 5 }))).to.equal(true)
+    expect(isIosApp(env({ standalone: true, userAgent: IPAD, maxTouchPoints: 5 }))).to.equal(true)
+  })
+
+  it('is not a Safari tab, nor the installed app anywhere else (which can print)', () => {
+    expect(isIosApp(env({ userAgent: IPHONE, maxTouchPoints: 5 }))).to.equal(false)
+    // (a Mac has no touch screen)
+    expect(isIosApp(env({ standalone: true, userAgent: MAC_SAFARI }))).to.equal(false)
+    expect(isIosApp(env({ standalone: true, userAgent: MAC_CHROME }))).to.equal(false)
+    expect(isIosApp(env({ standalone: true, userAgent: FIREFOX }))).to.equal(false)
   })
 })

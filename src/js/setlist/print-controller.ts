@@ -8,10 +8,13 @@ import type { SongSection } from '../../components/song-section.ts'
 import type { ChartAnnotations } from '../annotations/shown.ts'
 import { licenceOfChart } from '../ccli-licence.ts'
 import type { SectionState } from '../data-types.ts'
+import { currentDisplayPreferences } from '../display-preferences.ts'
 import type { PitchId } from '../instrument-pitch.ts'
 import type { Score } from '../score.ts'
 import { songCues } from '../score-section.ts'
 import type { Tuning } from '../tuning.ts'
+import { callWorker } from '../worker-call.ts'
+import { workerConnection } from '../worker-connection.ts'
 import {
   DEFAULT_PRINT_CONTENT,
   type PrintContent,
@@ -117,6 +120,72 @@ export async function buildPrintSongs(
       }
     })
   )
+}
+
+/**
+ * A PDF of the songs, made by the Worker (worker/src/print-pdf.ts) for a device that cannot print: the paper is drawn
+ * here first (the parts in the state they are printed in need the page's own rules), and what is drawn, as data, is sent.
+ * A lead sheet is not sent: a song that was to be printed as one is its chart. Needs a connection and a session.
+ */
+export async function makePdf(
+  songs: PrintSong[],
+  options: {
+    mode: PrintMode
+    blackAndWhite: boolean
+    setlistName: string
+    resolve: PrintHost['resolve']
+  }
+): Promise<Blob> {
+  const charts = songs.map(song => ({
+    ...song,
+    sheet: null,
+    content: song.content === 'sheet' ? ('both' as const) : song.content,
+  }))
+  await import('../../components/setlist-print.ts')
+  const paper: SetlistPrint = document.createElement('setlist-print')
+  paper.songs = charts
+  paper.mode = options.mode
+  paper.resolve = options.resolve
+  document.body.append(paper)
+  let states: ReturnType<SetlistPrint['collectStates']>
+  try {
+    await paper.ready()
+    states = paper.collectStates()
+  } finally {
+    paper.remove()
+  }
+  const response = await callWorker(
+    {
+      method: 'POST',
+      path: '/api/print/pdf',
+      body: {
+        mode: options.mode,
+        blackAndWhite: options.blackAndWhite,
+        setlistName: options.setlistName,
+        display: currentDisplayPreferences(),
+        songs: charts.map(song => ({ ...song, states: states[song.songIndex] })),
+      },
+    },
+    workerConnection()
+  )
+  return response.blob()
+}
+
+/**
+ * Hand a PDF to the device's share sheet (Print, Save to Files, AirPrint), which has to be asked for by a tap just before:
+ * a person who closes the sheet is no error. Where there is no share sheet the PDF is opened, for the viewer to print or save.
+ */
+export async function sharePdf(pdf: Blob, name: string): Promise<void> {
+  const file = new File([pdf], `${name}.pdf`, { type: 'application/pdf' })
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: name })
+    } catch (error) {
+      if ((error as { name?: string }).name !== 'AbortError') throw error
+    }
+    return
+  }
+  window.open(URL.createObjectURL(pdf), '_blank')
 }
 
 /**

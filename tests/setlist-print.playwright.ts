@@ -169,4 +169,55 @@ test.describe('Printing a setlist', () => {
       expect(headings, `page ${index + 1}`).toEqual(ends)
     }
   })
+
+  test('the page the Worker prints from draws the songs it is given, as the same PDF', async ({
+    page,
+    browserName,
+  }) => {
+    // (only Chromium can make a PDF; the headless browser the Worker drives is Chromium too)
+    test.skip(browserName !== 'chromium')
+    await page.goto('/print.html')
+    await page.evaluate(async () => {
+      const { ChordProParser } = await import('/js/parser.ts')
+      const parse = (text: string) => new ChordProParser().parse(text)
+      const song = (songIndex: number, title: string) => ({
+        songIndex,
+        title,
+        author: 'A. Writer',
+        meta: 'Key - G',
+        parsed: parse(`{title: ${title}}\n{key: G}\n\n{comment: Verse 1}\n[G]Words of ${title}`),
+        capo: 0,
+        tuning: null,
+        pitch: null,
+        annotations: null,
+        cues: null,
+        content: 'both',
+        sheet: null,
+        notice: ['CCLI Song # 42', 'CCLI License # 7'],
+        states: [{ hideMode: 'none', isCollapsed: false, isHidden: false }],
+      })
+      const { renderPrint } = window as unknown as {
+        renderPrint(request: unknown): Promise<void>
+      }
+      await renderPrint({
+        mode: 'everything',
+        blackAndWhite: true,
+        setlistName: 'Sunday',
+        display: { nashville: false, unicodeAccidentals: false, tuning: 0, pitch: 'concert' },
+        songs: [song(0, 'First Song'), song(1, 'Second Song')],
+      })
+    })
+    const pdf = await page.pdf({ preferCSSPageSize: true })
+    const { extractText, getDocumentProxy } = await import('unpdf')
+    const { text } = await extractText(await getDocumentProxy(new Uint8Array(pdf)), {
+      mergePages: false,
+    })
+    const pages = text as string[]
+    expect(pages).toHaveLength(2)
+    expect(pages[0]).toContain('First Song')
+    expect(pages[0]).toContain('Words of First Song')
+    expect(pages[0]).toContain('CCLI License # 7')
+    expect(pages[1]).toContain('Second Song')
+    expect(pages[1]).toContain('Sunday - song 2 of 2')
+  })
 })

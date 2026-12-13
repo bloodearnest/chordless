@@ -1,0 +1,80 @@
+/** The page the Worker draws a PDF from (print-page.ts): given the songs, it draws them and says when it has */
+
+import { ContextEvent } from '@lit/context'
+import { expect } from '@open-wc/testing'
+import type { PrintSong, SetlistPrint } from '../src/components/setlist-print.ts'
+import {
+  currentDisplayPreferences,
+  type DisplayPreferences,
+  displayPreferencesContext,
+} from '../src/js/display-preferences.ts'
+import { ChordProParser } from '../src/js/parser.ts'
+import '../src/js/print-page.ts'
+
+const { describe, it, afterEach } = window
+
+const song = (index: number): PrintSong => ({
+  songIndex: index,
+  title: `Song ${index + 1}`,
+  author: 'A. Writer',
+  meta: 'Key - G',
+  parsed: new ChordProParser().parse('{title: One}\n\n{comment: Verse}\n[G]Amazing grace'),
+  capo: 0,
+  tuning: null,
+  pitch: null,
+  annotations: null,
+  cues: null,
+  content: 'both',
+  sheet: null,
+  notice: ['CCLI Song # 1'],
+  states: [{ hideMode: 'none', isCollapsed: false, isHidden: false }],
+})
+
+describe('the print page', () => {
+  afterEach(() => {
+    for (const paper of document.querySelectorAll('setlist-print')) paper.remove()
+  })
+
+  it('draws what it is given, in black and white if asked, and is ready when it has', async () => {
+    const before = currentDisplayPreferences()
+    await window.renderPrint({
+      mode: 'everything',
+      blackAndWhite: true,
+      setlistName: 'Sunday',
+      display: { ...before, nashville: true },
+      songs: [song(0), song(1)],
+    })
+    const paper = document.querySelector<SetlistPrint>('setlist-print')
+    expect(paper?.hasAttribute('black-and-white')).to.equal(true)
+    expect(paper?.renderRoot.querySelectorAll('section.song')).to.have.length(2)
+    expect(paper?.renderRoot.querySelector('.where')?.textContent).to.equal('Sunday - song 1 of 2')
+    // (how the person has chords shown is theirs, not this page's: the charts are given it)
+    let shown: DisplayPreferences | undefined
+    document.body.dispatchEvent(
+      new ContextEvent(displayPreferencesContext, document.body, value => {
+        shown = value
+      })
+    )
+    expect(shown?.nashville).to.equal(true)
+    window.renderPrint({
+      mode: 'everything',
+      blackAndWhite: false,
+      setlistName: '',
+      display: before,
+      songs: [song(0)],
+    })
+  })
+
+  it('draws again from the start when it is asked again', async () => {
+    const request = {
+      mode: 'everything' as const,
+      blackAndWhite: false,
+      setlistName: 'S',
+      display: currentDisplayPreferences(),
+      songs: [song(0)],
+    }
+    await window.renderPrint(request)
+    await window.renderPrint(request)
+    expect(document.querySelectorAll('setlist-print')).to.have.length(1)
+  })
+})

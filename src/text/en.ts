@@ -1666,6 +1666,11 @@ setlist-share = Share setlist
 setlist-print = Print setlist
 print-heading = Print setlist
 print-intro = Each song starts on a page of its own, in the key, capo and tuning shown now. Your browser's print window opens next: choose "Save as PDF" there for one PDF file, or a printer.
+# The same, where this device cannot print (the installed app on an iPhone or iPad): Chordless makes a PDF to share.
+print-intro-pdf = This app cannot print by itself, so Chordless makes a PDF of the setlist, one song to a page, to print, save or send. It needs a connection, and a lead sheet prints as its chart.
+# The button there: first it makes the PDF, then it opens the share sheet (Print and Save to Files are in it).
+print-make-pdf = Make PDF
+print-share-pdf = Share PDF
 print-mode-heading = What to print
 print-mode-everything = Every part of every song
 print-mode-everything-note = Ignores what is hidden or collapsed. Choose what each song prints as below.
@@ -1687,6 +1692,8 @@ print-button = Print
 print-preparing = Getting the pages ready…
 # A toast: the pages could not be made. The reason is behind Details.
 toast-print-failed = Couldn't get the setlist ready to print.
+# A toast: the Worker could not make the PDF (no connection, not signed in, or the server failed). The reason is behind Details.
+toast-print-pdf-failed = Couldn't make the PDF. Check you are online and signed in, then try again.
 # Under each song's title on a printed page: its key, tempo, time and capo, joined with " | ".
 # { $key } is a key such as G or F#m, { $tempo } beats per minute, { $time } a time signature such as 4/4, { $capo } a fret.
 print-key = Key - { $key }

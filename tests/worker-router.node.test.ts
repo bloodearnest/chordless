@@ -75,12 +75,21 @@ test('the API is refused to a page from another origin, before it is routed', as
     '/session/email/link',
     '/session/email/link/peek',
     '/api/account',
+    '/api/print/pdf',
   ]) {
     for (const headers of crossOrigin) {
       const response = await send(path, { ...postJson('{}'), headers })
       assert.equal(response.status, 403, `${path} ${JSON.stringify(headers)}`)
     }
   }
+  assert.deepEqual(assetRequests, [])
+})
+
+test('the PDF route is the Worker’s, not the app shell’s', async () => {
+  const { send, assetRequests } = setup()
+  // (same origin, no database here: it answers that it is not set up)
+  const response = await send('/api/print/pdf', { ...postJson('{}'), headers: { Origin: ORIGIN } })
+  assert.equal(response.status, 503)
   assert.deepEqual(assetRequests, [])
 })
 

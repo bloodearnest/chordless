@@ -10,11 +10,12 @@ import {
   type SetlistPrintDialog,
 } from '../src/components/setlist-print-dialog.ts'
 import { t } from '../src/js/text.ts'
+import { installFakeAuthWorker, sessionFor } from './fake-auth-worker.ts'
 import { sampleRecord } from './score-sample.ts'
 import { must, useSetlistPage } from './setlist-page-harness.ts'
 import { shownToast, waitUntil } from './test-helpers.ts'
 
-const { describe, it, afterEach } = window
+const { describe, it, beforeEach, afterEach } = window
 
 describe('the setlist page: printing', () => {
   const rig = useSetlistPage()
@@ -120,5 +121,115 @@ describe('the setlist page: printing', () => {
     expect(shownToast()?.message).to.equal(t('toast-print-failed'))
     expect(paper()).to.equal(null)
     expect(dialog().busy).to.equal(false)
+  })
+
+  describe('on an iPhone or iPad’s home-screen app, which cannot print', () => {
+    const IPHONE =
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1'
+    const realFetch = window.fetch
+    let uninstallWorker: () => void
+    let made: Record<string, unknown>[]
+    let answer: () => Response
+    let shared: ShareData[]
+
+    beforeEach(() => {
+      Object.defineProperty(navigator, 'userAgent', { configurable: true, value: IPHONE })
+      Object.defineProperty(navigator, 'standalone', { configurable: true, value: true })
+      Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true })
+      shared = []
+      Object.defineProperty(navigator, 'share', {
+        configurable: true,
+        value: async (data: ShareData) => {
+          shared.push(data)
+        },
+      })
+      const auth = installFakeAuthWorker()
+      uninstallWorker = auth.uninstall
+      auth.worker.stored = {
+        blob: '',
+        metadata: { scope: '', session: sessionFor('access-1') },
+        updated_at: new Date().toISOString(),
+      }
+      made = []
+      answer = () => new Response('%PDF-1.4', { headers: { 'Content-Type': 'application/pdf' } })
+      window.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (new URL(String(input), location.href).pathname !== '/api/print/pdf')
+          return realFetch(input, init)
+        made.push(JSON.parse(String(init?.body)))
+        return answer()
+      }) as typeof fetch
+    })
+
+    afterEach(() => {
+      window.fetch = realFetch
+      uninstallWorker()
+      for (const name of ['userAgent', 'standalone', 'canShare', 'share']) {
+        // biome-ignore lint/performance/noDelete: the property was put on the navigator itself; the browser's own is behind it
+        delete (navigator as unknown as Record<string, unknown>)[name]
+      }
+    })
+
+    async function openDialog() {
+      await rig.open(2)
+      stubPrint()
+      must($<HTMLElement>('#print-button')).click()
+      await waitUntil(() => dialog().choices.length === 2, 'the songs were offered')
+    }
+
+    it('has the Worker make the PDF, and shares it on the next tap, without printing', async () => {
+      await openDialog()
+      expect(dialog().pdfApp).to.equal(true)
+      expect(dialog().pdfReady).to.equal(false)
+
+      dialog().dispatchEvent(new PrintRequestEvent('everything', { 1: 'chords' }, true))
+      await waitUntil(() => dialog().pdfReady, 'the PDF was made')
+      expect(made).to.have.length(1)
+      expect(made[0].blackAndWhite).to.equal(true)
+      const songs = made[0].songs as { title: string; content: string; sheet: unknown }[]
+      expect(songs.map(song => song.title)).to.deep.equal(['Alpha', 'Bravo'])
+      expect(songs.map(song => song.content)).to.deep.equal(['both', 'chords'])
+      expect(dialog().busy).to.equal(false)
+      expect(printed).to.equal(0)
+      expect(shared).to.have.length(0)
+
+      // (the second tap: the sheet has to be asked for by a tap of its own)
+      dialog().dispatchEvent(new PrintRequestEvent('everything', { 1: 'chords' }, true, true))
+      await waitUntil(() => shared.length === 1, 'the PDF was shared')
+      expect(shared[0].files?.[0].type).to.equal('application/pdf')
+      expect(made).to.have.length(1)
+    })
+
+    it('makes it again when the choices have changed, and says when it could not', async () => {
+      await openDialog()
+      dialog().dispatchEvent(new PrintRequestEvent('everything', {}, false))
+      await waitUntil(() => dialog().pdfReady, 'the PDF was made')
+      // (the dialog says the choices changed: it asks to make, not to share)
+      dialog().pdfReady = false
+      answer = () => Response.json({ error: 'Too many PDFs just now' }, { status: 429 })
+      dialog().dispatchEvent(new PrintRequestEvent('everything', {}, false))
+      await waitUntil(() => shownToast() !== null, 'a toast')
+      expect(made).to.have.length(2)
+      expect(shownToast()?.message).to.equal(t('toast-print-pdf-failed'))
+      expect(shownToast()?.details).to.contain('Too many PDFs')
+      expect(dialog().pdfReady).to.equal(false)
+      expect(dialog().busy).to.equal(false)
+    })
+
+    it('says so when the share sheet could not be opened', async () => {
+      await openDialog()
+      dialog().dispatchEvent(new PrintRequestEvent('everything', {}, false))
+      await waitUntil(() => dialog().pdfReady, 'the PDF was made')
+      Object.defineProperty(navigator, 'share', {
+        configurable: true,
+        value: async () => {
+          throw new DOMException('no tap', 'NotAllowedError')
+        },
+      })
+      dialog().dispatchEvent(new PrintRequestEvent('everything', {}, false, true))
+      await waitUntil(() => shownToast() !== null, 'a toast')
+      expect(shownToast()?.message).to.equal(t('toast-print-failed'))
+      // (the PDF is kept: another tap tries again)
+      expect(dialog().pdfReady).to.equal(true)
+    })
   })
 })

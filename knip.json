@@ -4,6 +4,7 @@
     "src/service-worker.ts",
     "src/dev/*.js",
     "src/js/copy-editor.ts",
+    "src/js/print-page.ts",
     "scripts/*.ts",
     "web-test-runner.config.js",
     "tests/**/*.{ts,js}"

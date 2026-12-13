@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Chordless print</title>
+    <link rel="stylesheet" href="/css/style.css" />
+  </head>
+  <body>
+    <!--
+      Not for people: the page the Worker draws a PDF of a setlist from, in a headless browser (docs/PRINTING.md,
+      "Where the browser cannot print"). It is empty until that browser calls renderPrint (src/js/print-page.ts).
+      It has no service worker and no sign-in, and is not kept ahead of use.
+    -->
+    <script type="module" src="/js/print-page.ts"></script>
+  </body>
+</html>

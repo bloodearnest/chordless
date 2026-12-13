@@ -19,11 +19,19 @@ export class PrintRequestEvent extends Event {
   readonly mode: PrintMode
   readonly contents: Record<number, PrintContent>
   readonly blackAndWhite: boolean
-  constructor(mode: PrintMode, contents: Record<number, PrintContent>, blackAndWhite = false) {
+  /** The PDF the Worker made for these choices is ready: share it, do not make another */
+  readonly share: boolean
+  constructor(
+    mode: PrintMode,
+    contents: Record<number, PrintContent>,
+    blackAndWhite = false,
+    share = false
+  ) {
     super(PrintRequestEvent.type, { bubbles: true, composed: true })
     this.mode = mode
     this.contents = contents
     this.blackAndWhite = blackAndWhite
+    this.share = share
   }
 }
 
@@ -40,6 +48,8 @@ export class SetlistPrintDialog extends LitElement {
   static override properties = {
     choices: { attribute: false },
     busy: { type: Boolean },
+    pdfApp: { type: Boolean },
+    pdfReady: { type: Boolean },
     _mode: { state: true },
     _contents: { state: true },
     _blackAndWhite: { state: true },
@@ -48,6 +58,10 @@ export class SetlistPrintDialog extends LitElement {
 
   declare choices: PrintChoice[]
   declare busy: boolean
+  /** This device cannot print: the Worker makes a PDF, which is shared (the installed app on an iPhone or iPad) */
+  declare pdfApp: boolean
+  /** The PDF is made, for what is chosen now: the button shares it. A change of choice makes it not */
+  declare pdfReady: boolean
   declare _mode: PrintMode
   declare _contents: Record<number, PrintContent>
   declare _blackAndWhite: boolean
@@ -138,6 +152,8 @@ export class SetlistPrintDialog extends LitElement {
     super()
     this.choices = []
     this.busy = false
+    this.pdfApp = false
+    this.pdfReady = false
     this._mode = 'everything'
     this._contents = {}
     this._blackAndWhite = false
@@ -150,6 +166,7 @@ export class SetlistPrintDialog extends LitElement {
     this._contents = {}
     this._blackAndWhite = false
     this._opened++
+    this.pdfReady = false
     this._modal.value?.show()
   }
 
@@ -158,6 +175,7 @@ export class SetlistPrintDialog extends LitElement {
   }
 
   _pick(songIndex: number, event: Event) {
+    this.pdfReady = false
     this._contents = {
       ...this._contents,
       [songIndex]: (event.target as HTMLSelectElement).value as PrintContent,
@@ -165,7 +183,14 @@ export class SetlistPrintDialog extends LitElement {
   }
 
   _print() {
-    this.dispatchEvent(new PrintRequestEvent(this._mode, this._contents, this._blackAndWhite))
+    this.dispatchEvent(
+      new PrintRequestEvent(
+        this._mode,
+        this._contents,
+        this._blackAndWhite,
+        this.pdfApp && this.pdfReady
+      )
+    )
   }
 
   _contentLabel(content: PrintContent) {
@@ -175,6 +200,11 @@ export class SetlistPrintDialog extends LitElement {
       chords: t('print-content-chords'),
       sheet: t('print-content-sheet'),
     }[content]
+  }
+
+  _buttonLabel() {
+    if (!this.pdfApp) return t('print-button')
+    return this.pdfReady ? t('print-share-pdf') : t('print-make-pdf')
   }
 
   _renderSong(choice: PrintChoice) {
@@ -208,6 +238,7 @@ export class SetlistPrintDialog extends LitElement {
           name="print-mode"
           .checked=${this._mode === value}
           @change=${() => {
+            this.pdfReady = false
             this._mode = value
           }}
         />
@@ -220,7 +251,7 @@ export class SetlistPrintDialog extends LitElement {
           ${
             this.choices.length
               ? html`
-                <p>${t('print-intro')}</p>
+                <p>${this.pdfApp ? t('print-intro-pdf') : t('print-intro')}</p>
                 <fieldset>
                   <legend>${t('print-mode-heading')}</legend>
                   ${mode('everything', t('print-mode-everything'), t('print-mode-everything-note'))}
@@ -241,6 +272,7 @@ export class SetlistPrintDialog extends LitElement {
                       type="checkbox"
                       .checked=${this._blackAndWhite}
                       @change=${(event: Event) => {
+                        this.pdfReady = false
                         this._blackAndWhite = (event.target as HTMLInputElement).checked
                       }}
                     />`
@@ -249,7 +281,7 @@ export class SetlistPrintDialog extends LitElement {
                 </label>
                 <div class="actions">
                   <button class="btn primary" ?disabled=${this.busy} @click=${this._print}>
-                    ${this.busy ? t('print-preparing') : t('print-button')}
+                    ${this.busy ? t('print-preparing') : this._buttonLabel()}
                   </button>
                 </div>`
               : html`<p>${t('print-empty')}</p>`

@@ -62,10 +62,9 @@ export default defineConfig(({ command, isPreview }) => {
         build: {
           rollupOptions: {
             input: Object.fromEntries(
-              ['index', 'privacy', 'terms', 'licences', 'ios-debugging', 'repair'].map(page => [
-                page,
-                fileURLToPath(new URL(`./src/${page}.html`, import.meta.url)),
-              ])
+              ['index', 'privacy', 'terms', 'licences', 'ios-debugging', 'repair', 'print'].map(
+                page => [page, fileURLToPath(new URL(`./src/${page}.html`, import.meta.url))]
+              )
             ),
           },
         },
