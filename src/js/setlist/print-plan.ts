@@ -74,15 +74,31 @@ export function printAuthor(metadata: ChartMetadata, author: string | null | und
   return String(metadata.author || author || metadata.artist || '').trim()
 }
 
+const SONG_LINE = /^CCLI\s+Song\s*#/i
+const LICENCE_LINE = /licen[cs]e\s*(#|no|number)/i
+
+const joined = (...parts: string[]) => parts.filter(Boolean).join(' | ')
+
+/** A line as it is compared: lower case, with "and", "&" and spaces between words and commas taken out */
+const plain = (line: string) =>
+  line
+    .toLowerCase()
+    .replace(/\band\b|&|,/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+
 /**
- * The notice at the foot of a song's page, as SongSelect's own charts have it: the copyright, "CCLI Song #", and
- * the church's "CCLI License #". A chart that came from SongSelect has its own (the trailer: its lines are kept as they
- * are, with the licence added if the trailer has none); a chart typed by hand gets one made of what is known.
+ * The notice at the foot of a song's page, as SongSelect's own charts have it, but in less room: the copyright, and
+ * "CCLI Song #" with the church's "CCLI License #" on one line. A chart that came from SongSelect has its own (the
+ * trailer: its lines are kept as they are, with the licence added if the trailer has none); a chart typed by hand gets
+ * one made of what is known. Two things are left out, as the page already says them: the writers' line, only when it is
+ * the writers already printed under the title (`author`), and the licence's own line, which is joined to the song's.
  * Nothing at all for a song with nothing to say, so a page never claims what the chart does not.
  */
 export function printNotice(
   song: { metadata: ChartMetadata; ccliNumber?: string | null },
-  licence: string
+  licence: string,
+  author = ''
 ): string[] {
   const { metadata } = song
   const trailer = (metadata.ccliTrailer ?? '')
@@ -91,13 +107,26 @@ export function printNotice(
     .filter(Boolean)
   const licenceLine = licence ? t('print-ccli-licence', { number: licence }) : ''
   if (trailer.length) {
-    const hasLicence = trailer.some(line => /licen[cs]e\s*(#|no|number)/i.test(line))
-    return hasLicence || !licenceLine ? trailer : [...trailer, licenceLine]
+    const hasLicence = trailer.some(line => LICENCE_LINE.test(line))
+    const lines = hasLicence || !licenceLine ? trailer : [...trailer, licenceLine]
+    return compact(lines, author)
   }
   const number = metadata.ccli || metadata.ccliSongNumber || song.ccliNumber || ''
   return [
     metadata.copyright?.trim() ?? '',
-    number ? t('print-ccli-song', { number }) : '',
-    number ? licenceLine : '',
+    number ? joined(t('print-ccli-song', { number }), licenceLine) : '',
   ].filter(Boolean)
+}
+
+/** A trailer's lines with the writers' line out (if it says what the title's does) and the licence on the song's line */
+function compact(lines: string[], author: string): string[] {
+  const writers = plain(author)
+  const rest = lines.filter(line => !writers || plain(line) !== writers)
+  const song = rest.findIndex(line => SONG_LINE.test(line))
+  const licence = rest.findIndex(line => LICENCE_LINE.test(line) && !SONG_LINE.test(line))
+  if (song < 0 || licence < 0) return rest
+  const merged = [...rest]
+  merged[song] = joined(merged[song], merged[licence])
+  merged.splice(licence, 1)
+  return merged
 }

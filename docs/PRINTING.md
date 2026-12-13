@@ -25,11 +25,16 @@ printer with no colour or a page to be copied (`black-and-white` on `<setlist-pr
 
 ## The notice
 
-`printNotice`: a chart that came from SongSelect keeps its own trailer, line for line (`CCLI Song #`, the writers, the copyright,
-"For use solely with the SongSelect Terms of Use", `CCLI License #`), with the church's licence added if the trailer has none. A chart
-typed by hand gets the copyright, `CCLI Song #` and `CCLI License #` it has, and nothing it does not: never a claim the chart does not
-make (docs/CCLI.md). A lead sheet carries the notice of its own (`<score-view>`), and the setlist's name and the song's place are at
-the foot of every song. The licence is the space's `ccliLicence`, else the one the chart carries.
+`printNotice`: a chart that came from SongSelect keeps its own trailer (`CCLI Song #`, the writers, the copyright, "For use solely
+with the SongSelect Terms of Use", `CCLI License #`), with the church's licence added if the trailer has none. A chart typed by hand
+gets the copyright, and `CCLI Song # N | CCLI License # N`, that it has, and nothing it does not: never a claim the chart does not make
+(docs/CCLI.md). To take less room it is set in 7pt, and two things are left out of it because the page says them already: the
+**licence's own line**, joined to the song's on one line (`CCLI Song # 123 | CCLI License # 555`), and the **writers' line**, only
+when it is the same writers as the page prints under the title (compared without capitals, commas, "and" and "&": `printAuthor`).
+A writers' line that differs stays, as the chart's notice. Everything else of the trailer is kept as it is: the copyright and the
+terms are what CCLI's licence asks to travel with a song (docs/CCLI.md, "The notice travels with it"). A lead sheet carries the notice of
+its own (`<score-view>`), and the setlist's name and the song's place are at the foot of every song. The licence is the space's
+`ccliLicence`, else the one the chart carries.
 
 ## How it works
 
