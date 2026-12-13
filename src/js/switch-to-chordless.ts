@@ -57,17 +57,13 @@ export function switchIfAccountMoved(
   return run
 }
 
-/* v8 ignore start -- wiring to the real account, Worker, database and toasts: the rule above is what the tests hold */
-let toldFailure = false
-
+/* v8 ignore start -- wiring to the real account, Worker, database and telemetry: the rule above is what the tests hold */
 /** For a space the app syncs: true if it has just switched, so it is not a Drive space any more */
 export async function switchCurrentSpaceIfMoved(space: Space): Promise<boolean> {
   if (space.team || space.server || !navigator.onLine) return false
-  const [{ isAuthenticated }, { toast }, { t }, { errorMessage }] = await Promise.all([
+  const [{ isAuthenticated }, { reportError }] = await Promise.all([
     import('./google-auth.ts'),
-    import('./toast.ts'),
-    import('./text.ts'),
-    import('./utils/errors.ts'),
+    import('./telemetry/telemetry.ts'),
   ])
   if (!(await isAuthenticated())) return false
   try {
@@ -77,10 +73,7 @@ export async function switchCurrentSpaceIfMoved(space: Space): Promise<boolean> 
     })
   } catch (error) {
     console.warn('[Switch] Could not switch this device to Chordless:', error)
-    if (!toldFailure) {
-      toldFailure = true
-      toast(t('space-switch-failed'), { kind: 'error', details: errorMessage(error) })
-    }
+    reportError(error, { 'chordless.error.where': 'space.switch' })
     return false
   }
 }
