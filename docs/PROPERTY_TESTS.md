@@ -59,7 +59,7 @@ rule, and a **bug** that was found (so that it is a plain test of exactly that, 
 | The same lost answer, for a song upload: a conflict that never clears | the song model | #554 |
 | The same lost answer, for a person's overlays: an item put back as it was was taken from the server, losing the change | the overlay model, in a small world | this change |
 | Items taken, then a write that fails: the record of them was not kept, and the next sync put the stale copies over the server's newer ones | the overlay model, in 9 runs | this change |
-| Open: an item that is deleted comes back from another device | the overlay model, in its first runs | skipped test |
+| An item that is deleted came back from another device: it took the deletion (the item left out of the document) for an item the server could not show, and sent it again | the overlay model, in its first runs; a small world of deletions finds it in about 12 | this change (a deletion is said in the document) |
 | A token whose claims are a list was read as claims (`jwtClaims`) | anything that is not a token is no one | this change |
 | A short invite code typed with dashes enough to reach 16 characters (`K--X--R-7--M2-QD`) was taken for an older long code, so no invite was found | a short code is the same code however it is typed | this change |
 | An imported leader's email was cut to its limit and then lower-cased; a letter longer in lower case (İ) took it past the limit, and it read differently when checked again | whatever a link holds is within the limits and reads the same again | this change |

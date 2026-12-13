@@ -76,7 +76,8 @@ Synced only through the person's own account (`overlay-sync.ts`), never to anyon
 
 ## What syncs between a person's devices, and what does not
 
-Through the account (`overlay-sync.ts`, the Worker's `/api/account/overlays`, one document the account owns):
+Through the account (`overlay-sync.ts`, the Worker's `/api/account/overlays`, one document the account owns; a deletion is said in
+it, as `{}` or a setting's `null`, docs/SYNC_ARCHITECTURE.md):
 
 - the **overlay of each setlist**: its local state (sections shown, tuning, pitch, capos, private annotations) and the
   songs added for oneself. A church team's space syncs these and nothing else of the layer;
