@@ -11,7 +11,7 @@ const { describe, it, afterEach } = window
 class Server {
   version = 0
   body = {
-    settings: {} as Record<string, string>,
+    settings: {} as Record<string, string | null>,
     setlists: {} as Record<string, unknown>,
     songs: {} as Record<string, unknown>,
   }
@@ -141,6 +141,38 @@ describe('syncing what a person keeps for themselves', () => {
     expect(JSON.parse(two.storage.getItem('state-set') ?? '')).to.deep.equal({ capo: 7 })
   })
 
+  it('takes a deletion from another device: a setlist’s state, a song’s choices and a setting go here too', async () => {
+    const server = new Server()
+    const one = await device(server)
+    const prefs = `song-prefs-${one.db.spaceId}`
+    one.storage.setItem('state-set', JSON.stringify({ capo: 2 }))
+    one.storage.setItem('tuning', '-1')
+    one.storage.setItem(prefs, JSON.stringify({ 'title-song': { padSetId: 'P5' } }))
+    await one.sync()
+    const two = await device(server)
+    await two.sync()
+    one.storage.removeItem('state-set')
+    one.storage.removeItem('tuning')
+    one.storage.setItem(prefs, JSON.stringify({}))
+    expect(await one.sync()).to.deep.equal({ sent: 3, taken: 0 })
+    // (said in the document, so that the other device deletes them rather than sending them again)
+    expect(server.body.settings.tuning).to.equal(null)
+    expect(await two.sync()).to.deep.equal({ sent: 0, taken: 3 })
+    expect(two.storage.getItem('state-set')).to.equal(null)
+    expect(two.storage.getItem('tuning')).to.equal(null)
+    expect(JSON.parse(two.storage.getItem(`song-prefs-${two.db.spaceId}`) ?? '')).to.deep.equal({})
+    expect(await two.sync()).to.deep.equal({ sent: 0, taken: 0 })
+    // (a setting this build does not know, from a newer one, is not kept here, nor is its deletion anything to take)
+    server.body.settings = { ...server.body.settings, 'a-setting-of-later': 'on' }
+    server.version++
+    await two.sync()
+    expect(two.storage.getItem('a-setting-of-later')).to.equal(null)
+    server.body.settings = { ...server.body.settings, 'a-setting-of-later': null }
+    server.version++
+    await two.sync()
+    expect(two.storage.getItem('a-setting-of-later')).to.equal(null)
+  })
+
   it('takes the songs a person added for themselves, and puts them back after the shared ones', async () => {
     const server = new Server()
     const one = await device(server)
@@ -234,7 +266,8 @@ describe('syncing what a person keeps for themselves', () => {
     await one.sync()
     one.storage.removeItem('state-set')
     expect(await one.sync()).to.deep.equal({ sent: 1, taken: 0 })
-    expect(server.body.setlists).to.deep.equal({})
+    // (said as an overlay with nothing in it, so that another device deletes it too: docs/SYNC_ARCHITECTURE.md)
+    expect(server.body.setlists).to.deep.equal({ set: {} })
     // (the person left the church: the server shows nothing, and the device keeps its own)
     one.storage.setItem('state-set', JSON.stringify({ capo: 3 }))
     await one.sync()
@@ -299,7 +332,8 @@ describe('syncing what a person keeps for themselves', () => {
     server.set('songs', 'uuid-song', { capo: 4 })
     expect(await one.sync()).to.deep.equal({ sent: 0, taken: 0 })
     expect(one.storage.getItem(prefs)).to.equal(null)
-    expect(server.body.songs).to.deep.equal({})
+    // (a song that held only a capo holds nothing now)
+    expect(server.body.songs).to.deep.equal({ 'uuid-song': {} })
     // and one kept with other settings goes, the others stay
     server.set('songs', 'uuid-song', { capo: 4, padSetId: 'P1' })
     expect(await one.sync()).to.deep.equal({ sent: 0, taken: 1 })

@@ -180,15 +180,17 @@ class OverlayDevice {
 function serverItems(
   server: FakeOverlays,
   document: {
-    settings: Record<string, string>
+    settings: Record<string, string | null>
     setlists: Record<string, Record<string, unknown>>
     songs: Record<string, unknown>
   }
 ): Items {
+  // (an item the document says was deleted, `{}` or a setting's null, is one the server holds nothing of)
   // biome-ignore format: one line
   const items: Items = new Map()
   void server
   for (const [id, body] of Object.entries(document.setlists)) {
+    if (Object.keys(body).length === 0) continue
     const local = Array.isArray(body.local)
       ? (body.local as { songId: string }[]).map(entry => entry.songId)
       : []
@@ -197,9 +199,10 @@ function serverItems(
       ...(local.length ? { local } : {}),
     })
   }
-  for (const [uuid, body] of Object.entries(document.songs)) items.set(`song:${uuid}`, body)
+  for (const [uuid, body] of Object.entries(document.songs))
+    if (Object.keys(body as object).length) items.set(`song:${uuid}`, body)
   for (const [name, value] of Object.entries(document.settings))
-    items.set(`setting:${name}`, { value })
+    if (value !== null) items.set(`setting:${name}`, { value })
   return items
 }
 
@@ -225,7 +228,8 @@ const dev = fc.nat(DEVICES - 1)
  */
 const changesFor = (emptying: boolean, settings = true): fc.Arbitrary<Change> => {
   const word = emptying
-    ? fc.option(fc.constantFrom(...WORDS), { nil: null })
+    ? // (a deletion one change in three: it must come up often enough to be undone by another device)
+      fc.option(fc.constantFrom(...WORDS), { nil: null, freq: 2 })
     : fc.constantFrom(...WORDS)
   const kinds: fc.Arbitrary<Change>[] = [
     fc.record({
@@ -243,7 +247,7 @@ const changesFor = (emptying: boolean, settings = true): fc.Arbitrary<Change> =>
           kind: fc.constant('setting' as const),
           setting: fc.constant(setting),
           value: emptying
-            ? fc.option(fc.constantFrom(...SETTING_VALUES[setting]), { nil: null })
+            ? fc.option(fc.constantFrom(...SETTING_VALUES[setting]), { nil: null, freq: 2 })
             : fc.constantFrom(...SETTING_VALUES[setting]),
         })
       )
@@ -256,6 +260,13 @@ const smallActionArb: fc.Arbitrary<Action> = fc.oneof(
   { weight: 4, arbitrary: fc.record({ do: fc.constant('change' as const), device: dev, change: fc.record({ kind: fc.constant('state' as const), list: fc.constant('L1'), value: fc.constantFrom('x', 'y') }) }) }, // biome-ignore format: one line
   { weight: 4, arbitrary: fc.record({ do: fc.constant('sync' as const), device: dev }) },
   { weight: 3, arbitrary: fc.record({ do: fc.constant('sync-with-fault' as const), device: dev, fault: fc.constantFrom('drop', 'lose-response') as fc.Arbitrary<Fault> }) } // biome-ignore format: one line
+)
+
+/** A small world of deletions: one setlist's state, set or deleted, so that a deletion another device then undoes comes up often */
+const smallDeletionArb: fc.Arbitrary<Action> = fc.oneof(
+  { weight: 4, arbitrary: fc.record({ do: fc.constant('change' as const), device: dev, change: fc.record({ kind: fc.constant('state' as const), list: fc.constant('L1'), value: fc.constantFrom('x', 'y', null) }) }) }, // biome-ignore format: one line
+  { weight: 4, arbitrary: fc.record({ do: fc.constant('sync' as const), device: dev }) },
+  { weight: 1, arbitrary: fc.record({ do: fc.constant('sync-with-fault' as const), device: dev, fault: fc.constantFrom('drop', 'lose-response') as fc.Arbitrary<Fault> }) } // biome-ignore format: one line
 )
 
 const actionsFor = (emptying: boolean, settings = true): fc.Arbitrary<Action> =>
@@ -408,10 +419,20 @@ describe('devices and the overlays of an account, run through random changes and
     )
   })
 
-  // KNOWN BUG, not fixed: skipped so that CI passes (docs/SYNC_ARCHITECTURE.md). A deletion that takes the last thing from an item
-  // takes the item out of the server's document, which another device that still has it does not take as a deletion: it keeps its
-  // copy, forgets it was ever sent, and sends it again, so the deleted thing comes back everywhere.
-  it.skip('settles to the same, with a deletion kept, when each item is changed by one device', async function () {
+  // (a deletion that took the last thing from an item took the item out of the server's document, which another device that still
+  // had it did not take as a deletion: it kept its copy, forgot it was ever sent, and sent it again, so the deleted thing came back
+  // everywhere. A deletion is now said in the document: docs/SYNC_ARCHITECTURE.md)
+  it('settles to the same, with a deletion kept, in a small world where a deletion is undone often', async function () {
+    this.timeout(120000)
+    await fc.assert(
+      fc.asyncProperty(fc.array(smallDeletionArb, { minLength: 5, maxLength: 12 }), actions =>
+        run(actions, true)
+      ),
+      params
+    )
+  })
+
+  it('settles to the same, with a deletion kept, when each item is changed by one device', async function () {
     this.timeout(120000)
     await fc.assert(
       fc.asyncProperty(fc.array(actionsFor(true), { maxLength: 18 }), actions =>
@@ -450,10 +471,9 @@ describe('a write whose answer was lost', () => {
 })
 
 describe('an item that is deleted on one device', () => {
-  // KNOWN BUG, not fixed: skipped so that CI passes (docs/SYNC_ARCHITECTURE.md). The deletion takes the item out of the server's
-  // document, which the other device does not take as a deletion: it keeps its copy, forgets it was ever sent, and sends it
-  // again, and the first device takes it back.
-  it.skip('stays deleted on the other devices', async () => {
+  // (found by the model: the deletion took the item out of the server's document, which the other device did not take as a
+  // deletion; it kept its copy, forgot it was ever sent, and sent it again, and the first device took it back)
+  it('stays deleted on the other devices', async () => {
     const server = new FakeOverlays()
     server.reachableSetlists = new Set(SETLISTS)
     const [one, other] = [new OverlayDevice('d0', server), new OverlayDevice('d1', server)]
@@ -516,7 +536,7 @@ describe('settings changed on two devices before either has synced', () => {
       device.setSetting(SETTINGS[0], null)
       await device.sync()
       const document = (await server.handle('GET', '/api/account/overlays', null)).body as { body: { settings: Record<string, string> } } // biome-ignore format: one line
-      expect(document.body.settings).to.deep.equal({ [SETTINGS[1]]: 'plain' })
+      expect(document.body.settings).to.deep.equal({ [SETTINGS[0]]: null, [SETTINGS[1]]: 'plain' })
     } finally {
       await device.close()
     }
