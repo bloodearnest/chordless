@@ -11,6 +11,7 @@ import {
 import { t } from '../js/text.ts'
 import type { AppModal } from './app-modal.ts'
 import './app-modal.ts'
+import './icon.ts'
 import { buttonStyles } from './shared-styles.ts'
 
 /** What was asked to print: `contents` is what each song prints as (by its place), used by `everything` */
@@ -164,6 +165,11 @@ export class SetlistPrintDialog extends LitElement {
         display: flex;
         justify-content: flex-end;
       }
+      .actions .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
     `,
   ]
 
@@ -306,6 +312,12 @@ export class SetlistPrintDialog extends LitElement {
                 </label>
                 <div class="actions">
                   <button class="btn primary" ?disabled=${this.busy} @click=${this._print}>
+                    ${
+                      // (the share sheet opens on this tap: iOS's own share symbol, as people know it by)
+                      this.pdfApp && this.pdfReady && !this.busy
+                        ? html`<app-icon name="share-up" size="20"></app-icon>`
+                        : nothing
+                    }
                     ${this.busy ? t('print-preparing') : this._buttonLabel()}
                   </button>
                 </div>`
