@@ -4,7 +4,7 @@
  * library with an admin, a writer and a reader. The same random calls go to both through the page's own client
  * (`src/js/storage/library-pads.ts`): listing the sets, publishing a whole set (as `replaceSet` does: stage every key,
  * then publish from the version it listed), staging audio, publishing from a version that is current, stale or none, a
- * name that is not one, a set's files and a file's audio. Every answer must be the same. Where they differ, the fake is
+ * name that is not one, a set's files, a file's audio, and the audio of a file listed before (a version since replaced). Every answer must be the same. Where they differ, the fake is
  * wrong.
  *
  * Ids and times are each side's own (a ULID and the clock, a counter in the fake), so they are compared by the order in
@@ -101,10 +101,17 @@ async function realPads(): Promise<(role: PadRole) => WorkerConnection> {
 
 /** A key's audio: one of a few, so that the same audio comes up again (and has the same hash) */
 const audioArb = fc.constantFrom('warm', 'bright', 'low').map(tone => tone)
-const setAudio = fc.array(audioArb, {
-  minLength: PAD_FILE_KEYS.length,
-  maxLength: PAD_FILE_KEYS.length,
-})
+/** A set's audio: mostly one tone for every key (so that any key of an old version differs from the new), sometimes mixed */
+const setAudio = fc.oneof(
+  { weight: 3, arbitrary: audioArb.map(tone => PAD_FILE_KEYS.map(() => tone)) },
+  {
+    weight: 1,
+    arbitrary: fc.array(audioArb, {
+      minLength: PAD_FILE_KEYS.length,
+      maxLength: PAD_FILE_KEYS.length,
+    }),
+  }
+)
 const roleArb = fc.constantFrom(...ROLES)
 const nameArb = fc.constantFrom('Warm', 'Bright', ' Warm ', 'Air')
 
@@ -124,6 +131,8 @@ type Call =
     }
   | { do: 'files'; role: PadRole; set: number }
   | { do: 'read'; role: PadRole; set: number; key: string }
+  /** A file ref listed before, which may be of a version since replaced */
+  | { do: 'read-listed'; role: PadRole; ref: number }
 
 const callArb: fc.Arbitrary<Call> = fc.oneof(
   { weight: 2, arbitrary: fc.record({ do: fc.constant('list' as const), role: roleArb }) },
@@ -158,15 +167,27 @@ const callArb: fc.Arbitrary<Call> = fc.oneof(
   },
   {
     weight: 2,
-    arbitrary: fc.record({ do: fc.constant('files' as const), role: roleArb, set: fc.nat(3) }),
+    arbitrary: fc.record({
+      do: fc.constant('files' as const),
+      role: roleArb,
+      set: fc.constantFrom(0, 0, 1, 3),
+    }),
   },
   {
     weight: 3,
     arbitrary: fc.record({
       do: fc.constant('read' as const),
       role: roleArb,
-      set: fc.nat(3),
+      set: fc.constantFrom(0, 0, 1, 3),
       key: fc.constantFrom(...PAD_FILE_KEYS.slice(0, 3), 'H'),
+    }),
+  },
+  {
+    weight: 3,
+    arbitrary: fc.record({
+      do: fc.constant('read-listed' as const),
+      role: roleArb,
+      ref: fc.nat(30),
     }),
   }
 )
@@ -175,6 +196,8 @@ const callArb: fc.Arbitrary<Call> = fc.oneof(
 class Side {
   readonly ids: string[] = []
   readonly times: string[] = []
+  /** The file refs it has listed, in order */
+  readonly refs: string[] = []
   readonly connect: (role: PadRole) => WorkerConnection
   constructor(connect: (role: PadRole) => WorkerConnection) {
     this.connect = connect
@@ -251,11 +274,18 @@ async function run(side: Side, call: Call): Promise<unknown> {
       )
       return { ref: side.id(((await response.json()) as { ref: string }).ref) }
     }
+    if (call.do === 'read-listed') {
+      const ref = side.refs[call.ref % Math.max(1, side.refs.length)] ?? 'no-such-set:A'
+      return new TextDecoder().decode(await client.read(ref))
+    }
     const set = side.ids[call.set] ?? 'no-such-set'
     if (call.do === 'files') {
-      return (await client.listFiles(set)).map(file => ({
+      const files = await client.listFiles(set)
+      side.refs.push(...files.map(file => file.ref))
+      // (a ref is the set's, a key, and the audio's hash: the set's id is the side's own)
+      return files.map(file => ({
         ...file,
-        ref: `${side.id(set)}:${file.padKey}`,
+        ref: [side.id(set), ...file.ref.split(':').slice(1)].join(':'),
       }))
     }
     return new TextDecoder().decode(await client.read(`${set}:${call.key}`))

@@ -58,13 +58,6 @@ export class FakePads {
     }
   }
 
-  /** The audio a file ref reads now, or null */
-  audioOf(ref: string): Uint8Array | null {
-    const [set, key] = ref.split(':')
-    const hash = this.sets.find(each => each.id === set)?.files[key as string]?.hash
-    return (hash && this.blobs.get(hash)) || null
-  }
-
   async handle(request: Request, role: PadRole): Promise<Response> {
     const path = new URL(request.url).pathname
     const match = /^\/api\/libraries\/[^/]+\/(pads(?:\/.*)?)$/.exec(path)
@@ -93,11 +86,13 @@ export class FakePads {
     const file = /^\/pads\/files\/([^/]+)$/.exec(rest)
     if (file && method === 'GET') {
       const ref = decodeURIComponent(file[1] as string)
-      const [set, key] = ref.split(':')
+      const [set, key, named] = ref.split(':')
       const there = this.sets.find(each => each.id === set)
-      if (!there) return refuse(404, 'No such file')
-      const hash = key && PAD_FILE_KEYS.some(each => each === key) ? there.files[key]?.hash : null
-      if (!hash) return refuse(404, 'No such file')
+      if (!there || !key || !PAD_FILE_KEYS.some(each => each === key))
+        return refuse(404, 'No such file')
+      // (a ref with a hash is that audio, of the version listed: one with none is what the set holds now)
+      const hash = named === undefined ? there.files[key]?.hash : named
+      if (!hash || !this.blobs.has(hash)) return refuse(404, 'No such file')
       return new Response(this.blobs.get(hash) as Uint8Array<ArrayBuffer>, {
         headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' },
       })
@@ -109,7 +104,7 @@ export class FakePads {
       if (!there) return refuse(404, 'No such pad set')
       return json(
         Object.entries(there.files).map(([key, entry]) => ({
-          ref: `${there.id}:${key}`,
+          ref: `${there.id}:${key}:${entry.hash}`,
           name: `${key}.mp3`,
           padKey: key,
           type: 'audio/mpeg',

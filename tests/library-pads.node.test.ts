@@ -302,10 +302,49 @@ test('a library keeps its pad sets: members add, an admin replaces, nobody else 
     new Uint8Array(await (await send('admin', 'GET', path)).arrayBuffer()),
     new Uint8Array([7, 8])
   )
-  assert.equal(
-    ((await (await send('admin', 'GET', `${church}/${set}/files`)).json()) as unknown[]).length,
-    PAD_FILE_KEYS.length
+  const listedFiles = (await (await send('admin', 'GET', `${church}/${set}/files`)).json()) as {
+    ref: string
+    padKey: string
+  }[]
+  assert.equal(listedFiles.length, PAD_FILE_KEYS.length)
+  // (a file of a set published whole is named by its audio's hash, so it reads that version of the set whatever is
+  // published after it, and the next version is read only once the set is listed again: found by tests/pad-sets-model.test.ts)
+  const listedA = listedFiles.find(file => file.padKey === 'A')?.ref as string
+  assert.equal(listedA, `${set}:A:${hash}`)
+  const replacing = (await (await send('admin', 'GET', church)).json()) as {
+    ref: string
+    modified: string
+  }[]
+  const louder = await send('admin', 'POST', `${church}/stage`, new Uint8Array([9]), 'audio/mpeg')
+  const { hash: louderHash } = (await louder.json()) as { hash: string }
+  const replaced = await send('admin', 'POST', `${church}/publish`, {
+    name: 'Warm',
+    expected: replacing.find(entry => entry.ref === set)?.modified,
+    files: PAD_FILE_KEYS.map(() => louderHash),
+  })
+  assert.equal(replaced.status, 200)
+  const read = async (ref: string) =>
+    send('admin', 'GET', `${church}/files/${encodeURIComponent(ref)}`)
+  assert.deepEqual(
+    new Uint8Array(await (await read(listedA)).arrayBuffer()),
+    new Uint8Array([7, 8])
   )
+  assert.deepEqual(
+    new Uint8Array(await (await read(`${set}:A`)).arrayBuffer()),
+    new Uint8Array([9])
+  )
+  assert.equal((await read(`${set}:A:${'0'.repeat(64)}`)).status, 404)
+  assert.equal((await read(`${set}:A:not-a-hash`)).status, 404)
+  assert.equal((await read(`${set}:H:${hash}`)).status, 404)
+  const again = (await (await send('admin', 'GET', church)).json()) as {
+    ref: string
+    modified: string
+  }[]
+  const back = await send('admin', 'POST', `${church}/publish`, {
+    ...publish,
+    expected: again.find(entry => entry.ref === set)?.modified,
+  })
+  assert.equal(back.status, 200)
   assert.equal((await send('admin', 'POST', `${church}/publish`, publish)).status, 409)
   assert.equal(
     (await send('admin', 'PUT', `${church}/${set}/files/A`, mp3, 'audio/mpeg')).status,
