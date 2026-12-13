@@ -41,25 +41,6 @@ html {
   background-color: var(--frame-bg);
 }
 
-/* The app is one screen that never scrolls as a page (its views scroll inside it). The installed iPhone
-   app runs under the status bar (viewport-fit=cover), where a document even a few points taller than the
-   screen (100dvh is not always the visible height there) scrolls: the header slid up behind the status
-   bar and could not be tapped. Fixing the root to the screen leaves nothing to scroll. */
-@media screen {
-  html:has(.app-container) {
-    position: fixed;
-    inset: 0;
-    width: auto;
-    overflow: hidden;
-    overscroll-behavior: none;
-  }
-
-  html:has(.app-container) body,
-  html:has(.app-container) .app-container {
-    height: 100%;
-  }
-}
-
 /* Custom elements whose module hasn't loaded yet render their light DOM as raw
    HTML. Hide them until defined to avoid a flash of unstyled content. */
 :not(:defined) {
