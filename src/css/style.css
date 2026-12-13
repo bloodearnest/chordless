@@ -136,7 +136,7 @@ app-modal:not(:defined) {
 
   /* The margin round the song display: scales with the text, so it is the same proportion on a
      phone as on a tablet (a fixed rem was hairline next to a phone's 16pt text) */
-  --song-margin: calc(var(--font-base-auto) * 0.5);
+  --song-margin: max(calc(var(--font-base-auto) * 0.5), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
 }
 
 /* The frame is for a desktop: a primary input that can hover and point finely (a mouse or
@@ -165,8 +165,8 @@ body {
 /* The media player floats at the frame's bottom-right corner, not the window's */
 #media-player {
   position: fixed;
-  bottom: 1rem;
-  right: calc(max(0px, (100vw - var(--app-width)) / 2) + 1rem);
+  bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+  right: calc(max(0px, (100vw - var(--app-width)) / 2) + max(1rem, env(safe-area-inset-right, 0px)));
   z-index: 1000;
 }
 
@@ -218,7 +218,8 @@ body {
   align-items: center;
   box-sizing: border-box;
   min-height: calc(44px + 1rem);
-  padding: 0.5rem 0.5rem 0.5rem calc(44px + 1rem);
+  padding: calc(0.5rem + env(safe-area-inset-top, 0px)) 0.5rem 0.5rem
+    max(calc(44px + 1rem), calc(44px + 0.5rem + env(safe-area-inset-left, 0px)));
   background-color: var(--header-bg);
   color: var(--header-text);
   font-size: var(--font-ui);

@@ -135,7 +135,11 @@ export class AppHeader extends LitElement {
     header {
       background-color: var(--header-bg, #3498db);
       color: var(--header-text, white);
-      padding: calc(var(--gap) / 2) var(--gap);
+      /* The page runs under the iPhone's status bar and notch (viewport-fit=cover): pad by the safe
+         area so the header's colour fills it and the controls stay clear. Zero elsewhere. */
+      padding: calc(var(--gap) / 2 + env(safe-area-inset-top, 0px))
+        max(var(--gap), env(safe-area-inset-right, 0px)) calc(var(--gap) / 2)
+        max(var(--gap), env(safe-area-inset-left, 0px));
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
@@ -168,7 +172,9 @@ export class AppHeader extends LitElement {
     /* Larger padding and gap on tablet/desktop */
     @media (min-width: 48rem) {
       header {
-        padding: 0.5rem 1.5rem;
+        padding: calc(0.5rem + env(safe-area-inset-top, 0px))
+          max(1.5rem, env(safe-area-inset-right, 0px)) 0.5rem
+          max(1.5rem, env(safe-area-inset-left, 0px));
         gap: 1.5rem;
         flex-wrap: nowrap;
       }
