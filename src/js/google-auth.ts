@@ -394,6 +394,8 @@ async function keepEmailSession(
     )
   )
   askForName()
+  // (a device with nothing yet is filled before the app opens, not in the background)
+  await (await import('./initial-sync.ts')).initialSyncIfNewDevice()
 }
 
 /** Whether this device is signed in to Chordless: only the Worker ends it (`confirmSession`), never Google */

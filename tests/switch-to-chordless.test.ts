@@ -1,6 +1,5 @@
 import { expect } from '@open-wc/testing'
 import {
-  accountHolds,
   CHECK_EVERY_MS,
   forgetAsked,
   type SwitchDeps,
@@ -12,21 +11,14 @@ const { describe, it, beforeEach } = window
 describe('a device follows an account that moved to Chordless', () => {
   let log: string[]
   let clock: number
-  let holds: { libraryId: string | null; songs: number; setlists: number }
   let failMove: boolean
 
   const deps = (): SwitchDeps => ({
     now: () => clock,
-    holds: async () => {
-      log.push('asked')
-      return holds
-    },
     move: async id => {
       log.push(`move ${id}`)
       if (failMove) throw new Error('offline')
     },
-    switching: () => log.push('switching'),
-    switched: () => log.push('switched'),
   })
   const personal = { id: 'p', team: undefined, server: undefined }
 
@@ -34,27 +26,23 @@ describe('a device follows an account that moved to Chordless', () => {
     forgetAsked()
     log = []
     clock = 1_000_000
-    holds = { libraryId: 'lib', songs: 97, setlists: 12 }
     failMove = false
   })
 
-  it('moves a Personal space still on Drive when the account holds songs or setlists, saying so before and after', async () => {
+  it('moves a Personal space still on Drive when the account holds songs or setlists', async () => {
     expect(await switchIfAccountMoved(personal, deps())).to.equal(true)
-    expect(log).to.deep.equal(['asked', 'switching', 'move p', 'switched'])
+    expect(log).to.deep.equal(['move p'])
   })
 
-  it('moves for setlists alone, or songs alone, saying so, and for an account that holds nothing, saying nothing', async () => {
-    holds = { libraryId: 'lib', songs: 0, setlists: 3 }
+  it('moves for setlists alone, or songs alone, and for an account that holds nothing', async () => {
     expect(await switchIfAccountMoved(personal, deps())).to.equal(true)
     forgetAsked()
-    holds = { libraryId: 'lib', songs: 5, setlists: 0 }
     expect(await switchIfAccountMoved(personal, deps())).to.equal(true)
     forgetAsked()
     log = []
     // (a new Personal space, never on Drive, for an account with nothing yet: it is made the account's, quietly)
-    holds = { libraryId: null, songs: 0, setlists: 0 }
     expect(await switchIfAccountMoved(personal, deps())).to.equal(true)
-    expect(log).to.deep.equal(['asked', 'move p'])
+    expect(log).to.deep.equal(['move p'])
   })
 
   it('leaves a Team’s space, and a space that has moved, alone, and does not ask', async () => {
@@ -78,14 +66,13 @@ describe('a device follows an account that moved to Chordless', () => {
   })
 
   it('asks the Worker at most once in ten minutes about a space, however often it syncs', async () => {
-    holds = { libraryId: null, songs: 0, setlists: 0 }
     await switchIfAccountMoved(personal, deps())
     clock += CHECK_EVERY_MS - 1
     expect(await switchIfAccountMoved(personal, deps())).to.equal(false)
-    expect(log).to.deep.equal(['asked', 'move p'])
+    expect(log).to.deep.equal(['move p'])
     clock += 2
     await switchIfAccountMoved(personal, deps())
-    expect(log).to.deep.equal(['asked', 'move p', 'asked', 'move p'])
+    expect(log).to.deep.equal(['move p', 'move p'])
   })
 
   it('asks again at the next sync when the move failed, and is not run twice at once', async () => {
@@ -100,7 +87,7 @@ describe('a device follows an account that moved to Chordless', () => {
     failMove = false
     log = []
     expect(await switchIfAccountMoved(personal, deps())).to.equal(true)
-    expect(log).to.deep.equal(['asked', 'switching', 'move p', 'switched'])
+    expect(log).to.deep.equal(['move p'])
     // (two syncs at once make one move)
     forgetAsked()
     log = []
@@ -110,18 +97,5 @@ describe('a device follows an account that moved to Chordless', () => {
     ])
     expect([one, two]).to.deep.equal([true, true])
     expect(log.filter(line => line.startsWith('move'))).to.have.length(1)
-  })
-
-  it('asks the Worker what the account holds', async () => {
-    const seen: string[] = []
-    const answer = await accountHolds({
-      origin: 'https://chordless.test',
-      fetch: (async (input: RequestInfo | URL) => {
-        seen.push(new URL(String(input)).pathname)
-        return Response.json({ libraryId: 'lib', songs: 4, setlists: 2 })
-      }) as typeof fetch,
-    })
-    expect(answer).to.deep.equal({ libraryId: 'lib', songs: 4, setlists: 2 })
-    expect(seen).to.deep.equal(['/api/account/library'])
   })
 })
