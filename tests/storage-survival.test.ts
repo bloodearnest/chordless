@@ -312,6 +312,14 @@ describe('the launch of this page', () => {
     expect(await sessionCookieValid()).to.equal(null)
     cookieAnswers('down')
     expect(await sessionCookieValid()).to.equal(null)
+    // (offline, it is not asked at all)
+    let asked = false
+    window.fetch = async () => {
+      asked = true
+      return new Response('{}', { status: 200 })
+    }
+    expect(await sessionCookieValid(false)).to.equal(null)
+    expect(asked).to.equal(false)
   })
 
   it('reports a lost sign-in with a kept cookie as evicted', async () => {

@@ -23,9 +23,13 @@ async function signedInRecord(): Promise<boolean | null> {
  * Whether the browser still holds a valid session cookie, asked of the Worker. The cookie is `HttpOnly` and the
  * browser's own, so it can outlive what script wrote (docs/OFFLINE_STORAGE.md). It is asked in the way the app asks
  * each time it starts (`POST /session/cookie`: a valid cookie is set again for another 400 days, a refused one removed),
- * so it changes nothing that the next start would not. `null` where the Worker cannot be reached.
+ * so it changes nothing that the next start would not. `null` where the Worker cannot be reached, or the browser says it is offline.
  */
-export async function sessionCookieValid(): Promise<boolean | null> {
+export async function sessionCookieValid(
+  online: boolean = navigator.onLine
+): Promise<boolean | null> {
+  // (not asked offline: nothing could answer, and WebKit reports the failed request as an uncaught error of the page)
+  if (!online) return null
   try {
     const response = await fetch('/session/cookie', {
       method: 'POST',
