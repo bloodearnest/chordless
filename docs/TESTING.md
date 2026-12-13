@@ -491,3 +491,21 @@ Fair reasons: a branch TypeScript makes us write that cannot happen; a browser f
 cannot fake; start-up wiring that a Playwright test exercises. "Hard to test" is not one: change the
 code so it can be tested, or write the test. Marks are counted in the summary, so they stay
 visible in review.
+
+## Mobile layout
+
+The rule is in CLAUDE.md, "UI is fluid": nothing is laid out by a number made for one screen, nothing scrolls sideways on a 320px phone,
+and a dialog's usual content does not scroll up and down on a 375 x 667 one.
+
+- `tests/mobile-pages.ts`: the pages visited and the sizes (`MOBILE_VIEWPORTS`: 320 x 568, 375 x 667, 390 x 844). A page is a route name and
+  an address, or says why it cannot be visited.
+- `tests/mobile-layout.playwright.ts`: visits each page at each size, and fails if the page itself is wider than the screen. It then
+  finds every `<app-modal>` in the page (through the shadow roots), opens it, and fails if its body scrolls sideways or the dialog is wider
+  than the screen, naming the component and the dialog's heading.
+- `tests/fluid-layout.node.test.ts`: every route name is in `mobile-pages.ts`; and no width, min-width, flex-basis or grid column in a
+  component or the stylesheet is fixed at 240px or more (an `ALLOWED` entry says what keeps one on a screen).
+- A dialog the sweep cannot fill (its content comes after data or a choice) has a test of its own at the sizes: the print dialog's, in
+  `tests/setlist-print.playwright.ts`, also checks that it does not scroll up and down at 375 x 667.
+- The first run of the sweep found two dialogs wider than a 320px screen (`app-modal`'s small and medium sizes had a fixed `max-width` in
+  place of the cap that keeps them on the screen) and one that scrolled sideways (the chart colours dialog's rows).
+

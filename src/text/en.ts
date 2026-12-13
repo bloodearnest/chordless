@@ -1665,20 +1665,21 @@ setlist-share = Share setlist
 # The button by Share, and the heading of the dialog it opens
 setlist-print = Print setlist
 print-heading = Print setlist
-print-intro = Each song starts on a page of its own, in the key, capo and tuning shown now. Your browser's print window opens next: choose "Save as PDF" there for one PDF file, or a printer.
+print-intro = Each song starts on a page of its own, in the key and capo shown now. The print window opens next: choose "Save as PDF" there for one PDF file, or a printer.
 # The same, where this device cannot print (the installed app on an iPhone or iPad): Chordless makes a PDF to share.
-print-intro-pdf = This app cannot print by itself, so Chordless makes a PDF of the setlist, one song to a page, to print, save or send. It needs a connection, and a lead sheet prints as its chart.
+print-intro-pdf = iOS does not let an installed web app print directly, so Chordless makes a PDF of the setlist instead, one song to a page, to print, save or send. It needs a connection, and a lead sheet prints as its chart.
 # The button there: first it makes the PDF, then it opens the share sheet (Print and Save to Files are in it).
 print-make-pdf = Make PDF
 print-share-pdf = Share PDF
 print-mode-heading = What to print
 print-mode-everything = Every part of every song
-print-mode-everything-note = Ignores what is hidden or collapsed. Choose what each song prints as below.
+print-mode-everything-note = Ignores what is hidden or collapsed.
 print-mode-as-set = As shown now
-print-mode-as-set-note = Each part as you have it set: hidden parts left out, chords or lyrics only as chosen. A song shown as its lead sheet prints the lead sheet.
-print-songs-heading = Each song prints as
+print-mode-as-set-note = Each part as you have it set: hidden parts left out. A song shown as its lead sheet prints that.
+# Opens the list of the setlist's songs, each with what it prints as (lyrics and chords unless changed)
+print-songs-heading = Choose what each song prints as
 # A checkbox: every colour on the page is printed black, for a black and white printer or to copy the page
-print-black-and-white = Black and white (chords, notes and everything else in black)
+print-black-and-white = Black and white (all in black)
 # The choices for one song. Lyrics and chords is the default.
 print-content-both = Lyrics and chords
 print-content-lyrics = Lyrics

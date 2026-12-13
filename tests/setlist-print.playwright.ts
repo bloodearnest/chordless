@@ -220,4 +220,48 @@ test.describe('Printing a setlist', () => {
     expect(pages[1]).toContain('Second Song')
     expect(pages[1]).toContain('Sunday - song 2 of 2')
   })
+
+  // The dialog is fluid: it is the width of the phone, whatever the phone, and never scrolls sideways. Nor does it
+  // scroll up and down on a phone as small as the smallest that can run iOS 17 (375 x 667), until a person opens the list of songs
+  for (const { width, height, pdfApp } of [
+    { width: 320, height: 568, pdfApp: false },
+    { width: 375, height: 667, pdfApp: false },
+    { width: 375, height: 667, pdfApp: true },
+    { width: 390, height: 844, pdfApp: true },
+    { width: 768, height: 1024, pdfApp: true },
+  ]) {
+    test(`the dialog fits a ${width} x ${height} screen${pdfApp ? ' (the installed iOS app’s)' : ''}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height })
+      await openApp(page, '/')
+      await seedSetlist(page)
+      await page.goto('/setlist/seeded-setlist')
+      await expect(page.locator('#print-button')).toBeVisible()
+      await page.evaluate(pdf => {
+        const dialog = document.querySelector('setlist-print-dialog') as HTMLElement & {
+          pdfApp: boolean
+        }
+        dialog.pdfApp = pdf
+      }, pdfApp)
+      await page.locator('#print-button').click()
+      await expect(page.locator('setlist-print-dialog details.songs')).toBeVisible()
+      const overflow = () =>
+        page.evaluate(() => {
+          const dialog = document.querySelector('setlist-print-dialog')
+          const body = dialog?.shadowRoot
+            ?.querySelector('app-modal')
+            ?.shadowRoot?.querySelector('.modal-body') as HTMLElement
+          return {
+            sideways: body.scrollWidth - body.clientWidth,
+            up: body.scrollHeight - body.clientHeight,
+          }
+        })
+      expect((await overflow()).sideways).toBeLessThanOrEqual(0)
+      if (height >= 667) expect((await overflow()).up).toBeLessThanOrEqual(0)
+      // (with the songs' choices open: still no sideways)
+      await page.locator('setlist-print-dialog details.songs summary').click()
+      expect((await overflow()).sideways).toBeLessThanOrEqual(0)
+    })
+  }
 })

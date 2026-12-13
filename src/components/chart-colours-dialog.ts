@@ -192,10 +192,13 @@ export class ChartColoursDialog extends LitElement {
         font-size: var(--font-ui);
       }
 
+      /* A name and its controls side by side, or one under the other where they do not fit (a flex row that
+         wraps, not two columns: they made a row wider than a 320px phone) */
       .row {
-        display: grid;
-        grid-template-columns: minmax(6rem, 1fr) auto;
+        display: flex;
+        flex-wrap: wrap;
         align-items: center;
+        justify-content: space-between;
         gap: 0.25rem 0.75rem;
         margin-bottom: 0.5rem;
       }
@@ -205,6 +208,8 @@ export class ChartColoursDialog extends LitElement {
       }
 
       .row .name {
+        flex: 1 1 6rem;
+        min-width: 0;
         font-size: var(--font-ui-small);
       }
 
@@ -216,6 +221,7 @@ export class ChartColoursDialog extends LitElement {
         align-items: center;
         gap: 0.5rem;
         justify-self: end;
+        max-width: 100%;
       }
 
       .row .controls.wide {
@@ -223,11 +229,12 @@ export class ChartColoursDialog extends LitElement {
       }
 
       .row select {
-        min-width: 10rem;
+        min-width: min(10rem, 100%);
+        max-width: 100%;
       }
 
       .row .warning {
-        grid-column: 1 / -1;
+        flex: 1 1 100%;
         display: flex;
         gap: 0.4rem;
         align-items: flex-start;

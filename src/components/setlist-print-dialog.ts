@@ -74,18 +74,22 @@ export class SetlistPrintDialog extends LitElement {
     css`
       :host {
         display: block;
+        min-width: 0;
       }
+      /* Fluid, in the modal's own padding: nothing here has a width of its own, so it fits a phone's, and a long word
+         or title wraps and never makes the dialog scroll sideways */
       section {
         display: flex;
         flex-direction: column;
-        gap: 1rem;
-        padding: 1rem;
+        gap: 0.6rem;
+        min-width: 0;
+        overflow-wrap: anywhere;
       }
       p,
       legend {
         margin: 0;
         font-size: var(--font-ui-small);
-        line-height: 1.4;
+        line-height: 1.3;
       }
       fieldset {
         border: 0;
@@ -93,15 +97,15 @@ export class SetlistPrintDialog extends LitElement {
         padding: 0;
         display: flex;
         flex-direction: column;
-        gap: 0.5rem;
+        gap: 0.35rem;
       }
       legend {
         font-weight: 600;
-        margin-bottom: 0.5rem;
+        margin-bottom: 0.25rem;
       }
       label.mode {
         display: grid;
-        grid-template-columns: auto 1fr;
+        grid-template-columns: auto minmax(0, 1fr);
         gap: 0 0.6rem;
         align-items: start;
         font-size: var(--font-ui-small);
@@ -112,6 +116,8 @@ export class SetlistPrintDialog extends LitElement {
       }
       .note {
         opacity: 0.7;
+        font-size: 0.9em;
+        line-height: 1.25;
       }
       label.check {
         display: flex;
@@ -119,22 +125,35 @@ export class SetlistPrintDialog extends LitElement {
         align-items: center;
         font-size: var(--font-ui-small);
       }
+      /* A song and its choice side by side, or one under the other where they do not fit */
       .song {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 0.75rem;
+        gap: 0.25rem 0.75rem;
         font-size: var(--font-ui-small);
       }
       .song .title {
+        flex: 1 1 8rem;
         min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+      }
+      details.songs summary {
+        font-size: var(--font-ui-small);
+        font-weight: 600;
+        cursor: pointer;
+      }
+      details.songs .list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        margin-top: 0.5rem;
       }
       select {
         font: inherit;
-        max-width: 55%;
+        flex: 0 1 auto;
+        min-width: 0;
+        max-width: 100%;
         padding: 0.3rem;
         border-radius: 4px;
         border: 1px solid var(--tint-strong);
@@ -259,10 +278,16 @@ export class SetlistPrintDialog extends LitElement {
                 </fieldset>
                 ${
                   this._mode === 'everything'
-                    ? html`<fieldset>
-                        <legend>${t('print-songs-heading')}</legend>
-                        ${this.choices.map(choice => this._renderSong(choice))}
-                      </fieldset>`
+                    ? keyed(
+                        this._opened,
+                        // (closed: lyrics and chords is what nearly every song is, and a long list is what makes a dialog scroll)
+                        html`<details class="songs">
+                          <summary>${t('print-songs-heading')}</summary>
+                          <div class="list">
+                            ${this.choices.map(choice => this._renderSong(choice))}
+                          </div>
+                        </details>`
+                      )
                     : nothing
                 }
                 <label class="check">

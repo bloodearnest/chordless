@@ -125,12 +125,13 @@ export class AppModal extends LitElement {
     }
 
     /* Size variants */
+    /* (each is at most its size, and never wider than the screen: a fixed max-width alone made a dialog wider than a phone) */
     :host([size='small']) .modal-content {
-      max-width: 400px;
+      max-width: min(400px, 90%, calc(var(--app-width) - 2rem));
     }
 
     :host([size='medium']) .modal-content {
-      max-width: 600px;
+      max-width: min(600px, 90%, calc(var(--app-width) - 2rem));
     }
 
     :host([size='large']) .modal-content {
@@ -243,6 +244,7 @@ export class AppModal extends LitElement {
 
     .modal-actions {
       display: flex;
+      flex-wrap: wrap;
       gap: 1rem;
       justify-content: flex-end;
       padding: 1.5rem 2rem 2rem 2rem;
