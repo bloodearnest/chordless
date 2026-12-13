@@ -127,6 +127,15 @@ export class AppHeader extends LitElement {
   static override styles = css`
     :host {
       display: block;
+      /* Sticky, opaque and full width, at the top: in the installed iPhone app (iOS 26 and later) the system
+         blurs the top of the page unless WebKit finds a fixed or sticky element there, at least 90% of the
+         width, with an opaque background and no backdrop-filter; then it paints the status bar in its colour
+         instead. Where it floats over a song (below) it is fixed for the same reason. The colour is on the host too: WebKit reads the background of the element it finds, and that is the host,
+         not the <header> in the shadow root. */
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      background-color: var(--header-bg, #3498db);
       /* The space between things follows the device's text size (--font-base-auto), not the browser's rem
          and not the user's text setting, which would crowd the header */
       --gap: calc(var(--font-base-auto) * 0.4);
@@ -301,9 +310,11 @@ export class AppHeader extends LitElement {
       }
 
       /* Floating over the page, and slid up out of the way by a transform following the scrolling
-         (set by the page: see header-autohide.ts) */
+         (set by the page: see header-autohide.ts). Fixed, not absolute: iOS's blur of the top of the
+         page is lifted only by a fixed or sticky element there (see :host above). On a phone the page
+         is the whole screen, so it is in the same place. */
       :host([floating]) {
-        position: absolute;
+        position: fixed;
         inset: 0 0 auto;
         z-index: 10;
       }
