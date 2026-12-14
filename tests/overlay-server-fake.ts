@@ -12,7 +12,8 @@ import { RETIRED_PREFERENCE_KEYS } from '../src/js/personal-preference-keys.ts'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
 
 export interface OverlayDocument {
-  settings: Record<string, string>
+  /** A setting's text, or null where it was deleted */
+  settings: Record<string, string | null>
   setlists: Record<string, Record<string, unknown>>
   songs: Record<string, Record<string, unknown>>
 }

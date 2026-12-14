@@ -94,13 +94,13 @@ const settings = [
   ...RETIRED_PREFERENCE_KEYS.slice(0, 1),
 ]
 const documentArb = fc.record({
-  settings: fc.dictionary(fc.constantFrom(...new Set(settings)), fc.constantFrom('0', '1', 'x'), { maxKeys: 3 }),
+  settings: fc.dictionary(fc.constantFrom(...new Set(settings)), fc.constantFrom('0', '1', 'x', null), { maxKeys: 3 }),
   setlists: fc.dictionary(
     fc.constantFrom(...SETLISTS),
     fc.record({ state: fc.record({ note: word }), local: fc.array(fc.record({ songId: word }), { maxLength: 2 }) }, { requiredKeys: [] }),
     { maxKeys: 3 }
   ),
-  songs: fc.dictionary(fc.constantFrom(...SONGS), fc.record({ k: word }), { maxKeys: 3 }),
+  songs: fc.dictionary(fc.constantFrom(...SONGS), fc.oneof(fc.record({ k: word }), fc.constant({})), { maxKeys: 3 }),
 }) // biome-ignore format: one line
 const baseArb = fc.constantFrom('zero', 'current', 'stale', 'ahead')
 const opArb = fc.oneof(

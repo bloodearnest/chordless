@@ -99,13 +99,17 @@ ended apart with no conflict told. A device that last synced before the change h
 as the deletion of every setting; it is dropped when the record is loaded, and each setting is put together with what the server
 holds as one never seen.)
 
-One problem is not fixed (a skipped test in the model says how):
-
-- **An item that is deleted comes back.** A deletion that takes the last thing from an item (clears a setlist's state, removes
-  its last song added for oneself) takes the item out of the document. Another device that still has it reads that as "the server
-  stopped showing it", which the code keeps as it is for the case of a church the person has left, forgets it ever sent it, and
-  sends it again; the first device then takes it back. A deletion needs to be a thing the document says (an empty item), apart
-  from an item the server cannot show.
+- **An item that is deleted came back.** A deletion that took the last thing from an item (cleared a setlist's state, removed
+  its last song added for oneself, a song's choices or a setting) took the item out of the document. Another device that still
+  had it read that as "the server stopped showing it", which must leave it alone for a church the person has left, forgot it ever
+  sent it, and sent it again; the first device then took it back. **A deletion is now said in the document**: a setting deleted
+  is `null`, a setlist's or song's overlay with nothing in it is `{}` (a song that held only a capo, from an older build, becomes
+  one too). A device that has not changed the item since takes the deletion and deletes its own; one that has changed it keeps
+  its change and sends it, as for any item changed in both places. What the document leaves out is still only what the account
+  cannot reach, and a device keeps that. The device remembers a deletion it sent or took (`deleted`, in place of a hash), so that
+  it is not sent again. Deletions are kept in the document for good (it is bounded by the Worker's size check); an older build
+  reads `{}` as an item with nothing kept, which is right, and leaves a setting that is `null` as it has it. Found by the
+  overlay model; a small world of deletions finds it in about a dozen runs.
 
 **What a stored hash is made of is a stored format.** A device keeps the hash of a song's chart and of its details from when it last
 agreed with the library, and compares a new one at every sync. If a build changes what goes into the hash, a song the device has

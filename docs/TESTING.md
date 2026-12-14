@@ -330,7 +330,8 @@ the generators could not reach.
 - `tests/overlay-sync-model.test.ts` does the same for what a person keeps for themselves (`overlay-sync.ts`; its two settings
   are a switch and how notes are named, with the values each takes), against
   `tests/overlay-server-fake.ts`, which `tests/overlay-server-contract.node.test.ts` checks against the Worker's handler. It found
-  four faults, three fixed and one open (docs/SYNC_ARCHITECTURE.md: a skipped test shows the open one).
+  four faults, all fixed (docs/SYNC_ARCHITECTURE.md); the last, a deleted item coming back from another device, needed a small
+  world of deletions to be found within the default runs.
 - The encodings (`base64url`, `invite-code`, `email-link`, `zip` and `mxl`, each `tests/<name>.node.test.ts`) are checked
   against an encoder that is not theirs where there is one (Node's base64url, zlib's CRC-32, the app's other zip reader),
   and given what a person types or a link could hold: what is read is within its limits and reads the same again.

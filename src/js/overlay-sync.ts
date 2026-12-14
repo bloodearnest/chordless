@@ -8,6 +8,9 @@
  * sent or took (a hash for each item, kept beside), and sends what changed here and takes what changed
  * elsewhere. An item changed in both places keeps what is here, which is the person's latest act on this device and is
  * sent over the other. An item the server no longer shows (the person left the church) is kept here and left alone.
+ * An item deleted is said in the document, not left out (a setting as `null`, an overlay with nothing in it as `{}`), so that
+ * another device deletes it too rather than taking it for one the server cannot show and sending it back
+ * (docs/SYNC_ARCHITECTURE.md).
  *
  * An item this device has never sent or taken, which it keeps and the server has too (a device wiped and set up again,
  * which wrote a setlist's state before its first sync of what the person keeps), is neither sent over what is there nor
@@ -30,7 +33,8 @@ type ItemKey = string
 
 /** The server's document (worker/src/overlays.ts): the settings, and the overlay of each setlist and song */
 interface Document {
-  settings: Record<string, string>
+  /** A setting's text, or null where it was deleted */
+  settings: Record<string, string | null>
   setlists: Record<string, Record<string, unknown>>
   songs: Record<string, Record<string, unknown>>
 }
@@ -40,8 +44,11 @@ interface Remote {
   body: Document
 }
 
-/** What each item was when this device last sent or took it (a hash): the way to tell which side changed since */
+/** What each item was when this device last sent or took it (a hash, or `DELETED`): the way to tell which side changed since */
 type Snapshot = Record<ItemKey, string>
+
+/** What the snapshot keeps for an item that was deleted when this device last sent or took it */
+const DELETED = 'deleted'
 
 /** The parts of the browser's storage this uses (a test gives its own) */
 type KeyValues = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
@@ -145,13 +152,14 @@ function songUuids(songs: { id: string; uuid: string; isDefault: boolean }[]): M
   return uuids
 }
 
-/** Put what the server holds for an item here, in place of what is kept; false if it could not be (yet) */
+/** Put what the server holds for an item here, in place of what is kept (none: deleted); false if it could not be (yet) */
 async function take(
   { db, storage = localStorage }: OverlayInput,
   key: ItemKey,
-  body: Record<string, unknown>
+  taken: Record<string, unknown> | null
 ): Promise<boolean> {
   const [kind, id] = [key.split(':')[0], key.slice(key.indexOf(':') + 1)]
+  const body = taken ?? {}
   if (kind === 'setlist') {
     const setlist = await db.getSetlist(id)
     // (a setlist this device has not received yet: its overlay is taken when it has)
@@ -176,50 +184,51 @@ async function take(
     const song = (await db.getAllSongs()).find(each => each.uuid === id)
     if (!song) return false
     const all = readJson(storage, songPrefsKey(db.spaceId))
-    const next = { ...(isRecord(all) ? all : {}), [song.id]: body }
+    const { [song.id]: _was, ...others } = isRecord(all) ? all : {}
+    const next = taken ? { ...others, [song.id]: body } : others
     storage.setItem(songPrefsKey(db.spaceId), JSON.stringify(next))
     return true
   }
   // (a setting: only those that describe the person, and only text)
   const known: readonly string[] = PERSONAL_PREFERENCE_KEYS
-  if (known.includes(id) && typeof body.value === 'string') storage.setItem(id, body.value)
+  if (!known.includes(id)) return true
+  if (taken === null) storage.removeItem(id)
+  else if (typeof body.value === 'string') storage.setItem(id, body.value)
   return true
 }
 
 /**
  * The document without a capo kept for a song by a build from before a capo was the setlist's alone
- * (song-user-prefs.ts): a song with nothing else is taken out
+ * (song-user-prefs.ts): a song with nothing else is one with nothing kept (`{}`)
  */
 function withoutSongCapos(document: Document): Document {
   const songs: Document['songs'] = {}
-  for (const [id, body] of Object.entries(document.songs)) {
-    const kept = withoutCapo(body)
-    if (Object.keys(kept).length > 0) songs[id] = kept
-  }
+  for (const [id, body] of Object.entries(document.songs)) songs[id] = withoutCapo(body)
   return { ...document, songs }
 }
 
-/** The document's items by key: `setting:<name>`, `setlist:<id>` and `song:<uuid>` */
-function itemsOf(document: Document): Map<ItemKey, Record<string, unknown>> {
-  const items = new Map<ItemKey, Record<string, unknown>>()
+const isEmpty = (body: Record<string, unknown>) => Object.keys(body).length === 0
+
+/** The document's items by key (`setting:<name>`, `setlist:<id>` and `song:<uuid>`): null for one it says was deleted */
+function itemsOf(document: Document): Map<ItemKey, Record<string, unknown> | null> {
+  const items = new Map<ItemKey, Record<string, unknown> | null>()
   for (const [name, value] of Object.entries(document.settings))
-    items.set(`setting:${name}`, { value })
-  for (const [id, body] of Object.entries(document.setlists)) items.set(`setlist:${id}`, body)
-  for (const [id, body] of Object.entries(document.songs)) items.set(`song:${id}`, body)
+    items.set(`setting:${name}`, value === null ? null : { value })
+  for (const [id, body] of Object.entries(document.setlists))
+    items.set(`setlist:${id}`, isEmpty(body) ? null : body)
+  for (const [id, body] of Object.entries(document.songs))
+    items.set(`song:${id}`, isEmpty(body) ? null : body)
   return items
 }
 
-/** Put an item in the document, or take it out */
+/** Put an item in the document, or say it was deleted */
 function place(document: Document, key: ItemKey, body: Record<string, unknown> | null) {
   if (key.startsWith('setting:')) {
     const name = key.slice('setting:'.length)
-    if (typeof body?.value === 'string') document.settings[name] = body.value
-    else delete document.settings[name]
+    document.settings[name] = typeof body?.value === 'string' ? body.value : null
   } else {
     const into = key.startsWith('setlist:') ? document.setlists : document.songs
-    const id = key.slice(key.indexOf(':') + 1)
-    if (body) into[id] = body
-    else delete into[id]
+    into[key.slice(key.indexOf(':') + 1)] = body ?? {}
   }
 }
 
@@ -279,7 +288,7 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
     const cleaned = JSON.stringify(document) !== JSON.stringify(remote.body)
     const there = itemsOf(document)
     const local = await collect(input)
-    const pushed: [ItemKey, string | null][] = []
+    const pushed: [ItemKey, string][] = []
     let taken = 0
     /** Items taken here, and those put together (with what was there, and what was here): read once, after */
     const takenKeys: ItemKey[] = []
@@ -288,25 +297,31 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
     for (const key of new Set([...there.keys(), ...local.keys(), ...Object.keys(seen)])) {
       if (!deals(input, key)) continue
       const here = local.get(key)
+      // (none: the server does not show it, which leaves what is here alone; null: it says it was deleted)
       const remoteBody = there.get(key)
-      const remoteHash = remoteBody ? await hashOf(remoteBody) : null
+      const remoteHash =
+        remoteBody === undefined ? null : remoteBody === null ? DELETED : await hashOf(remoteBody)
       if (remoteHash !== null && attempts[key]?.includes(remoteHash)) {
         seen[key] = remoteHash
         delete attempts[key]
       }
       const before = seen[key] ?? null
+      // (what was kept here when last in step: nothing, for an item deleted then)
+      const was = before === DELETED ? null : before
       if (here && remoteBody && before === null) {
         // (kept here and there, and never sent or taken: the two put together, here and, if it differs, there)
         if (here.hash !== remoteHash)
           await take(input, key, combined(remoteBody, here.body) as Record<string, unknown>)
         together.set(key, { remoteHash, hereHash: here.hash })
-      } else if ((here?.hash ?? null) !== before) {
-        // changed here (or never sent): it goes over what is there, or takes it away
+      } else if ((here?.hash ?? null) !== was) {
+        // changed here (or never sent): it goes over what is there, or is said to be deleted
         place(document, key, here?.body ?? null)
-        pushed.push([key, here?.hash ?? null])
+        pushed.push([key, here?.hash ?? DELETED])
       } else if (remoteHash !== before) {
-        // changed elsewhere, and not here: take it (what the server stopped showing is kept here, and forgotten)
-        if (!remoteBody) delete seen[key]
+        // changed elsewhere, and not here: take it, or delete it (what the server stopped showing is kept here, and forgotten)
+        if (remoteBody === undefined) delete seen[key]
+        // (deleted there, and nothing kept of it here: so it is, with nothing to take)
+        else if (remoteBody === null && !here) seen[key] = DELETED
         else if (await take(input, key, remoteBody)) {
           takenKeys.push(key)
           delete attempts[key]
@@ -317,7 +332,7 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
     if (takenKeys.length || together.size) {
       const now = await collect(input)
       for (const key of takenKeys) {
-        seen[key] = now.get(key)?.hash ?? ''
+        seen[key] = now.get(key)?.hash ?? (there.get(key) === null ? DELETED : '')
         taken++
       }
       for (const [key, { remoteHash, hereHash }] of together) {
@@ -343,7 +358,7 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
     }
     // (noted before it is sent: if the server applies it and the answer is lost, this is what says that what it holds is ours)
     for (const [key, hash] of pushed)
-      if (hash !== null && !attempts[key]?.includes(hash))
+      if (!attempts[key]?.includes(hash))
         attempts[key] = [hash, ...(attempts[key] ?? [])].slice(0, MAX_ATTEMPTS)
     storage.setItem(attemptsKey(db.spaceId), JSON.stringify(attempts))
     try {
@@ -361,8 +376,7 @@ export async function syncOverlays(input: OverlayInput): Promise<OverlaySyncRepo
       throw error
     }
     for (const [key, hash] of pushed) {
-      if (hash === null) delete seen[key]
-      else seen[key] = hash
+      seen[key] = hash
       delete attempts[key]
     }
     storage.setItem(snapshotKey(db.spaceId), JSON.stringify(seen))
