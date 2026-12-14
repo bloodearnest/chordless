@@ -384,6 +384,8 @@ export interface Placement {
   /** Chart chords the score had a place for (exact or near), and all of them */
   matched: number
   total: number
+  /** Where the bars come from: the lead sheet (the default), or the chart, where its author marked them and the sheet has no place for them */
+  from?: 'chart'
 }
 
 /** The root, the quality and the bass of a chord key from `chordKey` */
@@ -549,6 +551,10 @@ export function placeChords(
         sheet: scoreShift ? transposeChordBySemitones(e.text, scoreShift, chartKey).chord : e.text,
       })
       previous = { bar: e.bar - first.bar, beat: e.beat }
+    } else if (chordKey(chords[i] as string) === 'N.C.') {
+      // (a rest the chart writes and the sheet has no bar of: "N.C. Bb Bbsus" before the first chord. It is not a chord to find: it neither counts against the section nor is drawn)
+      skipped++
+      continue
     } else {
       // (on the beat of the chord before it: the bar's chords on one beat are spread out below)
       // (a chord of a second-time ending the sheet has no bar for is not drawn: it is not in the first pass the sheet writes)
@@ -842,20 +848,27 @@ export function sectionPlacements(
       c = (back[i] as number[])[c + 1] as number
     }
   }
+  // The bars of each step the lyrics or the name gave a section, and of each of them with the one after it
+  const namedBars = (i: number): Bar[][] =>
+    (matched.get(i) ?? []).flatMap(k => [
+      parts[k] as Bar[],
+      ...(parts[k + 1] ? [[...(parts[k] as Bar[]), ...(parts[k + 1] as Bar[])]] : []),
+    ])
   const placed = sections.map((section, i) => {
     const marked = chartBars(section, time)
     if (marked) {
+      // The author marked the bars, so they are the fallback; where the sheet has this section (found by its name) and the chart's chords are in it,
+      // it is drawn from the sheet like the others
+      const found = bestOf(chartChords(section), namedBars(i), laterEndings(section))
+      if (found && found.matched / found.total >= MIN_PLACED && !tooMessy(found)) return found
       const total = marked.reduce((n, b) => n + b.chords.length, 0)
-      return { bars: marked, matched: total, total }
+      return { bars: marked, matched: total, total, from: 'chart' as const }
     }
     const chords = chartChords(section)
     if (!chords.length) return null
     // The place the lyrics point to, or failing that any place there is
     const late = laterEndings(section)
-    const mine = (matched.get(i) ?? []).flatMap(k => [
-      parts[k] as Bar[],
-      ...(parts[k + 1] ? [[...(parts[k] as Bar[]), ...(parts[k + 1] as Bar[])]] : []),
-    ])
+    const mine = namedBars(i)
     let alone: Placement | null = null
     let first = bestOf(chords, mine, late)
     // (where the steps the lyrics gave it do not take all its chords, or fit only near, and a part of the sheet elsewhere does better, that

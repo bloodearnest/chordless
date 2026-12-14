@@ -32,7 +32,10 @@ The two often differ in what they say (a lead sheet is arranged on its own: `E7`
    chart `E°7`.
 3. A bar the sheet has no chord in keeps the chart's chords placed there: one with none is `inferred`, beside the chord before it, a
    beat on for each; otherwise the bar's beats carry on the chord before (`/`).
-4. **Too few matches: the current rendering.** A section whose chords are matched (exact or near) for under a threshold of
+4. **A section the chart marks in bars** (`[|] [C] [|]`, an instrumental or an ending) is looked for in the steps of the sheet that have its name, and
+   drawn from the sheet where its chords are found there; the chart's own bars are drawn where they are not (`Placement.from`). **A rest the
+   chart writes** (`N.C.`) that the sheet has no bar of is left out of the count, not held against the section.
+5. **Too few matches: the current rendering.** A section whose chords are matched (exact or near) for under a threshold of
    the chart's chords keeps the line of chords as it is today; it is never drawn as a grid it does not fit. No score, or no
    match to the sheet's sections: the same.
 

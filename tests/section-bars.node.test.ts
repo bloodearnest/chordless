@@ -798,6 +798,70 @@ describe('sectionPlacements', () => {
     )
   })
 
+  it('draws a section the chart barred from the sheet where the sheet has it by name, and as the chart has it where it does not', () => {
+    const barred = (label: string, ...chords: string[]): ChartSection => ({
+      type: 'section',
+      label,
+      lines: [
+        {
+          segments: ['|', ...chords.flatMap(c => [c, '|'])].map(chord => ({ chord, lyrics: '' })),
+        },
+      ],
+    })
+    // (the sheet's bars have a beat of two chords that the chart's one chord to a bar does not say)
+    const jazz = melodyOf('Song', [
+      measure(1, ['C4:4'], {
+        chords: [
+          [0, 'Cmaj7'],
+          [2, 'A7'],
+        ],
+        section: 'INSTRUMENTAL',
+      }),
+      measure(2, ['C4:4'], {
+        chords: [
+          [0, 'Dm7'],
+          [2, 'G7'],
+        ],
+        barline: 'final',
+      }),
+    ])
+    const placed = sectionPlacements(
+      jazz,
+      'C',
+      'C',
+      [barred('Instrumental', 'Cmaj7', 'Dm7'), barred('Turnaround', 'Eb', 'Ab')],
+      [
+        { label: 'Instrumental', text: '' },
+        { label: 'Turnaround', text: '' },
+      ]
+    )
+    assert.equal(placed[0]?.from, undefined)
+    assert.deepEqual(
+      placed[0]?.bars.map(b => b.chords.map(c => c.text)),
+      [
+        ['Cmaj7', 'A7'],
+        ['Dm7', 'G7'],
+      ]
+    )
+    // (a barred section the sheet has no place for is the chart's own)
+    assert.equal(placed[1]?.from, 'chart')
+    assert.deepEqual(
+      placed[1]?.bars.map(b => b.chords.map(c => c.text)),
+      [['Eb'], ['Ab']]
+    )
+  })
+
+  it('does not count a rest the chart writes against the section where the sheet has no bar of rest', () => {
+    const rest: ChartSection = {
+      type: 'section',
+      label: 'Verse',
+      lines: [{ segments: ['N.C.', 'C', 'G'].map(chord => ({ chord, lyrics: 'la ' })) }],
+    }
+    const placed = sectionPlacements(sheet(), 'C', 'C', [rest], [])
+    assert.deepEqual(first(placed, 0), [0, 1])
+    assert.equal(placed[0]?.total, 2)
+  })
+
   it('takes a part of the sheet in the transposed key for a chart in another', () => {
     const placed = sectionPlacements(sheet(), 'C', 'D', [chartSection('Verse', 'D', 'A')], [])
     assert.deepEqual(first(placed, 0), [0, 1])
