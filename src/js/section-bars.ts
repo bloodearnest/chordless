@@ -848,19 +848,19 @@ export function sectionPlacements(
       c = (back[i] as number[])[c + 1] as number
     }
   }
+  // The bars of each step the lyrics or the name gave a section, and of each of them with the one after it
+  const namedBars = (i: number): Bar[][] =>
+    (matched.get(i) ?? []).flatMap(k => [
+      parts[k] as Bar[],
+      ...(parts[k + 1] ? [[...(parts[k] as Bar[]), ...(parts[k + 1] as Bar[])]] : []),
+    ])
   const placed = sections.map((section, i) => {
     const marked = chartBars(section, time)
     if (marked) {
       // The author marked the bars, so they are the fallback; where the sheet has this section (found by its name) and the chart's chords are in it,
       // it is drawn from the sheet like the others
-      const own = chartChords(section)
-      const named = (matched.get(i) ?? []).flatMap(k => [
-        parts[k] as Bar[],
-        ...(parts[k + 1] ? [[...(parts[k] as Bar[]), ...(parts[k + 1] as Bar[])]] : []),
-      ])
-      const found = own.length ? bestOf(own, named, laterEndings(section)) : null
-      if (found && found.total > 0 && found.matched / found.total >= MIN_PLACED && !tooMessy(found))
-        return found
+      const found = bestOf(chartChords(section), namedBars(i), laterEndings(section))
+      if (found && found.matched / found.total >= MIN_PLACED && !tooMessy(found)) return found
       const total = marked.reduce((n, b) => n + b.chords.length, 0)
       return { bars: marked, matched: total, total, from: 'chart' as const }
     }
@@ -868,10 +868,7 @@ export function sectionPlacements(
     if (!chords.length) return null
     // The place the lyrics point to, or failing that any place there is
     const late = laterEndings(section)
-    const mine = (matched.get(i) ?? []).flatMap(k => [
-      parts[k] as Bar[],
-      ...(parts[k + 1] ? [[...(parts[k] as Bar[]), ...(parts[k + 1] as Bar[])]] : []),
-    ])
+    const mine = namedBars(i)
     let alone: Placement | null = null
     let first = bestOf(chords, mine, late)
     // (where the steps the lyrics gave it do not take all its chords, or fit only near, and a part of the sheet elsewhere does better, that
