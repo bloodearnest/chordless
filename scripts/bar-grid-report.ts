@@ -21,6 +21,7 @@ const files = readdirSync(folder)
 let songs = 0
 let sections = 0
 let drawn = 0
+let chartsOwn = 0
 let differing = 0
 let inferred = 0
 const kept: string[] = []
@@ -50,6 +51,7 @@ for (const file of files.filter(f => f.endsWith('.cho'))) {
       kept.push(`${file.replace(/\.cho$/, '')}: ${section.label || '(no label)'}`)
       return
     }
+    if (placement.from === 'chart') chartsOwn++
     drawn++
     const bars = placement.bars
     const sheetChords = bars.flatMap(b => b.chords.map(c => c.text))
@@ -61,5 +63,6 @@ console.log(`${songs} songs, ${sections} sections with chords`)
 console.log(
   `drawn from the sheet: ${drawn}; of those, the chords differ from the chart's: ${differing}; chords with no place in the sheet: ${inferred}`
 )
+console.log(`drawn from the chart's own bars (the sheet has no place for them): ${chartsOwn}`)
 console.log(`keeping the line of chords: ${kept.length}`)
 for (const line of kept) console.log(`  ${line}`)

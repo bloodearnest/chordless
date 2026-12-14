@@ -384,6 +384,8 @@ export interface Placement {
   /** Chart chords the score had a place for (exact or near), and all of them */
   matched: number
   total: number
+  /** Where the bars come from: the lead sheet (the default), or the chart, where its author marked them and the sheet has no place for them */
+  from?: 'chart'
 }
 
 /** The root, the quality and the bass of a chord key from `chordKey` */
@@ -549,6 +551,10 @@ export function placeChords(
         sheet: scoreShift ? transposeChordBySemitones(e.text, scoreShift, chartKey).chord : e.text,
       })
       previous = { bar: e.bar - first.bar, beat: e.beat }
+    } else if (chordKey(chords[i] as string) === 'N.C.') {
+      // (a rest the chart writes and the sheet has no bar of: "N.C. Bb Bbsus" before the first chord. It is not a chord to find: it neither counts against the section nor is drawn)
+      skipped++
+      continue
     } else {
       // (on the beat of the chord before it: the bar's chords on one beat are spread out below)
       // (a chord of a second-time ending the sheet has no bar for is not drawn: it is not in the first pass the sheet writes)
@@ -845,8 +851,18 @@ export function sectionPlacements(
   const placed = sections.map((section, i) => {
     const marked = chartBars(section, time)
     if (marked) {
+      // The author marked the bars, so they are the fallback; where the sheet has this section (found by its name) and the chart's chords are in it,
+      // it is drawn from the sheet like the others
+      const own = chartChords(section)
+      const named = (matched.get(i) ?? []).flatMap(k => [
+        parts[k] as Bar[],
+        ...(parts[k + 1] ? [[...(parts[k] as Bar[]), ...(parts[k + 1] as Bar[])]] : []),
+      ])
+      const found = own.length ? bestOf(own, named, laterEndings(section)) : null
+      if (found && found.total > 0 && found.matched / found.total >= MIN_PLACED && !tooMessy(found))
+        return found
       const total = marked.reduce((n, b) => n + b.chords.length, 0)
-      return { bars: marked, matched: total, total }
+      return { bars: marked, matched: total, total, from: 'chart' as const }
     }
     const chords = chartChords(section)
     if (!chords.length) return null
