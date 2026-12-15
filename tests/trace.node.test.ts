@@ -73,7 +73,7 @@ test('a call with the page’s trace context gets a span that is a child of the 
   assert.notEqual(span.spanId, PARENT)
   assert.equal(span.name, 'chordless.worker.handle')
   assert.equal(span.kind, 2)
-  assert.deepEqual(span.status, { code: 0 })
+  assert.equal(span.status.code ?? 0, 0) // OTLP leaves the default (UNSET) out
   assert.ok(BigInt(span.endTimeUnixNano) >= BigInt(span.startTimeUnixNano))
   const resource = sent[0].resourceSpans[0].resource.attributes
   assert.deepEqual(resource[0], { key: 'service.name', value: { stringValue: 'chordless-worker' } })
@@ -268,7 +268,7 @@ test('a call is an error when it is refused or does not answer, and a 404 is not
   })
   const calls = spans.filter(s => s.name === 'chordless.worker.fetch')
   assert.deepEqual(
-    calls.map(s => s.status.code),
+    calls.map(s => s.status.code ?? 0),
     [0, 2, 2, 2]
   )
   assert.equal(attributes(calls[1])['http.request.method'], 'POST')
@@ -312,7 +312,7 @@ test('a Durable Object’s calls are spans below ours, answered or refused', asy
   )
   assert.equal(attributes(calls[0])['chordless.do.class'], 'TeamSpace')
   assert.deepEqual(
-    calls.map(s => s.status.code),
+    calls.map(s => s.status.code ?? 0),
     [0, 0, 2, 2]
   )
 })
