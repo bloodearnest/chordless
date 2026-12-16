@@ -128,6 +128,6 @@ Almost none of it was writing properties. It was these.
 
 Everything listed is done. People are not synced from devices (a church's are changed on Chordless first, and a Personal space
 keeps none), so their test is of the church's rules on the server (`church-rules-model.node.test.ts`), not a model of devices.
-Not modelled: a device's own pad upload (`uploadPadSet`), a church's settings and colours, and invitations running out.
+Not modelled: a church's settings and colours, and invitations running out.
 The pure modules with strong oracles that were listed are done. (The share bundle has no encoding of its own on the device: its one rule, when a share has ended,
 is a comparison of dates.)

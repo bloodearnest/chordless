@@ -6,6 +6,10 @@ editing
   set (a key change there is lost when the set updates): see docs/SPACES.md, "Read-only"
 
 song data
+- uploading a pad set saves it in the space's own `pad_sets` store too (`uploadPadSet`, `SpaceDataStore.savePadSet`), which
+  puts a `pad-set` change in the outbox. A Personal space and a church team send only setlists (`writeKinds`), so the change is
+  never sent and never goes: one more entry in the outbox for every upload. The store is read only for a team with no church
+  (`listPadSets`), from before the church teams: find whether any are left, and save there only for them, or drop the store
 - chart editor (fix a typo in place): plan in docs/VARIANTS.md, "Editing a chart", not built
 - the import page's "Create New Setlist" may offer the people of the space the app is in, not the one being
   imported into: getSpacePeople now takes the database, but still reads the current space too; check
