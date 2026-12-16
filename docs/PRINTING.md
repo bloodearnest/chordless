@@ -18,7 +18,17 @@ Two choices (`PrintMode`, `print-plan.ts`):
   then their defaults). Hidden parts are left out; chords only or lyrics only as chosen. A song shown as its lead sheet prints its lead
   sheet. Edit mode is not printed.
 
-The key, capo, tuning and instrument pitch are the ones on screen.
+**Which songs, and the capo** (both modes):
+
+- **Songs.** The list (folded away: every song is in, and the dialog says "3 of 3") has a tick for each song, and All and None. A song left
+  out is not printed (and what it prints as is not asked); none is no print. The page's footer is the song's place in the *whole*
+  setlist ("song 5 of 7", `PrintSong.position` and `of`), however many are printed.
+- **Chords for the capo.** On by default: the chords as played with the capo, as on screen, and "Capo - 3" in the line under the title.
+  It is offered only where the capo controls are on (a song has a capo above 0 only then, `PrintHost.capo`) and at least one of the songs
+  that are printed has one. Off, the chords are those of the key as written (capo 0). The capo is each person's own (docs/PERSONAL_LAYER.md).
+- Both are asked again each time the dialog opens: all songs, with the capo.
+
+The key, capo, tuning and instrument pitch are the ones on screen (the capo unless it is turned off, above).
 
 A **Black and white** box (off each time the dialog opens) makes the chords, annotations, grey text and small print all black, for a
 printer with no colour or a page to be copied (`black-and-white` on `<setlist-print>`).

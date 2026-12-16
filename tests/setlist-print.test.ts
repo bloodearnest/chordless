@@ -143,4 +143,13 @@ describe('setlist-print', () => {
     const paper = await show({ songs: [song(0, { sheet }), song(1)] })
     expect(Object.keys(paper.collectStates())).to.deep.equal(['1'])
   })
+
+  it('says where a song is in the whole setlist when only some are printed', async () => {
+    const paper = await show({
+      songs: [song(2, { position: 3, of: 7 }), song(5, { position: 6, of: 7 })],
+      setlistName: 'Sunday',
+    })
+    const where = [...paper.renderRoot.querySelectorAll('.where')].map(e => e.textContent)
+    expect(where).to.deep.equal(['Sunday - song 3 of 7', 'Sunday - song 6 of 7'])
+  })
 })

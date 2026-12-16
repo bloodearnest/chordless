@@ -1058,7 +1058,7 @@ export class SetlistPage {
     dialog.addEventListener(
       PrintRequestEvent.type,
       event => {
-        const { mode, contents, blackAndWhite, share } = event as PrintRequestEvent
+        const { mode, contents, blackAndWhite, share, songs, useCapo } = event as PrintRequestEvent
         const host = this._printHost()
         const options = {
           mode,
@@ -1075,7 +1075,7 @@ export class SetlistPage {
           return
         }
         dialog.busy = true
-        void buildPrintSongs(host, mode, contents)
+        void buildPrintSongs(host, mode, contents, { songs, useCapo })
           .then(async songs => {
             if (!dialog.pdfApp) {
               await printSongs(songs, options)

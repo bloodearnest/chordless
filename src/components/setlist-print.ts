@@ -16,6 +16,9 @@ import type { SongSection } from './song-section.ts'
 /** One song as it is printed: what the page has of it, and how it is to be drawn */
 export interface PrintSong {
   songIndex: number
+  /** Its place in the setlist, and how many songs there are, for "song 5 of 7" (when only some are printed: the setlist's, not the printout's) */
+  position?: number
+  of?: number
   title: string
   author: string
   /** Key, tempo, time and capo as one line ("Key - G | Tempo - 72") */
@@ -292,7 +295,7 @@ export class SetlistPrint extends LitElement {
           }
           <footer class="notice">
             ${song.notice.map(line => html`<p>${line}</p>`)}
-            <p class="where">${t('print-footer', { setlist: this.setlistName, number: place + 1, total })}</p>
+            <p class="where">${t('print-footer', { setlist: this.setlistName, number: song.position ?? place + 1, total: song.of ?? total })}</p>
           </footer>
         </section>`
     )}`

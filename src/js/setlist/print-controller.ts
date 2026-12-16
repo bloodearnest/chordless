@@ -52,6 +52,8 @@ export interface PrintChoice {
   songIndex: number
   title: string
   hasSheet: boolean
+  /** The capo the page shows the song with (0 with the capo controls off): where it is above 0 the dialog offers chords with and without it */
+  capo: number
 }
 
 export async function printChoices(host: PrintHost): Promise<PrintChoice[]> {
@@ -60,6 +62,7 @@ export async function printChoices(host: PrintHost): Promise<PrintChoice[]> {
       songIndex: song.songIndex,
       title: song.title,
       hasSheet: Boolean(await host.melodyOf(song)),
+      capo: host.capo(song),
     }))
   )
 }
@@ -71,11 +74,21 @@ export async function printChoices(host: PrintHost): Promise<PrintChoice[]> {
 export async function buildPrintSongs(
   host: PrintHost,
   mode: PrintMode,
-  contents: Record<number, PrintContent>
+  contents: Record<number, PrintContent>,
+  {
+    songs = null,
+    useCapo = true,
+  }: {
+    /** Only these songs (by their place in the setlist); null: every song */
+    songs?: number[] | null
+    /** The chords as they are played with the capo, as on screen; off, the chords of the key, as written */
+    useCapo?: boolean
+  } = {}
 ): Promise<PrintSong[]> {
   const licence = await host.licence()
+  const chosen = host.songs.filter(song => !songs || songs.includes(song.songIndex))
   return Promise.all(
-    host.songs.map(async song => {
+    chosen.map(async song => {
       const found = await host.melodyOf(song)
       const content = contents[song.songIndex] ?? DEFAULT_PRINT_CONTENT
       const asSheet = printsSheet(mode, content, {
@@ -83,18 +96,22 @@ export async function buildPrintSongs(
         shownAsSheet: host.shownAsSheet(song),
       })
       const author = printAuthor(song.parsed.metadata, song._canonicalSong?.author)
+      const capo = useCapo ? host.capo(song) : 0
       return {
         songIndex: song.songIndex,
+        // (its place in the whole setlist, whichever songs are printed: "song 5 of 7")
+        position: song.songIndex + 1,
+        of: host.songs.length,
         title: song.title,
         author,
         meta: printMeta({
           key: song.currentKey,
           tempo: song.currentBPM,
           time: song.metadata.timeSignature,
-          capo: host.capo(song),
+          capo,
         }),
         parsed: song.parsed,
-        capo: host.capo(song),
+        capo,
         tuning: host.tuning(),
         pitch: host.pitch(song),
         annotations: host.annotations(song.songIndex),
