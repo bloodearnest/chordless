@@ -8,8 +8,8 @@ import {
 const { describe, it } = window
 
 const CHOICES = [
-  { songIndex: 0, title: 'Amazing', hasSheet: true },
-  { songIndex: 1, title: 'Holy', hasSheet: false },
+  { songIndex: 0, title: 'Amazing', hasSheet: true, capo: 0 },
+  { songIndex: 1, title: 'Holy', hasSheet: false, capo: 0 },
 ]
 
 describe('setlist-print-dialog', () => {
@@ -58,7 +58,10 @@ describe('setlist-print-dialog', () => {
 
   it('asks for black and white when it is ticked, and is unticked each time it is opened', async () => {
     const dialog = await show()
-    const box = () => dialog.shadowRoot?.querySelector('input[type=checkbox]') as HTMLInputElement
+    const box = () =>
+      Array.from(dialog.shadowRoot?.querySelectorAll('label.check') ?? [])
+        .find(label => label.textContent?.includes('Black and white'))
+        ?.querySelector('input') as HTMLInputElement
     expect(box().checked).to.equal(false)
     box().click()
     let asked: PrintRequestEvent | undefined
@@ -146,7 +149,7 @@ describe('setlist-print-dialog', () => {
     expect(dialog.pdfReady).to.equal(false)
     expect(button(dialog).textContent?.trim()).to.equal('Make PDF')
     dialog.pdfReady = true
-    dialog.shadowRoot?.querySelector<HTMLInputElement>('input[type=checkbox]')?.click()
+    dialog.shadowRoot?.querySelector<HTMLInputElement>('label.check input')?.click()
     expect(dialog.pdfReady).to.equal(false)
     dialog.pdfReady = true
     dialog.shadowRoot?.querySelectorAll<HTMLInputElement>('input[type=radio]')[1].click()
@@ -166,5 +169,142 @@ describe('setlist-print-dialog', () => {
     })
     button(dialog).click()
     expect(share).to.equal(false)
+  })
+
+  describe('which songs, and the capo', () => {
+    const picks = (dialog: SetlistPrintDialog) =>
+      Array.from(
+        dialog.shadowRoot?.querySelectorAll<HTMLInputElement>('.song input[type=checkbox]') ?? []
+      )
+    const count = (dialog: SetlistPrintDialog) =>
+      dialog.shadowRoot?.querySelector('summary .count')?.textContent?.trim()
+    const capoBox = (dialog: SetlistPrintDialog) =>
+      Array.from(dialog.shadowRoot?.querySelectorAll('label.check') ?? [])
+        .find(label => label.textContent?.includes('capo'))
+        ?.querySelector('input') as HTMLInputElement | undefined
+    const asked = (dialog: SetlistPrintDialog) => {
+      const events: PrintRequestEvent[] = []
+      dialog.addEventListener(PrintRequestEvent.type, event => {
+        events.push(event as PrintRequestEvent)
+      })
+      return events
+    }
+    const WITH_CAPO = [
+      { songIndex: 0, title: 'Amazing', hasSheet: false, capo: 3 },
+      { songIndex: 1, title: 'Holy', hasSheet: false, capo: 0 },
+      { songIndex: 2, title: 'Grace', hasSheet: false, capo: 0 },
+    ]
+
+    it('has every song in, and says how many, until one is left out', async () => {
+      const dialog = await show({ choices: WITH_CAPO })
+      expect(picks(dialog).map(box => box.checked)).to.deep.equal([true, true, true])
+      expect(count(dialog)).to.equal('3 of 3')
+      const events = asked(dialog)
+      button(dialog).click()
+      // (all of them: no list is sent)
+      expect(events[0].songs).to.equal(null)
+
+      picks(dialog)[1].click()
+      await dialog.updateComplete
+      expect(count(dialog)).to.equal('2 of 3')
+      button(dialog).click()
+      expect(events[1].songs).to.deep.equal([0, 2])
+    })
+
+    it('puts a song back when it is ticked again', async () => {
+      const dialog = await show({ choices: WITH_CAPO })
+      picks(dialog)[1].click()
+      await dialog.updateComplete
+      expect(count(dialog)).to.equal('2 of 3')
+      picks(dialog)[1].click()
+      await dialog.updateComplete
+      expect(count(dialog)).to.equal('3 of 3')
+      const events = asked(dialog)
+      button(dialog).click()
+      expect(events[0].songs).to.equal(null)
+    })
+
+    it('has All and None, and cannot print no songs', async () => {
+      const dialog = await show({ choices: WITH_CAPO })
+      const [all, none] = Array.from(
+        dialog.shadowRoot?.querySelectorAll<HTMLButtonElement>('button.link') ?? []
+      )
+      none.click()
+      await dialog.updateComplete
+      expect(picks(dialog).map(box => box.checked)).to.deep.equal([false, false, false])
+      expect(count(dialog)).to.equal('0 of 3')
+      expect(button(dialog).disabled).to.equal(true)
+      // (what a left out song prints as is not asked)
+      expect(selects(dialog).every(select => select.disabled)).to.equal(true)
+      all.click()
+      await dialog.updateComplete
+      expect(count(dialog)).to.equal('3 of 3')
+      expect(button(dialog).disabled).to.equal(false)
+    })
+
+    it('starts with every song in again each time it is opened', async () => {
+      const dialog = await show({ choices: WITH_CAPO })
+      picks(dialog)[0].click()
+      dialog.close()
+      dialog.show()
+      await dialog.updateComplete
+      expect(count(dialog)).to.equal('3 of 3')
+      expect(picks(dialog).map(box => box.checked)).to.deep.equal([true, true, true])
+    })
+
+    it('chooses the songs where each part is printed as it is shown, too (but not what each prints as)', async () => {
+      const dialog = await show({ choices: WITH_CAPO })
+      dialog.shadowRoot?.querySelectorAll<HTMLInputElement>('input[type=radio]')[1].click()
+      await dialog.updateComplete
+      expect(selects(dialog)).to.have.length(0)
+      picks(dialog)[2].click()
+      const events = asked(dialog)
+      button(dialog).click()
+      expect(events[0].mode).to.equal('as-set')
+      expect(events[0].songs).to.deep.equal([0, 1])
+    })
+
+    it('offers chords for the capo only where a song that is printed has one, and has them on', async () => {
+      const dialog = await show({ choices: WITH_CAPO })
+      expect(capoBox(dialog)?.checked).to.equal(true)
+      const events = asked(dialog)
+      button(dialog).click()
+      expect(events[0].useCapo).to.equal(true)
+
+      capoBox(dialog)?.click()
+      button(dialog).click()
+      expect(events[1].useCapo).to.equal(false)
+
+      // (the song with the capo left out: nothing to choose)
+      picks(dialog)[0].click()
+      await dialog.updateComplete
+      expect(capoBox(dialog)).to.equal(undefined)
+
+      // (and none has a capo: nor with the choices as they are for a setlist with no capo)
+      const without = await show({ choices: CHOICES })
+      expect(capoBox(without)).to.equal(undefined)
+    })
+
+    it('starts with the capo on again each time it is opened', async () => {
+      const dialog = await show({ choices: WITH_CAPO })
+      capoBox(dialog)?.click()
+      dialog.close()
+      dialog.show()
+      await dialog.updateComplete
+      expect(capoBox(dialog)?.checked).to.equal(true)
+    })
+
+    it('makes the PDF again when the songs or the capo change', async () => {
+      const dialog = await show({ choices: WITH_CAPO, pdfApp: true })
+      dialog.pdfReady = true
+      picks(dialog)[1].click()
+      expect(dialog.pdfReady).to.equal(false)
+      dialog.pdfReady = true
+      capoBox(dialog)?.click()
+      expect(dialog.pdfReady).to.equal(false)
+      dialog.pdfReady = true
+      dialog.shadowRoot?.querySelectorAll<HTMLButtonElement>('button.link')[1].click()
+      expect(dialog.pdfReady).to.equal(false)
+    })
   })
 })

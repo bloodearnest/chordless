@@ -1675,7 +1675,16 @@ print-mode-as-set-note = Each part as you have it set: hidden parts left out. A 
 # The same, where this device cannot print and Chordless makes a PDF (lead sheets are not in it)
 print-mode-as-set-note-pdf = Each part as you have it set: hidden parts left out.
 # Opens the list of the setlist's songs, each with what it prints as (lyrics and chords unless changed)
-print-songs-heading = Choose what each song prints as
+print-songs-heading = Songs, and what each prints as
+# The same when only the songs are chosen (each part is printed as it is shown)
+print-songs-heading-as-set = Songs
+# How many of the setlist's songs will print: { $selected } of { $total }
+print-songs-count = { $selected } of { $total }
+# Buttons in the list of songs: tick every song, or none
+print-songs-all = All
+print-songs-none = None
+# A checkbox, shown only where a song has a capo set: the chords as played with the capo (as on the screen), or as written in the key
+print-use-capo = Chords for the capo
 # A checkbox: every colour on the page is printed black, for a black and white printer or to copy the page
 print-black-and-white = Black and white (all in black)
 # The choices for one song. Lyrics and chords is the default.

@@ -97,7 +97,10 @@ test.describe('Printing a setlist', () => {
       window.print = () => {}
     })
     await page.locator('#print-button').click()
-    await page.locator('setlist-print-dialog input[type=checkbox]').check()
+    await page
+      .locator('setlist-print-dialog label.check', { hasText: 'Black and white' })
+      .locator('input')
+      .check()
     await page.locator('setlist-print-dialog button.primary').click()
     await expect(page.locator('setlist-print')).toHaveAttribute('black-and-white', '')
     await page.emulateMedia({ media: 'print' })
@@ -219,6 +222,32 @@ test.describe('Printing a setlist', () => {
     expect(pages[0]).toContain('CCLI License # 7')
     expect(pages[1]).toContain('Second Song')
     expect(pages[1]).toContain('Sunday - song 2 of 2')
+  })
+
+  test('prints the songs that are chosen, and says where each is in the setlist', async ({
+    page,
+  }) => {
+    await openApp(page, '/')
+    await seedSetlist(page)
+    await page.goto('/setlist/seeded-setlist')
+    await page.evaluate(() => {
+      window.print = () => {}
+    })
+    await page.locator('#print-button').click()
+    const songs = page.locator('setlist-print-dialog details.songs')
+    await expect(songs).toBeVisible()
+    await expect(songs.locator('summary .count')).toHaveText('3 of 3')
+    await songs.locator('summary').click()
+    // (the second song left out)
+    await songs
+      .locator('.song', { hasText: 'Bravo Song' })
+      .locator('input[type=checkbox]')
+      .uncheck()
+    await expect(songs.locator('summary .count')).toHaveText('2 of 3')
+    await page.locator('setlist-print-dialog button.primary').click()
+    const paper = page.locator('setlist-print')
+    await expect(paper.locator('h1')).toHaveText(['Alpha Song', 'Charlie Song'])
+    await expect(paper.locator('.where')).toHaveText([/song 1 of 3/, /song 3 of 3/])
   })
 
   // The dialog is fluid: it is the width of the phone, whatever the phone, and never scrolls sideways. Nor does it

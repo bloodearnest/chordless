@@ -9,6 +9,7 @@ import {
   PrintRequestEvent,
   type SetlistPrintDialog,
 } from '../src/components/setlist-print-dialog.ts'
+import { setCapoPreference } from '../src/js/preferences.ts'
 import { t } from '../src/js/text.ts'
 import { installFakeAuthWorker, sessionFor } from './fake-auth-worker.ts'
 import { sampleRecord } from './score-sample.ts'
@@ -109,6 +110,69 @@ describe('the setlist page: printing', () => {
     expect(host.capo({ ...song, currentCapo: 3 })).to.equal(0)
     rig.page._capoEnabled = true
     expect(host.capo({ ...song, currentCapo: 3 })).to.equal(3)
+  })
+
+  it('prints only the songs that are chosen, with their place in the whole setlist', async () => {
+    await rig.open(3)
+    stubPrint()
+    let seen: SetlistPrint | null = null
+    window.print = () => {
+      printed++
+      seen = paper()
+    }
+    dialog().dispatchEvent(new PrintRequestEvent('everything', {}, false, false, { songs: [0, 2] }))
+    await waitUntil(() => printed === 1, 'it printed')
+    const songs = must(seen as SetlistPrint | null).songs
+    expect(songs.map(song => song.title)).to.deep.equal(['Alpha', 'Charlie'])
+    // (song 3 of 3, though it is the second page: the footer is the setlist's)
+    expect(songs.map(song => [song.position, song.of])).to.deep.equal([
+      [1, 3],
+      [3, 3],
+    ])
+    expect(paper()?.renderRoot.querySelectorAll('.where')[1].textContent).to.contain('song 3 of 3')
+  })
+
+  describe('the capo', () => {
+    const songsPrinted = async (options: { useCapo?: boolean }) => {
+      let seen: SetlistPrint | null = null
+      stubPrint(() => {
+        seen = paper()
+      })
+      dialog().dispatchEvent(new PrintRequestEvent('everything', {}, false, false, options))
+      await waitUntil(() => printed === 1, 'it printed')
+      return must(seen as SetlistPrint | null).songs
+    }
+
+    it('is offered for a song that has one, and printed as played with it (the default) or as written in the key', async () => {
+      setCapoPreference(true)
+      await rig.open(2)
+      rig.page.songs[0].currentCapo = 3
+      must($<HTMLElement>('#print-button')).click()
+      await waitUntil(() => dialog().choices.length === 2, 'the songs were offered')
+      expect(dialog().choices.map(choice => choice.capo)).to.deep.equal([3, 0])
+
+      const withCapo = await songsPrinted({})
+      expect(withCapo.map(song => song.capo)).to.deep.equal([3, 0])
+      expect(withCapo[0].meta).to.contain('Capo - 3')
+
+      for (const paper of document.querySelectorAll('setlist-print')) paper.remove()
+      const written = await songsPrinted({ useCapo: false })
+      expect(written.map(song => song.capo)).to.deep.equal([0, 0])
+      expect(written[0].meta).to.not.contain('Capo')
+    })
+
+    it('is not offered where the capo controls are off, whatever a song has', async () => {
+      setCapoPreference(false)
+      try {
+        await rig.open(2)
+        rig.page.songs[0].currentCapo = 3
+        must($<HTMLElement>('#print-button')).click()
+        await waitUntil(() => dialog().choices.length === 2, 'the songs were offered')
+        expect(dialog().choices.map(choice => choice.capo)).to.deep.equal([0, 0])
+      } finally {
+        setCapoPreference(true)
+      }
+    })
   })
 
   it('says so when the pages could not be got ready, and prints nothing', async () => {

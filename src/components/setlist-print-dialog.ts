@@ -22,17 +22,24 @@ export class PrintRequestEvent extends Event {
   readonly blackAndWhite: boolean
   /** The PDF the Worker made for these choices is ready: share it, do not make another */
   readonly share: boolean
+  /** The songs to print, by their place in the setlist; null: all of them */
+  readonly songs: number[] | null
+  /** The chords as they are played with the capo (as on screen), or those of the key as written */
+  readonly useCapo: boolean
   constructor(
     mode: PrintMode,
     contents: Record<number, PrintContent>,
     blackAndWhite = false,
-    share = false
+    share = false,
+    { songs = null, useCapo = true }: { songs?: number[] | null; useCapo?: boolean } = {}
   ) {
     super(PrintRequestEvent.type, { bubbles: true, composed: true })
     this.mode = mode
     this.contents = contents
     this.blackAndWhite = blackAndWhite
     this.share = share
+    this.songs = songs
+    this.useCapo = useCapo
   }
 }
 
@@ -54,6 +61,8 @@ export class SetlistPrintDialog extends LitElement {
     _mode: { state: true },
     _contents: { state: true },
     _blackAndWhite: { state: true },
+    _left: { state: true },
+    _useCapo: { state: true },
     _opened: { state: true },
   }
 
@@ -66,6 +75,10 @@ export class SetlistPrintDialog extends LitElement {
   declare _mode: PrintMode
   declare _contents: Record<number, PrintContent>
   declare _blackAndWhite: boolean
+  /** The songs left out, by their place in the setlist: none until a person leaves one out, so every song is in by default */
+  declare _left: number[]
+  /** Chords for the capo, as on screen (the default), or as written in the key */
+  declare _useCapo: boolean
   /** How many times it has been opened: what a person changed in the controls is not kept to the next time */
   declare _opened: number
   _modal: Ref<AppModal> = createRef()
@@ -135,13 +148,59 @@ export class SetlistPrintDialog extends LitElement {
         gap: 0.25rem 0.75rem;
         font-size: var(--font-ui-small);
       }
-      .song .title {
+      .song .pick {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
         flex: 1 1 8rem;
         min-width: 0;
       }
+      .song .title {
+        min-width: 0;
+      }
       details.songs summary {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.5rem;
         font-size: var(--font-ui-small);
         font-weight: 600;
+        cursor: pointer;
+      }
+      /* (a flex summary has no marker of its own: this one says that it opens) */
+      details.songs summary {
+        list-style: none;
+      }
+      details.songs summary::-webkit-details-marker {
+        display: none;
+      }
+      details.songs summary::before {
+        content: '▸';
+        flex: none;
+      }
+      details.songs[open] summary::before {
+        content: '▾';
+      }
+      details.songs summary span:first-of-type {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      details.songs .count {
+        font-weight: 400;
+        opacity: 0.7;
+        white-space: nowrap;
+      }
+      details.songs .all {
+        display: flex;
+        gap: 1rem;
+      }
+      button.link {
+        border: 0;
+        background: none;
+        padding: 0;
+        font: inherit;
+        font-size: var(--font-ui-small);
+        color: var(--color-primary, #2477ad);
+        text-decoration: underline;
         cursor: pointer;
       }
       details.songs .list {
@@ -182,6 +241,8 @@ export class SetlistPrintDialog extends LitElement {
     this._mode = 'everything'
     this._contents = {}
     this._blackAndWhite = false
+    this._left = []
+    this._useCapo = true
     this._opened = 0
   }
 
@@ -190,6 +251,8 @@ export class SetlistPrintDialog extends LitElement {
     this._mode = 'everything'
     this._contents = {}
     this._blackAndWhite = false
+    this._left = []
+    this._useCapo = true
     this._opened++
     this.pdfReady = false
     this._modal.value?.show()
@@ -207,13 +270,38 @@ export class SetlistPrintDialog extends LitElement {
     }
   }
 
+  /** The songs that are to be printed, in their order */
+  _chosen(): PrintChoice[] {
+    return this.choices.filter(choice => !this._left.includes(choice.songIndex))
+  }
+
+  /** Whether to offer the capo: with the controls on (a song has a capo above 0 only then) and at least one of the songs printed having one */
+  _capoOffered(): boolean {
+    return this._chosen().some(choice => choice.capo > 0)
+  }
+
+  _leave(songIndex: number, left: boolean) {
+    this.pdfReady = false
+    this._left = left ? [...this._left, songIndex] : this._left.filter(index => index !== songIndex)
+  }
+
+  _all(all: boolean) {
+    this.pdfReady = false
+    this._left = all ? [] : this.choices.map(choice => choice.songIndex)
+  }
+
   _print() {
+    const chosen = this._chosen()
     this.dispatchEvent(
       new PrintRequestEvent(
         this._mode,
         this._contents,
         this._blackAndWhite,
-        this.pdfApp && this.pdfReady
+        this.pdfApp && this.pdfReady,
+        {
+          songs: chosen.length === this.choices.length ? null : chosen.map(c => c.songIndex),
+          useCapo: this._useCapo,
+        }
       )
     )
   }
@@ -235,25 +323,40 @@ export class SetlistPrintDialog extends LitElement {
   _renderSong(choice: PrintChoice) {
     // (a PDF made by the Worker has charts only: a lead sheet is not offered, whatever the song has)
     const noSheet = !choice.hasSheet || this.pdfApp
-    const chosen = this._contents[choice.songIndex] ?? DEFAULT_PRINT_CONTENT
+    const chosen = this._chosen().includes(choice)
+    const chosenContent = this._contents[choice.songIndex] ?? DEFAULT_PRINT_CONTENT
     return html`<div class="song">
-      <span class="title">${choice.songIndex + 1}. ${choice.title}</span>
-      ${keyed(
-        this._opened,
-        html`<select
-        aria-label=${choice.title}
-        title=${this.pdfApp ? t('print-no-sheet-pdf') : choice.hasSheet ? '' : t('print-no-sheet')}
-        @change=${(event: Event) => this._pick(choice.songIndex, event)}
-      >
-        ${PRINT_CONTENTS.map(
-          content => html`<option
-            value=${content}
-            .selected=${content === chosen}
-            ?disabled=${content === 'sheet' && noSheet}
-          >${this._contentLabel(content)}</option>`
-        )}
-      </select>`
-      )}
+      <label class="pick">
+        <input
+          type="checkbox"
+          .checked=${chosen}
+          @change=${(event: Event) =>
+            this._leave(choice.songIndex, !(event.target as HTMLInputElement).checked)}
+        />
+        <span class="title">${choice.songIndex + 1}. ${choice.title}</span>
+      </label>
+      ${
+        // (what a song prints as is for the everything mode, and for a song that is printed)
+        this._mode === 'everything'
+          ? keyed(
+              this._opened,
+              html`<select
+                aria-label=${choice.title}
+                title=${this.pdfApp ? t('print-no-sheet-pdf') : choice.hasSheet ? '' : t('print-no-sheet')}
+                ?disabled=${!chosen}
+                @change=${(event: Event) => this._pick(choice.songIndex, event)}
+              >
+                ${PRINT_CONTENTS.map(
+                  content => html`<option
+                    value=${content}
+                    .selected=${content === chosenContent}
+                    ?disabled=${content === 'sheet' && noSheet}
+                  >${this._contentLabel(content)}</option>`
+                )}
+              </select>`
+            )
+          : nothing
+      }
     </div>`
   }
 
@@ -284,18 +387,39 @@ export class SetlistPrintDialog extends LitElement {
                   ${mode('everything', t('print-mode-everything'), t('print-mode-everything-note'))}
                   ${mode('as-set', t('print-mode-as-set'), t(this.pdfApp ? 'print-mode-as-set-note-pdf' : 'print-mode-as-set-note'))}
                 </fieldset>
+                ${keyed(
+                  this._opened,
+                  // (closed: every song is in, and lyrics and chords is what nearly every song is; a long list is what makes a dialog scroll)
+                  html`<details class="songs">
+                    <summary>
+                      <span>${t(this._mode === 'everything' ? 'print-songs-heading' : 'print-songs-heading-as-set')}</span>
+                      <span class="count">${t('print-songs-count', { selected: this._chosen().length, total: this.choices.length })}</span>
+                    </summary>
+                    <div class="list">
+                      <div class="all">
+                        <button class="link" type="button" @click=${() => this._all(true)}>${t('print-songs-all')}</button>
+                        <button class="link" type="button" @click=${() => this._all(false)}>${t('print-songs-none')}</button>
+                      </div>
+                      ${this.choices.map(choice => this._renderSong(choice))}
+                    </div>
+                  </details>`
+                )}
                 ${
-                  this._mode === 'everything'
-                    ? keyed(
-                        this._opened,
-                        // (closed: lyrics and chords is what nearly every song is, and a long list is what makes a dialog scroll)
-                        html`<details class="songs">
-                          <summary>${t('print-songs-heading')}</summary>
-                          <div class="list">
-                            ${this.choices.map(choice => this._renderSong(choice))}
-                          </div>
-                        </details>`
-                      )
+                  this._capoOffered()
+                    ? html`<label class="check">
+                        ${keyed(
+                          this._opened,
+                          html`<input
+                            type="checkbox"
+                            .checked=${this._useCapo}
+                            @change=${(event: Event) => {
+                              this.pdfReady = false
+                              this._useCapo = (event.target as HTMLInputElement).checked
+                            }}
+                          />`
+                        )}
+                        <span>${t('print-use-capo')}</span>
+                      </label>`
                     : nothing
                 }
                 <label class="check">
@@ -313,7 +437,11 @@ export class SetlistPrintDialog extends LitElement {
                   <span>${t('print-black-and-white')}</span>
                 </label>
                 <div class="actions">
-                  <button class="btn primary" ?disabled=${this.busy} @click=${this._print}>
+                  <button
+                    class="btn primary"
+                    ?disabled=${this.busy || this._chosen().length === 0}
+                    @click=${this._print}
+                  >
                     ${
                       // (the share sheet opens on this tap: iOS's own share symbol, as people know it by)
                       this.pdfApp && this.pdfReady && !this.busy
