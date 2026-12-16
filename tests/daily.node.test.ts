@@ -59,7 +59,7 @@ test('the daily run is a span of its own, with how many summaries were sent and 
   assert.equal(span.name, 'chordless.worker.daily')
   assert.equal(span.kind, 1)
   assert.equal(span.parentSpanId, undefined)
-  assert.deepEqual(span.status, { code: 0 })
+  assert.equal(span.status.code ?? 0, 0) // OTLP leaves the default (UNSET) out
   assert.deepEqual(attributes(span), {
     'chordless.job': 'daily',
     'cloudflare.script_version.id': 'version-1',
