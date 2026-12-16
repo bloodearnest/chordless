@@ -31,6 +31,20 @@ describe('barLayout', () => {
   it('is 4 cells on anything wider, never more, a cell as wide as a typical bar needs', () => {
     assert.deepEqual(barLayout(900, 99, 16), { columns: 4, scale: 1, cell: 99 })
     assert.deepEqual(barLayout(2400, 99, 16), { columns: 4, scale: 1, cell: 99 })
+    // (a page whose widest bar is no wider than a typical one is not made wider)
+    assert.equal(barLayout(2400, 99, 16, 99).cell, 99)
+  })
+
+  it('makes a cell wider, where the line has room, for the widest bar of the page to fit one, and not by more than a bar and a half', () => {
+    // (a bar of two chords, twice a typical one: a cell for it squeezed to 80%, so a section of them has four bars to a line, not two)
+    const wide = barLayout(845, 121, 16, 196)
+    assert.deepEqual(wide, { columns: 4, scale: 1, cell: 157 })
+    assert.equal(spanOf(196, wide), 1)
+    assert.equal(spanOf(196, barLayout(845, 121, 16)), 2)
+    // (a bar of three, which would need more than that, takes two cells; and never a cell wider than the line has room for)
+    assert.equal(barLayout(845, 121, 16, 315).cell, 193)
+    assert.equal(spanOf(315, barLayout(845, 121, 16, 315)), 2)
+    assert.equal(barLayout(300, 121, 16, 315).cell, 121)
   })
 
   it('is not more than the longest section needs: 4 cells for two bars would leave a half-empty line', () => {

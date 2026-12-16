@@ -139,8 +139,9 @@ Read through the reader (`Moonlight Sonata (leadsheet)`, 69 measures, from a not
   pass it was matched to. The sheet's endings are still in the bars' data (`Bar.ending`, `endingsDiffer`) for the day a second time that
   differs has to be said.
 - **Cells, and a layout for each section.** A line is 4 cells (2 on a narrow screen, 1 on a very narrow one: `barLayout`; never more than 4,
-  8 was tried and looks wrong). A cell is as wide as a typical bar needs (the 75th percentile of what the bars of the page need to show their
-  chords: most have one or two), and never less than five chord heights. A long chord is **squeezed across, and not up** (`squeezeOf`,
+  8 was tried and looks wrong). A cell is as wide as the line has room for, up to a bar and a half of a typical one (the 75th percentile of what
+  the bars of the page need to show their chords: most have one or two, and never less than five chord heights), so that a bar of two chords fits one
+  cell: without that one such bar in a section made the whole section two bars to a line, and the right half of the line empty. A long chord is **squeezed across, and not up** (`squeezeOf`,
   `transform: scaleX`, to 70% at the least), as iReal's narrow chords are: the same height as every other chord, narrower. A bar that needs more
   than a cell even squeezed to 80% takes two (`spanOf`), and then **every bar of its section takes two, and the section has two bars to a line**
   (`barLines`): not a different number on each line, which looks wrong. So each section has one layout, a double bar or the end of a repeat ends
