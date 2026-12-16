@@ -211,6 +211,19 @@ describe('setlist-print-dialog', () => {
       expect(events[1].songs).to.deep.equal([0, 2])
     })
 
+    it('puts a song back when it is ticked again', async () => {
+      const dialog = await show({ choices: WITH_CAPO })
+      picks(dialog)[1].click()
+      await dialog.updateComplete
+      expect(count(dialog)).to.equal('2 of 3')
+      picks(dialog)[1].click()
+      await dialog.updateComplete
+      expect(count(dialog)).to.equal('3 of 3')
+      const events = asked(dialog)
+      button(dialog).click()
+      expect(events[0].songs).to.equal(null)
+    })
+
     it('has All and None, and cannot print no songs', async () => {
       const dialog = await show({ choices: WITH_CAPO })
       const [all, none] = Array.from(
