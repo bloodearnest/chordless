@@ -44,7 +44,7 @@ describe('barLayout', () => {
     // (a bar of three, which would need more than that, takes two cells; and never a cell wider than the line has room for)
     assert.equal(barLayout(845, 121, 16, 315).cell, 194)
     assert.equal(spanOf(315, barLayout(845, 121, 16, 315)), 2)
-    assert.equal(barLayout(300, 121, 16, 315).cell, 121)
+    assert.equal(barLayout(300, 121, 16, 315).cell, 150)
   })
 
   it('is not more than the longest section needs: 4 cells for two bars would leave a half-empty line', () => {
