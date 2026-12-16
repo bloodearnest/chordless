@@ -41,6 +41,8 @@ export class FakePads {
   sets: PadSetRecord[] = []
   /** Staged audio by its hash, as R2 keeps `pad-audio/<hash>`: kept when nothing refers to it any more */
   blobs = new Map<string, Uint8Array>()
+  /** Run once, just before the next publish is applied: another device's, landing in the middle of an upload */
+  beforePublish: (() => Promise<void>) | null = null
   readonly #instance = ++instances
   #ids = 0
   #clock: number
@@ -116,6 +118,9 @@ export class FakePads {
   }
 
   async #publish(request: Request, admin: boolean): Promise<Response> {
+    const before = this.beforePublish
+    this.beforePublish = null
+    await before?.()
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>
     const name = typeof body.name === 'string' ? body.name.trim() : ''
     if (!name || name.length > MAX_SET_NAME || /\p{Cc}/u.test(name))

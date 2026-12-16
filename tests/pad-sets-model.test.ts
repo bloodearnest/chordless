@@ -24,10 +24,12 @@ import {
   listPadSets,
   selectPadSet,
   setPadSources,
+  uploadPadSet,
 } from '../src/js/pad-set-service.ts'
 import { LibraryPads } from '../src/js/storage/library-pads.ts'
 import type { WorkerConnection } from '../src/js/worker-call.ts'
 import { FakePads } from './pad-server-fake.ts'
+import { buildZip } from './zip.ts'
 
 const { describe, it, afterEach } = window
 
@@ -49,6 +51,8 @@ type Action =
   | { do: 'reload' }
   | { do: 'select'; which: number }
   | { do: 'play'; key: string; fails: boolean }
+  /** This device uploads a whole set; `raced`: another device publishes the same set while it does */
+  | { do: 'upload'; name: string; raced: boolean }
 
 const actionArb: fc.Arbitrary<Action> = fc.oneof(
   {
@@ -59,6 +63,7 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
   { weight: 2, arbitrary: fc.record({ do: fc.constant('list' as const) }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant('reload' as const) }) },
   { weight: 2, arbitrary: fc.record({ do: fc.constant('select' as const), which: fc.nat(3) }) },
+  { weight: 2, arbitrary: fc.record({ do: fc.constant('upload' as const), name: fc.constantFrom(...NAMES), raced: fc.boolean() }) }, // biome-ignore format: one line
   { weight: 6, arbitrary: fc.record({ do: fc.constant('play' as const), key: fc.constantFrom(...KEYS), fails: fc.constantFrom(false, false, true) }) } // biome-ignore format: one line
 )
 
@@ -102,6 +107,29 @@ class World {
     this.published.set(name, publication)
   }
 
+  /** This device's own upload of a whole set (`uploadPadSet`), from a zip as a pad maker gives one */
+  async upload(name: string, raced: boolean): Promise<{ done: boolean; publication: number }> {
+    const publication = ++this.#publications
+    const zip = await buildZip(
+      PAD_FILE_KEYS.map(key => ({
+        name: `Pads/${name} - ${key}.mp3`,
+        data: audioOf(name, publication, key),
+      })),
+      `${name}.zip`
+    )
+    if (raced) this.fake.beforePublish = () => this.publish(name)
+    try {
+      await uploadPadSet(zip, name, undefined, 'space')
+      this.published.set(name, publication)
+      return { done: true, publication }
+    } catch {
+      // (another device published the set first: the person is told, and uploads again)
+      return { done: false, publication }
+    } finally {
+      this.fake.beforePublish = null
+    }
+  }
+
   /** Another device, staging some keys of a new version and never publishing it (its page was closed) */
   async halfUpload(name: string, keys: number) {
     const publication = ++this.#publications
@@ -141,6 +169,18 @@ async function held(setId: string, key: string): Promise<string | null> {
 async function step(world: World, action: Action) {
   if (action.do === 'publish') return world.publish(action.name)
   if (action.do === 'half-upload') return world.halfUpload(action.name, action.keys)
+  if (action.do === 'upload') {
+    const { done, publication } = await world.upload(action.name, action.raced)
+    // (an upload that another device beat publishes none of its own audio: the library holds the other's)
+    const held = world.fake.sets.find(set => set.name === action.name)?.files.A?.hash
+    const text = held ? new TextDecoder().decode(world.fake.blobs.get(held)) : ''
+    expect(text.startsWith(`${action.name}#${publication}:`), 'what the library holds').to.equal(
+      done
+    )
+    // (what this device uploaded is the set as it knows it, as if it had listed it: what it plays of it must be that)
+    if (done) world.listedAt.set(action.name, publication)
+    return
+  }
   if (action.do === 'list' || action.do === 'reload') {
     // (a page loaded again keeps what is stored and lists the sets again, with nothing of the list kept in memory)
     if (action.do === 'reload') setPadSources([{ spaceId: 'space', name: 'Pads', team: false, storage: new LibraryPads(world.device(), { library: LIBRARY }) }]) // biome-ignore format: one line
