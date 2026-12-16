@@ -327,7 +327,9 @@ the generators could not reach.
 - `tests/church-rules-model.node.test.ts` checks a church's rules for its people, teams and invitations (`worker/src/church.ts`,
   over the real migrations) against a model of them written in the test: four accounts do things at random, and each answer, and
   the church's members, teams, team people and live invitations after it, must be the model's. A church always has an admin,
-  and everyone on a team is a member. People are not synced from devices, so this is their test, not a model of devices.
+  and everyone on a team is a member. Days pass on Node's mocked clock, so invitations run out (good for a week, kept until the
+  next is made), with a small world of invitations to find what the large one takes thousands of runs for. People are not
+  synced from devices, so this is their test, not a model of devices.
 - `tests/overlay-sync-model.test.ts` does the same for what a person keeps for themselves (`overlay-sync.ts`; its two settings
   are a switch and how notes are named, with the values each takes), against
   `tests/overlay-server-fake.ts`, which `tests/overlay-server-contract.node.test.ts` checks against the Worker's handler. It found
