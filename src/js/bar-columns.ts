@@ -178,6 +178,11 @@ let scheduled = false
 
 /** One grid's size, for the page's layout: what its bars need, its width, and its longest section */
 export function reportSize(grid: Columned, size: GridSize): void {
+  // (a grid with no width is not on a screen, a print's paper: it has nothing to say of how wide a line is, and would make it none)
+  if (!size.width) {
+    grids.delete(grid)
+    return
+  }
   const before = grids.get(grid)
   // (to whole steps: a grid draws again when its chords change size, and measures them again, and the measure is never exact)
   const now = {

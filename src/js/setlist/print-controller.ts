@@ -171,6 +171,9 @@ export function makePdf(
   )
 }
 
+/** What a song's cues carry in place of its lead sheet where it is sent to the Worker, which draws charts only */
+const NO_MELODY = { title: null, notice: [], measures: [] }
+
 async function makePdfNow(
   songs: PrintSong[],
   options: {
@@ -207,7 +210,12 @@ async function makePdfNow(
         blackAndWhite: options.blackAndWhite,
         setlistName: options.setlistName,
         display: currentDisplayPreferences(),
-        songs: charts.map(song => ({ ...song, states: states[song.songIndex] })),
+        songs: charts.map(song => ({
+          ...song,
+          // (the bars each part is drawn in, and not the lead sheet they come from: a few kilobytes, and not a song's whole score)
+          cues: song.cues && { ...song.cues, melody: NO_MELODY, measures: [] },
+          states: states[song.songIndex],
+        })),
       },
     },
     workerConnection()

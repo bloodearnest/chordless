@@ -5,7 +5,9 @@ import {
   barLines,
   barRows,
   fitOf,
+  forgetGrid,
   needsOf,
+  reportSize,
   spanOf,
   squeezeOf,
 } from '../src/js/bar-columns.ts'
@@ -158,5 +160,40 @@ describe('barRows', () => {
       shape(barRows([bar('double'), bar('single', true), bar('repeat-end')], 4)),
       [1, 2]
     )
+  })
+})
+
+describe('the page’s layout from the grids on it', () => {
+  const tick = () => new Promise(done => setTimeout(done, 0))
+  const grid = () => {
+    const seen: { columns: number; cell: number }[] = []
+    return { seen, setLayout: (layout: { columns: number; cell: number }) => seen.push(layout) }
+  }
+
+  it('is made of the grids that have a width: one that is not on a screen (the paper of a print) says nothing, and is not asked', async () => {
+    const shown = grid()
+    const paper = grid()
+    reportSize(shown, { needs: [96], width: 800, longest: 8, sig: false })
+    reportSize(paper, { needs: [96], width: 0, longest: 8, sig: false })
+    await tick()
+    assert.equal(shown.seen.at(-1)?.columns, 4)
+    assert.deepEqual(paper.seen, [])
+    // (it did not make the page one column wide: the smallest width is the shown grid's, not 0)
+    forgetGrid(shown)
+  })
+
+  it('forgets a grid that had a width and has none now', async () => {
+    const was = grid()
+    const other = grid()
+    reportSize(was, { needs: [96], width: 100, longest: 8, sig: false })
+    reportSize(other, { needs: [96], width: 800, longest: 8, sig: false })
+    await tick()
+    assert.equal(other.seen.at(-1)?.columns, 1)
+    reportSize(was, { needs: [96], width: 0, longest: 8, sig: false })
+    // (another report is what asks for the layout again: the one that is left)
+    reportSize(other, { needs: [96, 96], width: 800, longest: 8, sig: false })
+    await tick()
+    assert.equal(other.seen.at(-1)?.columns, 4)
+    forgetGrid(other)
   })
 })

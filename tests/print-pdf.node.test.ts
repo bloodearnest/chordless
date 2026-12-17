@@ -98,6 +98,29 @@ test('the Worker draws charts only: a lead sheet, and the notes a chart takes fr
   }
 })
 
+test('the bars a part is drawn in are kept, with no lead sheet and no notes from one, and what is not bars is not', async () => {
+  const bars = { bars: [{ measure: 0, chords: [] }], matched: 1, total: 1 }
+  const cues = {
+    melody: { measures: new Array(5000).fill('a whole score') },
+    key: 'G',
+    measures: [[0, 1], null],
+    placements: [bars, null, 'not bars', { bars: 'not a list' }],
+  }
+  const { send, rendered } = world()
+  await send(body({ songs: [song('One', { cues })] }))
+  const [drawn] = rendered[0].payload.songs
+  assert.deepEqual(drawn.cues, {
+    melody: { title: null, notice: [], measures: [] },
+    key: 'G',
+    measures: [],
+    placements: [bars, null, null, null],
+  })
+  // (and no key of a kind that is not a name, or cues of another shape, is none)
+  const odd = world()
+  await odd.send(body({ songs: [song('One', { cues: { placements: [], key: 5 } })] }))
+  assert.equal((odd.rendered[0].payload.songs[0].cues as { key: string }).key, '')
+})
+
 test('it is for signed-in people only, and only POST, and only where there is a browser', async () => {
   assert.equal((await world().send(body(), { signedIn: false })).status, 401)
   assert.equal((await world().send(body(), { method: 'GET' })).status, 405)
