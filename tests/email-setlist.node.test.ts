@@ -446,6 +446,17 @@ test('charts from OnSong: "Key of", a wrapped title, the church licence is not a
   assert.equal(parseChartText('Key of E\nWords here', 'Plain Song.pdf').key, 'E')
 })
 
+test("a subtitle that points to another song's CCLI number does not give the PDF's number", () => {
+  const text = [
+    'O Come All Ye Faithful',
+    '(for simplified chords and harmonies, see CCLI song #31054 by CCLI)',
+    'Key - G | Tempo - 96 | Time - 4/4',
+    'CCLI Song # 4758525',
+    'CCLI License # 471102',
+  ].join('\n')
+  assert.equal(parseChartText(text, '4758525-lead-G.pdf').ccli, '4758525')
+})
+
 test('a filename that says nothing does not name the song', () => {
   assert.equal(parseChartText('Real Title\nKey - G', 'scan 0012.pdf').title, 'Real Title')
   assert.equal(parseChartText('Real Title\nKey - G', 'x.pdf').title, 'Real Title')
