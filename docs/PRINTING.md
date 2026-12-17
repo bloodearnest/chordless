@@ -115,6 +115,11 @@ is on**, in Chrome, Safari and Firefox alike (checked in Chromium's PDF; the oth
   - **The barlines are backgrounds** (gradients), which a print leaves out unless the element asks for them to be kept (`print-color-adjust: exact` on `.bl`): the Worker
     makes its PDF with backgrounds off (`printBackground: false`), and so does a browser's print unless the person turns "Background graphics" on.
 
+- **A long line of words and chords, set over several lines** (a column is narrow, so more of them wrap): every word has a place for a chord over it, an empty one where
+  it has none, so that the words on a line sit on one baseline. The end of a long lyric with no chord over it then had a blank row above it, as tall as a row of
+  chords, which read as a gap. `collapseEmptyChordRows` (`src/js/chord-rows.ts`, run by `<song-section>` when it is laid out at a new width) takes the empty places
+  from the words of each line that has no chord at all (`no-chords`); a word with a chord, and the words beside one, keep theirs. It is the same on a screen.
+
 ## Where the browser cannot print
 
 The installed app on an iPhone or iPad has no print window: `window.print()` does nothing in a home-screen web app (a Safari tab

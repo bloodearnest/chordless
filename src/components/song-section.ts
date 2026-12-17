@@ -3,6 +3,7 @@ import { classMap } from 'lit/directives/class-map.js'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import { listenForLongPress } from '../js/annotations/long-press.ts'
 import { nudgeLine } from '../js/annotations/nudge.ts'
+import { collapseEmptyChordRows } from '../js/chord-rows.ts'
 import type { ChartLine, ChartSegment, HideMode, ShownAnnotation } from '../js/data-types.ts'
 import type { Score } from '../js/score.ts'
 import { t } from '../js/text.ts'
@@ -636,6 +637,11 @@ export class SongSection extends LitElement {
       visibility: hidden;
     }
 
+    /* A line of a long lyric with no chord over any of it has no row for them (\`collapseEmptyChordRows\`) */
+    .song-section-wrapper .chord-unit.no-chords .chord-empty {
+      display: none;
+    }
+
     .song-section-wrapper .lyrics {
       color: var(--lyrics-color, inherit);
       font-family: var(--font-family-lyrics, inherit);
@@ -835,9 +841,12 @@ export class SongSection extends LitElement {
 
   #annotationLines: ResizeObserver | undefined
   #annotationFrame = 0
+  #chordLines: ResizeObserver | undefined
+  #chordRowsFrame = 0
 
   /** The annotations are placed once the text is laid out, and again when the line is (a new width, text size, or a font that arrived) */
   override updated() {
+    this.#watchChordRows()
     const lines = Array.from(this.renderRoot.querySelectorAll<HTMLElement>(ANNOTATED_LINES))
     this.#annotationLines?.disconnect()
     if (!lines.length) return
@@ -845,6 +854,25 @@ export class SongSection extends LitElement {
     for (const line of lines) this.#annotationLines.observe(line)
     this.#placeAnnotations()
     void document.fonts?.ready.then(() => this.#placeAnnotations())
+  }
+
+  /** A line of words with chords is looked at again when it is laid out at another width, and when a font arrives (`collapseEmptyChordRows`) */
+  #watchChordRows() {
+    const lines = Array.from(this.renderRoot.querySelectorAll<HTMLElement>('.chord-line'))
+    this.#chordLines?.disconnect()
+    if (!lines.length) return
+    this.#chordLines ??= new ResizeObserver(() => this.#collapseChordRows())
+    for (const line of lines) this.#chordLines.observe(line)
+    this.#collapseChordRows()
+    void document.fonts?.ready.then(() => this.#collapseChordRows())
+  }
+
+  #collapseChordRows() {
+    cancelAnimationFrame(this.#chordRowsFrame)
+    this.#chordRowsFrame = requestAnimationFrame(() => {
+      for (const line of this.renderRoot.querySelectorAll<HTMLElement>('.chord-line'))
+        collapseEmptyChordRows(line)
+    })
   }
 
   #placeAnnotations() {
@@ -860,6 +888,8 @@ export class SongSection extends LitElement {
     super.disconnectedCallback()
     this.#annotationLines?.disconnect()
     cancelAnimationFrame(this.#annotationFrame)
+    this.#chordLines?.disconnect()
+    cancelAnimationFrame(this.#chordRowsFrame)
   }
 
   /** @inheritdoc */
