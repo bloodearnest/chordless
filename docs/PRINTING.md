@@ -107,7 +107,8 @@ is on**, in Chrome, Safari and Firefox alike (checked in Chromium's PDF; the oth
   to a line and how wide a cell is (`measureGrids`), and then the print is made with that: a crowded bar takes two cells, or its chords are squeezed, as they
   are on a screen. The grids of the paper are laid out among themselves (`Columned.group`), not with those of the page, so measuring a column of paper
   does not change the page it is made on. A grid that has not been measured (a paper with no layout yet) has cells of eight chord heights, as many to a line as fit. A bar is as tall as its
-  chords (`min-height` from `--font-chords`, not the text's size), and its barlines with it. Its barlines are backgrounds (gradients), which a print leaves out unless the element asks for them to be kept
+  chords (`min-height` and its padding from `--font-chords`, not the text's size), and its barlines with it. The room at the side of a bar is at least 18px (`--bar-pad`),
+  what it is on a screen: a repeat sign is the same 22px on paper, and with the chords smaller there (11pt, or 9.5pt in two columns) the room was less than it needs, and the dots were printed over the first chord. Its barlines are backgrounds (gradients), which a print leaves out unless the element asks for them to be kept
   (`print-color-adjust: exact` on `.bl`): the Worker makes its PDF with backgrounds off (`printBackground: false`), and so does a browser's print
   unless the person turns "Background graphics" on, so without it the bars were chords in cells with no lines between them.
 

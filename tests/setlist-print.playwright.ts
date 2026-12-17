@@ -378,7 +378,23 @@ test.describe('Printing a setlist', () => {
     })
     expect(heights.length).toBeGreaterThan(0)
     for (const { bar, chord } of heights) expect(bar).toBeLessThanOrEqual(chord * 1.7)
-    // A bar is as wide on paper as on a screen, not a quarter of a page wide: a cell is eight chord heights (11pt) at the most
+    // A repeat sign is the same size on paper as on a screen (22px), so the room at the side of a bar is too, and not less because the chords of a print are smaller: the
+    // chord next to a repeat's dots was printed over them
+    const padding = await page.evaluate(() => {
+      const found: number[] = []
+      const walk = (root: ParentNode) => {
+        for (const el of root.querySelectorAll('*')) {
+          if (el.classList.contains('bar'))
+            found.push(Number.parseFloat(getComputedStyle(el).paddingLeft))
+          if (el.shadowRoot) walk(el.shadowRoot)
+        }
+      }
+      walk(document)
+      return found
+    })
+    expect(padding.length).toBeGreaterThan(0)
+    for (const room of padding) expect(room).toBeGreaterThanOrEqual(18)
+    // A bar is as wide on paper as on a screen, not a quarter of a page wide
     const cells = await page.evaluate(() => {
       const found: string[] = []
       const walk = (root: ParentNode) => {
@@ -395,7 +411,8 @@ test.describe('Printing a setlist', () => {
     for (const columns of cells) {
       const widths = columns.split(' ').map(Number.parseFloat)
       expect(widths.length).toBeGreaterThanOrEqual(1)
-      for (const width of widths) expect(width).toBeLessThanOrEqual(8 * 11 * (96 / 72) + 1)
+      // (a cell the paper measured is as wide as its bars need, up to a bar and a half of a typical one; the line shared out was 284px, a quarter of the page)
+      for (const width of widths) expect(width).toBeLessThanOrEqual(150)
     }
   })
 
