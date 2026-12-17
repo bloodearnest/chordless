@@ -147,6 +147,15 @@ export class SetlistPrintDialog extends LitElement {
         font-size: 0.9em;
         line-height: 1.25;
       }
+      /* On a short screen the explanations go, and what they explain stays: a dialog that scrolls is worse than one that is brief */
+      @media (max-height: 700px) {
+        .note {
+          display: none;
+        }
+        section {
+          gap: 0.4rem;
+        }
+      }
       label.check {
         display: flex;
         gap: 0.6rem;

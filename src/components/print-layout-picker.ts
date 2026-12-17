@@ -91,9 +91,8 @@ export class PrintLayoutPicker extends LitElement {
     }
     .cards {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 3rem), 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 3rem), 3.6rem));
       gap: 0.4rem;
-      max-width: 22rem;
     }
     label.card {
       position: relative;
@@ -138,6 +137,12 @@ export class PrintLayoutPicker extends LitElement {
     }
     .caption {
       opacity: 0.8;
+    }
+    /* (smaller pictures on a short screen: the dialog is as brief as it can be there) */
+    @media (max-height: 700px) {
+      .cards {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 2.6rem), 3rem));
+      }
     }
   `
 

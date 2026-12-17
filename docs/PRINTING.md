@@ -42,6 +42,7 @@ it is asked again each time the dialog opens, like the rest.
   width; the repeating header and footer are too. A part is kept whole in a column (`break-inside: avoid`), and the columns go on to the next
   page when they are full, and are even on the last one (not `column-fill: auto`, which made a page of nothing after it). The words are 10.5pt
   (chords 9.5pt), not 12pt, as a column is half a page. A lead sheet is an engraved image and stays whole.
+- **On a short screen** (under 700px tall: an iPhone SE) the explanations under "What to print" are hidden, and the pictures and gaps are smaller, so that the dialog fits without scrolling (docs/TESTING.md, "Mobile layout"). A runner's fonts are wider than a developer's: the iOS dialog has to fit with room to spare, as one that fitted by a pixel locally overflowed by 42 on GitHub's.
 - The layout goes to the Worker with the rest (`landscape`, `columns`), which prints the same page: `print-page.ts` sets it on the paper.
 
 
