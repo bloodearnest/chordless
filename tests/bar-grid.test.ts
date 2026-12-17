@@ -623,4 +623,21 @@ describe('the page’s layout, as the browser runs it', () => {
     forgetGrid(left)
     await new Promise(resolve => setTimeout(resolve, 20))
   })
+
+  it('does not lay the page out again for a grid that says what it said before', async () => {
+    const asked: number[] = []
+    const grid = { setLayout: () => asked.push(1) }
+    const size = { needs: [96, 120], width: 800, longest: 4, sig: false }
+    reportSize(grid, size)
+    await new Promise(resolve => setTimeout(resolve, 20))
+    const once = asked.length
+    reportSize(grid, { ...size, needs: [...size.needs] })
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(asked.length).to.equal(once)
+    // (and does, for one that says something else)
+    reportSize(grid, { ...size, needs: [96, 400] })
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(asked.length).to.be.greaterThan(once)
+    forgetGrid(grid)
+  })
 })
