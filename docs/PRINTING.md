@@ -100,8 +100,11 @@ is on**, in Chrome, Safari and Firefox alike (checked in Chromium's PDF; the oth
 
 - **The bar grid on paper.** The grid measures what a bar needs on a screen, and the paper is never on one (`display: none` until the print), so a
   grid there has no cell width: a print used to draw its cells as nothing, and a part with no words (an intro, an instrumental, an ending) was
-  a heading and a gap. A grid with no width says nothing to the page's layout (`reportSize`), and on paper its cells are eight chord heights wide, four to
-  a line, the width a bar gets on a screen (`@media print` in `bar-grid.ts`: the line shared out made each bar a quarter of the page, far wider than on a screen). Its barlines are backgrounds (gradients), which a print leaves out unless the element asks for them to be kept
+  a heading and a gap. A grid with no width says nothing to the page's layout (`reportSize`), and on paper its cells are eight chord heights wide, as many
+  to a line as the page (or a column of it) has room for (`@media print` in `bar-grid.ts`: the line shared out made each bar a quarter of the page, and four
+  fixed cells in a column that had room for two squeezed the chords into the barlines). It does not do what the screen's layout does for a crowded bar (a
+  bar of three chords takes two cells, or its chords are squeezed): that needs the paper to be measured at the width it prints at. A bar is as tall as its
+  chords (`min-height` from `--font-chords`, not the text's size), and its barlines with it. Its barlines are backgrounds (gradients), which a print leaves out unless the element asks for them to be kept
   (`print-color-adjust: exact` on `.bl`): the Worker makes its PDF with backgrounds off (`printBackground: false`), and so does a browser's print
   unless the person turns "Background graphics" on, so without it the bars were chords in cells with no lines between them.
 
