@@ -10,6 +10,8 @@ expected=${1:?the hash the deploy shipped}
 site=${2:-https://chordless.app}
 # How long the files of the app may take to be served everywhere after a deploy (SMOKE_FILES_WAIT, seconds)
 FILES_WAIT=${SMOKE_FILES_WAIT:-120}
+# How long between asking again (SMOKE_RETRY_SECONDS: a test shortens it)
+RETRY=${SMOKE_RETRY_SECONDS:-10}
 
 for _ in $(seq 1 24); do
   live=$(scripts/ci/live-hash.sh "$site")
@@ -57,54 +59,70 @@ if [ -n "$problems" ]; then
 elif [ "$waited" -gt 0 ]; then
   echo "::warning::The Worker did not answer as the new build for the first ${waited}s after the deploy (a deploy reaching every location)"
 fi
-page=$(curl -fsS --max-time 20 "$site/") || { echo "$site/ does not answer" >&2; status=1; }
 # The files of the app, as the page and the service worker name them. Each must be the file: the host answers a
 # path it has not got with the app shell (200, HTML), and a page of HTML kept as the app's script blanked the
 # app on 2026-12-01. The page and the API above answered, and the app was dead: so every script is fetched.
-worker=$(curl -fsS --max-time 20 "$site/service-worker.js") || { echo "$site/service-worker.js does not answer" >&2; status=1; }
-files=$(
-  {
-    grep -oE '(src|href)="/[^"]+\.(js|css)"' <<<"$page" | sed -E 's/^(src|href)="//; s/"$//'
-    grep -oE "precache:[\`\"'][^\`\"']*" <<<"$worker" | sed -E 's/^precache://; s/^.//' | tr ',' '\n'
-  } | grep '^/' | sort -u
-)
-count=$(grep -c . <<<"$files")
-if [ "$count" -lt 50 ]; then
-  echo "Could only find $count files the app is made of (the page's scripts and the worker's precache list): the check did not run" >&2
+#
+# The page and the service worker are fetched again each time, and past any cache (as the hash above is): a copy of them
+# from the build before, which a location kept for a moment after the deploy, names the files of that build, which the new
+# version does not have, so every one is a 404 for as long as it is asked for. On 2026-12-17 two deploys of three were
+# rolled back for that, with the build good: the list of files was made once, from the old copy, and asked for for two minutes.
+files=
+count=0
+fetch_problem=
+list_files() {
+  local page worker stamp
+  stamp=$(date +%s)$RANDOM
+  fetch_problem=
+  page=$(curl -fsS --max-time 20 -H 'Cache-Control: no-cache' "$site/?$stamp") || fetch_problem="$site/ does not answer"
+  worker=$(curl -fsS --max-time 20 -H 'Cache-Control: no-cache' "$site/service-worker.js?$stamp") || fetch_problem="$site/service-worker.js does not answer"
+  files=$(
+    {
+      grep -oE '(src|href)="/[^"]+\.(js|css)"' <<<"$page" | sed -E 's/^(src|href)="//; s/"$//'
+      grep -oE "precache:[\`\"'][^\`\"']*" <<<"$worker" | sed -E 's/^precache://; s/^.//' | tr ',' '\n'
+    } | grep '^/' | sort -u
+  )
+  count=$(grep -c . <<<"$files")
+  if [ -z "$fetch_problem" ] && [ "$count" -lt 50 ]; then
+    fetch_problem="Could only find $count files the app is made of (the page's scripts and the worker's precache list): the check did not run"
+  fi
+}
+check_file() {
+  local out code type
+  out=$(curl -sS --max-time 30 -o /dev/null -w '%{http_code} %{content_type}' "$site$1") || { echo "$1: did not answer"; return; }
+  code=${out%% *}
+  type=${out#* }
+  [ "$code" = 200 ] || { echo "$1: HTTP $code"; return; }
+  case "$1" in
+    *.html | /) ;;
+    *) [[ $type == text/html* ]] && echo "$1: a page of HTML, not the file" ;;
+  esac
+}
+export -f check_file
+export site
+# A deploy takes a moment to reach every location (as the hash above waits for): on 2026-12-02 two files of 238 were
+# 404 for the runner for the first seconds after a deploy, and a good build was rolled back. So it is asked again, for up
+# to two minutes, and only a file that never comes fails. (The service worker and the Worker now keep such a moment from
+# doing harm, docs/BUILD.md: a failed install is tried again.)
+waited=0
+while :; do
+  list_files
+  if [ -n "$fetch_problem" ]; then
+    problems=$fetch_problem
+  else
+    problems=$(grep . <<<"$files" | xargs -P 8 -I{} bash -c 'check_file {}')
+  fi
+  { [ -z "$problems" ] || [ "$waited" -ge "$FILES_WAIT" ]; } && break
+  sleep "$RETRY"
+  waited=$((waited + RETRY))
+done
+if [ -n "$problems" ]; then
+  echo "Files of the app that are not the file, after ${waited}s:" >&2
+  echo "$problems" | head -20 >&2
   status=1
 else
-  check_file() {
-    local out code type
-    out=$(curl -sS --max-time 30 -o /dev/null -w '%{http_code} %{content_type}' "$site$1") || { echo "$1: did not answer"; return; }
-    code=${out%% *}
-    type=${out#* }
-    [ "$code" = 200 ] || { echo "$1: HTTP $code"; return; }
-    case "$1" in
-      *.html | /) ;;
-      *) [[ $type == text/html* ]] && echo "$1: a page of HTML, not the file" ;;
-    esac
-  }
-  export -f check_file
-  export site
-  problems=$(grep . <<<"$files" | xargs -P 8 -I{} bash -c 'check_file {}')
-  # A deploy takes a moment to reach every location (as the hash above waits for): on 2026-12-02 two files of 238 were
-  # 404 for the runner for the first seconds after a deploy, and a good build was rolled back. So the ones that are not
-  # the file are asked for again, for up to two minutes, and only a file that never comes fails. (The service worker
-  # and the Worker now keep such a moment from doing harm, docs/BUILD.md: a failed install is tried again.)
-  waited=0
-  while [ -n "$problems" ] && [ "$waited" -lt "$FILES_WAIT" ]; do
-    sleep 10
-    waited=$((waited + 10))
-    problems=$(cut -d: -f1 <<<"$problems" | xargs -P 8 -I{} bash -c 'check_file {}')
-  done
-  if [ -n "$problems" ]; then
-    echo "Files of the app that are not the file, after ${waited}s:" >&2
-    echo "$problems" | head -20 >&2
-    status=1
-  else
-    echo "All $count files of the app are the files."
-    [ "$waited" -gt 0 ] && echo "::warning::Some files of the app were not served for the first ${waited}s after the deploy (a deploy reaching every location): a person who opened the app then had a broken page for that long"
-  fi
+  echo "All $count files of the app are the files."
+  [ "$waited" -gt 0 ] && echo "::warning::Some files of the app were not served for the first ${waited}s after the deploy (a deploy reaching every location): a person who opened the app then had a broken page for that long"
 fi
 # A file that is not there is a 404 that is not kept. Not the app shell with a year of "immutable":
 # a browser (and the edge) kept that under the script's name (docs/BUILD.md)

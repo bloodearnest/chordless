@@ -354,6 +354,11 @@ skip it). The plan and the apply share the `terraform` group, and the deploy has
 because an apply, or a deploy between `wrangler deploy` and its smoke test, must not be cut short (a cancel there skips
 the rollback). A job waiting for a group is replaced by a newer one. The smoke test asks the page and the API again for up
 to two minutes, as it does the files: a location can serve the new assets while it still runs the old Worker.
+The list of the files is made from the page and the service worker **each time it asks**, and past any cache (a query and `Cache-Control: no-cache`, as for
+`version.json`): a location can serve the build before's copy of the page for a moment after a deploy, which names that build's files, and
+every one of them is a 404 in the new version. Made once, from such a copy, the list failed three deploys of four on 2026-12-17 (the
+fourth was Cloudflare's API refusing the Worker's D1 binding, code 10021, "try again later"), each rolled back with the build good
+(`tests/smoke.node.test.ts` runs the script against a server that does that).
 It is also the only place `main`'s own checks run after a
 merge (`ci.yml` has no push trigger): a pull request need not be up to date with `main`, and this is what
 catches two that were each fine and are not together. A merge of only `docs/` and `TODO` starts no
