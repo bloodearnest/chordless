@@ -307,6 +307,46 @@ test.describe('Printing a setlist', () => {
     })
     const words = String(text)
     for (const chord of ['Cmaj7', 'Dsus4', 'Fadd9', 'Gm7']) expect(words).toContain(chord)
+    // The barlines are backgrounds, and a print leaves backgrounds out unless the element asks for them to be kept
+    // (the Worker makes its PDF with backgrounds off, and so does a browser's print unless the person turns them on)
+    await page.emulateMedia({ media: 'print' })
+    const kept = await page.evaluate(() => {
+      const lines: Element[] = []
+      const walk = (root: ParentNode) => {
+        for (const el of root.querySelectorAll('*')) {
+          if (el.classList.contains('bl')) lines.push(el)
+          if (el.shadowRoot) walk(el.shadowRoot)
+        }
+      }
+      walk(document)
+      return {
+        count: lines.length,
+        exact: lines.filter(
+          el => getComputedStyle(el).getPropertyValue('print-color-adjust') === 'exact'
+        ).length,
+      }
+    })
+    expect(kept.count).toBeGreaterThan(0)
+    expect(kept.exact).toBe(kept.count)
+    // A bar is as wide on paper as on a screen, not a quarter of a page wide: a cell is eight chord heights (11pt) at the most
+    const cells = await page.evaluate(() => {
+      const found: string[] = []
+      const walk = (root: ParentNode) => {
+        for (const el of root.querySelectorAll('*')) {
+          if (el.classList.contains('grid') && el.closest('bar-grid') === null)
+            found.push(getComputedStyle(el).gridTemplateColumns)
+          if (el.shadowRoot) walk(el.shadowRoot)
+        }
+      }
+      walk(document)
+      return found
+    })
+    expect(cells.length).toBeGreaterThan(0)
+    for (const columns of cells) {
+      const widths = columns.split(' ').map(Number.parseFloat)
+      expect(widths.length).toBe(4)
+      for (const width of widths) expect(width).toBeLessThanOrEqual(8 * 11 * (96 / 72) + 1)
+    }
   })
 
   test('prints the songs that are chosen, and says where each is in the setlist', async ({

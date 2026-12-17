@@ -109,10 +109,15 @@ export class BarGrid extends LitElement implements Columned {
     }
 
     /* A grid that has not been measured has no cell width (the paper of a print is not on the screen, so it is never measured, and a
-       browser prints it as it is): on paper the cells are the line shared out, and not nothing, which printed as a gap where the chords were */
+       browser prints it as it is): on paper a cell is as wide as eight chord heights, as wide as a bar gets on a screen (a typical bar
+       is five at the least, and a cell is stretched to a bar and a half of that), and not nothing, which printed as a gap where the
+       chords were, nor the line shared out, which made a bar as wide as a quarter of the page */
     @media print {
       .grid {
-        grid-template-columns: repeat(var(--bar-columns, 4), minmax(0, var(--bar-cell, 1fr)));
+        grid-template-columns: repeat(
+          var(--bar-columns, 4),
+          minmax(0, var(--bar-cell, calc(var(--font-chords, 1.2rem) * 8)))
+        );
       }
     }
 
@@ -171,6 +176,9 @@ export class BarGrid extends LitElement implements Columned {
       width: 22px;
       pointer-events: none;
       background-repeat: no-repeat;
+      /* The lines are backgrounds, which a browser leaves out of a print unless it is told not to (and the Worker's PDF is made with backgrounds off) */
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
 
     .bl.left {
