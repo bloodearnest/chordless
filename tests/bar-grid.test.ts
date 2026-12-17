@@ -614,6 +614,20 @@ describe('bar-grid', () => {
   })
 })
 
+describe('the grid on paper', () => {
+  it('has cells as wide as a bar is on a screen, as many to a line as the page has room for, where it was not measured', () => {
+    const styles = (customElements.get('bar-grid') as unknown as { styles: unknown }).styles
+    const css = [styles as { cssText: string }]
+      .flat()
+      .map(style => style.cssText)
+      .join(' ')
+    const print = css.slice(css.indexOf('@media print'))
+    // (the paper is never on a screen to be measured: eight chord heights a cell, and as many as fit, not four squeezed into a narrow column)
+    expect(print).to.match(/repeat\(\s*auto-fill/)
+    expect(print).to.match(/var\(--font-chords[^)]*\)\s*\*\s*8/)
+  })
+})
+
 describe('the page’s layout, as the browser runs it', () => {
   it('fits a bar that needs no width as it is, and does not ask the grids that left before it was made', async () => {
     expect(fitOf(0, { columns: 4, scale: 1, cell: 100 }, 1)).to.equal(1)

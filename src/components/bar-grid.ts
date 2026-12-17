@@ -110,12 +110,14 @@ export class BarGrid extends LitElement implements Columned {
 
     /* A grid that has not been measured has no cell width (the paper of a print is not on the screen, so it is never measured, and a
        browser prints it as it is): on paper a cell is as wide as eight chord heights, as wide as a bar gets on a screen (a typical bar
-       is five at the least, and a cell is stretched to a bar and a half of that), and not nothing, which printed as a gap where the
-       chords were, nor the line shared out, which made a bar as wide as a quarter of the page */
+       is five at the least, and a cell is stretched to a bar and a half of that), and as many of them go to a line as the page has room
+       for, as the screen's layout does (two where a column of the page is narrow): not nothing, which printed as a gap where the chords
+       were, nor the line shared out, which made a bar as wide as a quarter of the page, nor four cells squeezed into a column that had
+       room for two, which ran the chords into the barlines. A line of bars still ends where the layout says (a double bar, a repeat). */
     @media print {
       .grid {
         grid-template-columns: repeat(
-          var(--bar-columns, 4),
+          auto-fill,
           minmax(0, var(--bar-cell, calc(var(--font-chords, 1.2rem) * 8)))
         );
       }
@@ -135,7 +137,9 @@ export class BarGrid extends LitElement implements Columned {
       display: grid;
       grid-template-columns: repeat(var(--units), minmax(0, 1fr));
       align-items: baseline;
-      min-height: 1.6em;
+      /* As tall as the chords are (1.6em of the page's text is 1.33 chord heights at the default size, as it was): on paper the chords are 11pt and
+         the text round them is not, so a bar of the text's size was twice as tall as its chord, and its barlines with it */
+      min-height: calc(var(--font-chords, 1.2rem) * 1.333);
       padding: 0.15em var(--bar-pad);
     }
 
