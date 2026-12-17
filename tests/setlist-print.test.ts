@@ -53,6 +53,82 @@ describe('setlist-print', () => {
     expect(getComputedStyle(paper).display).to.equal('none')
   })
 
+  describe('the grids of bars', () => {
+    const BARS =
+      '{title: One}\n{key: G}\n\n{comment: Instrumental}\n[|] [C] [Em7] [A7] [|] [D] [|] [G] [|] [C] [|]'
+    const bar = (measure: number, chords: [number, string][]) => ({
+      measure,
+      chords: chords.map(([beat, text]) => ({ beat, text, how: 'exact' as const })),
+      beats: 4,
+      beatType: 4,
+      meter: '4/4',
+      barline: 'single' as const,
+      repeatStart: false,
+      ending: null,
+      section: null,
+    })
+    const withBars = (): PrintSong =>
+      song(0, {
+        parsed: new ChordProParser().parse(BARS),
+        cues: {
+          melody: { title: null, notice: [], measures: [] },
+          key: 'G',
+          measures: [],
+          placements: [
+            {
+              bars: [
+                bar(0, [
+                  [0, 'C'],
+                  [2, 'Em7'],
+                  [3, 'A7'],
+                ]),
+                bar(1, [[0, 'D']]),
+                bar(2, [[0, 'G']]),
+                bar(3, [[0, 'C']]),
+              ],
+              matched: 4,
+              total: 4,
+            },
+          ],
+        },
+      })
+    const gridsOf = (paper: SetlistPrint) => {
+      const found: HTMLElement[] = []
+      const walk = (root: ParentNode) => {
+        for (const el of root.querySelectorAll('*')) {
+          if (el.localName === 'bar-grid') found.push(el as HTMLElement)
+          if (el.shadowRoot) walk(el.shadowRoot)
+        }
+      }
+      walk(paper.renderRoot)
+      return found
+    }
+
+    it('are measured at the width it prints at, which it is never on a screen to give them, and it is not on the screen after', async () => {
+      const paper = await show({ songs: [withBars()] })
+      const grids = gridsOf(paper) as (HTMLElement & { cell: number; group: string })[]
+      expect(grids).to.have.length(1)
+      expect(grids[0].group).to.equal('paper')
+      // (they chose their layout: not the cell of 0 a grid has until it is measured)
+      expect(grids[0].cell).to.be.greaterThan(0)
+      expect(paper.measuring).to.equal(false)
+      expect(paper.hasAttribute('measuring')).to.equal(false)
+      expect(getComputedStyle(paper).display).to.equal('none')
+    })
+
+    it('are measured at the width of a column of a page when it is in two, and of a turned page when it is landscape', async () => {
+      const cells = async (set: Partial<SetlistPrint>) => {
+        const paper = await show({ songs: [withBars()], ...set })
+        return (gridsOf(paper)[0] as HTMLElement & { cell: number; columns: number }).cell
+      }
+      const wide = await cells({ columns: 1 })
+      const column = await cells({ columns: 2 })
+      const turned = await cells({ landscape: true, columns: 2 })
+      expect(column).to.be.lessThanOrEqual(wide)
+      expect(turned).to.be.greaterThan(0)
+    })
+  })
+
   it('starts each song in a section of its own, with its title, writers, key and notice', async () => {
     const paper = await show({ songs: [song(0), song(1)], setlistName: 'Sunday' })
     const pages = paper.renderRoot.querySelectorAll('section.song')
