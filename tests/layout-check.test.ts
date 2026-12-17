@@ -25,7 +25,7 @@ let abort: AbortController
 function build(sectionWidth = '100%', buttonSize = ['40px', '40px']) {
   root = document.createElement('div')
   root.innerHTML = `
-    <button class="share-button" style="display:block;width:${buttonSize[0]};height:${buttonSize[1]};padding:0"></button>
+    <button class="overview-action" style="display:block;width:${buttonSize[0]};height:${buttonSize[1]};padding:0"></button>
     <div class="song-container" style="display:flex;overflow-x:auto;width:300px;height:100px;scroll-behavior:auto">
       <div class="section" style="flex:none;width:${sectionWidth}"></div>
       <div class="section" style="flex:none;width:${sectionWidth}"></div>
@@ -106,7 +106,7 @@ describe('readLayout', () => {
     expect(read?.snapOffset).to.equal(200)
     expect(read?.buttonStretch).to.be.closeTo(0.3, 0.001)
     // (which button, and how big, so that a report says what is stretched and by how much)
-    expect(read?.buttonWorst).to.match(/^share-button 52x40$/)
+    expect(read?.buttonWorst).to.match(/^overview-action 52x40$/)
     expect(layoutProblems(read as LayoutReading)).to.have.members([
       'section_width',
       'off_snap',
@@ -131,7 +131,7 @@ describe('readLayout', () => {
 
   it('leaves out a button that is not shown, and says nothing before the songs are there', () => {
     build()
-    ;(root.querySelector('.share-button') as HTMLElement).style.display = 'none'
+    ;(root.querySelector('.overview-action') as HTMLElement).style.display = 'none'
     expect(readLayout(root, row)?.buttonStretch).to.equal(0)
     row.textContent = ''
     expect(readLayout(root, row)).to.equal(null)
@@ -300,7 +300,7 @@ describe('watchLayout', () => {
     expect(String(settled.attributes['chordless.layout.still'])).to.include('section_width')
     expect(String(settled.attributes['chordless.layout.still'])).to.include('button_shape')
     // (and which button, how big, and how stretched in whole percent, as a fraction was lost in a column of 0s)
-    expect(settled.attributes['chordless.layout.button_worst']).to.equal('share-button 52x40')
+    expect(settled.attributes['chordless.layout.button_worst']).to.equal('overview-action 52x40')
     expect(settled.attributes['chordless.layout.button_stretch_pct']).to.equal(30)
     expect(row.scrollLeft).to.equal(200)
   })

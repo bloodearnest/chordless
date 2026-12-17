@@ -1355,8 +1355,8 @@ body.edit-mode .key-selector:focus {
   background-color: rgba(255, 255, 255, 0.1);
 }
 
-/* The share button in the setlist's header, a round icon button like the edit and info ones: lit while the setlist is shared */
-.share-button {
+/* Print and share, round icon buttons in the overview's second header, lit while the setlist is shared */
+.overview-action {
   background: none;
   border: 2px solid var(--header-text, white);
   color: var(--header-text, white);
@@ -1374,11 +1374,8 @@ body.edit-mode .key-selector:focus {
   transition: all 0.2s;
 }
 
-.share-button[hidden] {
-  display: none;
-}
 
-.share-button:hover {
+.overview-action:hover {
   background-color: rgba(255, 255, 255, 0.2);
 }
 
@@ -1446,7 +1443,7 @@ body.edit-mode .key-selector:focus {
   text-align: center;
 }
 
-.share-button.shared {
+.overview-action.shared {
   background-color: var(--button-bg, #3498db);
   color: var(--header-text, white);
 }

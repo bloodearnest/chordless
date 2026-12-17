@@ -126,7 +126,7 @@ Durable Object named by the share file's id (`SHARE_ROOM`, migration v2).
   sync's minute tick for a "changed" that was missed, and a share has nothing else. (Found by the
   two-browser test, where Drive was slow once; the cost is one conditional request,
   a 304, every 30 s.)
-- **The dot** in the setlist's header (`#live-status`, `data-sync`, `live-sync-status.ts`): green when every
+- **The dot** in the setlist's header, beside the edit button (`#live-status`, `data-sync`, `live-sync-status.ts`): green when every
   channel is up, amber while connecting, hollow when not. Hollow loses nothing. It is shown on the overview
   of a setlist that has a room, and not otherwise (a Personal space has none). It is not a button.
 - **Out of sight.** The channels are let go `AWAY_MS` (5 minutes) after the app is hidden (the system drops a

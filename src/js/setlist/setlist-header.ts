@@ -101,11 +101,11 @@ export class SetlistHeader {
         : 'Setlist'
     if (!appHeader) return
 
-    // On a phone the overview's title is the date alone, and the name (or, with none, the type of
-    // service) a row under it: the top row has little room
+    // On a phone the overview's title is the date alone, and the name a row under it: the top row has
+    // little room. (With no name there is no row: the type of service is in the subheader)
     const onOverview = !song && currentSetlist
     const phoneHeading = onOverview ? formatSetlistDate(currentSetlist.date, 'compact') : ''
-    const subheading = onOverview ? currentSetlist.name || currentSetlist.type || '' : ''
+    const subheading = onOverview ? currentSetlist.name || '' : ''
 
     appHeader.showEditToggle = true
     void this.showScore(song)
@@ -267,11 +267,10 @@ export class SetlistHeader {
   /** The share and print buttons: on the overview only. Share is lit while the setlist is shared */
   showButtons(show: boolean) {
     this.refreshLive()
-    const print = this.#find('#print-button')
-    if (print) print.hidden = !show
+    const header = this.#find<AppHeader>('#app-header')
+    if (header) header.subheaderTools = show
     const share = this.#find('#share-button')
     if (!share) return
-    share.hidden = !show
     share.classList.toggle('shared', Boolean(this.#find<SetlistShare>('#setlist-share')?.shared))
   }
 

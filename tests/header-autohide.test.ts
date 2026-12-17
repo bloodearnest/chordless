@@ -8,7 +8,6 @@ describe('autohideHeader', () => {
   let container: HTMLElement
   let abort: AbortController
   let phone: boolean
-  let shown: boolean
   let realMatchMedia: typeof window.matchMedia
   let onMediaChange: (() => void) | undefined
 
@@ -36,7 +35,6 @@ describe('autohideHeader', () => {
     document.body.append(root)
 
     phone = true
-    shown = true
     onMediaChange = undefined
     realMatchMedia = window.matchMedia
     window.matchMedia = (() => ({
@@ -52,7 +50,6 @@ describe('autohideHeader', () => {
     autohideHeader({
       header: header as never,
       root,
-      songShown: () => shown,
       signal: abort.signal,
     })
   })
@@ -101,12 +98,6 @@ describe('autohideHeader', () => {
     scrollTo(200)
     expect(header.tucked).to.equal(true)
     container.dispatchEvent(new Event('scroll'))
-    expect(header.tucked).to.equal(false)
-  })
-
-  it('does not tuck the header away on the overview', () => {
-    shown = false
-    scrollTo(200)
     expect(header.tucked).to.equal(false)
   })
 

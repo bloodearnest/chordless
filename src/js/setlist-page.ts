@@ -354,7 +354,6 @@ export class SetlistPage {
       autohideHeader({
         header,
         root: this.root,
-        songShown: () => this.currentSongIndex >= 0,
         signal: this._abort.signal,
       })
     }

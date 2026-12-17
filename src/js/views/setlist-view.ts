@@ -50,7 +50,7 @@ export function setlistTemplate({
         show-info-button
       >
         <button
-          slot="tools"
+          slot="live"
           class="live-status"
           id="live-status"
           aria-label=${t('live-status-connecting')}
@@ -60,24 +60,22 @@ export function setlistTemplate({
           <app-icon name="radio" size="24"></app-icon>
         </button>
         <button
-          slot="tools"
-          class="share-button"
+          slot="subheader-tools"
+          class="overview-action"
           id="print-button"
           aria-label=${t('setlist-print')}
           title=${t('setlist-print')}
-          hidden
         >
           <app-icon name="printer" size="24"></app-icon>
         </button>
         ${
           shareable
             ? html`<button
-              slot="tools"
-              class="share-button"
+              slot="subheader-tools"
+              class="overview-action"
               id="share-button"
               aria-label=${t('setlist-share')}
               title=${t('setlist-share')}
-              hidden
             >
               <app-icon name="share" size="24"></app-icon>
             </button>`

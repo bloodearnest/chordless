@@ -62,7 +62,8 @@ export class HeaderInfoClickEvent extends Event {
  * Slots:
  * @slot controls - Page-specific controls (the song's key, capo and tempo). On phones they are a
  *   second row under the title; on wider screens they share the one row, before the icons
- * @slot tools - Icon buttons at the end of the top row, before the edit and info buttons (e.g. share)
+ * @slot live - The live icon: always right before the edit button, so it stays in one place
+ * @slot subheader-tools - Icon buttons at the end of the second header (on the setlist's overview: print and share)
  * @slot actions - Buttons in the top row, after the title (e.g. the home page's create-setlist button)
  *
  * Events:
@@ -92,6 +93,7 @@ export class AppHeader extends LitElement {
     phoneHeading: { type: String, attribute: 'phone-heading' },
     subheading: { type: String },
     subheader: { type: String },
+    subheaderTools: { type: Boolean, attribute: 'subheader-tools' },
     tucked: { type: Boolean, reflect: true },
     _slottedControls: { state: true }, // whether anything is in the controls slot
     _updateReady: { state: true }, // whether a new version of the app is waiting
@@ -110,6 +112,8 @@ export class AppHeader extends LitElement {
   declare phoneHeading: string
   declare subheading: string
   declare subheader: string
+  /** Show the second header for the buttons in its `subheader-tools` slot, even with no text */
+  declare subheaderTools: boolean
   declare tucked: boolean
   declare _slottedControls: boolean
   declare _updateReady: boolean
@@ -161,7 +165,7 @@ export class AppHeader extends LitElement {
 
     /* A second header: a band under the first, across its width, a shade lighter */
     .subheader {
-      padding: 0.35rem var(--gap);
+      padding: 0.5rem var(--gap);
       text-align: left;
       font-size: var(--font-ui-small);
       font-weight: 600;
@@ -169,9 +173,25 @@ export class AppHeader extends LitElement {
       background-color: color-mix(in srgb, var(--header-bg), white 14%);
       color: var(--header-text, white);
       border-top: 1px solid color-mix(in srgb, var(--header-bg), white 25%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--gap);
+    }
+
+    .subheader-text {
+      flex: 1;
+      min-width: 0;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+
+    .subheader-tools {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-shrink: 0;
     }
 
     /* Larger padding and gap on tablet/desktop */
@@ -482,6 +502,7 @@ export class AppHeader extends LitElement {
     this.phoneHeading = ''
     this.subheading = ''
     this.subheader = ''
+    this.subheaderTools = false
     this.tucked = false
     this._slottedControls = false
     this._updateReady = appUpdate.ready
@@ -620,7 +641,6 @@ export class AppHeader extends LitElement {
           </div>
           <div class="header-actions"><slot name="actions"></slot></div>
           <div class="header-icons">
-            <slot name="tools"></slot>
             ${
               this.showMelodyToggle
                 ? html`
@@ -644,6 +664,7 @@ export class AppHeader extends LitElement {
                 `
                 : ''
             }
+            <slot name="live"></slot>
             ${
               this.showEditToggle
                 ? html`
@@ -686,7 +707,14 @@ export class AppHeader extends LitElement {
           <slot name="controls" @slotchange=${this._onControlsSlotChange}></slot>
         </div>
       </header>
-      ${this.subheader ? html`<div class="subheader" part="subheader">${this.subheader}</div>` : ''}
+      ${
+        this.subheader || this.subheaderTools
+          ? html`<div class="subheader" part="subheader">
+            <span class="subheader-text">${this.subheader}</span>
+            <span class="subheader-tools"><slot name="subheader-tools"></slot></span>
+          </div>`
+          : ''
+      }
     `
   }
 
