@@ -1058,11 +1058,13 @@ export class SetlistPage {
     dialog.addEventListener(
       PrintRequestEvent.type,
       event => {
-        const { mode, contents, blackAndWhite, share, songs, useCapo } = event as PrintRequestEvent
+        const { mode, contents, blackAndWhite, share, songs, useCapo, layout } =
+          event as PrintRequestEvent
         const host = this._printHost()
         const options = {
           mode,
           blackAndWhite,
+          layout,
           setlistName: host.setlistName(),
           resolve: host.resolve,
         }

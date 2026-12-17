@@ -1661,9 +1661,9 @@ setlist-share = Share setlist
 # The button by Share, and the heading of the dialog it opens
 setlist-print = Print setlist
 print-heading = Print setlist
-print-intro = Each song starts on a page of its own, in the key and capo shown now. The print window opens next: choose "Save as PDF" there for one PDF file, or a printer.
+print-intro = One song to a page. The print window opens next: choose "Save as PDF" there for a file, or a printer.
 # The same, where this device cannot print (the installed app on an iPhone or iPad): Chordless makes a PDF to share.
-print-intro-pdf = iOS does not let an installed web app print directly, so Chordless makes a PDF of the setlist instead, one song to a page, to print, save or send. It needs a connection, and does not support printing lead sheets, only ChordPro charts.
+print-intro-pdf = iOS does not let an installed web app print directly, so Chordless makes a PDF instead. It needs a connection, and does not support printing lead sheets, only ChordPro charts.
 # The button there: first it makes the PDF, then it opens the share sheet (Print and Save to Files are in it).
 print-make-pdf = Make PDF
 print-share-pdf = Share PDF
@@ -1671,13 +1671,20 @@ print-mode-heading = What to print
 print-mode-everything = Every part of every song
 print-mode-everything-note = Ignores what is hidden or collapsed.
 print-mode-as-set = As shown now
-print-mode-as-set-note = Each part as you have it set: hidden parts left out. A song shown as its lead sheet prints that.
+print-mode-as-set-note = Each part as you have it set; hidden parts are left out.
 # The same, where this device cannot print and Chordless makes a PDF (lead sheets are not in it)
 print-mode-as-set-note-pdf = Each part as you have it set: hidden parts left out.
 # Opens the list of the setlist's songs, each with what it prints as (lyrics and chords unless changed)
-print-songs-heading = Songs, and what each prints as
+# The layout of the page: the heading over three small pictures, and what each is called (read by a screen reader, in a tooltip, and as the caption under the pictures: { $columns } is 1 or 2)
+print-layout-heading = Page layout
+print-layout-portrait = { $columns ->
+    [one] Portrait, 1 column
+   *[other] Portrait, { $columns } columns
+}
+print-layout-landscape = Landscape, 2 columns
+print-songs-heading = Choose songs and content
 # The same when only the songs are chosen (each part is printed as it is shown)
-print-songs-heading-as-set = Songs
+print-songs-heading-as-set = Choose songs
 # How many of the setlist's songs will print: { $selected } of { $total }
 print-songs-count = { $selected } of { $total }
 # Buttons in the list of songs: tick every song, or none

@@ -165,6 +165,34 @@ describe('the setlist page: printing', () => {
     ])
   })
 
+  it('prints in the layout that was chosen: portrait and two columns unless it says otherwise', async () => {
+    await rig.open(1)
+    stubPrint()
+    let seen: SetlistPrint | null = null
+    window.print = () => {
+      printed++
+      seen = paper()
+    }
+    dialog().dispatchEvent(new PrintRequestEvent('everything', {}))
+    await waitUntil(() => printed === 1, 'it printed')
+    expect([
+      must(seen as SetlistPrint | null).landscape,
+      must(seen as SetlistPrint | null).columns,
+    ]).to.deep.equal([false, 2])
+
+    for (const old of document.querySelectorAll('setlist-print')) old.remove()
+    dialog().dispatchEvent(
+      new PrintRequestEvent('everything', {}, false, false, {
+        layout: { landscape: true, columns: 2 },
+      })
+    )
+    await waitUntil(() => printed === 2, 'it printed again')
+    expect([
+      must(seen as SetlistPrint | null).landscape,
+      must(seen as SetlistPrint | null).columns,
+    ]).to.deep.equal([true, 2])
+  })
+
   describe('the capo', () => {
     const songsPrinted = async (options: { useCapo?: boolean }) => {
       let seen: SetlistPrint | null = null
@@ -282,6 +310,8 @@ describe('the setlist page: printing', () => {
       await waitUntil(() => dialog().pdfReady, 'the PDF was made')
       expect(made).to.have.length(1)
       expect(made[0].blackAndWhite).to.equal(true)
+      // (the layout goes to the Worker, which prints the page: portrait in two columns, unless it was chosen)
+      expect([made[0].landscape, made[0].columns]).to.deep.equal([false, 2])
       const songs = made[0].songs as { title: string; content: string; sheet: unknown }[]
       expect(songs.map(song => song.title)).to.deep.equal(['Alpha', 'Bravo'])
       expect(songs.map(song => song.content)).to.deep.equal(['both', 'chords'])

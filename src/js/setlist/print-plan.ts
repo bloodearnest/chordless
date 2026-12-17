@@ -13,6 +13,25 @@ import { t } from '../text.ts'
  */
 export type PrintMode = 'everything' | 'as-set'
 
+/** How the page is laid out: its orientation, and how many columns a chart is set in (a lead sheet is one, an engraved image) */
+export interface PrintLayout {
+  landscape: boolean
+  columns: 1 | 2
+}
+
+/** Portrait, and two columns: a song is half as long, and the words are still the size of a hymn book's */
+export const DEFAULT_PRINT_LAYOUT: PrintLayout = { landscape: false, columns: 2 }
+
+/**
+ * The layouts there are, in the order they are offered: portrait in one column or two, and landscape in two. Landscape in one is not
+ * one: a line the width of a wide page is too long to read at a glance, and a music stand is where landscape is for.
+ */
+export const PRINT_LAYOUTS: readonly PrintLayout[] = [
+  { landscape: false, columns: 1 },
+  { landscape: false, columns: 2 },
+  { landscape: true, columns: 2 },
+]
+
 /** What of a song is printed in `everything` mode: its words and chords, one of them, or its lead sheet */
 export type PrintContent = 'both' | 'lyrics' | 'chords' | 'sheet'
 

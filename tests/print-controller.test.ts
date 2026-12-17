@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing'
-import type { PrintSong } from '../src/components/setlist-print.ts'
+import type { PrintSong, SetlistPrint } from '../src/components/setlist-print.ts'
 import { ChordProParser } from '../src/js/parser.ts'
 import { printSongs } from '../src/js/setlist/print-controller.ts'
 
@@ -38,6 +38,30 @@ describe('printing the songs', () => {
     await printSongs([song()], options)
     await printSongs([song()], options)
     expect(document.querySelectorAll('setlist-print')).to.have.length(1)
+  })
+
+  it('sets the paper as the layout says: two columns in portrait unless it says otherwise', async () => {
+    window.print = () => {}
+    const options = {
+      mode: 'everything' as const,
+      setlistName: 'S',
+      resolve: () => ({ hideMode: 'none' as const, isCollapsed: false, isHidden: false }),
+    }
+    await printSongs([song()], options)
+    let paper = document.querySelector<SetlistPrint>('setlist-print')
+    expect([paper?.landscape, paper?.columns]).to.deep.equal([false, 2])
+    expect([paper?.hasAttribute('landscape'), paper?.getAttribute('columns')]).to.deep.equal([
+      false,
+      '2',
+    ])
+
+    await printSongs([song()], { ...options, layout: { landscape: true, columns: 2 } })
+    paper = document.querySelector<SetlistPrint>('setlist-print')
+    expect([paper?.landscape, paper?.columns]).to.deep.equal([true, 2])
+    expect([paper?.hasAttribute('landscape'), paper?.getAttribute('columns')]).to.deep.equal([
+      true,
+      '2',
+    ])
   })
 
   it('takes the paper out and says why when it could not be drawn', async () => {

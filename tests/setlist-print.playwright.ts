@@ -484,6 +484,172 @@ test.describe('Printing a setlist', () => {
     }
   })
 
+  test('the layout chosen in the dialog is the paper’s', async ({ page }) => {
+    await openApp(page, '/')
+    await seedSetlist(page)
+    await page.goto('/setlist/seeded-setlist')
+    await page.evaluate(() => {
+      window.print = () => {}
+    })
+    await page.locator('#print-button').click()
+    const cards = page.locator('setlist-print-dialog print-layout-picker label.card')
+    await expect(cards).toHaveCount(3)
+    // (portrait and two columns to start with: the card that is lit says so)
+    await expect(cards.nth(1).locator('input')).toBeChecked()
+    await expect(page.locator('setlist-print-dialog print-layout-picker .caption')).toHaveText(
+      'Portrait, 2 columns'
+    )
+    await page.locator('setlist-print-dialog button.primary').click()
+    const paper = page.locator('setlist-print')
+    await expect(paper).toHaveAttribute('columns', '2')
+    await expect(paper).not.toHaveAttribute('landscape', /.*/)
+
+    // (landscape in two columns: the last of three)
+    await page.locator('#print-button').click()
+    await cards.nth(2).click()
+    await expect(page.locator('setlist-print-dialog print-layout-picker .caption')).toHaveText(
+      'Landscape, 2 columns'
+    )
+    await page.locator('setlist-print-dialog button.primary').click()
+    await expect(paper).toHaveAttribute('landscape', '')
+    await expect(paper).toHaveAttribute('columns', '2')
+
+    // (and portrait in one: the first)
+    await page.locator('#print-button').click()
+    await cards.nth(0).click()
+    await page.locator('setlist-print-dialog button.primary').click()
+    await expect(paper).not.toHaveAttribute('landscape', /.*/)
+    await expect(paper).toHaveAttribute('columns', '1')
+  })
+
+  test('the pages are as wide as they are tall, or the other way, and a chart is in one column or two', async ({
+    page,
+    browserName,
+  }) => {
+    // (only Chromium can make a PDF)
+    test.skip(browserName !== 'chromium')
+    await page.goto('/print.html')
+    const draw = (landscape: boolean, columns: 1 | 2) =>
+      page.evaluate(
+        async ([landscape, columns]) => {
+          const { ChordProParser } = await import('/js/parser.ts')
+          const verses = Array.from(
+            { length: 9 },
+            (_, i) =>
+              `{comment: Verse ${i + 1}}\n[D]First line of verse ${i + 1}\n[G]Second line\n[A]Third line\n[D]Last line ${i + 1} ends`
+          ).join('\n\n')
+          const parsed = new ChordProParser().parse(`{title: Alpha}\n{key: G}\n\n${verses}`)
+          const { renderPrint } = window as unknown as {
+            renderPrint(request: unknown): Promise<void>
+          }
+          await renderPrint({
+            mode: 'everything',
+            blackAndWhite: false,
+            landscape,
+            columns,
+            setlistName: 'Sunday',
+            display: { nashville: false, unicodeAccidentals: false, tuning: 0, pitch: 'concert' },
+            songs: [
+              {
+                songIndex: 0,
+                title: 'Alpha',
+                author: '',
+                meta: '',
+                parsed,
+                capo: 0,
+                tuning: null,
+                pitch: null,
+                annotations: null,
+                cues: null,
+                content: 'both',
+                sheet: null,
+                notice: [],
+                states: parsed.sections.map(() => ({
+                  hideMode: 'none',
+                  isCollapsed: false,
+                  isHidden: false,
+                })),
+              },
+            ],
+          })
+        },
+        [landscape, columns] as const
+      )
+    await page.emulateMedia({ media: 'print' })
+    const { getDocumentProxy } = await import('unpdf')
+
+    /** The first page of a PDF of that layout: how big, how many pages, and whether the verses are in the right half too */
+    async function made(landscape: boolean, columns: 1 | 2) {
+      await draw(landscape, columns)
+      const pdf = await getDocumentProxy(
+        new Uint8Array(await page.pdf({ preferCSSPageSize: true }))
+      )
+      const first = await pdf.getPage(1)
+      const { width, height } = first.getViewport({ scale: 1 })
+      const text = await first.getTextContent()
+      const verses = text.items.flatMap(item =>
+        'str' in item && /^(Verse|First line)/.test(item.str) ? [item.transform[4] as number] : []
+      )
+      return {
+        wide: width > height,
+        pages: pdf.numPages,
+        right: verses.some(x => x > width / 2),
+        verses: verses.length,
+      }
+    }
+
+    const portraitOne = await made(false, 1)
+    const portraitTwo = await made(false, 2)
+    const landscapeTwo = await made(true, 2)
+    expect([portraitOne.wide, portraitTwo.wide, landscapeTwo.wide]).toEqual([false, false, true])
+    // (in two columns, the right half of the page has verses on it; in one, it has none)
+    expect([portraitOne.right, portraitTwo.right, landscapeTwo.right]).toEqual([false, true, true])
+    // (and two columns make a song shorter)
+    expect(portraitTwo.pages).toBeLessThan(portraitOne.pages)
+    expect(portraitTwo.verses).toBeGreaterThan(0)
+  })
+
+  for (const { width, height } of [
+    { width: 390, height: 844 },
+    { width: 375, height: 667 },
+    { width: 768, height: 1024 },
+  ]) {
+    test(`the three layout pictures are in the middle of the dialog, in a row, on a ${width} x ${height} screen`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height })
+      await openApp(page, '/')
+      await seedSetlist(page)
+      await page.goto('/setlist/seeded-setlist')
+      await expect(page.locator('#print-button')).toBeVisible()
+      await page.locator('#print-button').click()
+      await expect(page.locator('setlist-print-dialog print-layout-picker')).toBeVisible()
+      const place = await page.evaluate(() => {
+        const dialog = document.querySelector('setlist-print-dialog')
+        const body = dialog?.shadowRoot
+          ?.querySelector('app-modal')
+          ?.shadowRoot?.querySelector('.modal-body') as HTMLElement
+        const cards = [
+          ...(dialog?.shadowRoot
+            ?.querySelector('print-layout-picker')
+            ?.shadowRoot?.querySelectorAll('label.card') ?? []),
+        ].map(card => card.getBoundingClientRect())
+        const box = body.getBoundingClientRect()
+        return {
+          rows: new Set(cards.map(card => Math.round(card.top))).size,
+          left: cards[0].left - box.left,
+          right: box.right - cards[2].right,
+          width: cards[0].width,
+        }
+      })
+      expect(place.rows).toBe(1)
+      // (the same room either side: in the middle)
+      expect(Math.abs(place.left - place.right)).toBeLessThan(2)
+      // (a picture is big enough to see: 48px on a short screen, which has no room, and more where there is)
+      expect(place.width).toBeGreaterThanOrEqual(height >= 700 ? 80 : 46)
+    })
+  }
+
   // The dialog is fluid: it is the width of the phone, whatever the phone, and never scrolls sideways. Nor does it
   // scroll up and down on a phone as small as the smallest that can run iOS 17 (375 x 667), until a person opens the list of songs
   for (const { width, height, pdfApp } of [

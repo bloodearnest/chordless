@@ -30,6 +30,22 @@ Two choices (`PrintMode`, `print-plan.ts`):
 
 The key, capo, tuning and instrument pitch are the ones on screen (the capo unless it is turned off, above).
 
+**Page layout** (`print-layout-picker.ts`: three small pictures to choose from, in the outline style of the app's icons, as a browser's own
+print window draws the orientation it offers): portrait in one column or two, or landscape in two. **Landscape in one column is not offered**: a line the width of a wide page is too long to read at a glance, and a landscape page is for a music stand, where two columns is the point (a request for it, to the Worker, is two columns too, and the stylesheet sets a landscape page in two). **Portrait in two columns** is the default, and
+it is asked again each time the dialog opens, like the rest.
+
+- **We set the page's orientation**, so the print window's own Orientation choice is not ours to offer: `<setlist-print>` names a page
+  (`page: print-portrait` or `print-landscape`) and `style.css` gives each its `size: portrait|landscape`. A named page, as an `@page` rule
+  cannot be in a shadow root. The paper is the person's own (A4, Letter), only turned. Chromium and the iOS PDF follow it (checked: the PDF's
+  pages are 792 x 612 in landscape); desktop Safari has been patchy with a page's `size`, which is untried here.
+- **Two columns** are CSS multi-column on a block around the chart (`.chart`), below the title and above the notice, which are the page's
+  width; the repeating header and footer are too. A part is kept whole in a column (`break-inside: avoid`), and the columns go on to the next
+  page when they are full, and are even on the last one (not `column-fill: auto`, which made a page of nothing after it). The words are 10.5pt
+  (chords 9.5pt), not 12pt, as a column is half a page. A lead sheet is an engraved image and stays whole.
+- **On a short screen** (under 700px tall: an iPhone SE) the explanations under "What to print" are hidden, and the pictures and gaps are smaller, so that the dialog fits without scrolling (docs/TESTING.md, "Mobile layout"). A runner's fonts are wider than a developer's: the iOS dialog has to fit with room to spare, as one that fitted by a pixel locally overflowed by 42 on GitHub's.
+- The layout goes to the Worker with the rest (`landscape`, `columns`), which prints the same page: `print-page.ts` sets it on the paper.
+
+
 A **Black and white** box (off each time the dialog opens) makes the chords, annotations, grey text and small print all black, for a
 printer with no colour or a page to be copied (`black-and-white` on `<setlist-print>`).
 

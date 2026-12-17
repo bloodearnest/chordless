@@ -161,6 +161,35 @@ describe('setlist-print', () => {
     expect(where).to.deep.equal(['Song 3 of 7', 'Song 6 of 7'])
   })
 
+  describe('the page layout', () => {
+    it('is portrait in two columns until it is told otherwise, and says so as attributes (the stylesheet’s)', async () => {
+      const paper = await show({ songs: [song(0)] })
+      expect(paper.hasAttribute('landscape')).to.equal(false)
+      expect(paper.getAttribute('columns')).to.equal('2')
+    })
+
+    it('says landscape, and one column, as attributes', async () => {
+      const paper = await show({ songs: [song(0)], landscape: true, columns: 1 })
+      expect(paper.hasAttribute('landscape')).to.equal(true)
+      expect(paper.getAttribute('columns')).to.equal('1')
+    })
+
+    it('sets a chart in a block of its own, for its columns, below the title and above the notice', async () => {
+      const paper = await show({ songs: [song(0)] })
+      const chart = paper.renderRoot.querySelector('.chart')
+      expect(chart?.querySelector('song-display')).to.not.equal(null)
+      // (the title and the notice are the page's width, not in a column)
+      expect(chart?.contains(paper.renderRoot.querySelector('h1'))).to.equal(false)
+      expect(chart?.contains(paper.renderRoot.querySelector('.notice'))).to.equal(false)
+    })
+
+    it('does not set a lead sheet in columns: it is an engraved image', async () => {
+      const sheet = { melody: null, key: 'G', songKey: 'G' } as unknown as PrintSong['sheet']
+      const paper = await show({ songs: [song(0, { sheet })] })
+      expect(paper.renderRoot.querySelector('.chart')).to.equal(null)
+    })
+  })
+
   describe('annotations', () => {
     const annotated = () => {
       const parsed = new ChordProParser().parse(CHART)

@@ -14,6 +14,8 @@ import type { PrintMode } from './setlist/print-plan.ts'
 export interface PrintRequest {
   mode: PrintMode
   blackAndWhite: boolean
+  landscape: boolean
+  columns: 1 | 2
   setlistName: string
   /** How the person has chords shown */
   display: DisplayPreferences
@@ -32,6 +34,8 @@ window.renderPrint = async request => {
   paper.songs = request.songs
   paper.mode = request.mode
   paper.blackAndWhite = request.blackAndWhite
+  paper.landscape = request.landscape
+  paper.columns = request.columns
   paper.setlistName = request.setlistName
   document.querySelector('setlist-print')?.remove()
   document.body.append(paper)

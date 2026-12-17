@@ -28,6 +28,10 @@ const JOB_MS = 45_000
 export interface PrintPayload {
   mode: 'everything' | 'as-set'
   blackAndWhite: boolean
+  /** The pages are wider than tall */
+  landscape: boolean
+  /** How many columns a chart is set in */
+  columns: 1 | 2
   setlistName: string
   display: Record<string, unknown>
   songs: Record<string, unknown>[]
@@ -57,7 +61,7 @@ function printCues(cues: unknown): Record<string, unknown> | null {
 /** The payload if it is what the print page draws; a `Refusal` (400) if it is not */
 export function printPayload(body: unknown): PrintPayload {
   if (!isRecord(body)) throw new Refusal(400, 'The body is not an object')
-  const { mode, blackAndWhite, setlistName, display, songs } = body
+  const { mode, blackAndWhite, landscape, columns, setlistName, display, songs } = body
   if (mode !== 'everything' && mode !== 'as-set') throw new Refusal(400, 'The mode is not known')
   if (!Array.isArray(songs) || songs.length === 0 || songs.length > MAX_SONGS)
     throw new Refusal(400, `A setlist of 1 to ${MAX_SONGS} songs is needed`)
@@ -72,6 +76,9 @@ export function printPayload(body: unknown): PrintPayload {
   return {
     mode,
     blackAndWhite: blackAndWhite === true,
+    landscape: landscape === true,
+    // (one, as it was before there were two: a body that says nothing; landscape is two, as it is in the dialog)
+    columns: landscape === true || columns === 2 ? 2 : 1,
     setlistName: typeof setlistName === 'string' ? setlistName.slice(0, 200) : '',
     display: isRecord(display) ? display : {},
     songs: checked,
@@ -183,6 +190,8 @@ export function handlePrintPdf(
         'chordless.print.songs': payload.songs.length,
         'chordless.print.mode': payload.mode,
         'chordless.print.black_and_white': payload.blackAndWhite ? 1 : 0,
+        'chordless.print.landscape': payload.landscape ? 1 : 0,
+        'chordless.print.columns': payload.columns,
         'chordless.print.bytes': text.length,
         'chordless.print.ms': ended - started,
         ...steps,
