@@ -68,6 +68,49 @@ describe('song-section', () => {
     })
   })
 
+  describe('a section with no words, as bars', () => {
+    const wordless = [{ segments: ['|', 'C', '|', 'G', '|'].map(chord => ({ chord, lyrics: '' })) }]
+    const placement = {
+      bars: [
+        {
+          measure: 0,
+          chords: [{ beat: 0, text: 'C', how: 'exact' }],
+          beats: 4,
+          beatType: 4,
+          barline: 'single',
+          repeatStart: false,
+          ending: null,
+          section: null,
+        },
+      ],
+      matched: 1,
+      total: 1,
+    }
+
+    it('is drawn on the grid like the sections with words shown as chords, not as the chart’s own line of bars, whatever it is set to show', async () => {
+      await setUp({ hideMode: 'none', editMode: false })
+      section.label = 'Instrumental'
+      section.lines = wordless
+      section.placement = placement
+      await section.updateComplete
+      expect(section.shadowRoot.querySelector('bar-grid')).to.not.equal(null)
+      expect(section.shadowRoot.querySelector('bar-group')).to.equal(null)
+    })
+
+    it('keeps the chart’s own bars where the page has no bars for it, and shows nothing for lyrics only', async () => {
+      await setUp({ hideMode: 'none', editMode: false })
+      section.lines = wordless
+      await section.updateComplete
+      expect(section.shadowRoot.querySelector('bar-grid')).to.equal(null)
+      expect(section.shadowRoot.querySelector('bar-group')).to.not.equal(null)
+      section.placement = placement
+      section.hideMode = 'chords'
+      await section.updateComplete
+      expect(section.shadowRoot.querySelector('bar-grid')).to.equal(null)
+      expect(section.shadowRoot.querySelector('bar-group')).to.equal(null)
+    })
+  })
+
   it('shows a note after its label', async () => {
     await setUp()
     section.label = 'Chorus'

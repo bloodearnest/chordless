@@ -1037,8 +1037,11 @@ export class SongSection extends LitElement {
         .measures=${this.melodyMeasures}
       ></score-view>`
     }
-    // Chords only, where the lead sheet has the bars: the chords by the bar (a section with no sheet keeps its line of chords)
-    if (this.hideMode === 'lyrics' && this.placement?.bars.length) {
+    // Chords only, where the lead sheet has the bars: the chords by the bar (a section with no sheet keeps its line of chords). A section with no
+    // words (an instrumental, an ending) is chords only whatever it is set to, so it is drawn on the page's grid too, and its barlines are over
+    // those of the sections with words that are shown as chords: not as the chart's own line of bars (`bar-group`) beside them
+    const wordless = !this._hasAnyLyrics && (!this.hideMode || this.hideMode === 'none')
+    if ((this.hideMode === 'lyrics' || wordless) && this.placement?.bars.length) {
       return html`<bar-grid
         .bars=${this.placement.bars}
         .meter=${this.time}
