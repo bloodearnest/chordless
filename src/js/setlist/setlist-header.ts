@@ -267,8 +267,8 @@ export class SetlistHeader {
   /** The share and print buttons: on the overview only. Share is lit while the setlist is shared */
   showButtons(show: boolean) {
     this.refreshLive()
-    const actions = this.#find('#overview-actions')
-    if (actions) actions.hidden = !show
+    const header = this.#find<AppHeader>('#app-header')
+    if (header) header.subheaderTools = show
     const share = this.#find('#share-button')
     if (!share) return
     share.classList.toggle('shared', Boolean(this.#find<SetlistShare>('#setlist-share')?.shared))
