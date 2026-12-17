@@ -62,6 +62,14 @@ its own (`<score-view>`), and the setlist's name and the song's place are at the
 - A part is not cut across two pages: `song-section` is `display: block` in print with `break-inside: avoid` (a custom element is inline by default, and an inline box is never kept whole), so a part that does not fit goes to the next page whole. A part longer than a page has to be cut. A song's title is kept with its first part.
 - **No browser header or footer.** A browser prints its own line (the date, the address, "1/16") in the page's margin, and none where the page has no margin. So `@page` has a margin of 0 (`style.css`) and the margin is the padding of the cells of each song's table (14mm), which repeat with it on every page. The person can still turn the browser's line on in the print window, which then prints over the padding.
 
+## Annotations, and edit mode
+
+The annotations a person has on a song (docs/ANNOTATIONS.md: the setlist's for everyone, and their own) are printed with the chart: the
+page gives `PrintSong.annotations` (`AnnotationsController.chartAnnotations`), which the Worker is sent too, and in "Black and white" they
+are black like everything else. Edit mode is `<body>`'s, so a page printed while editing would print the editor's controls ("+ Annotation on
+the whole song"): `<song-display>` has `editable`, which `<setlist-print>` turns off, so the paper has none whatever the page was doing.
+`tests/setlist-print.test.ts` and `tests/setlist-print.playwright.ts` cover both.
+
 ## Every page says which song it is
 
 Each song is a `<table>` (`setlist-print.ts`), for the one thing only a table repeats: its `<thead>` and `<tfoot>` print on **every page the song

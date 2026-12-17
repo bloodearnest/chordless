@@ -335,6 +335,115 @@ test.describe('Printing a setlist', () => {
     await expect(paper.locator('.where')).toHaveText(['Song 1 of 3', 'Song 3 of 3'])
   })
 
+  test('the annotations are on the paper, black in black and white, and carry no edit controls', async ({
+    page,
+    browserName,
+  }) => {
+    await page.goto('/print.html')
+    // (printed from edit mode: <body> has its class, as it does while a person edits)
+    await page.evaluate(() => document.body.classList.add('edit-mode'))
+    const draw = (blackAndWhite: boolean) =>
+      page.evaluate(async blackAndWhite => {
+        const { ChordProParser } = await import('/js/parser.ts')
+        const { annotationsBySection } = await import('/js/annotations/shown.ts')
+        const { noSources, putAnnotation } = await import('/js/annotations/store.ts')
+        const { sectionAnchor } = await import('/js/annotations/anchor.ts')
+        const parsed = new ChordProParser().parse(
+          '{title: Annotated}\n{key: G}\n\n{comment: Verse 1}\n[G]Words of the verse'
+        )
+        const note = (id: string, text: string, anchor: unknown) => ({
+          id,
+          anchor,
+          body: { kind: 'text', text },
+          modified: 'then',
+        })
+        let sources = putAnnotation(
+          noSources(),
+          note('a', 'Drop out here', sectionAnchor(parsed.sections, 0)) as never,
+          'shared'
+        )
+        sources = putAnnotation(
+          sources,
+          note('b', 'Repeat 4 times', { kind: 'song' }) as never,
+          'private'
+        )
+        const { renderPrint } = window as unknown as {
+          renderPrint(request: unknown): Promise<void>
+        }
+        await renderPrint({
+          mode: 'everything',
+          blackAndWhite,
+          setlistName: 'Sunday',
+          display: { nashville: false, unicodeAccidentals: false, tuning: 0, pitch: 'concert' },
+          songs: [
+            {
+              songIndex: 0,
+              title: 'Annotated',
+              author: '',
+              meta: '',
+              parsed,
+              capo: 0,
+              tuning: null,
+              pitch: null,
+              annotations: annotationsBySection(parsed.sections, sources),
+              cues: null,
+              content: 'both',
+              sheet: null,
+              notice: [],
+              states: [{ hideMode: 'none', isCollapsed: false, isHidden: false }],
+            },
+          ],
+        })
+      }, blackAndWhite)
+    /** What the annotations of the printed song are: their text, colour and whether edit mode shows controls */
+    const printed = () =>
+      page.evaluate(() => {
+        const display = document
+          .querySelector('setlist-print')
+          ?.shadowRoot?.querySelector('song-display')
+        const notes = [
+          ...(display?.shadowRoot?.querySelectorAll('.song-annotations .annotation') ?? []),
+          ...(display?.shadowRoot
+            ?.querySelector('song-section')
+            ?.shadowRoot?.querySelectorAll('.section-title-wrapper .annotation') ?? []),
+        ]
+        return {
+          notes: notes.map(each => ({
+            text: each.textContent?.trim(),
+            colour: getComputedStyle(each).color,
+          })),
+          controls: display?.shadowRoot?.querySelector('.add-song-annotation') !== null,
+        }
+      })
+    await page.emulateMedia({ media: 'print' })
+
+    await draw(false)
+    const colour = await printed()
+    expect(colour.notes.map(each => each.text).sort()).toEqual(['Drop out here', 'Repeat 4 times'])
+    expect(colour.controls).toBe(false)
+    // (not black: they are a colour on a coloured printout)
+    expect(colour.notes.every(each => each.colour !== 'rgb(0, 0, 0)')).toBe(true)
+
+    await draw(true)
+    const black = await printed()
+    expect(black.notes).toHaveLength(2)
+    expect(black.notes.every(each => each.colour === 'rgb(0, 0, 0)')).toBe(true)
+    expect(black.controls).toBe(false)
+
+    // (and in the PDF, the words themselves)
+    if (browserName === 'chromium') {
+      await draw(false)
+      const { extractText, getDocumentProxy } = await import('unpdf')
+      const { text } = await extractText(
+        await getDocumentProxy(new Uint8Array(await page.pdf({ preferCSSPageSize: true }))),
+        { mergePages: true }
+      )
+      expect(text).toContain('Drop out here')
+      expect(text).toContain('Repeat 4 times')
+      expect(text).not.toContain('Annotation on the whole song')
+    }
+  })
+
   // The dialog is fluid: it is the width of the phone, whatever the phone, and never scrolls sideways. Nor does it
   // scroll up and down on a phone as small as the smallest that can run iOS 17 (375 x 667), until a person opens the list of songs
   for (const { width, height, pdfApp } of [
