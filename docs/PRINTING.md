@@ -30,8 +30,8 @@ Two choices (`PrintMode`, `print-plan.ts`):
 
 The key, capo, tuning and instrument pitch are the ones on screen (the capo unless it is turned off, above).
 
-**Page layout** (`print-layout-picker.ts`: four small pictures to choose from, in the outline style of the app's icons, as a browser's own
-print window draws the orientation it offers): portrait or landscape, in one column or two. **Portrait in two columns** is the default, and
+**Page layout** (`print-layout-picker.ts`: three small pictures to choose from, in the outline style of the app's icons, as a browser's own
+print window draws the orientation it offers): portrait in one column or two, or landscape in two. **Landscape in one column is not offered**: a line the width of a wide page is too long to read at a glance, and a landscape page is for a music stand, where two columns is the point (a request for it, to the Worker, is two columns too, and the stylesheet sets a landscape page in two). **Portrait in two columns** is the default, and
 it is asked again each time the dialog opens, like the rest.
 
 - **We set the page's orientation**, so the print window's own Orientation choice is not ours to offer: `<setlist-print>` names a page

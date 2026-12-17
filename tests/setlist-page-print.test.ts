@@ -183,14 +183,14 @@ describe('the setlist page: printing', () => {
     for (const old of document.querySelectorAll('setlist-print')) old.remove()
     dialog().dispatchEvent(
       new PrintRequestEvent('everything', {}, false, false, {
-        layout: { landscape: true, columns: 1 },
+        layout: { landscape: true, columns: 2 },
       })
     )
     await waitUntil(() => printed === 2, 'it printed again')
     expect([
       must(seen as SetlistPrint | null).landscape,
       must(seen as SetlistPrint | null).columns,
-    ]).to.deep.equal([true, 1])
+    ]).to.deep.equal([true, 2])
   })
 
   describe('the capo', () => {

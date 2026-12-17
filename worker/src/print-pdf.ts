@@ -77,8 +77,8 @@ export function printPayload(body: unknown): PrintPayload {
     mode,
     blackAndWhite: blackAndWhite === true,
     landscape: landscape === true,
-    // (one, as it was before there were two: a body that says nothing)
-    columns: columns === 2 ? 2 : 1,
+    // (one, as it was before there were two: a body that says nothing; landscape is two, as it is in the dialog)
+    columns: landscape === true || columns === 2 ? 2 : 1,
     setlistName: typeof setlistName === 'string' ? setlistName.slice(0, 200) : '',
     display: isRecord(display) ? display : {},
     songs: checked,

@@ -155,12 +155,14 @@ export class SetlistPrint extends LitElement {
     .chart {
       display: block;
     }
-    :host([columns='2']) .chart {
+    :host([columns='2']) .chart,
+    :host([landscape]) .chart {
       column-count: 2;
       column-gap: 9mm;
     }
     @media print {
-      :host([columns='2']) {
+      :host([columns='2']),
+      :host([landscape]) {
         --font-lyrics: 10.5pt;
         --font-chords: 9.5pt;
         --font-annotation: 10.5pt;

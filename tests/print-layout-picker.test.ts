@@ -13,22 +13,21 @@ describe('print-layout-picker', () => {
   const radios = (picker: PrintLayoutPicker) =>
     Array.from(picker.shadowRoot?.querySelectorAll<HTMLInputElement>('input[type=radio]') ?? [])
 
-  it('offers the four layouts, as a picture each, named for a screen reader', async () => {
+  it('offers the three layouts, as a picture each, named for a screen reader', async () => {
     const picker = await show()
     expect(radios(picker).map(radio => radio.getAttribute('aria-label'))).to.deep.equal([
       'Portrait, 1 column',
       'Portrait, 2 columns',
-      'Landscape, 1 column',
       'Landscape, 2 columns',
     ])
     // (a picture each, which says nothing to a screen reader: its name is the radio's)
-    expect(picker.shadowRoot?.querySelectorAll('label.card svg')).to.have.length(4)
+    expect(picker.shadowRoot?.querySelectorAll('label.card svg')).to.have.length(3)
     expect(picker.shadowRoot?.querySelector('svg')?.getAttribute('aria-hidden')).to.equal('true')
   })
 
   it('starts on portrait with two columns, and says so', async () => {
     const picker = await show()
-    expect(radios(picker).map(radio => radio.checked)).to.deep.equal([false, true, false, false])
+    expect(radios(picker).map(radio => radio.checked)).to.deep.equal([false, true, false])
     expect(picker.shadowRoot?.querySelector('.caption')?.textContent).to.equal(
       'Portrait, 2 columns'
     )
@@ -45,9 +44,8 @@ describe('print-layout-picker', () => {
       }
     })
     // (portrait has more rows than landscape, and two columns twice the lines of one)
-    expect(pages.map(page => page.tall)).to.deep.equal([true, true, false, false])
+    expect(pages.map(page => page.tall)).to.deep.equal([true, true, false])
     expect(pages[1].lines).to.equal(pages[0].lines * 2)
-    expect(pages[3].lines).to.equal(pages[2].lines * 2)
   })
 
   it('says which was chosen, as an event, and shows what it is given', async () => {
@@ -57,14 +55,23 @@ describe('print-layout-picker', () => {
       chosen = event as PrintLayoutChangeEvent
     })
     radios(picker)[2].click()
-    expect(chosen?.layout).to.deep.equal({ landscape: true, columns: 1 })
+    expect(chosen?.layout).to.deep.equal({ landscape: true, columns: 2 })
 
     picker.layout = { landscape: true, columns: 2 }
     await picker.updateComplete
-    expect(radios(picker).map(radio => radio.checked)).to.deep.equal([false, false, false, true])
+    expect(radios(picker).map(radio => radio.checked)).to.deep.equal([false, false, true])
     expect(picker.shadowRoot?.querySelector('.caption')?.textContent).to.equal(
       'Landscape, 2 columns'
     )
+  })
+
+  it('has no landscape in one column: a line the width of a wide page is too long to read', async () => {
+    const picker = await show()
+    expect(
+      radios(picker)
+        .map(radio => radio.getAttribute('aria-label'))
+        .filter(name => name?.startsWith('Landscape'))
+    ).to.deep.equal(['Landscape, 2 columns'])
   })
 
   it('names a layout in words', () => {

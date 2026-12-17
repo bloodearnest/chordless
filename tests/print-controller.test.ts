@@ -55,12 +55,12 @@ describe('printing the songs', () => {
       '2',
     ])
 
-    await printSongs([song()], { ...options, layout: { landscape: true, columns: 1 } })
+    await printSongs([song()], { ...options, layout: { landscape: true, columns: 2 } })
     paper = document.querySelector<SetlistPrint>('setlist-print')
-    expect([paper?.landscape, paper?.columns]).to.deep.equal([true, 1])
+    expect([paper?.landscape, paper?.columns]).to.deep.equal([true, 2])
     expect([paper?.hasAttribute('landscape'), paper?.getAttribute('columns')]).to.deep.equal([
       true,
-      '1',
+      '2',
     ])
   })
 

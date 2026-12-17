@@ -1675,16 +1675,13 @@ print-mode-as-set-note = Each part as you have it set; hidden parts are left out
 # The same, where this device cannot print and Chordless makes a PDF (lead sheets are not in it)
 print-mode-as-set-note-pdf = Each part as you have it set: hidden parts left out.
 # Opens the list of the setlist's songs, each with what it prints as (lyrics and chords unless changed)
-# The layout of the page: the heading over four small pictures, and what each is called (read by a screen reader, in a tooltip, and as the caption under the pictures: { $columns } is 1 or 2)
+# The layout of the page: the heading over three small pictures, and what each is called (read by a screen reader, in a tooltip, and as the caption under the pictures: { $columns } is 1 or 2)
 print-layout-heading = Page layout
 print-layout-portrait = { $columns ->
     [one] Portrait, 1 column
    *[other] Portrait, { $columns } columns
 }
-print-layout-landscape = { $columns ->
-    [one] Landscape, 1 column
-   *[other] Landscape, { $columns } columns
-}
+print-layout-landscape = Landscape, 2 columns
 print-songs-heading = Choose songs and content
 # The same when only the songs are chosen (each part is printed as it is shown)
 print-songs-heading-as-set = Choose songs

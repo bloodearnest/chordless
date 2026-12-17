@@ -1,5 +1,5 @@
 import { css, html, LitElement, svg } from 'lit'
-import { DEFAULT_PRINT_LAYOUT, type PrintLayout } from '../js/setlist/print-plan.ts'
+import { DEFAULT_PRINT_LAYOUT, PRINT_LAYOUTS, type PrintLayout } from '../js/setlist/print-plan.ts'
 import { t } from '../js/text.ts'
 
 /** The layout was chosen: `layout` is the page's orientation and the columns of a chart */
@@ -11,14 +11,6 @@ export class PrintLayoutChangeEvent extends Event {
     this.layout = layout
   }
 }
-
-/** The four layouts there are, in the order they are shown */
-const LAYOUTS: PrintLayout[] = [
-  { landscape: false, columns: 1 },
-  { landscape: false, columns: 2 },
-  { landscape: true, columns: 1 },
-  { landscape: true, columns: 2 },
-]
 
 /**
  * A page drawn small: its shape (tall or wide) and the lines of a chart in one column or two, under a title, in the
@@ -58,8 +50,8 @@ export function layoutName({ landscape, columns }: PrintLayout): string {
 }
 
 /**
- * The page layout of a printed setlist (docs/PRINTING.md): portrait or landscape, in one column or two, as four small
- * pictures to choose from. Fluid: four in a row where there is room, and wrapping where there is not.
+ * The page layout of a printed setlist (docs/PRINTING.md): portrait in one column or two, or landscape in two, as three small
+ * pictures to choose from. Fluid: they share the room there is, and shrink together.
  *
  * @property {PrintLayout} layout - The one chosen
  * @fires PrintLayoutChangeEvent
@@ -89,11 +81,11 @@ export class PrintLayoutPicker extends LitElement {
     #label {
       font-weight: 600;
     }
-    /* The four pictures, in a row in the middle of the dialog, as large as there is room for (up to 5rem each): they shrink
+    /* The three pictures, in a row in the middle of the dialog, as large as there is room for (up to 6rem each): they shrink
        together on a narrow screen, and are let out into the dialog's side padding, which is more than a phone has room for */
     .cards {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 5rem));
+      grid-template-columns: repeat(3, minmax(0, 6rem));
       justify-content: center;
       gap: 0.5rem;
       margin-inline: -1rem;
@@ -145,7 +137,7 @@ export class PrintLayoutPicker extends LitElement {
     /* (smaller pictures on a short screen: the dialog is as brief as it can be there) */
     @media (max-height: 700px) {
       .cards {
-        grid-template-columns: repeat(4, minmax(0, 3rem));
+        grid-template-columns: repeat(3, minmax(0, 3.4rem));
         gap: 0.4rem;
         margin-inline: 0;
       }
@@ -168,7 +160,7 @@ export class PrintLayoutPicker extends LitElement {
         <span class="caption">${layoutName(this.layout)}</span>
       </div>
       <div class="cards" role="radiogroup" aria-labelledby="label">
-          ${LAYOUTS.map(
+          ${PRINT_LAYOUTS.map(
             layout => html`<label class="card" title=${layoutName(layout)}>
               <input
                 type="radio"

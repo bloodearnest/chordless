@@ -106,9 +106,9 @@ describe('making a PDF through the Worker', () => {
   })
 
   it('sends the layout that was chosen', async () => {
-    await makePdf([song(0)], options({ layout: { landscape: true, columns: 1 } }))
+    await makePdf([song(0)], options({ layout: { landscape: true, columns: 2 } }))
     const body = sent[0].body as { landscape: boolean; columns: number }
-    expect([body.landscape, body.columns]).to.deep.equal([true, 1])
+    expect([body.landscape, body.columns]).to.deep.equal([true, 2])
   })
 
   it('sends a lead sheet song as its chart, and each song as what it was chosen to be', async () => {

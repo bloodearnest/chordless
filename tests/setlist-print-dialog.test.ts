@@ -196,12 +196,12 @@ describe('setlist-print-dialog', () => {
 
     it('asks for what was chosen, and starts again each time it is opened', async () => {
       const dialog = await show()
-      picker(dialog).dispatchEvent(new PrintLayoutChangeEvent({ landscape: true, columns: 1 }))
+      picker(dialog).dispatchEvent(new PrintLayoutChangeEvent({ landscape: true, columns: 2 }))
       await dialog.updateComplete
-      expect(picker(dialog).layout).to.deep.equal({ landscape: true, columns: 1 })
+      expect(picker(dialog).layout).to.deep.equal({ landscape: true, columns: 2 })
       const events = asked(dialog)
       button(dialog).click()
-      expect(events[0].layout).to.deep.equal({ landscape: true, columns: 1 })
+      expect(events[0].layout).to.deep.equal({ landscape: true, columns: 2 })
 
       dialog.close()
       dialog.show()

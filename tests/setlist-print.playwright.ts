@@ -453,7 +453,7 @@ test.describe('Printing a setlist', () => {
     })
     await page.locator('#print-button').click()
     const cards = page.locator('setlist-print-dialog print-layout-picker label.card')
-    await expect(cards).toHaveCount(4)
+    await expect(cards).toHaveCount(3)
     // (portrait and two columns to start with: the card that is lit says so)
     await expect(cards.nth(1).locator('input')).toBeChecked()
     await expect(page.locator('setlist-print-dialog print-layout-picker .caption')).toHaveText(
@@ -464,9 +464,9 @@ test.describe('Printing a setlist', () => {
     await expect(paper).toHaveAttribute('columns', '2')
     await expect(paper).not.toHaveAttribute('landscape', /.*/)
 
-    // (landscape in two columns: the last)
+    // (landscape in two columns: the last of three)
     await page.locator('#print-button').click()
-    await cards.nth(3).click()
+    await cards.nth(2).click()
     await expect(page.locator('setlist-print-dialog print-layout-picker .caption')).toHaveText(
       'Landscape, 2 columns'
     )
@@ -561,23 +561,11 @@ test.describe('Printing a setlist', () => {
     const portraitOne = await made(false, 1)
     const portraitTwo = await made(false, 2)
     const landscapeTwo = await made(true, 2)
-    const landscapeOne = await made(true, 1)
-    expect([portraitOne.wide, portraitTwo.wide, landscapeOne.wide, landscapeTwo.wide]).toEqual([
-      false,
-      false,
-      true,
-      true,
-    ])
+    expect([portraitOne.wide, portraitTwo.wide, landscapeTwo.wide]).toEqual([false, false, true])
     // (in two columns, the right half of the page has verses on it; in one, it has none)
-    expect([portraitOne.right, portraitTwo.right, landscapeOne.right, landscapeTwo.right]).toEqual([
-      false,
-      true,
-      false,
-      true,
-    ])
+    expect([portraitOne.right, portraitTwo.right, landscapeTwo.right]).toEqual([false, true, true])
     // (and two columns make a song shorter)
     expect(portraitTwo.pages).toBeLessThan(portraitOne.pages)
-    expect(landscapeTwo.pages).toBeLessThan(landscapeOne.pages)
     expect(portraitTwo.verses).toBeGreaterThan(0)
   })
 
@@ -586,7 +574,7 @@ test.describe('Printing a setlist', () => {
     { width: 375, height: 667 },
     { width: 768, height: 1024 },
   ]) {
-    test(`the four layout pictures are in the middle of the dialog, in a row, on a ${width} x ${height} screen`, async ({
+    test(`the three layout pictures are in the middle of the dialog, in a row, on a ${width} x ${height} screen`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height })
@@ -610,7 +598,7 @@ test.describe('Printing a setlist', () => {
         return {
           rows: new Set(cards.map(card => Math.round(card.top))).size,
           left: cards[0].left - box.left,
-          right: box.right - cards[3].right,
+          right: box.right - cards[2].right,
           width: cards[0].width,
         }
       })
@@ -618,7 +606,7 @@ test.describe('Printing a setlist', () => {
       // (the same room either side: in the middle)
       expect(Math.abs(place.left - place.right)).toBeLessThan(2)
       // (a picture is big enough to see: 48px on a short screen, which has no room, and more where there is)
-      expect(place.width).toBeGreaterThanOrEqual(height >= 700 ? 70 : 46)
+      expect(place.width).toBeGreaterThanOrEqual(height >= 700 ? 80 : 46)
     })
   }
 
