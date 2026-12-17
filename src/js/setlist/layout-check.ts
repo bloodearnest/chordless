@@ -37,7 +37,7 @@ export interface LayoutReading {
   snapOffset: number
   /** The most a header button is from square, as the fraction its width is over its height (0: all square) */
   buttonStretch: number
-  /** Which button that is, and its size: `share-button 56x40` (empty when all are square) */
+  /** Which button that is, and its size: `overview-action 56x40` (empty when all are square) */
   buttonWorst: string
 }
 
@@ -85,7 +85,7 @@ export function readLayout(root: HTMLElement, container: HTMLElement): LayoutRea
   if (!first || !target) return null
   const buttons = [
     ...(root.querySelector('app-header')?.shadowRoot?.querySelectorAll('.icon-button') ?? []),
-    ...root.querySelectorAll('.share-button, .live-status'),
+    ...root.querySelectorAll('.overview-action, .live-status'),
   ]
   let buttonStretch = 0
   let buttonWorst = ''

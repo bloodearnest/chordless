@@ -50,7 +50,7 @@ export function setlistTemplate({
         show-info-button
       >
         <button
-          slot="tools"
+          slot="live"
           class="live-status"
           id="live-status"
           aria-label=${t('live-status-connecting')}
@@ -59,30 +59,6 @@ export function setlistTemplate({
         >
           <app-icon name="radio" size="24"></app-icon>
         </button>
-        <button
-          slot="tools"
-          class="share-button"
-          id="print-button"
-          aria-label=${t('setlist-print')}
-          title=${t('setlist-print')}
-          hidden
-        >
-          <app-icon name="printer" size="24"></app-icon>
-        </button>
-        ${
-          shareable
-            ? html`<button
-              slot="tools"
-              class="share-button"
-              id="share-button"
-              aria-label=${t('setlist-share')}
-              title=${t('setlist-share')}
-              hidden
-            >
-              <app-icon name="share" size="24"></app-icon>
-            </button>`
-            : nothing
-        }
         <div slot="controls" class="header-controls-slot">
           <!-- Musical metadata display / settings trigger -->
           <musical-metadata-display
@@ -102,6 +78,28 @@ export function setlistTemplate({
         </div>
       </app-header>
       ${belowHeader}
+      <div class="overview-actions" id="overview-actions" hidden>
+        <button
+          class="overview-action"
+          id="print-button"
+          aria-label=${t('setlist-print')}
+          title=${t('setlist-print')}
+        >
+          <app-icon name="printer" size="24"></app-icon>
+        </button>
+        ${
+          shareable
+            ? html`<button
+              class="overview-action"
+              id="share-button"
+              aria-label=${t('setlist-share')}
+              title=${t('setlist-share')}
+            >
+              <app-icon name="share" size="24"></app-icon>
+            </button>`
+            : nothing
+        }
+      </div>
 
       <main id="main-content">
         <div class="song-container">

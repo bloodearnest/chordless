@@ -1163,6 +1163,19 @@ body.edit-mode .key-selector:focus {
   .share-banner ~ #main-content .section {
     padding-top: 0;
   }
+
+  /* (the print and share buttons, on the overview, take the room instead, or the banner does when there is one) */
+  .overview-actions:not([hidden]) {
+    margin-top: var(--header-height, 0px);
+  }
+
+  .share-banner ~ .overview-actions:not([hidden]) {
+    margin-top: 0;
+  }
+
+  .overview-actions:not([hidden]) ~ #main-content .section {
+    padding-top: 0;
+  }
 }
 
 /* Tablet/desktop: the header stays, so the song has a margin on every side. The top and bottom
@@ -1355,11 +1368,23 @@ body.edit-mode .key-selector:focus {
   background-color: rgba(255, 255, 255, 0.1);
 }
 
-/* The share button in the setlist's header, a round icon button like the edit and info ones: lit while the setlist is shared */
-.share-button {
+/* Print and share, on the setlist's overview under the header */
+.overview-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.5rem 1rem 0;
+}
+
+.overview-actions[hidden] {
+  display: none;
+}
+
+/* A round icon button, lit while the setlist is shared */
+.overview-action {
   background: none;
-  border: 2px solid var(--header-text, white);
-  color: var(--header-text, white);
+  border: 2px solid var(--text-secondary);
+  color: var(--text-secondary);
   width: var(--header-button, 2.5rem);
   height: var(--header-button, 2.5rem);
   min-width: var(--header-button, 2.5rem);
@@ -1374,12 +1399,9 @@ body.edit-mode .key-selector:focus {
   transition: all 0.2s;
 }
 
-.share-button[hidden] {
-  display: none;
-}
 
-.share-button:hover {
-  background-color: rgba(255, 255, 255, 0.2);
+.overview-action:hover {
+  background-color: rgba(128, 128, 128, 0.2);
 }
 
 /* On a team's setlist (or a share): grey while the other devices are only reached by the minute's sync (or being
@@ -1446,7 +1468,7 @@ body.edit-mode .key-selector:focus {
   text-align: center;
 }
 
-.share-button.shared {
+.overview-action.shared {
   background-color: var(--button-bg, #3498db);
   color: var(--header-text, white);
 }

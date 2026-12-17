@@ -62,7 +62,7 @@ export class HeaderInfoClickEvent extends Event {
  * Slots:
  * @slot controls - Page-specific controls (the song's key, capo and tempo). On phones they are a
  *   second row under the title; on wider screens they share the one row, before the icons
- * @slot tools - Icon buttons at the end of the top row, before the edit and info buttons (e.g. share)
+ * @slot live - The live icon: always right before the edit button, so it stays in one place
  * @slot actions - Buttons in the top row, after the title (e.g. the home page's create-setlist button)
  *
  * Events:
@@ -620,7 +620,6 @@ export class AppHeader extends LitElement {
           </div>
           <div class="header-actions"><slot name="actions"></slot></div>
           <div class="header-icons">
-            <slot name="tools"></slot>
             ${
               this.showMelodyToggle
                 ? html`
@@ -644,6 +643,7 @@ export class AppHeader extends LitElement {
                 `
                 : ''
             }
+            <slot name="live"></slot>
             ${
               this.showEditToggle
                 ? html`
