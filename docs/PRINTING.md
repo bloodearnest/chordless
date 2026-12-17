@@ -43,7 +43,7 @@ gets the copyright, and `CCLI Song # N | CCLI License # N`, that it has, and not
 when it is the same writers as the page prints under the title (compared without capitals, commas, "and" and "&": `printAuthor`).
 A writers' line that differs stays, as the chart's notice. Everything else of the trailer is kept as it is: the copyright and the
 terms are what CCLI's licence asks to travel with a song (docs/CCLI.md, "The notice travels with it"). A lead sheet carries the notice of
-its own (`<score-view>`), and the setlist's name and the song's place are at the foot of every song. The licence is the space's
+its own (`<score-view>`), and the setlist's name and the song's place are at the top of every page (below). The licence is the space's
 `ccliLicence`, else the one the chart carries.
 
 ## How it works
@@ -60,7 +60,19 @@ its own (`<score-view>`), and the setlist's name and the song's place are at the
   text size reaches the page. Tints are for the screen: they are reset on the paper, and a test checks it. Custom properties inherit into the charts'
   shadow roots, which is how it reaches them.
 - A part is not cut across two pages: `song-section` is `display: block` in print with `break-inside: avoid` (a custom element is inline by default, and an inline box is never kept whole), so a part that does not fit goes to the next page whole. A part longer than a page has to be cut. A song's title is kept with its first part.
-- **No browser header or footer.** A browser prints its own line (the date, the address, "1/16") in the page's margin, and none where the page has no margin. So `@page` has a margin of 0 (`style.css`) and the margin is padding on each song (14mm, `box-decoration-break: clone` so that it is on every page a song runs onto). The person can still turn the browser's line on in the print window, which then prints over the padding.
+- **No browser header or footer.** A browser prints its own line (the date, the address, "1/16") in the page's margin, and none where the page has no margin. So `@page` has a margin of 0 (`style.css`) and the margin is the padding of the cells of each song's table (14mm), which repeat with it on every page. The person can still turn the browser's line on in the print window, which then prints over the padding.
+
+## Every page says which song it is
+
+Each song is a `<table>` (`setlist-print.ts`), for the one thing only a table repeats: its `<thead>` and `<tfoot>` print on **every page the song
+is on**, in Chrome, Safari and Firefox alike (checked in Chromium's PDF; the others by their engines' rules).
+
+- **The top of every page**: the setlist's name, small, and **Song 3 of 7**, in bold 12pt (the setlist's place, whichever songs are printed:
+  `PrintSong.position` and `of`). Not in the notice, where it was too subtle.
+- **The foot of every page**: the CCLI notice, at the bottom of a page that is full. So the notice is on each page of a long song, as the licence
+  asks of a copy of a song, and a page torn off still has it. The last page of a long song has it after its content, not at the page's foot
+  (a table's height is the first page's). A single page song has it at the foot.
+- The title, writers and key are the table's first page only.
 
 ## Where the browser cannot print
 
@@ -89,7 +101,7 @@ sheet. What is tested is that the page the Worker prints from, given a payload, 
 
 ## Not done
 
-- The notice is at the foot of a song's last page: each song is at least a page tall (`min-height: 100%`, with `<html>`, `<body>` and the paper at `height: 100%` in print, so it is the page's, whatever the size of the window; `100vh` was tried first and is the window's height in a real print, though it is the page's in headless Chromium). A song longer than a page has its notice after its last part, and if that part fills the page the notice has a page of its own (a flex item cannot be kept with the part before it).
+- A page of a long song says which song it is, not which page of it: a browser's print has no counter per song (`counter(page)` is the document's, only in page margin boxes, which Chrome has and Safari and Firefox do not, and a `counter-reset: page` at each song did not restart it in Chrome). A page after the song's first has no title block, which is how to tell it.
 - Whether a browser says "after print" differs (iOS Safari may not): the paper then stays, hidden, until the next print replaces it.
 - The PDF the Worker makes has no lead sheets, and the dialog says so ("does not support printing lead sheets, only ChordPro charts", the lead sheet choice is off for every song and the as-shown-now note leaves it out; `makePdf` still sends a chart if one is asked for anyway): Verovio in Cloudflare's browser is untried.
   The route itself was never run against the real Browser Rendering by the tests; the first deploy is the first run. The fonts there are

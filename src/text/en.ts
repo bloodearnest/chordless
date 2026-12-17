@@ -1713,8 +1713,8 @@ print-capo = Capo - { $capo }
 # At the foot of a printed chart that has no notice of its own. { $number } is the CCLI song number, or the church's licence number.
 print-ccli-song = CCLI Song # { $number }
 print-ccli-licence = CCLI License # { $number }
-# At the very foot of each printed page. { $setlist } is the setlist's name, { $number } the song's place and { $total } how many songs.
-print-footer = { $setlist } - song { $number } of { $total }
+# At the top of every printed page, large: where the song is in the setlist. { $number } is its place and { $total } how many songs.
+print-song-of = Song { $number } of { $total }
 songs-search = Search songs by title, artist, or lyrics...
 songs-search-start = Start typing to search songs...
 

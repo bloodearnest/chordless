@@ -57,10 +57,11 @@ test.describe('Printing a setlist', () => {
     // (a short song's notice is at the foot of its page, not just under its last line)
     const foot = await paper.evaluate(element => {
       const song = element.shadowRoot?.querySelector('section[data-song-index="1"]')
-      const notice = song?.querySelector('.notice')?.getBoundingClientRect()
-      return { bottom: notice?.bottom ?? 0, page: window.innerHeight }
+      // (its foot row, which is the notice and the margin below it, reaches the bottom of the page)
+      const row = song?.querySelector('tfoot td')?.getBoundingClientRect()
+      return { bottom: row?.bottom ?? 0, page: window.innerHeight }
     })
-    expect(foot.page - foot.bottom).toBeLessThan(40)
+    expect(foot.page - foot.bottom).toBeLessThan(4)
     const tints = await paper.evaluate(element => {
       const style = getComputedStyle(element)
       return [
@@ -149,10 +150,11 @@ test.describe('Printing a setlist', () => {
     // (no browser header or footer: it prints none where there is no page margin, so the page has none to
     // leave room for; the songs have their own)
     const margin = await page.evaluate(() => {
-      const song = document
+      // (the margin is the padding of the cells that repeat on every page: the top of the header)
+      const header = document
         .querySelector('setlist-print')
-        ?.shadowRoot?.querySelector('section.song')
-      return song ? getComputedStyle(song).paddingTop : ''
+        ?.shadowRoot?.querySelector('section.song thead td')
+      return header ? getComputedStyle(header).paddingTop : ''
     })
     expect(Number.parseFloat(margin)).toBeGreaterThan(30)
     const pdf = await page.pdf({ format: 'Letter' })
@@ -163,6 +165,13 @@ test.describe('Printing a setlist', () => {
     })
     const pages = text as string[]
     expect(pages.length).toBeGreaterThan(3)
+    // (where the song is in the setlist is on every page, the pages a long song runs onto too)
+    const first = pages.findIndex(words => words.includes('Bravo Song'))
+    expect(first).toBeGreaterThan(1)
+    for (const [index, words] of pages.entries())
+      expect(words, `page ${index + 1}`).toContain(
+        index < first ? 'Song 1 of 3' : words.includes('Bravo Song') ? 'Song 2 of 3' : 'Song 3 of 3'
+      )
     // (every heading is on the page its last line is on: no part is cut across two)
     for (const [index, words] of pages.entries()) {
       // (the other songs have parts of their own)
@@ -221,7 +230,8 @@ test.describe('Printing a setlist', () => {
     expect(pages[0]).toContain('Words of First Song')
     expect(pages[0]).toContain('CCLI License # 7')
     expect(pages[1]).toContain('Second Song')
-    expect(pages[1]).toContain('Sunday - song 2 of 2')
+    expect(pages[1]).toContain('Song 2 of 2')
+    expect(pages[1]).toContain('Sunday')
   })
 
   test('prints the songs that are chosen, and says where each is in the setlist', async ({
@@ -247,7 +257,7 @@ test.describe('Printing a setlist', () => {
     await page.locator('setlist-print-dialog button.primary').click()
     const paper = page.locator('setlist-print')
     await expect(paper.locator('h1')).toHaveText(['Alpha Song', 'Charlie Song'])
-    await expect(paper.locator('.where')).toHaveText([/song 1 of 3/, /song 3 of 3/])
+    await expect(paper.locator('.where')).toHaveText(['Song 1 of 3', 'Song 3 of 3'])
   })
 
   // The dialog is fluid: it is the width of the phone, whatever the phone, and never scrolls sideways. Nor does it
