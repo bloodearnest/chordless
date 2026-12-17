@@ -8,7 +8,7 @@
  * the same stylesheet a browser's print uses, so the pages are the pages Chrome would have printed. The Worker keeps
  * nothing and reads nothing from D1 or R2: the songs are the caller's own copy, and the caller must be signed in.
  *
- * Lead sheets are not drawn (a song printed as one is sent as its chart).
+ * Lead sheets are not drawn (a song printed as one is sent as its chart), but the bars a part is drawn in are sent (`printCues`).
  */
 import type { Env } from './env.ts'
 import { jsonResponse, Refusal, refusing } from './http.ts'
@@ -36,6 +36,24 @@ export interface PrintPayload {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
+/** The bars of each part (`SongCues.placements`) a song is sent with, or null: no lead sheet, and no notes from one (`measures`) */
+function printCues(cues: unknown): Record<string, unknown> | null {
+  if (!isRecord(cues) || !Array.isArray(cues.placements)) return null
+  return {
+    melody: { title: null, notice: [], measures: [] },
+    key: typeof cues.key === 'string' ? cues.key : '',
+    measures: [],
+    // (a part with none is null; one that is not bars is not drawn)
+    placements: cues.placements
+      .slice(0, 200)
+      .map(placement =>
+        isRecord(placement) && Array.isArray(placement.bars) && placement.bars.length < 2000
+          ? placement
+          : null
+      ),
+  }
+}
+
 /** The payload if it is what the print page draws; a `Refusal` (400) if it is not */
 export function printPayload(body: unknown): PrintPayload {
   if (!isRecord(body)) throw new Refusal(400, 'The body is not an object')
@@ -47,8 +65,9 @@ export function printPayload(body: unknown): PrintPayload {
     const sections = isRecord(song) && isRecord(song.parsed) ? song.parsed.sections : undefined
     if (!isRecord(song) || typeof song.title !== 'string' || !Array.isArray(sections))
       throw new Refusal(400, `Song ${place + 1} is not a chart`)
-    // (the Worker draws charts only: a lead sheet, and the notes a chart takes from one, are the device's)
-    return { ...song, sheet: null, cues: null }
+    // (the Worker draws charts only: a lead sheet, and the notes a chart takes from one, are the device's. The bars a part is drawn in
+    // are kept: they are what a part with no words, or shown as chords, is drawn from)
+    return { ...song, sheet: null, cues: printCues(song.cues) }
   })
   return {
     mode,

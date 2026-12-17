@@ -114,6 +114,25 @@ describe('making a PDF through the Worker', () => {
     expect(body.songs[1].states?.map(state => state.hideMode)).to.deep.equal(['chords', 'chords'])
   })
 
+  it('sends the bars each part is drawn in, and not the lead sheet they come from', async () => {
+    const placement = { bars: [], matched: 0, total: 0 }
+    const cues = {
+      melody: { title: 'T', notice: [], measures: new Array(50).fill({}) },
+      key: 'G',
+      measures: [[0], null],
+      placements: [null, placement],
+    } as unknown as PrintSong['cues']
+    await makePdf([song(0, { cues }), song(1)], options())
+    const body = sent[0].body as { songs: { cues: Record<string, unknown> | null }[] }
+    expect(body.songs[0].cues).to.deep.equal({
+      melody: { title: null, notice: [], measures: [] },
+      key: 'G',
+      measures: [],
+      placements: [null, placement],
+    })
+    expect(body.songs[1].cues).to.equal(null)
+  })
+
   it('as shown now: sends the state the page has for each part, hidden ones too', async () => {
     await makePdf(
       [song(0)],

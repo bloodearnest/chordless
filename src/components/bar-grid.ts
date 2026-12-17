@@ -103,9 +103,17 @@ export class BarGrid extends LitElement implements Columned {
        that is too long for one takes two (or four), and its line is then two bars of two cells. */
     .grid {
       display: grid;
-      grid-template-columns: repeat(var(--bar-columns, 4), minmax(0, var(--bar-cell)));
+      grid-template-columns: repeat(var(--bar-columns, 4), minmax(0, var(--bar-cell, 0px)));
       justify-content: start;
       row-gap: 0.25rem;
+    }
+
+    /* A grid that has not been measured has no cell width (the paper of a print is not on the screen, so it is never measured, and a
+       browser prints it as it is): on paper the cells are the line shared out, and not nothing, which printed as a gap where the chords were */
+    @media print {
+      .grid {
+        grid-template-columns: repeat(var(--bar-columns, 4), minmax(0, var(--bar-cell, 1fr)));
+      }
     }
 
     .bar {
@@ -446,7 +454,7 @@ export class BarGrid extends LitElement implements Columned {
     const sigOf = (bar: PlacedBar) => this.sigText(bar)
     return html`<div
       class=${classMap({ grid: true, 'with-sig': this.pageSig || this.showsSig() })}
-      style="--bar-columns: ${this.columns}; --bar-scale: ${this.scale}; --bar-pad: calc(${em} * 0.95); --bar-cell: ${this.cell}px"
+      style="--bar-columns: ${this.columns}; --bar-scale: ${this.scale}; --bar-pad: calc(${em} * 0.95); ${this.cell ? `--bar-cell: ${this.cell}px` : ''}"
     >
       ${this.bars.map(bar =>
         this.renderBar(

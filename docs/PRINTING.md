@@ -74,6 +74,11 @@ is on**, in Chrome, Safari and Firefox alike (checked in Chromium's PDF; the oth
   (a table's height is the first page's). A single page song has it at the foot.
 - The title, writers and key are the table's first page only.
 
+- **The bar grid on paper.** The grid measures what a bar needs on a screen, and the paper is never on one (`display: none` until the print), so a
+  grid there has no cell width: a print used to draw its cells as nothing, and a part with no words (an intro, an instrumental, an ending) was
+  a heading and a gap. A grid with no width says nothing to the page's layout (`reportSize`), and on paper its cells are the line shared out
+  (`@media print` in `bar-grid.ts`).
+
 ## Where the browser cannot print
 
 The installed app on an iPhone or iPad has no print window: `window.print()` does nothing in a home-screen web app (a Safari tab
@@ -82,7 +87,8 @@ prints). `runningAsIosApp()` (`install.ts`) says so, and then the dialog says "M
 1. **Make.** `makePdf` (`print-controller.ts`) draws the paper here first, for the state each part is in (`collectStates`), then
    sends the songs as data to `POST /api/print/pdf` (`worker/src/print-pdf.ts`): the same `PrintSong` list, with `states`, the
    options and how the chords are shown (`currentDisplayPreferences`). A lead sheet is not sent: a song that was to print as one
-   is its chart. The Worker needs a session, takes at most 60 songs and 4 MB, and is limited to 6 a minute per account (`PRINT_PDF`).
+   is its chart. What is sent of it is the bars each part is drawn in (`cues.placements`, a few kilobytes: `docs/JAZZ_CHARTS.md`), without
+   its notes, so a part with no words, or shown as chords, prints as bars on the same grid as the page. The Worker needs a session, takes at most 60 songs and 4 MB, and is limited to 6 a minute per account (`PRINT_PDF`).
 2. **The Worker** opens `/print.html` (`src/print.html`, `print-page.ts`: nothing but `renderPrint`) in Cloudflare Browser
    Rendering (`[browser]` in `wrangler.toml`, `@cloudflare/puppeteer`), calls `renderPrint(payload)`, which draws `<setlist-print>` and
    resolves when it is ready, and prints the page with `page.pdf()`: the same stylesheet and the same component as a browser's print,

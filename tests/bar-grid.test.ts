@@ -1,6 +1,7 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { BarGrid } from '../src/components/bar-grid.ts'
 import '../src/components/bar-grid.ts'
+import { fitOf, forgetGrid, reportSize } from '../src/js/bar-columns.ts'
 import type { PlacedBar, PlacedChord } from '../src/js/section-bars.ts'
 
 const { describe, it } = window
@@ -357,6 +358,27 @@ describe('bar-grid', () => {
     expect(tops.size).to.equal(1)
   })
 
+  it('takes no part in the page’s layout where it is not on a screen (the paper of a print), and sets no cell width, so that a print can share out the line', async () => {
+    const shown = await fixture<BarGrid>(
+      html`<bar-grid style="width: 800px; --font-chords: 20px"></bar-grid>`
+    )
+    shown.bars = [bar([[0, 'G']]), bar([[0, 'C']]), bar([[0, 'D']]), bar([[0, 'Em']])]
+    const paper = await fixture<BarGrid>(
+      html`<bar-grid style="display: none; --font-chords: 20px"></bar-grid>`
+    )
+    paper.bars = [bar([[0, 'G']]), bar([[0, 'C']])]
+    await shown.updateComplete
+    await paper.updateComplete
+    await new Promise(resolve => setTimeout(resolve, 200))
+    // (the paper's width is 0: it did not make the shown grid one column wide)
+    expect(shown.columns).to.equal(4)
+    expect(shown.cell).to.be.greaterThan(0)
+    expect(paper.cell).to.equal(0)
+    const style = paper.shadowRoot?.querySelector('.grid')?.getAttribute('style') ?? ''
+    expect(style).to.not.contain('--bar-cell')
+    expect(shown.shadowRoot?.querySelector('.grid')?.getAttribute('style')).to.contain('--bar-cell')
+  })
+
   it('gives a bar of two chords a cell of its own, widened where the line has room, so a section of them has four bars to a line', async () => {
     const el = await fixture<BarGrid>(
       html`<bar-grid style="width: 800px; --font-chords: 20px"></bar-grid>`
@@ -589,5 +611,33 @@ describe('bar-grid', () => {
     expect(sigLeft(plain)).to.be.lessThan(12)
     // (the dots of a repeat sign are in the first 15 pixels)
     expect(sigLeft(opens)).to.be.greaterThan(15)
+  })
+})
+
+describe('the page’s layout, as the browser runs it', () => {
+  it('fits a bar that needs no width as it is, and does not ask the grids that left before it was made', async () => {
+    expect(fitOf(0, { columns: 4, scale: 1, cell: 100 }, 1)).to.equal(1)
+    // (a grid that reported and left in the same tick: nothing is left to lay out, and nothing is asked)
+    const left = { setLayout: () => expect.fail('a grid that left is not asked') }
+    reportSize(left, { needs: [96], width: 800, longest: 4, sig: false })
+    forgetGrid(left)
+    await new Promise(resolve => setTimeout(resolve, 20))
+  })
+
+  it('does not lay the page out again for a grid that says what it said before', async () => {
+    const asked: number[] = []
+    const grid = { setLayout: () => asked.push(1) }
+    const size = { needs: [96, 120], width: 800, longest: 4, sig: false }
+    reportSize(grid, size)
+    await new Promise(resolve => setTimeout(resolve, 20))
+    const once = asked.length
+    reportSize(grid, { ...size, needs: [...size.needs] })
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(asked.length).to.equal(once)
+    // (and does, for one that says something else)
+    reportSize(grid, { ...size, needs: [96, 400] })
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(asked.length).to.be.greaterThan(once)
+    forgetGrid(grid)
   })
 })

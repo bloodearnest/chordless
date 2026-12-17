@@ -234,6 +234,81 @@ test.describe('Printing a setlist', () => {
     expect(pages[1]).toContain('Sunday')
   })
 
+  test('prints the chords of a part with no words: an instrumental is drawn in bars, though the paper is never on the screen to be measured', async ({
+    page,
+    browserName,
+  }) => {
+    // (as the print of an Android phone was: the Intro, the Instrumentals and the Ending were a heading and a gap)
+    test.skip(browserName !== 'chromium')
+    await page.goto('/print.html')
+    await page.evaluate(async () => {
+      const { ChordProParser } = await import('/js/parser.ts')
+      const bar = (measure: number, chord: string) => ({
+        measure,
+        chords: [{ beat: 0, text: chord, how: 'exact' }],
+        beats: 4,
+        beatType: 4,
+        meter: '4/4',
+        barline: 'single',
+        repeatStart: false,
+        ending: null,
+        section: null,
+      })
+      const chart =
+        '{title: Great}\n{key: E}\n\n{comment: Verse}\n[A]Words of the verse\n\n{comment: Instrumental 1}\n[|] [Cmaj7] [|] [Dsus4] [|] [Fadd9] [|] [Gm7] [|]'
+      const { renderPrint } = window as unknown as {
+        renderPrint(request: unknown): Promise<void>
+      }
+      await renderPrint({
+        mode: 'everything',
+        blackAndWhite: true,
+        setlistName: 'Sunday',
+        display: { nashville: false, unicodeAccidentals: false, tuning: 0, pitch: 'concert' },
+        songs: [
+          {
+            songIndex: 0,
+            title: 'Great',
+            author: '',
+            meta: 'Key - E',
+            parsed: new ChordProParser().parse(chart),
+            capo: 0,
+            tuning: null,
+            pitch: null,
+            annotations: null,
+            // (the bars the Instrumental is drawn in, as the page works them out from the lead sheet)
+            cues: {
+              melody: { title: null, notice: [], measures: [] },
+              key: 'E',
+              measures: [],
+              placements: [
+                null,
+                {
+                  bars: [bar(0, 'Cmaj7'), bar(1, 'Dsus4'), bar(2, 'Fadd9'), bar(3, 'Gm7')],
+                  matched: 4,
+                  total: 4,
+                },
+              ],
+            },
+            content: 'both',
+            sheet: null,
+            notice: [],
+            states: [
+              { hideMode: 'none', isCollapsed: false, isHidden: false },
+              { hideMode: 'none', isCollapsed: false, isHidden: false },
+            ],
+          },
+        ],
+      })
+    })
+    const pdf = await page.pdf({ preferCSSPageSize: true })
+    const { extractText, getDocumentProxy } = await import('unpdf')
+    const { text } = await extractText(await getDocumentProxy(new Uint8Array(pdf)), {
+      mergePages: true,
+    })
+    const words = String(text)
+    for (const chord of ['Cmaj7', 'Dsus4', 'Fadd9', 'Gm7']) expect(words).toContain(chord)
+  })
+
   test('prints the songs that are chosen, and says where each is in the setlist', async ({
     page,
   }) => {
