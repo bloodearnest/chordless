@@ -196,8 +196,8 @@ export function reportSize(grid: Columned, size: GridSize): void {
     before.width === now.width &&
     before.longest === now.longest &&
     before.sig === now.sig &&
-    before.needs.length === now.needs.length &&
-    before.needs.every((n, i) => n === now.needs[i])
+    // (the same needs: whole numbers, so their text says whether they are)
+    before.needs.join() === now.needs.join()
   )
     return
   grids.set(grid, now)
