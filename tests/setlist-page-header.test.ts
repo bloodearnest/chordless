@@ -583,7 +583,7 @@ describe('the setlist page: header, menu and keys', () => {
       expect(($('#key-selector') as unknown as { value: string }).value).to.equal('-')
     })
 
-    it('gives the overview a short date and a row under it for the name, or else the type', async () => {
+    it('gives the overview a short date and a row under it for the name only (the type is in the subheader)', async () => {
       await rig.open()
       Object.assign(rig.page.currentSetlist ?? {}, {
         date: '2026-10-18',
@@ -594,9 +594,6 @@ describe('the setlist page: header, menu and keys', () => {
       expect(header().phoneHeading).to.match(/^(18 Oct|Oct 18)/)
       expect(header().subheading).to.equal('Harvest')
       Object.assign(rig.page.currentSetlist ?? {}, { name: '' })
-      await rig.page.header.show(null, true)
-      expect(header().subheading).to.equal('Sunday')
-      Object.assign(rig.page.currentSetlist ?? {}, { type: '' })
       await rig.page.header.show(null, true)
       expect(header().subheading).to.equal('')
       await rig.page.header.show(rig.page.songs[0], true)
@@ -655,11 +652,12 @@ describe('the setlist page: header, menu and keys', () => {
     it('is on the overview only, lit while the setlist is shared, and opens the share dialog', async () => {
       await rig.open(3)
       const button = must($<HTMLElement>('#share-button'))
-      expect(button.hidden).to.equal(false)
+      const appHeader = must($<AppHeader>('#app-header'))
+      expect(appHeader.subheaderTools).to.equal(true)
       expect(button.classList.contains('shared')).to.equal(false)
       rig.page.showSong(0, true)
       await rig.page.header.show(rig.page.songs[0], true)
-      expect(button.hidden).to.equal(true)
+      expect(appHeader.subheaderTools).to.equal(false)
       await rig.page.header.show(null, true)
       let shown = 0
       const dialog = must($('#setlist-share')) as unknown as HTMLElement & {
