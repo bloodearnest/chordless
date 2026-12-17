@@ -102,25 +102,21 @@ export class BarGrid extends LitElement implements Columned {
        the page would never settle). A cell is as wide as a typical bar needs, and never less than about five chord heights; a bar
        that is too long for one takes two (or four), and its line is then two bars of two cells. */
     .grid {
+      /* One unit for the lines and the room round the chords: 1px at the screen's chord size (1.2rem, 19.2px), and in step with the chords at any
+         other (11pt on paper, 9.5pt in two columns), so that what a bar is drawn with is the same bar whatever size it is. A line was 22px wide, and a
+         page of smaller chords had the dots of a repeat sign printed over the first chord. */
+      --u: calc(var(--font-chords, 1.2rem) / 19.2);
+      --bar-pad: calc(18.24 * var(--u));
       display: grid;
-      grid-template-columns: repeat(var(--bar-columns, 4), minmax(0, var(--bar-cell, 0px)));
+      /* Until the grid has been measured (a print's paper is measured before it is printed, and a grid is for a moment) it has no layout of its own: cells of
+         eight chord heights, as wide as a bar gets, and as many to a line as there is room for. Not no width, which drew the chords of a grid that was
+         never measured as a gap. The layout the page chooses (\`--bar-columns\`, \`--bar-cell\`) replaces this once it has measured. */
+      grid-template-columns: repeat(
+        var(--bar-columns, auto-fill),
+        minmax(0, var(--bar-cell, calc(var(--font-chords, 1.2rem) * 8)))
+      );
       justify-content: start;
       row-gap: 0.25rem;
-    }
-
-    /* A grid that has not been measured has no cell width (the paper of a print is not on the screen, so it is never measured, and a
-       browser prints it as it is): on paper a cell is as wide as eight chord heights, as wide as a bar gets on a screen (a typical bar
-       is five at the least, and a cell is stretched to a bar and a half of that), and as many of them go to a line as the page has room
-       for, as the screen's layout does (two where a column of the page is narrow): not nothing, which printed as a gap where the chords
-       were, nor the line shared out, which made a bar as wide as a quarter of the page, nor four cells squeezed into a column that had
-       room for two, which ran the chords into the barlines. A line of bars still ends where the layout says (a double bar, a repeat). */
-    @media print {
-      .grid {
-        grid-template-columns: repeat(
-          var(--bar-columns, auto-fill),
-          minmax(0, var(--bar-cell, calc(var(--font-chords, 1.2rem) * 8)))
-        );
-      }
     }
 
     .bar {
@@ -178,7 +174,7 @@ export class BarGrid extends LitElement implements Columned {
       position: absolute;
       top: 0;
       bottom: 0;
-      width: 22px;
+      width: calc(22 * var(--u));
       pointer-events: none;
       background-repeat: no-repeat;
       /* The lines are backgrounds, which a browser leaves out of a print unless it is told not to (and the Worker's PDF is made with backgrounds off) */
@@ -197,13 +193,13 @@ export class BarGrid extends LitElement implements Columned {
     .bl.left.single {
       background-image: linear-gradient(var(--line), var(--line));
       background-position: 0 0;
-      background-size: 2px 100%;
+      background-size: calc(2 * var(--u)) 100%;
     }
 
     .bl.right.single {
       background-image: linear-gradient(var(--line), var(--line));
-      background-position: 20px 0;
-      background-size: 2px 100%;
+      background-position: calc(20 * var(--u)) 0;
+      background-size: calc(2 * var(--u)) 100%;
     }
 
     /* A double bar: two thin lines close together, not two single bars */
@@ -211,9 +207,9 @@ export class BarGrid extends LitElement implements Columned {
       background-image: linear-gradient(var(--line), var(--line)),
         linear-gradient(var(--line), var(--line));
       background-position:
-        15px 0,
-        20px 0;
-      background-size: 2px 100%;
+        calc(15 * var(--u)) 0,
+        calc(20 * var(--u)) 0;
+      background-size: calc(2 * var(--u)) 100%;
     }
 
     /* The final bar: a thin line and a thick one */
@@ -221,46 +217,46 @@ export class BarGrid extends LitElement implements Columned {
       background-image: linear-gradient(var(--line), var(--line)),
         linear-gradient(var(--line), var(--line));
       background-position:
-        12px 0,
-        17px 0;
+        calc(12 * var(--u)) 0,
+        calc(17 * var(--u)) 0;
       background-size:
-        2px 100%,
-        5px 100%;
+        calc(2 * var(--u)) 100%,
+        calc(5 * var(--u)) 100%;
     }
 
     /* A repeat sign: a thick line on the edge, a thin one, and two dots on the side of the bars that are repeated */
     .bl.repeat-start {
       background-image:
         linear-gradient(var(--line), var(--line)), linear-gradient(var(--line), var(--line)),
-        radial-gradient(circle, var(--line) 1.7px, transparent 2px),
-        radial-gradient(circle, var(--line) 1.7px, transparent 2px);
+        radial-gradient(circle, var(--line) calc(1.7 * var(--u)), transparent calc(2 * var(--u))),
+        radial-gradient(circle, var(--line) calc(1.7 * var(--u)), transparent calc(2 * var(--u)));
       background-position:
         0 0,
-        6px 0,
-        11px 36%,
-        11px 64%;
+        calc(6 * var(--u)) 0,
+        calc(11 * var(--u)) 36%,
+        calc(11 * var(--u)) 64%;
       background-size:
-        4px 100%,
-        2px 100%,
-        4px 4px,
-        4px 4px;
+        calc(4 * var(--u)) 100%,
+        calc(2 * var(--u)) 100%,
+        calc(4 * var(--u)) calc(4 * var(--u)),
+        calc(4 * var(--u)) calc(4 * var(--u));
     }
 
     .bl.repeat-end {
       background-image:
         linear-gradient(var(--line), var(--line)), linear-gradient(var(--line), var(--line)),
-        radial-gradient(circle, var(--line) 1.7px, transparent 2px),
-        radial-gradient(circle, var(--line) 1.7px, transparent 2px);
+        radial-gradient(circle, var(--line) calc(1.7 * var(--u)), transparent calc(2 * var(--u))),
+        radial-gradient(circle, var(--line) calc(1.7 * var(--u)), transparent calc(2 * var(--u)));
       background-position:
-        18px 0,
-        14px 0,
-        7px 36%,
-        7px 64%;
+        calc(18 * var(--u)) 0,
+        calc(14 * var(--u)) 0,
+        calc(7 * var(--u)) 36%,
+        calc(7 * var(--u)) 64%;
       background-size:
-        4px 100%,
-        2px 100%,
-        4px 4px,
-        4px 4px;
+        calc(4 * var(--u)) 100%,
+        calc(2 * var(--u)) 100%,
+        calc(4 * var(--u)) calc(4 * var(--u)),
+        calc(4 * var(--u)) calc(4 * var(--u));
     }
 
     .chord,
@@ -472,12 +468,11 @@ export class BarGrid extends LitElement implements Columned {
         })
       })
     })
-    const em = 'var(--font-chords, 1.2rem)'
     // (a time signature is shown where it is not that of the bar before; a section that shows one anywhere has the gutter for it in every bar)
     const sigOf = (bar: PlacedBar) => this.sigText(bar)
     return html`<div
       class=${classMap({ grid: true, 'with-sig': this.pageSig || this.showsSig() })}
-      style="${this.cell ? `--bar-columns: ${this.columns}; --bar-cell: ${this.cell}px;` : ''} --bar-scale: ${this.scale}; --bar-pad: max(calc(${em} * 0.95), 18px)"
+      style="${this.cell ? `--bar-columns: ${this.columns}; --bar-cell: ${this.cell}px;` : ''} --bar-scale: ${this.scale}"
     >
       ${this.bars.map(bar =>
         this.renderBar(
