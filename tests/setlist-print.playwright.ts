@@ -378,22 +378,7 @@ test.describe('Printing a setlist', () => {
     })
     expect(heights.length).toBeGreaterThan(0)
     for (const { bar, chord } of heights) expect(bar).toBeLessThanOrEqual(chord * 1.7)
-    // A repeat sign is the same size on paper as on a screen (22px), so the room at the side of a bar is too, and not less because the chords of a print are smaller: the
-    // chord next to a repeat's dots was printed over them
-    const padding = await page.evaluate(() => {
-      const found: number[] = []
-      const walk = (root: ParentNode) => {
-        for (const el of root.querySelectorAll('*')) {
-          if (el.classList.contains('bar'))
-            found.push(Number.parseFloat(getComputedStyle(el).paddingLeft))
-          if (el.shadowRoot) walk(el.shadowRoot)
-        }
-      }
-      walk(document)
-      return found
-    })
-    expect(padding.length).toBeGreaterThan(0)
-    for (const room of padding) expect(room).toBeGreaterThanOrEqual(18)
+    // (the room at the side of a bar, and the lines, are in step with the chords: tests/bar-grid-scale.playwright.ts)
     // A bar is as wide on paper as on a screen, not a quarter of a page wide
     const cells = await page.evaluate(() => {
       const found: string[] = []

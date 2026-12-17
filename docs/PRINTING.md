@@ -98,19 +98,22 @@ is on**, in Chrome, Safari and Firefox alike (checked in Chromium's PDF; the oth
   (a table's height is the first page's). A single page song has it at the foot.
 - The title, writers and key are the table's first page only.
 
-- **The bar grid on paper.** The grid measures what a bar needs on a screen, and the paper is never on one (`display: none` until the print), so a
-  grid there has no cell width: a print used to draw its cells as nothing, and a part with no words (an intro, an instrumental, an ending) was
-  a heading and a gap. A grid with no width says nothing to the page's layout (`reportSize`), and on paper its cells are eight chord heights wide, as many
-  to a line as the page (or a column of it) has room for (`@media print` in `bar-grid.ts`: the line shared out made each bar a quarter of the page, and four
-  fixed cells in a column that had room for two squeezed the chords into the barlines). **The paper is measured, at the width it prints at:** `ready()` lays it out where nobody sees it (`measuring`: off the left of the screen, hidden, at the page's
-  width, A4's, 210mm or 297mm turned, with the columns and the text sizes it prints with) until its grids of bars have measured what their bars need and chosen how many go
-  to a line and how wide a cell is (`measureGrids`), and then the print is made with that: a crowded bar takes two cells, or its chords are squeezed, as they
-  are on a screen. The grids of the paper are laid out among themselves (`Columned.group`), not with those of the page, so measuring a column of paper
-  does not change the page it is made on. A grid that has not been measured (a paper with no layout yet) has cells of eight chord heights, as many to a line as fit. A bar is as tall as its
-  chords (`min-height` and its padding from `--font-chords`, not the text's size), and its barlines with it. The room at the side of a bar is at least 18px (`--bar-pad`),
-  what it is on a screen: a repeat sign is the same 22px on paper, and with the chords smaller there (11pt, or 9.5pt in two columns) the room was less than it needs, and the dots were printed over the first chord. Its barlines are backgrounds (gradients), which a print leaves out unless the element asks for them to be kept
-  (`print-color-adjust: exact` on `.bl`): the Worker makes its PDF with backgrounds off (`printBackground: false`), and so does a browser's print
-  unless the person turns "Background graphics" on, so without it the bars were chords in cells with no lines between them.
+- **The bar grid on paper** is the same grid as on a screen (`bar-grid.ts`, `bar-columns.ts`): there is no layout of its own for paper, and no rule for a print medium.
+  What differs are the inputs: the width it is laid out at, the size of the chords (11pt, 9.5pt in two columns, against the screen's 1.2rem), and that a print has no
+  backgrounds.
+  - **It is measured, at the width it prints at.** The grid measures what its bars need from a laid-out page, and the paper is never on a screen (`display: none`
+    until the print), so `ready()` lays it out where nobody sees it (`measuring`: off the left of the screen, hidden, at the page's width, A4's, 210mm or 297mm
+    turned, with the columns and the text sizes it prints with) until its grids have chosen how many bars go to a line and how wide a cell is (`measureGrids`),
+    and the print is made with that: a crowded bar takes two cells, or its chords are squeezed, as on a screen. The grids of the paper are laid out among
+    themselves (`Columned.group`), not with those of the page, so measuring a column of paper does not change the page it is made on.
+  - **Its sizes are in step with the chords** (`--u`, a unit that is a nineteenth-and-a-fifth of the chord size: 1px at the screen's default, 1.2rem). The lines of a bar,
+    the room round the chords and the height of a bar are all in it, so a bar is the same bar at any chord size. They were fixed pixels, for a screen, and on paper a
+    repeat sign was printed over the first chord, and a bar and its barlines were twice as tall as the chord. `tests/bar-grid-scale.playwright.ts` checks it over the
+    media and the chord sizes.
+  - **A grid that has not been measured** has cells of eight chord heights, as many to a line as fit, in every medium (not none, which printed a gap where the chords
+    were). It is the layout until the page has chosen one.
+  - **The barlines are backgrounds** (gradients), which a print leaves out unless the element asks for them to be kept (`print-color-adjust: exact` on `.bl`): the Worker
+    makes its PDF with backgrounds off (`printBackground: false`), and so does a browser's print unless the person turns "Background graphics" on.
 
 ## Where the browser cannot print
 
