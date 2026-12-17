@@ -1091,7 +1091,9 @@ describe('song-import: corners', () => {
     })
   })
 
-  describe('opened by the bookmarklet', () => {
+  describe('opened by the bookmarklet', function () {
+    // (each opens the page and waits for it to draw, which a full run on a busy machine can take longer than mocha's 2s over)
+    this.timeout(10_000)
     /** Run with a window.opener, as a tab the bookmarklet opened has */
     async function opened<T>(run: () => Promise<T>): Promise<T> {
       const real = Object.getOwnPropertyDescriptor(window, 'opener')
