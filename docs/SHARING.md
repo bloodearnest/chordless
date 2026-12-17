@@ -55,7 +55,7 @@ a crawler finding a link and a copyright takedown notice following. Two defences
 
 Built: the bundle and encryption (`share-bundle.ts`, `share-crypto.ts`), making, updating and
 ending a share (`share-manager.ts`, called by a sync step in `SyncManager.sync()`), the
-share button in the header of the setlist overview (`setlist-share.ts` is the modal it opens: the explanation and Create, or the link, QR code, Update and Stop; the button is lit while shared), the worker's
+share button in the subheader of the setlist overview (the band under the header, with the type and leader) (`setlist-share.ts` is the modal it opens: the explanation and Create, or the link, QR code, Update and Stop; the button is lit while shared), the worker's
 download and preview (`worker/src/share.ts`, `share-page.ts`), and opening a link
 (`share-receiver.ts`, `views/share-view.ts`, route `/s/<id>`). Not done:
 
