@@ -328,6 +328,25 @@ test.describe('Printing a setlist', () => {
     })
     expect(kept.count).toBeGreaterThan(0)
     expect(kept.exact).toBe(kept.count)
+    // A bar is as wide on paper as on a screen, not a quarter of a page wide: a cell is eight chord heights (11pt) at the most
+    const cells = await page.evaluate(() => {
+      const found: string[] = []
+      const walk = (root: ParentNode) => {
+        for (const el of root.querySelectorAll('*')) {
+          if (el.classList.contains('grid') && el.closest('bar-grid') === null)
+            found.push(getComputedStyle(el).gridTemplateColumns)
+          if (el.shadowRoot) walk(el.shadowRoot)
+        }
+      }
+      walk(document)
+      return found
+    })
+    expect(cells.length).toBeGreaterThan(0)
+    for (const columns of cells) {
+      const widths = columns.split(' ').map(Number.parseFloat)
+      expect(widths.length).toBe(4)
+      for (const width of widths) expect(width).toBeLessThanOrEqual(8 * 11 * (96 / 72) + 1)
+    }
   })
 
   test('prints the songs that are chosen, and says where each is in the setlist', async ({
