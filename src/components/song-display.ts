@@ -46,6 +46,8 @@ export class SongDisplay extends LitElement {
     annotations: { attribute: false },
     /** The notes of the song's lead sheet that its sections show (docs/LEAD_SHEETS.md, "In the chart") */
     cues: { attribute: false },
+    /** Whether edit mode (which is <body>'s) shows its controls here: not on paper, which is printed from edit mode too (docs/PRINTING.md) */
+    editable: { type: Boolean, attribute: false },
   }
 
   declare parsed: ParsedChart | null
@@ -55,6 +57,7 @@ export class SongDisplay extends LitElement {
   declare pitch: PitchId | null
   declare annotations: ChartAnnotations | null
   declare cues: SongCues | null
+  declare editable: boolean
 
   _display: ContextConsumer<typeof displayPreferencesContext, SongDisplay>
 
@@ -104,6 +107,7 @@ export class SongDisplay extends LitElement {
     this.pitch = null
     this.annotations = null
     this.cues = null
+    this.editable = true
     // How chords are shown (Nashville numbers, unicode accidentals), passed
     // down to the sections; re-renders when a preference changes
     this._display = new ContextConsumer(this, {
@@ -122,7 +126,7 @@ export class SongDisplay extends LitElement {
     )
 
     const song = this.annotations?.song ?? []
-    const editing = isEditMode()
+    const editing = this.editable && isEditMode()
     return html`${
       song.length || editing
         ? html`<div class=${editing ? 'song-annotations editing' : 'song-annotations'} @click=${this._onSongAnnotationClick}>
@@ -141,7 +145,7 @@ export class SongDisplay extends LitElement {
 
   /** Edit mode: an annotation of the song's is tapped to change it */
   _onSongAnnotationClick(event: Event): void {
-    if (!isEditMode()) return
+    if (!this.editable || !isEditMode()) return
     const annotation = (event.target as HTMLElement).closest<HTMLElement>('[data-annotation-id]')
     if (!annotation) return
     this.dispatchEvent(

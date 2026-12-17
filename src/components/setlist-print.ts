@@ -328,6 +328,7 @@ export class SetlistPrint extends LitElement {
                           .pitch=${song.pitch}
                           .annotations=${song.annotations}
                           .cues=${song.cues}
+                          .editable=${false}
                         ></song-display>`
                   }
                 </td>

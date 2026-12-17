@@ -2,11 +2,15 @@ import { expect, fixture, html } from '@open-wc/testing'
 import '../src/components/setlist-print.ts'
 import type { PrintSong, SetlistPrint } from '../src/components/setlist-print.ts'
 import type { SongDisplay } from '../src/components/song-display.ts'
-import type { SongSection } from '../src/components/song-section.ts'
+import { AnnotationRequestEvent, type SongSection } from '../src/components/song-section.ts'
+import { sectionAnchor } from '../src/js/annotations/anchor.ts'
+import { annotationsBySection } from '../src/js/annotations/shown.ts'
+import { noSources, putAnnotation } from '../src/js/annotations/store.ts'
 import { ChordProParser } from '../src/js/parser.ts'
 import type { PrintContent } from '../src/js/setlist/print-plan.ts'
+import { makeAnnotation } from './builders.ts'
 
-const { describe, it } = window
+const { describe, it, afterEach } = window
 
 const CHART =
   '{title: One}\n{key: G}\n\n{comment: Verse}\n[G]Amazing [C]grace\n\n{comment: Chorus}\n[D]Sing it'
@@ -155,5 +159,71 @@ describe('setlist-print', () => {
     })
     const where = [...paper.renderRoot.querySelectorAll('.where')].map(e => e.textContent)
     expect(where).to.deep.equal(['Song 3 of 7', 'Song 6 of 7'])
+  })
+
+  describe('annotations', () => {
+    const annotated = () => {
+      const parsed = new ChordProParser().parse(CHART)
+      const sources = putAnnotation(
+        putAnnotation(
+          noSources(),
+          makeAnnotation('softly', sectionAnchor(parsed.sections, 0)),
+          'shared'
+        ),
+        makeAnnotation('capo 2', { kind: 'song' }),
+        'private'
+      )
+      return song(0, { parsed, annotations: annotationsBySection(parsed.sections, sources) })
+    }
+    const shown = (paper: SetlistPrint) => {
+      const display = paper.renderRoot.querySelector<SongDisplay>('song-display')
+      return {
+        song: [
+          ...(display?.shadowRoot?.querySelectorAll('.song-annotations .annotation') ?? []),
+        ].map(each => each.textContent?.trim()),
+        section: [
+          ...(display?.shadowRoot
+            ?.querySelector('song-section')
+            ?.shadowRoot?.querySelectorAll('.section-title-wrapper .annotation') ?? []),
+        ].map(each => each.textContent?.trim()),
+      }
+    }
+
+    afterEach(() => document.body.classList.remove('edit-mode'))
+
+    it('are printed with the chart: the one on the whole song, and the one on a part', async () => {
+      const paper = await show({ songs: [annotated()] })
+      expect(shown(paper)).to.deep.equal({ song: ['capo 2'], section: ['softly'] })
+    })
+
+    it('are printed in black and white too (that they are black is the print stylesheet’s: setlist-print.playwright)', async () => {
+      const paper = await show({ songs: [annotated()], blackAndWhite: true })
+      expect(shown(paper).song).to.deep.equal(['capo 2'])
+    })
+
+    it('print with no controls of edit mode, though it was on when the page was printed', async () => {
+      document.body.classList.add('edit-mode')
+      const paper = await show({ songs: [annotated()] })
+      const display = paper.renderRoot.querySelector<SongDisplay>('song-display')
+      expect(display?.shadowRoot?.querySelector('.add-song-annotation')).to.equal(null)
+      expect(display?.shadowRoot?.querySelector('.song-annotations.editing')).to.equal(null)
+      expect(display?.shadowRoot?.textContent).to.not.contain('Annotation on the whole song')
+      for (const section of display?.shadowRoot?.querySelectorAll('song-section') ?? [])
+        expect(section.hasAttribute('edit-mode')).to.equal(false)
+      // (the annotations themselves are still there)
+      expect(shown(paper).song).to.deep.equal(['capo 2'])
+    })
+
+    it('are tapped for nothing: the page of paper has no editor to open', async () => {
+      document.body.classList.add('edit-mode')
+      const paper = await show({ songs: [annotated()] })
+      let asked = 0
+      paper.addEventListener(AnnotationRequestEvent.type, () => asked++)
+      paper.renderRoot
+        .querySelector<SongDisplay>('song-display')
+        ?.shadowRoot?.querySelector<HTMLElement>('.song-annotations .annotation')
+        ?.click()
+      expect(asked).to.equal(0)
+    })
   })
 })

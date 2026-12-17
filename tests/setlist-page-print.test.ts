@@ -11,6 +11,7 @@ import {
 } from '../src/components/setlist-print-dialog.ts'
 import { setCapoPreference } from '../src/js/preferences.ts'
 import { t } from '../src/js/text.ts'
+import { makeAnnotation, makeEntry } from './builders.ts'
 import { installFakeAuthWorker, sessionFor } from './fake-auth-worker.ts'
 import { sampleRecord } from './score-sample.ts'
 import { must, useSetlistPage } from './setlist-page-harness.ts'
@@ -130,6 +131,37 @@ describe('the setlist page: printing', () => {
       [3, 3],
     ])
     expect(paper()?.renderRoot.querySelectorAll('.where')[1].textContent).to.contain('Song 3 of 3')
+  })
+
+  it('prints the annotations the setlist has for a song, drawn with it', async () => {
+    const first = rig.songs[0]
+    await rig.open(0, {
+      songs: [
+        makeEntry({
+          order: 0,
+          songId: first.id,
+          songUuid: first.uuid,
+          key: 'G',
+          annotations: [makeAnnotation('Twice through', { kind: 'song' })],
+        }),
+      ],
+    })
+    stubPrint()
+    let seen: SetlistPrint | null = null
+    window.print = () => {
+      printed++
+      seen = paper()
+    }
+    dialog().dispatchEvent(new PrintRequestEvent('everything', {}))
+    await waitUntil(() => printed === 1, 'it printed')
+    const [song] = must(seen as SetlistPrint | null).songs
+    expect(song.annotations?.song.map(each => each.text)).to.deep.equal(['Twice through'])
+    const drawn = paper()
+      ?.renderRoot.querySelector('song-display')
+      ?.shadowRoot?.querySelectorAll('.song-annotations .annotation')
+    expect([...(drawn ?? [])].map(each => each.textContent?.trim())).to.deep.equal([
+      'Twice through',
+    ])
   })
 
   describe('the capo', () => {
