@@ -1,5 +1,5 @@
 /**
- * On a phone the header (with its second header, when it has one) tucks away as a song or the overview is scrolled down, and comes back as it is scrolled
+ * On a phone the header tucks away as a song is scrolled down, and comes back as it is scrolled
  * up (as a browser's address bar does), to leave more of the screen to the lyrics. It moves with
  * the finger, the same distance as the page, and stops once it is away or fully back. On a tablet
  * or desktop it never moves.
@@ -15,10 +15,12 @@ export interface HeaderAutohide {
   header: AppHeader
   /** Where the songs are: the scrolling (vertical in a song, sideways between them) is theirs */
   root: HTMLElement
+  /** Whether a song (not the overview) is the page shown */
+  songShown: () => boolean
   signal: AbortSignal
 }
 
-export function autohideHeader({ header, root, signal }: HeaderAutohide) {
+export function autohideHeader({ header, root, songShown, signal }: HeaderAutohide) {
   const phone = window.matchMedia('(max-width: 47.99rem)')
   const tops = new WeakMap<Element, number>()
   /** How far the header has gone up, in px: 0 shown, its height away */
@@ -49,7 +51,7 @@ export function autohideHeader({ header, root, signal }: HeaderAutohide) {
     const target = event.target
     if (!(target instanceof HTMLElement)) return
     // Between songs, or with nothing to hide it for, the header is there
-    if (!phone.matches || target.classList.contains('song-container')) {
+    if (!songShown() || !phone.matches || target.classList.contains('song-container')) {
       place(0)
       return
     }

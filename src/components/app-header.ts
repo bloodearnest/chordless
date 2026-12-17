@@ -56,14 +56,12 @@ export class HeaderInfoClickEvent extends Event {
  * @property {Boolean} editMode - Current edit mode state (for styling the toggle button)
  * @property {String} phoneHeading - The title on a phone, if shorter than `heading` (the top row has little room)
  * @property {String} subheading - On a phone, a row of its own under the top row (not shown wider)
- * @property {String} subheader - A second header, a band across the full width under the header (and part of it: it floats and tucks away with it), e.g. who leads a setlist. Nothing when empty
  * @property {Boolean} tucked - On phones, the header is slid right out of the way (by a transform the page sets)
  *
  * Slots:
  * @slot controls - Page-specific controls (the song's key, capo and tempo). On phones they are a
  *   second row under the title; on wider screens they share the one row, before the icons
  * @slot live - The live icon: always right before the edit button, so it stays in one place
- * @slot subheader-tools - Icon buttons at the end of the second header (on the setlist's overview: print and share)
  * @slot actions - Buttons in the top row, after the title (e.g. the home page's create-setlist button)
  *
  * Events:
@@ -92,8 +90,6 @@ export class AppHeader extends LitElement {
     disableAnimation: { type: Boolean, attribute: 'disable-animation' },
     phoneHeading: { type: String, attribute: 'phone-heading' },
     subheading: { type: String },
-    subheader: { type: String },
-    subheaderTools: { type: Boolean, attribute: 'subheader-tools' },
     tucked: { type: Boolean, reflect: true },
     _slottedControls: { state: true }, // whether anything is in the controls slot
     _updateReady: { state: true }, // whether a new version of the app is waiting
@@ -111,9 +107,6 @@ export class AppHeader extends LitElement {
   declare disableAnimation: boolean
   declare phoneHeading: string
   declare subheading: string
-  declare subheader: string
-  /** Show the second header for the buttons in its `subheader-tools` slot, even with no text */
-  declare subheaderTools: boolean
   declare tucked: boolean
   declare _slottedControls: boolean
   declare _updateReady: boolean
@@ -161,37 +154,6 @@ export class AppHeader extends LitElement {
       min-width: 0;
       overflow: hidden;
       transition: height 0.3s ease-in-out;
-    }
-
-    /* A second header: a band under the first, across its width, a shade lighter */
-    .subheader {
-      padding: 0.5rem var(--gap);
-      text-align: left;
-      font-size: var(--font-ui-small);
-      font-weight: 600;
-      letter-spacing: 0.02em;
-      background-color: color-mix(in srgb, var(--header-bg), white 14%);
-      color: var(--header-text, white);
-      border-top: 1px solid color-mix(in srgb, var(--header-bg), white 25%);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--gap);
-    }
-
-    .subheader-text {
-      flex: 1;
-      min-width: 0;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .subheader-tools {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      flex-shrink: 0;
     }
 
     /* Larger padding and gap on tablet/desktop */
@@ -501,8 +463,6 @@ export class AppHeader extends LitElement {
     this.disableAnimation = false
     this.phoneHeading = ''
     this.subheading = ''
-    this.subheader = ''
-    this.subheaderTools = false
     this.tucked = false
     this._slottedControls = false
     this._updateReady = appUpdate.ready
@@ -707,14 +667,6 @@ export class AppHeader extends LitElement {
           <slot name="controls" @slotchange=${this._onControlsSlotChange}></slot>
         </div>
       </header>
-      ${
-        this.subheader || this.subheaderTools
-          ? html`<div class="subheader" part="subheader">
-            <span class="subheader-text">${this.subheader}</span>
-            <span class="subheader-tools"><slot name="subheader-tools"></slot></span>
-          </div>`
-          : ''
-      }
     `
   }
 

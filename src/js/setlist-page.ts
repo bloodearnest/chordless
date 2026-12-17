@@ -20,6 +20,7 @@ import {
   SetlistInfoMoveEvent,
   SetlistInfoSaveEvent,
 } from '../components/setlist-info-dialog.ts'
+import { OverviewPrintEvent, OverviewShareEvent } from '../components/setlist-overview.ts'
 import { PrintRequestEvent, type SetlistPrintDialog } from '../components/setlist-print-dialog.ts'
 import { type SetlistShare, SetlistShareChangeEvent } from '../components/setlist-share.ts'
 import type { SongDisplay } from '../components/song-display.ts'
@@ -354,6 +355,7 @@ export class SetlistPage {
       autohideHeader({
         header,
         root: this.root,
+        songShown: () => this.currentSongIndex >= 0,
         signal: this._abort.signal,
       })
     }
@@ -927,6 +929,7 @@ export class SetlistPage {
     songContentWrapper.appendChild(this.overview.create(songs))
     this._showTuningInOverview()
     this._showPitchInOverview()
+    this.header.refreshSubheader()
     overview.appendChild(songContentWrapper)
     fragment.appendChild(overview)
 
@@ -1034,13 +1037,12 @@ export class SetlistPage {
 
   /** The print button opens the choices, and the choices print */
   _listenToPrint(signal: AbortSignal) {
-    const button = this.root.querySelector<HTMLElement>('#print-button')
     const dialog = this.root.querySelector<SetlistPrintDialog>('#setlist-print-dialog')
-    if (!button || !dialog) return
+    if (!dialog) return
     // (the PDF the Worker made for what is chosen, until it is shared or what is chosen changes)
     let pdf: Blob | null = null
-    button.addEventListener(
-      'click',
+    this.root.addEventListener(
+      OverviewPrintEvent.type,
       () => {
         dialog.choices = []
         // (the installed app on an iPhone or iPad has no print window: the Worker makes a PDF to share)
@@ -1119,11 +1121,10 @@ export class SetlistPage {
       { signal }
     )
 
-    const share = $('#share-button')
     const shareDialog = $<SetlistShare>('#setlist-share')
-    if (share && shareDialog) {
-      share.addEventListener(
-        'click',
+    if (shareDialog) {
+      this.root.addEventListener(
+        OverviewShareEvent.type,
         () => {
           const setlist = this.currentSetlist
           if (!setlist) return
@@ -1143,7 +1144,7 @@ export class SetlistPage {
       )
       shareDialog.addEventListener(
         SetlistShareChangeEvent.type,
-        () => share.classList.toggle('shared', shareDialog.shared),
+        () => this.header.refreshSubheader(),
         { signal }
       )
     }

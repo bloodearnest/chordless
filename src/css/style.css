@@ -1355,11 +1355,39 @@ body.edit-mode .key-selector:focus {
   background-color: rgba(255, 255, 255, 0.1);
 }
 
-/* Print and share, round icon buttons in the overview's second header, lit while the setlist is shared */
+/* The band at the top of the overview, part of the page so it goes with the swipe: who leads and the kind
+   of service, and print and share as round icon buttons (lit while the setlist is shared) */
+.overview-subheader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: var(--header-button, 2.5rem);
+  margin: 0 0 0.5rem;
+  padding: 0 1rem;
+}
+
+.overview-subheader-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--text-secondary);
+}
+
+.overview-subheader-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
 .overview-action {
   background: none;
-  border: 2px solid var(--header-text, white);
-  color: var(--header-text, white);
+  border: 2px solid var(--text-secondary);
+  color: var(--text-secondary);
   width: var(--header-button, 2.5rem);
   height: var(--header-button, 2.5rem);
   min-width: var(--header-button, 2.5rem);
@@ -1374,9 +1402,8 @@ body.edit-mode .key-selector:focus {
   transition: all 0.2s;
 }
 
-
 .overview-action:hover {
-  background-color: rgba(255, 255, 255, 0.2);
+  background-color: rgba(128, 128, 128, 0.2);
 }
 
 /* On a team's setlist (or a share): grey while the other devices are only reached by the minute's sync (or being

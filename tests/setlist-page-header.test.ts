@@ -27,6 +27,7 @@ import {
   OverviewSongClickEvent,
   OverviewSongDeleteEvent,
   OverviewSongKeyChangeEvent,
+  type SetlistOverview,
 } from '../src/components/setlist-overview.ts'
 import { SetlistShareChangeEvent } from '../src/components/setlist-share.ts'
 import { type SongInfoDialog, SongRangeChangedEvent } from '../src/components/song-info-dialog.ts'
@@ -583,7 +584,7 @@ describe('the setlist page: header, menu and keys', () => {
       expect(($('#key-selector') as unknown as { value: string }).value).to.equal('-')
     })
 
-    it('gives the overview a short date and a row under it for the name only (the type is in the subheader)', async () => {
+    it('gives the overview a short date and a row under it for the name, or else the type', async () => {
       await rig.open()
       Object.assign(rig.page.currentSetlist ?? {}, {
         date: '2026-10-18',
@@ -595,28 +596,35 @@ describe('the setlist page: header, menu and keys', () => {
       expect(header().subheading).to.equal('Harvest')
       Object.assign(rig.page.currentSetlist ?? {}, { name: '' })
       await rig.page.header.show(null, true)
+      expect(header().subheading).to.equal('Sunday')
+      Object.assign(rig.page.currentSetlist ?? {}, { type: '' })
+      await rig.page.header.show(null, true)
       expect(header().subheading).to.equal('')
       await rig.page.header.show(rig.page.songs[0], true)
       expect(header().phoneHeading).to.equal('')
       expect(header().subheading).to.equal('')
     })
 
-    it('gives the overview a second header with its leader and the type, but not Other, and a song none', async () => {
+    it("gives the overview a band with its leader and the type (when the name is the header's second row), but not Other", async () => {
       await rig.open()
+      const band = () => must($<SetlistOverview>('setlist-overview')).subheader
       Object.assign(rig.page.currentSetlist ?? {}, {
+        name: 'Harvest',
         type: 'Church Service',
         received: { fileId: 'f', leaderName: ' Ann ' },
       })
       await rig.page.header.show(null, true)
-      expect(header().subheader).to.equal('Ann · Church Service')
+      expect(band()).to.equal('Ann · Church Service')
       Object.assign(rig.page.currentSetlist ?? {}, { type: 'Other' })
       await rig.page.header.show(null, true)
-      expect(header().subheader).to.equal('Ann')
-      await rig.page.header.show(rig.page.songs[0], true)
-      expect(header().subheader).to.equal('')
+      expect(band()).to.equal('Ann')
+      // (with no name the type is the header's second row already)
+      Object.assign(rig.page.currentSetlist ?? {}, { name: '', type: 'Church Service' })
+      await rig.page.header.show(null, true)
+      expect(band()).to.equal('Ann')
     })
 
-    it('names the leader of a setlist of a space in the second header, once the people are read', async () => {
+    it('names the leader of a setlist of a space in the band, once the people are read', async () => {
       await rig.open()
       // (the rig's database is shared by the tests: this one does not leave a person in it)
       const real = rig.db.getAllPeople
@@ -624,9 +632,16 @@ describe('the setlist page: header, menu and keys', () => {
         { id: 'ann', name: 'Ann', emails: [], modifiedDate: 'then' },
       ]
       try {
-        Object.assign(rig.page.currentSetlist ?? {}, { type: 'Event', leaderId: 'ann' })
+        Object.assign(rig.page.currentSetlist ?? {}, {
+          name: 'Harvest',
+          type: 'Event',
+          leaderId: 'ann',
+        })
         await rig.page.header.show(null, true)
-        await waitUntil(() => header().subheader === 'Ann · Event', 'the leader is named')
+        await waitUntil(
+          () => must($<SetlistOverview>('setlist-overview')).subheader === 'Ann · Event',
+          'the leader is named'
+        )
       } finally {
         rig.db.getAllPeople = real
       }
@@ -649,16 +664,12 @@ describe('the setlist page: header, menu and keys', () => {
   })
 
   describe('the share button', () => {
-    it('is on the overview only, lit while the setlist is shared, and opens the share dialog', async () => {
+    it('is in the overview, lit while the setlist is shared, and opens the share dialog', async () => {
       await rig.open(3)
+      const overview = must($<SetlistOverview>('setlist-overview'))
+      await overview.updateComplete
       const button = must($<HTMLElement>('#share-button'))
-      const appHeader = must($<AppHeader>('#app-header'))
-      expect(appHeader.subheaderTools).to.equal(true)
       expect(button.classList.contains('shared')).to.equal(false)
-      rig.page.showSong(0, true)
-      await rig.page.header.show(rig.page.songs[0], true)
-      expect(appHeader.subheaderTools).to.equal(false)
-      await rig.page.header.show(null, true)
       let shown = 0
       const dialog = must($('#setlist-share')) as unknown as HTMLElement & {
         show(): void
@@ -676,9 +687,11 @@ describe('the setlist page: header, menu and keys', () => {
         expiresAt: '2099-01-01T00:00:00.000Z',
       }
       dialog.dispatchEvent(new SetlistShareChangeEvent())
+      await overview.updateComplete
       expect(button.classList.contains('shared')).to.equal(true)
       ;(dialog as unknown as { _server: null })._server = null
       dialog.dispatchEvent(new SetlistShareChangeEvent())
+      await overview.updateComplete
       expect(button.classList.contains('shared')).to.equal(false)
     })
 
