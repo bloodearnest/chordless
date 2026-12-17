@@ -35,7 +35,10 @@ The two often differ in what they say (a lead sheet is arranged on its own: `E7`
 4. **A section the chart marks in bars** (`[|] [C] [|]`, an instrumental or an ending) is looked for in the steps of the sheet that have its name, and
    drawn from the sheet where its chords are found there; the chart's own bars are drawn where they are not (`Placement.from`). **A rest the
    chart writes** (`N.C.`) that the sheet has no bar of is left out of the count, not held against the section.
-5. **Too few matches: the current rendering.** A section whose chords are matched (exact or near) for under a threshold of
+5. **A section with no words** (an instrumental, an ending, an intro) is chords only whatever it is set to show, so it is drawn on the page's grid like
+   the sections with words that are shown as chords, with its barlines over theirs: not as the chart's own line of bars (`bar-group`), which is
+   kept only where the page has no bars for it.
+6. **Too few matches: the current rendering.** A section whose chords are matched (exact or near) for under a threshold of
    the chart's chords keeps the line of chords as it is today; it is never drawn as a grid it does not fit. No score, or no
    match to the sheet's sections: the same.
 
