@@ -265,6 +265,7 @@ test.describe('Printing a setlist', () => {
       }
       await renderPrint({
         mode: 'everything',
+        columns: 2,
         blackAndWhite: true,
         setlistName: 'Sunday',
         display: { nashville: false, unicodeAccidentals: false, tuning: 0, pitch: 'concert' },
@@ -287,7 +288,12 @@ test.describe('Printing a setlist', () => {
               placements: [
                 null,
                 {
-                  bars: [bar(0, 'Cmaj7'), bar(1, 'Dsus4'), bar(2, 'Fadd9'), bar(3, 'Gm7')],
+                  bars: [
+                    bar(0, 'Cmaj7', 'Em7', 'A7'),
+                    bar(1, 'Dsus4'),
+                    bar(2, 'Fadd9'),
+                    bar(3, 'Gm7'),
+                  ],
                   matched: 4,
                   total: 4,
                 },
@@ -304,6 +310,27 @@ test.describe('Printing a setlist', () => {
         ],
       })
     })
+    // The grids have measured what their bars need, at the width the paper prints at (the paper is not on a screen, so they would not have),
+    // and a bar of three chords, which does not fit a cell of a typical bar, has been given what the screen gives it
+    const measured = await page.evaluate(() => {
+      const found: { cell: number; columns: number; needs: number[] }[] = []
+      const walk = (root: ParentNode) => {
+        for (const el of root.querySelectorAll('*')) {
+          if (el.tagName === 'BAR-GRID') {
+            const grid = el as unknown as { cell: number; columns: number; needs: number[] }
+            found.push({ cell: grid.cell, columns: grid.columns, needs: grid.needs })
+          }
+          if (el.shadowRoot) walk(el.shadowRoot)
+        }
+      }
+      walk(document)
+      return found
+    })
+    expect(measured.length).toBeGreaterThan(0)
+    for (const grid of measured) {
+      expect(grid.cell).toBeGreaterThan(0)
+      expect(grid.needs.length).toBeGreaterThan(0)
+    }
     const pdf = await page.pdf({ preferCSSPageSize: true })
     const { extractText, getDocumentProxy } = await import('unpdf')
     const { text } = await extractText(await getDocumentProxy(new Uint8Array(pdf)), {

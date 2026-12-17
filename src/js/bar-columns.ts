@@ -171,6 +171,11 @@ export interface GridSize {
 export interface Columned {
   /** Called with the bars to a line and their width, when the page's change */
   setLayout(layout: BarLayout): void
+  /**
+   * The grids that are laid out together: those of the page are one group (none given), and those of a print's paper another, which
+   * is laid out at the width it prints at, and must not change the layout of the page it is on
+   */
+  group?: string
 }
 
 const grids = new Map<Columned, GridSize>()
@@ -205,18 +210,25 @@ export function reportSize(grid: Columned, size: GridSize): void {
   scheduled = true
   queueMicrotask(() => {
     scheduled = false
-    const all = [...grids.values()]
-    if (!all.length) return
-    const layout = {
-      ...barLayout(
-        Math.min(...all.map(g => g.width)),
-        needsOf(all.flatMap(g => g.needs)),
-        Math.max(...all.map(g => g.longest)),
-        Math.max(0, ...all.flatMap(g => g.needs))
-      ),
-      sig: all.some(g => g.sig),
+    // (each group has the layout its own grids say: the page's, and a print's paper at its width)
+    const groups = new Map<string, [Columned, GridSize][]>()
+    for (const entry of grids) {
+      const name = entry[0].group ?? ''
+      groups.set(name, [...(groups.get(name) ?? []), entry])
     }
-    for (const grid of grids.keys()) grid.setLayout(layout)
+    for (const members of groups.values()) {
+      const all = members.map(([, size]) => size)
+      const layout = {
+        ...barLayout(
+          Math.min(...all.map(g => g.width)),
+          needsOf(all.flatMap(g => g.needs)),
+          Math.max(...all.map(g => g.longest)),
+          Math.max(0, ...all.flatMap(g => g.needs))
+        ),
+        sig: all.some(g => g.sig),
+      }
+      for (const [grid] of members) grid.setLayout(layout)
+    }
   })
 }
 

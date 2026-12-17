@@ -623,8 +623,37 @@ describe('the grid on paper', () => {
       .join(' ')
     const print = css.slice(css.indexOf('@media print'))
     // (the paper is never on a screen to be measured: eight chord heights a cell, and as many as fit, not four squeezed into a narrow column)
-    expect(print).to.match(/repeat\(\s*auto-fill/)
+    expect(print).to.match(/var\(--bar-columns,\s*auto-fill\)/)
     expect(print).to.match(/var\(--font-chords[^)]*\)\s*\*\s*8/)
+  })
+})
+
+describe('the layouts of the page and of a print’s paper', () => {
+  const tick = () => new Promise(resolve => setTimeout(resolve, 20))
+  const grid = (group?: string) => {
+    const seen: { columns: number; cell: number }[] = []
+    return {
+      group,
+      seen,
+      setLayout: (layout: { columns: number; cell: number }) => seen.push(layout),
+    }
+  }
+
+  it('lays each out on its own: the paper is measured at the width it prints at, and the page it is on does not change for it', async () => {
+    const page = grid()
+    const paper = grid('paper')
+    reportSize(page, { needs: [96, 96], width: 800, longest: 8, sig: false })
+    reportSize(paper, { needs: [96, 300], width: 300, longest: 8, sig: false })
+    await tick()
+    // (a page of 800 has four cells, and a column of paper of 300 has two: the narrower does not make the wider one narrow)
+    expect(page.seen.at(-1)?.columns).to.equal(4)
+    expect(paper.seen.at(-1)?.columns).to.equal(2)
+    // (and a paper that is gone leaves the page's layout as it was)
+    forgetGrid(paper)
+    reportSize(page, { needs: [96, 96, 96], width: 800, longest: 8, sig: false })
+    await tick()
+    expect(page.seen.at(-1)?.columns).to.equal(4)
+    forgetGrid(page)
   })
 })
 
