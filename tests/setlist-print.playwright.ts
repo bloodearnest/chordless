@@ -581,6 +581,47 @@ test.describe('Printing a setlist', () => {
     expect(portraitTwo.verses).toBeGreaterThan(0)
   })
 
+  for (const { width, height } of [
+    { width: 390, height: 844 },
+    { width: 375, height: 667 },
+    { width: 768, height: 1024 },
+  ]) {
+    test(`the four layout pictures are in the middle of the dialog, in a row, on a ${width} x ${height} screen`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height })
+      await openApp(page, '/')
+      await seedSetlist(page)
+      await page.goto('/setlist/seeded-setlist')
+      await expect(page.locator('#print-button')).toBeVisible()
+      await page.locator('#print-button').click()
+      await expect(page.locator('setlist-print-dialog print-layout-picker')).toBeVisible()
+      const place = await page.evaluate(() => {
+        const dialog = document.querySelector('setlist-print-dialog')
+        const body = dialog?.shadowRoot
+          ?.querySelector('app-modal')
+          ?.shadowRoot?.querySelector('.modal-body') as HTMLElement
+        const cards = [
+          ...(dialog?.shadowRoot
+            ?.querySelector('print-layout-picker')
+            ?.shadowRoot?.querySelectorAll('label.card') ?? []),
+        ].map(card => card.getBoundingClientRect())
+        const box = body.getBoundingClientRect()
+        return {
+          rows: new Set(cards.map(card => Math.round(card.top))).size,
+          left: cards[0].left - box.left,
+          right: box.right - cards[3].right,
+          width: cards[0].width,
+        }
+      })
+      expect(place.rows).toBe(1)
+      // (the same room either side: in the middle)
+      expect(Math.abs(place.left - place.right)).toBeLessThan(2)
+      // (a picture is big enough to see: 48px on a short screen, which has no room, and more where there is)
+      expect(place.width).toBeGreaterThanOrEqual(height >= 700 ? 70 : 46)
+    })
+  }
+
   // The dialog is fluid: it is the width of the phone, whatever the phone, and never scrolls sideways. Nor does it
   // scroll up and down on a phone as small as the smallest that can run iOS 17 (375 x 667), until a person opens the list of songs
   for (const { width, height, pdfApp } of [

@@ -89,10 +89,14 @@ export class PrintLayoutPicker extends LitElement {
     #label {
       font-weight: 600;
     }
+    /* The four pictures, in a row in the middle of the dialog, as large as there is room for (up to 5rem each): they shrink
+       together on a narrow screen, and are let out into the dialog's side padding, which is more than a phone has room for */
     .cards {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 3rem), 3.6rem));
-      gap: 0.4rem;
+      grid-template-columns: repeat(4, minmax(0, 5rem));
+      justify-content: center;
+      gap: 0.5rem;
+      margin-inline: -1rem;
     }
     label.card {
       position: relative;
@@ -141,7 +145,9 @@ export class PrintLayoutPicker extends LitElement {
     /* (smaller pictures on a short screen: the dialog is as brief as it can be there) */
     @media (max-height: 700px) {
       .cards {
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 2.6rem), 3rem));
+        grid-template-columns: repeat(4, minmax(0, 3rem));
+        gap: 0.4rem;
+        margin-inline: 0;
       }
     }
   `
