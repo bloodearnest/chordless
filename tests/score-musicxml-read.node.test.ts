@@ -334,3 +334,30 @@ describe('MusicXML as what is kept: written and read back', () => {
     assert.deepEqual(((b.voices[0] as ScoreEvent[])[0] as ScoreNote).syllables, ['Lord-', 'x'])
   })
 })
+
+describe('a time signature that is not one', () => {
+  it('keeps the meter before it, for a unit that is no note value: 24/44 is two signs read as one, and not a bar of 24 beats', () => {
+    const xml = (time: string) =>
+      `<score-partwise version="3.1"><part-list><score-part id="P1"><part-name>x</part-name></score-part></part-list><part id="P1">` +
+      `<measure number="1"><attributes><divisions>1</divisions><time><beats>3</beats><beat-type>4</beat-type></time></attributes>` +
+      `<note><pitch><step>C</step><octave>4</octave></pitch><duration>3</duration><type>half</type></note></measure>` +
+      `<measure number="2"><attributes>${time}</attributes>` +
+      `<note><pitch><step>D</step><octave>4</octave></pitch><duration>3</duration><type>half</type></note></measure></part></score-partwise>`
+    const bad = readMusicXml(xml('<time><beats>24</beats><beat-type>44</beat-type></time>'))
+    assert.deepEqual(
+      bad?.measures.map(m => [m.beats, m.beatType]),
+      [
+        [3, 4],
+        [3, 4],
+      ]
+    )
+    const good = readMusicXml(xml('<time><beats>6</beats><beat-type>8</beat-type></time>'))
+    assert.deepEqual(
+      good?.measures.map(m => [m.beats, m.beatType]),
+      [
+        [3, 4],
+        [6, 8],
+      ]
+    )
+  })
+})
