@@ -357,6 +357,27 @@ describe('bar-grid', () => {
     expect(tops.size).to.equal(1)
   })
 
+  it('takes no part in the page’s layout where it is not on a screen (the paper of a print), and sets no cell width, so that a print can share out the line', async () => {
+    const shown = await fixture<BarGrid>(
+      html`<bar-grid style="width: 800px; --font-chords: 20px"></bar-grid>`
+    )
+    shown.bars = [bar([[0, 'G']]), bar([[0, 'C']]), bar([[0, 'D']]), bar([[0, 'Em']])]
+    const paper = await fixture<BarGrid>(
+      html`<bar-grid style="display: none; --font-chords: 20px"></bar-grid>`
+    )
+    paper.bars = [bar([[0, 'G']]), bar([[0, 'C']])]
+    await shown.updateComplete
+    await paper.updateComplete
+    await new Promise(resolve => setTimeout(resolve, 200))
+    // (the paper's width is 0: it did not make the shown grid one column wide)
+    expect(shown.columns).to.equal(4)
+    expect(shown.cell).to.be.greaterThan(0)
+    expect(paper.cell).to.equal(0)
+    const style = paper.shadowRoot?.querySelector('.grid')?.getAttribute('style') ?? ''
+    expect(style).to.not.contain('--bar-cell')
+    expect(shown.shadowRoot?.querySelector('.grid')?.getAttribute('style')).to.contain('--bar-cell')
+  })
+
   it('gives a bar of two chords a cell of its own, widened where the line has room, so a section of them has four bars to a line', async () => {
     const el = await fixture<BarGrid>(
       html`<bar-grid style="width: 800px; --font-chords: 20px"></bar-grid>`
