@@ -1,6 +1,7 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { BarGrid } from '../src/components/bar-grid.ts'
 import '../src/components/bar-grid.ts'
+import { fitOf, forgetGrid, reportSize } from '../src/js/bar-columns.ts'
 import type { PlacedBar, PlacedChord } from '../src/js/section-bars.ts'
 
 const { describe, it } = window
@@ -610,5 +611,16 @@ describe('bar-grid', () => {
     expect(sigLeft(plain)).to.be.lessThan(12)
     // (the dots of a repeat sign are in the first 15 pixels)
     expect(sigLeft(opens)).to.be.greaterThan(15)
+  })
+})
+
+describe('the page’s layout, as the browser runs it', () => {
+  it('fits a bar that needs no width as it is, and does not ask the grids that left before it was made', async () => {
+    expect(fitOf(0, { columns: 4, scale: 1, cell: 100 }, 1)).to.equal(1)
+    // (a grid that reported and left in the same tick: nothing is left to lay out, and nothing is asked)
+    const left = { setLayout: () => expect.fail('a grid that left is not asked') }
+    reportSize(left, { needs: [96], width: 800, longest: 4, sig: false })
+    forgetGrid(left)
+    await new Promise(resolve => setTimeout(resolve, 20))
   })
 })
