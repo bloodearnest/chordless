@@ -143,32 +143,59 @@ export class SetlistPrint extends LitElement {
       }
       :host([black-and-white]) .meta,
       :host([black-and-white]) .notice,
-      :host([black-and-white]) .notice .where {
+      :host([black-and-white]) .running {
         color: #000;
       }
     }
 
-    /* A song is at least a page tall, with its notice at the foot of its last page (as on SongSelect's
-       charts). The height is a percentage, of the page's content area (style.css gives <html>, <body> and
-       this a height of 100% in print): not vh, which a browser's print takes from the window, not the page.
-       A song longer than a page has its notice after its last part. */
-    /* (the page margin, as padding that is repeated on every page the song is on, as the page has no margin
-       of its own: style.css) */
+    /* A song is a table, for what only a table repeats: its <thead> and <tfoot> are on every page the song is on, a
+       "Song 3 of 7" at the top and the notice at the foot, whichever the browser (Chrome, Safari and Firefox all do). The
+       table is at least a page tall (a percentage, of the page's content area: style.css gives <html>, <body> and
+       this a height of 100% in print; not vh, which a browser's print takes from the window), so the foot is at the
+       bottom of the page. The page margin is the padding of its cells, so it is repeated with them: the page itself
+       has none (style.css), and the browser's own header and footer print in the margin. */
     .song {
-      display: flex;
-      flex-direction: column;
-      box-sizing: border-box;
-      min-height: 100%;
-      padding: 14mm;
-      box-decoration-break: clone;
-      -webkit-box-decoration-break: clone;
+      display: contents;
+    }
+    table {
+      width: 100%;
+      height: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
       break-after: page;
     }
-    .song .notice {
-      margin-top: auto;
-    }
-    .song:last-child {
+    .song:last-child table {
       break-after: auto;
+    }
+    th,
+    td {
+      padding: 0 14mm;
+      text-align: left;
+      font-weight: normal;
+      vertical-align: top;
+    }
+    thead td {
+      padding-top: 14mm;
+      padding-bottom: 0.6em;
+    }
+    tfoot td {
+      padding-bottom: 14mm;
+      vertical-align: bottom;
+    }
+    /* Where this page is in the setlist, on every page, big enough to be seen from across a table */
+    .running {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 1em;
+      font-size: 10pt;
+      color: #555;
+    }
+    .running .where {
+      font-size: 12pt;
+      font-weight: bold;
+      color: #000;
+      white-space: nowrap;
     }
     header {
       text-align: center;
@@ -205,10 +232,6 @@ export class SetlistPrint extends LitElement {
     }
     .notice p {
       margin: 0;
-    }
-    .notice .where {
-      margin-top: 0.4em;
-      color: #555;
     }
   `
 
@@ -271,32 +294,55 @@ export class SetlistPrint extends LitElement {
     return html`${this.songs.map(
       (song, place) => html`
         <section class="song" data-song-index=${song.songIndex}>
-          <header>
-            <h1>${song.title}</h1>
-            ${song.author ? html`<p class="author">${song.author}</p>` : nothing}
-            ${song.meta ? html`<p class="meta">${song.meta}</p>` : nothing}
-          </header>
-          ${
-            song.sheet
-              ? html`<score-view
-                  .melody=${song.sheet.melody}
-                  .melodyKey=${song.sheet.key}
-                  .songKey=${song.sheet.songKey}
-                ></score-view>`
-              : html`<song-display
-                  .parsed=${song.parsed}
-                  .songIndex=${song.songIndex}
-                  .capo=${song.capo}
-                  .tuning=${song.tuning}
-                  .pitch=${song.pitch}
-                  .annotations=${song.annotations}
-                  .cues=${song.cues}
-                ></song-display>`
-          }
-          <footer class="notice">
-            ${song.notice.map(line => html`<p>${line}</p>`)}
-            <p class="where">${t('print-footer', { setlist: this.setlistName, number: song.position ?? place + 1, total: song.of ?? total })}</p>
-          </footer>
+          <table>
+            <thead>
+              <tr>
+                <td>
+                  <div class="running">
+                    <span class="setlist">${this.setlistName}</span>
+                    <span class="where">${t('print-song-of', { number: song.position ?? place + 1, total: song.of ?? total })}</span>
+                  </div>
+                </td>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <header>
+                    <h1>${song.title}</h1>
+                    ${song.author ? html`<p class="author">${song.author}</p>` : nothing}
+                    ${song.meta ? html`<p class="meta">${song.meta}</p>` : nothing}
+                  </header>
+                  ${
+                    song.sheet
+                      ? html`<score-view
+                          .melody=${song.sheet.melody}
+                          .melodyKey=${song.sheet.key}
+                          .songKey=${song.sheet.songKey}
+                        ></score-view>`
+                      : html`<song-display
+                          .parsed=${song.parsed}
+                          .songIndex=${song.songIndex}
+                          .capo=${song.capo}
+                          .tuning=${song.tuning}
+                          .pitch=${song.pitch}
+                          .annotations=${song.annotations}
+                          .cues=${song.cues}
+                        ></song-display>`
+                  }
+                </td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <td>
+                  <footer class="notice">
+                    ${song.notice.map(line => html`<p>${line}</p>`)}
+                  </footer>
+                </td>
+              </tr>
+            </tfoot>
+          </table>
         </section>`
     )}`
   }

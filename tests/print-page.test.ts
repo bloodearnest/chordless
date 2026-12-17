@@ -47,7 +47,8 @@ describe('the print page', () => {
     const paper = document.querySelector<SetlistPrint>('setlist-print')
     expect(paper?.hasAttribute('black-and-white')).to.equal(true)
     expect(paper?.renderRoot.querySelectorAll('section.song')).to.have.length(2)
-    expect(paper?.renderRoot.querySelector('.where')?.textContent).to.equal('Sunday - song 1 of 2')
+    expect(paper?.renderRoot.querySelector('.where')?.textContent).to.equal('Song 1 of 2')
+    expect(paper?.renderRoot.querySelector('.setlist')?.textContent).to.equal('Sunday')
     // (how the person has chords shown is theirs, not this page's: the charts are given it)
     let shown: DisplayPreferences | undefined
     document.body.dispatchEvent(

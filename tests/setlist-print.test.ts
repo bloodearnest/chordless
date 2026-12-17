@@ -57,7 +57,11 @@ describe('setlist-print', () => {
     expect(pages[0].querySelector('.author')?.textContent).to.equal('A. Writer')
     expect(pages[0].querySelector('.meta')?.textContent).to.equal('Key - G | Tempo - 72')
     expect(pages[0].querySelector('.notice')?.textContent).to.contain('CCLI License # 2')
-    expect(pages[1].querySelector('.where')?.textContent).to.equal('Sunday - song 2 of 2')
+    expect(pages[1].querySelector('.where')?.textContent).to.equal('Song 2 of 2')
+    expect(pages[1].querySelector('.setlist')?.textContent).to.equal('Sunday')
+    // (at the top of the page, in the header the table repeats on every page, and not in the notice)
+    expect(pages[1].querySelector('thead .where')).to.not.equal(null)
+    expect(pages[1].querySelector('.notice')?.textContent).to.not.contain('Song 2 of 2')
   })
 
   it('leaves out the writers and key when it has none', async () => {
@@ -150,6 +154,6 @@ describe('setlist-print', () => {
       setlistName: 'Sunday',
     })
     const where = [...paper.renderRoot.querySelectorAll('.where')].map(e => e.textContent)
-    expect(where).to.deep.equal(['Sunday - song 3 of 7', 'Sunday - song 6 of 7'])
+    expect(where).to.deep.equal(['Song 3 of 7', 'Song 6 of 7'])
   })
 })

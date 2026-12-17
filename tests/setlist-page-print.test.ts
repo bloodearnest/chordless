@@ -129,7 +129,7 @@ describe('the setlist page: printing', () => {
       [1, 3],
       [3, 3],
     ])
-    expect(paper()?.renderRoot.querySelectorAll('.where')[1].textContent).to.contain('song 3 of 3')
+    expect(paper()?.renderRoot.querySelectorAll('.where')[1].textContent).to.contain('Song 3 of 3')
   })
 
   describe('the capo', () => {
