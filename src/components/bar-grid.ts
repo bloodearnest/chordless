@@ -117,7 +117,7 @@ export class BarGrid extends LitElement implements Columned {
     @media print {
       .grid {
         grid-template-columns: repeat(
-          auto-fill,
+          var(--bar-columns, auto-fill),
           minmax(0, var(--bar-cell, calc(var(--font-chords, 1.2rem) * 8)))
         );
       }
@@ -355,6 +355,16 @@ export class BarGrid extends LitElement implements Columned {
     this.cell = layout.cell
   }
 
+  /** The grids of a print's paper are laid out together, on their own, at the width the paper prints at (`<setlist-print>`) */
+  get group(): string {
+    for (let node: Node | null = this; node; ) {
+      const root: Node = node.getRootNode()
+      node = root instanceof ShadowRoot ? root.host : null
+      if (node instanceof HTMLElement && node.localName === 'setlist-print') return 'paper'
+    }
+    return ''
+  }
+
   override connectedCallback(): void {
     super.connectedCallback()
     // (measured on the next frame, not in the observer: a new layout changes the size it observes, in the same frame)
@@ -466,7 +476,7 @@ export class BarGrid extends LitElement implements Columned {
     const sigOf = (bar: PlacedBar) => this.sigText(bar)
     return html`<div
       class=${classMap({ grid: true, 'with-sig': this.pageSig || this.showsSig() })}
-      style="--bar-columns: ${this.columns}; --bar-scale: ${this.scale}; --bar-pad: calc(${em} * 0.95); ${this.cell ? `--bar-cell: ${this.cell}px` : ''}"
+      style="${this.cell ? `--bar-columns: ${this.columns}; --bar-cell: ${this.cell}px;` : ''} --bar-scale: ${this.scale}; --bar-pad: calc(${em} * 0.95)"
     >
       ${this.bars.map(bar =>
         this.renderBar(

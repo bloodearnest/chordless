@@ -14,6 +14,7 @@ import { t } from '../js/text.ts'
 import type { Tuning } from '../js/tuning.ts'
 import './score-view.ts'
 import './song-display.ts'
+import { BarGrid } from './bar-grid.ts'
 import type { ScoreView } from './score-view.ts'
 import type { SongDisplay } from './song-display.ts'
 import type { SongSection } from './song-section.ts'
@@ -47,6 +48,70 @@ export interface PrintSong {
   states?: SectionState[]
 }
 
+/** What the charts read from the page for the paper: its colours, and the sizes of its text (the same for the print and for measuring it) */
+const PAPER = css`
+    color-scheme: light;
+    background: #fff;
+    color: #000;
+    /* What the charts read from the page, as the light theme has it, at the size of paper (not of the screen) */
+    --bg-color: #fff;
+    --bg-secondary: #fff;
+    --bg-tertiary: #fff;
+    --text-color: #000;
+    --text-secondary: #333;
+    --text-tertiary: #555;
+    --text-muted: #777;
+    --lyrics-color: #000;
+    --chord-color: #0d4a75;
+    --annotation-private-color: #333;
+    --annotation-shared-color: #8a2d10;
+    --border-color: #bbb;
+    --border-light: #ddd;
+    --sheet-background: #fff;
+    --sheet-text: #000;
+    --sheet-notice: #333;
+    --chord-tint-bg: initial;
+    --chord-tint-ink: initial;
+    --annotation-tint-bg: initial;
+    --annotation-tint-ink: initial;
+    --font-scale: 1;
+    --font-base: 12pt;
+    --font-lyrics: 12pt;
+    --font-chords: 11pt;
+    --font-annotation: 12pt;
+    --font-ui: 10pt;
+    --font-ui-small: 9pt;
+    --song-margin: 0;
+    line-height: 1.35;
+`
+
+/** The sizes of the text where the chart is in two columns, which are half a page each */
+const TWO_COLUMN_TEXT = css`
+  --font-lyrics: 10.5pt;
+  --font-chords: 9.5pt;
+  --font-annotation: 10.5pt;
+`
+
+/** The grids of bars under a node, through the shadow roots of the charts */
+function barGridsIn(root: ParentNode): BarGrid[] {
+  const found: BarGrid[] = []
+  for (const el of root.querySelectorAll('*')) {
+    if (el instanceof BarGrid) found.push(el)
+    if (el.shadowRoot) found.push(...barGridsIn(el.shadowRoot))
+  }
+  return found
+}
+
+/** The next frame drawn, or a tenth of a second (a page that is not shown draws none) */
+const nextFrame = () =>
+  new Promise<void>(done => {
+    const late = setTimeout(done, 100)
+    requestAnimationFrame(() => {
+      clearTimeout(late)
+      setTimeout(done, 0)
+    })
+  })
+
 /**
  * A setlist as paper (docs/PRINTING.md): each song on a page of its own (or more, if it is long), with its
  * title, writers, key and the notice SongSelect's charts have. It is on the page only for as long as it takes
@@ -67,11 +132,14 @@ export class SetlistPrint extends LitElement {
     blackAndWhite: { type: Boolean, reflect: true, attribute: 'black-and-white' },
     landscape: { type: Boolean, reflect: true },
     columns: { type: Number, reflect: true },
+    measuring: { type: Boolean, reflect: true },
     setlistName: { type: String, attribute: 'setlist-name' },
     resolve: { attribute: false },
   }
 
   declare songs: PrintSong[]
+  /** Laid out where it is not seen, at the width it prints at, while the grids of bars measure what they need (`ready()`) */
+  declare measuring: boolean
   declare mode: PrintMode
   /** Every colour is black */
   declare blackAndWhite: boolean
@@ -88,6 +156,7 @@ export class SetlistPrint extends LitElement {
   constructor() {
     super()
     this.songs = []
+    this.measuring = false
     this.mode = 'everything'
     this.blackAndWhite = false
     this.landscape = DEFAULT_PRINT_LAYOUT.landscape
@@ -104,41 +173,25 @@ export class SetlistPrint extends LitElement {
     @media print {
       :host {
         display: block;
-        color-scheme: light;
-        background: #fff;
-        color: #000;
-        /* What the charts read from the page, as the light theme has it, at the size of paper (not of the screen) */
-        --bg-color: #fff;
-        --bg-secondary: #fff;
-        --bg-tertiary: #fff;
-        --text-color: #000;
-        --text-secondary: #333;
-        --text-tertiary: #555;
-        --text-muted: #777;
-        --lyrics-color: #000;
-        --chord-color: #0d4a75;
-        --annotation-private-color: #333;
-        --annotation-shared-color: #8a2d10;
-        --border-color: #bbb;
-        --border-light: #ddd;
-        --sheet-background: #fff;
-        --sheet-text: #000;
-        --sheet-notice: #333;
-        --chord-tint-bg: initial;
-        --chord-tint-ink: initial;
-        --annotation-tint-bg: initial;
-        --annotation-tint-ink: initial;
-        --font-scale: 1;
-        --font-base: 12pt;
-        --font-lyrics: 12pt;
-        --font-chords: 11pt;
-        --font-annotation: 12pt;
-        --font-ui: 10pt;
-        --font-ui-small: 9pt;
-        --song-margin: 0;
-        line-height: 1.35;
+        ${PAPER}
         height: 100%;
       }
+    }
+
+    /* Laid out where nobody sees it, at the width it is printed at, for the grids of bars to measure (\`ready()\`): the same sizes as
+       the print, none of its colours */
+    :host([measuring]) {
+      display: block;
+      position: absolute;
+      top: 0;
+      left: -10000px;
+      width: 210mm;
+      visibility: hidden;
+      pointer-events: none;
+      ${PAPER}
+    }
+    :host([measuring][landscape]) {
+      width: 297mm;
     }
 
     /* The page's orientation: a named page, which style.css gives its size (an @page rule cannot be in a shadow root) */
@@ -163,10 +216,12 @@ export class SetlistPrint extends LitElement {
     @media print {
       :host([columns='2']),
       :host([landscape]) {
-        --font-lyrics: 10.5pt;
-        --font-chords: 9.5pt;
-        --font-annotation: 10.5pt;
+        ${TWO_COLUMN_TEXT}
       }
+    }
+    :host([measuring][columns='2']),
+    :host([measuring][landscape]) {
+      ${TWO_COLUMN_TEXT}
     }
 
     /* Black and white: every colour the charts take from the page is black (the chords, annotations,
@@ -308,8 +363,34 @@ export class SetlistPrint extends LitElement {
       })
       await Promise.all(sections.map(section => section.updateComplete))
     }
+    await this.measureGrids()
     const sheets = [...this.renderRoot.querySelectorAll<ScoreView>('score-view')]
     await Promise.all(sheets.map(sheet => sheet.settled()))
+  }
+
+  /**
+   * The grids of bars measure what their bars need, and choose how many go to a line and how wide a cell is, from the width they are
+   * drawn at: which the paper never is on a screen. So it is laid out where nobody sees it, at the width it prints at (a page, or a
+   * column of it), until they have, and the print is made with what they chose: a crowded bar takes two cells, or its chords are squeezed,
+   * as they are on a screen. The grids of the paper are laid out among themselves (`BarGrid.group`), and not with those of the page.
+   */
+  private async measureGrids(): Promise<void> {
+    const grids = barGridsIn(this.renderRoot)
+    if (!grids.length) return
+    this.measuring = true
+    try {
+      await this.updateComplete
+      // (until each has chosen: a few frames, never for ever, as a page that is not shown draws none)
+      for (let frames = 0; frames < 30; frames++) {
+        await nextFrame()
+        if (grids.every(grid => grid.cell > 0 || !grid.bars?.length)) break
+      }
+      // (and the frames after, when a grid draws again at the cell it was given, and what it measures then is the same)
+      await nextFrame()
+      await nextFrame()
+    } finally {
+      this.measuring = false
+    }
   }
 
   /**

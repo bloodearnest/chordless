@@ -102,8 +102,11 @@ is on**, in Chrome, Safari and Firefox alike (checked in Chromium's PDF; the oth
   grid there has no cell width: a print used to draw its cells as nothing, and a part with no words (an intro, an instrumental, an ending) was
   a heading and a gap. A grid with no width says nothing to the page's layout (`reportSize`), and on paper its cells are eight chord heights wide, as many
   to a line as the page (or a column of it) has room for (`@media print` in `bar-grid.ts`: the line shared out made each bar a quarter of the page, and four
-  fixed cells in a column that had room for two squeezed the chords into the barlines). It does not do what the screen's layout does for a crowded bar (a
-  bar of three chords takes two cells, or its chords are squeezed): that needs the paper to be measured at the width it prints at. A bar is as tall as its
+  fixed cells in a column that had room for two squeezed the chords into the barlines). **The paper is measured, at the width it prints at:** `ready()` lays it out where nobody sees it (`measuring`: off the left of the screen, hidden, at the page's
+  width, A4's, 210mm or 297mm turned, with the columns and the text sizes it prints with) until its grids of bars have measured what their bars need and chosen how many go
+  to a line and how wide a cell is (`measureGrids`), and then the print is made with that: a crowded bar takes two cells, or its chords are squeezed, as they
+  are on a screen. The grids of the paper are laid out among themselves (`Columned.group`), not with those of the page, so measuring a column of paper
+  does not change the page it is made on. A grid that has not been measured (a paper with no layout yet) has cells of eight chord heights, as many to a line as fit. A bar is as tall as its
   chords (`min-height` from `--font-chords`, not the text's size), and its barlines with it. Its barlines are backgrounds (gradients), which a print leaves out unless the element asks for them to be kept
   (`print-color-adjust: exact` on `.bl`): the Worker makes its PDF with backgrounds off (`printBackground: false`), and so does a browser's print
   unless the person turns "Background graphics" on, so without it the bars were chords in cells with no lines between them.
