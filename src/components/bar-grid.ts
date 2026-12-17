@@ -171,6 +171,9 @@ export class BarGrid extends LitElement implements Columned {
       width: 22px;
       pointer-events: none;
       background-repeat: no-repeat;
+      /* The lines are backgrounds, which a browser leaves out of a print unless it is told not to (and the Worker's PDF is made with backgrounds off) */
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
 
     .bl.left {

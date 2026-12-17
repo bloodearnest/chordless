@@ -85,7 +85,9 @@ is on**, in Chrome, Safari and Firefox alike (checked in Chromium's PDF; the oth
 - **The bar grid on paper.** The grid measures what a bar needs on a screen, and the paper is never on one (`display: none` until the print), so a
   grid there has no cell width: a print used to draw its cells as nothing, and a part with no words (an intro, an instrumental, an ending) was
   a heading and a gap. A grid with no width says nothing to the page's layout (`reportSize`), and on paper its cells are the line shared out
-  (`@media print` in `bar-grid.ts`).
+  (`@media print` in `bar-grid.ts`). Its barlines are backgrounds (gradients), which a print leaves out unless the element asks for them to be kept
+  (`print-color-adjust: exact` on `.bl`): the Worker makes its PDF with backgrounds off (`printBackground: false`), and so does a browser's print
+  unless the person turns "Background graphics" on, so without it the bars were chords in cells with no lines between them.
 
 ## Where the browser cannot print
 

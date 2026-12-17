@@ -307,6 +307,27 @@ test.describe('Printing a setlist', () => {
     })
     const words = String(text)
     for (const chord of ['Cmaj7', 'Dsus4', 'Fadd9', 'Gm7']) expect(words).toContain(chord)
+    // The barlines are backgrounds, and a print leaves backgrounds out unless the element asks for them to be kept
+    // (the Worker makes its PDF with backgrounds off, and so does a browser's print unless the person turns them on)
+    await page.emulateMedia({ media: 'print' })
+    const kept = await page.evaluate(() => {
+      const lines: Element[] = []
+      const walk = (root: ParentNode) => {
+        for (const el of root.querySelectorAll('*')) {
+          if (el.classList.contains('bl')) lines.push(el)
+          if (el.shadowRoot) walk(el.shadowRoot)
+        }
+      }
+      walk(document)
+      return {
+        count: lines.length,
+        exact: lines.filter(
+          el => getComputedStyle(el).getPropertyValue('print-color-adjust') === 'exact'
+        ).length,
+      }
+    })
+    expect(kept.count).toBeGreaterThan(0)
+    expect(kept.exact).toBe(kept.count)
   })
 
   test('prints the songs that are chosen, and says where each is in the setlist', async ({
