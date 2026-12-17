@@ -357,15 +357,43 @@ describe('bar-grid', () => {
     expect(tops.size).to.equal(1)
   })
 
+  it('gives a bar of two chords a cell of its own, widened where the line has room, so a section of them has four bars to a line', async () => {
+    const el = await fixture<BarGrid>(
+      html`<bar-grid style="width: 800px; --font-chords: 20px"></bar-grid>`
+    )
+    const two = bar([
+      [0, 'D/F#'],
+      [2, 'Em7'],
+    ])
+    el.bars = [
+      bar([[0, 'G']]),
+      two,
+      bar([[0, 'C']]),
+      bar([[0, 'A']]),
+      bar([[0, 'E']]),
+      two,
+      bar([[0, 'F']]),
+      bar([[0, 'G']]),
+    ]
+    await el.updateComplete
+    await new Promise(resolve => setTimeout(resolve, 200))
+    const tops = bars(el).map(b => Math.round(b.getBoundingClientRect().top))
+    const perLine = [...new Set(tops)].map(top => tops.filter(t => t === top).length)
+    expect(perLine).to.deep.equal([4, 4])
+  })
+
   it('gives a bar that is too long for a cell two, and its line is two bars of two cells: no chord is made smaller', async () => {
     const el = await fixture<BarGrid>(
       html`<bar-grid style="width: 800px; --font-chords: 20px"></bar-grid>`
     )
     el.bars = [
       bar([[0, 'G']]),
+      // (four chords: more than a cell can hold even widened and squeezed. A bar of two chords fits one)
       bar([
         [0, 'D/F#'],
-        [2, 'Em7'],
+        [1, 'Em7'],
+        [2, 'Gmaj7'],
+        [3, 'A7sus4'],
       ]),
       bar([[0, 'C']]),
       bar([[0, 'A']]),
@@ -457,9 +485,12 @@ describe('bar-grid', () => {
     )
     el.bars = [
       bar([[0, 'G']]),
+      // (four chords: more than a cell can hold even widened and squeezed. A bar of two chords fits one)
       bar([
         [0, 'D/F#'],
-        [2, 'Em7'],
+        [1, 'Em7'],
+        [2, 'Gmaj7'],
+        [3, 'A7sus4'],
       ]),
       bar([[0, 'C']]),
       bar([[0, 'A']]),

@@ -15,6 +15,12 @@ const COLUMNS = [4, 2, 1] as const
 /** How small the chords of the whole page may get, to have a count of cells: only a little, so a narrow screen has bars of a good size */
 const MIN_PAGE_SCALE = 0.88
 
+/**
+ * How much wider than a typical bar a cell may be, where the line has the room and a bar of the page needs it: a bar of two chords (a typical
+ * bar has one) then fits one cell, and a section of them has four bars to a line and not two. A page of short chords is not made wider by it.
+ */
+const STRETCH = 1.6
+
 /** How far a bar's chords may be squeezed, as a share of their width, before the bar takes another cell */
 const SQUEEZE_AT = 0.8
 
@@ -48,9 +54,15 @@ export function needsOf(all: number[]): number {
 /**
  * The cells to a line, their width and the size of the chords: the most cells that fit the width with a typical bar (`typical`
  * pixels at full size) in each at about full size; and not more than the longest section has bars (a line of 4 for a section of
- * two would be half empty). A cell is as wide as a typical bar needs, and never wider than the line has room for.
+ * two would be half empty). A cell is as wide as a typical bar needs; wider where the line has room and the widest bar of the page would then fit one (up to `STRETCH` typical bars).
  */
-export function barLayout(width: number, typical: number, longest: number): BarLayout {
+export function barLayout(
+  width: number,
+  typical: number,
+  longest: number,
+  /** What the widest bar of the page needs */
+  widest = 0
+): BarLayout {
   const holds = [1, 2, 4].find(n => n >= longest) ?? 4
   const n = COLUMNS.filter(
     c => c <= holds && (c === 1 || width / c >= typical * MIN_PAGE_SCALE)
@@ -58,7 +70,11 @@ export function barLayout(width: number, typical: number, longest: number): BarL
   const room = width / n
   // (the scale to two places and rounded down: a measure that is a hair different does not draw the chords again)
   const scale = typical ? Math.floor(Math.min(1, room / typical) * 100) / 100 : 1
-  return { columns: n, scale, cell: Math.floor(Math.min(room, typical || room)) }
+  // (as wide as typical bars need; wider, to the room the line has and `STRETCH`, where the widest bar would fit one cell by it)
+  const wanted = typical
+    ? Math.max(typical, Math.ceil(Math.min(widest * SQUEEZE_AT, typical * STRETCH)))
+    : room
+  return { columns: n, scale, cell: Math.floor(Math.min(room, wanted)) }
 }
 
 /**
@@ -190,7 +206,8 @@ export function reportSize(grid: Columned, size: GridSize): void {
       ...barLayout(
         Math.min(...all.map(g => g.width)),
         needsOf(all.flatMap(g => g.needs)),
-        Math.max(...all.map(g => g.longest))
+        Math.max(...all.map(g => g.longest)),
+        Math.max(0, ...all.flatMap(g => g.needs))
       ),
       sig: all.some(g => g.sig),
     }
