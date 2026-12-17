@@ -290,7 +290,7 @@ describe('the setlist page: corners', () => {
     await rig.open()
     rig.page.showSong(0, true)
     for (const selector of [
-      '#share-button',
+      '#setlist-print-dialog',
       '#live-status',
       '#setlist-share',
       '#app-header',
