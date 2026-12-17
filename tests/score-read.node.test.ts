@@ -142,6 +142,33 @@ describe('the time signatures a bar draws', () => {
     assert.deepEqual(meterSigns(digits, 16567, 19002), { now: [3, 8], next: [6, 8] })
   })
 
+  it('tells two signs drawn close together, where the bar is short, from one: 2/4 then 4/4 are the digits 24 over 44', () => {
+    const digits = [
+      { code: 'E082', x: 100, y: 1 },
+      { code: 'E084', x: 160, y: 1 },
+      { code: 'E084', x: 100, y: 2 },
+      { code: 'E084', x: 160, y: 2 },
+    ]
+    assert.deepEqual(meterSigns(digits, 0, 1000), { now: [2, 4], next: [4, 4] })
+    // (but a sign of two digits over one, 12/8, and one over two digits that are a note, 6/16, are one sign)
+    const sixteen = [
+      { code: 'E086', x: 100, y: 1 },
+      { code: 'E081', x: 100, y: 2 },
+      { code: 'E086', x: 160, y: 2 },
+    ]
+    assert.deepEqual(meterSigns(sixteen, 0, 1000), { now: [6, 16], next: null })
+    // (and a number of digits that does not cut in two is not two signs)
+    const odd = [
+      { code: 'E082', x: 100, y: 1 },
+      { code: 'E084', x: 160, y: 1 },
+      { code: 'E084', x: 220, y: 1 },
+      { code: 'E084', x: 100, y: 2 },
+      { code: 'E084', x: 160, y: 2 },
+      { code: 'E084', x: 220, y: 2 },
+    ]
+    assert.deepEqual(meterSigns(odd, 0, 1000), { now: [244, 444], next: null })
+  })
+
   it('is the bar’s own for one sign at its start, and the next bar’s for one at its end', () => {
     assert.deepEqual(meterSigns(sign('E086', 'E088', 7643), 7563, 9266), {
       now: [6, 8],

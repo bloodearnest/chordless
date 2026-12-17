@@ -163,18 +163,47 @@ export interface MeterGlyph {
   y: number
 }
 
-/** One time signature from its digits: the beats and the unit, or null. A numerator and a denominator are two rows; common and cut time are one sign */
-function readSign(digits: MeterGlyph[]): [beats: number, beatType: number] | null {
-  const rows = [...new Set(digits.map(g => g.y))].sort((a, b) => a - b)
+/** A sign of a numerator over a denominator, two rows of digits: its beats and its unit */
+function stacked(digits: MeterGlyph[], rows: number[]): [beats: number, beatType: number] {
   const num = (y: number | undefined) =>
     digits
       .filter(g => g.y === y)
       .sort((a, b) => a.x - b.x)
       .map(g => parseInt(g.code, 16) - 0xe080)
-  if (rows.length === 2) return [Number(num(rows[0]).join('')), Number(num(rows[1]).join(''))]
+  return [Number(num(rows[0]).join('')), Number(num(rows[1]).join(''))]
+}
+
+/** One time signature from its digits: the beats and the unit, or null. A numerator and a denominator are two rows; common and cut time are one sign */
+function readSign(digits: MeterGlyph[]): [beats: number, beatType: number] | null {
+  const rows = [...new Set(digits.map(g => g.y))].sort((a, b) => a - b)
+  if (rows.length === 2) return stacked(digits, rows)
   if (digits[0]?.code === 'E08A') return [4, 4] // common time
   if (digits[0]?.code === 'E08B') return [2, 2] // cut time
   return null
+}
+
+/** The notes a beat can be: a time signature over any other is two signs read as one */
+const UNITS = new Set([1, 2, 4, 8, 16, 32, 64])
+
+/**
+ * Two signs read as one, where they are drawn close together (a short bar: the new meter at its start and the next bar's at its end):
+ * `2/4` then `4/4` have the digits `24` over `44`. Each row is cut in half, and each half is a sign. Null where it is not two signs.
+ */
+function splitSigns(
+  digits: MeterGlyph[]
+): [[beats: number, beatType: number], [beats: number, beatType: number]] | null {
+  // (a sign that was read as two rows, and had a unit that is no note)
+  const rows = [...new Set(digits.map(g => g.y))].sort((a, b) => a - b)
+  const row = (y: number | undefined) => digits.filter(g => g.y === y).sort((a, b) => a.x - b.x)
+  const top = row(rows[0])
+  const bottom = row(rows[1])
+  if (top.length < 2 || top.length !== bottom.length || top.length % 2) return null
+  const half = top.length / 2
+  const part = (from: number, to: number) => {
+    const these = [...top.slice(from, to), ...bottom.slice(from, to)]
+    return stacked(these, rows)
+  }
+  return [part(0, half), part(half, top.length)]
 }
 
 /**
@@ -201,6 +230,14 @@ export function meterSigns(
   for (const group of groups) {
     const sign = readSign(group)
     if (!sign) continue
+    // (a unit that is not a note, `24/44`: this bar's sign and the next bar's, close together)
+    if (!UNITS.has(sign[1])) {
+      const pair = splitSigns(group)
+      if (pair) {
+        ;[now, next] = pair
+        continue
+      }
+    }
     const trailing = (group[0] as MeterGlyph).x > (left + right) / 2
     if (trailing) next = sign
     else now = sign

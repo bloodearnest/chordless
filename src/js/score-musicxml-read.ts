@@ -227,8 +227,12 @@ export function readMusicXml(xml: string): Score | null {
           if (key) fifths = numberOf(child(key, 'fifths'), fifths)
           const time = child(e, 'time')
           if (time) {
-            beats = numberOf(child(time, 'beats'), beats)
-            beatType = numberOf(child(time, 'beat-type'), beatType)
+            const unit = numberOf(child(time, 'beat-type'), beatType)
+            // (a unit that is not a note value, `24/44`, is two signs of a PDF read as one: the bar keeps the meter before it, rather than a bar of 24 beats)
+            if ([1, 2, 4, 8, 16, 32, 64].includes(unit)) {
+              beats = numberOf(child(time, 'beats'), beats)
+              beatType = unit
+            }
           }
         } else if (e.name === 'barline') {
           readBarline(e, edges)
