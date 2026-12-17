@@ -359,7 +359,16 @@ The list of the files is made from the page and the service worker **each time i
 every one of them is a 404 in the new version. Made once, from such a copy, the list failed three deploys of four on 2026-12-17 (the
 fourth was Cloudflare's API refusing the Worker's D1 binding, code 10021, "try again later"), each rolled back with the build good
 (`tests/smoke.node.test.ts` runs the script against a server that does that).
-It is also the only place `main`'s own checks run after a
+
+**Cloudflare's own errors are run again.** The deploy, the note of a restore point, the migrations and the rollback go through
+`scripts/ci/retry-transient.sh`, which runs a command again (up to 3 times, 30 s and then 60 s apart; 5 for the rollback, as a build that
+failed its smoke test is live until it works) when what it printed says the failure goes away with time (Cloudflare's "try again later",
+a 5xx, a dropped connection), and not for one that would be the same again (a config, a secret, a failing test), which fails at once with its
+own exit status. On 2026-12-17 a deploy failed with "binding DB of type d1 failed to generate. Please try again later [code: 10021]", the
+build good (`tests/retry-transient.node.test.ts`). Each is safe to run twice: the deploy makes a version, the restore point is only a time,
+and the migrations apply only what is not applied.
+
+The deploy is also the only place `main`'s own checks run after a
 merge (`ci.yml` has no push trigger): a pull request need not be up to date with `main`, and this is what
 catches two that were each fine and are not together. A merge of only `docs/` and `TODO` starts no
 run (`paths-ignore`, in step with `scripts/ci/changes.sh`); one that changes anything else runs the
