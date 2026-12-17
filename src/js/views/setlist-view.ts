@@ -66,7 +66,7 @@ export function setlistTemplate({
           aria-label=${t('setlist-print')}
           title=${t('setlist-print')}
         >
-          <app-icon name="printer" size="20"></app-icon>
+          <app-icon name="printer" size="24"></app-icon>
         </button>
         ${
           shareable
@@ -77,7 +77,7 @@ export function setlistTemplate({
               aria-label=${t('setlist-share')}
               title=${t('setlist-share')}
             >
-              <app-icon name="share" size="20"></app-icon>
+              <app-icon name="share" size="24"></app-icon>
             </button>`
             : nothing
         }
