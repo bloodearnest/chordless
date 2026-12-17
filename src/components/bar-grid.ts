@@ -140,7 +140,8 @@ export class BarGrid extends LitElement implements Columned {
       /* As tall as the chords are (1.6em of the page's text is 1.33 chord heights at the default size, as it was): on paper the chords are 11pt and
          the text round them is not, so a bar of the text's size was twice as tall as its chord, and its barlines with it */
       min-height: calc(var(--font-chords, 1.2rem) * 1.333);
-      padding: 0.15em var(--bar-pad);
+      /* (above and below: as much as 0.15em of the page's text was at the default size, and a share of the chords' size on paper, where they are smaller) */
+      padding: calc(var(--font-chords, 1.2rem) * 0.125) var(--bar-pad);
     }
 
     /* A time signature has a place of its own at the start of a bar: a gutter the same in every bar of a section that has one anywhere, so
@@ -476,7 +477,7 @@ export class BarGrid extends LitElement implements Columned {
     const sigOf = (bar: PlacedBar) => this.sigText(bar)
     return html`<div
       class=${classMap({ grid: true, 'with-sig': this.pageSig || this.showsSig() })}
-      style="${this.cell ? `--bar-columns: ${this.columns}; --bar-cell: ${this.cell}px;` : ''} --bar-scale: ${this.scale}; --bar-pad: calc(${em} * 0.95)"
+      style="${this.cell ? `--bar-columns: ${this.columns}; --bar-cell: ${this.cell}px;` : ''} --bar-scale: ${this.scale}; --bar-pad: max(calc(${em} * 0.95), 18px)"
     >
       ${this.bars.map(bar =>
         this.renderBar(
