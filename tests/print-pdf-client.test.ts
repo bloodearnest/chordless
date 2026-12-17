@@ -84,12 +84,16 @@ describe('making a PDF through the Worker', () => {
       mode: string
       setlistName: string
       blackAndWhite: boolean
+      landscape: boolean
+      columns: number
       display: object
       songs: PrintSong[]
     }
     expect(body.mode).to.equal('everything')
     expect(body.setlistName).to.equal('Sunday')
     expect(body.blackAndWhite).to.equal(false)
+    // (portrait, two columns, unless it is told otherwise)
+    expect([body.landscape, body.columns]).to.deep.equal([false, 2])
     expect(body.display).to.have.property('nashville')
     expect(body.songs.map(s => s.title)).to.deep.equal(['Song 1', 'Song 2'])
     // (two parts, each shown whole)
@@ -99,6 +103,12 @@ describe('making a PDF through the Worker', () => {
     ])
     // (what was drawn here to find that out is not left in the page)
     expect(document.querySelector('setlist-print')).to.equal(null)
+  })
+
+  it('sends the layout that was chosen', async () => {
+    await makePdf([song(0)], options({ layout: { landscape: true, columns: 1 } }))
+    const body = sent[0].body as { landscape: boolean; columns: number }
+    expect([body.landscape, body.columns]).to.deep.equal([true, 1])
   })
 
   it('sends a lead sheet song as its chart, and each song as what it was chosen to be', async () => {
@@ -208,6 +218,8 @@ describe('its report (docs/OBSERVABILITY.md)', () => {
       'chordless.print.songs': 2,
       'chordless.print.mode': 'everything',
       'chordless.print.black_and_white': true,
+      'chordless.print.landscape': false,
+      'chordless.print.columns': 2,
       'chordless.print.pdf_bytes': 16,
       'chordless.outcome': 'ok',
     })

@@ -1,6 +1,10 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import '../src/components/setlist-print-dialog.ts'
 import {
+  PrintLayoutChangeEvent,
+  type PrintLayoutPicker,
+} from '../src/components/print-layout-picker.ts'
+import {
   PrintRequestEvent,
   type SetlistPrintDialog,
 } from '../src/components/setlist-print-dialog.ts'
@@ -169,6 +173,48 @@ describe('setlist-print-dialog', () => {
     })
     button(dialog).click()
     expect(share).to.equal(false)
+  })
+
+  describe('the page layout', () => {
+    const picker = (dialog: SetlistPrintDialog) =>
+      dialog.shadowRoot?.querySelector('print-layout-picker') as PrintLayoutPicker
+    const asked = (dialog: SetlistPrintDialog) => {
+      const events: PrintRequestEvent[] = []
+      dialog.addEventListener(PrintRequestEvent.type, event => {
+        events.push(event as PrintRequestEvent)
+      })
+      return events
+    }
+
+    it('starts on portrait and two columns, and asks for them', async () => {
+      const dialog = await show()
+      expect(picker(dialog).layout).to.deep.equal({ landscape: false, columns: 2 })
+      const events = asked(dialog)
+      button(dialog).click()
+      expect(events[0].layout).to.deep.equal({ landscape: false, columns: 2 })
+    })
+
+    it('asks for what was chosen, and starts again each time it is opened', async () => {
+      const dialog = await show()
+      picker(dialog).dispatchEvent(new PrintLayoutChangeEvent({ landscape: true, columns: 1 }))
+      await dialog.updateComplete
+      expect(picker(dialog).layout).to.deep.equal({ landscape: true, columns: 1 })
+      const events = asked(dialog)
+      button(dialog).click()
+      expect(events[0].layout).to.deep.equal({ landscape: true, columns: 1 })
+
+      dialog.close()
+      dialog.show()
+      await dialog.updateComplete
+      expect(picker(dialog).layout).to.deep.equal({ landscape: false, columns: 2 })
+    })
+
+    it('makes the PDF again when the layout changes', async () => {
+      const dialog = await show({ choices: CHOICES, pdfApp: true })
+      dialog.pdfReady = true
+      picker(dialog).dispatchEvent(new PrintLayoutChangeEvent({ landscape: false, columns: 1 }))
+      expect(dialog.pdfReady).to.equal(false)
+    })
   })
 
   describe('which songs, and the capo', () => {

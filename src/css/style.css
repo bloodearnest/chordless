@@ -1689,6 +1689,18 @@ body.edit-mode .key-selector:focus {
     background: #fff;
   }
 
+  /* The two sizes a printed setlist is in, which a person chooses in the print dialog (<setlist-print> says which with
+     its `page`): the paper is theirs (A4, Letter), only turned. Named pages, as an @page rule cannot be in a shadow root */
+  @page print-portrait {
+    size: portrait;
+    margin: 0;
+  }
+
+  @page print-landscape {
+    size: landscape;
+    margin: 0;
+  }
+
   body:has(> setlist-print) > :not(setlist-print) {
     display: none !important;
   }

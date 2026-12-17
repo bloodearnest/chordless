@@ -18,7 +18,9 @@ import { callWorker } from '../worker-call.ts'
 import { workerConnection } from '../worker-connection.ts'
 import {
   DEFAULT_PRINT_CONTENT,
+  DEFAULT_PRINT_LAYOUT,
   type PrintContent,
+  type PrintLayout,
   type PrintMode,
   printAuthor,
   printMeta,
@@ -152,6 +154,7 @@ export function makePdf(
   options: {
     mode: PrintMode
     blackAndWhite: boolean
+    layout?: PrintLayout
     setlistName: string
     resolve: PrintHost['resolve']
   }
@@ -162,6 +165,8 @@ export function makePdf(
       'chordless.print.songs': songs.length,
       'chordless.print.mode': options.mode,
       'chordless.print.black_and_white': options.blackAndWhite,
+      'chordless.print.landscape': (options.layout ?? DEFAULT_PRINT_LAYOUT).landscape,
+      'chordless.print.columns': (options.layout ?? DEFAULT_PRINT_LAYOUT).columns,
     },
     async span => {
       const pdf = await makePdfNow(songs, options)
@@ -179,6 +184,7 @@ async function makePdfNow(
   options: {
     mode: PrintMode
     blackAndWhite: boolean
+    layout?: PrintLayout
     setlistName: string
     resolve: PrintHost['resolve']
   }
@@ -208,6 +214,8 @@ async function makePdfNow(
       body: {
         mode: options.mode,
         blackAndWhite: options.blackAndWhite,
+        landscape: (options.layout ?? DEFAULT_PRINT_LAYOUT).landscape,
+        columns: (options.layout ?? DEFAULT_PRINT_LAYOUT).columns,
         setlistName: options.setlistName,
         display: currentDisplayPreferences(),
         songs: charts.map(song => ({
@@ -250,6 +258,7 @@ export async function printSongs(
   options: {
     mode: PrintMode
     blackAndWhite?: boolean
+    layout?: PrintLayout
     setlistName: string
     resolve: PrintHost['resolve']
   }
@@ -260,6 +269,8 @@ export async function printSongs(
   paper.songs = songs
   paper.mode = options.mode
   paper.blackAndWhite = options.blackAndWhite ?? false
+  paper.landscape = (options.layout ?? DEFAULT_PRINT_LAYOUT).landscape
+  paper.columns = (options.layout ?? DEFAULT_PRINT_LAYOUT).columns
   paper.setlistName = options.setlistName
   paper.resolve = options.resolve
   document.body.append(paper)

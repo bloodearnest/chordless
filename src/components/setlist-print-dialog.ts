@@ -4,14 +4,18 @@ import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import type { PrintChoice } from '../js/setlist/print-controller.ts'
 import {
   DEFAULT_PRINT_CONTENT,
+  DEFAULT_PRINT_LAYOUT,
   PRINT_CONTENTS,
   type PrintContent,
+  type PrintLayout,
   type PrintMode,
 } from '../js/setlist/print-plan.ts'
 import { t } from '../js/text.ts'
 import type { AppModal } from './app-modal.ts'
 import './app-modal.ts'
 import './icon.ts'
+import './print-layout-picker.ts'
+import type { PrintLayoutChangeEvent } from './print-layout-picker.ts'
 import { buttonStyles } from './shared-styles.ts'
 
 /** What was asked to print: `contents` is what each song prints as (by its place), used by `everything` */
@@ -26,12 +30,18 @@ export class PrintRequestEvent extends Event {
   readonly songs: number[] | null
   /** The chords as they are played with the capo (as on screen), or those of the key as written */
   readonly useCapo: boolean
+  /** The page's orientation, and the columns of a chart */
+  readonly layout: PrintLayout
   constructor(
     mode: PrintMode,
     contents: Record<number, PrintContent>,
     blackAndWhite = false,
     share = false,
-    { songs = null, useCapo = true }: { songs?: number[] | null; useCapo?: boolean } = {}
+    {
+      songs = null,
+      useCapo = true,
+      layout = DEFAULT_PRINT_LAYOUT,
+    }: { songs?: number[] | null; useCapo?: boolean; layout?: PrintLayout } = {}
   ) {
     super(PrintRequestEvent.type, { bubbles: true, composed: true })
     this.mode = mode
@@ -40,6 +50,7 @@ export class PrintRequestEvent extends Event {
     this.share = share
     this.songs = songs
     this.useCapo = useCapo
+    this.layout = layout
   }
 }
 
@@ -63,6 +74,7 @@ export class SetlistPrintDialog extends LitElement {
     _blackAndWhite: { state: true },
     _left: { state: true },
     _useCapo: { state: true },
+    _layout: { state: true },
     _opened: { state: true },
   }
 
@@ -79,6 +91,8 @@ export class SetlistPrintDialog extends LitElement {
   declare _left: number[]
   /** Chords for the capo, as on screen (the default), or as written in the key */
   declare _useCapo: boolean
+  /** The page's orientation and the columns of a chart: portrait, two columns, until it is chosen */
+  declare _layout: PrintLayout
   /** How many times it has been opened: what a person changed in the controls is not kept to the next time */
   declare _opened: number
   _modal: Ref<AppModal> = createRef()
@@ -243,6 +257,7 @@ export class SetlistPrintDialog extends LitElement {
     this._blackAndWhite = false
     this._left = []
     this._useCapo = true
+    this._layout = DEFAULT_PRINT_LAYOUT
     this._opened = 0
   }
 
@@ -253,6 +268,7 @@ export class SetlistPrintDialog extends LitElement {
     this._blackAndWhite = false
     this._left = []
     this._useCapo = true
+    this._layout = DEFAULT_PRINT_LAYOUT
     this._opened++
     this.pdfReady = false
     this._modal.value?.show()
@@ -301,6 +317,7 @@ export class SetlistPrintDialog extends LitElement {
         {
           songs: chosen.length === this.choices.length ? null : chosen.map(c => c.songIndex),
           useCapo: this._useCapo,
+          layout: this._layout,
         }
       )
     )
@@ -387,6 +404,13 @@ export class SetlistPrintDialog extends LitElement {
                   ${mode('everything', t('print-mode-everything'), t('print-mode-everything-note'))}
                   ${mode('as-set', t('print-mode-as-set'), t(this.pdfApp ? 'print-mode-as-set-note-pdf' : 'print-mode-as-set-note'))}
                 </fieldset>
+                <print-layout-picker
+                  .layout=${this._layout}
+                  @print-layout:change=${(event: PrintLayoutChangeEvent) => {
+                    this.pdfReady = false
+                    this._layout = event.layout
+                  }}
+                ></print-layout-picker>
                 ${keyed(
                   this._opened,
                   // (closed: every song is in, and lyrics and chords is what nearly every song is; a long list is what makes a dialog scroll)

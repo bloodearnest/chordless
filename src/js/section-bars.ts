@@ -554,7 +554,6 @@ export function placeChords(
     } else if (chordKey(chords[i] as string) === 'N.C.') {
       // (a rest the chart writes and the sheet has no bar of: "N.C. Bb Bbsus" before the first chord. It is not a chord to find: it neither counts against the section nor is drawn)
       skipped++
-      continue
     } else {
       // (on the beat of the chord before it: the bar's chords on one beat are spread out below)
       // (a chord of a second-time ending the sheet has no bar for is not drawn: it is not in the first pass the sheet writes)

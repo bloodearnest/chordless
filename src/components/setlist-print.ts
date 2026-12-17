@@ -4,7 +4,12 @@ import type { ParsedChart, SectionState } from '../js/data-types.ts'
 import type { PitchId } from '../js/instrument-pitch.ts'
 import type { SongCues } from '../js/score-section.ts'
 import type { ShownScore } from '../js/score-shown.ts'
-import { everythingStates, type PrintContent, type PrintMode } from '../js/setlist/print-plan.ts'
+import {
+  DEFAULT_PRINT_LAYOUT,
+  everythingStates,
+  type PrintContent,
+  type PrintMode,
+} from '../js/setlist/print-plan.ts'
 import { t } from '../js/text.ts'
 import type { Tuning } from '../js/tuning.ts'
 import './score-view.ts'
@@ -60,6 +65,8 @@ export class SetlistPrint extends LitElement {
     songs: { attribute: false },
     mode: { type: String },
     blackAndWhite: { type: Boolean, reflect: true, attribute: 'black-and-white' },
+    landscape: { type: Boolean, reflect: true },
+    columns: { type: Number, reflect: true },
     setlistName: { type: String, attribute: 'setlist-name' },
     resolve: { attribute: false },
   }
@@ -68,6 +75,10 @@ export class SetlistPrint extends LitElement {
   declare mode: PrintMode
   /** Every colour is black */
   declare blackAndWhite: boolean
+  /** The pages are wider than they are tall (the page's own size, `@page` in style.css) */
+  declare landscape: boolean
+  /** How many columns a chart is set in: 1 or 2 */
+  declare columns: 1 | 2
   declare setlistName: string
   /** The state of a part as the screen has it (the page's section controller), for `as-set` */
   declare resolve:
@@ -79,6 +90,8 @@ export class SetlistPrint extends LitElement {
     this.songs = []
     this.mode = 'everything'
     this.blackAndWhite = false
+    this.landscape = DEFAULT_PRINT_LAYOUT.landscape
+    this.columns = DEFAULT_PRINT_LAYOUT.columns
     this.setlistName = ''
     this.resolve = null
   }
@@ -125,6 +138,32 @@ export class SetlistPrint extends LitElement {
         --song-margin: 0;
         line-height: 1.35;
         height: 100%;
+      }
+    }
+
+    /* The page's orientation: a named page, which style.css gives its size (an @page rule cannot be in a shadow root) */
+    :host {
+      page: print-portrait;
+    }
+    :host([landscape]) {
+      page: print-landscape;
+    }
+    /* Two columns: the chart is set in two, which go on to the next page when they are full (and are even on the last
+       one: not "fill", which made a page of nothing after it); the title above them and the header and notice around them
+       are the page's width. A part is kept whole in one of them (song-section). The words are a little smaller, as a
+       column is half a page */
+    .chart {
+      display: block;
+    }
+    :host([columns='2']) .chart {
+      column-count: 2;
+      column-gap: 9mm;
+    }
+    @media print {
+      :host([columns='2']) {
+        --font-lyrics: 10.5pt;
+        --font-chords: 9.5pt;
+        --font-annotation: 10.5pt;
       }
     }
 
@@ -320,16 +359,18 @@ export class SetlistPrint extends LitElement {
                           .melodyKey=${song.sheet.key}
                           .songKey=${song.sheet.songKey}
                         ></score-view>`
-                      : html`<song-display
-                          .parsed=${song.parsed}
-                          .songIndex=${song.songIndex}
-                          .capo=${song.capo}
-                          .tuning=${song.tuning}
-                          .pitch=${song.pitch}
-                          .annotations=${song.annotations}
-                          .cues=${song.cues}
-                          .editable=${false}
-                        ></song-display>`
+                      : html`<div class="chart">
+                          <song-display
+                            .parsed=${song.parsed}
+                            .songIndex=${song.songIndex}
+                            .capo=${song.capo}
+                            .tuning=${song.tuning}
+                            .pitch=${song.pitch}
+                            .annotations=${song.annotations}
+                            .cues=${song.cues}
+                            .editable=${false}
+                          ></song-display>
+                        </div>`
                   }
                 </td>
               </tr>

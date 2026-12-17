@@ -40,6 +40,8 @@ describe('the print page', () => {
     await window.renderPrint({
       mode: 'everything',
       blackAndWhite: true,
+      landscape: false,
+      columns: 1,
       setlistName: 'Sunday',
       display: { ...before, nashville: true },
       songs: [song(0), song(1)],
@@ -60,6 +62,8 @@ describe('the print page', () => {
     window.renderPrint({
       mode: 'everything',
       blackAndWhite: false,
+      landscape: false,
+      columns: 1,
       setlistName: '',
       display: before,
       songs: [song(0)],
@@ -70,6 +74,8 @@ describe('the print page', () => {
     const request = {
       mode: 'everything' as const,
       blackAndWhite: false,
+      landscape: false,
+      columns: 1 as const,
       setlistName: 'S',
       display: currentDisplayPreferences(),
       songs: [song(0)],
