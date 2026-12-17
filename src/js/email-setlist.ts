@@ -390,8 +390,10 @@ export function parseChartText(text: string, filename: string): ChartInfo {
     key: (key && normaliseKey(key)) || fromName.key,
     tempo: tempo ? Number(tempo) : null,
     time: time ?? null,
-    // "CCLI Song # 123", or "CCLI 123". Not "CCLI® License #471102": that is the church's
-    ccli: /CCLI\s+(?:Song\s*)?#?\s*(\d{4,9})\b/i.exec(text)?.[1] ?? null,
+    // "CCLI Song # 123", or "CCLI 123". Not "CCLI® License #471102": that is the church's. The
+    // last one: a subtitle can point to another song ("for simplified chords, see CCLI song
+    // #31054"), and the song's own number is the one in the footer
+    ccli: [...text.matchAll(/CCLI\s+(?:Song\s*)?#?\s*(\d{4,9})\b/gi)].at(-1)?.[1] ?? null,
   }
 }
 
