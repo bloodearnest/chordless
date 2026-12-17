@@ -9,6 +9,7 @@ import {
   PrintRequestEvent,
   type SetlistPrintDialog,
 } from '../src/components/setlist-print-dialog.ts'
+import type { SharedChartAnnotation } from '../src/js/data-types.ts'
 import { setCapoPreference } from '../src/js/preferences.ts'
 import { t } from '../src/js/text.ts'
 import { makeAnnotation, makeEntry } from './builders.ts'
@@ -142,7 +143,7 @@ describe('the setlist page: printing', () => {
           songId: first.id,
           songUuid: first.uuid,
           key: 'G',
-          annotations: [makeAnnotation('Twice through', { kind: 'song' })],
+          annotations: [makeAnnotation('Twice through', { kind: 'song' }) as SharedChartAnnotation],
         }),
       ],
     })
