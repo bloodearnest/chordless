@@ -1134,7 +1134,8 @@ export class SongSection extends LitElement {
         ? this._formatLyricsText(segment.lyrics, hasPreviousLyrics, !!segment.__joinWithPrev)
         : ''
       if (hasLyrics) hasPreviousLyrics = true
-      return { ...segment, lyrics }
+      // (with the lyrics hidden a chord has no words to spill over or to stay with: each is a chord of its own, with its room)
+      return { ...segment, lyrics: this.hideMode === 'lyrics' ? '' : lyrics }
     })
 
     // The line wraps between units: words, with the chords over them, never inside a word

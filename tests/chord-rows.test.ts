@@ -71,3 +71,38 @@ describe('a long line of words and chords, set over several lines', () => {
     expect(collapsed).to.be.lessThan(before)
   })
 })
+
+describe('a line of chords with its lyrics hidden', () => {
+  it('keeps each chord clear of the next, as wide as the chord is', async () => {
+    const section = await fixture<SongSection>(
+      html`<song-section style="display: block; width: 360px; --font-lyrics: 18px; --font-chords: 18px"></song-section>`
+    )
+    section.label = 'Pre-Chorus'
+    section.hideMode = 'lyrics'
+    section.lines = [
+      {
+        segments: [
+          { chord: 'Csus', lyrics: 'All ' },
+          { chord: '', lyrics: 'hail King ' },
+          { chord: 'C/E', lyrics: 'All ' },
+          { chord: '', lyrics: 'hail King ' },
+          { chord: 'Am7', lyrics: 'All ' },
+        ],
+      },
+    ]
+    await section.updateComplete
+    await frames()
+    const chords = [
+      ...(section.shadowRoot as ShadowRoot).querySelectorAll<HTMLElement>(
+        '.chord:not(.chord-empty) chord-display'
+      ),
+    ].map(chord => chord.getBoundingClientRect())
+    expect(chords.length).to.equal(3)
+    // (on one line, each starts at or after where the one before ends)
+    for (let i = 1; i < chords.length; i++) {
+      if (Math.abs(chords[i].top - chords[i - 1].top) < 2) {
+        expect(chords[i].left).to.be.at.least(chords[i - 1].right - 0.5)
+      }
+    }
+  })
+})
