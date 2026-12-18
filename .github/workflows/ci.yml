@@ -131,6 +131,28 @@ jobs:
         with:
           setup: ${{ steps.setup.outputs.save }}
 
+  fuzz:
+    name: Weekly property tests
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          tools: node just
+          browser: chromium
+      - run: |
+          seed=$((GITHUB_RUN_ID % 2147483646 + 1))
+          echo "Replay with \`just test-fuzz $seed\`" >> "$GITHUB_STEP_SUMMARY"
+          just test-fuzz "$seed"
+        env:
+          CHORDLESS_WORKERS: 3
+
   coverage:
     name: Coverage
     # Skipped with the two it waits for
@@ -213,22 +235,17 @@ jobs:
       - run: just smoke
 
   e2e:
-    name: End to end (${{ matrix.name }})
+    name: End to end (Windows, Edge, ${{ matrix.shard }}/2)
     needs: changes
     if: needs.changes.outputs.code == 'true' && inputs.slow-e2e != 'skip'
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-2025
     timeout-minutes: 30
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Edge, as Windows' own browser (Chrome's engine is the Linux job's)
-          - name: Windows, Edge
-            os: windows-2025
-            browser: msedge
-            workers: 3
+        shard: [1, 2]
     defaults:
       run:
         shell: bash
@@ -240,31 +257,31 @@ jobs:
         uses: ./.github/actions/setup
         with:
           tools: node just
-          browser: ${{ matrix.browser }}
+          browser: msedge
       - run: scripts/ci/fake-dev-vars.sh
       # Not the tests tagged @logic: they do not depend on the browser or the platform, and Linux runs
       # them. The weekly run, and a run by hand, run them here too
       - run: |
           if [ "$EVENT" = schedule ] || [ "$EVENT" = workflow_dispatch ]; then
-            just test-e2e "$BROWSER"
+            just test-e2e msedge --shard="$SHARD/2"
           else
-            just test-e2e "$BROWSER" --grep-invert @logic
+            just test-e2e msedge --shard="$SHARD/2" --grep-invert @logic
           fi
         env:
           EVENT: ${{ github.event_name }}
-          BROWSER: ${{ matrix.browser }}
-          CHORDLESS_WORKERS: ${{ matrix.workers }}
+          SHARD: ${{ matrix.shard }}
+          CHORDLESS_WORKERS: 3
       - if: always()
         run: node scripts/flaky-summary.ts
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-${{ matrix.browser }}-report
+          name: e2e-msedge-${{ matrix.shard }}-report
           path: |
             playwright-report/
             test-results/
           retention-days: 7
-      - if: env.SAVE_CACHE == 'true'
+      - if: env.SAVE_CACHE == 'true' && matrix.shard == 1
         uses: ./.github/actions/save-cache
         with:
           setup: ${{ steps.setup.outputs.save }}

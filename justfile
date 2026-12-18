@@ -127,10 +127,19 @@ coverage-check:
     node scripts/coverage.ts
 
 # Coverage is of worker/src and of the src/ code they run, which `just coverage` adds to the browser suites
+# Replay the weekly generated cases with the seed in the job summary
+test-fuzz seed:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export CHORDLESS_FUZZ_SEED="{{seed}}" CHORDLESS_SEARCH_SEED="{{seed}}"
+    files=$(grep -lE 'CHORDLESS_(FUZZ|SEARCH)_SEED' tests/*.node.test.ts)
+    just test-node $files
+    just test-unit tests/*-model.test.ts
+
 # Run the node tests (the workers, email and share code), or only the files given with no coverage: just test-node tests/trace.node.test.ts
 test-node *args:
     @mkdir -p .stats
-    if [ -n "{{args}}" ]; then node --test {{args}}; else node --test --experimental-test-coverage --test-coverage-include='worker/src/**' --test-coverage-include='src/**' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=.stats/node.junit.xml --test-reporter=lcov --test-reporter-destination=.stats/node.lcov "tests/*.node.test.{js,ts}"; fi
+    if [ -n "{{args}}" ]; then node --test ${CHORDLESS_WORKERS:+--test-concurrency="$CHORDLESS_WORKERS"} {{args}}; else node --test ${CHORDLESS_WORKERS:+--test-concurrency="$CHORDLESS_WORKERS"} --experimental-test-coverage --test-coverage-include='worker/src/**' --test-coverage-include='src/**' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=.stats/node.junit.xml --test-reporter=lcov --test-reporter-destination=.stats/node.lcov "tests/*.node.test.{js,ts}"; fi
 
 serve:
     npm run dev

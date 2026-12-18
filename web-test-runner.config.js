@@ -32,7 +32,8 @@ export default {
   files: testFiles,
   // A page at a time for every two processors the machine lets this have (one a core, where each
   // runs two threads; a CI runner's share), as the Playwright tests beside it (`just test`) have
-  concurrency: Math.max(1, Math.floor(availableParallelism() / 2)),
+  concurrency:
+    Number(process.env.CHORDLESS_WORKERS) || Math.max(1, Math.floor(availableParallelism() / 2)),
   // (as a browser resolves: OpenTelemetry's packages have a node and a browser build of some files)
   nodeResolve: { browser: true, exportConditions: ['browser'] },
   // Types are erased, nothing else: the browser gets the same code it would from Vite
@@ -50,7 +51,10 @@ export default {
     esbuildPlugin({
       ts: true,
       target: 'auto',
-      define: { 'import.meta.env': JSON.stringify(devEnv) },
+      define: {
+        'import.meta.env': JSON.stringify(devEnv),
+        __MODEL_SEED__: JSON.stringify(process.env.CHORDLESS_FUZZ_SEED ?? null),
+      },
     }),
   ],
   // Used by just coverage (--coverage): the app's own code, not its dependencies

@@ -33,6 +33,7 @@ import { hashText } from '../src/js/utils/hash.ts'
 import type { WorkerConnection } from '../src/js/worker-call.ts'
 import { makeSong } from './builders.ts'
 import { FakeLibrary } from './library-server-fake.ts'
+import { modelParams } from './model-params.ts'
 import { must } from './must.ts'
 import {
   type GeneratedSong,
@@ -44,11 +45,7 @@ import { deleteDatabase } from './test-helpers.ts'
 
 const { describe, it } = window
 
-const page = new URLSearchParams(window.location.search)
-const params = {
-  numRuns: Number(page.get('runs') ?? 300),
-  seed: Number(page.get('seed') ?? 20261208),
-}
+const params = modelParams(20261208, 300)
 
 /** How many songs of a realistic library the random runs choose among (more than a device has to itself) */
 const POOL = 5

@@ -20,16 +20,13 @@ import { syncOverlays } from '../src/js/overlay-sync.ts'
 import { PERSONAL_PREFERENCE_KEYS } from '../src/js/personal-preference-keys.ts'
 import type { WorkerConnection } from '../src/js/worker-call.ts'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
+import { modelParams } from './model-params.ts'
 import { FakeOverlays } from './overlay-server-fake.ts'
 import { deleteDatabase } from './test-helpers.ts'
 
 const { describe, it } = window
 
-const page = new URLSearchParams(window.location.search)
-const params = {
-  numRuns: Number(page.get('runs') ?? 40),
-  seed: Number(page.get('seed') ?? 20261209),
-}
+const params = modelParams(20261209)
 
 const SETLISTS = ['L1', 'L2']
 const SONGS = ['s1', 's2']

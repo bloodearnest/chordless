@@ -51,7 +51,7 @@ Update any already-enabled auto-merge requests to use merge commits too.
 | End to end | Linux, Chromium | `just test-e2e chromium` | - |
 | Smoke test | Linux | `just smoke` (a local preview of the build, asked what a deploy's smoke test asks) | - |
 | End to end | macOS, WebKit | `just test-e2e webkit` (advisory: not in `ci-ok`) | - |
-| End to end | Windows, Edge | `just test-e2e msedge` | - |
+| End to end | Windows, Edge (two shards) | `just test-e2e msedge` | - |
 | Advisories | Linux | `just advisories` (advisory: not in `ci-ok`) | only when `package-lock.json` changed |
 | Terraform | Linux | `just lint-infra` | only when `infra/` changed |
 | Changes | Linux | `scripts/ci/changes.sh` | - |
@@ -75,7 +75,13 @@ lower the coverage floor; `just test` still does all three locally.
 How many Playwright workers each end-to-end job runs is set in `ci.yml` (`CHORDLESS_WORKERS`), from
 how long the tests took (2026-10-25): Linux 2.0 minutes with three, 2.4 with two; macOS 3.8 with two,
 4.8 with three (it has three processors); Windows 4.2 either way, so three. Locally it is one for
-every two processors.
+every two processors. Windows runs two parallel shards with three workers each. Both must pass
+for `ci-ok`. Use `just test-e2e msedge --shard=1/2 --grep-invert @logic` to reproduce the first
+shard on a pull request. Only the first shard saves the shared Windows cache.
+
+The weekly schedule also runs `just test-fuzz` with a seed derived from the workflow run ID.
+The job summary records the command to replay it. A rerun keeps the same seed. This job runs
+outside `ci-ok` and any failure shows on the scheduled workflow.
 
 On a failure, the end-to-end jobs keep the Playwright report and traces as an artifact for a week, and
 the failing tests are marked on the pull request's diff. Each also lists, in its summary, the tests that
