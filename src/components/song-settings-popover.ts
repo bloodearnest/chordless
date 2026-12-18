@@ -32,6 +32,14 @@ export class SongResetClickEvent extends Event {
   }
 }
 
+/** The button that switches the song between its lyrics and its lead sheet was pressed */
+export class SongMelodyToggleEvent extends Event {
+  static readonly type = 'song-settings:melody-toggle'
+  constructor() {
+    super(SongMelodyToggleEvent.type, { bubbles: true, composed: true })
+  }
+}
+
 /**
  * SongSettingsPopover Component
  *
@@ -49,6 +57,8 @@ export class SongSettingsPopover extends LitElement {
     mediaAvailable: { type: Boolean, attribute: false },
     padSetId: { type: String, attribute: false },
     padSets: { type: Array, attribute: false },
+    melodyUnavailable: { type: Boolean, attribute: false },
+    melodyMode: { type: Boolean, attribute: false },
   }
 
   declare popoverId: string
@@ -62,6 +72,10 @@ export class SongSettingsPopover extends LitElement {
   /** This user's pad set for the song, if not the device's own */
   declare padSetId: string | undefined
   declare padSets: { id: string; name: string }[]
+  /** The song has no lead sheet: its button stays, greyed out */
+  declare melodyUnavailable: boolean
+  /** The song is shown as its lead sheet (the button is pressed) */
+  declare melodyMode: boolean
 
   _popup: DialogPopup
   triggerButton: HTMLElement | null
@@ -170,7 +184,8 @@ export class SongSettingsPopover extends LitElement {
       font-family: inherit;
     }
 
-    .reset-button {
+    .reset-button,
+    .melody-button {
       grid-column: 1 / 5;
       margin-top: 0.5rem;
       background-color: color-mix(in srgb, currentColor 20%, transparent);
@@ -189,6 +204,18 @@ export class SongSettingsPopover extends LitElement {
       font-family: inherit;
       text-align: center;
     }
+
+    .melody-button[aria-pressed='true'] {
+      background-color: var(--button-bg, white);
+      border-color: var(--button-bg, white);
+      color: var(--header-bg, #3498db);
+    }
+
+    /* A song with no lead sheet: the button stays, greyed out */
+    .melody-button:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
   `
 
   constructor() {
@@ -203,6 +230,8 @@ export class SongSettingsPopover extends LitElement {
     this.mediaAvailable = false
     this.padSetId = undefined
     this.padSets = []
+    this.melodyUnavailable = false
+    this.melodyMode = false
   }
 
   /** The <dialog> (once rendered) */
@@ -277,6 +306,10 @@ export class SongSettingsPopover extends LitElement {
     `
   }
 
+  _handleMelodyToggle() {
+    this.dispatchEvent(new SongMelodyToggleEvent())
+  }
+
   _handleReset() {
     this.dispatchEvent(new SongResetClickEvent())
   }
@@ -325,6 +358,23 @@ export class SongSettingsPopover extends LitElement {
 
           <!-- Row 3: this user's pad set for the song -->
           ${this._renderMediaChoices()}
+
+          <!-- The song as its lead sheet, or its lyrics -->
+          <button
+            class="melody-button"
+            @click=${this._handleMelodyToggle}
+            aria-pressed=${this.melodyMode ? 'true' : 'false'}
+            ?disabled=${this.melodyUnavailable}
+            type="button"
+          >
+            ${
+              this.melodyUnavailable
+                ? t('leadsheet-none')
+                : this.melodyMode
+                  ? t('leadsheet-show-lyrics')
+                  : t('leadsheet-show')
+            }
+          </button>
 
           <!-- Last row: Reset -->
           <button class="reset-button" @click=${this._handleReset} type="button">

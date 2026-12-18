@@ -2,6 +2,7 @@ import { expect, fixture, html } from '@open-wc/testing'
 import {
   BpmChangeEvent,
   PadSetChoiceEvent,
+  SongMelodyToggleEvent,
   SongResetClickEvent,
   type SongSettingsPopover,
 } from '../src/components/song-settings-popover.ts'
@@ -131,6 +132,25 @@ describe('song-settings-popover', () => {
     expect(reset.textContent?.trim()).to.equal('Reset to Defaults')
     reset.click()
     expect(resets).to.equal(1)
+  })
+
+  it('has the button for the lead sheet: it says which it would show, is pressed while it is shown, and is greyed out when there is none', async () => {
+    const el = await show()
+    const toggle = () => el.shadowRoot?.querySelector('.melody-button') as HTMLButtonElement
+    let presses = 0
+    el.addEventListener(SongMelodyToggleEvent.type, () => presses++)
+    expect(toggle().textContent?.trim()).to.equal('Show the lead sheet')
+    expect(toggle().getAttribute('aria-pressed')).to.equal('false')
+    toggle().click()
+    expect(presses).to.equal(1)
+    el.melodyMode = true
+    await el.updateComplete
+    expect(toggle().textContent?.trim()).to.equal('Show the lyrics')
+    expect(toggle().getAttribute('aria-pressed')).to.equal('true')
+    el.melodyUnavailable = true
+    await el.updateComplete
+    expect(toggle().textContent?.trim()).to.equal('No lead sheet for this song')
+    expect(toggle().disabled).to.equal(true)
   })
 
   describe('as a popup', () => {

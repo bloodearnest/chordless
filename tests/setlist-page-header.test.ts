@@ -797,8 +797,8 @@ describe('the setlist page: header, menu and keys', () => {
     describe('the melody button', () => {
       const toggle = () =>
         rig.root
-          .querySelector<HTMLElement>('app-header')
-          ?.shadowRoot?.querySelector<HTMLButtonElement>('.melody-toggle')
+          .querySelector<HTMLElement>('song-settings-popover')
+          ?.shadowRoot?.querySelector<HTMLButtonElement>('.melody-button')
       const enabled = () => (toggle()?.disabled === false ? toggle() : null)
       const sheetOf = (index: number) => rig.root.querySelector(`#song-${index} score-view`)
       const lyricsOf = (index: number) =>

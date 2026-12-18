@@ -142,25 +142,29 @@ export class SetlistHeader {
   /** The song the melody button was last worked out for, so a slow lookup for an earlier one is dropped */
   #melodyFor: RuntimeSong | null = null
 
-  /** The melody button: there for a song that has a melody, pressed while it is shown as the sheet */
+  /**
+   * The melody button, in the song's settings (edit mode): greyed out for a song with no melody, pressed while
+   * the song is shown as the sheet. The header takes the page's colour for the sheet (`melody-mode`).
+   */
   async showScore(song: RuntimeSong | null): Promise<void> {
     const appHeader = this.#find<AppHeader>('#app-header')
+    const settings = this.#find<SongSettingsPopover>('#song-settings-popover')
     /* v8 ignore next -- the header is there whenever the page is */
-    if (!appHeader) return
+    if (!appHeader || !settings) return
     this.#melodyFor = song
     if (!song) {
-      appHeader.showMelodyToggle = false
-      appHeader.melodyUnavailable = false
+      settings.melodyUnavailable = false
+      settings.melodyMode = false
       appHeader.melodyMode = false
       return
     }
     // (greyed out until the lookup says there is a sheet, so the button never appears and disappears)
-    appHeader.showMelodyToggle = true
-    appHeader.melodyUnavailable = true
+    settings.melodyUnavailable = true
     const found = await this.host.melodyOf(song)
     if (this.#melodyFor !== song) return
-    appHeader.melodyUnavailable = !found
-    appHeader.melodyMode = Boolean(found) && this.host.isMelodyOn(song)
+    settings.melodyUnavailable = !found
+    settings.melodyMode = Boolean(found) && this.host.isMelodyOn(song)
+    appHeader.melodyMode = settings.melodyMode
   }
 
   /**

@@ -2,7 +2,6 @@ import {
   type AppHeader,
   EditModeToggleEvent,
   HeaderInfoClickEvent,
-  MelodyToggleEvent,
 } from '../components/app-header.ts'
 import type { AppModal } from '../components/app-modal.ts'
 import { CapoChangeEvent, type CapoSelector } from '../components/capo-selector.ts'
@@ -28,6 +27,7 @@ import { type SongInfoDialog, SongRangeChangedEvent } from '../components/song-i
 import {
   BpmChangeEvent,
   PadSetChoiceEvent,
+  SongMelodyToggleEvent,
   SongResetClickEvent,
   type SongSettingsPopover,
 } from '../components/song-settings-popover.ts'
@@ -1706,20 +1706,10 @@ export class SetlistPage {
     )
   }
 
-  /** The header's edit mode and info buttons, its expanding, and the song's settings */
+  /** The header's edit mode and info buttons, its expanding, and the song's settings (with its melody button) */
   _listenToHeader(signal: AbortSignal) {
     const appHeader = this.root.querySelector<AppHeader>('#app-header')
     if (!appHeader) return
-
-    // The melody button: this song as its melody sheet, or its lyrics
-    appHeader.addEventListener(
-      MelodyToggleEvent.type,
-      () => {
-        const index = this.currentSongIndex
-        if (index >= 0) void this.setMelodyMode(index, !this._melodyOn.has(index))
-      },
-      { signal }
-    )
 
     // Listen to the edit-mode-toggle event from app-header
     appHeader.addEventListener(
@@ -1794,6 +1784,16 @@ export class SetlistPage {
       songSettingsPopover.addEventListener(
         PadSetChoiceEvent.type,
         event => this.saveSongMediaPref('padSetId', event.value),
+        { signal }
+      )
+
+      // The melody button: this song as its melody sheet, or its lyrics
+      songSettingsPopover.addEventListener(
+        SongMelodyToggleEvent.type,
+        () => {
+          const index = this.currentSongIndex
+          if (index >= 0) void this.setMelodyMode(index, !this._melodyOn.has(index))
+        },
         { signal }
       )
 
