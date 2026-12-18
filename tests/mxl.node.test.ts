@@ -75,9 +75,10 @@ describe('.mxl', () => {
     assert.equal(await readMxl(mxl), xml)
   })
 
-  it('writes the same bytes for the same score, whenever it is written', async () => {
+  it('writes the same bytes for the same score, whenever it is written', async t => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.UTC(2026, 0, 1) })
     const a = await writeMxl(SCORE)
-    await new Promise(resolve => setTimeout(resolve, 1100))
+    t.mock.timers.tick(24 * 60 * 60 * 1000)
     assert.deepEqual(await writeMxl(SCORE), a)
   })
 

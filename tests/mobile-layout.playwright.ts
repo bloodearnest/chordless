@@ -7,6 +7,14 @@ import { MOBILE_PAGES, MOBILE_VIEWPORTS } from './mobile-pages.ts'
 /** What overflows sideways on the page now: the page itself, and each dialog opened in turn (named by the component it is in and its heading) */
 async function overflows(page: import('@playwright/test').Page): Promise<string[]> {
   return page.evaluate(async () => {
+    // Measure after Lit has rendered and the web fonts have settled.
+    const waitForLayout = async () => {
+      await document.fonts.ready
+      await new Promise<void>(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      )
+    }
+    await waitForLayout()
     const found: string[] = []
     const side = (what: string, element: Element) => {
       const extra = element.scrollWidth - element.clientWidth
@@ -35,10 +43,7 @@ async function overflows(page: import('@playwright/test').Page): Promise<string[
       }
       open.show()
       await open.updateComplete
-      await document.fonts.ready
-      await new Promise<void>(resolve =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-      )
+      await waitForLayout()
       if (!modal.shadowRoot?.querySelector('dialog[open]'))
         throw new Error(`Failed to open ${name}`)
       const body = modal.shadowRoot?.querySelector('.modal-body')
@@ -69,7 +74,14 @@ for (const viewport of MOBILE_VIEWPORTS) {
         await expect(page.locator('#view-outlet > *:not(.boot-shell)')).toHaveCount(1, {
           timeout: 15_000,
         })
-        await page.waitForTimeout(600)
+        // Setlist routes mount the view before loading the seeded songs.
+        if (name === 'setlist')
+          await expect(page.locator('setlist-overview song-card').first()).toBeVisible()
+        if (name === 'setlist, a song')
+          await expect(page.locator('song-section').first()).toBeVisible()
+        await expect(
+          page.locator('#view-outlet status-message[state="loading"]:visible')
+        ).toHaveCount(0)
         expect(await overflows(page)).toEqual([])
       })
     }

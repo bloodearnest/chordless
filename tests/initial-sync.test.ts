@@ -39,11 +39,13 @@ describe('the first sync on a new device', () => {
   })
 
   it('does not stop the sign-in when the sync fails', async () => {
-    const { deps } = make({
-      sync: async () => {
+    const { deps, synced } = make({
+      sync: async id => {
+        synced.push(id)
         throw new Error('worker down')
       },
     })
     await initialSyncIfNewDevice(deps)
+    expect(synced).to.deep.equal(['s1'])
   })
 })

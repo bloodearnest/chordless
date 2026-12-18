@@ -246,11 +246,12 @@ describe('OverviewReorder', () => {
   })
 
   it('ignores a pointer coming down on another handle while a card is being dragged', async () => {
-    await drag(0, 100, { release: false })
+    await drag(0, 400, { release: false })
     handle(2).dispatchEvent(pointer('pointerdown', { pointerId: 2, clientY: 125 }))
-    document.dispatchEvent(pointer('pointerup', { clientY: 100 }))
+    expect(reorder.isDragging).to.equal(true)
+    document.dispatchEvent(pointer('pointerup', { clientY: 400 }))
     await nextFrame()
-    expect(moves.every(([from]) => from === 0)).to.equal(true)
+    expect(moves).to.deep.equal([[0, 3]])
   })
 
   it('works out the place for a move only once a frame, however many moves there are', async () => {
@@ -301,21 +302,31 @@ describe('OverviewReorder', () => {
 
   it('ends the drag when the move fails, so the next one is not refused', async () => {
     reorder.disable()
+    const failure = new Error('could not save')
     let fail = true
     reorder = new OverviewReorder({
       root,
       isEnabled: () => true,
       onMove: async (from, to) => {
-        if (fail) throw new Error('could not save')
+        if (fail) throw failure
         moves.push([from, to])
       },
     })
     reorder.enable()
-    const failed = new Promise(resolve =>
-      window.addEventListener('unhandledrejection', resolve, { once: true })
-    )
+    // Only handle this move's rejection. An unrelated error must still reach the runner.
+    const failed = new Promise<void>(resolve => {
+      window.addEventListener(
+        'unhandledrejection',
+        event => {
+          if (event.reason !== failure) return
+          event.preventDefault()
+          resolve()
+        },
+        { once: true }
+      )
+    })
     await drag(0, 400)
-    ;((await failed) as PromiseRejectionEvent).preventDefault()
+    await failed
     expect(reorder.isDragging).to.equal(false)
 
     fail = false

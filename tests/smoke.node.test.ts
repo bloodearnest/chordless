@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
+import { resolve } from 'node:path'
 import { test } from 'node:test'
 
 const HASH = 'a'.repeat(64)
@@ -83,33 +84,42 @@ async function smoke(edge: Edge) {
   const { port } = server.address() as { port: number }
   try {
     const child = spawn('bash', ['scripts/ci/smoke.sh', HASH, `http://127.0.0.1:${port}`], {
-      env: { ...process.env, SMOKE_FILES_WAIT: '4', SMOKE_RETRY_SECONDS: '1' },
+      env: {
+        ...process.env,
+        PATH: `${resolve('tests/fixtures/record-sleep')}:${process.env.PATH}`,
+        SMOKE_FILES_WAIT: '4',
+        SMOKE_RETRY_SECONDS: '1',
+      },
     })
     let output = ''
     child.stdout.on('data', chunk => (output += chunk))
     child.stderr.on('data', chunk => (output += chunk))
     const status = await new Promise<number | null>(done => child.on('close', done))
-    return { output, status, requests }
+    const sleeps = [...output.matchAll(/requested-sleep=(.*)/g)].map(match => Number(match[1]))
+    return { output, status, requests, sleeps }
   } finally {
     server.close()
   }
 }
 
 test('a build that is served as it should is good, with nothing to wait for', async () => {
-  const { output, status } = await smoke({})
+  const { output, status, sleeps } = await smoke({})
+  assert.deepEqual(sleeps, [], output)
   assert.equal(status, 0, output)
   assert.match(output, /All 60 files of the app are the files/)
   assert.doesNotMatch(output, /::warning::/)
 })
 
 test('a copy of the page from the build before, kept by a cache for a request that asks for the cache to be passed, is not asked for', async () => {
-  const { output, status } = await smoke({ staleWithoutQuery: true })
+  const { output, status, sleeps } = await smoke({ staleWithoutQuery: true })
+  assert.deepEqual(sleeps, [], output)
   assert.equal(status, 0, output)
   assert.doesNotMatch(output, /::warning::/)
 })
 
 test('a page and service worker that are the build before’s for a moment are asked for again, and the build is good', async () => {
-  const { output, status, requests } = await smoke({ staleFor: 2 })
+  const { output, status, requests, sleeps } = await smoke({ staleFor: 2 })
+  assert.deepEqual(sleeps, [1, 1], output)
   assert.equal(status, 0, output)
   assert.match(output, /::warning::Some files of the app were not served for the first [1-9]/)
   // (each round asks for the page and the worker again: this is what the old test did not)
@@ -117,14 +127,16 @@ test('a page and service worker that are the build before’s for a moment are a
 })
 
 test('a file of the build that is never served fails it, after the wait', async () => {
-  const { output, status } = await smoke({ missing: '/assets/new-7.js' })
+  const { output, status, sleeps } = await smoke({ missing: '/assets/new-7.js' })
+  assert.deepEqual(sleeps, [1, 1, 1, 1], output)
   assert.equal(status, 1)
   assert.match(output, /Files of the app that are not the file, after 4s/)
   assert.match(output, /\/assets\/new-7\.js: HTTP 404/)
 })
 
 test('a page that is the build before’s for good fails it, whatever is asked', async () => {
-  const { output, status } = await smoke({ alwaysStale: true })
+  const { output, status, sleeps } = await smoke({ alwaysStale: true })
+  assert.deepEqual(sleeps, [1, 1, 1, 1], output)
   assert.equal(status, 1)
   assert.match(output, /Files of the app that are not the file/)
   assert.match(output, /\/assets\/old-\d+\.js: HTTP 404/)

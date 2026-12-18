@@ -117,11 +117,11 @@ describe('zip files', () => {
   })
 
   it('deflates what shrinks, and stores what does not or was asked not to', async () => {
-    const random = crypto.getRandomValues(new Uint8Array(64))
+    const distinct = Uint8Array.from({ length: 64 }, (_, i) => i)
     const zip = await readZip(
       await writeZip([
         { name: 'text', data: 'x'.repeat(1000) },
-        { name: 'random', data: random },
+        { name: 'distinct', data: distinct },
         { name: 'asked', data: 'y'.repeat(1000), compress: false },
       ])
     )

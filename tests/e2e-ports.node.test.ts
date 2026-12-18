@@ -5,6 +5,7 @@
  */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { once } from 'node:events'
 import { createServer } from 'node:net'
 import { test } from 'node:test'
 
@@ -26,20 +27,18 @@ const ports = (env: Record<string, string> = {}) =>
     )
   ) as [number, number, string, string]
 
-test('the script prints a port that nothing is on, and not the same at every run', async () => {
-  const found = new Set<number>()
-  for (let run = 0; run < 6; run++) {
-    const port = Number(node(['scripts/free-port.ts']))
-    assert.ok(Number.isInteger(port) && port > 1023 && port < 65536, `a port: ${port}`)
-    found.add(port)
-    // (it can be listened on: nothing has it)
-    await new Promise<void>((resolve, reject) => {
-      const server = createServer()
-      server.once('error', reject)
-      server.listen(port, '127.0.0.1', () => server.close(() => resolve()))
-    })
-  }
-  assert.ok(found.size > 1, 'the system gives another port at another run')
+async function listen(port: number) {
+  const server = createServer()
+  server.listen(port, '127.0.0.1')
+  await once(server, 'listening')
+  return server
+}
+
+test('the script prints a port that can be bound', async () => {
+  const port = Number(node(['scripts/free-port.ts']))
+  assert.ok(Number.isInteger(port) && port > 1023 && port < 65536, `a port: ${port}`)
+  const server = await listen(port)
+  server.close()
 })
 
 test('a run chooses a port for the development server and another for the build, and says which in the environment', () => {
@@ -49,10 +48,17 @@ test('a run chooses a port for the development server and another for the build,
   assert.equal(builtEnv, String(built))
 })
 
-test('two runs do not choose the same ports', () => {
-  const [first] = ports()
-  const [second] = ports()
-  assert.notEqual(first, second)
+test('another run avoids both ports while the first run is serving', async t => {
+  // The operating system may legitimately reuse either port once released.
+  const [dev, built] = ports()
+  for (const port of [dev, built]) {
+    const server = await listen(port)
+    t.after(() => {
+      server.close()
+    })
+  }
+  const [nextDev, nextBuilt] = ports()
+  for (const port of [nextDev, nextBuilt]) assert.ok(port !== dev && port !== built)
 })
 
 test('ports the environment names are the ports used, and are not chosen again', () => {

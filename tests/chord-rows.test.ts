@@ -98,11 +98,14 @@ describe('a line of chords with its lyrics hidden', () => {
       ),
     ].map(chord => chord.getBoundingClientRect())
     expect(chords.length).to.equal(3)
+    let compared = 0
     // (on one line, each starts at or after where the one before ends)
     for (let i = 1; i < chords.length; i++) {
       if (Math.abs(chords[i].top - chords[i - 1].top) < 2) {
+        compared++
         expect(chords[i].left).to.be.at.least(chords[i - 1].right - 0.5)
       }
     }
+    expect(compared, 'pairs on the same row').to.be.greaterThan(0)
   })
 })

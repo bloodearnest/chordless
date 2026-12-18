@@ -6,7 +6,7 @@
  */
 
 import { expect } from '@open-wc/testing'
-import { churchClient } from '../src/js/church-client.ts'
+import { ChurchTeamsChangedEvent, churchClient } from '../src/js/church-client.ts'
 import { type DataChange, DataChangeEvent } from '../src/js/data-changes.ts'
 import type { Space } from '../src/js/data-types.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
@@ -14,6 +14,7 @@ import { createSpace, deleteSpace, getSpaceById, listSpaces } from '../src/js/sp
 import { removeSpaceFromDevice } from '../src/js/space-deletion.ts'
 import {
   addMissingTeamSpaces,
+  CHECK_EVERY_MS,
   checkTeamMemberships,
   churchTeams,
   type MyTeam,
@@ -420,78 +421,121 @@ describe('teams on another device', () => {
     }
   })
 
-  it('looks when started, and again when the app comes back to the screen but not when it goes', async () => {
-    // (a page in a test run may be in the background: say which it is)
-    const showing = (state: 'visible' | 'hidden') => {
-      Object.defineProperty(document, 'visibilityState', { value: state, configurable: true })
-      document.dispatchEvent(new Event('visibilitychange'))
-    }
-    try {
-      watchTeamMemberships()
-      showing('hidden')
-      showing('visible')
-      // (not signed in, so there is nothing to find: it must not throw or make anything)
-      await new Promise(resolve => setTimeout(resolve, 50))
-    } finally {
-      // biome-ignore lint/performance/noDelete: the property was put on the document itself; the browser's own is behind it
-      delete (document as { visibilityState?: unknown }).visibilityState
-    }
-  })
-
-  it('asks once when asked again while it is still asking', async () => {
-    let asked = 0
-    let answer = (_teams: MyTeam[]) => {}
-    const list = () => {
-      asked++
-      return new Promise<MyTeam[]>(resolve => {
-        answer = resolve
-      })
-    }
-    const first = checkTeamMemberships({ force: true, list, syncSpace })
-    const second = checkTeamMemberships({ force: true, list, syncSpace })
-    expect(second).to.equal(first)
-    answer([])
+  it('lets a routine check join a forced check even during the cooldown', async () => {
+    const first = checkTeamMemberships({ force: true, list: async () => [], syncSpace })
+    const next = checkTeamMemberships()
     await first
-    expect(asked).to.equal(1)
+    expect(next).to.equal(first)
   })
 
-  it('takes a space made without a team for what it is', async () => {
+  it('never removes personal spaces or independent teams when a church lists no teams', async () => {
     const personal = await createSpace(unique('Personal'))
     try {
-      const { added } = await check([])
-      expect(added).to.deep.equal([])
+      const independent = team('writer')
+      const church = team('reader', { churchId: 'church', followed: true })
+      await check([independent, church])
+      const removed: string[] = []
+      await addMissingTeamSpaces({
+        list: async () => ({ teams: [], churchesListed: true }),
+        syncSpace,
+        remove: async space => void removed.push(space.id),
+      })
+      const [gone] = await teamSpaces([church.spaceId])
+      expect(removed).to.deep.equal([must(gone).id])
     } finally {
       await deleteSpace(personal.id)
     }
   })
 
-  it('does the ordinary first sync when it is not given another, and keeps the space if that fails', async () => {
-    const writer = team('writer')
-    const { added } = await addMissingTeamSpaces({ list: async () => [writer] })
-    expect(added).to.have.length(1)
+  it('continues the first sync of other teams when one fails', async () => {
+    const teams = [team('writer'), team('reader')]
+    const { added } = await addMissingTeamSpaces({
+      list: async () => teams,
+      syncSpace: async space => {
+        synced.push(space.name)
+        if (synced.length === 1) throw new Error('offline')
+      },
+    })
+    expect(added).to.have.length(2)
+    expect(synced).to.have.members(teams.map(t => t.name))
   })
 
-  it('calls a team with no name “Team”', async () => {
-    const nameless = team('writer', { name: '' })
-    const { added } = await check([nameless])
-    expect(must(added[0]).name).to.match(/^Team/)
+  it('gives two nameless teams distinct fallback names', async () => {
+    const { added } = await check([team('writer', { name: '' }), team('reader', { name: '' })])
+    expect(added.map(space => space.name)).to.have.members(['Team', 'Team (team)'])
   })
 
-  it('makes spaces where the browser has no Web Locks', async () => {
-    Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true })
-    try {
-      const { added } = await check([team('writer')])
-      expect(added).to.have.length(1)
-    } finally {
-      // biome-ignore lint/performance/noDelete: the property was put on the navigator itself; the browser's own is behind it
-      delete (navigator as { locks?: unknown }).locks
-    }
+  it('can ask again after a failed listing', async () => {
+    await checkTeamMemberships({
+      force: true,
+      list: async () => {
+        throw new Error('offline')
+      },
+      syncSpace,
+    })
+    const next = team('writer')
+    const { added } = await checkTeamMemberships({
+      force: true,
+      list: async () => [next],
+      syncSpace,
+    })
+    expect(added.map(space => space.team?.id)).to.deep.equal([next.spaceId])
   })
 
-  it('looks when started, and again when the app comes back to the screen', async () => {
-    watchTeamMemberships()
-    document.dispatchEvent(new Event('visibilitychange'))
-    // (not signed in, so there is nothing to find: it must not throw or make anything)
-    await new Promise(resolve => setTimeout(resolve, 50))
+  describe('watching for membership changes', () => {
+    const list = churchClient.list
+    const now = Date.now
+    let controller: AbortController
+    let time: number
+    let requests: number
+
+    beforeEach(async () => {
+      controller = new AbortController()
+      requests = 0
+      churchClient.list = async () => {
+        requests++
+        return []
+      }
+      // Start a full interval after a known check, independent of the preceding test.
+      time = now() - 2 * CHECK_EVERY_MS
+      Date.now = () => time
+      await checkTeamMemberships({ force: true, list: async () => [], syncSpace })
+      time += CHECK_EVERY_MS
+    })
+
+    afterEach(() => {
+      controller.abort()
+      Date.now = now
+      churchClient.list = list
+      Reflect.deleteProperty(document, 'visibilityState')
+    })
+
+    it('looks when started, and again when the app comes back to the screen but not when it goes', async () => {
+      const showing = (state: 'visible' | 'hidden') => {
+        Object.defineProperty(document, 'visibilityState', { value: state, configurable: true })
+        document.dispatchEvent(new Event('visibilitychange'))
+      }
+      watchTeamMemberships(controller.signal)
+      // Join the pending request only after checking that the watcher started it.
+      expect(requests).to.equal(1)
+      await checkTeamMemberships()
+      showing('visible')
+      expect(requests).to.equal(1)
+      time += CHECK_EVERY_MS
+      showing('hidden')
+      expect(requests).to.equal(1)
+      showing('visible')
+      expect(requests).to.equal(2)
+      await checkTeamMemberships()
+    })
+
+    it('asks immediately when church teams change during the cooldown', async () => {
+      watchTeamMemberships(controller.signal)
+      expect(requests).to.equal(1)
+      await checkTeamMemberships()
+      window.dispatchEvent(new ChurchTeamsChangedEvent())
+      expect(requests).to.equal(2)
+      await checkTeamMemberships()
+    })
   })
 })

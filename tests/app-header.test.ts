@@ -8,7 +8,7 @@ import {
 } from '../src/components/app-header.ts'
 import { AppUpdateChangeEvent } from '../src/js/app-update.ts'
 import { WaitingImportsEvent } from '../src/js/waiting-imports.ts'
-import { nothingFor, wait, waitUntil } from './test-helpers.ts'
+import { nothingFor, waitUntil } from './test-helpers.ts'
 import '../src/components/app-header.ts'
 
 import { must } from './must.ts'
@@ -46,7 +46,7 @@ describe('app-header', () => {
   it('ends on the latest heading when it changes again while fading', async () => {
     const header = await fixture<AppHeader>(html`<app-header heading="First"></app-header>`)
     header.heading = 'Second'
-    await wait(400) // mid-fade: Second is shown, fading in
+    await waitUntil(() => shownTitle(header) === 'Second', 'the second heading appears')
     header.heading = 'Third'
     await waitUntil(() => shownTitle(header) === 'Third', 'the latest heading is shown')
   })

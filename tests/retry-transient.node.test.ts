@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { test } from 'node:test'
 
 /**
@@ -32,7 +32,12 @@ esac
     { mode: 0o755 }
   )
   const done = spawnSync('bash', ['scripts/ci/retry-transient.sh', command, 'an argument'], {
-    env: { ...process.env, RETRY_PAUSE_SECONDS: '0', ...env },
+    env: {
+      ...process.env,
+      PATH: `${resolve('tests/fixtures/record-sleep')}:${process.env.PATH}`,
+      RETRY_PAUSE_SECONDS: '0',
+      ...env,
+    },
     encoding: 'utf8',
   })
   return {
@@ -76,6 +81,10 @@ test('it is run again as often as it is allowed, then fails with the command’s
 
 test('the pause grows with each time: the first, then twice that', () => {
   const { output } = run([[CLOUDFLARE, 1]], { RETRY_PAUSE_SECONDS: '1' })
+  assert.deepEqual(
+    [...output.matchAll(/requested-sleep=(.*)/g)].map(match => match[1]),
+    ['1', '2']
+  )
   assert.match(output, /Attempt 1 of 3 failed.*trying again in 1s/)
   assert.match(output, /Attempt 2 of 3 failed.*trying again in 2s/)
 })

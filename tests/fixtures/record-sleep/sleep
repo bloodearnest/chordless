@@ -1,0 +1,3 @@
+#!/bin/sh
+# Only on PATH for the child scripts under test. Check the delay without waiting for it.
+printf 'requested-sleep=%s\n' "$*" >&2

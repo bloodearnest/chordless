@@ -132,69 +132,38 @@ test('a built file that is there is served as it is, and the pages are not touch
   }
 })
 
-test('church library song API paths reach the Worker handler', async () => {
-  const { send } = setup()
-  const response = await send('/api/teams/team-a/library/songs')
-  assert.equal(
-    response.status,
-    503,
-    'the handler reports unavailable storage instead of serving the app shell'
-  )
-  assert.equal(response.headers.get('cache-control'), 'private, no-store')
-})
-
-test('the personal library and setlist paths reach the Worker handler', async () => {
-  const { send } = setup()
-  for (const path of [
+// Without storage these private endpoints return 503. A missed route would serve the app shell.
+for (const [title, paths] of Object.entries({
+  'church library song API paths reach the Worker handler': ['/api/teams/team-a/library/songs'],
+  'the personal library and setlist paths reach the Worker handler': [
     '/api/account/library',
     '/api/account/setlists',
     '/api/account/setlists/batch',
     '/api/account/overlays',
-  ]) {
-    const response = await send(path)
-    assert.equal(response.status, 503, path)
-    assert.equal(response.headers.get('cache-control'), 'private, no-store', path)
-  }
-})
-
-test('the paths of setlists waiting from email reach the Worker handler', async () => {
-  const { send } = setup()
-  for (const path of ['/api/email-imports', '/api/email-imports/01JXYZ0000000000000000000A']) {
-    const response = await send(path)
-    assert.equal(response.status, 503, path)
-    assert.equal(response.headers.get('cache-control'), 'private, no-store', path)
-  }
-})
-
-test('library song PDF paths reach the Worker handler', async () => {
-  const { send } = setup()
-  const response = await send('/api/libraries/library-a/songs/song-1/pdf')
-  assert.equal(response.status, 503, 'the handler reports unavailable storage')
-  assert.equal(response.headers.get('cache-control'), 'private, no-store')
-})
-
-test('library song history paths reach the Worker handler', async () => {
-  const { send } = setup()
-  const response = await send('/api/libraries/library-a/songs/song-1/history')
-  assert.equal(response.status, 503, 'the handler reports unavailable storage')
-  assert.equal(response.headers.get('cache-control'), 'private, no-store')
-})
-
-test('a church’s activity paths reach the Worker handler', async () => {
-  const { send } = setup()
-  for (const path of ['/api/churches/church-a/activity', '/api/churches/church-a/activity/new']) {
-    const response = await send(path)
-    assert.equal(response.status, 503, path)
-    assert.equal(response.headers.get('cache-control'), 'private, no-store', path)
-  }
-})
-
-test('library pad paths reach the Worker handler', async () => {
-  const { send } = setup()
-  const response = await send('/api/libraries/library-a/pads')
-  assert.equal(response.status, 503, 'the handler reports unavailable storage')
-  assert.equal(response.headers.get('cache-control'), 'private, no-store')
-})
+  ],
+  'the paths of setlists waiting from email reach the Worker handler': [
+    '/api/email-imports',
+    '/api/email-imports/01JXYZ0000000000000000000A',
+  ],
+  'library song PDF paths reach the Worker handler': ['/api/libraries/library-a/songs/song-1/pdf'],
+  'library song history paths reach the Worker handler': [
+    '/api/libraries/library-a/songs/song-1/history',
+  ],
+  'a church’s activity paths reach the Worker handler': [
+    '/api/churches/church-a/activity',
+    '/api/churches/church-a/activity/new',
+  ],
+  'library pad paths reach the Worker handler': ['/api/libraries/library-a/pads'],
+})) {
+  test(title, async () => {
+    const { send } = setup()
+    for (const path of paths) {
+      const response = await send(path)
+      assert.equal(response.status, 503, path)
+      assert.equal(response.headers.get('cache-control'), 'private, no-store', path)
+    }
+  })
+}
 
 test('anonymous share paths reach the Worker handler', async () => {
   const { send } = setup()

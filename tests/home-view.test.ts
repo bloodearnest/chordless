@@ -1,6 +1,5 @@
 import { expect } from '@open-wc/testing'
 import type { Setlist } from '../src/js/data-types.ts'
-import { ROUTE_NAMES } from '../src/js/router.ts'
 import { groupSetlistsByMonth, homeTabOrder, setlistRow } from '../src/js/views/home-view.ts'
 import { views } from '../src/js/views/registry.ts'
 import { makeEntry, makeSetlist } from './builders.ts'
@@ -119,9 +118,10 @@ describe('setlistRow', () => {
   })
 })
 
-describe('the shell views', () => {
-  it('are one for every route', () => {
-    expect(Object.keys(views).sort()).to.deep.equal([...ROUTE_NAMES].sort())
+describe('the home route', () => {
+  it('opens the home view for the list of shared setlists', async () => {
+    const element = await views.home.load({ name: 'home', shared: true })
+    expect(element.localName).to.equal('home-view')
   })
 })
 

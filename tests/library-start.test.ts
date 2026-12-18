@@ -339,7 +339,7 @@ describe('the screen of the first check', () => {
     expect(document.querySelector('library-sync-screen')).to.equal(null)
   })
 
-  it('is skipped by Esc too', async () => {
+  it('skips the sync when the modal closes', async () => {
     const screen = libraryScreen()
     screen.show()
     const shown = document.querySelector('library-sync-screen')

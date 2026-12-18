@@ -236,13 +236,18 @@ export function checkTeamMemberships(
 }
 
 /** Check now, and again whenever the app comes back to the screen after a while (called once, at start-up) */
-export function watchTeamMemberships(): void {
+export function watchTeamMemberships(signal?: AbortSignal): void {
   void checkTeamMemberships()
   window.addEventListener(
     ChurchTeamsChangedEvent.type,
-    () => void checkTeamMemberships({ force: true })
+    () => void checkTeamMemberships({ force: true }),
+    { signal }
   )
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void checkTeamMemberships()
-  })
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (document.visibilityState === 'visible') void checkTeamMemberships()
+    },
+    { signal }
+  )
 }
