@@ -4,6 +4,7 @@ import type { SongClash } from '../src/components/song-clash.ts'
 import { LibraryClashChanged } from '../src/js/library-song-sync.ts'
 import { setRouter } from '../src/js/navigation.ts'
 import type { ClashListItem, ClashPageData } from '../src/js/song-clash-page.ts'
+import { waitUntil } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window
 
@@ -309,16 +310,19 @@ describe('song-clash', () => {
   })
 
   it('keeps the buttons off while a choice is being made', async () => {
-    let finish: () => void = () => {}
+    routed()
+    let finish: (() => void) | undefined
     const { element } = await page(data(), {
       choose: () => new Promise<void>(resolve => (finish = resolve)),
     })
     buttons(element)[0].click()
     await element.updateComplete
-    expect(buttons(element).every(button => button.disabled)).to.equal(true)
-    routed()
+    expect(buttons(element).map(button => button.disabled)).to.deep.equal([true, true])
+    expect(went).to.deep.equal([])
+    if (!finish) throw new Error('The choice never started')
     finish()
-    await new Promise(resolve => setTimeout(resolve, 20))
+    await waitUntil(() => went.length > 0, 'navigation after choosing a version')
+    expect(went).to.deep.equal(['/songs/s1'])
   })
 
   it('lists the songs waiting for a choice, each a link to its page, or says there are none', async () => {

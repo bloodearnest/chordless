@@ -185,8 +185,8 @@ describe('AppRouter', () => {
       expect(outlet.firstElementChild?.getAttribute('data-view')).to.equal('songs')
     })
 
-    it('shows only the last of two moves made at once, in a view transition', async () => {
-      if (!document.startViewTransition) return
+    it('shows only the last of two moves made at once, in a view transition', async function () {
+      if (!document.startViewTransition) this.skip()
       const title = document.title
       makeRouter({ transitions: true })
       await router.start()
@@ -200,8 +200,8 @@ describe('AppRouter', () => {
       document.title = title
     })
 
-    it('goes back to the view it is on when back is pressed as another is swapping in', async () => {
-      if (!document.startViewTransition) return
+    it('goes back to the view it is on when back is pressed as another is swapping in', async function () {
+      if (!document.startViewTransition) this.skip()
       const title = document.title
       window.history.replaceState(null, '', '/account')
       makeRouter({ transitions: true })
@@ -238,8 +238,8 @@ describe('AppRouter', () => {
       expect(document.title).to.equal(original)
     })
 
-    it('swaps the view in a view transition when the browser has them', async () => {
-      if (!document.startViewTransition) return
+    it('swaps the view in a view transition when the browser has them', async function () {
+      if (!document.startViewTransition) this.skip()
       makeRouter({ transitions: true })
       await router.start()
       await router.navigate('/songs')
