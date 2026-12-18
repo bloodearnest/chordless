@@ -48,7 +48,7 @@ Update any already-enabled auto-merge requests to use merge commits too.
 | Node tests | Linux | `just test-node` | - |
 | Unit tests | Linux, Chromium | `just test-unit` | - |
 | Coverage | Linux | `just coverage-check`, on the two runs' reports | node, unit |
-| End to end | Linux, Chromium | `just test-e2e chromium` | - |
+| End to end | Linux, Chromium (two shards) | `just test-e2e chromium` | - |
 | Smoke test | Linux | `just smoke` (a local preview of the build, asked what a deploy's smoke test asks) | - |
 | End to end | macOS, WebKit | `just test-e2e webkit` (advisory: not in `ci-ok`) | - |
 | End to end | Windows, Edge (two shards) | `just test-e2e msedge` | - |
@@ -75,9 +75,12 @@ lower the coverage floor; `just test` still does all three locally.
 How many Playwright workers each end-to-end job runs is set in `ci.yml` (`CHORDLESS_WORKERS`), from
 how long the tests took (2026-10-25): Linux 2.0 minutes with three, 2.4 with two; macOS 3.8 with two,
 4.8 with three (it has three processors); Windows 4.2 either way, so three. Locally it is one for
-every two processors. Windows runs two parallel shards with three workers each. Both must pass
-for `ci-ok`. Use `just test-e2e msedge --shard=1/2 --grep-invert @logic` to reproduce the first
-shard on a pull request. Only the first shard saves the shared Windows cache.
+every two processors. Linux Chromium and Windows Edge each run two parallel shards with three
+workers per runner. Every scheduled shard must pass for `ci-ok`. To reproduce the first shard
+on a pull request, use `CHORDLESS_WORKERS=3 just test-e2e chromium --shard=1/2` or
+`CHORDLESS_WORKERS=3 just test-e2e msedge --shard=1/2 --grep-invert @logic`.
+Both Chromium shards also run on deploy. The unit job saves the shared Linux cache, and the
+first Edge shard saves the Windows cache.
 
 The weekly schedule also runs `just test-fuzz` with a seed derived from the workflow run ID.
 The job summary records the command to replay it. A rerun keeps the same seed. This job runs
