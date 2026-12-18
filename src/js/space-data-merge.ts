@@ -23,6 +23,21 @@ function fields(
   return { record, conflict }
 }
 
+/** Place new or restored entries after their nearest surviving predecessor. */
+function insertMissing(
+  order: string[],
+  local: SpaceSetlistSong[],
+  kept: Map<string, SpaceSetlistSong>
+) {
+  for (let i = 0; i < local.length; i++) {
+    const id = local[i].songId
+    if (!kept.has(id) || order.includes(id)) continue
+    let at = -1
+    for (let j = i - 1; j >= 0 && at < 0; j--) at = order.indexOf(local[j].songId)
+    order.splice(at + 1, 0, id)
+  }
+}
+
 /** Entry identity is the song id; a variant change edits that entry rather than adding a second song. */
 function entries(base: SpaceSetlistSong[], local: SpaceSetlistSong[], remote: SpaceSetlistSong[]) {
   const before = new Map(base.map(entry => [entry.songId, entry]))
@@ -75,14 +90,7 @@ function entries(base: SpaceSetlistSong[], local: SpaceSetlistSong[], remote: Sp
       .map(entry => entry.songId)
     conflict ||= !sameContent(serverOrder, oldOrder) && !sameContent(serverOrder, newOrder)
   }
-  // Insert new or locally restored entries after their nearest surviving predecessor.
-  for (let i = 0; i < local.length; i++) {
-    const id = local[i].songId
-    if (!kept.has(id) || order.includes(id)) continue
-    let at = -1
-    for (let j = i - 1; j >= 0 && at < 0; j--) at = order.indexOf(local[j].songId)
-    order.splice(at + 1, 0, id)
-  }
+  insertMissing(order, local, kept)
   return { songs: order.map(id => kept.get(id) as SpaceSetlistSong), conflict }
 }
 
@@ -124,13 +132,25 @@ function sentEntries(
   }
   const ids = (list: SpaceSetlistSong[]) => list.map(entry => entry.songId)
   const among = (list: string[], others: string[]) => list.filter(id => others.includes(id))
-  // (the order the server has is this device's own, if it is the order of the entries in a write it sent)
-  const reordered = attempts.some(sentList => {
+  // A shorter attempt cannot establish where a later addition was placed.
+  const added = [...kept.keys()].filter(id => !before.has(id))
+  const freshIds = ids(fresh)
+  const matchesSentOrder = attempts.some(sentList => {
     const order = ids(sentList)
-    return sameContent(among(order, ids(fresh)), among(ids(fresh), order))
+    return (
+      added.every(id => order.includes(id)) &&
+      sameContent(among(order, freshIds), among(freshIds, order))
+    )
   })
-  const [first, second] = reordered ? [ids(fresh), ids(base)] : [ids(base), ids(fresh)]
-  const order = [...new Set([...first, ...second])].filter(id => kept.has(id))
+  const original = ids(base)
+  const order = matchesSentOrder
+    ? [...new Set([...freshIds, ...original])].filter(id => kept.has(id))
+    : original.filter(id => kept.has(id))
+  if (!matchesSentOrder && added.length) {
+    // Attempts are newest first. Place additions as first sent, so a later local move
+    // remains an edit and a move made only by the other device survives.
+    for (let i = attempts.length - 1; i >= 0; i--) insertMissing(order, attempts[i], kept)
+  }
   return order.map(id => kept.get(id) as SpaceSetlistSong)
 }
 

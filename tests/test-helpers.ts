@@ -65,6 +65,17 @@ export const nothingFor = (ms = 100) => wait(ms)
 /** A unique name, so tests sharing the browser's IndexedDB do not meet each other's data */
 export const uniqueName = () => crypto.randomUUID()
 
+/**
+ * Set up independent devices together. If one fails, wait for the others before the model's
+ * finally block closes their connections and deletes their local IndexedDB databases.
+ */
+export async function prepareDevices<T>(devices: T[], prepare: (device: T) => Promise<void>) {
+  const results = await Promise.allSettled(devices.map(device => prepare(device)))
+  for (const result of results) {
+    if (result.status === 'rejected') throw result.reason
+  }
+}
+
 /** Delete an IndexedDB database, without waiting on connections left open */
 export const deleteDatabase = (name: string) =>
   new Promise<void>(resolve => {

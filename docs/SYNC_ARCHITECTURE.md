@@ -31,7 +31,9 @@ and a three-way merge from the version before it would take a field the person h
 server's value. So before each send the store notes the record it is sending (`attempts` on the outbox entry, the last five,
 kept across the edits that replace the entry), and on a conflict it merges from a base in which every field, body key and
 entry that the server shows as something sent before counts as it was sent (`baseAfterAttempts`, `space-data-merge.ts`).
-Another device's edits to other things in the meantime do not hide it. The record of what was sent is dropped when an
+Another device's edits to other things in the meantime do not hide it. If another device has moved newly added songs,
+the merge uses their positions when first sent to tell that move from a later move here. An earlier attempt without the
+additions cannot establish their order. The record of what was sent is dropped when an
 answer is known. Found by `tests/space-data-model.test.ts`.
 
 ## A setlist deleted on one device and edited on another

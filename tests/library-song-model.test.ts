@@ -41,7 +41,7 @@ import {
   installLibrary,
   PAST_BUILDS,
 } from './realistic-library.ts'
-import { deleteDatabase } from './test-helpers.ts'
+import { deleteDatabase, prepareDevices } from './test-helpers.ts'
 
 const { describe, it } = window
 
@@ -124,13 +124,11 @@ class LibraryDevice {
   }
 
   /** A lead sheet is imported, or removed: where the song came from is not what it was, and goes to the library with the rest */
-  async changeOrigin(uuid: string) {
-    if (await this.db.getSong(uuid)) {
-      await this.db.updateSong(uuid, song => {
-        song.importSource = song.importSource === 'manual' ? 'songselect' : 'manual'
-      })
-      this.#changed()
-    }
+  async changeOrigin(uuid: string, origin: 'manual' | 'songselect') {
+    await this.db.updateSong(uuid, song => {
+      song.importSource = origin
+    })
+    this.#changed()
   }
 
   async close() {
@@ -171,7 +169,6 @@ class LibraryDevice {
 
   /** A person adds a song of a realistic library (`realistic-library.ts`): with its origin, lead sheet and the rest of what one has */
   async createFrom({ song, chart, score }: GeneratedSong) {
-    if (await this.db.getSong(song.uuid)) return
     await this.db.saveChordPro({ id: song.chordproFileId, content: chart, contentHash: hashText(chart) } as never) // biome-ignore format: one line
     if (score) await this.db.saveScore(score)
     // (deleting is an action of its own: a song is not made deleted)
@@ -186,10 +183,8 @@ class LibraryDevice {
 
   /** A chart edited to this text (the random runs edit the chart of a realistic song) */
   async editChartText(uuid: string, text: string) {
-    if (await this.db.getSong(uuid)) {
-      await overwriteSong(uuid, text, this.db)
-      this.#changed()
-    }
+    await overwriteSong(uuid, text, this.db)
+    this.#changed()
   }
 
   async editKey(uuid: string, key: string) {
@@ -200,10 +195,8 @@ class LibraryDevice {
   }
 
   async setDeleted(uuid: string, deleted: boolean) {
-    if (await this.db.getSong(uuid)) {
-      await this.db.setSongDeleted(uuid, deleted)
-      this.#changed()
-    }
+    await this.db.setSongDeleted(uuid, deleted)
+    this.#changed()
   }
 
   async chartText(song: SongRecord) {
@@ -254,6 +247,16 @@ const startArb: fc.Arbitrary<{ installed: number; builds: number[] }> = fc.recor
 })
 
 describe('devices and the song library, run through random edits and faults', () => {
+  async function snapshot(device: LibraryDevice) {
+    const songs = await device.db.getAllSongs({ includeDeleted: true })
+    const entries = await Promise.all(
+      songs.map(async song => [song.uuid, { song, text: await device.chartText(song) }] as const)
+    )
+    return { device, local: new Map(entries) }
+  }
+
+  type Snapshot = Awaited<ReturnType<typeof snapshot>>
+
   /** Every device online and synced until nothing changes */
   async function settle(server: FakeLibrary, devices: LibraryDevice[]) {
     for (const device of devices) {
@@ -263,17 +266,20 @@ describe('devices and the song library, run through random edits and faults', ()
     let previous = ''
     for (let round = 0; round < 12; round++) {
       for (const device of devices) await device.sync()
+      // Use the last read for the assertions too. Any further choices require a new round.
+      const states = await Promise.all(devices.map(snapshot))
       const now = JSON.stringify([
         [...server.songs.values()].map(row => [row.songUuid, row.version]),
-        await Promise.all(
-          devices.map(async device =>
-            Promise.all(
-              (await device.db.getAllSongs({ includeDeleted: true })).map(async s => [s.uuid, await device.chartText(s), s.key, Boolean(s.deletedAt)]) // biome-ignore format: one line
-            )
-          )
+        states.map(({ local }) =>
+          Array.from(local, ([uuid, { song, text }]) => [
+            uuid,
+            text,
+            song.key,
+            Boolean(song.deletedAt),
+          ])
         ),
       ])
-      if (now === previous) return
+      if (now === previous) return states
       previous = now
     }
     throw new Error(`never settled: ${previous}`)
@@ -282,7 +288,6 @@ describe('devices and the song library, run through random edits and faults', ()
   /** A chart edit: the song's own chart, with a word more (the key and title are the chart's, as `overwriteSong` takes them) */
   const edited = (entry: GeneratedSong, word: string) => `${entry.chart}\n{comment: ${word}}`
 
-  /** `pool` is the library the songs are from: a person's songs are of a church's kind (see `realistic-library.ts`) */
   /** A choice over a song that clashes: whose version, and whether the device's chart is kept as another version when it is not */
   type Pick = { choice: 'device' | 'library'; keepDevice: boolean }
 
@@ -292,14 +297,18 @@ describe('devices and the song library, run through random edits and faults', ()
    * what the device has, and where the device's chart differed and it was asked to keep it, it is still there, as a version of
    * the song of its own.
    */
-  async function resolveAll(server: FakeLibrary, devices: LibraryDevice[], picks: Pick[]) {
+  async function resolveAll(server: FakeLibrary, initial: Snapshot[], picks: Pick[]) {
+    let states = initial
+    const devices = states.map(({ device }) => device)
     let made = 0
     for (let round = 0; round < 6; round++) {
       let any = false
-      for (const device of devices) {
-        for (const song of await device.clashed()) {
+      for (const { device, local } of states) {
+        for (const { song } of local.values()) {
+          if (!song.libraryClash) continue
           any = true
           const pick = picks[made++ % picks.length]
+          // Earlier choices in this round can change what is available.
           const mine = await device.chartText(song)
           const key = song.key
           const library = server.songs.get(song.uuid)
@@ -322,17 +331,19 @@ describe('devices and the song library, run through random edits and faults', ()
         }
       }
       if (!any) break
-      await settle(server, devices)
+      states = await settle(server, devices)
     }
-    for (const device of devices) {
-      expect(await device.clashed(), `${device.name} still has a clash after the choices`).to.deep.equal([]) // biome-ignore format: one line
-      const local = new Map((await device.db.getAllSongs({ includeDeleted: true })).map(s => [s.uuid, s])) // biome-ignore format: one line
+    for (const { device, local } of states) {
+      const clashes = [...local.values()].filter(({ song }) => song.libraryClash)
+      expect(clashes, `${device.name} still has a clash after the choices`).to.deep.equal([])
       for (const [uuid, there] of server.songs) {
         const mine = local.get(uuid)
         expect(mine, `${device.name} lacks ${uuid} after the choices`).to.not.equal(undefined)
         if (!mine) continue
-        expect(await device.chartText(mine), `${device.name}'s chart of ${uuid} after the choices`).to.equal(there.bundle.chordpro) // biome-ignore format: one line
-        expect(mine.key, `${device.name}'s key of ${uuid} after the choices`).to.equal(there.key)
+        expect(mine.text, `${device.name}'s chart of ${uuid} after the choices`).to.equal(there.bundle.chordpro) // biome-ignore format: one line
+        expect(mine.song.key, `${device.name}'s key of ${uuid} after the choices`).to.equal(
+          there.key
+        )
       }
     }
   }
@@ -358,12 +369,16 @@ describe('devices and the song library, run through random edits and faults', ()
     const server = new FakeLibrary()
     const devices = Array.from({ length: DEVICES }, (_, i) => new LibraryDevice(`d${i}`, server))
     try {
-      for (const device of devices) await device.open()
+      await prepareDevices(devices, device => device.open())
       const church = { seed: 0, songs: pool.slice(0, start.installed), setlists: [] }
-      for (const [index, device] of devices.entries()) {
-        const build = start.builds[index] ?? 0
-        await installLibrary(device.db, church, server, { as: build ? PAST_BUILDS[build - 1] : undefined }) // biome-ignore format: one line
-      }
+      await installLibrary(
+        devices.map(({ db }, index) => {
+          const build = start.builds[index] ?? 0
+          return { db, as: build ? PAST_BUILDS[build - 1] : undefined }
+        }),
+        church,
+        server
+      )
       // (the app has been opened since: nothing held in memory is kept)
       if (start.installed) songsChangedHere()
       /** Who looks after a song, when each is looked after by one device */
@@ -393,43 +408,39 @@ describe('devices and the song library, run through random edits and faults', ()
           const entry = pool[action.song]
           const uuid = entry.song.uuid
           const key = entry.song.key ?? undefined
+          // An action on a missing song is a no-op unless it creates it.
+          const before = await who.db.getSong(uuid)
           if (action.do === 'create') {
-            if (!(await who.db.getSong(uuid))) {
-              await who.createFrom(entry)
-              written.add(entry.chart)
-              last.set(uuid, { text: entry.chart, key, deleted: false })
-            }
-          } else if (action.do === 'edit-chart') {
-            if (await who.db.getSong(uuid)) {
-              await who.editChartText(uuid, edited(entry, action.word))
-              written.add(edited(entry, action.word))
-              // (a chart edit takes the song's key back from the chart: overwriteSong)
-              last.set(uuid, { ...last.get(uuid), text: edited(entry, action.word), key })
-            }
+            if (before) continue
+            await who.createFrom(entry)
+            written.add(entry.chart)
+            last.set(uuid, { text: entry.chart, key, deleted: false })
+          } else if (!before) continue
+          else if (action.do === 'edit-chart') {
+            const text = edited(entry, action.word)
+            await who.editChartText(uuid, text)
+            written.add(text)
+            // (a chart edit takes the song's key back from the chart: overwriteSong)
+            last.set(uuid, { ...last.get(uuid), text, key })
           } else if (action.do === 'change-origin') {
-            if (await who.db.getSong(uuid)) {
-              await who.changeOrigin(uuid)
-              last.set(uuid, { ...last.get(uuid), origin: (await who.db.getSong(uuid))?.importSource ?? undefined }) // biome-ignore format: one line
-            }
+            const origin = before.importSource === 'manual' ? 'songselect' : 'manual'
+            await who.changeOrigin(uuid, origin)
+            last.set(uuid, { ...last.get(uuid), origin })
           } else if (action.do === 'edit-key') {
-            if (await who.db.getSong(uuid)) {
-              await who.editKey(uuid, action.key)
-              last.set(uuid, { ...last.get(uuid), key: action.key })
-            }
-          } else if (await who.db.getSong(uuid)) {
+            await who.editKey(uuid, action.key)
+            last.set(uuid, { ...last.get(uuid), key: action.key })
+          } else {
             await who.setDeleted(uuid, action.deleted)
             last.set(uuid, { ...last.get(uuid), deleted: action.deleted })
           }
         }
       }
-      await settle(server, devices)
-      for (const device of devices) {
-        const local = new Map((await device.db.getAllSongs({ includeDeleted: true })).map(s => [s.uuid, s])) // biome-ignore format: one line
-        for (const [uuid, mine] of local) {
+      const states = await settle(server, devices)
+      for (const { device, local } of states) {
+        for (const [uuid, { song: mine, text }] of local) {
           const there = server.songs.get(uuid)
           expect(there, `${device.name}'s ${uuid} is not on the server`).to.not.equal(undefined)
           if (!there) continue
-          const text = await device.chartText(mine)
           const same = text === there.bundle.chordpro && mine.key === there.key && Boolean(mine.deletedAt) === Boolean(there.deletedAt) // biome-ignore format: one line
           if (!same) {
             expect(device.conflicted, `${device.name} differs on ${uuid} with no conflict told: ${JSON.stringify([text, mine.key, mine.deletedAt])} / ${JSON.stringify([there.bundle.chordpro, there.key, there.deletedAt])}`).to.equal(true) // biome-ignore format: one line
@@ -443,9 +454,9 @@ describe('devices and the song library, run through random edits and faults', ()
             const mine = local.get(uuid)
             expect(mine, `${device.name} lacks ${uuid}`).to.not.equal(undefined)
             if (!mine) continue
-            expect(await device.chartText(mine), `${device.name}'s chart of ${uuid}`).to.equal(there.bundle.chordpro) // biome-ignore format: one line
-            expect(mine.key, `${device.name}'s key of ${uuid}`).to.equal(there.key)
-            expect(Boolean(mine.deletedAt), `${device.name}'s deletion of ${uuid}`).to.equal(Boolean(there.deletedAt)) // biome-ignore format: one line
+            expect(mine.text, `${device.name}'s chart of ${uuid}`).to.equal(there.bundle.chordpro) // biome-ignore format: one line
+            expect(mine.song.key, `${device.name}'s key of ${uuid}`).to.equal(there.key)
+            expect(Boolean(mine.song.deletedAt), `${device.name}'s deletion of ${uuid}`).to.equal(Boolean(there.deletedAt)) // biome-ignore format: one line
           }
           expect(device.conflicted, `${device.name} was told of a conflict, with one device to each song`).to.equal(false) // biome-ignore format: one line
         }
@@ -462,7 +473,7 @@ describe('devices and the song library, run through random edits and faults', ()
         }
       }
       // (what was left clashing is chosen, and everything comes to the same)
-      if (!disjoint) await resolveAll(server, devices, picks)
+      if (!disjoint) await resolveAll(server, states, picks)
     } finally {
       for (const device of devices) await device.close()
     }
@@ -513,7 +524,7 @@ describe('a device updated to a build that hashes the details differently', () =
       await owner.sync()
       await other.sync()
       await other.updateBuild()
-      await owner.changeOrigin('s1')
+      await owner.changeOrigin('s1', 'manual')
       await owner.sync()
       await other.sync()
       expect(other.conflicted, 'no conflict: this device did not touch the song').to.equal(false)
@@ -537,8 +548,8 @@ describe('a device updated to a build that hashes the details differently, and t
       await device.open()
       await device.create('s1', 'x')
       await device.updateBuild()
-      await device.changeOrigin('s1')
-      const origin = (await device.db.getSong('s1'))?.importSource
+      const origin = 'manual'
+      await device.changeOrigin('s1', origin)
       await device.sync()
       expect(device.conflicted, 'no conflict').to.equal(false)
       expect(server.songs.get('s1')?.importSource, 'the library has the origin set here').to.equal(origin) // biome-ignore format: one line
@@ -558,8 +569,8 @@ describe('a device updated to a build that hashes the details differently, then 
       await device.open()
       await device.create('s1', 'x')
       await device.updateBuild()
-      await device.changeOrigin('s1')
-      const origin = (await device.db.getSong('s1'))?.importSource
+      const origin = 'manual'
+      await device.changeOrigin('s1', origin)
       await device.setDeleted('s1', true)
       await device.sync()
       expect(device.conflicted, 'no conflict').to.equal(false)
