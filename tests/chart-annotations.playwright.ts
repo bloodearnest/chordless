@@ -25,7 +25,7 @@ const word = (page: Page, text: string) =>
  * measured, so the press lands where it was. So the word is measured once it has stopped moving, the hold is well past the
  * timer, and a hold that opens nothing is made again (it failed both ways in full runs, and never alone).
  */
-async function hold(page: Page, text: string, ms = 1500) {
+async function hold(page: Page, text: string, expectOpen = true) {
   for (let attempt = 0; attempt < 4; attempt++) {
     let before = ''
     await expect
@@ -43,8 +43,9 @@ async function hold(page: Page, text: string, ms = 1500) {
     if (!box) throw new Error(`No ${text}`)
     await page.mouse.move(box.x + box.width / 2, box.y + box.height - 4)
     await page.mouse.down()
-    await page.waitForTimeout(ms)
+    await page.waitForTimeout(1500)
     await page.mouse.up()
+    if (!expectOpen) return
     try {
       await expect(editor(page)).toBeVisible({ timeout: 1500 })
       return
@@ -102,7 +103,7 @@ test.describe('Annotations on a chart', () => {
 
   test('holding a word does nothing outside edit mode', async ({ page }) => {
     await openSong(page)
-    await hold(page, 'grace')
+    await hold(page, 'grace', false)
     await expect(editor(page)).toBeHidden()
   })
 

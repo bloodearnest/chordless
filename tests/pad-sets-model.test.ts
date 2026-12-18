@@ -28,16 +28,13 @@ import {
 } from '../src/js/pad-set-service.ts'
 import { LibraryPads } from '../src/js/storage/library-pads.ts'
 import type { WorkerConnection } from '../src/js/worker-call.ts'
+import { modelParams } from './model-params.ts'
 import { FakePads } from './pad-server-fake.ts'
 import { buildZip } from './zip.ts'
 
 const { describe, it, afterEach } = window
 
-const page = new URLSearchParams(window.location.search)
-const params = {
-  numRuns: Number(page.get('runs') ?? 40),
-  seed: Number(page.get('seed') ?? 20261213),
-}
+const params = modelParams(20261213)
 
 const LIBRARY = 'lib'
 const NAMES = ['Warm', 'Bright']

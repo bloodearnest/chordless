@@ -232,3 +232,21 @@ test('a [ that is not closed is words, an empty chord alone is no line, any line
     ['Verse', 'Interlude', 'Outro']
   )
 })
+
+test('SongSelect notes beside the first and later sections stay out of the lyrics', () => {
+  const { sections } = parse(
+    '{title: Washed}\n{key: G}\n\n{comment: Chorus} (first time a cappella)\nI’ve been [G]washed in the water\n\n{comment: Verse 1}\nI’m [G/B]clean\n\n{comment: Chorus} (all)\n[G]Washed'
+  )
+  assert.deepEqual(
+    sections.map(({ label, note, lines }) => [
+      label,
+      note,
+      lines.map(line => line.segments.map(segment => segment.lyrics).join('')),
+    ]),
+    [
+      ['Chorus', '(first time a cappella)', ['I’ve been washed in the water']],
+      ['Verse 1', undefined, ['I’m clean']],
+      ['Chorus', '(all)', ['Washed']],
+    ]
+  )
+})

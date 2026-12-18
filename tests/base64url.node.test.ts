@@ -73,16 +73,18 @@ test('anything that is not a token is no one, never an error', () => {
     fc.constant(null),
     fc.string(),
     fc.double(),
+    fc.boolean(),
     fc.array(fc.jsonValue())
   )
   fc.assert(
     fc.property(
       fc.oneof(
         fc.string(),
-        fc.tuple(base64urlText, base64urlText, base64urlText).map(parts => parts.join('.')),
-        notAnObject.map(claims => token(claims))
+        fc.tuple(base64urlText, base64urlText, base64urlText).map(parts => parts.join('.'))
       ),
-      text => {
+      notAnObject,
+      (text, invalid) => {
+        assert.equal(jwtClaims(token(invalid)), null)
         const claims = jwtClaims(text)
         assert.ok(claims === null || (typeof claims === 'object' && !Array.isArray(claims)))
       }
@@ -98,15 +100,6 @@ test('reads the claims, whatever the text in them', () => {
   })
 })
 
-test('is null for what is not a token, or claims that are not an object', () => {
-  for (const bad of [
-    '',
-    'one-part',
-    'a.!!!.c',
-    `x.${part('just text')}.y`,
-    `x.${part(null)}.y`,
-    `x.${part([])}.y`,
-  ]) {
-    assert.equal(jwtClaims(bad), null, bad)
-  }
+test('missing parts and malformed base64 are rejected', () => {
+  for (const bad of ['', 'one-part', 'a.!!!.c']) assert.equal(jwtClaims(bad), null, bad)
 })

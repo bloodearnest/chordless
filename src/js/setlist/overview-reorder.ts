@@ -389,6 +389,12 @@ export class OverviewReorder {
 
     const button = drag.button
     const startIndex = drag.startIndex
+    // A release can arrive before the frame that computes the last move’s drop position.
+    if (drag.rafId !== null) {
+      cancelAnimationFrame(drag.rafId)
+      drag.rafId = null
+      this.#performDragUpdate()
+    }
     const targetIndex = drag.currentIndex
     let moved = false
 
@@ -398,9 +404,6 @@ export class OverviewReorder {
     this.#list?.classList.remove('reordering')
     document.body.style.userSelect = ''
     this.#clearIndicators(this.#cards())
-
-    // Cancel any pending animation frame
-    if (drag.rafId) cancelAnimationFrame(drag.rafId)
 
     try {
       // Reorder if position changed

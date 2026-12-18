@@ -28,9 +28,19 @@ async function overflows(page: import('@playwright/test').Page): Promise<string[
     for (const modal of modals) {
       const host = (modal.getRootNode() as ShadowRoot).host
       const name = `${host?.localName ?? 'page'} "${modal.getAttribute('heading') ?? ''}"`
-      const open = modal as HTMLElement & { show(): void; close(): void }
+      const open = modal as HTMLElement & {
+        show(): void
+        close(): void
+        updateComplete: Promise<boolean>
+      }
       open.show()
-      await new Promise(done => setTimeout(done, 450))
+      await open.updateComplete
+      await document.fonts.ready
+      await new Promise<void>(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      )
+      if (!modal.shadowRoot?.querySelector('dialog[open]'))
+        throw new Error(`Failed to open ${name}`)
       const body = modal.shadowRoot?.querySelector('.modal-body')
       const content = modal.shadowRoot?.querySelector('.modal-content') as HTMLElement | null
       if (body) side(`the dialog ${name}`, body)
@@ -39,7 +49,7 @@ async function overflows(page: import('@playwright/test').Page): Promise<string[
           `the dialog ${name} is ${content.offsetWidth}px wide on a ${window.innerWidth}px screen`
         )
       open.close()
-      await new Promise(done => setTimeout(done, 50))
+      await open.updateComplete
     }
     return found
   })

@@ -12,10 +12,13 @@ test.describe('The share button', () => {
     await expect(button).not.toHaveClass(/shared/)
 
     await button.click()
-    await expect(page.locator('setlist-share')).toContainText(
-      'Move this Personal Space to Chordless'
-    )
+    const dialog = page.locator('setlist-share').getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await expect(
+      page.locator('setlist-share').getByText('Move this Personal Space to Chordless')
+    ).toBeVisible()
     await page.keyboard.press('Escape')
+    await expect(page.locator('setlist-share app-modal[open]')).toHaveCount(0)
 
     await page.keyboard.press('ArrowRight')
     await expect(page.locator('#app-header')).toContainText('Alpha')

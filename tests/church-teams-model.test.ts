@@ -19,16 +19,13 @@ import { sameContent, sharedRecord } from '../src/js/space-data-records.ts'
 import { SpaceDataStore } from '../src/js/space-data-store.ts'
 import type { SpaceSetlist } from '../src/js/space-data-types.ts'
 import { makeEntry, makeSetlist } from './builders.ts'
+import { modelParams } from './model-params.ts'
 import { initialSetlist as initial, MODEL, FakeServer as Server } from './space-server-fake.ts'
 import { deleteDatabase } from './test-helpers.ts'
 
 const { describe, it } = window
 
-const page = new URLSearchParams(window.location.search)
-const params = {
-  numRuns: Number(page.get('runs') ?? 40),
-  seed: Number(page.get('seed') ?? 20261209),
-}
+const params = modelParams(20261209)
 
 const clone = <T>(value: T): T => structuredClone(value)
 const TEAMS = ['T1', 'T2'] as const

@@ -255,6 +255,15 @@ it once (on Linux it also needs system libraries: `sudo npx playwright install-d
 
 ## Property tests
 
+Use `CHORDLESS_WORKERS=3 just ci` to run the suites in sequence with three workers per suite.
+The setting also applies to each suite run separately. `just test` runs suites concurrently.
+
+To replay a weekly run, use the command in the job summary, for example
+`CHORDLESS_WORKERS=3 just test-fuzz 12345`. This runs the Node files using
+`CHORDLESS_FUZZ_SEED` or `CHORDLESS_SEARCH_SEED`, then the browser models in
+`tests/*-model.test.ts`. The ordinary suites keep their fixed seeds and run counts.
+Keep a small regression example for each new failure after shrinking it.
+
 What the approach found in this app, what it cost, and how to write one: `docs/PROPERTY_TESTS.md`.
 
 For code with rules that hold for every input (transposing, merging, parsing), a test states the

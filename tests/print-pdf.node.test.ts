@@ -323,3 +323,17 @@ test('the layout is taken as it is: landscape, and one or two columns, and one w
   await send(body({ landscape: 'yes', columns: 7 }))
   assert.deepEqual([rendered[3].payload.landscape, rendered[3].payload.columns], [false, 1])
 })
+
+test('a stalled browser reaches the PDF deadline and returns a retryable failure', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const { send } = world()
+  const answer = await send(body(), {
+    render: () => {
+      // Let the handler arm its deadline before advancing the clock.
+      queueMicrotask(() => t.mock.timers.tick(45_000))
+      return new Promise<Uint8Array>(() => {})
+    },
+  })
+  assert.equal(answer.status, 502)
+  assert.match(await answer.text(), /try again/)
+})

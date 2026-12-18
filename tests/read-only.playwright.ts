@@ -27,6 +27,7 @@ test.describe('A space the user can only read', () => {
     await expect(page.locator('setlist-share #copy-song-list')).toBeVisible()
     await expect(page.locator('setlist-share #mode-link')).toHaveCount(0)
     await page.keyboard.press('Escape')
+    await expect(page.locator('setlist-share app-modal[open]')).toHaveCount(0)
 
     // A song: edit mode can be entered (what is changed there stays on this device)
     await page.keyboard.press('ArrowRight')

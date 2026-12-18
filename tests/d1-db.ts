@@ -36,11 +36,19 @@ export function d1Sqlite(): DatabaseSync {
   return sql
 }
 
-/** A database with the migrations applied; `fail(true)` makes it throw, as D1 does when it is down */
+// Migrate once per test process. Snapshot before any fixture writes, then give each
+// test its own connection and copy, including when two fixtures are open at once.
+let migrated: Uint8Array | undefined
+
+/** A fresh copy of the Cloudflare D1 database. `fail(true)` simulates an outage. */
 export function d1Db(): { db: D1Db; sql: DatabaseSync; fail(on: boolean): void } {
   const sql = d1Sqlite()
-  for (const file of readdirSync(MIGRATIONS).sort()) {
-    sql.exec(readFileSync(new URL(file, MIGRATIONS), 'utf8'))
+  if (migrated) sql.deserialize(migrated)
+  else {
+    for (const file of readdirSync(MIGRATIONS).sort()) {
+      sql.exec(readFileSync(new URL(file, MIGRATIONS), 'utf8'))
+    }
+    migrated = sql.serialize()
   }
   let failing = false
 
