@@ -17,9 +17,9 @@ test('runs through a setlist on its own page, and comes back to the speed test w
   await speedTest.evaluate(element => {
     Object.assign(element, { passes: 1, maxScrollMs: 300 })
   })
-  await setlists.first().click()
-  await expect(page).toHaveURL(/\/setlist\/seeded-setlist/)
-  await expect(page.locator('speed-test-banner')).toContainText('song')
+  // Observe the route before starting. The short run can already be over by
+  // the next poll. The stop test below checks the banner during a longer pass.
+  await Promise.all([page.waitForURL(/\/setlist\/seeded-setlist/), setlists.first().click()])
   await expect(page).toHaveURL(/\/speed-test$/, { timeout: 30_000 })
   await expect(page.locator('speed-test-banner')).toHaveCount(0)
   const report = speedTest.locator('#speed-test-report')
