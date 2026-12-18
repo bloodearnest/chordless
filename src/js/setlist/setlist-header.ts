@@ -11,6 +11,7 @@ import type { CapoSelector } from '../../components/capo-selector.ts'
 import type { KeySelector } from '../../components/key-selector.ts'
 import type { MusicalMetadataDisplay } from '../../components/musical-metadata-display.ts'
 import type { PitchSelector } from '../../components/pitch-selector.ts'
+import type { SetlistOverview } from '../../components/setlist-overview.ts'
 import type { SetlistShare } from '../../components/setlist-share.ts'
 import type { SongSettingsPopover } from '../../components/song-settings-popover.ts'
 import type { Setlist } from '../data-types.ts'
@@ -57,8 +58,12 @@ export interface HeaderHost {
   melodyOf(song: RuntimeSong): Promise<unknown>
   /** Whether the song is shown as its melody sheet */
   isMelodyOn(song: RuntimeSong): boolean
+  /** How the parts of a song are shown, if they agree */
+  songDisplay(songIndex: number): 'lyrics' | 'chords' | 'both' | ''
   /** The route of a song of this setlist, or of its overview (-1) */
   _routeFor(songIndex: number): Route
+  /** The overview, once it is made */
+  readonly overview: { readonly component: SetlistOverview | null }
 }
 
 /** How long the header's controls take to fade, as app-header has it */
@@ -73,6 +78,8 @@ export class SetlistHeader {
   songForInfo: RuntimeSong | null = null
   /** The key the capo picker last worked from, for a song with none of its own */
   #capoKey = ''
+  /** What the overview's band says (the leader and the type) */
+  #subheader = ''
   constructor(host: HeaderHost) {
     this.host = host
   }
@@ -101,15 +108,16 @@ export class SetlistHeader {
         : 'Setlist'
     if (!appHeader) return
 
-    // On a phone the overview's title is the date alone, and the name a row under it: the top row has
-    // little room. (With no name there is no row: the type of service is in the subheader)
+    // On a phone the overview's title is the date alone, and the name (or, with none, the type of
+    // service) a row under it: the top row has little room, and a song's key and tempo row would
+    // otherwise change the header's height
     const onOverview = !song && currentSetlist
     const phoneHeading = onOverview ? formatSetlistDate(currentSetlist.date, 'compact') : ''
-    const subheading = onOverview ? currentSetlist.name || '' : ''
+    const subheading = onOverview ? currentSetlist.name || currentSetlist.type || '' : ''
 
     appHeader.showEditToggle = true
     void this.showScore(song)
-    void this.#showSubheader(appHeader, onOverview ? currentSetlist : null)
+    void this.#showSubheader(onOverview ? currentSetlist : null)
     // (nothing to change)
     if (
       appHeader.heading === title &&
@@ -136,44 +144,73 @@ export class SetlistHeader {
   /** The song the melody button was last worked out for, so a slow lookup for an earlier one is dropped */
   #melodyFor: RuntimeSong | null = null
 
-  /** The melody button: there for a song that has a melody, pressed while it is shown as the sheet */
+  /**
+   * The song's display choices, in its settings (edit mode): its lyrics, its chords, both, or its lead sheet
+   * (greyed out for a song with none). The header takes the page's colour for the sheet (`melody-mode`).
+   */
   async showScore(song: RuntimeSong | null): Promise<void> {
     const appHeader = this.#find<AppHeader>('#app-header')
+    const settings = this.#find<SongSettingsPopover>('#song-settings-popover')
     /* v8 ignore next -- the header is there whenever the page is */
-    if (!appHeader) return
+    if (!appHeader || !settings) return
     this.#melodyFor = song
     if (!song) {
-      appHeader.showMelodyToggle = false
-      appHeader.melodyUnavailable = false
+      settings.melodyUnavailable = false
+      settings.display = ''
       appHeader.melodyMode = false
       return
     }
-    // (greyed out until the lookup says there is a sheet, so the button never appears and disappears)
-    appHeader.showMelodyToggle = true
-    appHeader.melodyUnavailable = true
+    // (greyed out until the lookup says there is a sheet, so the choice never appears and disappears)
+    settings.melodyUnavailable = true
+    this.showDisplay()
     const found = await this.host.melodyOf(song)
     if (this.#melodyFor !== song) return
-    appHeader.melodyUnavailable = !found
+    settings.melodyUnavailable = !found
     appHeader.melodyMode = Boolean(found) && this.host.isMelodyOn(song)
+    this.showDisplay()
   }
 
-  /** The overview's second header says who leads the setlist and the kind of service; a song has none */
-  async #showSubheader(appHeader: AppHeader, setlist: Setlist | null) {
-    if (!setlist) {
-      appHeader.subheader = ''
-      return
-    }
-    const type = setlist.type === SETLIST_TYPES.OTHER ? '' : setlist.type
+  /** How the song is shown now, for the settings: the sheet, or what its parts agree on */
+  showDisplay() {
+    const settings = this.#find<SongSettingsPopover>('#song-settings-popover')
+    const song = this.#song
+    if (!settings) return
+    settings.display =
+      song && this.host.isMelodyOn(song)
+        ? 'sheet'
+        : song
+          ? this.host.songDisplay(this.host.currentSongIndex)
+          : ''
+  }
+
+  /**
+   * What the band at the top of the overview says: who leads the setlist, and the kind of service (which
+   * is in the header already, under the date, when the setlist has no name). A song has none.
+   */
+  async #showSubheader(setlist: Setlist | null) {
+    if (!setlist) return
+    const type = setlist.type === SETLIST_TYPES.OTHER || !setlist.name ? '' : setlist.type
     const say = (leader: string) => [leader, type].filter(Boolean).join(' · ')
     // (a setlist received by link has its leader's name with it; for one of a space it is read, so
     // the type is shown at once and the leader when it is there)
-    appHeader.subheader = say(setlist.received?.leaderName?.trim() ?? '')
+    this.#subheader = say(setlist.received?.leaderName?.trim() ?? '')
+    this.refreshSubheader()
     if (setlist.received) return
     const people = await this.host._database().getAllPeople()
     // (the page may have moved on, or the setlist been edited, while the people were read)
     if (this.host.currentSetlist === setlist && this.host.currentSongIndex < 0) {
-      appHeader.subheader = say(leaderName(people, setlist.leaderId, setlist.leaderName))
+      this.#subheader = say(leaderName(people, setlist.leaderId, setlist.leaderName))
+      this.refreshSubheader()
     }
+  }
+
+  /** Give the overview what its band says (the page calls it when the overview is made) */
+  refreshSubheader() {
+    const overview = this.host.overview.component
+    if (!overview) return
+    overview.subheader = this.#subheader
+    overview.shareable = Boolean(this.#find('#setlist-share'))
+    overview.shared = Boolean(this.#find<SetlistShare>('#setlist-share')?.shared)
   }
 
   #showContent(song: RuntimeSong | null) {
@@ -202,7 +239,7 @@ export class SetlistHeader {
         musicalMetadata.style.display = ''
       }
       this.songForInfo = song
-      this.showButtons(false)
+      this.showButtons()
     } else {
       // The overview: no song's metadata or key
       if (musicalMetadata) musicalMetadata.style.display = 'none'
@@ -212,7 +249,7 @@ export class SetlistHeader {
       }
       if (capoSelector) capoSelector.referenceKey = ''
       this.songForInfo = null
-      this.showButtons(true)
+      this.showButtons()
     }
   }
 
@@ -264,14 +301,10 @@ export class SetlistHeader {
     this.showCurrentCapo()
   }
 
-  /** The share and print buttons: on the overview only. Share is lit while the setlist is shared */
-  showButtons(show: boolean) {
+  /** The page changed between the overview and a song: the live icon says whether it can lead (the band's buttons are the overview's) */
+  showButtons() {
     this.refreshLive()
-    const header = this.#find<AppHeader>('#app-header')
-    if (header) header.subheaderTools = show
-    const share = this.#find('#share-button')
-    if (!share) return
-    share.classList.toggle('shared', Boolean(this.#find<SetlistShare>('#setlist-share')?.shared))
+    this.refreshSubheader()
   }
 
   /** Where this setlist is: its URL, and for a share its key, which is in the fragment */

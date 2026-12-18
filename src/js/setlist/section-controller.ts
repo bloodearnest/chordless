@@ -163,6 +163,60 @@ export class SectionController {
     )
   }
 
+  /** The parts of a song that are drawn, with their places in it. A part with only chords or only words has no choice to make */
+  #choosable(songIndex: number): { section: SongSection; sectionIndex: number }[] {
+    const found = [
+      ...this.host.root.querySelectorAll<SongSection>(`song-section[song-index="${songIndex}"]`),
+    ]
+    for (const display of this.host.root.querySelectorAll('song-display')) {
+      /* v8 ignore next -- a song-display has its shadow root as soon as it is made */
+      const root = display.shadowRoot ?? display
+      found.push(...root.querySelectorAll<SongSection>(`song-section[song-index="${songIndex}"]`))
+    }
+    return found
+      .map(section => ({ section, sectionIndex: Number(section.getAttribute('section-index')) }))
+      .filter(
+        ({ section, sectionIndex }) =>
+          !Number.isNaN(sectionIndex) &&
+          section.getRecommendedHideMode() === 'none' &&
+          !this.resolve(songIndex, sectionIndex, section).isHidden &&
+          !this.resolve(songIndex, sectionIndex, section).isCollapsed
+      )
+  }
+
+  /**
+   * How the whole song is shown, if its parts agree: with the chords hidden (its lyrics), with the lyrics
+   * hidden (its chords) or with both; '' when they differ. Parts that are hidden, collapsed or have only
+   * chords or only words are not asked.
+   */
+  songDisplay(songIndex: number): 'lyrics' | 'chords' | 'both' | '' {
+    const modes = new Set(
+      this.#choosable(songIndex).map(
+        ({ section, sectionIndex }) => this.resolve(songIndex, sectionIndex, section).hideMode
+      )
+    )
+    if (modes.size !== 1) return ''
+    const [mode] = modes
+    return mode === 'chords'
+      ? 'lyrics'
+      : mode === 'lyrics'
+        ? 'chords'
+        : mode === 'none'
+          ? 'both'
+          : ''
+  }
+
+  /** Show every part of the song (but those hidden, collapsed, or with only chords or words) as its lyrics, its chords, or both */
+  setSongDisplay(songIndex: number, display: 'lyrics' | 'chords' | 'both') {
+    const mode: HideMode =
+      display === 'lyrics' ? 'chords' : display === 'chords' ? 'lyrics' : 'none'
+    for (const { section, sectionIndex } of this.#choosable(songIndex)) {
+      this.ensureOverride(songIndex, sectionIndex, section).hideMode = mode
+      this.updateDOM(songIndex, sectionIndex)
+    }
+    this.host.saveState()
+  }
+
   async setHideMode(songIndex: number, sectionIndex: number, mode: string) {
     const component = this.find(songIndex, sectionIndex)
     const state = this.ensureOverride(songIndex, sectionIndex, component)

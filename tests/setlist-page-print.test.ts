@@ -4,7 +4,6 @@
  */
 
 import { expect } from '@open-wc/testing'
-import type { AppHeader } from '../src/components/app-header.ts'
 import type { SetlistPrint } from '../src/components/setlist-print.ts'
 import {
   PrintRequestEvent,
@@ -42,17 +41,10 @@ describe('the setlist page: printing', () => {
   const dialog = () => must($<SetlistPrintDialog>('#setlist-print-dialog'))
   const paper = () => document.querySelector<SetlistPrint>('setlist-print')
 
-  it('has a button on the overview only, which opens the dialog with the songs and which have a lead sheet', async () => {
+  it('has a button in the overview band, which opens the dialog with the songs and which have a lead sheet', async () => {
     await rig.open(3)
     await rig.db.saveScore(sampleRecord(rig.songs[1].uuid, 'G'))
     const button = must($<HTMLElement>('#print-button'))
-    const header = must($<AppHeader>('#app-header'))
-    expect(header.subheaderTools).to.equal(true)
-    rig.page.showSong(0, true)
-    await rig.page.header.show(rig.page.songs[0], true)
-    expect(header.subheaderTools).to.equal(false)
-    await rig.page.header.show(null, true)
-    expect(header.subheaderTools).to.equal(true)
 
     button.click()
     await waitUntil(() => dialog().choices.length === 3, 'the songs were offered')

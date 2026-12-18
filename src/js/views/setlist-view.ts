@@ -59,28 +59,6 @@ export function setlistTemplate({
         >
           <app-icon name="radio" size="24"></app-icon>
         </button>
-        <button
-          slot="subheader-tools"
-          class="overview-action"
-          id="print-button"
-          aria-label=${t('setlist-print')}
-          title=${t('setlist-print')}
-        >
-          <app-icon name="printer" size="24"></app-icon>
-        </button>
-        ${
-          shareable
-            ? html`<button
-              slot="subheader-tools"
-              class="overview-action"
-              id="share-button"
-              aria-label=${t('setlist-share')}
-              title=${t('setlist-share')}
-            >
-              <app-icon name="share" size="24"></app-icon>
-            </button>`
-            : nothing
-        }
         <div slot="controls" class="header-controls-slot">
           <!-- Musical metadata display / settings trigger -->
           <musical-metadata-display

@@ -1,4 +1,4 @@
-import { css, html, LitElement } from 'lit'
+import { css, html, LitElement, nothing } from 'lit'
 import { ref } from 'lit/directives/ref.js'
 import { DialogPopup } from '../js/dialog-popup.ts'
 import { t } from '../js/text.ts'
@@ -32,6 +32,19 @@ export class SongResetClickEvent extends Event {
   }
 }
 
+/** How a whole song is shown: its lyrics, its chords, both, or its lead sheet */
+export type SongDisplay = 'lyrics' | 'chords' | 'both' | 'sheet'
+
+/** One of the ways to show the song was chosen */
+export class SongDisplayChangeEvent extends Event {
+  static readonly type = 'song-settings:display-change'
+  readonly display: SongDisplay
+  constructor(display: SongDisplay) {
+    super(SongDisplayChangeEvent.type, { bubbles: true, composed: true })
+    this.display = display
+  }
+}
+
 /**
  * SongSettingsPopover Component
  *
@@ -49,6 +62,8 @@ export class SongSettingsPopover extends LitElement {
     mediaAvailable: { type: Boolean, attribute: false },
     padSetId: { type: String, attribute: false },
     padSets: { type: Array, attribute: false },
+    display: { attribute: false },
+    melodyUnavailable: { type: Boolean, attribute: false },
   }
 
   declare popoverId: string
@@ -62,6 +77,10 @@ export class SongSettingsPopover extends LitElement {
   /** This user's pad set for the song, if not the device's own */
   declare padSetId: string | undefined
   declare padSets: { id: string; name: string }[]
+  /** How the whole song is shown now; '' when its parts differ (some with chords, some without) */
+  declare display: SongDisplay | ''
+  /** The song has no lead sheet: that choice stays, greyed out */
+  declare melodyUnavailable: boolean
 
   _popup: DialogPopup
   triggerButton: HTMLElement | null
@@ -189,6 +208,25 @@ export class SongSettingsPopover extends LitElement {
       font-family: inherit;
       text-align: center;
     }
+
+    /* How the song is shown: four choices, two by two, the one in use lit */
+    .display-label {
+      grid-column: 1 / 5;
+      margin-bottom: -0.5rem;
+    }
+
+    .display-choices {
+      grid-column: 1 / 5;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.5rem;
+    }
+
+    .display-choices .control-button[aria-checked='true'] {
+      background-color: var(--button-bg, white);
+      border-color: var(--button-bg, white);
+      color: white;
+    }
   `
 
   constructor() {
@@ -203,6 +241,8 @@ export class SongSettingsPopover extends LitElement {
     this.mediaAvailable = false
     this.padSetId = undefined
     this.padSets = []
+    this.display = ''
+    this.melodyUnavailable = false
   }
 
   /** The <dialog> (once rendered) */
@@ -277,6 +317,10 @@ export class SongSettingsPopover extends LitElement {
     `
   }
 
+  _handleDisplay(display: SongDisplay) {
+    this.dispatchEvent(new SongDisplayChangeEvent(display))
+  }
+
   _handleReset() {
     this.dispatchEvent(new SongResetClickEvent())
   }
@@ -284,6 +328,12 @@ export class SongSettingsPopover extends LitElement {
   override render() {
     const canDecrementBPM = this.bpmValue > this.bpmMin
     const canIncrementBPM = this.bpmValue < this.bpmMax
+    const labels: Record<SongDisplay, string> = {
+      lyrics: t('settings-display-lyrics'),
+      chords: t('settings-display-chords'),
+      both: t('settings-display-both'),
+      sheet: t('settings-display-sheet'),
+    }
 
     return html`
       <dialog
@@ -323,7 +373,26 @@ export class SongSettingsPopover extends LitElement {
             +
           </button>
 
-          <!-- Row 3: this user's pad set for the song -->
+          <!-- Row 3: how the whole song is shown -->
+          <span class="meta-label display-label" id="display-label">${t('settings-display')}</span>
+          <div class="display-choices" role="radiogroup" aria-labelledby="display-label">
+            ${(['lyrics', 'chords', 'both', 'sheet'] as const).map(choice => {
+              const unavailable = choice === 'sheet' && this.melodyUnavailable
+              return html`<button
+                class="control-button"
+                role="radio"
+                type="button"
+                aria-checked=${this.display === choice ? 'true' : 'false'}
+                ?disabled=${unavailable}
+                title=${unavailable ? t('leadsheet-none') : nothing}
+                @click=${() => this._handleDisplay(choice)}
+              >
+                ${labels[choice]}
+              </button>`
+            })}
+          </div>
+
+          <!-- Row 4: this user's pad set for the song -->
           ${this._renderMediaChoices()}
 
           <!-- Last row: Reset -->
@@ -347,6 +416,7 @@ declare global {
 declare global {
   interface GlobalEventHandlersEventMap {
     [BpmChangeEvent.type]: BpmChangeEvent
+    [SongDisplayChangeEvent.type]: SongDisplayChangeEvent
     [PadSetChoiceEvent.type]: PadSetChoiceEvent
     [SongResetClickEvent.type]: SongResetClickEvent
   }

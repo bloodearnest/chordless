@@ -1374,6 +1374,11 @@ settings-pads = Pads:
 settings-pad-default = Default
 # A pad set this person chose that is no longer on the device.
 settings-pad-missing = Not on this device
+settings-display = Song display:
+settings-display-lyrics = Lyrics
+settings-display-chords = Chords
+settings-display-both = Both
+settings-display-sheet = Lead sheet
 settings-reset = Reset to Defaults
 settings-reset-label = Reset song
 

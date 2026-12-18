@@ -18,8 +18,10 @@ test.describe('The share button', () => {
     await page.keyboard.press('Escape')
 
     await page.keyboard.press('ArrowRight')
-    await expect(button).toBeHidden()
+    await expect(page.locator('#app-header')).toContainText('Alpha')
+    await expect(button).not.toBeInViewport()
     await page.keyboard.press('ArrowLeft')
-    await expect(button).toBeVisible()
+    await expect(page.locator('#app-header')).toContainText(/11 Oct/)
+    await expect(button).toBeInViewport()
   })
 })

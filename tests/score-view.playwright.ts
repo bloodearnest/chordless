@@ -1,4 +1,5 @@
 // The melody sheet: a song with a melody can be shown as its sheet, in the real engraver and under the page's policy
+import type { Page } from '@playwright/test'
 import { enterEditMode, expect, seedSong, test } from './fixtures.ts'
 
 /** One bar of four quarter notes in C, with a word on each */
@@ -20,6 +21,20 @@ ${['G', 'A', 'B', 'D']
 /** How long a lead sheet may take to be engraved: Verovio (WebAssembly) starts and works on the page's own CPU, which a busy machine gives little of */
 const ENGRAVE_MS = 20_000
 
+/** The lead sheet choice is in the song's settings: edit mode, then the key and capo (in the header), open them */
+async function openSongSettings(page: Page) {
+  if ((await page.locator('body.edit-mode').count()) === 0)
+    await page.getByRole('button', { name: 'Toggle edit mode' }).click()
+  await page.locator('#musical-metadata').click()
+}
+
+/** Choose how the song is shown, in its settings, and put them away to see the song */
+async function pressMelodyButton(page: Page, name: string) {
+  await openSongSettings(page)
+  await page.getByRole('radio', { name }).click()
+  await page.keyboard.press('Escape')
+}
+
 test('a song with a melody can be shown as its sheet, and back to its lyrics', async ({ page }) => {
   const consoleErrors: string[] = []
   page.on('console', message => {
@@ -34,25 +49,28 @@ test('a song with a melody can be shown as its sheet, and back to its lyrics', a
   await page.goto('/setlist/melody-setlist/song/0')
   await page.reload()
 
-  const toggle = page.getByRole('button', { name: 'Show the lead sheet' })
-  await expect(toggle).toBeVisible()
-  await toggle.click()
+  await openSongSettings(page)
+  await expect(page.getByRole('radio', { name: 'Lead sheet' })).toBeEnabled()
+  await page.keyboard.press('Escape')
+  await pressMelodyButton(page, 'Lead sheet')
 
   // the sheet is engraved by Verovio in its worker, in the key the song is in in this setlist (A)
   const sheet = page.locator('score-view')
   await expect(sheet.locator('.notehead')).toHaveCount(4, { timeout: ENGRAVE_MS })
   await expect(sheet).toContainText('© Public domain')
   await expect(page).toHaveURL(/\/setlist\/melody-setlist\/song\/0\?melody$/)
-  await expect(page.getByRole('button', { name: 'Show the lyrics' })).toHaveAttribute(
-    'aria-pressed',
+  await openSongSettings(page)
+  await expect(page.getByRole('radio', { name: 'Lead sheet' })).toHaveAttribute(
+    'aria-checked',
     'true'
   )
+  await page.keyboard.press('Escape')
 
   // a reload stays on the sheet
   await page.reload()
   await expect(page.locator('score-view .notehead')).toHaveCount(4, { timeout: ENGRAVE_MS })
 
-  await page.getByRole('button', { name: 'Show the lyrics' }).click()
+  await pressMelodyButton(page, 'Lyrics')
   await expect(page.locator('song-display')).toBeVisible()
   await expect(page.locator('score-view')).toBeHidden()
   await expect(page).toHaveURL(/\/song\/0$/)
@@ -84,7 +102,7 @@ test('in a dark theme the sheet has the whole page below the header, in its dimm
   // (and the page's margins above and below it, on a tablet or a desktop)
   await expect.poll(() => background('#main-content')).toEqual(sheet)
 
-  await page.getByRole('button', { name: 'Show the lyrics' }).click()
+  await pressMelodyButton(page, 'Lyrics')
   await expect(page.locator('score-view')).toBeHidden()
   expect(await background('#song-0')).not.toEqual(sheet)
   await expect.poll(() => background('#main-content')).not.toEqual(sheet)

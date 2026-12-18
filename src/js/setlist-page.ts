@@ -2,7 +2,6 @@ import {
   type AppHeader,
   EditModeToggleEvent,
   HeaderInfoClickEvent,
-  MelodyToggleEvent,
 } from '../components/app-header.ts'
 import type { AppModal } from '../components/app-modal.ts'
 import { CapoChangeEvent, type CapoSelector } from '../components/capo-selector.ts'
@@ -20,6 +19,7 @@ import {
   SetlistInfoMoveEvent,
   SetlistInfoSaveEvent,
 } from '../components/setlist-info-dialog.ts'
+import { OverviewPrintEvent, OverviewShareEvent } from '../components/setlist-overview.ts'
 import { PrintRequestEvent, type SetlistPrintDialog } from '../components/setlist-print-dialog.ts'
 import { type SetlistShare, SetlistShareChangeEvent } from '../components/setlist-share.ts'
 import type { SongDisplay } from '../components/song-display.ts'
@@ -27,6 +27,7 @@ import { type SongInfoDialog, SongRangeChangedEvent } from '../components/song-i
 import {
   BpmChangeEvent,
   PadSetChoiceEvent,
+  SongDisplayChangeEvent,
   SongResetClickEvent,
   type SongSettingsPopover,
 } from '../components/song-settings-popover.ts'
@@ -354,6 +355,7 @@ export class SetlistPage {
       autohideHeader({
         header,
         root: this.root,
+        songShown: () => this.currentSongIndex >= 0,
         signal: this._abort.signal,
       })
     }
@@ -927,6 +929,7 @@ export class SetlistPage {
     songContentWrapper.appendChild(this.overview.create(songs))
     this._showTuningInOverview()
     this._showPitchInOverview()
+    this.header.refreshSubheader()
     overview.appendChild(songContentWrapper)
     fragment.appendChild(overview)
 
@@ -1034,13 +1037,12 @@ export class SetlistPage {
 
   /** The print button opens the choices, and the choices print */
   _listenToPrint(signal: AbortSignal) {
-    const button = this.root.querySelector<HTMLElement>('#print-button')
     const dialog = this.root.querySelector<SetlistPrintDialog>('#setlist-print-dialog')
-    if (!button || !dialog) return
+    if (!dialog) return
     // (the PDF the Worker made for what is chosen, until it is shared or what is chosen changes)
     let pdf: Blob | null = null
-    button.addEventListener(
-      'click',
+    this.root.addEventListener(
+      OverviewPrintEvent.type,
       () => {
         dialog.choices = []
         // (the installed app on an iPhone or iPad has no print window: the Worker makes a PDF to share)
@@ -1119,11 +1121,10 @@ export class SetlistPage {
       { signal }
     )
 
-    const share = $('#share-button')
     const shareDialog = $<SetlistShare>('#setlist-share')
-    if (share && shareDialog) {
-      share.addEventListener(
-        'click',
+    if (shareDialog) {
+      this.root.addEventListener(
+        OverviewShareEvent.type,
         () => {
           const setlist = this.currentSetlist
           if (!setlist) return
@@ -1143,7 +1144,7 @@ export class SetlistPage {
       )
       shareDialog.addEventListener(
         SetlistShareChangeEvent.type,
-        () => share.classList.toggle('shared', shareDialog.shared),
+        () => this.header.refreshSubheader(),
         { signal }
       )
     }
@@ -1705,20 +1706,10 @@ export class SetlistPage {
     )
   }
 
-  /** The header's edit mode and info buttons, its expanding, and the song's settings */
+  /** The header's edit mode and info buttons, its expanding, and the song's settings (with how it is shown) */
   _listenToHeader(signal: AbortSignal) {
     const appHeader = this.root.querySelector<AppHeader>('#app-header')
     if (!appHeader) return
-
-    // The melody button: this song as its melody sheet, or its lyrics
-    appHeader.addEventListener(
-      MelodyToggleEvent.type,
-      () => {
-        const index = this.currentSongIndex
-        if (index >= 0) void this.setMelodyMode(index, !this._melodyOn.has(index))
-      },
-      { signal }
-    )
 
     // Listen to the edit-mode-toggle event from app-header
     appHeader.addEventListener(
@@ -1780,7 +1771,11 @@ export class SetlistPage {
       // Listen to musical metadata clicks (only works in edit mode)
       musicalMetadata.addEventListener(
         SongSettingsClickEvent.type,
-        () => songSettingsPopover.toggle(),
+        () => {
+          // (the parts may have been changed one by one since it was last open)
+          this.header.showDisplay()
+          songSettingsPopover.toggle()
+        },
         { signal }
       )
 
@@ -1793,6 +1788,22 @@ export class SetlistPage {
       songSettingsPopover.addEventListener(
         PadSetChoiceEvent.type,
         event => this.saveSongMediaPref('padSetId', event.value),
+        { signal }
+      )
+
+      // How the whole song is shown: its lyrics, its chords, both, or its lead sheet
+      songSettingsPopover.addEventListener(
+        SongDisplayChangeEvent.type,
+        async event => {
+          const index = this.currentSongIndex
+          if (index < 0) return
+          if (event.display === 'sheet') await this.setMelodyMode(index, true)
+          else {
+            if (this._melodyOn.has(index)) await this.setMelodyMode(index, false)
+            this.sections.setSongDisplay(index, event.display)
+          }
+          this.header.showDisplay()
+        },
         { signal }
       )
 
@@ -2133,6 +2144,10 @@ export class SetlistPage {
   }
 
   /** Whether a song is shown as its melody sheet */
+  songDisplay(songIndex: number) {
+    return this.sections.songDisplay(songIndex)
+  }
+
   isMelodyOn(song: RuntimeSong): boolean {
     return this._melodyOn.has(this.songs.indexOf(song))
   }

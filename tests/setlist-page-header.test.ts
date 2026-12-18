@@ -27,9 +27,11 @@ import {
   OverviewSongClickEvent,
   OverviewSongDeleteEvent,
   OverviewSongKeyChangeEvent,
+  type SetlistOverview,
 } from '../src/components/setlist-overview.ts'
 import { SetlistShareChangeEvent } from '../src/components/setlist-share.ts'
 import { type SongInfoDialog, SongRangeChangedEvent } from '../src/components/song-info-dialog.ts'
+import type { SongSettingsPopover } from '../src/components/song-settings-popover.ts'
 import { SongChangeEvent } from '../src/js/app-events.ts'
 import type { Person, Setlist } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
@@ -583,7 +585,7 @@ describe('the setlist page: header, menu and keys', () => {
       expect(($('#key-selector') as unknown as { value: string }).value).to.equal('-')
     })
 
-    it('gives the overview a short date and a row under it for the name only (the type is in the subheader)', async () => {
+    it('gives the overview a short date and a row under it for the name, or else the type', async () => {
       await rig.open()
       Object.assign(rig.page.currentSetlist ?? {}, {
         date: '2026-10-18',
@@ -595,28 +597,35 @@ describe('the setlist page: header, menu and keys', () => {
       expect(header().subheading).to.equal('Harvest')
       Object.assign(rig.page.currentSetlist ?? {}, { name: '' })
       await rig.page.header.show(null, true)
+      expect(header().subheading).to.equal('Sunday')
+      Object.assign(rig.page.currentSetlist ?? {}, { type: '' })
+      await rig.page.header.show(null, true)
       expect(header().subheading).to.equal('')
       await rig.page.header.show(rig.page.songs[0], true)
       expect(header().phoneHeading).to.equal('')
       expect(header().subheading).to.equal('')
     })
 
-    it('gives the overview a second header with its leader and the type, but not Other, and a song none', async () => {
+    it("gives the overview a band with its leader and the type (when the name is the header's second row), but not Other", async () => {
       await rig.open()
+      const band = () => must($<SetlistOverview>('setlist-overview')).subheader
       Object.assign(rig.page.currentSetlist ?? {}, {
+        name: 'Harvest',
         type: 'Church Service',
         received: { fileId: 'f', leaderName: ' Ann ' },
       })
       await rig.page.header.show(null, true)
-      expect(header().subheader).to.equal('Ann · Church Service')
+      expect(band()).to.equal('Ann · Church Service')
       Object.assign(rig.page.currentSetlist ?? {}, { type: 'Other' })
       await rig.page.header.show(null, true)
-      expect(header().subheader).to.equal('Ann')
-      await rig.page.header.show(rig.page.songs[0], true)
-      expect(header().subheader).to.equal('')
+      expect(band()).to.equal('Ann')
+      // (with no name the type is the header's second row already)
+      Object.assign(rig.page.currentSetlist ?? {}, { name: '', type: 'Church Service' })
+      await rig.page.header.show(null, true)
+      expect(band()).to.equal('Ann')
     })
 
-    it('names the leader of a setlist of a space in the second header, once the people are read', async () => {
+    it('names the leader of a setlist of a space in the band, once the people are read', async () => {
       await rig.open()
       // (the rig's database is shared by the tests: this one does not leave a person in it)
       const real = rig.db.getAllPeople
@@ -624,9 +633,16 @@ describe('the setlist page: header, menu and keys', () => {
         { id: 'ann', name: 'Ann', emails: [], modifiedDate: 'then' },
       ]
       try {
-        Object.assign(rig.page.currentSetlist ?? {}, { type: 'Event', leaderId: 'ann' })
+        Object.assign(rig.page.currentSetlist ?? {}, {
+          name: 'Harvest',
+          type: 'Event',
+          leaderId: 'ann',
+        })
         await rig.page.header.show(null, true)
-        await waitUntil(() => header().subheader === 'Ann · Event', 'the leader is named')
+        await waitUntil(
+          () => must($<SetlistOverview>('setlist-overview')).subheader === 'Ann · Event',
+          'the leader is named'
+        )
       } finally {
         rig.db.getAllPeople = real
       }
@@ -649,16 +665,12 @@ describe('the setlist page: header, menu and keys', () => {
   })
 
   describe('the share button', () => {
-    it('is on the overview only, lit while the setlist is shared, and opens the share dialog', async () => {
+    it('is in the overview, lit while the setlist is shared, and opens the share dialog', async () => {
       await rig.open(3)
+      const overview = must($<SetlistOverview>('setlist-overview'))
+      await overview.updateComplete
       const button = must($<HTMLElement>('#share-button'))
-      const appHeader = must($<AppHeader>('#app-header'))
-      expect(appHeader.subheaderTools).to.equal(true)
       expect(button.classList.contains('shared')).to.equal(false)
-      rig.page.showSong(0, true)
-      await rig.page.header.show(rig.page.songs[0], true)
-      expect(appHeader.subheaderTools).to.equal(false)
-      await rig.page.header.show(null, true)
       let shown = 0
       const dialog = must($('#setlist-share')) as unknown as HTMLElement & {
         show(): void
@@ -676,9 +688,11 @@ describe('the setlist page: header, menu and keys', () => {
         expiresAt: '2099-01-01T00:00:00.000Z',
       }
       dialog.dispatchEvent(new SetlistShareChangeEvent())
+      await overview.updateComplete
       expect(button.classList.contains('shared')).to.equal(true)
       ;(dialog as unknown as { _server: null })._server = null
       dialog.dispatchEvent(new SetlistShareChangeEvent())
+      await overview.updateComplete
       expect(button.classList.contains('shared')).to.equal(false)
     })
 
@@ -781,17 +795,17 @@ describe('the setlist page: header, menu and keys', () => {
       expect(picker.rangeKey).to.equal('G')
     })
 
-    describe('the melody button', () => {
+    describe('the song display', () => {
       const toggle = () =>
         rig.root
-          .querySelector<HTMLElement>('app-header')
-          ?.shadowRoot?.querySelector<HTMLButtonElement>('.melody-toggle')
+          .querySelector<HTMLElement>('song-settings-popover')
+          ?.shadowRoot?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[3]
       const enabled = () => (toggle()?.disabled === false ? toggle() : null)
       const sheetOf = (index: number) => rig.root.querySelector(`#song-${index} score-view`)
       const lyricsOf = (index: number) =>
         rig.root.querySelector<HTMLElement>(`#song-${index} song-display`)
       const until = (condition: () => unknown) => waitUntil(condition)
-      const pressed = () => toggle()?.getAttribute('aria-pressed')
+      const pressed = () => toggle()?.getAttribute('aria-checked')
 
       it('is there for a song with a melody and greyed out for one without', async () => {
         await rig.db.saveScore(sampleRecord(rig.songs[0].uuid, 'G'))
@@ -869,7 +883,7 @@ describe('the setlist page: header, menu and keys', () => {
             url: `/setlist/${rig.page.currentSetlistId}/song/0?melody`,
             replace: true,
           })
-          expect(toggle()?.getAttribute('aria-pressed')).to.equal('true')
+          expect(toggle()?.getAttribute('aria-checked')).to.equal('true')
 
           // the next song is in its lyrics, and this one is as it was left
           expect(sheetOf(1)).to.equal(null)
@@ -877,7 +891,7 @@ describe('the setlist page: header, menu and keys', () => {
           rig.page.currentSongIndex = 1
           await rig.page.header.show(rig.page.songs[1], true)
           await until(() => pressed() === 'false')
-          expect(toggle()?.getAttribute('aria-pressed')).to.equal('false')
+          expect(toggle()?.getAttribute('aria-checked')).to.equal('false')
           expect(rig.page.navigateTo(1)).to.not.equal(undefined)
           expect(rig.visited.at(-1)?.url).to.not.contain('melody')
           rig.page.navigateTo(0)
@@ -888,7 +902,11 @@ describe('the setlist page: header, menu and keys', () => {
           rig.page.currentSongIndex = 0
           await rig.page.header.show(rig.page.songs[0], true)
           await until(() => pressed() === 'true')
-          toggle()?.click()
+          // (any of the others puts the lyrics back: Lyrics is the first)
+          rig.root
+            .querySelector<HTMLElement>('song-settings-popover')
+            ?.shadowRoot?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[0]
+            ?.click()
           await until(() => sheetOf(0)?.hasAttribute('hidden') && pressed() === 'false')
           expect(sheetOf(0)?.hasAttribute('hidden')).to.equal(true)
           expect(lyricsOf(0)?.style.display).to.equal('')
@@ -897,6 +915,38 @@ describe('the setlist page: header, menu and keys', () => {
           await rig.db.deleteScore(rig.songs[0].uuid)
           await rig.db.deleteScore(rig.songs[1].uuid)
         }
+      })
+
+      it('shows every part of the song as its lyrics, its chords or both, and says which the parts agree on', async () => {
+        await rig.open()
+        rig.page.showSong(0, true)
+        rig.page.currentSongIndex = 0
+        await rig.page.header.show(rig.page.songs[0], true)
+        const settings = must($<SongSettingsPopover>('#song-settings-popover'))
+        const choice = (name: string) =>
+          [
+            ...(settings.shadowRoot?.querySelectorAll<HTMLButtonElement>('[role="radio"]') ?? []),
+          ].find(button => button.textContent?.trim() === name)
+        const modes = () =>
+          rig.page.sections.states[0] &&
+          Object.values(rig.page.sections.states[0]).map(state => state.hideMode)
+        choice('Lyrics')?.click()
+        await until(() => settings.display === 'lyrics')
+        expect(modes()?.every(mode => mode === 'chords')).to.equal(true)
+        choice('Chords')?.click()
+        await until(() => settings.display === 'chords')
+        expect(modes()?.every(mode => mode === 'lyrics')).to.equal(true)
+        choice('Both')?.click()
+        await until(() => settings.display === 'both')
+        expect(modes()?.every(mode => mode === 'none')).to.equal(true)
+        // (a part changed on its own is seen)
+        await rig.page.sections.setHideMode(0, 0, 'show-lyrics')
+        rig.page.header.showDisplay()
+        expect(settings.display).to.not.equal('both')
+        // (a part with its notes shown in place of its chords is none of the three)
+        for (const state of Object.values(rig.page.sections.states[0])) state.hideMode = 'melody'
+        rig.page.header.showDisplay()
+        expect(settings.display).to.equal('')
       })
 
       it('keeps the sheet, and never shows the lyrics, while the song is drawn again for a new key', async () => {
@@ -971,7 +1021,7 @@ describe('the setlist page: header, menu and keys', () => {
           expect(lyricsOf(0)?.style.display).to.equal('')
           // (another song's mode does not touch the header, which is for the song in view)
           await rig.page.setMelodyMode(1, true)
-          expect(toggle()?.getAttribute('aria-pressed')).to.equal('false')
+          expect(toggle()?.getAttribute('aria-checked')).to.equal('false')
           rig.page.songs[0].currentKey = undefined
           rig.page.routeChanged({ songIndex: 0, melody: true })
           await until(() => sheetOf(0))

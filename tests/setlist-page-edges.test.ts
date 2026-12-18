@@ -290,7 +290,7 @@ describe('the setlist page: corners', () => {
     await rig.open()
     rig.page.showSong(0, true)
     for (const selector of [
-      '#share-button',
+      '#setlist-print-dialog',
       '#live-status',
       '#setlist-share',
       '#app-header',
@@ -299,7 +299,7 @@ describe('the setlist page: corners', () => {
     ]) {
       $(selector)?.remove()
     }
-    rig.page.header.showButtons(true)
+    rig.page.header.showButtons()
     rig.page.header.refreshShare()
     rig.page.header.refreshLive()
     rig.page._listenToControls()
