@@ -36,26 +36,6 @@ describe('app-header', () => {
     expect(narrow()).to.equal('18 Oct')
   })
 
-  it('slides the live icon into place when the melody toggle comes or goes beside it', async () => {
-    const header = await fixture<AppHeader>(
-      html`<app-header heading="Sun" show-edit-toggle><button slot="live">live</button></app-header>`
-    )
-    const live = must(header.querySelector<HTMLElement>('[slot="live"]'))
-    const slides: Keyframe[][] = []
-    live.animate = ((keyframes: Keyframe[]) => {
-      slides.push(keyframes)
-      return {} as Animation
-    }) as typeof live.animate
-    header.showMelodyToggle = true
-    await header.updateComplete
-    expect(slides).to.have.length(1)
-    expect(String(slides[0][0].transform)).to.match(/^translateX\(-?[\d.]+px\)$/)
-    // (something else changing moves nothing)
-    header.melodyMode = true
-    await header.updateComplete
-    expect(slides).to.have.length(1)
-  })
-
   it('shows a new heading after fading the old one out', async () => {
     const header = await fixture<AppHeader>(html`<app-header heading="First"></app-header>`)
     expect(shownTitle(header)).to.equal('First')

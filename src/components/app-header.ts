@@ -61,7 +61,7 @@ export class HeaderInfoClickEvent extends Event {
  * Slots:
  * @slot controls - Page-specific controls (the song's key, capo and tempo). On phones they are a
  *   second row under the title; on wider screens they share the one row, before the icons
- * @slot live - The live icon: first of the icons at the end of the row, so it only moves (and slides to its place) when the melody toggle comes or goes
+ * @slot live - The live icon: always right before the edit button, so it stays in one place
  * @slot actions - Buttons in the top row, after the title (e.g. the home page's create-setlist button)
  *
  * Events:
@@ -499,13 +499,7 @@ export class AppHeader extends LitElement {
     this._waiting = event.waiting.length
   }
 
-  /** Where the live icon was (its left edge) before the update that shows or hides the melody toggle */
-  _liveLeft: number | null = null
-
   override willUpdate(changedProperties: PropertyValues<this>): void {
-    this._liveLeft = changedProperties.has('showMelodyToggle')
-      ? (this._liveIcon()?.getBoundingClientRect().left ?? null)
-      : null
     // Without animation the new heading is shown by this very update
     if (this._titleChanged(changedProperties) && (this.disableAnimation || this._instant)) {
       this._commitTitle()
@@ -515,32 +509,10 @@ export class AppHeader extends LitElement {
   override updated(changedProperties: PropertyValues<this>): void {
     super.updated(changedProperties)
 
-    // The melody toggle came or went beside the live icon, which moved: it slides from where it was
-    const was = this._liveLeft
-    this._liveLeft = null
-    const live = this._liveIcon()
-    if (was !== null && live && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const shift = was - live.getBoundingClientRect().left
-      if (shift !== 0) {
-        live.animate([{ transform: `translateX(${shift}px)` }, { transform: 'none' }], {
-          duration: 250,
-          easing: 'ease-out',
-        })
-      }
-    }
-
     // Animate a title change (one already running shows the latest heading when done)
     if (this._titleChanged(changedProperties) && !this._animating) {
       this._animateTransition()
     }
-  }
-
-  /** The live icon the page put in its slot, if it is shown */
-  _liveIcon(): HTMLElement | null {
-    const icon = this.shadowRoot
-      ?.querySelector<HTMLSlotElement>('slot[name="live"]')
-      ?.assignedElements()[0]
-    return icon instanceof HTMLElement && !icon.hidden ? icon : null
   }
 
   /** All the title's texts as one, to see whether any changed */
@@ -629,7 +601,6 @@ export class AppHeader extends LitElement {
           </div>
           <div class="header-actions"><slot name="actions"></slot></div>
           <div class="header-icons">
-            <slot name="live"></slot>
             ${
               this.showMelodyToggle
                 ? html`
@@ -653,6 +624,7 @@ export class AppHeader extends LitElement {
                 `
                 : ''
             }
+            <slot name="live"></slot>
             ${
               this.showEditToggle
                 ? html`
