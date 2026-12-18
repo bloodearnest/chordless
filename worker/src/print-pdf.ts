@@ -198,13 +198,14 @@ export function handlePrintPdf(
         ...(pageError ? { 'chordless.print.page_error': pageError } : {}),
       }
     }
+    let timer: ReturnType<typeof setTimeout> | undefined
     let pdf: Uint8Array
     try {
       pdf = await Promise.race([
         render(env, env.APP_ORIGIN ?? new URL(request.url).origin, payload, progress),
-        new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error('The PDF took too long')), JOB_MS)
-        ),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('The PDF took too long')), JOB_MS)
+        }),
       ])
     } catch (error) {
       annotateRequest({
@@ -213,6 +214,8 @@ export function handlePrintPdf(
       })
       recordError(error)
       return jsonResponse({ error: 'The PDF could not be made: try again' }, 502)
+    } finally {
+      clearTimeout(timer)
     }
     annotateRequest({ ...facts(), 'chordless.print.pdf_bytes': pdf.byteLength })
     return new Response(new Uint8Array(pdf), {
