@@ -97,6 +97,16 @@ describe('song-section', () => {
       expect(section.shadowRoot.querySelector('bar-group')).to.equal(null)
     })
 
+    it('is on the grid when it is set to show the notes and has none to show', async () => {
+      await setUp({ hideMode: 'melody', editMode: false })
+      section.label = 'Outro'
+      section.lines = wordless
+      section.placement = placement
+      await section.updateComplete
+      expect(section.shadowRoot.querySelector('bar-grid')).to.not.equal(null)
+      expect(section.shadowRoot.querySelector('bar-group')).to.equal(null)
+    })
+
     it('keeps the chart’s own bars where the page has no bars for it, and shows nothing for lyrics only', async () => {
       await setUp({ hideMode: 'none', editMode: false })
       section.lines = wordless
