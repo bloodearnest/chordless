@@ -1058,6 +1058,28 @@ describe('song-import: corners', () => {
         expect(element._busy).to.equal(false)
       })
 
+      it('asks for the lead sheet of a SongSelect chart chosen alone, and pairs the one that is then chosen', async () => {
+        const title = unique('Asked')
+        const element = await importerForSheets(
+          { SHEET: `${title}\nCCLI Song # 5555555` },
+          { SHEET: { low: 62, high: 76 } }
+        )
+        await element.importFiles([cho(title, '', ccliTrailer('5555555'))], true)
+        expect(element._noSheets).to.have.length(1)
+        const chosen = { files: [pdf('sheet.pdf', 'SHEET')], value: '' }
+        await element._addLeadSheets({ target: chosen })
+        expect(element._noSheets).to.equal(undefined)
+        expect(rangeIn(element, 0)).to.equal('D4-E5')
+        // (nothing chosen is nothing done: it stays asking)
+        const again = await importerForSheets({}, {})
+        await again.importFiles([cho(unique('Again'), '', ccliTrailer('5555556'))], true)
+        await again._addLeadSheets({ target: { files: [], value: '' } })
+        expect(again._noSheets).to.have.length(1)
+        await again._importWithoutSheets()
+        expect(again._noSheets).to.equal(undefined)
+        expect(again._imports).to.have.length(1)
+      })
+
       it('does the same for files opened with Chordless or shared to it', async () => {
         const title = unique('Shared')
         const element = await importerForSheets(
