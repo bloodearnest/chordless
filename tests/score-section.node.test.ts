@@ -159,7 +159,7 @@ describe('the notes of a chart section', () => {
     )
   })
 
-  it('skips a first measure with only the held note, stops at a measure with no notes, and keeps one with a harmony line after it', () => {
+  it('keeps a first measure with only the held note, stops at a measure with no notes, and keeps one with a harmony line after it', () => {
     const sheet2 = melodyOf('Song', [
       bar([note('E', 4, { duration: 4, syllables: ['sing'] })], { number: 1, section: 'VERSE' }),
       // (only the note held over, and a rest)
@@ -179,7 +179,7 @@ describe('the notes of a chart section', () => {
         { number: 5 }
       ),
     ])
-    assert.deepEqual(cueMeasures(sheet2, [{ label: 'Instrumental', text: '' }]), [[2]])
+    assert.deepEqual(cueMeasures(sheet2, [{ label: 'Instrumental', text: '' }]), [[1, 2]])
   })
 
   it('gives nothing for a part with words, even when the sheet has cue notes for it', () => {
