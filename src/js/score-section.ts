@@ -37,11 +37,12 @@ const wordsOf = (text: string) => lyricWords(text.replace(/\([^)]*\)/g, ' '))
  * not always box what follows an instrumental, so the run ends where the singing starts and not at the next
  * box. A last measure may have a sung note in its final beat, the pickup into the part after; and the first
  * may have one held over from the part before (a tie), or nothing but that: both stay out of the slice
- * (`sliceMeasures` leaves sung notes out, and a measure with no cue notes that starts the run is not in it).
+ * (`sliceMeasures` leaves sung notes out). A first measure with only that held note is in the run when cue notes follow it: it is a bar of the part, and the chords have it.
  */
 function cueRun(melody: Score, from: number, to: number): number[] {
   const sung = sungNotes(melody)
   const run: number[] = []
+  let held = false
   for (let i = from; i < to; i++) {
     const m = melody.measures[i] as ScoreMeasure
     let cues = 0
@@ -59,13 +60,17 @@ function cueRun(melody: Score, from: number, to: number): number[] {
       }
     if (singing) break
     if (cues === 0) {
-      // (the held note of the part before fills the first measure: the notes come after it)
-      if (i === from && i + 1 < to) continue
+      // (the held note of the part before fills the first measure: the notes come after it. It is a bar of the part, as the chords have it)
+      if (i === from && i + 1 < to) {
+        held = true
+        continue
+      }
       break
     }
     run.push(i)
     if (pickup) break
   }
+  if (held && run.length) run.unshift(from)
   // A run that is cut short by singing and has more cue notes after it (the voices come in over an
   // instrumental, and it goes on) is only part of it: a partial line would mislead, so there is none
   const last = run[run.length - 1]
