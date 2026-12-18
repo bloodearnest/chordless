@@ -943,6 +943,10 @@ describe('the setlist page: header, menu and keys', () => {
         await rig.page.sections.setHideMode(0, 0, 'show-lyrics')
         rig.page.header.showDisplay()
         expect(settings.display).to.not.equal('both')
+        // (a part with its notes shown in place of its chords is none of the three)
+        for (const state of Object.values(rig.page.sections.states[0])) state.hideMode = 'melody'
+        rig.page.header.showDisplay()
+        expect(settings.display).to.equal('')
       })
 
       it('keeps the sheet, and never shows the lyrics, while the song is drawn again for a new key', async () => {

@@ -169,11 +169,9 @@ export class SectionController {
       ...this.host.root.querySelectorAll<SongSection>(`song-section[song-index="${songIndex}"]`),
     ]
     for (const display of this.host.root.querySelectorAll('song-display')) {
-      found.push(
-        ...(display.shadowRoot?.querySelectorAll<SongSection>(
-          `song-section[song-index="${songIndex}"]`
-        ) ?? [])
-      )
+      /* v8 ignore next -- a song-display has its shadow root as soon as it is made */
+      const root = display.shadowRoot ?? display
+      found.push(...root.querySelectorAll<SongSection>(`song-section[song-index="${songIndex}"]`))
     }
     return found
       .map(section => ({ section, sectionIndex: Number(section.getAttribute('section-index')) }))
