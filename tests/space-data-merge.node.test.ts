@@ -531,10 +531,45 @@ test('a write whose answer was lost is as one whose answer arrived: the edits ma
         content(applyAll(applyAll(base, mine), theirs)),
         JSON.stringify({ sentEdits, since, theirs })
       )
+      if (since.length === 0) assert.deepEqual(ids(result.record), ids(fresh))
       assert.equal(result.conflict, false)
     }),
     params
   )
+})
+
+// Seed 20261218. The other device can move a song only after the server accepted the additions.
+test('keeps a move of a newly added song after the answer to the additions was lost', () => {
+  const base = setlistWith([entryFor('a')])
+  const sent = setlistWith([entryFor('a'), entryFor('d'), entryFor('e')])
+  const fresh = setlistWith([entryFor('e'), entryFor('a'), entryFor('d')], { version: 3 })
+  for (const attempts of [[sent], [sent, base]]) {
+    const from = baseAfterAttempts(
+      'setlist',
+      base as unknown as SpaceRecord,
+      attempts,
+      fresh as unknown as SpaceRecord
+    )
+    const result = merge(from as unknown as SpaceSetlist, sent, fresh)
+    assert.deepEqual(ids(result.record), ['e', 'a', 'd'])
+    assert.equal(result.conflict, false)
+  }
+})
+
+test('reports competing moves of the additions when a later retry also moved them', () => {
+  const base = setlistWith([entryFor('a')])
+  const sent = setlistWith([entryFor('a'), entryFor('d'), entryFor('e')])
+  const local = setlistWith([entryFor('d'), entryFor('a'), entryFor('e')])
+  const fresh = setlistWith([entryFor('e'), entryFor('a'), entryFor('d')], { version: 3 })
+  const from = baseAfterAttempts(
+    'setlist',
+    base as unknown as SpaceRecord,
+    [local, sent],
+    fresh as unknown as SpaceRecord
+  )
+  const result = merge(from as unknown as SpaceSetlist, local, fresh)
+  assert.deepEqual(ids(result.record), ids(local))
+  assert.equal(result.conflict, true)
 })
 
 test('only what the server shows as sent is taken as sent: a write that did not arrive is not', () => {
