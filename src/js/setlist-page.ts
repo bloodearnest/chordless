@@ -27,7 +27,7 @@ import { type SongInfoDialog, SongRangeChangedEvent } from '../components/song-i
 import {
   BpmChangeEvent,
   PadSetChoiceEvent,
-  SongMelodyToggleEvent,
+  SongDisplayChangeEvent,
   SongResetClickEvent,
   type SongSettingsPopover,
 } from '../components/song-settings-popover.ts'
@@ -1706,7 +1706,7 @@ export class SetlistPage {
     )
   }
 
-  /** The header's edit mode and info buttons, its expanding, and the song's settings (with its melody button) */
+  /** The header's edit mode and info buttons, its expanding, and the song's settings (with how it is shown) */
   _listenToHeader(signal: AbortSignal) {
     const appHeader = this.root.querySelector<AppHeader>('#app-header')
     if (!appHeader) return
@@ -1771,7 +1771,11 @@ export class SetlistPage {
       // Listen to musical metadata clicks (only works in edit mode)
       musicalMetadata.addEventListener(
         SongSettingsClickEvent.type,
-        () => songSettingsPopover.toggle(),
+        () => {
+          // (the parts may have been changed one by one since it was last open)
+          this.header.showDisplay()
+          songSettingsPopover.toggle()
+        },
         { signal }
       )
 
@@ -1787,12 +1791,18 @@ export class SetlistPage {
         { signal }
       )
 
-      // The melody button: this song as its melody sheet, or its lyrics
+      // How the whole song is shown: its lyrics, its chords, both, or its lead sheet
       songSettingsPopover.addEventListener(
-        SongMelodyToggleEvent.type,
-        () => {
+        SongDisplayChangeEvent.type,
+        async event => {
           const index = this.currentSongIndex
-          if (index >= 0) void this.setMelodyMode(index, !this._melodyOn.has(index))
+          if (index < 0) return
+          if (event.display === 'sheet') await this.setMelodyMode(index, true)
+          else {
+            if (this._melodyOn.has(index)) await this.setMelodyMode(index, false)
+            this.sections.setSongDisplay(index, event.display)
+          }
+          this.header.showDisplay()
         },
         { signal }
       )
@@ -2134,6 +2144,10 @@ export class SetlistPage {
   }
 
   /** Whether a song is shown as its melody sheet */
+  songDisplay(songIndex: number) {
+    return this.sections.songDisplay(songIndex)
+  }
+
   isMelodyOn(song: RuntimeSong): boolean {
     return this._melodyOn.has(this.songs.indexOf(song))
   }

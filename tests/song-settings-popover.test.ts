@@ -2,7 +2,7 @@ import { expect, fixture, html } from '@open-wc/testing'
 import {
   BpmChangeEvent,
   PadSetChoiceEvent,
-  SongMelodyToggleEvent,
+  SongDisplayChangeEvent,
   SongResetClickEvent,
   type SongSettingsPopover,
 } from '../src/components/song-settings-popover.ts'
@@ -134,23 +134,45 @@ describe('song-settings-popover', () => {
     expect(resets).to.equal(1)
   })
 
-  it('has the button for the lead sheet: it says which it would show, is pressed while it is shown, and is greyed out when there is none', async () => {
+  it('offers the four ways to show the song, lights the one in use, and says which was chosen', async () => {
     const el = await show()
-    const toggle = () => el.shadowRoot?.querySelector('.melody-button') as HTMLButtonElement
-    let presses = 0
-    el.addEventListener(SongMelodyToggleEvent.type, () => presses++)
-    expect(toggle().textContent?.trim()).to.equal('Show the lead sheet')
-    expect(toggle().getAttribute('aria-pressed')).to.equal('false')
-    toggle().click()
-    expect(presses).to.equal(1)
-    el.melodyMode = true
+    const choices = () => [
+      ...(el.shadowRoot?.querySelectorAll<HTMLButtonElement>('[role="radio"]') ?? []),
+    ]
+    expect(choices().map(choice => choice.textContent?.trim())).to.deep.equal([
+      'Lyrics',
+      'Chords',
+      'Both',
+      'Lead sheet',
+    ])
+    // (when its parts differ, none is lit)
+    expect(choices().map(choice => choice.getAttribute('aria-checked'))).to.deep.equal([
+      'false',
+      'false',
+      'false',
+      'false',
+    ])
+    el.display = 'both'
     await el.updateComplete
-    expect(toggle().textContent?.trim()).to.equal('Show the lyrics')
-    expect(toggle().getAttribute('aria-pressed')).to.equal('true')
+    expect(choices().map(choice => choice.getAttribute('aria-checked'))).to.deep.equal([
+      'false',
+      'false',
+      'true',
+      'false',
+    ])
+    const chosen: string[] = []
+    el.addEventListener(SongDisplayChangeEvent.type, event => chosen.push(event.display))
+    for (const choice of choices()) choice.click()
+    expect(chosen).to.deep.equal(['lyrics', 'chords', 'both', 'sheet'])
+  })
+
+  it('greys out the lead sheet for a song that has none', async () => {
+    const el = await show()
     el.melodyUnavailable = true
     await el.updateComplete
-    expect(toggle().textContent?.trim()).to.equal('No lead sheet for this song')
-    expect(toggle().disabled).to.equal(true)
+    const sheet = el.shadowRoot?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[3]
+    expect(sheet?.disabled).to.equal(true)
+    expect(sheet?.title).to.equal('No lead sheet for this song')
   })
 
   describe('as a popup', () => {

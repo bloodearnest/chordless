@@ -58,6 +58,8 @@ export interface HeaderHost {
   melodyOf(song: RuntimeSong): Promise<unknown>
   /** Whether the song is shown as its melody sheet */
   isMelodyOn(song: RuntimeSong): boolean
+  /** How the parts of a song are shown, if they agree */
+  songDisplay(songIndex: number): 'lyrics' | 'chords' | 'both' | ''
   /** The route of a song of this setlist, or of its overview (-1) */
   _routeFor(songIndex: number): Route
   /** The overview, once it is made */
@@ -143,8 +145,8 @@ export class SetlistHeader {
   #melodyFor: RuntimeSong | null = null
 
   /**
-   * The melody button, in the song's settings (edit mode): greyed out for a song with no melody, pressed while
-   * the song is shown as the sheet. The header takes the page's colour for the sheet (`melody-mode`).
+   * The song's display choices, in its settings (edit mode): its lyrics, its chords, both, or its lead sheet
+   * (greyed out for a song with none). The header takes the page's colour for the sheet (`melody-mode`).
    */
   async showScore(song: RuntimeSong | null): Promise<void> {
     const appHeader = this.#find<AppHeader>('#app-header')
@@ -154,17 +156,31 @@ export class SetlistHeader {
     this.#melodyFor = song
     if (!song) {
       settings.melodyUnavailable = false
-      settings.melodyMode = false
+      settings.display = ''
       appHeader.melodyMode = false
       return
     }
-    // (greyed out until the lookup says there is a sheet, so the button never appears and disappears)
+    // (greyed out until the lookup says there is a sheet, so the choice never appears and disappears)
     settings.melodyUnavailable = true
+    this.showDisplay()
     const found = await this.host.melodyOf(song)
     if (this.#melodyFor !== song) return
     settings.melodyUnavailable = !found
-    settings.melodyMode = Boolean(found) && this.host.isMelodyOn(song)
-    appHeader.melodyMode = settings.melodyMode
+    appHeader.melodyMode = Boolean(found) && this.host.isMelodyOn(song)
+    this.showDisplay()
+  }
+
+  /** How the song is shown now, for the settings: the sheet, or what its parts agree on */
+  showDisplay() {
+    const settings = this.#find<SongSettingsPopover>('#song-settings-popover')
+    const song = this.#song
+    if (!settings) return
+    settings.display =
+      song && this.host.isMelodyOn(song)
+        ? 'sheet'
+        : song
+          ? this.host.songDisplay(this.host.currentSongIndex)
+          : ''
   }
 
   /**
