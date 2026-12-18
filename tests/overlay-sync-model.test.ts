@@ -22,7 +22,7 @@ import type { WorkerConnection } from '../src/js/worker-call.ts'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
 import { modelParams } from './model-params.ts'
 import { FakeOverlays } from './overlay-server-fake.ts'
-import { deleteDatabase } from './test-helpers.ts'
+import { deleteDatabase, prepareDevices } from './test-helpers.ts'
 
 const { describe, it } = window
 
@@ -89,11 +89,12 @@ class OverlayDevice {
   async open() {
     await this.db.init()
     // (every device has the setlists and the songs: the server holds them too)
-    for (const id of SETLISTS) await this.db.saveSetlist(makeSetlist({ id }))
-    for (const uuid of SONGS)
-      await this.db.saveSong(
+    await this.db.saveSetlistsBatch(SETLISTS.map(id => makeSetlist({ id })))
+    await this.db.saveSongsBatch(
+      SONGS.map(uuid =>
         makeSong({ uuid, id: `title-${uuid}`, chordproFileId: `chart-${uuid}`, title: uuid })
       )
+    )
   }
 
   async sync() {
@@ -308,7 +309,7 @@ describe('devices and the overlays of an account, run through random changes and
     server.reachableSongs = new Set(SONGS)
     const devices = Array.from({ length: DEVICES }, (_, i) => new OverlayDevice(`d${i}`, server))
     try {
-      for (const device of devices) await device.open()
+      await prepareDevices(devices, device => device.open())
       const owners = new Map<string, number>()
       /** What each item should hold, if every change were made in turn (what a person did last is what is there) */
       const model = {

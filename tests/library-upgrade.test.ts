@@ -37,7 +37,7 @@ async function upgradeFrom(build: PastBuild | undefined, seed: number) {
   try {
     await db.init()
     const library = generateLibrary(seed, { songs: 30, weeks: 8 })
-    await installLibrary(db, library, server, { as: build })
+    await installLibrary([{ db, as: build }], library, server)
 
     // Other devices and people change the library, and this one is upgraded and syncs for the first time since: the first sync
     // is what finds the details hashed as the old build did, so the library must have moved on before it
@@ -101,7 +101,7 @@ describe('a device upgraded from an older build, with a realistic library', () =
       const connection: WorkerConnection = { origin: 'https://library.test', fetch: server.fetch }
       try {
         await db.init()
-        await installLibrary(db, generateLibrary(3, { songs: 30 }), server, { as: build })
+        await installLibrary([{ db, as: build }], generateLibrary(3, { songs: 30 }), server)
         songsChangedHere()
         await syncPersonalLibrarySongs('lib1', db, connection)
         const versions = [...server.songs.values()].map(row => row.version)

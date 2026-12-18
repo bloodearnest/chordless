@@ -376,7 +376,7 @@ It is for two things the random-edit model tests cannot do:
 
 - **Upgrades.** What a device remembers of a library, from when it last agreed with it, is made by the build it had then, and
   a build that changes what it stores (what is hashed: `docs/SYNC_ARCHITECTURE.md`) makes everything the device has not touched
-  look different. `PAST_BUILDS` lists those builds; `installLibrary(db, library, server, { as: build })` puts the library on a
+  look different. `PAST_BUILDS` lists those builds; `installLibrary([{ db, as: build }], library, server)` puts the library on a
   device as that build left it, `moveServerOn(server, seed)` changes the library as other devices do (a key, where a song came
   from, a chart, a lead sheet, a deletion), and `library-upgrade.test.ts` then syncs and checks that the device took it all,
   with no conflict, and kept its own setlists. **When you change what the app stores or hashes, add the build you left to
@@ -384,7 +384,9 @@ It is for two things the random-edit model tests cannot do:
 - **The random-edit model.** The song model test (`library-song-model.test.ts`) takes its songs from `generateLibrary`, a
   pool of five that the seed fast-check draws changes: so a song has an origin that can change, a lead sheet, a variant, as a
   church's does. With songs of one kind, the same faults needed five times the runs to find, or were never reached.
-- **Where the devices begin.** The song model test starts each run with some of the pool already on the library and on every
+- **Where the devices begin.** Each run opens a fresh local IndexedDB database per device. Independent devices
+  can be prepared together. The shared library is seeded once, and actions and syncs run in order so the seed replays
+  the same sequence. The song model test starts each run with some of the pool already on the library and on every
   device, each device remembering them as a random build left them (`PAST_BUILDS`, or the current one), so a device that has
   not synced since an older build is in every run, and not only after an `update-build` action. It found, in 900 runs, a
   second fault in the fix for the 5 Dec one (a device's own deletion raises the library's version, which was taken for the

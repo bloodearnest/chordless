@@ -34,7 +34,7 @@ import {
   FakeServer as Server,
   serverSetlist,
 } from './space-server-fake.ts'
-import { deleteDatabase } from './test-helpers.ts'
+import { deleteDatabase, prepareDevices } from './test-helpers.ts'
 
 const { describe, it } = window
 
@@ -344,7 +344,7 @@ describe('devices and a server, run through random edits and faults', () => {
     for (const id of lists) server.setlists.set(id, start(id))
     const devices = Array.from({ length: DEVICES }, (_, i) => new Device(`d${i}`, server))
     try {
-      for (const device of devices) await device.open()
+      await prepareDevices(devices, device => device.open())
       // (what the world would be if every edit were applied in turn, to compare with when the edits are all of different things)
       const model = new Map(lists.map(id => [id, shape(start(id))]))
       const written = new Map<string, Set<unknown>>()
@@ -471,7 +471,7 @@ describe('devices and a server, run through random edits and faults', () => {
     server.setlists.set('L1', initial('L1'))
     const devices = Array.from({ length: DEVICES }, (_, i) => new Device(`d${i}`, server))
     try {
-      for (const device of devices) await device.open()
+      await prepareDevices(devices, device => device.open())
       const written = new Map<string, Set<unknown>>()
       for (const action of actions) {
         const device = devices[action.device]

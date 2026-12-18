@@ -8,7 +8,7 @@
  *
  * It also says what a library was *as an older build left it* (`PAST_BUILDS`): what a device remembers of the library from
  * when it last agreed with it is made by the build it had then, and a build that hashes differently than the one before
- * makes every song a device has not touched look edited here (5 Dec 2026). `installLibrary(db, library, { as: build })`
+ * makes every song a device has not touched look edited here (5 Dec 2026). `installLibrary([{ db, as: build }], library, server)`
  * puts the library on a device the way that build left it, and `moveServerOn` changes the library as other devices and
  * people do while this one is not looking.
  */
@@ -18,6 +18,7 @@ import { legacyMetadataHash, metadata } from '../src/js/library-song-sync.ts'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
 import { hashText } from '../src/js/utils/hash.ts'
 import type { FakeLibrary } from './library-server-fake.ts'
+import { prepareDevices } from './test-helpers.ts'
 
 // ---- a seeded source of choices ----
 
@@ -306,26 +307,19 @@ export const PAST_BUILDS: PastBuild[] = [
 /** The newest build: the one under test, which remembers what the code says it should */
 export const CURRENT_BUILD = 'current'
 
-export interface InstallOptions {
-  /** The build that last agreed with the library; the current one if none is given */
+interface Installation {
+  db: ChordlessDB
+  /** The build that last agreed with the library, defaulting to the current build */
   as?: PastBuild
 }
 
-/**
- * The device's records of the library, and the library's own copy, as when they last agreed. The library is made on the first
- * device it is given to; a later device holds the same, with what it remembers made by the build it is given.
- */
+/** Write each song to the shared library once, then give each device the records its build would have kept. */
 export async function installLibrary(
-  db: ChordlessDB,
+  devices: Installation[],
   library: GeneratedLibrary,
-  server: FakeLibrary,
-  options: InstallOptions = {}
+  server: FakeLibrary
 ): Promise<void> {
   for (const { song, chart, score } of library.songs) {
-    await db.saveChordPro({ id: song.chordproFileId, content: chart, contentHash: hashText(chart) } as never) // biome-ignore format: one line
-    if (score) await db.saveScore(score)
-    await db.saveSong(song)
-    // (the library has it once: another device that is given the library finds it there, as it would)
     if (!server.songs.has(song.uuid))
       await server.handle('PUT', `/api/libraries/lib1/songs/${song.uuid}`, null, {
         baseVersion: null,
@@ -334,20 +328,31 @@ export async function installLibrary(
         ...(song.deletedAt ? { deleted: true } : {}),
       })
   }
-  for (const setlist of library.setlists) await db.saveSetlist(setlist)
 
-  // The device has agreed with the library on all of it: what it remembers of that is made by the build that did it
-  for (const { song } of library.songs) {
-    const row = server.songs.get(song.uuid)
-    if (!row) continue
-    const details = options.as ? await options.as.detailsHash(song as never) : await sha256Hex(JSON.stringify(metadata(song as never))) // biome-ignore format: one line
-    await db.updateSong(song.uuid, current => {
-      current.version = row.version
-      current.libraryHash = row.contentHash
-      current.libraryMetadataHash = details
-      return undefined
-    })
-  }
+  await prepareDevices(devices, async ({ db, as }) => {
+    const songs: SongInput[] = []
+    for (const { song, chart, score } of library.songs) {
+      const row = server.songs.get(song.uuid)
+      if (!row) throw new Error(`The library did not accept ${song.uuid}`)
+      await db.saveChordPro({
+        id: song.chordproFileId,
+        content: chart,
+        contentHash: hashText(chart),
+      })
+      if (score) await db.saveScore(score)
+      const details = as
+        ? await as.detailsHash(song as never)
+        : await sha256Hex(JSON.stringify(metadata(song as never)))
+      songs.push({
+        ...song,
+        version: row.version,
+        libraryHash: row.contentHash,
+        libraryMetadataHash: details,
+      })
+    }
+    await db.saveSongsBatch(songs)
+    await db.saveSetlistsBatch(library.setlists)
+  })
 }
 
 // ---- what happens to the library while a device is not looking ----
