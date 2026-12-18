@@ -23,11 +23,7 @@ describe('instrument pitch', () => {
     assert.equal(normalizePitch(undefined), 'concert')
   })
 
-  test('moves the chords up as the instrument reads them: a whole step, a sixth, a fifth', () => {
-    assert.equal(pitchSemitones('concert'), 0)
-    assert.equal(pitchSemitones('bb'), 2)
-    assert.equal(pitchSemitones('eb'), 9)
-    assert.equal(pitchSemitones('f'), 7)
+  test('an unknown instrument stays at concert pitch', () => {
     assert.equal(pitchSemitones('nope'), 0)
   })
 
@@ -48,6 +44,7 @@ test('an instrument reads up as far as its name is below C, and anything stored 
     const name = pitchShort(option.id).replace('♭', 'b')
     const below = option.id === 'concert' ? 0 : (12 - noteToSemitone(name)) % 12
     assert.equal(option.semitones, below, option.id)
+    assert.equal(pitchSemitones(option.id), below, option.id)
   }
   fc.assert(
     fc.property(

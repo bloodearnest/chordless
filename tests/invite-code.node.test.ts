@@ -105,17 +105,8 @@ test('every character of the alphabet is made, and none more often than chance a
   for (const n of counts.values()) assert.ok(n > 800 && n < 1200, String(n))
 })
 
-test('a typed code is the same code whatever its case, spaces and dashes', () => {
-  // (the last is long enough to look like an older long code: found by the property above)
-  for (const typed of [
-    'KXR7M2QD',
-    'kxr7m2qd',
-    'KXR7-M2QD',
-    ' kxr7 m2qd ',
-    'kxr7-m2qd\n',
-    'K--X--R-7--M2-QD',
-  ])
-    assert.equal(normalizeInviteCode(typed), 'KXR7M2QD', typed)
+test('a short code with enough dashes to look like a legacy long code is still short', () => {
+  assert.equal(normalizeInviteCode('K--X--R-7--M2-QD'), 'KXR7M2QD')
 })
 
 test('text that is not a code is none, and an older long code is left as it is', () => {

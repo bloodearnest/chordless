@@ -129,14 +129,6 @@ describe('transposeChord', () => {
     assert(result.valid, 'C to D valid flag')
   })
 
-  // Major chords C to F (flats)
-
-  // Chords with extensions
-
-  // Chords with bass notes
-
-  // Minor key transposition
-
   // Special values pass through
   it("transposeChord('|', 'C', 'D')", () => {
     const result = transposeChord('|', 'C', 'D')
@@ -151,27 +143,6 @@ describe('transposeChord', () => {
     assert(!result.transposed, 'Invalid chord not transposed')
     assert(!result.valid, 'Invalid chord marked invalid')
   })
-
-  // No transposition (same key)
-
-  // Flat to sharp keys
-
-  // Sharp to flat keys
-
-  // Complex real-world examples
-
-  // Very complex chords
-
-  // Borrowed/chromatic chords
-  // bVII maj7 (borrowed from parallel minor)
-
-  // Major III (chromatic mediant)
-
-  // Minor iv (borrowed from parallel minor)
-
-  // Complex borrowed chords with bass notes
-
-  // This case now stays sharp per Nashville defaults; keeping assertion for historical context
 })
 
 describe('Nashville numbers', () => {
