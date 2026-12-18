@@ -265,6 +265,7 @@ test.describe('Editing a setlist', () => {
     await cards.nth(1).getByRole('button', { name: 'Remove song' }).click()
     await expect(modal).toContainText(BRAVO)
     await modal.getByRole('button', { name: 'Cancel' }).click()
+    await expect(modal).toHaveCount(0)
     await expect(cards).toHaveCount(3)
 
     await cards.nth(1).getByRole('button', { name: 'Remove song' }).click()

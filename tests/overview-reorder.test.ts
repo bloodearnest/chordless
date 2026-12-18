@@ -265,11 +265,12 @@ describe('OverviewReorder', () => {
     expect(moves).to.deep.equal([[0, 3]])
   })
 
-  it('lets go of a frame it was waiting for when the drag ends first', async () => {
+  it('uses the last move even when the pointer is released before the next frame', async () => {
     handle(0).dispatchEvent(pointer('pointerdown', { clientY: 5 }))
     document.dispatchEvent(pointer('pointermove', { clientY: 400 }))
     document.dispatchEvent(pointer('pointerup', { clientY: 400 }))
     await nextFrame()
+    expect(moves).to.deep.equal([[0, 3]])
     expect(reorder.isDragging).to.equal(false)
   })
 

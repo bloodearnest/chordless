@@ -57,27 +57,38 @@ test('an error in the page is reported, with the device and the page it was on',
   await page.goto('/')
   await page.waitForFunction(() => document.querySelector('nav-menu'))
 
+  // Startup spans may arrive first, or in a separate batch.
+  const errorReport = () => {
+    for (const batch of batches) {
+      for (const group of batch.resourceSpans) {
+        const span = group.scopeSpans
+          .flatMap(scope => scope.spans)
+          .find(s => s.name === 'chordless.error')
+        if (span) return { group, span }
+      }
+    }
+    return undefined
+  }
   // (the reports start when the page is idle: an error is thrown until one is heard. The page
   // flushes when it is left, and the tests' clock is not running, so they leave it)
   await expect
     .poll(
       async () => {
         await throwAndLeave(page)
-        return batches.length
+        return errorReport()
       },
       { timeout: 30_000, intervals: [500] }
     )
-    .toBeGreaterThan(0)
+    .toBeDefined()
 
-  const [batch] = batches
+  const report = errorReport()
+  if (!report) throw new Error('Missing error span')
   const resource = Object.fromEntries(
-    batch.resourceSpans[0].resource.attributes.map(a => [a.key, a.value.stringValue])
+    report.group.resource.attributes.map(a => [a.key, a.value.stringValue])
   )
   expect(resource['service.name']).toBe('chordless-web')
   expect(resource['user_agent.original']).toContain('Mozilla')
-  const span = batch.resourceSpans[0].scopeSpans[0].spans.find(s => s.name === 'chordless.error')
-  expect(span).toBeTruthy()
-  const attributes = Object.fromEntries(span?.attributes.map(a => [a.key, a.value]) ?? [])
+  const attributes = Object.fromEntries(report.span.attributes.map(a => [a.key, a.value]))
   expect(attributes['chordless.route']).toEqual({ stringValue: expect.any(String) })
   expect(attributes['chordless.online']).toEqual({ boolValue: true })
   const device = (attributes['device.id'] as { stringValue: string }).stringValue
@@ -149,11 +160,11 @@ test('a setlist session: opened, then left, with the same session id on both and
     .poll(
       async () => {
         await throwAndLeave(page)
-        return spans.length
+        return spans.find(span => span.name === 'chordless.error')
       },
       { timeout: 30_000, intervals: [500] }
     )
-    .toBeGreaterThan(0)
+    .toBeDefined()
 
   await page.locator('welcome-card').getByRole('button', { name: 'Add a sample setlist' }).click()
   await expect(page.locator('setlist-overview song-card')).toHaveCount(4)
@@ -212,8 +223,9 @@ test('a setlist session: opened, then left, with the same session id on both and
   expect(open?.attributes['chordless.setlist.window']).toEqual({
     stringValue: expect.stringMatching(/^auto:[012]$/),
   })
+  // A view left before its first frame has no entry. Keep the order when both were measured.
   expect(leave?.attributes['chordless.perf.by_song']).toEqual({
-    stringValue: expect.stringMatching(/^-1:\d+\/\d+@\d+(,1:\d+\/\d+@\d+)?$/),
+    stringValue: expect.stringMatching(/^(?:-1:\d+\/\d+@\d+(?:,1:\d+\/\d+@\d+)?|1:\d+\/\d+@\d+)$/),
   })
   expect(leave?.attributes['chordless.setlist.songs_viewed']).toEqual({ intValue: 1 })
   expect(leave?.attributes['chordless.setlist.song_changes']).toEqual({ intValue: 1 })

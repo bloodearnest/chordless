@@ -1122,7 +1122,7 @@ describe('song-import: corners', () => {
     it('says it is reading the song, and the lead sheet, until it is done', async () => {
       await opened(async () => {
         const element = await importer()
-        let finish: (value: unknown) => void = () => {}
+        let finish: (() => void) | undefined
         element.stage = () =>
           new Promise(resolve => {
             finish = () => resolve({ stageId: 'slow', score: null, chart: parseChartText('', '') })
@@ -1135,11 +1135,12 @@ describe('song-import: corners', () => {
             leadSheet: new TextEncoder().encode('%PDF-1.4').buffer,
           },
         })
-        await waitFor(() => element._progress === 'Reading the lead sheet…')
+        // The progress message can appear before stage has started.
+        await waitFor(() => finish !== undefined)
         const text = await said(element)
         expect(text).to.contain('Reading the lead sheet…')
         expect($(element, 'textarea')).to.equal(null)
-        finish(null)
+        must(finish)()
         await waitFor(() => element._state === 'choices')
         expect(await said(element)).to.not.contain('Reading the lead sheet')
       })

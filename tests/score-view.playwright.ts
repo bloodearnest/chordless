@@ -172,9 +172,11 @@ test('an instrumental part shows chords by default, and melody when chosen', asy
     await db.saveScore(scoreRecord('info-test-song', xml, 'G'))
   }, CUE_XML)
   await page.goto('/setlist/melody-setlist/song/0')
-  await page.reload()
-
   const intro = page.locator('song-section[data-label="Intro"]')
+  await expect(intro).toBeVisible()
+  await page.reload()
+  await expect(intro).toBeVisible()
+
   const sung = page.locator('song-section[data-label="Verse 1"]')
   await enterEditMode(page)
   const melody = intro.getByRole('button', { name: 'Show Melody in Intro' })

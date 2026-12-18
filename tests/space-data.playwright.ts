@@ -72,7 +72,7 @@ test('D1 metadata sends after the local commit without a debounce and replays of
   const serverName = () => page.evaluate(() => window.d1SpaceServer?.row.name)
   const writes = () => page.evaluate(() => window.d1SpaceServer?.writes)
   // With page timers paused, neither Drive's debounce nor a periodic tick can deliver these writes.
-  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100))
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 60_000))
   await page.evaluate(async () => {
     const { openDefaultSpace } = await import('/js/all-spaces.ts')
     await (await openDefaultSpace()).updateSetlist('d1-service', row => {
