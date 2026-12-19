@@ -212,10 +212,11 @@ re-deriving this design is against, one step lower, so it is the first stage.
 
 - Written back, every chart is its file exactly (161 of 161), and any text at all is (a property test, with one that it reads
   ChordPro as `ChordProParser` does).
-- 157 of 161 read as `ChordProParser` reads them. The other 4 are the charts with a key change, and each is a bug of the
-  old parser: a line of two directives is read as one, so `{keychange: F#}{comment: Verse 3}` loses the label (the verse is
-  shown as part of the chorus before it), and `{comment: Chorus 2} {keychange: D}` shows `{keychange: D}` as a note. Nothing
-  in the app reads `{keychange}`: 8 sections in the library are in another key than their chart says.
+- 157 of 161 read as `ChordProParser` read them. The other 4 were the charts with a key change, and each a bug of the
+  old parser (fixed in #652): a line of two directives was read as one, so `{keychange: F#}{comment: Verse 3}` lost the
+  label (the verse was shown as part of the chorus before it), and `{comment: Chorus 2} {keychange: D}` showed
+  `{keychange: D}` as a note. Nothing in the app read `{keychange}` (8 sections in the library are in another key than their
+  chart says); now a section has its key, and is transposed in it. All 161 now read as `ChordProParser` does.
 - 1,033 of 1,036 labels are given a kind for every section they name. `~~` (5) is no section: SongSelect breaks a long
   section into stanzas so, and it is read as the section before going on. `Yoruba` and `Ukrainian` (a verse in another
   language) are left as other.

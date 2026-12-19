@@ -2,8 +2,7 @@
  * A ChordPro chart read once into a typed form (`docs/RECONCILE.md`, "The experiment", stage 1): a section's label is a kind, a
  * number, a variant and a note; a bracket is a chord, a chord in brackets, no chord, a bar line, a repeat sign or a beat; a line is
  * sung or a line of bars; a key change is the key of the sections after it. Every character of the file is kept, so that
- * `writeChart` gives back exactly what was read, and `toParsedChart` gives what `ChordProParser` does (but for a line of two
- * directives, which it reads as one: `{keychange: F#}{comment: Verse 3}` lost the label).
+ * `writeChart` gives back exactly what was read, and `toParsedChart` gives what `ChordProParser` does.
  *
  * Nothing here reads or writes stored data, and the same text always gives the same form.
  */
@@ -108,8 +107,13 @@ export interface ReadLine {
 
 export interface ReadSection {
   label: Label | null
-  /** The key in force where the section starts: the chart's, or the last `{keychange}` before it or on its label's line */
+  /**
+   * The key the section is in: the chart's, or the last `{keychange}` before it, on its label's line, or after its label before
+   * any line (as `ChordProParser` reads it)
+   */
   key: string | null
+  /** That `{keychange}`, where there was one: null for a section in the chart's own key */
+  keyChange: string | null
   lines: ReadLine[]
   /** Text after the label's directive on its line, trimmed: `{comment: Chorus} (first time a cappella)` (in `label.note` too) */
   after: string | null
@@ -332,18 +336,22 @@ function sourceLines(content: string): SourceLine[] {
 const hasWords = (pieces: Piece[]) =>
   pieces.some(piece => piece.type === 'words' && /[\p{L}\p{N}]/u.test(piece.text))
 
+/** A line with nothing in it: only empty brackets, `[]` (`ChordProParser` keeps no such line) */
+const empty = (line: ReadLine) => line.pieces.every(piece => piece.type === 'mark' && !piece.raw)
+
 export function readChart(content: string): ReadChart {
   const source = sourceLines(content)
   const directives: Directive[] = []
   const sections: ReadSection[] = []
   const trailer: string[] = []
   let key: string | null = null
+  let change: string | null = null
   let current: ReadSection | null = null
   source.forEach((line, index) => {
     if (line.type === 'trailer') trailer.push(line.text)
     else if (line.type === 'content') {
       if (!current) {
-        current = { label: null, key, lines: [], after: null, source: null }
+        current = { label: null, key, keyChange: change, lines: [], after: null, source: null }
         sections.push(current)
       }
       current.lines.push({
@@ -352,22 +360,31 @@ export function readChart(content: string): ReadChart {
         source: index,
       })
     } else if (line.type === 'directives') {
-      let labelled: ReadSection | null = null
       const second = line.parts.length === 2 ? line.parts[1] : undefined
       // (a label's note: what LABEL_WITH_NOTE found, never blank)
       const after = second?.type === 'text' ? second.text.trim() : null
       for (const part of line.parts) {
         if (part.type !== 'directive') continue
         if (part.name === 'comment' && part.value !== null) {
-          labelled = { label: parseLabel(part.value, after), key, lines: [], after, source: index }
-          current = labelled
-          sections.push(labelled)
+          current = {
+            label: parseLabel(part.value, after),
+            key,
+            keyChange: change,
+            lines: [],
+            after,
+            source: index,
+          }
+          sections.push(current)
         } else if (part.value !== null && part.name) {
           directives.push(part)
           if (part.name === 'key' && key === null && !sections.length) key = part.value
-          if (part.name === 'keychange') {
-            key = part.value
-            if (labelled) labelled.key = key
+          if (part.name === 'keychange' && part.value) {
+            key = change = part.value
+            // (and the key of the section it is in, if that has no lines yet: a change on or just after its label)
+            if (current?.lines.every(empty)) {
+              current.key = key
+              current.keyChange = change
+            }
           }
         }
       }
@@ -437,6 +454,7 @@ export function toParsedChart(
     const out: ChartSection = section.after
       ? { type: 'section', label, note: section.after, lines: [] }
       : { type: 'section', label, lines: [] }
+    if (section.keyChange) out.key = section.keyChange
     for (const each of section.lines) {
       const parsed = segmentsOf(each.pieces)
       if (parsed.segments.length) out.lines.push(parsed)
