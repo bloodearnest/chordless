@@ -122,6 +122,7 @@ export class SetlistShare extends LitElement {
       }
 
       a.btn {
+        padding-inline: clamp(0.75rem, 3vw, 1.5rem);
         text-decoration: none;
       }
 
@@ -191,6 +192,7 @@ export class SetlistShare extends LitElement {
 
       @media (max-height: 48rem) {
         section {
+          padding-bottom: 0;
           gap: 0.5rem;
         }
 

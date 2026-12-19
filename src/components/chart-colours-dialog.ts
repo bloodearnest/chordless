@@ -154,6 +154,11 @@ export class ChartColoursDialog extends LitElement {
 
       /* One line still shows the chords and lyrics on a short screen. */
       @media (max-height: 48rem) {
+        .preview {
+          margin-bottom: 0.5rem;
+          padding-inline: 0.5rem;
+        }
+
         .preview .line + .line {
           display: none;
         }
@@ -200,12 +205,11 @@ export class ChartColoursDialog extends LitElement {
 
       details {
         border-top: 1px solid var(--tint-border);
-        padding-bottom: 0.25rem;
       }
 
       summary {
         cursor: pointer;
-        padding: 0.75rem 0;
+        padding: 0.625rem 0;
         font-size: var(--font-ui);
         font-weight: 600;
       }
