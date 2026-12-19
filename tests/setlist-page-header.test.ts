@@ -813,6 +813,12 @@ describe('the setlist page: header, menu and keys', () => {
         rig.page.showSong(0, true)
         await rig.page.header.show(rig.page.songs[0], true)
         await until(() => enabled())
+        // Disabling the focused choice during a refresh sends Escape to the page.
+        const refresh = rig.page.header.showScore(rig.page.songs[0])
+        expect(must($<SongSettingsPopover>('#song-settings-popover')).melodyUnavailable).to.equal(
+          false
+        )
+        await refresh
         rig.page.showSong(1, true)
         await rig.page.header.show(rig.page.songs[1], true)
         await until(() => toggle()?.disabled)

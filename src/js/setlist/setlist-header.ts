@@ -153,6 +153,7 @@ export class SetlistHeader {
     const settings = this.#find<SongSettingsPopover>('#song-settings-popover')
     /* v8 ignore next -- the header is there whenever the page is */
     if (!appHeader || !settings) return
+    const changedSong = this.#melodyFor !== song
     this.#melodyFor = song
     if (!song) {
       settings.melodyUnavailable = false
@@ -160,8 +161,9 @@ export class SetlistHeader {
       appHeader.melodyMode = false
       return
     }
-    // (greyed out until the lookup says there is a sheet, so the choice never appears and disappears)
-    settings.melodyUnavailable = true
+    // Disable the choice while checking a new song. On a refresh, disabling
+    // the focused button would send Escape to the page behind the dialog.
+    if (changedSong) settings.melodyUnavailable = true
     this.showDisplay()
     const found = await this.host.melodyOf(song)
     if (this.#melodyFor !== song) return
