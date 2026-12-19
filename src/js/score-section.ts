@@ -188,7 +188,26 @@ export function songCues(
     texts,
     String(parsed.metadata?.time ?? '')
   )
-  return measures.some(Boolean) || placements.some(Boolean)
-    ? { melody: found.melody, key: found.key, measures, placements }
+  const lined = measures.map((run, i) => withChartBars(run, placements[i]))
+  return lined.some(Boolean) || placements.some(Boolean)
+    ? { melody: found.melody, key: found.key, measures: lined, placements }
     : null
+}
+
+/**
+ * How many bars more or fewer the notes of a part may have than the chart writes for it, and still be shown. A pickup into
+ * the next part makes one more, and a chart that leaves one out one fewer: more than that and one of the two is not the part.
+ */
+const BARS_APART = 1
+
+/**
+ * A part's notes, only where they are about as many bars as the chart's chords for it (`BARS_APART`): the grid and a line
+ * of music for the same part then stand for the same bars. Where the chart has no bars for the part, the notes are shown as they are.
+ */
+function withChartBars(
+  run: number[] | null,
+  placement: Placement | null | undefined
+): number[] | null {
+  if (!run || !placement) return run
+  return Math.abs(run.length - placement.bars.length) <= BARS_APART ? run : null
 }

@@ -258,6 +258,10 @@ choice in the part's Show options (All, Lyrics, Chords, **Lead sheet**, None; th
   short, with more cue-only bars after it (voices over an instrumental), is only part of it, so it is not offered. Where
   nothing matches there is no option and no staff, never a wrong one. A sheet section that comes up more than once gives
   its first whole go.
+- **The bars must agree with the chart's.** Where the chart has bars for the part (its chords in the sheet's bars, or
+  its own written in bars: `docs/JAZZ_CHARTS.md`), the notes are offered only if they are within one bar of its count
+  (`withChartBars`; a pickup into the next part is the one more). More or fewer than that and one of the two is not the part, so there is
+  no option, rather than a staff of other bars than the grid has. Where the chart has no bars, the notes are offered as above.
 - **Checked on the 137 sheets in `export/`** (read from the PDFs, against each chart): 111 have cue notes; the staff is
   offered for 97 parts in those (38 instrumental, 29 intro, 15 turnaround, 11 ending, outro or interlude, and the rest
   combined names). Most of the rest are cue notes over sung parts (a harmony line), which are left out by design; the

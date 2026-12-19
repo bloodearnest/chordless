@@ -246,4 +246,29 @@ describe('the cues of a song', () => {
     const bare = melodyOf('Song', [bar([note('C', 4, { duration: 4 })])])
     assert.equal(songCues({ melody: bare, key: 'C' }, parsed), null)
   })
+
+  it('shows the notes of a part only where they are about as many bars as the chart writes for it', () => {
+    // (the sheet's intro is two bars; a chart written in bars gives it 3, which is one more: shown; and 5: not)
+    const bars = (n: number) => ({
+      type: 'section' as const,
+      label: 'Intro',
+      lines: [
+        {
+          segments: [
+            { chord: '|', lyrics: '' },
+            ...Array.from({ length: n }, () => [
+              { chord: 'E', lyrics: '' },
+              { chord: '|', lyrics: '' },
+            ]).flat(),
+          ],
+        },
+      ],
+    })
+    const chartOf = (n: number) =>
+      ({ metadata: {}, sections: [bars(n)] }) as unknown as Parameters<typeof songCues>[1]
+    assert.deepEqual(songCues({ melody: sheet, key: 'C' }, chartOf(2))?.measures, [[0, 1]])
+    assert.deepEqual(songCues({ melody: sheet, key: 'C' }, chartOf(3))?.measures, [[0, 1]])
+    assert.deepEqual(songCues({ melody: sheet, key: 'C' }, chartOf(1))?.measures, [[0, 1]])
+    assert.deepEqual(songCues({ melody: sheet, key: 'C' }, chartOf(5))?.measures, [null])
+  })
 })
