@@ -208,6 +208,23 @@ re-deriving this design is against, one step lower, so it is the first stage.
    committed), with the 3 songs known to be two versions and strophic hymns among them. A wrong binding called sure is
    worse than a question; this is where "sure" is checked, and the rule for a split is tested.
 
+**Stage 1, first results** (`src/js/chart-read.ts`, measured by `scripts/chart-read-report.ts`; 161 distinct charts):
+
+- Written back, every chart is its file exactly (161 of 161), and any text at all is (a property test, with one that it reads
+  ChordPro as `ChordProParser` does).
+- 157 of 161 read as `ChordProParser` reads them. The other 4 are the charts with a key change, and each is a bug of the
+  old parser: a line of two directives is read as one, so `{keychange: F#}{comment: Verse 3}` loses the label (the verse is
+  shown as part of the chorus before it), and `{comment: Chorus 2} {keychange: D}` shows `{keychange: D}` as a note. Nothing
+  in the app reads `{keychange}`: 8 sections in the library are in another key than their chart says.
+- 1,033 of 1,036 labels are given a kind for every section they name. `~~` (5) is no section: SongSelect breaks a long
+  section into stanzas so, and it is read as the section before going on. `Yoruba` and `Ukrainian` (a verse in another
+  language) are left as other.
+- 12,313 of 12,317 brackets are of a known kind: 10,801 chords (52 of them in brackets, optional), 1,243 bar lines, 69 of
+  each repeat sign, 70 beats (`[.]`), 59 no chord, 2 footnote marks (`[*]`, and `Ab/C**`). The 4 not read are mistakes in
+  the charts (`G#m7/D#m` twice; an optional chord split over two brackets, `[(]` and `[(Asus]`). `parseChord` alone would
+  call "Ancient of" a chord: a chord is checked against a grammar of chord names first.
+- 3,454 lines are sung, 262 are lines of bars.
+
 Then: most songs binding with no question, none wrong and sure on the answers, and the 3 versions found, is design C
 as written. Bindings that are good with no section only the sheet has (no coda) is option B. Stage 1 is kept either way.
 
