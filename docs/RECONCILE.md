@@ -1,6 +1,6 @@
 # One song, many views: a canonical form for the chart and the lead sheet
 
-Status: **a design to react to, nothing built.** Written 2026-12-19 from the song-structure work
+Status: **a design to react to; an experiment under way** (below, "The experiment"), nothing in the app. Written 2026-12-19 from the song-structure work
 (the branch `claude/song-structure-model`, not merged; its design is `docs/STRUCTURE.md` there), which found the problem and stopped short of solving it. It is meant to be picked up whole in a
 fresh conversation: it says what is known, what is not, and what to decide first.
 
@@ -29,6 +29,11 @@ thing came from.
 A backup of the library (2026-12-19, from `just backup`; the song bundles hold `chordpro` and `musicxml`; the
 analysis scripts were throwaway and are described below so they can be written again). 306 songs with a chart; 273 of
 them also have a lead sheet.
+
+**These counts are about twice the songs there are.** The backup holds 318 bundles in two libraries (the owner's
+Personal space and the church's) that are mostly the same songs: 161 distinct charts, 154 distinct titles. The figures
+below count a song once per library; the percentages may stand, the counts are to be measured again with copies folded
+(the experiment's harness does).
 
 - The sheet's played order equalled the chart's order in **under 4%** of songs. They are not expected to be the same.
 - Counting only the order sections first appear in, with wordless sections ignored, and a copy of a section counted
@@ -162,10 +167,49 @@ proposal) is pure code that can run on the device; confirming is a person's job 
 
 1. Is it worth being the foundation, or is B enough? What must a song with a chart and a sheet be able to do that B
    cannot, in a real setlist?
-2. Where does a section's id live: in the chart text, or beside it?
+2. Where does a section's id live: in the chart text, or beside it? **Decided: beside it** (a record keyed by label and
+   content, healed after an edit). The experiment uses ids worked out from the content; stored ids, and where they
+   are kept, come with the storage design, drawn and approved first.
 3. What does a person see when a pairing is ambiguous, and where (import, the song's edit page, a library check)?
-4. What is a section that only one file has: a section of the form with one binding, or no section?
+4. What is a section that only one file has: a section of the form with one binding, or no section? **Decided: a
+   section of the form with one binding** (a coda only the sheet has, a tag only the chart has).
 5. When does a difference become a split? A rule a person can predict, not a score.
+
+## The experiment
+
+Agreed 2026-12-19. Four stages, each measured on the library, by a script run on the owner's computer (as
+`scripts/derived-charts-report.ts` is): it reads `.backups/`, folds the libraries' copies of a song into one, and
+prints counts, titles and section labels only. Nothing is stored and neither database is touched.
+
+The doc above goes straight to pairing the chart with the sheet, as if the chart's own sections were already
+understood. They are not: `ChordProParser` gives a label back as its text and every bracket as a chord, and each feature
+reads them again in its own way (`transpose.ts` and `section-bars.ts` each know `|`, `||:` and `N.C.`). That is the
+re-deriving this design is against, one step lower, so it is the first stage.
+
+1. **The chart read once into a typed form**, needing no sheet. A label is a kind, a number, a variant letter, a note,
+   and the parts of a label that names two (`Intro / Turnaround`, `Chorus 1 and 2 (sung together)`); a bracket is a
+   chord, a chord in brackets (optional), no chord, a bar line, or a repeat's start or end; a line is sung or a line of
+   bars. What the library has: of 24,075 brackets about 3,400 are not plain chords (2,433 bar lines, 136 of each repeat
+   sign, `N.C.`, `(no3)` chords, chords in brackets); 509 lines are chords only. Measured by: the share of labels given a
+   kind (towards all, the rest listed), of brackets given a type, and **a round trip**: the typed form written out gives
+   back the chart, for every song. The round trip is what makes it robust, and becomes a property test
+   (`docs/PROPERTY_TESTS.md`). It sits beside `ChordProParser`, with today's `ParsedChart` made from it, so the 22
+   modules that read a chart move to it one at a time, or not at all.
+2. **The form from the chart alone**: copies folded into one section, the order sung kept as the flow, and a
+   `Chorus 1b` against its `Chorus 1a` said to be the same, the same words with other chords, a few words different, or
+   other words. Measured by reading the labels and kinds of each song's form, printed, for whether it is right.
+3. **The sheet's sections bound to the form**, proposed in the order the library suggests is cheapest: the boxed name
+   (the charts are nearly all SongSelect's, 284 of 318 with its CCLI lines, and its sheets box the same names), then the
+   sheet's order aligned to the chart's flow, then the words of each verse row, then position. A sheet that writes one
+   verse of music with the other stanzas under it binds that one range to each of the chart's verses, by its row
+   (`stepWords` takes the verse): a binding to many, not a failed match. Each binding says how sure it is. **The measure
+   that decides the design: the share of songs whose every section binds with no question**, and the list of what is left.
+4. **A set of right answers**, about 20 songs written by hand (song ids and section labels, no words, so it may be
+   committed), with the 3 songs known to be two versions and strophic hymns among them. A wrong binding called sure is
+   worse than a question; this is where "sure" is checked, and the rule for a split is tested.
+
+Then: most songs binding with no question, none wrong and sure on the answers, and the 3 versions found, is design C
+as written. Bindings that are good with no section only the sheet has (no coda) is option B. Stage 1 is kept either way.
 
 ## How to measure it
 
