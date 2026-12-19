@@ -1112,6 +1112,15 @@ export class SetlistPage {
     const { signal } = this._abort
     const $ = <T extends HTMLElement>(selector: string) => this.root.querySelector<T>(selector)
 
+    // A swipe or a wheel gesture takes over from a slide started by a key or the menu.
+    const row = $('.song-container')
+    const takeOver = () => {
+      clearTimeout(this._programmaticScrollTimeout)
+      this._isProgrammaticScroll = false
+    }
+    row?.addEventListener('pointerdown', takeOver, { signal, passive: true })
+    row?.addEventListener('wheel', takeOver, { signal, passive: true })
+
     $('#live-status')?.addEventListener(
       'click',
       () => {
@@ -1438,7 +1447,8 @@ export class SetlistPage {
     // The song is drawn before it is scrolled to, so no frame shows it empty
     void this._drawAround(newIndex)
 
-    // Disable observer during programmatic scroll
+    // A newer move, including an instant jump, supersedes the previous slide.
+    clearTimeout(this._programmaticScrollTimeout)
     this._isProgrammaticScroll = true
 
     // Scroll the container to bring the section into view
@@ -1457,10 +1467,16 @@ export class SetlistPage {
         behavior: 'smooth',
       })
 
-      // Re-enable observer after scroll animation completes
-      // Smooth scrolling typically takes 300-500ms
-      clearTimeout(this._programmaticScrollTimeout)
+      // Smooth scrolling typically takes 300–500ms. The browser can interrupt
+      // it (e.g. while restoring focus after a dialog). The observer ignored
+      // the move, so finish it before handing the row back to the observer.
       this._programmaticScrollTimeout = setTimeout(() => {
+        if (
+          container.contains(section) &&
+          Math.abs(container.scrollLeft - section.offsetLeft) > 1
+        ) {
+          container.scrollTo({ left: section.offsetLeft, behavior: 'instant' })
+        }
         this._isProgrammaticScroll = false
       }, 600)
     }
