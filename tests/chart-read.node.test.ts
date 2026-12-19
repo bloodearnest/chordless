@@ -2,7 +2,7 @@
  * The chart read into a typed form (src/js/chart-read.ts, `docs/RECONCILE.md`). Two properties over generated text (see
  * "Property tests" in docs/TESTING.md): any text at all is written back exactly as it was read, and ChordPro (directives, labels
  * with notes, lines of chords and words, blank lines, any line ends and indentation, a CCLI trailer) reads as `ChordProParser`
- * reads it, but for the lines of two directives that it reads as one (and a corner of empty brackets). Then the choices: what a label and a bracket are read as.
+ * reads it (but for a corner of empty brackets). Then the choices: what a label and a bracket are read as.
  *
  * Seeded, so every run is the same. To look further:
  *   CHORDLESS_FUZZ_RUNS=20000 CHORDLESS_FUZZ_SEED=$RANDOM just test-node tests/chart-read.node.test.ts
@@ -111,21 +111,13 @@ const chartText = fc
   .map(([lines]) => lines.map(([before, line, after, eol]) => before + line + after + eol).join(''))
 
 /**
- * Where this reads a line otherwise than `ChordProParser`, on purpose: a line of two directives, which it reads as one (and
- * lost a label to); and an empty `[]` right before a `[` that is not closed, where it joins the words on both sides of the
- * `[]` into one segment, and this keeps them two (shown the same)
+ * Where this reads a line otherwise than `ChordProParser`, on purpose: an empty `[]` right before a `[` that is not closed, where
+ * it joins the words on both sides of the `[]` into one segment, and this keeps them two (shown the same)
  */
 const readOtherwise = (text: string) =>
-  text
-    .split(/\r\n?|\n/)
-    .some(
-      line =>
-        /^(?:\{[^{}]*\}\s*){2,}$/.test(line.trim()) ||
-        /^\{comment:[^}]*\}\s*(?:\{[^{}]*\}\s*)+$/.test(line.trim()) ||
-        /\[\]\[[^\]]*(?:\[|$)/.test(line)
-    )
+  text.split(/\r\n?|\n/).some(line => /\[\]\[[^\]]*(?:\[|$)/.test(line))
 
-test('ChordPro is read as ChordProParser reads it, but for a line of two directives', () => {
+test('ChordPro is read as ChordProParser reads it', () => {
   fc.assert(
     fc.property(chartText, text => {
       fc.pre(!readOtherwise(text))
@@ -156,14 +148,14 @@ test('a line of two directives is read as two, and a key change is the key of th
       ['Chorus', 'E', null],
     ]
   )
-  // (and so in the shape the app reads: ChordProParser lost "Verse 2", and showed "{keychange: E}" as a note)
+  // (and so in the shape the app reads, which gives a section a key only where a `{keychange}` has moved it)
   const parsed = toParsedChart(chart)
   assert.deepStrictEqual(
-    parsed.sections.map(section => [section.label, section.note]),
+    parsed.sections.map(section => [section.label, section.note, section.key]),
     [
-      ['Verse 1', undefined],
-      ['Verse 2', undefined],
-      ['Chorus', undefined],
+      ['Verse 1', undefined, undefined],
+      ['Verse 2', undefined, 'D'],
+      ['Chorus', undefined, 'E'],
     ]
   )
   assert.equal(parsed.metadata.keychange, 'E')
@@ -589,7 +581,25 @@ test('a chart written from a model is read back as that model', () => {
       // The sections: the lead's lines (if any) with no label, then each section's
       const lead = model.lead.length ? 1 : 0
       assert.equal(chart.sections.length, lead + model.sections.length)
-      let key = model.head.find(([name]) => name === 'key')?.[1].trim() ?? null
+      const key = model.head.find(([name]) => name === 'key')?.[1].trim() ?? null
+      // (the key change in force at each section; one written before a label goes to the section before too, if that has no
+      // lines yet: it is the same text as a change just after that section's label)
+      // (a line of nothing but `[]` is no line)
+      const hasSomething = (pieces: ChartModel['lead'][number]) =>
+        pieces.some(piece => piece.type === 'words' || piece.raw)
+      const keyChanges: (string | null)[] = []
+      model.sections.forEach((section, i) => {
+        keyChanges[i] = section.keychange ? section.keychange[0] : (keyChanges[i - 1] ?? null)
+        if (
+          section.keychange &&
+          section.keychange[1] !== 'after' &&
+          i > 0 &&
+          !model.sections[i - 1]?.lines.some(hasSomething)
+        ) {
+          keyChanges[i - 1] = section.keychange[0]
+        }
+      })
+      const changed = (i: number) => keyChanges[i] ?? null
       if (lead) assert.equal(chart.sections[0]?.label, null)
       model.sections.forEach((section, i) => {
         const read = chart.sections[lead + i]
@@ -612,8 +622,8 @@ test('a chart written from a model is read back as that model', () => {
           section.label.text
         )
         assert.equal(read.after, after)
-        if (section.keychange) key = section.keychange[0]
-        assert.equal(read.key, key)
+        assert.equal(read.key, changed(i) ?? key)
+        assert.equal(read.keyChange, changed(i))
       })
 
       // The lines: each kept in its section, its pieces as modelled, sung where it has words
@@ -643,12 +653,8 @@ test('a chart written from a model is read back as that model', () => {
       )
       assert.equal(chart.ccliSongNumber, model.trailer === null ? null : String(model.trailer))
 
-      // And in the app's shape: what ChordProParser reads, where no line holds two directives
-      if (
-        !model.sections.some(section => section.keychange && section.keychange[1] !== 'own line')
-      ) {
-        assert.deepStrictEqual(toParsedChart(chart), new ChordProParser().parse(text))
-      }
+      // And in the app's shape: what ChordProParser reads
+      assert.deepStrictEqual(toParsedChart(chart), new ChordProParser().parse(text))
     }),
     params
   )
