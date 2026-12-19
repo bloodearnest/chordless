@@ -220,8 +220,10 @@ fails any test whose page throws an uncaught error, starts with the first-use mo
 runs), so the year-less dates in the seeded setlists ("Sun, 11 Oct") don't change when the
 year does. It also has:
 
-- `openApp(page, path)`: opens a view once the service worker controls it. The app
-  reloads itself when that first happens, which would otherwise land mid-test.
+- `openApp(page, path)` waits for an active service worker to control the page, any first-install
+  reload to finish, and the router to show the first view (`window.chordlessBooted`). Use this before
+  writing fixtures, submitting a share or starting another navigation. Tests of worker installation or
+  the initial cache can use `waitForServiceWorker(page)` without waiting for the view.
 - `seedSong(page, { setlistId })` and `seedSetlist(page)`: put a song, or a setlist of
   three songs (`SETLIST_SONGS`), in the app's database, the way the app stores them.
 - `fromDB(page, method, ...args)`: calls a `ChordlessDB` method in the page, to check

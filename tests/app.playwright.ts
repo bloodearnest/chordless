@@ -97,19 +97,19 @@ test.describe('Loading', () => {
   test.use({ serviceWorkers: 'block' })
 
   test('modal content is not in the page until app-modal is defined', async ({ page }) => {
-    // Hold app-modal.js, so the element stays undefined
+    // Wait for the module request so the assertions run while its response is held.
+    const modalModule = /\/components\/app-modal\.ts$/
     let releaseModal
     const modalHeld = new Promise(resolve => {
       releaseModal = resolve
     })
-    await page.route(/\/components\/app-modal\.ts$/, async route => {
+    await page.route(modalModule, async route => {
       await modalHeld
       await route.continue()
     })
 
-    await page.goto('/', { waitUntil: 'commit' })
-    await page.waitForFunction(() => document.querySelector('nav-menu'))
-    await page.waitForTimeout(500) // time for the home view to have shown, if it were going to
+    await Promise.all([page.waitForRequest(modalModule), page.goto('/', { waitUntil: 'commit' })])
+    await expect(page.locator('nav-menu')).toBeAttached()
     expect(await page.evaluate(() => customElements.get('app-modal'))).toBeUndefined()
     // The home view waits for app-modal, so its modal's content can't show unstyled
     await expect(page.locator('#create-setlist-modal')).toHaveCount(0)

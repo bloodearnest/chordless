@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { redact } from '../worker/src/telemetry.ts'
 import { makeSong } from './builders.ts'
 import { linkFor } from './email-link-for.ts'
-import { expect, test, waitForServiceWorker } from './fixtures.ts'
+import { expect, openApp, test, waitForServiceWorker } from './fixtures.ts'
 import { email } from './make-email.ts'
 import { must } from './must.ts'
 import { sampleRecord } from './score-sample.ts'
@@ -294,8 +294,7 @@ const isReport = (request: import('@playwright/test').Request) =>
 
 test('the repair page fetches the app again and keeps what the person has', async ({ page }) => {
   const reports = await captureReports(page)
-  await page.goto('/')
-  await waitForServiceWorker(page)
+  await openApp(page)
   await keepSomething(page)
 
   await page.goto('/repair.html')
@@ -336,8 +335,7 @@ test('the repair page fetches the app again and keeps what the person has', asyn
 })
 
 test('the repair page changes nothing when there is no connection', async ({ page, context }) => {
-  await page.goto('/')
-  await waitForServiceWorker(page)
+  await openApp(page)
   await page.goto('/repair.html')
   await context.setOffline(true)
   try {
@@ -485,8 +483,7 @@ test('robots.txt is a text file, not the app shell', { tag: '@logic' }, async ({
 
 test('every view runs with no Content-Security-Policy violations', async ({ page }) => {
   const violations = await collectViolations(page)
-  await page.goto('/')
-  await waitForServiceWorker(page)
+  await openApp(page)
   for (const [path, view] of VIEWS) {
     await page.goto(path)
     await expect(page.locator(view), path).toBeVisible()
@@ -499,8 +496,7 @@ test('the melody sheet is engraved under the page policy, by a worker with a pol
   request,
 }) => {
   const violations = await collectViolations(page)
-  await page.goto('/')
-  await waitForServiceWorker(page)
+  await openApp(page)
   // (the built app has no module paths to import, so the records go straight into its database)
   const chordpro = {
     id: 'chordpro-built-melody',
@@ -582,8 +578,7 @@ test('the real app is named Chordless, not the dev name', { tag: '@logic' }, asy
 
 test('opening a setlist link works under the Content-Security-Policy', async ({ page }) => {
   const violations = await collectViolations(page)
-  await page.goto('/')
-  await waitForServiceWorker(page)
+  await openApp(page)
   await page.goto(
     await linkFor(
       email(
