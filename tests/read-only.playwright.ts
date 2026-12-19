@@ -23,11 +23,14 @@ test.describe('A space the user can only read', () => {
     await expect(page.locator('setlist-overview')).toContainText('Alpha')
     await expect(page.locator('#app-header .edit-toggle')).toHaveCount(1)
     // Sharing by link needs Drive, but the song list to paste is still there
-    await page.locator('#share-button').click()
+    const share = page.locator('#share-button')
+    // Open from the keyboard so the dialog has a focused control to return to.
+    await share.press('Enter')
     await expect(page.locator('setlist-share #copy-song-list')).toBeVisible()
     await expect(page.locator('setlist-share #mode-link')).toHaveCount(0)
     await page.keyboard.press('Escape')
     await expect(page.locator('setlist-share app-modal[open]')).toHaveCount(0)
+    await expect(share).toBeFocused()
 
     // A song: edit mode can be entered (what is changed there stays on this device)
     await page.keyboard.press('ArrowRight')

@@ -518,7 +518,11 @@ and a dialog's usual content does not scroll up and down on a 375 x 667 one.
   an address, or says why it cannot be visited.
 - `tests/mobile-layout.playwright.ts`: visits each page at each size, and fails if the page itself is wider than the screen. It then
   finds every `<app-modal>` in the page (through the shadow roots), opens it, and fails if its body scrolls sideways or the dialog is wider
-  than the screen, naming the component and the dialog's heading.
+  than the screen, naming the component and the dialog's heading. At 375 x 667 it also checks for vertical scrolling in the body.
+  Four dialogs already scroll in this sweep (Create New Setlist, Chart colours and fonts, Why install Chordless? and Share this setlist).
+  Remove each entry from `longDialogs` when its content fits. All four still get the width checks.
+  Only pages that show seeded songs or a setlist need the extra visit to prepare them. Include a new page in the seeded group if it
+  needs that content for its usual layout.
 - `tests/fluid-layout.node.test.ts`: every route name is in `mobile-pages.ts`; and no width, min-width, flex-basis or grid column in a
   component or the stylesheet is fixed at 240px or more (an `ALLOWED` entry says what keeps one on a screen).
 - A dialog the sweep cannot fill (its content comes after data or a choice) has a test of its own at the sizes: the print dialog's, in

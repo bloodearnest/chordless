@@ -23,16 +23,27 @@ const ENGRAVE_MS = 20_000
 
 /** The lead sheet choice is in the song's settings: edit mode, then the key and capo (in the header), open them */
 async function openSongSettings(page: Page) {
-  if ((await page.locator('body.edit-mode').count()) === 0)
-    await page.getByRole('button', { name: 'Toggle edit mode' }).click()
-  await page.locator('#musical-metadata').click()
+  await enterEditMode(page)
+  const metadata = page.locator('#musical-metadata')
+  await expect(metadata).toHaveAttribute('edit-mode')
+  await metadata.click()
+  await expect(page.getByRole('dialog', { name: 'Song settings' })).toBeVisible()
+}
+
+async function closeSongSettings(page: Page) {
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name: 'Song settings' })).toBeHidden()
+  await expect(page.locator('#musical-metadata')).toHaveAttribute('edit-mode')
 }
 
 /** Choose how the song is shown, in its settings, and put them away to see the song */
 async function pressMelodyButton(page: Page, name: string) {
   await openSongSettings(page)
-  await page.getByRole('radio', { name }).click()
-  await page.keyboard.press('Escape')
+  const choice = page.getByRole('radio', { name })
+  await choice.click()
+  // Applying the display choice can load a score and change the route.
+  await expect(choice).toBeChecked({ timeout: ENGRAVE_MS })
+  await closeSongSettings(page)
 }
 
 test('a song with a melody can be shown as its sheet, and back to its lyrics', async ({ page }) => {
@@ -51,7 +62,7 @@ test('a song with a melody can be shown as its sheet, and back to its lyrics', a
 
   await openSongSettings(page)
   await expect(page.getByRole('radio', { name: 'Lead sheet' })).toBeEnabled()
-  await page.keyboard.press('Escape')
+  await closeSongSettings(page)
   await pressMelodyButton(page, 'Lead sheet')
 
   // the sheet is engraved by Verovio in its worker, in the key the song is in in this setlist (A)
@@ -64,7 +75,7 @@ test('a song with a melody can be shown as its sheet, and back to its lyrics', a
     'aria-checked',
     'true'
   )
-  await page.keyboard.press('Escape')
+  await closeSongSettings(page)
 
   // a reload stays on the sheet
   await page.reload()
