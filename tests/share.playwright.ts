@@ -72,7 +72,10 @@ test.describe('A setlist shared by a link the Worker keeps', () => {
       page,
     }) => {
       await serveShare(context)
+      // On a cold start the app has to boot and fetch the share before it can render it.
+      const response = page.waitForResponse(`**/api/shares/${ID}`)
       await page.goto(`/s/${ID}`)
+      expect((await response).ok()).toBe(true)
       await expect(page.locator('setlist-overview')).toContainText('Amazing Grace')
       await expect(page.getByRole('dialog', { name: 'Welcome to Chordless' })).toHaveCount(0)
     })
