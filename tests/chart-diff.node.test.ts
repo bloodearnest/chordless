@@ -286,34 +286,35 @@ const chordpro = (sections: Section[], shift = 0) =>
     )
     .join('\n')
 
-const nothing = (side: SectionComparison[]) =>
-  side.map(s => ({ label: s.label, differences: [], variations: [] }))
 const differencesOf = (side: SectionComparison[]) =>
   side.map(s => ({ label: s.label, differences: s.differences }))
 const noDifferences = (side: SectionComparison[]) =>
   side.map(s => ({ label: s.label, differences: [] }))
 
 describe('compareCharts, over generated charts', () => {
-  it('finds no differences between a chart and itself, in any key once the shift is given', () => {
+  it('finds no differences or variations between a chart and itself in any key once the shift is given', () => {
     fc.assert(
       fc.property(chartArb, fc.integer({ min: 0, max: 11 }), (sections, n) => {
         const r = compareCharts(chordpro(sections), chordpro(sections, n), { shift: (12 - n) % 12 })
-        assert.deepEqual(differencesOf(r.chart), noDifferences(r.chart))
-        assert.deepEqual(differencesOf(r.sheet), noDifferences(r.sheet))
+        const expected = sections.map(({ label }) => ({ label, differences: [], variations: [] }))
+        assert.deepEqual(r.chart, expected)
+        assert.deepEqual(r.sheet, expected)
       }),
       params
     )
   })
 
-  it('finds no variations between a chart and itself, in any key once the shift is given', () => {
-    fc.assert(
-      fc.property(chartArb, fc.integer({ min: 0, max: 11 }), (sections, n) => {
-        const r = compareCharts(chordpro(sections), chordpro(sections, n), { shift: (12 - n) % 12 })
-        assert.deepEqual(r.chart, nothing(r.chart))
-        assert.deepEqual(r.sheet, nothing(r.sheet))
-      }),
-      params
-    )
+  it('finds no variations when shifting a slash chord back down in every key', () => {
+    // The generator spells Db as C#. Both the root and the bass must move.
+    const chart = verse(['[Dbmaj7/F]Holy is the Lord God Almighty who was'])
+    const expected = [{ label: 'Verse 1', differences: [], variations: [] }]
+    for (let n = 0; n < 12; n++) {
+      const chord = nameOf({ root: 1, quality: 'maj7', bass: 5 }, n)
+      const sheet = verse([`[${chord}]Holy is the Lord God Almighty who was`])
+      const r = compareCharts(chart, sheet, { shift: -n })
+      assert.deepEqual(r.chart, expected, chord)
+      assert.deepEqual(r.sheet, expected, chord)
+    }
   })
 
   it('finds no differences when the sheet has its sections in another order, sung twice, or broken in other places', () => {
