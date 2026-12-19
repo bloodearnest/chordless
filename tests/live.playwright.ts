@@ -256,22 +256,48 @@ test.describe('Editing a setlist', () => {
   })
 
   test('deleting a song asks first, then removes it from the setlist', async ({ page }) => {
-    await page.goto(await seedSetlist(page))
     const cards = page.locator('setlist-overview song-card')
-    await expect(cards).toHaveCount(3)
-    await enterEditMode(page)
-    const modal = page.locator('app-modal[open]')
+    const remove = cards.nth(1).getByRole('button', { name: 'Remove song' })
+    const modal = page.locator('#delete-song-modal[open]')
+    const askToRemove = async () => {
+      await remove.click()
+      await expect(modal).toContainText(BRAVO)
+    }
 
-    await cards.nth(1).getByRole('button', { name: 'Remove song' }).click()
-    await expect(modal).toContainText(BRAVO)
-    await modal.getByRole('button', { name: 'Cancel' }).click()
-    await expect(modal).toHaveCount(0)
-    await expect(cards).toHaveCount(3)
+    await test.step(
+      'Open the overview and enable song removal',
+      async () => {
+        await page.goto(await seedSetlist(page))
+        await expect(cards).toHaveCount(3)
+        await expect(page.locator('#overview')).toBeInViewport({ ratio: 0.99 })
+        await enterEditMode(page)
+        await expect(remove).toBeVisible()
+      },
+      { timeout: 15000 }
+    )
 
-    await cards.nth(1).getByRole('button', { name: 'Remove song' }).click()
-    await modal.getByRole('button', { name: 'Remove' }).click()
-    await expect(cards).toHaveCount(2)
-    await expect.poll(() => storedOrder(page)).toEqual([ALPHA, CHARLIE].map(uuid))
+    await test.step(
+      'Cancel removing Bravo',
+      async () => {
+        await askToRemove()
+        await modal.getByRole('button', { name: 'Cancel' }).click()
+        await expect(modal).toHaveCount(0)
+        await expect(cards).toHaveCount(3)
+      },
+      { timeout: 10000 }
+    )
+
+    await test.step(
+      'Confirm removing Bravo and check the saved order',
+      async () => {
+        await askToRemove()
+        await modal.getByRole('button', { name: 'Remove', exact: true }).click()
+        await expect(modal).toHaveCount(0)
+        await expect(cards).toHaveCount(2)
+        await expect.poll(() => storedOrder(page)).toEqual([ALPHA, CHARLIE].map(uuid))
+      },
+      { timeout: 10000 }
+    )
   })
 
   test("changing a song's key in the overview transposes it, and keeps it", {
