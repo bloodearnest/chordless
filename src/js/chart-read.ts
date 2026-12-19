@@ -174,15 +174,15 @@ function parsePart(text: string, before: LabelPart | undefined): LabelPart {
 /** What a section's label says: `Chorus 1a`, `Bridge 2 (a cappella)`, `Intro / Turnaround`, `Outro - 5/4` */
 export function parseLabel(text: string, after: string | null = null): Label {
   let rest = text.trim()
-  if (/^~+$/.test(rest))
-    return {
-      text: rest,
-      parts: [],
-      note: after?.trim() || null,
-      time: null,
-      together: false,
-      continues: true,
-    }
+  // (the text after the directive, `(first time a cappella)`, is a note, its brackets left off)
+  const afterNote =
+    after
+      ?.trim()
+      .replace(/^\((.*?)\)?$/, '$1')
+      .trim() || null
+  if (/^~+$/.test(rest)) {
+    return { text: rest, parts: [], note: afterNote, time: null, together: false, continues: true }
+  }
   const notes: string[] = []
   let time: string | null = null
   const bracketed = /\s*\(([^()]*)\)?\s*$/.exec(rest)
@@ -197,11 +197,7 @@ export function parseLabel(text: string, after: string | null = null): Label {
     if (/^\d+\/\d+$/.test(said)) time = said
     else notes.unshift(said)
   }
-  const said = after
-    ?.trim()
-    .replace(/^\((.*?)\)?$/, '$1')
-    .trim()
-  if (said) notes.push(said)
+  if (afterNote) notes.push(afterNote)
   const parts: LabelPart[] = []
   for (const piece of rest.split(/\s+\/\s+|\s+(?:and|&)\s+/i)) {
     if (piece.trim()) parts.push(parsePart(piece.trim(), parts.at(-1)))
