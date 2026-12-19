@@ -40,15 +40,29 @@ test('the service worker is a classic script, which older browsers can run', asy
 })
 
 test('after one visit, every view opens with no network', async ({ page, context }) => {
-  // Only the home page is visited online: the worker must have cached the rest at install
-  await page.goto('/')
-  await waitForServiceWorker(page)
+  // A single 30s timeout expired on Windows Edge. Bound the first visit and
+  // each offline route separately so a timeout identifies the slow step.
+  test.setTimeout(60_000)
+  await test.step(
+    'Install from the home page alone',
+    async () => {
+      await page.goto('/')
+      await waitForServiceWorker(page)
+    },
+    { timeout: 30_000 }
+  )
 
   await context.setOffline(true)
   try {
     for (const [path, view] of VIEWS) {
-      await page.goto(path)
-      await expect(page.locator(view), path).toBeVisible()
+      await test.step(
+        `Open ${path} offline`,
+        async () => {
+          await page.goto(path)
+          await expect(page.locator(view), path).toBeVisible()
+        },
+        { timeout: 10_000 }
+      )
     }
   } finally {
     await context.setOffline(false)

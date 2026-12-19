@@ -78,7 +78,19 @@ how long the tests took (2026-10-25): Linux 2.0 minutes with three, 2.4 with two
 every two processors. Linux Chromium and Windows Edge each run two parallel shards with three
 workers per runner. Every scheduled shard must pass for `ci-ok`. To reproduce the first shard
 on a pull request, use `CHORDLESS_WORKERS=3 just test-e2e chromium --shard=1/2` or
-`CHORDLESS_WORKERS=3 just test-e2e msedge --shard=1/2 --grep-invert @logic`.
+`CHORDLESS_WORKERS=3 just test-edge-shard 1 --grep-invert @logic`. For the weekly or manual
+Edge selection omit `--grep-invert @logic`.
+
+Edge splits by measured file time. Playwright runs the files in `scripts/ci/edge-first.txt` on
+shard 1 and the inverse on shard 2. New files go to shard 2 automatically. Shard 1 selects only
+the development project so it can skip the production build. Across seven Windows PR runs
+on 18–19 December 2026 the listed files accounted for about 54% of the summed median file
+times, leaving room on shard 2 for the build and the switch to the production project.
+To rebalance, sum case durations per file from several Windows runs, take each file's median
+and move whole development files between the halves by editing the list. Check with `--list`
+that the two selections together match `just test-e2e msedge --list` exactly once, with
+and without the PR filter.
+
 Both Chromium shards also run on deploy. The unit job saves the shared Linux cache, and the
 first Edge shard saves the Windows cache.
 

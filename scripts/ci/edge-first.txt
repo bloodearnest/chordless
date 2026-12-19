@@ -1,0 +1,10 @@
+# Edge shard 1, by file. Shard 2 runs the inverse, including the production build.
+# Keep the project prefix so moving a file to another project cannot drop it.
+# Timing sample and how to rebalance: docs/CI.md.
+[msedge] > app.playwright.ts
+[msedge] > chart-annotations.playwright.ts
+[msedge] > live.playwright.ts
+[msedge] > mobile-layout.playwright.ts
+[msedge] > setlist-print.playwright.ts
+[msedge] > songs.playwright.ts
+[msedge] > views.playwright.ts
