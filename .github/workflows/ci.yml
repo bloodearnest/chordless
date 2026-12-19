@@ -268,9 +268,9 @@ jobs:
       # them. The weekly run, and a run by hand, run them here too
       - run: |
           if [ "$EVENT" = schedule ] || [ "$EVENT" = workflow_dispatch ]; then
-            just test-e2e msedge --shard="$SHARD/2"
+            just test-edge-shard "$SHARD"
           else
-            just test-e2e msedge --shard="$SHARD/2" --grep-invert @logic
+            just test-edge-shard "$SHARD" --grep-invert @logic
           fi
         env:
           EVENT: ${{ github.event_name }}

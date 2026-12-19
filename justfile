@@ -252,6 +252,17 @@ test-browser-headless *args:
 test-e2e browser *args: db-local
     CHORDLESS_BROWSER={{browser}} npx playwright test {{args}}
 
+# Windows CI's two Edge shards. Only the second needs the production build.
+test-edge-shard shard *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    list=scripts/ci/edge-first.txt
+    case {{quote(shard)}} in
+        1) just test-e2e msedge --project=msedge --test-list="$list" {{args}} ;;
+        2) just test-e2e msedge --test-list-invert="$list" {{args}} ;;
+        *) echo 'Choose Edge shard 1 or 2' >&2; exit 1 ;;
+    esac
+
 # Run the browser tests in WebKit (Safari's engine) instead of Chromium; opt-in, as it is slow: just test-webkit tests/app.playwright.ts
 test-webkit *args:
     @if [ ! -d "node_modules" ]; then echo "Installing dependencies..."; npm install; fi
