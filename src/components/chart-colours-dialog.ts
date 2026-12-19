@@ -152,6 +152,13 @@ export class ChartColoursDialog extends LitElement {
         margin-bottom: 0.3em;
       }
 
+      /* One line still shows the chords and lyrics on a short screen. */
+      @media (max-height: 48rem) {
+        .preview .line + .line {
+          display: none;
+        }
+      }
+
       .preview .seg {
         display: inline-flex;
         flex-direction: column;
@@ -182,14 +189,25 @@ export class ChartColoursDialog extends LitElement {
         font-size: var(--font-ui);
       }
 
-      section {
-        border-top: 1px solid var(--tint-border);
-        padding: 0.75rem 0;
+      app-modal::part(header) {
+        padding-inline: clamp(0.75rem, 4vw, 2rem);
       }
 
-      h3 {
-        margin: 0 0 0.5rem;
+      app-modal::part(body),
+      app-modal::part(actions) {
+        padding: clamp(0.75rem, 4vw, 2rem);
+      }
+
+      details {
+        border-top: 1px solid var(--tint-border);
+        padding-bottom: 0.25rem;
+      }
+
+      summary {
+        cursor: pointer;
+        padding: 0.75rem 0;
         font-size: var(--font-ui);
+        font-weight: 600;
       }
 
       /* A name and its controls side by side, or one under the other where they do not fit (a flex row that
@@ -610,6 +628,7 @@ export class ChartColoursDialog extends LitElement {
   }
 
   override render() {
+    const expanded = matchMedia('(min-width: 40rem) and (min-height: 50rem)').matches
     const lyrics = t('colours-lyrics')
     const chords = t('colours-chords')
     const annotations = t('colours-annotations')
@@ -619,21 +638,21 @@ export class ChartColoursDialog extends LitElement {
           ${t(this._theme === 'dark' ? 'colours-editing-dark' : 'colours-editing-light')}
         </p>
         ${this._renderPreview()}
-        <section aria-label=${lyrics}>
-          <h3>${lyrics}</h3>
+        <details ?open=${expanded}>
+          <summary>${lyrics}</summary>
           ${this._renderColour('lyrics', t('colours-colour'))} ${this._renderFont('lyrics', lyrics)}
-        </section>
-        <section aria-label=${chords}>
-          <h3>${chords}</h3>
+        </details>
+        <details ?open=${expanded}>
+          <summary>${chords}</summary>
           ${this._renderColour('chords', t('colours-colour'))} ${this._renderTint('chord_tint')}
           ${this._renderFont('chords', chords)}
-        </section>
-        <section aria-label=${annotations}>
-          <h3>${annotations}</h3>
+        </details>
+        <details ?open=${expanded}>
+          <summary>${annotations}</summary>
           ${this._renderColour('annotation_private', t('colours-annotation-private'))}
           ${this._renderColour('annotation_shared', t('colours-annotation-shared'))}
           ${this._renderTint('annotation_tint')} ${this._renderFont('annotations', annotations)}
-        </section>
+        </details>
         <div class="actions" slot="actions">
           <button
             class="btn"

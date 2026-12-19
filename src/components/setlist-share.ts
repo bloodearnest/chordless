@@ -78,11 +78,15 @@ export class SetlistShare extends LitElement {
         display: block;
       }
 
+      app-modal::part(body) {
+        padding: clamp(0.75rem, 4vw, 2rem);
+      }
+
       section {
         display: flex;
         flex-direction: column;
         gap: 1rem;
-        padding: 1rem;
+        padding-block: 0.75rem;
       }
 
       p {
@@ -135,12 +139,13 @@ export class SetlistShare extends LitElement {
         min-width: 0;
       }
 
-      /* Both panels share one cell, so the modal is as tall as the taller and does not jump */
+      /* On a tall screen give both panels the same space so the modal does not jump. */
       .panels {
         display: grid;
       }
 
       .panel {
+        min-width: 0;
         grid-area: 1 / 1;
       }
 
@@ -162,7 +167,7 @@ export class SetlistShare extends LitElement {
       textarea {
         width: 100%;
         box-sizing: border-box;
-        min-height: 18rem;
+        min-height: min(18rem, 32dvh);
         padding: 0.6rem;
         border-radius: 4px;
         border: 1px solid var(--tint-strong);
@@ -173,6 +178,28 @@ export class SetlistShare extends LitElement {
         resize: vertical;
       }
 
+      details {
+        font-size: var(--font-ui-small);
+        line-height: 1.4;
+      }
+
+      summary {
+        cursor: pointer;
+        padding-block: 0.5rem;
+        font-weight: 600;
+      }
+
+      @media (max-height: 48rem) {
+        section {
+          gap: 0.5rem;
+        }
+
+        /* An expanded QR code or a resized song list only needs room on its own tab. */
+        .panel[inert] {
+          display: none;
+        }
+      }
+
       ul {
         margin: 0;
         padding-left: 1.25rem;
@@ -181,7 +208,8 @@ export class SetlistShare extends LitElement {
       }
 
       img {
-        align-self: center;
+        display: block;
+        margin-inline: auto;
         width: min(16rem, 100%);
         height: auto;
         image-rendering: pixelated;
@@ -485,7 +513,7 @@ export class SetlistShare extends LitElement {
         }}
       >${label}</button>
     `
-    return html`<div class="modes" style="padding: 1rem 1rem 0">
+    return html`<div class="modes">
       ${button('link', t('share-mode-link'))} ${button('list', t('share-mode-list'))}
     </div>`
   }
@@ -544,12 +572,14 @@ export class SetlistShare extends LitElement {
     }
     return html`
       <p>${t('share-link-text')}</p>
-      <ul>
-        <li>${t('share-link-point-1')}</li>
-        <li>${t('share-link-point-2')}</li>
-        <li>${t('share-server-point-3')}</li>
-        <li>${t('share-link-point-4')}</li>
-      </ul>
+      <details ?open=${matchMedia('(min-height: 48rem)').matches}>
+        <summary>${t('share-link-point-4')}</summary>
+        <ul>
+          <li>${t('share-link-point-1')}</li>
+          <li>${t('share-link-point-2')}</li>
+          <li>${t('share-server-point-3')}</li>
+        </ul>
+      </details>
       <div class="actions center">
         <button class="btn primary" ?disabled=${this._busy} @click=${this._create}>
           ${this._busy ? t('share-making') : t('share-create')}
@@ -576,7 +606,10 @@ export class SetlistShare extends LitElement {
             `
         }
       </div>
-      <img src=${qrDataUrl(this._url)} alt=${t('share-qr')} />
+      <details ?open=${matchMedia('(min-height: 48rem)').matches}>
+        <summary>${t('share-qr')}</summary>
+        <img src=${qrDataUrl(this._url)} alt=${t('share-qr')} />
+      </details>
     `
   }
 

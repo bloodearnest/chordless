@@ -41,8 +41,12 @@ export class WhyInstall extends LitElement {
       outline-offset: 2px;
     }
 
+    app-modal::part(body) {
+      padding: clamp(0.75rem, 4vw, 2rem);
+    }
+
     .why {
-      padding: 0 1.5rem 1.5rem;
+      overflow-wrap: anywhere;
       color: var(--text-color, #1a1a1a);
       font-size: var(--font-ui-small);
       line-height: 1.5;

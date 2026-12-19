@@ -1,6 +1,7 @@
 // The mobile layout rule (CLAUDE.md, "UI is fluid"): every page, and every dialog on it, fits a phone as wide as the
 // narrowest we hold to, and never scrolls sideways. A page that is added is in tests/mobile-pages.ts, and a dialog on it
 // (an <app-modal>, found wherever it is in the page) is opened and measured with no more said.
+import type { SetlistShare } from '../src/components/setlist-share.ts'
 import { expect, openApp, seedSetlist, test } from './fixtures.ts'
 import { MOBILE_PAGES, MOBILE_VIEWPORTS } from './mobile-pages.ts'
 
@@ -36,14 +37,6 @@ async function overflows(page: import('@playwright/test').Page): Promise<string[
       }
     }
     walk(document)
-    // Existing long dialogs on the smallest iOS 17 phone. Remove each exception
-    // as its content is folded away. The share confirmation is a separate dialog.
-    const longDialogs = new Set([
-      'page "Create New Setlist"',
-      'chart-colours-dialog "Chart colours and fonts"',
-      'why-install "Why install Chordless?"',
-      'setlist-share "Share this setlist"',
-    ])
     for (const modal of modals) {
       const host = (modal.getRootNode() as ShadowRoot).host
       const name = `${host?.localName ?? 'page'} "${modal.getAttribute('heading') ?? ''}"`
@@ -59,17 +52,31 @@ async function overflows(page: import('@playwright/test').Page): Promise<string[
         throw new Error(`Failed to open ${name}`)
       const body = modal.shadowRoot?.querySelector('.modal-body')
       const content = modal.shadowRoot?.querySelector('.modal-content') as HTMLElement | null
-      if (body) {
-        side(`the dialog ${name}`, body)
+      const checkBody = (label: string) => {
+        if (!body) throw new Error(`Missing body for ${label}`)
+        side(`the dialog ${label}`, body)
         if (
           window.innerWidth === 375 &&
           window.innerHeight === 667 &&
-          !longDialogs.has(name) &&
           body.scrollHeight > body.clientHeight
         )
           found.push(
-            `the dialog ${name} scrolls vertically by ${body.scrollHeight - body.clientHeight}px`
+            `the dialog ${label} scrolls vertically by ${body.scrollHeight - body.clientHeight}px`
           )
+      }
+      checkBody(name)
+      // On short screens only the active tab gives the share dialog its height.
+      const list = modal.querySelector<HTMLButtonElement>('#mode-list')
+      if (list) {
+        list.click()
+        await waitForLayout()
+        checkBody(`${name} (song list)`)
+      }
+      // The colour pickers still have to fit sideways when unfolded.
+      if (body && host?.localName === 'chart-colours-dialog') {
+        for (const group of modal.querySelectorAll('details')) group.open = true
+        await waitForLayout()
+        side(`the expanded dialog ${name}`, body)
       }
       if (content && content.offsetWidth > window.innerWidth)
         found.push(
@@ -91,6 +98,22 @@ for (const viewport of MOBILE_VIEWPORTS) {
       test(`${name} fits`, async ({ page }) => {
         if (seededPages.has(name)) {
           await seedSetlist(page)
+          if (name === 'home') {
+            await page.evaluate(async () => {
+              const { createSpace } = await import('/js/space.ts')
+              await createSpace('Another space')
+            })
+          }
+          if (name === 'setlist') {
+            await page.evaluate(async () => {
+              const { openDefaultSpace } = await import('/js/all-spaces.ts')
+              const { updateSpace } = await import('/js/space.ts')
+              const db = await openDefaultSpace()
+              await updateSpace(db.spaceId, {
+                server: { libraryId: 'library', movedAt: '2026-10-01T00:00:00Z' },
+              })
+            })
+          }
           await page.goto(address)
         } else {
           await openApp(page, address)
@@ -107,6 +130,24 @@ for (const viewport of MOBILE_VIEWPORTS) {
         await expect(
           page.locator('#view-outlet status-message[state="loading"]:visible')
         ).toHaveCount(0)
+        // Opening from the button fills in the space selector and leader choices.
+        if (name === 'home') {
+          await page.locator('#create-setlist-button').click()
+          await expect(page.locator('#create-setlist-space')).toBeVisible()
+        }
+        if (name === 'setlist') {
+          // The guest access options appear only after the Worker reports no existing link.
+          const share = page.locator('setlist-share')
+          await expect(share.locator('img')).toBeAttached()
+          await share.evaluate(async (element: SetlistShare) => {
+            element.connection = () => ({
+              origin: location.origin,
+              fetch: async () => Response.json({ error: 'None' }, { status: 404 }),
+            })
+            await element._loadServer()
+          })
+          await expect(share.getByText('Enable guest access', { exact: true })).toBeAttached()
+        }
         expect(await overflows(page)).toEqual([])
       })
     }
