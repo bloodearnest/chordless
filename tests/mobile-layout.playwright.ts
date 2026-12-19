@@ -4,7 +4,10 @@
 import { expect, openApp, seedSetlist, test } from './fixtures.ts'
 import { MOBILE_PAGES, MOBILE_VIEWPORTS } from './mobile-pages.ts'
 
-/** What overflows sideways on the page now: the page itself, and each dialog opened in turn (named by the component it is in and its heading) */
+// Only these layouts need local songs or a setlist. Open other routes directly.
+const seededPages = new Set(['home', 'songs', 'setlist', 'setlist, a song', 'song-clash'])
+
+/** Measure the page and each dialog in turn, naming the component and its heading. */
 async function overflows(page: import('@playwright/test').Page): Promise<string[]> {
   return page.evaluate(async () => {
     // Measure after Lit has rendered and the web fonts have settled.
@@ -33,6 +36,14 @@ async function overflows(page: import('@playwright/test').Page): Promise<string[
       }
     }
     walk(document)
+    // Existing long dialogs on the smallest iOS 17 phone. Remove each exception
+    // as its content is folded away. The share confirmation is a separate dialog.
+    const longDialogs = new Set([
+      'page "Create New Setlist"',
+      'chart-colours-dialog "Chart colours and fonts"',
+      'why-install "Why install Chordless?"',
+      'setlist-share "Share this setlist"',
+    ])
     for (const modal of modals) {
       const host = (modal.getRootNode() as ShadowRoot).host
       const name = `${host?.localName ?? 'page'} "${modal.getAttribute('heading') ?? ''}"`
@@ -48,7 +59,18 @@ async function overflows(page: import('@playwright/test').Page): Promise<string[
         throw new Error(`Failed to open ${name}`)
       const body = modal.shadowRoot?.querySelector('.modal-body')
       const content = modal.shadowRoot?.querySelector('.modal-content') as HTMLElement | null
-      if (body) side(`the dialog ${name}`, body)
+      if (body) {
+        side(`the dialog ${name}`, body)
+        if (
+          window.innerWidth === 375 &&
+          window.innerHeight === 667 &&
+          !longDialogs.has(name) &&
+          body.scrollHeight > body.clientHeight
+        )
+          found.push(
+            `the dialog ${name} scrolls vertically by ${body.scrollHeight - body.clientHeight}px`
+          )
+      }
       if (content && content.offsetWidth > window.innerWidth)
         found.push(
           `the dialog ${name} is ${content.offsetWidth}px wide on a ${window.innerWidth}px screen`
@@ -67,9 +89,12 @@ for (const viewport of MOBILE_VIEWPORTS) {
     for (const [name, address] of Object.entries(MOBILE_PAGES)) {
       if (typeof address !== 'string') continue
       test(`${name} fits`, async ({ page }) => {
-        await openApp(page, '/')
-        await seedSetlist(page)
-        await page.goto(address)
+        if (seededPages.has(name)) {
+          await seedSetlist(page)
+          await page.goto(address)
+        } else {
+          await openApp(page, address)
+        }
         // (drawn: the view the router shows has put something in the outlet)
         await expect(page.locator('#view-outlet > *:not(.boot-shell)')).toHaveCount(1, {
           timeout: 15_000,
