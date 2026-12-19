@@ -361,6 +361,11 @@ the generators could not reach.
   bracket, notes, a trailer) and written in any layout, and must be read back as that model, and as `ChordProParser` reads it
   . Any text is written back exactly, and its sections hold every line before the
   trailer, in order. A chord is one the transposer can move there and back; words in a bracket are not a chord.
+- `tests/song-form.node.test.ts` checks a song's form from its chart (docs/RECONCILE.md) on generated charts (sections of
+  every kind, numbered or not, lettered, continued with `~~`, with words or only bars): each written section is a variant of
+  the one section its kind and number make, once; the guessed order keeps the written one and only adds a chorus (or a
+  pre-chorus before one) that is written somewhere, after each run of verses and the last bridge, never where a chorus is
+  written, and keeps verses written together together; a variant is told from its first by its words and chords.
 - `tests/pitch.node.test.ts`, `tests/tuning.node.test.ts` and `tests/instrument-pitch.node.test.ts` check notes and keys
   against the scales worked out in the test: a note named in any key reads back as the same note; a key signature makes its
   key's scale; the step between two keys is the nearest; and a chord shown as a shape, moved by the real transposer, sounds as

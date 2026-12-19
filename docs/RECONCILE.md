@@ -77,9 +77,10 @@ song
 - **The chart and the sheet are views onto the form.** Chords come from the chart's section; bars, the notated sheet
   and the melody from the sheet's; the words from the chart (or the sheet's, where the chart has none). A feature asks
   the form for "the bars of the chorus" and gets the sheet's measures of whichever part is bound to that id, or nothing.
-- **Order is a property of the form, not of either file.** The `flow` is the order sung. Its default is the chart's
-  own flow (copies are returns); the sheet's unrolled order (`playOrder`, `playSteps`) is a suggestion; a setlist
-  overrides it (song-structure work: order and repeat counts are the leader's; show and hide is each person's).
+- **Order is a property of the form, not of either file.** The `flow` is the order sung. A chart mostly writes each
+  section once, so its own order is not the order sung (stage 2, below). The default is proposed, and confirmed by a person
+  when the song is imported: the sheet's unrolled order (`playOrder`, `playSteps`) where there is a sheet, else a guess from
+  the chart (`guessFlow`). A setlist overrides it (song-structure work: order and repeat counts are the leader's; show and hide is each person's).
   A setlist structure names section ids, so it survives renames. This replaces the hash ids and label hints in the
   structure work.
 - **A difference is recorded, not hidden.** Where the bound parts disagree (the sheet's chorus has other chords, or a
@@ -195,9 +196,9 @@ re-deriving this design is against, one step lower, so it is the first stage.
    back the chart, for every song. The round trip is what makes it robust, and becomes a property test
    (`docs/PROPERTY_TESTS.md`). It sits beside `ChordProParser`, with today's `ParsedChart` made from it, so the 22
    modules that read a chart move to it one at a time, or not at all.
-2. **The form from the chart alone**: copies folded into one section, the order sung kept as the flow, and a
-   `Chorus 1b` against its `Chorus 1a` said to be the same, the same words with other chords, a few words different, or
-   other words. Measured by reading the labels and kinds of each song's form, printed, for whether it is right.
+2. **The form from the chart alone**: copies and lettered variants folded into one section, a `Chorus 1b` against its
+   `Chorus 1a` said to be the same, the same words with other chords, a few words different, or other words; and a guess
+   at the order sung, for a song with no sheet. Measured against the order the sheets play.
 3. **The sheet's sections bound to the form**, proposed in the order the library suggests is cheapest: the boxed name
    (the charts are nearly all SongSelect's, 284 of 318 with its CCLI lines, and its sheets box the same names), then the
    sheet's order aligned to the chart's flow, then the words of each verse row, then position. A sheet that writes one
@@ -207,6 +208,13 @@ re-deriving this design is against, one step lower, so it is the first stage.
 4. **A set of right answers**, about 20 songs written by hand (song ids and section labels, no words, so it may be
    committed), with the 3 songs known to be two versions and strophic hymns among them. A wrong binding called sure is
    worse than a question; this is where "sure" is checked, and the rule for a split is tested.
+
+5. **An import wizard** (later, once the stages above say what can be proposed with confidence): importing a song walks
+   the person through the decisions this design leaves to a person, one at a time, each with what the app proposes. Is
+   there a lead sheet (where the song has none, a way to add one)? One song or two (where the detector finds the chart
+   and the sheet differ, `docs/VARIANTS.md`)? Which sections of the sheet are which of the chart, where the pairing is not
+   sure? And the order it is sung in: the sheet's order or the guess, to confirm or change. Online, as import is
+   (`docs/EMAIL_IMPORT.md`, the Worker does the work); the same steps reachable later from the song's page.
 
 **Stage 1, first results** (`src/js/chart-read.ts`, measured by `scripts/chart-read-report.ts`; 161 distinct charts):
 
@@ -225,6 +233,22 @@ re-deriving this design is against, one step lower, so it is the first stage.
   the charts (`G#m7/D#m` twice; an optional chord split over two brackets, `[(]` and `[(Asus]`). `parseChord` alone would
   call "Ancient of" a chord: a chord is checked against a grammar of chord names first.
 - 3,454 lines are sung, 262 are lines of bars.
+
+**Stage 2, first results** (`src/js/song-form.ts`, measured by `scripts/song-form-report.ts`):
+
+- **A chart is a list of its parts, not the order sung.** Of 161 charts, 97 have a chorus and write it once; 49 write one
+  more than once, nearly always as a lettered variant. Exact copies are 3 in the library. The chart's written order is the
+  order the sheet plays for 9 of the 55 songs whose sheet matches the chart at every step (by kind of section).
+- **The guess** (`guessFlow`) adds a chorus after each run of verses where the chart writes none before the next verse or
+  bridge, with the pre-chorus before it, and a chorus after the last bridge. Verses written one after another are sung
+  together (the owner's rule: `Verse 1 · Verse 2 · Chorus` is two verses to a chorus; Way Maker's `Verse 2 · Verse 3`). A
+  pre-chorus written after a verse is the chart saying what follows. It gives the sheet's order for 19 of the 55, with 83
+  changes in all to make them the sheets' (the written order, 108), nearer in 21 songs and further in 4. Singing a lone
+  unnumbered verse twice was tried and dropped: as many songs wrong as right.
+- The sheets are no clean answer: matching still sends later verses back to the first (stage 3), and a sheet is one
+  arrangement (Ancient of Days is sung V C V C B V C B on its sheet). The guess is for the 20 songs with no sheet, and
+  for where matching is not sure: a proposal confirmed at import, or in a setlist.
+- Of 61 later variants: 31 a few words different, 17 other chords, 10 other words, 3 the same.
 
 Then: most songs binding with no question, none wrong and sure on the answers, and the 3 versions found, is design C
 as written. Bindings that are good with no section only the sheet has (no coda) is option B. Stage 1 is kept either way.
