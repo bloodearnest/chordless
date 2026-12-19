@@ -717,10 +717,12 @@ export function normalizeSongChordsToStandard(
     return
   }
   for (const section of parsed.sections) {
+    // (numbers count from the key of the section: its own, after a `{keychange}`)
+    const sectionKey = section.key || key
     for (const line of section.lines) {
       for (const segment of line.segments) {
         if (segment.chord && isNashvilleChord(segment.chord)) {
-          segment.chord = convertNashvilleChordToStandard(segment.chord, key, minor)
+          segment.chord = convertNashvilleChordToStandard(segment.chord, sectionKey, minor)
         }
       }
     }

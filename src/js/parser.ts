@@ -13,6 +13,9 @@ import {
 
 // Custom ChordPro parser for SongSelect format files
 
+/** A line that is nothing but two or more directives */
+const ALL_DIRECTIVES = /^(?:\{[^{}]*\}\s*){2,}$/
+
 export class ChordProParser {
   /** @param minor where the Nashville numbers of a minor key count from, when the chart is written in them */
   parse(content: string, minor: NashvilleMinor = DEFAULT_NASHVILLE_MINOR): ParsedChart {
@@ -23,6 +26,8 @@ export class ChordProParser {
     let currentSection: ChartSection | null = null
     let inTrailer = false
     const trailerLines: string[] = []
+    // (the key a `{keychange}` has moved the song to, for the sections from there on)
+    let key: string | null = null
 
     for (let line of lines) {
       line = line.trim()
@@ -46,9 +51,14 @@ export class ChordProParser {
         continue
       }
 
+      // A line of two or more directives is each of them: `{keychange: F#}{comment: Verse 3}`, `{comment: Chorus 2} {keychange: D}`
+      const directives = ALL_DIRECTIVES.test(line)
+        ? [...line.matchAll(/\{([^{}]*)\}/g)].map(match => match[1] as string)
+        : null
+
       // A section's label may be followed by a note on the same line:
       // {comment: Chorus} (first time a cappella)
-      const labelWithNote = line.match(/^\{comment:([^}]*)\}\s*(\S.*)$/)
+      const labelWithNote = directives ? null : line.match(/^\{comment:([^}]*)\}\s*(\S.*)$/)
       if (labelWithNote) {
         if (currentSection) {
           sections.push(currentSection)
@@ -58,20 +68,20 @@ export class ChordProParser {
           label: labelWithNote[1].trim(),
           note: labelWithNote[2].trim(),
           lines: [],
+          ...(key ? { key } : {}),
         }
         continue
       }
 
       // Parse metadata directives
-      if (line.startsWith('{') && line.endsWith('}')) {
-        const directive = line.slice(1, -1)
-        const colonIndex = directive.indexOf(':')
-
-        if (colonIndex > 0) {
-          const key = directive.slice(0, colonIndex).trim()
+      if (directives || (line.startsWith('{') && line.endsWith('}'))) {
+        for (const directive of directives ?? [line.slice(1, -1)]) {
+          const colonIndex = directive.indexOf(':')
+          if (colonIndex <= 0) continue
+          const name = directive.slice(0, colonIndex).trim()
           const value = directive.slice(colonIndex + 1).trim()
 
-          if (key === 'comment') {
+          if (name === 'comment') {
             // Start a new section
             if (currentSection) {
               sections.push(currentSection)
@@ -80,9 +90,15 @@ export class ChordProParser {
               type: 'section',
               label: value,
               lines: [],
+              ...(key ? { key } : {}),
             }
-          } else {
-            metadata[key] = value
+            continue
+          }
+          metadata[name] = value
+          if (name === 'keychange' && value) {
+            // (the key of the sections from here on; and of this one, if it has no lines yet: a change on or after its label)
+            key = value
+            if (currentSection && !currentSection.lines.length) currentSection.key = value
           }
         }
         continue
@@ -99,6 +115,7 @@ export class ChordProParser {
           type: 'section',
           label: null,
           lines: [],
+          ...(key ? { key } : {}),
         }
       }
 

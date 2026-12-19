@@ -29,6 +29,11 @@ export interface ChartSection {
   label: string | null
   /** Text after the label's directive on the same line: `{comment: Chorus} (first time a cappella)` */
   note?: string
+  /**
+   * The key the section is in, where a `{keychange}` (before it, on its label's line or just after it) has moved the song
+   * from its own key: its chords are in it. `transposeSong` moves it with them
+   */
+  key?: string
   lines: ChartLine[]
 }
 

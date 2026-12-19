@@ -250,3 +250,81 @@ test('SongSelect notes beside the first and later sections stay out of the lyric
     ]
   )
 })
+
+test('a line of two directives is read as both: a label is not lost to a key change, nor shown as its note', () => {
+  const chart = parse(
+    [
+      '{key: C}',
+      '{comment: Verse 1}',
+      '[C]One',
+      '{keychange: D}{comment: Verse 2}',
+      '[D]Two',
+      '{comment: Chorus} {keychange: E}',
+      '[E]Three',
+    ].join('\n')
+  )
+  assert.deepEqual(
+    chart.sections.map(section => [section.label, section.note, section.key]),
+    [
+      ['Verse 1', undefined, undefined],
+      ['Verse 2', undefined, 'D'],
+      ['Chorus', undefined, 'E'],
+    ]
+  )
+  assert.equal(chart.metadata.key, 'C')
+})
+
+test('a key change is the key of the sections after it, wherever it is written', () => {
+  fc.assert(
+    fc.property(
+      fc.array(
+        fc.record({
+          change: fc.option(fc.constantFrom('D', 'Eb', 'F#m'), { nil: null }),
+          where: fc.constantFrom('before', 'on the label', 'after the label'),
+          lines: fc.integer({ min: 0, max: 2 }),
+        }),
+        { minLength: 1, maxLength: 6 }
+      ),
+      sections => {
+        const text: string[] = ['{key: C}']
+        sections.forEach(({ change, where, lines }, i) => {
+          const label = `{comment: Verse ${i + 1}}`
+          if (change && where === 'before') text.push(`{keychange: ${change}}`, label)
+          else if (change && where === 'on the label') text.push(`${label} {keychange: ${change}}`)
+          else if (change) text.push(label, `{keychange: ${change}}`)
+          else text.push(label)
+          for (let line = 0; line < lines; line++) text.push('[C]Words')
+        })
+        let key: string | undefined
+        const expected = sections.map(({ change }) => {
+          if (change) key = change
+          return key
+        })
+        // (a change just before a label, after a section with no lines, reads as that section's too: the text is the same as a
+        // change just after its label. It has no chords to move)
+        sections.forEach(({ change, where }, i) => {
+          if (change && where === 'before' && i > 0 && !sections[i - 1]?.lines)
+            expected[i - 1] = change
+        })
+        assert.deepEqual(
+          parse(text.join('\n')).sections.map(section => section.key),
+          expected
+        )
+      }
+    ),
+    params
+  )
+})
+
+test('Nashville numbers after a key change count from the new key', () => {
+  const chart = parse(
+    '{key: C}\n{comment: Verse}\n[1]One [4]two\n{keychange: D}{comment: Chorus}\n[1]Three [5]four\n'
+  )
+  assert.deepEqual(
+    chart.sections.map(section => section.lines[0]?.segments.map(segment => segment.chord)),
+    [
+      ['C', 'F'],
+      ['D', 'A'],
+    ]
+  )
+})
