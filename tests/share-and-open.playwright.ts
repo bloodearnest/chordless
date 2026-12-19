@@ -106,11 +106,15 @@ const sharePdf = (page: Page, name: string, lines: string[]) =>
 
 test('a PDF chart shared to the app finds its song in the library', async ({ page }) => {
   await openApp(page, '/')
-  await page.evaluate(async () => {
+  const songUuid = await page.evaluate(async () => {
     const { openDefaultSpace } = await import('/js/all-spaces.ts')
     const { createSong } = await import('/js/song-utils.ts')
-    await openDefaultSpace() // opens the library the song is saved to
-    await createSong('{title: Great Is He}\n{key: D}\n[D]Words here', { title: 'Great Is He' })
+    const song = await createSong(
+      '{title: Great Is He}\n{key: D}\n[D]Words here',
+      { title: 'Great Is He' },
+      await openDefaultSpace()
+    )
+    return song.uuid
   })
   // (named as an emailed chart is, which gives its title and its key)
   await sharePdf(page, 'Great Is He-chords-G.pdf', ['Great Is He', 'Key of G'])
@@ -121,12 +125,19 @@ test('a PDF chart shared to the app finds its song in the library', async ({ pag
   await page.getByRole('button', { name: /Create New Setlist/ }).click()
   await page.getByRole('button', { name: /Create & Add Song/ }).click()
   await page.waitForURL(/\/setlist\//)
-  const keys = await page.evaluate(async () => {
+  const saved = await page.evaluate(async () => {
     const { openDefaultSpace } = await import('/js/all-spaces.ts')
-    const setlists = await (await openDefaultSpace()).getAllSetlists()
-    return setlists.flatMap(setlist => setlist.songs.map(song => song.key))
+    const db = await openDefaultSpace()
+    const setlists = await db.getAllSetlists()
+    return {
+      entries: setlists.flatMap(setlist =>
+        setlist.songs.map(({ songUuid, key }) => ({ songUuid, key }))
+      ),
+      library: (await db.getAllSongs()).map(({ uuid, key }) => ({ uuid, key })),
+    }
   })
-  expect(keys).toEqual(['G'])
+  expect(saved.entries).toEqual([{ songUuid, key: 'G' }])
+  expect(saved.library).toEqual([{ uuid: songUuid, key: 'D' }])
 })
 
 test('a PDF chart whose song is not in the library links to SongSelect', { tag: '@logic' }, async ({

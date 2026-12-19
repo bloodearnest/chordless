@@ -1,19 +1,13 @@
-import { expect, fromDB, seedSetlist, test, waitForServiceWorker } from './fixtures.ts'
-
-// Wait for the SW to be installed, activated and controlling the page, and for the
-// page's one reload on the first visit to be over.
-async function waitForSW(page) {
-  await page.waitForFunction(() => {
-    return navigator.serviceWorker.ready.then(reg => reg.active?.state === 'activated')
-  })
-  await waitForServiceWorker(page)
-}
+import { expect, fromDB, openApp, seedSetlist, test, waitForServiceWorker } from './fixtures.ts'
 
 test('SW registers and controls the page on first load', async ({ page }) => {
   await page.goto('/')
-  await waitForSW(page)
-  const state = await page.evaluate(() => navigator.serviceWorker.controller?.state)
-  expect(state).toBe('activated')
+  await waitForServiceWorker(page)
+  const controls = await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready
+    return registration.active === navigator.serviceWorker.controller
+  })
+  expect(controls).toBe(true)
 })
 
 test('direct navigation to SPA route serves app shell', async ({ page }) => {
@@ -25,8 +19,7 @@ test('direct navigation to SPA route serves app shell', async ({ page }) => {
 
 test('SW routes non-root pages to correct HTML', async ({ page }) => {
   // Prime the SW by loading the app first
-  await page.goto('/')
-  await waitForSW(page)
+  await openApp(page, '/')
 
   // Navigate to a non-root route through the SW and verify the correct page loads.
   // This would have caught the .html redirect bug: fetching /account.html redirected
@@ -47,8 +40,7 @@ test('page reloads successfully while offline', async ({ page, context, browserN
   // build, in built.playwright.ts, which runs on WebKit too)
   test.skip(browserName === 'webkit', 'Offline use is tested on the build')
   // Load the page so the SW installs and populates the cache
-  await page.goto('/')
-  await waitForSW(page)
+  await openApp(page, '/')
   // The dev server has no precache: modules are cached as the worker fetches them, and the
   // first load was not controlled by it, so load again with it in control and let that finish
   await page.reload()
@@ -96,8 +88,7 @@ test.describe('Reloads on purpose, while offline', () => {
   /** Open the Account and Teams view, and let the service worker cache what it needs to restart */
   async function openAccountOnline(page) {
     await seedSetlist(page, { setlistId: 'offline-reload-setlist' })
-    await page.goto('/account')
-    await waitForSW(page)
+    await openApp(page, '/account')
     await expect(page.locator('account-view')).toBeVisible()
     await page.waitForLoadState('networkidle')
   }
@@ -131,8 +122,7 @@ test.describe('Reloads on purpose, while offline', () => {
     test.skip(browserName === 'webkit', 'Offline use is tested on the build')
     // (going there afresh shows the home page, whose module the dev server's worker has only if it was opened)
     await seedSetlist(page, { setlistId: 'offline-reload-setlist' })
-    await page.goto('/')
-    await waitForSW(page)
+    await openApp(page, '/')
     await page.reload()
     await expect(page.locator('home-view')).toBeVisible()
     await page.waitForLoadState('networkidle')

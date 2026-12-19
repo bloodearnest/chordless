@@ -1,5 +1,5 @@
 // Shared Playwright set-up: import test and expect from here, not @playwright/test.
-import { type BrowserContext, test as base, expect } from '@playwright/test'
+import { type BrowserContext, test as base, expect, type Page } from '@playwright/test'
 import type { ChordProRecord, SongInput } from '../src/js/data-types.ts'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
 
@@ -70,41 +70,37 @@ export const test = base.extend<{ pageErrors: string[]; firstUse: boolean }>({
 
 export { expect }
 
-/**
- * Open the app at path, ready to use: wait for the service worker to take
- * control (it routes the app's URLs). Where the worker cannot claim the page,
- * the app reloads itself once (public/boot.js), and this waits for that too,
- * so it cannot land mid-test.
- */
-export async function openApp(page, path = '/') {
-  await page.goto(path)
-  await waitForServiceWorker(page)
-}
-
-/** Whether the page is the app, set up by openApp already: so seeding need not open it again */
-const appIsOpen = page =>
-  /^https?:/.test(page.url()) &&
-  page
-    .evaluate(
-      () => navigator.serviceWorker.controller !== null && !sessionStorage.getItem('sw-first-load')
-    )
-    .catch(() => false)
-
-/**
- * Wait for the first visit to settle: the service worker controls the page, and the page
- * has done its one reload (index.html sets sessionStorage 'sw-first-load' until then).
- */
-export async function waitForServiceWorker(page) {
-  await page.waitForFunction(
-    () => navigator.serviceWorker.controller !== null && !sessionStorage.getItem('sw-first-load')
+// Runs in the page. On first install boot.js clears the flag after the worker
+// claims the page or after its fallback reload. The router can still be starting.
+function readyFor({ app }: { app: boolean }) {
+  return (
+    navigator.serviceWorker.controller?.state === 'activated' &&
+    !sessionStorage.getItem('sw-first-load') &&
+    (!app || window.chordlessBooted === true)
   )
 }
 
-// Service worker control can precede app.ts and its move to libraries. Wait until
-// the router replaces the boot shell so fixture writes cannot race that copy.
-async function readyToSeed(page) {
-  if (!(await appIsOpen(page))) await openApp(page, '/songs')
-  await expect(page.locator('#view-outlet > :not(.boot-shell)')).toBeAttached()
+/** Only service worker control, for tests of installation and the initial cache. */
+export async function waitForServiceWorker(page: Page) {
+  await page.waitForFunction(readyFor, { app: false })
+}
+
+/** Wait for the first route before submitting a share, navigating again or writing fixtures. */
+export async function openApp(page: Page, path = '/') {
+  await page.goto(path)
+  await page.waitForFunction(readyFor, { app: true })
+}
+
+async function readyToSeed(page: Page) {
+  // Keep an existing app page even when its move to libraries is still in progress.
+  if (
+    /^https?:/.test(page.url()) &&
+    (await page.evaluate(readyFor, { app: false }).catch(() => false))
+  ) {
+    await page.waitForFunction(readyFor, { app: true })
+  } else {
+    await openApp(page, '/songs')
+  }
 }
 
 /**
