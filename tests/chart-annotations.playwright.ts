@@ -18,13 +18,8 @@ async function openSong(page: Page) {
 const word = (page: Page, text: string) =>
   page.locator('song-section .chord-segment', { hasText: text }).first()
 
-/**
- * Press and hold in the middle of a word, as a finger or a held mouse button would, until the editor opens. The app opens the
- * editor after HOLD_MS (500) by a timer in the page, which a page busy under a full run can fire late, after the button is up,
- * and then nothing opens; and a layout still fitting the text to the screen (a resized window) moves the word after it is
- * measured, so the press lands where it was. So the word is measured once it has stopped moving, the hold is well past the
- * timer, and a hold that opens nothing is made again (it failed both ways in full runs, and never alone).
- */
+// Measure the word once the chart has stopped moving. Keep the pointer down until
+// the editor opens, even when a busy browser fires the long-press timer late.
 async function hold(page: Page, text: string, expectOpen = true) {
   for (let attempt = 0; attempt < 4; attempt++) {
     let before = ''
@@ -43,14 +38,20 @@ async function hold(page: Page, text: string, expectOpen = true) {
     if (!box) throw new Error(`No ${text}`)
     await page.mouse.move(box.x + box.width / 2, box.y + box.height - 4)
     await page.mouse.down()
-    await page.waitForTimeout(1500)
-    await page.mouse.up()
-    if (!expectOpen) return
     try {
-      await expect(editor(page)).toBeVisible({ timeout: 1500 })
+      if (!expectOpen) {
+        // Outside edit mode there is no dialog to wait for. Advance the page's
+        // clock past the hold threshold before releasing the button.
+        await page.clock.fastForward(1500)
+        return
+      }
+      await expect(editor(page)).toBeVisible({ timeout: 3000 })
       return
-    } catch {
-      // (nothing opened: measure the word again, and hold it again)
+    } catch (error) {
+      // A resize can move the word between measurement and pointerdown.
+      if (!expectOpen || attempt === 3) throw error
+    } finally {
+      await page.mouse.up()
     }
   }
 }
