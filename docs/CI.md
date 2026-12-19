@@ -83,9 +83,10 @@ Edge selection omit `--grep-invert @logic`.
 
 Edge splits by measured file time. Playwright runs the files in `scripts/ci/edge-first.txt` on
 shard 1 and the inverse on shard 2. New files go to shard 2 automatically. Shard 1 selects only
-the development project so it can skip the production build. Across seven Windows PR runs
-on 18–19 December 2026 the listed files accounted for about 54% of the summed median file
-times, leaving room on shard 2 for the build and the switch to the production project.
+the development project so it can skip the production build. In the five Windows PR runs
+for #642–646, shard 1 took a median of 48 seconds longer than shard 2 in Playwright.
+Moving chart annotations to shard 2 puts about 52% of the summed median file times on
+shard 1, leaving room on shard 2 for the build and the switch to the production project.
 To rebalance, sum case durations per file from several Windows runs, take each file's median
 and move whole development files between the halves by editing the list. Check with `--list`
 that the two selections together match `just test-e2e msedge --list` exactly once, with

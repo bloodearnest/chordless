@@ -2,7 +2,6 @@
 # Keep the project prefix so moving a file to another project cannot drop it.
 # Timing sample and how to rebalance: docs/CI.md.
 [msedge] > app.playwright.ts
-[msedge] > chart-annotations.playwright.ts
 [msedge] > live.playwright.ts
 [msedge] > mobile-layout.playwright.ts
 [msedge] > setlist-print.playwright.ts
