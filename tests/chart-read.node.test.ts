@@ -212,6 +212,8 @@ test('a label is read as a kind, a number, a variant and a note', () => {
       assert.deepStrictEqual(label[key as keyof typeof label], value, text)
   }
   assert.equal(parseLabel('Chorus', '(first time a cappella)').note, 'first time a cappella')
+  // (found by the model: a note after `~~` kept its brackets)
+  assert.equal(parseLabel('~~', '(x2)').note, 'x2')
 })
 
 test('a bracket is read as what it holds', () => {
