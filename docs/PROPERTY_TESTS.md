@@ -38,6 +38,7 @@ rule, and a **bug** that was found (so that it is a plain test of exactly that, 
 | `parser.node.test.ts` | the ChordPro parser on charts generated as a model (directives, labels, notes, lines of chords and words) and written out with any line ends, blank lines and indentation; and on any text | none | this change |
 | `chart-read.node.test.ts` | the typed chart reader on any text (written back exactly) and on generated ChordPro (read as the ChordProParser reads it, but for the differences it makes on purpose) | none | this change |
 | `song-form.node.test.ts` | a song's form and its guessed order on generated charts | none | this change |
+| `form-binding.node.test.ts` | binding a lead sheet to a song's form, on a chart and a sheet made from one generated song | none | this change |
 | `pitch`, `tuning` and `instrument-pitch` (`.node.test.ts`) | note names in every key read back as the same note; a signature makes its key's scale; the step between keys; a chord shown as a shape, through the real transposer, sounds as the song's chord for every tuning, instrument pitch and capo | none | this change |
 | `space-data-merge.node.test.ts` | the real three-way merge on generated edits | none | #541, #545 |
 | `space-data-model.test.ts` (browser) | three devices on IndexedDB, the real store and sync, random edits, syncs, lost requests and answers, going offline, restarts, edits during a pull, setlists made and deleted | `space-server-fake.ts` | #542, #545 to #548 |

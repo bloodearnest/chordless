@@ -89,6 +89,11 @@ const chordsOf = (sections: ReadSection[]) =>
       )
     )
 
+/** The words sung in a variant of a section: its sections' and those that go on from it */
+export function variantWords(chart: ReadChart, variant: Variant): string[] {
+  return wordsOf(variant.sections.map(i => chart.sections[i] as ReadSection))
+}
+
 const same = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
 
 /** Words alike enough to be the same section sung with a few words changed */

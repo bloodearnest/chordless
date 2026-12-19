@@ -1,0 +1,236 @@
+/**
+ * Which part of a song's form each part of its lead sheet is (`docs/RECONCILE.md`, "The experiment", stage 3): a proposal, made
+ * once where a chart and a sheet become one song, that says how sure it is of each part, so that what it is sure of is kept with
+ * no question and the rest is put to a person.
+ *
+ * The sheet is in boxed sections ("VERSE 1", "CHORUS 1 & 2"), and a box may have the words of more than one verse under its
+ * notes, a row each. Each row of each box (a box with no words is one row) is bound, in this order:
+ *
+ * 1. **By its name**, read as a chart's label is (`parseLabel`): `CHORUS 1a` is the chart's `Chorus 1a`; a box that names more
+ *    than one section (`VERSE 1 & 2`, `VERSE 1 - 4`, `VERSE 1, 2 & 3`) gives one to each row; a box that names one section is
+ *    it in every row (a row of other words under a verse is caught below). Where the name leaves a choice (a `CHORUS` for a chart with `Chorus 1a` and `1b`, a
+ *    plain `VERSE` with a verse a row under it), the words choose. A name that leads to one section is sure, unless the words are clearly another section's (an `INSTRUMENTAL`
+ *    with the bridge's words under it: a box that goes on past where the sheet should have boxed the bridge). A name that
+ *    leads to more than one is sure where the words say which.
+ * 2. **An unnamed first box**: one or two bars are a lead-in to the box after it; more, with no words, an intro (the chart's,
+ *    or one only the sheet has).
+ * 3. **By its words** against every section of the chart, where the name says nothing: sure where they match well, and better
+ *    than any other section.
+ *
+ * Then, rows of other words sure of the same verse cannot both be right (the sheet matching that sent every verse back to the
+ * first): both are put to a person.
+ *
+ * Nothing here reads or writes stored data, and the same chart and sheet always give the same bindings.
+ */
+import { type LabelPart, parseLabel, type ReadChart } from './chart-read.ts'
+import type { Score } from './score.ts'
+import {
+  lyricSimilarity,
+  type PlayStep,
+  sheetSections,
+  stepWords,
+  verseRows,
+} from './score-structure.ts'
+import { type ChartForm, type FormSection, variantWords } from './song-form.ts'
+
+export interface Binding {
+  /** Index into `sheetSections` */
+  box: number
+  /** The row of words under the box's notes (0 for a box with one row, or none) */
+  row: number
+  /** The section of the form it is; null for one only the sheet has (an intro the chart does not write) */
+  section: string | null
+  /** Which variant of it */
+  variant: number | null
+  by: 'name' | 'words' | 'lead-in' | 'intro' | 'none'
+  sure: boolean
+  /** How alike its words and the section's are, 0 to 1 (0 with no words to say) */
+  score: number
+}
+
+/** Words alike enough that a name leading to more than one section is told by them, or words alone say which */
+export const SURE_WORDS = 0.5
+/** By how much better another section's words must be to call a name in question */
+export const RIVAL_BY = 0.2
+/** By how much the best section's words must beat the next for words alone to be sure */
+export const CLEAR_BY = 0.15
+
+/** A sheet's box name read as a label: ranges (`1 - 4`) and lists (`1, 2 & 3`) are each of their numbers */
+export function boxLabel(name: string) {
+  const listed = name
+    // (not `Chorus 1 - 4/4`: a time)
+    .replace(/(\d+)\s*-\s*(\d+)(?![\d/])/g, (whole, from: string, to: string) => {
+      const [a, b] = [Number(from), Number(to)]
+      return b > a && b - a < 12
+        ? Array.from({ length: b - a + 1 }, (_, i) => a + i).join(' & ')
+        : whole
+    })
+    .replace(/\s*,\s*/g, ' & ')
+  return parseLabel(listed)
+}
+
+/** The step that is the whole of a box, as played the first time */
+const boxStep = (box: number, from: number, to: number): PlayStep => ({
+  section: box,
+  from,
+  to,
+  spans: [[from, to]],
+  pass: 1,
+})
+
+export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Binding[] {
+  const boxes = sheetSections(melody)
+  const variants = form.sections.flatMap(section =>
+    section.variants.map((variant, v) => ({ section, v, words: variantWords(chart, variant) }))
+  )
+  type Candidate = (typeof variants)[number]
+  const ranked = (candidates: Candidate[], words: string[]) =>
+    candidates
+      .map(each => ({ ...each, score: words.length >= 3 ? lyricSimilarity(words, each.words) : 0 }))
+      .sort((a, b) => b.score - a.score)
+  const ofPart = (part: LabelPart): Candidate[] => {
+    if (part.kind === 'other') return []
+    const sections = form.sections.filter(
+      section =>
+        section.kind === part.kind && (part.number === null || section.number === part.number)
+    )
+    const ids = new Set(sections.map(section => section.id))
+    return variants.filter(
+      each =>
+        ids.has(each.section.id) &&
+        (!part.variant || each.section.variants[each.v]?.letter === part.variant)
+    )
+  }
+
+  const bindings: Binding[] = []
+  boxes.forEach((box, index) => {
+    const step = boxStep(index, box.from, box.to)
+    const rows = Math.max(1, verseRows(melody, step))
+    if (!box.name && index === 0 && boxes.length > 1) {
+      if (box.to - box.from <= 2) {
+        bindings.push({
+          box: index,
+          row: 0,
+          section: null,
+          variant: null,
+          by: 'lead-in',
+          sure: true,
+          score: 0,
+        })
+        return
+      }
+      if (stepWords(melody, step, 0).length < 3) {
+        const intro = form.sections.find(section => section.kind === 'intro')
+        bindings.push({
+          box: index,
+          row: 0,
+          section: intro?.id ?? null,
+          variant: intro ? 0 : null,
+          by: 'intro',
+          sure: true,
+          score: 0,
+        })
+        return
+      }
+    }
+    const { parts } = boxLabel(box.name)
+    for (let row = 0; row < rows; row++) {
+      const words = stepWords(melody, step, row)
+      const part = parts.length > 1 ? parts[Math.min(row, parts.length - 1)] : parts[0]
+      const named = part ? ofPart(part) : []
+      if (named.length) {
+        const [best, next] = ranked(named, words) as [
+          Candidate & { score: number },
+          (Candidate & { score: number })?,
+        ]
+        const one = new Set(named.map(each => each.section.id)).size === 1
+        const rival =
+          words.length >= 3
+            ? ranked(
+                variants.filter(each => each.section !== best.section),
+                words
+              )[0]
+            : undefined
+        const contradicted =
+          !!rival && rival.score >= SURE_WORDS && rival.score > best.score + RIVAL_BY
+        const told =
+          best.score >= SURE_WORDS &&
+          (!next || next.section === best.section || best.score - next.score > 0.1)
+        bindings.push({
+          box: index,
+          row,
+          section: best.section.id,
+          variant: best.v,
+          by: 'name',
+          sure: !contradicted && (one || told),
+          score: best.score,
+        })
+        continue
+      }
+      const [best, next] = ranked(variants, words)
+      if (!best || words.length < 3) {
+        bindings.push({
+          box: index,
+          row,
+          section: null,
+          variant: null,
+          by: 'none',
+          sure: false,
+          score: 0,
+        })
+        continue
+      }
+      bindings.push({
+        box: index,
+        row,
+        section: best.section.id,
+        variant: best.v,
+        by: 'words',
+        sure:
+          best.score >= SURE_WORDS &&
+          (!next || next.section === best.section || best.score - next.score > CLEAR_BY),
+        score: best.score,
+      })
+    }
+  })
+
+  // A lead-in is the box after it
+  bindings.forEach((binding, i) => {
+    const next = bindings[i + 1]
+    if (binding.by === 'lead-in' && next)
+      Object.assign(binding, { section: next.section, variant: next.variant })
+  })
+
+  // Rows of other words sure of the same verse cannot both be right
+  const verse = (id: string | null) =>
+    form.sections.find(section => section.id === id)?.kind === 'verse'
+  const wordsOf = (binding: Binding) => {
+    const box = boxes[binding.box] as (typeof boxes)[number]
+    return stepWords(melody, boxStep(binding.box, box.from, box.to), binding.row)
+  }
+  // (a lead-in is the start of the box after it, not other words)
+  const sure = bindings.filter(
+    binding =>
+      binding.sure &&
+      binding.by !== 'lead-in' &&
+      verse(binding.section) &&
+      wordsOf(binding).length >= 3
+  )
+  for (const a of sure)
+    for (const b of sure)
+      if (
+        a !== b &&
+        a.section === b.section &&
+        lyricSimilarity(wordsOf(a), wordsOf(b)) < SURE_WORDS
+      ) {
+        a.sure = false
+        b.sure = false
+      }
+  return bindings
+}
+
+/** The sections of the form that no part of the sheet is sure to be: what a person is left to place, or to leave unbound */
+export function unbound(form: ChartForm, bindings: Binding[]): FormSection[] {
+  const bound = new Set(bindings.filter(binding => binding.sure).map(binding => binding.section))
+  return form.sections.filter(section => !bound.has(section.id))
+}
