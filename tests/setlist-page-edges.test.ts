@@ -152,9 +152,13 @@ describe('the setlist page: corners', () => {
     // The song next to the overview is slid to
     rig.page.scrollToSection('song-0', 0)
     expect(rig.page._isProgrammaticScroll).to.equal(true)
+    // A browser can abandon the slide without reaching the song named in the URL.
+    row.scrollTo({ left: 0, behavior: 'instant' })
     await waitUntil(() => !rig.page._isProgrammaticScroll, 'the slide to be done', {
       timeout: 1500,
     })
+
+    expect(row.scrollLeft).to.equal(song(0).offsetLeft)
 
     // ...and from there, the next
     rig.page.scrollToSection('song-1', 1)
@@ -162,6 +166,13 @@ describe('the setlist page: corners', () => {
     await waitUntil(() => !rig.page._isProgrammaticScroll, 'the slide to be done', {
       timeout: 1500,
     })
+    // A swipe takes control immediately, even if the last slide was interrupted.
+    rig.page.scrollToSection('song-2', 2)
+    expect(rig.page._isProgrammaticScroll).to.equal(true)
+    row.dispatchEvent(new PointerEvent('pointerdown'))
+    expect(rig.page._isProgrammaticScroll).to.equal(false)
+    row.scrollTo({ left: song(1).offsetLeft, behavior: 'instant' })
+
     // ...but two on is a jump again
     rig.page.scrollToSection('song-3', 3)
     expect(rig.page._isProgrammaticScroll).to.equal(false)
