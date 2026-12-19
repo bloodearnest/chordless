@@ -6,8 +6,7 @@ import { must } from './must.ts'
 test.describe('Song library', () => {
   test('changing the key transposes the chords, each time from the original', async ({ page }) => {
     await seedSong(page)
-    await page.goto('/songs/info-test-song')
-    await page.reload()
+    await openApp(page, '/songs/info-test-song')
     await expect(page.locator('#library-app-header')).toContainText('Info Test Song')
     await page
       .locator('#library-app-header')
@@ -30,8 +29,7 @@ test.describe('Song library', () => {
   }) => {
     // written in G: D4–E5
     await seedSong(page, { range: 'D4-E5' })
-    await page.goto('/songs/info-test-song')
-    await page.reload()
+    await openApp(page, '/songs/info-test-song')
     const header = page.locator('#library-app-header')
     await expect(header).toContainText('Info Test Song')
     await header.getByRole('button', { name: 'Toggle edit mode' }).click()
@@ -73,8 +71,7 @@ test.describe('Song library', () => {
     tag: '@logic',
   }, async ({ page }) => {
     await seedSong(page)
-    await page.goto('/songs/info-test-song')
-    await page.reload()
+    await openApp(page, '/songs/info-test-song')
     const header = page.locator('#library-app-header')
     await expect(header).toContainText('Info Test Song')
     const reset = page.locator('#library-reset-button')
@@ -165,8 +162,7 @@ test.describe('Song info', () => {
   test('info button on the songs page opens the song info dialog', async ({ page }) => {
     await seedSong(page)
 
-    await page.goto('/songs/info-test-song')
-    await page.reload()
+    await openApp(page, '/songs/info-test-song')
     // The header shows the song once it has loaded; info refers to it from then on
     await expect(page.locator('#library-app-header')).toContainText('Info Test Song')
     await page.locator('#library-app-header').getByRole('button', { name: 'Information' }).click()
@@ -179,8 +175,7 @@ test.describe('Song info', () => {
 
   test('the song info says the melody range, how wide it is, and how it fits', async ({ page }) => {
     await seedSong(page, { range: 'D4-E5' })
-    await page.goto('/songs/info-test-song')
-    await page.reload()
+    await openApp(page, '/songs/info-test-song')
     await expect(page.locator('#library-app-header')).toContainText('Info Test Song')
     await page.locator('#library-app-header').getByRole('button', { name: 'Information' }).click()
 
@@ -195,8 +190,7 @@ test.describe('Song info', () => {
     page,
   }) => {
     await seedSong(page)
-    await page.goto('/songs/info-test-song')
-    await page.reload()
+    await openApp(page, '/songs/info-test-song')
     const header = page.locator('#library-app-header')
     await expect(header).toContainText('Info Test Song')
     await header.getByRole('button', { name: 'Information' }).click()

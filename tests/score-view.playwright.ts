@@ -1,6 +1,6 @@
 // The melody sheet: a song with a melody can be shown as its sheet, in the real engraver and under the page's policy
 import type { Page } from '@playwright/test'
-import { enterEditMode, expect, seedSong, test } from './fixtures.ts'
+import { enterEditMode, expect, openApp, seedSong, test } from './fixtures.ts'
 
 /** One bar of four quarter notes in C, with a word on each */
 const MUSIC_XML = `<?xml version="1.0" encoding="UTF-8"?>
@@ -57,8 +57,7 @@ test('a song with a melody can be shown as its sheet, and back to its lyrics', a
     const { scoreRecord } = await import('/js/score-record.ts')
     await (await openDefaultSpace()).saveScore(scoreRecord('info-test-song', xml, 'G'))
   }, MUSIC_XML)
-  await page.goto('/setlist/melody-setlist/song/0')
-  await page.reload()
+  await openApp(page, '/setlist/melody-setlist/song/0')
 
   await openSongSettings(page)
   await expect(page.getByRole('radio', { name: 'Lead sheet' })).toBeEnabled()
@@ -99,8 +98,7 @@ test('in a dark theme the sheet has the whole page below the header, in its dimm
     const { scoreRecord } = await import('/js/score-record.ts')
     await (await openDefaultSpace()).saveScore(scoreRecord('info-test-song', xml, 'G'))
   }, MUSIC_XML)
-  await page.goto('/setlist/melody-setlist/song/0?melody')
-  await page.reload()
+  await openApp(page, '/setlist/melody-setlist/song/0?melody')
   await expect(page.locator('score-view .notehead')).toHaveCount(4, { timeout: ENGRAVE_MS })
 
   const background = (selector: string) =>
@@ -126,8 +124,7 @@ test('the library shows a song as its sheet too, in its own key', async ({ page 
     const { scoreRecord } = await import('/js/score-record.ts')
     await (await openDefaultSpace()).saveScore(scoreRecord('info-test-song', xml, 'G'))
   }, MUSIC_XML)
-  await page.goto('/songs/info-test-song')
-  await page.reload()
+  await openApp(page, '/songs/info-test-song')
   await page.getByRole('button', { name: 'Show the lead sheet' }).click()
   await expect(page.locator('score-view .notehead')).toHaveCount(4, { timeout: ENGRAVE_MS })
   await expect(page).toHaveURL(/\/songs\/info-test-song\?melody$/)

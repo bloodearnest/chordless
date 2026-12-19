@@ -124,8 +124,7 @@ test.describe('Loading', () => {
 test.describe('Display preferences', () => {
   test('changing them updates the chords already showing', async ({ page }) => {
     await seedSong(page)
-    await page.goto('/songs/info-test-song')
-    await page.reload()
+    await openApp(page, '/songs/info-test-song')
     await expect(page.locator('#library-app-header')).toContainText('Info Test Song')
     // Info Test Song is in G: [G]Amazing [C]grace
     const chords = page.locator('#library-song-content song-section chord-display')
@@ -161,8 +160,7 @@ test.describe('Chord highlight and fonts', () => {
     page,
   }) => {
     await seedSong(page)
-    await page.goto('/songs/info-test-song')
-    await page.reload()
+    await openApp(page, '/songs/info-test-song')
     await expect(page.locator('#library-app-header')).toContainText('Info Test Song')
     const chord = page.locator('#library-song-content song-section chord-display').nth(1)
     const lyrics = page.locator('#library-song-content song-section .lyrics').first()
