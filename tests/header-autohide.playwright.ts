@@ -1,26 +1,35 @@
-import { expect, seedSong, test } from './fixtures.ts'
+import type { Page } from '@playwright/test'
+import { expect, openSeededSong, seedSong, test } from './fixtures.ts'
 
 test.describe('The header on a phone', () => {
-  test.beforeEach(async ({ page }) => {
+  async function openLongSong(page: Page) {
     await seedSong(page, { setlistId: 'autohide-setlist' })
-    await page.goto('/setlist/autohide-setlist')
-    await page.locator('setlist-overview song-card').first().click()
-    await expect(page.locator('#app-header')).toContainText('Info Test Song')
+    await openSeededSong(page, 'autohide-setlist')
     // (a song long enough to scroll)
     await page.evaluate(() => {
       const tall = document.createElement('div')
       tall.style.height = '3000px'
       document.querySelector('#song-0')?.append(tall)
     })
-  })
+  }
 
-  const scrollTo = async (page, top: number) => {
-    await page.evaluate(top => document.querySelector('#song-0')?.scrollTo({ top }), top)
-    await page.waitForTimeout(500)
+  const scrollTo = async (page: Page, top: number) => {
+    // scrollTop changes immediately. Wait for the header to receive each scroll
+    // before the browser can combine it with the next one.
+    await page.locator('#song-0').evaluate(
+      (song, top) =>
+        new Promise<void>(resolve => {
+          song.addEventListener('scroll', () => resolve(), { once: true })
+          song.scrollTo({ top, behavior: 'instant' })
+        }),
+      top
+    )
+    await expect(page.locator('#song-0')).toHaveJSProperty('scrollTop', top)
   }
 
   test('goes while a song is scrolled down, and comes back scrolling up', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 600 })
+    await openLongSong(page)
     const header = page.locator('#app-header')
     await scrollTo(page, 150)
     await scrollTo(page, 300)
@@ -35,6 +44,7 @@ test.describe('The header on a phone', () => {
   }) => {
     // (the header's own controls once animated their size, 200 ms of it, for the song to follow a frame late)
     await page.setViewportSize({ width: 1280, height: 800 })
+    await openLongSong(page)
     await page.setViewportSize({ width: 390, height: 600 })
     const heights = await page.evaluate(
       () =>
@@ -53,6 +63,7 @@ test.describe('The header on a phone', () => {
 
   test('floats over the page, with the song starting just under it', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 600 })
+    await openLongSong(page)
     const box = (selector: string) =>
       page.evaluate(selector => {
         const rect = document.querySelector(selector)?.getBoundingClientRect()
@@ -70,12 +81,13 @@ test.describe('The header on a phone', () => {
     // Scrolled until the header is away, the text is at the top of the screen
     await scrollTo(page, 150)
     await scrollTo(page, 400)
-    expect((await box('#app-header')).bottom).toBeLessThanOrEqual(0)
+    await expect.poll(async () => (await box('#app-header')).bottom).toBeLessThanOrEqual(0)
     await expect(page.locator('#app-header')).toHaveAttribute('tucked', '')
   })
 
   test('stays on a tablet', async ({ page }) => {
     await page.setViewportSize({ width: 900, height: 700 })
+    await openLongSong(page)
     await scrollTo(page, 150)
     await scrollTo(page, 300)
     await expect(page.locator('#app-header')).not.toHaveAttribute('tucked')

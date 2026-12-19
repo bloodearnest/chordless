@@ -149,6 +149,12 @@ export async function seedSong(
   )
 }
 
+/** Open the song added by seedSong directly. Overview navigation is covered in views.playwright.ts. */
+export async function openSeededSong(page: Page, setlistId: string) {
+  await openApp(page, `/setlist/${setlistId}/song/0`)
+  await expect(page.locator('#app-header')).toContainText('Info Test Song')
+}
+
 export /** Call a method of the app's database, e.g. fromDB(page, 'getSong', uuid) */
 function fromDB(page, method, arg) {
   return page.evaluate(

@@ -3,16 +3,14 @@
 // How they are laid out is in chart-annotations-display.test.ts; where they are kept in annotation-store.node.test.ts.
 
 import type { Page } from '@playwright/test'
-import { enterEditMode, expect, fromDB, seedSong, test } from './fixtures.ts'
+import { enterEditMode, expect, fromDB, openSeededSong, seedSong, test } from './fixtures.ts'
 import { must } from './must.ts'
 
 const SETLIST = 'annotations-setlist'
 
 async function openSong(page: Page) {
   await seedSong(page, { setlistId: SETLIST })
-  await page.goto(`/setlist/${SETLIST}`)
-  await page.locator('setlist-overview song-card').first().click()
-  await expect(page.locator('#app-header')).toContainText('Info Test Song')
+  await openSeededSong(page, SETLIST)
 }
 
 const word = (page: Page, text: string) =>
