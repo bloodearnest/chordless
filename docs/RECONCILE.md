@@ -1,0 +1,186 @@
+# One song, many views: a canonical form for the chart and the lead sheet
+
+Status: **a design to react to, nothing built.** Written 2026-12-19 from the song-structure work
+(the branch `claude/song-structure-model`, not merged; its design is `docs/STRUCTURE.md` there), which found the problem and stopped short of solving it. It is meant to be picked up whole in a
+fresh conversation: it says what is known, what is not, and what to decide first.
+
+## What is wanted
+
+For each single song, the most options available at once: **chords, bars, lead sheet, melody and section ordering**,
+from the two things a song may have: a ChordPro chart and a MusicXML lead sheet (`docs/LEAD_SHEETS.md`,
+`docs/JAZZ_CHARTS.md`). A person should be able to look at a song as words and chords, as bars, as the notated sheet or
+as its melody, and to say in what order it is sung in a setlist (the song-structure work), without caring which file a
+thing came from.
+
+## Why it is hard
+
+1. **The two can differ in what they mean, not only in how they look.** A ChordPro chart is a linear flow with its
+   returns copied out (SongSelect writes a chorus again where it comes back, as "Chorus 1a", "Chorus 1b"). A MusicXML
+   sheet can loop: repeats, endings, D.S., D.C., codas, "play 3 times". Neither is a complete picture of the song. The
+   chart has the words as sung; the sheet has the notes, the bars and the arrangement the publisher wrote. Where they
+   differ enough (a different key, arrangement or words), they are two versions, not one song seen two ways.
+2. **The mapping between their sections is ambiguous.** The chart names a section `Chorus 1a`; the sheet boxes it
+   `CHORUS`; the sheet writes one verse of music with the other stanzas under it, so "Verse 2" has no measures of its
+   own; an instrumental has no words to match by; a chart places an intro or an interlude loosely.
+3. **Nothing says which part of one is which part of the other, so every feature re-derives it.**
+
+## What the library showed
+
+A backup of the library (2026-12-19, from `just backup`; the song bundles hold `chordpro` and `musicxml`; the
+analysis scripts were throwaway and are described below so they can be written again). 306 songs with a chart; 273 of
+them also have a lead sheet.
+
+- The sheet's played order equalled the chart's order in **under 4%** of songs. They are not expected to be the same.
+- Counting only the order sections first appear in, with wordless sections ignored, and a copy of a section counted
+  as that section, the two were **compatible in 83%** (88 of 106) of the songs where every step of the sheet could be
+  matched. Matching, not the data, is the limit.
+- **Only 106 of 273 songs matched every step** (lyrics matching, `score-structure.ts`: `matchChart`). 337 of 3,126
+  steps (11%) were left unplaced, across 167 songs. The main cause is a sheet that writes one verse of music and puts
+  the other stanzas underneath: later verses match back to the first. Strophic hymns match worst.
+- Exact copies are rare: 2,031 written sections come to 1,984 when identical ones are folded. A "Chorus 1b" is usually
+  a variation of "Chorus 1a": the same words with other chords (31 of 115 pairs of sections sharing a label family),
+  a few words different (53), or clearly different words (31).
+- The person who owns the library knows of **3 songs** whose chart and sheet differ enough to be two versions.
+  Reconciling is the exception's opposite: most songs are one song.
+
+Where matching is done today, each in its own way:
+
+| Feature | Matches sheet section to chart section | By |
+| --- | --- | --- |
+| Sheet shown in a chart section (`cueMeasures`, `score-section.ts`) | boxed name against label | name, ignoring case and marks |
+| Chords as bars (`section-bars.ts`) | `matchChart` | lyrics, then name |
+| Play order (`score-structure.ts`) | `matchChart`, `matchVerses` | lyrics, then name |
+| Annotations (`docs/ANNOTATIONS.md`) | a note to the chart | label, occurrence, line text, healed after edits |
+
+## The idea: one form, two views
+
+Give a song **one canonical list of sections, its form**, and make the chart and the sheet each *say which part of the
+form each of their parts is*, once, instead of every feature guessing again.
+
+```
+song
+  form: [ section { id, name, kind, hasWords } ... ]     one list, in the order sections first appear
+  chart: ChordPro text, each of its sections bound to a section id
+  sheet: MusicXML, each of its boxed sections (and measure ranges) bound to a section id
+  flow:  the order the song is sung: steps of { section id, times }, derived or set
+  differences: where a bound pair is not the same thing (below)
+```
+
+- **A section has a stable id** (a ULID, assigned once, `docs/SCHEMA_RULES.md`), a name, a kind (verse, chorus,
+  pre-chorus, bridge, intro, instrumental, outro, tag) and whether it has words. The id never changes when a chart or
+  sheet is edited; a rename or a move changes nothing.
+- **The chart and the sheet are views onto the form.** Chords come from the chart's section; bars, the notated sheet
+  and the melody from the sheet's; the words from the chart (or the sheet's, where the chart has none). A feature asks
+  the form for "the bars of the chorus" and gets the sheet's measures of whichever part is bound to that id, or nothing.
+- **Order is a property of the form, not of either file.** The `flow` is the order sung. Its default is the chart's
+  own flow (copies are returns); the sheet's unrolled order (`playOrder`, `playSteps`) is a suggestion; a setlist
+  overrides it (song-structure work: order and repeat counts are the leader's; show and hide is each person's).
+  A setlist structure names section ids, so it survives renames. This replaces the hash ids and label hints in the
+  structure work.
+- **A difference is recorded, not hidden.** Where the bound parts disagree (the sheet's chorus has other chords, or a
+  different number of lines, or the chart's has a tag line the sheet lacks) the pairing says so per section, and the
+  views can say which wins for which thing. Where the disagreement is the whole song (key, arrangement), the pair is
+  split into two versions (`docs/VARIANTS.md`), as now.
+
+## Pairing: how the bindings are made
+
+Once, at the time a chart and a sheet become one song (an import from SongSelect brings both, or a person adds a sheet
+to a chart), and again if either is replaced.
+
+1. **Propose automatically**, cheapest and most reliable first: the boxed name against the chart's label (SongSelect
+   uses the same words); then the lyrics, by what is already built (`matchChart`, `matchVerses`); then position, for
+   what has neither. Each proposal carries how sure it is.
+2. **Accept what is sure; ask about what is not.** A confident pairing is stored with no question. An ambiguous one
+   (a verse the sheet has only as stanzas, an instrumental, two choruses that could swap) is a short list for a person
+   to confirm, in the pairing view, never mid-service. A person can leave a section unbound, which is a valid answer:
+   some sections only one file has.
+3. **Store the result** (see Storage). Nothing downstream re-matches. A feature that finds no binding for a section
+   shows less (no bars for that part), not something wrong. This is the main cost saved: the fuzzy matching runs once,
+   where a person can see and fix it, and is not re-run in each view.
+4. **Say when it is not one song.** If too little binds, or the order is incompatible beyond repair, offer the split
+   into two versions instead of an unreliable pairing. The library's 3 known cases are the test.
+
+## Edits and drift
+
+The chart is a text file anyone can fix ("fixed in place", `docs/VARIANTS.md`), and a sheet can be replaced. The
+bindings must not rot:
+
+- **Chart edit.** A binding is a section id held against the chart's section, found again after an edit the way an
+  annotation finds its line (`annotations/anchor.ts`: the closest line of what was kept, healed when found for sure,
+  never dropped, orphaned and shown when lost). That machinery exists and is the model to follow. Open: whether the id
+  lives in the chart text (a directive or a comment, surviving any edit but visible and fragile to a copy and paste) or
+  beside it (a record keyed by label and content, healed). Beside it is the safer start.
+- **Sheet replaced.** Re-pair, and keep the ids of sections that still match, so a setlist's structure stays valid.
+- **A section with no match after an edit** keeps its id with no binding, as an orphan, and says so.
+
+## Storage and sync (to decide, and to bring for approval first)
+
+A song's bundle in the Cloudflare R2 bucket is `{ format, chordpro, musicxml }` (`docs/CENTRAL_STORAGE.md`), and the
+device keeps its own copy in the local IndexedDB database. The form and the bindings are a small JSON document that
+belongs with the bundle, so one fetch gives a song everything and the bundle's own version number moves them together.
+The Cloudflare D1 database should hold only a reference and a checksum, as for the rest of the library; nothing here
+needs new columns until a query needs to know about forms. Per `docs/SCHEMA_RULES.md` and the project's rule, any
+migration is drawn and approved before it is built. Changing the shape of the stored bundle needs
+`docs/MIGRATIONS.md` (a `format` bump, and the local IndexedDB database's version) and a way to read old bundles
+without a form (derive one on first open, from what is there).
+
+Offline: the whole form travels with the bundle, so everything works without the network. Pairing (the automatic
+proposal) is pure code that can run on the device; confirming is a person's job and syncs as an edit to the bundle.
+
+## What it replaces and what it keeps
+
+- **Replaces** the per-feature matching: `cueMeasures` by name, `section-bars`' `matchChart` call, and the structure
+  work's hash ids and label hints. They become lookups through a binding.
+- **Keeps** `playOrder` and `playSteps` (unrolling the sheet), `matchChart` and `matchVerses` (as the proposal step),
+  `shortCode` (the strip's letters and numbers), and the per-person section visibility. Section visibility already
+  hides by section; it would hide by id.
+- **Changes what structure is.** The song-structure design describes a setlist structure as steps naming sections. Under this
+  design that is true, with the section being a form id. The structure feature can ship first on the chart alone, naming
+  sections as the chart does, and move to ids when this lands.
+
+## Alternatives weighed
+
+- **A. No mapping.** Chart and sheet stay independent. Least machinery; the bars, cues and play order get worse or go,
+  and the sheet's order can never help. Right if the features it serves are not worth the cost.
+- **B. A stored mapping and no form.** The pairing is saved, but there is no canonical list: the chart's sections are
+  the reference and the sheet's are bound to them. Cheaper than this design, and enough for bars and cues. It cannot
+  hold a section only the sheet has (a coda), or an order the chart cannot write, which is the case that started this.
+- **C. This design.** A form, with both as views. The most to build; it is the only one in which the sheet can add
+  something the chart cannot say without breaking anything.
+
+## Risks
+
+- **Pairing quality is the whole product.** If most songs need a person to confirm, nobody will. Most of the library
+  should pair without a question; measure that first (see the harness).
+- **Two sources of truth if the bindings are not healed.** The annotation healing is the template; it must be a
+  first-class part of this, not a later fix.
+- **Weight on the person who owns the library.** Anything shown mid-service must work with nothing confirmed.
+- **A lyrics-matching ceiling.** The strophic-hymn case (one verse of music, the rest under it) needs `matchVerses` to
+  be much better than it is; the library says today about 40% of songs pair fully by lyrics.
+
+## Deciding first, before any code
+
+1. Is it worth being the foundation, or is B enough? What must a song with a chart and a sheet be able to do that B
+   cannot, in a real setlist?
+2. Where does a section's id live: in the chart text, or beside it?
+3. What does a person see when a pairing is ambiguous, and where (import, the song's edit page, a library check)?
+4. What is a section that only one file has: a section of the form with one binding, or no section?
+5. When does a difference become a split? A rule a person can predict, not a score.
+
+## How to measure it
+
+The harness that produced the numbers above is throwaway code, not in the repository; this is how to write it again.
+
+1. `just backup` writes the library's song bundles to `.backups/server/r2/library/<church>/songs/<song>/<hash>.json`
+   (the database export needs a Cloudflare token with D1, which the R2 token lacks; the bundles are enough). It is
+   git-ignored and is never committed, uploaded or put in a prompt: it holds copyrighted charts.
+2. For each song with both a `chordpro` and a `musicxml`: read the chart (`ChordProParser`) and the sheet
+   (`readMusicXml`), run `playSteps` and `matchChart`, and count: steps matched, steps unplaced, order compatible with
+   the chart's, a copy of a section counted as that section. Print counts and titles only, never words or chords.
+3. The measure that matters for this design: **the share of songs whose every section binds with no question asked**,
+   and which sections are left for a person. The next version of the harness reports that, with the proposal step as
+   built.
+
+The song-structure branch adds `src/js/song-structure.ts` and `docs/STRUCTURE.md`. The modules this touches: `src/js/score-structure.ts`, `src/js/score-section.ts`, `src/js/section-bars.ts`,
+`src/js/annotations/anchor.ts` (the healing to follow),
+`src/js/data-types.ts` (`ChartSection`).
