@@ -263,8 +263,9 @@ interface RunJob {
   queued?: number
 }
 
+const started = Date.parse('2026-12-19T12:00:00Z') / 1000
 const ago = (minutes: number) =>
-  new Date(Date.now() - minutes * 60_000).toISOString().replace(/\.\d+Z$/, 'Z')
+  new Date((started - minutes * 60) * 1000).toISOString().replace(/\.\d+Z$/, 'Z')
 const done = (name: string, conclusion = 'success'): RunJob => ({
   name,
   status: 'completed',
@@ -303,6 +304,15 @@ function watchFor(
       writeFileSync(join(dir, `jobs-${index}.json`), JSON.stringify({ jobs }))
     })
     writeFileSync(join(dir, 'count'), '0')
+    // Each job listing advances the watchdog clock one second. A busy runner
+    // cannot use up the deadline between two polls.
+    writeFileSync(
+      join(dir, 'date'),
+      `#!/usr/bin/env bash
+echo $((${started} + $(cat ${JSON.stringify(join(dir, 'count'))})))
+`,
+      { mode: 0o755 }
+    )
     writeFileSync(
       join(dir, 'gh'),
       `#!/usr/bin/env bash
@@ -320,6 +330,7 @@ esac
     chmodSync(join(dir, 'gh'), 0o755)
     const ran = spawnSync('bash', ['scripts/ci/watch-unacquired.sh'], {
       encoding: 'utf8',
+      timeout: 10_000,
       env: {
         PATH: `${dir}:${process.env.PATH}`,
         GH_REPO: 'owner/repo',
@@ -375,11 +386,10 @@ test('waits while another job is running, and cancels once it is done and the jo
 test('does not cancel when the job gets its runner after all, or has waited less than three minutes', () => {
   assert.equal(watchFor([[...everyoneElseDone, running(MAC), watching()]]).cancelled, false)
   const { cancelled, asked } = watchFor([[...everyoneElseDone, waiting(MAC, 1), watching()]], {
-    // (a few seconds, so that a slow start of the script under load does not use the time up on the first look)
     limit: '4',
   })
   assert.equal(cancelled, false)
-  assert.ok(asked > 1, 'it kept watching until its time was up')
+  assert.equal(asked, 4, 'one poll per second until the deadline')
   // (it was waiting, and then got a runner)
   assert.equal(
     watchFor(
@@ -402,7 +412,7 @@ test('does not cancel when a job has failed: a re-run would not help, and the ru
 })
 
 test('wants the state to hold for a while: a job that is only waiting for the last to finish is not stuck', () => {
-  const { cancelled } = watchFor(
+  const { cancelled, asked } = watchFor(
     [
       [...everyoneElseDone, waiting(MAC, 5), watching()],
       [
@@ -411,11 +421,14 @@ test('wants the state to hold for a while: a job that is only waiting for the la
         waiting(MAC, 5),
         watching(),
       ],
+      // Two seconds since the first wait, but the intervening job reset the timer.
+      [...everyoneElseDone, waiting(MAC, 5), watching()],
       [...everyoneElseDone, running(MAC), watching()],
     ],
-    { stable: '100' }
+    { stable: '2' }
   )
   assert.equal(cancelled, false)
+  assert.equal(asked, 4)
 })
 
 test('looks only at the run’s own jobs in a deploy run, where they are named for the workflow that called them', () => {
