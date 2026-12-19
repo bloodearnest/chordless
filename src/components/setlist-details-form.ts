@@ -130,13 +130,28 @@ export class SetlistDetailsForm extends LitElement {
       display: block;
     }
 
+    .when {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 0.75rem;
+    }
+
+    .when .form-field {
+      flex: 1 1 8rem;
+      min-width: 0;
+    }
+
+    .when .form-field:first-child {
+      flex: 2 1 9.5rem;
+    }
+
     .form-field {
-      margin-bottom: 1.5rem;
+      margin-bottom: clamp(0.5rem, 1.5dvh, 1.5rem);
     }
 
     label {
       display: block;
-      margin-bottom: 0.5rem;
+      margin-bottom: 0.25rem;
       color: var(--text-color);
       font-weight: 600;
       font-size: var(--font-ui);
@@ -148,7 +163,7 @@ export class SetlistDetailsForm extends LitElement {
       min-width: 0;
       width: 100%;
       max-width: 100%;
-      padding: 0.75rem;
+      padding: 0.625rem 0.75rem;
       border: 2px solid var(--border-light, #e0e0e0);
       border-radius: 6px;
       font-size: var(--font-ui);
@@ -162,6 +177,7 @@ export class SetlistDetailsForm extends LitElement {
     input[type='date'],
     input[type='time'] {
       appearance: none;
+      padding-inline: 0.375rem;
     }
 
 
@@ -182,12 +198,13 @@ export class SetlistDetailsForm extends LitElement {
     .actions {
       display: flex;
       gap: 1rem;
-      margin-top: 2rem;
+      margin-top: 0.75rem;
+      flex-wrap: wrap;
       justify-content: flex-end;
     }
 
     button {
-      padding: 0.75rem 1.5rem;
+      padding: 0.75rem clamp(0.75rem, 3vw, 1.5rem);
       border: none;
       border-radius: 6px;
       font-size: var(--font-ui-small);
@@ -304,21 +321,23 @@ export class SetlistDetailsForm extends LitElement {
         : [...SETLIST_TYPE_NAMES, s.type]
     return html`
       <form @submit=${this._submit}>
-        <div class="form-field">
-          <label for="date">${t('details-date')}</label>
-          <input
-            type="date"
-            id="date"
-            ${ref(this._dateField)}
-            name="date"
-            .value=${live(s.date || '')}
-            @change=${this._guessType}
-            required
-          />
-        </div>
-        <div class="form-field">
-          <label for="time">${t('details-time')}</label>
-          <input type="time" id="time" name="time" .value=${live(s.time || '10:30')} required />
+        <div class="when">
+          <div class="form-field">
+            <label for="date">${t('details-date')}</label>
+            <input
+              type="date"
+              id="date"
+              ${ref(this._dateField)}
+              name="date"
+              .value=${live(s.date || '')}
+              @change=${this._guessType}
+              required
+            />
+          </div>
+          <div class="form-field">
+            <label for="time">${t('details-time')}</label>
+            <input type="time" id="time" name="time" .value=${live(s.time || '10:30')} required />
+          </div>
         </div>
         <div class="form-field">
           <label for="type">${t('details-type')}</label>

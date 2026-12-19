@@ -1666,19 +1666,28 @@ body.edit-mode .key-selector:focus {
   }
 }
 
+/* Leave room for the native date and time controls to share a row when they fit. */
+#create-setlist-modal::part(content) {
+  inline-size: min(90%, 28rem);
+}
+
+#create-setlist-modal::part(body) {
+  padding: clamp(0.75rem, 3vw, 2rem);
+}
+
 /* Which space a new setlist goes to (the home page's create form, when there is a choice) */
 .create-space {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.625rem;
   font-size: var(--font-ui-small);
 }
 
 .create-space select {
+  flex: 1 1 10rem;
   min-width: 0;
-  width: 100%;
   padding: 0.4rem 0.6rem;
   font: inherit;
   border: 2px solid var(--border-light, #ecf0f1);
