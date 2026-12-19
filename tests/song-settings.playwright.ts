@@ -3,7 +3,7 @@
 import type { MusicalMetadataDisplay } from '../src/components/musical-metadata-display.ts'
 import type { SongSettingsPopover } from '../src/components/song-settings-popover.ts'
 import type { ChordProRecord } from '../src/js/data-types.ts'
-import { expect, fromDB, seedSong, test } from './fixtures.ts'
+import { expect, fromDB, openSeededSong, seedSong, test } from './fixtures.ts'
 import { must } from './must.ts'
 
 test.describe('Song settings', () => {
@@ -11,11 +11,7 @@ test.describe('Song settings', () => {
     page,
   }) => {
     await seedSong(page, { setlistId: 'media-prefs-setlist' })
-    const openSong = async () => {
-      await page.goto('/setlist/media-prefs-setlist')
-      await page.locator('setlist-overview song-card').first().click()
-      await expect(page.locator('#app-header')).toContainText('Info Test Song')
-    }
+    const openSong = () => openSeededSong(page, 'media-prefs-setlist')
     await openSong()
     // Not here: it is on the player, which edits the song being viewed
     await expect(page.locator('song-settings-popover').getByLabel('Click:')).toHaveCount(0)
@@ -69,11 +65,7 @@ test.describe('Song settings', () => {
       })
     })
     const metadata = page.locator('#musical-metadata')
-    const openSong = async () => {
-      await page.goto('/setlist/bpm-test-setlist')
-      await page.locator('setlist-overview song-card').first().click()
-      await expect(page.locator('#app-header')).toContainText('Info Test Song')
-    }
+    const openSong = () => openSeededSong(page, 'bpm-test-setlist')
 
     await openSong()
     await expect
@@ -101,9 +93,7 @@ test.describe('Song settings', () => {
     tag: '@logic',
   }, async ({ page }) => {
     await seedSong(page, { setlistId: 'no-capo-setlist' })
-    await page.goto('/setlist/no-capo-setlist')
-    await page.locator('setlist-overview song-card').first().click()
-    await expect(page.locator('#app-header')).toContainText('Info Test Song')
+    await openSeededSong(page, 'no-capo-setlist')
     await page.locator('#app-header').getByRole('button', { name: 'Toggle edit mode' }).click()
     await page.locator('#musical-metadata').click()
 
@@ -121,9 +111,7 @@ test.describe('Song settings', () => {
   test('choosing a capo in the song settings changes it, and keeps it', async ({ page }) => {
     await seedSong(page, { setlistId: 'capo-test-setlist' })
     await page.evaluate(() => localStorage.setItem('enable_capo', 'true'))
-    await page.goto('/setlist/capo-test-setlist')
-    await page.locator('setlist-overview song-card').first().click()
-    await expect(page.locator('#app-header')).toContainText('Info Test Song')
+    await openSeededSong(page, 'capo-test-setlist')
     await page.locator('#app-header').getByRole('button', { name: 'Toggle edit mode' }).click()
     await page.locator('#musical-metadata').click()
 
@@ -155,9 +143,7 @@ test.describe('Song settings', () => {
         content: chart.content.replace('{key: G}', '{key: G}\n{tempo: 72}'),
       })
     })
-    await page.goto('/setlist/reset-all-setlist')
-    await page.locator('setlist-overview song-card').first().click()
-    await expect(page.locator('#app-header')).toContainText('Info Test Song')
+    await openSeededSong(page, 'reset-all-setlist')
     await page.locator('#app-header').getByRole('button', { name: 'Toggle edit mode' }).click()
     const metadata = page.locator('#musical-metadata')
     const popover = page.locator('song-settings-popover')
@@ -198,9 +184,7 @@ test.describe('Song settings', () => {
     tag: '@logic',
   }, async ({ page }) => {
     await seedSong(page, { setlistId: 'reset-test-setlist' })
-    await page.goto('/setlist/reset-test-setlist')
-    await page.locator('setlist-overview song-card').first().click()
-    await expect(page.locator('#app-header')).toContainText('Info Test Song')
+    await openSeededSong(page, 'reset-test-setlist')
     await page.locator('#app-header').getByRole('button', { name: 'Toggle edit mode' }).click()
     await expect(page.locator('#musical-metadata')).toHaveAttribute('edit-mode')
     await page.locator('#musical-metadata').click()
@@ -283,9 +267,7 @@ test.describe('The melody range in the song settings', () => {
   }) => {
     // written in G (D4–E5); this setlist has the song in A: F#5, too high
     await seedSong(page, { setlistId: 'range-test-setlist', range: 'D4-E5' })
-    await page.goto('/setlist/range-test-setlist')
-    await page.locator('setlist-overview song-card').first().click()
-    await expect(page.locator('#app-header')).toContainText('Info Test Song')
+    await openSeededSong(page, 'range-test-setlist')
     await page.locator('#app-header').getByRole('button', { name: 'Toggle edit mode' }).click()
     await page.locator('#musical-metadata').click()
     const key = page.locator('#key-selector')
@@ -310,9 +292,7 @@ test.describe('Popups in the song settings', () => {
     page,
   }) => {
     await seedSong(page, { setlistId: 'popup-test-setlist' })
-    await page.goto('/setlist/popup-test-setlist')
-    await page.locator('setlist-overview song-card').first().click()
-    await expect(page.locator('#app-header')).toContainText('Info Test Song')
+    await openSeededSong(page, 'popup-test-setlist')
     await page.locator('#app-header').getByRole('button', { name: 'Toggle edit mode' }).click()
     await expect(page.locator('#musical-metadata')).toHaveAttribute('edit-mode')
     await page.locator('#musical-metadata').click()
