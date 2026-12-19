@@ -148,6 +148,22 @@ describe('song-section', () => {
     expect(controls().pointerEvents).to.equal('auto')
   })
 
+  it('shows the key the song changes to at it, after its label, with ♯ and ♭ where those are chosen', async () => {
+    await setUp()
+    section.label = 'Chorus'
+    expect(section.shadowRoot.querySelector('.section-key-change')).to.equal(null)
+    section.keyChange = 'F#'
+    await section.updateComplete
+    expect(section.shadowRoot.querySelector('.section-key-change').textContent.trim()).to.equal(
+      'Key: F#'
+    )
+    section.unicodeAccidentals = true
+    await section.updateComplete
+    expect(section.shadowRoot.querySelector('.section-key-change').textContent.trim()).to.equal(
+      'Key: F♯'
+    )
+  })
+
   it('shows no note when there is none', async () => {
     await setUp()
     expect(section.shadowRoot.querySelector('.section-note')).to.equal(null)

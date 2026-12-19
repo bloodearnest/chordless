@@ -492,6 +492,9 @@ export function transposeChordBySemitones(
 /**
  * Transpose all chords in parsed song structure
  * Modifies the parsed structure in place
+ *
+ * A section in another key (after a `{keychange}`) moves by as much as the song does, from its own key to that key moved
+ * (G to A moves a section in D to E), and its chords are named for that key; its `key` is moved with them.
  */
 export function transposeSong(
   parsed: ParsedChart | null | undefined,
@@ -500,16 +503,20 @@ export function transposeSong(
   minor: NashvilleMinor = DEFAULT_NASHVILLE_MINOR
 ): void {
   if (!parsed?.sections) return
+  const semitones = getKeyOffset(fromKey, toKey)
 
   for (const section of parsed.sections) {
+    const from = section.key || fromKey
+    const to = section.key ? transposeKeyName(section.key, semitones) : toKey
+    if (section.key) section.key = to as string
     for (const line of section.lines) {
       for (const segment of line.segments) {
         if (segment.chord) {
-          if (isNashvilleChord(segment.chord) && fromKey) {
-            const converted = convertNashvilleChordToStandard(segment.chord, fromKey, minor)
+          if (isNashvilleChord(segment.chord) && from) {
+            const converted = convertNashvilleChordToStandard(segment.chord, from, minor)
             segment.chord = converted
           }
-          const result = transposeChord(segment.chord, fromKey, toKey)
+          const result = transposeChord(segment.chord, from, to)
           segment.chord = result.chord
           segment.transposed = result.transposed
           segment.valid = result.valid
@@ -717,10 +724,12 @@ export function normalizeSongChordsToStandard(
     return
   }
   for (const section of parsed.sections) {
+    // (numbers count from the key of the section: its own, after a `{keychange}`)
+    const sectionKey = section.key || key
     for (const line of section.lines) {
       for (const segment of line.segments) {
         if (segment.chord && isNashvilleChord(segment.chord)) {
-          segment.chord = convertNashvilleChordToStandard(segment.chord, key, minor)
+          segment.chord = convertNashvilleChordToStandard(segment.chord, sectionKey, minor)
         }
       }
     }

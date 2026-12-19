@@ -171,7 +171,11 @@ export class SongDisplay extends LitElement {
     /* v8 ignore next 2 -- the page provides these as soon as display-preferences loads */
     const { nashville, nashvilleMinor, unicodeAccidentals, noteNames, tuning, pitch } =
       this._display.value ?? NO_DISPLAY_PREFERENCES
-    const displayKey = this.parsed?.metadata?.key || ''
+    // (a section after a `{keychange}` is in a key of its own: its chords are shown as numbers, and as shapes for the capo, in it)
+    const songKey = this.parsed?.metadata?.key || ''
+    const displayKey = section.key || songKey
+    const before = index ? this.parsed?.sections[index - 1]?.key || songKey : songKey
+    const keyChange = section.key && section.key !== before ? section.key : ''
     const capoValue = Number.isFinite(this.capo)
       ? Math.min(Math.max(Math.round(this.capo), 0), 11)
       : 0
@@ -187,6 +191,7 @@ export class SongDisplay extends LitElement {
         .titleAnnotations=${this.annotations?.sections[index]?.title ?? []}
         .label=${section.label || ''}
         .note=${section.note || ''}
+        .keyChange=${keyChange}
         .songIndex=${this.songIndex}
         .sectionIndex=${index}
         .displayAsNashville=${nashville}

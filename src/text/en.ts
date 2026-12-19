@@ -2008,6 +2008,8 @@ section-none = None
 # { $what } is one of the five above, { $section } the section's name.
 section-show-in = Show { $what } in { $section }
 section-melody-shown = Showing the melody
+# Beside a section's name where the song changes key there (a modulation), { $key } the key it goes to, as played ("A").
+section-key-change = Key: { $key }
 section-melody-has = The lead sheet has the melody for this part
 section-expand = Expand section
 section-collapse = Collapse section
