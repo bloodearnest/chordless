@@ -209,6 +209,13 @@ re-deriving this design is against, one step lower, so it is the first stage.
    committed), with the 3 songs known to be two versions and strophic hymns among them. A wrong binding called sure is
    worse than a question; this is where "sure" is checked, and the rule for a split is tested.
 
+5. **An import wizard** (later, once the stages above say what can be proposed with confidence): importing a song walks
+   the person through the decisions this design leaves to a person, one at a time, each with what the app proposes. Is
+   there a lead sheet (where the song has none, a way to add one)? One song or two (where the detector finds the chart
+   and the sheet differ, `docs/VARIANTS.md`)? Which sections of the sheet are which of the chart, where the pairing is not
+   sure? And the order it is sung in: the sheet's order or the guess, to confirm or change. Online, as import is
+   (`docs/EMAIL_IMPORT.md`, the Worker does the work); the same steps reachable later from the song's page.
+
 **Stage 1, first results** (`src/js/chart-read.ts`, measured by `scripts/chart-read-report.ts`; 161 distinct charts):
 
 - Written back, every chart is its file exactly (161 of 161), and any text at all is (a property test, with one that it reads

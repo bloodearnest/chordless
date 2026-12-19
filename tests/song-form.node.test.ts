@@ -326,6 +326,16 @@ test('the rules of the guess, as the library writes its charts', () => {
   ])
 })
 
+test('a label that names no section is no label: an empty one, or a `~~` with nothing before it', () => {
+  for (const text of ['{comment: ~~}\n[G]a\n', '{comment: }\n[G]a\n']) {
+    const form = chartForm(readChart(text))
+    assert.deepStrictEqual(
+      form.sections.map(section => [section.id, section.name]),
+      [['untitled', '']]
+    )
+  }
+})
+
 test('a form section is named and numbered as the chart first writes it, and a label of no known kind by its name', () => {
   const form = chartForm(
     readChart(

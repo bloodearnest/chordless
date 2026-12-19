@@ -116,14 +116,15 @@ const slug = (text: string) =>
 /** Which section of the form a chart's section is: its first part's kind and number (another kind, by its name) */
 function idOf(section: ReadSection): string {
   const part = section.label?.parts[0]
-  if (!part) return section.label ? `other-${slug(section.label.text)}` : 'untitled'
+  // (a label that names no section, `{comment: }` or a `~~` with nothing before it to go on from, is no label)
+  if (!part) return 'untitled'
   const base = part.kind === 'other' ? `other-${slug(part.name)}` : part.kind
   return part.number === null ? base : `${base}-${part.number}`
 }
 
 function nameOf(section: ReadSection): string {
   const part = section.label?.parts[0]
-  if (!part) return section.label?.text ?? ''
+  if (!part) return ''
   return part.number === null ? part.name : `${part.name} ${part.number}`
 }
 
