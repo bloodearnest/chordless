@@ -141,6 +141,18 @@ export const songImportStyles = [
       margin-top: 1rem;
     }
 
+    .ask-sheets {
+      max-width: min(40rem, 100%);
+    }
+    .ask-sheets .titles {
+      overflow-wrap: anywhere;
+    }
+    .ask-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+    }
+
     .choices {
       display: flex;
       flex-direction: column;

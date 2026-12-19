@@ -122,6 +122,12 @@ interface UnmatchedChart {
   candidates: LibrarySong[]
 }
 
+/** A SongSelect chart (from a file) that has no lead sheet with it */
+const lacksLeadSheet = (song: IncomingSong) =>
+  Boolean(song.chordproText) &&
+  !song.leadSheet &&
+  originOfChart(song.source, song.chordproText as string) === SONGSELECT
+
 const isPdf = (file: File) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name)
 
 /** A song arriving to be imported (from a file, pasted text or the bookmarklet) */
@@ -182,6 +188,7 @@ export class SongImport extends LitElement {
     _error: { state: true },
     _progress: { state: true }, // what an import is doing
     _busy: { state: true }, // files with a PDF are being read
+    _noSheets: { state: true }, // SongSelect charts chosen with no lead sheet, held while the person is asked
     _applying: { state: true }, // 'Importing 3 of 140…' while the choices are carried out
     _manual: { state: true }, // chose to import another way, with the bookmarklet's tab open
     // [{song, chordproText, isDuplicate, choice: null | 'update' | 'use-existing'}]
@@ -202,6 +209,7 @@ export class SongImport extends LitElement {
   }
 
   declare _state: 'pick' | 'choices'
+  declare _noSheets: IncomingSong[] | undefined
   declare _error: string
   declare _progress: string
   declare _low: number
@@ -536,23 +544,80 @@ export class SongImport extends LitElement {
     return this.receiveAll([song])
   }
 
-  /** Import songs from ChordPro files */
-  async importFiles(files: File[]): Promise<void> {
+  /**
+   * Import songs from ChordPro files. With `askForSheets` (files the person chose), SongSelect charts that
+   * came with no lead sheet are held, and the person asked whether they have it (`_noSheets`)
+   */
+  async importFiles(files: File[], askForSheets = false): Promise<void> {
     const pdfs = files.filter(isPdf)
     this._startReading(pdfs)
     try {
       const songs = await this._songsFromFiles(files.filter(file => !isPdf(file)))
-      // a PDF is a song's lead sheet if the song is chosen with it: a PDF of none is not imported
-      for (const pdf of await this._pairLeadSheets(songs, pdfs)) {
-        songs.push({
-          name: pdf.name,
-          skip: 'a PDF, but no ChordPro chosen with it is of this song',
-        })
+      await this._skipUnpaired(songs, pdfs)
+      if (askForSheets && songs.some(lacksLeadSheet)) {
+        this._noSheets = songs
+        return
       }
       await this.receiveAll(songs)
     } finally {
       this._busy = false
     }
+  }
+
+  /** A PDF is a song's lead sheet if the song is chosen with it: a PDF of none is not imported */
+  async _skipUnpaired(songs: IncomingSong[], pdfs: File[]): Promise<void> {
+    for (const pdf of await this._pairLeadSheets(songs, pdfs)) {
+      songs.push({ name: pdf.name, skip: 'a PDF, but no ChordPro chosen with it is of this song' })
+    }
+  }
+
+  /** The person chose the lead sheets of the songs they were asked about: pair them, then import */
+  async _addLeadSheets(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement
+    const pdfs = [...(input.files as FileList)].filter(isPdf)
+    input.value = ''
+    const songs = this._noSheets
+    if (!songs || !pdfs.length) return
+    this._noSheets = undefined
+    this._startReading(pdfs)
+    try {
+      await this._skipUnpaired(songs, pdfs)
+      await this.receiveAll(songs)
+    } finally {
+      this._busy = false
+    }
+  }
+
+  /** The person has no lead sheets to add: import the charts as they are */
+  async _importWithoutSheets(): Promise<void> {
+    const songs = this._noSheets
+    this._noSheets = undefined
+    if (songs) await this.receiveAll(songs)
+  }
+
+  _renderAskForSheets() {
+    const titles = (this._noSheets ?? []).filter(lacksLeadSheet).map(song => song.name)
+    return html`
+      <section class="ask-sheets" role="group" aria-labelledby="ask-sheets-heading">
+        <h2 id="ask-sheets-heading">${t('import-ask-sheets-heading', { count: titles.length })}</h2>
+        <p>${t('import-ask-sheets-why')}</p>
+        <ul class="why">
+          <li>${t('import-ask-sheets-why-melody')}</li>
+          <li>${t('import-ask-sheets-why-structure')}</li>
+          <li>${t('import-ask-sheets-why-accurate')}</li>
+        </ul>
+        <p>${t('import-ask-sheets-how')}</p>
+        <p>${t('import-ask-sheets-list')}</p>
+        <ul class="titles">${titles.map(title => html`<li>${title}</li>`)}</ul>
+        <div class="ask-actions">
+          <label class="btn primary choose-sheets">
+            ${t('import-ask-sheets-choose')}
+            <input type="file" accept="application/pdf,.pdf" multiple hidden @change=${this._addLeadSheets} />
+          </label>
+          <button class="btn import-without" @click=${this._importWithoutSheets}>${t('import-ask-sheets-without')}</button>
+        </div>
+      </section>
+    `
   }
 
   /** The songs in ChordPro files (one that is not text is listed as skipped) */
@@ -585,7 +650,7 @@ export class SongImport extends LitElement {
     const input = event.target as HTMLInputElement
     const files = [...(input.files as FileList)]
     input.value = '' // so choosing the same files again still imports
-    if (files.length) await this.importFiles(files)
+    if (files.length) await this.importFiles(files, true)
   }
 
   _importPasted(): void {
@@ -1299,6 +1364,7 @@ export class SongImport extends LitElement {
 
   _renderPick() {
     if (window.opener && !this._manual && !this._error) return this._renderBookmarkletWait()
+    if (this._noSheets) return this._renderAskForSheets()
     return html`
       ${
         this._busy

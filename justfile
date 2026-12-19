@@ -189,7 +189,7 @@ db-preview:
     npx wrangler d1 migrations apply DB --local --persist-to src/.wrangler/state
 
 # The smoke test of a deploy (scripts/ci/smoke.sh), run on a local preview of the build, as CI does (docs/CI.md).
-# Needs a .dev.vars: scripts/ci/fake-dev-vars.sh makes one
+# Needs a .dev.vars: `just setup` makes one (scripts/ci/fake-dev-vars.sh)
 smoke port="8793":
     scripts/ci/smoke-local.sh {{port}}
 
@@ -269,8 +269,10 @@ test-browser-headed:
     @if [ ! -d "node_modules" ]; then echo "Installing dependencies..."; npm install; fi
     npx playwright test --headed
 
-# First-time setup, and in every new git worktree: the locked npm dependencies (`npm ci`), and Chromium for the browser tests
+# First-time setup, and in every new git worktree: the locked npm dependencies (`npm ci`), Chromium for the browser tests, and
+# a .dev.vars of made-up values for `just smoke` and the tests (one already there, such as `just dev-vars` wrote, is left alone)
 setup: install-playwright
+    scripts/ci/fake-dev-vars.sh
 
 # Install WebKit for `just test-webkit` (on Linux, add --with-deps for the system libraries; needs sudo)
 install-webkit:

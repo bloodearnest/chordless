@@ -258,6 +258,27 @@ describe('song-import', () => {
       expect(await sourceOf(element._imports[0].song.uuid)).to.equal('songselect')
     })
 
+    it('asks for the lead sheet of a SongSelect chart chosen without one, and imports it without when told to', async () => {
+      const element: any = await importer()
+      await element.importFiles([file('a.cho', fromSongSelect(unique('Asked')))], true)
+      expect(element._imports).to.have.length(0)
+      expect(element._noSheets).to.have.length(1)
+      await element.updateComplete
+      const text = element.shadowRoot.querySelector('.ask-sheets').textContent
+      expect(text).to.contain('melody')
+      expect(text).to.contain('structure')
+      element.shadowRoot.querySelector('.import-without').click()
+      await waitFor(() => element._imports.length === 1)
+      expect(element._noSheets).to.equal(undefined)
+    })
+
+    it('does not ask for a chart that is not from SongSelect', async () => {
+      const element: any = await importer()
+      await element.importFiles([file('a.cho', chart(unique('Plain'), '[C]Hello'))], true)
+      expect(element._noSheets).to.equal(undefined)
+      expect(element._imports).to.have.length(1)
+    })
+
     it('gives a space with no CCLI licence number the first one a SongSelect chart carries, and keeps it', async () => {
       const { id } = await ensureDefaultSpace()
       await updateSpace(id, { ccliLicence: undefined })

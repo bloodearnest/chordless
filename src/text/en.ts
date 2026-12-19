@@ -950,7 +950,7 @@ welcome-samples-button = Add a sample setlist
 welcome-sample-failed = Could not add the sample setlist: { $reason }
 
 welcome-songs-heading = Add your own songs
-welcome-songs-text = Import ChordPro files, or paste the text of a song. If your church has a CCLI licence, the SongSelect bookmarklet adds songs straight from SongSelect.
+welcome-songs-text = Import ChordPro files (from SongSelect, with their lead sheet PDFs too), or paste the text of a song. If your church has a CCLI licence, the SongSelect bookmarklet adds songs, with their lead sheets, straight from SongSelect.
 welcome-songs-button = Import songs
 
 welcome-safe-heading = Keep them safe
@@ -977,7 +977,7 @@ why-install-not-needed = Chordless works offline, checks for updates and can kee
 ## Importing songs from SongSelect (the bookmarklet, and how to install it)
 
 # <strong> is the question that starts it.
-ss-touch-tip = <strong>On a phone or tablet?</strong> The bookmarklet works best on a computer. Instead, download the song's ChordPro file from SongSelect, then choose it with "Import ChordPro Files" above.
+ss-touch-tip = <strong>On a phone or tablet?</strong> The bookmarklet works best on a computer. Instead, download the song's ChordPro file and its lead sheet PDF from SongSelect, then choose both with "Import ChordPro Files" above.
 ss-lead = Import songs from SongSelect directly into your Chordless library with one click using this bookmarklet.
 ss-install-heading = Install Bookmarklet
 ss-drag = <strong>Drag this button to your bookmarks bar:</strong>
@@ -996,13 +996,13 @@ ss-desktop-2 = <strong>Drag the purple button above</strong> to your bookmarks b
 ss-desktop-3 = Navigate to a song page on SongSelect
 ss-desktop-4 = Click the bookmark
 ss-mobile-heading = Mobile Installation
-ss-mobile-1 = The easiest way on a phone or tablet is to download the song's ChordPro file from SongSelect, then choose it with "Import ChordPro Files" above.
+ss-mobile-1 = The easiest way on a phone or tablet is to download the song's ChordPro file and its lead sheet PDF from SongSelect, then choose both with "Import ChordPro Files" above.
 ss-mobile-2 = To use the bookmarklet anyway, bookmark any page, then edit the bookmark and paste the code from the "Alternative Method" above as its URL. On Android, run it by typing the bookmark's name in the address bar and tapping it.
 ss-mobile-3 = On iPhone and iPad, songs it imports in Safari don't reach Chordless installed on the home screen, which keeps its own separate storage.
 ss-how-heading = How It Works
 ss-how-1 = Navigate to a song on SongSelect
 ss-how-2 = Click the bookmarklet
-ss-how-3 = It opens Chordless's Import Songs page, and downloads the song's ChordPro file from SongSelect using your login
+ss-how-3 = It opens Chordless's Import Songs page, and downloads the song's ChordPro file and lead sheet from SongSelect using your login
 ss-how-4 = It sends the song to Chordless, which saves it to your library
 ss-how-5 = Choose a setlist to add it to, or just keep it in the library
 
@@ -1144,7 +1144,20 @@ import-files = Import ChordPro Files
 import-files-text =
     Select one or more ChordPro files
 
-    If they are SongSelect chordpro files, please also download and import the matching lead sheet PDF, which will provide the melody and enable showing the leadsheet.
+    For SongSelect songs, download both the ChordPro file and the lead sheet PDF, and select both here. The lead sheet provides the melody, bar grid and sheet music.
+# Asked after SongSelect ChordPro files are chosen with no lead sheet PDF. { $count } is how many songs lack one.
+import-ask-sheets-heading = { $count ->
+    [one] Do you have the lead sheet for this song?
+   *[other] Do you have the lead sheets for these songs?
+}
+import-ask-sheets-why = The ChordPro file is only the words and chords. SongSelect's lead sheet PDF adds:
+import-ask-sheets-why-melody = The melody, so Chordless can show sheet music and the song's vocal range.
+import-ask-sheets-why-structure = The bars and structure of the song (repeats, endings, instrumental parts), laid out as written.
+import-ask-sheets-why-accurate = More accurate chords, checked against the lead sheet, with any differences shown to you.
+import-ask-sheets-how = On SongSelect, download the lead sheet PDF in the same key as the ChordPro. Chordless matches each PDF to its song by CCLI number or title.
+import-ask-sheets-list = Charts with no lead sheet:
+import-ask-sheets-choose = Choose lead sheet PDFs
+import-ask-sheets-without = Import without lead sheets
 import-paste = Paste ChordPro
 import-button = Import
 import-email = Import a Setlist from an Email
