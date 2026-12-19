@@ -45,6 +45,16 @@ describe('song-display', () => {
     expect(sections(display)[0].capoKey).to.equal('F')
   })
 
+  it('tells a section where the song changes key, and gives it that key for numbers and the capo', async () => {
+    const parsed = parse(
+      '{key: G}\n{comment: Verse}\n[G]One\n{keychange: A}{comment: Chorus}\n[A]Two\n{comment: Ending}\n[A]Three'
+    )
+    const display = await show({ parsed, capo: 2 })
+    expect(sections(display).map(section => section.keyChange)).to.deep.equal(['', 'A', ''])
+    expect(sections(display).map(section => section.displayKey)).to.deep.equal(['G', 'A', 'A'])
+    expect(sections(display).map(section => section.capoKey)).to.deep.equal(['F', 'G', 'G'])
+  })
+
   it('keeps a capo to 0 to 11, and none when it is not a number', async () => {
     const display = await show({ parsed: parse(CHART), capo: 40 })
     expect(sections(display)[0].capo).to.equal(11)

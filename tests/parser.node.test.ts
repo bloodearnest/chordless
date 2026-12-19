@@ -328,3 +328,17 @@ test('Nashville numbers after a key change count from the new key', () => {
     ]
   )
 })
+
+test('a key change before any label is the key of the lines before one, and a directive with no value is passed over', () => {
+  const chart = parse(
+    '{key: C}\n{keychange: D}\n[D]Before any label\n{soc}{eoc}\n{comment: Verse}\n[D]One\n'
+  )
+  assert.deepEqual(
+    chart.sections.map(section => [section.label, section.key]),
+    [
+      [null, 'D'],
+      ['Verse', 'D'],
+    ]
+  )
+  assert.equal(chart.metadata.soc, undefined)
+})

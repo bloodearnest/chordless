@@ -15,6 +15,19 @@ How Chordless moves a chart to another key, and the music conventions it follows
 - Moving a chord by nothing, or between the same key, leaves it exactly as written. Bar lines and
   `N.C.` are never changed; text that is not a chord is left and marked not valid.
 
+## Key changes (a modulation)
+
+A chart changes key with `{keychange: A}`: on a line of its own, or on the label's line before or after it
+(`{keychange: A}{comment: Chorus 2}`, `{comment: Chorus 2} {keychange: A}`). The sections from there on are in
+that key (`ChartSection.key`, set by the parser); a change just after a label, before any line, is that
+section's.
+
+- **Transposing moves a section in another key by as much as the song.** The song from G to F (down two)
+  moves a chorus in B to A. Its chords are named for its own key moved, not the song's: that chorus's
+  `D#m` becomes `C#m`, where F's flats would have made it `Dbm`. The section's key is moved with them.
+- Nashville numbers in such a section count from its key, and so does a capo's shapes.
+- The section shows the key it changes to beside its label ("Key: A"), as played.
+
 ## Naming notes
 
 The same sound has two names (C♯ and D♭). Which is right depends on the key; this is notation
@@ -83,7 +96,8 @@ Properties (`tests/transpose.node.test.ts`, 1000 cases each, seeded): a chord mo
 higher with its extension, bass and brackets kept; moves compose and round trip; 12 semitones changes
 no sound; the notes of a key are named on seven letters in order; notes outside the key take the usual
 name, or the written one; a note in the key takes the key's name; no double accidentals; a Nashville
-number is a major-scale degree from the right place; the keys on offer are as above; nothing typed into a
+number is a major-scale degree from the right place; a section in another key moves by as much as the song
+and is named in its key moved; the keys on offer are as above; nothing typed into a
 chart makes transposing throw.
 
 Mutation testing over `transpose.ts` (Stryker, December 2026, a spike outside the repo): the old

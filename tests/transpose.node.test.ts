@@ -571,3 +571,89 @@ test('transposing a chart changes only its chords: the words, the sections and t
     params
   )
 })
+
+test('a section in another key (a modulation) moves by as much as the song, and its chords are named in its key moved', () => {
+  fc.assert(
+    fc.property(
+      keyArb,
+      keyArb,
+      keyArb,
+      fc.array(fc.integer({ min: 0, max: 6 }), { minLength: 1, maxLength: 6 }),
+      (from, to, sectionKey, degrees) => {
+        // (the section's chords are notes of its key's scale, named as the scale names them)
+        const scale = scaleOf(sectionKey)
+        const named = (key: string, degree: number) => {
+          const { pitch, letter } = scaleOf(key)
+          const note = mod12(pitch + MAJOR_SCALE[degree])
+          const name = LETTERS[(letter + degree) % 7]
+          const diff = mod12(note - pitchClass(name))
+          return `${name}${diff === 1 ? '#' : diff === 11 ? 'b' : ''}`
+        }
+        const chart = {
+          metadata: { key: from },
+          sections: [
+            {
+              type: 'section',
+              label: 'Verse',
+              lines: [{ segments: [{ chord: named(from, 0), lyrics: '' }] }],
+            },
+            {
+              type: 'section',
+              label: 'Chorus',
+              key: sectionKey,
+              lines: [
+                {
+                  segments: degrees.map(degree => ({
+                    chord: named(sectionKey, degree),
+                    lyrics: '',
+                  })),
+                },
+              ],
+            },
+          ],
+        } as ParsedChart
+        transposeSong(chart, from, to)
+        const n = getKeyOffset(from, to)
+        const moved = transposeKeyName(sectionKey, n)
+        const section = chart.sections[1]
+        assert.equal(section?.key, moved)
+        section?.lines[0]?.segments.forEach((segment, i) => {
+          const degree = degrees[i] as number
+          assert.equal(
+            pitchClass(segment.chord),
+            mod12(scale.pitch + MAJOR_SCALE[degree] + n),
+            `${segment.chord} pitch`
+          )
+          assert.equal(
+            segment.chord,
+            named(moved, degree),
+            `degree ${degree} of ${sectionKey}, moved ${n} to ${moved}`
+          )
+        })
+      }
+    ),
+    params
+  )
+})
+
+test('a modulated section is named in its own key, not the song’s: G to F moves a chorus in B to A, with C#m', () => {
+  const chart = {
+    metadata: { key: 'G' },
+    sections: [
+      { type: 'section', label: 'Verse', lines: [{ segments: [{ chord: 'G', lyrics: '' }] }] },
+      {
+        type: 'section',
+        label: 'Chorus',
+        key: 'B',
+        lines: [{ segments: ['B', 'E', 'F#', 'D#m', 'G#m'].map(chord => ({ chord, lyrics: '' })) }],
+      },
+    ],
+  } as ParsedChart
+  transposeSong(chart, 'G', 'F')
+  assert.equal(chart.sections[0]?.lines[0]?.segments[0]?.chord, 'F')
+  assert.equal(chart.sections[1]?.key, 'A')
+  assert.deepEqual(
+    chart.sections[1]?.lines[0]?.segments.map(segment => segment.chord),
+    ['A', 'D', 'E', 'C#m', 'F#m']
+  )
+})

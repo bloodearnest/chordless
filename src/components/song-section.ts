@@ -9,7 +9,7 @@ import type { Score } from '../js/score.ts'
 import { t } from '../js/text.ts'
 import { DEFAULT_NASHVILLE_MINOR, type NashvilleMinor, transposeKeyName } from '../js/transpose.ts'
 import { chordFitsOverWords, groupSegmentsIntoUnits } from '../js/utils/chart-line-units.ts'
-import { isBarMarker } from '../js/utils/chord-utils.ts'
+import { convertAccidentalsToSymbols, isBarMarker } from '../js/utils/chord-utils.ts'
 import {
   formatHiddenLyricsText,
   normalizeSegmentsForHiddenChords,
@@ -122,6 +122,7 @@ export class SongSection extends LitElement {
     label: { type: String, attribute: 'label' },
     /** @type {string} Text shown after the label, e.g. "(first time a cappella)" */
     note: { type: String, attribute: 'note' },
+    keyChange: { type: String, attribute: 'key-change' },
     /** Annotations on the section's title (docs/ANNOTATIONS.md) */
     titleAnnotations: { attribute: false },
     /** @type {Array<{segments: Array<{chord: string, lyrics: string}>}>} Parsed chord/lyric lines */
@@ -159,6 +160,8 @@ export class SongSection extends LitElement {
   declare isHidden: boolean
   declare label: string
   declare note: string
+  /** The key the song changes to at this section (a `{keychange}`), as it is played: empty where it does not change */
+  declare keyChange: string
   declare titleAnnotations: ShownAnnotation[]
   declare displayAsNashville: boolean
   declare nashvilleMinor: NashvilleMinor
@@ -679,6 +682,7 @@ export class SongSection extends LitElement {
     this.isHidden = false
     this.label = ''
     this.note = ''
+    this.keyChange = ''
     this.titleAnnotations = []
     this._lines = undefined // Private storage for lines
     this._contentBlocks = []
@@ -906,6 +910,7 @@ export class SongSection extends LitElement {
       clone.lines = this._cloneLines(this.lines)
       clone.label = this.label
       clone.note = this.note
+      clone.keyChange = this.keyChange
     }
     return clone
   }
@@ -937,6 +942,14 @@ export class SongSection extends LitElement {
 
   // willUpdate not needed - lines setter handles content block building
 
+  _renderKeyChange() {
+    if (!this.keyChange) return nothing
+    const key = this.unicodeAccidentals
+      ? convertAccidentalsToSymbols(this.keyChange)
+      : this.keyChange
+    return html`<span class="section-note section-key-change">${t('section-key-change', { key })}</span>`
+  }
+
   _renderLabeledSection(label: string) {
     const detailsOpen = this._shouldDetailsBeOpen()
     return html`
@@ -946,6 +959,7 @@ export class SongSection extends LitElement {
             <div class="section-title-wrapper">
               <h3 class="section-title" data-annotation-target="title">${label}</h3>
               ${this.note ? html`<span class="section-note">${this.note}</span>` : ''}
+              ${this._renderKeyChange()}
               ${this._renderMelodyMark()}
               ${renderAnnotations(this.titleAnnotations)}
               ${this._renderCollapseToggle()}
