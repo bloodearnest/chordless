@@ -137,7 +137,8 @@ for (const row of rows) {
     counts.split++
     splits.push(`${row.title}: ${form.split.why}`)
   }
-  const short = (id: string) => form.sections.find(section => section.id === id)?.name ?? '?'
+  const short = (id: string) =>
+    form.sections.find(section => section.id === id)?.name || '(no label)'
   flows.push(`${row.title} (${form.flow.from}): ${form.flow.steps.map(short).join(' · ')}`)
   statements.push(
     `UPDATE library_songs SET form = ${sql(JSON.stringify(form))}, version = version + 1, modified_at = ${sql(now)} WHERE library_id = ${sql(library)} AND song_uuid = ${sql(row.song_uuid)} AND version = ${row.version};`

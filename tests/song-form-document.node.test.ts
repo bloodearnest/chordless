@@ -204,3 +204,61 @@ test('"one song or two?" is asked where the detector found a difference, the key
   // (and none is asked of a song with no sheet)
   assert.equal((await formDocument(CHART, null, { detection: { key: false } })).split, null)
 })
+
+/** A box whose bars are repeated: `from` and `to` are the bars (counted from 0) the repeat signs stand at */
+const repeated = (measures: ScoreMeasure[], from = 0, to = measures.length - 1) =>
+  measures.map((measure, i) => ({
+    ...measure,
+    repeatStart: i === from,
+    barline: i === to ? ('repeat-end' as const) : measure.barline,
+  }))
+
+test('a phrase repeated inside a section is one go of it; a section with a verse a row sings the next verse each go', async () => {
+  // (Verse 1, its first bar repeated: one go; then the chorus)
+  const phrase = await formDocument(
+    CHART,
+    sheetOf([repeated(box('VERSE 1', VERSE1), 0, 0), box('CHORUS', CHORUS)])
+  )
+  const named = (form: typeof phrase) =>
+    form.flow.steps.map(id => form.sections.find(section => section.id === id)?.name)
+  assert.deepEqual(named(phrase), ['Verse 1', 'Chorus'])
+  // (VERSE 1 & 2, a row each, repeated in part: the repeat is the second verse, however much of the box it plays)
+  const rows = (name: string, a: string[], b: string[]) => {
+    const notes = a.map((word, k) => note('C', 4, { syllables: [word, b[k] ?? ''] }))
+    const measures: ScoreMeasure[] = []
+    for (let k = 0; k < 9; k += 3) measures.push(bar(notes.slice(k, k + 3)))
+    return [{ ...(measures[0] as ScoreMeasure), section: name }, ...measures.slice(1)]
+  }
+  const strophic = await formDocument(
+    CHART,
+    sheetOf([repeated(rows('VERSE 1 & 2', VERSE1, VERSE2), 0, 0), box('CHORUS', CHORUS)])
+  )
+  assert.deepEqual(named(strophic), ['Verse 1', 'Verse 2', 'Chorus'])
+})
+
+test('a hymn, one verse of music with every verse under it, is sung round once a verse, its ending once at the end', async () => {
+  const chart = `${CHART}\n{comment: Verse 3}\n[G]faco fado fafo fago\n{comment: Ending}\n[G]gaco gado gafo gago`
+  const VERSE3 = ['faco', 'fado', 'fafo', 'fago']
+  const notes = VERSE1.map((word, k) =>
+    note('C', 4, { syllables: [word, VERSE2[k] ?? '', VERSE3[k] ?? ''] })
+  )
+  const verses: ScoreMeasure[] = [
+    bar(notes.slice(0, 3), { section: 'VERSE' }),
+    bar(notes.slice(3)),
+    bar([note('C')]),
+  ]
+  const form = await formDocument(
+    chart,
+    sheetOf([verses, box('CHORUS', CHORUS), box('ENDING', ['gaco', 'gado', 'gafo', 'gago'])])
+  )
+  assert.deepEqual(
+    form.flow.steps.map(id => form.sections.find(section => section.id === id)?.name),
+    ['Verse 1', 'Chorus', 'Verse 2', 'Chorus', 'Verse 3', 'Chorus', 'Ending']
+  )
+  // (and with no ending, round to the last chorus)
+  const plain = await formDocument(chart, sheetOf([verses, box('CHORUS', CHORUS)]))
+  assert.deepEqual(
+    plain.flow.steps.map(id => plain.sections.find(section => section.id === id)?.name),
+    ['Verse 1', 'Chorus', 'Verse 2', 'Chorus', 'Verse 3', 'Chorus']
+  )
+})

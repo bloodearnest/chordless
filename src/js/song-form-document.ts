@@ -150,8 +150,9 @@ export async function formDocument(
   // The order sung: the sheet's, played through its bindings, where every step of it is bound; else the guess from the chart
   const sectionOfRow = (box: number, row: number) => {
     const rows = bindings.filter(binding => binding.box === box)
-    const binding = rows.find(each => each.row === row) ?? rows[0]
-    if (!binding?.sure) return null
+    // (a go names a row the box has: goesOf counts them from its bindings)
+    const binding = rows.find(each => each.row === row) as Binding
+    if (!binding.sure) return null
     if (binding.section !== null) return ids.get(binding.section) as string
     return sections.find(
       section => section.chart.length === 0 && section.sheet.some(each => each.box === box)
@@ -163,13 +164,15 @@ export async function formDocument(
     confirmed: false,
   }
   if (sheet) {
-    // (a lead-in is part of the step after it, so it is no step of its own)
-    const leadIns = new Set(
-      bindings.filter(binding => binding.by === 'lead-in').map(binding => binding.box)
-    )
-    const steps = playSteps(sheet.score)
-      .filter(step => !leadIns.has(step.section))
-      .map(step => sectionOfRow(step.section, step.pass - 1))
+    const kinds = new Map(form.sections.map(section => [section.id, section.kind]))
+    const closes = (box: number) =>
+      bindings.some(
+        binding =>
+          binding.box === box &&
+          binding.section !== null &&
+          ['ending', 'outro', 'tag', 'coda'].includes(kinds.get(binding.section) as string)
+      )
+    const steps = goesOf(sheet.score, bindings, closes).map(go => sectionOfRow(go.box, go.row))
     if (steps.length && steps.every(id => id !== null))
       flow = { steps: steps as string[], from: 'sheet', confirmed: false }
   }
@@ -192,6 +195,64 @@ export async function formDocument(
     flow,
     split: splitOf(sections, options.detection ?? null, Boolean(sheet)),
   }
+}
+
+/** A repeat that plays this much of its box, or more, is the box sung again; less is a phrase repeated inside it */
+const WHOLE = 0.75
+
+/**
+ * The goes through the sheet's boxes, in the order it plays them: a box is sung once each time the sheet comes to it from another, and
+ * again for a repeat of the whole of it (or of any of it, where it has words for more than one verse); a repeat of part of it (a
+ * phrase played twice, a vamp), and what follows a repeat in it, are the same go. A box with words for more than one verse, a row each, takes its next row each go (There Is A Day sings its third verse
+ * after the chorus, back at the top: the pass of the repeat is 1 again, the row is the third). A lead-in is part of what it leads into.
+ */
+export function goesOf(
+  score: Score,
+  bindings: Binding[],
+  closes: (box: number) => boolean
+): { box: number; row: number }[] {
+  const boxes = sheetSections(score)
+  const leadIns = new Set(
+    bindings.filter(binding => binding.by === 'lead-in').map(binding => binding.box)
+  )
+  const rows = (box: number) =>
+    Math.max(1, ...bindings.filter(binding => binding.box === box).map(binding => binding.row + 1))
+  const sung = new Map<number, number>()
+  const goes: { box: number; row: number }[] = []
+  let last = null as { box: number; pass: number } | null
+  for (const step of playSteps(score)) {
+    if (leadIns.has(step.section)) continue
+    const box = boxes[step.section] as SheetSection
+    const played = step.spans.reduce((sum, [from, to]) => sum + to - from, 0)
+    const whole = played >= WHOLE * (box.to - box.from)
+    // (in a box with words for more than one verse, a repeat of any of it is the next verse: Way Maker's VERSE 2 & 3)
+    const again =
+      last?.box === step.section && step.pass > last.pass && (whole || rows(step.section) > 1)
+    if (last?.box !== step.section || again) {
+      const times = sung.get(step.section) ?? 0
+      sung.set(step.section, times + 1)
+      goes.push({ box: step.section, row: Math.min(times, rows(step.section) - 1) })
+    }
+    last = { box: step.section, pass: step.pass }
+  }
+  // (a hymn: one verse of music with every verse's words under it and no repeat sign, so the sheet plays it once. It is sung round
+  // again, from that box, for each row it has not sung: How Great Thou Art's four verses, each with its chorus)
+  // (an ending, outro, tag or coda is sung once, after the last round)
+  // (every box a go is of has been sung)
+  const left = (box: number) => rows(box) - (sung.get(box) as number)
+  const from = goes.findIndex(go => left(go.box) > 0)
+  if (from < 0) return goes
+  const end = goes.findIndex((go, i) => i > from && closes(go.box))
+  const round = goes.slice(from, end < 0 ? goes.length : end)
+  const closing = end < 0 ? [] : goes.slice(end)
+  const sungThrough = goes.slice(0, end < 0 ? goes.length : end)
+  for (let more = Math.max(...round.map(go => left(go.box))); more > 0; more--)
+    for (const go of round) {
+      const times = sung.get(go.box) as number
+      sung.set(go.box, times + 1)
+      sungThrough.push({ box: go.box, row: Math.min(times, rows(go.box) - 1) })
+    }
+  return [...sungThrough, ...closing]
 }
 
 /**
