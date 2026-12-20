@@ -7,7 +7,7 @@ import { gzipSync } from 'node:zlib'
 import { chromium } from '@playwright/test'
 import type { Result } from 'lighthouse'
 import { preview } from 'vite'
-import type { AppSpeedTest } from '../src/components/app-speed-test.ts'
+import { offlinePerformance } from './setlist-performance.ts'
 
 const directory = '.stats/performance'
 mkdirSync(directory, { recursive: true })
@@ -33,63 +33,6 @@ async function lighthouseRun(url: string, run: number): Promise<Result> {
   return report
 }
 
-async function offlinePerformance(url: string) {
-  const browser = await chromium.launch()
-  try {
-    const page = await browser.newPage({ baseURL: url, viewport: { width: 390, height: 844 } })
-    await page.addInitScript(() => localStorage.setItem('setup-done', '1'))
-    await page.goto('/')
-    await page.locator('home-view').waitFor()
-    await page.waitForFunction(() => navigator.serviceWorker.controller !== null)
-    await page.context().setOffline(true)
-    await page.locator('#welcome-samples button').click()
-    await page.locator('setlist-overview song-card').nth(3).waitFor({ state: 'attached' })
-    const setlist = page.url()
-    const library: number[] = []
-    const overview: number[] = []
-    const slowestSong: number[] = []
-    const longFrames: number[] = []
-    for (let i = 0; i < 3; i++) {
-      await page.goto('/songs', { waitUntil: 'domcontentloaded' })
-      await page.locator('library-view').waitFor()
-      library.push(await page.evaluate(() => performance.now()))
-
-      await page.goto(setlist, { waitUntil: 'domcontentloaded' })
-      await page.locator('setlist-overview song-card').first().waitFor()
-      overview.push(await page.evaluate(() => performance.now()))
-
-      await page.goto('/speed-test')
-      await page.locator('app-speed-test').evaluate(element => {
-        Object.assign(element, { passes: 1, maxScrollMs: 300 })
-      })
-      await page.locator('#speed-test-setlists button').click()
-      await page.locator('#speed-test-report, #speed-test-failed').waitFor()
-      const finished = await page
-        .locator('app-speed-test')
-        .evaluate(element => (element as AppSpeedTest)._finished)
-      const outcome = finished?.outcome
-      if (!outcome || outcome.hidden || outcome.stopped || outcome.results.length !== 4) {
-        throw new Error(finished?.failure ?? 'Incomplete sample setlist speed test')
-      }
-      slowestSong.push(
-        Math.max(
-          ...outcome.results.map(song => {
-            if (!song.charted || song.drawMs === null) throw new Error('Sample chart did not paint')
-            return song.drawMs
-          })
-        )
-      )
-      const frames = outcome.results.flatMap(song => [song.move, song.scroll])
-      const total = frames.reduce((sum, sample) => sum + sample.frames, 0)
-      longFrames.push((100 * frames.reduce((sum, sample) => sum + sample.long, 0)) / total)
-      writeFileSync(`${directory}/setlist-${i + 1}.json`, JSON.stringify(outcome, null, 2))
-    }
-    return { library, overview, slowestSong, longFrames }
-  } finally {
-    await browser.close()
-  }
-}
-
 function javascriptKiB() {
   const files = globSync('dist/client/assets/**/*.js')
   if (!files.length) throw new Error('No built JavaScript found')
@@ -100,10 +43,7 @@ const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 try {
   const url = server.resolvedUrls?.local[0]
   if (!url) throw new Error('No local preview URL')
-  const offline = await offlinePerformance(url)
-  const reports: Result[] = []
-  for (let run = 1; run <= 3; run++) reports.push(await lighthouseRun(url, run))
-  const audit = (id: string) => reports.map(report => report.audits[id].numericValue)
+
   const rows = [
     '## Production performance',
     '| Metric | Samples | Median | Budget | Result |',
@@ -133,10 +73,56 @@ try {
     )
   }
 
-  check('Offline setlist visible (ms)', offline.overview, 'max', 500, 'warn')
-  check('Slowest song change (ms)', offline.slowestSong, 'max', 500, 'warn')
-  check('Long frames during moves and scrolling (%)', offline.longFrames, 'max', 5, 'warn')
-  check('Offline library visible (ms)', offline.library, 'max', 500, 'warn')
+  const browser = await chromium.launch()
+  try {
+    for (const size of [8, 20]) {
+      console.log(`Offline performance with ${size} songs`)
+      const { runs, overview, interactions, changes } = await offlinePerformance(
+        browser,
+        url,
+        size,
+        directory
+      )
+      const budget = (metric: string, values: (number | undefined)[], limit: number) =>
+        check(`${size} songs · ${metric}`, values, 'max', limit, 'warn')
+      budget('Setlist visible (ms)', overview, 500)
+      budget(
+        'Library visible (ms)',
+        runs.map(r => r.library),
+        500
+      )
+      budget(
+        'Median song change (ms)',
+        runs.map(r => r.medianSong),
+        500
+      )
+      budget(
+        'p95 song change (ms)',
+        runs.map(r => r.p95),
+        500
+      )
+      budget(
+        'Slowest song change (ms)',
+        runs.map(r => r.slowestSong),
+        500
+      )
+      budget(
+        'Long frames (%)',
+        runs.map(r => r.longFrames),
+        5
+      )
+      budget('Key update from another tab (ms)', [changes.transpose], 500)
+      budget('Collapse section (ms)', [changes.collapse], 200)
+      budget('Hide chords (ms)', [changes.lyrics], 200)
+      budget('INP (ms)', [interactions.inp], 200)
+      budget('Retained heap growth (MiB)', [interactions.growth], 5)
+    }
+  } finally {
+    await browser.close()
+  }
+  const reports: Result[] = []
+  for (let run = 1; run <= 3; run++) reports.push(await lighthouseRun(url, run))
+  const audit = (id: string) => reports.map(report => report.audits[id].numericValue)
   check(
     'Mobile performance / 100',
     reports.map(r => (r.categories.performance.score ?? NaN) * 100),

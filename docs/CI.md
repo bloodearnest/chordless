@@ -113,16 +113,30 @@ on loopback. GitHub shows the samples, medians and budgets in the run summary. D
 `performance` artifact within seven days for all three HTML and JSON Lighthouse reports and the
 summary. Locally these are in `.stats/performance/`.
 
-- Playwright uses a fresh Chromium profile with a 390 × 844 viewport and first-use setup answered.
-  After the service worker takes control, it goes offline and adds the four sample hymns. It opens
-  the library and the saved setlist by URL three times, measuring from navigation start to the
-  library view or the first visible overview card. These include browser automation overhead.
-- Each time, the app's own [speed test](SPEED_TEST.md) goes through the setlist once, scrolling
-  each song for up to 300 ms. Each run contributes its slowest song change (including the
-  transition and paint) and the percentage of frames that took at least 50 ms during moves and
-  scrolling. The artifact includes `setlist-1.json` through `setlist-3.json` with individual
-  timings. These runs use the runner's CPU and a warm cache. They help compare changes, but
-  a musician's own tablet, library and setlist can give different results.
+The **8-song setlist** represents a typical service. The **20-song setlist** checks how the
+app scales. Each uses a fresh 390 × 844 Chromium profile with first-use setup answered. After
+service worker activation the browser goes offline. The sample importer cycles through the four
+bundled hymns with numbered titles so each entry has its own song record. All timed offline runs
+use 4× CPU throttling on the measured page. These results describe a simulated workload in Chromium.
+An iPad or a setlist containing lead sheets may behave differently.
+
+- Three visits each measure navigation to the library view and the first visible setlist card.
+  Three [speed tests](SPEED_TEST.md) record the time to draw and paint each song, including its
+  transition, scrolling each for up to 300 ms. Each test reports its median, nearest-rank p95
+  and worst song time, plus the percentage of frames taking at least 50 ms. With eight songs
+  p95 is the maximum. The summary takes each metric's median across the three tests per size.
+  The artifact keeps per-song results in `setlist-<size>-<run>.json`.
+- On one open setlist Playwright uses the arrow keys to travel through the songs five times,
+  alternating directions. Google's `web-vitals` measures Interaction to Next Paint (INP) over
+  those inputs. This measures the first visual response, which can precede the end of a slide.
+  Chromium collects garbage after each pass. The change in retained JavaScript heap between
+  passes one and five compares the same song. A rise can include caches. Inspect all five values
+  in `play-<size>.json` before concluding there is a leak.
+- Once per size a second tab changes the first song's key. Time from receiving the change to
+  displaying the transposed chord exercises the same redraw as sync, excluding network time.
+  We also time collapsing a verse and hiding chords from the click. These timings include
+  Playwright observation overhead and a paint. INP, heap growth and these edits have a single
+  result per size. All other offline timings above come from three visits or tests.
 - Lighthouse measures the signed-out home page in three fresh Chromium profiles with simulated
   mobile throttling. The score, largest contentful paint, total blocking time and layout shift
   each use their own median. Local preview responses and service worker precaching affect these
@@ -131,8 +145,9 @@ summary. Locally these are in `.stats/performance/`.
   lazy chunks. The initial 2,775 KiB cap allows about 5% growth from 2,637 KiB.
 
 The job gates `ci-ok`. A broken measurement or a size overrun fails it. The other budgets warn
-while we collect runner results. To enforce one, change its `check` call in `scripts/performance.ts`
-from `warn` to `fail` after reviewing several runs. Set the limit there too. Equality passes.
+while we collect runner results. The limits are in `scripts/performance.ts`. The offline
+`budget` helper passes `warn` to `check`. After reviewing several runs, use `fail` for any metric
+that should block a merge. Equality passes.
 Review what grew before raising a limit.
 
 ### A job that never gets a runner (`.github/workflows/rerun-unacquired.yml`)
