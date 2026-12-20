@@ -46,8 +46,11 @@ export interface Binding {
   section: string | null
   /** Which variant of it */
   variant: number | null
-  /** `alternate`: a row of other words for the rows above it, marked by a footnote's "*" (How Great Thou Art's fifth row) */
-  by: 'name' | 'words' | 'lead-in' | 'intro' | 'alternate' | 'none'
+  /**
+   * `alternate`: a row of other words for the rows above it, marked by a footnote's "*" (How Great Thou Art's fifth row). `pickup`:
+   * a row with words in the box's last bar only, the pickup into the next box's row of the same number (Way Maker's first CHORUS)
+   */
+  by: 'name' | 'words' | 'lead-in' | 'intro' | 'alternate' | 'pickup' | 'none'
   sure: boolean
   /** How alike its words and the section's are, 0 to 1 (0 with no words to say) */
   score: number
@@ -156,6 +159,15 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
           voice.some(event => event.kind === 'note' && (event.syllables[row] ?? '').startsWith('*'))
         )
       )
+  /** Whether a row has words of its own in these bars (`stepWords` gives a row with none the first row's) */
+  const sings = (from: number, to: number, row: number) =>
+    melody.measures
+      .slice(from, to)
+      .some(measure =>
+        measure.voices.some(voice =>
+          voice.some(event => event.kind === 'note' && !event.cue && event.syllables[row])
+        )
+      )
   boxes.forEach((box, index) => {
     const step = boxStep(index, box.from, box.to)
     const rows = Math.max(1, verseRows(melody, step))
@@ -233,6 +245,18 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
       const first = bindings.find(each => each.box === index && each.row === 0)
       if (row > 0 && first && starred(box, row)) {
         bindings.push({ ...first, row, by: 'alternate', sure: true, score: 0 })
+        continue
+      }
+      // (a row with words in the box's last bar only is the pickup into the next box's row of that number: Way Maker's first CHORUS
+      // has one row, and under its last bar "You are here" twice, into VERSE 2 & 3's two rows. Part of the box, not a section)
+      if (
+        row > 0 &&
+        first &&
+        box.to - box.from > 1 &&
+        !sings(box.from, box.to - 1, row) &&
+        sings(box.to - 1, box.to, row)
+      ) {
+        bindings.push({ ...first, row, by: 'pickup', sure: true, score: 0 })
         continue
       }
       const words = stepWords(melody, step, row)

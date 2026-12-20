@@ -565,6 +565,35 @@ test('a row of words marked "*", alternatives for words of the rows above it, is
   )
 })
 
+test('a row with words in a box’s last bar only is the pickup into the next box’s rows: part of the box', () => {
+  // (Way Maker's first CHORUS: one row, and under its last bar "You are here" twice, into VERSE 2 & 3's two rows)
+  const chart = readChart(
+    '{comment: Chorus}\n[G]caco cado cafo cago cako calo\n{comment: Verse 2}\n[C]daco dado dafo dago\n{comment: Verse 3}\n[D]faco fado fafo fago'
+  )
+  const form = chartForm(chart)
+  const pickup = bar(['yo', 'ar', 'he'].map(word => note('C', 4, { syllables: [word, word] })))
+  const sheet = sheetOf([
+    [...box('CHORUS', [['caco', 'cado', 'cafo', 'cago', 'cako', 'calo']]), pickup],
+    box('VERSE 2 & 3', [
+      ['daco', 'dado', 'dafo', 'dago'],
+      ['faco', 'fado', 'fafo', 'fago'],
+    ]),
+  ])
+  const bindings = bindSheet(chart, form, sheet).map(each => [
+    each.box,
+    each.row,
+    each.section,
+    each.by,
+    each.sure,
+  ])
+  assert.deepStrictEqual(bindings, [
+    [0, 0, 'chorus', 'name', true],
+    [0, 1, 'chorus', 'pickup', true],
+    [1, 0, 'verse-2', 'name', true],
+    [1, 1, 'verse-3', 'name', true],
+  ])
+})
+
 test('a box named for more sections than it has rows of words is each of them a time it is played: Majesty’s CHORUS 1 & 2', () => {
   // (Chorus 1 is its first half; a repeat half way through takes the sheet back to the verse, and the second time it is played
   // through, Chorus 2)
