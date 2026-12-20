@@ -132,19 +132,74 @@ bindings must not rot:
 - **Sheet replaced.** Re-pair, and keep the ids of sections that still match, so a setlist's structure stays valid.
 - **A section with no match after an edit** keeps its id with no binding, as an orphan, and says so.
 
-## Storage and sync (to decide, and to bring for approval first)
+## Storage and sync (proposed 2026-12-20, for approval: nothing built)
 
-A song's bundle in the Cloudflare R2 bucket is `{ format, chordpro, musicxml }` (`docs/CENTRAL_STORAGE.md`), and the
-device keeps its own copy in the local IndexedDB database. The form and the bindings are a small JSON document that
-belongs with the bundle, so one fetch gives a song everything and the bundle's own version number moves them together.
-The Cloudflare D1 database should hold only a reference and a checksum, as for the rest of the library; nothing here
-needs new columns until a query needs to know about forms. Per `docs/SCHEMA_RULES.md` and the project's rule, any
-migration is drawn and approved before it is built. Changing the shape of the stored bundle needs
-`docs/MIGRATIONS.md` (a `format` bump, and the local IndexedDB database's version) and a way to read old bundles
-without a form (derive one on first open, from what is there).
+**Where: a JSON document on the song's row, `library_songs.form`**, drawn in [D1_SCHEMA_0038.svg](D1_SCHEMA_0038.svg) (the
+new column in orange; the migration, `0038_song_form.sql`, is written when this is approved). It is what
+`docs/SCHEMA_RULES.md` calls a document: read and written whole with its song, never filtered or joined by, as
+`library_songs.detection` (migration 0032) is. So, as `detection` does:
 
-Offline: the whole form travels with the bundle, so everything works without the network. Pairing (the automatic
-proposal) is pure code that can run on the device; confirming is a person's job and syncs as an edit to the bundle.
+- it is additive (a column with no default): the Worker and the apps running before it ignore it;
+- it travels with the song's details, not its bundle: a device sends it with the song's next write, and a write that
+  does not send it leaves it as it is (an older app cannot wipe it); the row's `version` refuses a stale write;
+- the Worker checks it is an object of a sensible size (32 KB, as `detection`; measured on the church's library, a form
+  is 1.8 KB for the middle song and 3.8 KB for the largest);
+- on a device it is a field of the song's record in the local IndexedDB database (`SongRecord.form`), which has no index,
+  so the database's version does not change.
+
+**Not in the bundle.** The bundle (`{ format, chordpro, musicxml }` in R2) is the song's content, checked strictly
+(`format !== 1` is refused). The form is worked out from it and confirmed by people: putting it there would need
+`format: 2` and every older app refused, for something that is not content.
+
+**The document:**
+
+```
+{
+  "v": 1,                                   the shape of this document
+  "made": { "chart": "<sha256>", "sheet": "<sha256> | null", "by": 1 },
+                                            what it was worked out from, and by which version of the code: a form whose
+                                            chart, sheet or code has changed since is stale, and is worked out again
+  "sections": [                             the song's form: the chart's sections, then those only the sheet has
+    { "id": "<ULID>", "kind": "chorus", "name": "Chorus 1", "words": true,
+      "chart": [ { "label": "Chorus 1a", "at": 2, "relation": "first" },          its variants in the chart, by place
+                 { "label": "Chorus 1b", "at": 5, "relation": "some-words" } ],
+      "sheet": [ { "box": 3, "name": "CHORUS 1a", "row": 0, "by": "name", "sure": true } ] } ],
+                                            the parts of the lead sheet bound to it, and how sure each is
+  "flow": { "steps": ["<id>", ...], "from": "sheet | guess | person", "confirmed": false },
+                                            the order sung: the sheet's, or the guess, until a person confirms or sets it
+  "split": null | { "why": "detector | key | little-bound" }
+                                            where the chart and the sheet may be two versions, the question to ask
+}
+```
+
+A section's **id is a ULID**, given when the form is first worked out, and kept when it is worked out again: a section of
+the new form takes the id of the old one with the same kind, number and labels (and one only the sheet has, of the same
+box name). A setlist's structure and a person's answers name sections by it, so they survive a reading of the sheet
+again. What a person decides (an answer to a question, the order confirmed) is in the same document (`"by": "person"`, `"confirmed": true`), and is
+kept when the form is worked out again.
+
+**Working it out, and now for every song.** It is pure code that runs on the device and offline (`chart-read.ts`,
+`song-form.ts`, `form-binding.ts`). It is worked out:
+
+1. **for every song, on request**: an action for a worship leader or an admin, in the library's edit mode, that works
+   out (or out again, where stale) the form of every song of the library, writes them with the songs' next sync, and
+   shows **a report**: the songs bound with no question, the questions song by song, the sections only the sheet has,
+   the songs to ask "one song or two?" of, and the order each will be sung in. This is how the forms are checked across
+   the whole library before any feature uses them (the owner's wish: validate the structure early, not as songs are
+   edited). Run again, it changes only what is stale;
+2. **at import**, with the lead sheet (a new song, or a new sheet for one);
+3. **when a song is opened with none, or a stale one**, as a last resort, so a song no one has worked out still has one.
+
+A feature reads the form; where a song has none it does what it does today, until one is worked out.
+
+**The order of work, each step its own pull request:**
+
+1. The migration, the Worker's check and answer of `form`, the sync carrying it, and `SongRecord.form`. Nothing makes one
+   yet.
+2. The library's action and its report (the screen drawn first and brought for approval, as a screen is).
+3. Import works it out.
+4. The first features read it: the lead sheet's notes in a section (`cueMeasures`, by name today), the bar grid
+   (`section-bars.ts`), and the song-structure work's order (`claude/song-structure-model`), naming sections by id.
 
 ## What it replaces and what it keeps
 
@@ -180,14 +235,20 @@ proposal) is pure code that can run on the device; confirming is a person's job 
 ## Deciding first, before any code
 
 1. Is it worth being the foundation, or is B enough? What must a song with a chart and a sheet be able to do that B
-   cannot, in a real setlist?
+   cannot, in a real setlist? **Decided (2026-12-20): C, built on the chart.** The form is the chart's sections and a
+   section for each part only the sheet has (7 of 140 songs have one: a turnaround, an instrumental, an outro), and the
+   order sung names them; B could hold neither.
 2. Where does a section's id live: in the chart text, or beside it? **Decided: beside it** (a record keyed by label and
    content, healed after an edit). The experiment uses ids worked out from the content; stored ids, and where they
    are kept, come with the storage design, drawn and approved first.
 3. What does a person see when a pairing is ambiguous, and where (import, the song's edit page, a library check)?
+   **Decided: nothing mid-service.** First a library check (the report, under Storage), then the import wizard (stage 5).
 4. What is a section that only one file has: a section of the form with one binding, or no section? **Decided: a
    section of the form with one binding** (a coda only the sheet has, a tag only the chart has).
-5. When does a difference become a split? A rule a person can predict, not a score.
+5. When does a difference become a split? A rule a person can predict, not a score. **Proposed:** ask "one song or
+   two?" where the detector finds a difference, the chart and the sheet are in other keys, or less than half the chart's
+   sections with words bind; it asks of none of the church's 140 real pairs, and of each of the owner's three hand-made
+   variants paired with the other's sheet.
 
 ## The experiment
 
