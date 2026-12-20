@@ -45,8 +45,20 @@ below count a song once per library; the percentages may stand, the counts are t
 - Exact copies are rare: 2,031 written sections come to 1,984 when identical ones are folded. A "Chorus 1b" is usually
   a variation of "Chorus 1a": the same words with other chords (31 of 115 pairs of sections sharing a label family),
   a few words different (53), or clearly different words (31).
-- The person who owns the library knows of **3 songs** whose chart and sheet differ enough to be two versions.
-  Reconciling is the exception's opposite: most songs are one song.
+- **3 songs** are the ones the detector (`docs/DERIVED_CHARTS.md`) says differ, run as import runs it (over the exported
+  ChordPro and lead sheet PDFs, the PDF's text included: `scripts/derived-charts-report.ts`, "134 of 137 songs with none"):
+  When I Survey (a chord clash in a verse), You Are Good and Greater Than It All (words missing: a bridge in another
+  language, a verse in the sheet's small type). Two of the three are what the sheet's reader misses, not another version;
+  only When I Survey is kept as two versions in the library. Run over the stored MusicXML alone the detector says 11, the
+  8 more all words missing (5 of a later verse of the chart, 3 of a chorus of the sheet): the small type is in the PDF, not
+  the MusicXML, so the detector is to be run with the PDF. Reconciling is the
+  exception's opposite: most songs are one song.
+- Three songs are kept as two versions with the lead sheet on one, in another key than the chart with none (Ancient of
+  Days, In Christ Alone, and Awesome God, the Newday arrangement: the chorus twice and two bridges of its own, no verses,
+  are variants the owner made by hand). Paired with the other's sheet
+  as if one song, each is in another key than the sheet (no real pair of the 141 is), and Awesome God's chart binds
+  nothing of it. The one with the sheet is SongSelect's, and is to be named so ("SongSelect Lead Sheet", as a split
+  names it).
 
 Where matching is done today, each in its own way:
 
@@ -104,7 +116,8 @@ to a chart), and again if either is replaced.
    shows less (no bars for that part), not something wrong. This is the main cost saved: the fuzzy matching runs once,
    where a person can see and fix it, and is not re-run in each view.
 4. **Say when it is not one song.** If too little binds, or the order is incompatible beyond repair, offer the split
-   into two versions instead of an unreliable pairing. The library's 3 known cases are the test.
+   into two versions instead of an unreliable pairing. The detector's 3 cases (above) and the hand-made variants, each
+   chart paired with the other's sheet, are the test.
 
 ## Edits and drift
 
