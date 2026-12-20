@@ -290,19 +290,23 @@ a sheet):
   words are is then bound by nothing, and that is the question. **And a pickup in a box's last bar** (the next section's
   first words) does not call its name in question.
 - The measure is now the design's own: **every part of the sheet bound sure, and every section of the chart with words
-  bound by one**: 100 of 143 songs on the current library (every part of the sheet alone: 117).
+  bound by one**: 112 of 140 songs in the church's library, which has today's readings (every part of the sheet alone: 116).
 - **Against the owner's answers** (`scripts/form-binding-answers.json`: 15 songs, 115 parts, checked in the app against
   the stored sheet): **115 bound sure and right, 0 sure and wrong**, none asked.
-- **Measure the current library, not the bucket.** The bucket keeps every revision of a song's bundle; only the Cloudflare D1
-  database says which is current. Until 2026-12-20 the reports read every bundle in a backup of 2026-11-28 and took the first
-  copy of each chart, which for a song imported again was at times an older revision with an older reading of its sheet (it
-  looked as if 52 of 136 stored sheets were older readings than today's reader gives: they are not; the library has today's,
-  read when the SongSelect downloads were imported again, 2026-12-09 to 17, with their 137 PDFs now kept in the church's
-  library). `scripts/current-bundles.ts` takes the current bundles out of the newest backup run, and the reports are given
-  that folder. On it (2026-12-20, 319 songs, 164 distinct charts, 143 with a sheet): stage 1, every chart written back
-  exactly and read as `ChordProParser` reads it; stage 2, the guess the sheet's order by kind for 18 of 55; stage 3, every
-  part of the sheet bound sure for 117 of 143, and every section with words bound too for **100 of 143**; the owner's 115
-  parts, 115 sure and right.
+- **Measure the current library, not the bucket, and each library on its own.** The bucket keeps every revision of a song's
+  bundle; only the Cloudflare D1 database says which is current (`scripts/current-bundles.ts` takes the current bundles out of
+  the newest backup run, and the reports are given that folder, or one library's part of it). Until 2026-12-20 the reports read
+  every bundle of a backup of 2026-11-28, both libraries together. Measured again (2026-12-20):
+  - **The church's library has today's readings**: its songs were imported again from the SongSelect downloads, 2026-12-09 to
+    17, with their 137 PDFs, now kept. On it: every part of the sheet bound sure for 116 of 140 songs, and every section with
+    words bound too for **112 of 140** (80%); the owner's answers, 107 sure and right, 0 wrong (8 parts are boxes the
+    reading now names otherwise).
+  - **The owner's Personal library has the older readings**: 133 of its songs are the church's too, every one with another
+    MusicXML, 52 with other box names (Hosanna's VERSE, One Thing Remains' CHORUS and BRIDGE, dropped by the old reader). It
+    has no PDFs kept. On it: 95 of 136, and the owner's answers 111 sure and right, 0 wrong. Importing the SongSelect
+    downloads into it again is its repair.
+  - The answers are found on a sheet by box name, which of the boxes of that name, and row: not by place, which a reading that
+    finds one box more moves.
 
 Then: most songs binding with no question, none wrong and sure on the answers, and the 3 versions found, is design C
 as written. Bindings that are good with no section only the sheet has (no coda) is option B. Stage 1 is kept either way.

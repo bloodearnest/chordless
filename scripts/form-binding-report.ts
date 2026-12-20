@@ -39,12 +39,16 @@ function* bundles(dir: string): Generator<string> {
 }
 
 interface Answers {
-  songs: { title: string; ccli: string; parts: { box: number; row: number; section: string }[] }[]
+  songs: {
+    title: string
+    ccli: string
+    parts: { box: number; name: string; row: number; section: string }[]
+  }[]
 }
 const answers = (
   JSON.parse(readFileSync(new URL('form-binding-answers.json', import.meta.url), 'utf8')) as Answers
 ).songs
-const marked = { right: 0, wrong: 0, asked: 0 }
+const marked = { right: 0, wrong: 0, asked: 0, gone: 0 }
 const wrongs: string[] = []
 const scored = new Set<string>()
 
@@ -104,14 +108,22 @@ for (const [text, musicxml] of songs) {
   // (a song is scored once: the libraries may hold an earlier revision of its chart too)
   const parts = answer && !scored.has(answer.ccli) ? answer.parts : []
   if (answer) scored.add(answer.ccli)
+  // (a part is found by its box's name, which of the boxes of that name it is, and its row: not by the box's place, which a
+  // reading that finds a box more, or less, moves)
+  const boxNames = sheetSections(melody).map(box => box.name)
   for (const part of parts) {
-    const binding = bindings.find(each => each.box === part.box && each.row === part.row - 1)
-    if (!binding?.sure) marked.asked++
+    const nth = parts.filter(
+      each => each.row === 1 && each.name === part.name && each.box < part.box
+    ).length
+    const box = boxNames.flatMap((name, i) => (name === part.name ? [i] : []))[nth]
+    const binding = bindings.find(each => each.box === box && each.row === part.row - 1)
+    if (box === undefined || !binding) marked.gone++
+    else if (!binding.sure) marked.asked++
     else if (nameOf(binding) === part.section) marked.right++
     else {
       marked.wrong++
       wrongs.push(
-        `${title}: box ${part.box + 1}, row ${part.row}: ${nameOf(binding)}, not ${part.section}`
+        `${title}: ${part.name || '(no name)'}, row ${part.row}: ${nameOf(binding)}, not ${part.section}`
       )
     }
   }
@@ -173,7 +185,7 @@ console.log(
   [...lefts].map(([kind, n]) => `${kind} ${n}`).join(', ') || 'none'
 )
 console.log(
-  `\nAgainst the owner's answers (${answers.length} songs): sure and right ${marked.right}, sure and wrong ${marked.wrong}, asked ${marked.asked}`
+  `\nAgainst the owner's answers (${answers.length} songs): sure and right ${marked.right}, sure and wrong ${marked.wrong}, asked ${marked.asked}; not on the sheet as read now ${marked.gone}`
 )
 if (wrongs.length) console.log(wrongs.map(each => `  ${each}`).join('\n'))
 console.log(
