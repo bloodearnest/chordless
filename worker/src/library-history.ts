@@ -199,8 +199,8 @@ export function handleLibraryHistory(request: Request, env: Env): Promise<Respon
         }
         statements.push(
           db
-            .prepare(`INSERT INTO library_songs (library_id, song_uuid, song_id, title, ccli, song_key, licence, is_default, variant_of, variant_label, import_source, has_score, generator, detection, content_hash, bundle_ref, version, modified_at)
-            SELECT ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?
+            .prepare(`INSERT INTO library_songs (library_id, song_uuid, song_id, title, ccli, song_key, licence, is_default, variant_of, variant_label, import_source, has_score, generator, detection, form, content_hash, bundle_ref, version, modified_at)
+            SELECT ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?
             WHERE EXISTS (SELECT 1 FROM library_songs WHERE library_id = ? AND song_uuid = ? AND version = ? AND modified_at = ?)`)
             .bind(
               libraryId,
@@ -216,6 +216,9 @@ export function handleLibraryHistory(request: Request, env: Env): Promise<Respon
               current.has_score,
               current.generator,
               current.detection,
+              // (the version kept as a variant keeps its form: it describes this content. The song reverted keeps its own,
+              // which says what it was worked out from, and so is worked out again as stale, keeping what a person decided)
+              current.form,
               current.content_hash,
               current.content_hash ? bundleKey(libraryId, variantUuid, current.content_hash) : null,
               now,

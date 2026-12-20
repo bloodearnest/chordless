@@ -196,7 +196,7 @@ A feature reads the form; where a song has none it does what it does today, unti
 **The order of work, each step its own pull request:**
 
 1. The migration, the Worker's check and answer of `form`, the sync carrying it, and `SongRecord.form`. Nothing makes one
-   yet.
+   yet. **Built** (migration 0038).
 2. The library's action and its report (the screen drawn first and brought for approval, as a screen is).
 3. Import works it out.
 4. The first features read it: the lead sheet's notes in a section (`cueMeasures`, by name today), the bar grid

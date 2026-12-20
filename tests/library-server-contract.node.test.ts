@@ -97,7 +97,9 @@ const metaArb = fc.record({
   isDefault: fc.boolean(),
   variantOf: fc.constantFrom(null, 's1'),
   variantLabel: fc.constantFrom('', 'live'),
-})
+  // (a song's form: sent or not, cleared or set; one not sent is kept as it is)
+  form: fc.constantFrom(null, { v: 1, sections: [] }, { v: 1, sections: [{ id: 'a' }] }),
+}, { requiredKeys: ['songId', 'title', 'ccli', 'key', 'licence', 'isDefault', 'variantOf', 'variantLabel'] }) // biome-ignore format: one line
 const bundleArb = fc.record({
   format: fc.constant(1 as const),
   chordpro: word.map(w => `{title: Song}\n${w}`),

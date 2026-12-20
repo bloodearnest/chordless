@@ -26,6 +26,8 @@ export interface SpaceSong {
   hasScore?: boolean | null
   generator?: number | null
   detection?: Record<string, unknown> | null
+  /** The song's form (docs/RECONCILE.md, "Storage and sync"): null where it has not been worked out */
+  form?: Record<string, unknown> | null
   contentHash: string | null
   version: number
   modifiedAt: string

@@ -9,6 +9,7 @@ Migration `0033_deleted_library_songs.sql` adds the nullable deletion timestamp 
 Migration `0034_activity.sql` adds the library's history, one row for each change to a library's songs, and later to a church's people: `activity`, in orange (`LIBRARY_HISTORY.md`). [Schema after 0034](D1_SCHEMA_0034.svg).
 Migration `0036_activity_seen.sql` adds how far a person has read a church's activity feed, on any of their devices: `church_members.activity_seen_id`, in orange (`LIBRARY_HISTORY.md`). [Schema after 0036](D1_SCHEMA_0036.svg).
 Migration `0037_activity_digest.sql` adds the daily email of library activity for an admin who asked for it: `church_members.activity_digest` and `activity_digest_id`, in orange (`LIBRARY_HISTORY.md`). [Schema after 0037](D1_SCHEMA_0037.svg).
+Migration `0038_song_form.sql` adds a song's form, the sections it has, which parts of its chart and lead sheet each is, and the order sung, as a JSON document on the song's row: `library_songs.form`, in orange (`RECONCILE.md`, "Storage and sync"). [Schema after 0038](D1_SCHEMA_0038.svg).
 
 Grey tables exist today (`migrations/0001` to `0010`); the colours are the phase that adds each one (the CCLI usage report, phase 2, needs no table of its own)
 ([CENTRAL_STORAGE.md](CENTRAL_STORAGE.md), [D1_PHASE1_PLAN.md](D1_PHASE1_PLAN.md)). The foreign keys, `CHECK`s and

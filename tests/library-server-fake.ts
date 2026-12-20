@@ -33,6 +33,7 @@ interface Row {
   hasScore: boolean
   generator: number | null
   detection: Record<string, unknown> | null
+  form: Record<string, unknown> | null
   contentHash: string
   version: number
   modifiedAt: string
@@ -61,6 +62,7 @@ const told = (row: Row) => ({
   hasScore: row.hasScore,
   generator: row.generator,
   detection: row.detection,
+  form: row.form,
   contentHash: row.contentHash,
   fileRef: null,
   version: row.version,
@@ -149,6 +151,10 @@ export class FakeLibrary {
         meta.detection === undefined
           ? (row?.detection ?? null)
           : (meta.detection as Record<string, unknown> | null)
+      const form =
+        meta.form === undefined
+          ? (row?.form ?? null)
+          : (meta.form as Record<string, unknown> | null)
       const next: Row = {
         songUuid: uuid,
         songId: meta.songId as string,
@@ -163,6 +169,7 @@ export class FakeLibrary {
         hasScore: put.bundle.musicxml !== null,
         generator,
         detection,
+        form,
         contentHash: hash,
         version: (row?.version ?? 0) + 1,
         modifiedAt: this.#now(),
@@ -205,6 +212,7 @@ function sameSong(a: Row, b: Row): boolean {
   const keys = ['songId', 'title', 'ccli', 'key', 'licence', 'isDefault', 'variantOf', 'variantLabel', 'importSource', 'hasScore', 'generator', 'contentHash'] as const // biome-ignore format: one line
   return (
     keys.every(key => a[key] === b[key]) &&
-    JSON.stringify(a.detection) === JSON.stringify(b.detection)
+    JSON.stringify(a.detection) === JSON.stringify(b.detection) &&
+    JSON.stringify(a.form) === JSON.stringify(b.form)
   )
 }

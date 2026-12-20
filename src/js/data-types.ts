@@ -154,6 +154,11 @@ export interface SongRecord {
   generator?: number | null
   /** What the difference detector found between this chart and the one made from its lead sheet, as the library keeps it */
   detection?: Record<string, unknown> | null
+  /**
+   * The song's form, as the library keeps it with the song (docs/RECONCILE.md, "Storage and sync"): its sections, which parts of the
+   * chart and the lead sheet each is, and the order sung. Absent where it has not been worked out
+   */
+  form?: Record<string, unknown> | null
 }
 
 /**
