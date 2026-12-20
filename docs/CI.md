@@ -167,10 +167,11 @@ artifact keeps the HTML and JSON reports, summary and `medians.json` for 30 days
 are in `.stats/lighthouse/`.
 
 A score below 80, largest contentful paint above 2.5 s, total blocking time above 200 ms or
-layout shift above 0.1 warns. Two consecutive daily medians missing the same budget fail the
-scheduled check, with a higher alert threshold of 4 s for largest contentful paint. Without
-a previous report the current run establishes a baseline. A broken measurement fails a scheduled
-or manual run immediately. These checks are independent of `ci-ok`.
+layout shift above 0.1 shows a warning in the report. Honeycomb handles alerts on the medians
+([Observability](OBSERVABILITY.md#production-lighthouse)). The thresholds in
+`infra/honeycomb-alerts/lighthouse.json` are shared with the triggers. A slow result always
+produces a trace and cannot fail CI. A broken measurement or export fails the scheduled or
+manual monitor. Deploys remain independent of the monitor.
 
 ### A job that never gets a runner (`.github/workflows/rerun-unacquired.yml`)
 
@@ -466,10 +467,10 @@ checks and the plan, and deploys nothing if nothing shipped changed. `terraform.
 a change to `infra/` is planned and applied here, before the deploy. `just deploy` from a laptop still
 checks for drift first.
 
-The `production` environment's credentials: `CLOUDFLARE_API_TOKEN` (secret; an account API token,
-Workers Scripts: Edit on this account, nothing else) and `CLOUDFLARE_ACCOUNT_ID` (variable). They are not
-the Terraform tokens. The Worker's own secrets stay in Cloudflare (`wrangler secret put`): a deploy
-leaves them alone and the job never sees them.
+The `production` environment holds `CLOUDFLARE_API_TOKEN` (secret, Workers Scripts Edit on this
+account) and `CLOUDFLARE_ACCOUNT_ID` (variable) for deploys, plus `HONEYCOMB_INGEST_KEY` for the
+Lighthouse trace export job only. The export job uses `deployment: false` so reading its secret
+does not record another deployment. The deploy job has no access to the Worker's secret bindings.
 
 ## Next
 

@@ -5,6 +5,7 @@ import { promisify } from 'node:util'
 import { chromium } from '@playwright/test'
 import type { Result } from 'lighthouse'
 import { lighthouseBudget } from './lighthouse-budget.ts'
+import { type LighthouseSample, lighthouseTrace } from './lighthouse-trace.ts'
 
 const directory = '.stats/lighthouse'
 mkdirSync(directory, { recursive: true })
@@ -31,9 +32,14 @@ async function lighthouseRun(url: string, run: number): Promise<Result> {
 }
 
 const reports: Result[] = []
+const samples: LighthouseSample[] = []
+const traceMedians: Record<string, number> = {}
+let warning = false
 for (let run = 1; run <= 3; run++) {
   console.log(`Measuring https://chordless.app/ (run ${run} of 3)`)
+  const start = Date.now()
   reports.push(await lighthouseRun('https://chordless.app/', run))
+  samples.push({ start, end: Date.now(), metrics: {} })
 }
 
 const previous: Record<string, number> = process.env.PREVIOUS_LIGHTHOUSE
@@ -45,42 +51,38 @@ const rows = [
   '| Metric | Samples | Median | Previous scheduled median | Budget | Result |',
   '| --- | --- | ---: | ---: | ---: | --- |',
 ]
-function measure(
-  name: string,
-  samples: (number | undefined)[],
-  direction: 'min' | 'max',
-  limit: number,
-  alert = limit
-) {
-  const prior = previous[name]
-  const { values, median, result } = lighthouseBudget(samples, prior, direction, limit, alert)
-  medians[name] = median
-  if (result === 'fail') process.exitCode = 1
-  if (result !== 'pass' && process.env.GITHUB_ACTIONS) {
-    const failure = result === 'fail'
-    console.log(
-      `::${failure ? 'error' : 'warning'}::${name} median ${median.toFixed(3)} missed ${direction} ${failure ? alert : limit}${failure ? ' on consecutive scheduled runs' : ''}`
-    )
-  }
-  const format = (n: number) => Number(n.toFixed(3))
-  rows.push(
-    `| ${name} | ${values.map(format).join(', ')} | ${format(median)} | ${Number.isFinite(prior) ? format(prior) : '—'} | ${direction} ${limit} | ${result} |`
-  )
+const budgets: Record<string, { name: string; direction: 'min' | 'max'; limit: number }> =
+  JSON.parse(readFileSync('infra/honeycomb-alerts/lighthouse.json', 'utf8'))
+const audit = (id: string) => reports.map(report => report.audits[id].numericValue)
+const measurements: Record<string, (number | undefined)[]> = {
+  score: reports.map(r => (r.categories.performance.score ?? NaN) * 100),
+  lcp_ms: audit('largest-contentful-paint'),
+  tbt_ms: audit('total-blocking-time'),
+  cls: audit('cumulative-layout-shift'),
 }
 
-const audit = (id: string) => reports.map(report => report.audits[id].numericValue)
-measure(
-  'Mobile performance / 100',
-  reports.map(r => (r.categories.performance.score ?? NaN) * 100),
-  'min',
-  80
-)
-measure('Largest contentful paint (ms)', audit('largest-contentful-paint'), 'max', 2500, 4000)
-measure('Total blocking time (ms)', audit('total-blocking-time'), 'max', 200)
-measure('Cumulative layout shift', audit('cumulative-layout-shift'), 'max', 0.1)
+for (const [key, { name, direction, limit }] of Object.entries(budgets)) {
+  const prior = previous[name]
+  const { values, median, missed } = lighthouseBudget(measurements[key], direction, limit)
+  medians[name] = median
+  traceMedians[key] = median
+  warning ||= missed
+  values.forEach((value, i) => {
+    samples[i].metrics[key] = value
+  })
+  const format = (n: number) => Number(n.toFixed(3))
+  rows.push(
+    `| ${name} | ${values.map(format).join(', ')} | ${format(median)} | ${Number.isFinite(prior) ? format(prior) : '—'} | ${direction} ${limit} | ${missed ? 'warn' : 'pass'} |`
+  )
+}
 
 const summary = `${rows.join('\n')}\n`
 console.log(summary)
 writeFileSync(`${directory}/medians.json`, JSON.stringify(medians, null, 2))
 writeFileSync(`${directory}/summary.md`, summary)
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary)
+
+const outcome = warning ? 'warn' : 'pass'
+const trace = lighthouseTrace(samples, traceMedians, outcome, process.env)
+writeFileSync(`${directory}/trace.json`, JSON.stringify(trace))
+if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, 'measured=true\n')

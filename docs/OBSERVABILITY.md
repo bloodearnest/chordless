@@ -36,6 +36,31 @@ team ids kept in synced data, and the live-update latency.
   headline rule says Chordless never stores copyrighted content: Honeycomb's 60 days of fragments is
   an exception to it, so the wording there and in `src/privacy.html` needs to say so.)
 
+## Production Lighthouse
+
+The [production check](CI.md#production-lighthouse) records one trace in the
+`chordless-lighthouse` service in Honeycomb EU production. Filter on `name = chordless.lighthouse`
+for the medians and `chordless.lighthouse.result` (`pass` or `warn`). Its three
+`chordless.lighthouse.run` children have the individual browser measurements. Both use
+`chordless.lighthouse.score` (out of 100), `.lcp_ms`, `.tbt_ms` and `.cls`. Span durations measure
+the time to run Lighthouse. `chordless.lighthouse.trigger` identifies the source and
+`ci.pipeline.run.url.full` links to the report. `vcs.ref.head.revision` identifies the workflow
+checkout. The site can change while the check is running.
+
+`just lighthouse` writes OTLP JSON in `.stats/lighthouse/trace.json`. Only the separate export
+job on main sends that file, using `HONEYCOMB_INGEST_KEY` from GitHub's protected `production`
+environment. The value is the raw `prod_ingest_key` output of `infra/honeycomb`, without the
+Worker's header prefix. Rotate it with `gh secret set HONEYCOMB_INGEST_KEY --env production`
+and check the name with `just check-gh-secrets`. The browser sees no ingest key. The HTML
+and full JSON audit reports stay in the GitHub artifact.
+
+The four email triggers in `infra/honeycomb-alerts/lighthouse.tf` evaluate the worst root
+median per metric over 15 minutes every five minutes and notify on state changes. One missed
+median is enough. They use the same limits as the report in `infra/honeycomb-alerts/lighthouse.json`.
+Apply the alert stack using the configuration key and recipient described in
+`infra/honeycomb-alerts/main.tf` once the first trace has created the dataset. Credentials
+for managing triggers stay outside GitHub Actions.
+
 ## Conventions
 
 1. **Attributes over spans.** Few, wide spans. Durations, counts and outcomes are attributes on a span

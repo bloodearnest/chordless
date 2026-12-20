@@ -1,0 +1,6 @@
+{
+  "score": { "name": "Mobile performance / 100", "direction": "min", "limit": 80 },
+  "lcp_ms": { "name": "Largest contentful paint (ms)", "direction": "max", "limit": 2500 },
+  "tbt_ms": { "name": "Total blocking time (ms)", "direction": "max", "limit": 200 },
+  "cls": { "name": "Cumulative layout shift", "direction": "max", "limit": 0.1 }
+}

@@ -16,6 +16,8 @@ const NEEDED: Record<string, Record<string, string>> = {
   infra: terraform('read', 'read'),
   'infra-apply': terraform('read and write', 'edit'),
   production: {
+    HONEYCOMB_INGEST_KEY:
+      'Honeycomb EU production ingest key for Lighthouse (docs/OBSERVABILITY.md)',
     CLOUDFLARE_API_TOKEN:
       'an account API token for deploys: Workers Scripts: Edit, this account only (infra/README.md)',
   },
