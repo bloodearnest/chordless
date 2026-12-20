@@ -416,6 +416,8 @@ describe('the setlist page: annotations', () => {
     ask({ place: 'title', annotationId: id }, { song: 1 })
     await inEditor(root => press(root, 'Delete'))
     await waitUntil(() => shown(1).length === 2)
+    // Shared annotations disappear before the save finishes and Undo becomes available.
+    await waitUntil(() => !!shownToast()?.action)
     must(shownToast()?.action).run()
     await rig.flush()
     const again = must(await rig.db.getSetlist(setlist.id)).songs
