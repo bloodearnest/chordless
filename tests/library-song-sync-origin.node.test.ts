@@ -118,6 +118,7 @@ function harness(local: SongRecord | null, chart: Partial<ChordProRecord> = {}) 
           sent.generator === undefined ? (library.song?.generator ?? null) : sent.generator,
         detection:
           sent.detection === undefined ? (library.song?.detection ?? null) : sent.detection,
+        form: sent.form === undefined ? (library.song?.form ?? null) : sent.form,
         contentHash: await sha256Hex(JSON.stringify(request.bundle)),
         version: (library.song?.version ?? 0) + 1,
         modifiedAt: new Date().toISOString(),
@@ -149,6 +150,37 @@ test('a song that says where it came from sends it, and what was found of it, an
   assert.equal(two.local()?.importSource, 'songselect-lead-sheet')
   assert.equal(two.local()?.generator, 2)
   assert.deepEqual(two.local()?.detection, DETECTION)
+})
+
+const FORM = { v: 1, sections: [], flow: { steps: [], from: 'guess', confirmed: false } }
+
+test('a song’s form is sent with its details, taken in on another device, and a cleared one is cleared there too', async () => {
+  const one = harness(song({ form: FORM }))
+  await syncLibrarySongs('team-1', one.db, one.connection)
+  assert.deepEqual(one.puts[0]?.song.form, FORM)
+  // (the library has it, and the next sync finds nothing to send)
+  await syncLibrarySongs('team-1', one.db, one.connection)
+  assert.equal(one.puts.length, 1)
+
+  const two = harness(null)
+  two.library.song = one.library.song
+  two.library.bundle = one.library.bundle
+  await syncLibrarySongs('team-1', two.db, two.connection)
+  assert.deepEqual(two.local()?.form, FORM)
+
+  // (worked out again on the first device: the new one goes, and comes to the second)
+  const local = one.local()
+  assert.ok(local)
+  local.form = { ...FORM, flow: { ...FORM.flow, confirmed: true } }
+  await syncLibrarySongs('team-1', one.db, one.connection)
+  assert.deepEqual(one.library.song?.form, local.form)
+  // (the device's record after that sync is a new one)
+  const after = one.local()
+  assert.ok(after)
+  after.form = null
+  await syncLibrarySongs('team-1', one.db, one.connection)
+  assert.equal(one.puts.at(-1)?.song.form, null)
+  assert.equal(one.library.song?.form, null)
 })
 
 test('a device that knows no origin for a song does not send "central-library", and takes the library’s when it has one', async () => {

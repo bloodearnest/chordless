@@ -112,11 +112,22 @@ function originFields(
   }
 }
 
+/**
+ * The song's form (docs/RECONCILE.md, "Storage and sync"): only where it has one, so the metadata (and its hash) of a song with none is
+ * what it always was, and a device that last agreed with the library before forms were kept sees nothing changed
+ */
+const formFields = (form: Record<string, unknown> | null | undefined) => (form ? { form } : {})
+
 /** The Worker keeps omitted values and clears explicit nulls when it saves a song. */
-function derivedFields({ generator, detection }: Pick<SpaceSong, 'generator' | 'detection'>) {
+function derivedFields({
+  generator,
+  detection,
+  form,
+}: Pick<SpaceSong, 'generator' | 'detection' | 'form'>) {
   return {
     ...(generator !== undefined ? { generator } : {}),
     ...(detection !== undefined ? { detection } : {}),
+    ...(form !== undefined ? { form } : {}),
   }
 }
 
@@ -132,6 +143,7 @@ export function metadata(song: SongRecord) {
     variantOf: song.variantOf,
     variantLabel: song.variantLabel,
     ...originFields(originOf(song), song.generator, song.detection),
+    ...formFields(song.form),
   }
 }
 
@@ -146,6 +158,7 @@ export function remoteMetadata(song: SpaceSong) {
     variantOf: song.variantOf,
     variantLabel: song.variantLabel,
     ...originFields(song.importSource, song.generator, song.detection),
+    ...formFields(song.form),
   }
 }
 
@@ -177,6 +190,7 @@ export const legacyMetadataHash = (value: ReturnType<typeof metadata>) => {
     importSource: _source,
     generator: _generator,
     detection: _detection,
+    form: _form,
     ...rest
   } = value as Record<string, unknown>
   return sha256Hex(JSON.stringify(rest))

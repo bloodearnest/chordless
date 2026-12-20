@@ -230,6 +230,67 @@ test('what is not a valid origin, generator or detection is refused', async () =
     )
 })
 
+// A song's form (docs/RECONCILE.md, "Storage and sync"): kept with the row as detection is, not in the bundle
+const FORM = {
+  v: 1,
+  made: { chart: 'c'.repeat(64), sheet: null, by: 1 },
+  sections: [
+    {
+      id: '01JZ00000000000000000000AA',
+      kind: 'verse',
+      name: 'Verse 1',
+      words: true,
+      chart: [],
+      sheet: [],
+    },
+  ],
+  flow: { steps: ['01JZ00000000000000000000AA'], from: 'guess', confirmed: false },
+  split: null,
+}
+
+test('a song keeps its form: left as it is by a write that does not send it, changed by one that does, cleared by null', async () => {
+  const { sql, meta, bundle, put, read } = await setup()
+  assert.equal((await put('a', null, meta({ form: FORM }), bundle())).status, 201)
+  assert.deepEqual((await read('a')).song.form, FORM)
+  // (an older app, or a write of something else, does not send it: it stays)
+  assert.equal((await put('a', 1, meta({ title: 'Holy, holy' }), bundle())).status, 200)
+  assert.deepEqual((await read('a')).song.form, FORM)
+  // (the form alone changed is a change; the same again is none)
+  const confirmed = { ...FORM, flow: { ...FORM.flow, from: 'person', confirmed: true } }
+  assert.equal(
+    (await put('a', 2, meta({ title: 'Holy, holy', form: confirmed }), bundle())).status,
+    200
+  )
+  assert.deepEqual((await read('a')).song.form, confirmed)
+  assert.equal((await read('a')).song.version, 3)
+  assert.equal(
+    (await put('a', 3, meta({ title: 'Holy, holy', form: confirmed }), bundle())).status,
+    200
+  )
+  assert.equal((await read('a')).song.version, 3)
+  // (it is the row's, not the bundle's: the bundle is what was imported)
+  const ref = sql
+    .prepare("SELECT bundle_ref FROM library_songs WHERE song_uuid = 'a'")
+    .get()?.bundle_ref
+  assert.ok(typeof ref === 'string')
+  assert.equal((await put('a', 3, meta({ title: 'Holy, holy', form: null }), bundle())).status, 200)
+  assert.equal((await read('a')).song.form, null)
+  assert.equal(
+    sql.prepare("SELECT bundle_ref FROM library_songs WHERE song_uuid = 'a'").get()?.bundle_ref,
+    ref
+  )
+})
+
+test('a form that is not an object of a sensible size is refused', async () => {
+  const { meta, bundle, put } = await setup()
+  for (const form of [[], 'text', 5, { big: 'x'.repeat(33 * 1024) }])
+    assert.equal(
+      (await put('a', null, meta({ form }), bundle())).status,
+      400,
+      JSON.stringify(form).slice(0, 40)
+    )
+})
+
 test('a bundle keeps the text before an edit, with the hash of it, and has both or neither', async () => {
   const { meta, bundle, put, read } = await setup()
   const edited = bundle({

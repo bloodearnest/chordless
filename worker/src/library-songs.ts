@@ -20,6 +20,8 @@ const PATH =
 const MAX_BUNDLE_BYTES = 8 * 1024 * 1024
 /** What the detector's result may come to as JSON: a song with a hundred sections is a few KB */
 const MAX_DETECTION_CHARS = 32 * 1024
+/** What a song's form may come to as JSON: 1.8 KB for the middle song of a real library, 3.8 KB for its largest */
+const MAX_FORM_CHARS = 32 * 1024
 
 export const isLibrarySongPath = (path: string) => PATH.test(path)
 
@@ -43,6 +45,7 @@ export interface SongRow {
   has_score: number | null
   generator: number | null
   detection: string | null
+  form: string | null
   content_hash: string | null
   bundle_ref: string | null
   version: number
@@ -62,6 +65,8 @@ interface SongMeta {
   importSource?: string | null
   generator?: number | null
   detection?: Record<string, unknown> | null
+  /** The song's form (docs/RECONCILE.md, "Storage and sync"): left as it is if not sent, cleared by null */
+  form?: Record<string, unknown> | null
 }
 interface SongBundle {
   format: 1
@@ -88,6 +93,7 @@ export function song(row: SongRow) {
     generator: row.generator,
     detection:
       row.detection === null ? null : (JSON.parse(row.detection) as Record<string, unknown>),
+    form: row.form === null ? null : (JSON.parse(row.form) as Record<string, unknown>),
     contentHash: row.content_hash,
     fileRef: null,
     version: row.version,
@@ -142,6 +148,11 @@ function parseMeta(value: unknown): SongMeta {
       value.detection === undefined ||
       value.detection === null ||
       (isRecord(value.detection) && JSON.stringify(value.detection).length <= MAX_DETECTION_CHARS)
+    ) ||
+    !(
+      value.form === undefined ||
+      value.form === null ||
+      (isRecord(value.form) && JSON.stringify(value.form).length <= MAX_FORM_CHARS)
     )
   )
     throw new Refusal(400, 'Invalid song metadata')
@@ -385,6 +396,12 @@ export function handleLibrarySongs(request: Request, env: Env): Promise<Response
           : meta.detection === null
             ? null
             : JSON.stringify(meta.detection)
+      const form =
+        meta.form === undefined
+          ? (current?.form ?? null)
+          : meta.form === null
+            ? null
+            : JSON.stringify(meta.form)
       const hasScore = bundle.musicxml === null ? 0 : 1
       // A chart that is in a church's library already, under another id, is not added again: the one that is there is told back, and
       // the sender takes it in place of its own (docs/CENTRAL_STORAGE.md, step 8: two teams' libraries become one). A person's own
@@ -415,7 +432,8 @@ export function handleLibrarySongs(request: Request, env: Env): Promise<Response
         current.import_source === importSource &&
         current.has_score === hasScore &&
         current.generator === generator &&
-        current.detection === detection
+        current.detection === detection &&
+        current.form === form
       if (current && sameMetadata && current.content_hash === hash)
         return jsonResponse({ song: song(current) }, 200)
       const key =
@@ -434,7 +452,7 @@ export function handleLibrarySongs(request: Request, env: Env): Promise<Response
       const auth = permitted.account_id !== null ? [identity.sub] : [identity.sub]
       const songWrite = current
         ? db
-            .prepare(`UPDATE library_songs SET song_id = ?, title = ?, ccli = ?, song_key = ?, licence = ?, is_default = ?, variant_of = ?, variant_label = ?, import_source = ?, has_score = ?, generator = ?, detection = ?, content_hash = ?, bundle_ref = ?, version = version + 1, modified_at = ?
+            .prepare(`UPDATE library_songs SET song_id = ?, title = ?, ccli = ?, song_key = ?, licence = ?, is_default = ?, variant_of = ?, variant_label = ?, import_source = ?, has_score = ?, generator = ?, detection = ?, form = ?, content_hash = ?, bundle_ref = ?, version = version + 1, modified_at = ?
             WHERE library_id = ? AND song_uuid = ? AND version = ? AND EXISTS (SELECT 1 FROM libraries l WHERE l.library_id = library_songs.library_id AND ${role})`)
             .bind(
               meta.songId,
@@ -449,6 +467,7 @@ export function handleLibrarySongs(request: Request, env: Env): Promise<Response
               hasScore,
               generator,
               detection,
+              form,
               hash,
               key,
               now,
@@ -458,8 +477,8 @@ export function handleLibrarySongs(request: Request, env: Env): Promise<Response
               ...auth
             )
         : db
-            .prepare(`INSERT INTO library_songs (library_id, song_uuid, song_id, title, ccli, song_key, licence, is_default, variant_of, variant_label, import_source, has_score, generator, detection, content_hash, bundle_ref, version, modified_at, deleted_at)
-            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ? WHERE EXISTS (SELECT 1 FROM libraries l WHERE l.library_id = ? AND ${role})
+            .prepare(`INSERT INTO library_songs (library_id, song_uuid, song_id, title, ccli, song_key, licence, is_default, variant_of, variant_label, import_source, has_score, generator, detection, form, content_hash, bundle_ref, version, modified_at, deleted_at)
+            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ? WHERE EXISTS (SELECT 1 FROM libraries l WHERE l.library_id = ? AND ${role})
             AND (? = 0 OR NOT EXISTS (SELECT 1 FROM library_songs t WHERE t.library_id = ? AND t.content_hash = ? AND t.song_uuid <> ? AND t.deleted_at IS NULL))`)
             .bind(
               libraryId,
@@ -476,6 +495,7 @@ export function handleLibrarySongs(request: Request, env: Env): Promise<Response
               hasScore,
               generator,
               detection,
+              form,
               hash,
               key,
               now,
