@@ -174,6 +174,11 @@ test('a song’s form is sent with its details, taken in on another device, and 
   local.form = { ...FORM, flow: { ...FORM.flow, confirmed: true } }
   await syncLibrarySongs('team-1', one.db, one.connection)
   assert.deepEqual(one.library.song?.form, local.form)
+  // (and the second device, which had the first form, takes the new one at its next sync)
+  two.library.song = one.library.song
+  two.library.bundle = one.library.bundle
+  await syncLibrarySongs('team-1', two.db, two.connection)
+  assert.deepEqual(two.local()?.form, local.form)
   // (the device's record after that sync is a new one)
   const after = one.local()
   assert.ok(after)
