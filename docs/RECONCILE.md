@@ -281,6 +281,26 @@ a sheet):
 - Two rules were tried and dropped: a plain `VERSE` taking a verse a row by number (the words say it as well, and a number
   can be sure and wrong), and a later row of a box being another section by its words alone.
 
+**Stage 3, after the owner's checks** (2026-12-20):
+
+- **A name cut short is the kind it begins**: `INSTR` is Instrumental, `TURNAROUN` Turnaround (four letters or more, one
+  kind's name only).
+- **A box that opens with no words, under a name with none, is that section** whatever words come later in it: the sheet
+  goes on from an instrumental into a section it did not box (Adonai's bridge, under its INSTRUMENTAL). The section those
+  words are is then bound by nothing, and that is the question. **And a pickup in a box's last bar** (the next section's
+  first words) does not call its name in question.
+- The measure is now the design's own: **every part of the sheet bound sure, and every section of the chart with words
+  bound by one**: 99 of 141 songs (every part of the sheet alone: 116).
+- **Against the owner's answers** (`scripts/form-binding-answers.json`: 15 songs, 115 parts, checked in the app against
+  the stored sheet): **115 bound sure and right, 0 sure and wrong**, none asked.
+- **The stored lead sheets are older readings of their PDFs.** Read again by today's reader (`readScorePdf`), 52 of the 136
+  exported PDFs give other box names than the MusicXML kept for them: a first box the old reader dropped (Hosanna's
+  VERSE, 28 sheets), a box it missed later (Adonai's BRIDGE, an ENDING, a CHORUS 1b). Bound from today's readings, 108
+  of 136 songs bind every part of the sheet with no question, against 103 from the stored sheets. Everything that reads
+  the stored sheet (the lead sheet view, the cues, the bar grid) has the old reading: **reading the stored PDFs again**
+  (a repair, with the reader's version kept on the sheet, so that a later reader can do it again) is worth doing on its
+  own, and before binding is built.
+
 Then: most songs binding with no question, none wrong and sure on the answers, and the 3 versions found, is design C
 as written. Bindings that are good with no section only the sheet has (no coda) is option B. Stage 1 is kept either way.
 

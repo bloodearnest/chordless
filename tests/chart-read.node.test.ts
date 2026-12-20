@@ -195,6 +195,13 @@ test('a label is read as a kind, a number, a variant and a note', () => {
       { note: 'sung together', together: true },
     ],
     ['Yoruba', [part('other', 'Yoruba')], {}],
+    // (a name cut short, as the sheets box some: four letters or more that begin one kind's name only)
+    ['INSTR', [part('instrumental', 'INSTR')], {}],
+    ['Instr. 2', [part('instrumental', 'Instr.', 2)], {}],
+    ['TURNAROUN', [part('turnaround', 'TURNAROUN')], {}],
+    ['INTER', [part('interlude', 'INTER')], {}],
+    ['PRE', [part('other', 'PRE')], {}],
+    ['Coda', [part('coda', 'Coda')], {}],
     ['~~', [], { continues: true }],
   ]
   for (const [text, parts, more] of cases) {

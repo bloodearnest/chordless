@@ -149,9 +149,31 @@ const KINDS: [RegExp, SectionKind][] = [
   [/^coda$/, 'coda'],
 ]
 
+/** The names of the kinds written out, for a name cut short (`INSTR`, `TURNAROUN`) */
+const SPELT: [string, SectionKind][] = [
+  ['verse', 'verse'],
+  ['prechorus', 'pre-chorus'],
+  ['chorus', 'chorus'],
+  ['postchorus', 'post-chorus'],
+  ['bridge', 'bridge'],
+  ['introduction', 'intro'],
+  ['instrumental', 'instrumental'],
+  ['interlude', 'interlude'],
+  ['turnaround', 'turnaround'],
+  ['ending', 'ending'],
+  ['outro', 'outro'],
+  ['vamp', 'vamp'],
+  ['coda', 'coda'],
+]
+
 function kindOf(name: string): SectionKind {
   const plain = name.toLowerCase().replace(/\s+/g, ' ').trim()
-  return KINDS.find(([pattern]) => pattern.test(plain))?.[1] ?? 'other'
+  const kind = KINDS.find(([pattern]) => pattern.test(plain))?.[1]
+  if (kind) return kind
+  // (a name cut short, of four letters or more, that begins one kind's name only: `INSTR.` is Instrumental, `INTER` Interlude)
+  const letters = plain.replace(/[^a-z]/g, '')
+  const begun = letters.length >= 4 ? SPELT.filter(([spelt]) => spelt.startsWith(letters)) : []
+  return begun.length === 1 ? (begun[0]?.[1] as SectionKind) : 'other'
 }
 
 /** One part of a label: a name, then perhaps a number, a variant letter, or both (`Chorus 1b`, `Bridge A`, `1b`) */

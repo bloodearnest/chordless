@@ -1,0 +1,785 @@
+{
+  "about": "The right binding of each part of the lead sheet of these songs to their chart's sections, checked by the owner in the app against the stored sheet (2026-12-20). By chart label; a box is counted from the sheet's first, a row from 1. docs/RECONCILE.md, stage 4.",
+  "songs": [
+    {
+      "title": "10,000 Reasons (Bless The Lord)",
+      "ccli": "6016351",
+      "parts": [
+        {
+          "box": 0,
+          "name": "",
+          "row": 1,
+          "section": "Chorus 1a"
+        },
+        {
+          "box": 1,
+          "name": "CHORUS 1a",
+          "row": 1,
+          "section": "Chorus 1a"
+        },
+        {
+          "box": 2,
+          "name": "VERSE 1",
+          "row": 1,
+          "section": "Verse 1"
+        },
+        {
+          "box": 3,
+          "name": "VERSE 2",
+          "row": 1,
+          "section": "Verse 2"
+        },
+        {
+          "box": 4,
+          "name": "CHORUS 1b",
+          "row": 1,
+          "section": "Chorus 1b"
+        },
+        {
+          "box": 5,
+          "name": "VERSE 3",
+          "row": 1,
+          "section": "Verse 3"
+        },
+        {
+          "box": 6,
+          "name": "CHORUS 1b",
+          "row": 1,
+          "section": "Chorus 1b"
+        },
+        {
+          "box": 7,
+          "name": "TAG",
+          "row": 1,
+          "section": "Tag"
+        },
+        {
+          "box": 8,
+          "name": "INSTRUMENTAL",
+          "row": 1,
+          "section": "Instrumental"
+        },
+        {
+          "box": 9,
+          "name": "ENDING",
+          "row": 1,
+          "section": "Ending"
+        }
+      ]
+    },
+    {
+      "title": "Driven By Love",
+      "ccli": "7123678",
+      "parts": [
+        {
+          "box": 0,
+          "name": "",
+          "row": 1,
+          "section": "Verse 1"
+        },
+        {
+          "box": 1,
+          "name": "VERSE 1",
+          "row": 1,
+          "section": "Verse 1"
+        },
+        {
+          "box": 2,
+          "name": "CHORUS",
+          "row": 1,
+          "section": "Chorus"
+        },
+        {
+          "box": 3,
+          "name": "VERSE 2",
+          "row": 1,
+          "section": "Verse 2"
+        },
+        {
+          "box": 4,
+          "name": "CHORUS",
+          "row": 1,
+          "section": "Chorus"
+        },
+        {
+          "box": 5,
+          "name": "INSTRUMENTAL",
+          "row": 1,
+          "section": "Instrumental"
+        },
+        {
+          "box": 6,
+          "name": "BRIDGE",
+          "row": 1,
+          "section": "Bridge"
+        }
+      ]
+    },
+    {
+      "title": "Great Is The Lord",
+      "ccli": "10769",
+      "parts": [
+        {
+          "box": 0,
+          "name": "VERSE",
+          "row": 1,
+          "section": "Verse"
+        },
+        {
+          "box": 1,
+          "name": "CHORUS",
+          "row": 1,
+          "section": "Chorus"
+        }
+      ]
+    },
+    {
+      "title": "Holy Spirit",
+      "ccli": "6087919",
+      "parts": [
+        {
+          "box": 0,
+          "name": "",
+          "row": 1,
+          "section": "Intro"
+        },
+        {
+          "box": 1,
+          "name": "VERSE 1",
+          "row": 1,
+          "section": "Verse 1"
+        },
+        {
+          "box": 2,
+          "name": "VERSE 2",
+          "row": 1,
+          "section": "Verse 2"
+        },
+        {
+          "box": 3,
+          "name": "CHORUS 1a",
+          "row": 1,
+          "section": "Chorus 1a"
+        },
+        {
+          "box": 4,
+          "name": "INTERLUDE 1",
+          "row": 1,
+          "section": "Interlude 1"
+        },
+        {
+          "box": 5,
+          "name": "INTERLUDE 2",
+          "row": 1,
+          "section": "Interlude 2"
+        },
+        {
+          "box": 6,
+          "name": "BRIDGE 1a",
+          "row": 1,
+          "section": "Bridge 1a"
+        },
+        {
+          "box": 7,
+          "name": "BRIDGE 1b",
+          "row": 1,
+          "section": "Bridge 1b"
+        },
+        {
+          "box": 8,
+          "name": "CHORUS 1b",
+          "row": 1,
+          "section": "Chorus 1b"
+        }
+      ]
+    },
+    {
+      "title": "Joy (What The World Calls Foolish)",
+      "ccli": "7226112",
+      "parts": [
+        {
+          "box": 0,
+          "name": "",
+          "row": 1,
+          "section": "Chorus 1a"
+        },
+        {
+          "box": 1,
+          "name": "CHORUS 1a",
+          "row": 1,
+          "section": "Chorus 1a"
+        },
+        {
+          "box": 2,
+          "name": "TURNAROUND",
+          "row": 1,
+          "section": "Turnaround"
+        },
+        {
+          "box": 3,
+          "name": "VERSE 1",
+          "row": 1,
+          "section": "Verse 1"
+        },
+        {
+          "box": 4,
+          "name": "PRE-CHORUS",
+          "row": 1,
+          "section": "Pre-Chorus"
+        },
+        {
+          "box": 5,
+          "name": "PRE-CHORUS",
+          "row": 1,
+          "section": "Pre-Chorus"
+        },
+        {
+          "box": 6,
+          "name": "CHORUS 2",
+          "row": 1,
+          "section": "Chorus 2"
+        },
+        {
+          "box": 7,
+          "name": "INSTRUMENTAL 1",
+          "row": 1,
+          "section": "Instrumental 1"
+        },
+        {
+          "box": 8,
+          "name": "BRIDGE 1a",
+          "row": 1,
+          "section": "Bridge 1a"
+        },
+        {
+          "box": 9,
+          "name": "CHORUS 1b",
+          "row": 1,
+          "section": "Chorus 1b"
+        },
+        {
+          "box": 10,
+          "name": "BRIDGE 2",
+          "row": 1,
+          "section": "Bridge 2"
+        },
+        {
+          "box": 11,
+          "name": "BRIDGE 1b",
+          "row": 1,
+          "section": "Bridge 1b"
+        },
+        {
+          "box": 12,
+          "name": "INSTRUMENTAL 2",
+          "row": 1,
+          "section": "Instrumental 2"
+        },
+        {
+          "box": 13,
+          "name": "INSTRUMENTAL 3",
+          "row": 1,
+          "section": "Instrumental 3"
+        },
+        {
+          "box": 14,
+          "name": "INSTRUMENTAL 4",
+          "row": 1,
+          "section": "Instrumental 4"
+        },
+        {
+          "box": 15,
+          "name": "BRIDGE 1c",
+          "row": 1,
+          "section": "Bridge 1c"
+        }
+      ]
+    },
+    {
+      "title": "Nothing Else",
+      "ccli": "7123436",
+      "parts": [
+        {
+          "box": 0,
+          "name": "",
+          "row": 1,
+          "section": "Intro"
+        },
+        {
+          "box": 1,
+          "name": "CHORUS",
+          "row": 1,
+          "section": "Chorus"
+        },
+        {
+          "box": 2,
+          "name": "VERSE 1",
+          "row": 1,
+          "section": "Verse 1"
+        },
+        {
+          "box": 3,
+          "name": "VERSE 2",
+          "row": 1,
+          "section": "Verse 2"
+        },
+        {
+          "box": 4,
+          "name": "BRIDGE",
+          "row": 1,
+          "section": "Bridge"
+        },
+        {
+          "box": 5,
+          "name": "BRIDGE",
+          "row": 1,
+          "section": "Bridge"
+        }
+      ]
+    },
+    {
+      "title": "Shout Of The King",
+      "ccli": "3490554",
+      "parts": [
+        {
+          "box": 0,
+          "name": "VERSE 1",
+          "row": 1,
+          "section": "Verse 1"
+        },
+        {
+          "box": 1,
+          "name": "VERSE 2",
+          "row": 1,
+          "section": "Verse 2"
+        },
+        {
+          "box": 2,
+          "name": "CHORUS",
+          "row": 1,
+          "section": "Chorus"
+        },
+        {
+          "box": 3,
+          "name": "INSTRUMENTAL",
+          "row": 1,
+          "section": "Instrumental"
+        },
+        {
+          "box": 4,
+          "name": "BRIDGE",
+          "row": 1,
+          "section": "Bridge"
+        },
+        {
+          "box": 5,
+          "name": "ENDING",
+          "row": 1,
+          "section": "Ending"
+        }
+      ]
+    },
+    {
+      "title": "Alive",
+      "ccli": "6605212",
+      "parts": [
+        {
+          "box": 0,
+          "name": "",
+          "row": 1,
+          "section": "Verse 1"
+        },
+        {
+          "box": 1,
+          "name": "VERSE 1 & 3",
+          "row": 1,
+          "section": "Verse 1"
+        },
+        {
+          "box": 1,
+          "name": "VERSE 1 & 3",
+          "row": 2,
+          "section": "Verse 3"
+        },
+        {
+          "box": 2,
+          "name": "VERSE 2 & 4",
+          "row": 1,
+          "section": "Verse 2"
+        },
+        {
+          "box": 2,
+          "name": "VERSE 2 & 4",
+          "row": 2,
+          "section": "Verse 4"
+        },
+        {
+          "box": 3,
+          "name": "PRE-CHORUS 1",
+          "row": 1,
+          "section": "Pre-Chorus 1"
+        },
+        {
+          "box": 4,
+          "name": "CHORUS",
+          "row": 1,
+          "section": "Chorus"
+        },
+        {
+          "box": 5,
+          "name": "INSTRUMENTAL",
+          "row": 1,
+          "section": "Instrumental"
+        },
+        {
+          "box": 6,
+          "name": "INSTRUMENTAL",
+          "row": 1,
+          "section": "Instrumental"
+        },
+        {
+          "box": 7,
+          "name": "PRE-CHORUS 2",
+          "row": 1,
+          "section": "Pre-Chorus 2"
+        },
+        {
+          "box": 8,
+          "name": "CHORUS",
+          "row": 1,
+          "section": "Chorus"
+        },
+        {
+          "box": 9,
+          "name": "ENDING",
+          "row": 1,
+          "section": "Ending"
+        }
+      ]
+    },
+    {
+      "title": "Day Of Victory",
+      "ccli": "7145864",
+      "parts": [
+        {
+          "box": 0,
+          "name": "VERSE",
+          "row": 1,
+          "section": "Verse 1"
+        },
+        {
+          "box": 0,
+          "name": "VERSE",
+          "row": 2,
+          "section": "Verse 2"
+        },
+        {
+          "box": 1,
+          "name": "CHORUS",
+          "row": 1,
+          "section": "Chorus"
+        },
+        {
+          "box": 2,
+          "name": "TURNAROUND",
+          "row": 1,
+          "section": "Turnaround"
+        },
+        {
+          "box": 3,
+          "name": "BRIDGE",
+          "row": 1,
+          "section": "Bridge"
+        },
+        {
+          "box": 4,
+          "name": "CHORUS",
+          "row": 1,
+          "section": "Chorus"
+        },
+        {
+          "box": 5,
+          "name": "ENDING",
+          "row": 1,
+          "section": "Ending"
+        }
+      ]
+    },
+    {
+      "title": "Holy Holy Holy",
+      "ccli": "3501780",
+      "parts": [
+        {
+          "box": 0,
+          "name": "VERSE",
+          "row": 1,
+          "section": "Verse 1"
+        },
+        {
+          "box": 0,
+          "name": "VERSE",
+          "row": 2,
+          "section": "Verse 2"
+        },
+        {
+          "box": 1,
+          "name": "TURNAROUND",
+          "row": 1,
+          "section": "Turnaround"
+        },
+        {
+          "box": 2,
+          "name": "INSTRUMENTAL",
+          "row": 1,
+          "section": "Instrumental"
+        },
+        {
+          "box": 3,
+          "name": "ENDING",
+          "row": 1,
+          "section": "Ending"
+        }
+      ]
+    },
+    {
+      "title": "Lord From Sorrows Deep I Call (Psalm 42)",
+      "ccli": "7127376",
+      "parts": [
+        {
+          "box": 0,
+          "name": "",
+          "row": 1,
+          "section": "Verse 1"
+        },
+        {
+          "box": 0,
+          "name": "",
+          "row": 2,
+          "section": "Verse 2"
+        },
+        {
+          "box": 0,
+          "name": "",
+          "row": 3,
+          "section": "Verse 3"
+        },
+        {
+          "box": 1,
+          "name": "TURNAROUND",
+          "row": 1,
+          "section": "Turnaround"
+        },
+        {
+          "box": 2,
+          "name": "CHORUS 1a",
+          "row": 1,
+          "section": "Chorus 1a  -  4/4"
+        },
+        {
+          "box": 3,
+          "name": "CHORUS 1b",
+          "row": 1,
+          "section": "Chorus 1b"
+        },
+        {
+          "box": 4,
+          "name": "OUTRO",
+          "row": 1,
+          "section": "Outro  -  5/4"
+        }
+      ]
+    },
+    {
+      "title": "The Heart Of Worship",
+      "ccli": "2296522",
+      "parts": [
+        {
+          "box": 0,
+          "name": "VERSE",
+          "row": 1,
+          "section": "Verse 1"
+        },
+        {
+          "box": 0,
+          "name": "VERSE",
+          "row": 2,
+          "section": "Verse 2"
+        },
+        {
+          "box": 1,
+          "name": "PRE-CHORUS",
+          "row": 1,
+          "section": "Pre-Chorus"
+        },
+        {
+          "box": 2,
+          "name": "CHORUS",
+          "row": 1,
+          "section": "Chorus"
+        }
+      ]
+    },
+    {
+      "title": "Adonai",
+      "ccli": "7253744",
+      "parts": [
+        {
+          "box": 0,
+          "name": "",
+          "row": 1,
+          "section": "Intro"
+        },
+        {
+          "box": 1,
+          "name": "VERSE",
+          "row": 1,
+          "section": "Verse 1"
+        },
+        {
+          "box": 1,
+          "name": "VERSE",
+          "row": 2,
+          "section": "Verse 2"
+        },
+        {
+          "box": 2,
+          "name": "CHORUS",
+          "row": 1,
+          "section": "Chorus"
+        },
+        {
+          "box": 3,
+          "name": "TAG",
+          "row": 1,
+          "section": "Tag"
+        },
+        {
+          "box": 4,
+          "name": "INSTRUMENTAL",
+          "row": 1,
+          "section": "Instrumental"
+        }
+      ]
+    },
+    {
+      "title": "Closer",
+      "ccli": "6227047",
+      "parts": [
+        {
+          "box": 0,
+          "name": "",
+          "row": 1,
+          "section": "VERSE"
+        },
+        {
+          "box": 1,
+          "name": "VERSE",
+          "row": 1,
+          "section": "VERSE"
+        },
+        {
+          "box": 2,
+          "name": "CHORUS 1",
+          "row": 1,
+          "section": "CHORUS 1"
+        },
+        {
+          "box": 3,
+          "name": "INSTRUMENTAL",
+          "row": 1,
+          "section": "INSTRUMENTAL"
+        },
+        {
+          "box": 4,
+          "name": "TAG 1",
+          "row": 1,
+          "section": "Tag 1"
+        },
+        {
+          "box": 5,
+          "name": "INTERLUDE",
+          "row": 1,
+          "section": "INTERLUDE"
+        },
+        {
+          "box": 6,
+          "name": "BRIDGE",
+          "row": 1,
+          "section": "BRIDGE"
+        },
+        {
+          "box": 7,
+          "name": "TAG 2",
+          "row": 1,
+          "section": "Tag 2"
+        },
+        {
+          "box": 8,
+          "name": "CHORUS 2",
+          "row": 1,
+          "section": "CHORUS 2"
+        },
+        {
+          "box": 9,
+          "name": "ENDING",
+          "row": 1,
+          "section": "ENDING"
+        }
+      ]
+    },
+    {
+      "title": "Hosanna (Praise Is Rising)",
+      "ccli": "4662491",
+      "parts": [
+        {
+          "box": 0,
+          "name": "",
+          "row": 1,
+          "section": "Verse 1"
+        },
+        {
+          "box": 0,
+          "name": "",
+          "row": 2,
+          "section": "Verse 2"
+        },
+        {
+          "box": 1,
+          "name": "PRE-CHORUS",
+          "row": 1,
+          "section": "Pre-Chorus"
+        },
+        {
+          "box": 2,
+          "name": "CHORUS",
+          "row": 1,
+          "section": "Chorus"
+        },
+        {
+          "box": 3,
+          "name": "INSTR",
+          "row": 1,
+          "section": "Instrumental"
+        },
+        {
+          "box": 4,
+          "name": "PRE-CHORUS",
+          "row": 1,
+          "section": "Pre-Chorus"
+        },
+        {
+          "box": 5,
+          "name": "CHORUS",
+          "row": 1,
+          "section": "Chorus"
+        },
+        {
+          "box": 6,
+          "name": "ENDING",
+          "row": 1,
+          "section": "Ending"
+        }
+      ]
+    }
+  ]
+}
