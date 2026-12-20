@@ -48,9 +48,11 @@ export interface Binding {
   variant: number | null
   /**
    * `alternate`: a row of other words for the rows above it, marked by a footnote's "*" (How Great Thou Art's fifth row). `pickup`:
-   * a row with words in the box's last bar only, the pickup into the next box's row of the same number (Way Maker's first CHORUS)
+   * a row with words in the box's last bar only, the pickup into the next box's row of the same number (Way Maker's first CHORUS).
+   * `within`: a section of the chart the sheet does not box, whose words are in this row of the box (Love Came Down's Tag, the end of
+   * its CHORUS 1): the box stands for both, and the order sung has the box's section, not this one
    */
-  by: 'name' | 'words' | 'lead-in' | 'intro' | 'alternate' | 'pickup' | 'none'
+  by: 'name' | 'words' | 'lead-in' | 'intro' | 'alternate' | 'pickup' | 'within' | 'none'
   sure: boolean
   /** How alike its words and the section's are, 0 to 1 (0 with no words to say) */
   score: number
@@ -62,6 +64,8 @@ export const SURE_WORDS = 0.5
 export const HALF_WORDS = 0.4
 /** By how much better another section's words must be to call a name in question */
 export const RIVAL_BY = 0.2
+/** How much of a section's words (its pairs of words) a box's row must have for the section to be within it */
+export const WITHIN_WORDS = 0.6
 /** By how much the best section's words must beat the next for words alone to be sure */
 export const CLEAR_BY = 0.15
 
@@ -137,10 +141,12 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
       .sort((a, b) => b.score - a.score)
   const ofPart = (part: LabelPart): Candidate[] => {
     if (part.kind === 'other') return []
-    const sections = form.sections.filter(
-      section =>
-        section.kind === part.kind && (part.number === null || section.number === part.number)
-    )
+    const kind = form.sections.filter(section => section.kind === part.kind)
+    let sections = kind.filter(section => part.number === null || section.number === part.number)
+    // (a number past the chart's last of its kind is that last one again: Love Came Down's CHORUS 3 and 4, its chart's Chorus 2)
+    const last = Math.max(0, ...kind.map(section => section.number ?? 0))
+    if (!sections.length && part.number !== null && last > 0 && part.number > last)
+      sections = kind.filter(section => section.number === last)
     const ids = new Set(sections.map(section => section.id))
     return variants.filter(
       each =>
@@ -387,6 +393,63 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
       Object.assign(binding, { section: next.section, variant: next.variant })
   })
 
+  // A section with words that no part is sure of, whose words are in a row of a box: within it (a part of the box the sheet does not
+  // box: Love Came Down's Interlude 1, its VERSE 1's 1st-time bars; Great Is Your Faithfulness's bridge, its VERSE 2's coda)
+  const pairs = (words: string[]) => new Set(words.slice(1).map((word, k) => `${words[k]} ${word}`))
+  const rowPairs = (index: number, row: number) => {
+    const box = boxes[index] as (typeof boxes)[number]
+    return pairs(stepWords(melody, boxStep(index, box.from, box.to), row))
+  }
+  const share = (own: Set<string>, theirs: Set<string>) =>
+    [...own].filter(pair => theirs.has(pair)).length / own.size
+  for (const section of form.sections) {
+    if (!section.words || bindings.some(each => each.sure && each.section === section.id)) continue
+    // (a row bound to it by its words, not sure, with all of it in its words, is it: Love Came Down's BRIDGE 1 is its chart's
+    // Interlude 2, not its Bridge; Our God He Reigns' one unnamed box, every section in it, the one its words are most like)
+    const mine = bindings.find(each => {
+      const own = pairs(
+        variantWords(
+          chart,
+          section.variants[each.variant ?? 0] as (typeof section.variants)[number]
+        )
+      )
+      return (
+        !each.sure &&
+        each.section === section.id &&
+        own.size >= 2 &&
+        share(own, rowPairs(each.box, each.row)) >= 0.9
+      )
+    })
+    if (mine) {
+      mine.sure = true
+      continue
+    }
+    let found: Binding | null = null
+    for (const [v, variant] of section.variants.entries()) {
+      const own = pairs(variantWords(chart, variant))
+      if (own.size < 2) continue
+      for (const [index, box] of boxes.entries())
+        for (
+          let row = 0;
+          row < Math.max(1, verseRows(melody, boxStep(index, box.from, box.to)));
+          row++
+        ) {
+          const score = share(own, rowPairs(index, row))
+          if (score >= WITHIN_WORDS && score > (found?.score ?? 0))
+            found = {
+              box: index,
+              row,
+              section: section.id,
+              variant: v,
+              by: 'within',
+              sure: true,
+              score,
+            }
+        }
+    }
+    if (found) bindings.push(found)
+  }
+
   // Rows of other words sure of the same verse cannot both be right
   const verse = (id: string | null) =>
     form.sections.find(section => section.id === id)?.kind === 'verse'
@@ -394,11 +457,12 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
     const box = boxes[binding.box] as (typeof boxes)[number]
     return stepWords(melody, boxStep(binding.box, box.from, box.to), binding.row)
   }
-  // (a lead-in is the start of the box after it, not other words)
+  // (a lead-in is the start of the box after it, not other words; a section within a box is in other words of it)
   const sure = bindings.filter(
     binding =>
       binding.sure &&
       binding.by !== 'lead-in' &&
+      binding.by !== 'within' &&
       verse(binding.section) &&
       wordsOf(binding).length >= 3
   )

@@ -106,7 +106,7 @@ test('a sheet boxed by the chart’s names binds every part, sure, to the sectio
   )
 })
 
-test('a sheet with no names binds every part by its words, sure', () => {
+test('a sheet with no names binds every part by its words, sure, and every other section within it', () => {
   fc.assert(
     fc.property(songArb, song => {
       const chart = chartOf(song)
@@ -116,8 +116,9 @@ test('a sheet with no names binds every part by its words, sure', () => {
         form,
         sheetOf(song.map(section => box(null, [section.words])))
       )
-      // (with no names, the sheet is one box)
-      assert.equal(bindings.length, 1)
+      // (with no names, the sheet is one box, every section's words in it)
+      assert.equal(bindings.filter(binding => binding.by !== 'within').length, 1)
+      assert.deepEqual(unbound(form, bindings), [])
       const [only] = song
       if (song.length === 1 && only) {
         assert.equal(bindings[0]?.section, form.written[0]?.section)
@@ -328,7 +329,7 @@ test('a box with no words is bound by its name, and with no name the chart has, 
   )
 })
 
-test('an instrumental that the sheet goes on from into a section it did not box is the instrumental, and that section is left', () => {
+test('an instrumental that the sheet goes on from into a section it did not box is the instrumental, and that section is within it', () => {
   const chart = readChart(
     '{comment: Verse 1}\n[G]baco bado bafo bago\n{comment: Instrumental}\n[|] [G] [|]\n{comment: Bridge}\n[C]caco cado cafo cago'
   )
@@ -346,15 +347,12 @@ test('an instrumental that the sheet goes on from into a section it did not box 
     sheetOf([box('VERSE 1', [['baco', 'bado', 'bafo', 'bago']]), instrumental])
   )
   assert.deepStrictEqual(
-    bindings.map(binding => [binding.section, binding.sure]),
+    bindings.map(binding => [binding.section, binding.by, binding.sure]),
     [
-      ['verse-1', true],
-      ['instrumental', true],
+      ['verse-1', 'name', true],
+      ['instrumental', 'name', true],
+      ['bridge', 'within', true],
     ]
-  )
-  assert.deepStrictEqual(
-    unbound(form, bindings).map(section => section.id),
-    ['bridge']
   )
 })
 
@@ -451,11 +449,13 @@ test('a box’s name is weighed against its first time through: not its 2nd-time
     form,
     sheetOf([box('VERSE 1', [['baco', 'bado', 'bafo', 'bago']]), instrumental])
   )
+  // (and the Ending, which this sheet does not box, is within the 2nd-time bar)
   assert.deepStrictEqual(
-    bindings.map(binding => [binding.section, binding.sure]),
+    bindings.map(binding => [binding.section, binding.by, binding.sure]),
     [
-      ['verse-1', true],
-      ['instrumental', true],
+      ['verse-1', 'name', true],
+      ['instrumental', 'name', true],
+      ['ending', 'within', true],
     ]
   )
 })
@@ -579,11 +579,70 @@ test('a later row under a plain name, where the chart has no other of its kind, 
     ]),
   ])
   assert.deepStrictEqual(
-    bindSheet(chart, form, sheet).map(each => [each.row, each.section, each.sure]),
+    bindSheet(chart, form, sheet)
+      .filter(each => each.by !== 'within')
+      .map(each => [each.row, each.section, each.sure]),
     [
       [0, 'bridge', true],
       [1, 'bridge', true],
     ]
+  )
+})
+
+test('a section the sheet does not box, whose words are in a row of a box, is within it: sure, with the box bound to its own', () => {
+  // (Love Came Down's Tag: the last bars of its CHORUS 1)
+  const chart = readChart(
+    '{comment: Chorus 1}\n[G]caco cado cafo cago\n{comment: Tag}\n[C]taco tado tafo tago'
+  )
+  const form = chartForm(chart)
+  const sheet = sheetOf([
+    box('CHORUS 1', [['caco', 'cado', 'cafo', 'cago', 'taco', 'tado', 'tafo', 'tago']]),
+  ])
+  assert.deepStrictEqual(
+    bindSheet(chart, form, sheet).map(each => [each.row, each.section, each.by, each.sure]),
+    [
+      [0, 'chorus-1', 'name', true],
+      [0, 'tag', 'within', true],
+    ]
+  )
+})
+
+test('a box named for a section whose words are all another’s, within it, is that other one', () => {
+  // (Love Came Down's BRIDGE 1 is its chart's Interlude 2, a section the sheet does not name; its Bridge is BRIDGE 2)
+  // (its words are much like its Tag's too, so they alone cannot say which: the Tag is the end of CHORUS 1)
+  const chart = readChart(
+    '{comment: Chorus 1}\n[G]caco cado cafo iaco iado iafo iago iako\n{comment: Tag}\n[G]iaco iado iafo iago iako\n{comment: Interlude 2}\n[G]iaco iado iafo iago\n{comment: Bridge}\n[C]baco bado bafo bago bako balo'
+  )
+  const form = chartForm(chart)
+  const sheet = sheetOf([
+    box('CHORUS 1', [['caco', 'cado', 'cafo', 'iaco', 'iado', 'iafo', 'iago', 'iako']]),
+    box('BRIDGE 1', [['iaco', 'iado', 'iafo', 'iago']]),
+    box('BRIDGE 2', [['baco', 'bado', 'bafo', 'bago', 'bako', 'balo']]),
+  ])
+  assert.deepStrictEqual(
+    bindSheet(chart, form, sheet)
+      .filter(each => each.by !== 'within')
+      .map(each => [each.box, each.section, each.sure]),
+    [
+      [0, 'chorus-1', true],
+      [1, 'interlude-2', true],
+      [2, 'bridge', true],
+    ]
+  )
+})
+
+test('a box numbered past the chart’s last of its kind is that last one', () => {
+  // (Love Came Down's CHORUS 3, where its chart has Chorus 1 and 2; God With Us's INSTRUMENTAL 3, its chart's Instrumental 2 again)
+  const chart = readChart(
+    '{comment: Chorus 1}\n[G]caco cado cafo cago\n{comment: Chorus 2}\n[C]caco cado cafo cago jaco jado'
+  )
+  const form = chartForm(chart)
+  const sheet = sheetOf([box('CHORUS 3', [['caco', 'cado', 'cafo', 'cago', 'jaco']])])
+  assert.deepStrictEqual(
+    bindSheet(chart, form, sheet)
+      .filter(each => each.by !== 'within')
+      .map(each => [each.section, each.sure]),
+    [['chorus-2', true]]
   )
 })
 
