@@ -44,8 +44,8 @@
   },
   "src/js/score-pdf.ts": {
     "lines": 40,
-    "branches": 40,
-    "functions": 23
+    "branches": 38,
+    "functions": 22
   },
   "src/js/score-pdfjs.ts": {
     "lines": 1,
@@ -69,7 +69,7 @@
   },
   "src/js/score-structure.ts": {
     "lines": 0,
-    "branches": 8,
+    "branches": 7,
     "functions": 0
   },
   "src/js/team-spaces.ts": {

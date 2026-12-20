@@ -228,28 +228,17 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
           { section: index, from: box.from, to: box.to, spans: played, pass: 1 },
           0
         )
-        const [best] = ranked(ofPart(each), words)
-        bindings.push(
-          best
-            ? {
-                box: index,
-                row: k,
-                section: best.section.id,
-                variant: best.v,
-                by: 'name',
-                sure: true,
-                score: best.score,
-              }
-            : {
-                box: index,
-                row: k,
-                section: null,
-                variant: null,
-                by: 'none',
-                sure: false,
-                score: 0,
-              }
-        )
+        // (each part is a section of the chart: the guard above)
+        const [best] = ranked(ofPart(each), words) as [Candidate & { score: number }]
+        bindings.push({
+          box: index,
+          row: k,
+          section: best.section.id,
+          variant: best.v,
+          by: 'name',
+          sure: true,
+          score: best.score,
+        })
       })
       return
     }

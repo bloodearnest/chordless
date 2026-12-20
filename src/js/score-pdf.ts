@@ -476,17 +476,16 @@ export function signsOf(
   // Lord's 1st time bar starts over the chorus's last bars and ends at the repeat, a system on)
   const systems = [...new Set(staves.map(s => s.sys))].sort((a, b) => a - b)
   for (const [k, sys] of systems.entries()) {
-    const previous = staves.filter(s => s.sys === systems[k - 1])
-    const last = previous.reduce<Staff | undefined>(
-      (p, s) => (!p || s.x0 > p.x0 ? s : p),
-      undefined
-    )
+    const last = staves
+      .filter(s => s.sys === systems[k - 1])
+      .sort((p, q) => p.x0 - q.x0)
+      .at(-1)
     // (one that reaches the end of its system, not closed and not at a repeat or a double bar, may go on: the next system says)
     const open = last ? signs(last).ending : null
     if (!last || !open || open.closed || signs(last).bar !== 'single') continue
     const here = staves.filter(s => s.sys === sys).sort((p, q) => p.x0 - q.x0)
-    const first = here[0]
-    if (!first) continue
+    // (a system has a staff, or it would not be one)
+    const first = here[0] as Staff
     const line = lines.find(
       l =>
         l.y1 === l.y2 &&

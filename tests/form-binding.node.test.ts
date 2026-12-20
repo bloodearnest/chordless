@@ -766,6 +766,30 @@ test('a CODA, a coda the sheet does not box, is bound by its words: Our God He R
   )
 })
 
+test('a box the play order never comes to is bound by its name, weighed against all its bars', () => {
+  // (a 2nd ending with no 1st and no repeat: never played)
+  const chart = readChart(
+    '{comment: Verse 1}\n[G]baco bado bafo bago\n{comment: Chorus}\n[C]caco cado cafo cago'
+  )
+  const form = chartForm(chart)
+  const chorus = box('CHORUS', [['caco', 'cado', 'cafo', 'cago']]).map(measure => ({
+    ...measure,
+    ending: { label: '2', start: true, stop: true, closed: false },
+  }))
+  const bindings = bindSheet(
+    chart,
+    form,
+    sheetOf([box('VERSE 1', [['baco', 'bado', 'bafo', 'bago']]), chorus])
+  )
+  assert.deepStrictEqual(
+    bindings.map(binding => [binding.section, binding.sure]),
+    [
+      ['verse-1', true],
+      ['chorus', true],
+    ]
+  )
+})
+
 test('a box name is read as a label, with ranges and lists of numbers', () => {
   const numbers = (name: string) => boxLabel(name).parts.map(part => `${part.kind} ${part.number}`)
   assert.deepStrictEqual(numbers('VERSE 1 - 3'), ['verse 1', 'verse 2', 'verse 3'])

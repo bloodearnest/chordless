@@ -127,7 +127,7 @@ export function playOrder(melody: Score): Played[] {
   const totalOf = (start: number, end: number) =>
     Math.max(
       timesOf(ms, start, end),
-      lastEnding[end] ?? 0,
+      lastEnding[end] as number,
       ...(jumped === 'coda'
         ? ms
             .slice(start, end + 1)
@@ -139,7 +139,7 @@ export function playOrder(melody: Score): Played[] {
   let start = 0
   // (the times each repeat has been played, by where it starts: the endings of one may count on past a jump, as Way Maker's do:
   // its chorus is played four times before the D.S., by endings 1, 2, 3 and 4, and twice after it, by 5 and 6)
-  const done = new Map<number, number>()
+  const done = ms.map(() => 0)
   // (a repeat played to its end before a jump is played once after it, by its last ending)
   let through = false
   const visits = ms.map(() => 0)
@@ -156,7 +156,7 @@ export function playOrder(melody: Score): Played[] {
     while (from > 0 && !ms[from]?.repeatStart) from--
     const close = closeOf(from)
     if (from < to && close >= to) {
-      const before = done.get(from) ?? 0
+      const before = done[from] as number
       start = from
       through = before >= totalOf(from, close)
       pass = through ? 1 : before + 1
@@ -173,7 +173,7 @@ export function playOrder(melody: Score): Played[] {
     if ((m.repeatStart || i === 0) && !back) {
       const close = closeOf(i)
       if (close >= 0) {
-        const before = done.get(i) ?? 0
+        const before = done[i] as number
         start = i
         through = before >= totalOf(i, close)
         pass = through ? 1 : before + 1
@@ -202,8 +202,8 @@ export function playOrder(melody: Score): Played[] {
       }
     }
     out.push({ measure: i, pass: through ? 1 : pass })
-    if (!through && start <= i) done.set(start, Math.max(done.get(start) ?? 0, pass))
-    visits[i] = (visits[i] ?? 0) + 1
+    if (!through && start <= i) done[start] = Math.max(done[start] as number, pass)
+    visits[i] = (visits[i] as number) + 1
 
     const dirs = m.directions
     // ("4th time to Coda": the fourth time the bar is played)

@@ -165,6 +165,20 @@ describe('the newer cases of signs and names (found in the church library’s sh
     assert.equal(signs.get(e)?.ending, null)
   })
 
+  it('ends an open ending at the end of its system where the next has no bracket going on', () => {
+    const [a, b] = [staff(0, 4000, 3000, 0), staff(4000, 8000, 3000, 0)]
+    const c = staff(0, 4000, 7000, 1)
+    const signs = signsOf(
+      [a, b, c],
+      [line(4000, 8000, 2000), hook(4000, 2000)],
+      [],
+      [run('1', 4073, 2328)],
+      unit
+    )
+    assert.deepEqual(signs.get(b)?.ending, { label: '1', start: true, stop: true, closed: false })
+    assert.equal(signs.get(c)?.ending, null)
+  })
+
   it('joins a section’s name whose last word runs past the last staff of its line: INSTRUMENTAL 1', () => {
     const s = staff(0, 19000, 20000)
     const { perStaff } = placeText(

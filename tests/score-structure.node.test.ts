@@ -224,6 +224,17 @@ describe('repeats after a jump, and endings that say how many times', () => {
     assert.deepEqual(played(m), [0, 1, 2, 0, 1, 3, 4, 1, 3, 4])
   })
 
+  it('takes a plain "To Coda" in a repeat after a D.S. al Coda, the first time it passes it', () => {
+    const m = melody([
+      { repeatStart: true, dirs: [{ kind: 'segno' }] },
+      { dirs: [{ kind: 'to-coda' }] },
+      { end: true },
+      { dirs: [{ kind: 'da-segno', al: 'coda' }] },
+      { dirs: [{ kind: 'coda' }] },
+    ])
+    assert.deepEqual(played(m), [0, 1, 2, 0, 1, 2, 3, 0, 1, 4])
+  })
+
   it('plays the bar a jump lands on, though it is an ending', () => {
     // (No Other Name's D.S. lands on its verse's 2nd ending, the pickup into the chorus)
     const m = melody([
