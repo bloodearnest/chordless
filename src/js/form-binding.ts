@@ -98,6 +98,22 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
     }
     return spans
   }
+  /**
+   * The times the sheet plays a box, each the runs of bars played: a time starts where the sheet comes to the box from another, or
+   * a repeat takes it round again
+   */
+  const goesThrough = (box: number): [number, number][][] => {
+    const goes: [number, number][][] = []
+    let last: PlayStep | null = null
+    for (const step of steps) {
+      if (step.section === box) {
+        if (last?.section !== box || step.pass > last.pass) goes.push([])
+        goes[goes.length - 1]?.push(...step.spans.map(([a, b]): [number, number] => [a, b]))
+      }
+      last = step
+    }
+    return goes
+  }
   /** The words of a row before the last bar of the box's first time through (where a pickup to what follows is) */
   const wordsBefore = (box: number, row: number) => {
     const { from, to } = boxes[box] as (typeof boxes)[number]
@@ -173,6 +189,42 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
       }
     }
     const { parts } = boxLabel(name)
+    // A box named for more sections than it has rows of words: each time it is played is the next of them, by the words of what is
+    // played that time (Majesty's CHORUS 1 & 2: a repeat half way through it, so Chorus 1 is its first half, Chorus 2 all of it)
+    const goes = goesThrough(index)
+    if (parts.length > rows && goes.length >= parts.length) {
+      parts.forEach((each, k) => {
+        const played = goes[k] as [number, number][]
+        const words = stepWords(
+          melody,
+          { section: index, from: box.from, to: box.to, spans: played, pass: 1 },
+          0
+        )
+        const [best] = ranked(ofPart(each), words)
+        bindings.push(
+          best
+            ? {
+                box: index,
+                row: k,
+                section: best.section.id,
+                variant: best.v,
+                by: 'name',
+                sure: true,
+                score: best.score,
+              }
+            : {
+                box: index,
+                row: k,
+                section: null,
+                variant: null,
+                by: 'none',
+                sure: false,
+                score: 0,
+              }
+        )
+      })
+      return
+    }
     for (let row = 0; row < rows; row++) {
       // (a row of other words for some of the rows above it, each marked "*" as its footnote is: part of the box, not a section)
       const first = bindings.find(each => each.box === index && each.row === 0)

@@ -554,6 +554,46 @@ test('a row of words marked "*", alternatives for words of the rows above it, is
   )
 })
 
+test('a box named for more sections than it has rows of words is each of them a time it is played: Majesty’s CHORUS 1 & 2', () => {
+  // (Chorus 1 is its first half; a repeat half way through takes the sheet back to the verse, and the second time it is played
+  // through, Chorus 2)
+  const chart = readChart(
+    '{comment: Verse 1}\n[G]baco bado bafo bago\n{comment: Chorus 1}\n[C]caco cado cafo\n{comment: Verse 2}\n[G]daco dado dafo dago\n{comment: Chorus 2}\n[C]caco cado cafo jaco jado jafo'
+  )
+  const form = chartForm(chart)
+  const sung = (...words: string[]) => words.map(word => note('C', 4, { syllables: [word] }))
+  const verse = [
+    bar(sung('baco', 'bado'), { section: 'VERSE', repeatStart: true }),
+    bar(sung('bafo', 'bago')),
+  ].map((measure, i) => ({
+    ...measure,
+    voices: [
+      measure.voices[0]?.map(e =>
+        e.kind === 'note'
+          ? {
+              ...e,
+              syllables: [e.syllables[0] ?? '', ['daco', 'dado', 'dafo', 'dago'][i * 2] ?? ''],
+            }
+          : e
+      ) ?? [],
+    ],
+  }))
+  const chorus = [
+    bar(sung('caco', 'cado', 'cafo'), { section: 'CHORUS 1 & 2', barline: 'repeat-end' }),
+    bar(sung('jaco', 'jado', 'jafo')),
+  ]
+  const bindings = bindSheet(chart, form, sheetOf([verse, chorus]))
+  assert.deepStrictEqual(
+    bindings
+      .filter(binding => binding.box === 1)
+      .map(binding => [binding.row, binding.section, binding.sure]),
+    [
+      [0, 'chorus-1', true],
+      [1, 'chorus-2', true],
+    ]
+  )
+})
+
 test('a box name is read as a label, with ranges and lists of numbers', () => {
   const numbers = (name: string) => boxLabel(name).parts.map(part => `${part.kind} ${part.number}`)
   assert.deepStrictEqual(numbers('VERSE 1 - 3'), ['verse 1', 'verse 2', 'verse 3'])
