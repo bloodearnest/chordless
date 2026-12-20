@@ -26,9 +26,11 @@
  */
 import { type LabelPart, parseLabel, type ReadChart } from './chart-read.ts'
 import type { Score } from './score.ts'
+import { isTempoMark } from './score-directions.ts'
 import {
   lyricSimilarity,
   type PlayStep,
+  playSteps,
   sheetSections,
   stepWords,
   verseRows,
@@ -82,6 +84,27 @@ const boxStep = (box: number, from: number, to: number): PlayStep => ({
 
 export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Binding[] {
   const boxes = sheetSections(melody)
+  // (each box's first time through, before a repeat: its 1st-time bar, not its 2nd)
+  const steps = playSteps(melody)
+  const firstGo = (box: number): [number, number][] => {
+    const at = steps.findIndex(step => step.section === box)
+    const spans: [number, number][] = []
+    for (const step of at < 0 ? [] : steps.slice(at)) {
+      if (step.section !== box || step.pass !== 1) break
+      spans.push(...step.spans.map(([a, b]): [number, number] => [a, b]))
+    }
+    return spans
+  }
+  /** The words of a row before the last bar of the box's first time through (where a pickup to what follows is) */
+  const wordsBefore = (box: number, row: number) => {
+    const { from, to } = boxes[box] as (typeof boxes)[number]
+    const played = firstGo(box)
+    const spans = played.length ? played : [[from, to] as [number, number]]
+    const last = spans[spans.length - 1] as [number, number]
+    if (last[1] - last[0] > 1) last[1]--
+    else if (spans.length > 1) spans.pop()
+    return stepWords(melody, { section: box, from, to, spans, pass: 1 }, row)
+  }
   const variants = form.sections.flatMap(section =>
     section.variants.map((variant, v) => ({ section, v, words: variantWords(chart, variant) }))
   )
@@ -108,7 +131,9 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
   boxes.forEach((box, index) => {
     const step = boxStep(index, box.from, box.to)
     const rows = Math.max(1, verseRows(melody, step))
-    if (!box.name && index === 0 && boxes.length > 1) {
+    // (a tempo mark read as a box's name is no name: a sheet read before the reader knew it so has one)
+    const name = isTempoMark(box.name) ? '' : box.name
+    if (!name && index === 0 && boxes.length > 1) {
       if (box.to - box.from <= 2) {
         bindings.push({
           box: index,
@@ -135,7 +160,7 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
         return
       }
     }
-    const { parts } = boxLabel(box.name)
+    const { parts } = boxLabel(name)
     for (let row = 0; row < rows; row++) {
       const words = stepWords(melody, step, row)
       const part = parts.length > 1 ? parts[Math.min(row, parts.length - 1)] : parts[0]
@@ -149,11 +174,7 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
         // (a name is called in question by the words before the box's last bar: in it may be a pickup into the next section,
         // the next section's first words under an instrumental's last note)
         // (a box of one bar is all of it)
-        const before = stepWords(
-          melody,
-          boxStep(index, box.from, Math.max(box.from + 1, box.to - 1)),
-          row
-        )
+        const before = wordsBefore(index, row)
         const rival =
           before.length >= 3
             ? ranked(
@@ -186,11 +207,7 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
       }
       // (a known kind the chart does not have, with no words but a pickup into the next section in its last bar: a section only
       // the sheet has, as When I Survey's TURNAROUND against a chart made from its sheet)
-      const before = stepWords(
-        melody,
-        boxStep(index, box.from, Math.max(box.from + 1, box.to - 1)),
-        row
-      )
+      const before = wordsBefore(index, row)
       if (part && part.kind !== 'other' && before.length < 3) {
         bindings.push({
           box: index,

@@ -1,7 +1,7 @@
 /** Reading a direction's text (src/js/score-directions.ts) */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { parseDirection } from '../src/js/score-directions.ts'
+import { isTempoMark, parseDirection } from '../src/js/score-directions.ts'
 
 describe('jump directions', () => {
   it('reads D.S. and D.C. with the place they go to, a segno and a coda from their signs', () => {
@@ -52,4 +52,12 @@ describe('jump directions', () => {
     assert.equal(parseDirection('  '), null)
     assert.equal(parseDirection('\ue1d5'), null)
   })
+})
+
+it('a tempo mark is "= 74", with or without the note before it, which the music font may give as a stray character', () => {
+  for (const text of ['=74', '= 74', '♩ = 74', '텞 =74', ' ♪= 120 '])
+    assert.equal(isTempoMark(text), true, text)
+  // (a section's name, an ending's number, a direction: none is)
+  for (const text of ['VERSE 1', 'CHORUS 1 & 2', 'A =74', '= fast', '1.', '', 'x=74y'])
+    assert.equal(isTempoMark(text), false, text)
 })

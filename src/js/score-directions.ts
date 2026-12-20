@@ -8,6 +8,15 @@ import type { ScoreDirection } from './score.ts'
 const SEGNO = ''
 const CODA = ''
 
+/**
+ * Whether bold text over a staff is a tempo mark ("= 74", the note before it a glyph of the music font): not a section's name. The
+ * glyph may come through as a stray character of no meaning (Awesome God's sheet: "텞 =74"), so one character that is not an ASCII
+ * letter or digit is let before the "="
+ */
+export function isTempoMark(text: string): boolean {
+  return /^(?:[^\sA-Za-z0-9]\s*)?=\s*\d+$/u.test(text.trim())
+}
+
 /** What one line of direction text, with its signs, says; null for nothing that is a direction */
 export function parseDirection(raw: string): ScoreDirection | null {
   const text = raw.replace(/[-]/g, '').replace(/\s+/g, ' ').trim()

@@ -15,7 +15,7 @@
  * shapes come from pdf.js's drawing operations: `score-pdfjs.ts`).
  */
 
-import { parseDirection } from './score-directions.ts'
+import { isTempoMark, parseDirection } from './score-directions.ts'
 import { GLYPHS } from './score-glyphs.ts'
 import { absolutePath, shapeHash } from './score-path.ts'
 import type { El } from './xml.ts'
@@ -1022,7 +1022,7 @@ function placeText(
       text += ` ${next.r.text}`
       end = next.r.x1
     }
-    if (/^=\s*\d+$/.test(text))
+    if (isTempoMark(text))
       perStaff
         .get(first.s)
         ?.marks.push(group('tempo', [node2('text', { x: num(first.r.x0) }, [], text)]))

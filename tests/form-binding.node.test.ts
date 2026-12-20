@@ -404,6 +404,51 @@ test('a section the chart does not have, with only a pickup in its last bar, is 
   })
 })
 
+test('a tempo mark read as a box’s name is no name: a bar of it before the first box is a lead-in', () => {
+  const chart = readChart('{comment: Verse 1}\n[G]baco bado bafo bago')
+  const form = chartForm(chart)
+  const pickup = [bar([note('C', 4, { syllables: ['baco'] })], { section: '텞 =74' })]
+  const [lead] = bindSheet(
+    chart,
+    form,
+    sheetOf([pickup, box('VERSE 1', [['baco', 'bado', 'bafo', 'bago']])])
+  )
+  assert.deepStrictEqual([lead?.by, lead?.section, lead?.sure], ['lead-in', 'verse-1', true])
+})
+
+test('a box’s name is weighed against its first time through: not its 2nd-time bar, which may be another section’s words', () => {
+  // (Awesome God: the INSTRUMENTAL's 1st-time bar is the pickup to Verse 2, its 2nd-time bar the chorus's last line into the Ending)
+  const chart = readChart(
+    '{comment: Verse 1}\n[G]baco bado bafo bago\n{comment: Instrumental}\n[|] [G] [|]\n{comment: Ending}\n[C]caco cado cafo cago cajo calo'
+  )
+  const form = chartForm(chart)
+  const sung = (...words: string[]) => words.map(word => note('C', 4, { syllables: [word] }))
+  const instrumental: ScoreMeasure[] = [
+    bar(sung('oh'), { section: 'INSTRUMENTAL', repeatStart: true }),
+    bar([note('C')]),
+    bar(sung('baco', 'bado'), {
+      barline: 'repeat-end',
+      ending: { label: '1', start: true, stop: true, closed: true },
+    }),
+    bar(sung('caco', 'cado', 'cafo', 'cago'), {
+      ending: { label: '2', start: true, stop: true, closed: false },
+    }),
+    bar(sung('cajo', 'calo')),
+  ]
+  const bindings = bindSheet(
+    chart,
+    form,
+    sheetOf([box('VERSE 1', [['baco', 'bado', 'bafo', 'bago']]), instrumental])
+  )
+  assert.deepStrictEqual(
+    bindings.map(binding => [binding.section, binding.sure]),
+    [
+      ['verse-1', true],
+      ['instrumental', true],
+    ]
+  )
+})
+
 test('a box name is read as a label, with ranges and lists of numbers', () => {
   const numbers = (name: string) => boxLabel(name).parts.map(part => `${part.kind} ${part.number}`)
   assert.deepStrictEqual(numbers('VERSE 1 - 3'), ['verse 1', 'verse 2', 'verse 3'])
