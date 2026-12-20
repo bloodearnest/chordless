@@ -213,6 +213,20 @@ test('"one song or two?" is asked where the detector found a difference, the key
   assert.equal((await formDocument(CHART, null, { detection: { key: false } })).split, null)
 })
 
+test('a sheet that names no sections binds its sections within its box, asks nothing, and leaves the order to the guess', async () => {
+  // (Our God He Reigns: one box of bars with every section's words in it, and a CODA)
+  const sheet = sheetOf([box(null, [...VERSE1, ...CHORUS, ...VERSE2])])
+  const form = await formDocument(CHART, sheet)
+  assert.deepEqual(
+    form.sections.map(
+      section => section.sheet.every(part => part.sure) && section.sheet.length > 0
+    ),
+    [true, true, true]
+  )
+  assert.deepEqual(form.unplaced, [])
+  assert.equal(form.flow.from, 'guess')
+})
+
 /** A box whose bars are repeated: `from` and `to` are the bars (counted from 0) the repeat signs stand at */
 const repeated = (measures: ScoreMeasure[], from = 0, to = measures.length - 1) =>
   measures.map((measure, i) => ({

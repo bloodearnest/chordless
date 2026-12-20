@@ -163,7 +163,9 @@ export async function formDocument(
     from: 'guess',
     confirmed: false,
   }
-  if (sheet) {
+  // (a sheet that names no sections, as Our God He Reigns' (its every section within one box), does not say the order: the guess does)
+  const names = boxes.filter(box => box.name && box.name !== 'CODA').length
+  if (sheet && names > 0) {
     const kinds = new Map(form.sections.map(section => [section.id, section.kind]))
     const closes = (box: number) =>
       bindings.some(
@@ -193,12 +195,7 @@ export async function formDocument(
     sections,
     unplaced,
     flow,
-    split: splitOf(
-      sections,
-      options.detection ?? null,
-      Boolean(sheet),
-      boxes.filter(box => box.name && box.name !== 'CODA').length >= 2
-    ),
+    split: splitOf(sections, options.detection ?? null, Boolean(sheet), names >= 2),
   }
 }
 
@@ -226,7 +223,11 @@ export function goesOf(
       1,
       ...bindings
         .filter(
-          binding => binding.box === box && binding.by !== 'alternate' && binding.by !== 'pickup'
+          binding =>
+            binding.box === box &&
+            binding.by !== 'alternate' &&
+            binding.by !== 'pickup' &&
+            binding.by !== 'within'
         )
         .map(binding => binding.row + 1)
     )
