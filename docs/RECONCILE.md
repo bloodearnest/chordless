@@ -158,7 +158,7 @@ need `format: 2` and every older app refused.
 ```
 {
   "v": 1,                                   the shape of this document
-  "made": { "chart": "<sha256>", "sheet": "<sha256> | null", "by": 1 },
+  "made": { "chart": "<sha256>", "sheet": "<sha256> | null", "by": 2 },
                                             what it was worked out from, and by which version of the code: a form whose
                                             chart, sheet or code has changed since is stale, and is worked out again
   "sections": [                             the song's form: the chart's sections, then those only the sheet has
@@ -166,7 +166,8 @@ need `format: 2` and every older app refused.
       "chart": [ { "label": "Chorus 1a", "at": 2, "relation": "first" },          its variants in the chart, by place
                  { "label": "Chorus 1b", "at": 5, "relation": "some-words" } ],
       "sheet": [ { "box": 3, "name": "CHORUS 1a", "row": 0, "by": "name", "sure": true } ] } ],
-                                            the parts of the lead sheet bound to it, and how sure each is
+                                            the parts of the lead sheet bound to it, and how sure each is ("by": name,
+                                            words, lead-in, intro, alternate, pickup, within, or person)
   "flow": { "steps": ["<id>", ...], "from": "sheet | guess | person", "confirmed": false },
                                             the order sung: the sheet's, or the guess, until a person confirms or sets it
   "split": null | { "why": "detector | key | little-bound" }
@@ -374,6 +375,29 @@ a sheet):
     library only: `node scripts/current-bundles.ts`, then the reports on `.backups/current/<the church's library id>`.
   - The answers are found on a sheet by box name, which of the boxes of that name, and row: not by place, which a reading that
     finds one box more moves.
+
+**Stage 3, the questions gone through one at a time** (2026-12-20; the owner checked each against the PDF): the 21 songs
+with a question, then 3 more, read again from their PDFs. Their bindings are now in the answers (39 songs). What they taught:
+
+- **The reader**: a tempo mark ("♩ = 74", its note a stray character) and a mark of who sings ("Men:", "All:") are not box
+  names; bold words next to each other are one name (`INSTRUMENTAL 1`); an ending's bracket can sit 2,700 over its staff (over
+  chords and two rows of words), and one that reaches the end of its system goes on over the next, where it has no hook.
+- **The words**: a chart's words are read whole (a chord inside a word, "Je - sus" with a hyphen).
+- **The binder**: a later row under a box named for one section is another of its kind, its halves, or a few words for a bar of
+  it; a row marked "*" is alternatives for the rows above; a row with words in the box's last bar only is a pickup into the next
+  box; a box named for more sections than its rows is one of them each time through (Majesty), unless the chart has them as one
+  ("sung together", You Are Holy); a name the words fit well enough is the name's (Worthy Of It All); a plain name with no other
+  of its kind in the chart is that one again (Saviour Of The World's bridge, twice round); a number past the chart's last of its
+  kind is that last (CHORUS 3, where the chart stops at Chorus 2); an unboxed coda of 8 bars or more is a section of its own.
+- **A section the sheet does not box is "within" the box its words are in** (`by: 'within'`, sure): the owner's decision, not
+  bindings of a range of bars, which only two songs needed (Love Came Down's interludes and tag; Our God He Reigns, whose sheet
+  names no sections, and whose order is then the guess). It is not a step of the order sung.
+- **The order sung**: each repeat counts its own times through, on past a D.S. or D.C. (Way Maker's endings go to 6); "4th time
+  to Coda" counts the times through the song; a jump lands in the repeat it falls in; endings with no repeat sign count the times
+  they are come to.
+- **All 140 of the church's songs bind with no question** read again from their PDFs. Left for later, all in the order sung: a
+  section repeated with a short body and its endings counts once (the 75% rule: Way Maker's bridge); a coda bar inside a box is
+  another go of it; one jump only (Great Are You Lord's second D.S.); a 1st ending marked on its first bar only (Hungry).
 
 Then: most songs binding with no question, none wrong and sure on the answers, and the 3 versions found, is design C
 as written. Bindings that are good with no section only the sheet has (no coda) is option B. Stage 1 is kept either way.

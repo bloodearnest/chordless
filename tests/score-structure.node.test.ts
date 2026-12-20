@@ -163,6 +163,110 @@ describe('the play order of a lead sheet', () => {
   })
 })
 
+describe('repeats after a jump, and endings that say how many times', () => {
+  it('plays a repeat three times where its endings are numbered to three, each time through its own', () => {
+    // (Waiting Here For You's last chorus: 1st and 2nd endings with repeat signs, then a 3rd)
+    const m = melody([
+      { repeatStart: true },
+      { ending: '1', end: true },
+      { ending: '2', end: true },
+      { ending: '3' },
+      {},
+    ])
+    assert.deepEqual(played(m), [0, 1, 0, 2, 0, 3, 4])
+  })
+
+  it('counts a repeat’s times on past a D.S., where its endings are numbered on', () => {
+    // (Way Maker's TAG 1a: endings 1 and 3, 2 and 4; twice before the D.S. and twice after it)
+    const m = melody([
+      { repeatStart: true, dirs: [{ kind: 'segno' }] },
+      { ending: '1,3', end: true },
+      { ending: '2,4' },
+      { dirs: [{ kind: 'da-segno' }] },
+    ])
+    assert.deepEqual(played(m), [0, 1, 0, 2, 3, 0, 1, 0, 2, 3])
+  })
+
+  it('goes to the coda the time a "4th time to Coda" says, and plays the repeat until then', () => {
+    // (Way Maker's last CHORUS: endings 1 and 3, then 2, and "4th time to Coda" before them)
+    const m = melody([
+      { repeatStart: true, dirs: [{ kind: 'segno' }] },
+      { dirs: [{ kind: 'to-coda', time: 4 }] },
+      { ending: '1,3', end: true },
+      { ending: '2' },
+      { dirs: [{ kind: 'da-segno', al: 'coda' }] },
+      { dirs: [{ kind: 'coda' }] },
+    ])
+    assert.deepEqual(played(m), [0, 1, 2, 0, 1, 3, 4, 0, 1, 2, 0, 1, 5])
+  })
+
+  it('counts a "4th time to Coda" through the song: a plain repeat is twice before the D.S., then twice more to the coda', () => {
+    // (Behold Him's CHORUS 2)
+    const m = melody([
+      { repeatStart: true, dirs: [{ kind: 'segno' }] },
+      { dirs: [{ kind: 'to-coda', time: 4 }] },
+      { end: true },
+      { dirs: [{ kind: 'da-segno', al: 'coda' }] },
+      { dirs: [{ kind: 'coda' }] },
+    ])
+    assert.deepEqual(played(m), [0, 1, 2, 0, 1, 2, 3, 0, 1, 2, 0, 1, 4])
+  })
+
+  it('lands a jump in the repeat it falls in, and goes on with that repeat’s times', () => {
+    // (See His Love's D.S. lands in its verse, which is played twice before it: the third time takes the last ending)
+    const m = melody([
+      { repeatStart: true },
+      { dirs: [{ kind: 'segno' }] },
+      { ending: '1', end: true },
+      { ending: '2,3' },
+      { dirs: [{ kind: 'da-segno' }] },
+    ])
+    assert.deepEqual(played(m), [0, 1, 2, 0, 1, 3, 4, 1, 3, 4])
+  })
+
+  it('takes a plain "To Coda" in a repeat after a D.S. al Coda, the first time it passes it', () => {
+    const m = melody([
+      { repeatStart: true, dirs: [{ kind: 'segno' }] },
+      { dirs: [{ kind: 'to-coda' }] },
+      { end: true },
+      { dirs: [{ kind: 'da-segno', al: 'coda' }] },
+      { dirs: [{ kind: 'coda' }] },
+    ])
+    assert.deepEqual(played(m), [0, 1, 2, 0, 1, 2, 3, 0, 1, 4])
+  })
+
+  it('plays the bar a jump lands on, though it is an ending', () => {
+    // (No Other Name's D.S. lands on its verse's 2nd ending, the pickup into the chorus)
+    const m = melody([
+      { repeatStart: true },
+      { ending: '1', end: true },
+      { ending: '2', dirs: [{ kind: 'segno' }] },
+      { dirs: [{ kind: 'da-segno' }] },
+    ])
+    assert.deepEqual(played(m), [0, 1, 0, 2, 3, 2, 3])
+  })
+
+  it('takes endings with no repeat sign by the times they are come to: a D.C. from the 1st', () => {
+    // (One Thing Remains' chorus: its 1st ending is the D.C., the 2nd goes on)
+    const m = melody([{}, { ending: '1', dirs: [{ kind: 'da-capo' }] }, { ending: '2' }, {}])
+    assert.deepEqual(played(m), [0, 1, 0, 2, 3])
+  })
+
+  it('does not take again a repeat it played before a D.C., but takes one it first meets past where it jumped from', () => {
+    // (a repeat, then a D.C. back to the start, then past the jump a repeat with three endings)
+    const m = melody([
+      { repeatStart: true },
+      { end: true },
+      { dirs: [{ kind: 'da-capo', text: 'D.C.' }] },
+      { repeatStart: true },
+      { ending: '1', end: true },
+      { ending: '2', end: true },
+      { ending: '3' },
+    ])
+    assert.deepEqual(played(m), [0, 1, 0, 1, 2, 0, 1, 2, 3, 4, 3, 5, 3, 6])
+  })
+})
+
 describe('the sections a sheet plays through', () => {
   const song = melody([
     { section: 'VERSE', words: ['Hold', 'the', 'light', 'high', 'tonight'] },
@@ -310,5 +414,33 @@ describe('matching steps to the chart by lyrics', () => {
       { label: 'Verse 2', text: 'five six seven' },
     ])
     assert.deepEqual(labels, ['Verse 1', 'Verse 2'])
+  })
+})
+
+describe('a coda the sheet does not box', () => {
+  const dir = (kind: ScoreDirection['kind'], text = ''): ScoreDirection =>
+    ({ kind, text, al: null, time: null }) as unknown as ScoreDirection
+  /** A sheet: a VERSE box of four bars, then `coda` bars, the first with the coda's sign, and perhaps a box after */
+  const sheet = (coda: number, boxAt: number | null = null) =>
+    melodyOf(
+      'Song',
+      Array.from({ length: 4 + coda + 2 }, (_, i) =>
+        bar([note('C')], {
+          number: i + 1,
+          section: i === 0 ? 'VERSE' : i === boxAt ? 'ENDING' : null,
+          directions: i === 4 ? [dir('coda')] : [],
+        })
+      )
+    )
+  const names = (score: Score) =>
+    sheetSections(score).map(section => `${section.name}@${section.from + 1}`)
+
+  it('is a section of its own where it is eight bars or more: Great Is Your Faithfulness’s bridge', () => {
+    assert.deepEqual(names(sheet(9)), ['VERSE@1', 'CODA@5'])
+  })
+
+  it('is an ending of the section it is in where it is shorter, and a box at or just after its sign is its own', () => {
+    assert.deepEqual(names(sheet(3)), ['VERSE@1'])
+    assert.deepEqual(names(sheet(9, 5)), ['VERSE@1', 'ENDING@6'])
   })
 })

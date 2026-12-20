@@ -199,10 +199,32 @@ test('"one song or two?" is asked where the detector found a difference, the key
     { why: 'detector' }
   )
   // (a sheet of other words: none of the chart's three sections is bound)
-  const other = sheetOf([box('PART 1', ['zuzo', 'zozo', 'zaza', 'zizi'])])
+  const other = sheetOf([
+    box('PART 1', ['zuzo', 'zozo', 'zaza', 'zizi']),
+    box('PART 2', ['zuzu', 'zozu', 'zazu', 'zizu']),
+  ])
   assert.deepEqual((await formDocument(CHART, other)).split, { why: 'little-bound' })
+  // (but not of a sheet that names none of its sections: Our God He Reigns binds little by name, and is no other song)
+  const unnamed = sheetOf([
+    box(null, ['zuzo', 'zozo', 'zaza', 'zizi', 'zuzu', 'zozu', 'zazu', 'zizu']),
+  ])
+  assert.equal((await formDocument(CHART, unnamed)).split, null)
   // (and none is asked of a song with no sheet)
   assert.equal((await formDocument(CHART, null, { detection: { key: false } })).split, null)
+})
+
+test('a sheet that names no sections binds its sections within its box, asks nothing, and leaves the order to the guess', async () => {
+  // (Our God He Reigns: one box of bars with every section's words in it, and a CODA)
+  const sheet = sheetOf([box(null, [...VERSE1, ...CHORUS, ...VERSE2])])
+  const form = await formDocument(CHART, sheet)
+  assert.deepEqual(
+    form.sections.map(
+      section => section.sheet.every(part => part.sure) && section.sheet.length > 0
+    ),
+    [true, true, true]
+  )
+  assert.deepEqual(form.unplaced, [])
+  assert.equal(form.flow.from, 'guess')
 })
 
 /** A box whose bars are repeated: `from` and `to` are the bars (counted from 0) the repeat signs stand at */

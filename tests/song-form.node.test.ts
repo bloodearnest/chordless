@@ -12,7 +12,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import fc from 'fast-check'
 import { readChart } from '../src/js/chart-read.ts'
-import { chartForm, relationOf } from '../src/js/song-form.ts'
+import { chartForm, relationOf, variantWords } from '../src/js/song-form.ts'
 
 const params = {
   numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 500),
@@ -354,4 +354,14 @@ test('a form section is named and numbered as the chart first writes it, and a l
       ['other-yoruba', 'Yoruba', [[2, 3]]],
     ]
   )
+})
+
+test('a chart’s words are read whole where a chord sits in a word, or SongSelect writes it split with a hyphen', () => {
+  const chart = readChart(
+    '{comment: Verse}\n[E]Je   [G#m7]-   [A]sus, ho[B]ly a - [A]nointed one\n'
+  )
+  const form = chartForm(chart)
+  const variant = form.sections[0]?.variants[0]
+  assert.ok(variant)
+  assert.deepEqual(variantWords(chart, variant), ['jesus', 'holy', 'anointed', 'one'])
 })

@@ -16,7 +16,7 @@ import { ulid } from './ulid.ts'
 import { sha256Hex } from './utils/bytes.ts'
 
 /** The version of the code that works a form out: a form made by an older one is stale, and is worked out again */
-export const FORM_VERSION = 1
+export const FORM_VERSION = 2
 
 /** A part of the lead sheet bound to a section: a row of words under a boxed section of it */
 export interface SheetPart {
@@ -163,7 +163,9 @@ export async function formDocument(
     from: 'guess',
     confirmed: false,
   }
-  if (sheet) {
+  // (a sheet that names no sections, as Our God He Reigns' (its every section within one box), does not say the order: the guess does)
+  const names = boxes.filter(box => box.name && box.name !== 'CODA').length
+  if (sheet && names > 0) {
     const kinds = new Map(form.sections.map(section => [section.id, section.kind]))
     const closes = (box: number) =>
       bindings.some(
@@ -193,7 +195,7 @@ export async function formDocument(
     sections,
     unplaced,
     flow,
-    split: splitOf(sections, options.detection ?? null, Boolean(sheet)),
+    split: splitOf(sections, options.detection ?? null, Boolean(sheet), names >= 2),
   }
 }
 
@@ -215,8 +217,20 @@ export function goesOf(
   const leadIns = new Set(
     bindings.filter(binding => binding.by === 'lead-in').map(binding => binding.box)
   )
+  // (a row of alternative words, or a pickup into the next box, is no verse to sing)
   const rows = (box: number) =>
-    Math.max(1, ...bindings.filter(binding => binding.box === box).map(binding => binding.row + 1))
+    Math.max(
+      1,
+      ...bindings
+        .filter(
+          binding =>
+            binding.box === box &&
+            binding.by !== 'alternate' &&
+            binding.by !== 'pickup' &&
+            binding.by !== 'within'
+        )
+        .map(binding => binding.row + 1)
+    )
   const sung = new Map<number, number>()
   const goes: { box: number; row: number }[] = []
   let last = null as { box: number; pass: number } | null
@@ -262,7 +276,9 @@ export function goesOf(
 function splitOf(
   sections: FormDocumentSection[],
   detection: Detection | null,
-  hasSheet: boolean
+  hasSheet: boolean,
+  /** Whether the sheet names its sections: one that names none (Our God He Reigns) binds little by name, and is no other song */
+  named: boolean
 ): FormDocument['split'] {
   if (!hasSheet) return null
   if (detection?.key === false) return { why: 'key' }
@@ -274,5 +290,5 @@ function splitOf(
     return { why: 'detector' }
   const sung = sections.filter(section => section.chart.length && section.words)
   const bound = sung.filter(section => section.sheet.some(part => part.sure))
-  return sung.length && bound.length * 2 < sung.length ? { why: 'little-bound' } : null
+  return named && sung.length && bound.length * 2 < sung.length ? { why: 'little-bound' } : null
 }

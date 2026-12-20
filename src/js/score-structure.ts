@@ -19,17 +19,51 @@ export interface SheetSection {
   to: number
 }
 
-/** The sections a sheet is boxed into, in order; measures before the first box are a section of no name */
+/**
+ * The sections a sheet is boxed into, in order; measures before the first box are a section of no name. A coda the sheet does not box
+ * is a section too, "CODA" (Great Is Your Faithfulness: its bridge is the coda, inside the VERSE 2 box), where it is eight bars or
+ * more; a box that starts at it, or within two bars of its sign, is the coda's own.
+ */
 export function sheetSections(melody: Score): SheetSection[] {
+  const ms = melody.measures
+  const coda = codaStart(ms)
+  const boxed = coda >= 0 && ms.slice(coda, coda + 3).some(m => m.section)
+  // (and a coda of fewer than eight bars, a line or two, is an ending of the section it is in, not a section: over the 137
+  // sheets of a library, a coda's own section from eight bars bound most with no question)
+  const nextBox = ms.findIndex((m, i) => i > coda && m.section)
+  const short = coda >= 0 && (nextBox < 0 ? ms.length : nextBox) - coda < CODA_BARS
   const out: SheetSection[] = []
-  melody.measures.forEach((m, i) => {
-    if (m.section || i === 0) {
+  ms.forEach((m, i) => {
+    const name = m.section ?? (i === coda && !boxed && !short ? 'CODA' : null)
+    if (name || i === 0) {
       const last = out[out.length - 1]
       if (last) last.to = i
-      out.push({ name: m.section ?? '', from: i, to: melody.measures.length })
+      out.push({ name: name ?? '', from: i, to: ms.length })
     }
   })
   return out
+}
+
+/** The fewest bars an unboxed coda has to be a section of its own */
+const CODA_BARS = 8
+
+const hasDirection = (m: ScoreMeasure | undefined, kind: string) =>
+  !!m?.directions.some(d => d.kind === kind)
+
+/**
+ * Where the coda is. A sheet that says "to Coda" (its own direction) says where it leaves, and the coda is the first sign after it: a
+ * coda is often a sign and its label ("Coda") on the bars that follow, and it starts at the first. A sheet that only has the sign
+ * twice (the one to leave at and the one to arrive at) has it in the last. -1 for a sheet with none
+ */
+function codaStart(ms: ScoreMeasure[]): number {
+  const leaveAt = ms.findIndex(m => hasDirection(m, 'to-coda'))
+  let codaAt = -1
+  if (leaveAt >= 0) codaAt = ms.findIndex((m, i) => i > leaveAt && hasDirection(m, 'coda'))
+  if (codaAt < 0)
+    ms.forEach((m, i) => {
+      if (hasDirection(m, 'coda')) codaAt = i
+    })
+  return codaAt
 }
 
 /** Whether the ending's numbers ("1", "2,3") include this pass */
@@ -57,19 +91,9 @@ export interface Played {
 export function playOrder(melody: Score): Played[] {
   const ms = melody.measures
   const out: Played[] = []
-  const has = (m: ScoreMeasure | undefined, kind: string) =>
-    !!m?.directions.some(d => d.kind === kind)
+  const has = hasDirection
   const segnoAt = ms.findIndex(m => has(m, 'segno'))
-  // Where the coda is. A sheet that says "to Coda" (its own direction) says where it leaves, and the coda is the first sign
-  // after it: a coda is often a sign and its label ("Coda") on the bars that follow, and it starts at the first. A sheet that
-  // only has the sign twice (the one to leave at and the one to arrive at) has it in the last.
-  const leaveAt = ms.findIndex(m => has(m, 'to-coda'))
-  let codaAt = -1
-  if (leaveAt >= 0) codaAt = ms.findIndex((m, i) => i > leaveAt && has(m, 'coda'))
-  if (codaAt < 0)
-    ms.forEach((m, i) => {
-      if (has(m, 'coda')) codaAt = i
-    })
+  const codaAt = codaStart(ms)
   // The last numbered ending of the group of endings each measure is in: the part that is played last, after which the
   // repeat is done, though it has no repeat sign of its own to say so (a second ending ends in a plain or a double bar)
   const lastEnding: number[] = ms.map(() => 0)
@@ -84,23 +108,92 @@ export function playOrder(melody: Score): Played[] {
     }
     for (let j = k; j < end; j++) lastEnding[j] = top
   }
+  /** Where the repeat that `start` begins is closed: its repeat sign, or the last bar of the endings after it (-1: none) */
+  const closeOf = (start: number) => {
+    let j = start
+    while (j < ms.length && ms[j]?.barline !== 'repeat-end') {
+      if (j > start && ms[j]?.repeatStart) return -1
+      j++
+    }
+    if (j >= ms.length) return -1
+    // (the endings after the repeat sign, one after another)
+    if (ms[j]?.ending) while (ms[j + 1]?.ending && !ms[j + 1]?.repeatStart) j++
+    return j
+  }
+  /**
+   * How many times a repeat is played: as it says, or as its endings are numbered; after the jump to the coda, as a "4th time to
+   * Coda" in it counts (the times through the song: Behold Him's chorus is played twice, and after the D.S. twice more)
+   */
+  const totalOf = (start: number, end: number) =>
+    Math.max(
+      timesOf(ms, start, end),
+      lastEnding[end] as number,
+      ...(jumped === 'coda'
+        ? ms
+            .slice(start, end + 1)
+            .flatMap(m => m.directions.map(d => (d.kind === 'to-coda' ? (d.time ?? 0) : 0)))
+        : [])
+    )
   let i = 0
   let pass = 1
   let start = 0
+  // (the times each repeat has been played, by where it starts: the endings of one may count on past a jump, as Way Maker's do:
+  // its chorus is played four times before the D.S., by endings 1, 2, 3 and 4, and twice after it, by 5 and 6)
+  const done = ms.map(() => 0)
+  // (a repeat played to its end before a jump is played once after it, by its last ending)
+  let through = false
+  const visits = ms.map(() => 0)
   let jumped: 'coda' | 'fine' | 'plain' | null = null
+  let back = false
+  // (the bar a jump lands on is played, if it is in an ending: No Other Name's D.S. lands on its verse's 2nd-ending bar)
+  let landed = false
+  // (the times a run of endings with no repeat sign has been come to, by its first bar: they count the times round a D.C., as
+  // One Thing Remains' chorus's 1st ending is its D.C. and its 2nd and 3rd go on)
+  const reached = new Map<number, number>()
+  /** Land on a bar by a jump: in the repeat it is in, the next of that repeat's times (See His Love's D.S. lands in its verse) */
+  const land = (to: number) => {
+    let from = to
+    while (from > 0 && !ms[from]?.repeatStart) from--
+    const close = closeOf(from)
+    if (from < to && close >= to) {
+      const before = done[from] as number
+      start = from
+      through = before >= totalOf(from, close)
+      pass = through ? 1 : before + 1
+    } else {
+      start = to
+      through = false
+      pass = 1
+    }
+    landed = true
+  }
   for (let steps = 0; i < ms.length && steps < 5000; steps++) {
     const m = ms[i] as ScoreMeasure
-    if (m.repeatStart && !jumped) {
-      start = i
+    // A repeat come to from before it: its first time, or the next of its times after a jump
+    if ((m.repeatStart || i === 0) && !back) {
+      const close = closeOf(i)
+      if (close >= 0) {
+        const before = done[i] as number
+        start = i
+        through = before >= totalOf(i, close)
+        pass = through ? 1 : before + 1
+      }
     }
-    // An ending that is not for this pass is skipped; after a jump only the last one is played
-    if (m.ending?.start || (m.ending && out.length === 0)) {
+    back = false
+    // An ending that is not for this pass is skipped; played through, only the last one is
+    let group = i
+    while (ms[group - 1]?.ending) group--
+    const close = closeOf(start)
+    const inRepeat = start <= i && close >= i
+    if (m.ending && !inRepeat && group === i) reached.set(i, (reached.get(i) ?? 0) + 1)
+    if (landed) landed = false
+    else if (m.ending?.start || (m.ending && out.length === 0)) {
       let last = 0
       for (let j = i; ms[j]?.ending; j++)
         last = Math.max(last, ...(ms[j]?.ending?.label.split(',').map(Number) ?? [0]))
-      const mine = jumped
+      const mine = through
         ? (m.ending.label.split(',').map(Number) as number[]).includes(last)
-        : endingHas(m.ending.label, pass)
+        : endingHas(m.ending.label, inRepeat ? pass : (reached.get(group) ?? 1))
       if (!mine) {
         let j = i
         while (ms[j]?.ending && (j === i || !ms[j]?.ending?.start)) j++
@@ -108,24 +201,19 @@ export function playOrder(melody: Score): Played[] {
         continue
       }
     }
-    out.push({ measure: i, pass: jumped ? 1 : pass })
-
-    // The last ending is played, and the repeat is over: the next measures are in the first pass of whatever comes next
-    if (
-      !jumped &&
-      m.ending &&
-      !ms[i + 1]?.ending &&
-      endingHas(m.ending.label, lastEnding[i] ?? 0)
-    ) {
-      pass = 1
-      start = i + 1
-    }
+    out.push({ measure: i, pass: through ? 1 : pass })
+    if (!through && start <= i) done[start] = Math.max(done[start] as number, pass)
+    visits[i] = (visits[i] as number) + 1
 
     const dirs = m.directions
-    const toCoda = dirs.some(d => d.kind === 'to-coda') || (has(m, 'coda') && i !== codaAt)
+    // ("4th time to Coda": the fourth time the bar is played)
+    const toCoda =
+      dirs.some(d => d.kind === 'to-coda' && (d.time === null || d.time === visits[i])) ||
+      (has(m, 'coda') && i !== codaAt)
     if (jumped === 'coda' && toCoda && codaAt > i) {
       i = codaAt
       jumped = 'plain'
+      land(i)
       continue
     }
     if (jumped === 'fine' && has(m, 'fine')) break
@@ -134,17 +222,21 @@ export function playOrder(melody: Score): Played[] {
       if (jump) {
         jumped = jump.al ?? 'plain'
         i = jump.kind === 'da-segno' && segnoAt >= 0 ? segnoAt : 0
+        land(i)
         continue
       }
-      if (m.barline === 'repeat-end') {
-        if (pass < timesOf(ms, start, i)) {
-          pass++
-          i = start
-          continue
-        }
-        pass = 1
-        start = i + 1
-      }
+    }
+    if (!through && m.barline === 'repeat-end' && close >= 0 && pass < totalOf(start, close)) {
+      pass++
+      i = start
+      back = true
+      continue
+    }
+    // The repeat is over: what follows is played once, until the next
+    if (close === i) {
+      through = false
+      pass = 1
+      start = i + 1
     }
     i++
   }

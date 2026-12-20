@@ -1,7 +1,7 @@
 /** The signs of a lead sheet's page read from its drawing (src/js/score-pdf.ts) */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { type Glyph, type Line, type Staff, signsOf } from '../src/js/score-pdf.ts'
+import { type Glyph, type Line, placeText, type Staff, signsOf } from '../src/js/score-pdf.ts'
 
 describe('repeat signs and endings on a page', () => {
   const staff = (x0: number, x1: number, top: number, sys = 0): Staff & { sys: number } => ({
@@ -86,5 +86,136 @@ describe('repeat signs and endings on a page', () => {
       stop: true,
       closed: false,
     })
+  })
+})
+
+describe('the newer cases of signs and names (found in the church library’s sheets)', () => {
+  const staff = (x0: number, x1: number, top: number, sys = 0): Staff & { sys: number } => ({
+    x0,
+    x1,
+    ys: [0, 1, 2, 3, 4].map(i => top + i * 180),
+    sys,
+  })
+  const unit = { a: 1, e: 0, f: 0 }
+  const run = (text: string, x: number, y: number, bold = false) => ({
+    text,
+    x0: x,
+    x1: x + 100 * text.length,
+    y,
+    size: 400,
+    bold,
+    italic: false,
+  })
+  const line = (x1: number, x2: number, y: number): Line => ({ x1, y1: y, x2, y2: y, width: 13 })
+  const hook = (x: number, y: number): Line => ({ x1: x, y1: y, x2: x, y2: y + 328, width: 13 })
+
+  it('reads an ending whose bracket sits higher over its staff, with a section’s name over the same bar', () => {
+    // (Great Are You Lord: 1,814 over the staff)
+    const [a, b] = [staff(0, 4000, 3000), staff(4000, 8000, 3000)]
+    const signs = signsOf(
+      [a, b],
+      [line(4000, 7900, 1186), hook(4000, 1186), hook(7900, 1186)],
+      [],
+      [run('1', 4073, 1514)],
+      unit
+    )
+    assert.deepEqual(signs.get(b)?.ending, { label: '1', start: true, stop: true, closed: true })
+  })
+
+  it('reads a 1st and 2nd ending higher still, over chords and two rows of words: 2,412 over the staff', () => {
+    // (Saviour Of The World's bridge)
+    const [a, b, c] = [staff(0, 4000, 3000), staff(4000, 8000, 3000), staff(8000, 12000, 3000)]
+    const signs = signsOf(
+      [a, b, c],
+      [
+        line(4000, 7900, 588),
+        hook(4000, 588),
+        hook(7900, 588),
+        line(8000, 11900, 588),
+        hook(8000, 588),
+        hook(11900, 588),
+      ],
+      [],
+      [run('1', 4073, 916), run('2', 8073, 916)],
+      unit
+    )
+    assert.deepEqual(
+      [signs.get(a)?.ending, signs.get(b)?.ending?.label, signs.get(c)?.ending?.label],
+      [null, '1', '2']
+    )
+  })
+
+  it('reads an ending on over the start of the next system, where its bracket has no hook', () => {
+    const [a, b] = [staff(0, 4000, 3000, 0), staff(4000, 8000, 3000, 0)]
+    const [c, d, e] = [
+      staff(0, 4000, 7000, 1),
+      staff(4000, 8000, 7000, 1),
+      staff(8000, 12000, 7000, 1),
+    ]
+    const lines = [
+      line(4000, 8000, 2000),
+      hook(4000, 2000), // the "1" starts over b, and runs off the end of its system, open
+      line(600, 7900, 6000),
+      hook(7900, 6000), // and goes on over c and d, closed at d's end: no hook at its left
+    ]
+    const signs = signsOf([a, b, c, d, e], lines, [], [run('1', 4073, 2328)], unit)
+    assert.deepEqual(signs.get(b)?.ending, { label: '1', start: true, stop: false, closed: false })
+    assert.deepEqual(signs.get(c)?.ending, { label: '1', start: false, stop: false, closed: true })
+    assert.deepEqual(signs.get(d)?.ending, { label: '1', start: false, stop: true, closed: true })
+    assert.equal(signs.get(e)?.ending, null)
+  })
+
+  it('ends an open ending at the end of its system where the next has no bracket going on', () => {
+    const [a, b] = [staff(0, 4000, 3000, 0), staff(4000, 8000, 3000, 0)]
+    const c = staff(0, 4000, 7000, 1)
+    const signs = signsOf(
+      [a, b, c],
+      [line(4000, 8000, 2000), hook(4000, 2000)],
+      [],
+      [run('1', 4073, 2328)],
+      unit
+    )
+    assert.deepEqual(signs.get(b)?.ending, { label: '1', start: true, stop: true, closed: false })
+    assert.equal(signs.get(c)?.ending, null)
+  })
+
+  it('joins a section’s name whose last word runs past the last staff of its line: INSTRUMENTAL 1', () => {
+    const s = staff(0, 19000, 20000)
+    const { perStaff } = placeText(
+      [
+        // (the name's words as the reader has them, a space apart; and an ending's number, a bare one, elsewhere)
+        { ...run('INSTRUMENTAL', 15200, 18100, true), x1: 19250 },
+        run('1', 19400, 18100, true),
+        run('1', 7500, 19000, true),
+      ],
+      [s],
+      [],
+      unit,
+      new Set()
+    )
+    const names = (perStaff.get(s)?.marks ?? [])
+      .filter(mark => mark.attrs.class === 'reh')
+      .map(mark => mark.children[0]?.text)
+    assert.deepEqual(names, ['INSTRUMENTAL 1'])
+  })
+
+  it('reads "Men:" and "All:", who sings, as no section’s name', () => {
+    // (You Are Holy (Prince Of Peace): the men's and the women's counter-melodies, then all for the last line)
+    const s = staff(0, 19000, 20000)
+    const { perStaff } = placeText(
+      [
+        run('Men:', 1200, 18100, true),
+        run('CHORUS', 6000, 18100, true),
+        run('All:', 12000, 18100, true),
+      ],
+      [s],
+      [],
+      unit,
+      new Set()
+    )
+    const names = (perStaff.get(s)?.marks ?? [])
+      .filter(mark => mark.attrs.class === 'reh')
+      .map(mark => mark.children[0]?.text)
+    assert.deepEqual(names, ['CHORUS'])
   })
 })
