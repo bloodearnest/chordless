@@ -290,7 +290,7 @@ a sheet):
   words are is then bound by nothing, and that is the question. **And a pickup in a box's last bar** (the next section's
   first words) does not call its name in question.
 - The measure is now the design's own: **every part of the sheet bound sure, and every section of the chart with words
-  bound by one**: 112 of 140 songs in the church's library, which has today's readings (every part of the sheet alone: 116).
+  bound by one**: 119 of 140 songs in the church's library, which has today's readings (every part of the sheet alone: 123).
 - **Against the owner's answers** (`scripts/form-binding-answers.json`: 15 songs, 115 parts, checked in the app against
   the stored sheet): **115 bound sure and right, 0 sure and wrong**, none asked.
 - **Measure the current library, not the bucket, and each library on its own.** The bucket keeps every revision of a song's
@@ -298,8 +298,9 @@ a sheet):
   the newest backup run, and the reports are given that folder, or one library's part of it). Until 2026-12-20 the reports read
   every bundle of a backup of 2026-11-28, both libraries together. Measured again (2026-12-20):
   - **The church's library has today's readings**: its songs were imported again from the SongSelect downloads, 2026-12-09 to
-    17, with their 137 PDFs, now kept. On it: every part of the sheet bound sure for 116 of 140 songs, and every section with
-    words bound too for **112 of 140** (80%); the owner's answers, 107 sure and right, 0 wrong (8 parts are boxes the
+    17, with their 137 PDFs, now kept. On it: every part of the sheet bound sure for 123 of 140 songs, and every section with
+    words bound too for **119 of 140** (85%: a known kind of section the chart does not have, with no words but a pickup in
+    its last bar, is the sheet's own, as When I Survey's turnarounds are, by the owner's answer); the owner's answers, 107 sure and right, 0 wrong (8 parts are boxes the
     reading now names otherwise).
   - **The owner's Personal library is old and is left out** (the owner's decision): it has the older readings (52 of its
     sheets have other box names than the church's copy of the same song) and no PDFs. The experiment measures the church's
