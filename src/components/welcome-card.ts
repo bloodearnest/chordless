@@ -1,5 +1,6 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { CreateSetlistEvent } from '../js/create-setlist-event.ts'
+import { getSignInState } from '../js/google-auth.ts'
 import {
   currentInstallMode,
   INSTALL_CHANGE_EVENT,
@@ -38,9 +39,8 @@ export class WelcomeCard extends LitElement {
   declare _signedIn: boolean | undefined
 
   /** Whether anyone is signed in (a test gives its own) */
-  /* v8 ignore next 4 -- wiring to the sign-in kept by the service worker, which the Playwright tests run */
+  /* v8 ignore next 3 -- wiring to the sign-in kept by the service worker, which the Playwright tests run */
   isSignedIn: () => Promise<boolean> = async () => {
-    const { getSignInState } = await import('../js/google-auth.ts')
     return (await getSignInState()) !== 'signed-out'
   }
 

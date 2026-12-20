@@ -95,11 +95,8 @@ describe('the home view', () => {
     view.route = route
     view.restoredState = restoredState
     outlet.append(view)
-    await view.updateComplete
-    // (the setlists load after it first draws)
-    const loading = () =>
-      !view.querySelector('#setlist-list') || view.querySelector('status-message[state="loading"]')
-    await waitUntil(() => !loading(), undefined, { timeout: 5000 })
+    await view.initialContent()
+    expect(view.querySelector('status-message[state="loading"]')).to.equal(null)
   }
   const modal = () => must(view.querySelector<AppModal>('app-modal'))
   const form = () => must(view.querySelector<SetlistDetailsForm>('setlist-details-form'))

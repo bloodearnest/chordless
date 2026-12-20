@@ -18,6 +18,7 @@ import type { SetlistGroup, SetlistRow } from '../../components/setlist-group.ts
 import '../../components/setlist-group.ts'
 import '../../components/home-filter.ts'
 import '../../components/status-message.ts'
+import '../../components/welcome-card.ts'
 import { openDefaultSpace, withSpace } from '../all-spaces.ts'
 import { CreateSetlistEvent } from '../create-setlist-event.ts'
 import type { Person, Setlist, Space } from '../data-types.ts'
@@ -448,8 +449,6 @@ export class HomeView extends PageView {
         void import('../../components/empty-space.ts')
         return html`${strip}<empty-space .space=${space}></empty-space>`
       }
-      // (a new user's first sight: loaded only now, as most visits have setlists)
-      void import('../../components/welcome-card.ts')
       return html`${strip}<welcome-card></welcome-card>`
     }
     const groups = groupSetlistsByMonth(shown)
@@ -476,6 +475,14 @@ export class HomeView extends PageView {
       ${renderGroups(atEnd ? unknown : [])}
       ${atEnd ? nothing : html`<p class="more" ${ref(this.#end)}>${t('home-more-loading')}</p>`}
     `
+  }
+
+  // The first Lit update starts the task. Wait for the next render with its rows,
+  // welcome card or error message before the shell begins background work.
+  async initialContent(): Promise<void> {
+    await this.updateComplete
+    await this.#groups.taskComplete.catch(() => undefined)
+    await this.updateComplete
   }
 
   override render() {

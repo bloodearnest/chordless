@@ -14,6 +14,7 @@ import { holdLibraries, librariesOn, releaseLibraries } from './library-scope.ts
 import { startMediaPlayer } from './media-player-loader.ts'
 import { setRouter } from './navigation.ts'
 import { ensurePersonalSpace } from './space.ts'
+import { afterPaint } from './telemetry/frames.ts'
 import { views } from './views/registry.ts'
 
 const outlet = document.getElementById('view-outlet')
@@ -52,6 +53,18 @@ if (librariesOn()) {
 await router.start()
 // The page started: boot.js stops waiting for it (and does not send anyone to the repair page)
 window.chordlessBooted = true
+
+// Let the first list paint before competing for the network and main thread.
+// A blocked read or a background tab must not hold up the rest of startup.
+if (router.view?.initialContent) {
+  await Promise.race([
+    router.view
+      .initialContent()
+      .then(() => afterPaint())
+      .catch(() => undefined),
+    new Promise(resolve => setTimeout(resolve, 500)),
+  ])
+}
 
 // The one-time question of how they read a song, on the home page (now, or once they reach it)
 startFirstUseSetup()

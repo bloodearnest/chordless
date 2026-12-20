@@ -93,8 +93,11 @@ device.
 
 `index.html` has a `.boot-shell` in `#view-outlet`: the header's colours and the title, painted
 before any script runs, so the first paint is not behind the JavaScript. The router replaces it
-with the first view. What the first view needs is small (`index.html` lists it as `modulepreload`);
-the preferences panel and Google auth are loaded when first used.
+with the first view. The client build groups the shell and home page imports into a few files.
+The home view and its welcome card are preloaded alongside the shell (`vite-plugins/preload-home.ts`).
+When opening on the home page, the app lets the list or welcome card render before starting
+background work such as sync and telemetry. It waits at most 500 ms. A direct link into a setlist
+skips that wait. Run `just performance` to measure the production build (see [CI](CI.md)).
 
 ## Deploying
 

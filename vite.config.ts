@@ -61,6 +61,29 @@ export default defineConfig(({ command, isPreview }) => {
       client: {
         build: {
           rollupOptions: {
+            output: {
+              codeSplitting: {
+                // Each group takes its static imports. Claim the shared modules first so the
+                // policy pages need only the theme, and the shell can start without evaluating
+                // the home view. This keeps dozens of small files out of the first load.
+                groups: [
+                  { name: 'theme', test: /\/js\/theme-manager\.ts$/, priority: 5 },
+                  { name: 'account', test: /\/js\/google-auth\.ts$/, priority: 4 },
+                  { name: 'menu', test: /\/components\/nav-menu\.ts$/, priority: 3 },
+                  {
+                    name: 'songs',
+                    test: /\/js\/song-utils\.ts$/,
+                    priority: 2,
+                  },
+                  {
+                    name: 'shell',
+                    test: /\/js\/(app-router|first-use|launch|account-name|media-player-loader)\.ts$/,
+                    priority: 1,
+                  },
+                  { name: 'home', test: /\/views\/home-view\.ts$/ },
+                ],
+              },
+            },
             input: Object.fromEntries(
               ['index', 'privacy', 'terms', 'licences', 'ios-debugging', 'repair', 'print'].map(
                 page => [page, fileURLToPath(new URL(`./src/${page}.html`, import.meta.url))]
