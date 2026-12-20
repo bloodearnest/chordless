@@ -301,10 +301,9 @@ a sheet):
     17, with their 137 PDFs, now kept. On it: every part of the sheet bound sure for 116 of 140 songs, and every section with
     words bound too for **112 of 140** (80%); the owner's answers, 107 sure and right, 0 wrong (8 parts are boxes the
     reading now names otherwise).
-  - **The owner's Personal library has the older readings**: 133 of its songs are the church's too, every one with another
-    MusicXML, 52 with other box names (Hosanna's VERSE, One Thing Remains' CHORUS and BRIDGE, dropped by the old reader). It
-    has no PDFs kept. On it: 95 of 136, and the owner's answers 111 sure and right, 0 wrong. Importing the SongSelect
-    downloads into it again is its repair.
+  - **The owner's Personal library is old and is left out** (the owner's decision): it has the older readings (52 of its
+    sheets have other box names than the church's copy of the same song) and no PDFs. The experiment measures the church's
+    library only: `node scripts/current-bundles.ts`, then the reports on `.backups/current/<the church's library id>`.
   - The answers are found on a sheet by box name, which of the boxes of that name, and row: not by place, which a reading that
     finds one box more moves.
 
