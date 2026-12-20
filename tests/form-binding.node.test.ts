@@ -527,6 +527,33 @@ test('rows under a box named for one section: another of its kind, its halves, o
   )
 })
 
+test('a row of words marked "*", alternatives for words of the rows above it, is part of the box: no section, no question', () => {
+  // (How Great Thou Art: four verses under VERSE, and a fifth row of a few words each marked with its footnote's "*")
+  const chart = readChart(
+    '{comment: Verse 1}\n[G]baco bado bafo bago\n{comment: Verse 2}\n[G]caco cado cafo cago'
+  )
+  const form = chartForm(chart)
+  const bindings = bindSheet(
+    chart,
+    form,
+    sheetOf([
+      box('VERSE', [
+        ['baco', 'bado', 'bafo', 'bago'],
+        ['caco', 'cado', 'cafo', 'cago'],
+        ['*zuzo', '', '*zozo', ''],
+      ]),
+    ])
+  )
+  assert.deepStrictEqual(
+    bindings.map(binding => [binding.row, binding.section, binding.by, binding.sure]),
+    [
+      [0, 'verse-1', 'name', true],
+      [1, 'verse-2', 'name', true],
+      [2, 'verse-1', 'alternate', true],
+    ]
+  )
+})
+
 test('a box name is read as a label, with ranges and lists of numbers', () => {
   const numbers = (name: string) => boxLabel(name).parts.map(part => `${part.kind} ${part.number}`)
   assert.deepStrictEqual(numbers('VERSE 1 - 3'), ['verse 1', 'verse 2', 'verse 3'])

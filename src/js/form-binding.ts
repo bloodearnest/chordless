@@ -46,7 +46,8 @@ export interface Binding {
   section: string | null
   /** Which variant of it */
   variant: number | null
-  by: 'name' | 'words' | 'lead-in' | 'intro' | 'none'
+  /** `alternate`: a row of other words for the rows above it, marked by a footnote's "*" (How Great Thou Art's fifth row) */
+  by: 'name' | 'words' | 'lead-in' | 'intro' | 'alternate' | 'none'
   sure: boolean
   /** How alike its words and the section's are, 0 to 1 (0 with no words to say) */
   score: number
@@ -130,6 +131,15 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
   }
 
   const bindings: Binding[] = []
+  /** Whether a row's words are marked as alternatives, "*" before them */
+  const starred = (box: { from: number; to: number }, row: number) =>
+    melody.measures
+      .slice(box.from, box.to)
+      .some(measure =>
+        measure.voices.some(voice =>
+          voice.some(event => event.kind === 'note' && (event.syllables[row] ?? '').startsWith('*'))
+        )
+      )
   boxes.forEach((box, index) => {
     const step = boxStep(index, box.from, box.to)
     const rows = Math.max(1, verseRows(melody, step))
@@ -164,6 +174,12 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
     }
     const { parts } = boxLabel(name)
     for (let row = 0; row < rows; row++) {
+      // (a row of other words for some of the rows above it, each marked "*" as its footnote is: part of the box, not a section)
+      const first = bindings.find(each => each.box === index && each.row === 0)
+      if (row > 0 && first && starred(box, row)) {
+        bindings.push({ ...first, row, by: 'alternate', sure: true, score: 0 })
+        continue
+      }
       const words = stepWords(melody, step, row)
       const part = parts.length > 1 ? parts[Math.min(row, parts.length - 1)] : parts[0]
       // (the sections earlier rows of this box are bound to: under a plain VERSE, each row is another verse)

@@ -215,8 +215,14 @@ export function goesOf(
   const leadIns = new Set(
     bindings.filter(binding => binding.by === 'lead-in').map(binding => binding.box)
   )
+  // (a row of alternative words is no verse to sing)
   const rows = (box: number) =>
-    Math.max(1, ...bindings.filter(binding => binding.box === box).map(binding => binding.row + 1))
+    Math.max(
+      1,
+      ...bindings
+        .filter(binding => binding.box === box && binding.by !== 'alternate')
+        .map(binding => binding.row + 1)
+    )
   const sung = new Map<number, number>()
   const goes: { box: number; row: number }[] = []
   let last = null as { box: number; pass: number } | null
