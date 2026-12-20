@@ -122,6 +122,29 @@ describe('the newer cases of signs and names (found in the church library’s sh
     assert.deepEqual(signs.get(b)?.ending, { label: '1', start: true, stop: true, closed: true })
   })
 
+  it('reads a 1st and 2nd ending higher still, over chords and two rows of words: 2,412 over the staff', () => {
+    // (Saviour Of The World's bridge)
+    const [a, b, c] = [staff(0, 4000, 3000), staff(4000, 8000, 3000), staff(8000, 12000, 3000)]
+    const signs = signsOf(
+      [a, b, c],
+      [
+        line(4000, 7900, 588),
+        hook(4000, 588),
+        hook(7900, 588),
+        line(8000, 11900, 588),
+        hook(8000, 588),
+        hook(11900, 588),
+      ],
+      [],
+      [run('1', 4073, 916), run('2', 8073, 916)],
+      unit
+    )
+    assert.deepEqual(
+      [signs.get(a)?.ending, signs.get(b)?.ending?.label, signs.get(c)?.ending?.label],
+      [null, '1', '2']
+    )
+  })
+
   it('reads an ending on over the start of the next system, where its bracket has no hook', () => {
     const [a, b] = [staff(0, 4000, 3000, 0), staff(4000, 8000, 3000, 0)]
     const [c, d, e] = [

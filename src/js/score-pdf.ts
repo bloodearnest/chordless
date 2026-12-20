@@ -377,7 +377,9 @@ const THICK = 60
 /** A repeat's dots are this near the bar they belong to */
 const DOTS_NEAR = 450
 /** How far over its staff an ending's bracket may be */
-const ENDING_REACH = 2400
+// (Saviour Of The World's bridge has its 1st and 2nd time brackets 2,412 above the staff, over chords; a system is more than 3,400 below
+// the one above it)
+const ENDING_REACH = 2700
 
 /**
  * Repeat signs and numbered endings, read from where the lines and dots sit.
