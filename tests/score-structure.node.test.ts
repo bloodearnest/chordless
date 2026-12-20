@@ -200,6 +200,30 @@ describe('repeats after a jump, and endings that say how many times', () => {
     assert.deepEqual(played(m), [0, 1, 2, 0, 1, 3, 4, 0, 1, 2, 0, 1, 5])
   })
 
+  it('counts a "4th time to Coda" through the song: a plain repeat is twice before the D.S., then twice more to the coda', () => {
+    // (Behold Him's CHORUS 2)
+    const m = melody([
+      { repeatStart: true, dirs: [{ kind: 'segno' }] },
+      { dirs: [{ kind: 'to-coda', time: 4 }] },
+      { end: true },
+      { dirs: [{ kind: 'da-segno', al: 'coda' }] },
+      { dirs: [{ kind: 'coda' }] },
+    ])
+    assert.deepEqual(played(m), [0, 1, 2, 0, 1, 2, 3, 0, 1, 2, 0, 1, 4])
+  })
+
+  it('lands a jump in the repeat it falls in, and goes on with that repeat’s times', () => {
+    // (See His Love's D.S. lands in its verse, which is played twice before it: the third time takes the last ending)
+    const m = melody([
+      { repeatStart: true },
+      { dirs: [{ kind: 'segno' }] },
+      { ending: '1', end: true },
+      { ending: '2,3' },
+      { dirs: [{ kind: 'da-segno' }] },
+    ])
+    assert.deepEqual(played(m), [0, 1, 2, 0, 1, 3, 4, 1, 3, 4])
+  })
+
   it('plays the bar a jump lands on, though it is an ending', () => {
     // (No Other Name's D.S. lands on its verse's 2nd ending, the pickup into the chorus)
     const m = melody([

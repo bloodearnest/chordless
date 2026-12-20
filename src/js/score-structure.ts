@@ -120,12 +120,19 @@ export function playOrder(melody: Score): Played[] {
     if (ms[j]?.ending) while (ms[j + 1]?.ending && !ms[j + 1]?.repeatStart) j++
     return j
   }
-  /** How many times a repeat is played: as it says, as its endings are numbered, or as a "4th time to Coda" in it counts */
+  /**
+   * How many times a repeat is played: as it says, or as its endings are numbered; after the jump to the coda, as a "4th time to
+   * Coda" in it counts (the times through the song: Behold Him's chorus is played twice, and after the D.S. twice more)
+   */
   const totalOf = (start: number, end: number) =>
     Math.max(
       timesOf(ms, start, end),
       lastEnding[end] ?? 0,
-      ...ms.slice(start, end + 1).flatMap(m => m.directions.map(d => d.time ?? 0))
+      ...(jumped === 'coda'
+        ? ms
+            .slice(start, end + 1)
+            .flatMap(m => m.directions.map(d => (d.kind === 'to-coda' ? (d.time ?? 0) : 0)))
+        : [])
     )
   let i = 0
   let pass = 1
@@ -143,6 +150,23 @@ export function playOrder(melody: Score): Played[] {
   // (the times a run of endings with no repeat sign has been come to, by its first bar: they count the times round a D.C., as
   // One Thing Remains' chorus's 1st ending is its D.C. and its 2nd and 3rd go on)
   const reached = new Map<number, number>()
+  /** Land on a bar by a jump: in the repeat it is in, the next of that repeat's times (See His Love's D.S. lands in its verse) */
+  const land = (to: number) => {
+    let from = to
+    while (from > 0 && !ms[from]?.repeatStart) from--
+    const close = closeOf(from)
+    if (from < to && close >= to) {
+      const before = done.get(from) ?? 0
+      start = from
+      through = before >= totalOf(from, close)
+      pass = through ? 1 : before + 1
+    } else {
+      start = to
+      through = false
+      pass = 1
+    }
+    landed = true
+  }
   for (let steps = 0; i < ms.length && steps < 5000; steps++) {
     const m = ms[i] as ScoreMeasure
     // A repeat come to from before it: its first time, or the next of its times after a jump
@@ -189,10 +213,7 @@ export function playOrder(melody: Score): Played[] {
     if (jumped === 'coda' && toCoda && codaAt > i) {
       i = codaAt
       jumped = 'plain'
-      through = false
-      start = i
-      pass = 1
-      landed = true
+      land(i)
       continue
     }
     if (jumped === 'fine' && has(m, 'fine')) break
@@ -201,10 +222,7 @@ export function playOrder(melody: Score): Played[] {
       if (jump) {
         jumped = jump.al ?? 'plain'
         i = jump.kind === 'da-segno' && segnoAt >= 0 ? segnoAt : 0
-        through = false
-        start = i
-        pass = 1
-        landed = true
+        land(i)
         continue
       }
     }
