@@ -1,5 +1,5 @@
 import { expect } from '@open-wc/testing'
-import { openDefaultSpace } from '../src/js/all-spaces.ts'
+import { findSetlistSpace, openDefaultSpace } from '../src/js/all-spaces.ts'
 import { setRouter } from '../src/js/navigation.ts'
 import { createSpace, deleteSpace } from '../src/js/space.ts'
 import '../src/js/views/setlist-view.ts'
@@ -95,6 +95,23 @@ describe('opening a setlist link', () => {
       expect(visits.some(url => url.startsWith('/s/'))).to.equal(false)
     } finally {
       view.remove()
+      db.db?.close()
+    }
+  })
+
+  it('signals initial content only after the local overview is on the page', async () => {
+    const db = await openDefaultSpace()
+    const id = crypto.randomUUID()
+    try {
+      await db.saveSetlist(makeSetlist({ id }))
+      view.route = { name: 'setlist', setlistId: id, songIndex: -1 }
+      view.linkAccess.find = findSetlistSpace
+      document.body.append(view)
+      await view.initialContent()
+      expect(view.querySelector('setlist-overview')).not.to.equal(null)
+    } finally {
+      view.remove()
+      await db.deleteSetlist(id)
       db.db?.close()
     }
   })

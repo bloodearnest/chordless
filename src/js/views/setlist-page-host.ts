@@ -15,10 +15,10 @@ export class SetlistPageHost {
   start(
     options: ConstructorParameters<typeof SetlistPage>[0],
     currentRoute: () => { songIndex: number }
-  ): void {
+  ): Promise<void> {
     const page = new SetlistPage(options)
     this.#page = page
-    page
+    return page
       .start()
       .then(() => this.#page?.routeChanged(currentRoute()))
       .catch(error => console.error('[SetlistPage] Failed to start:', error))

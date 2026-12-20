@@ -184,7 +184,20 @@ export class SetlistView extends PageView {
     return route
   }
 
-  override async firstUpdated() {
+  #opening?: Promise<void>
+
+  override firstUpdated() {
+    this.#opening = this.#openLink()
+  }
+
+  // The shell gives the setlist a paint before starting background work. The
+  // first Lit update starts the lookup, and the ready template only hosts the page.
+  async initialContent(): Promise<void> {
+    await this.updateComplete
+    await this.#opening
+  }
+
+  async #openLink() {
     wakeLock.hold()
     this.#link = location.href
     // biome-ignore lint/plugin: the guest token is the link's fragment
@@ -228,7 +241,7 @@ export class SetlistView extends PageView {
     /* v8 ignore next -- the router can replace the view between the render and the page attaching */
     if (!this.isConnected) return
     const { setlistId, songIndex } = this.#setlistRoute()
-    this.#page.start(
+    await this.#page.start(
       { root: this, setlistId, spaceId, songIndex, restoredState: this.restoredState },
       () => this.#setlistRoute()
     )
