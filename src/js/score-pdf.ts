@@ -376,6 +376,8 @@ export interface StaffSigns {
 const THICK = 60
 /** A repeat's dots are this near the bar they belong to */
 const DOTS_NEAR = 450
+/** How far over its staff an ending's bracket may be */
+const ENDING_REACH = 2400
 
 /**
  * Repeat signs and numbered endings, read from where the lines and dots sit.
@@ -452,7 +454,8 @@ export function signsOf(
     if (!label) continue
     const closed = hookAt(l.x2)
     for (const s of staves) {
-      if (l.y1 > top(s) - 100 || l.y1 < top(s) - 1800) continue
+      // (a bracket with a section's name over the same bar sits higher: Great Are You Lord's 1st time bar, 1,814 above)
+      if (l.y1 > top(s) - 100 || l.y1 < top(s) - ENDING_REACH) continue
       // (a system's first measure begins with its clef and key, so a bracket starts further in)
       const opening = !staves.some(o => o.sys === s.sys && o.x0 < s.x0)
       const starts = l.x1 >= s.x0 - 200 && l.x1 <= s.x0 + (opening ? 3000 : 200)
@@ -463,6 +466,47 @@ export function signsOf(
         start: starts,
         // (the bracket stops short of a repeat's or a final bar, which is more than one line)
         stop: l.x2 >= s.x1 - 600 && l.x2 <= s.x1 + 200,
+        closed,
+      }
+    }
+  }
+  // An ending that runs over the end of a system goes on over the start of the next: there its bracket has no hook (Great Are You
+  // Lord's 1st time bar starts over the chorus's last bars and ends at the repeat, a system on)
+  const systems = [...new Set(staves.map(s => s.sys))].sort((a, b) => a - b)
+  for (const [k, sys] of systems.entries()) {
+    const previous = staves.filter(s => s.sys === systems[k - 1])
+    const last = previous.reduce<Staff | undefined>(
+      (p, s) => (!p || s.x0 > p.x0 ? s : p),
+      undefined
+    )
+    // (one that reaches the end of its system, not closed and not at a repeat or a double bar, may go on: the next system says)
+    const open = last ? signs(last).ending : null
+    if (!last || !open || open.closed || signs(last).bar !== 'single') continue
+    const here = staves.filter(s => s.sys === sys).sort((p, q) => p.x0 - q.x0)
+    const first = here[0]
+    if (!first) continue
+    const line = lines.find(
+      l =>
+        l.y1 === l.y2 &&
+        l.width >= 10 &&
+        l.width <= 16 &&
+        l.y1 <= top(first) - 100 &&
+        l.y1 >= top(first) - ENDING_REACH &&
+        l.x1 < first.x0 + 3000 &&
+        l.x2 - l.x1 >= 600 &&
+        !hooks.some(h => Math.abs(h.x1 - l.x1) < 2 && Math.abs(Math.min(h.y1, h.y2) - l.y1) < 2)
+    )
+    if (!line) continue
+    open.stop = false
+    const closed = hooks.some(
+      h => Math.abs(h.x1 - line.x2) < 2 && Math.abs(Math.min(h.y1, h.y2) - line.y1) < 2
+    )
+    for (const s of here) {
+      if (s.x0 > line.x2 - 200) break
+      signs(s).ending = {
+        label: open.label,
+        start: false,
+        stop: line.x2 >= s.x1 - 600 && line.x2 <= s.x1 + 200,
         closed,
       }
     }
@@ -845,7 +889,7 @@ const SECTION_REACH = 2600
  * symbols, bold ones a section name (in its box) or the tempo, and below it they are lyrics, a row for each
  * verse. What is left on the page above the first staff or below the last is the title and the notice.
  */
-function placeText(
+export function placeText(
   runs: TextRun[],
   staves: (Staff & { sys: number })[],
   bars: Poly[],
@@ -871,6 +915,7 @@ function placeText(
   const rows = new Map<Staff, number[]>()
   const lyrics: { s: Staff & { sys: number }; r: (typeof units)[number] }[] = []
   const marks: { s: Staff; r: (typeof units)[number] }[] = []
+  const strays: (typeof units)[number][] = []
   // Words that can be a lyric or a chord: each is kept with the staff above it and the staff below
   const between: {
     r: (typeof units)[number]
@@ -885,14 +930,16 @@ function placeText(
       left.push(r)
       continue
     }
-    const below = staves
-      .filter(
-        s =>
-          inX(s, r.x0 + (r.bold ? 100 : 0)) &&
-          r.y < (s.ys[0] as number) + 60 &&
-          (s.ys[0] as number) - r.y < Math.max(1900, reach(r))
-      )
-      .sort((p, q) => (p.ys[0] as number) - (q.ys[0] as number))[0]
+    const under = (x: number) =>
+      staves
+        .filter(
+          s =>
+            inX(s, x) &&
+            r.y < (s.ys[0] as number) + 60 &&
+            (s.ys[0] as number) - r.y < Math.max(1900, reach(r))
+        )
+        .sort((p, q) => (p.ys[0] as number) - (q.ys[0] as number))[0]
+    const below = under(r.x0 + (r.bold ? 100 : 0))
     const above = staves
       .filter(
         s =>
@@ -903,8 +950,12 @@ function placeText(
     if ((r.bold || r.italic || !above) && below) {
       // (the chords of a second part are left out)
       if (!parallel.has(below)) marks.push({ s: below, r })
-    } else if (r.bold || r.italic || !above) left.push(r)
-    else between.push({ r, above, below })
+    } else if (r.bold || r.italic || !above) {
+      left.push(r)
+      // (a bold word over no staff may end a name that is over one: the "1" of Great Are You Lord's INSTRUMENTAL 1 runs past the
+      // last staff of its line)
+      if (r.bold) strays.push(r)
+    } else between.push({ r, above, below })
   }
   // Under a system the rows run: the lyrics, one row for a verse, 580 units apart, the first near the staff, and then
   // (if the next system has chords) the row of chords, set apart. So from the top: a row within 2000 of the staff
@@ -1010,7 +1061,7 @@ function placeText(
     used.add(first)
     let text = first.r.text
     let end = first.r.x1
-    for (const next of bold) {
+    for (const next of [...bold, ...strays.map(r => ({ s: first.s, r }))]) {
       if (
         used.has(next) ||
         Math.abs(next.r.y - first.r.y) > 30 ||
