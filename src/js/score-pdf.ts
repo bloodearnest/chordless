@@ -493,6 +493,8 @@ export function signsOf(
         l.width <= 16 &&
         l.y1 <= top(first) - 100 &&
         l.y1 >= top(first) - ENDING_REACH &&
+        // (not a line of the staff above, which has no hook either: Thanksgiving's, 2,562 over its VERSE 1)
+        !staves.some(o => o.ys.some(y => Math.abs(y - l.y1) < 2)) &&
         l.x1 < first.x0 + 3000 &&
         l.x2 - l.x1 >= 600 &&
         !hooks.some(h => Math.abs(h.x1 - l.x1) < 2 && Math.abs(Math.min(h.y1, h.y2) - l.y1) < 2)
