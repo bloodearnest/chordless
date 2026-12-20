@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 810" font-family="system-ui, sans-serif" font-size="13">
+  <style>
+    .phone{fill:#fff;stroke:#445;stroke-width:1.4}
+    .head{fill:#1f2d4d}
+    .ht{fill:#fff;font-weight:600;font-size:14px}
+    .card{fill:#f7f8fa;stroke:#c9ced6;stroke-width:1}
+    .note{fill:#f4f8ff;stroke:#2b6cb0;stroke-width:1.2}
+    .warn{fill:#fff8e6;stroke:#b7791f;stroke-width:1.2}
+    .btn{fill:#fff;stroke:#445;stroke-width:1.2}
+    .pri{fill:#2b6cb0}
+    .chip{fill:#fff;stroke:#8a94a6;stroke-width:1}
+    .chipon{fill:#2b6cb0}
+    .step{fill:#e8eef8;stroke:#9fb3d1;stroke-width:1}
+    .only{fill:#fdf1e7;stroke:#d69e6b;stroke-width:1}
+    .t{fill:#223}.s{fill:#667;font-size:11.5px}.h{fill:#223;font-weight:600;font-size:16px}.b{fill:#223;font-weight:600}
+    .w{fill:#fff}.ok{fill:#2f7d32}.q{fill:#b7791f}
+  </style>
+
+  <text x="20" y="26" class="h">Song structures: the library's action and its report (a proposal for approval)</text>
+  <text x="20" y="46" class="s">Both at 360 px wide, the narrowest phone the app fits. A: the library in edit mode, beside "Deleted songs".</text>
+  <text x="20" y="62" class="s">B: the report, a page of its own (/library/structures/&lt;space&gt;). Read only in this step: it shows what was worked out, to check it</text>
+  <text x="20" y="78" class="s">across the library. Answering a question, confirming an order and "one song or two?" come later (the import wizard).</text>
+
+  <!-- A: the library in edit mode -->
+  <text x="20" y="100" class="b">A. The library, in edit mode</text>
+  <g transform="translate(0,8)">
+  <rect class="phone" x="20" y="102" width="360" height="560" rx="14"/>
+  <rect class="head" x="20" y="102" width="360" height="44" rx="14"/>
+  <rect class="head" x="20" y="130" width="360" height="16"/>
+  <text x="40" y="129" class="ht">☰  Library</text>
+  <text x="330" y="129" class="ht">✎</text>
+  <rect class="card" x="36" y="158" width="328" height="34" rx="6"/>
+  <text x="48" y="180" class="s">Search songs</text>
+
+  <rect class="card" x="36" y="202" width="328" height="30" rx="6"/>
+  <text x="48" y="222" class="t">▸ Deleted songs</text>
+
+  <rect class="note" x="36" y="242" width="328" height="196" rx="6"/>
+  <text x="48" y="264" class="b">▾ Song structures</text>
+  <text x="48" y="286" class="t">Gateway Worship</text>
+  <text x="48" y="304" class="s">119 of 163 songs worked out with no question</text>
+  <text x="48" y="320" class="s">21 with a question · 23 not worked out yet</text>
+  <rect class="pri" x="48" y="330" width="150" height="30" rx="6"/>
+  <text x="62" y="350" class="w">Work out structures</text>
+  <rect class="btn" x="208" y="330" width="140" height="30" rx="6"/>
+  <text x="228" y="350" class="t">See the report</text>
+  <text x="48" y="382" class="s">While it works: "Working out 34 of 163…". On this</text>
+  <text x="48" y="397" class="s">device, offline too; the structures go with the next</text>
+  <text x="48" y="412" class="s">sync. Run again, it redoes only what has changed.</text>
+  <text x="48" y="428" class="s">(One line like this for each library you can write to.)</text>
+
+  <rect class="card" x="36" y="448" width="328" height="40" rx="6"/>
+  <text x="48" y="472" class="t">10,000 Reasons (Bless The Lord)</text>
+  <rect class="card" x="36" y="494" width="328" height="40" rx="6"/>
+  <text x="48" y="518" class="t">Adonai</text>
+  <rect class="card" x="36" y="540" width="328" height="40" rx="6"/>
+  <text x="48" y="564" class="t">All Glory Be To Christ</text>
+  <text x="48" y="610" class="s">Outside edit mode nothing of this is shown:</text>
+  <text x="48" y="625" class="s">the library is as it is today.</text>
+
+  </g>
+
+  <!-- B: the report -->
+  <text x="420" y="100" class="b">B. The report</text>
+  <rect class="phone" x="420" y="110" width="360" height="680" rx="14"/>
+  <rect class="head" x="420" y="110" width="360" height="44" rx="14"/>
+  <rect class="head" x="420" y="138" width="360" height="16"/>
+  <text x="440" y="137" class="ht">‹  Song structures: Gateway Worship</text>
+
+  <text x="436" y="176" class="t">163 songs: <tspan class="ok">119 with no question</tspan>,</text>
+  <text x="436" y="192" class="t"><tspan class="q">21 with a question</tspan>, 23 with no lead sheet</text>
+  <text x="436" y="208" class="s">(the order of those is a guess). Worked out 20 Dec, 14:42,</text>
+  <text x="436" y="222" class="s">on this device. [Work out again]</text>
+
+  <rect class="chipon" x="436" y="232" width="96" height="26" rx="13"/><text x="450" y="250" class="w">A question</text>
+  <rect class="chip" x="538" y="232" width="124" height="26" rx="13"/><text x="550" y="250" class="t">One song or two</text>
+  <rect class="chip" x="436" y="264" width="96" height="26" rx="13"/><text x="450" y="282" class="t">Sheet only</text>
+  <rect class="chip" x="538" y="264" width="52" height="26" rx="13"/><text x="553" y="282" class="t">All</text>
+
+  <rect class="card" x="436" y="300" width="328" height="160" rx="8"/>
+  <text x="450" y="324" class="b">Love Came Down</text>
+  <text x="752" y="324" class="q" text-anchor="end">2 questions</text>
+  <text x="450" y="344" class="s">Sung (from the lead sheet):</text>
+  <rect class="step" x="450" y="352" width="26" height="22" rx="4"/><text x="455" y="367" class="t">V1</text>
+  <rect class="step" x="480" y="352" width="26" height="22" rx="4"/><text x="485" y="367" class="t">PC</text>
+  <rect class="step" x="510" y="352" width="26" height="22" rx="4"/><text x="516" y="367" class="t">C1</text>
+  <rect class="step" x="540" y="352" width="26" height="22" rx="4"/><text x="545" y="367" class="t">V2</text>
+  <rect class="step" x="570" y="352" width="26" height="22" rx="4"/><text x="576" y="367" class="t">C2</text>
+  <rect class="step" x="600" y="352" width="26" height="22" rx="4"/><text x="606" y="367" class="t">B</text>
+  <rect class="step" x="630" y="352" width="26" height="22" rx="4"/><text x="635" y="367" class="t">C2</text>
+  <rect class="warn" x="450" y="384" width="300" height="66" rx="6"/>
+  <text x="460" y="402" class="t">? The sheet's BRIDGE 1 has the</text>
+  <text x="460" y="417" class="t">   words of Interlude 2</text>
+  <text x="460" y="435" class="t">? The sheet's CHORUS 3: Chorus 2?</text>
+
+  <rect class="card" x="436" y="470" width="328" height="112" rx="8"/>
+  <text x="450" y="494" class="b">When I Survey</text>
+  <text x="752" y="494" class="ok" text-anchor="end">✓</text>
+  <text x="450" y="514" class="s">Sung (from the lead sheet):</text>
+  <rect class="step" x="450" y="522" width="26" height="22" rx="4"/><text x="455" y="537" class="t">V1</text>
+  <rect class="only" x="480" y="522" width="30" height="22" rx="4"/><text x="485" y="537" class="t">Tn</text>
+  <rect class="step" x="514" y="522" width="26" height="22" rx="4"/><text x="519" y="537" class="t">V2</text>
+  <rect class="only" x="544" y="522" width="30" height="22" rx="4"/><text x="549" y="537" class="t">Tn</text>
+  <rect class="step" x="578" y="522" width="26" height="22" rx="4"/><text x="583" y="537" class="t">V3</text>
+  <rect class="step" x="608" y="522" width="26" height="22" rx="4"/><text x="614" y="537" class="t">C</text>
+  <rect class="step" x="638" y="522" width="26" height="22" rx="4"/><text x="644" y="537" class="t">C</text>
+  <text x="450" y="560" class="s">Tn, shaded: a section only the lead sheet has.</text>
+  <text x="450" y="574" class="s">Tap a song to open it.</text>
+
+  <rect class="card" x="436" y="592" width="328" height="84" rx="8"/>
+  <text x="450" y="616" class="b">You Are Good</text>
+  <text x="752" y="616" class="q" text-anchor="end">One song or two?</text>
+  <text x="450" y="638" class="t">The lead sheet and the chart differ</text>
+  <text x="450" y="654" class="t">in Bridge 1.</text>
+  <text x="450" y="668" class="s">(or: other keys; or less than half bound)</text>
+
+  <rect class="card" x="436" y="686" width="328" height="88" rx="8"/>
+  <text x="450" y="710" class="b">Through The Fire</text>
+  <text x="752" y="710" class="s" text-anchor="end">no lead sheet</text>
+  <text x="450" y="730" class="s">Sung (a guess from the chart):</text>
+  <rect class="step" x="450" y="738" width="26" height="22" rx="4"/><text x="455" y="753" class="t">V1</text>
+  <rect class="step" x="480" y="738" width="26" height="22" rx="4"/><text x="486" y="753" class="t">C</text>
+  <rect class="step" x="510" y="738" width="26" height="22" rx="4"/><text x="515" y="753" class="t">V2</text>
+  <rect class="step" x="540" y="738" width="26" height="22" rx="4"/><text x="546" y="753" class="t">C</text>
+  <rect class="step" x="570" y="738" width="26" height="22" rx="4"/><text x="576" y="753" class="t">B</text>
+  <rect class="step" x="600" y="738" width="26" height="22" rx="4"/><text x="606" y="753" class="t">C</text>
+</svg>

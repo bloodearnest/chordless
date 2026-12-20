@@ -197,7 +197,24 @@ A feature reads the form; where a song has none it does what it does today, unti
 
 1. The migration, the Worker's check and answer of `form`, the sync carrying it, and `SongRecord.form`. Nothing makes one
    yet. **Built** (migration 0038).
-2. The library's action and its report (the screen drawn first and brought for approval, as a screen is).
+2. The library's action and its report (the screen drawn first and brought for approval, as a screen is). **Drawn**
+   ([SONG_FORM_REPORT.svg](SONG_FORM_REPORT.svg), 2026-12-20, for approval):
+   - **Where.** In the library's edit mode, beside "Deleted songs", a "Song structures" panel: a line for each library the
+     person can write (a worship leader or an admin of a church's, a person's own Personal), saying how many of its songs
+     are worked out with no question, how many with a question, and how many not yet; "Work out structures" and "See the
+     report". Outside edit mode nothing of it shows.
+   - **Working out.** On the device, from the chart and lead sheet it holds, so offline too; a song is worked out where it
+     has no form or a stale one (its chart, sheet or the code changed since: `made`), keeping its sections' ids and what a
+     person decided; each goes with the next sync. It says how far it has got ("Working out 34 of 163…"); a song done is
+     done, so leaving the page and running it again carries on.
+   - **The report** (`/library/structures/<space>`, a page of its own, as a long list is): the counts, filters (a question,
+     one song or two, a section only the sheet has, all), and a card for each song: the order sung as small chips (from
+     the sheet, or a guess where it has none), a section only the sheet has shaded, each question as the sheet's box and
+     what its name and words say, and why "one song or two?" is asked. A tap opens the song.
+   - **Read only in this step**: it is for checking the structures across the library. Answering a question, confirming
+     an order and "one song or two?" are the import wizard's (stage 5), and the song's page.
+   - The words are in `src/text/en.ts`; the page is fluid at 320 px and on the list of `tests/mobile-pages.ts`; what is
+     sent to telemetry is counts, never titles or sections.
 3. Import works it out.
 4. The first features read it: the lead sheet's notes in a section (`cueMeasures`, by name today), the bar grid
    (`section-bars.ts`), and the song-structure work's order (`claude/song-structure-model`), naming sections by id.
