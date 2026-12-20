@@ -2,9 +2,10 @@
  * How well `chart-read.ts` reads the charts of a library backup (`docs/RECONCILE.md`, "The experiment", stage 1). Run on the
  * owner's computer: the charts are copyrighted and are never in the repository, so this is not a test and CI does not run it.
  *
- *   node scripts/chart-read-report.ts .backups/server/r2/library
+ *   node scripts/chart-read-report.ts .backups/current
  *
- * It reads every song bundle (`<church>/songs/<song>/<hash>.json`) under the folder, folds the copies of a chart the libraries
+ * The folder is the library's current bundles (`node scripts/current-bundles.ts`): the bucket keeps every revision of a
+ * bundle, and an old one has an older reading of its lead sheet. It reads every song bundle (`<church>/songs/<song>/<hash>.json`) under the folder, folds the copies of a chart the libraries
  * share into one, and prints counts, titles and section labels only: never words or chords.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'

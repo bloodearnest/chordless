@@ -281,6 +281,33 @@ a sheet):
 - Two rules were tried and dropped: a plain `VERSE` taking a verse a row by number (the words say it as well, and a number
   can be sure and wrong), and a later row of a box being another section by its words alone.
 
+**Stage 3, after the owner's checks** (2026-12-20):
+
+- **A name cut short is the kind it begins**: `INSTR` is Instrumental, `TURNAROUN` Turnaround (four letters or more, one
+  kind's name only).
+- **A box that opens with no words, under a name with none, is that section** whatever words come later in it: the sheet
+  goes on from an instrumental into a section it did not box (Adonai's bridge, under its INSTRUMENTAL). The section those
+  words are is then bound by nothing, and that is the question. **And a pickup in a box's last bar** (the next section's
+  first words) does not call its name in question.
+- The measure is now the design's own: **every part of the sheet bound sure, and every section of the chart with words
+  bound by one**: 119 of 140 songs in the church's library, which has today's readings (every part of the sheet alone: 123).
+- **Against the owner's answers** (`scripts/form-binding-answers.json`: 15 songs, 115 parts, checked in the app against
+  the stored sheet): **115 bound sure and right, 0 sure and wrong**, none asked.
+- **Measure the current library, not the bucket, and each library on its own.** The bucket keeps every revision of a song's
+  bundle; only the Cloudflare D1 database says which is current (`scripts/current-bundles.ts` takes the current bundles out of
+  the newest backup run, and the reports are given that folder, or one library's part of it). Until 2026-12-20 the reports read
+  every bundle of a backup of 2026-11-28, both libraries together. Measured again (2026-12-20):
+  - **The church's library has today's readings**: its songs were imported again from the SongSelect downloads, 2026-12-09 to
+    17, with their 137 PDFs, now kept. On it: every part of the sheet bound sure for 123 of 140 songs, and every section with
+    words bound too for **119 of 140** (85%: a known kind of section the chart does not have, with no words but a pickup in
+    its last bar, is the sheet's own, as When I Survey's turnarounds are, by the owner's answer); the owner's answers, 107 sure and right, 0 wrong (8 parts are boxes the
+    reading now names otherwise).
+  - **The owner's Personal library is old and is left out** (the owner's decision): it has the older readings (52 of its
+    sheets have other box names than the church's copy of the same song) and no PDFs. The experiment measures the church's
+    library only: `node scripts/current-bundles.ts`, then the reports on `.backups/current/<the church's library id>`.
+  - The answers are found on a sheet by box name, which of the boxes of that name, and row: not by place, which a reading that
+    finds one box more moves.
+
 Then: most songs binding with no question, none wrong and sure on the answers, and the 3 versions found, is design C
 as written. Bindings that are good with no section only the sheet has (no coda) is option B. Stage 1 is kept either way.
 

@@ -12,6 +12,8 @@
  *    plain `VERSE` with a verse a row under it), the words choose. A name that leads to one section is sure, unless the words are clearly another section's (an `INSTRUMENTAL`
  *    with the bridge's words under it: a box that goes on past where the sheet should have boxed the bridge). A name that
  *    leads to more than one is sure where the words say which.
+ *    A name of a known kind that the chart does not have, over a box with no words but a pickup in its last bar, is a section
+ *    only the sheet has (bound to none, and sure).
  * 2. **An unnamed first box**: one or two bars are a lead-in to the box after it; more, with no words, an intro (the chart's,
  *    or one only the sheet has).
  * 3. **By its words** against every section of the chart, where the name says nothing: sure where they match well, and better
@@ -144,15 +146,30 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
           (Candidate & { score: number })?,
         ]
         const one = new Set(named.map(each => each.section.id)).size === 1
+        // (a name is called in question by the words before the box's last bar: in it may be a pickup into the next section,
+        // the next section's first words under an instrumental's last note)
+        // (a box of one bar is all of it)
+        const before = stepWords(
+          melody,
+          boxStep(index, box.from, Math.max(box.from + 1, box.to - 1)),
+          row
+        )
         const rival =
-          words.length >= 3
+          before.length >= 3
             ? ranked(
                 variants.filter(each => each.section !== best.section),
-                words
+                before
               )[0]
             : undefined
+        const mine = before.length >= 3 ? lyricSimilarity(before, best.words) : 0
+        // (and not at all for a box that opens with no words under a name with none: an instrumental the sheet goes on from
+        // into a section it did not box, whose words are that section's, left for a person as a section nothing binds)
+        const opensSung = stepWords(melody, boxStep(index, box.from, box.from + 1), row).length > 0
         const contradicted =
-          !!rival && rival.score >= SURE_WORDS && rival.score > best.score + RIVAL_BY
+          (opensSung || best.section.words) &&
+          !!rival &&
+          rival.score >= SURE_WORDS &&
+          rival.score > mine + RIVAL_BY
         const told =
           best.score >= SURE_WORDS &&
           (!next || next.section === best.section || best.score - next.score > 0.1)
@@ -164,6 +181,25 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
           by: 'name',
           sure: !contradicted && (one || told),
           score: best.score,
+        })
+        continue
+      }
+      // (a known kind the chart does not have, with no words but a pickup into the next section in its last bar: a section only
+      // the sheet has, as When I Survey's TURNAROUND against a chart made from its sheet)
+      const before = stepWords(
+        melody,
+        boxStep(index, box.from, Math.max(box.from + 1, box.to - 1)),
+        row
+      )
+      if (part && part.kind !== 'other' && before.length < 3) {
+        bindings.push({
+          box: index,
+          row,
+          section: null,
+          variant: null,
+          by: 'name',
+          sure: true,
+          score: 0,
         })
         continue
       }

@@ -4,10 +4,16 @@
  * what is left to ask. Then the order each sheet plays, through its bindings, against the guess from the chart (stage 2). Run on
  * the owner's computer: the charts are copyrighted and are never in the repository, so this is not a test and CI does not run it.
  *
- *   node scripts/form-binding-report.ts .backups/server/r2/library [--list]
+ *   node scripts/form-binding-report.ts .backups/current [--list]
+ *
+ * The folder is the library's current bundles (`node scripts/current-bundles.ts`): the bucket keeps every revision of a
+ * bundle, and an old one has an older reading of its lead sheet.
  *
  * It prints counts, titles and section names only: never words or chords. `--list` prints each question, and where the sheet's
  * order and the guess differ.
+ *
+ * Against the answers the owner checked (`scripts/form-binding-answers.json`), it says of each part: bound sure and right, sure
+ * and wrong (the count that must stay 0), or put to a person.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -31,6 +37,20 @@ function* bundles(dir: string): Generator<string> {
     else if (name.endsWith('.json')) yield path
   }
 }
+
+interface Answers {
+  songs: {
+    title: string
+    ccli: string
+    parts: { box: number; name: string; row: number; section: string }[]
+  }[]
+}
+const answers = (
+  JSON.parse(readFileSync(new URL('form-binding-answers.json', import.meta.url), 'utf8')) as Answers
+).songs
+const marked = { right: 0, wrong: 0, asked: 0, gone: 0 }
+const wrongs: string[] = []
+const scored = new Set<string>()
 
 const songs = new Map<string, string>()
 for (const path of bundles(folder)) {
@@ -58,8 +78,9 @@ function edits(a: string[], b: string[]): number {
 
 let read = 0
 let clear = 0
+let bound = 0
 const rows = new Map<string, number>()
-const left = new Map<string, number>()
+const lefts = new Map<string, number>()
 const questions: string[] = []
 let ordered = 0
 const exact = { byKind: 0, bySection: 0 }
@@ -81,8 +102,36 @@ for (const [text, musicxml] of songs) {
     const section = form.sections.find(each => each.id === binding.section)
     return section ? (section.variants[binding.variant ?? 0]?.label ?? section.name) : '(none)'
   }
+  const answer = answers.find(
+    each => each.ccli === chart.directives.find(d => d.name === 'ccli')?.value
+  )
+  // (a song is scored once: the libraries may hold an earlier revision of its chart too)
+  const parts = answer && !scored.has(answer.ccli) ? answer.parts : []
+  if (answer) scored.add(answer.ccli)
+  // (a part is found by its box's name, which of the boxes of that name it is, and its row: not by the box's place, which a
+  // reading that finds a box more, or less, moves)
+  const boxNames = sheetSections(melody).map(box => box.name)
+  for (const part of parts) {
+    const nth = parts.filter(
+      each => each.row === 1 && each.name === part.name && each.box < part.box
+    ).length
+    const box = boxNames.flatMap((name, i) => (name === part.name ? [i] : []))[nth]
+    const binding = bindings.find(each => each.box === box && each.row === part.row - 1)
+    if (box === undefined || !binding) marked.gone++
+    else if (!binding.sure) marked.asked++
+    else if (nameOf(binding) === part.section) marked.right++
+    else {
+      marked.wrong++
+      wrongs.push(
+        `${title}: ${part.name || '(no name)'}, row ${part.row}: ${nameOf(binding)}, not ${part.section}`
+      )
+    }
+  }
   const asked = bindings.filter(binding => !binding.sure)
-  if (!asked.length) clear++
+  // (no question: every part of the sheet bound sure, and every section of the chart with words bound by one)
+  const left = unbound(form, bindings).filter(section => section.words)
+  if (!asked.length) bound++
+  if (!asked.length && !left.length) clear++
   else
     questions.push(
       `${title}: ${asked
@@ -92,7 +141,7 @@ for (const [text, musicxml] of songs) {
         )
         .join('; ')}`
     )
-  for (const section of unbound(form, bindings)) if (section.words) count(left, section.kind)
+  for (const section of left) count(lefts, section.kind)
 
   // The order the sheet plays, through its bindings: a step is its box's row for the pass (or its first, with one row)
   if (asked.length) continue
@@ -122,7 +171,8 @@ for (const [text, musicxml] of songs) {
 }
 
 console.log(`${songs.size} songs with a chart and a lead sheet; ${read} sheets read`)
-console.log(`\nEvery part of the sheet bound with no question: ${clear} of ${read}`)
+console.log(`\nEvery part of the sheet bound with no question: ${bound} of ${read}`)
+console.log(`  and every section of the chart with words bound too: ${clear} of ${read}`)
 console.log(
   '  Rows of boxes:',
   [...rows]
@@ -132,8 +182,12 @@ console.log(
 )
 console.log(
   '  Sections with words no part of the sheet is sure to be, by kind:',
-  [...left].map(([kind, n]) => `${kind} ${n}`).join(', ') || 'none'
+  [...lefts].map(([kind, n]) => `${kind} ${n}`).join(', ') || 'none'
 )
+console.log(
+  `\nAgainst the owner's answers (${answers.length} songs): sure and right ${marked.right}, sure and wrong ${marked.wrong}, asked ${marked.asked}; not on the sheet as read now ${marked.gone}`
+)
+if (wrongs.length) console.log(wrongs.map(each => `  ${each}`).join('\n'))
 console.log(
   `\nThe sheet's order, through its bindings, against the guess from the chart (${ordered} songs with no question):`
 )

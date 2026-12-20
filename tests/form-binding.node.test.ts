@@ -328,6 +328,82 @@ test('a box with no words is bound by its name, and with no name the chart has, 
   )
 })
 
+test('an instrumental that the sheet goes on from into a section it did not box is the instrumental, and that section is left', () => {
+  const chart = readChart(
+    '{comment: Verse 1}\n[G]baco bado bafo bago\n{comment: Instrumental}\n[|] [G] [|]\n{comment: Bridge}\n[C]caco cado cafo cago'
+  )
+  const form = chartForm(chart)
+  const quiet = [1, 2, 3].map(n => bar([note('C')], { number: n }))
+  // (the INSTRUMENTAL box: three bars with no words, then the bridge's words, with no BRIDGE box)
+  const instrumental = [
+    { ...(quiet[0] as ScoreMeasure), section: 'INSTRUMENTAL' },
+    ...quiet.slice(1),
+    ...box(null, [['caco', 'cado', 'cafo', 'cago']]),
+  ]
+  const bindings = bindSheet(
+    chart,
+    form,
+    sheetOf([box('VERSE 1', [['baco', 'bado', 'bafo', 'bago']]), instrumental])
+  )
+  assert.deepStrictEqual(
+    bindings.map(binding => [binding.section, binding.sure]),
+    [
+      ['verse-1', true],
+      ['instrumental', true],
+    ]
+  )
+  assert.deepStrictEqual(
+    unbound(form, bindings).map(section => section.id),
+    ['bridge']
+  )
+})
+
+test('a pickup in a box’s last bar, the next section’s first words, does not call its name in question', () => {
+  const chart = readChart(
+    '{comment: Verse 1}\n[G]baco bado bafo bago\n{comment: Bridge}\n[C]caco cado cafo cago'
+  )
+  const form = chartForm(chart)
+  // (VERSE 1, with the bridge's first words under its last bar)
+  const verse = [
+    ...box('VERSE 1', [['baco', 'bado', 'bafo']]),
+    bar(['caco', 'cado', 'cafo', 'cago'].map(word => note('C', 4, { syllables: [word] }))),
+  ]
+  const [binding] = bindSheet(chart, form, sheetOf([verse]))
+  assert.deepStrictEqual([binding?.section, binding?.sure], ['verse-1', true])
+})
+
+test('a section the chart does not have, with only a pickup in its last bar, is the sheet’s own', () => {
+  // (When I Survey: a chart with no Turnaround, a sheet with a TURNAROUND whose last bar has the next verse's first words)
+  const chart = readChart(
+    '{comment: Verse 1}\n[G]baco bado bafo bago\n{comment: Verse 2}\n[G]caco cado cafo cago'
+  )
+  const form = chartForm(chart)
+  const quiet = [1, 2, 3].map(n => bar([note('C')], { number: n }))
+  const turnaround = [
+    { ...(quiet[0] as ScoreMeasure), section: 'TURNAROUND' },
+    ...quiet.slice(1),
+    bar(['caco', 'cado', 'cafo'].map(word => note('C', 4, { syllables: [word] }))),
+  ]
+  const bindings = bindSheet(
+    chart,
+    form,
+    sheetOf([
+      box('VERSE 1', [['baco', 'bado', 'bafo', 'bago']]),
+      turnaround,
+      box('VERSE 2', [['caco', 'cado', 'cafo', 'cago']]),
+    ])
+  )
+  assert.deepStrictEqual(bindings[1], {
+    box: 1,
+    row: 0,
+    section: null,
+    variant: null,
+    by: 'name',
+    sure: true,
+    score: 0,
+  })
+})
+
 test('a box name is read as a label, with ranges and lists of numbers', () => {
   const numbers = (name: string) => boxLabel(name).parts.map(part => `${part.kind} ${part.number}`)
   assert.deepStrictEqual(numbers('VERSE 1 - 3'), ['verse 1', 'verse 2', 'verse 3'])
