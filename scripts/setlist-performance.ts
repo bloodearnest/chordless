@@ -119,6 +119,36 @@ async function play(page: Page, cdp: CDPSession, size: number) {
   return { inp, heapMiB, growth: heapMiB[4] - heapMiB[0] }
 }
 
+// Timestamp in Chromium. Playwright may notice a change several hundred ms later.
+// The next frame after the target state is visible gives the browser a chance to paint.
+function watchNavigation(setlist: string) {
+  const watch = (selector: string, start: number) => {
+    function frame() {
+      if (document.querySelector(selector)?.getClientRects().length) {
+        requestAnimationFrame(() => performance.measure('visible', { start }))
+      } else requestAnimationFrame(frame)
+    }
+    requestAnimationFrame(frame)
+  }
+  const card = 'setlist-overview song-card'
+  if (location.href === setlist) watch(card, 0)
+  if (location.pathname === '/songs') watch('library-view', 0)
+  if (location.pathname === '/') {
+    document.addEventListener('click', () => watch(card, performance.now()), {
+      capture: true,
+      once: true,
+    })
+  }
+}
+
+async function duration(page: Page, name: string) {
+  await page.waitForFunction(
+    metric => performance.getEntriesByName(metric, 'measure').length > 0,
+    name
+  )
+  return page.evaluate(metric => performance.getEntriesByName(metric, 'measure')[0].duration, name)
+}
+
 // A second tab writes the key change. The open page follows the same path it uses
 // for a sync write. Start timing at the notification, excluding the other tab's UI.
 async function edits(page: Page, setlist: string) {
@@ -133,13 +163,48 @@ async function edits(page: Page, setlist: string) {
   const editor = await page.context().newPage()
   const editMode = (p: Page) =>
     p.locator('#app-header').getByRole('button', { name: 'Toggle edit mode' }).click()
-  const painted = () =>
-    page.evaluate(async () => {
-      await new Promise<void>(resolve =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
-      )
-      return performance.measure('redraw', 'change').duration
+  await page.evaluate(() => {
+    const verseRoot = () =>
+      document
+        .querySelector('#song-0 song-display')
+        ?.shadowRoot?.querySelector('song-section[data-label="Verse 1"]')?.shadowRoot
+    const afterChange = (name: string, ready: () => boolean) => {
+      const start = performance.now()
+      function frame() {
+        if (ready()) requestAnimationFrame(() => performance.measure(name, { start }))
+        else requestAnimationFrame(frame)
+      }
+      requestAnimationFrame(frame)
+    }
+    window.addEventListener('data:change', ({ change }) => {
+      if (change.remote && change.kind === 'setlist') {
+        afterChange(
+          'transpose',
+          () => verseRoot()?.querySelector('chord-display')?.textContent?.trim() === 'A'
+        )
+      }
     })
+    document.addEventListener(
+      'click',
+      event => {
+        const root = verseRoot()
+        if (!root) return
+        const clicked = (selector: string) =>
+          event.composedPath().some(node => node instanceof Element && node.matches(selector))
+        if (clicked('[data-action="show-lyrics"]')) {
+          afterChange('lyrics', () => !root.querySelector('chord-display')?.getClientRects().length)
+        } else if (clicked('summary.section-label')) {
+          const details = root.querySelector('details')
+          const content = root.querySelector('.section-content')
+          if (!details?.open || !content) return
+          const height = content.getBoundingClientRect().height
+          afterChange('shrink', () => content.getBoundingClientRect().height < height)
+          afterChange('collapse', () => !details.open)
+        }
+      },
+      true
+    )
+  })
   let transpose: number
   try {
     await editor.goto(setlist)
@@ -148,36 +213,23 @@ async function edits(page: Page, setlist: string) {
     await editMode(editor)
     const selector = card.locator('key-selector')
     await selector.getByRole('button', { name: /^Key/ }).click()
-    await page.evaluate(() => {
-      window.addEventListener('data:change', ({ change }) => {
-        if (change.remote && change.kind === 'setlist') performance.mark('change')
-      })
-    })
     await selector.getByRole('option', { name: /^A\s/ }).click()
     await chord.filter({ hasText: /^A$/ }).waitFor()
-    transpose = await painted()
+    transpose = await duration(page, 'transpose')
   } finally {
     await editor.close()
   }
-  const markClick = () =>
-    page.evaluate(() => {
-      document.addEventListener('click', () => performance.mark('change'), {
-        once: true,
-        capture: true,
-      })
-    })
-  await markClick()
   await verse.locator('summary.section-label').click()
   await verse.locator('details:not([open])').waitFor()
-  const collapse = await painted()
+  const shrink = await duration(page, 'shrink')
+  const collapse = await duration(page, 'collapse')
   await verse.locator('summary.section-label').click()
   await chord.waitFor()
   await editMode(page)
-  await markClick()
   await verse.locator('[data-action="show-lyrics"]').click()
   await chord.waitFor({ state: 'hidden' })
-  const lyrics = await painted()
-  return { transpose, collapse, lyrics }
+  const lyrics = await duration(page, 'lyrics')
+  return { transpose, shrink, collapse, lyrics }
 }
 
 export async function offlinePerformance(
@@ -193,19 +245,22 @@ export async function offlinePerformance(
     const setlist = await sampleSetlist(page, size)
     const cdp = await page.context().newCDPSession(page)
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+    await page.addInitScript(watchNavigation, setlist)
+    const reload: number[] = []
     const overview: number[] = []
     for (let i = 0; i < 3; i++) {
       await page.goto(setlist, { waitUntil: 'domcontentloaded' })
-      await page.locator('setlist-overview song-card').first().waitFor()
-      overview.push(await page.evaluate(() => performance.now()))
+      reload.push(await duration(page, 'visible'))
+      await page.goto('/')
+      await page.locator('a.setlist-button').first().click()
+      overview.push(await duration(page, 'visible'))
     }
     const interactions = await play(page, cdp, size)
     writeFileSync(`${directory}/play-${size}.json`, JSON.stringify(interactions, null, 2))
     const runs: (Awaited<ReturnType<typeof speedTest>> & { library: number })[] = []
     for (let i = 0; i < 3; i++) {
       await page.goto('/songs', { waitUntil: 'domcontentloaded' })
-      await page.locator('library-view').waitFor()
-      const library = await page.evaluate(() => performance.now())
+      const library = await duration(page, 'visible')
       const timing = await speedTest(page, size)
       runs.push({ library, ...timing })
       writeFileSync(
@@ -215,7 +270,11 @@ export async function offlinePerformance(
     }
     console.log(`Testing live edits with ${size} songs`)
     const changes = await edits(page, setlist)
-    return { runs, overview, interactions, changes }
+    writeFileSync(
+      `${directory}/timings-${size}.json`,
+      JSON.stringify({ reload, overview, changes }, null, 2)
+    )
+    return { runs, reload, overview, interactions, changes }
   } finally {
     await context.close()
   }

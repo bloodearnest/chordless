@@ -120,7 +120,9 @@ bundled hymns with numbered titles so each entry has its own song record. All ti
 use 4× CPU throttling on the measured page. These results describe a simulated workload in Chromium.
 An iPad or a setlist containing lead sheets may behave differently.
 
-- Three visits each measure navigation to the library view and the first visible setlist card.
+- Three visits each measure navigation to the library view, a direct setlist reload, and
+  opening the setlist from Home. The latter starts at the click. Both setlist timings end
+  one animation frame after the first card has layout, an estimate of first paint.
   Three [speed tests](SPEED_TEST.md) record the time to draw and paint each song, including its
   transition, scrolling each for up to 300 ms. Each test reports its median, nearest-rank p95
   and worst song time, plus the percentage of frames taking at least 50 ms. With eight songs
@@ -134,8 +136,10 @@ An iPad or a setlist containing lead sheets may behave differently.
   in `play-<size>.json` before concluding there is a leak.
 - Once per size a second tab changes the first song's key. Time from receiving the change to
   displaying the transposed chord exercises the same redraw as sync, excluding network time.
-  We also time collapsing a verse and hiding chords from the click. These timings include
-  Playwright observation overhead and a paint. INP, heap growth and these edits have a single
+  We also time hiding chords and collapsing a verse from the click. The first decrease in
+  height and the end of the 350 ms animation have separate budgets. Chromium records the
+  frame after each change so Playwright polling does not inflate the timings. See
+  `timings-<size>.json` for individual setlist opens and edits. INP, heap growth and these edits have a single
   result per size. All other offline timings above come from three visits or tests.
 - Lighthouse measures the signed-out home page in three fresh Chromium profiles with simulated
   mobile throttling. The score, largest contentful paint, total blocking time and layout shift

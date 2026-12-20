@@ -77,7 +77,7 @@ try {
   try {
     for (const size of [8, 20]) {
       console.log(`Offline performance with ${size} songs`)
-      const { runs, overview, interactions, changes } = await offlinePerformance(
+      const { runs, reload, overview, interactions, changes } = await offlinePerformance(
         browser,
         url,
         size,
@@ -85,7 +85,8 @@ try {
       )
       const budget = (metric: string, values: (number | undefined)[], limit: number) =>
         check(`${size} songs · ${metric}`, values, 'max', limit, 'warn')
-      budget('Setlist visible (ms)', overview, 500)
+      budget('Open setlist from Home (ms)', overview, 500)
+      budget('Reload setlist (ms)', reload, 500)
       budget(
         'Library visible (ms)',
         runs.map(r => r.library),
@@ -112,7 +113,8 @@ try {
         5
       )
       budget('Key update from another tab (ms)', [changes.transpose], 500)
-      budget('Collapse section (ms)', [changes.collapse], 200)
+      budget('Section starts closing (ms)', [changes.shrink], 200)
+      budget('Section closed (ms)', [changes.collapse], 500)
       budget('Hide chords (ms)', [changes.lyrics], 200)
       budget('INP (ms)', [interactions.inp], 200)
       budget('Retained heap growth (MiB)', [interactions.growth], 5)
