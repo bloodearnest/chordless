@@ -296,7 +296,7 @@ describe('the setlist page: annotations', () => {
       setlist.songs.map(entry => ({ songId: entry.songId, songUuid: entry.songUuid }))
     )
     await rig.page.renderSetlist(setlist.id)
-    await rig.flush()
+    await drawAll()
     send(0, 0, 'ink1')
     await rig.flush()
     expect(rig.root.querySelector('annotation-editor')).to.equal(null)
@@ -352,7 +352,7 @@ describe('the setlist page: annotations', () => {
     const setlist = await rig.open(1)
     await make({ place: 'title' }, 'team', root => choose(root, 'Everyone'))
     await rig.page.renderSetlist(setlist.id)
-    await rig.flush()
+    await drawAll()
     expect(shown()).to.deep.equal([{ text: 'team', shared: true }])
   })
 
@@ -476,7 +476,7 @@ describe('the setlist page: annotations', () => {
       await make(word, 'softly')
       const original = await addALineAbove()
       await rig.page.renderSetlist(setlist.id)
-      await rig.flush()
+      await drawAll()
 
       expect(shown()).to.deep.equal([{ text: 'softly', shared: false }])
       const [kept] = loadSetlistAnnotations(setlist.id, ref())
@@ -484,7 +484,7 @@ describe('the setlist page: annotations', () => {
       // and it finds its place for the chart as it is, not as it was
       await restore(original)
       await rig.page.renderSetlist(setlist.id)
-      await rig.flush()
+      await drawAll()
       expect(loadSetlistAnnotations(setlist.id, ref())[0].anchor).to.include({ line: 0, offset: 8 })
     })
 
@@ -493,7 +493,7 @@ describe('the setlist page: annotations', () => {
       await make(word, 'band drops', root => choose(root, 'Everyone'))
       await addALineAbove()
       await rig.page.renderSetlist(setlist.id)
-      await rig.flush()
+      await drawAll()
       expect(shown()).to.deep.equal([{ text: 'band drops', shared: true }])
 
       // (finding it again writes nothing: the setlist is as it was)
