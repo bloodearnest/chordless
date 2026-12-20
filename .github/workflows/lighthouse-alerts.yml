@@ -1,0 +1,60 @@
+name: Lighthouse alerts
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Apply the Lighthouse triggers and their email recipient
+        type: boolean
+        default: false
+
+permissions: {}
+
+# Share the lock with other infrastructure jobs.
+concurrency:
+  group: terraform
+  cancel-in-progress: false
+
+jobs:
+  alerts:
+    name: Configure Honeycomb Lighthouse alerts
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: infra-apply
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/ci/setup-tools.sh terraform just
+        env:
+          MISE_GITHUB_TOKEN: ${{ github.token }}
+      - name: Plan only Lighthouse alerts and optionally apply the saved plan
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
+          TF_VAR_alert_email: ${{ secrets.HONEYCOMB_ALERT_EMAIL }}
+          APPLY: ${{ inputs.apply }}
+        run: |
+          set -euo pipefail
+          trap 'rm -f "$RUNNER_TEMP/lighthouse.tfplan"' EXIT
+          : "${HONEYCOMB_API_KEY:?Set HONEYCOMB_API_KEY in infra-apply}"
+          : "${TF_VAR_alert_email:?Set HONEYCOMB_ALERT_EMAIL in infra-apply}"
+          just tf honeycomb-alerts init -input=false -lockfile=readonly
+          # The other alerts in this stack are managed separately. Keep the plan on this runner.
+          just tf honeycomb-alerts plan -input=false -target=honeycombio_trigger.lighthouse -out="$RUNNER_TEMP/lighthouse.tfplan"
+          # The email recipient is shared. Never redirect it or destroy existing resources.
+          just tf honeycomb-alerts show -json "$RUNNER_TEMP/lighthouse.tfplan" | jq -e '
+            all(.resource_changes[];
+              .change.actions == ["no-op"] or .change.actions == ["read"] or
+              (.address == "honeycombio_email_recipient.owner" and .change.actions == ["create"]) or
+              ((.address | startswith("honeycombio_trigger.lighthouse[")) and
+                (.change.actions == ["create"] or .change.actions == ["update"]))
+            ) or error("Unexpected changes in Lighthouse plan")
+          '
+          if [ "$APPLY" = true ]; then
+            just tf honeycomb-alerts apply -input=false "$RUNNER_TEMP/lighthouse.tfplan"
+          fi

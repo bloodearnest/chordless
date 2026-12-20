@@ -14,7 +14,11 @@ const terraform = (access: string, cloudflare: string) => ({
 
 const NEEDED: Record<string, Record<string, string>> = {
   infra: terraform('read', 'read'),
-  'infra-apply': terraform('read and write', 'edit'),
+  'infra-apply': {
+    ...terraform('read and write', 'edit'),
+    HONEYCOMB_API_KEY: 'Production configuration key for Lighthouse alerts (docs/OBSERVABILITY.md)',
+    HONEYCOMB_ALERT_EMAIL: 'Recipient for Lighthouse alerts (docs/OBSERVABILITY.md)',
+  },
   production: {
     HONEYCOMB_INGEST_KEY:
       'Honeycomb EU production ingest key for Lighthouse (docs/OBSERVABILITY.md)',

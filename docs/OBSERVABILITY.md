@@ -57,9 +57,18 @@ and full JSON audit reports stay in the GitHub artifact.
 The four email triggers in `infra/honeycomb-alerts/lighthouse.tf` evaluate the worst root
 median per metric over 15 minutes every five minutes and notify on state changes. One missed
 median is enough. They use the same limits as the report in `infra/honeycomb-alerts/lighthouse.json`.
-Apply the alert stack using the configuration key and recipient described in
-`infra/honeycomb-alerts/main.tf` once the first trace has created the dataset. Credentials
-for managing triggers stay outside GitHub Actions.
+
+Once the first trace has created the dataset, configure alerts from GitHub without a local checkout.
+
+1. In **Settings → Environments → infra-apply**, set `HONEYCOMB_API_KEY` to a `chordless-prod`
+   configuration key with permission to manage triggers, recipients and queries and to run queries.
+   Set `HONEYCOMB_ALERT_EMAIL` to the recipient address.
+2. In **Actions → Lighthouse alerts → Run workflow**, select `main`, leave **Apply** unchecked
+   and approve the environment request. Review the Terraform plan in the job log.
+3. Run again with **Apply** checked and approve the request. The job creates a fresh plan,
+   checks it and applies it on the same runner. It can create the shared email recipient and
+   create or update Lighthouse triggers. It refuses deletions and changes to the existing recipient.
+   Other app alerts remain managed by hand.
 
 ## Conventions
 

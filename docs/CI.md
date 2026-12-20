@@ -167,8 +167,8 @@ artifact keeps the HTML and JSON reports, summary and `medians.json` for 30 days
 are in `.stats/lighthouse/`.
 
 A score below 80, largest contentful paint above 2.5 s, total blocking time above 200 ms or
-layout shift above 0.1 shows a warning in the report. Honeycomb handles alerts on the medians
-([Observability](OBSERVABILITY.md#production-lighthouse)). The thresholds in
+layout shift above 0.1 shows a warning in the report. Configure Honeycomb alerts on the medians
+with the manual [Lighthouse alerts workflow](OBSERVABILITY.md#production-lighthouse). The thresholds in
 `infra/honeycomb-alerts/lighthouse.json` are shared with the triggers. A slow result always
 produces a trace and cannot fail CI. A broken measurement or export fails the scheduled or
 manual monitor. Deploys remain independent of the monitor.
