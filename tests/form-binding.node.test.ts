@@ -449,6 +449,84 @@ test('a box’s name is weighed against its first time through: not its 2nd-time
   )
 })
 
+test('rows under a box named for one section: another of its kind, its halves, or a few words for a bar of it', () => {
+  const chart = readChart(
+    [
+      '{comment: Verse 1}',
+      '[G]baco bado bafo bago baho bajo bako balo',
+      '{comment: Chorus 1}',
+      '[C]caco cado cafo cago',
+      '{comment: Chorus 2}',
+      '[C]caco cado dafo dago',
+      '{comment: Verse 2}',
+      '[G]faco fado fafo fago faho fajo fako falo famo fano',
+    ].join('\n')
+  )
+  const form = chartForm(chart)
+  const bound = (boxes: ScoreMeasure[][]) =>
+    bindSheet(chart, form, sheetOf(boxes)).map(binding => [
+      binding.row,
+      binding.section,
+      binding.sure,
+    ])
+  // (All Heaven Declares: Chorus 2's words under CHORUS 1, the next row)
+  assert.deepStrictEqual(
+    bound([
+      box('CHORUS 1', [
+        ['caco', 'cado', 'cafo', 'cago'],
+        ['caco', 'cado', 'dafo', 'dago'],
+      ]),
+    ]),
+    [
+      [0, 'chorus-1', true],
+      [1, 'chorus-2', true],
+    ]
+  )
+  // (All Glory Be To Christ: a verse's two halves, a row each over its music sung twice)
+  assert.deepStrictEqual(
+    bound([
+      box('VERSE 1', [
+        ['baco', 'bado', 'bafo', 'bago'],
+        ['baho', 'bajo', 'bako', 'balo'],
+      ]),
+    ]),
+    [
+      [0, 'verse-1', true],
+      [1, 'verse-1', true],
+    ]
+  )
+  // (Holy Forever: under a full row, a few words for a bar or two)
+  assert.deepStrictEqual(
+    bound([
+      box('VERSE 2', [
+        [
+          'faco',
+          'fado',
+          'fafo',
+          'fago',
+          'faho',
+          'fajo',
+          'fako',
+          'falo',
+          'famo',
+          'fano',
+          'faro',
+          'faso',
+          'fato',
+          'favo',
+          'fazo',
+          'fapo',
+        ],
+        ['zuzo', 'zozo', 'zaza'],
+      ]),
+    ]),
+    [
+      [0, 'verse-2', true],
+      [1, 'verse-2', true],
+    ]
+  )
+})
+
 test('a box name is read as a label, with ranges and lists of numbers', () => {
   const numbers = (name: string) => boxLabel(name).parts.map(part => `${part.kind} ${part.number}`)
   assert.deepStrictEqual(numbers('VERSE 1 - 3'), ['verse 1', 'verse 2', 'verse 3'])

@@ -54,6 +54,8 @@ export interface Binding {
 
 /** Words alike enough that a name leading to more than one section is told by them, or words alone say which */
 export const SURE_WORDS = 0.5
+/** How like a section a row's words must be to be one of its halves (a verse's words over its music twice: each half is half of it) */
+export const HALF_WORDS = 0.4
 /** By how much better another section's words must be to call a name in question */
 export const RIVAL_BY = 0.2
 /** By how much the best section's words must beat the next for words alone to be sure */
@@ -164,7 +166,32 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
     for (let row = 0; row < rows; row++) {
       const words = stepWords(melody, step, row)
       const part = parts.length > 1 ? parts[Math.min(row, parts.length - 1)] : parts[0]
-      const named = part ? ofPart(part) : []
+      // (the sections earlier rows of this box are bound to: under a plain VERSE, each row is another verse)
+      const taken = new Set(bindings.filter(each => each.box === index).map(each => each.section))
+      const all = part ? ofPart(part) : []
+      const named =
+        part?.number === null && row > 0 ? all.filter(each => !taken.has(each.section.id)) : all
+      // (a later row of a box named for one section, whose words are another of its kind's better, is that one: All Heaven
+      // Declares' CHORUS 1 has Chorus 2's words under it)
+      if (part && parts.length === 1 && row > 0 && words.length >= 3) {
+        const [other] = ranked(
+          variants.filter(each => each.section.kind === part.kind && !taken.has(each.section.id)),
+          words
+        )
+        const [own] = ranked(all, words)
+        if (other && own && other.score >= SURE_WORDS && other.score > own.score) {
+          bindings.push({
+            box: index,
+            row,
+            section: other.section.id,
+            variant: other.v,
+            by: 'name',
+            sure: true,
+            score: other.score,
+          })
+          continue
+        }
+      }
       if (named.length) {
         const [best, next] = ranked(named, words) as [
           Candidate & { score: number },
@@ -269,11 +296,20 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
       verse(binding.section) &&
       wordsOf(binding).length >= 3
   )
+  const halves = (a: Binding, b: Binding) => a.score >= HALF_WORDS && b.score >= HALF_WORDS
+  // (a row of a few words beside a full one, a quarter of it or less, is words for a bar or two of it: Holy Forever's VERSE 2)
+  const fragment = (a: Binding, b: Binding) => {
+    const [x, y] = [wordsOf(a).length, wordsOf(b).length]
+    return Math.min(x, y) * 4 <= Math.max(x, y)
+  }
+  // (rows of one box bound to one section, each with words much like it, are its halves: All Glory Be To Christ's verses, a verse's
+  // words over its music twice, each half 0.5 to 0.7 like the whole)
   for (const a of sure)
     for (const b of sure)
       if (
         a !== b &&
         a.section === b.section &&
+        !(a.box === b.box && (halves(a, b) || fragment(a, b))) &&
         lyricSimilarity(wordsOf(a), wordsOf(b)) < SURE_WORDS
       ) {
         a.sure = false
