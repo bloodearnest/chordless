@@ -200,6 +200,9 @@ A feature reads the form; where a song has none it does what it does today, unti
    yet. **Built** (migration 0038).
 2. The one-off task: `scripts/backfill-song-forms.ts`, and the document it writes (`song-form-document.ts`). A screen
    for it was drawn (#666) and dropped: it is a move, not a feature.
+   **Applied to the church's library, 2026-12-20**: 163 of 163 songs have a form (0.4 to 3.9 KB); a dry run after finds
+   every one current. 119 with a lead sheet bound with no question, 21 with a question, 23 with no lead sheet (the order a
+   guess); 123 sung in the order their sheet plays, 40 in the guess; "one song or two?" asked of one (Our God He Reigns).
 3. Import works it out.
 4. The first features read it: the lead sheet's notes in a section (`cueMeasures`, by name today), the bar grid
    (`section-bars.ts`), and the song-structure work's order (`claude/song-structure-model`), naming sections by id.
