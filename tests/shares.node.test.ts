@@ -46,7 +46,8 @@ function rig() {
       T,
       T
     )
-  setlist('team-set', 'team', null, '2026-12-06')
+  // (a service far ahead, so that a share's end is two weeks after it, not a day from whenever the test runs)
+  setlist('team-set', 'team', null, '2098-12-06')
   run(
     `UPDATE setlists SET leader_id = 'leader', songs = ?, created_by = 'l@example.com', body = '{"share":"secret"}', version = version + 1 WHERE setlist_id = 'team-set'`,
     JSON.stringify([
@@ -236,7 +237,7 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
   assert.equal(made.status, 201)
   const share = (await made.json()) as { shareId: string; expiresAt: string }
   assert.match(share.shareId, /^sh_[A-Za-z0-9_-]{22}$/)
-  assert.equal(share.expiresAt, '2026-12-20T23:59:59.999Z')
+  assert.equal(share.expiresAt, '2098-12-20T23:59:59.999Z')
   assert.equal(made.headers.get('Cache-Control'), 'private, no-store')
 
   // One live share a setlist, which the leader is told about
@@ -336,7 +337,7 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
   // A setlist moved to a later date moves the end with it
   sql
     .prepare(
-      "UPDATE setlists SET date = '2026-12-13', version = version + 1 WHERE setlist_id = 'team-set'"
+      "UPDATE setlists SET date = '2098-12-13', version = version + 1 WHERE setlist_id = 'team-set'"
     )
     .run()
   assert.equal(
@@ -345,7 +346,7 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
         expiresAt: string
       }
     ).expiresAt,
-    '2026-12-27T23:59:59.999Z'
+    '2098-12-27T23:59:59.999Z'
   )
 
   sql
