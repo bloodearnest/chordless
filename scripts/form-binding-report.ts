@@ -4,7 +4,10 @@
  * what is left to ask. Then the order each sheet plays, through its bindings, against the guess from the chart (stage 2). Run on
  * the owner's computer: the charts are copyrighted and are never in the repository, so this is not a test and CI does not run it.
  *
- *   node scripts/form-binding-report.ts .backups/server/r2/library [--list]
+ *   node scripts/form-binding-report.ts .backups/current [--list]
+ *
+ * The folder is the library's current bundles (`node scripts/current-bundles.ts`): the bucket keeps every revision of a
+ * bundle, and an old one has an older reading of its lead sheet.
  *
  * It prints counts, titles and section names only: never words or chords. `--list` prints each question, and where the sheet's
  * order and the guess differ.

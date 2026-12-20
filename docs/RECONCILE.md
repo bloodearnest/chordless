@@ -290,16 +290,19 @@ a sheet):
   words are is then bound by nothing, and that is the question. **And a pickup in a box's last bar** (the next section's
   first words) does not call its name in question.
 - The measure is now the design's own: **every part of the sheet bound sure, and every section of the chart with words
-  bound by one**: 99 of 141 songs (every part of the sheet alone: 116).
+  bound by one**: 100 of 143 songs on the current library (every part of the sheet alone: 117).
 - **Against the owner's answers** (`scripts/form-binding-answers.json`: 15 songs, 115 parts, checked in the app against
   the stored sheet): **115 bound sure and right, 0 sure and wrong**, none asked.
-- **The stored lead sheets are older readings of their PDFs.** Read again by today's reader (`readScorePdf`), 52 of the 136
-  exported PDFs give other box names than the MusicXML kept for them: a first box the old reader dropped (Hosanna's
-  VERSE, 28 sheets), a box it missed later (Adonai's BRIDGE, an ENDING, a CHORUS 1b). Bound from today's readings, 108
-  of 136 songs bind every part of the sheet with no question, against 103 from the stored sheets. Everything that reads
-  the stored sheet (the lead sheet view, the cues, the bar grid) has the old reading: **reading the stored PDFs again**
-  (a repair, with the reader's version kept on the sheet, so that a later reader can do it again) is worth doing on its
-  own, and before binding is built.
+- **Measure the current library, not the bucket.** The bucket keeps every revision of a song's bundle; only the Cloudflare D1
+  database says which is current. Until 2026-12-20 the reports read every bundle in a backup of 2026-11-28 and took the first
+  copy of each chart, which for a song imported again was at times an older revision with an older reading of its sheet (it
+  looked as if 52 of 136 stored sheets were older readings than today's reader gives: they are not; the library has today's,
+  read when the SongSelect downloads were imported again, 2026-12-09 to 17, with their 137 PDFs now kept in the church's
+  library). `scripts/current-bundles.ts` takes the current bundles out of the newest backup run, and the reports are given
+  that folder. On it (2026-12-20, 319 songs, 164 distinct charts, 143 with a sheet): stage 1, every chart written back
+  exactly and read as `ChordProParser` reads it; stage 2, the guess the sheet's order by kind for 18 of 55; stage 3, every
+  part of the sheet bound sure for 117 of 143, and every section with words bound too for **100 of 143**; the owner's 115
+  parts, 115 sure and right.
 
 Then: most songs binding with no question, none wrong and sure on the answers, and the 3 versions found, is design C
 as written. Bindings that are good with no section only the sheet has (no coda) is option B. Stage 1 is kept either way.

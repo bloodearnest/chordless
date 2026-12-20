@@ -4,7 +4,10 @@
  * matched to a section of the chart (`matchChart`). Run on the owner's computer: the charts are copyrighted and are never in the
  * repository, so this is not a test and CI does not run it.
  *
- *   node scripts/song-form-report.ts .backups/server/r2/library [--list]
+ *   node scripts/song-form-report.ts .backups/current [--list]
+ *
+ * The folder is the library's current bundles (`node scripts/current-bundles.ts`): the bucket keeps every revision of a
+ * bundle, and an old one has an older reading of its lead sheet.
  *
  * It prints counts, titles and the kinds of sections only: never words or chords. `--list` prints, for each song the guess and
  * the sheet differ on, the two orders by kind; and the guess for each song with no lead sheet.
