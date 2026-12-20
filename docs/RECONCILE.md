@@ -180,16 +180,16 @@ again. What a person decides (an answer to a question, the order confirmed) is i
 kept when the form is worked out again.
 
 **Working it out, and now for every song.** It is pure code that runs on the device and offline (`chart-read.ts`,
-`song-form.ts`, `form-binding.ts`). It is worked out:
+`song-form.ts`, `form-binding.ts`, made into the document by `song-form-document.ts`). It is worked out:
 
-1. **for every song, on request**: an action for a worship leader or an admin, in the library's edit mode, that works
-   out (or out again, where stale) the form of every song of the library, writes them with the songs' next sync, and
-   shows **a report**: the songs bound with no question, the questions song by song, the sections only the sheet has,
-   the songs to ask "one song or two?" of, and the order each will be sung in. This is how the forms are checked across
-   the whole library before any feature uses them (the owner's wish: validate the structure early, not as songs are
-   edited). Run again, it changes only what is stale;
+1. **for every song, once, by a task run by hand** (the owner's decision, 2026-12-20: a move from before forms were kept,
+   not a feature, so no screen): `scripts/backfill-song-forms.ts` works out the form of every song of a library from a
+   backup (`just backup`), prints the report (the songs bound with no question, the questions song by song, the sections
+   only the sheet has, "one song or two?", the order each is sung in) as a dry run, and with `--apply` writes them to the
+   Cloudflare D1 database, each naming the version it was worked out from and taking it up, so every device takes it at
+   its next sync. Run again, it works out only what is stale;
 2. **at import**, with the lead sheet (a new song, or a new sheet for one);
-3. **when a song is opened with none, or a stale one**, as a last resort, so a song no one has worked out still has one.
+3. **when a song is opened with none, or a stale one**, so a song no one has worked out still has one.
 
 A feature reads the form; where a song has none it does what it does today, until one is worked out.
 
@@ -197,7 +197,8 @@ A feature reads the form; where a song has none it does what it does today, unti
 
 1. The migration, the Worker's check and answer of `form`, the sync carrying it, and `SongRecord.form`. Nothing makes one
    yet. **Built** (migration 0038).
-2. The library's action and its report (the screen drawn first and brought for approval, as a screen is).
+2. The one-off task: `scripts/backfill-song-forms.ts`, and the document it writes (`song-form-document.ts`). A screen
+   for it was drawn (#666) and dropped: it is a move, not a feature.
 3. Import works it out.
 4. The first features read it: the lead sheet's notes in a section (`cueMeasures`, by name today), the bar grid
    (`section-bars.ts`), and the song-structure work's order (`claude/song-structure-model`), naming sections by id.
