@@ -17,6 +17,18 @@ export function isTempoMark(text: string): boolean {
   return /^(?:[^\sA-Za-z0-9]\s*)?=\s*\d+$/u.test(text.trim())
 }
 
+/** Who sings: the group, then a colon. */
+const SINGERS =
+  /^(?:all|everyone|men|women|ladies|guys|girls|choir|congregation|leader|worship leader|solo|unison|harmony|voices?|(?:men|women|ladies|guys|girls) only)\s*:$/i
+
+/**
+ * Whether bold words over a staff say who sings ("Men:", "All:"): not the name of a section. You Are Holy (Prince Of Peace) has
+ * two counter-melodies, the men's and the women's, through its chorus, with "All:" for the line they sing together.
+ */
+export function isSingerMark(text: string): boolean {
+  return SINGERS.test(text.trim())
+}
+
 /** What one line of direction text, with its signs, says; null for nothing that is a direction */
 export function parseDirection(raw: string): ScoreDirection | null {
   const text = raw.replace(/[-]/g, '').replace(/\s+/g, ' ').trim()

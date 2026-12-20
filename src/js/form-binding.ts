@@ -26,7 +26,7 @@
  */
 import { type LabelPart, parseLabel, type ReadChart } from './chart-read.ts'
 import type { Score } from './score.ts'
-import { isTempoMark } from './score-directions.ts'
+import { isSingerMark, isTempoMark } from './score-directions.ts'
 import {
   lyricSimilarity,
   type PlayStep,
@@ -159,10 +159,11 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
   boxes.forEach((box, index) => {
     const step = boxStep(index, box.from, box.to)
     const rows = Math.max(1, verseRows(melody, step))
-    // (a tempo mark read as a box's name is no name: a sheet read before the reader knew it so has one)
+    // (a tempo mark or a mark of who sings ("Men:") read as a box's name is no name: a sheet read before the reader knew them has one)
     // (nor is "CODA", a coda the sheet does not box (sheetSections), which is a section the chart writes by another name, an ending
     // or a tag: its words say which)
-    const name = isTempoMark(box.name) || box.name === 'CODA' ? '' : box.name
+    const name =
+      isTempoMark(box.name) || isSingerMark(box.name) || box.name === 'CODA' ? '' : box.name
     if (!name && index === 0 && boxes.length > 1) {
       if (box.to - box.from <= 2) {
         bindings.push({

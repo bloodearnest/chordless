@@ -161,4 +161,24 @@ describe('the newer cases of signs and names (found in the church library’s sh
       .map(mark => mark.children[0]?.text)
     assert.deepEqual(names, ['INSTRUMENTAL 1'])
   })
+
+  it('reads "Men:" and "All:", who sings, as no section’s name', () => {
+    // (You Are Holy (Prince Of Peace): the men's and the women's counter-melodies, then all for the last line)
+    const s = staff(0, 19000, 20000)
+    const { perStaff } = placeText(
+      [
+        run('Men:', 1200, 18100, true),
+        run('CHORUS', 6000, 18100, true),
+        run('All:', 12000, 18100, true),
+      ],
+      [s],
+      [],
+      unit,
+      new Set()
+    )
+    const names = (perStaff.get(s)?.marks ?? [])
+      .filter(mark => mark.attrs.class === 'reh')
+      .map(mark => mark.children[0]?.text)
+    assert.deepEqual(names, ['CHORUS'])
+  })
 })
