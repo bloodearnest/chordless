@@ -634,6 +634,31 @@ test('a box named for more sections than it has rows of words is each of them a 
   )
 })
 
+test('a box named for more sections than its rows, which the chart has as one, is that one: You Are Holy’s CHORUS 1 & 2 (sung together)', () => {
+  // (two counter-melodies sung at once, not one each time through: the chart's one section is both)
+  const chart = readChart(
+    '{comment: Verse}\n[G]baco bado bafo bago\n{comment: Chorus 1 and 2 (sung together)}\n[C]caco cado cafo jaco jado jafo'
+  )
+  const form = chartForm(chart)
+  const sung = (...words: string[]) => words.map(word => note('C', 4, { syllables: [word] }))
+  const verse = [
+    bar(sung('baco', 'bado'), { section: 'VERSE', repeatStart: true }),
+    bar(sung('bafo', 'bago')),
+  ]
+  const chorus = [
+    bar(sung('caco', 'cado', 'cafo'), { section: 'CHORUS 1 & 2 (sung together)' }),
+    bar(sung('jaco', 'jado', 'jafo'), { barline: 'repeat-end' }),
+  ]
+  const bindings = bindSheet(chart, form, sheetOf([verse, chorus]))
+  const [section] = form.sections.filter(each => each.kind === 'chorus')
+  assert.deepStrictEqual(
+    bindings
+      .filter(binding => binding.box === 1)
+      .map(binding => [binding.row, binding.section, binding.sure]),
+    [[0, section?.id, true]]
+  )
+})
+
 test('a CODA, a coda the sheet does not box, is bound by its words: Our God He Reigns’s is its Ending', () => {
   const chart = readChart(
     '{comment: Verse 1}\n[G]baco bado bafo bago\n{comment: Ending}\n[C]caco cado cafo cago'

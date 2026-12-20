@@ -206,8 +206,15 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
     const { parts } = boxLabel(name)
     // A box named for more sections than it has rows of words: each time it is played is the next of them, by the words of what is
     // played that time (Majesty's CHORUS 1 & 2: a repeat half way through it, so Chorus 1 is its first half, Chorus 2 all of it)
+    // (not where the chart has them as one: You Are Holy's CHORUS 1 & 2 (sung together) is two counter-melodies sung at once)
     const goes = goesThrough(index)
-    if (parts.length > rows && goes.length >= parts.length) {
+    const each = parts.map(part => ofPart(part)[0]?.section.id)
+    if (
+      parts.length > rows &&
+      goes.length >= parts.length &&
+      each.every(Boolean) &&
+      new Set(each).size === parts.length
+    ) {
       parts.forEach((each, k) => {
         const played = goes[k] as [number, number][]
         const words = stepWords(
