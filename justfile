@@ -92,6 +92,7 @@ ci:
     just test-unit
     just coverage-check
     just smoke
+    just performance
     just test-e2e chromium
     if [ "$(state)" != "$before" ]; then
         echo "The checks changed files in the repository, which CI's must not:"
@@ -175,6 +176,10 @@ serve-live:
 # Build the app and the Worker into dist/
 build:
     npm run build
+
+# Measure mobile page load, offline navigation and JavaScript size (docs/CI.md)
+performance: build
+    node scripts/performance.ts
 
 # Build, and serve the build in dist/ on port 8788 (or the port given)
 preview port="8788": build (preview-built port)

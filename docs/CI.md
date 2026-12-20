@@ -49,6 +49,7 @@ Update any already-enabled auto-merge requests to use merge commits too.
 | Unit tests | Linux, Chromium | `just test-unit` | - |
 | Coverage | Linux | `just coverage-check`, on the two runs' reports | node, unit |
 | End to end | Linux, Chromium (two shards) | `just test-e2e chromium` | - |
+| Performance | Linux, Chromium | `just performance` | - |
 | Smoke test | Linux | `just smoke` (a local preview of the build, asked what a deploy's smoke test asks) | - |
 | End to end | macOS, WebKit | `just test-e2e webkit` (advisory: not in `ci-ok`) | - |
 | End to end | Windows, Edge (two shards) | `just test-e2e msedge` | - |
@@ -103,6 +104,29 @@ On a failure, the end-to-end jobs keep the Playwright report and traces as an ar
 the failing tests are marked on the pull request's diff. Each also lists, in its summary, the tests that
 only passed on a retry (`scripts/flaky-summary.ts`, from the JSON report): `retries: 2` keeps one flaky
 test from failing a run, and would hide it. Log each in `docs/test-catches.jsonl` (kind `flaky`).
+
+### Performance budgets
+
+Run `just performance` with Playwright Chromium installed and the usual local Worker configuration
+(`scripts/ci/fake-dev-vars.sh` for a fresh checkout). The job builds the production app and serves it
+on loopback. GitHub shows the samples, medians and budgets in the run summary. Download the
+`performance` artifact within seven days for all three HTML and JSON Lighthouse reports and the
+summary. Locally these are in `.stats/performance/`.
+
+- Lighthouse measures the signed-out home page in three fresh Chromium profiles with simulated
+  mobile throttling. The score, largest contentful paint, total blocking time and layout shift
+  each use their own median. Local preview responses and service worker precaching affect these
+  estimates. They don't measure real users on Cloudflare.
+- Playwright opens the home page, waits for service worker control, then goes offline and opens
+  `/songs` three times. Each sample runs from navigation start until Playwright sees the library
+  view on a fresh account-free device. This includes browser automation overhead.
+- The size check adds the gzip sizes of all JavaScript files under `dist/client/assets`, including
+  lazy chunks. The initial 2,775 KiB cap allows about 5% growth from 2,637 KiB.
+
+The job gates `ci-ok`. A broken measurement or a size overrun fails it. The other budgets warn
+while we collect runner results. To enforce one, change its `check` call in `scripts/performance.ts`
+from `warn` to `fail` after reviewing several runs. Set the limit there too. Equality passes.
+Review what grew before raising a limit.
 
 ### A job that never gets a runner (`.github/workflows/rerun-unacquired.yml`)
 

@@ -180,6 +180,31 @@ jobs:
       # Fails if any file has more missing than docs/coverage-floor.json allows; never writes it
       - run: just coverage-check
 
+  performance:
+    name: Performance (mobile Lighthouse and offline)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          tools: node just
+          browser: chromium
+      - run: scripts/ci/fake-dev-vars.sh
+      - run: just performance
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: performance
+          path: .stats/performance/
+          retention-days: 7
+
   e2e-linux:
     name: End to end (Linux, Chromium, ${{ matrix.shard }}/2)
     needs: changes
@@ -410,7 +435,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, lint, node, unit, coverage, e2e-linux, smoke, e2e, infra]
+    needs: [changes, lint, node, unit, coverage, performance, e2e-linux, smoke, e2e, infra]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
