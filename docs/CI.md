@@ -113,13 +113,20 @@ on loopback. GitHub shows the samples, medians and budgets in the run summary. D
 `performance` artifact within seven days for all three HTML and JSON Lighthouse reports and the
 summary. Locally these are in `.stats/performance/`.
 
+- Playwright uses a fresh Chromium profile with a 390 × 844 viewport and first-use setup answered.
+  After the service worker takes control, it goes offline and adds the four sample hymns. It opens
+  the library and the saved setlist by URL three times, measuring from navigation start to the
+  library view or the first visible overview card. These include browser automation overhead.
+- Each time, the app's own [speed test](SPEED_TEST.md) goes through the setlist once, scrolling
+  each song for up to 300 ms. Each run contributes its slowest song change (including the
+  transition and paint) and the percentage of frames that took at least 50 ms during moves and
+  scrolling. The artifact includes `setlist-1.json` through `setlist-3.json` with individual
+  timings. These runs use the runner's CPU and a warm cache. They help compare changes, but
+  a musician's own tablet, library and setlist can give different results.
 - Lighthouse measures the signed-out home page in three fresh Chromium profiles with simulated
   mobile throttling. The score, largest contentful paint, total blocking time and layout shift
   each use their own median. Local preview responses and service worker precaching affect these
   estimates. They don't measure real users on Cloudflare.
-- Playwright opens the home page, waits for service worker control, then goes offline and opens
-  `/songs` three times. Each sample runs from navigation start until Playwright sees the library
-  view on a fresh account-free device. This includes browser automation overhead.
 - The size check adds the gzip sizes of all JavaScript files under `dist/client/assets`, including
   lazy chunks. The initial 2,775 KiB cap allows about 5% growth from 2,637 KiB.
 
