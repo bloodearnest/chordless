@@ -193,7 +193,12 @@ export async function formDocument(
     sections,
     unplaced,
     flow,
-    split: splitOf(sections, options.detection ?? null, Boolean(sheet)),
+    split: splitOf(
+      sections,
+      options.detection ?? null,
+      Boolean(sheet),
+      boxes.filter(box => box.name && box.name !== 'CODA').length >= 2
+    ),
   }
 }
 
@@ -268,7 +273,9 @@ export function goesOf(
 function splitOf(
   sections: FormDocumentSection[],
   detection: Detection | null,
-  hasSheet: boolean
+  hasSheet: boolean,
+  /** Whether the sheet names its sections: one that names none (Our God He Reigns) binds little by name, and is no other song */
+  named: boolean
 ): FormDocument['split'] {
   if (!hasSheet) return null
   if (detection?.key === false) return { why: 'key' }
@@ -280,5 +287,5 @@ function splitOf(
     return { why: 'detector' }
   const sung = sections.filter(section => section.chart.length && section.words)
   const bound = sung.filter(section => section.sheet.some(part => part.sure))
-  return sung.length && bound.length * 2 < sung.length ? { why: 'little-bound' } : null
+  return named && sung.length && bound.length * 2 < sung.length ? { why: 'little-bound' } : null
 }

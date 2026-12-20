@@ -199,8 +199,16 @@ test('"one song or two?" is asked where the detector found a difference, the key
     { why: 'detector' }
   )
   // (a sheet of other words: none of the chart's three sections is bound)
-  const other = sheetOf([box('PART 1', ['zuzo', 'zozo', 'zaza', 'zizi'])])
+  const other = sheetOf([
+    box('PART 1', ['zuzo', 'zozo', 'zaza', 'zizi']),
+    box('PART 2', ['zuzu', 'zozu', 'zazu', 'zizu']),
+  ])
   assert.deepEqual((await formDocument(CHART, other)).split, { why: 'little-bound' })
+  // (but not of a sheet that names none of its sections: Our God He Reigns binds little by name, and is no other song)
+  const unnamed = sheetOf([
+    box(null, ['zuzo', 'zozo', 'zaza', 'zizi', 'zuzu', 'zozu', 'zazu', 'zizu']),
+  ])
+  assert.equal((await formDocument(CHART, unnamed)).split, null)
   // (and none is asked of a song with no sheet)
   assert.equal((await formDocument(CHART, null, { detection: { key: false } })).split, null)
 })

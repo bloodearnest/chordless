@@ -160,7 +160,9 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
     const step = boxStep(index, box.from, box.to)
     const rows = Math.max(1, verseRows(melody, step))
     // (a tempo mark read as a box's name is no name: a sheet read before the reader knew it so has one)
-    const name = isTempoMark(box.name) ? '' : box.name
+    // (nor is "CODA", a coda the sheet does not box (sheetSections), which is a section the chart writes by another name, an ending
+    // or a tag: its words say which)
+    const name = isTempoMark(box.name) || box.name === 'CODA' ? '' : box.name
     if (!name && index === 0 && boxes.length > 1) {
       if (box.to - box.from <= 2) {
         bindings.push({

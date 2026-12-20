@@ -594,6 +594,32 @@ test('a box named for more sections than it has rows of words is each of them a 
   )
 })
 
+test('a CODA, a coda the sheet does not box, is bound by its words: Our God He Reigns’s is its Ending', () => {
+  const chart = readChart(
+    '{comment: Verse 1}\n[G]baco bado bafo bago\n{comment: Ending}\n[C]caco cado cafo cago'
+  )
+  const bindings = bindSheet(
+    chart,
+    chartForm(chart),
+    sheetOf([
+      box('VERSE 1', [['baco', 'bado', 'bafo', 'bago']]),
+      // (its words all in its last bar, as Our God He Reigns's are, after bars of the D.S.'s music)
+      [
+        bar([note('C')], { section: 'CODA' }),
+        bar([note('C')]),
+        bar(['caco', 'cado', 'cafo', 'cago'].map(word => note('C', 4, { syllables: [word] }))),
+      ],
+    ])
+  )
+  assert.deepStrictEqual(
+    bindings.map(binding => [binding.section, binding.by, binding.sure]),
+    [
+      ['verse-1', 'name', true],
+      ['ending', 'words', true],
+    ]
+  )
+})
+
 test('a box name is read as a label, with ranges and lists of numbers', () => {
   const numbers = (name: string) => boxLabel(name).parts.map(part => `${part.kind} ${part.number}`)
   assert.deepStrictEqual(numbers('VERSE 1 - 3'), ['verse 1', 'verse 2', 'verse 3'])
