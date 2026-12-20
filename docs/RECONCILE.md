@@ -132,7 +132,7 @@ bindings must not rot:
 - **Sheet replaced.** Re-pair, and keep the ids of sections that still match, so a setlist's structure stays valid.
 - **A section with no match after an edit** keeps its id with no binding, as an orphan, and says so.
 
-## Storage and sync (proposed 2026-12-20, for approval: nothing built)
+## Storage and sync (approved 2026-12-20)
 
 **Where: a JSON document on the song's row, `library_songs.form`**, drawn in [D1_SCHEMA_0038.svg](D1_SCHEMA_0038.svg) (the
 new column in orange; the migration, `0038_song_form.sql`, is written when this is approved). It is what
@@ -147,9 +147,10 @@ new column in orange; the migration, `0038_song_form.sql`, is written when this 
 - on a device it is a field of the song's record in the local IndexedDB database (`SongRecord.form`), which has no index,
   so the database's version does not change.
 
-**Not in the bundle.** The bundle (`{ format, chordpro, musicxml }` in R2) is the song's content, checked strictly
-(`format !== 1` is refused). The form is worked out from it and confirmed by people: putting it there would need
-`format: 2` and every older app refused, for something that is not content.
+**Not in the bundle** (approved 2026-12-20). A bundle (`{ format, chordpro, musicxml }` in R2) is a pristine copy of
+what was imported and parsed; the form is metadata about it, which may be worked out again (a better reader, a better
+binding) or changed by a person. It is also checked strictly (`format !== 1` is refused), so putting the form there would
+need `format: 2` and every older app refused.
 
 **The document:**
 
