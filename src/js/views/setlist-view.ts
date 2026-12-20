@@ -194,7 +194,7 @@ export class SetlistView extends PageView {
     if ((this.#guestShare || !local) && this.linkAccess.separateBrowser()) {
       this._state = 'choice'
     } else if (local) {
-      await this.#showSetlist()
+      await this.#showSetlist(local.id)
     } else {
       await this.#openHere()
     }
@@ -203,8 +203,9 @@ export class SetlistView extends PageView {
   async #openHere() {
     this._state = 'loading'
     const { setlistId, songIndex } = this.#setlistRoute()
-    if (await this.linkAccess.find(setlistId)) {
-      await this.#showSetlist()
+    const local = await this.linkAccess.find(setlistId)
+    if (local) {
+      await this.#showSetlist(local.id)
       return
     }
     if (!this.isConnected) return
@@ -221,14 +222,15 @@ export class SetlistView extends PageView {
     }
   }
 
-  async #showSetlist() {
+  async #showSetlist(spaceId?: string) {
     this._state = 'ready'
     await this.updateComplete
     /* v8 ignore next -- the router can replace the view between the render and the page attaching */
     if (!this.isConnected) return
     const { setlistId, songIndex } = this.#setlistRoute()
-    this.#page.start({ root: this, setlistId, songIndex, restoredState: this.restoredState }, () =>
-      this.#setlistRoute()
+    this.#page.start(
+      { root: this, setlistId, spaceId, songIndex, restoredState: this.restoredState },
+      () => this.#setlistRoute()
     )
   }
 

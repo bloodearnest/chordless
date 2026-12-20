@@ -177,6 +177,7 @@ export class SetlistPage {
   /** A setlist received by link: nothing to edit, and nothing of a space's */
   _readOnly: boolean
   _setlistId: string
+  _spaceId?: string
   /** The song the route names, until the setlist has been shown (then the page follows the route) */
   _initialSongIndex: number
   _starting = true
@@ -246,8 +247,8 @@ export class SetlistPage {
    * @param options.root the view this page is in: it looks for its elements there
    * @param options.restoredState what captureViewState() gave when the page was left, if it is
    *   being come back to
-   * @param options.db the database holding the setlist, if it isn't the space's (a
-   *   setlist received by link has a database of its own)
+   * @param options.spaceId the space already found when checking the setlist link
+   * @param options.db the local IndexedDB database for a setlist received by link
    * @param options.routeFor the route of a song (or the overview, -1) of this setlist; defaults
    *   to the setlist's own
    * @param options.readOnly for a setlist received by link
@@ -257,6 +258,7 @@ export class SetlistPage {
     setlistId,
     songIndex = -1,
     restoredState = undefined,
+    spaceId,
     db = null,
     routeFor = undefined,
     readOnly = false,
@@ -265,6 +267,7 @@ export class SetlistPage {
     setlistId: string
     songIndex?: number
     restoredState?: SetlistPageState
+    spaceId?: string
     db?: ChordlessDB | null
     routeFor?: (songIndex: number) => Route
     readOnly?: boolean
@@ -281,6 +284,7 @@ export class SetlistPage {
     this._readOnly = readOnly
     this._restoredState = restoredState
     this._setlistId = setlistId
+    this._spaceId = spaceId
     this._initialSongIndex = songIndex
     // Aborted by dispose(): the listeners that outlive the view are added with its signal
     this._abort = new AbortController()
@@ -338,9 +342,9 @@ export class SetlistPage {
     this._listenToControls()
     // The setlist's own space, whichever space the app was last in (setlist ids are unique across spaces)
     if (!this.db) {
-      const space = await findSetlistSpace(this._setlistId)
+      const spaceId = this._spaceId ?? (await findSetlistSpace(this._setlistId))?.id
       /* v8 ignore next 2 -- a setlist that is in no space is shown as not found, by the page */
-      this.db = space ? await openSpace(space.id) : await openDefaultSpace()
+      this.db = spaceId ? await openSpace(spaceId) : await openDefaultSpace()
     }
 
     await this.renderSetlist(this._setlistId, this._initialSongIndex)
@@ -849,7 +853,13 @@ export class SetlistPage {
     this._dropQueue = songsToDrop(drawn, index, keep).filter(
       place => !this._melodyOn.has(place) || Math.abs(place - index) > keep + SHEET_KEEP_EXTRA
     )
-    this._drawNext()
+    // Give the overview its first paint before drawing neighbours. A move or disposal
+    // cancels this frame just like any other queued draw.
+    if (index === -1) {
+      cancelAnimationFrame(this._drawFrame)
+      clearTimeout(this._drawWait)
+      this._drawFrame = requestAnimationFrame(() => this._drawNext())
+    } else this._drawNext()
     return urgent === undefined ? Promise.resolve() : this._drawSong(urgent)
   }
 
@@ -2284,7 +2294,8 @@ export class SetlistPage {
     if (this._disposed || !latest) return
     // (who leads it may have changed)
     this._controls = await this._decideControls(latest)
-    if (setlistContentHash(latest) === setlistContentHash(before)) {
+    const previousHash = setlistContentHash(before)
+    if (setlistContentHash(latest) === previousHash) {
       // Nothing to show: only what sync keeps of the file changed, which later saves must carry
       this.currentSetlist = latest
       return
@@ -2294,13 +2305,38 @@ export class SetlistPage {
     this.saveState()
 
     const titles = new Map(this.songs.map(song => [song._setlistEntry.songId, song.title]))
-    const viewing = this.songs[this.currentSongIndex]?._setlistEntry.songId
-    await this.renderSetlist(id, -1, viewing)
-    if (this._disposed) return
-    for (const song of this.songs) titles.set(song._setlistEntry.songId, song.title)
-    // The song being viewed is where it now is in the setlist, or it is the overview
-    const index = viewing ? this.songs.findIndex(song => song._setlistEntry.songId === viewing) : -1
-    this.navigateTo(index, { replace: true })
+    // Only reuse the charts when restoring the previous keys accounts for the entire
+    // change. Local additions are absent from the sync hash, so reload those as usual.
+    const keys = latest.songs.flatMap((entry, i) => (entry.key !== before.songs[i]?.key ? [i] : []))
+    if (
+      keys.length &&
+      latest.songs.length === this.songs.length &&
+      !before.songs.some(entry => entry.local) &&
+      !latest.songs.some(entry => entry.local) &&
+      keys.every(i => latest.songs[i].key && this.songs[i].originalKey && !this.songs[i].missing) &&
+      setlistContentHash({
+        ...latest,
+        songs: latest.songs.map((entry, i) => ({ ...entry, key: before.songs[i]?.key })),
+      }) === previousHash
+    ) {
+      this.currentSetlist = latest
+      this.songs.forEach((song, i) => {
+        song._setlistEntry = latest.songs[i]
+      })
+      await Promise.all(keys.map(i => this.reRenderSong(i)))
+      if (this._disposed) return
+      if (keys.includes(this.currentSongIndex)) this._tellMediaPlayer()
+    } else {
+      const viewing = this.songs[this.currentSongIndex]?._setlistEntry.songId
+      await this.renderSetlist(id, -1, viewing)
+      if (this._disposed) return
+      for (const song of this.songs) titles.set(song._setlistEntry.songId, song.title)
+      // The song being viewed is where it now is in the setlist, or it is the overview
+      const index = viewing
+        ? this.songs.findIndex(song => song._setlistEntry.songId === viewing)
+        : -1
+      this.navigateTo(index, { replace: true })
+    }
 
     const changes = describeSetlistChange(
       before,

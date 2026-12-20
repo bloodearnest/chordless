@@ -102,15 +102,24 @@ export async function buildRuntimeSongs(
 ): Promise<RuntimeSong[]> {
   const songs: RuntimeSong[] = []
 
-  for (const songEntry of setlist.songs) {
-    // Get the song with its content, by the entry's deterministic ID
-    let canonicalSong: SongWithContent
-    try {
-      canonicalSong = await songOfEntry(songEntry, db)
-    } catch (error) {
-      console.error('[ERROR] Song not found in DB:', songEntry.songId, error)
-      continue
-    }
+  // Independent reads can overlap. Keep the setlist order even if they finish out of order.
+  const charts = await Promise.all(
+    setlist.songs.map(async songEntry => {
+      try {
+        return await songOfEntry(songEntry, db)
+      } catch (error) {
+        console.error(
+          '[ERROR] Song not found in the local IndexedDB database:',
+          songEntry.songId,
+          error
+        )
+        return null
+      }
+    })
+  )
+  for (const [index, songEntry] of setlist.songs.entries()) {
+    const canonicalSong = charts[index]
+    if (!canonicalSong) continue
     const sourceText = canonicalSong.chordpro
 
     // Parse the chordpro
