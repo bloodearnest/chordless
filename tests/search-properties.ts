@@ -190,15 +190,23 @@ export function checkSearch(songs: TestSong[], options: Options = {}): string[] 
   const next = random(seed)
   const pick = <T>(list: T[]): T => list[Math.floor(next() * list.length)]
   const problems: string[] = []
-  const search = (term: string) => filterSongs(songs, term)
+
+  // Keep the first answer for every distinct query. Several songs can require
+  // the same word, and the independent scan checks this answer too.
+  const queries = new Map<string, TestSong[]>()
+  const search = (term: string) => {
+    const first = queries.get(term)
+    if (first) return first
+    const found = filterSongs(songs, term)
+    queries.set(term, found)
+    return found
+  }
 
   /** Check the songs given for a search; `expected` is a song that must be among them */
-  const queries = new Set<string>()
   const recall = (kind: string, term: string, expected: TestSong) => {
     // A word begun that is a word too common to search for ("your" of "yours", "you're") is left
     // out of the search, as the word is: the rest of the search stands, and there may be none
     if (kind.startsWith('typing') && plainWord(term.split(' ').pop() as string) === null) return
-    queries.add(term)
     if (!search(term).includes(expected)) {
       problems.push(`${kind}: "${term}" does not find "${expected.title}"`)
     }
@@ -236,7 +244,7 @@ export function checkSearch(songs: TestSong[], options: Options = {}): string[] 
         }
       }
     }
-    if (word.length >= 8) for (const slip of slipsOf(word)) queries.add(slip)
+    if (word.length >= 8) for (const slip of slipsOf(word)) search(slip)
   }
 
   // A word written with an apostrophe for a letter left out is found as the word it is, and as
@@ -256,18 +264,16 @@ export function checkSearch(songs: TestSong[], options: Options = {}): string[] 
   for (const song of songs) {
     const typed = normalizeTerm(song.title)
     if (typed.length < 3 || titleCount.get(typed) !== 1) continue
-    queries.add(typed)
     const [first] = search(typed)
     if (first !== song)
       problems.push(`title: "${typed}" gives "${first?.title}" first, not the song`)
   }
 
-  for (const term of queries) {
-    const found = search(term)
+  for (const [term, found] of queries) {
     if (new Set(found).size !== found.length) problems.push(`twice: "${term}" gives a song twice`)
     if (found.some(song => !songs.includes(song)))
       problems.push(`strange: "${term}" gives a song not in the list`)
-    const again = search(term)
+    const again = filterSongs(songs, term)
     if (found.length !== again.length || found.some((song, i) => song !== again[i])) {
       problems.push(`unsteady: "${term}" gives different answers`)
     }
@@ -317,12 +323,12 @@ export function checkSearch(songs: TestSong[], options: Options = {}): string[] 
   }
 
   // The songs given are those the letters or the words are in, by a scan of the text
-  for (const term of [...queries].slice(0, scans)) {
+  for (const [term, found] of [...queries].slice(0, scans)) {
     const typed = normalizeTerm(term)
     const expected = new Set(
       songs.filter(song => hasLetters(song, typed) || wordsFound(textsOf(song), typed))
     )
-    const given = new Set(search(term))
+    const given = new Set(found)
     for (const song of expected) {
       if (!given.has(song))
         problems.push(`missed: "${term}" does not give "${song.title}", which has the words`)
