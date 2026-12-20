@@ -287,7 +287,10 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
           (opensSung || best.section.words) &&
           !!rival &&
           rival.score >= SURE_WORDS &&
-          rival.score > mine + RIVAL_BY
+          rival.score > mine + RIVAL_BY &&
+          // (words fit the name well enough are its, if another's fit them better: Worthy Of It All's INTERLUDE 1 is its "oh"s,
+          // the chart's "Singing" a pickup into it on the sheet, and Interlude 2 all "oh"s)
+          mine < SURE_WORDS
         const told =
           best.score >= SURE_WORDS &&
           (!next || next.section === best.section || best.score - next.score > 0.1)

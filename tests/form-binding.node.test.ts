@@ -372,6 +372,17 @@ test('a pickup in a box’s last bar, the next section’s first words, does not
   assert.deepStrictEqual([binding?.section, binding?.sure], ['verse-1', true])
 })
 
+test('a box whose words fit its name well enough is its name’s, if another section’s fit them better', () => {
+  // (Worthy Of It All: the chart's Interlude 1 starts with "Singing", a pickup into it on the sheet, so the sheet's box is only
+  // its "oh"s: Interlude 2, all "oh"s, fits them better)
+  const chart = readChart(
+    '{comment: Interlude 1}\n[G]singing oh oh oh\n{comment: Interlude 2}\n[C]oh oh oh oh oh oh'
+  )
+  const form = chartForm(chart)
+  const [binding] = bindSheet(chart, form, sheetOf([box('INTERLUDE 1', [['oh', 'oh', 'oh']])]))
+  assert.deepStrictEqual([binding?.section, binding?.sure], ['interlude-1', true])
+})
+
 test('a section the chart does not have, with only a pickup in its last bar, is the sheet’s own', () => {
   // (When I Survey: a chart with no Turnaround, a sheet with a TURNAROUND whose last bar has the next verse's first words)
   const chart = readChart(
