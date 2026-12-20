@@ -110,8 +110,8 @@ test from failing a run, and would hide it. Log each in `docs/test-catches.jsonl
 Run `just performance` with Playwright Chromium installed and the usual local Worker configuration
 (`scripts/ci/fake-dev-vars.sh` for a fresh checkout). The job builds the production app and serves it
 on loopback. GitHub shows the samples, medians and budgets in the run summary. Download the
-`performance` artifact within seven days for all three HTML and JSON Lighthouse reports and the
-summary. Locally these are in `.stats/performance/`.
+`performance` artifact within seven days for the offline results and summary. Locally these
+are in `.stats/performance/`.
 
 The **8-song setlist** represents a typical service. The **20-song setlist** checks how the
 app scales. Each uses a fresh 390 × 844 Chromium profile with first-use setup answered. After
@@ -141,10 +141,6 @@ An iPad or a setlist containing lead sheets may behave differently.
   frame after each change so Playwright polling does not inflate the timings. See
   `timings-<size>.json` for individual setlist opens and edits. INP, heap growth and these edits have a single
   result per size. All other offline timings above come from three visits or tests.
-- Lighthouse measures the signed-out home page in three fresh Chromium profiles with simulated
-  mobile throttling. The score, largest contentful paint, total blocking time and layout shift
-  each use their own median. Local preview responses and service worker precaching affect these
-  estimates. They don't measure real users on Cloudflare.
 - The size check adds the gzip sizes of all JavaScript files under `dist/client/assets`, including
   lazy chunks. The initial 2,775 KiB cap allows about 5% growth from 2,637 KiB.
 
@@ -153,6 +149,28 @@ while we collect runner results. The limits are in `scripts/performance.ts`. The
 `budget` helper passes `warn` to `check`. After reviewing several runs, use `fail` for any metric
 that should block a merge. Equality passes.
 Review what grew before raising a limit.
+
+### Production Lighthouse
+
+Run `just lighthouse` with Chromium installed to measure the public, signed-out home page at
+`https://chordless.app/`. Cloudflare serves the compressed files. Lighthouse simulates a mobile
+connection and CPU in three fresh browser profiles. Each metric uses its own median.
+
+The Deploy workflow calls `.github/workflows/lighthouse.yml` after a real deploy and successful
+smoke test. Skipped and rolled-back releases have no check. It runs in a separate job without
+deployment credentials, outside the deployment lock, so neither a slow result nor a measurement
+error can trigger rollback. It measures the site live when the job runs.
+
+The same workflow runs daily at 09:00 UTC and on request from Actions. The summary shows
+the samples, budgets and, on scheduled runs, the previous scheduled medians. Each `lighthouse`
+artifact keeps the HTML and JSON reports, summary and `medians.json` for 30 days. Local reports
+are in `.stats/lighthouse/`.
+
+A score below 80, largest contentful paint above 2.5 s, total blocking time above 200 ms or
+layout shift above 0.1 warns. Two consecutive daily medians missing the same budget fail the
+scheduled check, with a higher alert threshold of 4 s for largest contentful paint. Without
+a previous report the current run establishes a baseline. A broken measurement fails a scheduled
+or manual run immediately. These checks are independent of `ci-ok`.
 
 ### A job that never gets a runner (`.github/workflows/rerun-unacquired.yml`)
 

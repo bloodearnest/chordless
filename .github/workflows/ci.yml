@@ -181,7 +181,7 @@ jobs:
       - run: just coverage-check
 
   performance:
-    name: Performance (mobile Lighthouse and offline)
+    name: Performance (offline and bundle size)
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04

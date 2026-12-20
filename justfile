@@ -177,7 +177,11 @@ serve-live:
 build:
     npm run build
 
-# Measure mobile page load, offline navigation and JavaScript size (docs/CI.md)
+# Measure the public home page as served by Cloudflare (docs/CI.md)
+lighthouse:
+    node scripts/lighthouse.ts
+
+# Measure offline navigation and JavaScript size (docs/CI.md)
 performance: build
     node scripts/performance.ts
 
