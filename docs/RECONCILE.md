@@ -250,6 +250,24 @@ re-deriving this design is against, one step lower, so it is the first stage.
   for where matching is not sure: a proposal confirmed at import, or in a setlist.
 - Of 61 later variants: 31 a few words different, 17 other chords, 10 other words, 3 the same.
 
+**Stage 3, first results** (`src/js/form-binding.ts`, measured by `scripts/form-binding-report.ts`; 141 songs with a chart and
+a sheet):
+
+- **The sheets' box names are the charts' labels**: 731 of 925 boxes name a section the chart has. A box that names more
+  (`VERSE 1 & 2`, 16; `CHORUS 1 & 2`, 9) or a plain `VERSE` (73) often has a verse a row under its notes (84 songs have a
+  box of two or more rows). Every unnamed box (76) is the sheet's first: a bar or two of lead-in (43), an intro with no
+  words (13), or the first verses, unboxed (17).
+- Binding by name first, then the words: **106 of 141 songs bind every part of the sheet with no question** (75%). Of
+  1,077 rows of boxes, 1,024 bind sure (936 by name, 32 by words, 43 lead-ins, 13 intros).
+- What is left is mostly real: an `INSTRUMENTAL` with the bridge's words under it (the box goes on where the sheet should
+  have boxed the bridge), a sheet whose rows under a verse are not the chart's verses, a box named nothing the chart has.
+- **Rows of other words sure of the same verse are put to a person**: 14 rows in 4 songs that would have been bound sure,
+  and at least one of each pair wrong, the way the sheet matching sent every verse back to the first.
+- Through its bindings, the order each sheet plays is the stage 2 guess's for 29 of the 106 songs by kind of section (14
+  by section): a sheet is one arrangement, and a published one plays more than a congregation sings.
+- Two rules were tried and dropped: a plain `VERSE` taking a verse a row by number (the words say it as well, and a number
+  can be sure and wrong), and a later row of a box being another section by its words alone.
+
 Then: most songs binding with no question, none wrong and sure on the answers, and the 3 versions found, is design C
 as written. Bindings that are good with no section only the sheet has (no coda) is option B. Stage 1 is kept either way.
 

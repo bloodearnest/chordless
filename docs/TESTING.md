@@ -366,6 +366,11 @@ the generators could not reach.
   the one section its kind and number make, once; the guessed order keeps the written one and only adds a chorus (or a
   pre-chorus before one) that is written somewhere, after each run of verses and the last bridge, never where a chorus is
   written, and keeps verses written together together; a variant is told from its first by its words and chords.
+- `tests/form-binding.node.test.ts` checks binding a lead sheet to a song's form (docs/RECONCILE.md): a song is generated
+  (sections of each kind, numbered, lettered, with words of their own) and both a chart and a sheet made from it, so the
+  right binding is known. Boxed by the chart's names, by names the chart does not have, or with verses under one box a row
+  each, every part binds sure to its section; a box named for one section with another's words is a question, never bound
+  sure to its name.
 - `tests/pitch.node.test.ts`, `tests/tuning.node.test.ts` and `tests/instrument-pitch.node.test.ts` check notes and keys
   against the scales worked out in the test: a note named in any key reads back as the same note; a key signature makes its
   key's scale; the step between two keys is the nearest; and a chord shown as a shape, moved by the real transposer, sounds as

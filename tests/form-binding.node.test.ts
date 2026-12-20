@@ -1,0 +1,339 @@
+/**
+ * Binding a lead sheet to a song's form (src/js/form-binding.ts, `docs/RECONCILE.md`). A song is generated (sections of each
+ * kind, numbered, lettered, each with words of its own), and both a chart and a sheet are made from it, so the right binding is
+ * known. With the sheet boxed by the chart's names, by none, or with verses under one box a row each, every part binds, sure, to
+ * the section it is; a box named for one section with another's words under it is put to a person, never bound sure to the name.
+ *
+ * Seeded, so every run is the same. To look further:
+ *   CHORDLESS_FUZZ_RUNS=20000 CHORDLESS_FUZZ_SEED=$RANDOM just test-node tests/form-binding.node.test.ts
+ */
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import fc from 'fast-check'
+import { readChart } from '../src/js/chart-read.ts'
+import { bindSheet, boxLabel, unbound } from '../src/js/form-binding.ts'
+import type { ScoreMeasure } from '../src/js/score.ts'
+import { chartForm } from '../src/js/song-form.ts'
+import { bar, melodyOf, note } from './score-build.ts'
+
+const params = {
+  numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 300),
+  seed: Number(process.env.CHORDLESS_FUZZ_SEED ?? 20261221),
+}
+
+const NAMES = {
+  verse: 'Verse',
+  'pre-chorus': 'Pre-Chorus',
+  chorus: 'Chorus',
+  bridge: 'Bridge',
+  tag: 'Tag',
+} as const
+type Kind = keyof typeof NAMES
+const LETTERS = 'bcdfghjklmnpqrstvwz'
+
+/** A song: its sections, each once by kind, number and letter, with words no other section has */
+const songArb = fc
+  .uniqueArray(
+    fc.record({
+      kind: fc.constantFrom(...(Object.keys(NAMES) as Kind[])),
+      number: fc.option(fc.integer({ min: 1, max: 4 }), { nil: null }),
+      letter: fc.option(fc.constantFrom('a', 'b'), { nil: null }),
+      length: fc.integer({ min: 4, max: 9 }),
+    }),
+    {
+      minLength: 1,
+      maxLength: 7,
+      selector: section => `${section.kind}${section.number ?? ''}`,
+    }
+  )
+  .map(sections =>
+    sections.map((section, i) => ({
+      ...section,
+      letter: section.number === null ? null : section.letter,
+      // (words of its own: a syllable for the section, one for the word)
+      words: Array.from({ length: section.length }, (_, k) => `${LETTERS[i]}a${LETTERS[k]}o`),
+    }))
+  )
+type Song = typeof songArb extends fc.Arbitrary<infer T> ? T : never
+type Section = Song[number]
+
+const labelOf = (section: Section) =>
+  `${NAMES[section.kind]}${section.number === null ? '' : ` ${section.number}${section.letter ?? ''}`}`
+const chartOf = (song: Song) =>
+  readChart(
+    song.map(section => `{comment: ${labelOf(section)}}\n[G]${section.words.join(' ')}`).join('\n')
+  )
+
+/** A box of the sheet: its name, and the rows of words under its notes (one note a word, three to a bar) */
+function box(name: string | null, rows: string[][]): ScoreMeasure[] {
+  const length = Math.max(...rows.map(row => row.length))
+  const notes = Array.from({ length }, (_, k) =>
+    note('C', 4, { syllables: rows.map(row => row[k] ?? '') })
+  )
+  const measures: ScoreMeasure[] = []
+  for (let k = 0; k < Math.max(notes.length, 9); k += 3) measures.push(bar(notes.slice(k, k + 3)))
+  if (name && measures[0]) measures[0] = { ...measures[0], section: name }
+  return measures
+}
+
+const sheetOf = (boxes: ScoreMeasure[][]) => melodyOf('Song', boxes.flat())
+
+test('a sheet boxed by the chart’s names binds every part, sure, to the section it is', () => {
+  fc.assert(
+    fc.property(songArb, fc.constantFrom('as', 'upper'), (song, written) => {
+      const chart = chartOf(song)
+      const form = chartForm(chart)
+      const name = (section: Section) =>
+        written === 'upper' ? labelOf(section).toUpperCase() : labelOf(section)
+      const bindings = bindSheet(
+        chart,
+        form,
+        sheetOf(song.map(section => box(name(section), [section.words])))
+      )
+      assert.deepStrictEqual(
+        bindings.map(binding => [
+          binding.box,
+          binding.section,
+          binding.variant,
+          binding.sure,
+          binding.by,
+        ]),
+        song.map((_, i) => [i, form.written[i]?.section, form.written[i]?.variant, true, 'name'])
+      )
+      assert.deepStrictEqual(unbound(form, bindings), [])
+    }),
+    params
+  )
+})
+
+test('a sheet with no names binds every part by its words, sure', () => {
+  fc.assert(
+    fc.property(songArb, song => {
+      const chart = chartOf(song)
+      const form = chartForm(chart)
+      const bindings = bindSheet(
+        chart,
+        form,
+        sheetOf(song.map(section => box(null, [section.words])))
+      )
+      // (with no names, the sheet is one box)
+      assert.equal(bindings.length, 1)
+      const [only] = song
+      if (song.length === 1 && only) {
+        assert.equal(bindings[0]?.section, form.written[0]?.section)
+        assert.equal(bindings[0]?.sure, true)
+      }
+    }),
+    params
+  )
+  // (and boxes named nothing the chart has are bound by their words)
+  fc.assert(
+    fc.property(songArb, song => {
+      const chart = chartOf(song)
+      const form = chartForm(chart)
+      const bindings = bindSheet(
+        chart,
+        form,
+        sheetOf(song.map((section, i) => box(`PART ${i + 1}`, [section.words])))
+      )
+      assert.deepStrictEqual(
+        bindings.map(binding => [binding.section, binding.variant, binding.sure, binding.by]),
+        song.map((_, i) => [form.written[i]?.section, form.written[i]?.variant, true, 'words'])
+      )
+    }),
+    params
+  )
+})
+
+test('verses under one box, a row each, bind a row to each verse', () => {
+  fc.assert(
+    fc.property(
+      fc.integer({ min: 2, max: 4 }),
+      fc.constantFrom('VERSE', 'VERSE 1 & 2', 'VERSE 1 - 4', 'VERSE 1, 2 & 3'),
+      (count, name) => {
+        const song: Song = Array.from({ length: count }, (_, i) => ({
+          kind: 'verse' as const,
+          number: i + 1,
+          letter: null,
+          length: 5,
+          words: Array.from({ length: 5 }, (_, k) => `${LETTERS[i]}a${LETTERS[k]}o`),
+        }))
+        const named = boxLabel(name).parts.length
+        // (as many rows as the box names, or all the verses under a plain VERSE)
+        const rows = name === 'VERSE' ? count : Math.min(count, named)
+        const chart = chartOf(song)
+        const form = chartForm(chart)
+        const bindings = bindSheet(
+          chart,
+          form,
+          sheetOf([
+            box(
+              name,
+              song.slice(0, rows).map(section => section.words)
+            ),
+          ])
+        )
+        assert.deepStrictEqual(
+          bindings.map(binding => [binding.row, binding.section, binding.sure]),
+          song.slice(0, rows).map((_, i) => [i, `verse-${i + 1}`, true])
+        )
+      }
+    ),
+    params
+  )
+})
+
+test('a box named for one section with another’s words under it is a question, never bound sure to its name', () => {
+  fc.assert(
+    fc.property(
+      songArb.filter(song => song.length >= 2),
+      fc.nat(),
+      fc.nat(),
+      (song, x, y) => {
+        const [i, j] = [x % song.length, y % song.length]
+        fc.pre(i !== j)
+        const chart = chartOf(song)
+        const form = chartForm(chart)
+        const named = song[i] as Section
+        const words = (song[j] as Section).words
+        const bindings = bindSheet(
+          chart,
+          form,
+          sheetOf([box(labelOf(named).toUpperCase(), [words])])
+        )
+        const [binding] = bindings
+        assert.ok(binding)
+        assert.ok(
+          !(binding.sure && binding.section === form.written[i]?.section),
+          JSON.stringify(binding)
+        )
+      }
+    ),
+    params
+  )
+})
+
+test('an unnamed first box of a bar or two leads into the box after it; longer, with no words, it is the intro', () => {
+  const song: Song = [
+    { kind: 'verse', number: 1, letter: null, length: 4, words: ['baco', 'bado', 'bafo', 'bago'] },
+  ]
+  const chart = readChart('{comment: Intro}\n[G] [C]\n{comment: Verse 1}\n[G]baco bado bafo bago')
+  const form = chartForm(chart)
+  const [verse] = song
+  assert.ok(verse)
+  const leadIn = [bar([note('C')])]
+  const lead = bindSheet(chart, form, sheetOf([leadIn, box('VERSE 1', [verse.words])]))
+  assert.deepStrictEqual(
+    lead.map(binding => [binding.by, binding.section, binding.sure]),
+    [
+      ['lead-in', 'verse-1', true],
+      ['name', 'verse-1', true],
+    ]
+  )
+  const intro = [bar([note('C')]), bar([note('D')]), bar([note('E')]), bar([note('F')])]
+  const withIntro = bindSheet(chart, form, sheetOf([intro, box('VERSE 1', [verse.words])]))
+  assert.deepStrictEqual(
+    withIntro.map(binding => [binding.by, binding.section]),
+    [
+      ['intro', 'intro'],
+      ['name', 'verse-1'],
+    ]
+  )
+  // (and with no intro in the chart, one only the sheet has)
+  const chartNoIntro = readChart('{comment: Verse 1}\n[G]baco bado bafo bago')
+  const sheetOnly = bindSheet(
+    chartNoIntro,
+    chartForm(chartNoIntro),
+    sheetOf([intro, box('VERSE 1', [verse.words])])
+  )
+  assert.deepStrictEqual(sheetOnly[0], {
+    box: 0,
+    row: 0,
+    section: null,
+    variant: null,
+    by: 'intro',
+    sure: true,
+    score: 0,
+  })
+})
+
+test('two rows of other words sure of one verse are both put to a person', () => {
+  const chart = readChart(
+    '{comment: Verse 1}\n[G]baco bado bafo bago\n{comment: Verse 2}\n[G]caco cado cafo cago'
+  )
+  const form = chartForm(chart)
+  // (a box named VERSE 1 with Verse 2's words in its second row)
+  const bindings = bindSheet(
+    chart,
+    form,
+    sheetOf([
+      box('VERSE 1', [
+        ['baco', 'bado', 'bafo', 'bago'],
+        ['zuzo', 'zuzu', 'zozo', 'zaza'],
+      ]),
+    ])
+  )
+  assert.deepStrictEqual(
+    bindings.map(binding => [binding.row, binding.section, binding.sure]),
+    [
+      [0, 'verse-1', false],
+      [1, 'verse-1', false],
+    ]
+  )
+})
+
+test('a lettered box is the variant of that letter, where the words cannot tell the variants apart', () => {
+  // (Chorus 1a and 1b: the same words, other chords)
+  const chart = readChart(
+    '{comment: Chorus 1a}\n[G]baco bado bafo bago\n{comment: Chorus 1b}\n[Em]baco bado bafo bago'
+  )
+  const form = chartForm(chart)
+  for (const [name, variant] of [
+    ['CHORUS 1A', 0],
+    ['CHORUS 1b', 1],
+  ] as const) {
+    const [binding] = bindSheet(
+      chart,
+      form,
+      sheetOf([box(name, [['baco', 'bado', 'bafo', 'bago']])])
+    )
+    assert.deepStrictEqual(
+      [binding?.section, binding?.variant, binding?.sure],
+      ['chorus-1', variant, true],
+      name
+    )
+  }
+})
+
+test('a box with no words is bound by its name, and with no name the chart has, it is a question', () => {
+  const chart = readChart(
+    '{comment: Verse 1}\n[G]baco bado bafo bago\n{comment: Instrumental}\n[|] [G] [|] [C] [|]'
+  )
+  const form = chartForm(chart)
+  const words = box('VERSE 1', [['baco', 'bado', 'bafo', 'bago']])
+  const empty = (name: string) =>
+    [1, 2, 3].map(n => bar([note('C')], { number: n, section: n === 1 ? name : null }))
+  const bindings = bindSheet(
+    chart,
+    form,
+    sheetOf([words, empty('INSTRUMENTAL'), empty('SOLO SPOT')])
+  )
+  assert.deepStrictEqual(
+    bindings.map(binding => [binding.by, binding.section, binding.sure]),
+    [
+      ['name', 'verse-1', true],
+      ['name', 'instrumental', true],
+      ['none', null, false],
+    ]
+  )
+})
+
+test('a box name is read as a label, with ranges and lists of numbers', () => {
+  const numbers = (name: string) => boxLabel(name).parts.map(part => `${part.kind} ${part.number}`)
+  assert.deepStrictEqual(numbers('VERSE 1 - 3'), ['verse 1', 'verse 2', 'verse 3'])
+  assert.deepStrictEqual(numbers('VERSE 1, 2 & 3'), ['verse 1', 'verse 2', 'verse 3'])
+  assert.deepStrictEqual(numbers('CHORUS 1 & 2'), ['chorus 1', 'chorus 2'])
+  assert.deepStrictEqual(numbers('Chorus 1  -  4/4'), ['chorus 1'])
+  // (a range too long to be verses is left as written)
+  assert.deepStrictEqual(numbers('VERSE 1 - 40'), ['verse 1'])
+})
