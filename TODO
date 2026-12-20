@@ -39,6 +39,12 @@ song data
 
 
 spaces (personal and team): the plan, the order of work and the status list are in docs/SPACES.md
+- a personal setlist that uses a church library's songs (raised 2026-12-20): today a personal setlist's songs must be in
+  the person's own library (the Worker refuses another: `worker/src/personal-setlists.ts`, OWN_SONGS; docs/CHURCH_TEAM_DESIGN.md),
+  so a wedding set the owner plays from the church's songs keeps copies of them in Personal, which go out of date. Design it
+  first: what the Worker checks (a church library the person belongs to), how the app finds and keeps such a song offline (it is
+  in another space's local IndexedDB database), and what a setlist shows when the person leaves the church or the song is
+  deleted there. The owner's two wedding setlists use the 10 songs kept in Personal for this (the other 146 were deleted)
 - Design a backup and recovery process for centrally stored data, including compromise and rogue deletion.
 - stable upgrade tests (docs/BETA_CHANNEL.md, "Test the candidate on last weeks' state"): in order, (1) make
   `scripts/clone-church-lib.ts` read through an interface both `node:sqlite` and D1 satisfy, with redaction of names and
