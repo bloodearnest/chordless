@@ -108,27 +108,68 @@ export function playOrder(melody: Score): Played[] {
     }
     for (let j = k; j < end; j++) lastEnding[j] = top
   }
+  /** Where the repeat that `start` begins is closed: its repeat sign, or the last bar of the endings after it (-1: none) */
+  const closeOf = (start: number) => {
+    let j = start
+    while (j < ms.length && ms[j]?.barline !== 'repeat-end') {
+      if (j > start && ms[j]?.repeatStart) return -1
+      j++
+    }
+    if (j >= ms.length) return -1
+    // (the endings after the repeat sign, one after another)
+    if (ms[j]?.ending) while (ms[j + 1]?.ending && !ms[j + 1]?.repeatStart) j++
+    return j
+  }
+  /** How many times a repeat is played: as it says, as its endings are numbered, or as a "4th time to Coda" in it counts */
+  const totalOf = (start: number, end: number) =>
+    Math.max(
+      timesOf(ms, start, end),
+      lastEnding[end] ?? 0,
+      ...ms.slice(start, end + 1).flatMap(m => m.directions.map(d => d.time ?? 0))
+    )
   let i = 0
   let pass = 1
   let start = 0
+  // (the times each repeat has been played, by where it starts: the endings of one may count on past a jump, as Way Maker's do:
+  // its chorus is played four times before the D.S., by endings 1, 2, 3 and 4, and twice after it, by 5 and 6)
+  const done = new Map<number, number>()
+  // (a repeat played to its end before a jump is played once after it, by its last ending)
+  let through = false
+  const visits = ms.map(() => 0)
   let jumped: 'coda' | 'fine' | 'plain' | null = null
-  // (where the jump was: the repeats of what is played again after it are not taken again, but one first met past it is, as
-  // Waiting Here For You's last chorus, three times round by its three endings, after a D.C. before it)
-  let jumpFrom = -1
+  let back = false
+  // (the bar a jump lands on is played, if it is in an ending: No Other Name's D.S. lands on its verse's 2nd-ending bar)
+  let landed = false
+  // (the times a run of endings with no repeat sign has been come to, by its first bar: they count the times round a D.C., as
+  // One Thing Remains' chorus's 1st ending is its D.C. and its 2nd and 3rd go on)
+  const reached = new Map<number, number>()
   for (let steps = 0; i < ms.length && steps < 5000; steps++) {
     const m = ms[i] as ScoreMeasure
-    const repeats = !jumped || i > jumpFrom
-    if (m.repeatStart && repeats) {
-      start = i
+    // A repeat come to from before it: its first time, or the next of its times after a jump
+    if ((m.repeatStart || i === 0) && !back) {
+      const close = closeOf(i)
+      if (close >= 0) {
+        const before = done.get(i) ?? 0
+        start = i
+        through = before >= totalOf(i, close)
+        pass = through ? 1 : before + 1
+      }
     }
-    // An ending that is not for this pass is skipped; after a jump only the last one is played
-    if (m.ending?.start || (m.ending && out.length === 0)) {
+    back = false
+    // An ending that is not for this pass is skipped; played through, only the last one is
+    let group = i
+    while (ms[group - 1]?.ending) group--
+    const close = closeOf(start)
+    const inRepeat = start <= i && close >= i
+    if (m.ending && !inRepeat && group === i) reached.set(i, (reached.get(i) ?? 0) + 1)
+    if (landed) landed = false
+    else if (m.ending?.start || (m.ending && out.length === 0)) {
       let last = 0
       for (let j = i; ms[j]?.ending; j++)
         last = Math.max(last, ...(ms[j]?.ending?.label.split(',').map(Number) ?? [0]))
-      const mine = repeats
-        ? endingHas(m.ending.label, pass)
-        : (m.ending.label.split(',').map(Number) as number[]).includes(last)
+      const mine = through
+        ? (m.ending.label.split(',').map(Number) as number[]).includes(last)
+        : endingHas(m.ending.label, inRepeat ? pass : (reached.get(group) ?? 1))
       if (!mine) {
         let j = i
         while (ms[j]?.ending && (j === i || !ms[j]?.ending?.start)) j++
@@ -136,24 +177,22 @@ export function playOrder(melody: Score): Played[] {
         continue
       }
     }
-    out.push({ measure: i, pass: repeats ? pass : 1 })
-
-    // The last ending is played, and the repeat is over: the next measures are in the first pass of whatever comes next
-    if (
-      repeats &&
-      m.ending &&
-      !ms[i + 1]?.ending &&
-      endingHas(m.ending.label, lastEnding[i] ?? 0)
-    ) {
-      pass = 1
-      start = i + 1
-    }
+    out.push({ measure: i, pass: through ? 1 : pass })
+    if (!through && start <= i) done.set(start, Math.max(done.get(start) ?? 0, pass))
+    visits[i] = (visits[i] ?? 0) + 1
 
     const dirs = m.directions
-    const toCoda = dirs.some(d => d.kind === 'to-coda') || (has(m, 'coda') && i !== codaAt)
+    // ("4th time to Coda": the fourth time the bar is played)
+    const toCoda =
+      dirs.some(d => d.kind === 'to-coda' && (d.time === null || d.time === visits[i])) ||
+      (has(m, 'coda') && i !== codaAt)
     if (jumped === 'coda' && toCoda && codaAt > i) {
       i = codaAt
       jumped = 'plain'
+      through = false
+      start = i
+      pass = 1
+      landed = true
       continue
     }
     if (jumped === 'fine' && has(m, 'fine')) break
@@ -161,18 +200,23 @@ export function playOrder(melody: Score): Played[] {
       const jump = dirs.find(d => d.kind === 'da-segno' || d.kind === 'da-capo')
       if (jump) {
         jumped = jump.al ?? 'plain'
-        jumpFrom = i
         i = jump.kind === 'da-segno' && segnoAt >= 0 ? segnoAt : 0
+        through = false
+        start = i
+        pass = 1
+        landed = true
         continue
       }
     }
-    if (repeats && m.barline === 'repeat-end') {
-      // (as many times as it says, or as its endings are numbered: Waiting Here For You's last chorus has a 3rd ending)
-      if (pass < Math.max(timesOf(ms, start, i), lastEnding[i] ?? 0)) {
-        pass++
-        i = start
-        continue
-      }
+    if (!through && m.barline === 'repeat-end' && close >= 0 && pass < totalOf(start, close)) {
+      pass++
+      i = start
+      back = true
+      continue
+    }
+    // The repeat is over: what follows is played once, until the next
+    if (close === i) {
+      through = false
       pass = 1
       start = i + 1
     }

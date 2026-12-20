@@ -176,6 +176,47 @@ describe('repeats after a jump, and endings that say how many times', () => {
     assert.deepEqual(played(m), [0, 1, 0, 2, 0, 3, 4])
   })
 
+  it('counts a repeat’s times on past a D.S., where its endings are numbered on', () => {
+    // (Way Maker's TAG 1a: endings 1 and 3, 2 and 4; twice before the D.S. and twice after it)
+    const m = melody([
+      { repeatStart: true, dirs: [{ kind: 'segno' }] },
+      { ending: '1,3', end: true },
+      { ending: '2,4' },
+      { dirs: [{ kind: 'da-segno' }] },
+    ])
+    assert.deepEqual(played(m), [0, 1, 0, 2, 3, 0, 1, 0, 2, 3])
+  })
+
+  it('goes to the coda the time a "4th time to Coda" says, and plays the repeat until then', () => {
+    // (Way Maker's last CHORUS: endings 1 and 3, then 2, and "4th time to Coda" before them)
+    const m = melody([
+      { repeatStart: true, dirs: [{ kind: 'segno' }] },
+      { dirs: [{ kind: 'to-coda', time: 4 }] },
+      { ending: '1,3', end: true },
+      { ending: '2' },
+      { dirs: [{ kind: 'da-segno', al: 'coda' }] },
+      { dirs: [{ kind: 'coda' }] },
+    ])
+    assert.deepEqual(played(m), [0, 1, 2, 0, 1, 3, 4, 0, 1, 2, 0, 1, 5])
+  })
+
+  it('plays the bar a jump lands on, though it is an ending', () => {
+    // (No Other Name's D.S. lands on its verse's 2nd ending, the pickup into the chorus)
+    const m = melody([
+      { repeatStart: true },
+      { ending: '1', end: true },
+      { ending: '2', dirs: [{ kind: 'segno' }] },
+      { dirs: [{ kind: 'da-segno' }] },
+    ])
+    assert.deepEqual(played(m), [0, 1, 0, 2, 3, 2, 3])
+  })
+
+  it('takes endings with no repeat sign by the times they are come to: a D.C. from the 1st', () => {
+    // (One Thing Remains' chorus: its 1st ending is the D.C., the 2nd goes on)
+    const m = melody([{}, { ending: '1', dirs: [{ kind: 'da-capo' }] }, { ending: '2' }, {}])
+    assert.deepEqual(played(m), [0, 1, 0, 2, 3])
+  })
+
   it('does not take again a repeat it played before a D.C., but takes one it first meets past where it jumped from', () => {
     // (a repeat, then a D.C. back to the start, then past the jump a repeat with three endings)
     const m = melody([
