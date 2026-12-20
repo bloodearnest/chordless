@@ -112,9 +112,13 @@ export function playOrder(melody: Score): Played[] {
   let pass = 1
   let start = 0
   let jumped: 'coda' | 'fine' | 'plain' | null = null
+  // (where the jump was: the repeats of what is played again after it are not taken again, but one first met past it is, as
+  // Waiting Here For You's last chorus, three times round by its three endings, after a D.C. before it)
+  let jumpFrom = -1
   for (let steps = 0; i < ms.length && steps < 5000; steps++) {
     const m = ms[i] as ScoreMeasure
-    if (m.repeatStart && !jumped) {
+    const repeats = !jumped || i > jumpFrom
+    if (m.repeatStart && repeats) {
       start = i
     }
     // An ending that is not for this pass is skipped; after a jump only the last one is played
@@ -122,9 +126,9 @@ export function playOrder(melody: Score): Played[] {
       let last = 0
       for (let j = i; ms[j]?.ending; j++)
         last = Math.max(last, ...(ms[j]?.ending?.label.split(',').map(Number) ?? [0]))
-      const mine = jumped
-        ? (m.ending.label.split(',').map(Number) as number[]).includes(last)
-        : endingHas(m.ending.label, pass)
+      const mine = repeats
+        ? endingHas(m.ending.label, pass)
+        : (m.ending.label.split(',').map(Number) as number[]).includes(last)
       if (!mine) {
         let j = i
         while (ms[j]?.ending && (j === i || !ms[j]?.ending?.start)) j++
@@ -132,11 +136,11 @@ export function playOrder(melody: Score): Played[] {
         continue
       }
     }
-    out.push({ measure: i, pass: jumped ? 1 : pass })
+    out.push({ measure: i, pass: repeats ? pass : 1 })
 
     // The last ending is played, and the repeat is over: the next measures are in the first pass of whatever comes next
     if (
-      !jumped &&
+      repeats &&
       m.ending &&
       !ms[i + 1]?.ending &&
       endingHas(m.ending.label, lastEnding[i] ?? 0)
@@ -157,18 +161,20 @@ export function playOrder(melody: Score): Played[] {
       const jump = dirs.find(d => d.kind === 'da-segno' || d.kind === 'da-capo')
       if (jump) {
         jumped = jump.al ?? 'plain'
+        jumpFrom = i
         i = jump.kind === 'da-segno' && segnoAt >= 0 ? segnoAt : 0
         continue
       }
-      if (m.barline === 'repeat-end') {
-        if (pass < timesOf(ms, start, i)) {
-          pass++
-          i = start
-          continue
-        }
-        pass = 1
-        start = i + 1
+    }
+    if (repeats && m.barline === 'repeat-end') {
+      // (as many times as it says, or as its endings are numbered: Waiting Here For You's last chorus has a 3rd ending)
+      if (pass < Math.max(timesOf(ms, start, i), lastEnding[i] ?? 0)) {
+        pass++
+        i = start
+        continue
       }
+      pass = 1
+      start = i + 1
     }
     i++
   }

@@ -163,6 +163,34 @@ describe('the play order of a lead sheet', () => {
   })
 })
 
+describe('repeats after a jump, and endings that say how many times', () => {
+  it('plays a repeat three times where its endings are numbered to three, each time through its own', () => {
+    // (Waiting Here For You's last chorus: 1st and 2nd endings with repeat signs, then a 3rd)
+    const m = melody([
+      { repeatStart: true },
+      { ending: '1', end: true },
+      { ending: '2', end: true },
+      { ending: '3' },
+      {},
+    ])
+    assert.deepEqual(played(m), [0, 1, 0, 2, 0, 3, 4])
+  })
+
+  it('does not take again a repeat it played before a D.C., but takes one it first meets past where it jumped from', () => {
+    // (a repeat, then a D.C. back to the start, then past the jump a repeat with three endings)
+    const m = melody([
+      { repeatStart: true },
+      { end: true },
+      { dirs: [{ kind: 'da-capo', text: 'D.C.' }] },
+      { repeatStart: true },
+      { ending: '1', end: true },
+      { ending: '2', end: true },
+      { ending: '3' },
+    ])
+    assert.deepEqual(played(m), [0, 1, 0, 1, 2, 0, 1, 2, 3, 4, 3, 5, 3, 6])
+  })
+})
+
 describe('the sections a sheet plays through', () => {
   const song = melody([
     { section: 'VERSE', words: ['Hold', 'the', 'light', 'high', 'tonight'] },
