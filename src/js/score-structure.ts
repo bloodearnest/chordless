@@ -19,17 +19,51 @@ export interface SheetSection {
   to: number
 }
 
-/** The sections a sheet is boxed into, in order; measures before the first box are a section of no name */
+/**
+ * The sections a sheet is boxed into, in order; measures before the first box are a section of no name. A coda the sheet does not box
+ * is a section too, "CODA" (Great Is Your Faithfulness: its bridge is the coda, inside the VERSE 2 box), where it is eight bars or
+ * more; a box that starts at it, or within two bars of its sign, is the coda's own.
+ */
 export function sheetSections(melody: Score): SheetSection[] {
+  const ms = melody.measures
+  const coda = codaStart(ms)
+  const boxed = coda >= 0 && ms.slice(coda, coda + 3).some(m => m.section)
+  // (and a coda of fewer than eight bars, a line or two, is an ending of the section it is in, not a section: over the 137
+  // sheets of a library, a coda's own section from eight bars bound most with no question)
+  const nextBox = ms.findIndex((m, i) => i > coda && m.section)
+  const short = coda >= 0 && (nextBox < 0 ? ms.length : nextBox) - coda < CODA_BARS
   const out: SheetSection[] = []
-  melody.measures.forEach((m, i) => {
-    if (m.section || i === 0) {
+  ms.forEach((m, i) => {
+    const name = m.section ?? (i === coda && !boxed && !short ? 'CODA' : null)
+    if (name || i === 0) {
       const last = out[out.length - 1]
       if (last) last.to = i
-      out.push({ name: m.section ?? '', from: i, to: melody.measures.length })
+      out.push({ name: name ?? '', from: i, to: ms.length })
     }
   })
   return out
+}
+
+/** The fewest bars an unboxed coda has to be a section of its own */
+const CODA_BARS = 8
+
+const hasDirection = (m: ScoreMeasure | undefined, kind: string) =>
+  !!m?.directions.some(d => d.kind === kind)
+
+/**
+ * Where the coda is. A sheet that says "to Coda" (its own direction) says where it leaves, and the coda is the first sign after it: a
+ * coda is often a sign and its label ("Coda") on the bars that follow, and it starts at the first. A sheet that only has the sign
+ * twice (the one to leave at and the one to arrive at) has it in the last. -1 for a sheet with none
+ */
+function codaStart(ms: ScoreMeasure[]): number {
+  const leaveAt = ms.findIndex(m => hasDirection(m, 'to-coda'))
+  let codaAt = -1
+  if (leaveAt >= 0) codaAt = ms.findIndex((m, i) => i > leaveAt && hasDirection(m, 'coda'))
+  if (codaAt < 0)
+    ms.forEach((m, i) => {
+      if (hasDirection(m, 'coda')) codaAt = i
+    })
+  return codaAt
 }
 
 /** Whether the ending's numbers ("1", "2,3") include this pass */
@@ -57,19 +91,9 @@ export interface Played {
 export function playOrder(melody: Score): Played[] {
   const ms = melody.measures
   const out: Played[] = []
-  const has = (m: ScoreMeasure | undefined, kind: string) =>
-    !!m?.directions.some(d => d.kind === kind)
+  const has = hasDirection
   const segnoAt = ms.findIndex(m => has(m, 'segno'))
-  // Where the coda is. A sheet that says "to Coda" (its own direction) says where it leaves, and the coda is the first sign
-  // after it: a coda is often a sign and its label ("Coda") on the bars that follow, and it starts at the first. A sheet that
-  // only has the sign twice (the one to leave at and the one to arrive at) has it in the last.
-  const leaveAt = ms.findIndex(m => has(m, 'to-coda'))
-  let codaAt = -1
-  if (leaveAt >= 0) codaAt = ms.findIndex((m, i) => i > leaveAt && has(m, 'coda'))
-  if (codaAt < 0)
-    ms.forEach((m, i) => {
-      if (has(m, 'coda')) codaAt = i
-    })
+  const codaAt = codaStart(ms)
   // The last numbered ending of the group of endings each measure is in: the part that is played last, after which the
   // repeat is done, though it has no repeat sign of its own to say so (a second ending ends in a plain or a double bar)
   const lastEnding: number[] = ms.map(() => 0)

@@ -312,3 +312,31 @@ describe('matching steps to the chart by lyrics', () => {
     assert.deepEqual(labels, ['Verse 1', 'Verse 2'])
   })
 })
+
+describe('a coda the sheet does not box', () => {
+  const dir = (kind: ScoreDirection['kind'], text = ''): ScoreDirection =>
+    ({ kind, text, al: null, time: null }) as unknown as ScoreDirection
+  /** A sheet: a VERSE box of four bars, then `coda` bars, the first with the coda's sign, and perhaps a box after */
+  const sheet = (coda: number, boxAt: number | null = null) =>
+    melodyOf(
+      'Song',
+      Array.from({ length: 4 + coda + 2 }, (_, i) =>
+        bar([note('C')], {
+          number: i + 1,
+          section: i === 0 ? 'VERSE' : i === boxAt ? 'ENDING' : null,
+          directions: i === 4 ? [dir('coda')] : [],
+        })
+      )
+    )
+  const names = (score: Score) =>
+    sheetSections(score).map(section => `${section.name}@${section.from + 1}`)
+
+  it('is a section of its own where it is eight bars or more: Great Is Your Faithfulness’s bridge', () => {
+    assert.deepEqual(names(sheet(9)), ['VERSE@1', 'CODA@5'])
+  })
+
+  it('is an ending of the section it is in where it is shorter, and a box at or just after its sign is its own', () => {
+    assert.deepEqual(names(sheet(3)), ['VERSE@1'])
+    assert.deepEqual(names(sheet(9, 5)), ['VERSE@1', 'ENDING@6'])
+  })
+})

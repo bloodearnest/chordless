@@ -77,8 +77,11 @@ const wordsOf = (sections: ReadSection[]) =>
   lyricWords(
     sections
       .flatMap(section => section.lines)
-      .flatMap(line => line.pieces.map(piece => (piece.type === 'words' ? piece.text : ' ')))
+      // (a chord sits in a word as often as between two: "Je[C]sus". Only a space parts words, and the end of a line)
+      .map(line => line.pieces.map(piece => (piece.type === 'words' ? piece.text : '')).join(''))
       .join(' ')
+      // (and SongSelect writes a word the chords split as "Je - sus": a hyphen on its own joins the two)
+      .replace(/(\p{L})\s+-\s+(\p{L})/gu, '$1$2')
   )
 const chordsOf = (sections: ReadSection[]) =>
   sections
