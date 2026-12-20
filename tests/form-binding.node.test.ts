@@ -565,6 +565,28 @@ test('a row of words marked "*", alternatives for words of the rows above it, is
   )
 })
 
+test('a later row under a plain name, where the chart has no other of its kind, is that one again: its second time round', () => {
+  // (Saviour Of The World's BRIDGE: two rows, the chart's one Bridge's halves; the second's words are word for word Verse 2's last
+  // lines too)
+  const chart = readChart(
+    '{comment: Verse 1}\n[G]baco bado bafo bago\n{comment: Verse 2}\n[G]daco dado jaco jado jafo jago\n{comment: Bridge}\n[C]caco cado cafo jaco jado jafo jago'
+  )
+  const form = chartForm(chart)
+  const sheet = sheetOf([
+    box('BRIDGE', [
+      ['caco', 'cado', 'cafo'],
+      ['jaco', 'jado', 'jafo', 'jago'],
+    ]),
+  ])
+  assert.deepStrictEqual(
+    bindSheet(chart, form, sheet).map(each => [each.row, each.section, each.sure]),
+    [
+      [0, 'bridge', true],
+      [1, 'bridge', true],
+    ]
+  )
+})
+
 test('a row with words in a box’s last bar only is the pickup into the next box’s rows: part of the box', () => {
   // (Way Maker's first CHORUS: one row, and under its last bar "You are here" twice, into VERSE 2 & 3's two rows)
   const chart = readChart(

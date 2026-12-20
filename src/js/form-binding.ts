@@ -271,8 +271,9 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
       // (the sections earlier rows of this box are bound to: under a plain VERSE, each row is another verse)
       const taken = new Set(bindings.filter(each => each.box === index).map(each => each.section))
       const all = part ? ofPart(part) : []
-      const named =
-        part?.number === null && row > 0 ? all.filter(each => !taken.has(each.section.id)) : all
+      // (and where the chart has no other, the box's name is that one again: Saviour Of The World's BRIDGE, twice round)
+      const others = all.filter(each => !taken.has(each.section.id))
+      const named = part?.number === null && row > 0 && others.length ? others : all
       // (a later row of a box named for one section, whose words are another of its kind's better, is that one: All Heaven
       // Declares' CHORUS 1 has Chorus 2's words under it)
       if (part && parts.length === 1 && row > 0 && words.length >= 3) {
