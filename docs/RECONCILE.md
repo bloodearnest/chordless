@@ -49,7 +49,8 @@ below count a song once per library; the percentages may stand, the counts are t
   ChordPro and lead sheet PDFs, the PDF's text included: `scripts/derived-charts-report.ts`, "134 of 137 songs with none"):
   When I Survey (a chord clash in a verse), You Are Good and Greater Than It All (words missing: a bridge in another
   language, a verse in the sheet's small type). Two of the three are what the sheet's reader misses, not another version;
-  only When I Survey is kept as two versions in the library. Run over the stored MusicXML alone the detector says 11, the
+  all three are kept as two versions in the church's library (the import split them: an "Original", with the detector's
+  result stored, and a "SongSelect Lead Sheet" made from the sheet), so its form asks nothing of them. Run over the stored MusicXML alone the detector says 11, the
   8 more all words missing (5 of a later verse of the chart, 3 of a chorus of the sheet): the small type is in the PDF, not
   the MusicXML, so the detector is to be run with the PDF. Reconciling is the
   exception's opposite: most songs are one song.
