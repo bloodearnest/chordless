@@ -378,3 +378,24 @@ test('church routes keep method errors, cache policies and path boundaries', asy
     misses.map(path => `GET ${path}`)
   )
 })
+
+test('share and overlay routes leave unrelated paths and non-GET setlist links to assets', async () => {
+  const { send, assetRequests } = setup()
+  const misses = [
+    '/api/shares/guess',
+    '/api/shares/sh_aaaaaaaaaaaaaaaaaaaaaa/',
+    '/api/shares/sh_aaaaaaaaaaaaaaaaaaaaa%61',
+    '/api/account/overlays/',
+    '/api/account/other',
+    '/api/setlists/a%2Fb/access',
+    `/api/setlists/${'a'.repeat(65)}/access`,
+  ]
+  for (const path of misses) await send(path)
+  const access = '/api/setlists/team-set/access'
+  for (const method of ['POST', 'HEAD']) await send(access, { method })
+  assert.deepEqual(assetRequests, [
+    ...misses.map(path => `GET ${path}`),
+    `POST ${access}`,
+    `HEAD ${access}`,
+  ])
+})

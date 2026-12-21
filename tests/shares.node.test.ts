@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
-import { setlistAccess } from '../worker/src/setlist-access.ts'
-import { handleShares, removeEndedShares } from '../worker/src/shares.ts'
+import { removeEndedShares } from '../worker/src/shares.ts'
+import { contractRequest } from './contract-request.ts'
 import { d1Db } from './d1-db.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
@@ -138,7 +138,7 @@ function rig() {
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
-    return setlistAccess(request, env, new URL(request.url).pathname) ?? handleShares(request, env)
+    return contractRequest(request, env)
   }
   return { db, sql, env, objects, send }
 }
@@ -150,13 +150,11 @@ test('a direct setlist link locates a setlist only for someone who can read it',
   const anonymous = await send(null, 'GET', team)
   assert.equal(anonymous.status, 401)
   assert.equal(anonymous.headers.get('Cache-Control'), 'private, no-store')
-  assert.equal((await send('reader', 'POST', team)).status, 404)
-  const unavailable = await setlistAccess(
-    new Request(`https://example.test${team}`),
-    { ...env, DB: undefined },
-    team
-  )
-  assert.equal(unavailable?.status, 503)
+  const unavailable = await contractRequest(new Request(`https://example.test${team}`), {
+    ...env,
+    DB: undefined,
+  })
+  assert.equal(unavailable.status, 503)
   assert.equal((await send('other', 'GET', team)).status, 404)
   const member = await send('reader', 'GET', team)
   assert.equal(member.headers.get('Cache-Control'), 'private, no-store')
@@ -229,7 +227,6 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
   )
   assert.equal((await send('leader', 'POST', '/api/shares', { setlistId: '../x' })).status, 404)
   assert.equal((await send('leader', 'GET', '/api/shares')).status, 404, 'no setlist named')
-  assert.equal((await send('leader', 'GET', '/api/other')).status, 404)
   assert.equal((await send('leader', 'PATCH', '/api/shares')).status, 404)
 
   // A writer makes one: a long unguessable id, ending two weeks after the setlist's date
@@ -297,7 +294,6 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
     404,
     'a link that never was'
   )
-  assert.equal((await send(null, 'GET', '/api/shares/guess')).status, 404, 'not the shape of one')
 
   // The link is never updated: a change to the setlist or a song is what is read next, and the old copy is out of date
   sql
@@ -436,7 +432,7 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
   )
   assert.equal(
     (
-      await handleShares(
+      await contractRequest(
         new Request('https://example.test/api/shares/sh_aaaaaaaaaaaaaaaaaaaaaa'),
         {} as Env
       )
@@ -475,4 +471,23 @@ test('the daily cleanup removes the rows of shares that ended a week ago', async
     1,
     'a stopped one goes too'
   )
+})
+
+test('HEAD on a share stays private and never reads a chart', async () => {
+  const { send, env, sql } = rig()
+  try {
+    const made = await send('writer', 'POST', '/api/shares', { setlistId: 'team-set' })
+    const { shareId } = (await made.json()) as { shareId: string }
+    env.SONG_BUCKET.get = async () => assert.fail('Unexpected chart read')
+    for (const path of ['/api/shares', `/api/shares/${shareId}`]) {
+      for (const who of [null, 'writer']) {
+        const response = await send(who, 'HEAD', path)
+        assert.equal(response.status, who ? 404 : 401)
+        assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
+        assert.equal(response.headers.get('Vary'), 'Authorization')
+      }
+    }
+  } finally {
+    sql.close()
+  }
 })

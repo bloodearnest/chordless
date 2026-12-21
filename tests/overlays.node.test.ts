@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Env } from '../worker/src/env.ts'
-import { handleOverlays } from '../worker/src/overlays.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
+import { contractRequest } from './contract-request.ts'
 import { d1Db } from './d1-db.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
@@ -68,11 +68,10 @@ test('what a person keeps is one document of theirs alone, versioned, and reache
     who: string | null,
     method: string,
     body?: unknown,
-    headers: Record<string, string> = {},
-    path = '/api/account/overlays'
+    headers: Record<string, string> = {}
   ) =>
-    handleOverlays(
-      new Request(`https://example.test${path}`, {
+    contractRequest(
+      new Request('https://example.test/api/account/overlays', {
         method,
         headers: {
           ...(who === null
@@ -98,10 +97,9 @@ test('what a person keeps is one document of theirs alone, versioned, and reache
 
   // Who asks, and what is said to anything in between
   assert.equal((await send(null, 'GET')).status, 401)
-  assert.equal((await send('me', 'GET', undefined, {}, '/api/account/other')).status, 404)
   assert.equal((await send('me', 'DELETE')).status, 404)
   assert.equal(
-    (await handleOverlays(new Request('https://example.test/api/account/overlays'), {} as Env))
+    (await contractRequest(new Request('https://example.test/api/account/overlays'), {} as Env))
       .status,
     503
   )
