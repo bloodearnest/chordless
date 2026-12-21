@@ -14,15 +14,12 @@
 import type { Derived } from '../../src/js/derived-chart.ts'
 import type { Score } from '../../src/js/score.ts'
 import { sha256Hex, toHex } from '../../src/js/utils/bytes.ts'
-import type { Env, SongBucket } from './env.ts'
-import { jsonResponse, privateResponse, Refusal, refusing } from './http.ts'
-import { authorizeLibrary, canWrite } from './library-songs.ts'
+import type { SongBucket } from './env.ts'
+import { jsonResponse, Refusal } from './http.ts'
+import type { LibraryRequest } from './library-api.ts'
+import { canWrite } from './library-songs.ts'
 import { recordError } from './trace.ts'
 
-const PATH =
-  /^\/api\/(libraries|teams)\/([A-Za-z0-9_-]{1,64})\/(?:library\/)?songs\/([A-Za-z0-9_-]{1,64})\/pdf$/
-/** Where an import stages a PDF, before the song it belongs to is known (docs/DERIVED_CHARTS.md, "The staged import") */
-const STAGE_PATH = /^\/api\/(libraries|teams)\/([A-Za-z0-9_-]{1,64})\/(?:library\/)?import\/pdfs$/
 /** A staged PDF nobody imported is taken away after this long */
 const STAGED_FOR_MS = 3 * 24 * 60 * 60 * 1000
 
@@ -35,8 +32,6 @@ const MAX_PDF_BYTES = 1024 * 1024
  */
 const newKey = (prefix: string) =>
   `${prefix}${String(9_999_999_999_999 - Date.now()).padStart(13, '0')}-${crypto.randomUUID().slice(0, 8)}.pdf`
-
-export const isLibraryPdfPath = (path: string) => PATH.test(path) || STAGE_PATH.test(path)
 
 /** The lead sheet in a PDF, as the score and as MusicXML, or null when it is not one that can be read */
 async function readLeadSheet(pdf: ArrayBuffer): Promise<{ score: Score; musicxml: string } | null> {
@@ -107,19 +102,8 @@ async function sweepStaged(bucket: SongBucket, prefix: string): Promise<void> {
  * and the answer is what the import needs to pair it with its ChordPro and to build the song. Nothing is a song yet: it becomes the
  * song's PDF when the import puts it there (`PUT .../songs/<uuid>/pdf?stage=<id>`). Only the account that staged it may use it.
  */
-async function stage(
-  request: Request,
-  env: Env,
-  scope: string,
-  scopeId: string
-): Promise<Response> {
-  if (request.method !== 'POST') throw new Refusal(404, 'Not found')
-  const { bucket, accountId, libraryId, permitted } = await authorizeLibrary(
-    request,
-    env,
-    scope,
-    scopeId
-  )
+export async function stagePdf({ request, access }: LibraryRequest) {
+  const { bucket, accountId, libraryId, permitted } = access
   if (!canWrite(permitted))
     throw new Refusal(403, 'Only a worship leader or admin can change this library')
   const pdf = await readPdfBody(request)
@@ -154,97 +138,85 @@ async function readPdfBody(request: Request): Promise<ArrayBuffer> {
   return pdf
 }
 
-export function handleLibraryPdf(request: Request, env: Env): Promise<Response> {
-  const answer = refusing(async () => {
-    const url = new URL(request.url)
-    const staging = STAGE_PATH.exec(url.pathname)
-    if (staging) return stage(request, env, staging[1], staging[2])
-    const match = PATH.exec(url.pathname)
-    if (!match) throw new Refusal(404, 'Not found')
-    const [, scope, scopeId, songId] = match
-    const { db, bucket, accountId, libraryId, permitted } = await authorizeLibrary(
-      request,
-      env,
-      scope,
-      scopeId
-    )
-    const song = await db
-      .prepare(
-        'SELECT song_id, bundle_ref FROM library_songs WHERE library_id = ? AND song_uuid = ?'
-      )
-      .bind(libraryId, songId)
-      .first<{ song_id: string; bundle_ref: string | null }>()
-    if (!song) throw new Refusal(404, 'No such song')
-    // (encoded: a song's id is built from its title, and a slash in it must not be a step in the key)
-    const prefix = `library/${libraryId}/song-pdfs/${encodeURIComponent(song.song_id)}/`
+export async function songPdf(
+  { request, params: { songId }, access }: LibraryRequest,
+  action?: 'read' | 'write'
+) {
+  const url = new URL(request.url)
+  const { db, bucket, accountId, libraryId, permitted } = access
+  const song = await db
+    .prepare('SELECT song_id, bundle_ref FROM library_songs WHERE library_id = ? AND song_uuid = ?')
+    .bind(libraryId, songId)
+    .first<{ song_id: string; bundle_ref: string | null }>()
+  if (!song) throw new Refusal(404, 'No such song')
+  // (encoded: a song's id is built from its title, and a slash in it must not be a step in the key)
+  const prefix = `library/${libraryId}/song-pdfs/${encodeURIComponent(song.song_id)}/`
 
-    if (request.method === 'GET') {
-      const [newest] = (await bucket.list({ prefix, limit: 1 })).objects
-      const object = newest && (await bucket.get(newest.key))
-      if (!object) throw new Refusal(404, 'This song has no source PDF')
-      return new Response(await object.arrayBuffer(), {
-        headers: {
-          'Content-Type': 'application/pdf',
-          'Content-Disposition': 'attachment; filename="source.pdf"',
+  if (action === 'read') {
+    const [newest] = (await bucket.list({ prefix, limit: 1 })).objects
+    const object = newest && (await bucket.get(newest.key))
+    if (!object) throw new Refusal(404, 'This song has no source PDF')
+    return new Response(await object.arrayBuffer(), {
+      headers: {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': 'attachment; filename="source.pdf"',
+      },
+    })
+  }
+
+  if (action === 'write') {
+    if (!canWrite(permitted))
+      throw new Refusal(403, 'Only a worship leader or admin can change this library')
+    // (a staged PDF is taken from the staging area: nothing is sent again)
+    const staged = url.searchParams.get('stage')
+    let pdf: ArrayBuffer
+    let stagedKey: string | null = null
+    if (staged !== null) {
+      if (!/^[A-Za-z0-9-]{8,64}$/.test(staged)) throw new Refusal(400, 'Invalid stage')
+      stagedKey = `library/${libraryId}/staging/${staged}.pdf`
+      const object = await bucket.get(stagedKey)
+      // (another account's staged PDF is as good as none)
+      if (!object || object.customMetadata?.importedBy !== accountId)
+        throw new Refusal(404, 'No such staged PDF')
+      pdf = await object.arrayBuffer()
+    } else pdf = await readPdfBody(request)
+    const origin = url.searchParams.get('origin') ?? 'file'
+    if (!/^[a-z][a-z0-9-]{0,31}$/.test(origin)) throw new Refusal(400, 'Invalid origin')
+    const name = url.searchParams.get('name')
+    if (name !== null && (name.length < 1 || name.length > 200))
+      throw new Refusal(400, 'Invalid file name')
+
+    // (a copy: the reader may take the bytes it is given)
+    const lead = await readLeadSheet(pdf.slice(0))
+    const pdfSha = toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', pdf)))
+    const musicxmlSha = lead ? await sha256Hex(lead.musicxml) : null
+    // An import of what the song already has is no import: the same PDF, or another PDF that says the same lead sheet (a sheet
+    // printed again), keeps nothing new. What is kept is each PDF that says something new, and the newest is the song's.
+    const [newest] = (await bucket.list({ prefix, limit: 1 })).objects
+    const known = newest && (await bucket.get(newest.key))?.customMetadata
+    const unchanged =
+      Boolean(known) &&
+      (known?.pdfSha === pdfSha || (musicxmlSha !== null && known?.musicxmlSha === musicxmlSha))
+    if (!unchanged) {
+      await bucket.put(newKey(prefix), pdf, {
+        httpMetadata: { contentType: 'application/pdf' },
+        customMetadata: {
+          origin,
+          ...(name === null ? {} : { name }),
+          importedBy: accountId,
+          importedAt: new Date().toISOString(),
+          pdfSha,
+          ...(musicxmlSha === null ? {} : { musicxmlSha }),
         },
       })
     }
-
-    if (request.method === 'PUT') {
-      if (!canWrite(permitted))
-        throw new Refusal(403, 'Only a worship leader or admin can change this library')
-      // (a staged PDF is taken from the staging area: nothing is sent again)
-      const staged = url.searchParams.get('stage')
-      let pdf: ArrayBuffer
-      let stagedKey: string | null = null
-      if (staged !== null) {
-        if (!/^[A-Za-z0-9-]{8,64}$/.test(staged)) throw new Refusal(400, 'Invalid stage')
-        stagedKey = `library/${libraryId}/staging/${staged}.pdf`
-        const object = await bucket.get(stagedKey)
-        // (another account's staged PDF is as good as none)
-        if (!object || object.customMetadata?.importedBy !== accountId)
-          throw new Refusal(404, 'No such staged PDF')
-        pdf = await object.arrayBuffer()
-      } else pdf = await readPdfBody(request)
-      const origin = url.searchParams.get('origin') ?? 'file'
-      if (!/^[a-z][a-z0-9-]{0,31}$/.test(origin)) throw new Refusal(400, 'Invalid origin')
-      const name = url.searchParams.get('name')
-      if (name !== null && (name.length < 1 || name.length > 200))
-        throw new Refusal(400, 'Invalid file name')
-
-      // (a copy: the reader may take the bytes it is given)
-      const lead = await readLeadSheet(pdf.slice(0))
-      const pdfSha = toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', pdf)))
-      const musicxmlSha = lead ? await sha256Hex(lead.musicxml) : null
-      // An import of what the song already has is no import: the same PDF, or another PDF that says the same lead sheet (a sheet
-      // printed again), keeps nothing new. What is kept is each PDF that says something new, and the newest is the song's.
-      const [newest] = (await bucket.list({ prefix, limit: 1 })).objects
-      const known = newest && (await bucket.get(newest.key))?.customMetadata
-      const unchanged =
-        Boolean(known) &&
-        (known?.pdfSha === pdfSha || (musicxmlSha !== null && known?.musicxmlSha === musicxmlSha))
-      if (!unchanged) {
-        await bucket.put(newKey(prefix), pdf, {
-          httpMetadata: { contentType: 'application/pdf' },
-          customMetadata: {
-            origin,
-            ...(name === null ? {} : { name }),
-            importedBy: accountId,
-            importedAt: new Date().toISOString(),
-            pdfSha,
-            ...(musicxmlSha === null ? {} : { musicxmlSha }),
-          },
-        })
-      }
-      if (stagedKey) await bucket.delete([stagedKey])
-      return jsonResponse({
-        sizeBytes: pdf.byteLength,
-        unchanged,
-        musicxml: lead?.musicxml ?? null,
-        derived: lead ? await derive(lead, await chordproOf(bucket, song.bundle_ref)) : null,
-      })
-    }
-    throw new Refusal(404, 'Not found')
-  })
-  return answer.then(response => privateResponse(response, 'private, no-store'))
+    if (stagedKey) await bucket.delete([stagedKey])
+    return jsonResponse({
+      sizeBytes: pdf.byteLength,
+      unchanged,
+      musicxml: lead?.musicxml ?? null,
+      derived: lead ? await derive(lead, await chordproOf(bucket, song.bundle_ref)) : null,
+    })
+  }
+  throw new Refusal(404, 'Not found')
 }

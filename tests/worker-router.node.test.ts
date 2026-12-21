@@ -323,3 +323,26 @@ test('a socket asked of an API path nothing answers is a 404, not the app’s pa
   assert.equal(response.status, 404)
   assert.deepEqual(assetRequests, [])
 })
+
+test('library aliases and unknown pad paths stay private, while unrelated HEAD requests reach assets', async () => {
+  const { send, assetRequests } = setup()
+  for (const prefix of [
+    '/api/libraries/lib',
+    '/api/teams/team',
+    '/api/libraries/lib/library',
+    '/api/teams/team/library',
+  ]) {
+    for (const suffix of ['/songs/s1/history', '/songs/s1/pdf', '/pads/unknown/path']) {
+      const response = await send(prefix + suffix, { method: 'HEAD' })
+      assert.equal(response.status, 503)
+      assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
+      assert.equal(response.headers.get('Vary'), 'Authorization')
+      assert.equal(response.body, null)
+    }
+    assert.equal((await send(`${prefix}/import/pdfs`)).status, 404)
+    assert.equal((await send(`${prefix}/import/pdfs`, { method: 'POST' })).status, 503)
+  }
+  const miss = '/api/libraries/lib/songs/s1/history/invalid'
+  await send(miss, { method: 'HEAD' })
+  assert.deepEqual(assetRequests, [`HEAD ${miss}`])
+})

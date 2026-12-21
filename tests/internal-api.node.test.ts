@@ -13,7 +13,7 @@ import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { checkAnswer, checkInput } from './api-contract.ts'
 import { d1Db } from './d1-db.ts'
 import { setup as librarySetup } from './library-activity-setup.ts'
-import { handleLibrarySongs } from './library-song-request.ts'
+import { libraryRequest } from './library-request.ts'
 import { FakeServer } from './space-server-fake.ts'
 
 // Only the schema shapes exercised here. Fail on a new shape so it
@@ -207,30 +207,44 @@ test('a team and its church library share the same song, content and version', a
           .prepare(`INSERT INTO teams (space_id,name,owner_account_id,owner_email,created_at,updated_at,church_id)
       VALUES ('team','Team','admin','admin@example.test',?,?,'church')`)
           .run(now, now)
-        async function send(operationId: string, status: number, body?: unknown) {
+        async function send(operationId: string, status: number, body?: unknown, entryId = '') {
           const route = internalRoutes.find(r => r.operationId === operationId)
           assert.ok(route, operationId)
           checkInput(route, body)
           const path = route.path
             .replace('{scopeId}', route.path.startsWith('/api/teams/') ? 'team' : 'lib')
             .replace('{songId}', songId)
-          const answer = await call(
-            handleLibrarySongs,
-            'admin',
-            route.method.toUpperCase(),
-            path,
-            body
-          )
+            .replace('{entryId}', entryId)
+          const answer = await call(libraryRequest, 'admin', route.method.toUpperCase(), path, body)
           assert.equal(answer.status, status, operationId)
           return (await checkAnswer(route, answer)).data
         }
         const created = await send('putTeamSong', 201, { baseVersion: null, song: meta, bundle })
         assert.deepEqual(await send('readLibrarySongBundle', 200), { song: created.song, bundle })
         assert.deepEqual(await send('listTeamSongs', 200), { songs: [created.song] })
+        const listed = await send('listTeamSongHistory', 200)
+        assert.equal(listed.mayRestore, true)
+        const [{ id }] = z
+          .array(z.object({ id: z.string() }))
+          .length(1)
+          .parse(listed.entries)
+        assert.deepEqual(await send('readLibrarySongHistory', 200, undefined, id), {
+          id,
+          chordpro: bundle.chordpro,
+        })
         await send('setLibrarySongState', 200, { deleted: true, baseVersion: 1 })
         const restored = await send('setTeamSongState', 200, { deleted: false, baseVersion: 2 })
         assert.deepEqual(await send('readTeamSongBundle', 200), { song: restored.song, bundle })
         assert.deepEqual(await send('listLibrarySongs', 200), { songs: [restored.song] })
+        const changed = await send('putLibrarySong', 200, {
+          baseVersion: 3,
+          song: meta,
+          bundle: { ...bundle, chordpro: `${bundle.chordpro} changed` },
+        })
+        const stale = await send('restoreTeamSong', 409, { baseVersion: 3 }, id)
+        assert.deepEqual(stale.current, changed.song)
+        const reverted = await send('restoreLibrarySong', 200, { baseVersion: 4 }, id)
+        assert.deepEqual(await send('readTeamSongBundle', 200), { song: reverted.song, bundle })
       } finally {
         sql.close()
       }

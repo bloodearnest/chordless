@@ -1,7 +1,7 @@
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { d1Db } from './d1-db.ts'
-import { handleLibrarySongs } from './library-song-request.ts'
+import { libraryRequest } from './library-request.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
 export const FULL_TIMESTAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/
@@ -79,7 +79,7 @@ export function setup() {
     text: string,
     extra: Record<string, unknown> = {}
   ) =>
-    handleLibrarySongs(
+    libraryRequest(
       new Request(`https://example.test/api/libraries/lib/songs/${songUuid}`, {
         method: 'PUT',
         headers: {
@@ -96,7 +96,7 @@ export function setup() {
       env
     )
   const patch = async (account: string, songUuid: string, deleted: boolean, baseVersion: number) =>
-    handleLibrarySongs(
+    libraryRequest(
       new Request(`https://example.test/api/libraries/lib/songs/${songUuid}`, {
         method: 'PATCH',
         headers: {
@@ -107,7 +107,7 @@ export function setup() {
       }),
       env
     )
-  /** Any request to a handler, as an account: `call(handleLibraryHistory, 'admin', 'GET', '/api/libraries/lib/songs/s1/history')` */
+  /** Any request to a handler, as an account: `call(libraryRequest, 'admin', 'GET', '/api/libraries/lib/songs/s1/history')` */
   const call = async (
     handler: (request: Request, env: Env) => Promise<Response>,
     account: string,

@@ -8,7 +8,7 @@ import { test } from 'node:test'
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { d1Db } from './d1-db.ts'
-import { handleLibrarySongs } from './library-song-request.ts'
+import { libraryRequest } from './library-request.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
 const T = '2026-11-27T10:00:00.000Z'
@@ -72,7 +72,7 @@ test('a chart already in the church library is told back, not added twice; a dif
     chordpro: string,
     base: number | null = null
   ) =>
-    handleLibrarySongs(
+    libraryRequest(
       new Request(`https://example.test/api/libraries/${library}/songs/${id}`, {
         method: 'PUT',
         headers: {

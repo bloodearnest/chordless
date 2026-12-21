@@ -15,10 +15,13 @@
  * the old files first). So a team member cannot wipe the team's pads by mistake; they give the set
  * another name. Only sets and files the space's tree holds are reached.
  */
+import { z } from 'zod'
 import { normalizePadKey, PAD_FILE_KEYS } from '../../src/js/pad-keys.ts'
 import type { PadStorage } from '../../src/js/storage/types.ts'
 import { atLeast, type TeamRole } from '../../src/js/team-roles.ts'
+import { errorBody, json } from './api-contract.ts'
 import { jsonResponse, Refusal, readJson } from './http.ts'
+import type { LibraryOperation } from './library-api.ts'
 
 /** The largest pad file taken: a pad is a few MB, and the Worker holds an upload while it sends it */
 export const MAX_PAD_BYTES = 20 * 1024 * 1024
@@ -56,65 +59,138 @@ export async function padAudio(request: Request): Promise<Blob> {
   return new Blob([audio], { type: 'audio/mpeg' })
 }
 
-/** Answer a request under `/pads`, or null if it is none of these */
-export async function handlePadRequest(
-  request: Request,
-  rest: string,
-  { pads, role, owned }: PadContext
-): Promise<Response | null> {
-  const method = request.method
-  const admin = atLeast(role, 'admin')
-
-  if (rest === '/pads' && method === 'GET') return jsonResponse(await pads.listSets())
-  if (rest === '/pads' && method === 'POST') {
-    const name = setName((await readJson(request)).name)
-    const there = (await pads.listSets()).find(set => set.name === name)
-    if (there && !admin) {
-      throw new Refusal(
-        409,
-        `There is already a pad set called “${name}” here: give yours another name (only an admin can replace one)`
-      )
-    }
-    return jsonResponse({ ref: await pads.ensureSet(name) })
-  }
-
-  const file = /^\/pads\/files\/([^/]+)$/.exec(rest)
-  if (file && method === 'GET') {
-    const ref = decodeURIComponent(file[1])
-    if (!(await owned(ref))) return jsonResponse({ error: 'No such file' }, 404)
-    return new Response(await pads.readStream(ref), {
-      // (the page keeps the audio itself, in its own cache: nothing on the way may keep it)
-      headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' },
-    })
-  }
-
-  const set = /^\/pads\/([^/]+)(\/files|\/files\/[^/]+|\/trash)$/.exec(rest)
-  if (!set) return null
-  const setRef = decodeURIComponent(set[1])
-  const action = set[2]
-
-  if (action === '/files' && method === 'GET') {
-    if (!(await owned(setRef))) return notFound()
-    return jsonResponse(await pads.listFiles(setRef))
-  }
-  if (action === '/trash' && method === 'POST') {
-    if (!admin) throw new Refusal(403, 'Only an admin can replace or remove a pad set')
-    if (!(await owned(setRef))) return notFound()
-    await pads.trashFiles(setRef)
-    return new Response(null, { status: 204 })
-  }
-  if (action.startsWith('/files/') && method === 'PUT') {
-    const key = normalizePadKey(decodeURIComponent(action.slice('/files/'.length)))
-    if (!key || !PAD_FILE_KEYS.some(each => each === key)) {
-      throw new Refusal(400, 'Not a pad key')
-    }
-    const audio = await padAudio(request)
-    if (!(await owned(setRef))) return notFound()
-    if (!admin && (await pads.listFiles(setRef)).some(each => each.padKey === key)) {
-      throw new Refusal(409, `This pad set already has ${key}: only an admin can replace it`)
-    }
-    await pads.addFile(setRef, key, audio)
-    return new Response(null, { status: 204 })
-  }
-  return null
+export const audioContent = {
+  'audio/mpeg': { schema: { type: 'string' as const, format: 'binary' } },
 }
+export const audioErrors = {
+  400: { description: 'Invalid pad key or empty audio', content: errorBody },
+  413: { description: 'Audio exceeds 20 MiB', content: errorBody },
+  415: { description: 'Expected audio/mpeg', content: errorBody },
+}
+export const setBody = z.object({ name: z.string().min(1).max(MAX_SET_NAME) })
+export const setResponses = {
+  200: { description: 'Pad set reference', content: json(z.strictObject({ ref: z.string() })) },
+  400: { description: 'Invalid pad set', content: errorBody },
+  409: { description: 'Pad set already exists or changed', content: errorBody },
+}
+type PadOperation = Omit<LibraryOperation, 'handler'> & {
+  handler: (
+    context: PadContext,
+    request: Request,
+    params: Record<string, string>
+  ) => Promise<Response>
+}
+export const padRoutes: PadOperation[] = [
+  {
+    method: 'get',
+    path: '/pads',
+    operationId: { libraries: 'listLibraryPads', teams: 'listTeamPads' },
+    responses: {
+      200: {
+        description: 'Pad sets by name',
+        content: json(
+          z.array(z.strictObject({ ref: z.string(), name: z.string(), modified: z.string() }))
+        ),
+      },
+    },
+    handler: async ({ pads }) => jsonResponse(await pads.listSets()),
+  },
+  {
+    method: 'post',
+    path: '/pads',
+    operationId: { libraries: 'ensureLibraryPads', teams: 'ensureTeamPads' },
+    request: { body: { required: true, content: json(setBody) } },
+    responses: setResponses,
+    handler: async ({ pads, role }, request) => {
+      const admin = atLeast(role, 'admin')
+      const name = setName((await readJson(request)).name)
+      const there = (await pads.listSets()).find(set => set.name === name)
+      if (there && !admin) {
+        throw new Refusal(
+          409,
+          `There is already a pad set called “${name}” here: give yours another name (only an admin can replace one)`
+        )
+      }
+      return jsonResponse({ ref: await pads.ensureSet(name) })
+    },
+  },
+  {
+    method: 'get',
+    path: '/pads/files/{ref}',
+    operationId: { libraries: 'readLibraryPad', teams: 'readTeamPad' },
+    responses: { 200: { description: 'Stream pad audio', content: audioContent } },
+    handler: async ({ pads, owned }, _request, { ref }) => {
+      if (!(await owned(ref))) return jsonResponse({ error: 'No such file' }, 404)
+      return new Response(await pads.readStream(ref), {
+        // (the page keeps the audio itself, in its own cache: nothing on the way may keep it)
+        headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'no-store' },
+      })
+    },
+  },
+  {
+    method: 'get',
+    path: '/pads/{setRef}/files',
+    operationId: { libraries: 'listLibraryPadFiles', teams: 'listTeamPadFiles' },
+    responses: {
+      200: {
+        description: 'Audio files in this set',
+        content: json(
+          z.array(
+            z.strictObject({
+              ref: z.string(),
+              name: z.string(),
+              padKey: z.string(),
+              type: z.literal('audio/mpeg'),
+              size: z.int(),
+            })
+          )
+        ),
+      },
+    },
+    handler: async ({ pads, owned }, _request, { setRef }) => {
+      if (!(await owned(setRef))) return notFound()
+      return jsonResponse(await pads.listFiles(setRef))
+    },
+  },
+  {
+    method: 'post',
+    path: '/pads/{setRef}/trash',
+    operationId: { libraries: 'trashLibraryPads', teams: 'trashTeamPads' },
+    responses: {
+      204: { description: 'Files removed' },
+      409: { description: 'Pad sets changed', content: errorBody },
+    },
+    handler: async ({ pads, role, owned }, _request, { setRef }) => {
+      const admin = atLeast(role, 'admin')
+      if (!admin) throw new Refusal(403, 'Only an admin can replace or remove a pad set')
+      if (!(await owned(setRef))) return notFound()
+      await pads.trashFiles(setRef)
+      return new Response(null, { status: 204 })
+    },
+  },
+  {
+    method: 'put',
+    path: '/pads/{setRef}/files/{key}',
+    operationId: { libraries: 'putLibraryPad', teams: 'putTeamPad' },
+    request: { body: { required: true, content: audioContent } },
+    responses: {
+      ...audioErrors,
+      204: { description: 'File uploaded' },
+      409: { description: 'Key already present or pad sets changed', content: errorBody },
+    },
+    handler: async ({ pads, role, owned }, request, { setRef, key: rawKey }) => {
+      const admin = atLeast(role, 'admin')
+      const key = normalizePadKey(rawKey)
+      if (!key || !PAD_FILE_KEYS.some(each => each === key)) {
+        throw new Refusal(400, 'Not a pad key')
+      }
+      const audio = await padAudio(request)
+      if (!(await owned(setRef))) return notFound()
+      if (!admin && (await pads.listFiles(setRef)).some(each => each.padKey === key)) {
+        throw new Refusal(409, `This pad set already has ${key}: only an admin can replace it`)
+      }
+      await pads.addFile(setRef, key, audio)
+      return new Response(null, { status: 204 })
+    },
+  },
+]

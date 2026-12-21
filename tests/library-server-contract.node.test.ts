@@ -15,8 +15,8 @@ import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { checkAnswer, checkInput } from './api-contract.ts'
 import { d1Db } from './d1-db.ts'
+import { libraryRequest } from './library-request.ts'
 import { FakeLibrary } from './library-server-fake.ts'
-import { handleLibrarySongs } from './library-song-request.ts'
 
 const params = {
   numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 200),
@@ -71,7 +71,7 @@ async function realLibrary() {
     const route = internalRoutes.find(r => r.path === template && r.method === method.toLowerCase())
     assert.ok(route, `${method} ${template}`)
     checkInput(route, body)
-    const response = await handleLibrarySongs(
+    const response = await libraryRequest(
       new Request(`https://example.test${path}`, {
         method,
         headers: {

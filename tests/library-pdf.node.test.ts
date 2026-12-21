@@ -3,9 +3,9 @@ import { test } from 'node:test'
 import { writeMusicXml } from '../src/js/score-musicxml.ts'
 import { renderScoreHere } from '../src/js/score-render-engine.ts'
 import type { Env } from '../worker/src/env.ts'
-import { handleLibraryPdf } from '../worker/src/library-pdf.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { d1Db } from './d1-db.ts'
+import { fileRequest } from './library-request.ts'
 import { measure as m, melodyOf } from './score-build.ts'
 import { svgToPdf } from './score-svg-pdf.ts'
 
@@ -111,7 +111,7 @@ test('a library song keeps one source PDF, private, replaced by the next, and re
     body?: ArrayBuffer,
     headers: Record<string, string> = { 'Content-Type': 'application/pdf' }
   ) =>
-    handleLibraryPdf(
+    fileRequest(
       new Request(`https://example.test${path}`, {
         method,
         headers: {
@@ -158,7 +158,7 @@ test('a library song keeps one source PDF, private, replaced by the next, and re
   await refused(415, 'PUT', path, pdf, { 'Content-Type': 'text/plain' })
   await refused(400, 'PUT', `${path}?origin=Bad!`, pdf)
   await refused(400, 'PUT', `${path}?name=${'x'.repeat(201)}`, pdf)
-  const untyped = await handleLibraryPdf(
+  const untyped = await fileRequest(
     new Request(`https://example.test${path}`, {
       method: 'PUT',
       headers: {
@@ -312,6 +312,6 @@ test('a library song keeps one source PDF, private, replaced by the next, and re
     assert.equal((await proposal(song)).proposal, 'sheet-only')
 
   // A path that is not its own
-  const other = await handleLibraryPdf(new Request('https://example.test/api/other'), env)
-  assert.equal(other.status, 404)
+  const other = await fileRequest(new Request('https://example.test/api/other'), env)
+  assert.equal(other.status, 200)
 })

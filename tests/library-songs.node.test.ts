@@ -4,7 +4,7 @@ import { sha256Hex } from '../src/js/utils/bytes.ts'
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { d1Db } from './d1-db.ts'
-import { handleLibrarySongs } from './library-song-request.ts'
+import { libraryRequest } from './library-request.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
 
@@ -121,14 +121,11 @@ test('library song bundles are private, versioned and stored under their library
     variantOf: 'source-song',
   }
   const put = async (baseVersion: number | null) =>
-    handleLibrarySongs(
-      await request('writer', 'PUT', path, { baseVersion, song: meta, bundle }),
-      env
-    )
+    libraryRequest(await request('writer', 'PUT', path, { baseVersion, song: meta, bundle }), env)
 
   assert.equal(
     (
-      await handleLibrarySongs(
+      await libraryRequest(
         await request('outsider', 'GET', '/api/libraries/library-church-a/songs'),
         env
       )
@@ -137,7 +134,7 @@ test('library song bundles are private, versioned and stored under their library
   )
   assert.equal(
     (
-      await handleLibrarySongs(
+      await libraryRequest(
         await request('admin', 'GET', '/api/teams/no-such-team/library/songs'),
         env
       )
@@ -146,7 +143,7 @@ test('library song bundles are private, versioned and stored under their library
   )
   assert.equal(
     (
-      await handleLibrarySongs(
+      await libraryRequest(
         new Request('https://example.test/api/libraries/library-church-a/songs'),
         env
       )
@@ -159,17 +156,17 @@ test('library song bundles are private, versioned and stored under their library
     '/api/teams/team-a/songs',
     '/api/teams/team-a/library/songs',
   ]) {
-    assert.equal((await handleLibrarySongs(await request('reader', 'GET', root), env)).status, 200)
+    assert.equal((await libraryRequest(await request('reader', 'GET', root), env)).status, 200)
     for (const suffix of ['', '/song-1', '/song-1/bundle']) {
       const target = root + suffix
-      const head = await handleLibrarySongs(await request('reader', 'HEAD', target), env)
+      const head = await libraryRequest(await request('reader', 'HEAD', target), env)
       assert.equal(head.status, 404)
-      const refused = await handleLibrarySongs(await request('reader', 'DELETE', target), env)
+      const refused = await libraryRequest(await request('reader', 'DELETE', target), env)
       assert.equal(refused.status, 404)
       assert.deepEqual(await refused.json(), { error: 'Not found' })
       assert.equal(refused.headers.get('Cache-Control'), 'private, no-store')
       assert.equal(refused.headers.get('Vary'), 'Authorization')
-      const anonymous = await handleLibrarySongs(
+      const anonymous = await libraryRequest(
         new Request(`https://example.test${target}`, { method: 'DELETE' }),
         env
       )
@@ -177,13 +174,13 @@ test('library song bundles are private, versioned and stored under their library
     }
   }
   for (const suffix of ['/unknown', '/', '%31', 'x'.repeat(65)]) {
-    const fallback = await handleLibrarySongs(await request('reader', 'GET', path + suffix), env)
+    const fallback = await libraryRequest(await request('reader', 'GET', path + suffix), env)
     assert.equal(fallback.status, 200)
     assert.equal(fallback.headers.get('Vary'), null)
   }
   assert.equal(
     (
-      await handleLibrarySongs(
+      await libraryRequest(
         await request('reader', 'PUT', path, { baseVersion: null, song: meta, bundle }),
         env
       )
@@ -201,7 +198,7 @@ test('library song bundles are private, versioned and stored under their library
   assert.equal(objects.size, 1)
   assert.match([...objects.keys()][0] ?? '', /^library\/library-church-a\/songs\/song-1\//)
 
-  const index = await handleLibrarySongs(
+  const index = await libraryRequest(
     await request('reader', 'GET', '/api/teams/team-a/library/songs'),
     env
   )
@@ -213,7 +210,7 @@ test('library song bundles are private, versioned and stored under their library
   const asking = async (tag: string) => {
     const conditional = await request('reader', 'GET', '/api/teams/team-a/library/songs')
     conditional.headers.set('If-None-Match', tag)
-    return handleLibrarySongs(conditional, env)
+    return libraryRequest(conditional, env)
   }
   const notModified = await asking(`W/${etag}`)
   assert.equal(notModified.status, 304)
@@ -223,28 +220,24 @@ test('library song bundles are private, versioned and stored under their library
   // the songs are the church's, so a team being archived does not stop a device's songs syncing
   sql.prepare("UPDATE teams SET ended_at = '2026-11-01' WHERE space_id = 'team-a'").run()
   assert.equal(
-    (
-      await handleLibrarySongs(
-        await request('reader', 'GET', '/api/teams/team-a/library/songs'),
-        env
-      )
-    ).status,
+    (await libraryRequest(await request('reader', 'GET', '/api/teams/team-a/library/songs'), env))
+      .status,
     200
   )
   assert.equal(
     ((await index.json()) as { songs: { songUuid: string }[] }).songs[0]?.songUuid,
     'song-1'
   )
-  const read = await handleLibrarySongs(await request('reader', 'GET', `${path}/bundle`), env)
+  const read = await libraryRequest(await request('reader', 'GET', `${path}/bundle`), env)
   assert.deepEqual(await read.json(), { song: first, bundle })
   assert.equal(read.headers.get('cache-control'), 'private, no-store')
   missingObjects = true
   assert.equal(
-    (await handleLibrarySongs(await request('reader', 'GET', `${path}/bundle`), env)).status,
+    (await libraryRequest(await request('reader', 'GET', `${path}/bundle`), env)).status,
     503
   )
   missingObjects = false
-  const absent = await handleLibrarySongs(
+  const absent = await libraryRequest(
     await request('reader', 'GET', '/api/libraries/library-church-a/songs/missing/bundle'),
     env
   )
@@ -252,7 +245,7 @@ test('library song bundles are private, versioned and stored under their library
   const objectKey = [...objects.keys()][0]
   assert.ok(objectKey)
   objects.set(objectKey, 'corrupt content')
-  const corrupted = await handleLibrarySongs(await request('reader', 'GET', `${path}/bundle`), env)
+  const corrupted = await libraryRequest(await request('reader', 'GET', `${path}/bundle`), env)
   assert.equal(corrupted.status, 503)
   objects.set(objectKey, JSON.stringify(bundle))
 
@@ -263,7 +256,7 @@ test('library song bundles are private, versioned and stored under their library
       'UPDATE library_songs SET content_hash = ?, version = version + 1 WHERE library_id = ? AND song_uuid = ?'
     )
     .run(await sha256Hex(invalidJson), 'library-church-a', 'song-1')
-  const unparsable = await handleLibrarySongs(await request('reader', 'GET', `${path}/bundle`), env)
+  const unparsable = await libraryRequest(await request('reader', 'GET', `${path}/bundle`), env)
   assert.equal(unparsable.status, 503, 'valid object hash does not make malformed JSON usable')
   objects.set(objectKey, JSON.stringify(bundle))
   sql
@@ -274,20 +267,20 @@ test('library song bundles are private, versioned and stored under their library
 
   const second = await put(null)
   assert.equal(second.status, 409)
-  const update = await handleLibrarySongs(
+  const update = await libraryRequest(
     await request('writer', 'PUT', path, { baseVersion: 3, song: { ...meta, key: 'A' }, bundle }),
     env
   )
   assert.equal(update.status, 200)
   assert.equal(((await update.json()) as { song: { version: number } }).song.version, 4)
   assert.equal(objects.size, 1, 'the same immutable bundle is reused within this song and library')
-  const unchanged = await handleLibrarySongs(
+  const unchanged = await libraryRequest(
     await request('writer', 'PUT', path, { baseVersion: 4, song: { ...meta, key: 'A' }, bundle }),
     env
   )
   assert.equal(((await unchanged.json()) as { song: { version: number } }).song.version, 4)
   assert.equal(writes, 1, 'an identical reupload is a no-op')
-  const variantUpdate = await handleLibrarySongs(
+  const variantUpdate = await libraryRequest(
     await request('writer', 'PUT', path, {
       baseVersion: 4,
       song: { ...meta, key: 'A', variantOf: 'parent-song' },
@@ -296,7 +289,7 @@ test('library song bundles are private, versioned and stored under their library
     env
   )
   assert.equal(variantUpdate.status, 200)
-  const defaultUpdate = await handleLibrarySongs(
+  const defaultUpdate = await libraryRequest(
     await request('writer', 'PUT', path, {
       baseVersion: 5,
       song: { ...meta, key: 'A', variantOf: 'parent-song', isDefault: false },
@@ -305,7 +298,7 @@ test('library song bundles are private, versioned and stored under their library
     env
   )
   assert.equal(defaultUpdate.status, 200)
-  const changedBundle = await handleLibrarySongs(
+  const changedBundle = await libraryRequest(
     await request('writer', 'PUT', path, {
       baseVersion: 6,
       song: { ...meta, key: 'A', variantOf: 'parent-song', isDefault: false },
@@ -317,7 +310,7 @@ test('library song bundles are private, versioned and stored under their library
   assert.equal(objects.size, 2, 'a changed chart gets a new immutable R2 object')
 
   revokeDuringPut = true
-  const raced = await handleLibrarySongs(
+  const raced = await libraryRequest(
     await request('writer', 'PUT', path, {
       baseVersion: 7,
       song: { ...meta, key: 'B' },
@@ -332,7 +325,7 @@ test('library song bundles are private, versioned and stored under their library
     )
     .run(now)
   revokeDuringPut = true
-  const revokedInsert = await handleLibrarySongs(
+  const revokedInsert = await libraryRequest(
     await request('writer', 'PUT', '/api/libraries/library-church-a/songs/song-2', {
       baseVersion: null,
       song: meta,
@@ -346,7 +339,7 @@ test('library song bundles are private, versioned and stored under their library
       "INSERT INTO church_members (church_id, account_id, role, joined_at) VALUES ('church-a', 'writer', 'writer', ?)"
     )
     .run(now)
-  const wrongResource = await handleLibrarySongs(
+  const wrongResource = await libraryRequest(
     await request('reader', 'PUT', '/api/libraries/library-church-a/songs/song-1/bundle', {
       baseVersion: 4,
       song: meta,
@@ -356,14 +349,14 @@ test('library song bundles are private, versioned and stored under their library
   )
   assert.equal(wrongResource.status, 404)
 
-  const otherLibrary = await handleLibrarySongs(
+  const otherLibrary = await libraryRequest(
     await request('admin', 'GET', '/api/libraries/library-church-b/songs/song-1/bundle'),
     env
   )
   assert.equal(otherLibrary.status, 404)
   assert.equal(
     (
-      await handleLibrarySongs(
+      await libraryRequest(
         await request('admin', 'GET', '/api/libraries/personal-admin/songs'),
         env
       )
@@ -372,7 +365,7 @@ test('library song bundles are private, versioned and stored under their library
   )
   assert.equal(
     (
-      await handleLibrarySongs(
+      await libraryRequest(
         await request('writer', 'GET', '/api/libraries/personal-admin/songs'),
         env
       )
@@ -380,7 +373,7 @@ test('library song bundles are private, versioned and stored under their library
     404
   )
 
-  const personalUpload = await handleLibrarySongs(
+  const personalUpload = await libraryRequest(
     await request('admin', 'PUT', '/api/libraries/personal-admin/songs/personal-song', {
       baseVersion: null,
       song: meta,
@@ -389,7 +382,7 @@ test('library song bundles are private, versioned and stored under their library
     env
   )
   assert.equal(personalUpload.status, 201, 'personal library owner can upload')
-  const malformed = await handleLibrarySongs(
+  const malformed = await libraryRequest(
     await request('writer', 'PUT', '/api/libraries/library-church-a/songs/song-2', {
       baseVersion: null,
       song: meta,
@@ -398,7 +391,7 @@ test('library song bundles are private, versioned and stored under their library
     env
   )
   assert.equal(malformed.status, 400)
-  const invalidMetadata = await handleLibrarySongs(
+  const invalidMetadata = await libraryRequest(
     await request('writer', 'PUT', '/api/libraries/library-church-a/songs/song-2', {
       baseVersion: null,
       song: { ...meta, title: 5 },
@@ -407,7 +400,7 @@ test('library song bundles are private, versioned and stored under their library
     env
   )
   assert.equal(invalidMetadata.status, 400)
-  const invalidBase = await handleLibrarySongs(
+  const invalidBase = await libraryRequest(
     await request('writer', 'PUT', '/api/libraries/library-church-a/songs/song-2', {
       baseVersion: 0,
       song: meta,
@@ -416,7 +409,7 @@ test('library song bundles are private, versioned and stored under their library
     env
   )
   assert.equal(invalidBase.status, 400)
-  const vanished = await handleLibrarySongs(
+  const vanished = await libraryRequest(
     await request('writer', 'PUT', '/api/libraries/library-church-a/songs/song-2', {
       baseVersion: 1,
       song: meta,
@@ -425,7 +418,7 @@ test('library song bundles are private, versioned and stored under their library
     env
   )
   assert.equal(vanished.status, 409)
-  const withStringMetadata = await handleLibrarySongs(
+  const withStringMetadata = await libraryRequest(
     await request('admin', 'PUT', '/api/libraries/personal-admin/songs/personal-song-strings', {
       baseVersion: null,
       song: { ...stringMeta, isDefault: false },
@@ -434,7 +427,7 @@ test('library song bundles are private, versioned and stored under their library
     env
   )
   assert.equal(withStringMetadata.status, 201, 'nullable metadata also accepts populated strings')
-  const tooLarge = await handleLibrarySongs(
+  const tooLarge = await libraryRequest(
     await request('admin', 'PUT', '/api/libraries/personal-admin/songs/large-song', {
       baseVersion: null,
       song: meta,
@@ -444,7 +437,7 @@ test('library song bundles are private, versioned and stored under their library
   )
   assert.equal(tooLarge.status, 413)
 
-  const archivedUpload = await handleLibrarySongs(
+  const archivedUpload = await libraryRequest(
     await request('admin', 'PUT', '/api/libraries/personal-admin/songs/archived-song', {
       baseVersion: null,
       song: meta,
@@ -460,7 +453,7 @@ test('library song bundles are private, versioned and stored under their library
     await sql.prepare("SELECT version FROM library_songs WHERE song_uuid = 'song-1'").get()
   )?.version
   const setDeleted = async (account: string, deleted: unknown, baseVersion: unknown, of = path) =>
-    handleLibrarySongs(await request(account, 'PATCH', of, { deleted, baseVersion }), env)
+    libraryRequest(await request(account, 'PATCH', of, { deleted, baseVersion }), env)
   assert.equal((await setDeleted('reader', true, revision)).status, 403)
   assert.equal((await setDeleted('writer', true, revision)).status, 403)
   assert.equal((await setDeleted('admin', 'yes', revision)).status, 400)
@@ -475,7 +468,7 @@ test('library song bundles are private, versioned and stored under their library
     200,
     'retry after a lost reply is safe'
   )
-  const kept = await handleLibrarySongs(await request('reader', 'GET', `${path}/bundle`), env)
+  const kept = await libraryRequest(await request('reader', 'GET', `${path}/bundle`), env)
   assert.ok(((await kept.json()) as { bundle: unknown }).bundle)
   assert.equal((await setDeleted('writer', false, archived.version)).status, 403)
   const restored = await setDeleted('admin', false, archived.version)
@@ -485,7 +478,7 @@ test('library song bundles are private, versioned and stored under their library
     undefined
   )
 
-  const alternate = await handleLibrarySongs(
+  const alternate = await libraryRequest(
     await request('writer', 'PUT', path + '-alternate', {
       baseVersion: null,
       song: { ...meta, isDefault: false, variantOf: 'song-1' },

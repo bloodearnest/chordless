@@ -13,13 +13,10 @@ import type { TeamRole } from '../../src/js/team-roles.ts'
 import { ulid } from '../../src/js/ulid.ts'
 import { toHex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
-import type { Env, SongBucket } from './env.ts'
-import { jsonResponse, privateResponse, Refusal, readJson, refusing } from './http.ts'
-import { authorizeLibrary } from './library-songs.ts'
-import { handlePadRequest, padAudio, setName } from './team-pads.ts'
-
-const PATH = /^\/api\/(libraries|teams)\/([A-Za-z0-9_-]{1,64})\/(?:library\/)?(pads(?:\/.*)?)$/
-export const isLibraryPadPath = (path: string) => PATH.test(path)
+import type { SongBucket } from './env.ts'
+import { jsonResponse, Refusal, readJson } from './http.ts'
+import type { LibraryRequest } from './library-api.ts'
+import { padAudio, setName } from './team-pads.ts'
 
 /**
  * A file's ref is its set and its key, `<set>:<key>`, and for a set published whole the audio's hash too,
@@ -261,40 +258,24 @@ class LibraryPads implements PadStorage {
   }
 }
 
-export function handleLibraryPads(request: Request, env: Env): Promise<Response> {
-  const answer = refusing(async () => {
-    // (the router sends only paths that match)
-    const match = PATH.exec(new URL(request.url).pathname) as RegExpExecArray
-    const [, scope, scopeId, rest] = match
-    const { db, bucket, libraryId, permitted } = await authorizeLibrary(
-      request,
-      env,
-      scope,
-      scopeId
-    )
-    const pads = new LibraryPads(db, bucket, libraryId)
-    // (a person in their own library is its admin; in a church's, the role is the person's)
-    const role: TeamRole = permitted.account_id !== null ? 'admin' : (permitted.role as TeamRole)
-    if (rest === 'pads/stage' && request.method === 'POST')
-      return jsonResponse({ hash: await pads.stage(await padAudio(request)) })
-    if (rest === 'pads/publish' && request.method === 'POST') {
-      const body = await readJson(request)
-      return jsonResponse({
-        ref: await pads.publish(
-          setName(body.name),
-          body.files,
-          body.expected,
-          role === 'admin' || role === 'owner'
-        ),
-      })
-    }
-    const response = await handlePadRequest(request, `/${rest}`, {
-      pads,
-      role,
-      owned: ref => pads.owns(ref),
-    })
-    return response ?? new Response(JSON.stringify({ error: 'Not found' }), { status: 404 })
+export function padContext({ access: { db, bucket, libraryId, permitted } }: LibraryRequest) {
+  const pads = new LibraryPads(db, bucket, libraryId)
+  const role: TeamRole = permitted.account_id !== null ? 'admin' : (permitted.role as TeamRole)
+  return { pads, role, owned: (ref: string) => pads.owns(ref) }
+}
+export async function stagePad(input: LibraryRequest) {
+  const { pads } = padContext(input)
+  return jsonResponse({ hash: await pads.stage(await padAudio(input.request)) })
+}
+export async function publishPads(input: LibraryRequest) {
+  const { pads, role } = padContext(input)
+  const body = await readJson(input.request)
+  return jsonResponse({
+    ref: await pads.publish(
+      setName(body.name),
+      body.files,
+      body.expected,
+      role === 'admin' || role === 'owner'
+    ),
   })
-  // The audio is the person's own and kept by the device, not by anything on the way
-  return answer.then(response => privateResponse(response, 'private, no-store'))
 }

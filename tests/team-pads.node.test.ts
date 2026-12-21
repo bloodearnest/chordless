@@ -5,9 +5,10 @@
  */
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
+import { Hono } from 'hono'
 import type { TeamRole } from '../src/js/team-roles.ts'
 import { refusing } from '../worker/src/http.ts'
-import { handlePadRequest, MAX_PAD_BYTES } from '../worker/src/team-pads.ts'
+import { MAX_PAD_BYTES, padRoutes } from '../worker/src/team-pads.ts'
 import { MemoryStorage } from './memory-storage.ts'
 
 const mp3 = (bytes: number[] = [1, 2, 3]) =>
@@ -19,19 +20,27 @@ function made() {
   let nothing = false
   const call = async (role: TeamRole, path: string, init?: RequestInit) => {
     nothing = false
-    const answer = await refusing(async () => {
-      const made = await handlePadRequest(
-        new Request(`https://chordless.test${path}`, init),
-        path,
-        {
-          pads: storage.pads,
-          role,
-          owned: async ref => known.has(ref),
-        }
+    const api = new Hono()
+    for (const route of padRoutes) {
+      api.on(route.method, route.path.replace(/\{(\w+)\}/g, ':$1'), c =>
+        refusing(() =>
+          route.handler(
+            {
+              pads: storage.pads,
+              role,
+              owned: async ref => known.has(ref),
+            },
+            c.req.raw,
+            c.req.param()
+          )
+        )
       )
-      nothing = made === null
-      return made ?? new Response(null)
+    }
+    api.notFound(() => {
+      nothing = true
+      return new Response(null)
     })
+    const answer = await api.request(path, init)
     // (what the space is shown is what it owns from then on)
     for (const set of await storage.pads.listSets()) {
       known.add(set.ref)
