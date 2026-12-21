@@ -32,9 +32,15 @@ test-unit *args:
     @echo "Running browser unit tests with Web Test Runner..."
     @{{ if args == "" { "STATS=1 npm run test:web -- --coverage" } else { "npm run test:web -- " + args } }}
 
+# Regenerate the internal Worker API description
+openapi:
+    node scripts/openapi.ts
+    npx @biomejs/biome format --write docs/openapi.json
+
 # (`just lint` stops at the audit without the network: run this, not its steps by hand)
 # Biome, the TypeScript projects, knip and wrangler.toml: the lint checks that need no network. Run it while working
 check:
+    node scripts/openapi.ts --check
     @echo "Running Biome check..."
     npx @biomejs/biome check .
     @echo "Running the TypeScript check..."

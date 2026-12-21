@@ -4,7 +4,7 @@
  * it runs in Node as well as in the Worker (`index.ts` passes in what only the Worker has).
  */
 
-import { ACCOUNT_PATH, handleAccount } from './account.ts'
+import { routeApi } from './api.ts'
 import { handleChurch, isChurchPath } from './church.ts'
 import { handleChurchActivity, isChurchActivityPath } from './church-activity.ts'
 import { churchLivePath, handleChurchLive } from './church-team-live.ts'
@@ -59,6 +59,12 @@ async function route(
   }
 
   try {
+    // Hono treats HEAD as GET. Keep the existing fallback for HEAD.
+    if (path.startsWith('/api/') && request.method !== 'HEAD') {
+      const response = await routeApi(request, env)
+      if (response) return response
+    }
+
     // OAuth endpoints
     if ((path === '/oauth/callback' || path === '/oauth/link') && request.method === 'POST') {
       return await handleOAuthCallback(request, env, google)
@@ -95,11 +101,6 @@ async function route(
 
     // The page's traces, on their way to Honeycomb (docs/OBSERVABILITY.md)
     if (path === TELEMETRY_PATH) return await handleTelemetry(request, env, ctx, telemetry)
-
-    // The signed-in person's own account: their name and addresses
-    if (path === ACCOUNT_PATH && (request.method === 'GET' || request.method === 'PUT')) {
-      return await handleAccount(request, env)
-    }
 
     // A setlist as a PDF, for a device that cannot print (docs/PRINTING.md)
     if (path === PRINT_PDF_PATH) return await handlePrintPdf(request, env)

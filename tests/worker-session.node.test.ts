@@ -6,9 +6,10 @@
 
 import assert from 'node:assert/strict'
 import { beforeEach, describe, test } from 'node:test'
+import fc from 'fast-check'
 import * as jose from 'jose'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
-import { handleAccount } from '../worker/src/account.ts'
+import { accountSchema } from '../worker/src/api.ts'
 import { type BlobData, decryptBlob, encryptBlob } from '../worker/src/blob.ts'
 import {
   CODE_TTL_MS,
@@ -21,6 +22,7 @@ import {
 } from '../worker/src/email-login.ts'
 import type { Env } from '../worker/src/env.ts'
 import type { GoogleApi } from '../worker/src/google-auth.ts'
+import { UPDATE_REQUIRED } from '../worker/src/identity.ts'
 import { handleRequest } from '../worker/src/router.ts'
 import {
   handleOAuthCallback,
@@ -1197,6 +1199,9 @@ describe('connecting Google to an account', () => {
   })
 })
 
+const handleAccount = (request: Request, env: Env) =>
+  handleRequest(request, env, { waitUntil() {} })
+
 describe('the account', () => {
   const NOW = new Date('2026-11-18T12:00:00.000Z')
   const withDb = () => {
@@ -1266,6 +1271,79 @@ describe('the account', () => {
     const answer = await ask(e, 'GET', ann.token)
     assert.equal(answer.body.name, null)
     assert.equal(answer.body.googleEmail, null)
+  })
+
+  test('passes on a refusal from session middleware for an old client', async () => {
+    const { e } = withDb()
+    const old = new jose.UnsecuredJWT({}).setIssuer('https://accounts.google.com').encode()
+    assert.deepEqual(await ask(e, 'GET', old), { status: 401, body: { error: UPDATE_REQUIRED } })
+  })
+
+  test('keeps the Worker error response when the Cloudflare D1 database is unavailable', async t => {
+    const { db, sql, fail } = d1Db()
+    const e = { ...env, DB: db }
+    const ann = await emailAccount(e, sql, 'ann@hotmail.example')
+    fail(true)
+    const log = t.mock.method(console, 'error', () => {})
+    assert.deepEqual(await ask(e, 'GET', ann.token), {
+      status: 500,
+      body: { error: 'Internal server error', message: 'D1 is down' },
+    })
+    assert.equal(log.mock.callCount(), 1)
+  })
+
+  test('checks the session before reading JSON and preserves the account error bodies', async () => {
+    const { e, sql } = withDb()
+    const ann = await emailAccount(e, sql, 'ann@hotmail.example')
+    const put = (body: string, token?: string) =>
+      handleAccount(
+        new Request('https://chordless.test/api/account', {
+          method: 'PUT',
+          body,
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        }),
+        e
+      )
+    const denied = await put('{')
+    assert.equal(denied.status, 401)
+    assert.deepEqual(await denied.json(), { error: 'Sign in first' })
+    for (const [body, error] of [
+      ['{', 'The body is not JSON'],
+      ['null', 'The body is not an object'],
+      ['{}', 'A name is needed'],
+    ]) {
+      const answer = await put(body, ann.token)
+      assert.equal(answer.status, 400)
+      assert.deepEqual(await answer.json(), { error })
+    }
+    assert.equal((await put('{"name":"Ann"}', ann.token)).status, 200)
+  })
+
+  test('account names round trip with whitespace normalized, leaving other accounts unchanged', async () => {
+    const { e, sql } = withDb()
+    const ann = await emailAccount(e, sql, 'ann@hotmail.example')
+    const bob = await emailAccount(e, sql, 'bob@hotmail.example', 'Bob')
+    const words = fc.array(fc.stringMatching(/^[a-zA-Z]{1,12}$/), { minLength: 1, maxLength: 7 })
+    await fc.assert(
+      fc.asyncProperty(
+        words,
+        fc.constantFrom('  ', '\t', '\n', ' \u00a0 '),
+        async (parts, space) => {
+          const expected = parts.join(' ')
+          const name = space + parts.join(space) + space
+          const updated = await ask(e, 'PUT', ann.token, { name })
+          assert.equal(updated.status, 200)
+          assert.equal(accountSchema.parse(updated.body).name, expected)
+          assert.deepEqual(await ask(e, 'GET', ann.token), updated)
+          const other = await ask(e, 'GET', bob.token)
+          assert.equal(accountSchema.parse(other.body).name, 'Bob')
+        }
+      ),
+      {
+        seed: Number(process.env.CHORDLESS_FUZZ_SEED ?? 20261221),
+        numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 100),
+      }
+    )
   })
 
   test('sets the name, tidied, and says the account as it is now', async () => {
