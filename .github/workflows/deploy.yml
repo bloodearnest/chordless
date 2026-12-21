@@ -6,6 +6,7 @@
 #   build      with no secrets: the build and its hash (scripts/build-hash.ts), kept for the deploy
 #   deploy     in `production`, the only job with the Cloudflare token: skipped when the live site
 #              already runs this build; otherwise deployed, smoke tested, and rolled back on failure
+#   lighthouse  measure the public page after a successful smoke test, outside the deployment lock
 # Only wrangler deploys (infra/README.md): Terraform never touches the Worker, its assets or secrets.
 #
 # On every push to main (a merge), and by hand (Actions, Deploy, Run workflow). This is also where
@@ -188,6 +189,8 @@ jobs:
       && needs.build.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      smoked: ${{ steps.smoke.conclusion == 'success' }}
     environment:
       name: production
       # (GitHub lists each deploy against this address, in the repository's Deployments)
@@ -283,3 +286,13 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       - if: steps.live.outputs.deploy == 'true' && steps.smoke.conclusion == 'success'
         run: echo "Deployed ${HASH:0:12} (${GITHUB_SHA:0:7})." | tee -a "$GITHUB_STEP_SUMMARY"
+
+  lighthouse:
+    needs: deploy
+    if: ${{ !cancelled() && needs.deploy.result == 'success' && needs.deploy.outputs.smoked == 'true' }}
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/lighthouse.yml
+    with:
+      after_deploy: true

@@ -49,6 +49,7 @@ Update any already-enabled auto-merge requests to use merge commits too.
 | Unit tests | Linux, Chromium | `just test-unit` | - |
 | Coverage | Linux | `just coverage-check`, on the two runs' reports | node, unit |
 | End to end | Linux, Chromium (two shards) | `just test-e2e chromium` | - |
+| Performance | Linux, Chromium | `just performance` | - |
 | Smoke test | Linux | `just smoke` (a local preview of the build, asked what a deploy's smoke test asks) | - |
 | End to end | macOS, WebKit | `just test-e2e webkit` (advisory: not in `ci-ok`) | - |
 | End to end | Windows, Edge (two shards) | `just test-e2e msedge` | - |
@@ -103,6 +104,74 @@ On a failure, the end-to-end jobs keep the Playwright report and traces as an ar
 the failing tests are marked on the pull request's diff. Each also lists, in its summary, the tests that
 only passed on a retry (`scripts/flaky-summary.ts`, from the JSON report): `retries: 2` keeps one flaky
 test from failing a run, and would hide it. Log each in `docs/test-catches.jsonl` (kind `flaky`).
+
+### Performance budgets
+
+Run `just performance` with Playwright Chromium installed and the usual local Worker configuration
+(`scripts/ci/fake-dev-vars.sh` for a fresh checkout). The job builds the production app and serves it
+on loopback. GitHub shows the samples, medians and budgets in the run summary. Download the
+`performance` artifact within seven days for the offline results and summary. Locally these
+are in `.stats/performance/`.
+
+The **8-song setlist** represents a typical service. The **20-song setlist** checks how the
+app scales. Each uses a fresh 390 × 844 Chromium profile with first-use setup answered. After
+service worker activation the browser goes offline. The sample importer cycles through the four
+bundled hymns with numbered titles so each entry has its own song record. All timed offline runs
+use 4× CPU throttling on the measured page. These results describe a simulated workload in Chromium.
+An iPad or a setlist containing lead sheets may behave differently.
+
+- Three visits each measure navigation to the library view, a direct setlist reload, and
+  opening the setlist from Home. The latter starts at the click. Both setlist timings end
+  one animation frame after the first card has layout, an estimate of first paint.
+  Three [speed tests](SPEED_TEST.md) record the time to draw and paint each song, including its
+  transition, scrolling each for up to 300 ms. Each test reports its median, nearest-rank p95
+  and worst song time, plus the percentage of frames taking at least 50 ms. With eight songs
+  p95 is the maximum. The summary takes each metric's median across the three tests per size.
+  The artifact keeps per-song results in `setlist-<size>-<run>.json`.
+- On one open setlist Playwright uses the arrow keys to travel through the songs five times,
+  alternating directions. Google's `web-vitals` measures Interaction to Next Paint (INP) over
+  those inputs. This measures the first visual response, which can precede the end of a slide.
+  Chromium collects garbage after each pass. The change in retained JavaScript heap between
+  passes one and five compares the same song. A rise can include caches. Inspect all five values
+  in `play-<size>.json` before concluding there is a leak.
+- Once per size a second tab changes the first song's key. Time from receiving the change to
+  displaying the transposed chord exercises the same redraw as sync, excluding network time.
+  We also time hiding chords and collapsing a verse from the click. The first decrease in
+  height and the end of the 350 ms animation have separate budgets. Chromium records the
+  frame after each change so Playwright polling does not inflate the timings. See
+  `timings-<size>.json` for individual setlist opens and edits. INP, heap growth and these edits have a single
+  result per size. All other offline timings above come from three visits or tests.
+- The size check adds the gzip sizes of all JavaScript files under `dist/client/assets`, including
+  lazy chunks. The initial 2,775 KiB cap allows about 5% growth from 2,637 KiB.
+
+The job gates `ci-ok`. A broken measurement or a size overrun fails it. The other budgets warn
+while we collect runner results. The limits are in `scripts/performance.ts`. The offline
+`budget` helper passes `warn` to `check`. After reviewing several runs, use `fail` for any metric
+that should block a merge. Equality passes.
+Review what grew before raising a limit.
+
+### Production Lighthouse
+
+Run `just lighthouse` with Chromium installed to measure the public, signed-out home page at
+`https://chordless.app/`. Cloudflare serves the compressed files. Lighthouse simulates a mobile
+connection and CPU in three fresh browser profiles. Each metric uses its own median.
+
+The Deploy workflow calls `.github/workflows/lighthouse.yml` after a real deploy and successful
+smoke test. Skipped and rolled-back releases have no check. It runs in a separate job without
+deployment credentials, outside the deployment lock, so neither a slow result nor a measurement
+error can trigger rollback. It measures the site live when the job runs.
+
+The same workflow runs daily at 09:00 UTC and on request from Actions. The summary shows
+the samples, budgets and, on scheduled runs, the previous scheduled medians. Each `lighthouse`
+artifact keeps the HTML and JSON reports, summary and `medians.json` for 30 days. Local reports
+are in `.stats/lighthouse/`.
+
+A score below 80, largest contentful paint above 2.5 s, total blocking time above 200 ms or
+layout shift above 0.1 shows a warning in the report. Configure Honeycomb alerts on the medians
+with the manual [Lighthouse alerts workflow](OBSERVABILITY.md#production-lighthouse). The thresholds in
+`infra/honeycomb-alerts/lighthouse.json` are shared with the triggers. A slow result always
+produces a trace and cannot fail CI. A broken measurement or export fails the scheduled or
+manual monitor. Deploys remain independent of the monitor.
 
 ### A job that never gets a runner (`.github/workflows/rerun-unacquired.yml`)
 
@@ -398,10 +467,10 @@ checks and the plan, and deploys nothing if nothing shipped changed. `terraform.
 a change to `infra/` is planned and applied here, before the deploy. `just deploy` from a laptop still
 checks for drift first.
 
-The `production` environment's credentials: `CLOUDFLARE_API_TOKEN` (secret; an account API token,
-Workers Scripts: Edit on this account, nothing else) and `CLOUDFLARE_ACCOUNT_ID` (variable). They are not
-the Terraform tokens. The Worker's own secrets stay in Cloudflare (`wrangler secret put`): a deploy
-leaves them alone and the job never sees them.
+The `production` environment holds `CLOUDFLARE_API_TOKEN` (secret, Workers Scripts Edit on this
+account) and `CLOUDFLARE_ACCOUNT_ID` (variable) for deploys, plus `HONEYCOMB_INGEST_KEY` for the
+Lighthouse trace export job only. The export job uses `deployment: false` so reading its secret
+does not record another deployment. The deploy job has no access to the Worker's secret bindings.
 
 ## Next
 

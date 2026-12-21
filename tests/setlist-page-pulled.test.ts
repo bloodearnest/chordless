@@ -73,6 +73,61 @@ describe('the setlist page: a sync saves its setlist', () => {
     expect(shownToast()).to.equal(null)
   })
 
+  it('redraws just the transposed chart, keeping the other chart and the current position', async () => {
+    const setlist = await rig.open(2, {}, { songIndex: 1 })
+    const first = must(rig.$('#song-0 song-display'))
+    const second = must(rig.$('#song-1 song-display'))
+    const latest = must(await rig.db.getSetlist(setlist.id))
+    latest.songs[1].key = 'A'
+    await rig.db.saveSetlist(latest)
+
+    await pulled([setlist.id], { origin: 'local', remote: true })
+
+    expect(rig.$('#song-0 song-display')).to.equal(first)
+    expect(rig.$('#song-1 song-display')).not.to.equal(second)
+    expect(rig.page.currentSongIndex).to.equal(1)
+    expect(movedTo).to.equal(undefined)
+    expect(rig.page.songs[1].currentKey).to.equal('A')
+    expect(rig.page.songs[1]._setlistEntry).to.equal(must(rig.page.currentSetlist).songs[1])
+    expect(shownToast()).not.to.equal(null)
+  })
+
+  it('follows multiple keys on the overview, including a chart not yet drawn', async () => {
+    const setlist = await rig.open(4, {}, { windowed: true })
+    const latest = must(await rig.db.getSetlist(setlist.id))
+    latest.songs[0].key = 'A'
+    latest.songs[3].key = 'D'
+    await rig.db.saveSetlist(latest)
+    await pulled([setlist.id])
+    expect(movedTo).to.equal(undefined)
+    expect(rig.page.songs[0].currentKey).to.equal('A')
+    expect(rig.page.songs[3].currentKey).to.equal('D')
+    expect(rig.page._songDrawn(3)).to.equal(false)
+    await rig.page._drawSong(3)
+    expect(rig.page.songs[3].parsed.metadata.key).to.equal('D')
+  })
+
+  it('does not announce a key change after leaving during a redraw', async () => {
+    const setlist = await rig.open(2)
+    const latest = must(await rig.db.getSetlist(setlist.id))
+    latest.songs[0].key = 'A'
+    await rig.db.saveSetlist(latest)
+    rig.page.reRenderSong = async () => rig.page.dispose()
+    await pulled([setlist.id])
+    expect(shownToast()).to.equal(null)
+  })
+
+  it('reloads other changes that arrive with a new key', async () => {
+    const setlist = await rig.open(2)
+    const latest = must(await rig.db.getSetlist(setlist.id))
+    latest.songs[0].key = 'A'
+    latest.songs[1].tempo = 112
+    await rig.db.saveSetlist(latest)
+    await pulled([setlist.id])
+    expect(rig.page.songs[0].currentKey).to.equal('A')
+    expect(rig.page.songs[1].currentBPM).to.equal(112)
+  })
+
   it('shows a song added elsewhere, stays on the song being viewed, and says what came in', async () => {
     const setlist = await rig.open(3, {}, { songIndex: 1 })
 

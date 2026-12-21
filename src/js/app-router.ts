@@ -47,6 +47,7 @@ export class RouteChangeEvent extends Event {
 
 /** A view the router shows: an element that is told its route (a PageView, or the error view) */
 export interface ShownView extends HTMLElement {
+  initialContent?(): Promise<void>
   route?: Route
   restoredState?: ViewState
   captureViewState?(): ViewState | undefined

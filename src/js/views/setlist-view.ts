@@ -184,7 +184,20 @@ export class SetlistView extends PageView {
     return route
   }
 
-  override async firstUpdated() {
+  #opening?: Promise<void>
+
+  override firstUpdated() {
+    this.#opening = this.#openLink()
+  }
+
+  // The shell gives the setlist a paint before starting background work. The
+  // first Lit update starts the lookup, and the ready template only hosts the page.
+  async initialContent(): Promise<void> {
+    await this.updateComplete
+    await this.#opening
+  }
+
+  async #openLink() {
     wakeLock.hold()
     this.#link = location.href
     // biome-ignore lint/plugin: the guest token is the link's fragment
@@ -194,7 +207,7 @@ export class SetlistView extends PageView {
     if ((this.#guestShare || !local) && this.linkAccess.separateBrowser()) {
       this._state = 'choice'
     } else if (local) {
-      await this.#showSetlist()
+      await this.#showSetlist(local.id)
     } else {
       await this.#openHere()
     }
@@ -203,8 +216,9 @@ export class SetlistView extends PageView {
   async #openHere() {
     this._state = 'loading'
     const { setlistId, songIndex } = this.#setlistRoute()
-    if (await this.linkAccess.find(setlistId)) {
-      await this.#showSetlist()
+    const local = await this.linkAccess.find(setlistId)
+    if (local) {
+      await this.#showSetlist(local.id)
       return
     }
     if (!this.isConnected) return
@@ -221,14 +235,15 @@ export class SetlistView extends PageView {
     }
   }
 
-  async #showSetlist() {
+  async #showSetlist(spaceId?: string) {
     this._state = 'ready'
     await this.updateComplete
     /* v8 ignore next -- the router can replace the view between the render and the page attaching */
     if (!this.isConnected) return
     const { setlistId, songIndex } = this.#setlistRoute()
-    this.#page.start({ root: this, setlistId, songIndex, restoredState: this.restoredState }, () =>
-      this.#setlistRoute()
+    await this.#page.start(
+      { root: this, setlistId, spaceId, songIndex, restoredState: this.restoredState },
+      () => this.#setlistRoute()
     )
   }
 

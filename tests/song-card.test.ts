@@ -180,10 +180,12 @@ describe('song-card', () => {
         expect((await picker(card)).range).to.deep.equal({ low: 60, high: 67 })
         expect((await picker(card)).rangeKey).to.equal('G')
 
-        // not in edit mode the picker is not on show, so nothing is looked up
         const plain = await show({ song: inList })
-        await nothingFor(50)
-        expect((await picker(plain)).range).to.equal(null)
+        expect(plain.shadowRoot?.querySelector('key-selector')).to.equal(null)
+        plain.editMode = true
+        await plain.updateComplete
+        await waitUntil(async () => (await picker(plain)).range)
+        expect((await picker(plain)).range).to.deep.equal({ low: 60, high: 67 })
 
         // and a card given another song while the melody was read does not take its range
         const moved = await show({ song: inList, editMode: true })
@@ -207,13 +209,27 @@ describe('song-card', () => {
       )
     })
 
-    it('does not let the key button be pressed outside edit mode, so a tap goes to the card', async () => {
-      const card = await show({ song: song({ currentKey: 'E' }) })
-      const picker = must(card.shadowRoot?.querySelector<KeySelector>('key-selector'))
-      expect(picker.editMode).to.equal(false)
-      await picker.updateComplete
-      const button = must(picker.shadowRoot?.querySelector('.picker-button'))
-      expect(getComputedStyle(button).pointerEvents).to.equal('none')
+    it('only creates edit controls while editing and uses the latest key on re-entry', async () => {
+      const card = await show({ song: song({ currentKey: 'E' }), variant: 'setlist' })
+      const root = must(card.shadowRoot)
+      const controls = () =>
+        root.querySelectorAll('key-selector, .bpm-edit input, .drag-handle, .delete-button')
+      expect(controls()).to.have.length(0)
+
+      card.editMode = true
+      await card.updateComplete
+      expect(controls()).to.have.length(4)
+      expect(root.querySelector<KeySelector>('key-selector')?.value).to.equal('E')
+
+      card.editMode = false
+      await card.updateComplete
+      expect(controls()).to.have.length(0)
+
+      card.song = song({ currentKey: 'G' })
+      card.editMode = true
+      await card.updateComplete
+      expect(controls()).to.have.length(4)
+      expect(root.querySelector<KeySelector>('key-selector')?.value).to.equal('G')
     })
 
     it('puts the edit controls under the title on a phone, and beside it on a wide screen', async () => {

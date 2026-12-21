@@ -4,7 +4,8 @@
 #
 # Its own stack, as it has its own credentials: a Honeycomb *configuration key* for chordless-prod (made
 # by infra/honeycomb as `prod_alerts_key`), which is not the management key that stack uses. Triggers
-# need one, and the datasets they are on. Applied by hand, like infra/honeycomb:
+# need one, and the datasets they are on. Actions manages Lighthouse separately (docs/OBSERVABILITY.md).
+# To apply the full stack by hand, if you also need a new configuration key:
 #
 #   just tf honeycomb apply                                   # makes the key (once)
 #   export HONEYCOMB_API_KEY=$(just tf honeycomb output -raw prod_alerts_key)
@@ -44,6 +45,7 @@ provider "honeycombio" {
 variable "alert_email" {
   description = "Where the alerts are sent. Set as TF_VAR_alert_email: it is in the state (private, in R2), not in the repository"
   type        = string
+  sensitive   = true
 }
 
 # The dataset the page's spans go to, by its service name (chordless-web, as the Worker's go to chordless-worker)

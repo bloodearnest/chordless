@@ -1,0 +1,90 @@
+name: Production Lighthouse
+
+on:
+  schedule:
+    - cron: "0 9 * * *"
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      after_deploy:
+        type: boolean
+        required: true
+
+permissions: {}
+
+jobs:
+  lighthouse:
+    name: Mobile Lighthouse
+    outputs:
+      measured: ${{ steps.report.outputs.measured }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Even a browser or network failure must not turn a good release into a failed deployment.
+    continue-on-error: ${{ inputs.after_deploy == true }}
+    permissions:
+      contents: read
+      actions: read
+    env:
+      MISE_GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          tools: node just
+          browser: chromium
+      # A scheduled Deploy also has event_name 'schedule'. Only the daily monitor compares days.
+      - name: Find the previous scheduled report
+        continue-on-error: true
+        if: github.event_name == 'schedule' && !inputs.after_deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous=$(gh run list --workflow lighthouse.yml --event schedule --status completed --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ -n "$previous" ]; then
+            if gh run download "$previous" --name lighthouse --dir "$RUNNER_TEMP/previous" && [ -f "$RUNNER_TEMP/previous/medians.json" ]; then
+              echo "PREVIOUS_LIGHTHOUSE=$RUNNER_TEMP/previous/medians.json" >> "$GITHUB_ENV"
+            else
+              echo "::warning::No measurements available from the previous scheduled run ($previous)"
+            fi
+          fi
+      - id: report
+        env:
+          AFTER_DEPLOY: ${{ inputs.after_deploy }}
+        run: just lighthouse
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lighthouse
+          path: .stats/lighthouse/
+          retention-days: 30
+
+  trace:
+    name: Send Lighthouse trace
+    needs: lighthouse
+    # Only a complete report on main can be sent. No secret in the browser job.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.lighthouse.outputs.measured == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    continue-on-error: ${{ inputs.after_deploy == true }}
+    environment:
+      name: production
+      deployment: false
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lighthouse
+          path: report
+      - name: Export to Honeycomb EU
+        env:
+          HONEYCOMB_INGEST_KEY: ${{ secrets.HONEYCOMB_INGEST_KEY }}
+        run: |
+          set -eo pipefail
+          : "${HONEYCOMB_INGEST_KEY:?Missing production ingest key}"
+          printf 'x-honeycomb-team: %s\n' "$HONEYCOMB_INGEST_KEY" |
+            curl --silent --show-error --fail --max-time 20 --header @- \
+              --header 'Content-Type: application/json' --data-binary @report/trace.json \
+              https://api.eu1.honeycomb.io/v1/traces |
+            jq -e '(.partialSuccess.rejectedSpans // 0 | tonumber) == 0'

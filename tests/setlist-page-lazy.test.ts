@@ -36,6 +36,15 @@ describe('the setlist page draws the songs near the one in view', () => {
     expect(rig.$$('#song-2 song-display, #song-3 song-display')).to.have.length(0)
   })
 
+  it('paints the overview first and gives an immediate selection priority over preloading', async () => {
+    await rig.open(4, {}, windowed)
+    expect(drawn()).to.deep.equal([])
+    rig.page.showSong(3, true)
+    expect(drawn()).to.deep.equal([3])
+    await waitUntil(() => drawn().length === 3)
+    expect(drawn()).to.deep.equal([1, 2, 3])
+  })
+
   it('draws a song that is opened on, and the ones around it, and not the first', async () => {
     await rig.open(4, {}, { ...windowed, songIndex: 3 })
     await waitUntil(() => drawn().length === 3, 'the songs near song 3 to be drawn')

@@ -1,4 +1,4 @@
-import { css, html, LitElement } from 'lit'
+import { css, html, LitElement, nothing } from 'lit'
 import { rangeOfMetadata } from '../js/chart-range.ts'
 import type { ParsedChart } from '../js/data-types.ts'
 import { type SongMelody, songMelody } from '../js/melody-analysis.ts'
@@ -312,14 +312,12 @@ export class SongCard extends LitElement {
       align-items: center;
       background: var(--bg-tertiary, #f8f9fa);
       box-shadow: -8px 0 16px rgba(0, 0, 0, 0.08);
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.5s ease;
+      animation: show-controls 0.5s ease;
     }
 
-    :host([edit-mode]) .edit-controls {
-      opacity: 1;
-      pointer-events: auto;
+    @keyframes show-controls {
+      from { opacity: 0; }
+      to { opacity: 1; }
     }
 
     .delete-button {
@@ -526,19 +524,7 @@ export class SongCard extends LitElement {
             }
           </div>
 
-          <div class="edit-controls">
-            <button
-              class="delete-button"
-              part="delete-button"
-              @click=${this._handleDelete}
-              aria-label=${t('card-remove')}
-            >
-              <app-icon name="delete" size="18" class="delete-icon"></app-icon>
-            </button>
-            ${this._renderBpmEdit()}
-            ${this._renderKeyEdit()}
-            <div class="drag-handle" part="drag-handle">☰</div>
-          </div>
+          ${this.editMode ? this._renderEditControls() : nothing}
         </div>
       </div>
     `
@@ -670,6 +656,24 @@ export class SongCard extends LitElement {
     return parts.length
       ? html`<div class="last-played" part="last-played">${parts.join(' • ')}</div>`
       : ''
+  }
+
+  _renderEditControls() {
+    return html`
+      <div class="edit-controls">
+        <button
+          class="delete-button"
+          part="delete-button"
+          @click=${this._handleDelete}
+          aria-label=${t('card-remove')}
+        >
+          <app-icon name="delete" size="18" class="delete-icon"></app-icon>
+        </button>
+        ${this._renderBpmEdit()}
+        ${this._renderKeyEdit()}
+        <div class="drag-handle" part="drag-handle">☰</div>
+      </div>
+    `
   }
 
   _renderKeyEdit() {
