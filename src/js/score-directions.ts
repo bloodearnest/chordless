@@ -46,6 +46,8 @@ export function parseDirection(raw: string): ScoreDirection | null {
     time,
     text,
   })
+  // (what to play after a jump, "(Br. 2 after D.S.)", is not one: To The One's)
+  if (/\bafter\s+D\.\s?[SC]\./i.test(text)) return make('text')
   if (/D\.\s?S\./i.test(text)) return make('da-segno')
   if (/D\.\s?C\./i.test(text)) return make('da-capo')
   if (/\bto\s+coda\b/i.test(text)) return make('to-coda')

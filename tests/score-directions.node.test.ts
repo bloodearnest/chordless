@@ -48,6 +48,9 @@ describe('jump directions', () => {
       text: 'Play 3 times',
     })
     assert.equal(parseDirection('(2nd x a cappella)')?.kind, 'text')
+    // (what to play after a jump is not a jump)
+    assert.equal(parseDirection('(Br. 2 after D.S.)')?.kind, 'text')
+    assert.equal(parseDirection('(Chorus after D.C.)')?.kind, 'text')
     assert.equal(parseDirection('13'), null)
     assert.equal(parseDirection('  '), null)
     assert.equal(parseDirection('\ue1d5'), null)
