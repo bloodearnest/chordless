@@ -13,6 +13,7 @@ Hono handles the following internal operations.
 | GET, PUT | `/api/account/library` | Read the library counts or ensure the library exists |
 | GET | `/api/account/setlists` | Read personal setlists in date and id order |
 | POST | `/api/account/setlists/batch` | Apply up to 100 changes in order |
+| GET, PUT | `/api/account/overlays` | Read or replace personal settings and overlays at a given version |
 
 The library song operations below are available at both `/api/libraries/{scopeId}/songs`
 and `/api/teams/{scopeId}/library/songs`. The latter resolves the team's church library.
@@ -83,6 +84,24 @@ Within `/api/churches/{churchId}` the Worker also handles these paths.
 | POST | `/activity/seen` | Advance the caller's read position |
 | GET, PUT | `/activity/digest` | Read or update daily email preferences |
 
+### Setlist links and shares
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/setlists/{setlistId}/access` | Find a readable setlist's team, or null for a personal setlist |
+| GET | `/api/shares?setlistId=…` | Find a setlist's active share |
+| POST | `/api/shares` | Create a share, returning 409 if already shared |
+| GET | `/api/shares/{shareId}` | Read the live setlist and charts with the link |
+| DELETE | `/api/shares/{shareId}` | Stop sharing |
+
+A direct setlist link requires sign-in. Only a writer of the setlist may find, create or
+stop its share. Anyone holding the share link may read it until it ends. A conditional
+read checks the share before comparing ETags, so an expired or stopped link returns 410
+even with a matching tag. A 304 never loads charts from R2. Share reads use `no-cache`
+and `X-Robots-Tag: noindex, nofollow`. HEAD on a share still requires sign-in. HEAD on
+a direct setlist access URL falls through to assets. The share page and live socket
+remain in the outer router.
+
 ### Dispatch and compatibility
 
 In `worker/src/router.ts`, tracing wraps the whole request and the origin check runs before
@@ -102,7 +121,7 @@ and error text. Zod checks the request shape. Shared parsers such as `cleanName`
 what the app can store. The name length applies after normalizing whitespace.
 
 Personal sync answers vary by Authorization and default to `private, no-store`. The response to
-GET `/api/account/setlists` uses `private, no-cache` and an ETag. A matching If-None-Match returns 304 without a body.
+GET on `/api/account/setlists` or `/api/account/overlays` uses `private, no-cache` and an ETag. A matching If-None-Match returns 304 without a body.
 A malformed batch gets a 400. Inside a batch, each change gets a result even when a neighbour
 is invalid. The operation schema describes valid inputs. At runtime Zod checks the batch
 envelope and `parseSetlist` checks each record independently.
@@ -153,7 +172,12 @@ registered response contracts while comparing effects with independent expectati
 Out-of-order reads must keep each member's newest position and exclude their own changes
 from the unread count.
 
-1. Move shares and overlays, then sessions.
+Run `just test-node tests/shares.node.test.ts tests/overlays.node.test.ts tests/overlay-server-contract.node.test.ts`
+for link access and personal overlays. Generated sequences vary the account, setlist ownership,
+duplicate creates, stops and renewals. The overlay model compares conditional reads, stale
+writes and reachability filtering with an independent in-memory implementation.
+
+1. Move sessions.
    Keep sockets, Durable Objects, telemetry, share pages and static files on their current paths.
 2. Review the specification diff against main, eventually against the Stable release.
    Choosing a compatibility checker is still open.

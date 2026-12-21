@@ -14,8 +14,8 @@ import {
   RETIRED_PREFERENCE_KEYS,
 } from '../src/js/personal-preference-keys.ts'
 import type { Env } from '../worker/src/env.ts'
-import { handleOverlays } from '../worker/src/overlays.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
+import { modelRequest } from './contract-request.ts'
 import { d1Db } from './d1-db.ts'
 import { FakeOverlays } from './overlay-server-fake.ts'
 
@@ -64,7 +64,7 @@ async function realServer() {
     env
   )
   return async (method: string, ifNoneMatch: string | null, body?: unknown) => {
-    const response = await handleOverlays(
+    const response = await modelRequest(
       new Request(`https://example.test${PATH}`, {
         method,
         headers: {

@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import fc from 'fast-check'
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
-import { setlistAccess } from '../worker/src/setlist-access.ts'
-import { handleShares, removeEndedShares } from '../worker/src/shares.ts'
+import { removeEndedShares } from '../worker/src/shares.ts'
+import { contractRequest, modelRequest } from './contract-request.ts'
 import { d1Db } from './d1-db.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
 const T = '2026-11-25T10:00:00.000Z'
 
-function rig() {
+function rig(dispatch = contractRequest) {
   const { db, sql } = d1Db()
   const run = (text: string, ...values: (string | null)[]) => sql.prepare(text).run(...values)
   for (const id of ['leader', 'reader', 'writer', 'other'])
@@ -138,7 +139,7 @@ function rig() {
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
-    return setlistAccess(request, env, new URL(request.url).pathname) ?? handleShares(request, env)
+    return dispatch(request, env)
   }
   return { db, sql, env, objects, send }
 }
@@ -150,13 +151,11 @@ test('a direct setlist link locates a setlist only for someone who can read it',
   const anonymous = await send(null, 'GET', team)
   assert.equal(anonymous.status, 401)
   assert.equal(anonymous.headers.get('Cache-Control'), 'private, no-store')
-  assert.equal((await send('reader', 'POST', team)).status, 404)
-  const unavailable = await setlistAccess(
-    new Request(`https://example.test${team}`),
-    { ...env, DB: undefined },
-    team
-  )
-  assert.equal(unavailable?.status, 503)
+  const unavailable = await contractRequest(new Request(`https://example.test${team}`), {
+    ...env,
+    DB: undefined,
+  })
+  assert.equal(unavailable.status, 503)
   assert.equal((await send('other', 'GET', team)).status, 404)
   const member = await send('reader', 'GET', team)
   assert.equal(member.headers.get('Cache-Control'), 'private, no-store')
@@ -229,7 +228,6 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
   )
   assert.equal((await send('leader', 'POST', '/api/shares', { setlistId: '../x' })).status, 404)
   assert.equal((await send('leader', 'GET', '/api/shares')).status, 404, 'no setlist named')
-  assert.equal((await send('leader', 'GET', '/api/other')).status, 404)
   assert.equal((await send('leader', 'PATCH', '/api/shares')).status, 404)
 
   // A writer makes one: a long unguessable id, ending two weeks after the setlist's date
@@ -297,7 +295,6 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
     404,
     'a link that never was'
   )
-  assert.equal((await send(null, 'GET', '/api/shares/guess')).status, 404, 'not the shape of one')
 
   // The link is never updated: a change to the setlist or a song is what is read next, and the old copy is out of date
   sql
@@ -436,7 +433,7 @@ test('a leader shares a setlist by a link anyone can open, until it ends', async
   )
   assert.equal(
     (
-      await handleShares(
+      await contractRequest(
         new Request('https://example.test/api/shares/sh_aaaaaaaaaaaaaaaaaaaaaa'),
         {} as Env
       )
@@ -474,5 +471,86 @@ test('the daily cleanup removes the rows of shares that ended a week ago', async
     await removeEndedShares(db, new Date('2030-01-01T00:00:00.000Z')),
     1,
     'a stopped one goes too'
+  )
+})
+
+test('HEAD on a share stays private and never reads a chart', async () => {
+  const { send, env, sql } = rig()
+  try {
+    const made = await send('writer', 'POST', '/api/shares', { setlistId: 'team-set' })
+    const { shareId } = (await made.json()) as { shareId: string }
+    env.SONG_BUCKET.get = async () => assert.fail('Unexpected chart read')
+    for (const path of ['/api/shares', `/api/shares/${shareId}`]) {
+      for (const who of [null, 'writer']) {
+        const response = await send(who, 'HEAD', path)
+        assert.equal(response.status, who ? 404 : 401)
+        assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
+        assert.equal(response.headers.get('Vary'), 'Authorization')
+      }
+    }
+  } finally {
+    sql.close()
+  }
+})
+
+test('only writers manage links, and a stopped link stays gone across renewal and cache checks', async () => {
+  const actor = fc.constantFrom('leader', 'writer', 'reader', 'other', null)
+  const steps = fc.array(fc.record({ who: actor, stop: fc.boolean() }), {
+    minLength: 1,
+    maxLength: 6,
+  })
+  await fc.assert(
+    fc.asyncProperty(fc.boolean(), steps, async (personal, actions) => {
+      const { send, sql } = rig(modelRequest)
+      try {
+        const setlistId = personal ? 'mine' : 'team-set'
+        const owner = personal ? 'other' : 'leader'
+        const canWrite = (who: string | null) =>
+          personal ? who === 'other' : who === 'leader' || who === 'writer'
+        const create = (who: string | null) => send(who, 'POST', '/api/shares', { setlistId })
+        const lookup = (who: string | null) =>
+          send(who, 'GET', `/api/shares?setlistId=${setlistId}`)
+        const issue = async () => {
+          const made = await create(owner)
+          assert.equal(made.status, 201)
+          const { shareId } = (await made.json()) as { shareId: string }
+          const path = `/api/shares/${shareId}`
+          const read = await send(null, 'GET', path)
+          assert.equal(read.status, 200)
+          const data = (await read.json()) as { setlist: { setlistId: string } }
+          assert.equal(data.setlist.setlistId, setlistId)
+          const tag = read.headers.get('ETag')
+          assert.ok(tag)
+          return { path, shareId, headers: { 'If-None-Match': `W/${tag}` } }
+        }
+        let live = await issue()
+        for (const { who, stop } of actions) {
+          const denied = who === null ? 401 : 404
+          const access = await send(who, 'GET', `/api/setlists/${setlistId}/access`)
+          const member = canWrite(who) || (!personal && who === 'reader')
+          assert.equal(access.status, member ? 200 : denied)
+          const found = await lookup(who)
+          assert.equal(found.status, canWrite(who) ? 200 : denied)
+          if (found.ok)
+            assert.equal(((await found.json()) as { shareId: string }).shareId, live.shareId)
+          const result = stop ? await send(who, 'DELETE', live.path) : await create(who)
+          assert.equal(result.status, canWrite(who) ? (stop ? 204 : 409) : denied)
+          if (stop && canWrite(who)) {
+            assert.equal((await lookup(owner)).status, 404)
+            const old = live
+            live = await issue()
+            assert.notEqual(live.shareId, old.shareId)
+            assert.equal((await send(null, 'GET', old.path, undefined, old.headers)).status, 410)
+          }
+          assert.equal((await send(null, 'GET', live.path, undefined, live.headers)).status, 304)
+        }
+      } finally {
+        sql.close()
+      }
+    }),
+    {
+      seed: Number(process.env.CHORDLESS_FUZZ_SEED ?? 20261221),
+      numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 60),
+    }
   )
 })

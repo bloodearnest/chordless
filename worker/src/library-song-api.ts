@@ -39,7 +39,7 @@ export const song = metadata
   })
   .strict()
   .meta({ id: 'LibrarySong' })
-const bundle = z
+export const bundle = z
   .object({
     format: z.literal(1),
     chordpro: z.string(),
