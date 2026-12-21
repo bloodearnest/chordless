@@ -2,6 +2,7 @@
  * The shapes of the data Chordless parses and stores. docs/DATA_MODEL.md describes them in
  * prose; these are what the code checks against. Types only: nothing here exists at runtime.
  */
+import type { SetlistStructure } from './setlist-structure.ts'
 import type { SpaceOp, SpaceSong } from './space-data-types.ts'
 import type { TeamRole } from './team-roles.ts'
 
@@ -296,6 +297,11 @@ export interface SetlistEntry {
   notes: string
   /** Annotations on the chart that everyone with the setlist sees (docs/ANNOTATIONS.md) */
   annotations?: SharedChartAnnotation[]
+  /**
+   * The order the song is sung in, in this setlist: a copy of one of the song's structures in the library, which the setlist's
+   * author may edit (docs/RECONCILE.md, "Structures"). None in a setlist from before them: the library's default is used
+   */
+  structure?: SetlistStructure
   /**
    * Added for this device by someone who does not control the setlist (docs/PERSONAL_LAYER.md): in the
    * local copy only, never on the server, in a share, or in an export

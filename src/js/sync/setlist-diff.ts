@@ -1,6 +1,6 @@
 /**
  * What differs between two versions of a setlist, in words, for a message: the songs added and
- * removed, a different order, and a song's key, tempo, notes or annotations. Pure, so a setlist that arrives some
+ * removed, a different order, and a song's key, tempo, notes, annotations or structure. Pure, so a setlist that arrives some
  * other way (a future live push from the leader) can be described the same way.
  */
 import type { Setlist, SetlistEntry } from '../data-types.ts'
@@ -13,6 +13,9 @@ const annotationsOf = (entry: SetlistEntry) =>
       .sort()
   )
 
+/** A song's structure in the setlist (docs/RECONCILE.md, "Structures") as one string */
+const structureOf = (entry: SetlistEntry) => JSON.stringify(entry.structure ?? null)
+
 const DETAILS = ['date', 'time', 'type', 'name', 'leaderId'] as const
 
 /** A song is the same song whichever chart (variant) the setlist uses of it */
@@ -21,7 +24,7 @@ const keyOf = (entry: SetlistEntry) => entry.songId
 /**
  * What `after` has that `before` does not, as short phrases: "+ Song" (added), "− Song"
  * (removed), "order changed", "Song: key G → A", "Song: 90 → 100 BPM", "Song: notes changed",
- * "Song: annotations changed", "details changed".
+ * "Song: annotations changed", "Song: structure changed", "details changed".
  * Empty if the two are the same.
  */
 export function describeSetlistChange(
@@ -55,6 +58,9 @@ export function describeSetlistChange(
       changes.push(`${titleOf(entry)}: notes changed`)
     if (annotationsOf(earlier) !== annotationsOf(entry)) {
       changes.push(`${titleOf(entry)}: annotations changed`)
+    }
+    if (structureOf(earlier) !== structureOf(entry)) {
+      changes.push(`${titleOf(entry)}: structure changed`)
     }
   }
 

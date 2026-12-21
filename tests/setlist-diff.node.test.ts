@@ -112,6 +112,17 @@ describe('describing what a setlist changed', () => {
       )
     })
 
+    it('says when a song’s structure changed: copied, edited or taken out', () => {
+      const structure = (edited: boolean) => ({ steps: ['v', 'c'], from: 'sheet' as const, edited })
+      const none = setlist([song('a')])
+      const copied = setlist([song('a', { structure: structure(false) })])
+      const edited = setlist([song('a', { structure: structure(true) })])
+      assert.deepEqual(describe_(none, copied), ['A: structure changed'])
+      assert.deepEqual(describe_(copied, edited), ['A: structure changed'])
+      assert.deepEqual(describe_(edited, none), ['A: structure changed'])
+      assert.deepEqual(describe_(copied, setlist([song('a', { structure: structure(false) })])), [])
+    })
+
     it('treats a song with no note text as one with none, and says when the older note text arrives', () => {
       const bare = { ...song('a'), notes: undefined } as unknown as SetlistEntry
       assert.deepEqual(describe_(setlist([bare]), setlist([{ ...song('a'), notes: '' }])), [])
