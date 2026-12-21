@@ -216,8 +216,8 @@ keeps each order it can make, and a person chooses**; it defaults to the one it 
 
 1. **The chart's order is the guess** (`song-form.ts`: the verses and choruses in turn, then the bridge, then a last chorus),
    not the chart as it is written, which is often one verse and one chorus.
-2. **The choice is the library's, per song**, and a setlist has one order for each song in it, chosen from the song's
-   orders in the library.
+2. **The choice is the library's, per song**, and a setlist has one order for each song in it: **a copy** of one of the
+   song's orders in the library, which the setlist's author can edit, or copy again from the library.
 3. **The document's shape changes** (`"v": 2`), and every form is worked out again by the backfill.
 4. **An edited order**: a person can fix a song's order in the library. It is kept when the form is worked out again, and
    becomes the default.
@@ -255,17 +255,29 @@ the chart that has words, and the play order met nothing it is known to get wron
 A fix to the reader takes a case off the list; it does not change the design.
 
 **A setlist**: each song in it (`SetlistEntry`, in the setlist's `songs` JSON in the Cloudflare D1 database) gets an optional
-`sung: "sheet" | "chart" | "edited"`: which of the song's orders it uses, by name, so a later fix to that order in the library
-reaches it. With none, it uses the song's default. Unknown fields of an entry are already kept by an older app on a round
-trip, so this needs no change to a table. Choosing it is an edit of the setlist (edit mode); the setlist's own order of a song,
-edited for one service, is later work.
+`sung`, **a copy** of an order:
+
+```
+"sung": { "steps": ["<id>", ...], "from": "sheet | chart | edited", "edited": false }
+```
+
+- It is copied when a song is added to a setlist (the song's default), or when its author chooses another of the song's
+  orders, and **copied again from the library only when asked** ("Use the library's order"): a fix to a song's order in the
+  library does not move an order a team has rehearsed.
+- The author can **edit it for this setlist** (`"edited": true`, a section repeated, left out or moved), without changing the
+  library's.
+- With none (a setlist from before this), the song's default in the library is used, as it is at the time, until one is
+  chosen. A step names a section by its lasting id; a section that is no longer in the song's form is left out.
+
+Choosing or editing it is an edit of the setlist (edit mode). Unknown fields of an entry are already kept by an older app on a
+round trip, so this needs no change to a table.
 
 **What the backfill does**: works every form out again as version 2 (`FORM_VERSION` 4), keeping a version 1 form's person
 order (`"from": "person"` or `"confirmed": true`) as its edited order. No song has one yet.
 
 **The order of work, each its own pull request**: (1) the document's version 2 and the reasons the sheet's order is not sure,
-(2) the backfill run again, (3) the setlist's `sung`, (4) a screen to see a song's orders and choose or edit one (with the import
-wizard's "confirm the order").
+(2) the backfill run again, (3) the setlist's `sung`, copied in and edited, (4) a screen to see a song's orders in the library and
+choose or edit one (with the import wizard's "confirm the order").
 
 ## What it replaces and what it keeps
 
