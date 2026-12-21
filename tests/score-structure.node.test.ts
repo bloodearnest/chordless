@@ -235,6 +235,20 @@ describe('repeats after a jump, and endings that say how many times', () => {
     assert.deepEqual(played(m), [0, 1, 2, 0, 1, 2, 3, 0, 1, 4])
   })
 
+  it('takes each D.S. or D.C. once, a later one too: a D.C., then a D.S. al Coda, then "Last time to Coda"', () => {
+    // (God Is Able, Great Are You Lord and Indescribable: a first jump back, then a second to the coda)
+    const m = melody([
+      {},
+      { dirs: [{ kind: 'segno' }] },
+      { dirs: [{ kind: 'to-coda' }] },
+      { dirs: [{ kind: 'da-capo' }] },
+      {},
+      { dirs: [{ kind: 'da-segno', al: 'coda' }] },
+      { dirs: [{ kind: 'coda' }] },
+    ])
+    assert.deepEqual(played(m), [0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 1, 2, 6])
+  })
+
   it('plays the bar a jump lands on, though it is an ending', () => {
     // (No Other Name's D.S. lands on its verse's 2nd ending, the pickup into the chorus)
     const m = melody([
