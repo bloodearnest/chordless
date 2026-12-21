@@ -4,7 +4,7 @@ import { sha256Hex } from '../src/js/utils/bytes.ts'
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { d1Db } from './d1-db.ts'
-import { handleLibrarySongs } from './library-song-request.ts'
+import { libraryRequest } from './library-request.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
 
@@ -45,7 +45,7 @@ async function setup() {
     ASSETS: { fetch: async () => new Response() },
   } satisfies Env
   const send = async (method: string, path: string, body?: unknown) =>
-    handleLibrarySongs(
+    libraryRequest(
       new Request(`https://example.test/api/libraries/library/songs${path}`, {
         method,
         headers: {

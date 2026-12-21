@@ -24,10 +24,27 @@ and `/api/teams/{scopeId}/library/songs`. The latter resolves the team's church 
 | PUT | `/{songId}` | Create, update or merge a song |
 | PATCH | `/{songId}` | Delete or restore a song at a given version |
 
-`worker/src/library-song-api.ts` registers the same operations for both scopes. Older
+The following paths are relative to `/api/libraries/{scopeId}` or `/api/teams/{scopeId}/library`.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/songs/{songId}/history` | List up to 200 entries, newest first |
+| GET | `/songs/{songId}/history/{entryId}` | Read the chart at an entry |
+| POST | `/songs/{songId}/history/{entryId}/restore` | Restore at a given version, optionally keeping a variant |
+| POST | `/import/pdfs` | Stage a PDF for the signed-in account |
+| GET, PUT | `/songs/{songId}/pdf` | Download the latest PDF or attach a raw or staged PDF |
+| GET, POST | `/pads` | List sets or ensure a named set exists |
+| POST | `/pads/stage` | Stage MP3 audio |
+| POST | `/pads/publish` | Publish a complete set at the expected revision |
+| GET | `/pads/{setRef}/files` | List audio files |
+| PUT | `/pads/{setRef}/files/{key}` | Upload audio for a key |
+| POST | `/pads/{setRef}/trash` | Clear the files of a set |
+| GET | `/pads/files/{ref}` | Stream MP3 audio |
+
+`worker/src/library-api.ts` registers the same operations for both scopes. Older
 calls with the extra `library/` segment for a library or without it for a team still work.
-The Worker calls `authorizeLibrary` before dispatching to a song handler, including before
-refusing unsupported methods. Responses vary by Authorization and use `private, no-store`,
+The Worker calls `authorizeLibrary` before dispatch, including for unknown pad paths
+and unsupported methods. PDF staging keeps its early 404 for methods other than POST. Responses vary by Authorization and use `private, no-store`,
 including refusals and 304s. The existing metadata and bundle parsers enforce size limits
 and paired edit fields. A bundle keeps its original field order for serialization and hashing.
 
@@ -79,14 +96,21 @@ ETag and the empty 304 response.
 
 The same suite generates song IDs and bundles from the OpenAPI components. It writes
 through a team URL, checks the song through its library, then deletes and restores it
-across both scopes. `just test-node tests/library-server-contract.node.test.ts` compares
+across both scopes. It checks the original chart in history, rejects a stale restore and
+verifies the restored bundle through the team URL. `just test-node tests/library-server-contract.node.test.ts` compares
 personal library requests with the in-memory model and checks the song schemas by status.
+
+Run `just test-node tests/pad-server-contract.node.test.ts tests/library-pdf-stage.node.test.ts`
+for generated file requests. The pad model compares real responses to an in-memory library.
+The PDF property varies the bytes and the staging account, checks that only that account can
+attach the staged PDF once, then verifies the downloaded bytes and repeat upload. The file
+suites check declared statuses, JSON shapes, empty responses and binary media types.
 
 The test checks the expected HTTP status independently and selects the registered Zod
 response schema by the actual status. When adding an operation, include it in a property
 with an independent expectation for its effects. Extend the generator for new schema shapes.
 
-1. Move library history, pads and PDFs, then churches and teams, shares and overlays, and finally sessions.
+1. Move churches and teams, shares and overlays, and finally sessions.
    Keep sockets, Durable Objects, telemetry, share pages and static files on their current paths.
 2. Review the specification diff against main, eventually against the Stable release.
    Choosing a compatibility checker is still open.

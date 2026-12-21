@@ -20,9 +20,9 @@ import { PAD_FILE_KEYS } from '../src/js/pad-keys.ts'
 import { LibraryPads } from '../src/js/storage/library-pads.ts'
 import { callWorker, type WorkerConnection } from '../src/js/worker-call.ts'
 import type { Env } from '../worker/src/env.ts'
-import { handleLibraryPads } from '../worker/src/library-pads.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { d1Db } from './d1-db.ts'
+import { fileRequest } from './library-request.ts'
 import { FakePads, type PadRole } from './pad-server-fake.ts'
 
 const params = {
@@ -92,7 +92,7 @@ async function realPads(): Promise<(role: PadRole) => WorkerConnection> {
     fetch: async (input, init) => {
       const request = new Request(input, init)
       request.headers.set('Authorization', `Bearer ${tokens.get(role)}`)
-      return handleLibraryPads(request, env)
+      return fileRequest(request, env)
     },
   })
 }

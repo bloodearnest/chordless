@@ -1,19 +1,10 @@
 /** Internal song sync. Both direct library and team URLs resolve to a library on every request. */
-import type { RouteConfig } from '@hono/zod-openapi'
-import type { Handler, Hono } from 'hono'
 import { z } from 'zod'
-import type { Api } from './api.ts'
-import { authenticated, errorBody, json } from './api-contract.ts'
-import { privateResponse, Refusal, refusing } from './http.ts'
-import {
-  authorizeLibrary,
-  changeSongState,
-  listSongs,
-  putSong,
-  readSongBundle,
-} from './library-songs.ts'
+import { errorBody, json } from './api-contract.ts'
+import type { LibraryOperation } from './library-api.ts'
+import { changeSongState, listSongs, putSong, readSongBundle } from './library-songs.ts'
 
-const idPattern = '[A-Za-z0-9_-]{1,64}'
+export const idPattern = '[A-Za-z0-9_-]{1,64}'
 const id = z.string().regex(new RegExp(`^${idPattern}$`))
 const text = z.string().nullable()
 const object = z.record(z.string(), z.unknown()).nullable()
@@ -35,7 +26,7 @@ const metadata = z.object({
   detection: object.optional(),
   form: object.optional(),
 })
-const song = metadata
+export const song = metadata
   .required()
   .extend({
     songUuid: id,
@@ -72,20 +63,14 @@ const upload = z
   .meta({ id: 'SongUpload' })
 const state = z.object({ baseVersion: version, deleted: z.boolean() }).meta({ id: 'SongState' })
 const saved = z.strictObject({ song, mergedInto: id.optional() }).meta({ id: 'SavedSong' })
-const errors = {
-  ...authenticated.responses,
-  403: { description: 'Cross-origin request or insufficient permission', content: errorBody },
-  404: { description: 'Library or song unavailable', content: errorBody },
-  503: { description: 'Storage or content unavailable', content: errorBody },
-}
 const invalid = { description: 'Invalid request', content: errorBody }
 const headers = { ETag: { schema: { type: 'string' as const } } }
-const operations = [
+export const songOperations: LibraryOperation[] = [
   {
     method: 'get',
-    suffix: '',
+    path: '/songs',
     operationId: { libraries: 'listLibrarySongs', teams: 'listTeamSongs' },
-    handler: listSongs,
+    handler: ({ access, request }) => listSongs(access, request),
     request: { headers: z.object({ 'If-None-Match': z.string().optional() }) },
     responses: {
       200: {
@@ -98,9 +83,9 @@ const operations = [
   },
   {
     method: 'get',
-    suffix: '/{songId}/bundle',
+    path: '/songs/{songId}/bundle',
     operationId: { libraries: 'readLibrarySongBundle', teams: 'readTeamSongBundle' },
-    handler: readSongBundle,
+    handler: ({ access, params }) => readSongBundle(access, params.songId),
     responses: {
       200: {
         description: 'Metadata and song content',
@@ -110,9 +95,10 @@ const operations = [
   },
   {
     method: 'patch',
-    suffix: '/{songId}',
+    path: '/songs/{songId}',
     operationId: { libraries: 'setLibrarySongState', teams: 'setTeamSongState' },
-    handler: changeSongState,
+    handler: ({ access, params, request, env }) =>
+      changeSongState(access, params.songId, request, env),
     request: { body: { required: true, content: json(state) } },
     responses: {
       200: { description: 'Deleted or restored song', content: json(saved) },
@@ -122,9 +108,9 @@ const operations = [
   },
   {
     method: 'put',
-    suffix: '/{songId}',
+    path: '/songs/{songId}',
     operationId: { libraries: 'putLibrarySong', teams: 'putTeamSong' },
-    handler: putSong,
+    handler: ({ access, params, request, env }) => putSong(access, params.songId, request, env),
     request: { body: { required: true, content: json(upload) } },
     responses: {
       200: { description: 'Updated, unchanged or merged song', content: json(saved) },
@@ -137,48 +123,4 @@ const operations = [
       413: { description: 'Bundle too large', content: errorBody },
     },
   },
-] as const
-
-// HEAD is dispatched as GET by Hono. Only claim paths whose unsupported methods we own.
-const paths = new RegExp(
-  `^/api/(libraries|teams)/${idPattern}/(?:library/)?songs(?:/${idPattern}(?:/bundle)?)?$`
-)
-export const isSongPath = (path: string) => paths.test(path)
-
-function authorized(scope: string, op?: (typeof operations)[number]): Handler<Api> {
-  return async c => {
-    const response = await refusing(async () => {
-      const request = c.req.raw
-      const { scopeId, songId } = c.req.param()
-      const access = await authorizeLibrary(request, c.env, scope, scopeId)
-      if (!op || request.method === 'HEAD') throw new Refusal(404, 'Not found')
-      if (op.suffix === '') return op.handler(access, request)
-      return op.handler(access, songId, request, c.env)
-    })
-    return privateResponse(response, 'private, no-store')
-  }
-}
-
-export function registerLibrarySongs(api: Hono<Api>, routes: RouteConfig[]) {
-  for (const scope of ['libraries', 'teams'] as const) {
-    const root = `/api/${scope}/{scopeId}`
-    const canonical = scope === 'teams' ? '/library/songs' : '/songs'
-    const runtime = (path: string) => path.replace(/\{(\w+)\}/g, `:$1{${idPattern}}`)
-    const allPaths = new Set<string>()
-    for (const op of operations) {
-      const params = op.suffix ? z.object({ scopeId: id, songId: id }) : z.object({ scopeId: id })
-      routes.push({
-        ...authenticated,
-        path: root + canonical + op.suffix,
-        method: op.method,
-        operationId: op.operationId[scope],
-        request: { params, ...('request' in op ? op.request : {}) },
-        responses: { ...errors, ...op.responses },
-      })
-      const aliases = ['/songs', '/library/songs'].map(mid => runtime(root + mid + op.suffix))
-      for (const path of aliases) allPaths.add(path)
-      api.on(op.method, aliases, authorized(scope, op))
-    }
-    for (const path of allPaths) api.all(path, authorized(scope))
-  }
-}
+]

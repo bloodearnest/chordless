@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { PAD_FILE_KEYS } from '../src/js/pad-keys.ts'
 import type { Env } from '../worker/src/env.ts'
-import { handleLibraryPads } from '../worker/src/library-pads.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { d1Db } from './d1-db.ts'
+import { fileRequest } from './library-request.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
 const T = '2026-11-25T10:00:00.000Z'
@@ -78,7 +78,7 @@ test('a library keeps its pad sets: members add, an admin replaces, nobody else 
     body?: unknown,
     type = 'application/json'
   ) =>
-    handleLibraryPads(
+    fileRequest(
       new Request(`https://example.test${path}`, {
         method,
         headers: {

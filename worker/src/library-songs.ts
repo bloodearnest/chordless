@@ -221,7 +221,7 @@ export async function authorizeLibrary(
   return { db, bucket, accountId: identity.sub, libraryId, permitted }
 }
 
-type Authorized = Awaited<ReturnType<typeof authorizeLibrary>>
+export type Authorized = Awaited<ReturnType<typeof authorizeLibrary>>
 
 export async function listSongs({ db, libraryId }: Authorized, request: Request) {
   const rows = await db

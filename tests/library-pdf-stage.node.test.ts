@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import fc from 'fast-check'
 import { writeMusicXml } from '../src/js/score-musicxml.ts'
 import { renderScoreHere } from '../src/js/score-render-engine.ts'
 import type { Env, SongBucket } from '../worker/src/env.ts'
-import { handleLibraryPdf, isLibraryPdfPath } from '../worker/src/library-pdf.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { d1Db } from './d1-db.ts'
+import { fileRequest } from './library-request.ts'
 import { measure as m, melodyOf } from './score-build.ts'
 import { svgToPdf } from './score-svg-pdf.ts'
 
@@ -104,7 +105,7 @@ test('an import stages a PDF: kept apart, read, private to who staged it, moved 
     body?: ArrayBuffer,
     headers: Record<string, string> = { 'Content-Type': 'application/pdf' }
   ) =>
-    handleLibraryPdf(
+    fileRequest(
       new Request(`https://example.test${path}`, {
         method,
         headers: {
@@ -123,10 +124,6 @@ test('an import stages a PDF: kept apart, read, private to who staged it, moved 
   const songPath = '/api/libraries/lib-a/songs/song-1/pdf'
   const staged = () => [...objects.keys()].filter(k => k.startsWith('library/lib-a/staging/'))
   const pdf = await leadSheetFrom('C4')
-
-  assert.equal(isLibraryPdfPath(stagePath), true)
-  assert.equal(isLibraryPdfPath('/api/teams/t1/library/import/pdfs'), true)
-  assert.equal(isLibraryPdfPath('/api/libraries/lib-a/import/other'), false)
 
   // Who may stage: a writer does; a reader, a stranger and no one do not; and only a POST
   assert.equal((await send(null, 'POST', stagePath, pdf)).status, 401)
@@ -259,4 +256,32 @@ test('an import stages a PDF: kept apart, read, private to who staged it, moved 
   assert.equal((await take('writer', '00000000-odd')).status, 404)
   await send('writer', 'POST', stagePath, pdf)
   assert.ok(objects.has('library/lib-a/staging/00000000-odd.pdf'))
+
+  // A PDF with no score is identified by its exact bytes. Vary the PDF comment
+  // and which writer stages it, then check isolation, retrieval and replay.
+  await fc.assert(
+    fc.asyncProperty(fc.nat(), fc.boolean(), async (number, swap) => {
+      objects.clear()
+      const [owner, otherWriter] = swap ? ['other', 'writer'] : ['writer', 'other']
+      const bytes = new Uint8Array([
+        ...new Uint8Array(plain),
+        ...new TextEncoder().encode(`\n% copy ${number}\n`),
+      ]).buffer
+      const staged = await send(owner, 'POST', stagePath, bytes)
+      assert.equal(staged.status, 200)
+      const { stageId } = (await staged.json()) as { stageId: string }
+      assert.equal((await take(otherWriter, stageId)).status, 404)
+      assert.equal((await send('reader', 'GET', songPath)).status, 404)
+      assert.equal((await take(owner, stageId)).status, 200)
+      assert.equal((await take(owner, stageId)).status, 404)
+      assert.deepEqual(await (await send('reader', 'GET', songPath)).arrayBuffer(), bytes)
+      const repeated = await send(otherWriter, 'PUT', songPath, bytes)
+      assert.equal(((await repeated.json()) as { unchanged: boolean }).unchanged, true)
+      assert.equal(songPdfs().length, 1)
+    }),
+    {
+      seed: Number(process.env.CHORDLESS_FUZZ_SEED ?? 20261221),
+      numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 20),
+    }
+  )
 })

@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { handleLibraryHistory, isLibraryHistoryPath } from '../worker/src/library-history.ts'
 import { setup } from './library-activity-setup.ts'
-import { handleLibrarySongs } from './library-song-request.ts'
+import { libraryRequest } from './library-request.ts'
 
 const HISTORY = '/api/libraries/lib/songs/s1/history'
 type Entry = {
@@ -25,7 +24,7 @@ async function threeCharts() {
   await put('writer', 's1', 2, { ...meta, title: 'Renamed' }, 'two')
   await put('writer', 's1', 3, { ...meta, title: 'Renamed' }, 'three')
   const list = async (account: string) =>
-    (await (await call(handleLibraryHistory, account, 'GET', HISTORY)).json()) as {
+    (await (await call(libraryRequest, account, 'GET', HISTORY)).json()) as {
       entries: Entry[]
       mayRestore: boolean
       song: Song
@@ -59,25 +58,20 @@ test('every member reads the history, newest first, naming who; only an admin ma
 test('the history and a revision are not for outsiders, other songs or other libraries', async () => {
   const { call, list } = await threeCharts()
   const get = async (account: string, path: string) =>
-    (await call(handleLibraryHistory, account, 'GET', path)).status
+    (await call(libraryRequest, account, 'GET', path)).status
   assert.equal(await get('outsider', HISTORY), 404)
   assert.equal(await get('admin', '/api/libraries/lib/songs/nothing/history'), 404)
   assert.equal(await get('admin', '/api/libraries/mine/songs/s1/history'), 404)
   const { entries } = await list('reader')
   assert.equal(await get('outsider', `${HISTORY}/${entries[0].id}`), 404)
   assert.equal(await get('reader', `${HISTORY}/${'0'.repeat(26)}`), 404)
-  assert.ok(isLibraryHistoryPath(HISTORY))
-  assert.ok(isLibraryHistoryPath(`${HISTORY}/${entries[0].id}/restore`))
-  assert.ok(!isLibraryHistoryPath('/api/libraries/lib/songs/s1'))
 })
 
 test('an entry gives the chart as it left it', async () => {
   const { call, list, objects } = await threeCharts()
   const { entries } = await list('reader')
   const text = async (entry: Entry) =>
-    (await (
-      await call(handleLibraryHistory, 'reader', 'GET', `${HISTORY}/${entry.id}`)
-    ).json()) as {
+    (await (await call(libraryRequest, 'reader', 'GET', `${HISTORY}/${entry.id}`)).json()) as {
       chordpro: string
     }
   assert.equal((await text(entries[0])).chordpro, 'three')
@@ -86,7 +80,7 @@ test('an entry gives the chart as it left it', async () => {
   // (an object that has gone, or is not what its hash says, is not shown as the revision)
   for (const [path, value] of [...objects]) objects.set(path, `${value} `)
   assert.equal(
-    (await call(handleLibraryHistory, 'reader', 'GET', `${HISTORY}/${entries[0].id}`)).status,
+    (await call(libraryRequest, 'reader', 'GET', `${HISTORY}/${entries[0].id}`)).status,
     503
   )
 })
@@ -95,7 +89,7 @@ test('an admin restores an earlier chart, as a new entry that can itself be undo
   const { call, list, entries, sql } = await threeCharts()
   const before = (await list('admin')).entries
   const restore = (account: string, entry: Entry, body: unknown) =>
-    call(handleLibraryHistory, account, 'POST', `${HISTORY}/${entry.id}/restore`, body)
+    call(libraryRequest, account, 'POST', `${HISTORY}/${entry.id}/restore`, body)
   // (not for a writer or reader, a stale version, or a bad body: none of them changes anything)
   assert.equal((await restore('writer', before[1], { baseVersion: 4 })).status, 403)
   assert.equal((await restore('reader', before[1], { baseVersion: 4 })).status, 403)
@@ -118,7 +112,7 @@ test('an admin restores an earlier chart, as a new entry that can itself be undo
   assert.equal(
     (
       (await (
-        await call(handleLibraryHistory, 'admin', 'GET', `${HISTORY}/${afterwards.entries[0].id}`)
+        await call(libraryRequest, 'admin', 'GET', `${HISTORY}/${afterwards.entries[0].id}`)
       ).json()) as { chordpro: string }
     ).chordpro,
     'two'
@@ -138,16 +132,10 @@ test('an admin restores an earlier chart, as a new entry that can itself be undo
 test('a restore can keep the current chart as a variant of the song, in the same write', async () => {
   const { call, list, sql, entries, objects, meta, put } = await threeCharts()
   const before = (await list('admin')).entries
-  const done = await call(
-    handleLibraryHistory,
-    'admin',
-    'POST',
-    `${HISTORY}/${before[3].id}/restore`,
-    {
-      baseVersion: 4,
-      keepAsVariant: { label: 'Edited by Wendy' },
-    }
-  )
+  const done = await call(libraryRequest, 'admin', 'POST', `${HISTORY}/${before[3].id}/restore`, {
+    baseVersion: 4,
+    keepAsVariant: { label: 'Edited by Wendy' },
+  })
   assert.equal(done.status, 200)
   const { song, variant } = (await done.json()) as {
     song: Song
@@ -171,7 +159,7 @@ test('a restore can keep the current chart as a variant of the song, in the same
   // (the variant has a history of its own)
   const own = (await (
     await call(
-      handleLibraryHistory,
+      libraryRequest,
       'reader',
       'GET',
       `/api/libraries/lib/songs/${variant.songUuid}/history`
@@ -185,7 +173,7 @@ test('a restore can keep the current chart as a variant of the song, in the same
   const kept = { ...meta, isDefault: false, variantOf: 's1', variantLabel: 'Edited by Wendy' }
   assert.equal((await put('writer', variant.songUuid, 1, kept, 'edited variant')).status, 200)
   const second = await call(
-    handleLibraryHistory,
+    libraryRequest,
     'admin',
     'POST',
     `/api/libraries/lib/songs/${variant.songUuid}/history/${own.entries[0].id}/restore`,
@@ -206,31 +194,23 @@ test("a Personal library's owner restores their own song's chart, and nobody els
   const { meta, call, sql } = setup()
   const song = '/api/libraries/mine/songs/m1'
   const put = (account: string, base: number | null, text: string) =>
-    call(handleLibrarySongs, account, 'PUT', song, {
+    call(libraryRequest, account, 'PUT', song, {
       baseVersion: base,
       song: meta,
       bundle: { format: 1, chordpro: text, musicxml: null },
     })
   assert.equal((await put('writer', null, 'a')).status, 201)
   assert.equal((await put('writer', 1, 'b')).status, 200)
-  const list = (await (
-    await call(handleLibraryHistory, 'writer', 'GET', `${song}/history`)
-  ).json()) as {
+  const list = (await (await call(libraryRequest, 'writer', 'GET', `${song}/history`)).json()) as {
     entries: Entry[]
     mayRestore: boolean
   }
   assert.equal(list.mayRestore, true)
   const first = list.entries.at(-1) as Entry
   const path = `${song}/history/${first.id}/restore`
-  assert.equal((await call(handleLibraryHistory, 'admin', 'GET', `${song}/history`)).status, 404)
-  assert.equal(
-    (await call(handleLibraryHistory, 'admin', 'POST', path, { baseVersion: 2 })).status,
-    404
-  )
-  assert.equal(
-    (await call(handleLibraryHistory, 'writer', 'POST', path, { baseVersion: 2 })).status,
-    200
-  )
+  assert.equal((await call(libraryRequest, 'admin', 'GET', `${song}/history`)).status, 404)
+  assert.equal((await call(libraryRequest, 'admin', 'POST', path, { baseVersion: 2 })).status, 404)
+  assert.equal((await call(libraryRequest, 'writer', 'POST', path, { baseVersion: 2 })).status, 200)
   assert.equal(
     sql.prepare("SELECT version FROM library_songs WHERE song_uuid = 'm1'").get()?.version,
     3
@@ -241,11 +221,11 @@ test('an entry whose person has gone is listed without one, and a path or method
   const { sql, list, call } = await threeCharts()
   sql.exec('UPDATE activity SET actor_account_id = NULL')
   assert.equal((await list('reader')).entries[0].actor, null)
-  assert.equal((await call(handleLibraryHistory, 'admin', 'POST', HISTORY, {})).status, 404)
+  assert.equal((await call(libraryRequest, 'admin', 'POST', HISTORY, {})).status, 404)
   const { entries } = await list('reader')
   for (const method of ['DELETE', 'PUT'])
     assert.equal(
-      (await call(handleLibraryHistory, 'admin', method, `${HISTORY}/${entries[0].id}`)).status,
+      (await call(libraryRequest, 'admin', method, `${HISTORY}/${entries[0].id}`)).status,
       404
     )
 })
@@ -255,12 +235,12 @@ test('an entry with no chart cannot be shown or restored', async () => {
   const { entries } = await list('admin')
   sql.prepare('UPDATE activity SET content_hash = NULL WHERE activity_id = ?').run(entries[1].id)
   assert.equal(
-    (await call(handleLibraryHistory, 'admin', 'GET', `${HISTORY}/${entries[1].id}`)).status,
+    (await call(libraryRequest, 'admin', 'GET', `${HISTORY}/${entries[1].id}`)).status,
     404
   )
   assert.equal(
     (
-      await call(handleLibraryHistory, 'admin', 'POST', `${HISTORY}/${entries[1].id}/restore`, {
+      await call(libraryRequest, 'admin', 'POST', `${HISTORY}/${entries[1].id}/restore`, {
         baseVersion: 4,
       })
     ).status,
@@ -272,14 +252,14 @@ test('a chart with a lead sheet is restored with its lead sheet noted, and one w
   const { meta, put, call, sql } = setup()
   await put('writer', 's1', null, meta, 'one', { musicxml: '<score-partwise/>' })
   await put('writer', 's1', 1, meta, 'two')
-  const history = (await (await call(handleLibraryHistory, 'admin', 'GET', HISTORY)).json()) as {
+  const history = (await (await call(libraryRequest, 'admin', 'GET', HISTORY)).json()) as {
     entries: Entry[]
   }
   const hasScore = () =>
     sql.prepare("SELECT has_score AS n FROM library_songs WHERE song_uuid = 's1'").get()?.n
   assert.equal(hasScore(), 0)
   const restore = (entry: Entry, base: number) =>
-    call(handleLibraryHistory, 'admin', 'POST', `${HISTORY}/${entry.id}/restore`, {
+    call(libraryRequest, 'admin', 'POST', `${HISTORY}/${entry.id}/restore`, {
       baseVersion: base,
     })
   assert.equal((await restore(history.entries[1], 2)).status, 200)
@@ -292,7 +272,7 @@ test('a variant cannot be kept when the current chart cannot be read, and a song
   const { sql, list, call, objects } = await threeCharts()
   const { entries } = await list('admin')
   const keep = (base: number) =>
-    call(handleLibraryHistory, 'admin', 'POST', `${HISTORY}/${entries[3].id}/restore`, {
+    call(libraryRequest, 'admin', 'POST', `${HISTORY}/${entries[3].id}/restore`, {
       baseVersion: base,
       keepAsVariant: { label: 'Kept' },
     })
@@ -322,7 +302,7 @@ test('a restore that loses a race to another save, or to losing the admin, chang
   const { sql, list, call, hooks } = await threeCharts()
   const { entries } = await list('admin')
   const restore = () =>
-    call(handleLibraryHistory, 'admin', 'POST', `${HISTORY}/${entries[3].id}/restore`, {
+    call(libraryRequest, 'admin', 'POST', `${HISTORY}/${entries[3].id}/restore`, {
       baseVersion: 4,
       keepAsVariant: { label: 'Kept' },
     })
@@ -337,13 +317,10 @@ test('a restore that loses a race to another save, or to losing the admin, chang
     sql.exec("UPDATE church_members SET role = 'reader' WHERE account_id = 'admin'")
     hooks.onPut = undefined
   }
-  const lost = await call(
-    handleLibraryHistory,
-    'admin',
-    'POST',
-    `${HISTORY}/${entries[3].id}/restore`,
-    { baseVersion: 5, keepAsVariant: { label: 'Kept' } }
-  )
+  const lost = await call(libraryRequest, 'admin', 'POST', `${HISTORY}/${entries[3].id}/restore`, {
+    baseVersion: 5,
+    keepAsVariant: { label: 'Kept' },
+  })
   assert.equal(lost.status, 403)
   assert.equal(sql.prepare('SELECT count(*) AS n FROM library_songs').get()?.n, 1)
   assert.equal(

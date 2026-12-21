@@ -7,7 +7,7 @@ import { authenticated, errorBody, json } from './api-contract.ts'
 import type { Env } from './env.ts'
 import { jsonResponse, privateResponse, Refusal, readJson } from './http.ts'
 import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
-import { isSongPath, registerLibrarySongs } from './library-song-api.ts'
+import { registerLibrary } from './library-api.ts'
 import {
   libraryCreated,
   personalChanges,
@@ -39,7 +39,8 @@ const api = new Hono<Api>({
 })
 // Only a routing miss falls through. A handler's own 404 is a real answer.
 // This marker stays inside the Worker and never has a body to consume.
-const unmatched = new Response(null)
+// Hono copies the response for HEAD, so the marker must survive a copy.
+const unmatched = new Response(null, { headers: { 'X-Chordless-Unmatched': '1' } })
 api.notFound(() => unmatched)
 
 export async function routeApi(
@@ -47,11 +48,15 @@ export async function routeApi(
   env: Env,
   path: string
 ): Promise<Response | undefined> {
-  // Hono maps HEAD to GET. Personal sync and library songs authenticate HEAD before refusing it.
+  // Hono maps HEAD to GET. The account route leaves HEAD to assets.
   const personal = personalPaths.has(path)
-  if (request.method === 'HEAD' && !personal && !isSongPath(path)) return undefined
+  if (request.method === 'HEAD' && path === '/api/account') return undefined
   const response = await api.fetch(request, env)
-  if (response === unmatched) return undefined
+  if (
+    response === unmatched ||
+    (request.method === 'HEAD' && response.headers.has('X-Chordless-Unmatched'))
+  )
+    return undefined
   return personal ? privateResponse(response) : response
 }
 
@@ -208,4 +213,4 @@ signedInRoute(
 for (const path of personalPaths)
   api.all(path, signedIn, () => jsonResponse({ error: 'Not found' }, 404))
 
-registerLibrarySongs(api, internalRoutes)
+registerLibrary(api, internalRoutes)
