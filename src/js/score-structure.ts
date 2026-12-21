@@ -66,6 +66,15 @@ function codaStart(ms: ScoreMeasure[]): number {
   return codaAt
 }
 
+/** The bars a jump lands on: the coda's first, and the segno's where a D.S. goes to it */
+export function landingBars(ms: ScoreMeasure[]): number[] {
+  const coda = codaStart(ms)
+  const segno = ms.some(m => hasDirection(m, 'da-segno'))
+    ? ms.findIndex(m => hasDirection(m, 'segno'))
+    : -1
+  return [coda, segno].filter(at => at >= 0)
+}
+
 /** Whether the ending's numbers ("1", "2,3") include this pass */
 function endingHas(label: string, pass: number): boolean {
   return label.split(',').some(n => Number(n.trim()) === pass)

@@ -2,21 +2,22 @@
  * The form of a song as it is kept with the song (`library_songs.form`, `SongRecord.form`): `docs/RECONCILE.md`, "Storage and sync".
  * Worked out from the song's chart and lead sheet by `chart-read.ts`, `song-form.ts` and `form-binding.ts`, and made into one JSON
  * document: the song's sections (the chart's, then those only the sheet has), each with a lasting id, which parts of the chart and the
- * lead sheet each is and how sure each binding is, the order sung, and whether to ask "one song or two?".
+ * lead sheet each is and how sure each binding is, the song's structures (the orders it is sung in: the sheet's, the chart's, and one a
+ * person edited) and which is the default, and whether to ask "one song or two?" (`docs/RECONCILE.md`, "Structures").
  *
  * Worked out again (a chart, a sheet or this code changed: `made`), a document keeps the ids of the sections it had, and what a
- * person decided (an order confirmed). Nothing here reads or writes stored data.
+ * person decided (an edited structure, a default chosen). Nothing here reads or writes stored data.
  */
 import { type LabelPart, readChart } from './chart-read.ts'
 import { type Binding, bindSheet, boxLabel } from './form-binding.ts'
 import type { Score } from './score.ts'
-import { playSteps, type SheetSection, sheetSections } from './score-structure.ts'
+import { landingBars, playSteps, type SheetSection, sheetSections } from './score-structure.ts'
 import { chartForm, type Relation } from './song-form.ts'
 import { ulid } from './ulid.ts'
 import { sha256Hex } from './utils/bytes.ts'
 
 /** The version of the code that works a form out: a form made by an older one is stale, and is worked out again */
-export const FORM_VERSION = 3
+export const FORM_VERSION = 4
 
 /** A part of the lead sheet bound to a section: a row of words under a boxed section of it */
 export interface SheetPart {
@@ -39,15 +40,50 @@ export interface FormDocumentSection {
   sheet: SheetPart[]
 }
 
+/** Why the sheet's structure is not sure: a case the reading is known to get wrong, or one it cannot check */
+export type Doubt =
+  /** A box repeated from its start with endings, counted as one go (Way Maker's bridge) */
+  | 'short-repeat'
+  /** A 1st ending marked on its first bar only, before the repeat sign (Hungry) */
+  | 'ending-mark'
+  /** A section of the chart with words that the structure never sings */
+  | 'missing-section'
+
+/** A structure: the order a song is sung in, the ids of its sections */
+export interface Structure {
+  steps: string[]
+}
+
+export type StructureName = 'sheet' | 'chart' | 'edited'
+
 export interface FormDocument {
-  v: 1
+  v: 2
   made: { chart: string; sheet: string | null; by: number }
   sections: FormDocumentSection[]
   /** Rows of the sheet bound to no section, and not sure of one: what a person is to place */
   unplaced: SheetPart[]
-  flow: { steps: string[]; from: 'sheet' | 'guess' | 'person'; confirmed: boolean }
+  structures: {
+    /** The order the lead sheet plays, through its bindings: none with no sheet, or a go bound to no section sure */
+    sheet: (Structure & { sure: boolean; why?: Doubt[] }) | null
+    /** The guess from the chart */
+    chart: Structure
+    /** One a person set in the library: kept when the form is worked out again */
+    edited: (Structure & { by?: string; at?: string }) | null
+  }
+  /** The structure a setlist uses where it chooses none: chosen by a person, or by this code */
+  default: { structure: StructureName; by: 'code' | 'person' }
   split: null | { why: 'detector' | 'key' | 'little-bound' }
 }
+
+/** A form as the first version kept it: one order, which a person may have set or confirmed */
+interface FormDocumentV1 {
+  v: 1
+  sections: FormDocumentSection[]
+  flow: { steps: string[]; from: 'sheet' | 'guess' | 'person'; confirmed: boolean }
+}
+
+/** A form kept by this code or an older one */
+export type KeptForm = FormDocument | FormDocumentV1
 
 /** What the difference detector found, as the song keeps it (`SongRecord.detection`): only what is read here */
 interface Detection {
@@ -58,11 +94,11 @@ interface Detection {
 
 /** Whether a form was worked out from these, by this code: if not, it is stale */
 export async function isCurrent(
-  form: FormDocument | null | undefined,
+  form: KeptForm | null | undefined,
   chordpro: string,
   musicxml: string | null
 ): Promise<boolean> {
-  if (!form || form.v !== 1 || form.made.by !== FORM_VERSION) return false
+  if (!form || form.v !== 2 || form.made.by !== FORM_VERSION) return false
   if (form.made.chart !== (await sha256Hex(chordpro))) return false
   return form.made.sheet === (musicxml === null ? null : await sha256Hex(musicxml))
 }
@@ -78,7 +114,7 @@ const keyOf = (section: Pick<FormDocumentSection, 'kind' | 'name'>, sheetOnly: b
 export async function formDocument(
   chordpro: string,
   sheet: { score: Score; musicxml: string } | null,
-  options: { detection?: Detection | null; previous?: FormDocument | null; now?: number } = {}
+  options: { detection?: Detection | null; previous?: KeptForm | null; now?: number } = {}
 ): Promise<FormDocument> {
   const chart = readChart(chordpro)
   const form = chartForm(chart)
@@ -158,12 +194,12 @@ export async function formDocument(
       section => section.chart.length === 0 && section.sheet.some(each => each.box === box)
     )?.id as string
   }
-  let flow: FormDocument['flow'] = {
+  const known = new Set(sections.map(section => section.id))
+  const chartStructure: Structure = {
     steps: form.guess.map(step => ids.get(step.section) as string),
-    from: 'guess',
-    confirmed: false,
   }
-  // (a sheet that names no sections, as Our God He Reigns' (its every section within one box), does not say the order: the guess does)
+  let sheetStructure: FormDocument['structures']['sheet'] = null
+  // (a sheet that names no sections, as Our God He Reigns' (its every section within one box), does not say the order)
   const names = boxes.filter(box => box.name && box.name !== 'CODA').length
   if (sheet && names > 0) {
     const kinds = new Map(form.sections.map(section => [section.id, section.kind]))
@@ -174,19 +210,60 @@ export async function formDocument(
           binding.section !== null &&
           ['ending', 'outro', 'tag', 'coda'].includes(kinds.get(binding.section) as string)
       )
-    const steps = goesOf(sheet.score, bindings, closes).map(go => sectionOfRow(go.box, go.row))
-    if (steps.length && steps.every(id => id !== null))
-      flow = { steps: steps as string[], from: 'sheet', confirmed: false }
+    const doubts = new Set<Doubt>()
+    const steps = goesOf(sheet.score, bindings, closes, doubts).map(go =>
+      sectionOfRow(go.box, go.row)
+    )
+    if (steps.length && steps.every(id => id !== null)) {
+      for (const doubt of readingDoubts(sheet.score)) doubts.add(doubt)
+      // (every section of the chart with words is sung: in a step, or within a box the structure sings)
+      const sung = new Set(steps as string[])
+      const within = new Set(
+        sections.filter(section => section.sheet.some(part => part.by === 'within')).map(s => s.id)
+      )
+      if (
+        sections.some(
+          section =>
+            section.chart.length &&
+            section.words &&
+            !sung.has(section.id) &&
+            !within.has(section.id)
+        )
+      )
+        doubts.add('missing-section')
+      const why = [...doubts].sort()
+      sheetStructure = why.length
+        ? { steps: steps as string[], sure: false, why }
+        : { steps: steps as string[], sure: true }
+    }
   }
-  // (an order a person set, or confirmed, is theirs: kept, as far as its sections are still there)
-  const known = new Set(sections.map(section => section.id))
-  if (previous && (previous.flow.from === 'person' || previous.flow.confirmed)) {
-    const steps = previous.flow.steps.filter(id => known.has(id))
-    if (steps.length) flow = { ...previous.flow, steps }
+  // (a structure a person edited is theirs: kept, as far as its sections are still there; a form of the first version kept one as
+  // its order, set or confirmed by a person)
+  const keep = (steps: string[]) => steps.filter(id => known.has(id))
+  let edited: FormDocument['structures']['edited'] = null
+  if (previous?.v === 2 && previous.structures.edited) {
+    const steps = keep(previous.structures.edited.steps)
+    if (steps.length) edited = { ...previous.structures.edited, steps }
+  } else if (previous?.v === 1 && (previous.flow.from === 'person' || previous.flow.confirmed)) {
+    const steps = keep(previous.flow.steps)
+    if (steps.length) edited = { steps }
   }
+  const structures: FormDocument['structures'] = {
+    sheet: sheetStructure,
+    chart: chartStructure,
+    edited,
+  }
+  // (the default: a person's choice, where that structure is still there; else the edited, the sheet's where it is sure, the chart's)
+  const chosen =
+    previous?.v === 2 && previous.default.by === 'person' ? previous.default.structure : null
+  const byCode: StructureName = edited ? 'edited' : sheetStructure?.sure ? 'sheet' : 'chart'
+  const defaultStructure: FormDocument['default'] =
+    chosen && structures[chosen]
+      ? { structure: chosen, by: 'person' }
+      : { structure: byCode, by: 'code' }
 
   return {
-    v: 1,
+    v: 2,
     made: {
       chart: await sha256Hex(chordpro),
       sheet: sheet ? await sha256Hex(sheet.musicxml) : null,
@@ -194,7 +271,8 @@ export async function formDocument(
     },
     sections,
     unplaced,
-    flow,
+    structures,
+    default: defaultStructure,
     split: splitOf(sections, options.detection ?? null, Boolean(sheet), names >= 2),
   }
 }
@@ -211,7 +289,9 @@ const WHOLE = 0.75
 export function goesOf(
   score: Score,
   bindings: Binding[],
-  closes: (box: number) => boolean
+  closes: (box: number) => boolean,
+  /** Where to say a case the goes may be wrong in: a box repeated from its start counted as one go */
+  doubts?: Set<Doubt>
 ): { box: number; row: number }[] {
   const boxes = sheetSections(score)
   const leadIns = new Set(
@@ -231,6 +311,7 @@ export function goesOf(
         )
         .map(binding => binding.row + 1)
     )
+  const landings = new Set(landingBars(score.measures))
   const sung = new Map<number, number>()
   const goes: { box: number; row: number }[] = []
   let last = null as { box: number; pass: number } | null
@@ -242,6 +323,22 @@ export function goesOf(
     // (in a box with words for more than one verse, a repeat of any of it is the next verse: Way Maker's VERSE 2 & 3)
     const again =
       last?.box === step.section && step.pass > last.pass && (whole || rows(step.section) > 1)
+    // (a jump that lands partway into a box, its segno on the pickup bar or its coda in the box's last bars, playing less of it than a
+    // go: those bars lead into the next box, or end the song, and are no go of this one (God Is Able's segno is on its VERSE's last
+    // bar))
+    const at = step.spans[0]?.[0] ?? box.from
+    if (last?.box !== step.section && at > box.from && landings.has(at) && !whole) {
+      last = { box: step.section, pass: step.pass }
+      continue
+    }
+    // (a repeat from the box's start that plays less of it than a go is the box sung again or not: the sheet's structure is not sure)
+    if (
+      last?.box === step.section &&
+      step.pass > last.pass &&
+      !again &&
+      step.spans[0]?.[0] === box.from
+    )
+      doubts?.add('short-repeat')
     if (last?.box !== step.section || again) {
       const times = sung.get(step.section) ?? 0
       sung.set(step.section, times + 1)
@@ -267,6 +364,28 @@ export function goesOf(
       sungThrough.push({ box: go.box, row: Math.min(times, rows(go.box) - 1) })
     }
   return [...sungThrough, ...closing]
+}
+
+/**
+ * What in the sheet's reading makes its structure not sure: a 1st ending marked on its first bar only, with more bars before the
+ * repeat sign it goes back from (`ending-mark`)
+ */
+function readingDoubts(score: Score): Doubt[] {
+  const ms = score.measures
+  const doubts: Doubt[] = []
+  // (an ending that stops at a plain barline, then bars with no ending up to a repeat sign, then the next ending: Hungry's 1st ending
+  // is marked over its first bar only)
+  for (let i = 0; i < ms.length; i++) {
+    const m = ms[i]
+    if (!m?.ending || ms[i + 1]?.ending || m.barline !== 'single') continue
+    let k = i + 1
+    while (k < ms.length && !ms[k]?.ending && ms[k]?.barline !== 'repeat-end') k++
+    if (ms[k]?.barline === 'repeat-end' && !ms[k]?.ending && ms[k + 1]?.ending) {
+      doubts.push('ending-mark')
+      break
+    }
+  }
+  return doubts
 }
 
 /**
