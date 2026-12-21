@@ -391,13 +391,12 @@ export function deriveSections(
       if (chords.length) out.push({ name: sec.name, verse: 0, lines: [chords], lyrical: false })
       return
     }
-    // (the highest ending in the box: the last pass)
+    // (the highest ending in the box, the last pass, which its last row is read with where asked and it has more endings than rows)
     const top = Math.max(0, ...windows.flatMap(w => endingNumbers(item(ms, w.index))))
+    const lastPass = options.lastRowLastPass && top > verses.length ? top : 0
+    const lastRow = verses.at(-1)
     for (const r of verses) {
-      const pass =
-        options.lastRowLastPass && r === (verses.at(-1) as number) && top > verses.length
-          ? top
-          : r + 1
+      const pass = lastPass && r === lastRow ? lastPass : r + 1
       const tokens = tokensOf(ms, windows, r, pass)
       for (const w of windows) {
         if (!w.pickup && !playsIn(ms, w.index, pass)) continue
