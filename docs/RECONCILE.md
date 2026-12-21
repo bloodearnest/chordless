@@ -275,8 +275,10 @@ intro's box, gone back to by a D.C.).
 - With none (a setlist from before this), the song's default in the library is used, as it is at the time, until one is
   chosen. A step names a section by its lasting id; a section that is no longer in the song's form is left out.
 
-Choosing or editing it is an edit of the setlist (edit mode). Unknown fields of an entry are already kept by an older app on a
-round trip, so this needs no change to a table.
+Choosing or editing it is an edit of the setlist (edit mode). On the device it is the entry's `structure`
+(`src/js/setlist-structure.ts`); in the Cloudflare D1 database it is kept in the entry's `extra`, which an older app keeps as it
+came on a round trip, so this needs no change to a table or to the Worker. One this app cannot read stays in `extra` as it came. A
+share link does not carry it: the receiver's charts are new songs with no form, so its steps would name nothing.
 
 **What the backfill does**: works every form out again as version 2 (`FORM_VERSION` 4), keeping a version 1 form's person
 order (`"from": "person"` or `"confirmed": true`) as its edited order. No song has one yet.
@@ -286,7 +288,8 @@ Measured on the church's library (162 songs, its stored sheets, 2026-12-21): the
 structure from the sheet at all (a sheet that names no sections).
 
 **The order of work, each its own pull request**: (1) the document's version 2 and the reasons the sheet's order is not sure (built),
-(2) the backfill run again, (3) the setlist's `structure`, copied in and edited, (4) a screen to see a song's orders in the library and
+(2) the backfill run again (done, `FORM_VERSION` 5, 2026-12-21), (3) the setlist's `structure`, copied in when a song is added to a
+setlist or comes in an imported one (built; editing it is (4)'s), (4) a screen to see a song's orders in the library and
 choose or edit one (with the import wizard's "confirm the order").
 
 ## What it replaces and what it keeps

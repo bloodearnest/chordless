@@ -691,6 +691,30 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       expect(must(await rig.db.getSetlist(setlist.id)).songs).to.have.length(3)
     })
 
+    it('are added with a copy of the structure the library’s form says to use', async () => {
+      const setlist = await rig.open(2)
+      const song = await rig.saveSong('Echo', 'E', 100)
+      const form = {
+        v: 2,
+        structures: {
+          sheet: { steps: ['v', 'c', 'v'], sure: true },
+          chart: { steps: ['v'] },
+          edited: null,
+        },
+        default: { structure: 'sheet', by: 'code' },
+      }
+      await rig.db.updateSong(song.uuid, stored => {
+        stored.form = form
+      })
+      const { getSongWithContent } = await import('../src/js/song-utils.ts')
+      await rig.page.addSongToSetlist(await getSongWithContent(song.uuid, rig.db))
+      expect(must(await rig.db.getSetlist(setlist.id)).songs[2]?.structure).to.deep.equal({
+        steps: ['v', 'c', 'v'],
+        from: 'sheet',
+        edited: false,
+      })
+    })
+
     it('are not added to no setlist, and are not deleted from none', async () => {
       await rig.open()
       rig.page.currentSetlist = undefined

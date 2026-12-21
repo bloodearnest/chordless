@@ -1,5 +1,6 @@
 /** The shared metadata sent to D1. Projections are explicit: chart text and device state never travel. */
 import type { Person, Setlist, SetlistEntry, SongIndexRecord } from './data-types.ts'
+import { readStructure } from './setlist-structure.ts'
 import type {
   SpacePadSet,
   SpacePerson,
@@ -75,7 +76,10 @@ export function sharedRecord(kind: SpaceRecordKind, value: unknown): SpaceRecord
           tempo: entry.tempo,
           notes: entry.notes,
           annotations: entry.annotations ?? [],
-          extra: entry.spaceDataExtra ?? {},
+          extra: {
+            ...entry.spaceDataExtra,
+            ...(entry.structure ? { structure: entry.structure } : {}),
+          },
         })),
       version: setlist.version ?? 0,
       modifiedAt: setlist.modifiedDate,
@@ -104,6 +108,19 @@ export function sharedRecord(kind: SpaceRecordKind, value: unknown): SpaceRecord
   }
 }
 
+/**
+ * An entry's `extra` as the device keeps it: its structure (docs/RECONCILE.md, "Structures") read out, and the rest kept as it came.
+ * One this app cannot read stays in the rest, so it goes back as it came
+ */
+function entryExtra(
+  extra: Record<string, unknown>
+): Pick<SetlistEntry, 'spaceDataExtra' | 'structure'> {
+  const structure = readStructure(extra.structure)
+  if (!structure) return { spaceDataExtra: extra }
+  const { structure: _structure, ...rest } = extra
+  return { spaceDataExtra: rest, structure }
+}
+
 /** Put server fields on a local record, retaining songs added only for this person. */
 export function localRecord(
   kind: SpaceRecordKind,
@@ -122,7 +139,7 @@ export function localRecord(
         key: song.key,
         tempo: song.tempo,
         notes: song.notes,
-        spaceDataExtra: song.extra,
+        ...entryExtra(song.extra),
         annotations:
           song.annotations.length > 0 ||
           old?.songs.find(entry => !entry.local && entry.songId === song.songId)?.annotations !==

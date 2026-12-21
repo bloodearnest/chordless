@@ -191,6 +191,27 @@ describe('importing a setlist into the library', () => {
       expect((await library.getSetlist(setlist.id))?.name).to.equal('Imported')
     })
 
+    it('gives each song a copy of the structure its form says to use, and none to a song with no form', async () => {
+      const record = await addChart(library, ALPHA, ADD)
+      await library.saveSong({
+        ...record,
+        form: {
+          v: 2,
+          structures: { sheet: null, chart: { steps: ['v', 'c'] }, edited: null },
+          default: { structure: 'chart', by: 'code' },
+        },
+      })
+      const setlist = await createImportedSetlist(
+        library,
+        { name: 'Imported', date: '2026-11-02' },
+        [song(record.id, record.uuid, 'G'), song('b', 'ub', null)]
+      )
+      expect(setlist.songs.map(entry => entry.structure)).to.deep.equal([
+        { steps: ['v', 'c'], from: 'chart', edited: false },
+        undefined,
+      ])
+    })
+
     describe('updating one that is there', () => {
       const existing = () =>
         makeSetlist({
@@ -234,6 +255,27 @@ describe('importing a setlist into the library', () => {
           new Set(['c', 'a'])
         )
         expect(updated.songs.map(entry => entry.songId)).to.deep.equal(['b', 'a', 'c'])
+      })
+
+      it('copies the structure of a song added, and keeps the one of a song the setlist had', async () => {
+        const record = await addChart(library, ALPHA, ADD)
+        const form = {
+          v: 2,
+          structures: { sheet: null, chart: { steps: ['v'] }, edited: null },
+          default: { structure: 'chart', by: 'code' },
+        }
+        await library.saveSong({ ...record, form })
+        const rehearsed = { steps: ['c', 'v'], from: 'sheet' as const, edited: true }
+        const had = existing()
+        had.songs[0] = { ...must(had.songs[0]), structure: rehearsed }
+        const updated = await updateImportedSetlist(library, had, [
+          song('a', 'ua', null),
+          song(record.id, record.uuid, null),
+        ])
+        expect(updated.songs.map(entry => entry.structure)).to.deep.equal([
+          rehearsed,
+          { steps: ['v'], from: 'chart', edited: false },
+        ])
       })
 
       it('gives a new song no key or tempo when neither has one', async () => {
