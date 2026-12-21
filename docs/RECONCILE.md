@@ -208,6 +208,84 @@ A feature reads the form; where a song has none it does what it does today, unti
 4. The first features read it: the lead sheet's notes in a section (`cueMeasures`, by name today), the bar grid
    (`section-bars.ts`), and the song-structure work's order (`claude/song-structure-model`), naming sections by id.
 
+## Structures: the sheet's, the chart's, and an edited one (approved 2026-12-21)
+
+Reconciling one order sung out of a chart and a lead sheet is full of cases a reader gets wrong (a coda bar inside a box, a
+section repeated with endings counted once, a sheet with two ways through the same bars). So instead of one order, **the form
+keeps each order it can make (a structure), and a person chooses**; it defaults to the one it is most sure of. The owner's decisions:
+
+1. **The chart's order is the guess** (`song-form.ts`: the verses and choruses in turn, then the bridge, then a last chorus),
+   not the chart as it is written, which is often one verse and one chorus.
+2. **The choice is the library's, per song**, and a setlist has one order for each song in it: **a copy** of one of the
+   song's orders in the library, which the setlist's author can edit, or copy again from the library.
+3. **The document's shape changes** (`"v": 2`), and every form is worked out again by the backfill.
+4. **An edited order**: a person can fix a song's order in the library. It is kept when the form is worked out again, and
+   becomes the default.
+
+**The document, version 2** (`flow` gives way to `structures` and `default`; the rest is as in version 1):
+
+```
+{
+  "v": 2,
+  "made": { ... }, "sections": [ ... ], "split": ...,      as in version 1
+  "structures": {
+    "sheet": { "steps": ["<id>", ...], "sure": true } | { "steps": [...], "sure": false, "why": ["coda-bar", ...] } | null,
+                                            the order the lead sheet plays, through its bindings; null with no sheet, or a step
+                                            bound to no section. Not sure where the reading met a case it is known to get
+                                            wrong (below)
+    "chart": { "steps": ["<id>", ...] },    the guess from the chart: always there
+    "edited": { "steps": ["<id>", ...], "by": "<account id>", "at": "<ISO time>" } | null
+                                            an order a person set in the library: kept when the form is worked out again
+                                            (as far as its sections are still there)
+  },
+  "default": { "order": "edited | sheet | chart", "by": "code | person" }
+                                            the order a setlist uses where it chooses none
+}
+```
+
+**The default**: a person's choice (`"by": "person"`) is kept; else the edited order where there is one; else the sheet's where
+it is sure; else the chart's. The sheet's order is **sure** where every go is bound sure to a section, it sings every section of
+the chart that has words, and the play order met nothing it is known to get wrong. The reader says which (`why`):
+
+- `ending-mark`: a 1st ending marked on its first bar only (Hungry);
+- `missing-section`: a section of the chart with words that the structure never sings.
+
+(A jump that lands partway into a box, its segno on a pickup bar or its coda in the box's last bars, is no go of that box: those
+bars lead into the next one, or end the song. A go bound to no section sure leaves the sheet no structure at all.)
+
+A fix to the reader takes a case off the list; it does not change the design. **What matters is the order sections are sung in,
+not how many times each is repeated** (the owner, 2026-12-21: people change the repeats anyway), so a repeat counted once (Way
+Maker's bridge, four times on its sheet, is one go) does not make the sheet's structure unsure.
+
+**A setlist**: each song in it (`SetlistEntry`, in the setlist's `songs` JSON in the Cloudflare D1 database) gets an optional
+`structure`, **a copy** of one of the song's structures (it is not `order`, which is the song's place in the setlist):
+
+```
+"structure": { "steps": ["<id>", ...], "from": "sheet | chart | edited", "edited": false }
+```
+
+- It is copied when a song is added to a setlist (the song's default), or when its author chooses another of the song's
+  orders, and **copied again from the library only when asked** ("Use the library's order"): a fix to a song's order in the
+  library does not move an order a team has rehearsed.
+- The author can **edit it for this setlist** (`"edited": true`, a section repeated, left out or moved), without changing the
+  library's.
+- With none (a setlist from before this), the song's default in the library is used, as it is at the time, until one is
+  chosen. A step names a section by its lasting id; a section that is no longer in the song's form is left out.
+
+Choosing or editing it is an edit of the setlist (edit mode). Unknown fields of an entry are already kept by an older app on a
+round trip, so this needs no change to a table.
+
+**What the backfill does**: works every form out again as version 2 (`FORM_VERSION` 4), keeping a version 1 form's person
+order (`"from": "person"` or `"confirmed": true`) as its edited order. No song has one yet.
+
+Measured on the church's library (162 songs, its stored sheets, 2026-12-21): the sheet's structure is the default for 134 of the
+140 songs with a lead sheet; of the other 6, 3 have a 1st ending marked on its first bar only (`ending-mark`), and 3 no
+structure from the sheet at all (a sheet that names no sections).
+
+**The order of work, each its own pull request**: (1) the document's version 2 and the reasons the sheet's order is not sure (built),
+(2) the backfill run again, (3) the setlist's `structure`, copied in and edited, (4) a screen to see a song's orders in the library and
+choose or edit one (with the import wizard's "confirm the order").
+
 ## What it replaces and what it keeps
 
 - **Replaces** the per-feature matching: `cueMeasures` by name, `section-bars`' `matchChart` call, and the structure

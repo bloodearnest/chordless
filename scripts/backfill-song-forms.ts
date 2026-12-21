@@ -3,7 +3,7 @@
  * database (`library_songs.form`: docs/RECONCILE.md, "Storage and sync"). A one-off move from before forms were kept, run by hand;
  * after it, import works a song's form out, and a stale one is worked out again when the song is opened.
  *
- *   node scripts/backfill-song-forms.ts --library <id> [--backup .backups/server] [--apply]
+ *   node scripts/backfill-song-forms.ts --library <id> [--backup .backups/server] [--flows] [--apply]
  *
  * It reads the newest run of a backup (`just backup`): the database's rows, and each song's current bundle from the copy of the
  * bucket. Without `--apply` it changes nothing: it prints the report (the songs bound with no question, the questions song by song,
@@ -19,7 +19,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { readMusicXml } from '../src/js/score-musicxml-read.ts'
-import { type FormDocument, formDocument, isCurrent } from '../src/js/song-form-document.ts'
+import { formDocument, isCurrent, type KeptForm } from '../src/js/song-form-document.ts'
 
 const args = process.argv.slice(2)
 const option = (name: string) => {
@@ -82,6 +82,9 @@ const questions: string[] = []
 const sheetOnly: string[] = []
 const splits: string[] = []
 const flows: string[] = []
+const defaults = new Map<string, number>()
+const doubts = new Map<string, number>()
+const doubted: string[] = []
 
 for (const row of rows) {
   const bundle = row.bundle_ref
@@ -91,7 +94,7 @@ for (const row of rows) {
     counts.unreadable++
     continue
   }
-  const previous = row.form ? (JSON.parse(row.form) as FormDocument) : null
+  const previous = row.form ? (JSON.parse(row.form) as KeptForm) : null
   if (await isCurrent(previous, bundle.chordpro, bundle.musicxml ?? null)) {
     counts.current++
     continue
@@ -139,7 +142,13 @@ for (const row of rows) {
   }
   const short = (id: string) =>
     form.sections.find(section => section.id === id)?.name || '(no label)'
-  flows.push(`${row.title} (${form.flow.from}): ${form.flow.steps.map(short).join(' · ')}`)
+  const used = form.structures[form.default.structure] ?? form.structures.chart
+  flows.push(`${row.title} (${form.default.structure}): ${used.steps.map(short).join(' · ')}`)
+  defaults.set(form.default.structure, (defaults.get(form.default.structure) ?? 0) + 1)
+  for (const doubt of form.structures.sheet?.why ?? []) {
+    doubts.set(doubt, (doubts.get(doubt) ?? 0) + 1)
+    doubted.push(`${row.title}: ${doubt}`)
+  }
   statements.push(
     `UPDATE library_songs SET form = ${sql(JSON.stringify(form))}, version = version + 1, modified_at = ${sql(now)} WHERE library_id = ${sql(library)} AND song_uuid = ${sql(row.song_uuid)} AND version = ${row.version};`
   )
@@ -160,7 +169,14 @@ console.log(
 list('Questions', questions)
 list('Sections only the lead sheet has', sheetOnly)
 list('"One song or two?"', splits)
-if (args.includes('--flows')) list('The order sung', flows)
+const counted = (map: Map<string, number>) =>
+  [...map].map(([name, n]) => `${name} ${n}`).join(', ') || 'none'
+console.log(`\nThe default structure: ${counted(defaults)}`)
+console.log(`The sheet's structure not sure, by why: ${counted(doubts)}`)
+if (args.includes('--flows')) {
+  list('The sheet structures not sure', doubted)
+  list('The default structure of each song', flows)
+}
 
 const file = join(backup, run, 'backfill-song-forms.sql')
 writeFileSync(file, `${statements.join('\n')}\n`)
