@@ -37,6 +37,11 @@ openapi:
     node scripts/openapi.ts
     npx @biomejs/biome format --write docs/openapi.json
 
+# Check the internal API against a local Git revision, without fetching
+openapi-compat base="origin/main":
+    @sha=$(git rev-parse --verify --end-of-options {{quote(base)}}'^{commit}') && \
+      oasdiff breaking --allow-external-refs=false --fail-on ERR "$sha:docs/openapi.json" docs/openapi.json
+
 # (`just lint` stops at the audit without the network: run this, not its steps by hand)
 # Biome, the TypeScript projects, knip and wrangler.toml: the lint checks that need no network. Run it while working
 check:
@@ -93,8 +98,10 @@ ci:
     set -euo pipefail
     state() { git status --porcelain; git diff | git hash-object --stdin; }
     before=$(state)
-    # test-unit takes its own arguments, so on one command line it would swallow what follows it
-    just lint test-node
+    # Recipes with optional arguments need their own invocation.
+    just lint
+    just openapi-compat
+    just test-node
     just test-unit
     just coverage-check
     just smoke
