@@ -148,7 +148,23 @@ envelope and `parseSetlist` checks each record independently.
 Run `just openapi` and commit [the generated specification](openapi.json) with the route.
 `just check` rejects drift. The generator runs in Node and no endpoint serves the spec.
 
-## Tests and next steps
+### Checking changes against older clients
+
+Run `just openapi-compat` after regenerating the spec. It compares the working file to
+the copy at `origin/main`. Fetch main first to refresh that local reference. To check
+another revision, use `just openapi-compat <ref>` with a local branch, tag or commit
+that contains the specification. The checker reads local files and Git objects only.
+
+`just ci` runs the same comparison. The GitHub Lint job compares the test merge to
+its first parent (the target branch at the time of the run). On a merge to main the
+first parent is the previous main. Even a PR editing only `docs/openapi.json` runs CI.
+
+`oasdiff` is pinned in `mise.toml`. Errors such as removing a route or making a
+request body mandatory fail the check. Review warnings and keep old requests working
+while adding a replacement. The comparison covers only the documented contract.
+Keep testing behaviour such as invalidating a session on logout in the Worker.
+
+## Tests
 
 Run `just test-node tests/worker-session.node.test.ts tests/worker-router.node.test.ts tests/trace.node.test.ts`.
 The account property generates names and spacing with fast-check, writes through the Worker,
@@ -204,6 +220,6 @@ The tests capture email locally.
 
 ## Next steps
 
-Review the specification diff against main, eventually against the Stable release.
-Choosing a compatibility checker is still open. Keep sockets, Durable Objects,
+When Stable has a release containing the spec, compare against that release too.
+Keep sockets, Durable Objects,
 telemetry, share pages and static files on their current paths.

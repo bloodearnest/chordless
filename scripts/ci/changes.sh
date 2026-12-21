@@ -16,9 +16,9 @@ if [ -z "$base" ]; then
 fi
 
 files=$(git diff --name-only "$base"...HEAD)
-# Anything but notes: everything under docs/, and TODO. Nothing shipped is made from them (other
-# Markdown, such as the READMEs, may ship). Keep in step with `paths-ignore` in deploy.yml
-if grep -qvE '^(docs/|TODO$)' <<<"$files"; then
+# Notes skip CI. The generated API contract needs checks even when changed alone.
+# A docs-only merge still needs no deployment (deploy.yml).
+if grep -qxF 'docs/openapi.json' <<<"$files" || grep -qvE '^(docs/|TODO$)' <<<"$files"; then
   echo "code=true"
 else
   echo "code=false"

@@ -19,8 +19,7 @@ name: Deploy
 on:
   push:
     branches: [main]
-    # A push of only these (notes, nothing shipped or checked) starts no run; one that also changes
-    # anything else does. Keep in step with scripts/ci/changes.sh
+    # Nothing shipped. A pull request changing docs/openapi.json still runs CI (scripts/ci/changes.sh).
     paths-ignore:
       - "docs/**"
       - TODO
