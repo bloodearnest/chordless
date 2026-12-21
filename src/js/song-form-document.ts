@@ -18,7 +18,7 @@ import { ulid } from './ulid.ts'
 import { sha256Hex } from './utils/bytes.ts'
 
 /** The version of the code that works a form out: a form made by an older one is stale, and is worked out again */
-export const FORM_VERSION = 6
+export const FORM_VERSION = 7
 
 /** A part of the lead sheet bound to a section: a row of words under a boxed section of it */
 export interface SheetPart {
@@ -233,8 +233,13 @@ export async function formDocument(
       )
       return section ? (ids.get(section.id) as string) : id
     })
-    // (a section sung again straight after itself is a step again: shown as one, with how many times, "Chorus ×2")
-    const steps = named
+    // (a section with words sung again straight after itself is a step again: shown as one, with how many times, "Chorus ×2"; one
+    // without words, an intro or an instrumental, is played as long as it is played, and is one step however many times its music
+    // repeats, the owner: the times that matter are the sung ones)
+    const wordless = new Set(sections.filter(section => !section.words).map(section => section.id))
+    const steps = named.filter(
+      (id, k) => k === 0 || id !== named[k - 1] || !wordless.has(id as string)
+    )
     if (steps.length && steps.every(id => id !== null)) {
       for (const doubt of readingDoubts(sheet.score)) doubts.add(doubt)
       // (every section of the chart with words is sung: in a step, or within a box the structure sings)

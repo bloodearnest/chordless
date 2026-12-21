@@ -154,6 +154,32 @@ test('a section repeated on the sheet is a step each time it is sung: the times 
   ])
 })
 
+test('a section without words repeated on the sheet is one step: only the sung sections count their times', async () => {
+  const chart = [
+    '{title: Song}',
+    '{key: G}',
+    '{comment: Intro}',
+    '[G] [C] [D]',
+    '{comment: Verse 1}',
+    '[G]baco bado bafo bago',
+    '{comment: Chorus}',
+    '[C]caco cado cafo cago',
+  ].join('\n')
+  const repeated = (measures: ScoreMeasure[]) =>
+    measures.map((measure, i) => ({
+      ...measure,
+      repeatStart: i === 0,
+      barline: i === measures.length - 1 ? ('repeat-end' as const) : measure.barline,
+    }))
+  const intro = repeated([bar([note('C')], { section: 'INTRO' }), bar([note('C')])])
+  const form = await formDocument(
+    chart,
+    sheetOf([intro, box('VERSE 1', VERSE1), repeated(box('CHORUS', CHORUS))])
+  )
+  const name = (id: string) => form.sections.find(section => section.id === id)?.name
+  assert.deepEqual(form.structures.sheet?.steps.map(name), ['Intro', 'Verse 1', 'Chorus', 'Chorus'])
+})
+
 test('worked out again, a form keeps its sections’ ids, a structure a person edited, and a default a person chose', async () => {
   const sheet = sheetOf([box('VERSE 1', VERSE1), box('CHORUS', CHORUS), box('VERSE 2', VERSE2)])
   const first = await formDocument(CHART, sheet)
