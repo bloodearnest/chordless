@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import fc from 'fast-check'
 import { contractRequest } from './contract-request.ts'
 import { setup } from './library-activity-setup.ts'
 
@@ -215,4 +216,44 @@ test('an entry with no song or no person is still an item', async () => {
   const [latest] = (await feed('reader')).items
   assert.equal(latest.song, null)
   assert.equal(latest.actor, null)
+})
+
+test('out-of-order reads only advance the caller’s activity position', async () => {
+  const accounts = ['reader', 'writer', 'admin'] as const
+  const steps = fc.array(
+    fc.record({ who: fc.constantFrom(...accounts), index: fc.integer({ min: 0, max: 3 }) }),
+    { minLength: 2, maxLength: 12 }
+  )
+  await fc.assert(
+    fc.asyncProperty(steps, async actions => {
+      const { feed, call, sql } = await busyChurch()
+      try {
+        const { items } = await feed('reader')
+        // Newest first. The admin deleted a song after three actions by the writer.
+        const actors = ['admin', 'writer', 'writer', 'writer']
+        const unread = { reader: 4, writer: 4, admin: 4 }
+        for (const { who, index } of actions) {
+          const marked = await call(contractRequest, who, 'POST', `${FEED}/seen`, {
+            entry: items[index].id,
+          })
+          unread[who] = Math.min(unread[who], index)
+          assert.equal(marked.status, 200)
+          assert.deepEqual(await marked.json(), { seen: items[unread[who]].id })
+        }
+        for (const who of accounts) {
+          const count = await call(contractRequest, who, 'GET', `${FEED}/new`)
+          assert.deepEqual(await count.json(), {
+            count: actors.slice(0, unread[who]).filter(actor => actor !== who).length,
+          })
+          assert.equal((await feed(who)).seen, items[unread[who]]?.id ?? null)
+        }
+      } finally {
+        sql.close()
+      }
+    }),
+    {
+      seed: Number(process.env.CHORDLESS_FUZZ_SEED ?? 20261221),
+      numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 40),
+    }
+  )
 })

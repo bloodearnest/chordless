@@ -24,7 +24,7 @@ import {
 import { handleRequest } from '../worker/src/router.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { parseSetlist } from '../worker/src/space-data.ts'
-import { contractRequest } from './contract-request.ts'
+import { modelRequest } from './contract-request.ts'
 import { d1Db } from './d1-db.ts'
 import { entryFor, FakeServer, initialSetlist, MODEL } from './space-server-fake.ts'
 
@@ -123,7 +123,7 @@ async function churchServer(): Promise<RealServer> {
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
-  const made = await contractRequest(
+  const made = await modelRequest(
     request('POST', '/api/churches', { name: 'Church', country: 'GB', city: 'York' }),
     env
   )
@@ -140,15 +140,12 @@ async function churchServer(): Promise<RealServer> {
       .run(library, `uuid-${song}`, song, now)
   return {
     async write(ops) {
-      const response = await contractRequest(
-        request('POST', `/api/teams/${team}/batch`, { ops }),
-        env
-      )
+      const response = await modelRequest(request('POST', `/api/teams/${team}/batch`, { ops }), env)
       assert.equal(response.status, 200)
       return ((await response.json()) as { results: SpaceOpResult[] }).results
     },
     async list() {
-      const response = await contractRequest(request('GET', `/api/teams/${team}/data?all=1`), env)
+      const response = await modelRequest(request('GET', `/api/teams/${team}/data?all=1`), env)
       assert.equal(response.status, 200)
       return ((await response.json()) as { setlists: SpaceSetlist[] }).setlists
     },

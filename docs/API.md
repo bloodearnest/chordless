@@ -48,6 +48,43 @@ and unsupported methods. PDF staging keeps its early 404 for methods other than 
 including refusals and 304s. The existing metadata and bundle parsers enforce size limits
 and paired edit fields. A bundle keeps its original field order for serialization and hashing.
 
+### Churches and teams
+
+`worker/src/church-api.ts` registers the church management, activity and team sync
+operations. Church settings, people, invitations and teams use `no-store`. Activity
+answers use `private, no-store` and vary by Authorization. A method the activity feed
+does not support returns 405 before authentication. Other church routes keep their
+membership checks and 404 responses.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET, POST | `/api/churches` | List memberships or create a church and its first team |
+| GET | `/api/churches/matches` | Find churches by CCLI licence |
+| GET, PUT | `/api/churches/{churchId}` | Read or update settings |
+| POST | `/api/church-invites/lookup` | Preview an invitation before signing in, subject to rate limits |
+| POST | `/api/church-invites/join` | Redeem an invitation as the signed-in person |
+| GET | `/api/teams/{teamId}/data` | Read setlists and people with an ETag and `private, no-cache` |
+| POST | `/api/teams/{teamId}/batch` | Apply up to 100 changes with a result for each |
+
+Within `/api/churches/{churchId}` the Worker also handles these paths.
+
+| Method | Suffix | Purpose |
+| --- | --- | --- |
+| GET | `/members` | List members |
+| PUT, DELETE | `/members/{memberId}` | Change a role, remove a member or leave |
+| GET, POST | `/teams` | List teams or create one |
+| PUT, DELETE | `/teams/{teamId}` | Restore, archive or permanently remove an archived team |
+| PUT | `/teams/{teamId}/name`, `/teams/{teamId}/colour` | Rename a team or change its colour |
+| PUT, DELETE | `/teams/{teamId}/people/{personId}` | Add or remove a person |
+| GET, POST | `/invites` | List or create invitations |
+| DELETE | `/invites/{inviteId}` | Cancel an invitation |
+| POST | `/teams/{teamId}/invites` | Support older clients inviting someone to a single team |
+| GET | `/activity`, `/activity/new`, `/activity/batch/{batchId}` | Read the feed, unread count or songs in an import |
+| POST | `/activity/seen` | Advance the caller's read position |
+| GET, PUT | `/activity/digest` | Read or update daily email preferences |
+
+### Dispatch and compatibility
+
 In `worker/src/router.ts`, tracing wraps the whole request and the origin check runs before
 dispatch. Hono sees the same URL pathname as the existing router. HEAD on `/api/account` still
 falls through to assets. Personal sync authenticates unsupported methods, including HEAD,
@@ -110,7 +147,13 @@ The test checks the expected HTTP status independently and selects the registere
 response schema by the actual status. When adding an operation, include it in a property
 with an independent expectation for its effects. Extend the generator for new schema shapes.
 
-1. Move churches and teams, shares and overlays, and finally sessions.
+Run `just test-node tests/church-rules-model.node.test.ts tests/church-activity.node.test.ts tests/space-server-contract.node.test.ts`
+for the church membership and team sync models and the activity property. They check the
+registered response contracts while comparing effects with independent expectations.
+Out-of-order reads must keep each member's newest position and exclude their own changes
+from the unread count.
+
+1. Move shares and overlays, then sessions.
    Keep sockets, Durable Objects, telemetry, share pages and static files on their current paths.
 2. Review the specification diff against main, eventually against the Stable release.
    Choosing a compatibility checker is still open.

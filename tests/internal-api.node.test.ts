@@ -252,3 +252,17 @@ test('a team and its church library share the same song, content and version', a
     params
   )
 })
+
+test('OpenAPI path parameters match the published URL, independent of older aliases', () => {
+  for (const [path, operations] of Object.entries(spec.paths)) {
+    const expected = [...path.matchAll(/\{(\w+)\}/g)].map(match => match[1]).sort()
+    for (const operation of Object.values(operations)) {
+      const parameters = 'parameters' in operation ? operation.parameters : []
+      const actual = parameters
+        .filter(parameter => parameter.in === 'path')
+        .map(parameter => parameter.name)
+        .sort()
+      assert.deepEqual(actual, expected, operation.operationId)
+    }
+  }
+})
