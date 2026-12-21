@@ -25,6 +25,7 @@ import {
   listPersonalSetlists,
   writePersonalSetlists,
 } from './personal-setlists.ts'
+import { registerSessions, type SessionDeps } from './session-api.ts'
 import { registerShares } from './share-api.ts'
 
 const overlaysPath = '/api/account/overlays'
@@ -35,7 +36,7 @@ const batchPath = `${setlistsPath}/batch`
 const personalPaths = new Set([overlaysPath, libraryPath, libraryAlias, setlistsPath, batchPath])
 
 export type Api = {
-  Bindings: Env
+  Bindings: Env & { sessionDeps?: SessionDeps }
   Variables: { accountId: string; db: NonNullable<Env['DB']> }
 }
 
@@ -52,12 +53,13 @@ api.notFound(() => unmatched)
 export async function routeApi(
   request: Request,
   env: Env,
-  path: string
+  path: string,
+  sessionDeps?: SessionDeps
 ): Promise<Response | undefined> {
   // Hono maps HEAD to GET. The account route leaves HEAD to assets.
   const personal = personalPaths.has(path)
   if (request.method === 'HEAD' && path === '/api/account') return undefined
-  const response = await api.fetch(request, env)
+  const response = await api.fetch(request, sessionDeps ? { ...env, sessionDeps } : env)
   if (
     response === unmatched ||
     (request.method === 'HEAD' && response.headers.has('X-Chordless-Unmatched'))
@@ -262,3 +264,5 @@ registerLibrary(api, internalRoutes)
 registerChurches(api, internalRoutes)
 
 registerShares(api, internalRoutes)
+
+registerSessions(api, internalRoutes)

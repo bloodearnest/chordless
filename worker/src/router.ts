@@ -7,23 +7,10 @@
 import { routeApi } from './api.ts'
 import { churchLivePath, handleChurchLive } from './church-team-live.ts'
 import { handleEmailImports, isEmailImportPath } from './email-imports.ts'
-import {
-  handleEmailLink,
-  handleEmailLinkPeek,
-  handleEmailStart,
-  handleEmailVerify,
-} from './email-login.ts'
 import type { Env } from './env.ts'
 import type { GoogleApi } from './google-auth.ts'
 import { isCrossOrigin, jsonResponse, message } from './http.ts'
 import { handlePrintPdf, PRINT_PDF_PATH } from './print-pdf.ts'
-import {
-  handleOAuthCallback,
-  handleSessionCookie,
-  handleSessionLogout,
-  handleSessionToken,
-  handleSessionUpgrade,
-} from './session.ts'
 import { handleShareLive, shareLiveId } from './share-live.ts'
 import { withSharePreview } from './share-page.ts'
 import { handleTelemetry, TELEMETRY_PATH, type TelemetryDeps } from './telemetry.ts'
@@ -48,43 +35,9 @@ async function route(
   }
 
   try {
-    if (path.startsWith('/api/')) {
-      const response = await routeApi(request, env, path)
+    if (API_PATHS.test(path)) {
+      const response = await routeApi(request, env, path, google ? { google } : undefined)
       if (response) return response
-    }
-
-    // OAuth endpoints
-    if ((path === '/oauth/callback' || path === '/oauth/link') && request.method === 'POST') {
-      return await handleOAuthCallback(request, env, google)
-    }
-
-    // A Chordless session: the next tokens for a refresh token, and a first one for a blob from before
-    if (path === '/session/token' && request.method === 'POST') {
-      return await handleSessionToken(request, env)
-    }
-    if (path === '/session/email/start' && request.method === 'POST') {
-      return await handleEmailStart(request, env)
-    }
-    if (path === '/session/email/verify' && request.method === 'POST') {
-      return await handleEmailVerify(request, env)
-    }
-    if (path === '/session/email/link' && request.method === 'POST') {
-      return await handleEmailLink(request, env)
-    }
-    if (path === '/session/email/link/peek' && request.method === 'POST') {
-      return await handleEmailLinkPeek(request, env)
-    }
-    if (path === '/session/upgrade' && request.method === 'POST') {
-      return await handleSessionUpgrade(request, env)
-    }
-    // The session cookie, set again each time the app starts (or swapped for a refresh token from before)
-    if (path === '/session/cookie' && request.method === 'POST') {
-      return await handleSessionCookie(request, env)
-    }
-
-    // Signing out: the session ends
-    if (path === '/session/logout' && request.method === 'POST') {
-      return await handleSessionLogout(request, env)
     }
 
     // The page's traces, on their way to Honeycomb (docs/OBSERVABILITY.md)

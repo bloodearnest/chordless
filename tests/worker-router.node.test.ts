@@ -63,20 +63,22 @@ test('setlist access reaches the Worker handler instead of the app shell', async
   assert.deepEqual(assetRequests, [])
 })
 
+const sessionPaths = [
+  '/oauth/callback',
+  '/oauth/link',
+  '/session/cookie',
+  '/session/logout',
+  '/session/token',
+  '/session/upgrade',
+  '/session/email/start',
+  '/session/email/verify',
+  '/session/email/link',
+  '/session/email/link/peek',
+]
+
 test('the API is refused to a page from another origin, before it is routed', async () => {
   const { send, assetRequests } = setup()
-  for (const path of [
-    '/oauth/callback',
-    '/session/logout',
-    '/session/token',
-    '/session/upgrade',
-    '/session/email/start',
-    '/session/email/verify',
-    '/session/email/link',
-    '/session/email/link/peek',
-    '/api/account',
-    '/api/print/pdf',
-  ]) {
+  for (const path of [...sessionPaths, '/api/account', '/api/print/pdf']) {
     for (const headers of crossOrigin) {
       const response = await send(path, { ...postJson('{}'), headers })
       assert.equal(response.status, 403, `${path} ${JSON.stringify(headers)}`)
@@ -184,9 +186,10 @@ test('church team data is routed to its authenticated API', async () => {
 
 test("each session route is the Worker's: an empty request is refused by its own handler", async () => {
   const { send, assetRequests } = setup()
-  for (const path of ['/session/token', '/session/upgrade']) {
+  for (const path of ['/oauth/callback', '/oauth/link', '/session/token', '/session/upgrade']) {
     assert.equal((await send(path, postJson('{}'))).status, 400, path)
   }
+  assert.equal((await send('/session/cookie', { method: 'POST' })).status, 503)
   // (signing out with nothing to end is done)
   assert.equal((await send('/session/logout', postJson('{}'))).status, 200)
   assert.equal((await send('/session/email/start', postJson('{}'))).status, 400)
@@ -214,23 +217,19 @@ test('the account is the Worker’s for GET and PUT only', async () => {
 
 test('only POST reaches the auth routes: other methods fall through to the assets', async () => {
   const { send, assetRequests } = setup()
-  await send('/oauth/callback')
-  await send('/session/logout', { method: 'PUT' })
-  await send('/session/token')
-  await send('/session/upgrade')
-  await send('/session/email/start')
-  await send('/session/email/verify')
-  await send('/session/email/link')
-  await send('/session/email/link/peek')
+  for (const method of ['GET', 'HEAD', 'PUT']) {
+    for (const path of sessionPaths) await send(path, { method })
+  }
+  const misses = [
+    '/oauth/callback/',
+    '/session/token/',
+    '/session/%63ookie',
+    '/session/email/link/other',
+  ]
+  for (const path of misses) await send(path, postJson('{}'))
   assert.deepEqual(assetRequests, [
-    'GET /oauth/callback',
-    'PUT /session/logout',
-    'GET /session/token',
-    'GET /session/upgrade',
-    'GET /session/email/start',
-    'GET /session/email/verify',
-    'GET /session/email/link',
-    'GET /session/email/link/peek',
+    ...['GET', 'HEAD', 'PUT'].flatMap(method => sessionPaths.map(path => `${method} ${path}`)),
+    ...misses.map(path => `POST ${path}`),
   ])
 })
 
