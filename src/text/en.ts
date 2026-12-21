@@ -1878,12 +1878,12 @@ versions-merge-button = Merge as a variant
 ## A song's structures, in its info dialog: the orders its sections are sung in (docs/RECONCILE.md, "Structures")
 
 structures-heading = Structure
-structures-intro = The order the song's sections are sung in. The default structure is the one used when the song is added to a setlist.
+structures-intro = The order the song's sections are sung in. A leader who sets the structure of this song in a setlist starts from the default.
 # Where each structure came from, as its heading.
 structure-name-sheet = From the lead sheet
 structure-name-chart = From the chart
 structure-name-edited = Edited
-# Beside the song's default structure: the one a setlist copies when the song is added to it.
+# Beside the song's default structure: the one a leader starts from when they set the song's structure in a setlist.
 structure-default = Default
 # Why the lead sheet's structure may be wrong, under it.
 structure-why-ending-mark = A 1st ending on this sheet is marked on its first bar only, so it may be read wrong: check it against the sheet.

@@ -22,7 +22,7 @@ export interface ShownStructure {
   name: StructureName
   /** Its steps, those of its sections that are in the form, a section sung again straight after itself one with its times */
   runs: Run[]
-  /** The one a setlist copies when a song is added to it */
+  /** The one a leader starts from when they set the song's structure in a setlist */
   isDefault: boolean
   /** Why the sheet's is not sure (none for the chart's and the edited one) */
   why: Doubt[]

@@ -270,13 +270,18 @@ intro's box, gone back to by a D.C.).
 "structure": { "steps": ["<id>", ...], "from": "sheet | chart | edited", "edited": false }
 ```
 
-- It is copied when a song is added to a setlist (the song's default), or when its author chooses another of the song's
-  orders, and **copied again from the library only when asked** ("Use the library's order"): a fix to a song's order in the
-  library does not move an order a team has rehearsed.
-- The author can **edit it for this setlist** (`"edited": true`, a section repeated, left out or moved), without changing the
-  library's.
-- With none (a setlist from before this), the song's default in the library is used, as it is at the time, until one is
-  chosen. A step names a section by its lasting id; a section that is no longer in the song's form is left out.
+- **It is a leader's choice, not given to every song** (the owner, 2026-12-21: a structure is new to leaders, who do not set one
+  now, so it is adopted gradually, not put on everyone). A song added to a setlist has none, and **a song with none is
+  unstructured**: the chart as it is written, with nothing a structure does. Only when a leader sets one for a song (edit mode) is
+  it copied in: the song's default to start from, or another of the song's structures, which the leader can then edit.
+- **Copied again from the library only when asked**: a fix to a song's structure in the library does not move one a team has
+  rehearsed.
+- The leader can **edit it for this setlist** (`"edited": true`, a section repeated, left out or moved), without changing the
+  library's, or take it away (the song is unstructured again). A step names a section by its lasting id; a section that is no
+  longer in the song's form is left out.
+
+From #680 until this was decided a song added to a setlist was given a copy of its default, and the church's ten newest setlists
+were given them by a backfill: nobody chose those, and `scripts/clear-setlist-structures.ts` takes them out.
 
 Choosing or editing it is an edit of the setlist (edit mode). On the device it is the entry's `structure`
 (`src/js/setlist-structure.ts`); in the Cloudflare D1 database it is kept in the entry's `extra`, which an older app keeps as it
@@ -291,8 +296,8 @@ Measured on the church's library (162 songs, its stored sheets, 2026-12-21): the
 structure from the sheet at all (a sheet that names no sections).
 
 **The order of work, each its own pull request**: (1) the document's version 2 and the reasons the sheet's order is not sure (built),
-(2) the backfill run again (done, `FORM_VERSION` 5, 2026-12-21), (3) the setlist's `structure`, copied in when a song is added to a
-setlist or comes in an imported one (built; editing it is (4)'s), (4) a screen to see a song's orders in the library and
+(2) the backfill run again (done, `FORM_VERSION` 5, 2026-12-21), (3) the setlist's `structure`, kept and synced (built; set by a leader, not
+copied in on adding a song), (4) a screen to see a song's orders in the library and
 choose or edit one (with the import wizard's "confirm the order").
 
 **The library's part of (4) (built)**: the song's info dialog has a "Structure" part (`src/components/song-structures.ts`, the

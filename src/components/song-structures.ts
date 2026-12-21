@@ -42,7 +42,7 @@ const WHY_TEXT: Record<Doubt, Parameters<typeof t>[0]> = {
 
 /**
  * A song's structures in its info dialog (docs/RECONCILE.md, "Structures"): the orders its sections are sung in, from its lead
- * sheet, from its chart, and one a person edited, and which a setlist copies when the song is added to it. Someone who may change
+ * sheet, from its chart, and one a person edited, and which is the default, the one a leader starts from when they set the song's structure in a setlist. Someone who may change
  * the song (a writer or above) chooses that one, edits one (the edited one is then used), or removes the edited one. The change is
  * kept on this device and sent by the library's sync, as any change to a song. Shows nothing for a song with no form.
  *

@@ -1,7 +1,8 @@
 /**
  * A song's structure in a setlist (docs/RECONCILE.md, "Structures"): **a copy** of one of the song's structures in the library, the
- * order its sections are sung in, taken when the song is added to the setlist. The library changing its structures later does not
- * move it (a team has rehearsed it); its author may edit it for this setlist, or copy one from the library again.
+ * order its sections are sung in, taken when a leader sets it (a song in a setlist has none until then, and is unstructured). The
+ * library changing its structures later does not move it (a team has rehearsed it); the leader may edit it for this setlist, copy
+ * one from the library again, or take it away.
  *
  * Kept in the setlist entry's `extra` in the Cloudflare D1 database, which an older app keeps as it came, so it needs no change to
  * the Worker. Only types are read from `song-form-document.ts`, so the setlist does not load the code that works a form out.
@@ -24,7 +25,7 @@ const isSteps = (steps: unknown): steps is string[] =>
   steps.length > 0 &&
   steps.every(step => typeof step === 'string' && step !== '')
 
-/** A copy of the structure a song's form says to use (its default), or none where it has no form, or no structure to copy */
+/** A copy of the structure a song's form says to use (its default), where a leader sets one, or none where it has no form, or none to copy */
 export function defaultStructure(form: unknown): SetlistStructure | undefined {
   if (!form || typeof form !== 'object') return undefined
   const kept = form as KeptForm

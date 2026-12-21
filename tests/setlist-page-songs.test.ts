@@ -691,7 +691,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       expect(must(await rig.db.getSetlist(setlist.id)).songs).to.have.length(3)
     })
 
-    it('are added with a copy of the structure the library’s form says to use', async () => {
+    it('are added with no structure, even where the library’s song has one: a leader chooses one', async () => {
       const setlist = await rig.open(2)
       const song = await rig.saveSong('Echo', 'E', 100)
       const form = {
@@ -708,11 +708,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       })
       const { getSongWithContent } = await import('../src/js/song-utils.ts')
       await rig.page.addSongToSetlist(await getSongWithContent(song.uuid, rig.db))
-      expect(must(await rig.db.getSetlist(setlist.id)).songs[2]?.structure).to.deep.equal({
-        steps: ['v', 'c', 'v'],
-        from: 'sheet',
-        edited: false,
-      })
+      expect(must(await rig.db.getSetlist(setlist.id)).songs[2]?.structure).to.equal(undefined)
     })
 
     it('are not added to no setlist, and are not deleted from none', async () => {
