@@ -255,9 +255,11 @@ bars lead into the next one, or end the song. A go bound to no section sure leav
 
 A fix to the reader takes a case off the list; it does not change the design. **What matters is the order sections are sung in,
 not how many times each is repeated** (the owner, 2026-12-21: people change the repeats anyway), so a repeat counted once (Way
-Maker's bridge, four times on its sheet, is one go) does not make the sheet's structure unsure. But the times a section is sung count
-too (the owner, 2026-12-21), so a section sung again straight after itself is a step each time, shown as one with how many ("Chorus
-×2"; `FORM_VERSION` 6; from 5 it was one step), and a box named for two sections, "INTRO /
+Maker's bridge, four times on its sheet, is one go) does not make the sheet's structure unsure. But the times a section with words is sung
+count too (the owner, 2026-12-21), so one sung again straight after itself is a step each time, shown as one with how many ("Chorus
+×2"; `FORM_VERSION` 6). A section without words (an intro, an instrumental, an ending) is one step however many times its music
+repeats: it is still in the structure where it is played, a build into the next section, but its times are not what people change
+(`FORM_VERSION` 7). And a box named for two sections, "INTRO /
 TURNAROUND", is the first the first time the sheet comes to it and the second each time after (God Is Able's turnaround is its
 intro's box, gone back to by a D.C.).
 
