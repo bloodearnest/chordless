@@ -326,7 +326,8 @@ export function goesOf(
     // (a jump that lands partway into a box, its segno on the pickup bar or its coda in the box's last bars, playing less of it than a
     // go: those bars lead into the next box, or end the song, and are no go of this one (God Is Able's segno is on its VERSE's last
     // bar))
-    const at = step.spans[0]?.[0] ?? box.from
+    // (a step plays at least one span)
+    const at = (step.spans[0] as [number, number])[0]
     if (last?.box !== step.section && at > box.from && landings.has(at) && !whole) {
       last = { box: step.section, pass: step.pass }
       continue

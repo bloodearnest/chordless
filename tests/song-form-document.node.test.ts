@@ -397,3 +397,23 @@ test('a D.S. that lands on a box’s last bar, its pickup into the next, is no g
     'Verse 2',
   ])
 })
+
+test('a section within a box the structure sings is sung: the sheet’s structure is sure without it as a step', async () => {
+  // (Love Came Down's Tag, the end of its CHORUS 1)
+  const chart = [
+    '{title: Song}',
+    '{key: G}',
+    '{comment: Verse 1}',
+    '[G]baco bado bafo bago',
+    '{comment: Chorus}',
+    '[C]caco cado cafo cago',
+    '{comment: Tag}',
+    '[G]taco tado tafo tago',
+  ].join('\n')
+  const form = await formDocument(
+    chart,
+    sheetOf([box('VERSE 1', VERSE1), box('CHORUS', [...CHORUS, 'taco', 'tado', 'tafo', 'tago'])])
+  )
+  assert.deepEqual(form.structures.sheet?.sure, true)
+  assert.deepEqual(form.default, { structure: 'sheet', by: 'code' })
+})
