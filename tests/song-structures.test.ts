@@ -151,6 +151,21 @@ describe('song-structures', () => {
     expect((await stored()).default).to.deep.equal({ structure: 'chart', by: 'code' })
   })
 
+  it('removes an edited one the code chose, and changes nothing of a song with no form', async () => {
+    await show({
+      ...FORM,
+      structures: { ...FORM.structures, edited: { steps: ['c'] } },
+      default: { structure: 'edited', by: 'code' },
+    })
+    const { changeSongForm } = await import('../src/js/song-utils.ts')
+    const { withoutEdited } = await import('../src/js/song-structures.ts')
+    await changeSongForm('u1', withoutEdited, db)
+    expect((await stored()).default).to.deep.equal({ structure: 'chart', by: 'code' })
+    await db.saveSong(makeSong({ uuid: 'u2', id: 'ccli-2', title: 'No form' }))
+    expect(await changeSongForm('u2', withoutEdited, db)).to.equal(undefined)
+    expect((await db.getSong('u2'))?.form).to.equal(undefined)
+  })
+
   it('offers no changes to a member who may not change songs', async () => {
     await updateSpace(spaceId, { team: { id: 't1', role: 'reader', churchId: 'c1' } })
     const element = await show()
@@ -167,5 +182,8 @@ describe('song-structures', () => {
     await waitUntil(() => shownToast() !== null)
     expect(shownToast()?.message).to.contain('save the structure')
     db.updateSong = failing
+    // (Try again saves it)
+    must(shownToast()?.action).run()
+    await waitUntil(async () => (await stored()).default.structure === 'sheet')
   })
 })

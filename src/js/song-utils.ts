@@ -727,10 +727,9 @@ export async function setSongRange(
 export async function changeSongForm(
   songUuid: string,
   change: (form: FormDocument) => FormDocument,
-  db: ChordlessDB | null = null
+  db: ChordlessDB
 ): Promise<SongRecord | undefined> {
-  const database = db ?? (await defaultDB())
-  return database.updateSong(songUuid, song => {
+  return db.updateSong(songUuid, song => {
     const form = formOf(song.form)
     if (!form) return NO_CHANGE
     song.form = change(form) as unknown as Record<string, unknown>
