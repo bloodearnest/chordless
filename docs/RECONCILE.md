@@ -255,7 +255,10 @@ bars lead into the next one, or end the song. A go bound to no section sure leav
 
 A fix to the reader takes a case off the list; it does not change the design. **What matters is the order sections are sung in,
 not how many times each is repeated** (the owner, 2026-12-21: people change the repeats anyway), so a repeat counted once (Way
-Maker's bridge, four times on its sheet, is one go) does not make the sheet's structure unsure.
+Maker's bridge, four times on its sheet, is one go) does not make the sheet's structure unsure. For the same reason a section sung again
+straight after itself is one step (God Is Able's intro, played twice, is one Intro), and a box named for two sections, "INTRO /
+TURNAROUND", is the first the first time the sheet comes to it and the second each time after (God Is Able's turnaround is its
+intro's box, gone back to by a D.C.).
 
 **A setlist**: each song in it (`SetlistEntry`, in the setlist's `songs` JSON in the Cloudflare D1 database) gets an optional
 `structure`, **a copy** of one of the song's structures (it is not `order`, which is the song's place in the setlist):
