@@ -5,9 +5,21 @@ time, preserving the HTTP contract that those builds use. A public API is future
 
 ## What runs today
 
-Only GET and PUT on `/api/account` use Hono. In `worker/src/router.ts`, tracing wraps the
-whole request and the origin check runs before dispatch. Hono sees the same URL pathname as
-the existing router. HEAD bypasses Hono because an implicit GET would change the response.
+Hono handles the following internal operations.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET, PUT | `/api/account` | Read the account or update its name |
+| GET, PUT | `/api/account/library` | Read the library counts or ensure the library exists |
+| GET | `/api/account/setlists` | Read personal setlists in date and id order |
+| POST | `/api/account/setlists/batch` | Apply up to 100 changes in order |
+
+In `worker/src/router.ts`, tracing wraps the whole request and the origin check runs before
+dispatch. Hono sees the same URL pathname as the existing router. HEAD on `/api/account` still
+falls through to assets. Personal sync authenticates unsupported methods, including HEAD,
+and returns 404 to a signed-in user. The old library alias `/api/account/library/batch` still
+works for GET and PUT.
+
 A route miss continues through the existing handlers. A matched handler owns its answer,
 including a 404. Unexpected exceptions go to the existing Worker error reporter.
 
@@ -17,6 +29,12 @@ cookie and the older bearer token are both supported. Local HTTP uses the unpref
 described in `session-cookie.ts`. Keep the existing JSON reader for its media type handling
 and error text. Zod checks the request shape. Shared parsers such as `cleanName` still decide
 what the app can store. The name length applies after normalizing whitespace.
+
+Personal sync answers vary by Authorization and default to `private, no-store`. The response to
+GET `/api/account/setlists` uses `private, no-cache` and an ETag. A matching If-None-Match returns 304 without a body.
+A malformed batch gets a 400. Inside a batch, each change gets a result even when a neighbour
+is invalid. The operation schema describes valid inputs. At runtime Zod checks the batch
+envelope and `parseSetlist` checks each record independently.
 
 Run `just openapi` and commit [the generated specification](openapi.json) with the route.
 `just check` rejects drift. The generator runs in Node and no endpoint serves the spec.
@@ -29,11 +47,14 @@ checks the response against the declared schema, reads back the result and check
 account. It uses the migrated SQLite stand-in for the Cloudflare D1 database. The seed and
 run count follow [the testing guide](TESTING.md).
 
-1. Move personal setlists next. Pin status codes, refusal bodies, cache headers and conditional
-   reads first. Use the existing space server contract tests and keep the shared setlist parser.
-2. Extend generated tests to derive request examples from the operation schemas and check
+Run `just test-node tests/personal-setlists.node.test.ts tests/space-server-contract.node.test.ts tests/share-notify.node.test.ts`
+for personal sync. The model sends generated changes through the Worker router, checks request
+and response shapes against the OpenAPI source schemas, and compares results and stored records
+with the in-memory server.
+
+1. Extend generated tests to derive request examples from the operation schemas and check
    responses by status. Keep independent expectations for which records should change.
-3. Move library content, then churches and teams, shares and overlays, and finally sessions.
+2. Move library content, then churches and teams, shares and overlays, and finally sessions.
    Keep sockets, Durable Objects, telemetry, share pages and static files on their current paths.
-4. Review the specification diff against main, eventually against the Stable release.
+3. Review the specification diff against main, eventually against the Stable release.
    Choosing a compatibility checker is still open.

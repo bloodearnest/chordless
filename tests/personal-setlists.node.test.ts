@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Env } from '../worker/src/env.ts'
+import { personalLibrary, personalList, personalResults } from '../worker/src/personal-contract.ts'
 import { handleRequest } from '../worker/src/router.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { d1Db } from './d1-db.ts'
@@ -41,14 +42,10 @@ test('a person has a library and setlists of their own, and nobody else sees the
   const batch = async (who: string, ...ops: unknown[]) => {
     const response = await send(who, 'POST', '/api/account/setlists/batch', { ops })
     assert.equal(response.status, 200)
-    return ((await response.json()) as { results: Record<string, unknown>[] }).results
+    return personalResults.parse(await response.json()).results
   }
   const list = async (who: string) =>
-    (
-      (await (await send(who, 'GET', '/api/account/setlists')).json()) as {
-        setlists: { setlistId: string }[]
-      }
-    ).setlists
+    personalList.parse(await (await send(who, 'GET', '/api/account/setlists')).json()).setlists
   const song = {
     songUuid: 'song',
     songId: 'song',
@@ -84,11 +81,14 @@ test('a person has a library and setlists of their own, and nobody else sees the
   // Signed in, and on the server
   assert.equal((await send(null, 'GET', '/api/account/setlists')).status, 401)
   // What the account holds, without making a library: nothing, then (below) what has been put there
-  assert.deepEqual(await (await send('me', 'GET', '/api/account/library')).json(), {
-    libraryId: null,
-    songs: 0,
-    setlists: 0,
-  })
+  assert.deepEqual(
+    personalLibrary.parse(await (await send('me', 'GET', '/api/account/library')).json()),
+    {
+      libraryId: null,
+      songs: 0,
+      setlists: 0,
+    }
+  )
   assert.equal(sql.prepare('SELECT count(*) AS n FROM libraries').get()?.n, 0, 'asking makes none')
   assert.equal((await send(null, 'GET', '/api/account/library')).status, 401)
   assert.equal((await send('me', 'DELETE', '/api/account/setlists')).status, 404)
@@ -112,15 +112,15 @@ test('a person has a library and setlists of their own, and nobody else sees the
     assert.equal((await send(null, 'PATCH', path)).status, 401)
   }
   assert.equal((await send('me', 'GET', '/api/account/setlists/batch')).status, 404)
-  assert.equal(
-    (
-      await handleRequest(new Request('https://example.test/api/account/setlists'), {} as Env, {
-        waitUntil() {},
-      })
-    ).status,
-    503
+  const unavailable = await handleRequest(
+    new Request('https://example.test/api/account/setlists'),
+    {} as Env,
+    { waitUntil() {} }
   )
-
+  assert.equal(unavailable.status, 503)
+  assert.deepEqual(await unavailable.json(), { error: 'Personal storage is not available' })
+  assert.equal(unavailable.headers.get('Cache-Control'), 'private, no-store')
+  assert.equal(unavailable.headers.get('Vary'), 'Authorization')
   // The library is made when it is first asked for, once, and is the person's own
   const made = (await (await send('me', 'PUT', '/api/account/library')).json()) as {
     libraryId: string
@@ -186,11 +186,14 @@ test('a person has a library and setlists of their own, and nobody else sees the
 
   // A setlist is made, changed from the version it was, and refused when it was changed meanwhile
   assert.deepEqual(await batch('me', put(null)), [{ status: 'ok', version: 1 }])
-  assert.deepEqual(await (await send('me', 'GET', '/api/account/library')).json(), {
-    libraryId: made.libraryId,
-    songs: 0,
-    setlists: 1,
-  })
+  assert.deepEqual(
+    personalLibrary.parse(await (await send('me', 'GET', '/api/account/library')).json()),
+    {
+      libraryId: made.libraryId,
+      songs: 0,
+      setlists: 1,
+    }
+  )
   assert.deepEqual(
     await (await send('you', 'GET', '/api/account/library')).json(),
     { libraryId: yours.libraryId, songs: 0, setlists: 0 },
@@ -201,12 +204,10 @@ test('a person has a library and setlists of their own, and nobody else sees the
   ])
   const stale = (await batch('me', put(1, record({ name: 'Late' }))))[0]
   assert.equal(stale.status, 'conflict')
-  assert.equal((stale.current as { name: string; version: number }).name, 'Evening')
-  assert.equal(
-    ((await batch('me', put(null)))[0].current as { version: number }).version,
-    2,
-    'made twice'
-  )
+  assert.equal(stale.current?.name, 'Evening')
+  const duplicate = (await batch('me', put(null)))[0]
+  assert.equal(duplicate.status, 'conflict')
+  assert.equal(duplicate.current?.version, 2, 'made twice')
   assert.deepEqual(await batch('me', put(3, record({ setlistId: 'none' }), 'none')), [
     { status: 'missing' },
   ])
@@ -295,12 +296,12 @@ test('a person has a library and setlists of their own, and nobody else sees the
   assert.deepEqual(await batch('me', put(4, record({ leaderName: '  Sam  ', songs: [song] }))), [
     { status: 'ok', version: 5 },
   ])
-  const named = (await list('me'))[0] as unknown as { leaderId: unknown; leaderName: unknown }
+  const named = (await list('me'))[0]
   assert.deepEqual([named.leaderId, named.leaderName], [null, 'Sam'])
   assert.deepEqual(await batch('me', put(5, record({ leaderName: '   ', songs: [song] }))), [
     { status: 'ok', version: 6 },
   ])
-  assert.equal(((await list('me'))[0] as unknown as { leaderName: unknown }).leaderName, null)
+  assert.equal((await list('me'))[0].leaderName, null)
   assert.deepEqual(await batch('me', put(6, record({ leaderId: 'me', songs: [song] }))), [
     { status: 'ok', version: 7 },
   ])
@@ -329,6 +330,16 @@ test('a person has a library and setlists of their own, and nobody else sees the
       })
     ).status,
     400
+  )
+
+  const deletes = Array.from({ length: 100 }, (_, i) => ({
+    kind: 'setlist',
+    op: 'delete',
+    id: `absent-${i}`,
+  }))
+  assert.deepEqual(
+    await batch('me', ...deletes),
+    deletes.map(() => ({ status: 'ok', version: 0 }))
   )
 
   // Deleting: from a version that is not the current one it is refused; from it, or from none, it goes

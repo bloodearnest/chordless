@@ -23,7 +23,6 @@ import { handleLibraryPads, isLibraryPadPath } from './library-pads.ts'
 import { handleLibraryPdf, isLibraryPdfPath } from './library-pdf.ts'
 import { handleLibrarySongs, isLibrarySongPath } from './library-songs.ts'
 import { handleOverlays, isOverlayPath } from './overlays.ts'
-import { handlePersonalSetlists, isPersonalSetlistPath } from './personal-setlists.ts'
 import { handlePrintPdf, PRINT_PDF_PATH } from './print-pdf.ts'
 import {
   handleOAuthCallback,
@@ -59,9 +58,8 @@ async function route(
   }
 
   try {
-    // Hono treats HEAD as GET. Keep the existing fallback for HEAD.
-    if (path.startsWith('/api/') && request.method !== 'HEAD') {
-      const response = await routeApi(request, env)
+    if (path.startsWith('/api/')) {
+      const response = await routeApi(request, env, path)
       if (response) return response
     }
 
@@ -116,9 +114,6 @@ async function route(
     if (isLibraryPadPath(path)) return await handleLibraryPads(request, env)
 
     if (isLibraryPdfPath(path)) return await handleLibraryPdf(request, env)
-
-    // The signed-in person's own library and setlists (the personal space on the server)
-    if (isPersonalSetlistPath(path)) return await handlePersonalSetlists(request, env)
 
     // Setlists read from forwarded emails, waiting for the account that sent them
     if (isEmailImportPath(path)) return await handleEmailImports(request, env)
