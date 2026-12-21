@@ -156,12 +156,17 @@ Run `just lighthouse` with Chromium installed to measure the public, signed-out 
 `https://chordless.app/`. Cloudflare serves the compressed files. Lighthouse simulates a mobile
 connection and CPU in three fresh browser profiles. Each metric uses its own median.
 
-The Deploy workflow calls `.github/workflows/lighthouse.yml` after a real deploy and successful
+The Deploy workflow calls `.github/workflows/measure-lighthouse.yml` after a real deploy and successful
 smoke test. Skipped and rolled-back releases have no check. It runs in a separate job without
 deployment credentials, outside the deployment lock, so neither a slow result nor a measurement
 error can trigger rollback. It measures the site live when the job runs.
 
-The same workflow runs daily at 09:00 UTC and on request from Actions. The summary shows
+Production Lighthouse (`lighthouse.yml`) calls the same measurement workflow daily at 09:00 UTC
+and on request from Actions. Both callers run their own export job in `production`. The reusable
+workflow received an empty ingestion key when called from Deploy, so it only handles measurement
+and report upload.
+
+The summary shows
 the samples, budgets and, on scheduled runs, the previous scheduled medians. Each `lighthouse`
 artifact keeps the HTML and JSON reports, summary and `medians.json` for 30 days. Local reports
 are in `.stats/lighthouse/`.

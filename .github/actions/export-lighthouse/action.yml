@@ -1,0 +1,25 @@
+name: Export Lighthouse
+description: Send the current run's Lighthouse trace to Honeycomb EU
+inputs:
+  ingest-key:
+    description: Production Honeycomb ingestion key
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: lighthouse
+        path: report
+    - name: Export to Honeycomb EU
+      shell: bash
+      env:
+        HONEYCOMB_INGEST_KEY: ${{ inputs.ingest-key }}
+      run: |
+        set -eo pipefail
+        : "${HONEYCOMB_INGEST_KEY:?Missing production ingest key}"
+        printf 'x-honeycomb-team: %s\n' "$HONEYCOMB_INGEST_KEY" |
+          curl --silent --show-error --fail --max-time 20 --header @- \
+            --header 'Content-Type: application/json' --data-binary @report/trace.json \
+            https://api.eu1.honeycomb.io/v1/traces |
+          jq -e '(.partialSuccess.rejectedSpans // 0 | tonumber) == 0'

@@ -293,6 +293,29 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: ./.github/workflows/lighthouse.yml
+    uses: ./.github/workflows/measure-lighthouse.yml
     with:
       after_deploy: true
+
+  trace:
+    name: Send Lighthouse trace
+    needs: lighthouse
+    # Only a complete report on main can be sent. No secret in the browser job.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.lighthouse.outputs.measured == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    # Export errors must never roll back a successful deploy.
+    continue-on-error: true
+    environment:
+      name: production
+      deployment: false
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/export-lighthouse
+      - uses: ./.github/actions/export-lighthouse
+        with:
+          ingest-key: ${{ secrets.HONEYCOMB_INGEST_KEY }}
