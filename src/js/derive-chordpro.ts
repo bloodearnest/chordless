@@ -98,11 +98,10 @@ function topEnding(measures: ScoreMeasure[], i: number): number {
   return top
 }
 
-/** Whether the pass of a repeat (`row`, from 0) plays this measure: a numbered ending is for its own passes, the last for the rest */
-function playsIn(measures: ScoreMeasure[], i: number, row: number): boolean {
+/** Whether a pass of a repeat (from 1) plays this measure: a numbered ending is for its own passes, the last for the rest */
+function playsIn(measures: ScoreMeasure[], i: number, pass: number): boolean {
   const nums = endingNumbers(item(measures, i))
   if (!nums.length) return true
-  const pass = row + 1
   if (nums.includes(pass)) return true
   const top = topEnding(measures, i)
   return pass > top && nums.includes(top)
@@ -198,10 +197,15 @@ function windowsOf(
   return out
 }
 
-function tokensOf(measures: ScoreMeasure[], windows: Window[], row: number): Token[] {
+function tokensOf(
+  measures: ScoreMeasure[],
+  windows: Window[],
+  row: number,
+  pass = row + 1
+): Token[] {
   const tokens: Token[] = []
   for (const w of windows) {
-    if (!w.pickup && !playsIn(measures, w.index, row)) continue
+    if (!w.pickup && !playsIn(measures, w.index, pass)) continue
     const m = item(measures, w.index)
     const notes = sungNotes(m)
     // (a numbered ending with no words of its own for this verse shares the first it has)
@@ -333,8 +337,15 @@ function linesOf(tokens: Token[]): DerivedWord[][] {
   return lines
 }
 
-/** The chart of a lead sheet, section by section */
-export function deriveSections(score: Score): DerivedSection[] {
+/**
+ * The chart of a lead sheet, section by section. A row of words is read with the ending of its own pass (the second row with the 2nd
+ * ending); `lastRowLastPass` reads a box's last row with its last ending instead, where it has more endings than rows: Indescribable's
+ * CHORUS 1 & 2 has two rows and three endings, its first row sung the first and second time, its second (Chorus 2) the third.
+ */
+export function deriveSections(
+  score: Score,
+  options: { lastRowLastPass?: boolean } = {}
+): DerivedSection[] {
   const out: DerivedSection[] = []
   const ms = score.measures
   const secs = sectionsOf(score)
@@ -380,10 +391,16 @@ export function deriveSections(score: Score): DerivedSection[] {
       if (chords.length) out.push({ name: sec.name, verse: 0, lines: [chords], lyrical: false })
       return
     }
+    // (the highest ending in the box: the last pass)
+    const top = Math.max(0, ...windows.flatMap(w => endingNumbers(item(ms, w.index))))
     for (const r of verses) {
-      const tokens = tokensOf(ms, windows, r)
+      const pass =
+        options.lastRowLastPass && r === (verses.at(-1) as number) && top > verses.length
+          ? top
+          : r + 1
+      const tokens = tokensOf(ms, windows, r, pass)
       for (const w of windows) {
-        if (!w.pickup && !playsIn(ms, w.index, r)) continue
+        if (!w.pickup && !playsIn(ms, w.index, pass)) continue
         for (const c of item(ms, w.index).chords) {
           if (c.start < (w.chordFrom ?? w.from) - EPS || c.start >= w.to - EPS) continue
           // (the chord goes on the first word at or after it)

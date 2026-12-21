@@ -105,6 +105,66 @@ describe('deriveFromLeadSheet', () => {
     assert.equal(other.detection?.key, false)
   })
 
+  it('reads a box with more endings than rows of words with its last row the last time, where the chart agrees with that', async () => {
+    // (Indescribable's CHORUS 1 & 2: its first row is Chorus 1, sung the first and second time; its second row is Chorus 2, sung the
+    // third, with the 3rd ending)
+    const ending = (label: string) => ({ label, start: true, stop: true, closed: false })
+    const rows = (m: ReturnType<typeof measure>, second: string[]) => ({
+      ...m,
+      voices: [
+        (m.voices[0] ?? []).map((e, i) =>
+          e.kind === 'note' ? { ...e, syllables: [e.syllables[0] ?? '', second[i] ?? ''] } : e
+        ),
+      ],
+    })
+    const score = melodyOf(null, [
+      rows(
+        measure(1, ['C4:1:Ho-', 'D4:1:ly', 'E4:1:is', 'F4:1:the'], {
+          section: 'CHORUS 1 & 2',
+          chords: [[0, 'C']],
+        }),
+        ['Wor-', 'thy', 'is', 'the']
+      ),
+      rows(measure(2, ['G4:1:Lord', 'A4:1:God', 'B4:1:Al-', 'C5:1:mighty']), [
+        'Lamb',
+        'who',
+        'was',
+        'slain',
+      ]),
+      measure(3, ['C4:4:Amen'], { chords: [[0, 'F']], ending: ending('1') }),
+      measure(4, ['C4:4:Amen'], { chords: [[0, 'Am']], ending: ending('2') }),
+      measure(
+        5,
+        [
+          'C4:0.25:for',
+          'C4:0.25:ev-',
+          'C4:0.25:er',
+          'C4:0.25:we',
+          'C4:0.25:will',
+          'C4:0.25:sing',
+          'C4:0.25:Your',
+          'C4:0.25:praise',
+          'C4:0.25:A-',
+          'C4:0.25:men',
+        ],
+        {
+          chords: [[0, 'G']],
+          ending: ending('3'),
+        }
+      ),
+    ])
+    const chart = [
+      '{key: C}',
+      '{comment: Chorus 1}',
+      '[C]Holy is the Lord God Almighty [F]Amen',
+      '{comment: Chorus 2}',
+      '[C]Worthy is the Lamb who was slain [G]for ever we will sing Your praise Amen',
+    ].join('\n')
+    const derived = await deriveFromLeadSheet(score, XML, chart)
+    assert.equal(derived.proposal, 'one-row')
+    assert.match(derived.generated, /slain\s+\[G\]for ever we will sing Your praise Amen/)
+  })
+
   it('gives the same twice', async () => {
     const one = await deriveFromLeadSheet(sheet(), XML, CHART)
     assert.deepEqual(await deriveFromLeadSheet(sheet(), XML, CHART), one)
