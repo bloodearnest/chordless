@@ -52,9 +52,19 @@ for personal sync. The model sends generated changes through the Worker router, 
 and response shapes against the OpenAPI source schemas, and compares results and stored records
 with the in-memory server.
 
-1. Extend generated tests to derive request examples from the operation schemas and check
-   responses by status. Keep independent expectations for which records should change.
-2. Move library content, then churches and teams, shares and overlays, and finally sessions.
+Run `just test-node tests/internal-api.node.test.ts` for requests generated from the two JSON
+bodies in `docs/openapi.json`. The generator reads required fields, choices, ID patterns,
+nullable versions and the batch size limit. It supplies a matching, songless setlist for
+each put because the record itself is open-ended in the spec. Each case uses a fresh
+SQLite fixture and calls the Worker in process. Replaying a batch checks the results
+and stored state against the sync model a second time. A conditional read checks the
+ETag and the empty 304 response.
+
+The test checks the expected HTTP status independently and selects the registered Zod
+response schema by the actual status. When adding an operation, include it in a property
+with an independent expectation for its effects. Extend the generator for new schema shapes.
+
+1. Move library content, then churches and teams, shares and overlays, and finally sessions.
    Keep sockets, Durable Objects, telemetry, share pages and static files on their current paths.
-3. Review the specification diff against main, eventually against the Stable release.
+2. Review the specification diff against main, eventually against the Stable release.
    Choosing a compatibility checker is still open.
