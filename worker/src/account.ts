@@ -3,11 +3,6 @@
  * with. `GET /api/account` says them; `PUT /api/account {name}` sets the name. Both need a Chordless session.
  */
 import type { Env } from './env.ts'
-import { jsonResponse, Refusal, readJson, refusing } from './http.ts'
-import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
-
-export const ACCOUNT_PATH = '/api/account'
-
 /** The longest name kept */
 export const MAX_NAME_LENGTH = 100
 
@@ -18,12 +13,6 @@ export interface AccountInfo {
   emails: { email: string; provider: string }[]
   /** The address of the Google account joined to this account, if one is: what syncs their Personal space */
   googleEmail: string | null
-}
-
-async function whoIs(request: Request, env: Env): Promise<string> {
-  const identity = await authenticate(request, [sessionProvider(env)])
-  if (!identity || identity.provider !== SESSION_PROVIDER) throw new Refusal(401, 'Sign in first')
-  return identity.sub
 }
 
 /** What this account holds about its person */
@@ -63,20 +52,4 @@ export function cleanName(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined
   const name = value.replace(/\s+/g, ' ').trim()
   return name && name.length <= MAX_NAME_LENGTH ? name : undefined
-}
-
-/** GET and PUT /api/account */
-export function handleAccount(request: Request, env: Env): Promise<Response> {
-  return refusing(async () => {
-    if (!env.DB || !env.SESSION_SIGNING_KEY) return jsonResponse({ error: 'Not set up' }, 503)
-    const accountId = await whoIs(request, env)
-    if (request.method === 'PUT') {
-      const name = cleanName((await readJson(request)).name)
-      if (!name) return jsonResponse({ error: 'A name is needed' }, 400)
-      await env.DB.prepare('UPDATE accounts SET name = ? WHERE account_id = ?')
-        .bind(name, accountId)
-        .run()
-    }
-    return jsonResponse(await accountInfo(env, accountId), 200)
-  })
 }

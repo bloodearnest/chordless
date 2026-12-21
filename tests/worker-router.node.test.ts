@@ -201,7 +201,15 @@ test('the account is the Worker’s for GET and PUT only', async () => {
   assert.equal((await send('/api/account')).status, 503)
   assert.equal((await send('/api/account', { method: 'PUT' })).status, 503)
   await send('/api/account', { method: 'POST' })
-  assert.deepEqual(assetRequests, ['POST /api/account'])
+  await send('/api/account', { method: 'HEAD' })
+  await send('/api/account/')
+  await send('/api/%61ccount')
+  assert.deepEqual(assetRequests, [
+    'POST /api/account',
+    'HEAD /api/account',
+    'GET /api/account/',
+    'GET /api/%61ccount',
+  ])
 })
 
 test('only POST reaches the auth routes: other methods fall through to the assets', async () => {
