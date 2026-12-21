@@ -134,7 +134,7 @@ test('an unnamed first box with no words, where the chart has no intro, is an in
   )
 })
 
-test('a section repeated on the sheet is one step: the order matters, not the times, which people change', async () => {
+test('a section repeated on the sheet is a step each time it is sung: the times count', async () => {
   const chorus = box('CHORUS', CHORUS)
   const repeated = chorus.map((measure, i) => ({
     ...measure,
@@ -146,7 +146,12 @@ test('a section repeated on the sheet is one step: the order matters, not the ti
     sheetOf([box('VERSE 1', VERSE1), repeated, box('VERSE 2', VERSE2)])
   )
   const name = (id: string) => form.sections.find(section => section.id === id)?.name
-  assert.deepEqual(used(form).map(name), ['Verse 1', 'Chorus', 'Verse 2'])
+  assert.deepEqual(form.structures.sheet?.steps.map(name), [
+    'Verse 1',
+    'Chorus',
+    'Chorus',
+    'Verse 2',
+  ])
 })
 
 test('worked out again, a form keeps its sections’ ids, a structure a person edited, and a default a person chose', async () => {
@@ -391,7 +396,13 @@ test('a D.S. that lands on a box’s last bar, its pickup into the next, is no g
   ]
   const form = await formDocument(CHART, sheetOf([withSegno, withDs, box('VERSE 2', VERSE2)]))
   const name = (id: string) => form.sections.find(section => section.id === id)?.name
-  assert.deepEqual(form.structures.sheet?.steps.map(name), ['Verse 1', 'Chorus', 'Verse 2'])
+  // (the chorus again after the D.S., and no verse)
+  assert.deepEqual(form.structures.sheet?.steps.map(name), [
+    'Verse 1',
+    'Chorus',
+    'Chorus',
+    'Verse 2',
+  ])
 })
 
 test('a section within a box the structure sings is sung: the sheet’s structure is sure without it as a step', async () => {
