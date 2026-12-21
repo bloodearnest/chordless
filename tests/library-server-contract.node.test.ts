@@ -10,8 +10,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import fc from 'fast-check'
+import { internalRoutes } from '../worker/src/api.ts'
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
+import { checkAnswer, checkInput } from './api-contract.ts'
 import { d1Db } from './d1-db.ts'
 import { FakeLibrary } from './library-server-fake.ts'
 import { handleLibrarySongs } from './library-song-request.ts'
@@ -63,6 +65,12 @@ async function realLibrary() {
     env
   )
   return async (method: string, path: string, ifNoneMatch: string | null, body?: unknown) => {
+    const template = path
+      .replace(ROOT, '/api/libraries/{scopeId}/songs')
+      .replace(/\/songs\/[^/]+/, '/songs/{songId}')
+    const route = internalRoutes.find(r => r.path === template && r.method === method.toLowerCase())
+    assert.ok(route, `${method} ${template}`)
+    checkInput(route, body)
     const response = await handleLibrarySongs(
       new Request(`https://example.test${path}`, {
         method,
@@ -75,11 +83,13 @@ async function realLibrary() {
       }),
       env
     )
-    const text = response.status === 304 ? '' : await response.text()
+    assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
+    assert.equal(response.headers.get('Vary'), 'Authorization')
+    const { data } = await checkAnswer(route, response)
     return {
       status: response.status,
       etag: response.headers.get('ETag') ?? undefined,
-      body: text ? JSON.parse(text) : undefined,
+      body: response.status === 304 ? undefined : data,
     }
   }
 }

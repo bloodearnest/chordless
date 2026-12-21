@@ -10,10 +10,13 @@ import type { Env } from '../worker/src/env.ts'
 import { personalChanges } from '../worker/src/personal-contract.ts'
 import { handleRequest } from '../worker/src/router.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
+import { checkAnswer, checkInput } from './api-contract.ts'
 import { d1Db } from './d1-db.ts'
+import { setup as librarySetup } from './library-activity-setup.ts'
+import { handleLibrarySongs } from './library-song-request.ts'
 import { FakeServer } from './space-server-fake.ts'
 
-// Only the shapes used in the two JSON request bodies. Fail on a new shape so it
+// Only the schema shapes exercised here. Fail on a new shape so it
 // gets a generator, instead of silently leaving the new field out of every example.
 type Schema = {
   type?: string | string[]
@@ -22,7 +25,9 @@ type Schema = {
   items?: Schema
   maxItems?: number
   anyOf?: Schema[]
-  enum?: string[]
+  enum?: (string | number)[]
+  minLength?: number
+  maxLength?: number
   pattern?: string
   exclusiveMinimum?: number
 }
@@ -39,6 +44,8 @@ function examples(schema: Schema | undefined): fc.Arbitrary<unknown> {
     case 'integer':
       return fc.integer({ min: (schema.exclusiveMinimum ?? -1) + 1 })
     case 'string':
+      if (schema.minLength !== undefined || schema.maxLength !== undefined)
+        return fc.string({ minLength: schema.minLength, maxLength: schema.maxLength })
       return schema.pattern
         ? fc.stringMatching(new RegExp(schema.pattern))
         : fc.oneof(fc.string(), fc.string({ minLength: 99, maxLength: 102 }), fc.constant('  '))
@@ -55,6 +62,11 @@ function examples(schema: Schema | undefined): fc.Arbitrary<unknown> {
     default:
       throw new Error(`No request generator for ${JSON.stringify(schema)}`)
   }
+}
+
+const params = {
+  seed: Number(process.env.CHORDLESS_FUZZ_SEED ?? 20261221),
+  numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 100),
 }
 
 const rename = spec.paths['/api/account'].put
@@ -97,11 +109,7 @@ async function client(env: Env) {
   return async (operationId: string, expected: number, body?: unknown, etag?: string) => {
     const route = internalRoutes.find(r => r.operationId === operationId)
     assert.ok(route, operationId)
-    if (body !== undefined) {
-      const input = route.request?.body?.content?.['application/json']
-      assert.ok(input && 'schema' in input && input.schema instanceof z.ZodType)
-      input.schema.parse(body)
-    }
+    checkInput(route, body)
     const request = new Request(new URL(route.path, 'https://example.test'), {
       method: route.method.toUpperCase(),
       headers: {
@@ -112,23 +120,8 @@ async function client(env: Env) {
       body: JSON.stringify(body),
     })
     const response = await handleRequest(request, env, { waitUntil() {} })
-    const status = response.status
-    const declared = route.responses[status]
-    assert.ok(
-      declared && !('$ref' in declared),
-      `${operationId} returned undeclared HTTP ${status}`
-    )
-    assert.equal(status, expected, operationId)
-    if (!declared.content) {
-      assert.equal(response.body, null)
-      return { data: {}, headers: response.headers }
-    }
-    const output = declared.content['application/json']
-    assert.ok(output && 'schema' in output && output.schema instanceof z.ZodType)
-    assert.match(response.headers.get('Content-Type') ?? '', /^application\/json\b/)
-    const data = (await response.json()) as Record<string, unknown>
-    output.schema.parse(data)
-    return { data, headers: response.headers }
+    assert.equal(response.status, expected, operationId)
+    return checkAnswer(route, response)
   }
 }
 
@@ -192,9 +185,56 @@ test('OpenAPI examples round trip through the account and personal sync routes',
         sql.close()
       }
     }),
-    {
-      seed: Number(process.env.CHORDLESS_FUZZ_SEED ?? 20261221),
-      numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 100),
-    }
+    params
+  )
+})
+
+const schemas = spec.components.schemas
+const songIds = examples(schemas.LibrarySong.properties.songUuid).map(value =>
+  z.string().parse(value)
+)
+const bundles = examples(schemas.SongBundle)
+  .map(value => z.record(z.string(), z.unknown()).parse(value))
+  // The two edit fields are present together, a rule in parseBundle.
+  .filter(bundle => 'base' in bundle === 'editedFrom' in bundle)
+
+test('a team and its church library share the same song, content and version', async () => {
+  await fc.assert(
+    fc.asyncProperty(songIds, bundles, async (songId, bundle) => {
+      const { sql, call, meta } = librarySetup()
+      try {
+        sql
+          .prepare(`INSERT INTO teams (space_id,name,owner_account_id,owner_email,created_at,updated_at,church_id)
+      VALUES ('team','Team','admin','admin@example.test',?,?,'church')`)
+          .run(now, now)
+        async function send(operationId: string, status: number, body?: unknown) {
+          const route = internalRoutes.find(r => r.operationId === operationId)
+          assert.ok(route, operationId)
+          checkInput(route, body)
+          const path = route.path
+            .replace('{scopeId}', route.path.startsWith('/api/teams/') ? 'team' : 'lib')
+            .replace('{songId}', songId)
+          const answer = await call(
+            handleLibrarySongs,
+            'admin',
+            route.method.toUpperCase(),
+            path,
+            body
+          )
+          assert.equal(answer.status, status, operationId)
+          return (await checkAnswer(route, answer)).data
+        }
+        const created = await send('putTeamSong', 201, { baseVersion: null, song: meta, bundle })
+        assert.deepEqual(await send('readLibrarySongBundle', 200), { song: created.song, bundle })
+        assert.deepEqual(await send('listTeamSongs', 200), { songs: [created.song] })
+        await send('setLibrarySongState', 200, { deleted: true, baseVersion: 1 })
+        const restored = await send('setTeamSongState', 200, { deleted: false, baseVersion: 2 })
+        assert.deepEqual(await send('readTeamSongBundle', 200), { song: restored.song, bundle })
+        assert.deepEqual(await send('listLibrarySongs', 200), { songs: [restored.song] })
+      } finally {
+        sql.close()
+      }
+    }),
+    params
   )
 })

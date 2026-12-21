@@ -170,7 +170,7 @@ test('library song bundles are private, versioned and stored under their library
       assert.equal(refused.headers.get('Cache-Control'), 'private, no-store')
       assert.equal(refused.headers.get('Vary'), 'Authorization')
       const anonymous = await handleLibrarySongs(
-        new Request('https://example.test' + target, { method: 'DELETE' }),
+        new Request(`https://example.test${target}`, { method: 'DELETE' }),
         env
       )
       assert.equal(anonymous.status, 401)
