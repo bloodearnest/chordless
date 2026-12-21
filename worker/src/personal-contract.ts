@@ -1,0 +1,74 @@
+/** The wire shapes for personal sync. parseSetlist remains the authority for record contents. */
+import { z } from 'zod'
+
+export const personalSetlistId = /^[A-Za-z0-9_-]{1,64}$/
+// Validate the envelope separately. A bad change gets its own result and the rest still run.
+const batchOf = <T extends z.ZodType>(operation: T) =>
+  z.object({ ops: z.array(operation).max(100) })
+export const personalBatch = batchOf(z.unknown())
+
+const object = z.record(z.string(), z.unknown())
+const nullableText = z.string().nullable()
+const song = z.strictObject({
+  songUuid: z.string(),
+  songId: z.string(),
+  title: z.string(),
+  ccli: nullableText,
+  key: nullableText,
+  tempo: z.int().nullable(),
+  notes: z.string(),
+  annotations: z.array(z.unknown()),
+  extra: object,
+})
+const setlist = z
+  .strictObject({
+    setlistId: z.string(),
+    date: z.string(),
+    time: z.string(),
+    type: z.string(),
+    name: z.string(),
+    leaderId: nullableText,
+    leaderName: nullableText,
+    createdBy: nullableText,
+    createdAt: z.string(),
+    body: object,
+    songs: z.array(song),
+    version: z.int().positive(),
+    modifiedAt: z.string(),
+  })
+  .meta({ id: 'PersonalSetlist' })
+
+export const personalLibrary = z.strictObject({
+  libraryId: nullableText,
+  songs: z.int().nonnegative(),
+  setlists: z.int().nonnegative(),
+})
+export const libraryCreated = z.strictObject({ libraryId: z.string() })
+export const personalList = z.strictObject({ setlists: z.array(setlist) })
+
+const change = z.object({
+  kind: z.literal('setlist'),
+  id: z.string().regex(personalSetlistId),
+  baseVersion: z.int().positive().nullable(),
+})
+const operation = z.union([
+  change.extend({
+    op: z.literal('put'),
+    record: object.describe(
+      'A setlist record with setlistId equal to id. Use a null baseVersion to create it.'
+    ),
+  }),
+  change.extend({ op: z.literal('delete'), baseVersion: change.shape.baseVersion.optional() }),
+])
+// Describe well-formed operations. At runtime invalid entries still get an individual result.
+export const personalChanges = batchOf(operation)
+export const personalResults = z.strictObject({
+  results: z.array(
+    z.union([
+      z.strictObject({ status: z.literal('ok'), version: z.int().nonnegative() }),
+      z.strictObject({ status: z.literal('invalid'), error: z.string() }),
+      z.strictObject({ status: z.literal('missing') }),
+      z.strictObject({ status: z.literal('conflict'), current: z.union([setlist, z.null()]) }),
+    ])
+  ),
+})

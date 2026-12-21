@@ -4,8 +4,27 @@ import { type Handler, Hono, type MiddlewareHandler } from 'hono'
 import { z } from 'zod'
 import { accountInfo, cleanName } from './account.ts'
 import type { Env } from './env.ts'
-import { jsonResponse, Refusal, readJson } from './http.ts'
+import { jsonResponse, privateResponse, Refusal, readJson } from './http.ts'
 import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
+import {
+  libraryCreated,
+  personalChanges,
+  personalLibrary,
+  personalList,
+  personalResults,
+} from './personal-contract.ts'
+import {
+  ensurePersonalLibrary,
+  getPersonalLibrary,
+  listPersonalSetlists,
+  writePersonalSetlists,
+} from './personal-setlists.ts'
+
+const libraryPath = '/api/account/library'
+const libraryAlias = `${libraryPath}/batch`
+const setlistsPath = '/api/account/setlists'
+const batchPath = `${setlistsPath}/batch`
+const personalPaths = new Set([libraryPath, libraryAlias, setlistsPath, batchPath])
 
 type Api = {
   Bindings: Env
@@ -21,9 +40,17 @@ const api = new Hono<Api>({
 const unmatched = new Response(null)
 api.notFound(() => unmatched)
 
-export async function routeApi(request: Request, env: Env): Promise<Response | undefined> {
+export async function routeApi(
+  request: Request,
+  env: Env,
+  path: string
+): Promise<Response | undefined> {
+  // Hono maps HEAD to GET. Only personal sync owns unsupported methods, including HEAD.
+  const personal = personalPaths.has(path)
+  if (request.method === 'HEAD' && !personal) return undefined
   const response = await api.fetch(request, env)
-  return response === unmatched ? undefined : response
+  if (response === unmatched) return undefined
+  return personal ? privateResponse(response) : response
 }
 
 api.onError(error => {
@@ -34,35 +61,46 @@ api.onError(error => {
 
 const signedIn: MiddlewareHandler<Api> = async (c, next) => {
   const env = c.env
-  if (!env.DB || !env.SESSION_SIGNING_KEY) return jsonResponse({ error: 'Not set up' }, 503)
+  const personal = personalPaths.has(c.req.path)
+  if (!env.DB || (!personal && !env.SESSION_SIGNING_KEY))
+    throw new Refusal(503, personal ? 'Personal storage is not available' : 'Not set up')
   const identity = await authenticate(c.req.raw, [sessionProvider(env)])
   if (!identity || identity.provider !== SESSION_PROVIDER)
     return jsonResponse({ error: 'Sign in first' }, 401)
+  if (c.req.raw.method === 'HEAD') throw new Refusal(404, 'Not found')
   c.set('accountId', identity.sub)
   c.set('db', env.DB)
   await next()
 }
 
 const json = <T extends z.ZodType>(schema: T) => ({ 'application/json': { schema } })
-const errorBody = json(z.object({ error: z.string() }))
+const errorBody = json(z.object({ error: z.string() }).meta({ id: 'ApiError' }))
 export const accountSchema = z.strictObject({
   name: z.string().nullable(),
   emails: z.array(z.strictObject({ email: z.string(), provider: z.enum(['email', 'google']) })),
   googleEmail: z.string().nullable(),
 })
 const security: Record<string, string[]>[] = [{ session: [] }, { bearer: [] }]
-const account = {
-  path: '/api/account',
+const authenticated = {
   tags: ['internal'],
   security,
   responses: {
-    200: { description: 'The signed-in account', content: json(accountSchema) },
     401: { description: 'Sign in first', content: errorBody },
     403: { description: 'Cross-origin request', content: errorBody },
     500: {
       description: 'Internal server error',
-      content: json(z.object({ error: z.string(), message: z.string() })),
+      content: json(
+        z.object({ error: z.string(), message: z.string() }).meta({ id: 'InternalError' })
+      ),
     },
+  },
+}
+const account = {
+  ...authenticated,
+  path: '/api/account',
+  responses: {
+    200: { description: 'The signed-in account', content: json(accountSchema) },
+    ...authenticated.responses,
     503: { description: 'Not set up', content: errorBody },
   },
 }
@@ -86,7 +124,8 @@ const putAccount = {
 export const internalRoutes: RouteConfig[] = []
 function signedInRoute(route: RouteConfig, handler: Handler<Api>) {
   internalRoutes.push(route)
-  api.on(route.method, route.path, signedIn, handler)
+  const paths = route.path === libraryPath ? [libraryPath, libraryAlias] : [route.path]
+  api.on(route.method, paths, signedIn, handler)
 }
 
 signedInRoute(getAccount, async c => jsonResponse(await accountInfo(c.env, c.var.accountId)))
@@ -102,3 +141,84 @@ signedInRoute(putAccount, async c => {
     .run()
   return jsonResponse(await accountInfo(c.env, c.var.accountId))
 })
+
+const personalErrors = {
+  ...authenticated.responses,
+  503: { description: 'Personal storage is not available', content: errorBody },
+}
+signedInRoute(
+  {
+    ...authenticated,
+    path: libraryPath,
+    method: 'get',
+    operationId: 'getPersonalLibrary',
+    responses: {
+      ...personalErrors,
+      200: {
+        description: 'Library and counts without creating a library',
+        content: json(personalLibrary),
+      },
+    },
+  },
+  c => getPersonalLibrary(c.var.db, c.var.accountId)
+)
+signedInRoute(
+  {
+    ...authenticated,
+    path: libraryPath,
+    method: 'put',
+    operationId: 'ensurePersonalLibrary',
+    responses: {
+      ...personalErrors,
+      200: { description: 'Existing or new personal library', content: json(libraryCreated) },
+    },
+  },
+  c => ensurePersonalLibrary(c.var.db, c.var.accountId)
+)
+
+const listHeaders = {
+  ETag: { schema: { type: 'string' as const } },
+  'Cache-Control': { schema: { type: 'string' as const, enum: ['private, no-cache'] } },
+  Vary: { schema: { type: 'string' as const, enum: ['Authorization'] } },
+}
+signedInRoute(
+  {
+    ...authenticated,
+    path: setlistsPath,
+    method: 'get',
+    operationId: 'listPersonalSetlists',
+    request: { headers: z.object({ 'If-None-Match': z.string().optional() }) },
+    responses: {
+      ...personalErrors,
+      200: {
+        description: 'Setlists ordered by date and id',
+        headers: listHeaders,
+        content: json(personalList),
+      },
+      304: { description: 'Setlists unchanged', headers: listHeaders },
+    },
+  },
+  c => listPersonalSetlists(c.var.db, c.var.accountId, c.req.raw)
+)
+signedInRoute(
+  {
+    ...authenticated,
+    path: batchPath,
+    method: 'post',
+    operationId: 'writePersonalSetlists',
+    request: { body: { required: true, content: json(personalChanges) } },
+    responses: {
+      ...personalErrors,
+      200: {
+        description: 'One result per change, in order, including rejected changes',
+        content: json(personalResults),
+      },
+      400: { description: 'Invalid JSON, object or batch', content: errorBody },
+    },
+  },
+  c => writePersonalSetlists(c.var.db, c.var.accountId, c.req.raw, c.env)
+)
+
+// Authenticate unsupported methods before returning the same private 404 as before.
+for (const path of personalPaths)
+  api.all(path, signedIn, () => jsonResponse({ error: 'Not found' }, 404))

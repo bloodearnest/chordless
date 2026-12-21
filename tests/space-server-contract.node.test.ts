@@ -16,7 +16,13 @@ import fc from 'fast-check'
 import type { SpaceOp, SpaceOpResult, SpaceSetlist } from '../src/js/space-data-types.ts'
 import { handleChurch } from '../worker/src/church.ts'
 import type { Env } from '../worker/src/env.ts'
-import { handlePersonalSetlists } from '../worker/src/personal-setlists.ts'
+import {
+  libraryCreated,
+  personalChanges,
+  personalList,
+  personalResults,
+} from '../worker/src/personal-contract.ts'
+import { handleRequest } from '../worker/src/router.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { parseSetlist } from '../worker/src/space-data.ts'
 import { handleTeamSetlists } from '../worker/src/team-setlists.ts'
@@ -64,17 +70,16 @@ async function personalServer(): Promise<RealServer> {
     env
   )
   const send = (method: string, path: string, body?: unknown) =>
-    handlePersonalSetlists(
+    handleRequest(
       new Request(`https://example.test${path}`, {
         method,
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       }),
-      env
+      env,
+      { waitUntil() {} }
     )
-  const library = (await (await send('PUT', '/api/account/library')).json()) as {
-    libraryId: string
-  }
+  const library = libraryCreated.parse(await (await send('PUT', '/api/account/library')).json())
   for (const song of MODEL.songs)
     sql
       .prepare(
@@ -83,14 +88,15 @@ async function personalServer(): Promise<RealServer> {
       .run(library.libraryId, `uuid-${song}`, song, now)
   return {
     async write(ops: SpaceOp[]): Promise<SpaceOpResult[]> {
+      personalChanges.parse({ ops })
       const response = await send('POST', '/api/account/setlists/batch', { ops })
       assert.equal(response.status, 200)
-      return ((await response.json()) as { results: SpaceOpResult[] }).results
+      return personalResults.parse(await response.json()).results
     },
     async list(): Promise<SpaceSetlist[]> {
-      return (
-        (await (await send('GET', '/api/account/setlists')).json()) as { setlists: SpaceSetlist[] }
-      ).setlists
+      const response = await send('GET', '/api/account/setlists')
+      assert.equal(response.status, 200)
+      return personalList.parse(await response.json()).setlists
     },
   }
 }

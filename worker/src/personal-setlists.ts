@@ -14,23 +14,11 @@ import { ulid } from '../../src/js/ulid.ts'
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
-import {
-  etagMatches,
-  isRecord,
-  jsonResponse,
-  privateResponse,
-  Refusal,
-  readJson,
-  refusing,
-} from './http.ts'
-import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
+import { etagMatches, isRecord, jsonResponse, Refusal, readJson } from './http.ts'
+import { personalBatch, personalSetlistId } from './personal-contract.ts'
 import { changedSetlists, notifySetlistShares } from './share-notify.ts'
 import { Invalid, parseSetlist } from './space-data.ts'
 import { fromRow, type SetlistRow } from './team-setlists.ts'
-
-const PATH = /^\/api\/account\/(library|setlists)(?:\/(batch))?$/
-const ID = /^[A-Za-z0-9_-]{1,64}$/
-export const isPersonalSetlistPath = (path: string) => PATH.test(path)
 
 /** The songs of a setlist are all in the person's own library (a library with no songs in it holds none) */
 const OWN_SONGS = `NOT EXISTS (SELECT 1 FROM json_each(?) s WHERE NOT EXISTS (
@@ -50,7 +38,7 @@ async function apply(db: D1Db, account: string, value: unknown): Promise<SpaceOp
     !isRecord(value) ||
     value.kind !== 'setlist' ||
     typeof value.id !== 'string' ||
-    !ID.test(value.id)
+    !personalSetlistId.test(value.id)
   )
     return { status: 'invalid', error: 'Not a setlist or an id' }
   const op = value as unknown as SpaceOp
@@ -125,66 +113,53 @@ async function apply(db: D1Db, account: string, value: unknown): Promise<SpaceOp
   return { status: 'invalid', error: 'A song is not in your library' }
 }
 
-export function handlePersonalSetlists(request: Request, env: Env): Promise<Response> {
-  const answer = refusing(async () => {
-    if (!env.DB) throw new Refusal(503, 'Personal storage is not available')
-    const identity = await authenticate(request, [sessionProvider(env)])
-    if (!identity || identity.provider !== SESSION_PROVIDER) throw new Refusal(401, 'Sign in first')
-    const match = PATH.exec(new URL(request.url).pathname)
-    if (!match) throw new Refusal(404, 'Not found')
-    const [, resource, batch] = match
-    const db = env.DB
-    const account = identity.sub
+export async function ensurePersonalLibrary(db: D1Db, account: string) {
+  await db
+    .prepare(
+      'INSERT OR IGNORE INTO libraries (library_id, account_id, created_at) VALUES (?, ?, ?)'
+    )
+    .bind(ulid(), account, new Date().toISOString())
+    .run()
+  const library = await db
+    .prepare('SELECT library_id FROM libraries WHERE account_id = ?')
+    .bind(account)
+    .first<{ library_id: string }>()
+  return jsonResponse({ libraryId: library?.library_id })
+}
 
-    if (resource === 'library' && request.method === 'PUT') {
-      await db
-        .prepare(
-          'INSERT OR IGNORE INTO libraries (library_id, account_id, created_at) VALUES (?, ?, ?)'
-        )
-        .bind(ulid(), account, new Date().toISOString())
-        .run()
-      const library = await db
-        .prepare('SELECT library_id FROM libraries WHERE account_id = ?')
-        .bind(account)
-        .first<{ library_id: string }>()
-      return jsonResponse({ libraryId: library?.library_id })
-    }
-    if (resource === 'library' && request.method === 'GET') {
-      // What the account has on the server, without making a library: a device with a Personal space still on Drive asks, to learn
-      // that another device has moved it (docs/CENTRAL_STORAGE.md, step 5)
-      const held = await db
-        .prepare(`SELECT l.library_id AS libraryId,
+export async function getPersonalLibrary(db: D1Db, account: string) {
+  // What the account has on the server, without making a library: a device with a Personal space still on Drive asks, to learn
+  // that another device has moved it (docs/CENTRAL_STORAGE.md, step 5)
+  const held = await db
+    .prepare(`SELECT l.library_id AS libraryId,
           (SELECT count(*) FROM library_songs s WHERE s.library_id = l.library_id) AS songs,
           (SELECT count(*) FROM setlists t WHERE t.account_id = l.account_id) AS setlists
           FROM libraries l WHERE l.account_id = ?`)
-        .bind(account)
-        .first<{ libraryId: string; songs: number; setlists: number }>()
-      return jsonResponse(held ?? { libraryId: null, songs: 0, setlists: 0 })
-    }
-    if (resource === 'setlists' && !batch && request.method === 'GET') {
-      const { results } = await db
-        .prepare('SELECT * FROM setlists WHERE account_id = ? ORDER BY date, setlist_id')
-        .bind(account)
-        .all<SetlistRow>()
-      // Kept by the browser and the service worker, and asked again each time (a 304 if nothing changed), as the
-      // Team data is. Private: it is one person's, so a shared cache must not keep it for anyone else
-      const data = { setlists: results.map(fromRow) }
-      const etag = `"${await sha256Hex(JSON.stringify(data))}"`
-      const headers = { ETag: etag, 'Cache-Control': 'private, no-cache' }
-      if (etagMatches(request, etag)) return new Response(null, { status: 304, headers })
-      return Response.json(data, { headers })
-    }
-    if (resource === 'setlists' && batch && request.method === 'POST') {
-      const body = await readJson(request)
-      if (!Array.isArray(body.ops) || body.ops.length > 100) throw new Refusal(400, 'Invalid batch')
-      const results: SpaceOpResult[] = []
-      for (const op of body.ops) results.push(await apply(db, account, op))
-      await notifySetlistShares(env, changedSetlists(body.ops, results))
-      return jsonResponse({ results })
-    }
-    throw new Refusal(404, 'Not found')
-  })
-  // The answer depends on who asks (the Authorization header), whatever is cached; what has no policy of its
-  // own (the other calls and every refusal) is kept by nobody
-  return answer.then(privateResponse)
+    .bind(account)
+    .first<{ libraryId: string; songs: number; setlists: number }>()
+  return jsonResponse(held ?? { libraryId: null, songs: 0, setlists: 0 })
+}
+
+export async function listPersonalSetlists(db: D1Db, account: string, request: Request) {
+  const { results } = await db
+    .prepare('SELECT * FROM setlists WHERE account_id = ? ORDER BY date, setlist_id')
+    .bind(account)
+    .all<SetlistRow>()
+  // Kept by the browser and the service worker, and asked again each time (a 304 if nothing changed), as the
+  // Team data is. Private: it is one person's, so a shared cache must not keep it for anyone else
+  const data = { setlists: results.map(fromRow) }
+  const etag = `"${await sha256Hex(JSON.stringify(data))}"`
+  const headers = { ETag: etag, 'Cache-Control': 'private, no-cache' }
+  if (etagMatches(request, etag)) return new Response(null, { status: 304, headers })
+  return Response.json(data, { headers })
+}
+
+export async function writePersonalSetlists(db: D1Db, account: string, request: Request, env: Env) {
+  const parsed = personalBatch.safeParse(await readJson(request))
+  if (!parsed.success) throw new Refusal(400, 'Invalid batch')
+  const { ops } = parsed.data
+  const results: SpaceOpResult[] = []
+  for (const op of ops) results.push(await apply(db, account, op))
+  await notifySetlistShares(env, changedSetlists(ops, results))
+  return jsonResponse({ results })
 }

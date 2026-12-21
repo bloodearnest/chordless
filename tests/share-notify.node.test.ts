@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Env } from '../worker/src/env.ts'
-import { handlePersonalSetlists } from '../worker/src/personal-setlists.ts'
+import { handleRequest } from '../worker/src/router.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import {
   changedSetlists,
@@ -183,13 +183,14 @@ test('a setlist written through the Worker rings the room of its live share', as
     ],
   }
   const send = (ops: unknown[]) =>
-    handlePersonalSetlists(
+    handleRequest(
       new Request('https://example.test/api/account/setlists/batch', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ ops }),
       }),
-      env
+      env,
+      { waitUntil() {} }
     )
   const put = (id: string, base: number, name: string) => ({
     kind: 'setlist',
