@@ -11,10 +11,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import fc from 'fast-check'
 import type { Env } from '../worker/src/env.ts'
-import { handleLibrarySongs } from '../worker/src/library-songs.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { d1Db } from './d1-db.ts'
 import { FakeLibrary } from './library-server-fake.ts'
+import { handleLibrarySongs } from './library-song-request.ts'
 
 const params = {
   numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 200),
