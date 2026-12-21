@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { TEAM_COLOURS } from '../src/js/colour.ts'
-import { handleChurch } from '../worker/src/church.ts'
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
+import { contractRequest } from './contract-request.ts'
 import { d1Db } from './d1-db.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
@@ -23,7 +23,7 @@ function rig() {
   for (const id of ['admin', 'reader', 'stranger'])
     sql.prepare('INSERT INTO accounts (account_id, created_at) VALUES (?, ?)').run(id, now)
   const call = async (who: string, method: string, path: string, body?: unknown) =>
-    handleChurch(
+    contractRequest(
       new Request(`https://chordless.test${path}`, {
         method,
         headers: {

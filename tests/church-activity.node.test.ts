@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { handleChurchActivity, isChurchActivityPath } from '../worker/src/church-activity.ts'
+import { contractRequest } from './contract-request.ts'
 import { setup } from './library-activity-setup.ts'
 
 const FEED = '/api/churches/church/activity'
@@ -31,7 +31,7 @@ async function busyChurch() {
   await put('writer', 's1', 2, titled('Amazing grace'), 'edited')
   await patch('admin', 's2', true, 1)
   const feed = async (account: string, query = '') =>
-    (await (await call(handleChurchActivity, account, 'GET', `${FEED}${query}`)).json()) as {
+    (await (await call(contractRequest, account, 'GET', `${FEED}${query}`)).json()) as {
       items: Item[]
       more: boolean
       seen: string | null
@@ -69,26 +69,16 @@ test('the feed is for the church’s members, and nothing else changes it', asyn
     ['outsider', `${FEED}/new`],
     ['outsider', `${FEED}/batch/${BATCH}`],
   ])
-    assert.equal((await call(handleChurchActivity, account, 'GET', path)).status, 404, path)
-  assert.equal((await call(handleChurchActivity, 'admin', 'POST', FEED, {})).status, 405)
+    assert.equal((await call(contractRequest, account, 'GET', path)).status, 404, path)
+  assert.equal((await call(contractRequest, 'admin', 'POST', FEED, {})).status, 405)
   assert.equal(
-    (
-      await handleChurchActivity(
-        new Request(`https://example.test${FEED}`),
-        (
-          await busyChurch()
-        ).env
-      )
-    ).status,
+    (await contractRequest(new Request(`https://example.test${FEED}`), (await busyChurch()).env))
+      .status,
     401
   )
   // (a church that has ended has no feed)
   sql.exec("UPDATE churches SET ended_at = '2026-12-01T00:00:00.000Z'")
-  assert.equal((await call(handleChurchActivity, 'admin', 'GET', FEED)).status, 404)
-  assert.ok(isChurchActivityPath(FEED))
-  assert.ok(isChurchActivityPath(`${FEED}/new`))
-  assert.ok(isChurchActivityPath(`${FEED}/batch/${BATCH}`))
-  assert.ok(!isChurchActivityPath('/api/churches/church/members'))
+  assert.equal((await call(contractRequest, 'admin', 'GET', FEED)).status, 404)
 })
 
 test('it pages back, and filters by kind, person and song', async () => {
@@ -133,7 +123,7 @@ test('a bad query is refused, not run', async () => {
   const { call } = await busyChurch()
   for (const query of ['?before=nope', '?kinds=import,nonsense', `?song=${'x'.repeat(41)}`])
     assert.equal(
-      (await call(handleChurchActivity, 'reader', 'GET', `${FEED}${query}`)).status,
+      (await call(contractRequest, 'reader', 'GET', `${FEED}${query}`)).status,
       400,
       query
     )
@@ -143,7 +133,7 @@ test('it counts what is new to this person since they read, not what they did th
   const { call, feed, sql } = await busyChurch()
   const count = async (account: string) =>
     (
-      (await (await call(handleChurchActivity, account, 'GET', `${FEED}/new`)).json()) as {
+      (await (await call(contractRequest, account, 'GET', `${FEED}/new`)).json()) as {
         count: number
       }
     ).count
@@ -153,7 +143,7 @@ test('it counts what is new to this person since they read, not what they did th
   assert.equal(await count('admin'), 3)
   const { items } = await feed('reader')
   const mark = (account: string, entry: unknown) =>
-    call(handleChurchActivity, account, 'POST', `${FEED}/seen`, { entry })
+    call(contractRequest, account, 'POST', `${FEED}/seen`, { entry })
   assert.equal((await mark('reader', items[1].id)).status, 200)
   assert.equal(await count('reader'), 1)
   // (what a person has read is theirs: the others' counts are as they were)
@@ -177,14 +167,14 @@ test('it counts what is new to this person since they read, not what they did th
 test('marking the feed read is for a member, with an entry of the church’s own', async () => {
   const { call, feed, sql } = await busyChurch()
   const mark = (account: string, entry: unknown, path = `${FEED}/seen`) =>
-    call(handleChurchActivity, account, 'POST', path, { entry })
+    call(contractRequest, account, 'POST', path, { entry })
   const [latest] = (await feed('reader')).items
   assert.equal((await mark('outsider', latest.id)).status, 404)
   assert.equal((await mark('reader', 'nope')).status, 400)
   assert.equal((await mark('reader', undefined)).status, 400)
   assert.equal((await mark('reader', '7ZZZZZZZZZZZZZZZZZZZZZZZZZ')).status, 404)
-  assert.equal((await call(handleChurchActivity, 'reader', 'GET', `${FEED}/seen`)).status, 405)
-  assert.equal((await call(handleChurchActivity, 'reader', 'POST', `${FEED}/new`, {})).status, 405)
+  assert.equal((await call(contractRequest, 'reader', 'GET', `${FEED}/seen`)).status, 405)
+  assert.equal((await call(contractRequest, 'reader', 'POST', `${FEED}/new`, {})).status, 405)
   // (the person leaving takes it with them: and an entry that goes, with its library, clears it)
   assert.equal((await mark('reader', latest.id)).status, 200)
   sql.exec('PRAGMA foreign_keys = ON')
@@ -201,7 +191,7 @@ test('marking the feed read is for a member, with an entry of the church’s own
 test('it names the songs of one import, and a deleted song as deleted', async () => {
   const { call, feed, sql } = await busyChurch()
   const batch = (await (
-    await call(handleChurchActivity, 'reader', 'GET', `${FEED}/batch/${BATCH}`)
+    await call(contractRequest, 'reader', 'GET', `${FEED}/batch/${BATCH}`)
   ).json()) as { songs: { uuid: string; title: string }[] }
   assert.deepEqual(
     batch.songs.map(each => each.title),

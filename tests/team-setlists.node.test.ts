@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { handleChurch } from '../worker/src/church.ts'
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
-import { applyTeamSetlist, handleTeamSetlists } from '../worker/src/team-setlists.ts'
+import { applyTeamSetlist } from '../worker/src/team-setlists.ts'
+import { contractRequest } from './contract-request.ts'
 import { d1Db } from './d1-db.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
@@ -16,7 +16,7 @@ test('church setlists enforce membership, library ownership and versions', async
     GOOGLE_CLIENT_ID: 'test',
     GOOGLE_CLIENT_SECRET: 'test',
     JWE_ENCRYPTION_KEY: key(),
-    ASSETS: { fetch: async () => new Response() },
+    ASSETS: { fetch: async () => new Response(null, { status: 404 }) },
   } satisfies Env
   const now = new Date().toISOString()
   for (const id of ['admin', 'writer', 'reader', 'outsider'])
@@ -30,7 +30,7 @@ test('church setlists enforce membership, library ownership and versions', async
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
-  const church = await handleChurch(
+  const church = await contractRequest(
     await req('admin', 'POST', '/api/churches', { name: 'Church', country: 'GB', city: 'York' }),
     env
   )
@@ -45,7 +45,7 @@ test('church setlists enforce membership, library ownership and versions', async
     ?.space_id as string
   const library = sql.prepare('SELECT library_id FROM libraries WHERE church_id = ?').get(id)
     ?.library_id as string
-  const other = await handleChurch(
+  const other = await contractRequest(
     await req('outsider', 'POST', '/api/churches', { name: 'Other', country: 'GB', city: 'Leeds' }),
     env
   )
@@ -64,7 +64,7 @@ test('church setlists enforce membership, library ownership and versions', async
     )
     .run(library, 'song', 'song', 'Song', now)
   const call = async (who: string, resource: string, body?: unknown) =>
-    handleTeamSetlists(
+    contractRequest(
       await req(who, body ? 'POST' : 'GET', `/api/teams/${team}/${resource}`, body),
       env
     )
@@ -122,7 +122,7 @@ test('church setlists enforce membership, library ownership and versions', async
     ).results[0]
   assert.equal(
     (
-      await handleTeamSetlists(new Request('https://example.test/api/teams/x/data'), {
+      await contractRequest(new Request('https://example.test/api/teams/x/data'), {
         ...env,
         DB: undefined,
       })
@@ -130,16 +130,15 @@ test('church setlists enforce membership, library ownership and versions', async
     503
   )
   assert.equal(
-    (await handleTeamSetlists(new Request('https://example.test/api/teams/x/data'), env)).status,
+    (await contractRequest(new Request('https://example.test/api/teams/x/data'), env)).status,
     401
   )
   assert.equal(
-    (await handleTeamSetlists(await req('admin', 'GET', '/api/teams/invalid'), env)).status,
+    (await contractRequest(await req('admin', 'GET', '/api/teams/invalid'), env)).status,
     404
   )
   assert.equal(
-    (await handleTeamSetlists(await req('admin', 'POST', `/api/teams/${team}/data`, {}), env))
-      .status,
+    (await contractRequest(await req('admin', 'POST', `/api/teams/${team}/data`, {}), env)).status,
     404
   )
   assert.equal((await call('admin', 'batch', { ops: Array(101).fill({}) })).status, 400)
@@ -226,11 +225,11 @@ test('church setlists enforce membership, library ownership and versions', async
   const etag = response.headers.get('ETag') as string
   const cached = await req('reader', 'GET', `/api/teams/${team}/data`)
   cached.headers.set('If-None-Match', etag)
-  assert.equal((await handleTeamSetlists(cached, env)).status, 304)
+  assert.equal((await contractRequest(cached, env)).status, 304)
   // (the ETag as the browser keeps it once Cloudflare has compressed the answer: weak)
   const weak = await req('reader', 'GET', `/api/teams/${team}/data`)
   weak.headers.set('If-None-Match', `W/${etag}`)
-  assert.equal((await handleTeamSetlists(weak, env)).status, 304)
+  assert.equal((await contractRequest(weak, env)).status, 304)
   const data = (await response.json()) as { setlists: (typeof record)[] }
   assert.deepEqual(data.setlists[0].songs, [song])
   assert.equal((await batch('admin', put(1, { ...record, name: 'Changed' }))).status, 'ok')

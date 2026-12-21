@@ -14,7 +14,6 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import fc from 'fast-check'
 import type { SpaceOp, SpaceOpResult, SpaceSetlist } from '../src/js/space-data-types.ts'
-import { handleChurch } from '../worker/src/church.ts'
 import type { Env } from '../worker/src/env.ts'
 import {
   libraryCreated,
@@ -25,7 +24,7 @@ import {
 import { handleRequest } from '../worker/src/router.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { parseSetlist } from '../worker/src/space-data.ts'
-import { handleTeamSetlists } from '../worker/src/team-setlists.ts'
+import { contractRequest } from './contract-request.ts'
 import { d1Db } from './d1-db.ts'
 import { entryFor, FakeServer, initialSetlist, MODEL } from './space-server-fake.ts'
 
@@ -124,7 +123,7 @@ async function churchServer(): Promise<RealServer> {
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
-  const made = await handleChurch(
+  const made = await contractRequest(
     request('POST', '/api/churches', { name: 'Church', country: 'GB', city: 'York' }),
     env
   )
@@ -141,7 +140,7 @@ async function churchServer(): Promise<RealServer> {
       .run(library, `uuid-${song}`, song, now)
   return {
     async write(ops) {
-      const response = await handleTeamSetlists(
+      const response = await contractRequest(
         request('POST', `/api/teams/${team}/batch`, { ops }),
         env
       )
@@ -149,10 +148,7 @@ async function churchServer(): Promise<RealServer> {
       return ((await response.json()) as { results: SpaceOpResult[] }).results
     },
     async list() {
-      const response = await handleTeamSetlists(
-        request('GET', `/api/teams/${team}/data?all=1`),
-        env
-      )
+      const response = await contractRequest(request('GET', `/api/teams/${team}/data?all=1`), env)
       assert.equal(response.status, 200)
       return ((await response.json()) as { setlists: SpaceSetlist[] }).setlists
     },

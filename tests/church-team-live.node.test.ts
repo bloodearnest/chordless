@@ -5,7 +5,6 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { LIVE_PROTOCOL } from '../src/js/live-protocol.ts'
-import { handleChurch } from '../worker/src/church.ts'
 import {
   churchLivePath,
   churchTeamRole,
@@ -15,6 +14,7 @@ import {
 import type { Env } from '../worker/src/env.ts'
 import { handleRequest } from '../worker/src/router.ts'
 import { issueSession, signAccessToken } from '../worker/src/session-tokens.ts'
+import { contractRequest } from './contract-request.ts'
 import { d1Db } from './d1-db.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
@@ -50,7 +50,7 @@ async function church() {
     sql.prepare('INSERT INTO accounts (account_id, created_at) VALUES (?, ?)').run(id, now)
   const token = (who: string) =>
     signAccessToken({ accountId: who, sessionId: 's', email: `${who}@example.com` }, env)
-  const made = await handleChurch(
+  const made = await contractRequest(
     new Request(`${ORIGIN}/api/churches`, {
       method: 'POST',
       headers: {

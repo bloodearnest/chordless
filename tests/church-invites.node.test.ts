@@ -4,9 +4,9 @@
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { handleChurch } from '../worker/src/church.ts'
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
+import { contractRequest } from './contract-request.ts'
 import { d1Db } from './d1-db.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
@@ -33,7 +33,7 @@ async function setup() {
   for (const id of ['admin', 'reader', 'guest', 'member', 'outsider'])
     sql.prepare('INSERT INTO accounts (account_id, created_at) VALUES (?, ?)').run(id, NOW)
   const call = async (who: string | null, method: string, path: string, body?: unknown) =>
-    handleChurch(
+    contractRequest(
       new Request(`https://chordless.test${path}`, {
         method,
         headers: who

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { DIGEST_SENDER, digestEmail, runActivityDigests } from '../worker/src/activity-digest.ts'
-import { handleChurchActivity } from '../worker/src/church-activity.ts'
 import type { EmailMessage } from '../worker/src/env.ts'
+import { contractRequest } from './contract-request.ts'
 import { setup } from './library-activity-setup.ts'
 
 const DIGEST = '/api/churches/church/activity/digest'
@@ -27,7 +27,7 @@ async function church() {
   const titled = (title: string) => ({ ...meta, title, songId: `id-${title}` })
   await put('writer', 's1', null, titled('Amazing Grace'), 'one')
   const turnOn = async () =>
-    harness.call(handleChurchActivity, 'admin', 'PUT', DIGEST, { enabled: true })
+    harness.call(contractRequest, 'admin', 'PUT', DIGEST, { enabled: true })
   const run = () => runActivityDigests(env, ORIGIN)
   const watermark = () =>
     sql
@@ -88,19 +88,19 @@ test('an email names the church, the kinds and the titles, and says how to turn 
 test('only an admin turns the email on, from where it stands, and it can be turned off', async () => {
   const { call, sql, turnOn, watermark } = await church()
   const get = async (account: string) =>
-    (await (await call(handleChurchActivity, account, 'GET', DIGEST)).json()) as {
+    (await (await call(contractRequest, account, 'GET', DIGEST)).json()) as {
       enabled: boolean
       mayEnable: boolean
     }
   assert.deepEqual(await get('reader'), { enabled: false, mayEnable: false })
   assert.deepEqual(await get('admin'), { enabled: false, mayEnable: true })
   const put = (account: string, body: unknown) =>
-    call(handleChurchActivity, account, 'PUT', DIGEST, body)
+    call(contractRequest, account, 'PUT', DIGEST, body)
   assert.equal((await put('reader', { enabled: true })).status, 403)
   assert.equal((await put('writer', { enabled: true })).status, 403)
   assert.equal((await put('outsider', { enabled: true })).status, 404)
   assert.equal((await put('admin', { enabled: 'yes' })).status, 400)
-  assert.equal((await call(handleChurchActivity, 'admin', 'POST', DIGEST, {})).status, 405)
+  assert.equal((await call(contractRequest, 'admin', 'POST', DIGEST, {})).status, 405)
   assert.equal((await turnOn()).status, 200)
   assert.deepEqual(await get('admin'), { enabled: true, mayEnable: true })
   // (it starts from the newest entry, so the first email is of what comes after)
