@@ -346,3 +346,35 @@ test('library aliases and unknown pad paths stay private, while unrelated HEAD r
   await send(miss, { method: 'HEAD' })
   assert.deepEqual(assetRequests, [`HEAD ${miss}`])
 })
+
+test('church routes keep method errors, cache policies and path boundaries', async () => {
+  const { send, assetRequests } = setup()
+  for (const path of [
+    '/api/churches',
+    '/api/churches/a/teams/t/name',
+    '/api/church-invites/lookup',
+    '/api/church-invites/join',
+  ]) {
+    const response = await send(path, { method: 'HEAD' })
+    assert.equal(response.status, 503)
+    assert.equal(response.headers.get('Cache-Control'), 'no-store')
+    assert.equal(response.headers.get('Vary'), null)
+  }
+  for (const path of ['/api/churches/c/activity', '/api/churches/c/activity/digest']) {
+    const response = await send(path, { method: 'HEAD' })
+    assert.equal(response.status, 405)
+    assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
+    assert.equal(response.headers.get('Vary'), 'Authorization')
+  }
+  const misses = [
+    '/api/churches/c/activity/batch/invalid',
+    '/api/churches/c/teams/t/people/',
+    '/api/churches/c%2Fd',
+    '/api/teams/t/data/',
+  ]
+  for (const path of misses) await send(path)
+  assert.deepEqual(
+    assetRequests,
+    misses.map(path => `GET ${path}`)
+  )
+})

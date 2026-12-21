@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
-import { handleChurch } from '../worker/src/church.ts'
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
+import { contractRequest } from './contract-request.ts'
 import { d1Db } from './d1-db.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
@@ -15,7 +15,7 @@ test('a signed-in person creates a church and its library, and only admins chang
     GOOGLE_CLIENT_ID: 'test',
     GOOGLE_CLIENT_SECRET: 'test',
     JWE_ENCRYPTION_KEY: key(),
-    ASSETS: { fetch: async () => new Response() },
+    ASSETS: { fetch: async () => new Response(null, { status: 404 }) },
   } satisfies Env
   const now = new Date().toISOString()
   for (const id of ['admin', 'reader', 'stranger'])
@@ -23,7 +23,7 @@ test('a signed-in person creates a church and its library, and only admins chang
   const token = async (id: string) =>
     signAccessToken({ accountId: id, sessionId: 's', email: `${id}@example.com` }, env)
   const call = async (who: string | null, method: string, path: string, body?: unknown) =>
-    handleChurch(
+    contractRequest(
       new Request(`https://chordless.test${path}`, {
         method,
         headers: who
@@ -319,7 +319,7 @@ test('a signed-in person creates a church and its library, and only admins chang
   assert.deepEqual(sql.prepare('PRAGMA foreign_key_check').all(), [])
   const noDb = { ...env, DB: undefined }
   assert.equal(
-    (await handleChurch(new Request('https://chordless.test/api/churches'), noDb)).status,
+    (await contractRequest(new Request('https://chordless.test/api/churches'), noDb)).status,
     503
   )
 })
@@ -374,7 +374,7 @@ test('a role removed during a settings request cannot write', async () => {
     { accountId: 'admin', sessionId: 's', email: 'admin@example.com' },
     env
   )
-  const response = await handleChurch(
+  const response = await contractRequest(
     new Request('https://chordless.test/api/churches/c', {
       method: 'PUT',
       headers: { Authorization: `Bearer ${token}` },
@@ -407,7 +407,7 @@ test('a church team invite is emailed to its address with the link, and says whe
     .prepare('INSERT INTO accounts (account_id, created_at) VALUES (?, ?)')
     .run('admin', new Date().toISOString())
   const call = async (method: string, path: string, body?: unknown, over: Partial<Env> = {}) =>
-    handleChurch(
+    contractRequest(
       new Request(`https://chordless.test${path}`, {
         method,
         headers: {
@@ -501,7 +501,7 @@ test('an invite is a short code: looked up before signing in, joined with the co
   for (const id of ['admin', 'guest', 'other'])
     sql.prepare('INSERT INTO accounts (account_id, created_at) VALUES (?, ?)').run(id, now)
   const call = async (who: string | null, path: string, body?: unknown) =>
-    handleChurch(
+    contractRequest(
       new Request(`https://chordless.test${path}`, {
         method: 'POST',
         headers: who
@@ -522,7 +522,7 @@ test('an invite is a short code: looked up before signing in, joined with the co
     await call('admin', '/api/churches', { name: 'St Mary', country: 'GB', city: 'York' })
   ).json()) as { id: string }
   const [team] = (await (
-    await handleChurch(
+    await contractRequest(
       new Request(`https://chordless.test/api/churches/${id}/teams`, {
         headers: {
           Authorization: `Bearer ${await signAccessToken(
@@ -565,7 +565,7 @@ test('an invite is a short code: looked up before signing in, joined with the co
   for (const code of ['NOTACODE', 'ABCDEFGH'])
     assert.equal((await call(null, '/api/church-invites/lookup', { code })).status, 404)
   assert.equal(
-    (await handleChurch(new Request('https://chordless.test/api/church-invites/lookup'), env))
+    (await contractRequest(new Request('https://chordless.test/api/church-invites/lookup'), env))
       .status,
     404
   )
@@ -609,7 +609,7 @@ test('a code that is already an invite is made again, and an invite with a code 
     env
   )
   const call = (method: string, path: string, body?: unknown) =>
-    handleChurch(
+    contractRequest(
       new Request(`https://chordless.test${path}`, {
         method,
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -650,7 +650,7 @@ test('a code that is already an invite is made again, and an invite with a code 
     // (where there is no limit to ask, a code is looked up all the same)
     assert.equal(
       (
-        await handleChurch(
+        await contractRequest(
           new Request('https://chordless.test/api/church-invites/lookup', {
             method: 'POST',
             body: JSON.stringify({ code: first.code }),
@@ -666,7 +666,9 @@ test('a code that is already an invite is made again, and an invite with a code 
       array.set(bytes)
       return array
     })
-    await assert.rejects(call('POST', path, { email: 'c@example.com', role: 'reader' }), /UNIQUE/)
+    const failed = await call('POST', path, { email: 'c@example.com', role: 'reader' })
+    assert.equal(failed.status, 500)
+    assert.match(await failed.text(), /UNIQUE/)
   } finally {
     stub.mock.restore()
   }
@@ -686,7 +688,7 @@ test('a member of a church leaves it themselves, and only themselves; the member
   for (const id of ['admin', 'writer', 'other'])
     sql.prepare('INSERT INTO accounts (account_id, created_at) VALUES (?, ?)').run(id, now)
   const call = async (who: string, method: string, path: string) =>
-    handleChurch(
+    contractRequest(
       new Request(`https://chordless.test${path}`, {
         method,
         headers: {

@@ -4,6 +4,7 @@ import { type Handler, Hono, type MiddlewareHandler } from 'hono'
 import { z } from 'zod'
 import { accountInfo, cleanName } from './account.ts'
 import { authenticated, errorBody, json } from './api-contract.ts'
+import { registerChurches } from './church-api.ts'
 import type { Env } from './env.ts'
 import { jsonResponse, privateResponse, Refusal, readJson } from './http.ts'
 import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
@@ -214,3 +215,5 @@ for (const path of personalPaths)
   api.all(path, signedIn, () => jsonResponse({ error: 'Not found' }, 404))
 
 registerLibrary(api, internalRoutes)
+
+registerChurches(api, internalRoutes)

@@ -3,10 +3,9 @@ import { expect } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
 import { SpaceDataSync, spaceDataTransport } from '../src/js/space-data.ts'
 import { SpaceDataStore } from '../src/js/space-data-store.ts'
-import { handleChurch } from '../worker/src/church.ts'
+import { routeApi } from '../worker/src/api.ts'
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
-import { handleTeamSetlists } from '../worker/src/team-setlists.ts'
 import { makeSetlist, makeSong } from './builders.ts'
 import { browserD1 } from './d1-browser.ts'
 import { must } from './must.ts'
@@ -34,13 +33,15 @@ it('syncs a church team between devices, preserving offline edits and local song
     { accountId: 'admin', sessionId: 's', email: 'admin@example.com' },
     env
   )
+  const contractRequest = async (request: Request, bindings: Env) =>
+    must(await routeApi(request, bindings, new URL(request.url).pathname))
   const makeRequest = (path: string, method: string, body: unknown) =>
     new Request(`https://chordless.test${path}`, {
       method,
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     })
-  const created = await handleChurch(
+  const created = await contractRequest(
     makeRequest('/api/churches', 'POST', { name: 'Church', country: 'GB', city: 'York' }),
     env
   )
@@ -59,7 +60,7 @@ it('syncs a church team between devices, preserving offline edits and local song
       fetch: (async (input, init) => {
         const request = new Request(String(input), init)
         request.headers.set('Authorization', `Bearer ${token}`)
-        return handleTeamSetlists(request, env)
+        return contractRequest(request, env)
       }) as typeof fetch,
     },
     true

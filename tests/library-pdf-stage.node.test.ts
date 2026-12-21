@@ -5,8 +5,8 @@ import { writeMusicXml } from '../src/js/score-musicxml.ts'
 import { renderScoreHere } from '../src/js/score-render-engine.ts'
 import type { Env, SongBucket } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
+import { contractRequest } from './contract-request.ts'
 import { d1Db } from './d1-db.ts'
-import { fileRequest } from './library-request.ts'
 import { measure as m, melodyOf } from './score-build.ts'
 import { svgToPdf } from './score-svg-pdf.ts'
 
@@ -105,7 +105,7 @@ test('an import stages a PDF: kept apart, read, private to who staged it, moved 
     body?: ArrayBuffer,
     headers: Record<string, string> = { 'Content-Type': 'application/pdf' }
   ) =>
-    fileRequest(
+    contractRequest(
       new Request(`https://example.test${path}`, {
         method,
         headers: {

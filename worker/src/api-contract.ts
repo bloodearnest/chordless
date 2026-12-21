@@ -17,3 +17,10 @@ export const authenticated = {
     },
   },
 }
+
+export const body = (schema: z.ZodType) => ({ body: { required: true, content: json(schema) } })
+export const answer = (description: string, schema: z.ZodType) => ({
+  description,
+  content: json(schema),
+})
+export const invalid = { description: 'Invalid request', content: errorBody }

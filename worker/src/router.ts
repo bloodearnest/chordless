@@ -5,8 +5,6 @@
  */
 
 import { routeApi } from './api.ts'
-import { handleChurch, isChurchPath } from './church.ts'
-import { handleChurchActivity, isChurchActivityPath } from './church-activity.ts'
 import { churchLivePath, handleChurchLive } from './church-team-live.ts'
 import { handleEmailImports, isEmailImportPath } from './email-imports.ts'
 import {
@@ -31,7 +29,6 @@ import { setlistAccess } from './setlist-access.ts'
 import { handleShareLive, shareLiveId } from './share-live.ts'
 import { withSharePreview } from './share-page.ts'
 import { handleShares, isSharePath } from './shares.ts'
-import { handleTeamSetlists, isTeamSetlistPath } from './team-setlists.ts'
 import { handleTelemetry, TELEMETRY_PATH, type TelemetryDeps } from './telemetry.ts'
 import { recordError, withWorkerSpan } from './trace.ts'
 
@@ -99,10 +96,6 @@ async function route(
     // A setlist as a PDF, for a device that cannot print (docs/PRINTING.md)
     if (path === PRINT_PDF_PATH) return await handlePrintPdf(request, env)
 
-    if (isChurchActivityPath(path)) return await handleChurchActivity(request, env)
-
-    if (isChurchPath(path)) return await handleChurch(request, env)
-
     // Setlists read from forwarded emails, waiting for the account that sent them
     if (isEmailImportPath(path)) return await handleEmailImports(request, env)
 
@@ -112,8 +105,6 @@ async function route(
     if (setlist) return await setlist
 
     if (isOverlayPath(path)) return await handleOverlays(request, env)
-
-    if (isTeamSetlistPath(path)) return await handleTeamSetlists(request, env)
 
     // A device joining a church team's live room (docs/LIVE_SYNC.md)
     const liveTeam = churchLivePath(path)

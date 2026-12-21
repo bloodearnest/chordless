@@ -10,20 +10,10 @@ import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import { nameList } from '../../src/js/utils/name-list.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
-import { isRecord, jsonResponse, Refusal, readJson, refusing } from './http.ts'
-import { authenticate, type Identity, SESSION_PROVIDER, sessionProvider } from './identity.ts'
+import { isRecord, jsonResponse, Refusal, readJson } from './http.ts'
+import type { Identity } from './identity.ts'
 import { sendInviteEmail } from './invite-email.ts'
 import { peopleEntry } from './library-activity.ts'
-
-export const CHURCHES_PATH = '/api/churches'
-export const isChurchPath = (path: string) =>
-  path === CHURCHES_PATH ||
-  path === '/api/church-invites/join' ||
-  path === '/api/church-invites/lookup' ||
-  /^\/api\/churches\/[A-Za-z0-9_-]+\/invites(?:\/[A-Za-z0-9_-]+)?$/.test(path) ||
-  /^\/api\/churches\/[A-Za-z0-9_-]+\/teams\/[A-Za-z0-9_-]+\/(?:invites|colour|name)$/.test(path) ||
-  /^\/api\/churches\/[A-Za-z0-9_-]+\/teams\/[A-Za-z0-9_-]+\/people\/[A-Za-z0-9_-]+$/.test(path) ||
-  /^\/api\/churches\/[A-Za-z0-9_-]+(?:\/(?:members|teams)(?:\/[A-Za-z0-9_-]+)?)?$/.test(path)
 
 function field(value: unknown, name: string, optional = false): string | null {
   if (optional && (value === null || value === undefined || value === '')) return null
@@ -37,162 +27,130 @@ function field(value: unknown, name: string, optional = false): string | null {
   return value.trim()
 }
 
-export function handleChurch(request: Request, env: Env): Promise<Response> {
-  const response = refusing(async () => {
-    if (!env.DB) throw new Refusal(503, 'Churches are not available')
-    // (before anyone has signed in: the page asks what an invite is for, to welcome them and say what to do)
-    if (new URL(request.url).pathname === '/api/church-invites/lookup')
-      return lookupInvite(request, env, env.DB)
-    const identity = await authenticate(request, [sessionProvider(env)])
-    if (!identity || identity.provider !== SESSION_PROVIDER) throw new Refusal(401, 'Sign in first')
-    const db = env.DB
-    if (new URL(request.url).pathname === '/api/church-invites/join')
-      return joinChurch(request, env, db, identity)
-    const [id, resource, memberId, subresource, personId] = new URL(request.url).pathname
-      .slice(CHURCHES_PATH.length + 1)
-      .split('/')
-    if (id === 'matches' && request.method === 'GET') {
-      const licence = field(new URL(request.url).searchParams.get('licence'), 'CCLI licence')
-      const { results } = await db
-        .prepare(
-          'SELECT name, city, country FROM churches WHERE ccli_licence = ? AND ended_at IS NULL ORDER BY name LIMIT 10'
-        )
-        .bind(licence)
-        .all()
-      return jsonResponse(results)
-    }
-    if (resource === 'members') return manageMembers(request, db, id, memberId, identity.sub)
-    if (resource === 'teams' && subresource === 'people')
-      return teamPerson(request, db, id, memberId, personId, identity.sub)
-    if (resource === 'teams' && subresource === 'colour')
-      return setTeamColour(request, db, id, memberId, identity.sub)
-    if (resource === 'teams' && subresource === 'name')
-      return renameTeam(request, db, id, memberId, identity.sub)
-    if (resource === 'invites') {
-      if (request.method === 'GET') return listInvites(db, id, identity.sub)
-      if (request.method === 'DELETE') return cancelInvite(db, id, memberId, identity.sub)
-      return createInvite(request, env, db, id, undefined, identity)
-    }
-    // (the route of before an invitation could hold several teams, for a page that has not been updated yet)
-    if (resource === 'teams' && subresource === 'invites')
-      return createInvite(request, env, db, id, memberId, identity)
-    if (resource === 'teams') return manageTeams(request, db, id, memberId, identity)
-    if (!id && request.method === 'GET') {
-      const { results } = await db
-        .prepare(
-          'SELECT c.church_id AS id, c.name, c.country, c.city, c.postcode, c.ccli_licence AS ccliLicence, c.licences, m.role FROM churches c JOIN church_members m ON m.church_id = c.church_id WHERE m.account_id = ? AND c.ended_at IS NULL ORDER BY c.name, c.church_id'
-        )
-        .bind(identity.sub)
-        .all<{ licences: string }>()
-      return jsonResponse(results.map(row => ({ ...row, licences: JSON.parse(row.licences) })))
-    }
-    if (id && request.method === 'GET') {
-      const row = await db
-        .prepare(
-          'SELECT c.church_id AS id, c.name, c.country, c.city, c.postcode, c.ccli_licence AS ccliLicence, c.licences, m.role FROM churches c JOIN church_members m ON m.church_id = c.church_id WHERE c.church_id = ? AND m.account_id = ? AND c.ended_at IS NULL'
-        )
-        .bind(id, identity.sub)
-        .first<{ licences: string }>()
-      if (!row) throw new Refusal(404, 'No such church')
-      return jsonResponse({ ...row, licences: JSON.parse(row.licences) })
-    }
-    if ((!id && request.method === 'POST') || (id && request.method === 'PUT')) {
-      if (id) {
-        const member = await db
-          .prepare(
-            'SELECT m.role FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND c.ended_at IS NULL'
-          )
-          .bind(id, identity.sub)
-          .first<{ role: string }>()
-        if (!member) throw new Refusal(404, 'No such church')
-        if (member.role !== 'admin')
-          throw new Refusal(403, 'Only an admin can change church settings')
-      }
-      const body = await readJson(request)
-      const name = field(body.name, 'name')
-      // (a two-letter country code: the form offers a list, and a church made before it kept words, which are saved again as a code)
-      const country = field(body.country, 'country')
-      if (!isCountryCode(country)) throw new Refusal(400, 'Invalid country')
-      const city = field(body.city, 'city')
-      const postcode = field(body.postcode, 'postcode', true)
-      const licence = field(body.ccliLicence, 'CCLI licence', true)
-      const licences = body.licences ?? {}
-      if (!isRecord(licences) || JSON.stringify(licences).length > 65536)
-        throw new Refusal(400, 'Invalid licences')
-      const now = new Date().toISOString()
-      if (id) {
-        const changed = await db
-          .prepare(
-            "UPDATE churches SET name = ?, country = ?, city = ?, postcode = ?, ccli_licence = ?, licences = ?, updated_at = ? WHERE church_id = ? AND ended_at IS NULL AND EXISTS (SELECT 1 FROM church_members WHERE church_id = ? AND account_id = ? AND role = 'admin')"
-          )
-          .bind(
-            name,
-            country,
-            city,
-            postcode,
-            licence,
-            JSON.stringify(licences),
-            now,
-            id,
-            id,
-            identity.sub
-          )
-          .run()
-        if (!changed.meta.changes)
-          throw new Refusal(403, 'Only an admin can change church settings')
-        return jsonResponse({ id })
-      }
-      const church = ulid()
-      const library = ulid()
-      const firstTeam = ulid()
-      await db.batch([
-        db
-          .prepare(
-            'INSERT INTO churches (church_id, name, country, city, postcode, ccli_licence, licences, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-          )
-          .bind(church, name, country, city, postcode, licence, JSON.stringify(licences), now, now),
-        db
-          .prepare('INSERT INTO libraries (library_id, church_id, created_at) VALUES (?, ?, ?)')
-          .bind(library, church, now),
-        db
-          .prepare(
-            "INSERT INTO church_members (church_id, account_id, role, joined_at) VALUES (?, ?, 'admin', ?)"
-          )
-          .bind(church, identity.sub, now),
-        db
-          .prepare(
-            'INSERT INTO teams (space_id, name, owner_account_id, owner_email, created_at, updated_at, church_id, colour) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-          )
-          .bind(
-            firstTeam,
-            `${name} Worship Team`,
-            identity.sub,
-            identity.email.toLowerCase(),
-            now,
-            now,
-            church,
-            nextTeamColour([])
-          ),
-        db
-          .prepare('INSERT INTO followed_teams (account_id, space_id) VALUES (?, ?)')
-          .bind(identity.sub, firstTeam),
-      ])
-      return jsonResponse({ id: church }, 201)
-    }
-    throw new Refusal(404, 'Not found')
-  })
-  return response.then(answer => {
-    const headers = new Headers(answer.headers)
-    headers.set('Cache-Control', 'no-store')
-    return new Response(answer.body, { status: answer.status, headers })
-  })
+export async function matches(request: Request, db: D1Db) {
+  const licence = field(new URL(request.url).searchParams.get('licence'), 'CCLI licence')
+  const { results } = await db
+    .prepare(
+      'SELECT name, city, country FROM churches WHERE ccli_licence = ? AND ended_at IS NULL ORDER BY name LIMIT 10'
+    )
+    .bind(licence)
+    .all()
+  return jsonResponse(results)
+}
+
+export async function listChurches(db: D1Db, identity: Identity) {
+  const { results } = await db
+    .prepare(
+      'SELECT c.church_id AS id, c.name, c.country, c.city, c.postcode, c.ccli_licence AS ccliLicence, c.licences, m.role FROM churches c JOIN church_members m ON m.church_id = c.church_id WHERE m.account_id = ? AND c.ended_at IS NULL ORDER BY c.name, c.church_id'
+    )
+    .bind(identity.sub)
+    .all<{ licences: string }>()
+  return jsonResponse(results.map(row => ({ ...row, licences: JSON.parse(row.licences) })))
+}
+
+export async function readChurch(db: D1Db, id: string, identity: Identity) {
+  const row = await db
+    .prepare(
+      'SELECT c.church_id AS id, c.name, c.country, c.city, c.postcode, c.ccli_licence AS ccliLicence, c.licences, m.role FROM churches c JOIN church_members m ON m.church_id = c.church_id WHERE c.church_id = ? AND m.account_id = ? AND c.ended_at IS NULL'
+    )
+    .bind(id, identity.sub)
+    .first<{ licences: string }>()
+  if (!row) throw new Refusal(404, 'No such church')
+  return jsonResponse({ ...row, licences: JSON.parse(row.licences) })
+}
+
+export async function saveChurch(
+  request: Request,
+  db: D1Db,
+  id: string | undefined,
+  identity: Identity
+) {
+  if (id) {
+    const member = await db
+      .prepare(
+        'SELECT m.role FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND c.ended_at IS NULL'
+      )
+      .bind(id, identity.sub)
+      .first<{ role: string }>()
+    if (!member) throw new Refusal(404, 'No such church')
+    if (member.role !== 'admin') throw new Refusal(403, 'Only an admin can change church settings')
+  }
+  const body = await readJson(request)
+  const name = field(body.name, 'name')
+  // (a two-letter country code: the form offers a list, and a church made before it kept words, which are saved again as a code)
+  const country = field(body.country, 'country')
+  if (!isCountryCode(country)) throw new Refusal(400, 'Invalid country')
+  const city = field(body.city, 'city')
+  const postcode = field(body.postcode, 'postcode', true)
+  const licence = field(body.ccliLicence, 'CCLI licence', true)
+  const licences = body.licences ?? {}
+  if (!isRecord(licences) || JSON.stringify(licences).length > 65536)
+    throw new Refusal(400, 'Invalid licences')
+  const now = new Date().toISOString()
+  if (id) {
+    const changed = await db
+      .prepare(
+        "UPDATE churches SET name = ?, country = ?, city = ?, postcode = ?, ccli_licence = ?, licences = ?, updated_at = ? WHERE church_id = ? AND ended_at IS NULL AND EXISTS (SELECT 1 FROM church_members WHERE church_id = ? AND account_id = ? AND role = 'admin')"
+      )
+      .bind(
+        name,
+        country,
+        city,
+        postcode,
+        licence,
+        JSON.stringify(licences),
+        now,
+        id,
+        id,
+        identity.sub
+      )
+      .run()
+    if (!changed.meta.changes) throw new Refusal(403, 'Only an admin can change church settings')
+    return jsonResponse({ id })
+  }
+  const church = ulid()
+  const library = ulid()
+  const firstTeam = ulid()
+  await db.batch([
+    db
+      .prepare(
+        'INSERT INTO churches (church_id, name, country, city, postcode, ccli_licence, licences, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+      )
+      .bind(church, name, country, city, postcode, licence, JSON.stringify(licences), now, now),
+    db
+      .prepare('INSERT INTO libraries (library_id, church_id, created_at) VALUES (?, ?, ?)')
+      .bind(library, church, now),
+    db
+      .prepare(
+        "INSERT INTO church_members (church_id, account_id, role, joined_at) VALUES (?, ?, 'admin', ?)"
+      )
+      .bind(church, identity.sub, now),
+    db
+      .prepare(
+        'INSERT INTO teams (space_id, name, owner_account_id, owner_email, created_at, updated_at, church_id, colour) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+      )
+      .bind(
+        firstTeam,
+        `${name} Worship Team`,
+        identity.sub,
+        identity.email.toLowerCase(),
+        now,
+        now,
+        church,
+        nextTeamColour([])
+      ),
+    db
+      .prepare('INSERT INTO followed_teams (account_id, space_id) VALUES (?, ?)')
+      .bind(identity.sub, firstTeam),
+  ])
+  return jsonResponse({ id: church }, 201)
 }
 
 /**
  * Church-wide membership; the last active admin cannot remove or demote themselves. Anyone may leave the church themselves (a
  * DELETE of their own membership); everything else is an admin's.
  */
-async function manageMembers(
+export async function manageMembers(
   request: Request,
   db: D1Db,
   church: string,
@@ -281,7 +239,7 @@ async function manageMembers(
 }
 
 /** Teams of a church: everyone reads; admins create, archive, restore and (once archived) delete. */
-async function manageTeams(
+export async function manageTeams(
   request: Request,
   db: D1Db,
   church: string,
@@ -383,7 +341,7 @@ async function liveTeams(
 }
 
 /** The most teams one invitation names (a church has a few) */
-const MOST_TEAMS_PER_INVITE = 50
+export const MOST_TEAMS_PER_INVITE = 50
 
 /**
  * Create a one-use invite to a church, onto one or more of its teams, and email it to the address it is for; the secret
@@ -392,7 +350,7 @@ const MOST_TEAMS_PER_INVITE = 50
  * The invite is made whether or not the mail goes (held back by a limit, or it could not be sent): the answer says which,
  * and the admin passes the link on themselves. An invite that has run out is deleted when the next is made.
  */
-async function createInvite(
+export async function createInvite(
   request: Request,
   env: Env,
   db: D1Db,
@@ -400,7 +358,6 @@ async function createInvite(
   routeTeam: string | undefined,
   actor: Identity
 ): Promise<Response> {
-  if (request.method !== 'POST') throw new Refusal(404, 'Not found')
   const body = await readJson(request)
   const role = body.role
   if (!['admin', 'writer', 'reader'].includes(String(role))) throw new Refusal(400, 'Invalid role')
@@ -487,7 +444,7 @@ async function createInvite(
  * else is told there are any). `id` is the hash of the code, which says nothing of the code: it is only what to cancel by. Each
  * names the live teams it is onto, and whether Chordless emailed it.
  */
-async function listInvites(db: D1Db, church: string, account: string): Promise<Response> {
+export async function listInvites(db: D1Db, church: string, account: string): Promise<Response> {
   const now = new Date().toISOString()
   const admin = await db
     .prepare(
@@ -530,13 +487,12 @@ async function listInvites(db: D1Db, church: string, account: string): Promise<R
 }
 
 /** DELETE /api/churches/<id>/invites/<invite>: an admin of the church cancels an invitation, whose link then stops working */
-async function cancelInvite(
+export async function cancelInvite(
   db: D1Db,
   church: string,
-  invite: string | undefined,
+  invite: string,
   account: string
 ): Promise<Response> {
-  if (!invite) throw new Refusal(404, 'Not found')
   const result = await db
     .prepare(
       "DELETE FROM church_invites WHERE id = ? AND church_id = ? AND EXISTS (SELECT 1 FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND m.role = 'admin' AND c.ended_at IS NULL)"
@@ -576,8 +532,7 @@ async function liveInvite(db: D1Db, hash: string, now: string) {
  * sender's lookups are limited (docs/SECURITY.md). `teamId` and `teamName` are the first team's, for a page that is
  * older than invitations to several.
  */
-async function lookupInvite(request: Request, env: Env, db: D1Db): Promise<Response> {
-  if (request.method !== 'POST') throw new Refusal(404, 'Not found')
+export async function lookupInvite(request: Request, env: Env, db: D1Db): Promise<Response> {
   if (!(await allowInviteLookup(request, env)))
     throw new Refusal(429, 'Too many tries: wait a minute')
   const code = normalizeInviteCode(field((await readJson(request)).code, 'code') as string)
@@ -599,13 +554,12 @@ async function lookupInvite(request: Request, env: Env, db: D1Db): Promise<Respo
  * Redeem atomically: the invitation is consumed once, and puts the person on every team of it that is still live. It never
  * changes the role of someone who is a member already, who is put on the teams all the same.
  */
-async function joinChurch(
+export async function joinChurch(
   request: Request,
   env: Env,
   db: D1Db,
   identity: Identity
 ): Promise<Response> {
-  if (request.method !== 'POST') throw new Refusal(404, 'Not found')
   const body = await readJson(request)
   const given = field(body.teamId, 'team', true)
   const code = normalizeInviteCode(field(body.code, 'code') as string)
@@ -682,14 +636,13 @@ async function joinChurch(
  * An admin chooses the colour a team's setlists are tagged with, or clears it (`{ colour: null }`, back to the palette's next).
  * A colour is `#rrggbb`, kept lower case. Only an admin of the church, and not for an archived team or an ended church.
  */
-async function setTeamColour(
+export async function setTeamColour(
   request: Request,
   db: D1Db,
   church: string,
-  team: string | undefined,
+  team: string,
   account: string
 ): Promise<Response> {
-  if (request.method !== 'PUT') throw new Refusal(404, 'Not found')
   const { colour } = await readJson(request)
   if (colour !== null && !(typeof colour === 'string' && isColour(colour)))
     throw new Refusal(400, 'Invalid colour')
@@ -715,14 +668,13 @@ async function setTeamColour(
  * characters). Only an admin of the church, and not an archived team or an ended church. Every device takes the new name at its
  * next check of the teams; what a setlist says of its team is the team's id, so nothing else changes.
  */
-async function renameTeam(
+export async function renameTeam(
   request: Request,
   db: D1Db,
   church: string,
-  team: string | undefined,
+  team: string,
   account: string
 ): Promise<Response> {
-  if (request.method !== 'PUT') throw new Refusal(404, 'Not found')
   const name = field((await readJson(request)).name, 'name')
   const result = await db
     .prepare(
@@ -735,16 +687,14 @@ async function renameTeam(
 }
 
 /** An admin puts a member of the church on a team, or takes them off (a person does not choose their teams) */
-async function teamPerson(
+export async function teamPerson(
   request: Request,
   db: D1Db,
   church: string,
-  team: string | undefined,
-  person: string | undefined,
+  team: string,
+  person: string,
   admin: string
 ): Promise<Response> {
-  if (!team || !person || !['PUT', 'DELETE'].includes(request.method))
-    throw new Refusal(404, 'Not found')
   const allowed = await db
     .prepare(
       "SELECT 1 AS ok FROM teams t JOIN churches c ON c.church_id = t.church_id JOIN church_members m ON m.church_id = c.church_id WHERE t.space_id = ? AND t.church_id = ? AND t.ended_at IS NULL AND c.ended_at IS NULL AND m.account_id = ? AND m.role = 'admin'"

@@ -1,16 +1,13 @@
 /** Church team setlists: the same versioned changes used by the offline sync engine. */
 import type { SpaceOp, SpaceOpResult, SpaceSetlist } from '../../src/js/space-data-types.ts'
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
+import type { ChurchRequest } from './church-api.ts'
 import type { D1Db } from './d1.ts'
-import type { Env } from './env.ts'
-import { etagMatches, isRecord, jsonResponse, Refusal, readJson, refusing } from './http.ts'
-import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
+import { etagMatches, isRecord, jsonResponse, Refusal, readJson } from './http.ts'
 import { changedSetlists, notifySetlistShares } from './share-notify.ts'
 import { Invalid, parseSetlist } from './space-data.ts'
 
-const PATH = /^\/api\/teams\/([A-Za-z0-9_-]+)\/(data|batch)$/
 const ID = /^[A-Za-z0-9_-]{1,64}$/
-export const isTeamSetlistPath = (path: string) => PATH.test(path)
 
 interface TeamAccess {
   church: string
@@ -76,73 +73,67 @@ async function canStillWrite(db: D1Db, team: string, account: string): Promise<b
 }
 
 /** Every request verifies active church membership; the write repeats the check atomically. */
-export function handleTeamSetlists(request: Request, env: Env): Promise<Response> {
-  return refusing(async () => {
-    if (!env.DB) throw new Refusal(503, 'Teams are not available')
-    const identity = await authenticate(request, [sessionProvider(env)])
-    if (!identity || identity.provider !== SESSION_PROVIDER) throw new Refusal(401, 'Sign in first')
-    const match = PATH.exec(new URL(request.url).pathname)
-    if (!match) throw new Refusal(404, 'Not found')
-    const [, team, resource] = match
-    const db = env.DB
-    const access = await db
-      .prepare(`SELECT c.church_id AS church, l.library_id AS library, m.role, t.ended_at AS archived
+export async function teamSetlists(
+  { request, db, identity, env, params: { teamId: team } }: ChurchRequest,
+  resource?: 'data' | 'batch'
+) {
+  const access = await db
+    .prepare(`SELECT c.church_id AS church, l.library_id AS library, m.role, t.ended_at AS archived
       FROM teams t JOIN churches c ON c.church_id = t.church_id
       JOIN libraries l ON l.church_id = c.church_id JOIN church_members m ON m.church_id = c.church_id
       WHERE t.space_id = ? AND m.account_id = ? AND c.ended_at IS NULL`)
-      .bind(team, identity.sub)
-      .first<TeamAccess>()
-    if (!access) throw new Refusal(404, 'No such team')
-    if (resource === 'data' && request.method === 'GET') {
-      const { results } = await db
-        .prepare('SELECT * FROM setlists WHERE space_id = ? ORDER BY date, setlist_id')
-        .bind(team)
-        .all<SetlistRow>()
-      const people = await db
-        .prepare(`SELECT a.account_id AS id, a.name, a.created_at, m.joined_at, m.role
+    .bind(team, identity.sub)
+    .first<TeamAccess>()
+  if (!access) throw new Refusal(404, 'No such team')
+  if (resource === 'data') {
+    const { results } = await db
+      .prepare('SELECT * FROM setlists WHERE space_id = ? ORDER BY date, setlist_id')
+      .bind(team)
+      .all<SetlistRow>()
+    const people = await db
+      .prepare(`SELECT a.account_id AS id, a.name, a.created_at, m.joined_at, m.role
         FROM accounts a LEFT JOIN church_members m ON m.account_id = a.account_id AND m.church_id = ?
         WHERE m.account_id IS NOT NULL OR a.account_id IN (SELECT leader_id FROM setlists WHERE space_id = ? AND leader_id IS NOT NULL)
         ORDER BY a.account_id`)
-        .bind(access.church, team)
-        .all<{
-          id: string
-          name: string | null
-          created_at: string
-          joined_at: string | null
-          role: string | null
-        }>()
-      const data = {
-        setlists: results.map(fromRow),
-        songs: [],
-        people: people.results.map(person => ({
-          personId: person.id,
-          name: person.name || (person.id === identity.sub ? identity.email : person.id),
-          emails: person.id === identity.sub ? [identity.email.toLowerCase()] : [],
-          teamMember: `chordless:${person.id}`,
-          mergedInto: null,
-          version: 1,
-          modifiedAt: person.joined_at ?? person.created_at,
-          leaderEligible: person.role === 'writer' || person.role === 'admin',
-        })),
-        padSets: [],
-        from: null,
-      }
-      const etag = `"${await sha256Hex(JSON.stringify(data))}"`
-      const headers = { ETag: etag, 'Cache-Control': 'private, no-cache' }
-      if (etagMatches(request, etag)) return new Response(null, { status: 304, headers })
-      return Response.json(data, { headers })
+      .bind(access.church, team)
+      .all<{
+        id: string
+        name: string | null
+        created_at: string
+        joined_at: string | null
+        role: string | null
+      }>()
+    const data = {
+      setlists: results.map(fromRow),
+      songs: [],
+      people: people.results.map(person => ({
+        personId: person.id,
+        name: person.name || (person.id === identity.sub ? identity.email : person.id),
+        emails: person.id === identity.sub ? [identity.email.toLowerCase()] : [],
+        teamMember: `chordless:${person.id}`,
+        mergedInto: null,
+        version: 1,
+        modifiedAt: person.joined_at ?? person.created_at,
+        leaderEligible: person.role === 'writer' || person.role === 'admin',
+      })),
+      padSets: [],
+      from: null,
     }
-    if (resource === 'batch' && request.method === 'POST') {
-      const body = await readJson(request)
-      if (!Array.isArray(body.ops) || body.ops.length > 100) throw new Refusal(400, 'Invalid batch')
-      const results: SpaceOpResult[] = []
-      for (const op of body.ops)
-        results.push(await applyTeamSetlist(db, team, access, identity.sub, op))
-      await notifySetlistShares(env, changedSetlists(body.ops, results))
-      return jsonResponse({ results })
-    }
-    throw new Refusal(404, 'Not found')
-  })
+    const etag = `"${await sha256Hex(JSON.stringify(data))}"`
+    const headers = { ETag: etag, 'Cache-Control': 'private, no-cache' }
+    if (etagMatches(request, etag)) return new Response(null, { status: 304, headers })
+    return Response.json(data, { headers })
+  }
+  if (resource === 'batch') {
+    const body = await readJson(request)
+    if (!Array.isArray(body.ops) || body.ops.length > 100) throw new Refusal(400, 'Invalid batch')
+    const results: SpaceOpResult[] = []
+    for (const op of body.ops)
+      results.push(await applyTeamSetlist(db, team, access, identity.sub, op))
+    await notifySetlistShares(env, changedSetlists(body.ops, results))
+    return jsonResponse({ results })
+  }
+  throw new Refusal(404, 'Not found')
 }
 
 /** SQL predicates repeat access, song ownership and leader eligibility at the point of writing. */

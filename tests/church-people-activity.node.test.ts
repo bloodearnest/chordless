@@ -2,11 +2,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { digestEmail } from '../worker/src/activity-digest.ts'
-import { handleChurch } from '../worker/src/church.ts'
-import { handleChurchActivity } from '../worker/src/church-activity.ts'
 import type { Env } from '../worker/src/env.ts'
 import { blankOldInviteAddresses, INVITE_ADDRESS_DAYS } from '../worker/src/library-activity.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
+import { contractRequest } from './contract-request.ts'
 import { d1Db } from './d1-db.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
@@ -39,7 +38,7 @@ async function churchOfPeople() {
       .prepare('INSERT INTO accounts (account_id, name, created_at) VALUES (?, ?, ?)')
       .run(id, name, now)
   const call = async (
-    handler: typeof handleChurch,
+    handler: typeof contractRequest,
     who: string,
     method: string,
     path: string,
@@ -58,30 +57,30 @@ async function churchOfPeople() {
       env
     )
   const { id } = (await (
-    await call(handleChurch, 'admin', 'POST', '/api/churches', {
+    await call(contractRequest, 'admin', 'POST', '/api/churches', {
       name: 'St Mary',
       country: 'GB',
       city: 'York',
     })
   ).json()) as { id: string }
   const [team] = (await (
-    await call(handleChurch, 'admin', 'GET', `/api/churches/${id}/teams`)
+    await call(contractRequest, 'admin', 'GET', `/api/churches/${id}/teams`)
   ).json()) as {
     id: string
   }[]
   const invite = async (email: string, role: string) =>
     (await (
-      await call(handleChurch, 'admin', 'POST', `/api/churches/${id}/teams/${team.id}/invites`, {
+      await call(contractRequest, 'admin', 'POST', `/api/churches/${id}/teams/${team.id}/invites`, {
         email,
         role,
       })
     ).json()) as { code: string }
   const join = async (who: string, code: string) =>
-    call(handleChurch, who, 'POST', '/api/church-invites/join', { code })
+    call(contractRequest, who, 'POST', '/api/church-invites/join', { code })
   const feed = async (who: string, query = '') =>
     (
       (await (
-        await call(handleChurchActivity, who, 'GET', `/api/churches/${id}/activity${query}`)
+        await call(contractRequest, who, 'GET', `/api/churches/${id}/activity${query}`)
       ).json()) as { items: Item[] }
     ).items
   const rows = () =>
@@ -118,7 +117,7 @@ test('an invitation, a join, a removal and leaving are each an entry about the c
   assert.deepEqual(JSON.parse(rows()[1].summary), { role: 'writer' })
   // (the admin removes them: who did it, and who it was)
   assert.equal(
-    (await call(handleChurch, 'admin', 'DELETE', `/api/churches/${id}/members/guest`)).status,
+    (await call(contractRequest, 'admin', 'DELETE', `/api/churches/${id}/members/guest`)).status,
     204
   )
   assert.deepEqual(
@@ -130,7 +129,7 @@ test('an invitation, a join, a removal and leaving are each an entry about the c
   const again = await invite('guest@example.com', 'reader')
   await join('guest', again.code)
   assert.equal(
-    (await call(handleChurch, 'guest', 'DELETE', `/api/churches/${id}/members/guest`)).status,
+    (await call(contractRequest, 'guest', 'DELETE', `/api/churches/${id}/members/guest`)).status,
     204
   )
   assert.deepEqual(
@@ -146,7 +145,7 @@ test('an invitation, a join, a removal and leaving are each an entry about the c
   // (the last admin cannot leave, and a refusal leaves no entry; nor does a code that is used up, or a member joining again)
   const count = rows().length
   assert.equal(
-    (await call(handleChurch, 'admin', 'DELETE', `/api/churches/${id}/members/admin`)).status,
+    (await call(contractRequest, 'admin', 'DELETE', `/api/churches/${id}/members/admin`)).status,
     409
   )
   assert.equal((await join('guest', code)).status, 404)
@@ -162,7 +161,7 @@ test('everyone in the church sees the names of people, and only an admin sees an
   const { id, call, invite, join, feed } = await churchOfPeople()
   await join('member', (await invite('member@example.com', 'reader')).code)
   await invite('someone@example.com', 'writer')
-  await call(handleChurch, 'admin', 'DELETE', `/api/churches/${id}/members/member`)
+  await call(contractRequest, 'admin', 'DELETE', `/api/churches/${id}/members/member`)
   await join('guest', (await invite('guest@example.com', 'reader')).code)
   const asAdmin = await feed('admin')
   const asMember = await feed('guest')

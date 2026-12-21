@@ -20,9 +20,9 @@ import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
 import fc from 'fast-check'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
-import { handleChurch } from '../worker/src/church.ts'
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
+import { modelRequest } from './contract-request.ts'
 import { d1Db } from './d1-db.ts'
 
 const params = {
@@ -123,7 +123,7 @@ async function world() {
   const token = (account: string) =>
     signAccessToken({ accountId: account, sessionId: account, email: emailOf(account) }, env)
   const call = async (account: string, method: string, path: string, body?: unknown) =>
-    handleChurch(
+    modelRequest(
       new Request(`https://chordless.test${path}`, {
         method,
         headers: {

@@ -297,8 +297,13 @@ describe('setlist-email-import', () => {
       select.value = otherSpace
       select.dispatchEvent(new Event('change'))
       await waitUntil(
-        () => importer._db?.dbName !== db.dbName && importer._state === 'review',
-        'the other space'
+        // The local IndexedDB database changes early in _review. The previous
+        // review stays visible until the new decisions have been saved.
+        () =>
+          importer._db?.dbName !== db.dbName &&
+          importer._state === 'review' &&
+          JSON.parse(sessionStorage.getItem(KEPT) ?? '{}').spaceId === otherSpace,
+        'the saved review in the other space'
       )
       expect(importer._spaceId).to.equal(otherSpace)
       expect(importer._rows[0]?.key).to.equal('Bb', 'what was decided is kept')

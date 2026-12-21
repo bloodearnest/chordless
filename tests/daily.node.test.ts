@@ -1,11 +1,11 @@
 /** The daily run as one span of its own (worker/src/daily.ts, trace.ts `withJobSpan`): what it records, and that one failing does not stop the other */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { handleChurchActivity } from '../worker/src/church-activity.ts'
 import { runDaily } from '../worker/src/daily.ts'
 import type { Env } from '../worker/src/env.ts'
 import type { TelemetryDeps } from '../worker/src/telemetry.ts'
 import { markFailed, withJobSpan } from '../worker/src/trace.ts'
+import { contractRequest } from './contract-request.ts'
 import { setup } from './library-activity-setup.ts'
 
 const attributes = (span: Record<string, any>) =>
@@ -49,7 +49,7 @@ test('the daily run is a span of its own, with how many summaries were sent and 
     "INSERT INTO account_identities (provider, sub, account_id, email, created_at, last_seen_at) VALUES ('google', 'g', 'admin', 'admin@example.com', 'x', 'x')"
   )
   await put('writer', 's1', null, meta, 'one')
-  await call(handleChurchActivity, 'admin', 'PUT', '/api/churches/church/activity/digest', {
+  await call(contractRequest, 'admin', 'PUT', '/api/churches/church/activity/digest', {
     enabled: true,
   })
   await put('writer', 's1', 1, meta, 'two')
