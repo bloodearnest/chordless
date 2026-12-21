@@ -1603,7 +1603,7 @@ describe('the session cookie', () => {
     const again = await handleRequest(bare('/session/cookie'), e, { waitUntil() {} })
     assert.equal(again.status, 200)
     assert.equal(cookieValue(again), session.refresh_token)
-    const out = await handleSessionLogout(bare('/session/logout'), e)
+    const out = await handleRequest(bare('/session/logout'), e, { waitUntil() {} })
     assert.equal(out.status, 200)
     assert.equal(await lookupSession(e.DB, session.refresh_token, NOW), null)
   })
@@ -1654,4 +1654,29 @@ describe('the session cookie', () => {
     assert.equal(ordinary.status, 200)
     assert.equal(sql.prepare('SELECT DISTINCT account_id FROM account_identities').all().length, 2)
   })
+})
+
+test('OAuth login and explicit linking use the Google client supplied to that request', async () => {
+  const { db, sql } = d1Db()
+  try {
+    const bindings = { ...env, DB: db, GOOGLE_REDIRECT_URI: 'https://chordless.test' }
+    const { google, calls } = fakeGoogle()
+    const send = (path: string, cookie?: string) => {
+      const request = post(path, { code: 'c' })
+      if (cookie) request.headers.set('Cookie', cookie)
+      return handleRequest(request, bindings, { waitUntil() {} }, google)
+    }
+    assert.equal((await send('/oauth/link')).status, 401)
+    assert.equal(calls.length, 0)
+    const login = await send('/oauth/callback')
+    assert.equal(login.status, 200)
+    const cookie = login.headers.get('Set-Cookie')?.split(';')[0]
+    assert.ok(cookie)
+    const linked = await send('/oauth/link', cookie)
+    assert.equal(linked.status, 200)
+    assert.equal(calls.length, 2)
+    assert.ok(linked.headers.has('Set-Cookie'))
+  } finally {
+    sql.close()
+  }
 })
