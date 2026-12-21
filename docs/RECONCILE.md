@@ -247,14 +247,15 @@ keeps each order it can make (a structure), and a person chooses**; it defaults 
 it is sure; else the chart's. The sheet's order is **sure** where every go is bound sure to a section, it sings every section of
 the chart that has words, and the play order met nothing it is known to get wrong. The reader says which (`why`):
 
-- `short-repeat`: a box repeated with endings that the 75% rule counts once (Way Maker's bridge);
 - `ending-mark`: a 1st ending marked on its first bar only (Hungry);
 - `missing-section`: a section of the chart with words that the structure never sings.
 
 (A jump that lands partway into a box, its segno on a pickup bar or its coda in the box's last bars, is no go of that box: those
 bars lead into the next one, or end the song. A go bound to no section sure leaves the sheet no structure at all.)
 
-A fix to the reader takes a case off the list; it does not change the design.
+A fix to the reader takes a case off the list; it does not change the design. **What matters is the order sections are sung in,
+not how many times each is repeated** (the owner, 2026-12-21: people change the repeats anyway), so a repeat counted once (Way
+Maker's bridge, four times on its sheet, is one go) does not make the sheet's structure unsure.
 
 **A setlist**: each song in it (`SetlistEntry`, in the setlist's `songs` JSON in the Cloudflare D1 database) gets an optional
 `structure`, **a copy** of one of the song's structures (it is not `order`, which is the song's place in the setlist):
@@ -277,10 +278,9 @@ round trip, so this needs no change to a table.
 **What the backfill does**: works every form out again as version 2 (`FORM_VERSION` 4), keeping a version 1 form's person
 order (`"from": "person"` or `"confirmed": true`) as its edited order. No song has one yet.
 
-Measured on the church's library (162 songs, its stored sheets, 2026-12-21): the sheet's structure is the default for 80 of the
-140 songs with a lead sheet; of the other 60, 56 have a box repeated from its start counted once (`short-repeat`), 3 a 1st ending
-marked on its first bar only (`ending-mark`), and 3 no structure from the sheet at all (a sheet that names no sections, or a go
-bound to nothing sure).
+Measured on the church's library (162 songs, its stored sheets, 2026-12-21): the sheet's structure is the default for 134 of the
+140 songs with a lead sheet; of the other 6, 3 have a 1st ending marked on its first bar only (`ending-mark`), and 3 no
+structure from the sheet at all (a sheet that names no sections).
 
 **The order of work, each its own pull request**: (1) the document's version 2 and the reasons the sheet's order is not sure (built),
 (2) the backfill run again, (3) the setlist's `structure`, copied in and edited, (4) a screen to see a song's orders in the library and

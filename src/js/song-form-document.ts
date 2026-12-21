@@ -42,8 +42,6 @@ export interface FormDocumentSection {
 
 /** Why the sheet's structure is not sure: a case the reading is known to get wrong, or one it cannot check */
 export type Doubt =
-  /** A box repeated from its start with endings, counted as one go (Way Maker's bridge) */
-  | 'short-repeat'
   /** A 1st ending marked on its first bar only, before the repeat sign (Hungry) */
   | 'ending-mark'
   /** A section of the chart with words that the structure never sings */
@@ -211,9 +209,7 @@ export async function formDocument(
           ['ending', 'outro', 'tag', 'coda'].includes(kinds.get(binding.section) as string)
       )
     const doubts = new Set<Doubt>()
-    const steps = goesOf(sheet.score, bindings, closes, doubts).map(go =>
-      sectionOfRow(go.box, go.row)
-    )
+    const steps = goesOf(sheet.score, bindings, closes).map(go => sectionOfRow(go.box, go.row))
     if (steps.length && steps.every(id => id !== null)) {
       for (const doubt of readingDoubts(sheet.score)) doubts.add(doubt)
       // (every section of the chart with words is sung: in a step, or within a box the structure sings)
@@ -289,9 +285,7 @@ const WHOLE = 0.75
 export function goesOf(
   score: Score,
   bindings: Binding[],
-  closes: (box: number) => boolean,
-  /** Where to say a case the goes may be wrong in: a box repeated from its start counted as one go */
-  doubts?: Set<Doubt>
+  closes: (box: number) => boolean
 ): { box: number; row: number }[] {
   const boxes = sheetSections(score)
   const leadIns = new Set(
@@ -332,14 +326,6 @@ export function goesOf(
       last = { box: step.section, pass: step.pass }
       continue
     }
-    // (a repeat from the box's start that plays less of it than a go is the box sung again or not: the sheet's structure is not sure)
-    if (
-      last?.box === step.section &&
-      step.pass > last.pass &&
-      !again &&
-      step.spans[0]?.[0] === box.from
-    )
-      doubts?.add('short-repeat')
     if (last?.box !== step.section || again) {
       const times = sung.get(step.section) ?? 0
       sung.set(step.section, times + 1)

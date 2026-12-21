@@ -320,7 +320,7 @@ test('a hymn, one verse of music with every verse under it, is sung round once a
   )
 })
 
-test('the sheet’s structure is sure where it sings every section with words and meets no case it is known to get wrong', async () => {
+test('the sheet’s structure is sure where it sings every section with words and meets no case that changes its order', async () => {
   const name = (form: Awaited<ReturnType<typeof formDocument>>) => (id: string) =>
     form.sections.find(section => section.id === id)?.name
   // (a section of the chart with words the sheet never sings: not sure, and the chart's is the default)
@@ -334,7 +334,8 @@ test('the sheet’s structure is sure where it sings every section with words an
     'Verse 2',
     'Chorus',
   ])
-  // (a box repeated from its start, its long 1st ending in it, counted once: Way Maker's bridge)
+  // (a box repeated from its start, its long 1st ending in it, counted once (Way Maker's bridge): the order is right, and the number of
+  // times is for a person to change; sure)
   const ending = (label: string, end = false) =>
     bar([note('C')], {
       ending: { label, start: true, stop: true, closed: false },
@@ -353,7 +354,7 @@ test('the sheet’s structure is sure where it sings every section with words an
     CHART,
     sheetOf([box('VERSE 1', VERSE1), longFirst, box('VERSE 2', VERSE2), box('CHORUS', CHORUS)])
   )
-  assert.deepEqual(repeat.structures.sheet?.why, ['short-repeat'])
+  assert.equal(repeat.structures.sheet?.sure, true)
   // (a 1st ending marked on its first bar only, more bars before its repeat sign: Hungry)
   const marked = [
     { ...(chorus[0] as ScoreMeasure), repeatStart: true },
