@@ -134,6 +134,19 @@ describe('the setlist page: annotations', () => {
     expect(must(await rig.db.getSetlist(setlist.id)).songs[0].annotations).to.equal(undefined)
   })
 
+  it('keeps the user’s own annotation when another song of the page is not there', async () => {
+    const setlist = await rig.open(2)
+    ask(word)
+    rig.page.songs[1] = undefined as never
+    await inEditor(root => {
+      write(root, 'softly')
+      press(root, 'Done')
+    })
+    await rig.flush()
+    const ref = { songId: rig.songs[0].id, songUuid: rig.songs[0].uuid }
+    expect(loadSetlistAnnotations(setlist.id, ref)).to.have.length(1)
+  })
+
   it('keeps an annotation for everyone in the setlist, without drawing the page again', async () => {
     const setlist = await rig.open(2)
     const before = display()

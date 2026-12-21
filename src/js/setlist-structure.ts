@@ -6,7 +6,7 @@
  * Kept in the setlist entry's `extra` in the Cloudflare D1 database, which an older app keeps as it came, so it needs no change to
  * the Worker. Only types are read from `song-form-document.ts`, so the setlist does not load the code that works a form out.
  */
-import type { KeptForm, StructureName } from './song-form-document.ts'
+import type { FormDocument, KeptForm, StructureName } from './song-form-document.ts'
 
 export interface SetlistStructure {
   /** The song's sections, by their lasting ids in its form, in the order sung */
@@ -40,13 +40,14 @@ export function defaultStructure(form: unknown): SetlistStructure | undefined {
     return { steps: [...flow.steps], from, edited: false }
   }
   if (kept.v !== 2) return undefined
+  const structures: Partial<FormDocument['structures']> = kept.structures ?? {}
   const named = kept.default?.structure
-  const chosen = named && NAMES.includes(named) ? kept.structures?.[named] : undefined
-  const [from, structure] = isSteps(chosen?.steps)
-    ? [named as StructureName, chosen]
-    : (['chart', kept.structures?.chart] as const)
-  if (!isSteps(structure?.steps)) return undefined
-  return { steps: [...structure.steps], from, edited: false }
+  const chosen = named && NAMES.includes(named) ? structures[named] : undefined
+  // (where the default names a structure the song has not: the chart's, which every form has)
+  const [from, steps] = isSteps(chosen?.steps)
+    ? [named as StructureName, chosen.steps]
+    : (['chart', structures.chart?.steps] as const)
+  return isSteps(steps) ? { steps: [...steps], from, edited: false } : undefined
 }
 
 /** A setlist structure as it came from storage or the network, or none where it is not one */

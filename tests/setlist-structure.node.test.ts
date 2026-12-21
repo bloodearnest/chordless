@@ -43,6 +43,7 @@ describe('the structure a song is added to a setlist with', () => {
       null,
       'form',
       { v: 3 },
+      { v: 2 },
       form('chart', { chart: { steps: [] } }),
     ]) {
       assert.equal(defaultStructure(none), undefined)
@@ -94,7 +95,7 @@ describe('a setlist’s structures in the Cloudflare D1 database', () => {
     const entry = makeEntry({ songId: 'a', songUuid: 'ua', structure, spaceDataExtra: { kept: 1 } })
     const record = sharedRecord('setlist', setlist([entry])) as SpaceSetlist
     assert.deepEqual(record.songs[0]?.extra, { kept: 1, structure })
-    const back = localRecord('setlist', record) as { songs: SetlistEntry[] }
+    const back = localRecord('setlist', record, setlist([entry])) as { songs: SetlistEntry[] }
     assert.deepEqual(back.songs[0]?.structure, structure)
     assert.deepEqual(back.songs[0]?.spaceDataExtra, { kept: 1 })
   })
