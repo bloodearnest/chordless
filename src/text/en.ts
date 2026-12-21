@@ -1893,12 +1893,11 @@ structure-use = Use for new setlists
 structure-edit = Edit
 structure-remove = Remove
 # Editing a structure: its sections, one a line, in the order sung; { $section } is a section's name ("Chorus 1").
-structure-editor-heading = Edit the structure
 structure-move-up = Move { $section } up
 structure-move-down = Move { $section } down
 structure-take-out = Take { $section } out
-# A section sung { $times } times in a row (2 or more), on the structure as it is shown.
-structure-times = { $section } ×{ $times }
+# How many times a section is sung in a row, beside it.
+structure-times = ×{ $times }
 # The count beside a section being edited, for a screen reader.
 structure-times-label = { $section }, { $times ->
     [one] once

@@ -94,78 +94,126 @@ export class SongStructures extends LitElement {
         font-size: var(--font-ui);
       }
       .intro,
-      .note,
       .why,
       .default {
         font-size: var(--font-ui-small);
         color: var(--text-secondary);
       }
+      .structures {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+        gap: 0.75rem;
+        margin-top: 0.6rem;
+      }
       .structure {
-        padding: 0.6rem 0;
-        border-bottom: 1px solid var(--border-color);
+        min-width: 0;
+        padding: 0.6rem 0.75rem;
+        border: 1px solid var(--border-color);
+        border-radius: 0.5em;
+      }
+      .structure.editing {
+        grid-column: 1 / -1;
       }
       .title {
         display: flex;
         flex-wrap: wrap;
         align-items: baseline;
+        justify-content: space-between;
         gap: 0 0.75rem;
       }
-      .steps {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.3rem;
+      .default {
+        padding: 0 0.5rem;
+        border-radius: 1em;
+        background: var(--tint);
+      }
+      ol {
         list-style: none;
-        margin: 0.4rem 0 0;
+        margin: 0.4rem 0;
         padding: 0;
       }
-      .steps li {
-        padding: 0.1rem 0.5rem;
-        border: 1px solid var(--border-color);
-        border-radius: 1em;
+      li {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+        min-height: 1.75rem;
+        border-bottom: 1px solid var(--tint-border);
+      }
+      li:last-child {
+        border-bottom: none;
+      }
+      .name {
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: break-word;
+      }
+      .times {
+        color: var(--text-secondary);
         font-size: var(--font-ui-small);
-        overflow-wrap: anywhere;
+        font-variant-numeric: tabular-nums;
+      }
+      .editor li {
+        flex-wrap: wrap;
+        padding: 0.1rem 0;
+      }
+      .editor .name {
+        flex: 1 1 7rem;
+      }
+      .controls {
+        display: flex;
+        flex: none;
+        align-items: center;
+        margin-left: auto;
+      }
+      .icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 1.75rem;
+        height: 1.75rem;
+        padding: 0;
+        border: none;
+        border-radius: 0.4rem;
+        background: none;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      .icon:hover:not(:disabled) {
+        background: var(--tint);
+      }
+      .icon:disabled {
+        opacity: 0.3;
+        cursor: default;
+      }
+      .icon:focus-visible {
+        outline: 2px solid var(--focus-ring, #3498db);
+        outline-offset: -2px;
+      }
+      .icon.take-out {
+        color: var(--text-secondary);
+      }
+      .stepper {
+        display: inline-flex;
+        align-items: center;
+        margin-right: 0.25rem;
+        border-radius: 1em;
+        background: var(--tint-subtle, var(--tint));
+      }
+      .stepper .times {
+        min-width: 1.75rem;
+        text-align: center;
       }
       .actions {
         display: flex;
         flex-wrap: wrap;
         gap: 0.5rem;
-        margin-top: 0.4rem;
+        margin-top: 0.5rem;
       }
-      .editor ol {
-        margin: 0.4rem 0;
-        padding-left: 1.25rem;
-      }
-      .editor li {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: flex-end;
-        gap: 0.25rem 0.5rem;
-        padding: 0.2rem 0;
-      }
-      .editor .name {
-        flex: 1 1 6rem;
-        min-width: 0;
-        overflow-wrap: break-word;
-      }
-      .editor .controls,
-      .editor .stepper {
-        display: flex;
-        align-items: center;
-        gap: 0.25rem;
-      }
-      .editor .times {
-        min-width: 1.75rem;
-        text-align: center;
+      .actions .btn {
+        padding: 0.4rem 0.9rem;
         font-size: var(--font-ui-small);
       }
-      .editor li .btn {
-        flex: none;
-        min-width: 2rem;
-        padding: 0.3rem 0.4rem;
-        line-height: 1;
-      }
-      .editor label {
+      label {
         display: block;
         margin-top: 0.4rem;
         font-size: var(--font-ui-small);
@@ -262,7 +310,7 @@ export class SongStructures extends LitElement {
     const may = this._may && !this._editing
     const editing = this._editing?.from === structure.name ? this._editing : null
     return html`
-      <div class="structure" data-structure=${structure.name}>
+      <section class="structure ${editing ? 'editing' : ''}" data-structure=${structure.name}>
         <div class="title">
           <h4>${t(NAME_TEXT[structure.name])}</h4>
           ${structure.isDefault ? html`<span class="default">${t('structure-default')}</span>` : nothing}
@@ -272,8 +320,10 @@ export class SongStructures extends LitElement {
             ? this._renderEditor(editing, structures)
             : html`<ol class="steps">
               ${structure.runs.map(
-                ({ section, times }) =>
-                  html`<li>${times > 1 ? t('structure-times', { section: section.name, times }) : section.name}</li>`
+                ({ section, times }) => html`<li>
+                  <span class="name">${section.name}</span>
+                  ${times > 1 ? html`<span class="times">${t('structure-times', { times })}</span>` : nothing}
+                </li>`
               )}
             </ol>`
         }
@@ -287,10 +337,7 @@ export class SongStructures extends LitElement {
                   : html`<button class="btn use" ?disabled=${this._busy} @click=${() => this._use(structure.name)}>${t('structure-use')}</button>`
               }
               <button class="btn edit" ?disabled=${this._busy} @click=${() => {
-                this._editing = {
-                  from: structure.name,
-                  runs: structure.runs,
-                }
+                this._editing = { from: structure.name, runs: structure.runs }
               }}>${t('structure-edit')}</button>
               ${
                 structure.name === 'edited'
@@ -300,7 +347,7 @@ export class SongStructures extends LitElement {
             </div>`
             : nothing
         }
-      </div>
+      </section>
     `
   }
 
@@ -308,23 +355,22 @@ export class SongStructures extends LitElement {
     const { runs } = editing
     return html`
       <div class="editor">
-        <div class="note">${t('structure-editor-heading')}</div>
         <ol>
-          ${runs.map(({ section: { name: section }, times }, index) => {
-            return html`<li>
+          ${runs.map(
+            ({ section: { name: section }, times }, index) => html`<li>
               <span class="name">${section}</span>
               <span class="controls">
                 <span class="stepper">
-                  <button class="btn fewer" ?disabled=${times === 1} aria-label=${t('structure-fewer', { section })} @click=${() => this._times(editing, index, -1)}>−</button>
-                  <span class="times" aria-label=${t('structure-times-label', { section, times })}>×${times}</span>
-                  <button class="btn more" aria-label=${t('structure-more', { section })} @click=${() => this._times(editing, index, 1)}>+</button>
+                  <button class="icon fewer" ?disabled=${times === 1} aria-label=${t('structure-fewer', { section })} @click=${() => this._times(editing, index, -1)}>−</button>
+                  <span class="times" aria-label=${t('structure-times-label', { section, times })}>${t('structure-times', { times })}</span>
+                  <button class="icon more" aria-label=${t('structure-more', { section })} @click=${() => this._times(editing, index, 1)}>+</button>
                 </span>
-                <button class="btn up" ?disabled=${index === 0} aria-label=${t('structure-move-up', { section })} @click=${() => this._move(editing, index, -1)}>↑</button>
-                <button class="btn down" ?disabled=${index === runs.length - 1} aria-label=${t('structure-move-down', { section })} @click=${() => this._move(editing, index, 1)}>↓</button>
-                <button class="btn take-out" aria-label=${t('structure-take-out', { section })} @click=${() => this._takeOut(editing, index)}>✕</button>
+                <button class="icon up" ?disabled=${index === 0} aria-label=${t('structure-move-up', { section })} @click=${() => this._move(editing, index, -1)}>↑</button>
+                <button class="icon down" ?disabled=${index === runs.length - 1} aria-label=${t('structure-move-down', { section })} @click=${() => this._move(editing, index, 1)}>↓</button>
+                <button class="icon take-out" aria-label=${t('structure-take-out', { section })} @click=${() => this._takeOut(editing, index)}>✕</button>
               </span>
             </li>`
-          })}
+          )}
         </ol>
         ${runs.length ? nothing : html`<div class="why">${t('structure-needs-a-section')}</div>`}
         <label>
@@ -350,7 +396,9 @@ export class SongStructures extends LitElement {
     return html`
       <h3>${t('structures-heading')}</h3>
       <div class="intro">${t('structures-intro')}</div>
-      ${structures.structures.map(structure => this._renderStructure(structure, structures))}
+      <div class="structures">
+        ${structures.structures.map(structure => this._renderStructure(structure, structures))}
+      </div>
     `
   }
 }

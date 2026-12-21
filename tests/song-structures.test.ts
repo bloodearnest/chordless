@@ -75,8 +75,10 @@ describe('song-structures', () => {
   }
   const stored = async () => (await db.getSong('u1'))?.form as unknown as FormDocument
   const steps = (element: SongStructures, name: string) =>
-    [...root(element).querySelectorAll(`[data-structure="${name}"] .steps li`)].map(
-      li => li.textContent
+    [...root(element).querySelectorAll(`[data-structure="${name}"] .steps li`)].map(li =>
+      [li.querySelector('.name')?.textContent, li.querySelector('.times')?.textContent]
+        .filter(Boolean)
+        .join(' ')
     )
 
   it('shows each structure by its sections, the default marked, and why the sheet’s may be wrong', async () => {
