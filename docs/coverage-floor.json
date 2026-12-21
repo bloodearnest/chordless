@@ -44,7 +44,7 @@
   },
   "src/js/score-pdf.ts": {
     "lines": 40,
-    "branches": 38,
+    "branches": 40,
     "functions": 22
   },
   "src/js/score-pdfjs.ts": {
