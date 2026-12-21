@@ -1,7 +1,7 @@
 import type { Env } from '../worker/src/env.ts'
-import { handleLibrarySongs } from '../worker/src/library-songs.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { d1Db } from './d1-db.ts'
+import { handleLibrarySongs } from './library-song-request.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
 export const FULL_TIMESTAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/

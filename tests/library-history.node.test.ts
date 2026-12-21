@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { handleLibraryHistory, isLibraryHistoryPath } from '../worker/src/library-history.ts'
-import { handleLibrarySongs } from '../worker/src/library-songs.ts'
 import { setup } from './library-activity-setup.ts'
+import { handleLibrarySongs } from './library-song-request.ts'
 
 const HISTORY = '/api/libraries/lib/songs/s1/history'
 type Entry = {

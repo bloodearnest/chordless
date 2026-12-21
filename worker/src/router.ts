@@ -21,7 +21,6 @@ import { isCrossOrigin, jsonResponse, message } from './http.ts'
 import { handleLibraryHistory, isLibraryHistoryPath } from './library-history.ts'
 import { handleLibraryPads, isLibraryPadPath } from './library-pads.ts'
 import { handleLibraryPdf, isLibraryPdfPath } from './library-pdf.ts'
-import { handleLibrarySongs, isLibrarySongPath } from './library-songs.ts'
 import { handleOverlays, isOverlayPath } from './overlays.ts'
 import { handlePrintPdf, PRINT_PDF_PATH } from './print-pdf.ts'
 import {
@@ -106,8 +105,6 @@ async function route(
     if (isChurchActivityPath(path)) return await handleChurchActivity(request, env)
 
     if (isChurchPath(path)) return await handleChurch(request, env)
-
-    if (isLibrarySongPath(path)) return await handleLibrarySongs(request, env)
 
     if (isLibraryHistoryPath(path)) return await handleLibraryHistory(request, env)
 

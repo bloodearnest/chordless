@@ -14,6 +14,23 @@ Hono handles the following internal operations.
 | GET | `/api/account/setlists` | Read personal setlists in date and id order |
 | POST | `/api/account/setlists/batch` | Apply up to 100 changes in order |
 
+The library song operations below are available at both `/api/libraries/{scopeId}/songs`
+and `/api/teams/{scopeId}/library/songs`. The latter resolves the team's church library.
+
+| Method | Suffix | Purpose |
+| --- | --- | --- |
+| GET | (none) | List song metadata with an ETag |
+| GET | `/{songId}/bundle` | Read the song and its chart and score |
+| PUT | `/{songId}` | Create, update or merge a song |
+| PATCH | `/{songId}` | Delete or restore a song at a given version |
+
+`worker/src/library-song-api.ts` registers the same operations for both scopes. Older
+calls with the extra `library/` segment for a library or without it for a team still work.
+The Worker calls `authorizeLibrary` before dispatching to a song handler, including before
+refusing unsupported methods. Responses vary by Authorization and use `private, no-store`,
+including refusals and 304s. The existing metadata and bundle parsers enforce size limits
+and paired edit fields. A bundle keeps its original field order for serialization and hashing.
+
 In `worker/src/router.ts`, tracing wraps the whole request and the origin check runs before
 dispatch. Hono sees the same URL pathname as the existing router. HEAD on `/api/account` still
 falls through to assets. Personal sync authenticates unsupported methods, including HEAD,
@@ -60,11 +77,16 @@ SQLite fixture and calls the Worker in process. Replaying a batch checks the res
 and stored state against the sync model a second time. A conditional read checks the
 ETag and the empty 304 response.
 
+The same suite generates song IDs and bundles from the OpenAPI components. It writes
+through a team URL, checks the song through its library, then deletes and restores it
+across both scopes. `just test-node tests/library-server-contract.node.test.ts` compares
+personal library requests with the in-memory model and checks the song schemas by status.
+
 The test checks the expected HTTP status independently and selects the registered Zod
 response schema by the actual status. When adding an operation, include it in a property
 with an independent expectation for its effects. Extend the generator for new schema shapes.
 
-1. Move library content, then churches and teams, shares and overlays, and finally sessions.
+1. Move library history, pads and PDFs, then churches and teams, shares and overlays, and finally sessions.
    Keep sockets, Durable Objects, telemetry, share pages and static files on their current paths.
 2. Review the specification diff against main, eventually against the Stable release.
    Choosing a compatibility checker is still open.

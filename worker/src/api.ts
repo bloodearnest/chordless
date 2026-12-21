@@ -3,9 +3,11 @@ import type { RouteConfig } from '@hono/zod-openapi'
 import { type Handler, Hono, type MiddlewareHandler } from 'hono'
 import { z } from 'zod'
 import { accountInfo, cleanName } from './account.ts'
+import { authenticated, errorBody, json } from './api-contract.ts'
 import type { Env } from './env.ts'
 import { jsonResponse, privateResponse, Refusal, readJson } from './http.ts'
 import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
+import { isSongPath, registerLibrarySongs } from './library-song-api.ts'
 import {
   libraryCreated,
   personalChanges,
@@ -26,7 +28,7 @@ const setlistsPath = '/api/account/setlists'
 const batchPath = `${setlistsPath}/batch`
 const personalPaths = new Set([libraryPath, libraryAlias, setlistsPath, batchPath])
 
-type Api = {
+export type Api = {
   Bindings: Env
   Variables: { accountId: string; db: NonNullable<Env['DB']> }
 }
@@ -45,9 +47,9 @@ export async function routeApi(
   env: Env,
   path: string
 ): Promise<Response | undefined> {
-  // Hono maps HEAD to GET. Only personal sync owns unsupported methods, including HEAD.
+  // Hono maps HEAD to GET. Personal sync and library songs authenticate HEAD before refusing it.
   const personal = personalPaths.has(path)
-  if (request.method === 'HEAD' && !personal) return undefined
+  if (request.method === 'HEAD' && !personal && !isSongPath(path)) return undefined
   const response = await api.fetch(request, env)
   if (response === unmatched) return undefined
   return personal ? privateResponse(response) : response
@@ -73,28 +75,11 @@ const signedIn: MiddlewareHandler<Api> = async (c, next) => {
   await next()
 }
 
-const json = <T extends z.ZodType>(schema: T) => ({ 'application/json': { schema } })
-const errorBody = json(z.object({ error: z.string() }).meta({ id: 'ApiError' }))
 export const accountSchema = z.strictObject({
   name: z.string().nullable(),
   emails: z.array(z.strictObject({ email: z.string(), provider: z.enum(['email', 'google']) })),
   googleEmail: z.string().nullable(),
 })
-const security: Record<string, string[]>[] = [{ session: [] }, { bearer: [] }]
-const authenticated = {
-  tags: ['internal'],
-  security,
-  responses: {
-    401: { description: 'Sign in first', content: errorBody },
-    403: { description: 'Cross-origin request', content: errorBody },
-    500: {
-      description: 'Internal server error',
-      content: json(
-        z.object({ error: z.string(), message: z.string() }).meta({ id: 'InternalError' })
-      ),
-    },
-  },
-}
 const account = {
   ...authenticated,
   path: '/api/account',
@@ -222,3 +207,5 @@ signedInRoute(
 // Authenticate unsupported methods before returning the same private 404 as before.
 for (const path of personalPaths)
   api.all(path, signedIn, () => jsonResponse({ error: 'Not found' }, 404))
+
+registerLibrarySongs(api, internalRoutes)

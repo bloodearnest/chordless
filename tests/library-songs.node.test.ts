@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
 import type { Env } from '../worker/src/env.ts'
-import { handleLibrarySongs } from '../worker/src/library-songs.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { d1Db } from './d1-db.ts'
+import { handleLibrarySongs } from './library-song-request.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
 
@@ -153,15 +153,34 @@ test('library song bundles are private, versioned and stored under their library
     ).status,
     401
   )
-  assert.equal(
-    (
-      await handleLibrarySongs(
-        await request('reader', 'GET', '/api/libraries/library-church-a/songs/song-1/unknown'),
+  for (const root of [
+    '/api/libraries/library-church-a/songs',
+    '/api/libraries/library-church-a/library/songs',
+    '/api/teams/team-a/songs',
+    '/api/teams/team-a/library/songs',
+  ]) {
+    assert.equal((await handleLibrarySongs(await request('reader', 'GET', root), env)).status, 200)
+    for (const suffix of ['', '/song-1', '/song-1/bundle']) {
+      const target = root + suffix
+      const head = await handleLibrarySongs(await request('reader', 'HEAD', target), env)
+      assert.equal(head.status, 404)
+      const refused = await handleLibrarySongs(await request('reader', 'DELETE', target), env)
+      assert.equal(refused.status, 404)
+      assert.deepEqual(await refused.json(), { error: 'Not found' })
+      assert.equal(refused.headers.get('Cache-Control'), 'private, no-store')
+      assert.equal(refused.headers.get('Vary'), 'Authorization')
+      const anonymous = await handleLibrarySongs(
+        new Request(`https://example.test${target}`, { method: 'DELETE' }),
         env
       )
-    ).status,
-    404
-  )
+      assert.equal(anonymous.status, 401)
+    }
+  }
+  for (const suffix of ['/unknown', '/', '%31', 'x'.repeat(65)]) {
+    const fallback = await handleLibrarySongs(await request('reader', 'GET', path + suffix), env)
+    assert.equal(fallback.status, 200)
+    assert.equal(fallback.headers.get('Vary'), null)
+  }
   assert.equal(
     (
       await handleLibrarySongs(
