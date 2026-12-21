@@ -19,10 +19,12 @@ import type {
   SongWithContent,
 } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
-import { normalizeTitle } from './db.ts'
+import { NO_CHANGE, normalizeTitle } from './db.ts'
 import { keyOfChart } from './library-repair.ts'
 import { ChordProParser } from './parser.ts'
+import type { FormDocument } from './song-form-document.ts'
 import { songSource } from './song-source.ts'
+import { formOf } from './song-structures.ts'
 import { reportError } from './telemetry/telemetry.ts'
 import { ulid } from './ulid.ts'
 import { hashText } from './utils/hash.ts'
@@ -716,6 +718,23 @@ export async function setSongRange(
   })
   parseCache.delete(song.chordproFileId)
   return database.saveSong({ ...song, contentHash, modifiedDate: now })
+}
+
+/**
+ * Change a song's form (its structures: docs/RECONCILE.md, "Structures") as it is stored on this device; the library's sync sends it,
+ * as it does any change to a song's details. Nothing is changed for a song with no form of the version this reads
+ */
+export async function changeSongForm(
+  songUuid: string,
+  change: (form: FormDocument) => FormDocument,
+  db: ChordlessDB
+): Promise<SongRecord | undefined> {
+  return db.updateSong(songUuid, song => {
+    const form = formOf(song.form)
+    if (!form) return NO_CHANGE
+    song.form = change(form) as unknown as Record<string, unknown>
+    song.modifiedDate = new Date().toISOString()
+  })
 }
 
 /** Who made a chart that replaces or joins the library's: where it is from, and who imported it */

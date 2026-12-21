@@ -62,6 +62,8 @@ toast-setlist-create-failed = Couldn't create the setlist.
 ## Songs
 
 toast-range-save-failed = Couldn't save the melody range.
+# A song's structure (the order its sections are sung in) could not be saved on this device.
+toast-structure-save-failed = Couldn't save the structure.
 
 toast-annotation-save-failed = Couldn't save the annotation. It is as it was.
 
@@ -1872,6 +1874,41 @@ versions-merge-which = The song to merge in
 versions-merge-choose = Choose a song
 versions-fill = Fill in details one is missing (artist, copyright, tempo, time) from the other. Details already there are never changed.
 versions-merge-button = Merge as a variant
+
+## A song's structures, in its info dialog: the orders its sections are sung in (docs/RECONCILE.md, "Structures")
+
+structures-heading = Structure
+structures-intro = The order the song's sections are sung in. The default structure is the one used when the song is added to a setlist.
+# Where each structure came from, as its heading.
+structure-name-sheet = From the lead sheet
+structure-name-chart = From the chart
+structure-name-edited = Edited
+# Beside the song's default structure: the one a setlist copies when the song is added to it.
+structure-default = Default
+# Why the lead sheet's structure may be wrong, under it.
+structure-why-ending-mark = A 1st ending on this sheet is marked on its first bar only, so it may be read wrong: check it against the sheet.
+structure-why-missing-section = It leaves out a section of the chart that has words.
+# The buttons on a structure.
+structure-use = Make default
+structure-edit = Edit
+structure-remove = Remove
+# Editing a structure: its sections, one a line, in the order sung; { $section } is a section's name ("Chorus 1").
+structure-move-up = Move { $section } up
+structure-move-down = Move { $section } down
+structure-take-out = Take { $section } out
+# How many times a section is sung in a row, beside it.
+structure-times = ×{ $times }
+# The count beside a section being edited, for a screen reader.
+structure-times-label = { $section }, { $times ->
+    [one] once
+   *[other] { $times } times
+  }
+structure-fewer = Sing { $section } one time fewer
+structure-more = Sing { $section } one more time
+structure-add = Add a section
+structure-add-choose = Choose a section
+structure-save = Save
+structure-needs-a-section = A structure needs at least one section.
 
 ## A song's history: what changed, by whom, and putting an earlier version back
 history-heading = History

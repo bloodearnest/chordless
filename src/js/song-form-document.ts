@@ -13,11 +13,12 @@ import { type Binding, bindSheet, boxLabel } from './form-binding.ts'
 import type { Score } from './score.ts'
 import { landingBars, playSteps, type SheetSection, sheetSections } from './score-structure.ts'
 import { chartForm, type Relation } from './song-form.ts'
+import { defaultOf } from './song-structures.ts'
 import { ulid } from './ulid.ts'
 import { sha256Hex } from './utils/bytes.ts'
 
 /** The version of the code that works a form out: a form made by an older one is stale, and is worked out again */
-export const FORM_VERSION = 5
+export const FORM_VERSION = 6
 
 /** A part of the lead sheet bound to a section: a row of words under a boxed section of it */
 export interface SheetPart {
@@ -232,9 +233,8 @@ export async function formDocument(
       )
       return section ? (ids.get(section.id) as string) : id
     })
-    // (the order is what a structure says, not how many times each is sung, which people change: a section sung again straight
-    // after itself is one step)
-    const steps = named.filter((id, k) => k === 0 || id !== named[k - 1])
+    // (a section sung again straight after itself is a step again: shown as one, with how many times, "Chorus ×2")
+    const steps = named
     if (steps.length && steps.every(id => id !== null)) {
       for (const doubt of readingDoubts(sheet.score)) doubts.add(doubt)
       // (every section of the chart with words is sung: in a step, or within a box the structure sings)
@@ -277,11 +277,7 @@ export async function formDocument(
   // (the default: a person's choice, where that structure is still there; else the edited, the sheet's where it is sure, the chart's)
   const chosen =
     previous?.v === 2 && previous.default.by === 'person' ? previous.default.structure : null
-  const byCode: StructureName = edited ? 'edited' : sheetStructure?.sure ? 'sheet' : 'chart'
-  const defaultStructure: FormDocument['default'] =
-    chosen && structures[chosen]
-      ? { structure: chosen, by: 'person' }
-      : { structure: byCode, by: 'code' }
+  const defaultStructure = defaultOf(structures, chosen)
 
   return {
     v: 2,

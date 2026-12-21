@@ -173,6 +173,82 @@ test.describe('Song info', () => {
     await expect(page.locator('#library-song-info-dialog song-info')).toContainText('Key')
   })
 
+  test('the song info shows its structures, and one can be edited, on a 320px phone without scrolling sideways', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    const section = (id: string, name: string) => ({
+      id,
+      kind: 'verse',
+      name,
+      words: true,
+      chart: [],
+      sheet: [],
+    })
+    const sections = [
+      section('v', 'Verse 1'),
+      section('p', 'Pre-Chorus 1'),
+      section('c', 'Chorus 1'),
+      section('i', 'Instrumental 2'),
+      section('b', 'Bridge (Vamp)'),
+    ]
+    await seedSong(page, {
+      form: {
+        v: 2,
+        made: { chart: 'c', sheet: 's', by: 5 },
+        sections,
+        unplaced: [],
+        structures: {
+          sheet: {
+            steps: ['v', 'p', 'c', 'i', 'v', 'p', 'c', 'i', 'b', 'c', 'c'],
+            sure: false,
+            why: ['ending-mark'],
+          },
+          chart: { steps: ['v', 'p', 'c', 'b'] },
+          edited: null,
+        },
+        default: { structure: 'chart', by: 'code' },
+        split: null,
+      },
+    })
+    await openApp(page, '/songs/info-test-song')
+    await expect(page.locator('#library-app-header')).toContainText('Info Test Song')
+    await page.locator('#library-app-header').getByRole('button', { name: 'Information' }).click()
+    const structures = page.locator('#library-song-info-dialog song-structures')
+    await expect(structures).toContainText('From the lead sheet')
+    // (how far the dialog scrolls sideways, and what sticks out: so a failure says what to fix)
+    const sideways = () =>
+      page.evaluate(() => {
+        const dialog = document.querySelector('#library-song-info-dialog')
+        const body = dialog?.shadowRoot
+          ?.querySelector('app-modal')
+          ?.shadowRoot?.querySelector('.modal-body') as HTMLElement
+        const edge = body.getBoundingClientRect().left + body.clientWidth
+        const out: string[] = []
+        const walk = (root: ParentNode, path: string) => {
+          for (const element of root.querySelectorAll('*')) {
+            const right = element.getBoundingClientRect().right
+            const name = `${path} ${element.localName}${element.className ? `.${String(element.className).split(' ').join('.')}` : ''}`
+            if (right > edge + 0.5) out.push(`${name} +${Math.round(right - edge)}`)
+            if (element.shadowRoot) walk(element.shadowRoot, name)
+          }
+        }
+        walk(dialog?.shadowRoot as ShadowRoot, '')
+        return { by: body.scrollWidth - body.clientWidth, out: out.slice(-8) }
+      })
+    const fits = async () => {
+      const { by, out } = await sideways()
+      expect(by, out.join('\n')).toBeLessThanOrEqual(0)
+    }
+    await fits()
+    await structures
+      .locator('[data-structure="sheet"]')
+      .getByRole('button', { name: 'Edit' })
+      .click()
+    await expect(structures.locator('.editor')).toBeVisible()
+    await fits()
+  })
+
   test('the song info says the melody range, how wide it is, and how it fits', async ({ page }) => {
     await seedSong(page, { range: 'D4-E5' })
     await openApp(page, '/songs/info-test-song')

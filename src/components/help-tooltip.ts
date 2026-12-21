@@ -57,7 +57,6 @@ export class HelpTooltip extends LitElement {
       position: absolute;
       bottom: calc(100% + 0.35rem);
       left: 50%;
-      transform: translate(-50%, 0.2rem);
       background: rgba(0, 0, 0, 0.9);
       color: white;
       padding: 0.35rem 0.5rem;
@@ -69,11 +68,8 @@ export class HelpTooltip extends LitElement {
       max-width: var(--help-tooltip-max-width, none);
       white-space: var(--help-tooltip-white-space, nowrap);
       box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
-      opacity: 0;
-      pointer-events: none;
-      transition:
-        opacity 150ms ease,
-        transform 150ms ease;
+      /* (hidden, it takes no room: faded out, it still widened what it is in, and a phone's dialog scrolled sideways) */
+      display: none;
       z-index: 10;
     }
 
@@ -89,9 +85,16 @@ export class HelpTooltip extends LitElement {
     }
 
     .tooltip.visible {
-      opacity: 1;
-      pointer-events: auto;
+      display: block;
       transform: translate(-50%, -0.1rem);
+      animation: appear 150ms ease;
+    }
+
+    @keyframes appear {
+      from {
+        opacity: 0;
+        transform: translate(-50%, 0.2rem);
+      }
     }
   `
 

@@ -15,6 +15,7 @@ import './song-info.ts'
 import type { SongVersionsChangedEvent } from './song-versions.ts'
 import './song-versions.ts'
 import './song-history.ts'
+import './song-structures.ts'
 import './status-message.ts'
 
 /**
@@ -192,7 +193,8 @@ export class SongInfoDialog extends LitElement {
       ></song-info>
       ${
         song
-          ? html`<song-versions
+          ? html`<song-structures .uuid=${song.uuid} .db=${this.db}></song-structures>
+            <song-versions
               .songId=${song.id}
               .db=${this.db}
               @song-versions:changed=${(event: SongVersionsChangedEvent) => {

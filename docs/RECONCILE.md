@@ -255,8 +255,9 @@ bars lead into the next one, or end the song. A go bound to no section sure leav
 
 A fix to the reader takes a case off the list; it does not change the design. **What matters is the order sections are sung in,
 not how many times each is repeated** (the owner, 2026-12-21: people change the repeats anyway), so a repeat counted once (Way
-Maker's bridge, four times on its sheet, is one go) does not make the sheet's structure unsure. For the same reason a section sung again
-straight after itself is one step (God Is Able's intro, played twice, is one Intro), and a box named for two sections, "INTRO /
+Maker's bridge, four times on its sheet, is one go) does not make the sheet's structure unsure. But the times a section is sung count
+too (the owner, 2026-12-21), so a section sung again straight after itself is a step each time, shown as one with how many ("Chorus
+×2"; `FORM_VERSION` 6; from 5 it was one step), and a box named for two sections, "INTRO /
 TURNAROUND", is the first the first time the sheet comes to it and the second each time after (God Is Able's turnaround is its
 intro's box, gone back to by a D.C.).
 
@@ -291,6 +292,14 @@ structure from the sheet at all (a sheet that names no sections).
 (2) the backfill run again (done, `FORM_VERSION` 5, 2026-12-21), (3) the setlist's `structure`, copied in when a song is added to a
 setlist or comes in an imported one (built; editing it is (4)'s), (4) a screen to see a song's orders in the library and
 choose or edit one (with the import wizard's "confirm the order").
+
+**The library's part of (4) (built)**: the song's info dialog has a "Structure" part (`src/components/song-structures.ts`, the
+changes in `src/js/song-structures.ts`): each structure by its sections' names (one sung again straight after itself once, with its times: "Chorus ×2"), the default marked, and why the
+sheet's may be wrong. A writer or above (anyone, in their own space) makes another the default ("Make default", a person's
+choice), edits one (its sections moved up or down, taken out or added, and how many times each is sung in a row, "Chorus ×2", set with − and +; saved as the edited one, the default from then on), or
+removes the edited one (the default goes back to the person's choice, or the code's). The change is made to the song's form on the
+device and sent by the library's sync, as any change to a song's details: the Worker already takes a song's `form`. Editing a
+setlist's copy is the next pull request; the live setlist follows a structure after that.
 
 ## What it replaces and what it keeps
 

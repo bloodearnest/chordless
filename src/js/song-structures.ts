@@ -1,0 +1,133 @@
+/**
+ * A song's structures in the library (docs/RECONCILE.md, "Structures"), as a person sees and changes them: the sheet's, the chart's
+ * and one a person edited, which is the default, and the changes a person makes to them (choosing the default, editing one,
+ * removing the edited one). Pure: the form is read and given back, and the caller keeps it. Only types are read from
+ * `song-form-document.ts`, so the library does not load the code that works a form out.
+ */
+import type { Doubt, FormDocument, StructureName } from './song-form-document.ts'
+
+/** A section a structure can name: its lasting id and its name in the chart ("Chorus 1") */
+export interface StructureSection {
+  id: string
+  name: string
+}
+
+/** A section and how many times it is sung in a row: "Chorus ×2" */
+export interface Run {
+  section: StructureSection
+  times: number
+}
+
+export interface ShownStructure {
+  name: StructureName
+  /** Its steps, those of its sections that are in the form, a section sung again straight after itself one with its times */
+  runs: Run[]
+  /** The one a setlist copies when a song is added to it */
+  isDefault: boolean
+  /** Why the sheet's is not sure (none for the chart's and the edited one) */
+  why: Doubt[]
+  sure: boolean
+}
+
+export interface SongStructures {
+  structures: ShownStructure[]
+  /** The song's sections, which an edited structure can name */
+  sections: StructureSection[]
+  /** A person chose the default (not this code) */
+  chosen: boolean
+}
+
+const NAMES: readonly StructureName[] = ['edited', 'sheet', 'chart']
+
+/**
+ * The default structure: a person's choice, where that structure is there; else the edited one, the sheet's where it is sure, or
+ * the chart's
+ */
+export function defaultOf(
+  structures: FormDocument['structures'],
+  chosen: StructureName | null
+): FormDocument['default'] {
+  if (chosen && structures[chosen]) return { structure: chosen, by: 'person' }
+  const byCode = structures.edited ? 'edited' : structures.sheet?.sure ? 'sheet' : 'chart'
+  return { structure: byCode, by: 'code' }
+}
+
+/** A form of the version this reads (2), or none */
+export function formOf(form: unknown): FormDocument | null {
+  const kept = form as FormDocument | null | undefined
+  return kept?.v === 2 && kept.structures?.chart && Array.isArray(kept.sections) ? kept : null
+}
+
+/** What a song's form says of its structures, the edited one first, then the sheet's and the chart's; none with no form */
+export function songStructures(form: unknown): SongStructures | null {
+  const kept = formOf(form)
+  if (!kept) return null
+  const sections = kept.sections.map(({ id, name }) => ({ id, name }))
+  const byId = new Map(sections.map(section => [section.id, section]))
+  const structures = NAMES.flatMap(name => {
+    const structure = kept.structures[name]
+    if (!structure) return []
+    const runs = runsOf(structure.steps.flatMap(id => byId.get(id) ?? []))
+    const sheet = name === 'sheet' ? kept.structures.sheet : null
+    return [
+      {
+        name,
+        runs,
+        isDefault: kept.default.structure === name,
+        why: sheet?.why ?? [],
+        sure: sheet ? sheet.sure : true,
+      },
+    ]
+  })
+  return { structures, sections, chosen: kept.default.by === 'person' }
+}
+
+/** Steps as runs: a section sung again straight after itself is one, with how many times */
+export function runsOf(steps: StructureSection[]): Run[] {
+  const runs: Run[] = []
+  for (const section of steps) {
+    const last = runs.at(-1)
+    if (last?.section.id === section.id) last.times++
+    else runs.push({ section, times: 1 })
+  }
+  return runs
+}
+
+/** Runs as they are to be shown after a change: one of a section straight after another of it joined into one, and none sung no times */
+export function tidyRuns(runs: Run[]): Run[] {
+  return runsOf(runs.flatMap(run => Array.from({ length: run.times }, () => run.section)))
+}
+
+/** Runs as steps, the ids of their sections: each as many times as it is sung */
+export function stepsOf(runs: Run[]): string[] {
+  return runs.flatMap(run => Array.from({ length: run.times }, () => run.section.id))
+}
+
+/** The form with this structure as its default, chosen by a person */
+export function withDefault(form: FormDocument, name: StructureName): FormDocument {
+  return { ...form, default: defaultOf(form.structures, name) }
+}
+
+/**
+ * The form with a structure a person edited (the sections' ids, in the order sung): the default from now on, which a form worked out
+ * again keeps. `by` is who, `at` when (an ISO time)
+ */
+export function withEdited(
+  form: FormDocument,
+  steps: string[],
+  { by, at }: { by?: string; at: string }
+): FormDocument {
+  const known = new Set(form.sections.map(section => section.id))
+  const kept = steps.filter(id => known.has(id))
+  if (!kept.length) return form
+  const edited = { steps: kept, ...(by ? { by } : {}), at }
+  const structures = { ...form.structures, edited }
+  return { ...form, structures, default: defaultOf(structures, 'edited') }
+}
+
+/** The form without its edited structure: the default goes back to the sheet's or the chart's, as this code would choose */
+export function withoutEdited(form: FormDocument): FormDocument {
+  const structures = { ...form.structures, edited: null }
+  const chosen = form.default.by === 'person' ? form.default.structure : null
+  return { ...form, structures, default: defaultOf(structures, chosen) }
+}
