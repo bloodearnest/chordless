@@ -146,6 +146,88 @@
         ],
         "additionalProperties": false
       },
+      "PersonalOverlays": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "body": {
+            "type": "object",
+            "properties": {
+              "settings": {
+                "type": "object",
+                "properties": {
+                  "musician_type": {
+                    "type": ["string", "null"]
+                  },
+                  "section_defaults": {
+                    "type": ["string", "null"]
+                  },
+                  "enable_capo": {
+                    "type": ["string", "null"]
+                  },
+                  "enabled_capo": {
+                    "type": ["string", "null"]
+                  },
+                  "enable_pitch": {
+                    "type": ["string", "null"]
+                  },
+                  "pitch": {
+                    "type": ["string", "null"]
+                  },
+                  "tuning": {
+                    "type": ["string", "null"]
+                  },
+                  "chord_tint": {
+                    "type": ["string", "null"]
+                  },
+                  "chart_colours_light": {
+                    "type": ["string", "null"]
+                  },
+                  "chart_colours_dark": {
+                    "type": ["string", "null"]
+                  },
+                  "use-nashville": {
+                    "type": ["string", "null"]
+                  },
+                  "nashville-minor": {
+                    "type": ["string", "null"]
+                  },
+                  "use-unicode-accidentals": {
+                    "type": ["string", "null"]
+                  },
+                  "note-names": {
+                    "type": ["string", "null"]
+                  },
+                  "lead-sheet-real-book": {
+                    "type": ["string", "null"]
+                  }
+                }
+              },
+              "setlists": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              },
+              "songs": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "object",
+                  "additionalProperties": {}
+                }
+              }
+            },
+            "required": ["settings", "setlists", "songs"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["version", "body"],
+        "additionalProperties": false
+      },
       "LibrarySong": {
         "type": "object",
         "properties": {
@@ -558,6 +640,145 @@
           }
         },
         "required": ["code", "expiresAt", "emailed"],
+        "additionalProperties": false
+      },
+      "ShareLink": {
+        "type": "object",
+        "properties": {
+          "shareId": {
+            "type": "string",
+            "pattern": "^sh_[A-Za-z0-9_-]{22}$"
+          },
+          "expiresAt": {
+            "type": "string"
+          }
+        },
+        "required": ["shareId", "expiresAt"],
+        "additionalProperties": false
+      },
+      "SharedSetlist": {
+        "type": "object",
+        "properties": {
+          "shareId": {
+            "type": "string",
+            "pattern": "^sh_[A-Za-z0-9_-]{22}$"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "setlist": {
+            "type": "object",
+            "properties": {
+              "setlistId": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              "date": {
+                "type": "string"
+              },
+              "time": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "leader": {
+                "type": ["string", "null"]
+              },
+              "songs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "songUuid": {
+                      "type": "string"
+                    },
+                    "songId": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["songUuid", "songId", "title"],
+                  "additionalProperties": {}
+                }
+              }
+            },
+            "required": ["setlistId", "date", "time", "type", "name", "leader", "songs"],
+            "additionalProperties": false
+          },
+          "songs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "songUuid": {
+                  "type": "string"
+                },
+                "songId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "ccli": {
+                  "type": ["string", "null"]
+                },
+                "key": {
+                  "type": ["string", "null"]
+                },
+                "licence": {
+                  "type": ["string", "null"]
+                },
+                "isDefault": {
+                  "type": "boolean"
+                },
+                "variantOf": {
+                  "type": ["string", "null"]
+                },
+                "variantLabel": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "integer"
+                },
+                "deletedChart": {
+                  "type": "boolean",
+                  "enum": [true]
+                },
+                "bundle": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/SongBundle"
+                    },
+                    {
+                      "type": ["object", "null"]
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "songUuid",
+                "songId",
+                "title",
+                "ccli",
+                "key",
+                "licence",
+                "isDefault",
+                "variantOf",
+                "variantLabel",
+                "version",
+                "bundle"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["shareId", "expiresAt", "setlist", "songs"],
         "additionalProperties": false
       }
     },
@@ -1245,6 +1466,325 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Personal storage is not available",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/account/overlays": {
+      "get": {
+        "tags": ["internal"],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "readOverlays",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "If-None-Match",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Personal settings and reachable overlays",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": ["private, no-cache"]
+                }
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string",
+                  "enum": ["Authorization"]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalOverlays"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Overlays unchanged",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": ["private, no-cache"]
+                }
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string",
+                  "enum": ["Authorization"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Cross-origin request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Personal storage is not available",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": ["internal"],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "writeOverlays",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "baseVersion": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "body": {
+                    "type": "object",
+                    "properties": {
+                      "settings": {
+                        "type": "object",
+                        "properties": {
+                          "musician_type": {
+                            "type": ["string", "null"]
+                          },
+                          "section_defaults": {
+                            "type": ["string", "null"]
+                          },
+                          "enable_capo": {
+                            "type": ["string", "null"]
+                          },
+                          "enabled_capo": {
+                            "type": ["string", "null"]
+                          },
+                          "enable_pitch": {
+                            "type": ["string", "null"]
+                          },
+                          "pitch": {
+                            "type": ["string", "null"]
+                          },
+                          "tuning": {
+                            "type": ["string", "null"]
+                          },
+                          "chord_tint": {
+                            "type": ["string", "null"]
+                          },
+                          "chart_colours_light": {
+                            "type": ["string", "null"]
+                          },
+                          "chart_colours_dark": {
+                            "type": ["string", "null"]
+                          },
+                          "use-nashville": {
+                            "type": ["string", "null"]
+                          },
+                          "nashville-minor": {
+                            "type": ["string", "null"]
+                          },
+                          "use-unicode-accidentals": {
+                            "type": ["string", "null"]
+                          },
+                          "note-names": {
+                            "type": ["string", "null"]
+                          },
+                          "lead-sheet-real-book": {
+                            "type": ["string", "null"]
+                          },
+                          "font_ui": {
+                            "type": ["string", "null"]
+                          },
+                          "font_lyrics": {
+                            "type": ["string", "null"]
+                          },
+                          "font_chords": {
+                            "type": ["string", "null"]
+                          },
+                          "font_annotations": {
+                            "type": ["string", "null"]
+                          }
+                        }
+                      },
+                      "setlists": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "additionalProperties": {}
+                        }
+                      },
+                      "songs": {
+                        "type": "object",
+                        "additionalProperties": {
+                          "type": "object",
+                          "additionalProperties": {}
+                        }
+                      }
+                    },
+                    "additionalProperties": false,
+                    "description": "Up to 1,048,576 UTF-16 code units after JSON serialization. Missing sections default to empty objects."
+                  }
+                },
+                "required": ["baseVersion", "body"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    }
+                  },
+                  "required": ["version"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Cross-origin request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Overlays changed on another device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "current": {
+                      "$ref": "#/components/schemas/PersonalOverlays"
+                    }
+                  },
+                  "required": ["error", "current"],
+                  "additionalProperties": false
                 }
               }
             }
@@ -9550,6 +10090,531 @@
           },
           "503": {
             "description": "Churches are not available",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shares": {
+      "get": {
+        "tags": ["internal"],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "findSetlistShare",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "setlistId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active share",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareLink"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Cross-origin request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such share or setlist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sharing is not available",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["internal"],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "createSetlistShare",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "setlistId": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                  }
+                },
+                "required": ["setlistId"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New share",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareLink"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Cross-origin request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such share or setlist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already shared or changed concurrently",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "shareId": {
+                      "type": "string",
+                      "pattern": "^sh_[A-Za-z0-9_-]{22}$"
+                    },
+                    "expiresAt": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["error"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sharing is not available",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shares/{shareId}": {
+      "get": {
+        "tags": ["internal"],
+        "security": [],
+        "operationId": "readSharedSetlist",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^sh_[A-Za-z0-9_-]{22}$"
+            },
+            "required": true,
+            "name": "shareId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "required": false,
+            "name": "If-None-Match",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current setlist and charts",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": ["no-cache"]
+                }
+              },
+              "X-Robots-Tag": {
+                "schema": {
+                  "type": "string",
+                  "enum": ["noindex, nofollow"]
+                }
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string",
+                  "enum": ["Authorization"]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedSetlist"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Share unchanged",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "enum": ["no-cache"]
+                }
+              },
+              "X-Robots-Tag": {
+                "schema": {
+                  "type": "string",
+                  "enum": ["noindex, nofollow"]
+                }
+              },
+              "Vary": {
+                "schema": {
+                  "type": "string",
+                  "enum": ["Authorization"]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Cross-origin request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such share or setlist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "Share expired or stopped",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sharing is not available",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": ["internal"],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "stopSetlistShare",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^sh_[A-Za-z0-9_-]{22}$"
+            },
+            "required": true,
+            "name": "shareId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Share stopped"
+          },
+          "401": {
+            "description": "Sign in first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Cross-origin request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such share or setlist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sharing is not available",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/setlists/{setlistId}/access": {
+      "get": {
+        "tags": ["internal"],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "locateSetlist",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            },
+            "required": true,
+            "name": "setlistId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Team ID, or null for a personal setlist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "teamId": {
+                      "type": ["string", "null"]
+                    }
+                  },
+                  "required": ["teamId"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Cross-origin request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such setlist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Setlists are not available",
             "content": {
               "application/json": {
                 "schema": {

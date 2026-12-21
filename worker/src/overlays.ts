@@ -21,13 +21,9 @@ import {
 } from '../../src/js/personal-preference-keys.ts'
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
-import type { Env } from './env.ts'
-import { etagMatches, isRecord, privateResponse, Refusal, readJson, refusing } from './http.ts'
-import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
+import { etagMatches, isRecord, Refusal, readJson } from './http.ts'
 
-const PATH = /^\/api\/account\/overlays$/
 const ID = /^[A-Za-z0-9_-]{1,64}$/
-export const isOverlayPath = (path: string) => PATH.test(path)
 
 /** The largest the document may be (a setlist's state with its annotations is a few KB) */
 const MAX_BYTES = 1024 * 1024
@@ -113,60 +109,46 @@ async function current(db: D1Db, account: string): Promise<{ version: number; bo
   return { version: row.version, body: await reachable(db, account, JSON.parse(row.body)) }
 }
 
-export function handleOverlays(request: Request, env: Env): Promise<Response> {
-  const answer = refusing(async () => {
-    if (!env.DB) throw new Refusal(503, 'Personal storage is not available')
-    const identity = await authenticate(request, [sessionProvider(env)])
-    if (!identity || identity.provider !== SESSION_PROVIDER) throw new Refusal(401, 'Sign in first')
-    if (!PATH.test(new URL(request.url).pathname)) throw new Refusal(404, 'Not found')
-    const db = env.DB
-    const account = identity.sub
+export async function readOverlays(db: D1Db, account: string, request: Request) {
+  const data = await current(db, account)
+  const etag = `"${await sha256Hex(JSON.stringify(data))}"`
+  const headers = { ETag: etag, 'Cache-Control': 'private, no-cache' }
+  if (etagMatches(request, etag)) return new Response(null, { status: 304, headers })
+  return Response.json(data, { headers })
+}
 
-    if (request.method === 'GET') {
-      const data = await current(db, account)
-      const etag = `"${await sha256Hex(JSON.stringify(data))}"`
-      const headers = { ETag: etag, 'Cache-Control': 'private, no-cache' }
-      if (etagMatches(request, etag)) return new Response(null, { status: 304, headers })
-      return Response.json(data, { headers })
-    }
-
-    if (request.method === 'PUT') {
-      const sent = await readJson(request)
-      const base = sent.baseVersion
-      if (!Number.isInteger(base) || (base as number) < 0)
-        throw new Refusal(400, 'A write needs the version it was made from')
-      const overlays = parse(sent.body)
-      if (typeof overlays === 'string') throw new Refusal(400, overlays)
-      const body = JSON.stringify(await reachable(db, account, overlays))
-      const now = new Date().toISOString()
-      try {
-        const result =
-          base === 0
-            ? await db
-                .prepare(
-                  'INSERT INTO account_overlays (account_id, body, version, modified_at) VALUES (?, ?, 1, ?)'
-                )
-                .bind(account, body, now)
-                .run()
-            : await db
-                .prepare(
-                  'UPDATE account_overlays SET body = ?, version = version + 1, modified_at = ? WHERE account_id = ? AND version = ?'
-                )
-                .bind(body, now, account, base)
-                .run()
-        if (result.meta.changes) return Response.json({ version: (base as number) + 1 })
-      } catch (error) {
-        /* v8 ignore next -- an unexpected database failure must propagate to the Worker error handler */
-        if (!/UNIQUE constraint failed|PRIMARY KEY/i.test(String(error))) throw error
-      }
-      // (another device wrote first, or there was nothing to write from: here is what is kept now)
-      return Response.json(
-        { error: 'The overlays changed', current: await current(db, account) },
-        { status: 409 }
-      )
-    }
-    throw new Refusal(404, 'Not found')
-  })
-  // One person's: whatever is cached must be by who asks, and what has no policy of its own is kept by nobody
-  return answer.then(privateResponse)
+export async function writeOverlays(db: D1Db, account: string, request: Request) {
+  const sent = await readJson(request)
+  const base = sent.baseVersion
+  if (!Number.isInteger(base) || (base as number) < 0)
+    throw new Refusal(400, 'A write needs the version it was made from')
+  const overlays = parse(sent.body)
+  if (typeof overlays === 'string') throw new Refusal(400, overlays)
+  const body = JSON.stringify(await reachable(db, account, overlays))
+  const now = new Date().toISOString()
+  try {
+    const result =
+      base === 0
+        ? await db
+            .prepare(
+              'INSERT INTO account_overlays (account_id, body, version, modified_at) VALUES (?, ?, 1, ?)'
+            )
+            .bind(account, body, now)
+            .run()
+        : await db
+            .prepare(
+              'UPDATE account_overlays SET body = ?, version = version + 1, modified_at = ? WHERE account_id = ? AND version = ?'
+            )
+            .bind(body, now, account, base)
+            .run()
+    if (result.meta.changes) return Response.json({ version: (base as number) + 1 })
+  } catch (error) {
+    /* v8 ignore next -- an unexpected Cloudflare D1 database failure must propagate to the Worker error handler */
+    if (!/UNIQUE constraint failed|PRIMARY KEY/i.test(String(error))) throw error
+  }
+  // (another device wrote first, or there was nothing to write from: here is what is kept now)
+  return Response.json(
+    { error: 'The overlays changed', current: await current(db, account) },
+    { status: 409 }
+  )
 }

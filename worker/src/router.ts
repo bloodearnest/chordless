@@ -16,7 +16,6 @@ import {
 import type { Env } from './env.ts'
 import type { GoogleApi } from './google-auth.ts'
 import { isCrossOrigin, jsonResponse, message } from './http.ts'
-import { handleOverlays, isOverlayPath } from './overlays.ts'
 import { handlePrintPdf, PRINT_PDF_PATH } from './print-pdf.ts'
 import {
   handleOAuthCallback,
@@ -25,10 +24,8 @@ import {
   handleSessionToken,
   handleSessionUpgrade,
 } from './session.ts'
-import { setlistAccess } from './setlist-access.ts'
 import { handleShareLive, shareLiveId } from './share-live.ts'
 import { withSharePreview } from './share-page.ts'
-import { handleShares, isSharePath } from './shares.ts'
 import { handleTelemetry, TELEMETRY_PATH, type TelemetryDeps } from './telemetry.ts'
 import { recordError, withWorkerSpan } from './trace.ts'
 
@@ -98,13 +95,6 @@ async function route(
 
     // Setlists read from forwarded emails, waiting for the account that sent them
     if (isEmailImportPath(path)) return await handleEmailImports(request, env)
-
-    if (isSharePath(path)) return await handleShares(request, env)
-
-    const setlist = setlistAccess(request, env, path)
-    if (setlist) return await setlist
-
-    if (isOverlayPath(path)) return await handleOverlays(request, env)
 
     // A device joining a church team's live room (docs/LIVE_SYNC.md)
     const liveTeam = churchLivePath(path)

@@ -17,12 +17,9 @@
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
-import { etagMatches, jsonResponse, privateResponse, Refusal, readJson, refusing } from './http.ts'
-import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
+import { etagMatches, jsonResponse, Refusal, readJson } from './http.ts'
 
-const PATH = /^\/api\/shares(?:\/(sh_[A-Za-z0-9_-]{22}))?$/
-const SETLIST_ID = /^[A-Za-z0-9_-]{1,64}$/
-export const isSharePath = (path: string) => PATH.test(path)
+export const SETLIST_ID = /^[A-Za-z0-9_-]{1,64}$/
 
 const DAY = 24 * 60 * 60 * 1000
 /** A share lasts two weeks after its setlist's date */
@@ -159,120 +156,116 @@ async function chartBundles(results: SongRead[], bucket: NonNullable<Env['SONG_B
   )
 }
 
-export function handleShares(request: Request, env: Env): Promise<Response> {
-  return refusing(async () => {
-    const url = new URL(request.url)
-    const match = PATH.exec(url.pathname)
-    if (!match) throw new Refusal(404, 'Not found')
-    const shareId = match[1]
-    if (!env.DB || !env.SONG_BUCKET) throw new Refusal(503, 'Sharing is not available')
-    const db = env.DB
-    const now = new Date()
+export async function readShare(
+  db: D1Db,
+  bucket: NonNullable<Env['SONG_BUCKET']>,
+  request: Request,
+  shareId: string,
+  now: Date
+) {
+  const row = await db
+    .prepare(`${shareDates} WHERE sh.share_id = ?`)
+    .bind(shareId)
+    .first<ShareRow>()
+  if (!row) throw new Refusal(404, 'No such share')
+  if (row.stopped_at !== null || row.ends <= now.toISOString())
+    throw new Refusal(410, 'This share has ended')
+  const shown = await read(db, row.setlist_id)
+  if (!shown) throw new Refusal(404, 'No such share')
+  const { setlist, rows, version } = shown
+  const fingerprint = JSON.stringify([
+    shareId,
+    row.ends,
+    version,
+    setlist.leader,
+    rows.map(song => [song.song_uuid, song.version, song.bundle_ref]).sort(),
+  ])
+  const etag = `"${(await sha256Hex(fingerprint)).slice(0, 32)}"`
+  const headers = {
+    ETag: etag,
+    'Cache-Control': 'no-cache',
+    'X-Robots-Tag': 'noindex, nofollow',
+  }
+  if (etagMatches(request, etag)) return new Response(null, { status: 304, headers })
+  return Response.json(
+    { shareId, expiresAt: row.ends, setlist, songs: await chartBundles(rows, bucket) },
+    { headers }
+  )
+}
 
-    // Anyone with the link
-    if (shareId && request.method === 'GET') {
-      const row = await db
-        .prepare(`${shareDates} WHERE sh.share_id = ?`)
-        .bind(shareId)
-        .first<ShareRow>()
-      if (!row) throw new Refusal(404, 'No such share')
-      if (row.stopped_at !== null || row.ends <= now.toISOString())
-        throw new Refusal(410, 'This share has ended')
-      const shown = await read(db, row.setlist_id)
-      if (!shown) throw new Refusal(404, 'No such share')
-      const { setlist, rows, version } = shown
-      const fingerprint = JSON.stringify([
-        shareId,
-        row.ends,
-        version,
-        setlist.leader,
-        rows.map(song => [song.song_uuid, song.version, song.bundle_ref]).sort(),
-      ])
-      const etag = `"${(await sha256Hex(fingerprint)).slice(0, 32)}"`
-      const headers = {
-        ETag: etag,
-        'Cache-Control': 'no-cache',
-        'X-Robots-Tag': 'noindex, nofollow',
-      }
-      if (etagMatches(request, etag)) return new Response(null, { status: 304, headers })
-      return Response.json(
-        { shareId, expiresAt: row.ends, setlist, songs: await chartBundles(rows, env.SONG_BUCKET) },
-        { headers }
-      )
-    }
+export async function findShare(db: D1Db, account: string, request: Request, now: Date) {
+  const url = new URL(request.url)
+  const setlistId = url.searchParams.get('setlistId') ?? ''
+  if (!SETLIST_ID.test(setlistId) || !(await writableSetlist(db, account, setlistId)))
+    throw new Refusal(404, 'No such setlist')
+  const row = await db
+    .prepare(
+      `SELECT * FROM (${shareDates}) WHERE setlist_id = ? AND stopped_at IS NULL AND ends > ?`
+    )
+    .bind(setlistId, now.toISOString())
+    .first<ShareRow>()
+  if (!row) throw new Refusal(404, 'This setlist is not shared')
+  return jsonResponse({ shareId: row.share_id, expiresAt: row.ends })
+}
 
-    // A leader
-    const identity = await authenticate(request, [sessionProvider(env)])
-    if (!identity || identity.provider !== SESSION_PROVIDER) throw new Refusal(401, 'Sign in first')
-    const account = identity.sub
-
-    if (!shareId && request.method === 'GET') {
-      const setlistId = url.searchParams.get('setlistId') ?? ''
-      if (!SETLIST_ID.test(setlistId) || !(await writableSetlist(db, account, setlistId)))
-        throw new Refusal(404, 'No such setlist')
-      const row = await db
-        .prepare(
-          `SELECT * FROM (${shareDates}) WHERE setlist_id = ? AND stopped_at IS NULL AND ends > ?`
-        )
-        .bind(setlistId, now.toISOString())
-        .first<ShareRow>()
-      if (!row) throw new Refusal(404, 'This setlist is not shared')
-      return jsonResponse({ shareId: row.share_id, expiresAt: row.ends })
-    }
-
-    if (!shareId && request.method === 'POST') {
-      const body = await readJson(request)
-      const setlistId = typeof body.setlistId === 'string' ? body.setlistId : ''
-      const setlist = SETLIST_ID.test(setlistId)
-        ? await writableSetlist(db, account, setlistId)
-        : null
-      if (!setlist) throw new Refusal(404, 'No such setlist')
-      const id = newShareId()
-      const expiresAt = expiryFor(setlist.date, now)
-      const [, inserted] = await db.batch([
-        db
-          .prepare(`UPDATE shares SET stopped_at = ? WHERE share_id IN
+export async function createShare(db: D1Db, account: string, request: Request, now: Date) {
+  const body = await readJson(request)
+  const setlistId = typeof body.setlistId === 'string' ? body.setlistId : ''
+  const setlist = SETLIST_ID.test(setlistId) ? await writableSetlist(db, account, setlistId) : null
+  if (!setlist) throw new Refusal(404, 'No such setlist')
+  const id = newShareId()
+  const expiresAt = expiryFor(setlist.date, now)
+  const [, inserted] = await db.batch([
+    db
+      .prepare(`UPDATE shares SET stopped_at = ? WHERE share_id IN
           (SELECT share_id FROM (${shareDates}) WHERE setlist_id = ? AND stopped_at IS NULL AND ends <= ?)`)
-          .bind(now.toISOString(), setlistId, now.toISOString()),
-        db
-          .prepare(`INSERT INTO shares (share_id, setlist_id, created_by, created_at, expires_at)
+      .bind(now.toISOString(), setlistId, now.toISOString()),
+    db
+      .prepare(`INSERT INTO shares (share_id, setlist_id, created_by, created_at, expires_at)
           VALUES (?, ?, ?, ?, ?) ON CONFLICT(setlist_id) WHERE stopped_at IS NULL DO NOTHING`)
-          .bind(id, setlistId, account, now.toISOString(), expiresAt),
-      ])
-      if (!inserted.meta.changes) {
-        const existing = await db
-          .prepare(`${shareDates} WHERE sh.setlist_id = ? AND sh.stopped_at IS NULL`)
-          .bind(setlistId)
-          .first<ShareRow>()
-        /* v8 ignore next -- the winning share was stopped between the conditional insert and the lookup */
-        if (!existing) throw new Refusal(409, 'The share changed. Try again')
-        return jsonResponse(
-          {
-            error: 'This setlist is already shared',
-            shareId: existing.share_id,
-            expiresAt: existing.ends,
-          },
-          409
-        )
-      }
-      return jsonResponse({ shareId: id, expiresAt }, 201)
-    }
+      .bind(id, setlistId, account, now.toISOString(), expiresAt),
+  ])
+  if (!inserted.meta.changes) {
+    const existing = await db
+      .prepare(`${shareDates} WHERE sh.setlist_id = ? AND sh.stopped_at IS NULL`)
+      .bind(setlistId)
+      .first<ShareRow>()
+    /* v8 ignore next -- the winning share was stopped between the conditional insert and the lookup */
+    if (!existing) throw new Refusal(409, 'The share changed. Try again')
+    return jsonResponse(
+      {
+        error: 'This setlist is already shared',
+        shareId: existing.share_id,
+        expiresAt: existing.ends,
+      },
+      409
+    )
+  }
+  return jsonResponse({ shareId: id, expiresAt }, 201)
+}
 
-    const row = shareId
-      ? await db.prepare('SELECT * FROM shares WHERE share_id = ?').bind(shareId).first<ShareRow>()
-      : null
-    // (a share is not described to someone who may not write its setlist)
-    if (!row || !(await writableSetlist(db, account, row.setlist_id)))
-      throw new Refusal(404, 'No such share')
-    if (request.method === 'DELETE') {
-      await db
-        .prepare('UPDATE shares SET stopped_at = ? WHERE share_id = ? AND stopped_at IS NULL')
-        .bind(now.toISOString(), row.share_id)
-        .run()
-      return new Response(null, { status: 204 })
-    }
-    throw new Refusal(404, 'Not found')
-  }).then(privateResponse)
+// Check whether the caller can write this setlist even on an unsupported method.
+export async function stopShare(
+  db: D1Db,
+  account: string,
+  shareId: string | undefined,
+  now: Date,
+  stop: boolean
+) {
+  const row = shareId
+    ? await db.prepare('SELECT * FROM shares WHERE share_id = ?').bind(shareId).first<ShareRow>()
+    : null
+  // (a share is not described to someone who may not write its setlist)
+  if (!row || !(await writableSetlist(db, account, row.setlist_id)))
+    throw new Refusal(404, 'No such share')
+  if (stop) {
+    await db
+      .prepare('UPDATE shares SET stopped_at = ? WHERE share_id = ? AND stopped_at IS NULL')
+      .bind(now.toISOString(), row.share_id)
+      .run()
+    return new Response(null, { status: 204 })
+  }
+  throw new Refusal(404, 'Not found')
 }
 
 /**

@@ -2,12 +2,8 @@ import type { Env } from './env.ts'
 import { jsonResponse, privateResponse, Refusal, refusing } from './http.ts'
 import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
 
-const PATH = /^\/api\/setlists\/([A-Za-z0-9_-]{1,64})\/access$/
-
 /** Locate a setlist for the account that owns it or can read its church's teams. */
-export function setlistAccess(request: Request, env: Env, path: string): Promise<Response> | null {
-  const id = PATH.exec(path)?.[1]
-  if (!id || request.method !== 'GET') return null
+export function setlistAccess(request: Request, env: Env, id: string): Promise<Response> {
   return refusing(async () => {
     if (!env.DB) throw new Refusal(503, 'Setlists are not available')
     const identity = await authenticate(request, [sessionProvider(env)])

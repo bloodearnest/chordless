@@ -15,7 +15,7 @@ import {
 } from '../src/js/personal-preference-keys.ts'
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
-import { contractRequest } from './contract-request.ts'
+import { modelRequest } from './contract-request.ts'
 import { d1Db } from './d1-db.ts'
 import { FakeOverlays } from './overlay-server-fake.ts'
 
@@ -64,7 +64,7 @@ async function realServer() {
     env
   )
   return async (method: string, ifNoneMatch: string | null, body?: unknown) => {
-    const response = await contractRequest(
+    const response = await modelRequest(
       new Request(`https://example.test${PATH}`, {
         method,
         headers: {

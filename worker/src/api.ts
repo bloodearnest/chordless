@@ -3,14 +3,17 @@ import type { RouteConfig } from '@hono/zod-openapi'
 import { type Handler, Hono, type MiddlewareHandler } from 'hono'
 import { z } from 'zod'
 import { accountInfo, cleanName } from './account.ts'
-import { authenticated, errorBody, json } from './api-contract.ts'
+import { answer, authenticated, body, errorBody, invalid, json } from './api-contract.ts'
 import { registerChurches } from './church-api.ts'
 import type { Env } from './env.ts'
 import { jsonResponse, privateResponse, Refusal, readJson } from './http.ts'
 import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
 import { registerLibrary } from './library-api.ts'
+import { readOverlays, writeOverlays } from './overlays.ts'
 import {
   libraryCreated,
+  overlayDocument,
+  overlayWrite,
   personalChanges,
   personalLibrary,
   personalList,
@@ -22,12 +25,14 @@ import {
   listPersonalSetlists,
   writePersonalSetlists,
 } from './personal-setlists.ts'
+import { registerShares } from './share-api.ts'
 
+const overlaysPath = '/api/account/overlays'
 const libraryPath = '/api/account/library'
 const libraryAlias = `${libraryPath}/batch`
 const setlistsPath = '/api/account/setlists'
 const batchPath = `${setlistsPath}/batch`
-const personalPaths = new Set([libraryPath, libraryAlias, setlistsPath, batchPath])
+const personalPaths = new Set([overlaysPath, libraryPath, libraryAlias, setlistsPath, batchPath])
 
 export type Api = {
   Bindings: Env
@@ -210,6 +215,44 @@ signedInRoute(
   c => writePersonalSetlists(c.var.db, c.var.accountId, c.req.raw, c.env)
 )
 
+signedInRoute(
+  {
+    ...authenticated,
+    path: overlaysPath,
+    method: 'get',
+    operationId: 'readOverlays',
+    request: { headers: z.object({ 'If-None-Match': z.string().optional() }) },
+    responses: {
+      ...personalErrors,
+      200: {
+        ...answer('Personal settings and reachable overlays', overlayDocument),
+        headers: listHeaders,
+      },
+      304: { description: 'Overlays unchanged', headers: listHeaders },
+    },
+  },
+  c => readOverlays(c.var.db, c.var.accountId, c.req.raw)
+)
+signedInRoute(
+  {
+    ...authenticated,
+    path: overlaysPath,
+    method: 'put',
+    operationId: 'writeOverlays',
+    request: body(overlayWrite),
+    responses: {
+      ...personalErrors,
+      200: answer('Saved version', z.strictObject({ version: z.int().positive() })),
+      400: invalid,
+      409: answer(
+        'Overlays changed on another device',
+        z.strictObject({ error: z.string(), current: overlayDocument })
+      ),
+    },
+  },
+  c => writeOverlays(c.var.db, c.var.accountId, c.req.raw)
+)
+
 // Authenticate unsupported methods before returning the same private 404 as before.
 for (const path of personalPaths)
   api.all(path, signedIn, () => jsonResponse({ error: 'Not found' }, 404))
@@ -217,3 +260,5 @@ for (const path of personalPaths)
 registerLibrary(api, internalRoutes)
 
 registerChurches(api, internalRoutes)
+
+registerShares(api, internalRoutes)

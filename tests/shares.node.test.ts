@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import fc from 'fast-check'
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { removeEndedShares } from '../worker/src/shares.ts'
-import { contractRequest } from './contract-request.ts'
+import { contractRequest, modelRequest } from './contract-request.ts'
 import { d1Db } from './d1-db.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
 const T = '2026-11-25T10:00:00.000Z'
 
-function rig() {
+function rig(dispatch = contractRequest) {
   const { db, sql } = d1Db()
   const run = (text: string, ...values: (string | null)[]) => sql.prepare(text).run(...values)
   for (const id of ['leader', 'reader', 'writer', 'other'])
@@ -138,7 +139,7 @@ function rig() {
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
-    return contractRequest(request, env)
+    return dispatch(request, env)
   }
   return { db, sql, env, objects, send }
 }
@@ -490,4 +491,66 @@ test('HEAD on a share stays private and never reads a chart', async () => {
   } finally {
     sql.close()
   }
+})
+
+test('only writers manage links, and a stopped link stays gone across renewal and cache checks', async () => {
+  const actor = fc.constantFrom('leader', 'writer', 'reader', 'other', null)
+  const steps = fc.array(fc.record({ who: actor, stop: fc.boolean() }), {
+    minLength: 1,
+    maxLength: 6,
+  })
+  await fc.assert(
+    fc.asyncProperty(fc.boolean(), steps, async (personal, actions) => {
+      const { send, sql } = rig(modelRequest)
+      try {
+        const setlistId = personal ? 'mine' : 'team-set'
+        const owner = personal ? 'other' : 'leader'
+        const canWrite = (who: string | null) =>
+          personal ? who === 'other' : who === 'leader' || who === 'writer'
+        const create = (who: string | null) => send(who, 'POST', '/api/shares', { setlistId })
+        const lookup = (who: string | null) =>
+          send(who, 'GET', `/api/shares?setlistId=${setlistId}`)
+        const issue = async () => {
+          const made = await create(owner)
+          assert.equal(made.status, 201)
+          const { shareId } = (await made.json()) as { shareId: string }
+          const path = `/api/shares/${shareId}`
+          const read = await send(null, 'GET', path)
+          assert.equal(read.status, 200)
+          const data = (await read.json()) as { setlist: { setlistId: string } }
+          assert.equal(data.setlist.setlistId, setlistId)
+          const tag = read.headers.get('ETag')
+          assert.ok(tag)
+          return { path, shareId, headers: { 'If-None-Match': `W/${tag}` } }
+        }
+        let live = await issue()
+        for (const { who, stop } of actions) {
+          const denied = who === null ? 401 : 404
+          const access = await send(who, 'GET', `/api/setlists/${setlistId}/access`)
+          const member = canWrite(who) || (!personal && who === 'reader')
+          assert.equal(access.status, member ? 200 : denied)
+          const found = await lookup(who)
+          assert.equal(found.status, canWrite(who) ? 200 : denied)
+          if (found.ok)
+            assert.equal(((await found.json()) as { shareId: string }).shareId, live.shareId)
+          const result = stop ? await send(who, 'DELETE', live.path) : await create(who)
+          assert.equal(result.status, canWrite(who) ? (stop ? 204 : 409) : denied)
+          if (stop && canWrite(who)) {
+            assert.equal((await lookup(owner)).status, 404)
+            const old = live
+            live = await issue()
+            assert.notEqual(live.shareId, old.shareId)
+            assert.equal((await send(null, 'GET', old.path, undefined, old.headers)).status, 410)
+          }
+          assert.equal((await send(null, 'GET', live.path, undefined, live.headers)).status, 304)
+        }
+      } finally {
+        sql.close()
+      }
+    }),
+    {
+      seed: Number(process.env.CHORDLESS_FUZZ_SEED ?? 20261221),
+      numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 60),
+    }
+  )
 })

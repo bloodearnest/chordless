@@ -1,5 +1,9 @@
 /** The wire shapes for personal sync. parseSetlist remains the authority for record contents. */
 import { z } from 'zod'
+import {
+  PERSONAL_PREFERENCE_KEYS,
+  RETIRED_PREFERENCE_KEYS,
+} from '../../src/js/personal-preference-keys.ts'
 
 export const personalSetlistId = /^[A-Za-z0-9_-]{1,64}$/
 // Validate the envelope separately. A bad change gets its own result and the rest still run.
@@ -71,4 +75,29 @@ export const personalResults = z.strictObject({
       z.strictObject({ status: z.literal('conflict'), current: z.union([setlist, z.null()]) }),
     ])
   ),
+})
+
+const settings = z.partialRecord(z.enum(PERSONAL_PREFERENCE_KEYS), nullableText)
+const overlays = z.strictObject({
+  settings,
+  setlists: z.record(z.string().regex(personalSetlistId), object),
+  songs: z.record(z.string().min(1).max(200), object),
+})
+export const overlayDocument = z
+  .strictObject({ version: z.int().nonnegative(), body: overlays })
+  .meta({ id: 'PersonalOverlays' })
+// Older devices may send retired settings. The Worker drops them before saving.
+export const overlayWrite = z.object({
+  baseVersion: z.int().nonnegative(),
+  body: overlays
+    .extend({
+      settings: z.partialRecord(
+        z.enum([...PERSONAL_PREFERENCE_KEYS, ...RETIRED_PREFERENCE_KEYS]),
+        nullableText
+      ),
+    })
+    .partial()
+    .describe(
+      'Up to 1,048,576 UTF-16 code units after JSON serialization. Missing sections default to empty objects.'
+    ),
 })

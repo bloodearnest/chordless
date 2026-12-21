@@ -266,3 +266,20 @@ test('OpenAPI path parameters match the published URL, independent of older alia
     }
   }
 })
+
+test('only reading a share link is anonymous among the share, access and overlay operations', () => {
+  const shares = spec.paths['/api/shares']
+  const link = spec.paths['/api/shares/{shareId}']
+  const overlays = spec.paths['/api/account/overlays']
+  assert.deepEqual(link.get.security, [])
+  for (const operation of [
+    shares.get,
+    shares.post,
+    link.delete,
+    spec.paths['/api/setlists/{setlistId}/access'].get,
+    overlays.get,
+    overlays.put,
+  ]) {
+    assert.deepEqual(operation.security, [{ session: [] }, { bearer: [] }])
+  }
+})
