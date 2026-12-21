@@ -21,9 +21,6 @@ import type { Env } from './env.ts'
 import { jsonResponse, privateResponse, Refusal, refusing } from './http.ts'
 import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
 
-const PATH = /^\/api\/email-imports(?:\/([0-9A-Z]{26})(\/leader)?)?$/
-export const isEmailImportPath = (path: string) => PATH.test(path)
-
 /** How long one is kept for */
 export const KEPT_FOR_MS = 7 * 24 * 60 * 60 * 1000
 
@@ -127,19 +124,19 @@ function summary(row: Row) {
 export function handleEmailImports(
   request: Request,
   env: Env,
-  now = () => new Date()
+  action: 'list' | 'read' | 'leader' | 'delete' | 'unsupported',
+  id: string
 ): Promise<Response> {
   const answer = refusing(async () => {
     if (!env.DB) throw new Refusal(503, 'Email import is not available')
     const identity = await authenticate(request, [sessionProvider(env)])
     if (!identity || identity.provider !== SESSION_PROVIDER) throw new Refusal(401, 'Sign in first')
-    const match = PATH.exec(new URL(request.url).pathname)
-    if (!match) throw new Refusal(404, 'Not found')
-    const [, id, leader] = match
+    // Hono dispatches HEAD to GET. The original API authenticates it, then refuses it.
+    if (request.method === 'HEAD') throw new Refusal(404, 'Not found')
     const db = env.DB
-    const at = now().toISOString()
+    const at = new Date().toISOString()
 
-    if (id && leader && request.method === 'GET') {
+    if (action === 'leader') {
       // A church's team is led only by its worship leaders, whose addresses a device is never given (team-setlists.ts): so
       // the Worker says which of them the email's leader is. Only for an import of the person's own, and a team of a church
       // they are in, so that it says nothing of an address they did not have already in an email they forwarded.
@@ -160,7 +157,7 @@ export function handleEmailImports(
       return jsonResponse({ leaderId: row?.leader ?? null })
     }
 
-    if (!id && request.method === 'GET') {
+    if (action === 'list') {
       const { results } = await db
         .prepare(
           `SELECT import_id, body, created_at FROM email_imports WHERE ${OWN} ORDER BY import_id DESC`
@@ -169,7 +166,7 @@ export function handleEmailImports(
         .all<Row>()
       return jsonResponse({ imports: results.map(summary) })
     }
-    if (id && request.method === 'GET') {
+    if (action === 'read') {
       const row = await db
         .prepare(
           `SELECT import_id, body, created_at FROM email_imports WHERE import_id = ? AND ${OWN}`
@@ -183,7 +180,7 @@ export function handleEmailImports(
         setlist: JSON.parse(row.body),
       })
     }
-    if (id && request.method === 'DELETE') {
+    if (action === 'delete') {
       await db
         .prepare(`DELETE FROM email_imports WHERE import_id = ? AND ${OWN}`)
         .bind(id, identity.sub, at)

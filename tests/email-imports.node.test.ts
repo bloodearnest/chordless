@@ -4,11 +4,13 @@
  */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import fc from 'fast-check'
 import type { ImportedSetlist } from '../src/js/email-setlist.ts'
 import { holdImport, KEPT_FOR_MS } from '../worker/src/email-imports.ts'
 import type { Env } from '../worker/src/env.ts'
 import { handleRequest } from '../worker/src/router.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
+import { contractRequest, modelRequest } from './contract-request.ts'
 import { d1Db } from './d1-db.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
@@ -37,7 +39,7 @@ const setlist = (name: string): ImportedSetlist => ({
   unlisted: [],
 })
 
-function setUp() {
+function setUp(dispatch = contractRequest) {
   const { db, sql, fail } = d1Db()
   const env = {
     DB: db,
@@ -57,7 +59,7 @@ function setUp() {
   address.run('me@work.example', 'me', at)
   address.run('you@example.com', 'you', at)
   const send = async (who: string | null, method: string, path: string) =>
-    handleRequest(
+    dispatch(
       new Request(`https://example.test${path}`, {
         method,
         headers:
@@ -67,8 +69,7 @@ function setUp() {
                 Authorization: `Bearer ${await signAccessToken({ accountId: who, sessionId: 's', email: `${who}@example.com` }, env)}`,
               },
       }),
-      env,
-      { waitUntil() {} }
+      env
     )
   const list = async (who: string) => {
     const response = await send(who, 'GET', '/api/email-imports')
@@ -164,12 +165,18 @@ test('signed out, another kind of request, or no D1, is refused', async () => {
     '/01JXYZ0000000000000000000a',
     '/01JXYZ0000000000000000000A/other',
   ])
-    assert.equal(await (await send('me', 'GET', '/api/email-imports' + suffix)).text(), 'asset')
+    assert.equal(
+      await (
+        await handleRequest(new Request(`https://example.test/api/email-imports${suffix}`), env, {
+          waitUntil() {},
+        })
+      ).text(),
+      'asset'
+    )
   const { DB: _, ...without } = env
-  const response = await handleRequest(
+  const response = await contractRequest(
     new Request('https://example.test/api/email-imports'),
-    without,
-    { waitUntil() {} }
+    without
   )
   assert.equal(response.status, 503)
 })
@@ -293,8 +300,8 @@ test("a church team's worship leader is found by the address of an import's lead
 test('email import paths authenticate unsupported methods and keep replies private', async () => {
   const { db, send } = setUp()
   const id = await holdImport(db, 'me@example.com', setlist('Sunday'))
-  const item = '/api/email-imports/' + id
-  for (const path of ['/api/email-imports', item, item + '/leader']) {
+  const item = `/api/email-imports/${id}`
+  for (const path of ['/api/email-imports', item, `${item}/leader`]) {
     for (const method of ['HEAD', 'PATCH']) {
       assert.equal((await send(null, method, path)).status, 401)
       const response = await send('me', method, path)
@@ -304,6 +311,59 @@ test('email import paths authenticate unsupported methods and keep replies priva
     }
   }
   // The old dispatcher also accepts DELETE at the leader lookup URL.
-  assert.equal((await send('me', 'DELETE', item + '/leader')).status, 200)
+  assert.equal((await send('me', 'DELETE', `${item}/leader`)).status, 200)
   assert.equal((await send('me', 'GET', item)).status, 404)
+})
+
+test('only unexpired imports from an account’s addresses can be read or removed', async () => {
+  const account = fc.constantFrom('me', 'you')
+  await fc.assert(
+    fc.asyncProperty(
+      fc.constantFrom('me@example.com', 'me@work.example', 'you@example.com'),
+      fc.string({ maxLength: 40 }),
+      fc.boolean(),
+      fc.array(fc.tuple(account, fc.boolean()), { minLength: 1, maxLength: 6 }),
+      async (sender, name, expired, actions) => {
+        const { db, sql, send, list } = setUp(modelRequest)
+        try {
+          const owner = sender === 'you@example.com' ? 'you' : 'me'
+          const at = new Date(Date.now() - (expired ? KEPT_FOR_MS + 1000 : 0))
+          const value = setlist(name)
+          const id = await holdImport(db, sender, value, at, 'key')
+          const path = `/api/email-imports/${id}`
+          let waiting = !expired
+          for (const [who, remove] of actions) {
+            const visible = waiting && who === owner
+            const response = await send(who, 'GET', path)
+            assert.equal(response.status, visible ? 200 : 404)
+            assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
+            if (visible)
+              assert.deepEqual(await response.json(), {
+                id,
+                receivedAt: at.toISOString(),
+                setlist: { ...value, messageKey: 'key' },
+              })
+            if (remove) {
+              const result = await send(who, 'DELETE', path)
+              assert.equal(result.status, 200)
+              assert.deepEqual(await result.json(), { ok: true })
+              if (visible) waiting = false
+            }
+            for (const viewer of ['me', 'you']) {
+              assert.deepEqual(
+                (await list(viewer)).map(row => row.id),
+                waiting && viewer === owner ? [id] : []
+              )
+            }
+          }
+        } finally {
+          sql.close()
+        }
+      }
+    ),
+    {
+      seed: Number(process.env.CHORDLESS_FUZZ_SEED ?? 20261222),
+      numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 40),
+    }
+  )
 })
