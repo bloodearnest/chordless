@@ -216,21 +216,37 @@ test.describe('Song info', () => {
     await page.locator('#library-app-header').getByRole('button', { name: 'Information' }).click()
     const structures = page.locator('#library-song-info-dialog song-structures')
     await expect(structures).toContainText('From the lead sheet')
+    // (how far the dialog scrolls sideways, and what sticks out: so a failure says what to fix)
     const sideways = () =>
       page.evaluate(() => {
         const dialog = document.querySelector('#library-song-info-dialog')
         const body = dialog?.shadowRoot
           ?.querySelector('app-modal')
           ?.shadowRoot?.querySelector('.modal-body') as HTMLElement
-        return body.scrollWidth - body.clientWidth
+        const edge = body.getBoundingClientRect().left + body.clientWidth
+        const out: string[] = []
+        const walk = (root: ParentNode, path: string) => {
+          for (const element of root.querySelectorAll('*')) {
+            const right = element.getBoundingClientRect().right
+            const name = `${path} ${element.localName}${element.className ? `.${String(element.className).split(' ').join('.')}` : ''}`
+            if (right > edge + 0.5) out.push(`${name} +${Math.round(right - edge)}`)
+            if (element.shadowRoot) walk(element.shadowRoot, name)
+          }
+        }
+        walk(dialog?.shadowRoot as ShadowRoot, '')
+        return { by: body.scrollWidth - body.clientWidth, out: out.slice(-8) }
       })
-    expect(await sideways()).toBeLessThanOrEqual(0)
+    const fits = async () => {
+      const { by, out } = await sideways()
+      expect(by, out.join('\n')).toBeLessThanOrEqual(0)
+    }
+    await fits()
     await structures
       .locator('[data-structure="sheet"]')
       .getByRole('button', { name: 'Edit' })
       .click()
     await expect(structures.locator('.editor')).toBeVisible()
-    expect(await sideways()).toBeLessThanOrEqual(0)
+    await fits()
   })
 
   test('the song info says the melody range, how wide it is, and how it fits', async ({ page }) => {
