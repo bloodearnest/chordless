@@ -179,6 +179,22 @@ describe('the newer cases of signs and names (found in the church library’s sh
     assert.equal(signs.get(c)?.ending, null)
   })
 
+  it('does not take the line of the staff above for an ending going on over the next system', () => {
+    // (Thanksgiving: its INTRO's 2nd ending ends its first system, open, and its VERSE 1 has no bracket over it; the staff above's
+    // bottom line is 2,562 over it, which has no hook either)
+    const [a, b] = [staff(0, 4000, 3000, 0), staff(4000, 8000, 3000, 0)]
+    const c = staff(0, 4000, 5500, 1)
+    const signs = signsOf(
+      [a, b, c],
+      [line(4000, 8000, 2000), hook(4000, 2000), line(0, 4000, 3720)],
+      [],
+      [run('2', 4073, 2328)],
+      unit
+    )
+    assert.deepEqual(signs.get(b)?.ending, { label: '2', start: true, stop: true, closed: false })
+    assert.equal(signs.get(c)?.ending, null)
+  })
+
   it('joins a section’s name whose last word runs past the last staff of its line: INSTRUMENTAL 1', () => {
     const s = staff(0, 19000, 20000)
     const { perStaff } = placeText(

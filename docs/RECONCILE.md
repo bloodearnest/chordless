@@ -381,7 +381,9 @@ with a question, then 3 more, read again from their PDFs. Their bindings are now
 
 - **The reader**: a tempo mark ("♩ = 74", its note a stray character) and a mark of who sings ("Men:", "All:") are not box
   names; bold words next to each other are one name (`INSTRUMENTAL 1`); an ending's bracket can sit 2,700 over its staff (over
-  chords and two rows of words), and one that reaches the end of its system goes on over the next, where it has no hook.
+  chords and two rows of words), and one that reaches the end of its system goes on over the next, where it has no hook
+  (a line of the staff above is not one: Thanksgiving, Great Things, See His Love and Joy had 2nd endings over the first bars of
+  their next system).
 - **The words**: a chart's words are read whole (a chord inside a word, "Je - sus" with a hyphen).
 - **The binder**: a later row under a box named for one section is another of its kind, its halves, or a few words for a bar of
   it; a row marked "*" is alternatives for the rows above; a row with words in the box's last bar only is a pickup into the next
