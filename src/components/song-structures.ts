@@ -3,10 +3,13 @@ import { openDefaultSpace } from '../js/all-spaces.ts'
 import type { ChordlessDB } from '../js/db.ts'
 import type { Doubt, FormDocument, StructureName } from '../js/song-form-document.ts'
 import {
+  type Run,
   type ShownStructure,
   type StructureSection,
   type SongStructures as Structures,
   songStructures,
+  stepsOf,
+  tidyRuns,
   withDefault,
   withEdited,
   withoutEdited,
@@ -22,7 +25,7 @@ import { buttonStyles, fieldStyles } from './shared-styles.ts'
 /** A structure being edited: which it was, and its steps as they are now */
 interface Editing {
   from: StructureName
-  steps: StructureSection[]
+  runs: Run[]
 }
 
 /** Each structure's heading: the messages are named here, so that the catalogue can be checked against the code */
@@ -134,14 +137,27 @@ export class SongStructures extends LitElement {
       }
       .editor li {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: 0.25rem;
-        padding: 0.1rem 0;
+        justify-content: flex-end;
+        gap: 0.25rem 0.5rem;
+        padding: 0.2rem 0;
       }
       .editor .name {
-        flex: 1;
+        flex: 1 1 6rem;
         min-width: 0;
         overflow-wrap: break-word;
+      }
+      .editor .controls,
+      .editor .stepper {
+        display: flex;
+        align-items: center;
+        gap: 0.25rem;
+      }
+      .editor .times {
+        min-width: 1.75rem;
+        text-align: center;
+        font-size: var(--font-ui-small);
       }
       .editor li .btn {
         flex: none;
@@ -201,26 +217,44 @@ export class SongStructures extends LitElement {
   }
 
   _save(editing: Editing): Promise<void> {
-    const steps = editing.steps.map(step => step.id)
+    const steps = stepsOf(editing.runs)
     return this._change(form => withEdited(form, steps, { at: new Date().toISOString() }))
   }
 
-  /** Move a step of the one being edited by `by` places */
+  /** The one being edited with these runs, a section next to another of it joined into one */
+  _edit(editing: Editing, runs: Run[]): void {
+    this._editing = { ...editing, runs: tidyRuns(runs) }
+  }
+
+  /** Move a run of the one being edited by `by` places */
   _move(editing: Editing, index: number, by: number): void {
-    const steps = [...editing.steps]
-    const [step] = steps.splice(index, 1)
-    steps.splice(index + by, 0, step as StructureSection)
-    this._editing = { ...editing, steps }
+    const runs = [...editing.runs]
+    const [run] = runs.splice(index, 1)
+    runs.splice(index + by, 0, run as Run)
+    this._edit(editing, runs)
+  }
+
+  /** Sing a run's section `by` times more (or fewer), once at least */
+  _times(editing: Editing, index: number, by: number): void {
+    this._edit(
+      editing,
+      editing.runs.map((run, at) =>
+        at === index ? { ...run, times: Math.max(1, run.times + by) } : run
+      )
+    )
   }
 
   _takeOut(editing: Editing, index: number): void {
-    this._editing = { ...editing, steps: editing.steps.filter((_, at) => at !== index) }
+    this._edit(
+      editing,
+      editing.runs.filter((_, at) => at !== index)
+    )
   }
 
   _add(editing: Editing, sections: StructureSection[], event: Event): void {
     const select = event.target as HTMLSelectElement
     const section = sections.find(each => each.id === select.value)
-    if (section) this._editing = { ...editing, steps: [...editing.steps, section] }
+    if (section) this._edit(editing, [...editing.runs, { section, times: 1 }])
     select.value = ''
   }
 
@@ -237,7 +271,10 @@ export class SongStructures extends LitElement {
           editing
             ? this._renderEditor(editing, structures)
             : html`<ol class="steps">
-              ${structure.steps.map(step => html`<li>${step.name}</li>`)}
+              ${structure.runs.map(
+                ({ section, times }) =>
+                  html`<li>${times > 1 ? t('structure-times', { section: section.name, times }) : section.name}</li>`
+              )}
             </ol>`
         }
         ${structure.why.map(why => html`<div class="why">${t(WHY_TEXT[why])}</div>`)}
@@ -252,7 +289,7 @@ export class SongStructures extends LitElement {
               <button class="btn edit" ?disabled=${this._busy} @click=${() => {
                 this._editing = {
                   from: structure.name,
-                  steps: structure.steps,
+                  runs: structure.runs,
                 }
               }}>${t('structure-edit')}</button>
               ${
@@ -268,21 +305,28 @@ export class SongStructures extends LitElement {
   }
 
   _renderEditor(editing: Editing, structures: Structures) {
-    const { steps } = editing
+    const { runs } = editing
     return html`
       <div class="editor">
         <div class="note">${t('structure-editor-heading')}</div>
         <ol>
-          ${steps.map(({ name: section }, index) => {
+          ${runs.map(({ section: { name: section }, times }, index) => {
             return html`<li>
               <span class="name">${section}</span>
-              <button class="btn up" ?disabled=${index === 0} aria-label=${t('structure-move-up', { section })} @click=${() => this._move(editing, index, -1)}>↑</button>
-              <button class="btn down" ?disabled=${index === steps.length - 1} aria-label=${t('structure-move-down', { section })} @click=${() => this._move(editing, index, 1)}>↓</button>
-              <button class="btn take-out" aria-label=${t('structure-take-out', { section })} @click=${() => this._takeOut(editing, index)}>✕</button>
+              <span class="controls">
+                <span class="stepper">
+                  <button class="btn fewer" ?disabled=${times === 1} aria-label=${t('structure-fewer', { section })} @click=${() => this._times(editing, index, -1)}>−</button>
+                  <span class="times" aria-label=${t('structure-times-label', { section, times })}>×${times}</span>
+                  <button class="btn more" aria-label=${t('structure-more', { section })} @click=${() => this._times(editing, index, 1)}>+</button>
+                </span>
+                <button class="btn up" ?disabled=${index === 0} aria-label=${t('structure-move-up', { section })} @click=${() => this._move(editing, index, -1)}>↑</button>
+                <button class="btn down" ?disabled=${index === runs.length - 1} aria-label=${t('structure-move-down', { section })} @click=${() => this._move(editing, index, 1)}>↓</button>
+                <button class="btn take-out" aria-label=${t('structure-take-out', { section })} @click=${() => this._takeOut(editing, index)}>✕</button>
+              </span>
             </li>`
           })}
         </ol>
-        ${steps.length ? nothing : html`<div class="why">${t('structure-needs-a-section')}</div>`}
+        ${runs.length ? nothing : html`<div class="why">${t('structure-needs-a-section')}</div>`}
         <label>
           ${t('structure-add')}
           <select class="field add" @change=${(event: Event) => this._add(editing, structures.sections, event)}>
@@ -291,7 +335,7 @@ export class SongStructures extends LitElement {
           </select>
         </label>
         <div class="actions">
-          <button class="btn primary save" ?disabled=${this._busy || !steps.length} @click=${() => this._save(editing)}>${t('structure-save')}</button>
+          <button class="btn primary save" ?disabled=${this._busy || !runs.length} @click=${() => this._save(editing)}>${t('structure-save')}</button>
           <button class="btn cancel" @click=${() => {
             this._editing = null
           }}>${t('action-cancel')}</button>

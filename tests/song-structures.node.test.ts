@@ -5,7 +5,10 @@ import type { FormDocument } from '../src/js/song-form-document.ts'
 import {
   defaultOf,
   formOf,
+  runsOf,
   songStructures,
+  stepsOf,
+  tidyRuns,
   withDefault,
   withEdited,
   withoutEdited,
@@ -27,7 +30,7 @@ const form = (overrides: Partial<FormDocument> = {}): FormDocument => ({
   sections: [section('v', 'Verse'), section('c', 'Chorus'), section('b', 'Bridge')],
   unplaced: [],
   structures: {
-    sheet: { steps: ['v', 'c', 'v', 'c', 'b', 'c'], sure: true },
+    sheet: { steps: ['v', 'c', 'v', 'c', 'b', 'c', 'c'], sure: true },
     chart: { steps: ['v', 'c', 'b'] },
     edited: null,
   },
@@ -42,12 +45,12 @@ describe('a song’s structures', () => {
     assert.deepEqual(
       shown?.structures.map(structure => [
         structure.name,
-        structure.steps.map(step => step.name).join(' '),
+        structure.runs.map(run => `${run.section.name}×${run.times}`).join(' '),
         structure.isDefault,
       ]),
       [
-        ['sheet', 'Verse Chorus Verse Chorus Bridge Chorus', true],
-        ['chart', 'Verse Chorus Bridge', false],
+        ['sheet', 'Verse×1 Chorus×1 Verse×1 Chorus×1 Bridge×1 Chorus×2', true],
+        ['chart', 'Verse×1 Chorus×1 Bridge×1', false],
       ]
     )
     assert.deepEqual(shown?.sections, [
@@ -61,7 +64,7 @@ describe('a song’s structures', () => {
   it('say why the sheet’s is not sure, and leave out a step naming a section the form has not', () => {
     const doubtful = form({
       structures: {
-        sheet: { steps: ['v', 'gone', 'c'], sure: false, why: ['ending-mark'] },
+        sheet: { steps: ['v', 'v', 'gone', 'c'], sure: false, why: ['ending-mark'] },
         chart: { steps: ['v'] },
         edited: { steps: ['c'] },
       },
@@ -70,8 +73,15 @@ describe('a song’s structures', () => {
     const [edited, sheet, chart] = songStructures(doubtful)?.structures ?? []
     assert.equal(edited?.isDefault, true)
     assert.deepEqual(
-      [sheet?.sure, sheet?.why, sheet?.steps.map(step => step.id)],
-      [false, ['ending-mark'], ['v', 'c']]
+      [sheet?.sure, sheet?.why, sheet?.runs.map(run => [run.section.id, run.times])],
+      [
+        false,
+        ['ending-mark'],
+        [
+          ['v', 2],
+          ['c', 1],
+        ],
+      ]
     )
     assert.deepEqual([chart?.sure, chart?.why], [true, []])
     assert.equal(songStructures(doubtful)?.chosen, true)
@@ -82,6 +92,32 @@ describe('a song’s structures', () => {
       assert.equal(songStructures(none), null)
       assert.equal(formOf(none), null)
     }
+  })
+})
+
+describe('runs: a section and how many times it is sung in a row', () => {
+  const v = { id: 'v', name: 'Verse' }
+  const c = { id: 'c', name: 'Chorus' }
+
+  it('are steps with a section straight after itself joined, and back', () => {
+    const runs = runsOf([v, c, c, v])
+    assert.deepEqual(runs, [
+      { section: v, times: 1 },
+      { section: c, times: 2 },
+      { section: v, times: 1 },
+    ])
+    assert.deepEqual(stepsOf(runs), ['v', 'c', 'c', 'v'])
+  })
+
+  it('are joined again after a change, and one sung no times is left out', () => {
+    assert.deepEqual(
+      tidyRuns([
+        { section: c, times: 2 },
+        { section: c, times: 1 },
+        { section: v, times: 0 },
+      ]),
+      [{ section: c, times: 3 }]
+    )
   })
 })
 

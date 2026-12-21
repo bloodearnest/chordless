@@ -101,25 +101,45 @@ describe('song-structures', () => {
     expect((await stored()).default).to.deep.equal({ structure: 'sheet', by: 'person' })
   })
 
-  it('edits one: moves, takes out and adds sections, and saves it as the edited one, which is then used', async () => {
+  it('edits one: moves, takes out, adds and repeats sections, and saves it as the edited one, which is then used', async () => {
     const element = await show()
     await click(element, '[data-structure="chart"] .edit')
-    const names = () =>
-      [...root(element).querySelectorAll('.editor .name')].map(name => name.textContent)
-    expect(names()).to.deep.equal(['Verse', 'Chorus', 'Bridge'])
+    const rows = () =>
+      [...root(element).querySelectorAll('.editor li')].map(
+        row =>
+          `${row.querySelector('.name')?.textContent} ${row.querySelector('.times')?.textContent}`
+      )
+    expect(rows()).to.deep.equal(['Verse ×1', 'Chorus ×1', 'Bridge ×1'])
     await click(element, '.editor li:nth-child(2) .up')
-    expect(names()).to.deep.equal(['Chorus', 'Verse', 'Bridge'])
+    expect(rows()).to.deep.equal(['Chorus ×1', 'Verse ×1', 'Bridge ×1'])
     await click(element, '.editor li:nth-child(1) .down')
     await click(element, '.editor li:nth-child(3) .take-out')
-    expect(names()).to.deep.equal(['Verse', 'Chorus'])
+    expect(rows()).to.deep.equal(['Verse ×1', 'Chorus ×1'])
+    // (sung once more, and once fewer, never fewer than once)
+    await click(element, '.editor li:nth-child(2) .more')
+    await click(element, '.editor li:nth-child(2) .more')
+    await click(element, '.editor li:nth-child(2) .fewer')
+    expect(rows()).to.deep.equal(['Verse ×1', 'Chorus ×2'])
+    expect(
+      must(root(element).querySelector<HTMLButtonElement>('.editor li:nth-child(1) .fewer'))
+        .disabled
+    ).to.equal(true)
+    // (a section added after itself is sung once more)
     const add = must(root(element).querySelector<HTMLSelectElement>('.editor .add'))
     add.value = 'c'
     add.dispatchEvent(new Event('change'))
     await element.updateComplete
-    expect([names(), add.value]).to.deep.equal([['Verse', 'Chorus', 'Chorus'], ''])
+    expect([rows(), add.value]).to.deep.equal([['Verse ×1', 'Chorus ×3'], ''])
+    add.value = 'v'
+    add.dispatchEvent(new Event('change'))
+    await element.updateComplete
+    // (moved next to another of it, they are one)
+    await click(element, '.editor li:nth-child(3) .up')
+    expect(rows()).to.deep.equal(['Verse ×2', 'Chorus ×3'])
     await click(element, '.editor .save')
     await waitUntil(() => element._editing === null && steps(element, 'edited').length > 0)
-    expect(steps(element, 'edited')).to.deep.equal(['Verse', 'Chorus', 'Chorus'])
+    expect(steps(element, 'edited')).to.deep.equal(['Verse ×2', 'Chorus ×3'])
+    expect((await stored()).structures.edited?.steps).to.deep.equal(['v', 'v', 'c', 'c', 'c'])
     expect((await stored()).default).to.deep.equal({ structure: 'edited', by: 'person' })
   })
 

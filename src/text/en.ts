@@ -1897,6 +1897,15 @@ structure-editor-heading = Edit the structure
 structure-move-up = Move { $section } up
 structure-move-down = Move { $section } down
 structure-take-out = Take { $section } out
+# A section sung { $times } times in a row (2 or more), on the structure as it is shown.
+structure-times = { $section } ×{ $times }
+# The count beside a section being edited, for a screen reader.
+structure-times-label = { $section }, { $times ->
+    [one] once
+   *[other] { $times } times
+  }
+structure-fewer = Sing { $section } one time fewer
+structure-more = Sing { $section } one more time
 structure-add = Add a section
 structure-add-choose = Choose a section
 structure-save = Save

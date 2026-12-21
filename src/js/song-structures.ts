@@ -12,10 +12,16 @@ export interface StructureSection {
   name: string
 }
 
+/** A section and how many times it is sung in a row: "Chorus ×2" */
+export interface Run {
+  section: StructureSection
+  times: number
+}
+
 export interface ShownStructure {
   name: StructureName
-  /** Its steps, those of its sections that are in the form */
-  steps: StructureSection[]
+  /** Its steps, those of its sections that are in the form, a section sung again straight after itself one with its times */
+  runs: Run[]
   /** The one a setlist copies when a song is added to it */
   isDefault: boolean
   /** Why the sheet's is not sure (none for the chart's and the edited one) */
@@ -61,12 +67,12 @@ export function songStructures(form: unknown): SongStructures | null {
   const structures = NAMES.flatMap(name => {
     const structure = kept.structures[name]
     if (!structure) return []
-    const steps = structure.steps.flatMap(id => byId.get(id) ?? [])
+    const runs = runsOf(structure.steps.flatMap(id => byId.get(id) ?? []))
     const sheet = name === 'sheet' ? kept.structures.sheet : null
     return [
       {
         name,
-        steps,
+        runs,
         isDefault: kept.default.structure === name,
         why: sheet?.why ?? [],
         sure: sheet ? sheet.sure : true,
@@ -74,6 +80,27 @@ export function songStructures(form: unknown): SongStructures | null {
     ]
   })
   return { structures, sections, chosen: kept.default.by === 'person' }
+}
+
+/** Steps as runs: a section sung again straight after itself is one, with how many times */
+export function runsOf(steps: StructureSection[]): Run[] {
+  const runs: Run[] = []
+  for (const section of steps) {
+    const last = runs.at(-1)
+    if (last?.section.id === section.id) last.times++
+    else runs.push({ section, times: 1 })
+  }
+  return runs
+}
+
+/** Runs as they are to be shown after a change: one of a section straight after another of it joined into one, and none sung no times */
+export function tidyRuns(runs: Run[]): Run[] {
+  return runsOf(runs.flatMap(run => Array.from({ length: run.times }, () => run.section)))
+}
+
+/** Runs as steps, the ids of their sections: each as many times as it is sung */
+export function stepsOf(runs: Run[]): string[] {
+  return runs.flatMap(run => Array.from({ length: run.times }, () => run.section.id))
 }
 
 /** The form with this structure as its default, chosen by a person */
