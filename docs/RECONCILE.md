@@ -208,6 +208,65 @@ A feature reads the form; where a song has none it does what it does today, unti
 4. The first features read it: the lead sheet's notes in a section (`cueMeasures`, by name today), the bar grid
    (`section-bars.ts`), and the song-structure work's order (`claude/song-structure-model`), naming sections by id.
 
+## Orders: the sheet's, the chart's, and an edited one (proposed 2026-12-21, for approval)
+
+Reconciling one order sung out of a chart and a lead sheet is full of cases a reader gets wrong (a coda bar inside a box, a
+section repeated with endings counted once, a sheet with two ways through the same bars). So instead of one order, **the form
+keeps each order it can make, and a person chooses**; it defaults to the one it is most sure of. The owner's decisions:
+
+1. **The chart's order is the guess** (`song-form.ts`: the verses and choruses in turn, then the bridge, then a last chorus),
+   not the chart as it is written, which is often one verse and one chorus.
+2. **The choice is the library's, per song**, and a setlist has one order for each song in it, chosen from the song's
+   orders in the library.
+3. **The document's shape changes** (`"v": 2`), and every form is worked out again by the backfill.
+4. **An edited order**: a person can fix a song's order in the library. It is kept when the form is worked out again, and
+   becomes the default.
+
+**The document, version 2** (`flow` gives way to `orders` and `default`; the rest is as in version 1):
+
+```
+{
+  "v": 2,
+  "made": { ... }, "sections": [ ... ], "split": ...,      as in version 1
+  "orders": {
+    "sheet": { "steps": ["<id>", ...], "sure": true } | { "steps": [...], "sure": false, "why": ["coda-bar", ...] } | null,
+                                            the order the lead sheet plays, through its bindings; null with no sheet, or a step
+                                            bound to no section. Not sure where the reading met a case it is known to get
+                                            wrong (below)
+    "chart": { "steps": ["<id>", ...] },    the guess from the chart: always there
+    "edited": { "steps": ["<id>", ...], "by": "<account id>", "at": "<ISO time>" } | null
+                                            an order a person set in the library: kept when the form is worked out again
+                                            (as far as its sections are still there)
+  },
+  "default": { "order": "edited | sheet | chart", "by": "code | person" }
+                                            the order a setlist uses where it chooses none
+}
+```
+
+**The default**: a person's choice (`"by": "person"`) is kept; else the edited order where there is one; else the sheet's where
+it is sure; else the chart's. The sheet's order is **sure** where every go is bound sure to a section, it sings every section of
+the chart that has words, and the play order met nothing it is known to get wrong. The reader says which (`why`):
+
+- `coda-bar`: the coda, or the bar a jump lands on, is a bar of another box, read as a go of it;
+- `short-repeat`: a box repeated with endings that the 75% rule counts once (Way Maker's bridge);
+- `ending-mark`: a 1st ending marked on its first bar only (Hungry);
+- `unbound`, `missing-section`: a go bound to nothing sure, or a section with words the order never sings.
+
+A fix to the reader takes a case off the list; it does not change the design.
+
+**A setlist**: each song in it (`SetlistEntry`, in the setlist's `songs` JSON in the Cloudflare D1 database) gets an optional
+`sung: "sheet" | "chart" | "edited"`: which of the song's orders it uses, by name, so a later fix to that order in the library
+reaches it. With none, it uses the song's default. Unknown fields of an entry are already kept by an older app on a round
+trip, so this needs no change to a table. Choosing it is an edit of the setlist (edit mode); the setlist's own order of a song,
+edited for one service, is later work.
+
+**What the backfill does**: works every form out again as version 2 (`FORM_VERSION` 4), keeping a version 1 form's person
+order (`"from": "person"` or `"confirmed": true`) as its edited order. No song has one yet.
+
+**The order of work, each its own pull request**: (1) the document's version 2 and the reasons the sheet's order is not sure,
+(2) the backfill run again, (3) the setlist's `sung`, (4) a screen to see a song's orders and choose or edit one (with the import
+wizard's "confirm the order").
+
 ## What it replaces and what it keeps
 
 - **Replaces** the per-feature matching: `cueMeasures` by name, `section-bars`' `matchChart` call, and the structure
