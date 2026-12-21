@@ -208,11 +208,11 @@ A feature reads the form; where a song has none it does what it does today, unti
 4. The first features read it: the lead sheet's notes in a section (`cueMeasures`, by name today), the bar grid
    (`section-bars.ts`), and the song-structure work's order (`claude/song-structure-model`), naming sections by id.
 
-## Orders: the sheet's, the chart's, and an edited one (proposed 2026-12-21, for approval)
+## Structures: the sheet's, the chart's, and an edited one (approved 2026-12-21)
 
 Reconciling one order sung out of a chart and a lead sheet is full of cases a reader gets wrong (a coda bar inside a box, a
 section repeated with endings counted once, a sheet with two ways through the same bars). So instead of one order, **the form
-keeps each order it can make, and a person chooses**; it defaults to the one it is most sure of. The owner's decisions:
+keeps each order it can make (a structure), and a person chooses**; it defaults to the one it is most sure of. The owner's decisions:
 
 1. **The chart's order is the guess** (`song-form.ts`: the verses and choruses in turn, then the bridge, then a last chorus),
    not the chart as it is written, which is often one verse and one chorus.
@@ -222,13 +222,13 @@ keeps each order it can make, and a person chooses**; it defaults to the one it 
 4. **An edited order**: a person can fix a song's order in the library. It is kept when the form is worked out again, and
    becomes the default.
 
-**The document, version 2** (`flow` gives way to `orders` and `default`; the rest is as in version 1):
+**The document, version 2** (`flow` gives way to `structures` and `default`; the rest is as in version 1):
 
 ```
 {
   "v": 2,
   "made": { ... }, "sections": [ ... ], "split": ...,      as in version 1
-  "orders": {
+  "structures": {
     "sheet": { "steps": ["<id>", ...], "sure": true } | { "steps": [...], "sure": false, "why": ["coda-bar", ...] } | null,
                                             the order the lead sheet plays, through its bindings; null with no sheet, or a step
                                             bound to no section. Not sure where the reading met a case it is known to get
@@ -255,10 +255,10 @@ the chart that has words, and the play order met nothing it is known to get wron
 A fix to the reader takes a case off the list; it does not change the design.
 
 **A setlist**: each song in it (`SetlistEntry`, in the setlist's `songs` JSON in the Cloudflare D1 database) gets an optional
-`sung`, **a copy** of an order:
+`structure`, **a copy** of one of the song's structures (it is not `order`, which is the song's place in the setlist):
 
 ```
-"sung": { "steps": ["<id>", ...], "from": "sheet | chart | edited", "edited": false }
+"structure": { "steps": ["<id>", ...], "from": "sheet | chart | edited", "edited": false }
 ```
 
 - It is copied when a song is added to a setlist (the song's default), or when its author chooses another of the song's
@@ -276,7 +276,7 @@ round trip, so this needs no change to a table.
 order (`"from": "person"` or `"confirmed": true`) as its edited order. No song has one yet.
 
 **The order of work, each its own pull request**: (1) the document's version 2 and the reasons the sheet's order is not sure,
-(2) the backfill run again, (3) the setlist's `sung`, copied in and edited, (4) a screen to see a song's orders in the library and
+(2) the backfill run again, (3) the setlist's `structure`, copied in and edited, (4) a screen to see a song's orders in the library and
 choose or edit one (with the import wizard's "confirm the order").
 
 ## What it replaces and what it keeps
