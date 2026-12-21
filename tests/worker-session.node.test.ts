@@ -9,28 +9,13 @@ import { beforeEach, describe, test } from 'node:test'
 import fc from 'fast-check'
 import * as jose from 'jose'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
-import { accountSchema } from '../worker/src/api.ts'
+import { accountSchema, internalRoutes, routeApi } from '../worker/src/api.ts'
 import { type BlobData, decryptBlob, encryptBlob } from '../worker/src/blob.ts'
-import {
-  CODE_TTL_MS,
-  cleanNext,
-  handleEmailLink,
-  handleEmailLinkPeek,
-  handleEmailStart,
-  handleEmailVerify,
-  loginEmail,
-} from '../worker/src/email-login.ts'
+import { CODE_TTL_MS, cleanNext, loginEmail } from '../worker/src/email-login.ts'
 import type { Env } from '../worker/src/env.ts'
 import type { GoogleApi } from '../worker/src/google-auth.ts'
 import { UPDATE_REQUIRED } from '../worker/src/identity.ts'
 import { handleRequest } from '../worker/src/router.ts'
-import {
-  handleOAuthCallback,
-  handleSessionCookie,
-  handleSessionLogout,
-  handleSessionToken,
-  handleSessionUpgrade,
-} from '../worker/src/session.ts'
 import {
   lookupSession,
   refreshSession,
@@ -39,6 +24,7 @@ import {
   verifyAccessToken,
 } from '../worker/src/session-tokens.ts'
 import { accountOf } from '../worker/src/team-state.ts'
+import { checkAnswer, checkInput } from './api-contract.ts'
 import { d1Db } from './d1-db.ts'
 
 const randomKey = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
@@ -99,6 +85,20 @@ const post = (path: string, body: unknown) =>
     body: JSON.stringify(body),
   })
 
+// Keep each test's clock and Google client local to its request. Exercise Hono and
+// check the declared response even for invalid inputs and expired sessions.
+async function sessionRequest(request: Request, env: Env, now?: Date, google?: GoogleApi) {
+  const path = new URL(request.url).pathname
+  const route = internalRoutes.find(r => r.path === path && r.method === 'post')
+  assert.ok(route, path)
+  const response = await routeApi(request, env, path, { now, google })
+  assert.ok(response, path)
+  await checkAnswer(route, response.clone())
+  return response
+}
+const googleRequest = (request: Request, env: Env, google: GoogleApi, now?: Date) =>
+  sessionRequest(request, env, now, google)
+
 const bodyOf = async (response: Response) => (await response.json()) as Record<string, unknown>
 
 describe('the token blob', () => {
@@ -145,23 +145,23 @@ describe('the token blob', () => {
 describe('POST /oauth/callback', () => {
   test('wants a code', async () => {
     const { google } = fakeGoogle()
-    const response = await handleOAuthCallback(post('/oauth/callback', {}), env, google)
+    const response = await googleRequest(post('/oauth/callback', {}), env, google)
     assert.equal(response.status, 400)
     assert.equal((await bodyOf(response)).error, 'Missing code')
   })
 
   test('wants to know where the code was sent, from the app or the Worker settings', async () => {
     const { google, calls } = fakeGoogle()
-    const none = await handleOAuthCallback(post('/oauth/callback', { code: 'c' }), env, google)
+    const none = await googleRequest(post('/oauth/callback', { code: 'c' }), env, google)
     assert.equal(none.status, 400)
     assert.equal((await bodyOf(none)).error, 'Missing redirect_uri')
     assert.equal(calls.length, 0, 'nothing was asked of Google')
 
     const fromSettings = { ...env, GOOGLE_REDIRECT_URI: 'https://settings.example' }
-    await handleOAuthCallback(post('/oauth/callback', { code: 'c' }), fromSettings, google)
+    await googleRequest(post('/oauth/callback', { code: 'c' }), fromSettings, google)
     assert.equal(calls[0].args[1], 'https://settings.example')
 
-    await handleOAuthCallback(
+    await googleRequest(
       post('/oauth/callback', { code: 'c', redirect_uri: 'https://app.example' }),
       fromSettings,
       google
@@ -177,7 +177,7 @@ describe('POST /oauth/callback', () => {
         claims: null,
       })) as unknown as GoogleApi['exchangeCode'],
     })
-    const response = await handleOAuthCallback(
+    const response = await googleRequest(
       post('/oauth/callback', { code: 'c', redirect_uri: 'https://app.example' }),
       env,
       google
@@ -197,7 +197,7 @@ describe('POST /oauth/callback', () => {
         claims: { sub: 's', email: 'ann@example.com', email_verified: true },
       })) as unknown as GoogleApi['exchangeCode'],
     })
-    const response = await handleOAuthCallback(
+    const response = await googleRequest(
       post('/oauth/callback', { code: 'c', redirect_uri: 'https://app.example' }),
       env,
       google
@@ -218,7 +218,7 @@ describe('POST /oauth/callback', () => {
         claims: { sub: 's' },
       })) as unknown as GoogleApi['exchangeCode'],
     })
-    const response = await handleOAuthCallback(
+    const response = await googleRequest(
       post('/oauth/callback', { code: 'c', redirect_uri: 'https://app.example' }),
       { ...env, DB: db },
       google
@@ -228,7 +228,7 @@ describe('POST /oauth/callback', () => {
 
   test('says Drive was granted when it was', async () => {
     const { google } = fakeGoogle()
-    const response = await handleOAuthCallback(
+    const response = await googleRequest(
       post('/oauth/callback', { code: 'c', redirect_uri: 'https://app.example' }),
       env,
       google
@@ -240,6 +240,7 @@ describe('POST /oauth/callback', () => {
     const answer = (claims: object) =>
       fakeGoogle({
         exchangeCode: (async () => ({
+          access_token: 'a',
           refresh_token: 'r',
           scope: DRIVE_SCOPE,
           id_token: 'i',
@@ -249,7 +250,7 @@ describe('POST /oauth/callback', () => {
     const request = () =>
       post('/oauth/callback', { code: 'c', redirect_uri: 'https://app.example' })
 
-    const bare = await bodyOf(await handleOAuthCallback(request(), env, answer({})))
+    const bare = await bodyOf(await googleRequest(request(), env, answer({})))
     assert.deepEqual(bare.user, {
       name: null,
       email: null,
@@ -260,7 +261,7 @@ describe('POST /oauth/callback', () => {
     })
 
     const named = await bodyOf(
-      await handleOAuthCallback(
+      await googleRequest(
         request(),
         env,
         answer({ sub: 's', given_name: 'Ann', family_name: 'Smith' })
@@ -282,7 +283,7 @@ describe('POST /oauth/callback', () => {
     let e: Env
 
     const callback = (over: Env) =>
-      handleOAuthCallback(
+      googleRequest(
         post('/oauth/callback', { code: 'c', redirect_uri: 'https://app.example' }),
         over,
         fakeGoogle().google
@@ -316,7 +317,7 @@ describe('POST /session/logout', () => {
     const { db } = d1Db()
     const e = { ...env, DB: db } satisfies Env
     const session = await (
-      await handleOAuthCallback(
+      await googleRequest(
         post('/oauth/callback', { code: 'c', redirect_uri: 'https://chordless.test' }),
         e,
         fakeGoogle().google
@@ -325,22 +326,22 @@ describe('POST /session/logout', () => {
     const { refresh_token } = (session as { session: { refresh_token: string } }).session
     const { google, calls } = fakeGoogle()
 
-    const response = await handleSessionLogout(post('/session/logout', { refresh_token }), e)
+    const response = await sessionRequest(post('/session/logout', { refresh_token }), e)
 
     assert.equal(response.status, 200)
     assert.deepEqual(await bodyOf(response), { success: true })
     assert.equal(calls.length, 0)
-    const ended = await handleSessionToken(post('/session/token', { refresh_token }), e)
+    const ended = await sessionRequest(post('/session/token', { refresh_token }), e)
     assert.equal(ended.status, 401, 'the session is over')
     void google
   })
 
   test('is done for a request with no refresh token, or none that is good, and with no database', async () => {
-    assert.equal((await handleSessionLogout(post('/session/logout', {}), env)).status, 200)
+    assert.equal((await sessionRequest(post('/session/logout', {}), env)).status, 200)
     const { db } = d1Db()
     const e = { ...env, DB: db } satisfies Env
     assert.equal(
-      (await handleSessionLogout(post('/session/logout', { refresh_token: 'no.such' }), e)).status,
+      (await sessionRequest(post('/session/logout', { refresh_token: 'no.such' }), e)).status,
       200
     )
   })
@@ -355,12 +356,12 @@ describe('a Chordless session', () => {
   }
   type Tokens = { access_token: string; refresh_token: string; expires_in: number }
   const tokenFor = async (e: Env, refresh_token: string, now = NOW) =>
-    handleSessionToken(post('/session/token', { refresh_token }), e, now)
+    sessionRequest(post('/session/token', { refresh_token }), e, now)
 
   test('starts with a sign-in with Google, and the access token names the account', async () => {
     const { env: e, sql } = withDb()
     const { google } = fakeGoogle()
-    const response = await handleOAuthCallback(
+    const response = await googleRequest(
       post('/oauth/callback', { code: 'c', redirect_uri: 'https://chordless.test' }),
       e,
       google,
@@ -382,7 +383,7 @@ describe('a Chordless session', () => {
 
   test('is not made by a Worker with no database: the sign-in works without one', async () => {
     const { google } = fakeGoogle()
-    const response = await handleOAuthCallback(
+    const response = await googleRequest(
       post('/oauth/callback', { code: 'c', redirect_uri: 'https://chordless.test' }),
       env,
       google
@@ -395,10 +396,10 @@ describe('a Chordless session', () => {
     const { env: e } = withDb()
     const blob = await encryptBlob(blobData(), e)
     const first = (await bodyOf(
-      await handleSessionUpgrade(post('/session/upgrade', { blob }), e, NOW)
+      await sessionRequest(post('/session/upgrade', { blob }), e, NOW)
     )) as Tokens
     const second = (await bodyOf(
-      await handleSessionUpgrade(post('/session/upgrade', { blob }), e, NOW)
+      await sessionRequest(post('/session/upgrade', { blob }), e, NOW)
     )) as Tokens
     const a = await verifyAccessToken(first.access_token, e, NOW)
     const b = await verifyAccessToken(second.access_token, e, NOW)
@@ -409,18 +410,15 @@ describe('a Chordless session', () => {
   test('is not given for a blob that cannot be read, or none', async () => {
     const { env: e } = withDb()
     assert.equal(
-      (await handleSessionUpgrade(post('/session/upgrade', { blob: 'nope' }), e, NOW)).status,
+      (await sessionRequest(post('/session/upgrade', { blob: 'nope' }), e, NOW)).status,
       401
     )
-    assert.equal((await handleSessionUpgrade(post('/session/upgrade', {}), e, NOW)).status, 400)
+    assert.equal((await sessionRequest(post('/session/upgrade', {}), e, NOW)).status, 400)
   })
 
   test('is refused with 503 where the Worker has no database', async () => {
     const blob = await encryptBlob(blobData(), env)
-    assert.equal(
-      (await handleSessionUpgrade(post('/session/upgrade', { blob }), env, NOW)).status,
-      503
-    )
+    assert.equal((await sessionRequest(post('/session/upgrade', { blob }), env, NOW)).status, 503)
     assert.equal((await tokenFor(env, 'a.b')).status, 503)
   })
 
@@ -428,7 +426,7 @@ describe('a Chordless session', () => {
     const { env: e } = withDb()
     const blob = await encryptBlob(blobData(), e)
     const start = (await bodyOf(
-      await handleSessionUpgrade(post('/session/upgrade', { blob }), e, NOW)
+      await sessionRequest(post('/session/upgrade', { blob }), e, NOW)
     )) as Tokens
     const next = (await bodyOf(await tokenFor(e, start.refresh_token, later(60_000)))) as Tokens
     assert.equal(next.refresh_token, start.refresh_token)
@@ -439,7 +437,7 @@ describe('a Chordless session', () => {
     const { env: e, sql } = withDb()
     const blob = await encryptBlob(blobData(), e)
     const start = (await bodyOf(
-      await handleSessionUpgrade(post('/session/upgrade', { blob }), e, NOW)
+      await sessionRequest(post('/session/upgrade', { blob }), e, NOW)
     )) as Tokens
     assert.equal((await tokenFor(e, start.refresh_token, later(1000))).status, 200)
     // (the answer never reached the device, which was stopped in the background, and opens two days later)
@@ -455,7 +453,7 @@ describe('a Chordless session', () => {
     const { env: e, sql } = withDb()
     const blob = await encryptBlob(blobData(), e)
     const start = (await bodyOf(
-      await handleSessionUpgrade(post('/session/upgrade', { blob }), e, NOW)
+      await sessionRequest(post('/session/upgrade', { blob }), e, NOW)
     )) as Tokens
     // (as it was left by a replacement whose answer was lost: the device holds the previous secret)
     const [id, secret] = start.refresh_token.split('.')
@@ -476,7 +474,7 @@ describe('a Chordless session', () => {
     const { env: e } = withDb()
     const blob = await encryptBlob(blobData(), e)
     const start = (await bodyOf(
-      await handleSessionUpgrade(post('/session/upgrade', { blob }), e, NOW)
+      await sessionRequest(post('/session/upgrade', { blob }), e, NOW)
     )) as Tokens
     const day = 86_400_000
     assert.equal((await tokenFor(e, start.refresh_token, later(399 * day))).status, 200)
@@ -488,7 +486,7 @@ describe('a Chordless session', () => {
     const { env: e } = withDb()
     const blob = await encryptBlob(blobData(), e)
     const start = (await bodyOf(
-      await handleSessionUpgrade(post('/session/upgrade', { blob }), e, NOW)
+      await sessionRequest(post('/session/upgrade', { blob }), e, NOW)
     )) as Tokens
     const [id] = start.refresh_token.split('.')
     for (const bad of [
@@ -506,7 +504,7 @@ describe('a Chordless session', () => {
     const { env: e, sql } = withDb()
     const blob = await encryptBlob(blobData(), e)
     const start = (await bodyOf(
-      await handleSessionUpgrade(post('/session/upgrade', { blob }), e, NOW)
+      await sessionRequest(post('/session/upgrade', { blob }), e, NOW)
     )) as Tokens
     const [id] = start.refresh_token.split('.')
     assert.equal(await revokeSession(e.DB, 'garbage', NOW), false)
@@ -520,7 +518,7 @@ describe('a Chordless session', () => {
     )
     const row = sql.prepare('SELECT revoked_at FROM sessions').get() as { revoked_at: string }
     assert.equal(row.revoked_at, later(2000).toISOString())
-    const out = await handleSessionLogout(
+    const out = await sessionRequest(
       post('/session/logout', { refresh_token: start.refresh_token }),
       e
     )
@@ -531,7 +529,7 @@ describe('a Chordless session', () => {
     const { env: e, sql } = withDb()
     const blob = await encryptBlob(blobData(), e)
     const start = (await bodyOf(
-      await handleSessionUpgrade(post('/session/upgrade', { blob }), e, NOW)
+      await sessionRequest(post('/session/upgrade', { blob }), e, NOW)
     )) as Tokens
     // (its device may hold the previous secret: the answer that replaced it was lost)
     const [id] = start.refresh_token.split('.')
@@ -547,7 +545,7 @@ describe('a Chordless session', () => {
     const { env: e } = withDb()
     const blob = await encryptBlob(blobData(), e)
     const start = (await bodyOf(
-      await handleSessionUpgrade(post('/session/upgrade', { blob }), e, NOW)
+      await sessionRequest(post('/session/upgrade', { blob }), e, NOW)
     )) as Tokens
     const [a, b] = await Promise.all([
       refreshSession(e.DB, e, start.refresh_token, later(1000)),
@@ -561,7 +559,7 @@ describe('a Chordless session', () => {
     const blob = await encryptBlob(blobData(), e)
     const ids = async (now: Date) => {
       const answer = (await bodyOf(
-        await handleSessionUpgrade(post('/session/upgrade', { blob }), e, now)
+        await sessionRequest(post('/session/upgrade', { blob }), e, now)
       )) as Tokens
       return answer.refresh_token.split('.')[0]
     }
@@ -594,9 +592,9 @@ describe('a Chordless session', () => {
     const { env: e } = withDb()
     const blob = await encryptBlob(blobData(), e)
     const start = (await bodyOf(
-      await handleSessionUpgrade(post('/session/upgrade', { blob }), e, NOW)
+      await sessionRequest(post('/session/upgrade', { blob }), e, NOW)
     )) as Tokens
-    const out = await handleSessionLogout(
+    const out = await sessionRequest(
       post('/session/logout', { refresh_token: start.refresh_token }),
       e
     )
@@ -625,7 +623,7 @@ describe('signing in with an emailed code', () => {
       ...over,
     } satisfies Env
     const start = (address: unknown, now = NOW, headers: Record<string, string> = {}) =>
-      handleEmailStart(
+      sessionRequest(
         new Request('https://chordless.test/session/email/start', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...headers },
@@ -635,7 +633,7 @@ describe('signing in with an emailed code', () => {
         now
       )
     const verify = (address: unknown, code: unknown, now = NOW) =>
-      handleEmailVerify(post('/session/email/verify', { address, code }), e, now)
+      sessionRequest(post('/session/email/verify', { address, code }), e, now)
     const codeSent = () => /(\d{6})/.exec(sent.at(-1)?.subject ?? '')?.[1] ?? ''
     return { e, sql, sent, start, verify, codeSent }
   }
@@ -677,7 +675,7 @@ describe('signing in with an emailed code', () => {
   test('has the link sign in, once, as the address it was sent to, and go on to the page it was asked from', async () => {
     const w = world()
     const asked = (next: unknown) =>
-      handleEmailStart(
+      sessionRequest(
         new Request('https://chordless.test/session/email/start', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -689,7 +687,7 @@ describe('signing in with an emailed code', () => {
     await asked('/join/space-aaaa1111/abcdefghijklmnopqrstuv')
     const id = idIn(w.sent[0].text)
     const signIn = (given: unknown, now = later(60_000)) =>
-      handleEmailLink(post('/session/email/link', { id: given }), w.e, now)
+      sessionRequest(post('/session/email/link', { id: given }), w.e, now)
     const answer = await signIn(id)
     assert.equal(answer.status, 200)
     const body = (await bodyOf(answer)) as { access_token: string; email: string; next: string }
@@ -706,16 +704,27 @@ describe('signing in with an emailed code', () => {
     await w.start('ann@example.com')
     const first = idIn(w.sent[0].text)
     await w.verify('ann@example.com', w.codeSent(), later(1000))
-    assert.equal((await handleEmailLink(post('/x', { id: first }), w.e, later(2000))).status, 401)
+    assert.equal(
+      (await sessionRequest(post('/session/email/link', { id: first }), w.e, later(2000))).status,
+      401
+    )
 
     await w.start('ann@example.com', later(3000))
     const old = idIn(w.sent[1].text)
     await w.start('ann@example.com', later(4000))
-    assert.equal((await handleEmailLink(post('/x', { id: old }), w.e, later(5000))).status, 401)
+    assert.equal(
+      (await sessionRequest(post('/session/email/link', { id: old }), w.e, later(5000))).status,
+      401
+    )
     const current = idIn(w.sent[2].text)
     assert.equal(
-      (await handleEmailLink(post('/x', { id: current }), w.e, later(4000 + CODE_TTL_MS + 1)))
-        .status,
+      (
+        await sessionRequest(
+          post('/session/email/link', { id: current }),
+          w.e,
+          later(4000 + CODE_TTL_MS + 1)
+        )
+      ).status,
       401
     )
   })
@@ -731,17 +740,25 @@ describe('signing in with an emailed code', () => {
       `${'a'.repeat(65)}`,
       'a'.repeat(22),
     ]) {
-      assert.equal((await handleEmailLink(post('/x', { id }), w.e, NOW)).status, 401, String(id))
       assert.equal(
-        (await handleEmailLinkPeek(post('/x', { id }), w.e, NOW)).status,
+        (await sessionRequest(post('/session/email/link', { id }), w.e, NOW)).status,
+        401,
+        String(id)
+      )
+      assert.equal(
+        (await sessionRequest(post('/session/email/link/peek', { id }), w.e, NOW)).status,
         401,
         String(id)
       )
     }
     const { DB: _db, ...noDb } = w.e
-    assert.equal((await handleEmailLink(post('/x', { id: 'a'.repeat(22) }), noDb, NOW)).status, 503)
     assert.equal(
-      (await handleEmailLinkPeek(post('/x', { id: 'a'.repeat(22) }), noDb, NOW)).status,
+      (await sessionRequest(post('/session/email/link', { id: 'a'.repeat(22) }), noDb, NOW)).status,
+      503
+    )
+    assert.equal(
+      (await sessionRequest(post('/session/email/link/peek', { id: 'a'.repeat(22) }), noDb, NOW))
+        .status,
       503
     )
   })
@@ -764,7 +781,7 @@ describe('signing in with an emailed code', () => {
         },
       },
     }
-    const answer = await handleEmailLink(post('/x', { id }), racing, later(1000))
+    const answer = await sessionRequest(post('/session/email/link', { id }), racing, later(1000))
     assert.equal(answer.status, 401)
   })
 
@@ -772,15 +789,21 @@ describe('signing in with an emailed code', () => {
     const w = world()
     await w.start('ann@example.com')
     const id = idIn(w.sent[0].text)
-    const peek = await handleEmailLinkPeek(post('/x', { id }), w.e, later(1000))
+    const peek = await sessionRequest(post('/session/email/link/peek', { id }), w.e, later(1000))
     assert.deepEqual(await bodyOf(peek), {
       address: 'ann@example.com',
       code: w.codeSent(),
       next: '/',
     })
     // (still good, for the app to use the code, or for this browser to use the link)
-    assert.equal((await handleEmailLink(post('/x', { id }), w.e, later(2000))).status, 200)
-    assert.equal((await handleEmailLinkPeek(post('/x', { id }), w.e, later(3000))).status, 401)
+    assert.equal(
+      (await sessionRequest(post('/session/email/link', { id }), w.e, later(2000))).status,
+      200
+    )
+    assert.equal(
+      (await sessionRequest(post('/session/email/link/peek', { id }), w.e, later(3000))).status,
+      401
+    )
   })
 
   test('keeps the address only until it is used or has run out, and a new request clears what has', async () => {
@@ -801,7 +824,7 @@ describe('signing in with an emailed code', () => {
   test('refuses a link when the next page is not a path of the app', async () => {
     const w = world()
     const asked = (next: unknown, now: Date) =>
-      handleEmailStart(
+      sessionRequest(
         new Request('https://chordless.test/session/email/start', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -823,8 +846,8 @@ describe('signing in with an emailed code', () => {
     ]) {
       at += 1000
       await asked(bad, later(at))
-      const answer = await handleEmailLink(
-        post('/x', { id: idIn(w.sent.at(-1)?.text ?? '') }),
+      const answer = await sessionRequest(
+        post('/session/email/link', { id: idIn(w.sent.at(-1)?.text ?? '') }),
         w.e,
         later(at + 1)
       )
@@ -852,11 +875,16 @@ describe('signing in with an emailed code', () => {
     }
     const { DB: _db, ...noDb } = w.e
     assert.equal(
-      (await handleEmailStart(post('/session/email/start', { address: 'a@b.co' }), noDb)).status,
+      (await sessionRequest(post('/session/email/start', { address: 'a@b.co' }), noDb)).status,
       503
     )
     assert.equal(
-      (await handleEmailVerify(post('/x', { address: 'a@b.co', code: '123456' }), noDb)).status,
+      (
+        await sessionRequest(
+          post('/session/email/verify', { address: 'a@b.co', code: '123456' }),
+          noDb
+        )
+      ).status,
       503
     )
     assert.equal(w.sent.length, 0)
@@ -1034,7 +1062,7 @@ describe('signing in with an emailed code', () => {
         },
       },
     }
-    const answer = await handleEmailVerify(
+    const answer = await sessionRequest(
       post('/session/email/verify', { address: 'ann@example.com', code: w.codeSent() }),
       racing,
       NOW
@@ -1090,7 +1118,7 @@ describe('connecting Google to an account', () => {
         body: JSON.stringify({ code: 'c', redirect_uri: 'https://chordless.test' }),
       }
     )
-    const response = await handleOAuthCallback(request, e, google, NOW)
+    const response = await googleRequest(request, e, google, NOW)
     return { status: response.status, ...((await response.json()) as object) }
   }
   const accountOfToken = async (e: Env, token?: string) =>
@@ -1160,7 +1188,7 @@ describe('connecting Google to an account', () => {
   test('refuses an explicit link with no credentials, or a bearer without a signing key', async () => {
     const { e } = withDb()
     const google = googleAs({ sub: 'g-1', email: 'ann@example.com' })
-    const noCredentials = await handleOAuthCallback(
+    const noCredentials = await googleRequest(
       post('/oauth/link', { code: 'c', redirect_uri: 'https://chordless.test' }),
       e,
       google,
@@ -1391,7 +1419,7 @@ describe('the account', () => {
       }),
     } as never)
     const signIn = async () => {
-      const response = await handleOAuthCallback(
+      const response = await googleRequest(
         post('/oauth/callback', { code: 'c', redirect_uri: 'https://chordless.test' }),
         e,
         google
@@ -1422,7 +1450,7 @@ describe('the account', () => {
         claims: { email: 'ann@gmail.example', sub: 'g-10', name: 'Ann G', email_verified: true },
       }),
     } as never)
-    await handleOAuthCallback(
+    await googleRequest(
       new Request('https://chordless.test/oauth/link', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${mine.token}` },
@@ -1457,7 +1485,7 @@ describe('the session cookie', () => {
     })
   const signedIn = async (e: Env) => {
     const { google } = fakeGoogle()
-    const response = await handleOAuthCallback(
+    const response = await googleRequest(
       post('/oauth/callback', { code: 'c', redirect_uri: 'https://chordless.test' }),
       e,
       google,
@@ -1478,7 +1506,7 @@ describe('the session cookie', () => {
   test('has no prefix and is not Secure over plain http (development on localhost)', async () => {
     const { env: e } = withDb()
     const { session } = await signedIn(e)
-    const answer = await handleSessionCookie(
+    const answer = await sessionRequest(
       new Request('http://localhost:5173/session/cookie', {
         method: 'POST',
         body: JSON.stringify({ refresh_token: session.refresh_token }),
@@ -1495,10 +1523,10 @@ describe('the session cookie', () => {
   test('is set by every way of signing in, and by renewing a token from before', async () => {
     const { env: e } = withDb()
     const blob = await encryptBlob(blobData(), e)
-    const upgraded = await handleSessionUpgrade(post('/session/upgrade', { blob }), e, NOW)
+    const upgraded = await sessionRequest(post('/session/upgrade', { blob }), e, NOW)
     const tokens = (await bodyOf(upgraded.clone())) as Tokens
     assert.equal(cookieValue(upgraded), tokens.refresh_token)
-    const renewed = await handleSessionToken(
+    const renewed = await sessionRequest(
       post('/session/token', { refresh_token: tokens.refresh_token }),
       e,
       later(1000)
@@ -1521,15 +1549,11 @@ describe('the session cookie', () => {
   test('is set again by /session/cookie, and a refresh token from before is swapped for it, as often as asked', async () => {
     const { env: e } = withDb()
     const { session } = await signedIn(e)
-    const again = await handleSessionCookie(
-      withCookie('/session/cookie', session.refresh_token),
-      e,
-      NOW
-    )
+    const again = await sessionRequest(withCookie('/session/cookie', session.refresh_token), e, NOW)
     assert.equal(again.status, 200)
     assert.equal(cookieValue(again), session.refresh_token)
     for (const at of [1000, 2000]) {
-      const swapped = await handleSessionCookie(
+      const swapped = await sessionRequest(
         post('/session/cookie', { refresh_token: session.refresh_token }),
         e,
         later(at)
@@ -1548,7 +1572,7 @@ describe('the session cookie', () => {
       post('/session/cookie', { refresh_token: session.refresh_token }),
       post('/session/cookie', {}),
     ]) {
-      const answer = await handleSessionCookie(request, e, later(1000))
+      const answer = await sessionRequest(request, e, later(1000))
       assert.equal(answer.status, 401)
       assert.equal((await bodyOf(answer)).error, 'signed_out')
       assert.match(cookieOf(answer), /^__Host-chordless_session=; .*Max-Age=0$/)
@@ -1558,7 +1582,7 @@ describe('the session cookie', () => {
   test('ends at sign-out, by the cookie alone, and is removed', async () => {
     const { env: e } = withDb()
     const { session } = await signedIn(e)
-    const out = await handleSessionLogout(withCookie('/session/logout', session.refresh_token), e)
+    const out = await sessionRequest(withCookie('/session/logout', session.refresh_token), e)
     assert.equal(out.status, 200)
     assert.match(cookieOf(out), /Max-Age=0$/)
     assert.equal(await lookupSession(e.DB, session.refresh_token, later(1000)), null)
@@ -1621,7 +1645,7 @@ describe('the session cookie', () => {
         claims: { email: 'second@example.com', sub: 'sub-2', email_verified: true },
       }),
     } as never)
-    const linked = await handleOAuthCallback(
+    const linked = await googleRequest(
       withCookie('/oauth/link', session.refresh_token, {
         code: 'c',
         redirect_uri: 'https://chordless.test',
@@ -1633,7 +1657,7 @@ describe('the session cookie', () => {
     assert.equal(linked.status, 200)
     const accounts = sql.prepare('SELECT DISTINCT account_id FROM account_identities').all()
     assert.equal(accounts.length, 1)
-    const ordinary = await handleOAuthCallback(
+    const ordinary = await googleRequest(
       withCookie('/oauth/callback', session.refresh_token, {
         code: 'c',
         redirect_uri: 'https://chordless.test',
@@ -1679,4 +1703,100 @@ test('OAuth login and explicit linking use the Google client supplied to that re
   } finally {
     sql.close()
   }
+})
+
+test('a session issued by any sign-in method survives renewal and ends at logout', async () => {
+  const renew = fc.constantFrom('cookie', 'swap', 'refresh')
+  await fc.assert(
+    fc.asyncProperty(
+      fc.constantFrom('google', 'upgrade', 'code', 'link'),
+      fc.array(renew, { minLength: 1, maxLength: 5 }),
+      fc.boolean(),
+      async (method, steps, logoutByCookie) => {
+        const { db, sql } = d1Db()
+        try {
+          let mail = ''
+          const e: Env = {
+            ...env,
+            DB: db,
+            EMAIL: {
+              send: async message => {
+                mail = message.text
+                return { messageId: 'test' }
+              },
+            },
+          }
+          const { google } = fakeGoogle()
+          const send = async (path: string, status: number, body?: unknown, cookie?: string) => {
+            const route = internalRoutes.find(r => r.path === path && r.method === 'post')
+            assert.ok(route, path)
+            checkInput(route, body)
+            const request = post(path, body)
+            if (cookie) request.headers.set('Cookie', cookie)
+            const response = await handleRequest(request, e, { waitUntil() {} }, google)
+            assert.equal(response.status, status, path)
+            return checkAnswer(route, response)
+          }
+          const address = 'ann@example.com'
+          const next = '/songs'
+          async function login() {
+            if (method === 'google') {
+              const { data, headers } = await send('/oauth/callback', 200, {
+                code: 'c',
+                redirect_uri: 'https://chordless.test',
+              })
+              return { data: data.session as Record<string, unknown>, headers }
+            }
+            if (method === 'upgrade')
+              return send('/session/upgrade', 200, { blob: await encryptBlob(blobData(), e) })
+            await send('/session/email/start', 200, { address, next })
+            const id = /\/sign-in\/([A-Za-z0-9_-]+)/.exec(mail)?.[1]
+            assert.ok(id)
+            const peek = await send('/session/email/link/peek', 200, { id })
+            assert.equal(peek.data.address, address)
+            assert.equal(peek.data.next, next)
+            const result =
+              method === 'link'
+                ? await send('/session/email/link', 200, { id })
+                : await send('/session/email/verify', 200, { address, code: peek.data.code })
+            assert.equal(result.data.email, address)
+            if (method === 'link') assert.equal(result.data.next, next)
+            await send('/session/email/link/peek', 401, { id })
+            return result
+          }
+          const { data, headers } = await login()
+          const refresh_token = data.refresh_token
+          assert.equal(typeof refresh_token, 'string')
+          const cookie = `__Host-chordless_session=${refresh_token}`
+          const checkCookie = (headers: Headers) =>
+            assert.equal(headers.get('Set-Cookie')?.split(';')[0], cookie)
+          checkCookie(headers)
+          for (const step of steps) {
+            const result =
+              step === 'refresh'
+                ? await send('/session/token', 200, { refresh_token })
+                : step === 'swap'
+                  ? await send('/session/cookie', 200, { refresh_token })
+                  : await send('/session/cookie', 200, undefined, cookie)
+            checkCookie(result.headers)
+            if (step === 'refresh') assert.equal(result.data.refresh_token, refresh_token)
+            else assert.equal(result.data.signed_in, true)
+          }
+          const out = logoutByCookie
+            ? await send('/session/logout', 200, undefined, cookie)
+            : await send('/session/logout', 200, { refresh_token })
+          assert.match(out.headers.get('Set-Cookie') ?? '', /Max-Age=0$/)
+          const after = await send('/session/cookie', 401, undefined, cookie)
+          assert.equal(after.data.error, 'signed_out')
+          await send('/session/token', 401, { refresh_token })
+        } finally {
+          sql.close()
+        }
+      }
+    ),
+    {
+      seed: Number(process.env.CHORDLESS_FUZZ_SEED ?? 20261221),
+      numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 40),
+    }
+  )
 })

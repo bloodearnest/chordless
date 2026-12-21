@@ -102,6 +102,25 @@ and `X-Robots-Tag: noindex, nofollow`. HEAD on a share still requires sign-in. H
 a direct setlist access URL falls through to assets. The share page and live socket
 remain in the outer router.
 
+### Sign-in and sessions
+
+All ten operations accept POST. Other methods fall through to assets. The existing
+handlers still parse requests, so older clients keep their error responses and can
+renew a cookie or sign out without sending a body.
+
+| Path | Purpose |
+| --- | --- |
+| `/oauth/callback` | Sign in with a Google authorization code |
+| `/oauth/link` | Link Google to the account identified by a cookie or bearer token |
+| `/session/token` | Refresh a session with a refresh token |
+| `/session/upgrade` | Exchange a legacy login blob for a session |
+| `/session/cookie` | Renew a cookie or exchange a refresh token for one |
+| `/session/logout` | End the session and clear the cookie |
+| `/session/email/start` | Request a sign-in email |
+| `/session/email/verify` | Sign in with a six-digit code |
+| `/session/email/link/peek` | Preview a link without consuming it |
+| `/session/email/link` | Redeem a link and return the destination in the app |
+
 ### Dispatch and compatibility
 
 In `worker/src/router.ts`, tracing wraps the whole request and the origin check runs before
@@ -177,7 +196,14 @@ for link access and personal overlays. Generated sequences vary the account, set
 duplicate creates, stops and renewals. The overlay model compares conditional reads, stale
 writes and reachability filtering with an independent in-memory implementation.
 
-1. Move sessions.
-   Keep sockets, Durable Objects, telemetry, share pages and static files on their current paths.
-2. Review the specification diff against main, eventually against the Stable release.
-   Choosing a compatibility checker is still open.
+Run `just test-node tests/worker-session.node.test.ts tests/worker-router.node.test.ts`
+for session contracts and dispatch. Generated sequences sign in through a local Google
+fake, a legacy blob, an email code or an email link. They mix refresh and cookie
+renewal, then sign out and check that both the cookie and refresh token stop working.
+The tests capture email locally.
+
+## Next steps
+
+Review the specification diff against main, eventually against the Stable release.
+Choosing a compatibility checker is still open. Keep sockets, Durable Objects,
+telemetry, share pages and static files on their current paths.

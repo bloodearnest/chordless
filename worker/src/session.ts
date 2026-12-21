@@ -87,7 +87,7 @@ async function accountOfGoogle(
 /**
  * A new Chordless session for a Google login that has just proved who it is (a code exchanged, or a blob that
  * Google still honours): its account is found or made, and its first tokens issued. Undefined where there is no
- * database or no signing key (a development Worker without them): the sign-in then works as it did, and the
+ * Cloudflare D1 database or no signing key (a development Worker without them): the sign-in then works as it did, and the
  * page has no session to use.
  */
 async function startSession(
@@ -130,7 +130,7 @@ async function openBlob(body: Record<string, unknown>, env: Env): Promise<BlobDa
 }
 
 /**
- * POST /oauth/callback
+ * POST /oauth/callback and /oauth/link
  *
  * Exchange authorization code for tokens, check who signed in, and start the Chordless session. Google's refresh token is not
  * kept: Chordless asks Google for who the person is, and nothing else.
@@ -153,6 +153,7 @@ async function openBlob(body: Record<string, unknown>, env: Env): Promise<BlobDa
 export function handleOAuthCallback(
   request: Request,
   env: Env,
+  mode: 'callback' | 'link',
   google: GoogleApi = realGoogle,
   now: Date = new Date()
 ): Promise<Response> {
@@ -171,7 +172,7 @@ export function handleOAuthCallback(
       return jsonResponse({ error: 'Missing redirect_uri' }, 400)
     }
 
-    const linking = new URL(request.url).pathname === '/oauth/link'
+    const linking = mode === 'link'
     const linkTo = linking ? await signedInAccount(request, env, now) : undefined
     if (linking && !linkTo) throw new Refusal(401, 'Sign in first')
 
@@ -222,7 +223,7 @@ export function handleOAuthCallback(
   })
 }
 
-/** A Worker with no database or signing key cannot keep sessions (a development one without them) */
+/** A Worker with no Cloudflare D1 database or signing key cannot keep sessions (a development one without them) */
 function sessionsOf(env: Env): D1Db & { signing: true } {
   if (!env.DB || !env.SESSION_SIGNING_KEY) throw new Refusal(503, 'Sessions are not set up')
   return env.DB as D1Db & { signing: true }
@@ -327,7 +328,7 @@ export function handleSessionCookie(
  * signing out ends it here and not only on the device. It touches nothing at
  * Google.
  *
- * Request body: { refresh_token: string }
+ * Request body: { refresh_token?: string }
  * Response: { success: true }
  */
 export function handleSessionLogout(request: Request, env: Env): Promise<Response> {
