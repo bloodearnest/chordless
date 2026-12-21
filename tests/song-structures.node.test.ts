@@ -1,0 +1,142 @@
+/** A song's structures as a person sees and changes them (src/js/song-structures.ts) */
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import type { FormDocument } from '../src/js/song-form-document.ts'
+import {
+  defaultOf,
+  formOf,
+  songStructures,
+  withDefault,
+  withEdited,
+  withoutEdited,
+} from '../src/js/song-structures.ts'
+import { mayChangeSong } from '../src/js/team-roles.ts'
+
+const section = (id: string, name: string) => ({
+  id,
+  kind: name.toLowerCase(),
+  name,
+  words: true,
+  chart: [],
+  sheet: [],
+})
+
+const form = (overrides: Partial<FormDocument> = {}): FormDocument => ({
+  v: 2,
+  made: { chart: 'c', sheet: 's', by: 5 },
+  sections: [section('v', 'Verse'), section('c', 'Chorus'), section('b', 'Bridge')],
+  unplaced: [],
+  structures: {
+    sheet: { steps: ['v', 'c', 'v', 'c', 'b', 'c'], sure: true },
+    chart: { steps: ['v', 'c', 'b'] },
+    edited: null,
+  },
+  default: { structure: 'sheet', by: 'code' },
+  split: null,
+  ...overrides,
+})
+
+describe('a song’s structures', () => {
+  it('are the edited one, the sheet’s and the chart’s, by their sections’ names, with the default marked', () => {
+    const shown = songStructures(form())
+    assert.deepEqual(
+      shown?.structures.map(structure => [
+        structure.name,
+        structure.steps.map(step => step.name).join(' '),
+        structure.isDefault,
+      ]),
+      [
+        ['sheet', 'Verse Chorus Verse Chorus Bridge Chorus', true],
+        ['chart', 'Verse Chorus Bridge', false],
+      ]
+    )
+    assert.deepEqual(shown?.sections, [
+      { id: 'v', name: 'Verse' },
+      { id: 'c', name: 'Chorus' },
+      { id: 'b', name: 'Bridge' },
+    ])
+    assert.equal(shown?.chosen, false)
+  })
+
+  it('say why the sheet’s is not sure, and leave out a step naming a section the form has not', () => {
+    const doubtful = form({
+      structures: {
+        sheet: { steps: ['v', 'gone', 'c'], sure: false, why: ['ending-mark'] },
+        chart: { steps: ['v'] },
+        edited: { steps: ['c'] },
+      },
+      default: { structure: 'edited', by: 'person' },
+    })
+    const [edited, sheet, chart] = songStructures(doubtful)?.structures ?? []
+    assert.equal(edited?.isDefault, true)
+    assert.deepEqual(
+      [sheet?.sure, sheet?.why, sheet?.steps.map(step => step.id)],
+      [false, ['ending-mark'], ['v', 'c']]
+    )
+    assert.deepEqual([chart?.sure, chart?.why], [true, []])
+    assert.equal(songStructures(doubtful)?.chosen, true)
+  })
+
+  it('are none with no form, or one of a version this does not read', () => {
+    for (const none of [undefined, null, { v: 1 }, { v: 2 }, { v: 2, structures: {} }]) {
+      assert.equal(songStructures(none), null)
+      assert.equal(formOf(none), null)
+    }
+  })
+})
+
+describe('changing a song’s structures', () => {
+  it('chooses the default, as a person', () => {
+    assert.deepEqual(withDefault(form(), 'chart').default, { structure: 'chart', by: 'person' })
+    // (one the song has not: the code's choice)
+    assert.deepEqual(withDefault(form(), 'edited').default, { structure: 'sheet', by: 'code' })
+  })
+
+  it('keeps an edited one, which is then the default, without the sections the form has not', () => {
+    const edited = withEdited(form(), ['c', 'x', 'v', 'c'], {
+      by: 'p1',
+      at: '2026-12-21T00:00:00Z',
+    })
+    assert.deepEqual(edited.structures.edited, {
+      steps: ['c', 'v', 'c'],
+      by: 'p1',
+      at: '2026-12-21T00:00:00Z',
+    })
+    assert.deepEqual(edited.default, { structure: 'edited', by: 'person' })
+    // (none of its sections in the form: nothing changes)
+    const before = form()
+    assert.equal(withEdited(before, ['x'], { at: 'now' }), before)
+    assert.equal(withEdited(before, [], { at: 'now' }), before)
+    assert.equal(withEdited(form(), ['v'], { at: 'now' }).structures.edited?.by, undefined)
+  })
+
+  it('removes the edited one: the default is the one a person chose, or the code’s', () => {
+    const edited = withEdited(form(), ['c'], { at: 'now' })
+    assert.deepEqual(withoutEdited(edited).default, { structure: 'sheet', by: 'code' })
+    assert.equal(withoutEdited(edited).structures.edited, null)
+    const chart = withDefault(edited, 'chart')
+    assert.deepEqual(withoutEdited(chart).default, { structure: 'chart', by: 'person' })
+  })
+
+  it('takes the code’s default as the edited one, else the sheet’s where it is sure, else the chart’s', () => {
+    const structures = form().structures
+    assert.deepEqual(defaultOf(structures, null), { structure: 'sheet', by: 'code' })
+    const unsure = { ...structures, sheet: { steps: ['v'], sure: false } }
+    assert.deepEqual(defaultOf(unsure, null), { structure: 'chart', by: 'code' })
+    assert.deepEqual(defaultOf({ ...structures, sheet: null }, 'sheet'), {
+      structure: 'chart',
+      by: 'code',
+    })
+  })
+})
+
+describe('who may change a song', () => {
+  it('is a writer or above, or anyone in their own space', () => {
+    assert.deepEqual(
+      [null, 'owner', 'admin', 'writer', 'reader'].map(role =>
+        mayChangeSong(role as Parameters<typeof mayChangeSong>[0])
+      ),
+      [true, true, true, true, false]
+    )
+  })
+})

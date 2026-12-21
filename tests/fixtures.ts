@@ -109,7 +109,16 @@ async function readyToSeed(page: Page) {
  */
 export async function seedSong(
   page,
-  { setlistId = null, range = null }: { setlistId?: string | null; range?: string | null } = {}
+  {
+    setlistId = null,
+    range = null,
+    form = null,
+  }: {
+    setlistId?: string | null
+    range?: string | null
+    /** The song's form (docs/RECONCILE.md, "Storage and sync"), for its structures */
+    form?: Record<string, unknown> | null
+  } = {}
 ) {
   await readyToSeed(page)
   const chordpro = {
@@ -124,6 +133,7 @@ export async function seedSong(
     title: 'Info Test Song',
     titleNormalized: 'infotestsong',
     chordproFileId: chordpro.id,
+    ...(form ? { form } : {}),
   })
   const setlist = setlistId
     ? makeSetlist({

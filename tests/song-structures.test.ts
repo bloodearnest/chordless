@@ -1,0 +1,171 @@
+/** A song's structures in its info dialog (song-structures.ts): seeing them, choosing the default, editing one, removing it */
+import { expect, fixture, html } from '@open-wc/testing'
+import type { SongStructures } from '../src/components/song-structures.ts'
+import '../src/components/song-structures.ts'
+import { ChordlessDB } from '../src/js/db.ts'
+import type { FormDocument } from '../src/js/song-form-document.ts'
+import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
+import { makeSong } from './builders.ts'
+import { must } from './must.ts'
+import {
+  clearToasts,
+  deleteDatabase,
+  shownToast,
+  suppressConsoleLogs,
+  waitUntil,
+} from './test-helpers.ts'
+
+const { describe, it, beforeEach, afterEach } = window
+
+suppressConsoleLogs()
+
+const section = (id: string, name: string) => ({
+  id,
+  kind: name.toLowerCase(),
+  name,
+  words: true,
+  chart: [],
+  sheet: [],
+})
+
+const FORM: FormDocument = {
+  v: 2,
+  made: { chart: 'c', sheet: 's', by: 5 },
+  sections: [section('v', 'Verse'), section('c', 'Chorus'), section('b', 'Bridge')],
+  unplaced: [],
+  structures: {
+    sheet: { steps: ['v', 'c', 'v', 'c'], sure: false, why: ['ending-mark'] },
+    chart: { steps: ['v', 'c', 'b'] },
+    edited: null,
+  },
+  default: { structure: 'chart', by: 'code' },
+  split: null,
+}
+
+describe('song-structures', () => {
+  let spaceId: string
+  let db: ChordlessDB
+
+  beforeEach(async () => {
+    spaceId = (await createSpace(`Structures ${crypto.randomUUID().slice(0, 8)}`)).id
+    db = new ChordlessDB(spaceId)
+    await db.init()
+  })
+
+  afterEach(async () => {
+    clearToasts()
+    db.db?.close()
+    await deleteDatabase(spaceId)
+    await deleteSpace(spaceId)
+  })
+
+  const show = async (form: unknown = FORM) => {
+    await db.saveSong(makeSong({ uuid: 'u1', id: 'ccli-1', title: 'Song', form: form as never }))
+    const element = await fixture<SongStructures>(
+      html`<song-structures .uuid=${'u1'} .db=${db}></song-structures>`
+    )
+    await element._load()
+    await element.updateComplete
+    return element
+  }
+  const root = (element: SongStructures) => must(element.shadowRoot)
+  const click = async (element: SongStructures, selector: string) => {
+    must(root(element).querySelector<HTMLButtonElement>(selector)).click()
+    await element.updateComplete
+  }
+  const stored = async () => (await db.getSong('u1'))?.form as unknown as FormDocument
+  const steps = (element: SongStructures, name: string) =>
+    [...root(element).querySelectorAll(`[data-structure="${name}"] .steps li`)].map(
+      li => li.textContent
+    )
+
+  it('shows each structure by its sections, the default marked, and why the sheet’s may be wrong', async () => {
+    const element = await show()
+    expect(steps(element, 'sheet')).to.deep.equal(['Verse', 'Chorus', 'Verse', 'Chorus'])
+    expect(steps(element, 'chart')).to.deep.equal(['Verse', 'Chorus', 'Bridge'])
+    expect(root(element).querySelector('[data-structure="chart"] .default')).to.exist
+    expect(root(element).querySelector('[data-structure="sheet"] .why')?.textContent).to.contain(
+      '1st ending'
+    )
+  })
+
+  it('shows nothing for a song with no form', async () => {
+    const element = await show(null)
+    expect(root(element).querySelector('h3')).to.equal(null)
+  })
+
+  it('makes another the one for new setlists, as a person’s choice', async () => {
+    const element = await show()
+    await click(element, '[data-structure="sheet"] .use')
+    await waitUntil(async () => (await stored()).default.structure === 'sheet')
+    expect((await stored()).default).to.deep.equal({ structure: 'sheet', by: 'person' })
+  })
+
+  it('edits one: moves, takes out and adds sections, and saves it as the edited one, which is then used', async () => {
+    const element = await show()
+    await click(element, '[data-structure="chart"] .edit')
+    const names = () =>
+      [...root(element).querySelectorAll('.editor .name')].map(name => name.textContent)
+    expect(names()).to.deep.equal(['Verse', 'Chorus', 'Bridge'])
+    await click(element, '.editor li:nth-child(2) .up')
+    expect(names()).to.deep.equal(['Chorus', 'Verse', 'Bridge'])
+    await click(element, '.editor li:nth-child(1) .down')
+    await click(element, '.editor li:nth-child(3) .take-out')
+    expect(names()).to.deep.equal(['Verse', 'Chorus'])
+    const add = must(root(element).querySelector<HTMLSelectElement>('.editor .add'))
+    add.value = 'c'
+    add.dispatchEvent(new Event('change'))
+    await element.updateComplete
+    expect([names(), add.value]).to.deep.equal([['Verse', 'Chorus', 'Chorus'], ''])
+    await click(element, '.editor .save')
+    await waitUntil(() => element._editing === null && steps(element, 'edited').length > 0)
+    expect(steps(element, 'edited')).to.deep.equal(['Verse', 'Chorus', 'Chorus'])
+    expect((await stored()).default).to.deep.equal({ structure: 'edited', by: 'person' })
+  })
+
+  it('will not save one with no section, and leaves it as it was when cancelled', async () => {
+    const element = await show()
+    await click(element, '[data-structure="sheet"] .edit')
+    for (let left = 4; left > 0; left--) await click(element, '.editor li .take-out')
+    expect(root(element).querySelector('.editor .why')).to.exist
+    expect(must(root(element).querySelector<HTMLButtonElement>('.editor .save')).disabled).to.equal(
+      true
+    )
+    // (choosing no section adds none)
+    must(root(element).querySelector<HTMLSelectElement>('.editor .add')).dispatchEvent(
+      new Event('change')
+    )
+    await click(element, '.editor .cancel')
+    expect(root(element).querySelector('.editor')).to.equal(null)
+    expect((await stored()).structures.edited).to.equal(null)
+  })
+
+  it('removes the edited one, and the default goes back to the code’s choice', async () => {
+    const element = await show({
+      ...FORM,
+      structures: { ...FORM.structures, edited: { steps: ['c'] } },
+      default: { structure: 'edited', by: 'person' },
+    })
+    await click(element, '[data-structure="edited"] .remove')
+    await waitUntil(() => !root(element).querySelector('[data-structure="edited"]'))
+    expect((await stored()).default).to.deep.equal({ structure: 'chart', by: 'code' })
+  })
+
+  it('offers no changes to a member who may not change songs', async () => {
+    await updateSpace(spaceId, { team: { id: 't1', role: 'reader', churchId: 'c1' } })
+    const element = await show()
+    expect(root(element).querySelector('button')).to.equal(null)
+  })
+
+  it('says so when the structure could not be saved, and offers to try again', async () => {
+    const element = await show()
+    const failing = db.updateSong.bind(db)
+    db.updateSong = async () => {
+      throw new Error('disk full')
+    }
+    await click(element, '[data-structure="sheet"] .use')
+    await waitUntil(() => shownToast() !== null)
+    expect(shownToast()?.message).to.contain('save the structure')
+    db.updateSong = failing
+  })
+})

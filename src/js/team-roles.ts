@@ -66,3 +66,8 @@ export function mayChangeSetlist(role: TeamRole | null, leadsIt: boolean, madeIt
 export function mayDeleteSong(role: TeamRole | null): boolean {
   return role === null || atLeast(role, 'admin')
 }
+
+/** Whether someone may change a song in the library (its details, its structures): a writer or above, or anyone in their own space */
+export function mayChangeSong(role: TeamRole | null): boolean {
+  return role === null || atLeast(role, 'writer')
+}

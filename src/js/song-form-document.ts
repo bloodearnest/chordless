@@ -13,6 +13,7 @@ import { type Binding, bindSheet, boxLabel } from './form-binding.ts'
 import type { Score } from './score.ts'
 import { landingBars, playSteps, type SheetSection, sheetSections } from './score-structure.ts'
 import { chartForm, type Relation } from './song-form.ts'
+import { defaultOf } from './song-structures.ts'
 import { ulid } from './ulid.ts'
 import { sha256Hex } from './utils/bytes.ts'
 
@@ -277,11 +278,7 @@ export async function formDocument(
   // (the default: a person's choice, where that structure is still there; else the edited, the sheet's where it is sure, the chart's)
   const chosen =
     previous?.v === 2 && previous.default.by === 'person' ? previous.default.structure : null
-  const byCode: StructureName = edited ? 'edited' : sheetStructure?.sure ? 'sheet' : 'chart'
-  const defaultStructure: FormDocument['default'] =
-    chosen && structures[chosen]
-      ? { structure: chosen, by: 'person' }
-      : { structure: byCode, by: 'code' }
+  const defaultStructure = defaultOf(structures, chosen)
 
   return {
     v: 2,
