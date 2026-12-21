@@ -17,7 +17,7 @@ import { ulid } from './ulid.ts'
 import { sha256Hex } from './utils/bytes.ts'
 
 /** The version of the code that works a form out: a form made by an older one is stale, and is worked out again */
-export const FORM_VERSION = 4
+export const FORM_VERSION = 5
 
 /** A part of the lead sheet bound to a section: a row of words under a boxed section of it */
 export interface SheetPart {
@@ -209,7 +209,32 @@ export async function formDocument(
           ['ending', 'outro', 'tag', 'coda'].includes(kinds.get(binding.section) as string)
       )
     const doubts = new Set<Doubt>()
-    const steps = goesOf(sheet.score, bindings, closes).map(go => sectionOfRow(go.box, go.row))
+    const goes = goesOf(sheet.score, bindings, closes)
+    // (a box named for two sections, bound to one, "INTRO / TURNAROUND": the first time the sheet comes to it is the first, each
+    // time after, from other boxes, the next (God Is Able's turnaround is its intro's box, gone back to by a D.C.))
+    const visits = new Map<number, number>()
+    const named = goes.map((go, k) => {
+      const id = sectionOfRow(go.box, go.row)
+      const first = goes[k - 1]?.box !== go.box
+      const visit = (visits.get(go.box) ?? 0) + (first ? 1 : 0)
+      visits.set(go.box, visit)
+      const parts = boxLabel((boxes[go.box] as SheetSection).name).parts
+      const mine = bindings.filter(
+        binding =>
+          binding.box === go.box &&
+          binding.section !== null &&
+          !['pickup', 'alternate', 'within'].includes(binding.by)
+      )
+      if (id === null || parts.length < 2 || new Set(mine.map(b => b.section)).size > 1) return id
+      const part = parts[Math.min(visit, parts.length) - 1] as LabelPart
+      const section = form.sections.find(
+        each => each.kind === part.kind && (part.number === null || each.number === part.number)
+      )
+      return section ? (ids.get(section.id) as string) : id
+    })
+    // (the order is what a structure says, not how many times each is sung, which people change: a section sung again straight
+    // after itself is one step)
+    const steps = named.filter((id, k) => k === 0 || id !== named[k - 1])
     if (steps.length && steps.every(id => id !== null)) {
       for (const doubt of readingDoubts(sheet.score)) doubts.add(doubt)
       // (every section of the chart with words is sung: in a step, or within a box the structure sings)
