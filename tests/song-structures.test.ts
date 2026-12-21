@@ -96,7 +96,7 @@ describe('song-structures', () => {
     expect(root(element).querySelector('h3')).to.equal(null)
   })
 
-  it('makes another the one for new setlists, as a person’s choice', async () => {
+  it('makes another the default, as a person’s choice', async () => {
     const element = await show()
     await click(element, '[data-structure="sheet"] .use')
     await waitUntil(async () => (await stored()).default.structure === 'sheet')

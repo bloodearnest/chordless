@@ -294,8 +294,8 @@ setlist or comes in an imported one (built; editing it is (4)'s), (4) a screen t
 choose or edit one (with the import wizard's "confirm the order").
 
 **The library's part of (4) (built)**: the song's info dialog has a "Structure" part (`src/components/song-structures.ts`, the
-changes in `src/js/song-structures.ts`): each structure by its sections' names (one sung again straight after itself once, with its times: "Chorus ×2"), the one new setlists copy marked, and why the
-sheet's may be wrong. A writer or above (anyone, in their own space) makes another the default ("Use for new setlists", a person's
+changes in `src/js/song-structures.ts`): each structure by its sections' names (one sung again straight after itself once, with its times: "Chorus ×2"), the default marked, and why the
+sheet's may be wrong. A writer or above (anyone, in their own space) makes another the default ("Make default", a person's
 choice), edits one (its sections moved up or down, taken out or added, and how many times each is sung in a row, "Chorus ×2", set with − and +; saved as the edited one, the default from then on), or
 removes the edited one (the default goes back to the person's choice, or the code's). The change is made to the song's form on the
 device and sent by the library's sync, as any change to a song's details: the Worker already takes a song's `form`. Editing a
