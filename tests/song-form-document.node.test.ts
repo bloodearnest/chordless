@@ -453,4 +453,15 @@ test('a box named for two sections is the first the first time the sheet comes t
     'Verse 1',
     'Chorus',
   ])
+  // (a second name with a number is that section; one the chart does not have leaves the section the box is bound to)
+  const named = async (boxName: string, second: string) => {
+    const quietly = [{ ...(quiet[0] as ScoreMeasure), section: boxName }, ...quiet.slice(1)]
+    const theirs = chart.replace('{comment: Turnaround}', `{comment: ${second}}`)
+    const it = await formDocument(theirs, sheetOf([quietly, box('VERSE 1', VERSE1), withDc]))
+    return it.structures.sheet?.steps.map(
+      id => it.sections.find(section => section.id === id)?.name
+    )
+  }
+  assert.equal((await named('INTRO / INSTRUMENTAL 2', 'Instrumental 2'))?.[3], 'Instrumental 2')
+  assert.equal((await named('INTRO / TAG', 'Instrumental'))?.[3], 'Intro')
 })
