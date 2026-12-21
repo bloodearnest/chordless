@@ -147,6 +147,18 @@ describe('deriveChordPro, structure', () => {
     assert.deepEqual(words(deriveSections(score)), ['a one', 'a two', 'a two'])
   })
 
+  it('reads a box’s last row with its last ending where asked, where it has more endings than rows', () => {
+    // (Indescribable's CHORUS 1 & 2: two rows and three endings, its second row (Chorus 2) sung the third time)
+    const score = melodyOf(null, [
+      bar([note('C', 4, { duration: 4, syllables: ['a', 'b'] })], { section: 'C' }),
+      bar([note('C', 4, { duration: 4, syllables: ['one'] })], { ending: ending('1') }),
+      bar([note('C', 4, { duration: 4, syllables: ['two'] })], { ending: ending('2') }),
+      bar([note('C', 4, { duration: 4, syllables: ['three'] })], { ending: ending('3') }),
+    ])
+    assert.deepEqual(words(deriveSections(score)), ['a one', 'b two'])
+    assert.deepEqual(words(deriveSections(score, { lastRowLastPass: true })), ['a one', 'b three'])
+  })
+
   it('reads an ending that has no words for a verse with the first words it has', () => {
     const score = melodyOf(null, [
       bar([note('C', 4, { duration: 4, syllables: ['a', 'b'] })], { section: 'V' }),

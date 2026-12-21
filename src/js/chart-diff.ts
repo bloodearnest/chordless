@@ -21,7 +21,7 @@ function item<T>(items: ArrayLike<T>, i: number): T {
 }
 
 /** The version of these rules: a result kept with a chart says which made it, and is made again by a later one (docs/DERIVED_CHARTS.md) */
-export const DETECTOR_VERSION = 2
+export const DETECTOR_VERSION = 3
 
 /** A word of a section with the chords that begin on it (as `chordKey`s, and as written) */
 interface Word {

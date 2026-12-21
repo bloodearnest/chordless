@@ -112,7 +112,7 @@ export async function deriveFromLeadSheet(
   musicxml: string,
   chordpro: string | null
 ): Promise<Derived> {
-  const sections = deriveSections(score)
+  let sections = deriveSections(score)
   if (!hasContent(chordpro))
     return {
       generated: toChordPro(sections),
@@ -122,7 +122,18 @@ export async function deriveFromLeadSheet(
     }
   const chart = chartTonic(chordpro)
   const shift = chart === null ? 0 : (((chart - sheetTonic(score)) % 12) + 12) % 12
-  const comparison = compareCharts(chordpro, toChordPro(sections), { shift })
+  let comparison = compareCharts(chordpro, toChordPro(sections), { shift })
+  // (a box with more endings than rows of words may sing its last row the last time, not its own: read so, the chart may agree)
+  const differences = (c: typeof comparison) =>
+    [...c.chart, ...c.sheet].reduce((sum, section) => sum + section.differences.length, 0)
+  if (differences(comparison) > 0) {
+    const other = deriveSections(score, { lastRowLastPass: true })
+    const theirs = compareCharts(chordpro, toChordPro(other), { shift })
+    if (differences(theirs) < differences(comparison)) {
+      sections = other
+      comparison = theirs
+    }
+  }
   const detection: Detection = {
     detector: DETECTOR_VERSION,
     generator: GENERATOR_VERSION,

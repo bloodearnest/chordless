@@ -144,6 +144,10 @@ export function playOrder(melody: Score): Played[] {
   let through = false
   const visits = ms.map(() => 0)
   let jumped: 'coda' | 'fine' | 'plain' | null = null
+  // (each D.S. or D.C. is taken once, and a later one too: Indescribable's 2nd ending ends in a D.S., its 3rd in a D.S. al Coda;
+  // none after the coda is taken)
+  const taken = new Set<number>()
+  let coda = false
   let back = false
   // (the bar a jump lands on is played, if it is in an ending: No Other Name's D.S. lands on its verse's 2nd-ending bar)
   let landed = false
@@ -213,13 +217,15 @@ export function playOrder(melody: Score): Played[] {
     if (jumped === 'coda' && toCoda && codaAt > i) {
       i = codaAt
       jumped = 'plain'
+      coda = true
       land(i)
       continue
     }
     if (jumped === 'fine' && has(m, 'fine')) break
-    if (!jumped) {
+    if (!coda && !taken.has(i)) {
       const jump = dirs.find(d => d.kind === 'da-segno' || d.kind === 'da-capo')
       if (jump) {
+        taken.add(i)
         jumped = jump.al ?? 'plain'
         i = jump.kind === 'da-segno' && segnoAt >= 0 ? segnoAt : 0
         land(i)

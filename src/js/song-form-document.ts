@@ -16,7 +16,7 @@ import { ulid } from './ulid.ts'
 import { sha256Hex } from './utils/bytes.ts'
 
 /** The version of the code that works a form out: a form made by an older one is stale, and is worked out again */
-export const FORM_VERSION = 2
+export const FORM_VERSION = 3
 
 /** A part of the lead sheet bound to a section: a row of words under a boxed section of it */
 export interface SheetPart {

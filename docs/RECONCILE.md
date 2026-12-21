@@ -158,7 +158,7 @@ need `format: 2` and every older app refused.
 ```
 {
   "v": 1,                                   the shape of this document
-  "made": { "chart": "<sha256>", "sheet": "<sha256> | null", "by": 2 },
+  "made": { "chart": "<sha256>", "sheet": "<sha256> | null", "by": 3 },
                                             what it was worked out from, and by which version of the code: a form whose
                                             chart, sheet or code has changed since is stale, and is worked out again
   "sections": [                             the song's form: the chart's sections, then those only the sheet has
@@ -397,6 +397,13 @@ with a question, then 3 more, read again from their PDFs. Their bindings are now
 - **The order sung**: each repeat counts its own times through, on past a D.S. or D.C. (Way Maker's endings go to 6); "4th time
   to Coda" counts the times through the song; a jump lands in the repeat it falls in; endings with no repeat sign count the times
   they are come to.
+- **Indescribable** (2026-12-21): the import's detector read its CHORUS 1 & 2 (two rows of words, endings 1, 2 and 3) row by row,
+  the second row with the 2nd ending, and asked "one song or two?"; its chart sings the first row the first and second time (Chorus
+  1) and the second the third (Chorus 2). The detector now also reads a box's last row with its last ending, and keeps the reading
+  the chart agrees with better (DETECTOR_VERSION 3): only Indescribable's verdict changes. The order sung cannot tell which without
+  the chart (Waiting Here For You has the same endings and sings Chorus 1 once, then Chorus 2 twice), so it reads row by row and
+  the person confirms. The play order takes each D.S. or D.C. once, a later one too (two jumps: Indescribable, God Is Able, Great
+  Are You Lord, Man Of Sorrows, Shout Of The King), and "(Br. 2 after D.S.)" is not a jump (FORM_VERSION 3).
 - **All 140 of the church's songs bind with no question** read again from their PDFs. Left for later, all in the order sung: a
   section repeated with a short body and its endings counts once (the 75% rule: Way Maker's bridge); a coda bar inside a box is
   another go of it; one jump only (Great Are You Lord's second D.S.); a 1st ending marked on its first bar only (Hungry).
