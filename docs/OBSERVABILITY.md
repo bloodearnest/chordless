@@ -54,9 +54,13 @@ Worker's header prefix. Rotate it with `gh secret set HONEYCOMB_INGEST_KEY --env
 and check the name with `just check-gh-secrets`. The browser sees no ingest key. The HTML
 and full JSON audit reports stay in the GitHub artifact.
 
-The four email triggers in `infra/honeycomb-alerts/lighthouse.tf` evaluate the worst root
-median per metric over 15 minutes every five minutes and notify on state changes. One missed
-median is enough. They use the same limits as the report in `infra/honeycomb-alerts/lighthouse.json`.
+Every five minutes the four email triggers in `infra/honeycomb-alerts/lighthouse.tf` check the
+last 15 minutes of root spans. The score alert counts reports whose median is below 80.
+Its email shows the number of misses. A window without measurements contributes zero misses,
+while a measured score of zero counts as a miss. The other three alerts show the highest
+median in the window. One missed budget is enough. Notifications follow state changes, so
+a recovery can mean the last miss aged out. The report and alerts share the limits in
+`infra/honeycomb-alerts/lighthouse.json`.
 
 Once the first trace has created the dataset, configure alerts from GitHub without a local checkout.
 
