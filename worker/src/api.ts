@@ -68,7 +68,10 @@ export async function routeApi(
     (request.method === 'HEAD' && response.headers.has('X-Chordless-Unmatched'))
   )
     return undefined
-  return personal ? privateResponse(response) : response
+  // Default matched routes to no storage, including account and session
+  // replies. Preserve explicit policies such as conditional sync reads.
+  if (personal || !response.headers.has('Cache-Control')) return privateResponse(response)
+  return response
 }
 
 api.onError(error => {

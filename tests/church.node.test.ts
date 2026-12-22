@@ -591,7 +591,7 @@ test('an invite is a short code: looked up before signing in, joined with the co
   assert.equal((await call(null, '/api/church-invites/lookup', { code: made.code })).status, 404)
 })
 
-test('a code that is already an invite is made again, and an invite with a code that cannot be made is an error', async () => {
+test('a code that is already an invite is made again, and an invite with a code that cannot be made is an error', async t => {
   const { db, sql } = d1Db()
   const env = {
     DB: db,
@@ -634,6 +634,7 @@ test('a code that is already an invite is made again, and an invite with a code 
   const real = crypto.getRandomValues.bind(crypto)
   let calls = 0
   const stub = mock.method(crypto, 'getRandomValues', (array: Uint8Array<ArrayBuffer>) => {
+    if (array.length !== bytes.length) return real(array)
     calls++
     if (calls === 1) {
       array.set(bytes)
@@ -661,14 +662,19 @@ test('a code that is already an invite is made again, and an invite with a code 
       200
     )
     // (never a different one: the same five times is a failure, not a loop)
-    stub.mock.resetCalls()
+    calls = 0
     stub.mock.mockImplementation((array: Uint8Array<ArrayBuffer>) => {
+      if (array.length !== bytes.length) return real(array)
+      calls++
       array.set(bytes)
       return array
     })
+    const log = t.mock.method(console, 'error', () => {})
     const failed = await call('POST', path, { email: 'c@example.com', role: 'reader' })
     assert.equal(failed.status, 500)
-    assert.match(await failed.text(), /UNIQUE/)
+    assert.equal(calls, 5)
+    assert.doesNotMatch(await failed.text(), /UNIQUE/)
+    assert.match(String(log.mock.calls.at(-1)?.arguments[1]), /UNIQUE/)
   } finally {
     stub.mock.restore()
   }

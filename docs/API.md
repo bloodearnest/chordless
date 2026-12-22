@@ -157,7 +157,15 @@ and returns 404 to a signed-in user. The old library alias `/api/account/library
 works for GET and PUT.
 
 A route miss continues through the existing handlers. A matched handler owns its answer,
-including a 404. Unexpected exceptions go to the existing Worker error reporter.
+including a 404. Matched responses default to `Cache-Control: private, no-store`.
+This includes account, OAuth and session replies. Explicit cache policies, including
+conditional reads for sync and shares, take precedence.
+
+Unexpected exceptions go to the Worker log and the request trace. The 500 response
+keeps the `error` and `message` fields and uses `Internal server error` for both.
+A failed configuration check uses `server_misconfigured` for `error` and the same
+generic message. Only the Worker log lists the settings that need attention.
+Deliberate refusals still carry their client-facing reasons.
 
 `signedInRoute` in `worker/src/api.ts` registers the method and path with Hono and records
 the same operation for OpenAPI. Authentication runs before reading the body. The production

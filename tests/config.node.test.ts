@@ -62,23 +62,26 @@ test('a mangled value is named without repeating it', () => {
   ])
 })
 
-test('the Worker answers its own paths with the problems, and leaves the page’s files alone', async () => {
+test('configuration diagnostics stay in the Worker log and the page’s files remain available', async () => {
   const bad = { ...good, GOOGLE_CLIENT_ID: undefined }
   const error = console.error
   const logged: string[] = []
   console.error = (message: string) => logged.push(message)
   try {
-    for (const path of ['/oauth/callback', '/session/token', '/s/abc']) {
+    for (const path of ['/api/account', '/oauth/callback', '/session/token', '/s/abc']) {
       const response = misconfigured(new Request(`https://x.test${path}`), bad)
       assert.equal(response?.status, 500, path)
-      const body = (await response?.json()) as { error: string; problems: string[] }
-      assert.equal(body.error, 'server_misconfigured')
-      assert.match(body.problems[0], /^GOOGLE_CLIENT_ID is not set/)
+      assert.deepEqual(await response?.json(), {
+        error: 'server_misconfigured',
+        message: 'Internal server error',
+      })
+      assert.equal(response?.headers.get('Cache-Control'), 'private, no-store')
     }
     assert.equal(misconfigured(new Request('https://x.test/songs'), bad), null)
     assert.equal(misconfigured(new Request('https://x.test/api/config'), good), null)
     // (said once, not at every request)
     assert.equal(logged.length, 1)
+    assert.match(logged[0], /GOOGLE_CLIENT_ID is not set/)
   } finally {
     console.error = error
   }

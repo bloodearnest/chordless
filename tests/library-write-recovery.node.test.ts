@@ -17,7 +17,7 @@ test('retrying an interrupted library save preserves the winning chart and its h
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
   // Expected outages are reported by the outer Worker. Their HTTP errors are checked below.
   const report = console.error
-  t.mock.method(console, 'error', (...args: unknown[]) => {
+  const log = t.mock.method(console, 'error', (...args: unknown[]) => {
     if (!String(args[1]).includes('simulated outage')) report(...args)
   })
   await fc.assert(
@@ -83,6 +83,7 @@ test('retrying an interrupted library save preserves the winning chart and its h
             hooks.onPut = () =>
               sql.exec("UPDATE church_members SET role='reader' WHERE account_id='writer'")
           }
+          const loggedBefore = log.mock.callCount()
           const first = await send()
           bucket.put = put
           hooks.onPut = undefined
@@ -92,7 +93,13 @@ test('retrying an interrupted library save preserves the winning chart and its h
             history.push({ actor: 'writer', chart })
           } else if (interruption === 'upload' || interruption === 'rollback') {
             assert.equal(first.status, 500)
-            assert.match(((await first.json()) as { message: string }).message, /simulated outage/)
+            assert.equal(log.mock.callCount(), loggedBefore + 1)
+            assert.match(String(log.mock.calls[loggedBefore].arguments[1]), /simulated outage/)
+            assert.deepEqual(await first.json(), {
+              error: 'Internal server error',
+              message: 'Internal server error',
+            })
+            assert.equal(first.headers.get('Cache-Control'), 'private, no-store')
           } else assert.equal(first.status, 409)
           await check()
           if (editBeforeRetry) await commit(`between-${i}`)
