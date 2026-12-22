@@ -1910,6 +1910,20 @@ structure-add-choose = Choose a section
 structure-save = Save
 structure-needs-a-section = A structure needs at least one section.
 
+## A song's structure in a setlist: the order its sections are sung in, set by a leader (docs/RECONCILE.md, "Structures")
+
+# On a song in a setlist's edit mode, where it has no structure; and the heading of the dialog that sets one.
+song-structure = Song structure
+# The heading of the dialog that sets a song's structure in a setlist; { $title } is the song's.
+song-structure-heading = Song structure: { $title }
+# On a song in a setlist's edit mode, where it has one, for a screen reader: { $summary } is its sections in order ("Verse 1, Chorus ×2").
+song-structure-label = Song structure: { $summary }
+song-structure-intro = The order this song's sections are sung in, in this setlist only. Start from one of these, then change it as you need.
+song-structure-start = Start from this
+song-structure-again = Start again from the song's structures
+song-structure-remove = Remove the song structure
+song-structure-removed-note = With no song structure, the song is sung as its chart is written.
+
 ## A song's history: what changed, by whom, and putting an earlier version back
 history-heading = History
 history-offline = History needs a connection.

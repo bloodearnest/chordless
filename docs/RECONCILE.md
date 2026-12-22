@@ -280,6 +280,13 @@ intro's box, gone back to by a D.C.).
   library's, or take it away (the song is unstructured again). A step names a section by its lasting id; a section that is no
   longer in the song's form is left out.
 
+**Setting it (built)**: in a setlist's edit mode, a song with a form has a "Song structure" button on its card in the overview,
+which shows its sections in order once it has one. It opens a dialog (`src/components/song-structure-dialog.ts`): with none,
+the leader starts from one of the song's structures (the default marked) and edits it in the same editor as the library's
+(`src/components/structure-editor.ts`); with one, they edit it, start again from the song's structures, or remove it. Saving it
+is a change to the setlist, as a key is, and it is `"edited": true` once its steps differ from the copy. Nothing shows it on the
+live setlist yet: that follows.
+
 From #680 until this was decided a song added to a setlist was given a copy of its default, and the church's ten newest setlists
 were given them by a backfill: nobody chose those, and `scripts/clear-setlist-structures.ts` takes them out.
 

@@ -1,0 +1,128 @@
+/** A song's structure in a setlist, set by a leader (song-structure-dialog.ts): where they start, editing it, removing it */
+import { expect, fixture, html } from '@open-wc/testing'
+import type { SongStructureDialog } from '../src/components/song-structure-dialog.ts'
+import '../src/components/song-structure-dialog.ts'
+import type { FormDocument } from '../src/js/song-form-document.ts'
+import { must } from './must.ts'
+import { waitUntil } from './test-helpers.ts'
+
+const { describe, it } = window
+
+const section = (id: string, name: string) => ({
+  id,
+  kind: name.toLowerCase(),
+  name,
+  words: true,
+  chart: [],
+  sheet: [],
+})
+
+const FORM: FormDocument = {
+  v: 2,
+  made: { chart: 'c', sheet: 's', by: 7 },
+  sections: [section('v', 'Verse'), section('c', 'Chorus'), section('b', 'Bridge')],
+  unplaced: [],
+  structures: {
+    sheet: { steps: ['v', 'c', 'c', 'b'], sure: true },
+    chart: { steps: ['v', 'c', 'b'] },
+    edited: null,
+  },
+  default: { structure: 'sheet', by: 'code' },
+  split: null,
+}
+
+describe('song-structure-dialog', () => {
+  const open = async (structure?: {
+    steps: string[]
+    from: 'sheet' | 'chart'
+    edited: boolean
+  }) => {
+    const element = await fixture<SongStructureDialog>(
+      html`<song-structure-dialog></song-structure-dialog>`
+    )
+    const chosen = element.choose({
+      title: 'Song',
+      form: FORM as unknown as Record<string, unknown>,
+      ...(structure ? { structure } : {}),
+    })
+    await element.updateComplete
+    return { element, chosen }
+  }
+  const modal = (element: SongStructureDialog) => must(element._modal.value)
+  const inside = (element: SongStructureDialog, selector: string) =>
+    must(element.shadowRoot?.querySelector<HTMLElement>(selector))
+  const editor = (element: SongStructureDialog) =>
+    must(element.shadowRoot?.querySelector('structure-editor')?.shadowRoot)
+  const press = async (element: SongStructureDialog, selector: string) => {
+    inside(element, selector).click()
+    await element.updateComplete
+    await element.shadowRoot?.querySelector('structure-editor')?.updateComplete
+  }
+
+  it('starts a song with none from one of its structures, the default marked, and gives what was saved', async () => {
+    const { element, chosen } = await open()
+    expect(modal(element).open).to.equal(true)
+    expect(modal(element).getAttribute('heading')).to.equal('Song structure: Song')
+    expect(inside(element, '[data-structure="sheet"] .default')).to.exist
+    expect(inside(element, '[data-structure="sheet"] .summary').textContent).to.equal(
+      'Verse · Chorus ×2 · Bridge'
+    )
+    // (no song structure to remove yet)
+    expect(element.shadowRoot?.querySelector('.remove')).to.equal(null)
+    await press(element, '[data-structure="chart"] .start-from')
+    const names = () => [...editor(element).querySelectorAll('.name')].map(name => name.textContent)
+    expect(names()).to.deep.equal(['Verse', 'Chorus', 'Bridge'])
+    must(editor(element).querySelector<HTMLButtonElement>('li:nth-child(2) .more')).click()
+    await element.shadowRoot?.querySelector('structure-editor')?.updateComplete
+    must(editor(element).querySelector<HTMLButtonElement>('.save')).click()
+    expect(await chosen).to.deep.equal({ steps: ['v', 'c', 'c', 'b'], from: 'chart', edited: true })
+    await waitUntil(() => !modal(element).open)
+  })
+
+  it('gives no change when cancelled, or closed', async () => {
+    const first = await open()
+    await press(first.element, '[data-structure="sheet"] .start-from')
+    must(editor(first.element).querySelector<HTMLButtonElement>('.cancel')).click()
+    expect(await first.chosen).to.equal(undefined)
+    const second = await open()
+    modal(second.element).close()
+    expect(await second.chosen).to.equal(undefined)
+  })
+
+  it('edits a structure the song has, starts again from the library, or removes it', async () => {
+    const set = { steps: ['c', 'v'], from: 'sheet' as const, edited: true }
+    const kept = await open(set)
+    expect(
+      [...editor(kept.element).querySelectorAll('.name')].map(name => name.textContent)
+    ).to.deep.equal(['Chorus', 'Verse'])
+    // (saved as it was: still edited)
+    must(editor(kept.element).querySelector<HTMLButtonElement>('.save')).click()
+    expect(await kept.chosen).to.deep.equal(set)
+
+    const again = await open(set)
+    await press(again.element, '.again')
+    await press(again.element, '[data-structure="sheet"] .start-from')
+    must(editor(again.element).querySelector<HTMLButtonElement>('.save')).click()
+    expect(await again.chosen).to.deep.equal({
+      steps: ['v', 'c', 'c', 'b'],
+      from: 'sheet',
+      edited: false,
+    })
+
+    const removed = await open(set)
+    expect(inside(removed.element, '.note').textContent).to.contain('as its chart is written')
+    await press(removed.element, '.remove')
+    expect(await removed.chosen).to.equal(null)
+  })
+
+  it('settles a choice left open when asked again, with no change', async () => {
+    const { element, chosen } = await open()
+    const next = element.choose({ title: 'Other', form: null })
+    expect(await chosen).to.equal(undefined)
+    await element.updateComplete
+    // (a song with no form: nothing to choose from)
+    expect(element.shadowRoot?.querySelector('.start')).to.equal(null)
+    modal(element).close()
+    expect(await next).to.equal(undefined)
+  })
+})

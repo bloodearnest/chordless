@@ -2,7 +2,12 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { SetlistEntry } from '../src/js/data-types.ts'
-import { defaultStructure, readStructure } from '../src/js/setlist-structure.ts'
+import {
+  copyOfStructure,
+  defaultStructure,
+  editedStructure,
+  readStructure,
+} from '../src/js/setlist-structure.ts'
 import { localRecord, sharedRecord } from '../src/js/space-data-records.ts'
 import type { SpaceSetlist } from '../src/js/space-data-types.ts'
 import { makeEntry, makeSetlist } from './builders.ts'
@@ -61,6 +66,31 @@ describe('the structure a song is added to a setlist with', () => {
     assert.equal(defaultStructure(v1('sheet'))?.from, 'sheet')
     assert.equal(defaultStructure(v1('guess'))?.from, 'chart')
     assert.equal(defaultStructure({ v: 1 }), undefined)
+  })
+})
+
+describe('a structure a leader sets', () => {
+  it('starts from a copy of one of the song’s structures, by name', () => {
+    const sheet = { steps: ['v', 'c', 'c'], sure: true }
+    assert.deepEqual(copyOfStructure(form('chart', { sheet }), 'sheet'), {
+      steps: ['v', 'c', 'c'],
+      from: 'sheet',
+      edited: false,
+    })
+    assert.equal(copyOfStructure(form('chart'), 'edited'), undefined)
+    assert.equal(copyOfStructure({ v: 1 }, 'chart'), undefined)
+  })
+
+  it('is edited where its steps change, and stays so', () => {
+    const copy = { steps: ['v', 'c'], from: 'chart' as const, edited: false }
+    assert.deepEqual(editedStructure(copy, ['v', 'c']), copy)
+    assert.deepEqual(editedStructure(copy, ['v', 'c', 'c']), {
+      ...copy,
+      steps: ['v', 'c', 'c'],
+      edited: true,
+    })
+    assert.deepEqual(editedStructure(copy, ['c', 'v']).edited, true)
+    assert.equal(editedStructure({ ...copy, edited: true }, ['v', 'c']).edited, true)
   })
 })
 

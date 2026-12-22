@@ -31,6 +31,7 @@ import {
   SongResetClickEvent,
   type SongSettingsPopover,
 } from '../components/song-settings-popover.ts'
+import type { SongStructureDialog } from '../components/song-structure-dialog.ts'
 import { findSetlistSpace, openDefaultSpace } from './all-spaces.ts'
 import { canShareAnnotations, withAnnotations } from './annotations/store.ts'
 import { DoubleClickToggleEvent, SongChangeEvent } from './app-events.ts'
@@ -2536,6 +2537,26 @@ export class SetlistPage {
     if (await this.root.querySelector<AppModal>('#delete-song-modal')?.ask()) {
       await this.deleteSongFromSetlist(index)
     }
+  }
+
+  /**
+   * Set, change or take away a song's structure in the setlist (docs/RECONCILE.md, "Structures"): a leader's choice, from the song's
+   * structures in the library. Saved as any change to a song of the setlist
+   */
+  async chooseSongStructure(index: number) {
+    const song = this.songs[index]
+    const dialog = this.root.querySelector<SongStructureDialog>('#song-structure-dialog')
+    if (!song || !dialog) return
+    const chosen = await dialog.choose({
+      title: song.title,
+      form: song.form ?? null,
+      ...(song._setlistEntry.structure ? { structure: song._setlistEntry.structure } : {}),
+    })
+    if (chosen === undefined) return
+    await this.#changeEntry(index, entry => {
+      if (chosen) entry.structure = chosen
+      else delete entry.structure
+    })
   }
 
   async changeSongKeyInSetlist(index: number, newKey: string) {

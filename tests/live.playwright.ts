@@ -166,6 +166,63 @@ test.describe('Saved section states', () => {
 })
 
 test.describe('Editing a setlist', () => {
+  test('a leader sets a song’s structure from the overview, on a 320px phone, and the card shows it', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    const url = await seedSetlist(page)
+    // (Alpha's form in the library: its sections, and its structures)
+    await page.evaluate(async uuid => {
+      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const db = await openDefaultSpace()
+      const section = (id: string, name: string) => ({
+        id,
+        kind: name.toLowerCase(),
+        name,
+        words: true,
+        chart: [],
+        sheet: [],
+      })
+      await db.updateSong(uuid, song => {
+        song.form = {
+          v: 2,
+          made: { chart: 'c', sheet: null, by: 7 },
+          sections: [section('v1', 'Verse 1'), section('c', 'Chorus')],
+          unplaced: [],
+          structures: { sheet: null, chart: { steps: ['v1', 'c', 'v1', 'c', 'c'] }, edited: null },
+          default: { structure: 'chart', by: 'code' },
+          split: null,
+        }
+      })
+    }, uuid(ALPHA))
+    await page.goto(url)
+    await enterEditMode(page)
+    const card = page.locator('setlist-overview song-card').first()
+    const button = card.locator('.structure-button')
+    await expect(button).toHaveText('Song structure')
+    await button.click()
+    const dialog = page.locator('song-structure-dialog')
+    await expect(dialog.locator('[data-structure="chart"]')).toContainText(
+      'Verse 1 · Chorus · Verse 1 · Chorus ×2'
+    )
+    const sideways = () =>
+      dialog.evaluate(element => {
+        const body = element.shadowRoot
+          ?.querySelector('app-modal')
+          ?.shadowRoot?.querySelector('.modal-body') as HTMLElement
+        return body.scrollWidth - body.clientWidth
+      })
+    expect(await sideways()).toBeLessThanOrEqual(0)
+    await dialog.getByRole('button', { name: 'Start from this' }).click()
+    await expect(dialog.locator('structure-editor')).toBeVisible()
+    expect(await sideways()).toBeLessThanOrEqual(0)
+    await dialog.locator('structure-editor').getByRole('button', { name: 'Save' }).click()
+    await expect(button).toHaveText('Verse 1 · Chorus · Verse 1 · Chorus ×2')
+    await expect
+      .poll(async () => (await fromDB(page, 'getSetlist', 'seeded-setlist')).songs[0].structure)
+      .toEqual({ steps: ['v1', 'c', 'v1', 'c', 'c'], from: 'chart', edited: false })
+  })
+
   test('dragging a song in edit mode reorders the setlist, and saves it', async ({ page }) => {
     await page.goto(await seedSetlist(page))
     const cards = page.locator('setlist-overview song-card')

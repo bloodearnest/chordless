@@ -9,6 +9,7 @@ import {
   SongCardDeleteEvent,
   SongCardKeyChangeEvent,
   type SongCardSong,
+  SongCardStructureEvent,
 } from '../src/components/song-card.ts'
 
 import { ChordProParser } from '../src/js/parser.ts'
@@ -120,6 +121,51 @@ describe('song-card', () => {
         'A et al'
       )
       expect(text(await show({ song: song({ artist: ' ; ' }) }), '.artist')).to.equal('')
+    })
+
+    it('shows the song structure in a setlist’s edit mode: to set, or its sections in order; none with no form', async () => {
+      const form = {
+        v: 2,
+        sections: [
+          { id: 'v', name: 'Verse 1' },
+          { id: 'c', name: 'Chorus' },
+        ],
+        structures: { sheet: null, chart: { steps: ['v', 'c'] }, edited: null },
+        default: { structure: 'chart', by: 'code' },
+      }
+      const entry = { songUuid: 'u1' }
+      const none = await show({
+        song: song({ form, _setlistEntry: entry }),
+        variant: 'setlist',
+        editMode: true,
+      })
+      const button = () =>
+        must(none.shadowRoot?.querySelector<HTMLButtonElement>('.structure-button'))
+      expect(button().textContent).to.equal('Song structure')
+      // (pressing it asks for the song's structure, and opens no song)
+      let asked = 0
+      let opened = 0
+      none.addEventListener(SongCardStructureEvent.type, () => asked++)
+      none.addEventListener(SongCardClickEvent.type, () => opened++)
+      button().click()
+      expect([asked, opened]).to.deep.equal([1, 0])
+
+      const set = await show({
+        song: song({ form, _setlistEntry: { ...entry, structure: { steps: ['v', 'c', 'c'] } } }),
+        variant: 'setlist',
+        editMode: true,
+      })
+      const summary = must(set.shadowRoot?.querySelector('.structure-button'))
+      expect(summary.textContent).to.equal('Verse 1 · Chorus ×2')
+      expect(summary.getAttribute('aria-label')).to.equal('Song structure: Verse 1 · Chorus ×2')
+
+      // (not out of edit mode, nor for a song with no form)
+      for (const card of [
+        await show({ song: song({ form, _setlistEntry: entry }), variant: 'setlist' }),
+        await show({ song: song({ _setlistEntry: entry }), variant: 'setlist', editMode: true }),
+      ]) {
+        expect(card.shadowRoot?.querySelector('.structure-button')).to.equal(null)
+      }
     })
 
     it('shows the key to change in edit mode, from the minor keys for a minor song', async () => {

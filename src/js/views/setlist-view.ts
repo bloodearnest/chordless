@@ -14,6 +14,7 @@ import '../../components/sign-in-form.ts'
 import '../../components/song-card.ts'
 import '../../components/song-display.ts'
 import '../../components/song-info-dialog.ts'
+import '../../components/song-structure-dialog.ts'
 import '../../components/song-section.ts'
 import '../../components/song-settings-popover.ts'
 import { findSetlistSpace } from '../all-spaces.ts'
@@ -86,6 +87,7 @@ export function setlistTemplate({
       </main>
 
       <song-info-dialog id="song-info-dialog"></song-info-dialog>
+      <song-structure-dialog id="song-structure-dialog"></song-structure-dialog>
       <setlist-info-dialog id="setlist-info-dialog"></setlist-info-dialog>
       ${shareable ? html`<setlist-share id="setlist-share"></setlist-share>` : nothing}
       <setlist-print-dialog id="setlist-print-dialog"></setlist-print-dialog>

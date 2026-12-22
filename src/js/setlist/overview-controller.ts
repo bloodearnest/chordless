@@ -12,6 +12,7 @@ import {
   OverviewSongClickEvent,
   OverviewSongDeleteEvent,
   OverviewSongKeyChangeEvent,
+  OverviewSongStructureEvent,
   OverviewTuningChangeEvent,
   type SetlistOverview,
 } from '../../components/setlist-overview.ts'
@@ -33,6 +34,8 @@ export interface OverviewHost {
   navigateTo(index: number): void
   /** Ask whether to take a song out of the setlist, and do */
   showDeleteSongConfirmation(index: number, song: RuntimeSong): Promise<void>
+  /** Set, change or take away a song's structure in the setlist (docs/RECONCILE.md, "Structures") */
+  chooseSongStructure(index: number): Promise<void>
   /** Offer songs to add */
   addSong(): void
   changeSongKeyInSetlist(index: number, key: string): Promise<void>
@@ -97,6 +100,13 @@ export class OverviewController {
         if (typeof index === 'number' && host.songs[index]) {
           void host.showDeleteSongConfirmation(index, host.songs[index])
         }
+      },
+      { signal }
+    )
+    component.addEventListener(
+      OverviewSongStructureEvent.type,
+      ({ index }) => {
+        if (host.songs[index]) void host.chooseSongStructure(index)
       },
       { signal }
     )
