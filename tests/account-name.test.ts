@@ -166,6 +166,7 @@ describe('asking for their name', () => {
 
     it('keeps the name, and goes', async () => {
       const asked = await open()
+      expect(asked.shadowRoot?.querySelector('input')?.maxLength).to.equal(-1)
       submit(asked, 'Ann Lee')
       await waitUntil(() => !prompt(), 'the question to go')
       expect(puts).to.deep.equal([{ name: 'Ann Lee' }])

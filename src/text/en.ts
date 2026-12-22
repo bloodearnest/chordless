@@ -548,6 +548,7 @@ account-logout = Log out
 account-name-label = Name
 account-name-none = Not set
 account-name-add = Add your name
+account-name-invalid = Enter a name of up to 100 characters.
 account-name-save-failed = Saving your name failed: { $reason }
 account-emails-label = Emails
 account-emails-none = None yet

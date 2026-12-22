@@ -3,8 +3,6 @@
  * with. `GET /api/account` says them; `PUT /api/account {name}` sets the name. Both need a Chordless session.
  */
 import type { Env } from './env.ts'
-/** The longest name kept */
-export const MAX_NAME_LENGTH = 100
 
 export interface AccountInfo {
   /** The name they gave, or Google gave when they first signed in with it; null if they have none yet */
@@ -45,11 +43,4 @@ export async function accountInfo(env: Env, accountId: string): Promise<AccountI
     })),
     googleEmail,
   }
-}
-
-/** A name as it is kept: trimmed, one space between words; undefined if it is empty or too long */
-export function cleanName(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined
-  const name = value.replace(/\s+/g, ' ').trim()
-  return name && name.length <= MAX_NAME_LENGTH ? name : undefined
 }

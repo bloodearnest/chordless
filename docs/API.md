@@ -200,7 +200,9 @@ its own permissions. Church settings, members and teams share the active members
 lookup and keep role checks in the writes. Local HTTP uses the unprefixed cookie
 described in `session-cookie.ts`. Keep the existing JSON reader for its media type handling
 and error text. Zod checks the request shape. Shared parsers such as `cleanName` still decide
-what the app can store. The name length applies after normalizing whitespace.
+what the app can store. Both account forms, the account endpoint and first Google sign-in
+use the same name rules. After trimming and collapsing whitespace, a name must have
+1 to 100 Unicode code points with no control characters or unpaired surrogates.
 
 Personal sync answers vary by Authorization and default to `private, no-store`. The response to
 GET on `/api/account/setlists` or `/api/account/overlays` uses `private, no-cache` and an ETag. A matching If-None-Match returns 304 without a body.

@@ -4,6 +4,9 @@
  * forgotten when they log out.
  */
 
+import { cleanName } from './clean-name.ts'
+import { t } from './text.ts'
+import { UserError } from './utils/errors.ts'
 import { TeamError } from './worker-call.ts'
 
 export interface AccountInfo {
@@ -73,6 +76,8 @@ export async function loadAccount(): Promise<AccountInfo | null> {
 }
 
 /** Set the name they give for themselves; resolves to the account as it is now, throws what the Worker said */
-export function saveAccountName(name: string): Promise<AccountInfo> {
+export async function saveAccountName(value: string): Promise<AccountInfo> {
+  const name = cleanName(value)
+  if (!name) throw new UserError(t('account-name-invalid'))
   return call('PUT', { name })
 }

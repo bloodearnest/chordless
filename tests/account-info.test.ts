@@ -89,10 +89,19 @@ describe('account-info', () => {
     expect(cachedAccount()?.name).to.equal('Ann Leigh')
   })
 
+  it('checks the normalized Unicode name before sending it', async () => {
+    const name = '𠮷'.repeat(100)
+    const error = await saveAccountName(`${name}野`).catch(error => error)
+    expect(error.message).to.equal('Enter a name of up to 100 characters.')
+    expect(calls).to.have.length(0)
+    await saveAccountName(`  ${name}  `)
+    expect(calls[0].body).to.deep.equal({ name })
+  })
+
   it('says what the Worker said when it refuses the name, or its status when it says nothing', async () => {
     answer = () => Response.json({ error: 'A name is needed' }, { status: 400 })
     let message = ''
-    await saveAccountName('').catch(error => {
+    await saveAccountName('Ann').catch(error => {
       message = error.message
     })
     expect(message).to.equal('A name is needed')

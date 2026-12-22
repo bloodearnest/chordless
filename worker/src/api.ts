@@ -2,7 +2,8 @@
 import type { RouteConfig } from '@hono/zod-openapi'
 import { type Handler, Hono, type MiddlewareHandler } from 'hono'
 import { z } from 'zod'
-import { accountInfo, cleanName } from './account.ts'
+import { cleanName } from '../../src/js/clean-name.ts'
+import { accountInfo } from './account.ts'
 import {
   answer,
   authenticated,
@@ -120,7 +121,9 @@ const getAccount = { ...account, method: 'get', operationId: 'getAccount' } sati
 const rename = z.object({
   name: z
     .string()
-    .describe('After trimming and collapsing whitespace, 1 to 100 UTF-16 code units.'),
+    .describe(
+      'After trimming and collapsing whitespace, 1 to 100 Unicode code points with no control characters or unpaired surrogates.'
+    ),
 })
 const putAccount = {
   ...account,

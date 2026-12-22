@@ -278,7 +278,6 @@ export class AccountCard extends LitElement {
           name="name"
           aria-label=${t('account-name-label')}
           autocomplete="name"
-          maxlength="100"
           required
           .value=${this._name ?? this._user?.name ?? ''}
         />
