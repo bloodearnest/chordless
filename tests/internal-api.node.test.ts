@@ -267,19 +267,104 @@ test('OpenAPI path parameters match the published URL, independent of older alia
   }
 })
 
-test('only reading a share link is anonymous among the share, access and overlay operations', () => {
-  const shares = spec.paths['/api/shares']
-  const link = spec.paths['/api/shares/{shareId}']
-  const overlays = spec.paths['/api/account/overlays']
-  assert.deepEqual(link.get.security, [])
-  for (const operation of [
-    shares.get,
-    shares.post,
-    link.delete,
-    spec.paths['/api/setlists/{setlistId}/access'].get,
-    overlays.get,
-    overlays.put,
-  ]) {
-    assert.deepEqual(operation.security, [{ session: [] }, { bearer: [] }])
+// Expected responses for the operations that allow a request without a session.
+// Send an empty object on POST and use a share ID absent from the fixture.
+const publicRequests = new Map([
+  ['GET /api/shares/{shareId}', 404],
+  ['POST /api/church-invites/lookup', 400],
+  ['POST /oauth/callback', 400],
+  ['POST /session/token', 400],
+  ['POST /session/upgrade', 400],
+  ['POST /session/email/start', 400],
+  ['POST /session/email/verify', 401],
+  ['POST /session/email/link', 401],
+  ['POST /session/email/link/peek', 401],
+])
+const cookieRequests = new Map([
+  ['POST /session/cookie', 401],
+  ['POST /session/logout', 200],
+])
+
+function requestPaths(
+  template: string,
+  parameters: { in: string; name: string; schema: Schema }[]
+) {
+  // A URL resolves standalone dot segments before the Worker sees the path.
+  const fields = Object.fromEntries(
+    parameters
+      .filter(p => p.in === 'path')
+      .map(p => [p.name, examples(p.schema).filter(value => value !== '.' && value !== '..')])
+  )
+  return fc
+    .record(fields)
+    .map(values =>
+      template.replace(/\{(\w+)\}/g, (_, name: string) => encodeURIComponent(String(values[name])))
+    )
+}
+
+function* publishedOperations() {
+  for (const [template, operations] of Object.entries(spec.paths)) {
+    for (const [verb, operation] of Object.entries(operations)) {
+      const method = verb.toUpperCase()
+      const key = `${method} ${template}`
+      const route = internalRoutes.find(
+        candidate => candidate.path === template && candidate.method === verb
+      )
+      assert.ok(route, key)
+      assert.equal(operation.operationId, route.operationId, key)
+      const paths = requestPaths(template, 'parameters' in operation ? operation.parameters : [])
+      yield { key, route, method, paths, security: operation.security }
+    }
+  }
+}
+
+test('every OpenAPI operation checks origin and dispatches signed-out requests as documented', async () => {
+  const { env, sql } = librarySetup()
+  const unexpectedGoogle = async () => assert.fail('A signed-out request reached Google')
+  const google = { exchangeCode: unexpectedGoogle, verifyIdToken: unexpectedGoogle }
+  try {
+    env.ASSETS = {
+      fetch: async request =>
+        assert.fail(`Unexpected asset fallback: ${request.method} ${request.url}`),
+    }
+    const seen = new Set<string>()
+    for (const { key, route, method, paths, security } of publishedOperations()) {
+      seen.add(key)
+      const expected = publicRequests.get(key) ?? cookieRequests.get(key) ?? 401
+      if (publicRequests.has(key)) assert.deepEqual(security, [], key)
+      else if (cookieRequests.has(key)) assert.deepEqual(security, [{ session: [] }, {}], key)
+      else assert.deepEqual(security, [{ session: [] }, { bearer: [] }], key)
+
+      // Account linking reads the Google code before checking for an existing session.
+      const body =
+        key === 'POST /oauth/link' ? { code: 'test', redirect_uri: 'https://example.test' } : {}
+      await fc.assert(
+        fc.asyncProperty(paths, async path => {
+          for (const [origin, status] of [
+            ['https://elsewhere.test', 403],
+            ['https://example.test', expected],
+          ] as const) {
+            const request = new Request(`https://example.test${path}`, {
+              method,
+              headers: { Origin: origin, 'Content-Type': 'application/json' },
+              body: method === 'POST' ? JSON.stringify(body) : undefined,
+            })
+            const response = await handleRequest(request, env, { waitUntil() {} }, google)
+            assert.equal(response.status, status, `${key} from ${origin}`)
+            const { data } = await checkAnswer(route, response)
+            if (status === 403)
+              assert.equal(data.error, 'Cross-origin requests are not allowed', key)
+          }
+        }),
+        {
+          seed: params.seed,
+          numRuns: route.path.includes('{') ? Number(process.env.CHORDLESS_FUZZ_RUNS ?? 5) : 1,
+        }
+      )
+    }
+    for (const key of [...publicRequests.keys(), ...cookieRequests.keys()])
+      assert.ok(seen.has(key), key)
+  } finally {
+    sql.close()
   }
 })

@@ -204,8 +204,18 @@ for personal sync. The model sends generated changes through the Worker router, 
 and response shapes against the OpenAPI source schemas, and compares results and stored records
 with the in-memory server.
 
-Run `just test-node tests/internal-api.node.test.ts` for requests generated from the two JSON
-bodies in `docs/openapi.json`. The generator reads required fields, choices, ID patterns,
+Run `just test-node tests/internal-api.node.test.ts` to exercise every method and path
+in `docs/openapi.json` through the Worker in process. The suite generates URL segments
+from the published parameter schemas. Each operation gets a cross-origin request
+(expected 403) and a same-origin request without credentials. The test checks the
+declared security requirements and the actual response against independent expectations.
+New operations require a session by default. Record exceptions in `publicRequests`
+or `cookieRequests` with their expected signed-out status. The test rejects a fallback
+to static assets or a call to Google. Use `CHORDLESS_FUZZ_RUNS` to vary the number of
+examples per parameterised path and `CHORDLESS_FUZZ_SEED` to replay a run.
+
+The same suite generates JSON bodies for account renames and personal batches.
+The generator reads required fields, choices, ID patterns,
 nullable versions and the batch size limit. It supplies a matching, songless setlist for
 each put because the record itself is open-ended in the spec. Each case uses a fresh
 SQLite fixture and calls the Worker in process. Replaying a batch checks the results
