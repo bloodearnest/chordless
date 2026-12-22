@@ -245,7 +245,7 @@ test.describe('Song info', () => {
       .locator('[data-structure="sheet"]')
       .getByRole('button', { name: 'Edit' })
       .click()
-    await expect(structures.locator('.editor')).toBeVisible()
+    await expect(structures.locator('structure-editor')).toBeVisible()
     await fits()
   })
 

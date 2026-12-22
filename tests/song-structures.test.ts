@@ -69,8 +69,17 @@ describe('song-structures', () => {
     return element
   }
   const root = (element: SongStructures) => must(element.shadowRoot)
+  /** The editor's own shadow root, where a structure is being edited */
+  const editor = (element: SongStructures) =>
+    must(root(element).querySelector('structure-editor')?.shadowRoot)
+  /** What a selector names: in the editor where it starts ".editor " */
+  const find = <T extends Element>(element: SongStructures, selector: string) =>
+    selector.startsWith('.editor ')
+      ? editor(element).querySelector<T>(selector.slice('.editor '.length))
+      : root(element).querySelector<T>(selector)
   const click = async (element: SongStructures, selector: string) => {
-    must(root(element).querySelector<HTMLButtonElement>(selector)).click()
+    must(find<HTMLButtonElement>(element, selector)).click()
+    await root(element).querySelector('structure-editor')?.updateComplete
     await element.updateComplete
   }
   const stored = async () => (await db.getSong('u1'))?.form as unknown as FormDocument
@@ -107,7 +116,7 @@ describe('song-structures', () => {
     const element = await show()
     await click(element, '[data-structure="chart"] .edit')
     const rows = () =>
-      [...root(element).querySelectorAll('.editor li')].map(
+      [...editor(element).querySelectorAll('li')].map(
         row =>
           `${row.querySelector('.name')?.textContent} ${row.querySelector('.times')?.textContent}`
       )
@@ -123,11 +132,10 @@ describe('song-structures', () => {
     await click(element, '.editor li:nth-child(2) .fewer')
     expect(rows()).to.deep.equal(['Verse ×1', 'Chorus ×2'])
     expect(
-      must(root(element).querySelector<HTMLButtonElement>('.editor li:nth-child(1) .fewer'))
-        .disabled
+      must(find<HTMLButtonElement>(element, '.editor li:nth-child(1) .fewer')).disabled
     ).to.equal(true)
     // (a section added after itself is sung once more)
-    const add = must(root(element).querySelector<HTMLSelectElement>('.editor .add'))
+    const add = must(find<HTMLSelectElement>(element, '.editor .add'))
     add.value = 'c'
     add.dispatchEvent(new Event('change'))
     await element.updateComplete
@@ -149,16 +157,12 @@ describe('song-structures', () => {
     const element = await show()
     await click(element, '[data-structure="sheet"] .edit')
     for (let left = 4; left > 0; left--) await click(element, '.editor li .take-out')
-    expect(root(element).querySelector('.editor .why')).to.exist
-    expect(must(root(element).querySelector<HTMLButtonElement>('.editor .save')).disabled).to.equal(
-      true
-    )
+    expect(find(element, '.editor .why')).to.exist
+    expect(must(find<HTMLButtonElement>(element, '.editor .save')).disabled).to.equal(true)
     // (choosing no section adds none)
-    must(root(element).querySelector<HTMLSelectElement>('.editor .add')).dispatchEvent(
-      new Event('change')
-    )
+    must(find<HTMLSelectElement>(element, '.editor .add')).dispatchEvent(new Event('change'))
     await click(element, '.editor .cancel')
-    expect(root(element).querySelector('.editor')).to.equal(null)
+    expect(root(element).querySelector('structure-editor')).to.equal(null)
     expect((await stored()).structures.edited).to.equal(null)
   })
 
