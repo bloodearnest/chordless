@@ -1894,7 +1894,7 @@
                       }
                     },
                     "additionalProperties": false,
-                    "description": "Up to 1,048,576 UTF-16 code units after JSON serialization. Missing sections default to empty objects."
+                    "description": "Up to 1,048,576 UTF-16 code units after JSON serialization. Missing sections default to empty objects. The saved document and its metadata must fit in a 2,000,000-byte row."
                   }
                 },
                 "required": ["baseVersion", "body"]
