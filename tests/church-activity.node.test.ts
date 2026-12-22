@@ -120,6 +120,69 @@ test('it pages back, and filters by kind, person and song', async () => {
   assert.equal((await feed('reader', '?song=_')).items.length, 1)
 })
 
+test('a fractional activity limit pages in whole items without gaps', async () => {
+  const { feed, call } = await busyChurch()
+  const all = await feed('reader')
+  const first = await call(contractRequest, 'reader', 'GET', `${FEED}?limit=2.5`)
+  assert.equal(first.status, 200)
+  const page = (await first.json()) as typeof all
+  assert.deepEqual(page.items, all.items.slice(0, 2))
+  assert.equal(page.more, true)
+  const next = await feed('reader', `?limit=2.5&before=${page.items[1].id}`)
+  assert.deepEqual(next.items, all.items.slice(2))
+  assert.equal(next.more, false)
+})
+
+test('repeating an activity kind does not change the filter or exhaust D1 parameters', async () => {
+  const { feed } = await busyChurch()
+  const kinds = Array(120).fill('edit,rename').join(',')
+  assert.deepEqual(
+    await feed('reader', `?kinds=${kinds}`),
+    await feed('reader', '?kinds=edit,rename')
+  )
+})
+
+test('a 40-character song search can contain multibyte text and literal wildcard characters', async () => {
+  const { sql, feed } = await busyChurch()
+  const search = '海%_\\'.repeat(10)
+  sql
+    .prepare('UPDATE library_songs SET title = ?, version = version + 1 WHERE song_uuid = ?')
+    .run(`Song ${search}`, 's2')
+  const result = await feed('reader', `?song=${encodeURIComponent(search)}`)
+  assert.deepEqual(
+    result.items.map(item => item.song?.uuid),
+    ['s2']
+  )
+})
+
+test('generated song filters match a literal substring of each title', async t => {
+  const { feed, sql } = await busyChurch()
+  t.after(() => sql.close())
+  const title = 'Grace 海%_!'.repeat(5)
+  sql
+    .prepare('UPDATE library_songs SET title = ?, version = version + 1 WHERE song_uuid = ?')
+    .run(title, 's2')
+  const { items } = await feed('reader')
+  const fragment = fc.integer({ min: 1, max: 40 }).map(length => title.slice(0, length))
+  const search = fc.oneof(
+    fragment,
+    fc.constantFrom('GRACE', '_', '%', '海', 'x', '  ', 'oCeAnS'),
+    fc.string({ maxLength: 40 })
+  )
+  await fc.assert(
+    fc.asyncProperty(search, async value => {
+      const needle = value.trim().replace(/[A-Z]/g, char => char.toLowerCase())
+      const expected = items.filter(item => item.song?.title.toLowerCase().includes(needle))
+      const page = await feed('reader', `?song=${encodeURIComponent(value)}`)
+      assert.deepEqual(page.items, expected)
+    }),
+    {
+      seed: Number(process.env.CHORDLESS_FUZZ_SEED ?? 20261221),
+      numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 40),
+    }
+  )
+})
+
 test('a bad query is refused, not run', async () => {
   const { call } = await busyChurch()
   for (const query of ['?before=nope', '?kinds=import,nonsense', `?song=${'x'.repeat(41)}`])

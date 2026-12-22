@@ -18,9 +18,9 @@ import { ACTIVITY_KINDS, ENTRY_ID } from './library-activity.ts'
 
 const DEFAULT_LIMIT = 30
 const MAX_LIMIT = 100
-/** The most songs one import opens to (D1 refuses a `LIKE` pattern over 50 bytes, so a song search is short too) */
+/** The most songs one import opens to. */
 const MAX_BATCH_SONGS = 500
-const MAX_SONG_SEARCH = 40
+export const MAX_SONG_SEARCH = 40
 
 interface Row {
   id: string
@@ -141,10 +141,12 @@ export async function churchActivity(
     return jsonResponse({ count: (counted as { n: number }).n })
   }
 
-  const limit = Math.min(Math.max(Number(params.get('limit')) || DEFAULT_LIMIT, 1), MAX_LIMIT)
+  const requested = Number(params.get('limit')) || DEFAULT_LIMIT
+  const limit = Math.floor(Math.min(Math.max(requested, 1), MAX_LIMIT))
   const before = params.get('before')
   if (before !== null && !ENTRY_ID.test(before)) throw new Refusal(400, 'Invalid entry')
-  const kinds = (params.get('kinds') ?? '').split(',').filter(Boolean)
+  // Bind each kind once so duplicates cannot exhaust the D1 parameter limit.
+  const kinds = [...new Set((params.get('kinds') ?? '').split(',').filter(Boolean))]
   if (kinds.some(kind => !(ACTIVITY_KINDS as readonly string[]).includes(kind)))
     throw new Refusal(400, 'Invalid kind')
   const person = params.get('person')
@@ -165,8 +167,9 @@ export async function churchActivity(
     values.push(person)
   }
   if (search) {
-    where.push("s.title LIKE ? ESCAPE '\\'")
-    values.push(`%${search.replace(/[\\%_]/g, '\\$&')}%`)
+    // A literal substring can exceed the 50-byte LIKE pattern limit in the Cloudflare D1 database.
+    where.push('instr(lower(s.title), lower(?)) > 0')
+    values.push(search)
   }
   const { results } = await db
     .prepare(`SELECT a.activity_id AS id, a.kind, a.at, a.song_uuid AS songUuid, s.song_id AS songId, s.title,
@@ -177,8 +180,8 @@ export async function churchActivity(
         LEFT JOIN library_songs s ON s.library_id = a.library_id AND s.song_uuid = a.song_uuid
         LEFT JOIN accounts p ON p.account_id = a.actor_account_id
         LEFT JOIN accounts sp ON sp.account_id = a.subject_account_id
-        WHERE ${where.join(' AND ')} ORDER BY a.activity_id DESC LIMIT ${limit + 1}`)
-    .bind(...values)
+        WHERE ${where.join(' AND ')} ORDER BY a.activity_id DESC LIMIT ?`)
+    .bind(...values, limit + 1)
     .all<Row>()
   return jsonResponse({
     items: results.slice(0, limit).map(row => item(row, identity.sub, library.role === 'admin')),
