@@ -20,7 +20,7 @@ import {
   RETIRED_PREFERENCE_KEYS,
 } from '../../src/js/personal-preference-keys.ts'
 import type { D1Db } from './d1.ts'
-import { conditionalJson, isRecord, Refusal, readJson } from './http.ts'
+import { conditionalJson, isRecord, limitedJson, Refusal, readJson } from './http.ts'
 import { SETLIST_ID } from './personal-contract.ts'
 
 const MAX_DOCUMENT_BYTES = 1024 * 1024
@@ -37,8 +37,7 @@ const empty = (): Overlays => ({ settings: {}, setlists: {}, songs: {} })
 /** The document as the client sent it, or the reason it is not one */
 function parse(value: unknown): Overlays | string {
   if (!isRecord(value)) return 'The overlays are an object'
-  if (new TextEncoder().encode(JSON.stringify(value)).byteLength > MAX_DOCUMENT_BYTES)
-    return 'The overlays are too large'
+  if (limitedJson(value, MAX_DOCUMENT_BYTES) === null) return 'The overlays are too large'
   const { settings = {}, setlists = {}, songs = {}, ...rest } = value
   if (Object.keys(rest).length) return `Not part of the overlays: ${Object.keys(rest)[0]}`
   if (!isRecord(settings) || !isRecord(setlists) || !isRecord(songs)) return 'Not overlays'

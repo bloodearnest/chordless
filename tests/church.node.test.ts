@@ -4,6 +4,7 @@ import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { contractRequest } from './contract-request.ts'
 import { d1Db } from './d1-db.ts'
+import { fillJson } from './json-size.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
 
@@ -59,6 +60,16 @@ test('a signed-in person creates a church and its library, and only admins chang
   const response = await call('admin', 'POST', '/api/churches', data)
   assert.equal(response.status, 201)
   const { id } = (await response.json()) as { id: string }
+  const text = fillJson(64 * 1024, text => ({ text }))
+  const update = (text: string) =>
+    call('admin', 'PUT', `/api/churches/${id}`, { ...data, licences: { text } })
+  assert.equal((await update(text)).status, 200)
+  assert.equal((await update(`${text}x`)).status, 400)
+  assert.equal(
+    sql.prepare('SELECT licences FROM churches WHERE church_id = ?').get(id)?.licences,
+    JSON.stringify({ text })
+  )
+  await call('admin', 'PUT', `/api/churches/${id}`, data)
   assert.match(id, /^[0-9A-HJKMNP-TV-Z]{26}$/)
   assert.equal(sql.prepare('SELECT count(*) AS n FROM libraries WHERE church_id = ?').get(id)?.n, 1)
   const teams = (await (await call('admin', 'GET', `/api/churches/${id}/teams`)).json()) as {

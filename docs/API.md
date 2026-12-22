@@ -199,6 +199,12 @@ what the app can store. The name length applies after normalizing whitespace.
 Personal sync answers vary by Authorization and default to `private, no-store`. The response to
 GET on `/api/account/setlists` or `/api/account/overlays` uses `private, no-cache` and an ETag. A matching If-None-Match returns 304 without a body.
 
+The Worker measures JSON fields after serializing them as UTF-8. On writes, church
+`licences` and the setlist `body` and `songs` fields each have a 64 KiB limit. The
+whole songs array counts, including annotations and extras. Song uploads allow
+32 KiB each for `detection` and `form`. An oversized setlist gets an `invalid` result
+inside its batch. Oversized licences or song metadata return 400.
+
 Overlay writes accept up to 1 MiB (1,048,576 bytes) of UTF-8 JSON. The Worker
 serializes the submitted `body` field and measures it before adding defaults or
 filtering unreachable songs and setlists. The surrounding request fields, including

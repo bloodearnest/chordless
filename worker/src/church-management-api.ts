@@ -40,7 +40,7 @@ const settings = z
     city: field,
     postcode: optional,
     ccliLicence: optional,
-    licences: licences.nullish(),
+    licences: licences.nullish().describe('At most 64 KiB of UTF-8 JSON.'),
   })
   .meta({ id: 'ChurchSettings' })
 const churchInfo = z

@@ -4,13 +4,13 @@
  * no chart, lyrics or chords (CLAUDE.md, "Churches, spaces and copyright").
  */
 import type { SpaceSetlist, SpaceSetlistSong } from '../../src/js/space-data-types.ts'
-import { isRecord } from './http.ts'
+import { isRecord, limitedJson } from './http.ts'
 
 /** The most songs one setlist holds, and the most annotations one song of it */
 const MAX_SONGS = 300
 const MAX_ANNOTATIONS = 100
 /** The most JSON a record may carry in a free-form field */
-const MAX_JSON = 64 * 1024
+const MAX_JSON_BYTES = 64 * 1024
 
 const ID = /^[A-Za-z0-9_-]{1,64}$/
 const DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -57,15 +57,17 @@ function idOrNull(value: unknown, what: string): string | null {
 }
 
 function object(value: unknown, what: string): Record<string, unknown> {
-  if (!isRecord(value) || JSON.stringify(value).length > MAX_JSON) {
-    throw new Invalid(`${what} must be an object of at most ${MAX_JSON} characters`)
+  if (!isRecord(value) || limitedJson(value, MAX_JSON_BYTES) === null) {
+    throw new Invalid(`${what} must be an object of at most ${MAX_JSON_BYTES} bytes of UTF-8 JSON`)
   }
   return value
 }
 
 function list(value: unknown, what: string, max: number): unknown[] {
-  if (!Array.isArray(value) || value.length > max || JSON.stringify(value).length > MAX_JSON) {
-    throw new Invalid(`${what} must be a list of at most ${max}`)
+  if (!Array.isArray(value) || value.length > max || limitedJson(value, MAX_JSON_BYTES) === null) {
+    throw new Invalid(
+      `${what} must be a list of at most ${max} items and ${MAX_JSON_BYTES} bytes of UTF-8 JSON`
+    )
   }
   return value
 }

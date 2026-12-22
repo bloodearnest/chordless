@@ -4,6 +4,7 @@ import { sha256Hex } from '../src/js/utils/bytes.ts'
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { d1Db } from './d1-db.ts'
+import { fillJson } from './json-size.ts'
 import { libraryRequest } from './library-request.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
@@ -348,4 +349,16 @@ test('invalid metadata takes precedence over a bad bundle and neither reaches st
   }
   assert.equal(objects.size, 0)
   assert.equal(sql.prepare('SELECT count(*) AS n FROM library_songs').get()?.n, 0)
+})
+
+test('form and detection each accept 32 KiB of UTF-8 JSON and refuse one byte more', async () => {
+  const { meta, bundle, put, read } = await setup()
+  const text = fillJson(32 * 1024, text => ({ text }))
+  const fields = { form: { text }, detection: { text } }
+  assert.equal((await put('a', null, meta(fields), bundle())).status, 201)
+  for (const field of ['form', 'detection']) {
+    const changed = { ...fields, [field]: { text: `${text}x` } }
+    assert.equal((await put('a', 1, meta(changed), bundle())).status, 400, field)
+  }
+  assert.equal((await read('a')).song.version, 1)
 })

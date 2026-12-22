@@ -18,8 +18,8 @@ export const metadata = z.object({
     .nullable()
     .optional(),
   generator: z.int().min(1).max(9999).nullable().optional(),
-  detection: object.optional(),
-  form: object.optional(),
+  detection: object.optional().describe('At most 32 KiB of UTF-8 JSON on upload.'),
+  form: object.optional().describe('At most 32 KiB of UTF-8 JSON on upload.'),
 })
 
 export const bundle = z
