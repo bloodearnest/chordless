@@ -1354,7 +1354,10 @@ describe('the account', () => {
     const { e, sql } = withDb()
     const ann = await emailAccount(e, sql, 'ann@hotmail.example')
     const bob = await emailAccount(e, sql, 'bob@hotmail.example', 'Bob')
-    const words = fc.array(fc.stringMatching(/^[a-zA-Z]{1,12}$/), { minLength: 1, maxLength: 7 })
+    const words = fc.array(
+      fc.string({ unit: fc.constantFrom('A', '𠮷', '野', 'é'), minLength: 1, maxLength: 12 }),
+      { minLength: 1, maxLength: 7 }
+    )
     await fc.assert(
       fc.asyncProperty(
         words,
@@ -1377,6 +1380,17 @@ describe('the account', () => {
     )
   })
 
+  test('account names allow 100 Unicode code points after normalizing whitespace', async () => {
+    const { e, sql } = withDb()
+    const ann = await emailAccount(e, sql, 'ann@hotmail.example')
+    const name = `${'𠮷'.repeat(98)} 野`
+    const saved = await ask(e, 'PUT', ann.token, { name: `  ${name.replace(' ', '  ')}  ` })
+    assert.equal(saved.status, 200)
+    assert.equal(saved.body.name, name)
+    assert.equal((await ask(e, 'PUT', ann.token, { name: `${name}𠮷` })).status, 400)
+    assert.equal((await ask(e, 'GET', ann.token)).body.name, name)
+  })
+
   test('sets the name, tidied, and says the account as it is now', async () => {
     const { e, sql } = withDb()
     const ann = await emailAccount(e, sql, 'ann@hotmail.example')
@@ -1390,7 +1404,7 @@ describe('the account', () => {
   test('refuses a name that is not one: empty, too long, or not text', async () => {
     const { e, sql } = withDb()
     const ann = await emailAccount(e, sql, 'ann@hotmail.example', 'Ann')
-    for (const name of ['', '   ', 'x'.repeat(101), 5, null, undefined]) {
+    for (const name of ['', '   ', 'x'.repeat(101), 'Ann\0Lee', 'Ann\ud800', 5, null, undefined]) {
       assert.equal((await ask(e, 'PUT', ann.token, { name })).status, 400, String(name))
     }
     assert.equal((await ask(e, 'GET', ann.token)).body.name, 'Ann')

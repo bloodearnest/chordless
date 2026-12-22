@@ -80,7 +80,6 @@ export class NamePrompt extends LitElement {
             class="field"
             name="name"
             autocomplete="name"
-            maxlength="100"
             required
             aria-label=${t('account-name-label')}
             .value=${this.suggested}

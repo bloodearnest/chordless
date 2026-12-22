@@ -1084,7 +1084,7 @@
                 "properties": {
                   "name": {
                     "type": "string",
-                    "description": "After trimming and collapsing whitespace, 1 to 100 UTF-16 code units."
+                    "description": "After trimming and collapsing whitespace, 1 to 100 Unicode code points with no control characters or unpaired surrogates."
                   }
                 },
                 "required": ["name"]

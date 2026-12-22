@@ -5,7 +5,7 @@
  * `google` is the calls to Google, which a test replaces.
  */
 
-import { cleanName } from './account.ts'
+import { cleanName } from '../../src/js/clean-name.ts'
 import { type BlobData, decryptBlob, UnreadableBlob } from './blob.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'

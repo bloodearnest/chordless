@@ -259,6 +259,7 @@ describe('account-card', () => {
       control('edit-name').click()
       await until(() => card.shadowRoot?.querySelector('form.name'), 'the form')
       const input = must(card.shadowRoot?.querySelector<HTMLInputElement>('form.name input'))
+      expect(input.maxLength).to.equal(-1) // Native maxlength would count supplementary characters twice.
       input.value = 'Ann Lee'
       must(card.shadowRoot?.querySelector<HTMLFormElement>('form.name')).requestSubmit()
       await until(() => !card.shadowRoot?.querySelector('form.name'), 'the form to close')
