@@ -1,6 +1,6 @@
 import type { RouteConfig } from '@hono/zod-openapi'
 import { z } from 'zod'
-import { authenticated, body, errorBody } from './api-contract.ts'
+import { authenticated, body, errorBody, pdfContent } from './api-contract.ts'
 import { MAX_PRINT_SONGS } from './print-pdf.ts'
 
 // Describe the client's options. The existing reader still defaults unknown
@@ -33,7 +33,7 @@ export const printOperation = {
     200: {
       description: 'Printed setlist',
       headers: { 'Cache-Control': { schema: { type: 'string', enum: ['private, no-store'] } } },
-      content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } },
+      content: pdfContent,
     },
     400: { description: 'Invalid JSON, print mode or charts', content: errorBody },
     413: {

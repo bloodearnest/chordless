@@ -108,6 +108,37 @@ describe('pad set routes', () => {
     assert.equal(await left('reader', `/pads/${set}/files`, { method: 'POST' }), true)
   })
 
+  test('stops an upload at the first chunk over the limit even with an understated length', async () => {
+    const { call, makeSet } = made()
+    const set = await makeSet('reader', 'Warm pads')
+    const chunk = new Uint8Array(MAX_PAD_BYTES / 2)
+    let cancelled = false
+    let sent = 0
+    const body = new ReadableStream(
+      {
+        pull(controller) {
+          if (sent++ < 2) controller.enqueue(chunk)
+          else if (sent === 3) controller.enqueue(new Uint8Array([1]))
+          else controller.close()
+        },
+        cancel() {
+          cancelled = true
+        },
+      },
+      { highWaterMark: 0 }
+    )
+    const response = await call('reader', `/pads/${set}/files/C`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'audio/mpeg', 'Content-Length': '1' },
+      body,
+      duplex: 'half',
+    } as RequestInit)
+    assert.equal(response.status, 413)
+    assert.ok(cancelled)
+    assert.equal(sent, 3)
+    assert.deepEqual(await (await call('reader', `/pads/${set}/files`)).json(), [])
+  })
+
   test('reaches nothing the space does not own, and has no other paths', async () => {
     const { call, left, put } = made()
     for (const path of ['/pads/NOPE/files', '/pads/NOPE/files/C', '/pads/NOPE/trash']) {

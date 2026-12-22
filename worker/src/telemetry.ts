@@ -9,7 +9,7 @@
  */
 
 import type { Env } from './env.ts'
-import { isRecord } from './http.ts'
+import { isRecord, mediaType, readCapped } from './http.ts'
 
 export const TELEMETRY_PATH = '/api/otlp/v1/traces'
 
@@ -222,33 +222,6 @@ export function parseHeaders(value: string): Headers {
   return headers
 }
 
-/** The body as text, or null once it is over the limit (a missing Content-Length is no help) */
-async function readCapped(request: Request): Promise<string | null> {
-  const declared = Number(request.headers.get('Content-Length'))
-  if (declared > MAX_BODY_BYTES) return null
-  if (!request.body) return ''
-  const reader = request.body.getReader()
-  const chunks: Uint8Array[] = []
-  let size = 0
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    size += value.byteLength
-    if (size > MAX_BODY_BYTES) {
-      await reader.cancel()
-      return null
-    }
-    chunks.push(value)
-  }
-  const bytes = new Uint8Array(size)
-  let offset = 0
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  return new TextDecoder().decode(bytes)
-}
-
 /** Whether this sender may send now; a limit that cannot be asked is no reason to refuse */
 export async function withinLimit(request: Request, env: Env): Promise<boolean> {
   if (!env.TELEMETRY) return true
@@ -292,16 +265,16 @@ export async function handleTelemetry(
   deps: TelemetryDeps = defaultDeps
 ): Promise<Response> {
   if (request.method !== 'POST') return refuse(405, 'Use POST', { Allow: 'POST' })
-  if (!request.headers.get('Content-Type')?.startsWith('application/json')) {
+  if (mediaType(request) !== 'application/json') {
     return refuse(415, 'The traces are JSON')
   }
   if (!(await withinLimit(request, env))) return refuse(429, 'Too many requests')
 
-  const raw = await readCapped(request)
+  const raw = await readCapped(request, MAX_BODY_BYTES)
   if (raw === null) return refuse(413, 'Too large')
   let body: unknown
   try {
-    body = JSON.parse(raw)
+    body = JSON.parse(await raw.text())
   } catch {
     return refuse(400, 'The body is not JSON')
   }

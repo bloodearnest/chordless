@@ -91,6 +91,31 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+export function mediaType(request: Request) {
+  return request.headers.get('Content-Type')?.split(';', 1)[0].trim().toLowerCase()
+}
+
+/** Refuse a declared oversize body before reading, and stop as soon as the bytes exceed the limit. */
+export async function readCapped(request: Request, limit: number, type = ''): Promise<Blob | null> {
+  if (Number(request.headers.get('Content-Length')) > limit) return null
+  const chunks: BlobPart[] = []
+  if (request.body) {
+    const reader = request.body.getReader()
+    let size = 0
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      size += value.byteLength
+      if (size > limit) {
+        await reader.cancel()
+        return null
+      }
+      if (value.byteLength) chunks.push(value)
+    }
+  }
+  return new Blob(chunks, { type })
+}
+
 export async function readJson(request: Request): Promise<Record<string, unknown>> {
   let body: unknown
   try {

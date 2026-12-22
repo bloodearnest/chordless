@@ -1,6 +1,9 @@
 import { z } from 'zod'
 
 export const json = <T extends z.ZodType>(schema: T) => ({ 'application/json': { schema } })
+const binary = { schema: { type: 'string' as const, format: 'binary' } }
+export const pdfContent = { 'application/pdf': binary }
+export const audioContent = { 'audio/mpeg': binary }
 export const errorBody = json(z.object({ error: z.string() }).meta({ id: 'ApiError' }))
 const security: Record<string, string[]>[] = [{ session: [] }, { bearer: [] }]
 export const authenticated = {

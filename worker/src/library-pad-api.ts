@@ -1,9 +1,9 @@
 import { z } from 'zod'
 import { PAD_FILE_KEYS } from '../../src/js/pad-keys.ts'
-import { json } from './api-contract.ts'
+import { audioContent, json } from './api-contract.ts'
 import type { LibraryOperation } from './library-api.ts'
 import { padContext, publishPads, stagePad } from './library-pads.ts'
-import { audioContent, audioErrors, padRoutes, setBody, setResponses } from './team-pads.ts'
+import { audioErrors, padRoutes, setBody, setResponses } from './team-pads.ts'
 
 const hash = z.string().regex(/^[a-f0-9]{64}$/)
 const publish = setBody

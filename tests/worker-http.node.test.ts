@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { etagMatches, message, readJson } from '../worker/src/http.ts'
+import { etagMatches, message, readCapped, readJson } from '../worker/src/http.ts'
 
 test('message: the text of an error, or of whatever else was thrown', () => {
   assert.equal(message(new Error('Drive said no')), 'Drive said no')
@@ -39,4 +39,28 @@ test('readJson: a body that is not JSON, or not an object, is refused', async ()
   await assert.rejects(readJson(post('nope')), /not JSON/)
   await assert.rejects(readJson(post('[1]')), /not an object/)
   assert.deepEqual(await readJson(post('{"a":1}')), { a: 1 })
+})
+
+test('readCapped counts bytes across chunks and leaves an oversized declared body unread', async () => {
+  const url = 'https://chordless.test/'
+  const body = new ReadableStream({
+    start(controller) {
+      for (const chunk of [[0, 1], [], [255]]) controller.enqueue(new Uint8Array(chunk))
+      controller.close()
+    },
+  })
+  const request = new Request(url, { method: 'POST', body, duplex: 'half' } as RequestInit)
+  const file = await readCapped(request, 3, 'audio/mpeg')
+  assert.ok(file)
+  assert.equal(file.type, 'audio/mpeg')
+  assert.deepEqual(new Uint8Array(await file.arrayBuffer()), new Uint8Array([0, 1, 255]))
+
+  const large = new Request(url, {
+    method: 'POST',
+    body: 'test',
+    headers: { 'Content-Length': '4' },
+  })
+  assert.equal(await readCapped(large, 3), null)
+  assert.equal(large.bodyUsed, false)
+  assert.equal((await readCapped(new Request(url, { method: 'POST' }), 3))?.size, 0)
 })

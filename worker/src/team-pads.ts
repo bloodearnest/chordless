@@ -19,8 +19,8 @@ import { z } from 'zod'
 import { normalizePadKey, PAD_FILE_KEYS } from '../../src/js/pad-keys.ts'
 import type { PadStorage } from '../../src/js/storage/types.ts'
 import { atLeast, type TeamRole } from '../../src/js/team-roles.ts'
-import { errorBody, json } from './api-contract.ts'
-import { jsonResponse, Refusal, readJson } from './http.ts'
+import { audioContent, errorBody, json } from './api-contract.ts'
+import { jsonResponse, mediaType, Refusal, readCapped, readJson } from './http.ts'
 import type { LibraryOperation } from './library-api.ts'
 
 /** The largest pad file taken: a pad is a few MB, and the Worker holds an upload while it sends it */
@@ -49,19 +49,14 @@ export function setName(value: unknown): string {
 
 /** The audio of an upload, refused if it is not a pad or is too big */
 export async function padAudio(request: Request): Promise<Blob> {
-  const type = request.headers.get('Content-Type')?.split(';')[0].trim()
+  const type = mediaType(request)
   if (type !== 'audio/mpeg') throw new Refusal(415, 'A pad is an MP3 file (audio/mpeg)')
-  const declared = Number(request.headers.get('Content-Length'))
-  if (declared > MAX_PAD_BYTES) throw new Refusal(413, 'That pad file is too big')
-  const audio = await request.blob()
-  if (audio.size > MAX_PAD_BYTES) throw new Refusal(413, 'That pad file is too big')
+  const audio = await readCapped(request, MAX_PAD_BYTES, type)
+  if (!audio) throw new Refusal(413, 'That pad file is too big')
   if (audio.size === 0) throw new Refusal(400, 'That pad file is empty')
-  return new Blob([audio], { type: 'audio/mpeg' })
+  return audio
 }
 
-export const audioContent = {
-  'audio/mpeg': { schema: { type: 'string' as const, format: 'binary' } },
-}
 export const audioErrors = {
   400: { description: 'Invalid pad key or empty audio', content: errorBody },
   413: { description: 'Audio exceeds 20 MiB', content: errorBody },
