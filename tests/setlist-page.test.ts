@@ -1,3 +1,4 @@
+import type { SongBar } from '../src/components/song-bar.ts'
 /**
  * The setlist page's own logic: reordering, adding and removing songs, re-rendering after an
  * edit, a song's media preferences and the capo preference. (The views leaving nothing behind is
@@ -735,21 +736,20 @@ describe('the setlist page', () => {
       await open()
       page.songs[0].currentCapo = 2
       page.songs[1].currentCapo = 4
-      const selector = must(root.querySelector<HTMLElement>('#capo-selector'))
-
       setCapoPreference(true)
       window.dispatchEvent(new CapoPreferenceEvent(true))
       await settle()
 
       expect([capoOf(0), capoOf(1), capoOf(2)]).to.deep.equal([2, 4, 0])
-      expect(selector.style.display).to.equal('')
+      // (the bar under the header offers it)
+      expect(must(root.querySelector<SongBar>('#song-bar')).capo).to.equal(true)
 
       setCapoPreference(false)
       window.dispatchEvent(new CapoPreferenceEvent(false))
       await settle()
 
       expect([capoOf(0), capoOf(1)]).to.deep.equal([0, 0])
-      expect(selector.style.display).to.equal('none')
+      expect(must(root.querySelector<SongBar>('#song-bar')).capo).to.equal(false)
     })
 
     describe('with the preference on when the setlist is opened', () => {
@@ -764,7 +764,7 @@ describe('the setlist page', () => {
       it('shows the capo selector, on the first song’s capo', async () => {
         await open()
         const selector = must(root.querySelector<HTMLElement & { value: number }>('#capo-selector'))
-        expect(selector.style.display).to.equal('')
+        expect(must(root.querySelector<SongBar>('#song-bar')).capo).to.equal(true)
         expect(selector.value).to.equal(0)
       })
 
@@ -1035,13 +1035,13 @@ describe('the setlist page', () => {
         await open()
         page.sectionObserver?.disconnect()
         page.currentSongIndex = 0
-        const selector = must(root.querySelector<HTMLElement>('#pitch-selector'))
+        const bar = must(root.querySelector<SongBar>('#song-bar'))
         page.header.showPitch()
-        expect(selector.style.display).to.equal('')
+        expect(bar.pitch).to.equal(true)
         setPitchControlsPreference(false)
         window.dispatchEvent(new PitchControlsEvent(false))
         await settle()
-        expect(selector.style.display).to.equal('none')
+        expect(bar.pitch).to.equal(false)
         expect([pitchOfDisplay(0), pitchOfDisplay(1)]).to.deep.equal(['concert', 'concert'])
       })
 

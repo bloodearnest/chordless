@@ -4,10 +4,12 @@ import { describe, it } from 'node:test'
 import type { FormDocument } from '../src/js/song-form-document.ts'
 import {
   chosenStructure,
+  codeOf,
   defaultOf,
   formOf,
   runsFor,
   runsOf,
+  shortSummaryOf,
   songStructures,
   stepsOf,
   summaryOf,
@@ -57,9 +59,9 @@ describe('a song’s structures', () => {
       ]
     )
     assert.deepEqual(shown?.sections, [
-      { id: 'v', name: 'Verse' },
-      { id: 'c', name: 'Chorus' },
-      { id: 'b', name: 'Bridge' },
+      { id: 'v', name: 'Verse', kind: 'verse' },
+      { id: 'c', name: 'Chorus', kind: 'chorus' },
+      { id: 'b', name: 'Bridge', kind: 'bridge' },
     ])
     assert.equal(shown?.chosen, false)
   })
@@ -131,6 +133,20 @@ describe('runs: a section and how many times it is sung in a row', () => {
       ]
     )
     assert.deepEqual(runsFor(['v'], null), [])
+  })
+
+  it('are a short line where there is little room: each section’s code and number, the times beside it', () => {
+    assert.equal(
+      shortSummaryOf([
+        { section: { id: 'v', name: 'Verse 1', kind: 'verse' }, times: 1 },
+        { section: { id: 'p', name: 'Pre-Chorus 2a', kind: 'pre-chorus' }, times: 1 },
+        { section: { id: 'c', name: 'Chorus', kind: 'chorus' }, times: 2 },
+        { section: { id: 'x', name: 'Spontaneous', kind: 'other' }, times: 1 },
+        { section: { id: 'y', name: '', kind: 'other' }, times: 1 },
+      ]),
+      'V1 P2a C ×2 S ?'
+    )
+    assert.equal(codeOf({ id: 'q', name: 'Breakdown 3' }), 'B3')
   })
 
   it('are one line for a summary, the times beside a section sung more than once', () => {

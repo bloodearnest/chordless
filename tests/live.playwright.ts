@@ -166,6 +166,63 @@ test.describe('Saved section states', () => {
 })
 
 test.describe('Editing a setlist', () => {
+  test('a leader sets a song’s structure from the bar under its header, on a 320px phone, and stays in edit mode', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    const url = await seedSetlist(page)
+    await page.evaluate(async uuid => {
+      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const db = await openDefaultSpace()
+      const section = (id: string, name: string) => ({
+        id,
+        kind: name.toLowerCase().replace(/ \d+$/, ''),
+        name,
+        words: true,
+        chart: [],
+        sheet: [],
+      })
+      await db.updateSong(uuid, song => {
+        song.form = {
+          v: 2,
+          made: { chart: 'c', sheet: null, by: 7 },
+          sections: [section('v1', 'Verse 1'), section('c', 'Chorus')],
+          unplaced: [],
+          structures: { sheet: null, chart: { steps: ['v1', 'c', 'c'] }, edited: null },
+          default: { structure: 'chart', by: 'code' },
+          split: null,
+        }
+      })
+    }, uuid(ALPHA))
+    await page.goto(url)
+    await expect(page.locator('#app-header')).toContainText(/11 Oct/)
+    await page.keyboard.press('ArrowRight')
+    await expect(page.locator('#app-header')).toContainText(ALPHA)
+    const bar = page.locator('song-bar')
+    // (only in edit mode)
+    await expect(bar).toBeHidden()
+    await enterEditMode(page)
+    await expect(bar).toBeVisible()
+    const structure = bar.getByRole('button', { name: /^Song structure/ })
+    await expect(structure).toHaveAttribute('aria-label', 'Song structure')
+    const sideways = () =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+      )
+    expect(await sideways()).toBeLessThanOrEqual(0)
+    await structure.click()
+    const dialog = page.locator('song-structure-dialog')
+    await dialog.getByRole('button', { name: 'Start from this' }).click()
+    await dialog.locator('structure-editor').getByRole('button', { name: 'Save' }).click()
+    // (saved, and still in edit mode on the same song: the bar says the song has one)
+    await expect(structure).toHaveAttribute('aria-label', 'Song structure: Verse 1 · Chorus ×2')
+    await expect(page.locator('#app-header')).toHaveAttribute('edit-mode', '')
+    await expect(page.locator('#app-header')).toContainText(ALPHA)
+    await expect
+      .poll(async () => (await fromDB(page, 'getSetlist', 'seeded-setlist')).songs[0].structure)
+      .toEqual({ steps: ['v1', 'c', 'c'], from: 'chart', edited: false })
+  })
+
   test('a leader sets a song’s structure from the overview, on a 320px phone, and the card shows it', async ({
     page,
   }) => {

@@ -479,7 +479,7 @@ describe('annotations on a chart', () => {
       expect(root.querySelector('.chord-segment')?.hasAttribute('tabindex')).to.equal(false)
     })
 
-    it('has a place in the song’s strip for an annotation on the whole song, and one to start it', async () => {
+    it('has a place in the song’s strip for an annotation on the whole song, which opens it (a new one starts from the bar)', async () => {
       document.body.classList.add('edit-mode')
       try {
         const sources = putAnnotation(
@@ -491,14 +491,11 @@ describe('annotations on a chart', () => {
         await display.updateComplete
         const strip = display.shadowRoot as ShadowRoot
         ;(strip.querySelector('.song-annotations .annotation') as HTMLElement).click()
-        ;(strip.querySelector('.add-song-annotation') as HTMLElement).click()
-        // (what is in the strip but is not an annotation does nothing)
+        // (what is in the strip but is not an annotation does nothing, and nothing in it starts a new one)
         ;(strip.querySelector('.song-annotations') as HTMLElement).click()
+        expect(strip.querySelector('.add-song-annotation')).to.equal(null)
         expect(requests.map(each => [each.place, each.annotationId, each.songIndex])).to.deep.equal(
-          [
-            ['song', 'whole', 3],
-            ['song', undefined, 3],
-          ]
+          [['song', 'whole', 3]]
         )
       } finally {
         document.body.classList.remove('edit-mode')

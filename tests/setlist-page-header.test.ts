@@ -1,3 +1,4 @@
+import type { SongBar } from '../src/components/song-bar.ts'
 /**
  * The setlist page's header and the ways about it: the overview, the songs, edit mode, the info
  * dialogs, sharing, the menu and the keyboard. (Reordering, adding and removing songs are in
@@ -32,7 +33,6 @@ import {
 } from '../src/components/setlist-overview.ts'
 import { SetlistShareChangeEvent } from '../src/components/setlist-share.ts'
 import { type SongInfoDialog, SongRangeChangedEvent } from '../src/components/song-info-dialog.ts'
-import type { SongSettingsPopover } from '../src/components/song-settings-popover.ts'
 import { SongChangeEvent } from '../src/js/app-events.ts'
 import type { Person, Setlist } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
@@ -495,7 +495,6 @@ describe('the setlist page: header, menu and keys', () => {
       try {
         await rig.open()
         const selector = $('#pitch-selector') as unknown as {
-          style: CSSStyleDeclaration
           value: string
           followed: string
         }
@@ -503,7 +502,9 @@ describe('the setlist page: header, menu and keys', () => {
         // (on the overview there is no song: the picker is there, with nothing to say yet)
         rig.page.currentSongIndex = -1
         rig.page.header.showPitch()
-        expect(selector.style.display).to.equal('')
+        // (offered in the bar under the header)
+        const bar = must($<SongBar>('#song-bar'))
+        expect(bar.pitch).to.equal(true)
         expect(rig.page.header.instrumentSaid(null)).to.equal('E♭')
         // (on a song, its own pitch, or the one it follows)
         rig.page.showSong(0, true)
@@ -517,7 +518,7 @@ describe('the setlist page: header, menu and keys', () => {
         // (with the controls off it is hidden, and says nothing)
         setPitchControlsPreference(false)
         rig.page._handlePitchControlsChange()
-        expect(selector.style.display).to.equal('none')
+        expect(bar.pitch).to.equal(false)
         expect(rig.page.header.instrumentSaid(rig.page.songs[0])).to.equal('')
       } finally {
         setPitchControlsPreference(false)
@@ -805,16 +806,17 @@ describe('the setlist page: header, menu and keys', () => {
     })
 
     describe('the song display', () => {
+      // (the lead sheet's choice, in the bar's list of ways to show the song)
       const toggle = () =>
         rig.root
-          .querySelector<HTMLElement>('song-settings-popover')
-          ?.shadowRoot?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[3]
+          .querySelector<HTMLElement>('song-bar')
+          ?.shadowRoot?.querySelectorAll<HTMLButtonElement>('#menu-show [role="option"]')[3]
       const enabled = () => (toggle()?.disabled === false ? toggle() : null)
       const sheetOf = (index: number) => rig.root.querySelector(`#song-${index} score-view`)
       const lyricsOf = (index: number) =>
         rig.root.querySelector<HTMLElement>(`#song-${index} song-display`)
       const until = (condition: () => unknown) => waitUntil(condition)
-      const pressed = () => toggle()?.getAttribute('aria-checked')
+      const pressed = () => toggle()?.getAttribute('aria-selected')
 
       it('is there for a song with a melody and greyed out for one without', async () => {
         await rig.db.saveScore(sampleRecord(rig.songs[0].uuid, 'G'))
@@ -824,9 +826,7 @@ describe('the setlist page: header, menu and keys', () => {
         await until(() => enabled())
         // Disabling the focused choice during a refresh sends Escape to the page.
         const refresh = rig.page.header.showScore(rig.page.songs[0])
-        expect(must($<SongSettingsPopover>('#song-settings-popover')).melodyUnavailable).to.equal(
-          false
-        )
+        expect(must($<SongBar>('#song-bar')).sheetUnavailable).to.equal(false)
         await refresh
         rig.page.showSong(1, true)
         await rig.page.header.show(rig.page.songs[1], true)
@@ -898,7 +898,7 @@ describe('the setlist page: header, menu and keys', () => {
             url: `/setlist/${rig.page.currentSetlistId}/song/0?melody`,
             replace: true,
           })
-          expect(toggle()?.getAttribute('aria-checked')).to.equal('true')
+          expect(toggle()?.getAttribute('aria-selected')).to.equal('true')
 
           // the next song is in its lyrics, and this one is as it was left
           expect(sheetOf(1)).to.equal(null)
@@ -906,7 +906,7 @@ describe('the setlist page: header, menu and keys', () => {
           rig.page.currentSongIndex = 1
           await rig.page.header.show(rig.page.songs[1], true)
           await until(() => pressed() === 'false')
-          expect(toggle()?.getAttribute('aria-checked')).to.equal('false')
+          expect(toggle()?.getAttribute('aria-selected')).to.equal('false')
           expect(rig.page.navigateTo(1)).to.not.equal(undefined)
           expect(rig.visited.at(-1)?.url).to.not.contain('melody')
           rig.page.navigateTo(0)
@@ -919,8 +919,8 @@ describe('the setlist page: header, menu and keys', () => {
           await until(() => pressed() === 'true')
           // (any of the others puts the lyrics back: Lyrics is the first)
           rig.root
-            .querySelector<HTMLElement>('song-settings-popover')
-            ?.shadowRoot?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[0]
+            .querySelector<HTMLElement>('song-bar')
+            ?.shadowRoot?.querySelectorAll<HTMLButtonElement>('#menu-show [role="option"]')[0]
             ?.click()
           await until(() => sheetOf(0)?.hasAttribute('hidden') && pressed() === 'false')
           expect(sheetOf(0)?.hasAttribute('hidden')).to.equal(true)
@@ -937,10 +937,12 @@ describe('the setlist page: header, menu and keys', () => {
         rig.page.showSong(0, true)
         rig.page.currentSongIndex = 0
         await rig.page.header.show(rig.page.songs[0], true)
-        const settings = must($<SongSettingsPopover>('#song-settings-popover'))
+        const settings = must($<SongBar>('#song-bar'))
         const choice = (name: string) =>
           [
-            ...(settings.shadowRoot?.querySelectorAll<HTMLButtonElement>('[role="radio"]') ?? []),
+            ...(settings.shadowRoot?.querySelectorAll<HTMLButtonElement>(
+              '#menu-show [role="option"]'
+            ) ?? []),
           ].find(button => button.textContent?.trim() === name)
         const modes = () =>
           rig.page.sections.states[0] &&
@@ -951,7 +953,7 @@ describe('the setlist page: header, menu and keys', () => {
         choice('Chords')?.click()
         await until(() => settings.display === 'chords')
         expect(modes()?.every(mode => mode === 'lyrics')).to.equal(true)
-        choice('Both')?.click()
+        choice('Lyrics and chords')?.click()
         await until(() => settings.display === 'both')
         expect(modes()?.every(mode => mode === 'none')).to.equal(true)
         // (a part changed on its own is seen)
@@ -1036,7 +1038,7 @@ describe('the setlist page: header, menu and keys', () => {
           expect(lyricsOf(0)?.style.display).to.equal('')
           // (another song's mode does not touch the header, which is for the song in view)
           await rig.page.setMelodyMode(1, true)
-          expect(toggle()?.getAttribute('aria-checked')).to.equal('false')
+          expect(toggle()?.getAttribute('aria-selected')).to.equal('false')
           rig.page.songs[0].currentKey = undefined
           rig.page.routeChanged({ songIndex: 0, melody: true })
           await until(() => sheetOf(0))
