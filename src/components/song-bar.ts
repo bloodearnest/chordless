@@ -336,6 +336,27 @@ export class SongBar extends LitElement {
     pop.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus()
   }
 
+  /**
+   * A key in an open list is the list's, and goes no further (the page takes Esc to leave edit mode, and the arrows to move
+   * through the setlist): Esc closes it, up and down move between its choices
+   */
+  _listKey(event: KeyboardEvent): void {
+    if (!['Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) return
+    event.stopPropagation()
+    event.preventDefault()
+    const list = event.currentTarget as HTMLElement
+    if (event.key === 'Escape') {
+      list.hidePopover()
+      return
+    }
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+    const choices = [...list.querySelectorAll<HTMLButtonElement>('[role="option"]:not(:disabled)')]
+    const at = choices.indexOf(this.shadowRoot?.activeElement as HTMLButtonElement)
+    const next =
+      event.key === 'ArrowDown' ? Math.min(at + 1, choices.length - 1) : Math.max(at - 1, 0)
+    choices[next]?.focus()
+  }
+
   _choose(menu: Menu, value: string): void {
     ;(this.shadowRoot?.getElementById(`menu-${menu.id}`) as HTMLElement | null)?.hidePopover()
     if (value !== menu.current) menu.choose(value)
@@ -373,7 +394,13 @@ export class SongBar extends LitElement {
 
   _renderList(menu: Menu) {
     const icons = menu.options.some(option => option.icon)
-    return html`<div popover id="menu-${menu.id}" role="listbox" aria-label=${menu.heading}>
+    return html`<div
+      popover
+      id="menu-${menu.id}"
+      role="listbox"
+      aria-label=${menu.heading}
+      @keydown=${(event: KeyboardEvent) => this._listKey(event)}
+    >
       <div class="heading">${menu.heading}</div>
       ${menu.options.map(
         option => html`<button

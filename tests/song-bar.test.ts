@@ -119,6 +119,40 @@ describe('song-bar', () => {
     expect(list(element, 'show').matches(':popover-open')).to.equal(false)
   })
 
+  it('keeps the keys in an open list: Esc closes it, the arrows move between its choices, none goes to the page', async () => {
+    const element = await show()
+    let heard = 0
+    const hear = () => heard++
+    document.addEventListener('keydown', hear)
+    const key = (name: string) =>
+      root(element).activeElement?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: name, bubbles: true, composed: true, cancelable: true })
+      )
+    const focused = () =>
+      options(element, 'show').indexOf(root(element).activeElement as HTMLButtonElement)
+    try {
+      await open(element, 'show')
+      // (opened on the one chosen: Lyrics and chords)
+      expect(focused()).to.equal(2)
+      key('ArrowUp')
+      expect(focused()).to.equal(1)
+      key('ArrowDown')
+      key('ArrowDown')
+      expect(focused()).to.equal(3)
+      key('ArrowRight')
+      expect(list(element, 'show').matches(':popover-open')).to.equal(true)
+      key('Escape')
+      expect(list(element, 'show').matches(':popover-open')).to.equal(false)
+      expect(heard).to.equal(0)
+      // (a key that is not the list's goes on)
+      await open(element, 'show')
+      key('a')
+      expect(heard).to.equal(1)
+    } finally {
+      document.removeEventListener('keydown', hear)
+    }
+  })
+
   it('says "Mixed" where the song’s sections are shown different ways', async () => {
     const element = await show({ display: '' })
     expect(box(element, 'show').getAttribute('aria-label')).to.equal('Show: Mixed')
