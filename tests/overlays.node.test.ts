@@ -188,6 +188,13 @@ test('what a person keeps is one document of theirs alone, versioned, and reache
     '{"settings":{},"setlists":{"my-set":{"capo":6}},"songs":{}}'
   )
 
+  // A document saved under the previous character limit remains readable.
+  const old = { ...nothing, songs: { b: { text: '海'.repeat(400_000) } } }
+  sql
+    .prepare('UPDATE account_overlays SET body = ?, version = version + 1 WHERE account_id = ?')
+    .run(JSON.stringify(old), 'me')
+  assert.deepEqual((await read('me')).body, old)
+
   // The account takes its overlays with it
   run(`INSERT INTO accounts (account_id, created_at) VALUES ('gone', ?)`, T)
   sql

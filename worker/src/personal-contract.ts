@@ -98,6 +98,6 @@ export const overlayWrite = z.object({
     })
     .partial()
     .describe(
-      'Up to 1,048,576 UTF-16 code units after JSON serialization. Missing sections default to empty objects. The saved document and its metadata must fit in a 2,000,000-byte row.'
+      'Up to 1 MiB (1,048,576 bytes) of UTF-8 JSON before filtering. Missing sections default to empty objects.'
     ),
 })
