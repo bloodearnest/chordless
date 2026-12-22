@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { answer, body, conditionalRead, invalid, json, syncHeaders } from './api-contract.ts'
-import { churchActivity } from './church-activity.ts'
+import { churchActivity, MAX_SONG_SEARCH } from './church-activity.ts'
 import type { ChurchOperation } from './church-api.ts'
 import { ENTRY_ID } from './library-activity.ts'
 import { personalChanges, personalList, personalResults } from './personal-contract.ts'
@@ -35,10 +35,17 @@ export const activityOperations: ChurchOperation[] = [
     handler: input => churchActivity(input, 'feed'),
     request: {
       query: z.object({
-        limit: text.optional(),
+        limit: text
+          .describe(
+            'Page size, rounded down and clamped to 1–100. Missing, zero or nonnumeric values use 30.'
+          )
+          .optional(),
         before: entry.optional(),
-        kinds: text.optional(),
-        song: text.max(40).optional(),
+        kinds: text.describe('Comma-separated activity kinds. Duplicates are ignored.').optional(),
+        song: text
+          .max(MAX_SONG_SEARCH)
+          .describe('Literal substring of the song title. ASCII letters match regardless of case.')
+          .optional(),
         person: text.optional(),
       }),
     },

@@ -65,6 +65,11 @@ answers use `private, no-store` and vary by Authorization. A method the activity
 does not support returns 405 before authentication. Other church routes keep their
 membership checks and 404 responses.
 
+The activity feed rounds fractional page sizes down and clamps them to 1–100.
+A missing, zero or nonnumeric limit uses 30. Repeated kinds count once. Song
+search matches a literal substring, ignoring ASCII case. The 40 UTF-16 code unit
+limit applies after trimming, regardless of the text’s UTF-8 byte length.
+
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET, POST | `/api/churches` | List memberships or create a church and its first team |

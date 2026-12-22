@@ -8938,9 +8938,11 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "description": "Page size, rounded down and clamped to 1–100. Missing, zero or nonnumeric values use 30."
             },
             "required": false,
+            "description": "Page size, rounded down and clamped to 1–100. Missing, zero or nonnumeric values use 30.",
             "name": "limit",
             "in": "query"
           },
@@ -8955,18 +8957,22 @@
           },
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "description": "Comma-separated activity kinds. Duplicates are ignored."
             },
             "required": false,
+            "description": "Comma-separated activity kinds. Duplicates are ignored.",
             "name": "kinds",
             "in": "query"
           },
           {
             "schema": {
               "type": "string",
-              "maxLength": 40
+              "maxLength": 40,
+              "description": "Literal substring of the song title. ASCII letters match regardless of case."
             },
             "required": false,
+            "description": "Literal substring of the song title. ASCII letters match regardless of case.",
             "name": "song",
             "in": "query"
           },
