@@ -129,6 +129,16 @@ describe('song-structures', () => {
     )
   })
 
+  it('opens on the first tab where the default names a structure the song has not', async () => {
+    const element = await show({ ...FORM, default: { structure: 'edited', by: 'person' } })
+    expect(
+      root(element).querySelector('[aria-selected="true"]')?.getAttribute('data-tab')
+    ).to.equal('sheet')
+    expect(root(element).querySelector('summary .line')?.textContent).to.equal(
+      'Verse · Chorus · Verse · Chorus'
+    )
+  })
+
   it('shows nothing for a song with no form', async () => {
     const element = await show(null)
     expect(root(element).querySelector('details')).to.equal(null)
