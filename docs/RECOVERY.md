@@ -9,6 +9,14 @@ which a person with setlists on the device should not have to do.
 Preventing it is in `docs/BUILD.md` (the Worker, the precache). This is what a person does **when it has happened anyway**,
 and how the page finds out. Everything here works with the app dead, so none of it is part of the app's modules.
 
+## When a downloaded update does not take over
+
+If the waiting service worker cannot receive the request or takes longer than three seconds,
+the open page stays in place. **Try again** asks the worker waiting at that moment. If the
+update took over in the meantime, the button reloads the page under it. A late response alone
+cannot reload the setlist. Ordinary update retries keep the service worker registration and
+offline files. Use the separate repair page below if the installation needs repair.
+
 ## The repair page: `/repair.html`
 
 A plain page (`src/repair.html`, `public/repair.js`): no modules, no service worker, no components. It is not in the precache

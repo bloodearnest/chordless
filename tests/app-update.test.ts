@@ -18,10 +18,8 @@ class FakeWorker extends EventTarget {
 class FakeRegistration extends EventTarget {
   waiting: FakeWorker | null = null
   unregistered = 0
-  failUnregister = false
   async unregister() {
     this.unregistered++
-    if (this.failUnregister) throw new TypeError('Unregistering failed')
     return true
   }
   installing: FakeWorker | null = null
@@ -81,6 +79,7 @@ describe('AppUpdate', () => {
 
   afterEach(() => {
     update?.stop()
+    document.querySelector('app-toast')?.remove()
     window.removeEventListener(AppUpdateChangeEvent.type, onChange)
     Reflect.deleteProperty(document, 'visibilityState')
   })
@@ -229,37 +228,58 @@ describe('AppUpdate', () => {
     expect(waiting.messages).to.have.length(1)
   })
 
-  it('does not leave the button dead when the waiting worker never takes over: it removes the registration and reloads', async () => {
-    const waiting = new FakeWorker()
-    const registration = must(container.registration)
-    registration.waiting = waiting
-    await start()
-
-    update.apply()
-    expect(reloads).to.equal(0)
-    await wait(60)
-    expect(registration.unregistered).to.equal(1)
-    expect(reloads).to.equal(1)
-
-    // (and the button works again: it is not a one-shot, and the second press is dealt with the same way)
-    update.apply()
-    expect(waiting.messages).to.have.length(2)
-    await wait(60)
-    expect(registration.unregistered).to.equal(2)
-    expect(reloads).to.equal(2)
-  })
-
-  it('reloads even when the registration cannot be removed', async () => {
+  it('keeps the offline installation after a timeout and retries with the latest waiting worker', async () => {
     const registration = must(container.registration)
     registration.waiting = new FakeWorker()
-    registration.failUnregister = true
     await start()
     update.apply()
     await wait(60)
+    expect(registration.unregistered).to.equal(0)
+    expect(reloads).to.equal(0)
+    const replacement = new FakeWorker()
+    registration.waiting = replacement
+    const retry = must(
+      document
+        .querySelector('app-toast')
+        ?.shadowRoot?.querySelector<HTMLButtonElement>('button.btn')
+    )
+    expect(retry.textContent).to.contain('Try again')
+    retry.click()
+    expect(replacement.messages).to.deep.equal([{ type: 'SKIP_WAITING' }])
+    container.dispatchEvent(new Event('controllerchange'))
     expect(reloads).to.equal(1)
   })
 
-  it('does not take the harder way once the worker has taken over', async () => {
+  it('does not reload a setlist on a late takeover after the user has resumed playing', async () => {
+    const registration = must(container.registration)
+    registration.waiting = new FakeWorker()
+    await start()
+    update.apply()
+    await wait(60)
+    registration.waiting = null
+    container.dispatchEvent(new Event('controllerchange'))
+    expect(reloads).to.equal(0)
+    update.apply()
+    expect(reloads).to.equal(1)
+  })
+
+  it('allows another attempt when the waiting worker cannot receive messages', async () => {
+    const registration = must(container.registration)
+    const worker = new FakeWorker()
+    worker.postMessage = () => {
+      throw new Error('Worker replaced')
+    }
+    registration.waiting = worker
+    await start()
+    update.apply()
+    expect(reloads).to.equal(0)
+    registration.waiting = new FakeWorker()
+    update.apply()
+    container.dispatchEvent(new Event('controllerchange'))
+    expect(reloads).to.equal(1)
+  })
+
+  it('cancels the timeout once the worker has taken over', async () => {
     const registration = must(container.registration)
     registration.waiting = new FakeWorker()
     await start()
@@ -267,7 +287,7 @@ describe('AppUpdate', () => {
     container.dispatchEvent(new Event('controllerchange'))
     expect(reloads).to.equal(1)
     await wait(60)
-    expect(registration.unregistered).to.equal(0)
+    expect(document.querySelector('app-toast')).to.equal(null)
     expect(reloads).to.equal(1)
   })
 

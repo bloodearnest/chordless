@@ -316,7 +316,10 @@ export class NavMenu extends LitElement {
                 <button
                   class="nav-menu-item update-item"
                   part="nav-item update-item"
-                  @click=${() => appUpdate.apply()}
+                  @click=${() => {
+                    this.close()
+                    appUpdate.apply()
+                  }}
                 >
                   <app-icon name="refresh" size="20" class="nav-icon"></app-icon>
                   <span>${t('menu-update-ready')}</span>
