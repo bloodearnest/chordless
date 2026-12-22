@@ -2,7 +2,7 @@
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env, SongBucket } from './env.ts'
-import { conditionalJson, isRecord, jsonResponse, Refusal, readJson } from './http.ts'
+import { conditionalJson, isRecord, jsonResponse, limitedJson, Refusal, readJson } from './http.ts'
 import { requireSession } from './identity.ts'
 import { parseBatchId, songActivity, type WriteSide } from './library-activity.ts'
 import { notifySongShares } from './share-notify.ts'
@@ -10,9 +10,9 @@ import { bundle as bundleSchema, metadata } from './song-contract.ts'
 
 const MAX_BUNDLE_BYTES = 8 * 1024 * 1024
 /** What the detector's result may come to as JSON: a song with a hundred sections is a few KB */
-const MAX_DETECTION_CHARS = 32 * 1024
+const MAX_DETECTION_BYTES = 32 * 1024
 /** What a song's form may come to as JSON: 1.8 KB for the middle song of a real library, 3.8 KB for its largest */
-const MAX_FORM_CHARS = 32 * 1024
+const MAX_FORM_BYTES = 32 * 1024
 
 export interface LibraryAccess {
   library_id: string
@@ -86,15 +86,15 @@ export function sideOf(row: SongRow): WriteSide {
 function storedRecord(value: unknown, limit: number) {
   if (value === undefined || value === null) return value
   if (!isRecord(value)) throw new Refusal(400, 'Invalid song metadata')
-  const serialized = JSON.stringify(value)
-  if (serialized.length > limit) throw new Refusal(400, 'Invalid song metadata')
+  const serialized = limitedJson(value, limit)
+  if (serialized === null) throw new Refusal(400, 'Invalid song metadata')
   return serialized
 }
 
 function parseMeta(value: unknown) {
   if (!isRecord(value)) throw new Refusal(400, 'Invalid song metadata')
-  const detection = storedRecord(value.detection, MAX_DETECTION_CHARS)
-  const form = storedRecord(value.form, MAX_FORM_CHARS)
+  const detection = storedRecord(value.detection, MAX_DETECTION_BYTES)
+  const form = storedRecord(value.form, MAX_FORM_BYTES)
   const parsed = metadata.safeParse(value)
   if (!parsed.success) throw new Refusal(400, 'Invalid song metadata')
   return { ...parsed.data, detection, form }
@@ -108,9 +108,8 @@ function parseBundle(value: unknown) {
   )
     throw new Refusal(400, 'Invalid song bundle')
   // Hash and store the original field order and any fields added by newer clients.
-  const serialized = JSON.stringify(value)
-  if (new TextEncoder().encode(serialized).byteLength > MAX_BUNDLE_BYTES)
-    throw new Refusal(413, 'Song bundle is too large')
+  const serialized = limitedJson(value, MAX_BUNDLE_BYTES)
+  if (serialized === null) throw new Refusal(413, 'Song bundle is too large')
   return { serialized, hasScore: parsed.data.musicxml === null ? 0 : 1 }
 }
 

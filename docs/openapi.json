@@ -270,11 +270,13 @@
           },
           "detection": {
             "type": ["object", "null"],
-            "additionalProperties": {}
+            "additionalProperties": {},
+            "description": "At most 32 KiB of UTF-8 JSON on upload."
           },
           "form": {
             "type": ["object", "null"],
-            "additionalProperties": {}
+            "additionalProperties": {},
+            "description": "At most 32 KiB of UTF-8 JSON on upload."
           },
           "songUuid": {
             "type": "string",
@@ -423,11 +425,13 @@
               },
               "detection": {
                 "type": ["object", "null"],
-                "additionalProperties": {}
+                "additionalProperties": {},
+                "description": "At most 32 KiB of UTF-8 JSON on upload."
               },
               "form": {
                 "type": ["object", "null"],
-                "additionalProperties": {}
+                "additionalProperties": {},
+                "description": "At most 32 KiB of UTF-8 JSON on upload."
               }
             },
             "required": [
@@ -621,7 +625,8 @@
           },
           "licences": {
             "type": ["object", "null"],
-            "additionalProperties": {}
+            "additionalProperties": {},
+            "description": "At most 64 KiB of UTF-8 JSON."
           }
         },
         "required": ["name", "country", "city"]
@@ -1502,7 +1507,7 @@
                             "record": {
                               "type": "object",
                               "additionalProperties": {},
-                              "description": "A setlist record with setlistId equal to id. Use a null baseVersion to create it."
+                              "description": "A setlist record with setlistId equal to id. Use a null baseVersion to create it. The body object and the entire songs array may each contain up to 64 KiB of UTF-8 JSON."
                             }
                           },
                           "required": ["kind", "id", "baseVersion", "op", "record"]
@@ -9959,7 +9964,7 @@
                             "record": {
                               "type": "object",
                               "additionalProperties": {},
-                              "description": "A setlist record with setlistId equal to id. Use a null baseVersion to create it."
+                              "description": "A setlist record with setlistId equal to id. Use a null baseVersion to create it. The body object and the entire songs array may each contain up to 64 KiB of UTF-8 JSON."
                             }
                           },
                           "required": ["kind", "id", "baseVersion", "op", "record"]

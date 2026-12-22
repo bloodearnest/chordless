@@ -87,6 +87,14 @@ export async function refusing(run: () => Promise<Response>): Promise<Response> 
   }
 }
 
+const encoder = new TextEncoder()
+
+/** Return the JSON we measured so callers can store or hash the same bytes. */
+export function limitedJson(value: unknown, maxBytes: number): string | null {
+  const json = JSON.stringify(value)
+  return json !== undefined && encoder.encode(json).byteLength <= maxBytes ? json : null
+}
+
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

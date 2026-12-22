@@ -59,7 +59,7 @@ const operation = z.union([
   change.extend({
     op: z.literal('put'),
     record: object.describe(
-      'A setlist record with setlistId equal to id. Use a null baseVersion to create it.'
+      'A setlist record with setlistId equal to id. Use a null baseVersion to create it. The body object and the entire songs array may each contain up to 64 KiB of UTF-8 JSON.'
     ),
   }),
   change.extend({ op: z.literal('delete'), baseVersion: change.shape.baseVersion.optional() }),

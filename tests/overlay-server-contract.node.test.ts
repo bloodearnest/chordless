@@ -17,6 +17,7 @@ import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { modelRequest } from './contract-request.ts'
 import { d1Db } from './d1-db.ts'
+import { fillJson } from './json-size.ts'
 import { FakeOverlays } from './overlay-server-fake.ts'
 
 const params = {
@@ -90,12 +91,9 @@ test('the submitted overlay body may contain exactly 1 MiB of UTF-8 JSON', async
   const document = (text: string, id = 's1') => ({ songs: { [id]: { text } } })
   const write = (baseVersion: number, text: string, id?: string) =>
     send('PUT', null, { baseVersion, body: document(text, id) })
-  const limit = 1024 * 1024
-  const room = limit - Buffer.byteLength(JSON.stringify(document('')))
-  const text = '海'.repeat(Math.floor(room / 3)) + 'x'.repeat(room % 3)
-  assert.equal(Buffer.byteLength(JSON.stringify(document(text))), limit)
+  const text = fillJson(1024 * 1024, document)
 
-  const tooLarge = await write(0, text + 'x')
+  const tooLarge = await write(0, `${text}x`)
   assert.equal(tooLarge.status, 400)
   assert.deepEqual(tooLarge.body, { error: 'The overlays are too large' })
   assert.equal((await write(0, text)).status, 200)
@@ -104,7 +102,7 @@ test('the submitted overlay body may contain exactly 1 MiB of UTF-8 JSON', async
   assert.equal(saved.body.body.songs.s1.text, text)
 
   // An unreachable song is filtered only after the submitted document passes validation.
-  assert.equal((await write(1, text + 'x', 's9')).status, 400)
+  assert.equal((await write(1, `${text}x`, 's9')).status, 400)
   assert.deepEqual(await send('GET', null), saved)
 })
 

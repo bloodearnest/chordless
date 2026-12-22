@@ -10,7 +10,7 @@ import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import { nameList } from '../../src/js/utils/name-list.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
-import { isRecord, jsonResponse, Refusal, readJson } from './http.ts'
+import { isRecord, jsonResponse, limitedJson, Refusal, readJson } from './http.ts'
 import type { Identity } from './identity.ts'
 import { sendInviteEmail } from './invite-email.ts'
 import { peopleEntry } from './library-activity.ts'
@@ -90,26 +90,15 @@ export async function saveChurch(
   const postcode = field(body.postcode, 'postcode', true)
   const licence = field(body.ccliLicence, 'CCLI licence', true)
   const licences = body.licences ?? {}
-  if (!isRecord(licences) || JSON.stringify(licences).length > 65536)
-    throw new Refusal(400, 'Invalid licences')
+  const licencesJson = isRecord(licences) ? limitedJson(licences, 64 * 1024) : null
+  if (licencesJson === null) throw new Refusal(400, 'Invalid licences')
   const now = new Date().toISOString()
   if (id) {
     const changed = await db
       .prepare(
         "UPDATE churches SET name = ?, country = ?, city = ?, postcode = ?, ccli_licence = ?, licences = ?, updated_at = ? WHERE church_id = ? AND ended_at IS NULL AND EXISTS (SELECT 1 FROM church_members WHERE church_id = ? AND account_id = ? AND role = 'admin')"
       )
-      .bind(
-        name,
-        country,
-        city,
-        postcode,
-        licence,
-        JSON.stringify(licences),
-        now,
-        id,
-        id,
-        identity.sub
-      )
+      .bind(name, country, city, postcode, licence, licencesJson, now, id, id, identity.sub)
       .run()
     if (!changed.meta.changes) throw new Refusal(403, 'Only an admin can change church settings')
     return jsonResponse({ id })
@@ -122,7 +111,7 @@ export async function saveChurch(
       .prepare(
         'INSERT INTO churches (church_id, name, country, city, postcode, ccli_licence, licences, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
       )
-      .bind(church, name, country, city, postcode, licence, JSON.stringify(licences), now, now),
+      .bind(church, name, country, city, postcode, licence, licencesJson, now, now),
     db
       .prepare('INSERT INTO libraries (library_id, church_id, created_at) VALUES (?, ?, ?)')
       .bind(library, church, now),

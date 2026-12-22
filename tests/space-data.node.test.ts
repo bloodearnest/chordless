@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Invalid, parseSetlist } from '../worker/src/space-data.ts'
+import { fillJson } from './json-size.ts'
 
 const song = (over: Record<string, unknown> = {}) => ({
   songUuid: 'song-1',
@@ -65,4 +66,14 @@ test('takes tempo, notes, annotations and extra when they are right', () => {
   )
   assert.equal(parsed.songs[0].tempo, 72)
   assert.equal(parsed.songs[0].notes, 'slow\nbuild')
+})
+
+test('body and the whole songs list each fit 64 KiB of UTF-8 JSON', () => {
+  const body = (text: string) => ({ text })
+  const songs = (text: string) => [song({ extra: { text } })]
+  const bodyText = fillJson(64 * 1024, body)
+  const songText = fillJson(64 * 1024, songs)
+  parseSetlist(setlist({ body: body(bodyText), songs: songs(songText) }), 'sl-1')
+  refused(setlist({ body: body(`${bodyText}x`) }), /body.*bytes/)
+  refused(setlist({ songs: songs(`${songText}x`) }), /songs.*bytes/)
 })
