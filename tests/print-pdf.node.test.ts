@@ -174,6 +174,13 @@ test('printing caps the incoming UTF-8 bytes even without an accurate Content-Le
   assert.equal(rendered.length, 1)
 })
 
+test('the printed name keeps a whole Unicode character at the 200th position', async () => {
+  const { send, rendered } = world()
+  const name = `${'a'.repeat(199)}🎵`
+  assert.equal((await send(body({ setlistName: `${name}x` }))).status, 200)
+  assert.equal(rendered[0].payload.setlistName, name)
+})
+
 test('too much is refused, and the options are taken as they are, with a name cut to a line', async () => {
   const { send, rendered } = world()
   assert.equal((await send(body({ setlistName: 'x'.repeat(5_000_000) }))).status, 413)
@@ -380,7 +387,10 @@ test('generated print jobs respect chart limits, layout and score removal', asyn
         columns: fc.option(fc.constantFrom(1, 2), { nil: undefined }),
         landscape: fc.option(fc.boolean(), { nil: undefined }),
         blackAndWhite: fc.option(fc.boolean(), { nil: undefined }),
-        setlistName: fc.string({ maxLength: 240 }),
+        setlistName: fc.oneof(
+          fc.string(),
+          fc.string({ unit: 'binary', minLength: 199, maxLength: 205 })
+        ),
       }),
       fc.oneof(fc.constantFrom(0, 1, 60, 61), fc.integer({ min: 1, max: 60 })),
       fc.string(),
@@ -407,7 +417,7 @@ test('generated print jobs respect chart limits, layout and score removal', asyn
         assert.equal(payload.mode, options.mode)
         assert.equal(payload.blackAndWhite, options.blackAndWhite ?? false)
         assert.equal(payload.landscape, options.landscape ?? false)
-        assert.equal(payload.setlistName, options.setlistName.slice(0, 200))
+        assert.equal(payload.setlistName, Array.from(options.setlistName).slice(0, 200).join(''))
         assert.deepEqual(
           payload.songs,
           songs.map(chart => ({
