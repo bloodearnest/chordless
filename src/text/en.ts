@@ -1879,15 +1879,15 @@ versions-merge-button = Merge as a variant
 
 structures-heading = Structure
 structures-intro = The order the song's sections are sung in. A leader who sets the structure of this song in a setlist starts from the default.
-# Where each structure came from, as its heading.
-structure-name-sheet = From the lead sheet
-structure-name-chart = From the chart
+# Where each structure came from, as its tab.
+structure-name-sheet = SongSelect lead sheet
+structure-name-chart = SongSelect ChordPro chart
 structure-name-edited = Edited
 # Beside the song's default structure: the one a leader starts from when they set the song's structure in a setlist.
 structure-default = Default
 # Why the lead sheet's structure may be wrong, under it.
-structure-why-ending-mark = A 1st ending on this sheet is marked on its first bar only, so it may be read wrong: check it against the sheet.
-structure-why-missing-section = It leaves out a section of the chart that has words.
+structure-why-ending-mark = A 1st ending on the SongSelect lead sheet is marked on its first bar only, so it may be read wrong: check it against the lead sheet.
+structure-why-missing-section = It leaves out a section of the SongSelect ChordPro chart that has words.
 # The buttons on a structure.
 structure-use = Make default
 structure-edit = Edit

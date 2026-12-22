@@ -53,6 +53,18 @@ export function defaultOf(
   return { structure: byCode, by: 'code' }
 }
 
+/** The structure whose tab is chosen: that one where the song has it, else its default, else its first */
+export function chosenStructure(
+  shown: ShownStructure[],
+  name: StructureName | null
+): ShownStructure | undefined {
+  return (
+    shown.find(structure => structure.name === name) ??
+    shown.find(structure => structure.isDefault) ??
+    shown[0]
+  )
+}
+
 /** A form of the version this reads (2), or none */
 export function formOf(form: unknown): FormDocument | null {
   const kept = form as FormDocument | null | undefined

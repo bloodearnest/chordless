@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { FormDocument } from '../src/js/song-form-document.ts'
 import {
+  chosenStructure,
   defaultOf,
   formOf,
   runsFor,
@@ -87,6 +88,16 @@ describe('a song’s structures', () => {
     )
     assert.deepEqual([chart?.sure, chart?.why], [true, []])
     assert.equal(songStructures(doubtful)?.chosen, true)
+  })
+
+  it('open on the tab asked for, else the default’s, else the first; none with none', () => {
+    const shown = songStructures(form())?.structures ?? []
+    assert.equal(chosenStructure(shown, 'chart')?.name, 'chart')
+    assert.equal(chosenStructure(shown, 'edited')?.name, 'sheet')
+    assert.equal(chosenStructure(shown, null)?.name, 'sheet')
+    const noDefault = shown.map(structure => ({ ...structure, isDefault: false }))
+    assert.equal(chosenStructure(noDefault, null)?.name, 'sheet')
+    assert.equal(chosenStructure([], null), undefined)
   })
 
   it('are none with no form, or one of a version this does not read', () => {

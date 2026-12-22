@@ -189,7 +189,11 @@ test.describe('Editing a setlist', () => {
           made: { chart: 'c', sheet: null, by: 7 },
           sections: [section('v1', 'Verse 1'), section('c', 'Chorus')],
           unplaced: [],
-          structures: { sheet: null, chart: { steps: ['v1', 'c', 'v1', 'c', 'c'] }, edited: null },
+          structures: {
+            sheet: { steps: ['v1', 'c', 'c'], sure: true },
+            chart: { steps: ['v1', 'c', 'v1', 'c', 'c'] },
+            edited: null,
+          },
           default: { structure: 'chart', by: 'code' },
           split: null,
         }
@@ -202,9 +206,21 @@ test.describe('Editing a setlist', () => {
     await expect(button).toHaveText('Song structure')
     await button.click()
     const dialog = page.locator('song-structure-dialog')
-    await expect(dialog.locator('[data-structure="chart"]')).toContainText(
-      'Verse 1 · Chorus · Verse 1 · Chorus ×2'
-    )
+    // (the song's structures side by side, their sections starting level whatever their headings' wrapping)
+    const tops = await dialog
+      .locator('structure-columns')
+      .evaluate(element =>
+        [...(element.shadowRoot as ShadowRoot).querySelectorAll('.steps')].map(list =>
+          Math.round(list.getBoundingClientRect().top)
+        )
+      )
+    expect(new Set(tops).size).toBe(1)
+    await expect(dialog.locator('[data-structure="chart"] .steps li')).toHaveText([
+      'Verse 1',
+      'Chorus',
+      'Verse 1',
+      /Chorus\s*×2/,
+    ])
     const sideways = () =>
       dialog.evaluate(element => {
         const body = element.shadowRoot
@@ -213,7 +229,10 @@ test.describe('Editing a setlist', () => {
         return body.scrollWidth - body.clientWidth
       })
     expect(await sideways()).toBeLessThanOrEqual(0)
-    await dialog.getByRole('button', { name: 'Start from this' }).click()
+    await dialog
+      .locator('[data-actions="chart"]')
+      .getByRole('button', { name: 'Start from this' })
+      .click()
     await expect(dialog.locator('structure-editor')).toBeVisible()
     expect(await sideways()).toBeLessThanOrEqual(0)
     await dialog.locator('structure-editor').getByRole('button', { name: 'Save' }).click()

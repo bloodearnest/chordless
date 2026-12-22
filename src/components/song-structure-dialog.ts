@@ -2,20 +2,14 @@ import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import { copyOfStructure, editedStructure, type SetlistStructure } from '../js/setlist-structure.ts'
 import type { StructureName } from '../js/song-form-document.ts'
-import { runsFor, type SongStructures, songStructures, summaryOf } from '../js/song-structures.ts'
+import { runsFor, type SongStructures, songStructures } from '../js/song-structures.ts'
 import { t } from '../js/text.ts'
 import type { AppModal, ModalCloseEvent } from './app-modal.ts'
 import './app-modal.ts'
 import { buttonStyles } from './shared-styles.ts'
 import type { StructureEditorSaveEvent } from './structure-editor.ts'
 import './structure-editor.ts'
-
-/** Each structure's name: the messages are named here, so that the catalogue can be checked against the code */
-const NAME_TEXT: Record<StructureName, Parameters<typeof t>[0]> = {
-  sheet: 'structure-name-sheet',
-  chart: 'structure-name-chart',
-  edited: 'structure-name-edited',
-}
+import './structure-columns.ts'
 
 /** What the dialog is given: a song of a setlist */
 export interface StructuredSong {
@@ -63,42 +57,9 @@ export class SongStructureDialog extends LitElement {
     buttonStyles,
     css`
       .intro,
-      .note,
-      .default {
+      .note {
         font-size: var(--font-ui-small);
         color: var(--text-secondary);
-      }
-      .starts {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-        gap: 0.75rem;
-        margin-top: 0.6rem;
-      }
-      .start {
-        min-width: 0;
-        padding: 0.6rem 0.75rem;
-        border: 1px solid var(--border-color);
-        border-radius: 0.5em;
-      }
-      .title {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 0 0.75rem;
-      }
-      h3 {
-        margin: 0;
-        font-size: var(--font-ui);
-      }
-      .default {
-        padding: 0 0.5rem;
-        border-radius: 1em;
-        background: var(--tint);
-      }
-      .summary {
-        margin: 0.3rem 0;
-        overflow-wrap: anywhere;
       }
       .actions {
         display: flex;
@@ -112,6 +73,9 @@ export class SongStructureDialog extends LitElement {
       }
       structure-editor {
         margin-top: 0.4rem;
+      }
+      structure-columns {
+        margin-top: 0.6rem;
       }
     `,
   ]
@@ -152,20 +116,13 @@ export class SongStructureDialog extends LitElement {
   _renderStarts(structures: SongStructures) {
     return html`
       <div class="intro">${t('song-structure-intro')}</div>
-      <div class="starts">
+      <structure-columns .structures=${structures.structures}>
         ${structures.structures.map(
-          structure => html`<section class="start" data-structure=${structure.name}>
-            <div class="title">
-              <h3>${t(NAME_TEXT[structure.name])}</h3>
-              ${structure.isDefault ? html`<span class="default">${t('structure-default')}</span>` : nothing}
-            </div>
-            <div class="summary">${summaryOf(structure.runs)}</div>
-            <div class="actions">
-              <button class="btn ${structure.isDefault ? 'primary' : ''} start-from" @click=${() => this._start(structure.name)}>${t('song-structure-start')}</button>
-            </div>
-          </section>`
+          structure => html`<div class="actions" slot="actions-${structure.name}" data-actions=${structure.name}>
+            <button class="btn ${structure.isDefault ? 'primary' : ''} start-from" @click=${() => this._start(structure.name)}>${t('song-structure-start')}</button>
+          </div>`
         )}
-      </div>
+      </structure-columns>
     `
   }
 

@@ -58,11 +58,14 @@ interface InfoData {
 export class SongInfoDialog extends LitElement {
   static override properties = {
     db: { attribute: false },
+    library: { type: Boolean },
     _title: { state: true },
     _data: { state: true }, // {song, appearances, loading} given to showData()
   }
 
   declare db: ChordlessDB | null
+  /** Shown in the library, where a song's structures are changed: not from a setlist, which keeps its own */
+  declare library: boolean
   declare _title: string
   declare _data: InfoData | null
 
@@ -78,6 +81,7 @@ export class SongInfoDialog extends LitElement {
     super()
     this._modal = createRef()
     this.db = null
+    this.library = false
     this._title = ''
     this._data = null
     // Loads the song shown by show(). A newer run supersedes an older one, so a
@@ -193,7 +197,7 @@ export class SongInfoDialog extends LitElement {
       ></song-info>
       ${
         song
-          ? html`<song-structures .uuid=${song.uuid} .db=${this.db}></song-structures>
+          ? html`<song-structures .uuid=${song.uuid} .db=${this.db} ?editable=${this.library}></song-structures>
             <song-versions
               .songId=${song.id}
               .db=${this.db}
