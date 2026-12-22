@@ -228,6 +228,12 @@ across both scopes. It checks the original chart in history, rejects a stale res
 verifies the restored bundle through the team URL. `just test-node tests/library-server-contract.node.test.ts` compares
 personal library requests with the in-memory model and checks the song schemas by status.
 
+Run `just test-node tests/library-write-recovery.node.test.ts tests/library-history.node.test.ts`
+to check interrupted saves. The model retries the same request after an upload failure,
+a transaction rollback, a lost reply, a competing save or a permission change. A second
+device can commit during the upload or before the retry. After each attempt the model
+checks the chart a reader receives and every recorded version, author and chart.
+
 Run `just test-node tests/pad-server-contract.node.test.ts tests/library-pdf-stage.node.test.ts`
 for generated file requests. The pad model compares real responses to an in-memory library.
 The PDF property varies the bytes and the staging account, checks that only that account can

@@ -72,6 +72,7 @@ rule, and a **bug** that was found (so that it is a plain test of exactly that, 
 | `noteName` (ranges, lead sheets) spelled by the key's side, not its scale: F in F♯ major for E♯, G♭ in G♯ minor for F♯, and more in C♯, C♭, D♯ minor and A♯ minor (docs/TRANSPOSING.md said it still used the older rule) | the seven notes of a key's scale take seven letters | this change (by the chords' rule; a preference for plain names is in the TODO) |
 | Settings changed on two devices before either syncs left them apart with no conflict: they were one item, which the second device replaced whole | the overlay model | this change (each setting is an item) |
 | Latent: a read limited to a window of dates would drop a setlist another device moved out of it (the Worker does not limit reads yet) | the sync model with a window | skipped tests (#548) |
+| A conflicting song edit could appear in history, and a conflicting restore could create a variant, when a second device saved in the same millisecond | two Worker requests interleaved during the R2 upload, with a fixed clock | `tests/library-history.node.test.ts` and `tests/library-write-recovery.node.test.ts` |
 
 The contract tests found that the fakes were wrong in places (a team's server keeps no leader name; the model's first
 dates were not dates the Worker accepts). Flaky tests (#556) were found by running the suite again and again, not by this.
