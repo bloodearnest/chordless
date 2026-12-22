@@ -16,7 +16,7 @@ import {
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { modelRequest } from './contract-request.ts'
-import { d1Db } from './d1-db.ts'
+import { D1_LIMITS, d1Db } from './d1-db.ts'
 import { FakeOverlays } from './overlay-server-fake.ts'
 
 const params = {
@@ -84,6 +84,33 @@ async function realServer() {
     }
   }
 }
+
+test('overlay size checks count stored UTF-8 bytes and preserve the previous version on refusal', async () => {
+  const send = await realServer()
+  const write = (baseVersion: number, songs: Record<string, unknown>) =>
+    send('PUT', null, { baseVersion, body: { songs } })
+  const large = { text: '海'.repeat(700_000) }
+  const refused = async (version: number, text: string) => {
+    const result = await write(version, { s1: { text } })
+    assert.equal(result.status, 400)
+    assert.deepEqual(result.body, { error: 'The overlays are too large' })
+  }
+  await refused(0, large.text)
+  // The list used to check reachability is itself a bound D1 value.
+  const ids = Object.fromEntries(Array.from({ length: 3600 }, (_, i) => ['海'.repeat(190) + i, {}]))
+  assert.equal((await write(0, ids)).status, 400)
+  // The unreachable song is removed before measuring what must fit on the row.
+  assert.equal((await write(0, { s9: large, s1: { k: 'x' } })).status, 200)
+  const saved = await send('GET', null)
+  assert.deepEqual(saved.body.body.songs, { s1: { k: 'x' } })
+  await refused(1, large.text)
+  // The JSON alone fits, but the other columns push the row over the limit.
+  const empty = JSON.stringify({ settings: {}, setlists: {}, songs: { s1: { text: '' } } })
+  await refused(1, '海'.repeat(Math.floor((D1_LIMITS.length - empty.length) / 3)))
+  assert.deepEqual(await send('GET', null), saved)
+  // A document larger than 1 MiB in UTF-8 still fits both limits.
+  assert.equal((await write(1, { s1: { text: '海'.repeat(500_000) } })).status, 200)
+})
 
 // ---- what is sent ----
 

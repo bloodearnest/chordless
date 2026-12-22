@@ -198,6 +198,11 @@ what the app can store. The name length applies after normalizing whitespace.
 
 Personal sync answers vary by Authorization and default to `private, no-store`. The response to
 GET on `/api/account/setlists` or `/api/account/overlays` uses `private, no-cache` and an ETag. A matching If-None-Match returns 304 without a body.
+Overlay writes accept up to 1,048,576 UTF-16 code units of serialized JSON. After
+filtering unreachable songs and setlists, the saved document and its metadata must fit
+in a 2,000,000-byte row in the Cloudflare D1 database. Either size refusal returns 400
+and leaves the saved document and version unchanged.
+
 A malformed batch gets a 400. Inside a batch, each change gets a result even when a neighbour
 is invalid. The operation schema describes valid inputs. At runtime Zod checks the batch
 envelope and `parseSetlist` checks each record independently. Personal and team writes use
