@@ -271,7 +271,11 @@ Run `just test-node tests/pad-server-contract.node.test.ts tests/library-pdf-sta
 for generated file requests. The pad model compares real responses to an in-memory library.
 The PDF property varies the bytes and the staging account, checks that only that account can
 attach the staged PDF once, then verifies the downloaded bytes and repeat upload. The file
-suites check declared statuses, JSON shapes, empty responses and binary media types.
+suites use the same `checkAnswer` in `tests/api-contract.ts` as JSON routes. It checks
+the status, media type and declared headers, including cache policies and session
+cookies. Google sign-in and linking set a cookie only when they issue a session.
+The checker parses a copy of JSON responses and leaves file streams for the tests
+to compare byte for byte. It also checks that bodyless responses have no stream.
 
 The test checks the expected HTTP status independently and selects the registered Zod
 response schema by the actual status. When adding an operation, include it in a property

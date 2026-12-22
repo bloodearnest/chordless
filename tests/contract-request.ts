@@ -27,16 +27,8 @@ async function checked(request: Request, env: Env, model: boolean) {
   const input = model && request.body ? request.clone() : undefined
   const answer = await handleRequest(request, env, { waitUntil() {} })
   if (match) {
-    if (input && answer.ok) checkInput(match.route, await input.json())
-    const declared = match.route.responses[answer.status]
-    assert.ok(
-      declared && !('$ref' in declared),
-      `${match.route.operationId} returned ${answer.status}`
-    )
-    if (declared.content && !declared.content['application/json']) {
-      assert.deepEqual(Object.keys(declared.content), [answer.headers.get('Content-Type')])
-      assert.ok(answer.body)
-    } else await checkAnswer(match.route, answer.clone())
+    if (model && answer.ok) checkInput(match.route, input ? await input.json() : undefined)
+    await checkAnswer(match.route, answer)
   }
   return answer
 }
