@@ -1,9 +1,8 @@
 /** Church team setlists: the same versioned changes used by the offline sync engine. */
 import type { SpaceOp, SpaceOpResult, SpaceSetlist } from '../../src/js/space-data-types.ts'
-import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { ChurchRequest } from './church-api.ts'
 import type { D1Db } from './d1.ts'
-import { etagMatches, isRecord, Refusal } from './http.ts'
+import { conditionalJson, isRecord, Refusal } from './http.ts'
 import { SETLIST_ID } from './personal-contract.ts'
 import { writeSetlistBatch } from './setlist-batch.ts'
 import { Invalid, parseSetlist } from './space-data.ts'
@@ -118,13 +117,12 @@ export async function teamSetlists(
       padSets: [],
       from: null,
     }
-    const etag = `"${await sha256Hex(JSON.stringify(data))}"`
-    const headers = { ETag: etag, 'Cache-Control': 'private, no-cache' }
-    if (etagMatches(request, etag)) return new Response(null, { status: 304, headers })
-    return Response.json(data, { headers })
+    return conditionalJson(request, data, 'private, no-cache')
   }
   if (resource === 'batch') {
-    return writeSetlistBatch(request, env, op => applyTeamSetlist(db, team, access, identity.sub, op))
+    return writeSetlistBatch(request, env, op =>
+      applyTeamSetlist(db, team, access, identity.sub, op)
+    )
   }
   throw new Refusal(404, 'Not found')
 }

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { answer, body, invalid, json } from './api-contract.ts'
+import { answer, body, conditionalRead, invalid, json, syncHeaders } from './api-contract.ts'
 import { churchActivity, ENTRY_ID } from './church-activity.ts'
 import type { ChurchOperation } from './church-api.ts'
 import { personalChanges, personalList, personalResults } from './personal-contract.ts'
@@ -89,10 +89,6 @@ export const activityOperations: ChurchOperation[] = [
 ]
 
 const team = '/api/teams/{teamId}'
-const headers = {
-  ETag: { schema: { type: 'string' as const } },
-  'Cache-Control': { schema: { type: 'string' as const, enum: ['private, no-cache'] } },
-}
 const teamPerson = z.strictObject({
   personId: text,
   name: text,
@@ -121,10 +117,10 @@ export const teamSyncOperations: ChurchOperation[] = [
     operationId: 'readTeamData',
     handler: input => teamSetlists(input, 'data'),
     fallback: teamSetlists,
-    request: { headers: z.object({ 'If-None-Match': text.optional() }) },
+    request: conditionalRead,
     responses: {
-      200: { description: 'Team setlists and people', content: json(data), headers },
-      304: { description: 'Team data unchanged', headers },
+      200: { description: 'Team setlists and people', content: json(data), headers: syncHeaders },
+      304: { description: 'Team data unchanged', headers: syncHeaders },
     },
   },
   {

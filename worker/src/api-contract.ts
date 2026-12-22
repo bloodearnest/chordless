@@ -24,3 +24,11 @@ export const answer = (description: string, schema: z.ZodType) => ({
   content: json(schema),
 })
 export const invalid = { description: 'Invalid request', content: errorBody }
+
+export const conditionalRead = { headers: z.object({ 'If-None-Match': z.string().optional() }) }
+export const etagHeaders = { ETag: { schema: { type: 'string' as const } } }
+export const syncHeaders = {
+  ...etagHeaders,
+  'Cache-Control': { schema: { type: 'string' as const, enum: ['private, no-cache'] } },
+}
+export const varyAuthorization = { schema: { type: 'string' as const, enum: ['Authorization'] } }

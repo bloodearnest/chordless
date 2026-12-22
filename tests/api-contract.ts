@@ -15,6 +15,16 @@ export async function checkAnswer(route: RouteConfig, response: Response) {
   const status = response.status
   const declared = route.responses[status]
   assert.ok(declared && !('$ref' in declared), `${operationId} returned undeclared HTTP ${status}`)
+  // A conditional read promises the same headers on the JSON and the bodyless 304.
+  if (declared.headers && 'ETag' in declared.headers) {
+    for (const [name, header] of Object.entries(declared.headers)) {
+      const value = response.headers.get(name)
+      assert.ok(value, `${operationId} returned ${status} without ${name}`)
+      const schema = 'schema' in header && header.schema
+      if (schema && 'enum' in schema && Array.isArray(schema.enum))
+        assert.ok(schema.enum.includes(value), `${operationId} returned ${name}: ${value}`)
+    }
+  }
   if (!declared.content) {
     assert.equal(response.body, null)
     return { data: {}, headers: response.headers }

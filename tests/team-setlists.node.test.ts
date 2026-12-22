@@ -147,7 +147,10 @@ test('church setlists enforce membership, library ownership and versions', async
   })
   assert.equal(mixed.status, 200)
   const { results } = (await mixed.json()) as { results: { status: string }[] }
-  assert.deepEqual(results.map(result => result.status), ['invalid', 'ok', 'invalid'])
+  assert.deepEqual(
+    results.map(result => result.status),
+    ['invalid', 'ok', 'invalid']
+  )
   assert.equal(
     (await batch('admin', { kind: 'setlist', id: 'set', op: 'delete', baseVersion: -1 })).status,
     'invalid'

@@ -181,7 +181,13 @@ Personal sync answers vary by Authorization and default to `private, no-store`. 
 GET on `/api/account/setlists` or `/api/account/overlays` uses `private, no-cache` and an ETag. A matching If-None-Match returns 304 without a body.
 A malformed batch gets a 400. Inside a batch, each change gets a result even when a neighbour
 is invalid. The operation schema describes valid inputs. At runtime Zod checks the batch
-envelope and `parseSetlist` checks each record independently.
+envelope and `parseSetlist` checks each record independently. Personal and team writes use
+`writeSetlistBatch` to apply changes in order and notify shares of successful writes.
+
+Setlist, overlay and song index reads use `conditionalJson` to hash and send the same
+serialized JSON. Share reads calculate the ETag from metadata first so a 304 can skip
+loading charts from R2. The contract tests check declared ETag and cache headers on both
+200 and 304 responses.
 
 Run `just openapi` and commit [the generated specification](openapi.json) with the route.
 `just check` rejects drift. The generator runs in Node and no endpoint serves the spec.

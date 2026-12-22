@@ -11,10 +11,9 @@
  */
 import type { SpaceOp, SpaceOpResult, SpaceSetlist } from '../../src/js/space-data-types.ts'
 import { ulid } from '../../src/js/ulid.ts'
-import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
-import { etagMatches, isRecord, jsonResponse } from './http.ts'
+import { conditionalJson, isRecord, jsonResponse } from './http.ts'
 import { SETLIST_ID } from './personal-contract.ts'
 import { writeSetlistBatch } from './setlist-batch.ts'
 import { Invalid, parseSetlist } from './space-data.ts'
@@ -148,10 +147,7 @@ export async function listPersonalSetlists(db: D1Db, account: string, request: R
   // Kept by the browser and the service worker, and asked again each time (a 304 if nothing changed), as the
   // Team data is. Private: it is one person's, so a shared cache must not keep it for anyone else
   const data = { setlists: results.map(fromRow) }
-  const etag = `"${await sha256Hex(JSON.stringify(data))}"`
-  const headers = { ETag: etag, 'Cache-Control': 'private, no-cache' }
-  if (etagMatches(request, etag)) return new Response(null, { status: 304, headers })
-  return Response.json(data, { headers })
+  return conditionalJson(request, data, 'private, no-cache')
 }
 
 export async function writePersonalSetlists(db: D1Db, account: string, request: Request, env: Env) {

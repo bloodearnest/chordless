@@ -2,7 +2,7 @@
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env, SongBucket } from './env.ts'
-import { etagMatches, isRecord, jsonResponse, Refusal, readJson } from './http.ts'
+import { conditionalJson, isRecord, jsonResponse, Refusal, readJson } from './http.ts'
 import { requireSession } from './identity.ts'
 import { parseBatchId, songActivity, type WriteSide } from './library-activity.ts'
 import { notifySongShares } from './share-notify.ts'
@@ -230,10 +230,7 @@ export async function listSongs({ db, libraryId }: Authorized, request: Request)
   // The app asks for this every minute: with its ETag, a library that has not changed is a 304 (and the app has
   // nothing to compare: library-song-sync.ts)
   const data = { songs: rows.results.map(song) }
-  const etag = `"${await sha256Hex(JSON.stringify(data))}"`
-  const headers = { ETag: etag }
-  if (etagMatches(request, etag)) return new Response(null, { status: 304, headers })
-  return Response.json(data, { headers })
+  return conditionalJson(request, data, 'private, no-store')
 }
 
 export async function readSongBundle({ db, bucket, libraryId }: Authorized, songId: string) {
