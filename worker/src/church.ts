@@ -59,6 +59,18 @@ export async function readChurch(db: D1Db, id: string, identity: Identity) {
   return jsonResponse({ ...row, licences: JSON.parse(row.licences) })
 }
 
+// Check access before reading the body. Writes still enforce the role in their own SQL.
+async function requireChurchMember(db: D1Db, church: string, account: string) {
+  const member = await db
+    .prepare(
+      'SELECT m.role FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND c.ended_at IS NULL'
+    )
+    .bind(church, account)
+    .first<{ role: MemberRole }>()
+  if (!member) throw new Refusal(404, 'No such church')
+  return member
+}
+
 export async function saveChurch(
   request: Request,
   db: D1Db,
@@ -66,13 +78,7 @@ export async function saveChurch(
   identity: Identity
 ) {
   if (id) {
-    const member = await db
-      .prepare(
-        'SELECT m.role FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND c.ended_at IS NULL'
-      )
-      .bind(id, identity.sub)
-      .first<{ role: string }>()
-    if (!member) throw new Refusal(404, 'No such church')
+    const member = await requireChurchMember(db, id, identity.sub)
     if (member.role !== 'admin') throw new Refusal(403, 'Only an admin can change church settings')
   }
   const body = await readJson(request)
@@ -157,13 +163,7 @@ export async function manageMembers(
   target: string | undefined,
   account: string
 ): Promise<Response> {
-  const actor = await db
-    .prepare(
-      'SELECT m.role FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND c.ended_at IS NULL'
-    )
-    .bind(church, account)
-    .first<{ role: string }>()
-  if (!actor) throw new Refusal(404, 'No such church')
+  const actor = await requireChurchMember(db, church, account)
   if (!target && request.method === 'GET') {
     // An admin sees an address where a person has no name (so an account is not left as an id); others see names only. `me` is
     // the person asking, so the page can offer them to leave
@@ -246,13 +246,7 @@ export async function manageTeams(
   target: string | undefined,
   identity: Identity
 ): Promise<Response> {
-  const actor = await db
-    .prepare(
-      'SELECT m.role FROM church_members m JOIN churches c ON c.church_id = m.church_id WHERE m.church_id = ? AND m.account_id = ? AND c.ended_at IS NULL'
-    )
-    .bind(church, identity.sub)
-    .first<{ role: string }>()
-  if (!actor) throw new Refusal(404, 'No such church')
+  const actor = await requireChurchMember(db, church, identity.sub)
   if (!target && request.method === 'GET') {
     const { results } = await db
       .prepare(

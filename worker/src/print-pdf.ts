@@ -12,7 +12,7 @@
  */
 import type { Env } from './env.ts'
 import { jsonResponse, Refusal, refusing } from './http.ts'
-import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
+import { requireSession } from './identity.ts'
 import { annotateRequest, recordError } from './trace.ts'
 
 /** The most that is taken: a setlist's charts are a few kilobytes each, and this is a long way past a setlist */
@@ -142,8 +142,7 @@ export function handlePrintPdf(
 ): Promise<Response> {
   return refusing(async () => {
     if (!env.DB || !env.SESSION_SIGNING_KEY) return jsonResponse({ error: 'Not set up' }, 503)
-    const identity = await authenticate(request, [sessionProvider(env)])
-    if (!identity || identity.provider !== SESSION_PROVIDER) throw new Refusal(401, 'Sign in first')
+    const identity = await requireSession(request, env)
     if (!env.BROWSER) return jsonResponse({ error: 'A PDF cannot be made here' }, 503)
     if (env.PRINT_PDF) {
       const allowed = await env.PRINT_PDF.limit({ key: identity.sub }).catch(() => ({

@@ -168,8 +168,11 @@ generic message. Only the Worker log lists the settings that need attention.
 Deliberate refusals still carry their client-facing reasons.
 
 `signedInRoute` in `worker/src/api.ts` registers the method and path with Hono and records
-the same operation for OpenAPI. Authentication runs before reading the body. The production
-cookie and the older bearer token are both supported. Local HTTP uses the unprefixed cookie
+the same operation for OpenAPI. Protected resource handlers share `requireSession` in
+`worker/src/identity.ts` before reading the body. It checks the session cookie first,
+then the older bearer token. OAuth linking reads the code first. Each resource checks
+its own permissions. Church settings, members and teams share the active membership
+lookup and keep role checks in the writes. Local HTTP uses the unprefixed cookie
 described in `session-cookie.ts`. Keep the existing JSON reader for its media type handling
 and error text. Zod checks the request shape. Shared parsers such as `cleanName` still decide
 what the app can store. The name length applies after normalizing whitespace.

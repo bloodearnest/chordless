@@ -19,7 +19,7 @@ import { ulid } from '../../src/js/ulid.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
 import { jsonResponse, privateResponse, Refusal, refusing } from './http.ts'
-import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
+import { requireSession } from './identity.ts'
 
 /** How long one is kept for */
 export const KEPT_FOR_MS = 7 * 24 * 60 * 60 * 1000
@@ -129,8 +129,7 @@ export function handleEmailImports(
 ): Promise<Response> {
   const answer = refusing(async () => {
     if (!env.DB) throw new Refusal(503, 'Email import is not available')
-    const identity = await authenticate(request, [sessionProvider(env)])
-    if (!identity || identity.provider !== SESSION_PROVIDER) throw new Refusal(401, 'Sign in first')
+    const identity = await requireSession(request, env)
     // Hono dispatches HEAD to GET. The original API authenticates it, then refuses it.
     if (request.method === 'HEAD') throw new Refusal(404, 'Not found')
     const db = env.DB

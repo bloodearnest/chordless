@@ -1,13 +1,12 @@
 import type { Env } from './env.ts'
 import { jsonResponse, privateResponse, Refusal, refusing } from './http.ts'
-import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
+import { requireSession } from './identity.ts'
 
 /** Locate a setlist for the account that owns it or can read its church's teams. */
 export function setlistAccess(request: Request, env: Env, id: string): Promise<Response> {
   return refusing(async () => {
     if (!env.DB) throw new Refusal(503, 'Setlists are not available')
-    const identity = await authenticate(request, [sessionProvider(env)])
-    if (!identity || identity.provider !== SESSION_PROVIDER) throw new Refusal(401, 'Sign in first')
+    const identity = await requireSession(request, env)
     const setlist = await env.DB.prepare(`SELECT s.space_id AS teamId FROM setlists s
       WHERE s.setlist_id = ? AND (s.account_id = ? OR EXISTS (
         SELECT 1 FROM teams t JOIN churches c ON c.church_id = t.church_id

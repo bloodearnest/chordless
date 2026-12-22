@@ -5,7 +5,7 @@ import { z } from 'zod'
 import type { Api } from './api.ts'
 import { answer, authenticated, body, errorBody, invalid } from './api-contract.ts'
 import { privateResponse, Refusal, refusing } from './http.ts'
-import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
+import { requireSession } from './identity.ts'
 import { bundle } from './library-song-api.ts'
 import { setlistAccess } from './setlist-access.ts'
 import { createShare, findShare, readShare, SETLIST_ID, stopShare } from './shares.ts'
@@ -72,9 +72,7 @@ function share(action?: Action): Handler<Api> {
       // Hono sends HEAD to GET. It must still authenticate and must never read a chart.
       if (action === 'read' && request.method === 'GET')
         return readShare(db, bucket, request, id, now)
-      const identity = await authenticate(request, [sessionProvider(c.env)])
-      if (!identity || identity.provider !== SESSION_PROVIDER)
-        throw new Refusal(401, 'Sign in first')
+      const identity = await requireSession(request, c.env)
       if (action === 'find' && request.method === 'GET')
         return findShare(db, identity.sub, request, now)
       if (action === 'create') return createShare(db, identity.sub, request, now)
