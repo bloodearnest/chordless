@@ -26,10 +26,10 @@ export const ACTIVITY_KINDS = [
 ] as const
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number]
 
-const BATCH_ID = /^[0-9A-HJKMNP-TV-Z]{26}$/
+export const ENTRY_ID = /^[0-9A-HJKMNP-TV-Z]{26}$/
 /** A batch id a device sends, to group the songs of one import: nothing else is accepted (null when it did not send one) */
 export function parseBatchId(value: unknown): string | null {
-  return typeof value === 'string' && BATCH_ID.test(value) ? value : null
+  return typeof value === 'string' && ENTRY_ID.test(value) ? value : null
 }
 
 /** What a song was before a write, and what it is made by it: the parts the history looks at */

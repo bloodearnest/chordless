@@ -14,9 +14,8 @@
  */
 import type { ChurchRequest } from './church-api.ts'
 import { jsonResponse, Refusal, readJson } from './http.ts'
-import { ACTIVITY_KINDS } from './library-activity.ts'
+import { ACTIVITY_KINDS, ENTRY_ID } from './library-activity.ts'
 
-export const ENTRY_ID = /^[0-9A-HJKMNP-TV-Z]{26}$/
 const DEFAULT_LIMIT = 30
 const MAX_LIMIT = 100
 /** The most songs one import opens to (D1 refuses a `LIKE` pattern over 50 bytes, so a song search is short too) */

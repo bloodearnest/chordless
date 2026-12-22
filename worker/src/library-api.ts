@@ -1,10 +1,11 @@
 import type { RouteConfig } from '@hono/zod-openapi'
 import type { Handler, Hono } from 'hono'
-import { z } from 'zod'
 import type { Api } from './api.ts'
 import { authenticated, errorBody } from './api-contract.ts'
+import { pathRoutes } from './api-paths.ts'
 import type { Env } from './env.ts'
 import { privateResponse, Refusal, refusing } from './http.ts'
+import { ENTRY_ID } from './library-activity.ts'
 import { fileOperations } from './library-file-api.ts'
 import { padOperations } from './library-pad-api.ts'
 import { idPattern, songOperations } from './library-song-api.ts'
@@ -34,26 +35,6 @@ const errors = {
   503: { description: 'Storage or content unavailable', content: errorBody },
 }
 
-const patterns: Record<string, string> = {
-  scopeId: idPattern,
-  songId: idPattern,
-  entryId: '[0-9A-HJKMNP-TV-Z]{26}',
-}
-function runtime(path: string) {
-  return path.replace(/\{(\w+)\}/g, (_, name: string) =>
-    patterns[name] ? `:${name}{${patterns[name]}}` : `:${name}`
-  )
-}
-function parameters(path: string) {
-  const shape: Record<string, z.ZodString> = {}
-  for (const [, name] of path.matchAll(/\{(\w+)\}/g)) {
-    shape[name] = patterns[name]
-      ? z.string().regex(new RegExp(`^${patterns[name]}$`))
-      : z.string().min(1)
-  }
-  return z.object(shape)
-}
-
 function authorized(scope: string, op?: LibraryOperation): Handler<Api> {
   return async c => {
     const response = await refusing(async () => {
@@ -71,26 +52,36 @@ function authorized(scope: string, op?: LibraryOperation): Handler<Api> {
 }
 
 export function registerLibrary(api: Hono<Api>, routes: RouteConfig[]) {
+  const { register, runtime } = pathRoutes(api, routes, {
+    scopeId: idPattern,
+    songId: idPattern,
+    entryId: ENTRY_ID,
+    setRef: null,
+    key: null,
+    ref: null,
+  })
   for (const scope of ['libraries', 'teams'] as const) {
     const root = `/api/${scope}/{scopeId}`
-    const prefixes = [root, `${root}/library`]
+    const nested = `${root}/library`
+    const [canonical, alias] = scope === 'teams' ? [nested, root] : [root, nested]
     const fallbacks = new Map<string, LibraryOperation>()
     for (const op of [...songOperations, ...fileOperations, ...padOperations]) {
-      const path = root + (scope === 'teams' ? '/library' : '') + op.path
-      routes.push({
-        ...authenticated,
-        path,
-        method: op.method,
-        operationId: op.operationId[scope],
-        request: { params: parameters(path), ...op.request },
-        responses: { ...errors, ...op.responses },
-      })
-      const aliases = prefixes.map(prefix => runtime(prefix + op.path))
-      api.on(op.method, aliases, authorized(scope, op))
-      for (const alias of aliases) fallbacks.set(alias, op)
+      const paths = register(
+        {
+          ...authenticated,
+          path: canonical + op.path,
+          method: op.method,
+          operationId: op.operationId[scope],
+          request: op.request,
+          responses: { ...errors, ...op.responses },
+        },
+        authorized(scope, op),
+        [alias + op.path]
+      )
+      for (const path of paths) fallbacks.set(path, op)
     }
     for (const [path, op] of fallbacks) api.all(path, authorized(scope, op))
     // Even unknown pad paths are private.
-    for (const prefix of prefixes) api.all(runtime(`${prefix}/pads/*`), authorized(scope))
+    for (const prefix of [canonical, alias]) api.all(runtime(`${prefix}/pads/*`), authorized(scope))
   }
 }

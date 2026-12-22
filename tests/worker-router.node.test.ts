@@ -360,6 +360,37 @@ test('library aliases and unknown pad paths stay private, while unrelated HEAD r
   assert.deepEqual(assetRequests, [`HEAD ${miss}`])
 })
 
+test('route families keep their own ID rules on canonical paths and aliases', async () => {
+  const { send, assetRequests } = setup()
+  const long = 'a'.repeat(65)
+  const entry = '0'.repeat(26)
+  // Without storage a matched handler answers 503. Only a routing miss reaches assets.
+  for (const path of [
+    `/api/churches/${long}/teams`,
+    `/api/churches/c/activity/batch/${entry}`,
+    '/api/churches/c/invites/old-id',
+    `/api/email-imports/${'I'.repeat(26)}/leader`,
+    `/api/libraries/lib/songs/s/history/${entry}`,
+    `/api/libraries/lib/library/songs/s/history/${entry}`,
+    `/api/teams/t/songs/s/history/${entry}`,
+    `/api/teams/t/library/songs/s/history/${entry}`,
+  ])
+    assert.equal((await send(path)).status, 503, path)
+  const misses = [
+    `/api/churches/${long}/activity`,
+    `/api/churches/c/activity/batch/${'I'.repeat(26)}`,
+    '/api/churches/c/invites/old%2Fid',
+    `/api/email-imports/${'a'.repeat(26)}/leader`,
+    `/api/libraries/lib/library/songs/${long}/history/${entry}`,
+    `/api/teams/t/songs/s/history/${'I'.repeat(26)}`,
+  ]
+  for (const path of misses) await send(path)
+  assert.deepEqual(
+    assetRequests,
+    misses.map(path => `GET ${path}`)
+  )
+})
+
 test('church routes keep method errors, cache policies and path boundaries', async () => {
   const { send, assetRequests } = setup()
   for (const path of [

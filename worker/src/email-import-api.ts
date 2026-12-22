@@ -4,14 +4,14 @@ import type { Handler, Hono } from 'hono'
 import { z } from 'zod'
 import type { Api } from './api.ts'
 import { answer, authenticated, errorBody } from './api-contract.ts'
+import { pathRoutes } from './api-paths.ts'
 import { handleEmailImports } from './email-imports.ts'
 
 const collection = '/api/email-imports'
 const item = `${collection}/{importId}`
 const leader = `${item}/leader`
-const pattern = '[0-9A-Z]{26}'
-const id = z.string().regex(new RegExp(`^${pattern}$`))
-const params = z.object({ importId: id })
+const pattern = /^[0-9A-Z]{26}$/
+const id = z.string().regex(pattern)
 const text = z.string()
 const nullable = text.nullable()
 const song = z
@@ -64,10 +64,9 @@ function handle(action: Action): Handler<Api> {
 }
 
 export function registerEmailImports(api: Hono<Api>, routes: RouteConfig[]) {
-  const pathFor = (path: string) => path.replace('{importId}', `:importId{${pattern}}`)
+  const { register, runtime } = pathRoutes(api, routes, { importId: pattern })
   function route(op: RouteConfig, action: Action) {
-    routes.push(op)
-    api.on(op.method, pathFor(op.path), handle(action))
+    register(op, handle(action))
   }
   route(
     {
@@ -88,7 +87,6 @@ export function registerEmailImports(api: Hono<Api>, routes: RouteConfig[]) {
       method: 'get',
       path: item,
       operationId: 'readEmailImport',
-      request: { params },
       responses: {
         ...errors,
         200: answer('Waiting import', z.strictObject({ ...received, setlist })),
@@ -103,7 +101,7 @@ export function registerEmailImports(api: Hono<Api>, routes: RouteConfig[]) {
       method: 'get',
       path: leader,
       operationId: 'findEmailImportLeader',
-      request: { params, query: z.object({ team: text.optional() }) },
+      request: { query: z.object({ team: text.optional() }) },
       responses: {
         ...errors,
         200: answer('Matching worship leader, or null', z.strictObject({ leaderId: nullable })),
@@ -114,7 +112,6 @@ export function registerEmailImports(api: Hono<Api>, routes: RouteConfig[]) {
   const remove = {
     ...authenticated,
     method: 'delete',
-    request: { params },
     responses: { ...errors, 200: removed },
   } as const
   route({ ...remove, path: item, operationId: 'deleteEmailImport' }, 'delete')
@@ -123,5 +120,5 @@ export function registerEmailImports(api: Hono<Api>, routes: RouteConfig[]) {
     { ...remove, path: leader, operationId: 'deleteEmailImportViaLeader', deprecated: true },
     'delete'
   )
-  for (const path of [collection, item, leader]) api.all(pathFor(path), handle('unsupported'))
+  for (const path of [collection, item, leader]) api.all(runtime(path), handle('unsupported'))
 }

@@ -13,6 +13,7 @@ import {
   invalid,
   varyAuthorization,
 } from './api-contract.ts'
+import { pathRoutes } from './api-paths.ts'
 import { privateResponse, Refusal, refusing } from './http.ts'
 import { requireSession } from './identity.ts'
 import { bundle } from './library-song-api.ts'
@@ -23,10 +24,8 @@ import { createShare, findShare, readShare, stopShare } from './shares.ts'
 const collection = '/api/shares'
 const link = `${collection}/{shareId}`
 const access = '/api/setlists/{setlistId}/access'
-const sharePattern = 'sh_[A-Za-z0-9_-]{22}'
-const linkPath = link.replace('{shareId}', `:shareId{${sharePattern}}`)
-const shareId = z.string().regex(new RegExp(`^${sharePattern}$`))
-const params = z.object({ shareId })
+const sharePattern = /^sh_[A-Za-z0-9_-]{22}$/
+const shareId = z.string().regex(sharePattern)
 const setlistId = z.string().regex(SETLIST_ID)
 const target = z.object({ setlistId })
 const text = z.string()
@@ -91,9 +90,12 @@ function share(action?: Action): Handler<Api> {
 }
 
 export function registerShares(api: Hono<Api>, routes: RouteConfig[]) {
+  const { register, runtime } = pathRoutes(api, routes, {
+    shareId: sharePattern,
+    setlistId: SETLIST_ID,
+  })
   function route(op: RouteConfig, action: Action) {
-    routes.push(op)
-    api.on(op.method, op.path === link ? linkPath : op.path, share(action))
+    register(op, share(action))
   }
   route(
     {
@@ -132,7 +134,7 @@ export function registerShares(api: Hono<Api>, routes: RouteConfig[]) {
       path: link,
       method: 'get',
       operationId: 'readSharedSetlist',
-      request: { params, ...conditionalRead },
+      request: conditionalRead,
       responses: {
         200: { ...answer('Current setlist and charts', shared), headers },
         304: { description: 'Share unchanged', headers },
@@ -151,20 +153,18 @@ export function registerShares(api: Hono<Api>, routes: RouteConfig[]) {
       path: link,
       method: 'delete',
       operationId: 'stopSetlistShare',
-      request: { params },
       responses: { ...errors, 204: { description: 'Share stopped' } },
     },
     'stop'
   )
   api.all(collection, share())
-  api.all(linkPath, share())
+  api.all(runtime(link), share())
 
   const locate = {
     ...authenticated,
     path: access,
     method: 'get',
     operationId: 'locateSetlist',
-    request: { params: target },
     responses: {
       ...authenticated.responses,
       200: answer('Team ID, or null for a personal setlist', z.strictObject({ teamId: nullable })),
@@ -172,11 +172,9 @@ export function registerShares(api: Hono<Api>, routes: RouteConfig[]) {
       503: { description: 'Setlists are not available', content: errorBody },
     },
   } satisfies RouteConfig
-  routes.push(locate)
-  const path = access.replace('{setlistId}', `:setlistId{${SETLIST_ID.source.slice(1, -1)}}`)
   const locateHandler: Handler<Api> = c =>
     c.req.raw.method === 'HEAD'
       ? c.notFound()
       : setlistAccess(c.req.raw, c.env, c.req.param().setlistId)
-  api.on(locate.method, path, locateHandler)
+  register(locate, locateHandler)
 }

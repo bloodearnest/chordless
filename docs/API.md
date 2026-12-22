@@ -156,6 +156,12 @@ falls through to assets. Personal sync authenticates unsupported methods, includ
 and returns 404 to a signed-in user. The old library alias `/api/account/library/batch` still
 works for GET and PUT.
 
+`pathRoutes` in `worker/src/api-paths.ts` registers parameterised paths for churches,
+libraries, email imports and shares. Each group supplies a full segment pattern for
+each parameter, or `null` for a nonempty segment interpreted by the handler. The same
+patterns produce Hono routes and OpenAPI parameters. Only the canonical path supplies
+the published parameters, even when a legacy alias takes an extra ID.
+
 A route miss continues through the existing handlers. A matched handler owns its answer,
 including a 404. Matched responses default to `Cache-Control: private, no-store`.
 This includes account, OAuth and session replies. Explicit cache policies, including

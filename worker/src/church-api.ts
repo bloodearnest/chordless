@@ -4,14 +4,15 @@ import type { Handler, Hono } from 'hono'
 import { z } from 'zod'
 import type { Api } from './api.ts'
 import { answer, authenticated, body, errorBody, invalid } from './api-contract.ts'
+import { pathRoutes } from './api-paths.ts'
 import { lookupInvite } from './church.ts'
-import { ENTRY_ID } from './church-activity.ts'
 import { activityOperations, teamSyncOperations } from './church-data-api.ts'
 import { churchOperations, inviteDetails, limited } from './church-management-api.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
 import { privateResponse, Refusal, refusing } from './http.ts'
 import { type Identity, requireSession } from './identity.ts'
+import { ENTRY_ID } from './library-activity.ts'
 
 export interface ChurchRequest {
   request: Request
@@ -63,33 +64,35 @@ function register(
   area: Area,
   operations: ChurchOperation[]
 ) {
+  const id = /^[A-Za-z0-9_-]+$/
+  const { register: add } = pathRoutes(api, routes, {
+    churchId: area === 'activity' ? /^[A-Za-z0-9_-]{1,64}$/ : id,
+    teamId: id,
+    personId: id,
+    memberId: id,
+    inviteId: id,
+    batchId: ENTRY_ID,
+  })
   const fallbacks = new Map<string, Action | undefined>()
   for (const { handler, fallback, aliases, ...op } of operations) {
-    const pattern = (name: string) =>
-      name === 'batchId'
-        ? ENTRY_ID.source.slice(1, -1)
-        : area === 'activity'
-          ? '[A-Za-z0-9_-]{1,64}'
-          : '[A-Za-z0-9_-]+'
-    const runtime = (path: string) =>
-      path.replace(/\{(\w+)\}/g, (_, name: string) => `:${name}{${pattern(name)}}`)
-    const shape: Record<string, z.ZodString> = {}
-    for (const [, name] of op.path.matchAll(/\{(\w+)\}/g))
-      shape[name] = z.string().regex(new RegExp(`^${pattern(name)}$`))
-    routes.push({
-      ...authenticated,
-      ...op,
-      request: { ...op.request, ...(Object.keys(shape).length ? { params: z.object(shape) } : {}) },
-      responses: {
-        ...authenticated.responses,
-        403: { description: 'Cross-origin request or insufficient permission', content: errorBody },
-        404: { description: 'Resource unavailable', content: errorBody },
-        503: { description: unavailable[area], content: errorBody },
-        ...op.responses,
+    const paths = add(
+      {
+        ...authenticated,
+        ...op,
+        responses: {
+          ...authenticated.responses,
+          403: {
+            description: 'Cross-origin request or insufficient permission',
+            content: errorBody,
+          },
+          404: { description: 'Resource unavailable', content: errorBody },
+          503: { description: unavailable[area], content: errorBody },
+          ...op.responses,
+        },
       },
-    })
-    const paths = [op.path, ...(aliases ?? [])].map(runtime)
-    api.on(op.method, paths, dispatch(area, handler, fallback))
+      dispatch(area, handler, fallback),
+      aliases
+    )
     for (const match of paths) fallbacks.set(match, fallback)
   }
   for (const [path, fallback] of fallbacks) api.all(path, dispatch(area, fallback, fallback))
