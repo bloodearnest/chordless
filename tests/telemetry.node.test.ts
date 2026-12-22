@@ -336,6 +336,14 @@ test('only POST, only JSON, and not too much of it', async () => {
   assert.equal(forwarded.length, 0)
 })
 
+test('the telemetry content type allows parameters but rejects other JSON media types', async () => {
+  const { send, forwarded } = setup()
+  const post = (type: string) => send({ headers: { 'Content-Type': type }, json: batch([span()]) })
+  assert.equal((await post('application/json-patch+json')).status, 415)
+  assert.equal((await post('Application/JSON; charset=utf-8')).status, 204)
+  assert.equal(forwarded.length, 1)
+})
+
 test('the size limit holds when the sender says nothing of the size', async () => {
   const { send } = setup()
   const chunk = new TextEncoder().encode('x'.repeat(64 * 1024))

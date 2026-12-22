@@ -15,7 +15,7 @@ import type { Derived } from '../../src/js/derived-chart.ts'
 import type { Score } from '../../src/js/score.ts'
 import { sha256Hex, toHex } from '../../src/js/utils/bytes.ts'
 import type { SongBucket } from './env.ts'
-import { jsonResponse, Refusal } from './http.ts'
+import { jsonResponse, mediaType, Refusal, readCapped } from './http.ts'
 import type { LibraryRequest } from './library-api.ts'
 import { canWrite } from './library-songs.ts'
 import { recordError } from './trace.ts'
@@ -127,12 +127,10 @@ export async function stagePdf({ request, access }: LibraryRequest) {
 
 /** The body of a PDF upload, if it is one the Worker will take */
 async function readPdfBody(request: Request): Promise<ArrayBuffer> {
-  if (!/^application\/pdf\b/i.test(request.headers.get('Content-Type') ?? ''))
-    throw new Refusal(415, 'A source must be a PDF')
-  if (Number(request.headers.get('Content-Length')) > MAX_PDF_BYTES)
-    throw new Refusal(413, 'The PDF is too large')
-  const pdf = await request.arrayBuffer()
-  if (pdf.byteLength > MAX_PDF_BYTES) throw new Refusal(413, 'The PDF is too large')
+  if (mediaType(request) !== 'application/pdf') throw new Refusal(415, 'A source must be a PDF')
+  const body = await readCapped(request, MAX_PDF_BYTES)
+  if (!body) throw new Refusal(413, 'The PDF is too large')
+  const pdf = await body.arrayBuffer()
   if (new TextDecoder().decode(pdf.slice(0, 5)) !== '%PDF-')
     throw new Refusal(400, 'That is not a PDF')
   return pdf

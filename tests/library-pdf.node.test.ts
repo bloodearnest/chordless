@@ -156,6 +156,7 @@ test('a library song keeps one source PDF, private, replaced by the next, and re
     'Content-Length': String(2 * 1024 * 1024),
   })
   await refused(415, 'PUT', path, pdf, { 'Content-Type': 'text/plain' })
+  await refused(415, 'PUT', path, pdf, { 'Content-Type': 'application/pdf-preview' })
   await refused(400, 'PUT', `${path}?origin=Bad!`, pdf)
   await refused(400, 'PUT', `${path}?name=${'x'.repeat(201)}`, pdf)
   const untyped = await contractRequest(
@@ -172,7 +173,9 @@ test('a library song keeps one source PDF, private, replaced by the next, and re
   assert.equal(objects.size, 0)
 
   // It is kept as it came, with who imported it and how, and what was read from it comes back
-  const added = await send('writer', 'PUT', `${path}?origin=songselect&name=Holy.pdf`, pdf)
+  const added = await send('writer', 'PUT', `${path}?origin=songselect&name=Holy.pdf`, pdf, {
+    'Content-Type': 'Application/PDF; version=1.7',
+  })
   assert.equal(added.status, 200)
   assert.equal(added.headers.get('Cache-Control'), 'private, no-store')
   const body = (await added.json()) as {

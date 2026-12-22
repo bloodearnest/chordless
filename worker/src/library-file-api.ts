@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { errorBody, json } from './api-contract.ts'
+import { errorBody, json, pdfContent } from './api-contract.ts'
 import type { LibraryOperation } from './library-api.ts'
 import { history } from './library-history.ts'
 import { songPdf, stagePdf } from './library-pdf.ts'
@@ -25,7 +25,6 @@ const restore = z
     keepAsVariant: z.object({ label: z.string().min(1).max(200) }).optional(),
   })
   .meta({ id: 'RestoreSong' })
-const pdf = { 'application/pdf': { schema: { type: 'string' as const, format: 'binary' } } }
 const uploadErrors = {
   400: { description: 'Invalid PDF or import parameters', content: errorBody },
   413: { description: 'PDF exceeds 1 MiB', content: errorBody },
@@ -86,7 +85,7 @@ export const fileOperations: LibraryOperation[] = [
     handler: stagePdf,
     request: {
       query: z.object({ name: z.string().max(200).optional() }),
-      body: { required: true, content: pdf },
+      body: { required: true, content: pdfContent },
     },
     responses: {
       ...uploadErrors,
@@ -109,7 +108,7 @@ export const fileOperations: LibraryOperation[] = [
     operationId: { libraries: 'readLibraryPdf', teams: 'readTeamPdf' },
     handler: input => songPdf(input, 'read'),
     fallback: songPdf,
-    responses: { 200: { description: 'Latest source PDF attachment', content: pdf } },
+    responses: { 200: { description: 'Latest source PDF attachment', content: pdfContent } },
   },
   {
     method: 'put',
@@ -131,7 +130,7 @@ export const fileOperations: LibraryOperation[] = [
       }),
       body: {
         description: 'Required unless stage identifies a PDF staged by this account.',
-        content: pdf,
+        content: pdfContent,
       },
     },
     responses: {
