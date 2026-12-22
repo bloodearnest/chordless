@@ -31,6 +31,10 @@ case "${1:-}" in
         echo "terraform init: $name failed"; failed=1; continue
       fi
       tf -chdir="$dir" validate -no-color || failed=1
+      # The Lighthouse trigger tests plan with a mock provider and no production credentials.
+      if [ "$name" = honeycomb-alerts ]; then
+        tf -chdir="$dir" test -filter=lighthouse.tftest.hcl -no-color || failed=1
+      fi
     done
     ;;
   drift)
