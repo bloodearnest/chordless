@@ -89,15 +89,21 @@ export interface SongWrite {
 
 const ENTRY = `INSERT INTO activity (activity_id, library_id, kind, actor_account_id, at, song_uuid, version, content_hash, batch_id, summary)
   SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?`
-/** The song is at the version this write gave it (so a write the version guard refused leaves nothing) */
-const WHEN_WRITTEN =
-  'WHERE EXISTS (SELECT 1 FROM library_songs WHERE library_id = ? AND song_uuid = ? AND version = ? AND modified_at = ?)'
+// Two writers can target the same version in the same millisecond. The winner
+// records its entry in its own atomic batch, so a later batch must also check
+// that this version has no entry before claiming it.
+const WHEN_WRITTEN = `WHERE EXISTS (
+  SELECT 1 FROM library_songs s
+  WHERE s.library_id = ? AND s.song_uuid = ? AND s.version = ? AND s.modified_at = ?
+    AND NOT EXISTS (SELECT 1 FROM activity a
+      WHERE a.library_id = s.library_id AND a.song_uuid = s.song_uuid AND a.version = s.version)
+)`
 
 /**
  * The statements to run in the batch, after the song's own write: a baseline entry first when the song has no history yet (the chart as it was
  * just before, so the first edit can be undone), then the entry for this write. Ids are ULIDs made here, in order.
  */
-export function activityStatements(db: D1Db, write: SongWrite): D1Statement[] {
+export function songActivity(db: D1Db, write: SongWrite) {
   const guard = [write.libraryId, write.songUuid, write.version, write.modifiedAt]
   const statements: D1Statement[] = []
   if (write.before && write.beforeVersion !== null) {
@@ -125,11 +131,12 @@ export function activityStatements(db: D1Db, write: SongWrite): D1Statement[] {
   const { kind, summary } = write.kind
     ? { kind: write.kind, summary: write.summary ?? {} }
     : classifyWrite(write.before, write.after)
+  const activityId = ulid()
   statements.push(
     db
       .prepare(`${ENTRY} ${WHEN_WRITTEN}`)
       .bind(
-        ulid(),
+        activityId,
         write.libraryId,
         kind,
         write.actorAccountId,
@@ -142,7 +149,7 @@ export function activityStatements(db: D1Db, write: SongWrite): D1Statement[] {
         ...guard
       )
   )
-  return statements
+  return { activityId, statements }
 }
 
 /** What a church's own entries are: about its people, with no song */

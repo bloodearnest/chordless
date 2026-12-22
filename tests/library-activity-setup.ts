@@ -37,7 +37,7 @@ export function setup() {
       )
       .run(account, role, now)
   const objects = new Map<string, string>()
-  const hooks: { onPut?: () => void } = {}
+  const hooks: { onPut?: () => void | Promise<void> } = {}
   const env = {
     DB: db,
     SONG_BUCKET: {
@@ -52,7 +52,7 @@ export function setup() {
       async put(objectKey: string, value: string) {
         objects.set(objectKey, value)
         // (something that happens while the Worker writes: another device saves, a person is removed)
-        hooks.onPut?.()
+        await hooks.onPut?.()
       },
     },
     SESSION_SIGNING_KEY: key(),
