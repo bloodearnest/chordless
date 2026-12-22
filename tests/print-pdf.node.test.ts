@@ -8,6 +8,7 @@ import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { withWorkerSpan } from '../worker/src/trace.ts'
 import { checkAnswer, checkInput } from './api-contract.ts'
 import { d1Db } from './d1-db.ts'
+import { fillJson } from './json-size.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
 
@@ -161,6 +162,18 @@ test('a body that is not a setlist to print is a 400, and nothing is drawn', asy
   assert.equal(rendered.length, 0)
 })
 
+test('printing caps the incoming UTF-8 bytes even without an accurate Content-Length', async () => {
+  const { send, rendered } = world()
+  const job = (text: string) => body({ songs: [song('One', { notes: text })] })
+  const json = JSON.stringify(job(fillJson(4_000_000, job)))
+  assert.equal((await send(json)).status, 200)
+  // Trailing whitespace counts even though parsing JSON would discard it.
+  const over = `${json} `
+  assert.equal((await send(over)).status, 413)
+  assert.equal((await send(over, { headers: { 'Content-Length': '1' } })).status, 413)
+  assert.equal(rendered.length, 1)
+})
+
 test('too much is refused, and the options are taken as they are, with a name cut to a line', async () => {
   const { send, rendered } = world()
   assert.equal((await send(body({ setlistName: 'x'.repeat(5_000_000) }))).status, 413)
@@ -249,13 +262,14 @@ async function spanOf(render: RenderPdf) {
   } satisfies Env
   const sent: Record<string, any>[] = []
   const pending: Promise<unknown>[] = []
+  const json = JSON.stringify(body({ setlistName: '日曜日' }))
   const request = new Request('https://chordless.app/api/print/pdf', {
     method: 'POST',
     headers: {
       traceparent: `00-${'a'.repeat(32)}-${'b'.repeat(16)}-01`,
       Authorization: `Bearer ${await signAccessToken({ accountId: 'ann', sessionId: 's', email: 'ann@example.com' }, env)}`,
     },
-    body: JSON.stringify(body()),
+    body: json,
   })
   const answer = await withWorkerSpan(
     request,
@@ -277,6 +291,7 @@ async function spanOf(render: RenderPdf) {
       a.value.stringValue ?? a.value.intValue ?? a.value.doubleValue ?? a.value.boolValue,
     ])
   )
+  assert.equal(attributes['chordless.print.bytes'], Buffer.byteLength(json))
   return { answer, span, attributes }
 }
 

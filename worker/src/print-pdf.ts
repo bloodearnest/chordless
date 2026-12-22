@@ -11,7 +11,7 @@
  * Lead sheets are not drawn (a song printed as one is sent as its chart), but the bars a part is drawn in are sent (`printCues`).
  */
 import type { Env } from './env.ts'
-import { jsonResponse, Refusal, refusing } from './http.ts'
+import { jsonResponse, Refusal, readCapped, refusing } from './http.ts'
 import { requireSession } from './identity.ts'
 import { annotateRequest, recordError } from './trace.ts'
 
@@ -152,13 +152,11 @@ export function handlePrintPdf(
         throw new Refusal(429, 'Too many PDFs just now: try again in a minute')
     }
 
-    const declared = Number(request.headers.get('Content-Length') ?? 0)
-    if (declared > MAX_BYTES) throw new Refusal(413, 'That is too much to print')
-    const text = await request.text()
-    if (text.length > MAX_BYTES) throw new Refusal(413, 'That is too much to print')
+    const raw = await readCapped(request, MAX_BYTES)
+    if (!raw) throw new Refusal(413, 'That is too much to print')
     let body: unknown
     try {
-      body = JSON.parse(text)
+      body = JSON.parse(await raw.text())
     } catch {
       throw new Refusal(400, 'The body is not JSON')
     }
@@ -188,7 +186,7 @@ export function handlePrintPdf(
         'chordless.print.black_and_white': payload.blackAndWhite ? 1 : 0,
         'chordless.print.landscape': payload.landscape ? 1 : 0,
         'chordless.print.columns': payload.columns,
-        'chordless.print.bytes': text.length,
+        'chordless.print.bytes': raw.size,
         'chordless.print.ms': ended - started,
         ...steps,
         ...(pageError ? { 'chordless.print.page_error': pageError } : {}),
