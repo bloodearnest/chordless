@@ -1,4 +1,4 @@
-import { css, html, LitElement, nothing } from 'lit'
+import { css, html, LitElement } from 'lit'
 import { ref } from 'lit/directives/ref.js'
 import { DialogPopup } from '../js/dialog-popup.ts'
 import { t } from '../js/text.ts'
@@ -59,11 +59,6 @@ export class SongSettingsPopover extends LitElement {
     bpmLocked: { type: Boolean, attribute: 'bpm-locked' },
     bpmMin: { type: Number, attribute: 'bpm-min' },
     bpmMax: { type: Number, attribute: 'bpm-max' },
-    mediaAvailable: { type: Boolean, attribute: false },
-    padSetId: { type: String, attribute: false },
-    padSets: { type: Array, attribute: false },
-    display: { attribute: false },
-    melodyUnavailable: { type: Boolean, attribute: false },
   }
 
   declare popoverId: string
@@ -72,15 +67,6 @@ export class SongSettingsPopover extends LitElement {
   declare bpmLocked: boolean
   declare bpmMin: number
   declare bpmMax: number
-  /** The media player is on this device and switched on: its choices are shown */
-  declare mediaAvailable: boolean
-  /** This user's pad set for the song, if not the device's own */
-  declare padSetId: string | undefined
-  declare padSets: { id: string; name: string }[]
-  /** How the whole song is shown now; '' when its parts differ (some with chords, some without) */
-  declare display: SongDisplay | ''
-  /** The song has no lead sheet: that choice stays, greyed out */
-  declare melodyUnavailable: boolean
 
   _popup: DialogPopup
   triggerButton: HTMLElement | null
@@ -238,11 +224,6 @@ export class SongSettingsPopover extends LitElement {
     this.bpmLocked = false
     this.bpmMin = 40
     this.bpmMax = 240
-    this.mediaAvailable = false
-    this.padSetId = undefined
-    this.padSets = []
-    this.display = ''
-    this.melodyUnavailable = false
   }
 
   /** The <dialog> (once rendered) */
@@ -293,34 +274,6 @@ export class SongSettingsPopover extends LitElement {
     }
   }
 
-  _handlePadSetChoice(event: Event) {
-    const value = (event.target as HTMLSelectElement).value
-    this.dispatchEvent(new PadSetChoiceEvent(value === '' ? undefined : value))
-  }
-
-  _renderMediaChoices() {
-    if (!this.mediaAvailable) return ''
-    // A pad set that is no longer there is still shown, so the choice can be seen and undone
-    const padSets =
-      this.padSets.some(set => set.id === this.padSetId) || !this.padSetId
-        ? this.padSets
-        : [...this.padSets, { id: this.padSetId, name: t('settings-pad-missing') }]
-    return html`
-      <label class="meta-label bpm-label" for="pad-set-choice">${t('settings-pads')}</label>
-      <select id="pad-set-choice" class="media-choice" @change=${this._handlePadSetChoice}>
-        <option value="" ?selected=${!this.padSetId}>${t('settings-pad-default')}</option>
-        ${padSets.map(
-          set =>
-            html`<option value=${set.id} ?selected=${set.id === this.padSetId}>${set.name}</option>`
-        )}
-      </select>
-    `
-  }
-
-  _handleDisplay(display: SongDisplay) {
-    this.dispatchEvent(new SongDisplayChangeEvent(display))
-  }
-
   _handleReset() {
     this.dispatchEvent(new SongResetClickEvent())
   }
@@ -328,12 +281,6 @@ export class SongSettingsPopover extends LitElement {
   override render() {
     const canDecrementBPM = this.bpmValue > this.bpmMin
     const canIncrementBPM = this.bpmValue < this.bpmMax
-    const labels: Record<SongDisplay, string> = {
-      lyrics: t('settings-display-lyrics'),
-      chords: t('settings-display-chords'),
-      both: t('settings-display-both'),
-      sheet: t('settings-display-sheet'),
-    }
 
     return html`
       <dialog
@@ -347,9 +294,6 @@ export class SongSettingsPopover extends LitElement {
         <div class="settings-content">
           <!-- Row 1: Key selector and Capo selector -->
           <slot name="key-selector"></slot>
-          <slot name="capo-selector"></slot>
-          <!-- (and the instrument's pitch, for a song that has its own, where the pitch controls are on) -->
-          <slot name="pitch-selector"></slot>
 
           <!-- Row 2: BPM controls -->
           <label class="meta-label bpm-label">${t('settings-bpm')}</label>
@@ -372,28 +316,6 @@ export class SongSettingsPopover extends LitElement {
           >
             +
           </button>
-
-          <!-- Row 3: how the whole song is shown -->
-          <span class="meta-label display-label" id="display-label">${t('settings-display')}</span>
-          <div class="display-choices" role="radiogroup" aria-labelledby="display-label">
-            ${(['lyrics', 'chords', 'both', 'sheet'] as const).map(choice => {
-              const unavailable = choice === 'sheet' && this.melodyUnavailable
-              return html`<button
-                class="control-button"
-                role="radio"
-                type="button"
-                aria-checked=${this.display === choice ? 'true' : 'false'}
-                ?disabled=${unavailable}
-                title=${unavailable ? t('leadsheet-none') : nothing}
-                @click=${() => this._handleDisplay(choice)}
-              >
-                ${labels[choice]}
-              </button>`
-            })}
-          </div>
-
-          <!-- Row 4: this user's pad set for the song -->
-          ${this._renderMediaChoices()}
 
           <!-- Last row: Reset -->
           <button class="reset-button" @click=${this._handleReset} type="button">

@@ -1,3 +1,4 @@
+import { type SongBar, SongBarStructureEvent } from '../src/components/song-bar.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { SpaceDataStore } from '../src/js/space-data-store.ts'
 import { makeEntry } from './builders.ts'
@@ -494,10 +495,11 @@ describe('the setlist page: sections, key, tempo and capo', () => {
 
     it('is hidden when it is off, and the selector is set up once when it is on', async () => {
       await rig.open()
-      expect(($('#capo-selector') as HTMLElement).style.display).to.equal('none')
+      const bar = must($<SongBar>('#song-bar'))
+      expect(bar.capo).to.equal(false)
       setCapoPreference(true)
       window.dispatchEvent(new CapoPreferenceEvent(true))
-      expect(($('#capo-selector') as HTMLElement).style.display).to.equal('')
+      expect(bar.capo).to.equal(true)
       rig.page.header.showCurrentCapo()
       rig.page.header.showCurrentCapo()
       const changed: unknown[] = []
@@ -510,7 +512,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       rig.page.handleCapoChange = real
       setCapoPreference(false)
       window.dispatchEvent(new CapoPreferenceEvent(false))
-      expect(($('#capo-selector') as HTMLElement).style.display).to.equal('none')
+      expect(bar.capo).to.equal(false)
       expect(($('#song-0 song-display') as unknown as { capo: number }).capo).to.equal(0)
     })
 
@@ -537,11 +539,13 @@ describe('the setlist page: sections, key, tempo and capo', () => {
     it('keep the pad set chosen for the song, and tell the media player', async () => {
       await rig.open()
       rig.page.showSong(0, true)
-      popover().dispatchEvent(new PadSetChoiceEvent('drive-warm'))
+      // (chosen in the bar under the header)
+      const bar = must($<SongBar>('#song-bar'))
+      bar.dispatchEvent(new PadSetChoiceEvent('drive-warm'))
       expect(getSongUserPrefs(rig.page.songs[0].songId, rig.db.spaceId)?.padSetId).to.equal(
         'drive-warm'
       )
-      popover().dispatchEvent(new PadSetChoiceEvent(undefined))
+      bar.dispatchEvent(new PadSetChoiceEvent(undefined))
       expect(getSongUserPrefs(rig.page.songs[0].songId, rig.db.spaceId)).to.equal(null)
     })
 
@@ -561,16 +565,14 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       rig.page.header.showSongSettings()
     })
 
-    it('offer the pad sets where the media player is, and say so when they cannot be listed', async () => {
+    it('offer the pad sets in the bar where the media player and its pads are on, and say so when they cannot be listed', async () => {
       await rig.open()
       rig.page.showSong(0, true)
       localStorage.removeItem('media-settings')
       rig.page.header.showSongSettings()
-      await waitUntil(
-        () => typeof popover().mediaAvailable === 'boolean',
-        'the media player looked for'
-      )
-      expect(popover().mediaAvailable).to.be.a('boolean')
+      const bar = must(rig.root.querySelector<SongBar>('#song-bar'))
+      await waitUntil(() => typeof bar.pads === 'boolean', 'the media player looked for')
+      expect(bar.pads).to.be.a('boolean')
     })
 
     it('can be reset after asking, and are left alone when not confirmed', async () => {
@@ -748,6 +750,59 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       // (nothing for a song that is not there)
       await rig.page.chooseSongStructure(9)
       expect(asked).to.have.length(3)
+    })
+
+    it('take a structure from the bar under the header, staying on the song in edit mode, and the bar says so', async () => {
+      const setlist = await rig.open(2)
+      const song = must(rig.page.songs[0])
+      song.form = {
+        v: 2,
+        sections: [
+          { id: 'v', name: 'Verse 1', kind: 'verse' },
+          { id: 'c', name: 'Chorus', kind: 'chorus' },
+        ],
+        structures: { sheet: null, chart: { steps: ['v', 'c'] }, edited: null },
+        default: { structure: 'chart', by: 'code' },
+      }
+      rig.page.showSong(0, true)
+      rig.page.currentSongIndex = 0
+      const structure = { steps: ['v', 'c', 'c'], from: 'chart' as const, edited: true }
+      must(rig.root.querySelector('song-structure-dialog')).choose = async () => structure
+      // (the bar's button asks for it)
+      const bar = must($<SongBar>('#song-bar'))
+      bar.dispatchEvent(new SongBarStructureEvent())
+      await waitUntil(() => bar.structure !== null)
+      expect(bar.structure?.map(run => [run.section.name, run.times])).to.deep.equal([
+        ['Verse 1', 1],
+        ['Chorus', 2],
+      ])
+      expect(must(await rig.db.getSetlist(setlist.id)).songs[0]?.structure).to.deep.equal(structure)
+      expect(rig.page.currentSongIndex).to.equal(0)
+    })
+
+    it('leave a structure alone where the setlist changed while it was chosen, and offer a song with no form none', async () => {
+      await rig.open(2)
+      const song = must(rig.page.songs[1])
+      delete song.form
+      const dialog = must(rig.root.querySelector('song-structure-dialog'))
+      const asked: unknown[] = []
+      dialog.choose = async chosen => {
+        asked.push(chosen)
+        // (another song took its place meanwhile)
+        must(rig.page.currentSetlist).songs[1] = { ...must(rig.page.currentSetlist?.songs[0]) }
+        return { steps: ['v'], from: 'chart', edited: false }
+      }
+      await rig.page.chooseSongStructure(1)
+      expect(asked[0]).to.deep.include({ form: null })
+      expect(song._setlistEntry.structure).to.equal(undefined)
+    })
+
+    it('fill the bar from nothing where it is not there', async () => {
+      await rig.open()
+      rig.page.showSong(0, true)
+      rig.root.querySelector('#song-bar')?.remove()
+      rig.page.header.showSongSettings()
+      rig.page.header.showBar(must(rig.page.songs[0]))
     })
 
     it('are not added to no setlist, and are not deleted from none', async () => {

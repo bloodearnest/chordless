@@ -16,6 +16,7 @@ import '../../components/song-display.ts'
 import '../../components/song-info-dialog.ts'
 import '../../components/song-structure-dialog.ts'
 import '../../components/song-section.ts'
+import '../../components/song-bar.ts'
 import '../../components/song-settings-popover.ts'
 import { findSetlistSpace } from '../all-spaces.ts'
 import { currentInstallMode } from '../install.ts'
@@ -70,13 +71,17 @@ export function setlistTemplate({
             time-signature=""
           ></musical-metadata-display>
 
-          <!-- Song settings popover (contains key, capo, reset, BPM controls) -->
+          <!-- Song settings popover (the key, the tempo, and reset) -->
           <song-settings-popover id="song-settings-popover">
             <key-selector id="key-selector" slot="key-selector"></key-selector>
-            <capo-selector id="capo-selector" slot="capo-selector"></capo-selector>
-            <pitch-selector id="pitch-selector" slot="pitch-selector"></pitch-selector>
           </song-settings-popover>
         </div>
+        <!-- The bar under the header, in edit mode: the song's structure and annotation, and each person's own (how it is
+             shown, capo, instrument pitch, pads) -->
+        <song-bar id="song-bar" slot="bar" hidden>
+          <capo-selector id="capo-selector" slot="capo"></capo-selector>
+          <pitch-selector id="pitch-selector" slot="pitch"></pitch-selector>
+        </song-bar>
       </app-header>
       ${belowHeader}
 

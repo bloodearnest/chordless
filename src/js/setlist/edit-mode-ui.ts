@@ -8,6 +8,7 @@ import type { CapoSelector } from '../../components/capo-selector.ts'
 import type { KeySelector } from '../../components/key-selector.ts'
 import type { MusicalMetadataDisplay } from '../../components/musical-metadata-display.ts'
 import type { PitchSelector } from '../../components/pitch-selector.ts'
+import type { SongBar } from '../../components/song-bar.ts'
 
 /** How long the controls take to fade, as the CSS has it */
 const FADE_MS = 250
@@ -46,6 +47,9 @@ export function enterEditMode(
   if (capoSelector && capoEnabled) capoSelector.editMode = true
   const pitchSelector = root.querySelector<PitchSelector>('#pitch-selector')
   if (pitchSelector && pitchEnabled) pitchSelector.editMode = true
+  // (the bar under the header is there in edit mode)
+  const bar = root.querySelector<SongBar>('#song-bar')
+  if (bar) bar.editMode = true
 
   // Clear inline display:none if it was set during previous exit
   for (const control of all(root, '.edit-mode-control')) control.style.display = ''
@@ -72,6 +76,8 @@ export function leaveEditMode(root: ParentNode, appHeader: AppHeader, whenFaded:
   if (capoSelector) capoSelector.editMode = false
   const pitchSelector = root.querySelector<PitchSelector>('#pitch-selector')
   if (pitchSelector) pitchSelector.editMode = false
+  const bar = root.querySelector<SongBar>('#song-bar')
+  if (bar) bar.editMode = false
 
   for (const control of all(root, '.edit-mode-control')) control.classList.remove('fade-in')
   for (const control of all(root, '.normal-mode-control')) control.classList.remove('fade-complete')

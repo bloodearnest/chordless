@@ -101,6 +101,8 @@ test.describe('Song settings', () => {
     await expect(popover.getByRole('button', { name: /^Key/ })).toBeVisible()
     await expect(popover.getByRole('button', { name: /^Capo/ })).toBeHidden()
     await expect(popover.locator('#capo-selector')).toBeHidden()
+    // (nor the bar under the header)
+    await expect(page.locator('song-bar').getByRole('button', { name: /^Capo:/ })).toHaveCount(0)
 
     // The BPM row is still a row of its own, under the key
     const key = await popover.getByRole('button', { name: /^Key/ }).boundingBox()
@@ -108,17 +110,16 @@ test.describe('Song settings', () => {
     expect(must(bpm).y).toBeGreaterThan(must(key).y + must(key).height - 1)
   })
 
-  test('choosing a capo in the song settings changes it, and keeps it', async ({ page }) => {
+  test('choosing a capo in the bar under the header changes it, and keeps it', async ({ page }) => {
     await seedSong(page, { setlistId: 'capo-test-setlist' })
     await page.evaluate(() => localStorage.setItem('enable_capo', 'true'))
     await openSeededSong(page, 'capo-test-setlist')
     await page.locator('#app-header').getByRole('button', { name: 'Toggle edit mode' }).click()
-    await page.locator('#musical-metadata').click()
 
-    const capo = page.locator('#capo-selector')
-    await capo.getByRole('button', { name: /^Capo/ }).click()
-    await capo.getByRole('option', { name: /^2\b/ }).click()
-    await expect(capo.getByRole('button', { name: /^Capo/ })).toHaveText('2')
+    const bar = page.locator('song-bar')
+    await bar.getByRole('button', { name: /^Capo:/ }).click()
+    await bar.getByRole('option', { name: /^2\b/ }).click()
+    await expect(bar.getByRole('button', { name: /^Capo:/ })).toHaveText('2')
     const capoShown = () =>
       page.locator('#musical-metadata').evaluate(m => (m as MusicalMetadataDisplay).capoValue)
     await expect.poll(capoShown).toBe(2)
@@ -155,11 +156,12 @@ test.describe('Song settings', () => {
     // (the setlist plays it in A; the chart's own key is G)
     await expect.poll(shown).toMatchObject({ key: 'A', bpm: 72 })
 
-    // Change all three
+    // Change all three: the capo in the bar under the header, the tempo and key in the settings
+    const bar = page.locator('song-bar')
+    await bar.getByRole('button', { name: /^Capo:/ }).click()
+    await bar.getByRole('option', { name: /^2\b/ }).click()
     await metadata.click()
     await popover.getByRole('button', { name: 'Increase BPM' }).click()
-    await popover.locator('#capo-selector').getByRole('button', { name: /^Capo/ }).click()
-    await popover.locator('#capo-selector').getByRole('option', { name: /^2\b/ }).click()
     await popover.getByRole('button', { name: /^Key/ }).click()
     await popover.getByRole('option', { name: /^D\b/ }).first().click()
     await expect.poll(shown).toMatchObject({ key: 'D', bpm: 73, capo: 2 })

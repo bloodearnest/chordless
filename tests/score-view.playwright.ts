@@ -22,28 +22,32 @@ ${['G', 'A', 'B', 'D']
 const ENGRAVE_MS = 20_000
 
 /** The lead sheet choice is in the song's settings: edit mode, then the key and capo (in the header), open them */
+/** Open the ways to show the song: in the bar under the header, in edit mode */
 async function openSongSettings(page: Page) {
   await enterEditMode(page)
-  const metadata = page.locator('#musical-metadata')
-  await expect(metadata).toHaveAttribute('edit-mode')
-  await metadata.click()
-  await expect(page.getByRole('dialog', { name: 'Song settings' })).toBeVisible()
+  await page
+    .locator('song-bar')
+    .getByRole('button', { name: /^Show:/ })
+    .click()
+  await expect(page.getByRole('listbox', { name: 'Show' })).toBeVisible()
 }
 
 async function closeSongSettings(page: Page) {
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog', { name: 'Song settings' })).toBeHidden()
+  await expect(page.getByRole('listbox', { name: 'Show' })).toBeHidden()
   await expect(page.locator('#musical-metadata')).toHaveAttribute('edit-mode')
 }
 
-/** Choose how the song is shown, in its settings, and put them away to see the song */
+/** Choose how the song is shown, in the bar, and see it chosen */
 async function pressMelodyButton(page: Page, name: string) {
   await openSongSettings(page)
-  const choice = page.getByRole('radio', { name })
-  await choice.click()
+  await page.getByRole('option', { name, exact: true }).click()
   // Applying the display choice can load a score and change the route.
-  await expect(choice).toBeChecked({ timeout: ENGRAVE_MS })
-  await closeSongSettings(page)
+  await expect(page.locator('song-bar').getByRole('button', { name: `Show: ${name}` })).toBeVisible(
+    {
+      timeout: ENGRAVE_MS,
+    }
+  )
 }
 
 test('a song with a melody can be shown as its sheet, and back to its lyrics', async ({ page }) => {
@@ -60,7 +64,7 @@ test('a song with a melody can be shown as its sheet, and back to its lyrics', a
   await openApp(page, '/setlist/melody-setlist/song/0')
 
   await openSongSettings(page)
-  await expect(page.getByRole('radio', { name: 'Lead sheet' })).toBeEnabled()
+  await expect(page.getByRole('option', { name: 'Lead sheet', exact: true })).toBeEnabled()
   await closeSongSettings(page)
   await pressMelodyButton(page, 'Lead sheet')
 
@@ -70,8 +74,8 @@ test('a song with a melody can be shown as its sheet, and back to its lyrics', a
   await expect(sheet).toContainText('© Public domain')
   await expect(page).toHaveURL(/\/setlist\/melody-setlist\/song\/0\?melody$/)
   await openSongSettings(page)
-  await expect(page.getByRole('radio', { name: 'Lead sheet' })).toHaveAttribute(
-    'aria-checked',
+  await expect(page.getByRole('option', { name: 'Lead sheet', exact: true })).toHaveAttribute(
+    'aria-selected',
     'true'
   )
   await closeSongSettings(page)

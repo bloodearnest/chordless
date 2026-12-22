@@ -13,6 +13,7 @@ import type { MusicalMetadataDisplay } from '../../components/musical-metadata-d
 import type { PitchSelector } from '../../components/pitch-selector.ts'
 import type { SetlistOverview } from '../../components/setlist-overview.ts'
 import type { SetlistShare } from '../../components/setlist-share.ts'
+import type { SongBar } from '../../components/song-bar.ts'
 import type { SongSettingsPopover } from '../../components/song-settings-popover.ts'
 import type { Setlist } from '../data-types.ts'
 import { type ChordlessDB, SETLIST_TYPES } from '../db.ts'
@@ -24,9 +25,10 @@ import {
   getLiveSyncStatus,
   leadFollowers,
 } from '../live-sync-status.ts'
-import { wantsMediaPlayer } from '../media-player-loader.ts'
+import { wantsPads } from '../media-player-loader.ts'
 import { listPadSets } from '../pad-set-service.ts'
 import { buildUrl, type Route } from '../router.ts'
+import { runsFor, songStructures } from '../song-structures.ts'
 import { getSongUserPrefs } from '../song-user-prefs.ts'
 import { t } from '../text.ts'
 import { getAvailableKeys, transposeKeyName } from '../transpose.ts'
@@ -45,6 +47,8 @@ export interface HeaderHost {
   readonly currentSongIndex: number
   readonly currentSetlist: Setlist | undefined
   readonly _capoEnabled: boolean
+  /** Whether the person controls the setlist: its songs' structures are theirs to set */
+  readonly _controls: boolean
   /** Whether the person using the device may change this song for everyone (key, tempo): they control the setlist, or added it for themselves */
   mayChangeSong(song: RuntimeSong | null | undefined): boolean
   /** How the guitar is tuned now: the setlist's, or the device's (docs/PERSONAL_LAYER.md) */
@@ -150,39 +154,54 @@ export class SetlistHeader {
    */
   async showScore(song: RuntimeSong | null): Promise<void> {
     const appHeader = this.#find<AppHeader>('#app-header')
-    const settings = this.#find<SongSettingsPopover>('#song-settings-popover')
+    const bar = this.#find<SongBar>('#song-bar')
     /* v8 ignore next -- the header is there whenever the page is */
-    if (!appHeader || !settings) return
+    if (!appHeader || !bar) return
     const changedSong = this.#melodyFor !== song
     this.#melodyFor = song
     if (!song) {
-      settings.melodyUnavailable = false
-      settings.display = ''
+      bar.sheetUnavailable = false
       appHeader.melodyMode = false
       return
     }
-    // Disable the choice while checking a new song. On a refresh, disabling
-    // the focused button would send Escape to the page behind the dialog.
-    if (changedSong) settings.melodyUnavailable = true
+    // (the lead sheet cannot be chosen while a new song's is looked for)
+    if (changedSong) bar.sheetUnavailable = true
     this.showDisplay()
     const found = await this.host.melodyOf(song)
     if (this.#melodyFor !== song) return
-    settings.melodyUnavailable = !found
+    bar.sheetUnavailable = !found
     appHeader.melodyMode = Boolean(found) && this.host.isMelodyOn(song)
     this.showDisplay()
   }
 
-  /** How the song is shown now, for the settings: the sheet, or what its parts agree on */
+  /** How the song is shown now, for the bar: the sheet, or what its parts agree on */
   showDisplay() {
-    const settings = this.#find<SongSettingsPopover>('#song-settings-popover')
+    const bar = this.#find<SongBar>('#song-bar')
     const song = this.#song
-    if (!settings) return
-    settings.display =
-      song && this.host.isMelodyOn(song)
-        ? 'sheet'
-        : song
-          ? this.host.songDisplay(this.host.currentSongIndex)
-          : ''
+    if (!bar || !song) return
+    // ('' where its sections are shown different ways: no one way is chosen)
+    bar.display = this.host.isMelodyOn(song)
+      ? 'sheet'
+      : this.host.songDisplay(this.host.currentSongIndex)
+  }
+
+  /**
+   * The bar under the header, for the song shown (or none, on the overview): its annotation, and for a leader its structure in
+   * the setlist (docs/RECONCILE.md, "Structures"); and each person's capo and pitch where those are on
+   */
+  showBar(song: RuntimeSong | null) {
+    const bar = this.#find<SongBar>('#song-bar')
+    if (!bar) return
+    bar.hidden = !song
+    // (each person's: whatever the song)
+    bar.capo = this.host._capoEnabled
+    bar.pitch = this.host._pitchEnabled
+    if (!song) return
+    bar.songIndex = this.host.currentSongIndex
+    bar.leader = this.host._controls
+    bar.hasForm = Boolean(songStructures(song.form))
+    const structure = song._setlistEntry.structure
+    bar.structure = structure ? runsFor(structure.steps, song.form) : null
   }
 
   /**
@@ -242,7 +261,9 @@ export class SetlistHeader {
       }
       this.songForInfo = song
       this.showButtons()
+      this.showBar(song)
     } else {
+      this.showBar(null)
       // The overview: no song's metadata or key
       if (musicalMetadata) musicalMetadata.style.display = 'none'
       if (keySelector) {
@@ -288,7 +309,8 @@ export class SetlistHeader {
     this.showMetadata({ instrument: this.instrumentSaid(song) })
     const selector = this.#find<PitchSelector>('#pitch-selector')
     if (!selector) return
-    selector.style.display = this.host._pitchEnabled ? '' : 'none'
+    const bar = this.#find<SongBar>('#song-bar')
+    if (bar) bar.pitch = this.host._pitchEnabled
     if (!this.host._pitchEnabled || !song) return
     const { own, followed } = this.host.pitchOf(song)
     selector.value = own ?? ''
@@ -414,9 +436,7 @@ export class SetlistHeader {
   /** Show the capo picker if the capo is on, with the song being viewed's capo */
   showCurrentCapo() {
     const capoSelector = this.#find<CapoSelector>('#capo-selector')
-    if (!capoSelector) return
-    capoSelector.style.display = this.host._capoEnabled ? '' : 'none'
-    if (!this.host._capoEnabled) return
+    if (!capoSelector || !this.host._capoEnabled) return
     const song = this.#song
     this.showCapo(song?.currentCapo, song?.currentKey)
   }
@@ -425,7 +445,8 @@ export class SetlistHeader {
   showCapoPreference() {
     const capoSelector = this.#find<CapoSelector>('#capo-selector')
     if (!capoSelector) return
-    capoSelector.style.display = this.host._capoEnabled ? '' : 'none'
+    const bar = this.#find<SongBar>('#song-bar')
+    if (bar) bar.capo = this.host._capoEnabled
     const song = this.#song
     if (this.host._capoEnabled && song) this.showCapo(song.currentCapo, song.currentKey)
     else capoSelector.referenceKey = ''
@@ -439,14 +460,16 @@ export class SetlistHeader {
 
     popover.bpmValue = song.currentBPM || DEFAULT_BPM
     popover.bpmLocked = !this.host.mayChangeSong(song)
-    // This user's media choices for the song (theirs alone: not in the setlist, so a user who
-    // can only read it can make them too). Shown only where the media player is
-    popover.mediaAvailable = wantsMediaPlayer()
-    if (popover.mediaAvailable) {
-      popover.padSetId = getSongUserPrefs(song.songId, this.host._database().spaceId)?.padSetId
+    // This user's pads for the song (theirs alone: not in the setlist, so a user who can only read it can choose them too),
+    // in the bar: only where the media player and its pads are on
+    const bar = this.#find<SongBar>('#song-bar')
+    if (!bar) return
+    bar.pads = wantsPads()
+    if (bar.pads) {
+      bar.padSetId = getSongUserPrefs(song.songId, this.host._database().spaceId)?.padSetId
       listPadSets()
         .then(sets => {
-          popover.padSets = sets
+          bar.padSets = sets
         })
         .catch(error => console.warn('[SongSettings] Could not list the pad sets:', error))
     }
@@ -463,5 +486,7 @@ export class SetlistHeader {
     if (capoSelector) capoSelector.editMode = false
     const pitchSelector = this.#find<PitchSelector>('#pitch-selector')
     if (pitchSelector) pitchSelector.editMode = false
+    const bar = this.#find<SongBar>('#song-bar')
+    if (bar) bar.editMode = false
   }
 }

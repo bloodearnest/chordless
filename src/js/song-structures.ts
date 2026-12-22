@@ -11,6 +11,8 @@ import { t } from './text.ts'
 export interface StructureSection {
   id: string
   name: string
+  /** What kind of section it is (`SectionKind`: "chorus"), for its short code */
+  kind?: string
 }
 
 /** A section and how many times it is sung in a row: "Chorus ×2" */
@@ -75,7 +77,7 @@ export function formOf(form: unknown): FormDocument | null {
 export function songStructures(form: unknown): SongStructures | null {
   const kept = formOf(form)
   if (!kept) return null
-  const sections = kept.sections.map(({ id, name }) => ({ id, name }))
+  const sections = kept.sections.map(({ id, name, kind }) => ({ id, name, kind }))
   const byId = new Map(sections.map(section => [section.id, section]))
   const structures = NAMES.flatMap(name => {
     const structure = kept.structures[name]
@@ -98,7 +100,7 @@ export function songStructures(form: unknown): SongStructures | null {
 /** A structure's steps (ids) as runs of the sections of a song's form, those the form has not left out; none with no form */
 export function runsFor(steps: string[], form: unknown): Run[] {
   const kept = formOf(form)
-  const byId = new Map(kept?.sections.map(({ id, name }) => [id, { id, name }]) ?? [])
+  const byId = new Map(kept?.sections.map(({ id, name, kind }) => [id, { id, name, kind }]) ?? [])
   return runsOf(steps.flatMap(id => byId.get(id) ?? []))
 }
 
@@ -109,6 +111,42 @@ export function summaryOf(runs: Run[]): string {
       times > 1 ? `${section.name} ${t('structure-times', { times })}` : section.name
     )
     .join(' · ')
+}
+
+/** The short codes of the kinds of section: the messages are named here, so that the catalogue can be checked against the code */
+const CODE_TEXT: Record<string, Parameters<typeof t>[0]> = {
+  verse: 'section-code-verse',
+  'pre-chorus': 'section-code-pre-chorus',
+  chorus: 'section-code-chorus',
+  'post-chorus': 'section-code-post-chorus',
+  bridge: 'section-code-bridge',
+  intro: 'section-code-intro',
+  instrumental: 'section-code-instrumental',
+  interlude: 'section-code-interlude',
+  turnaround: 'section-code-turnaround',
+  ending: 'section-code-ending',
+  outro: 'section-code-outro',
+  tag: 'section-code-tag',
+  vamp: 'section-code-vamp',
+  riff: 'section-code-riff',
+  coda: 'section-code-coda',
+}
+
+/** A section's short code: its kind's ("C"), else its name's first letter, and its number ("C1", "V2a") */
+export function codeOf(section: StructureSection): string {
+  const text = section.kind ? CODE_TEXT[section.kind] : undefined
+  const code = text ? t(text) : (section.name.trim()[0] ?? '?').toUpperCase()
+  const number = /(\d+[a-z]?)\s*$/i.exec(section.name)?.[1] ?? ''
+  return `${code}${number}`
+}
+
+/** Runs as one short line, for where there is little room: "V1 P1 C ×2 B" */
+export function shortSummaryOf(runs: Run[]): string {
+  return runs
+    .map(({ section, times }) =>
+      times > 1 ? `${codeOf(section)} ${t('structure-times', { times })}` : codeOf(section)
+    )
+    .join(' ')
 }
 
 /** Steps as runs: a section sung again straight after itself is one, with how many times */

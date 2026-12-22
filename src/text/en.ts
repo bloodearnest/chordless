@@ -1385,14 +1385,10 @@ settings-label = Song settings
 settings-bpm = BPM:
 settings-bpm-down = Decrease BPM
 settings-bpm-up = Increase BPM
-settings-pads = Pads:
-settings-pad-default = Default
 # A pad set this person chose that is no longer on the device.
 settings-pad-missing = Not on this device
-settings-display = Song display:
 settings-display-lyrics = Lyrics
 settings-display-chords = Chords
-settings-display-both = Both
 settings-display-sheet = Lead sheet
 settings-reset = Reset to Defaults
 settings-reset-label = Reset song
@@ -1909,6 +1905,46 @@ structure-add = Add a section
 structure-add-choose = Choose a section
 structure-save = Save
 structure-needs-a-section = A structure needs at least one section.
+
+## The bar under a song's header, in edit mode: the leader's (the song's structure) on the left, each person's own on the right
+
+# For a screen reader: the bar as a whole.
+song-bar-label = This song
+# On a tablet, beside the icons: the song's structure (where it has none), and an annotation on the whole song.
+song-bar-structure = Structure
+song-bar-annotation = Annotation
+# For a screen reader, and as a tooltip: the annotation button.
+song-bar-annotation-label = Annotation on the whole song
+# Each person's own, for a screen reader and as a tooltip: { $value } is what is chosen ("Lyrics and chords", "2", "B♭").
+song-bar-show = Show: { $value }
+song-bar-capo = Capo: { $value }
+song-bar-pitch = Instrument: { $value }
+song-bar-pads = Pads: { $value }
+# The headings of the bar's lists.
+song-bar-show-heading = Show
+song-bar-pads-heading = Pads
+# How the song is shown, in full in the list (the short ones are settings-display-*).
+song-bar-show-both = Lyrics and chords
+# How the song is shown, where its sections are shown different ways (some with chords, some without).
+song-bar-show-mixed = Mixed
+# The pads a song plays with where none is chosen for it: the set chosen in Preferences (named beside it).
+song-bar-pads-usual = Your usual pads
+# A section's short code, in a song's structure on a tablet ("V1 P1 C ×2 B"); its number follows. One for each kind of section.
+section-code-verse = V
+section-code-pre-chorus = P
+section-code-chorus = C
+section-code-post-chorus = PC
+section-code-bridge = B
+section-code-intro = I
+section-code-instrumental = IN
+section-code-interlude = IL
+section-code-turnaround = TA
+section-code-ending = E
+section-code-outro = O
+section-code-tag = T
+section-code-vamp = VA
+section-code-riff = R
+section-code-coda = CO
 
 ## A song's structure in a setlist: the order its sections are sung in, set by a leader (docs/RECONCILE.md, "Structures")
 

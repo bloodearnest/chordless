@@ -24,6 +24,14 @@ import { rangeBadge, rangeBadgeStyles } from './range-badge.ts'
  * @property {String} label - Shown before the value, with a colon (optional)
  * @property {Boolean} editMode - Whether the value can be changed (attribute edit-mode)
  */
+/** The value was set (by the owner, after a change was chosen): what shows it elsewhere shows it again */
+export class OptionPickerValueEvent extends Event {
+  static readonly type = 'option-picker:value'
+  constructor() {
+    super(OptionPickerValueEvent.type, { bubbles: true, composed: true })
+  }
+}
+
 /** One choice in the popup */
 export interface PickerOption<V> {
   value: V
@@ -192,6 +200,28 @@ export abstract class OptionPicker<V extends string | number> extends LitElement
     if (value === this.value) return
     this._popup.close()
     this.dispatchEvent(this._changeEvent(value))
+  }
+
+  /** The options, for a control that offers them in its own way (the song's bar) */
+  choices(): PickerOption<V>[] {
+    return this._options()
+  }
+
+  /** Choose an option as the popup does: the change is sent, and the owner sets the value */
+  pick(value: V): void {
+    this._choose(value)
+  }
+
+  /** The value as the button shows it */
+  shown(): string | number {
+    return this._displayValue()
+  }
+
+  override updated(changed: Map<string, unknown>): void {
+    // (a control that shows the value its own way, the song's bar, hears that it changed)
+    if (changed.has('value') && changed.get('value') !== undefined) {
+      this.dispatchEvent(new OptionPickerValueEvent())
+    }
   }
 
   /**

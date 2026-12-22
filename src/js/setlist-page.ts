@@ -22,6 +22,7 @@ import {
 import { OverviewPrintEvent, OverviewShareEvent } from '../components/setlist-overview.ts'
 import { PrintRequestEvent, type SetlistPrintDialog } from '../components/setlist-print-dialog.ts'
 import { type SetlistShare, SetlistShareChangeEvent } from '../components/setlist-share.ts'
+import { type SongBar, SongBarStructureEvent } from '../components/song-bar.ts'
 import type { SongDisplay } from '../components/song-display.ts'
 import { type SongInfoDialog, SongRangeChangedEvent } from '../components/song-info-dialog.ts'
 import {
@@ -1705,6 +1706,8 @@ export class SetlistPage {
 
   /** Keep the section states and capos on this device (see loadState) */
   saveState() {
+    // (a section shown another way may change how the whole song is: the bar says so)
+    this.header.showDisplay()
     const capoValues: Record<number, number> = {}
     if (this._capoEnabled) {
       this.songs.forEach((song, index) => {
@@ -1798,11 +1801,7 @@ export class SetlistPage {
       // Listen to musical metadata clicks (only works in edit mode)
       musicalMetadata.addEventListener(
         SongSettingsClickEvent.type,
-        () => {
-          // (the parts may have been changed one by one since it was last open)
-          this.header.showDisplay()
-          songSettingsPopover.toggle()
-        },
+        () => songSettingsPopover.toggle(),
         { signal }
       )
 
@@ -1812,14 +1811,21 @@ export class SetlistPage {
         { signal }
       )
 
-      songSettingsPopover.addEventListener(
+      // The bar under the header, in edit mode: each person's pads and how they show the song, and a leader's structure
+      const bar = this.root.querySelector<SongBar>('#song-bar')
+      bar?.addEventListener(
         PadSetChoiceEvent.type,
         event => this.saveSongMediaPref('padSetId', event.value),
         { signal }
       )
+      bar?.addEventListener(
+        SongBarStructureEvent.type,
+        () => void this.chooseSongStructure(this.currentSongIndex),
+        { signal }
+      )
 
       // How the whole song is shown: its lyrics, its chords, both, or its lead sheet
-      songSettingsPopover.addEventListener(
+      bar?.addEventListener(
         SongDisplayChangeEvent.type,
         async event => {
           const index = this.currentSongIndex
@@ -2553,10 +2559,20 @@ export class SetlistPage {
       ...(song._setlistEntry.structure ? { structure: song._setlistEntry.structure } : {}),
     })
     if (chosen === undefined) return
-    await this.#changeEntry(index, entry => {
-      if (chosen) entry.structure = chosen
-      else delete entry.structure
-    })
+    // (nothing of the chart changes: the setlist is not drawn again, so edit mode, and the song in view, stay)
+    await this.#changeEntry(
+      index,
+      entry => {
+        if (chosen) entry.structure = chosen
+        else delete entry.structure
+      },
+      false
+    )
+    const saved = this.currentSetlist?.songs[index]
+    if (!saved || !sameSong(saved, song._setlistEntry)) return
+    song._setlistEntry = saved
+    this.overview.refreshSongs()
+    if (this.currentSongIndex === index) this.header.showBar(song)
   }
 
   async changeSongKeyInSetlist(index: number, newKey: string) {

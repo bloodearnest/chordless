@@ -101,8 +101,9 @@ Annotations are made and edited in **edit mode** only, with no separate mode. Lo
 second; mouse: long-press or right-click; keyboard: Enter or the context-menu key on a focused
 target) on a section title, a word or a chord opens the annotation editor: text, who sees it
 (Just me or Everyone), delete. Changing who sees it keeps the annotation's id. Outside edit mode annotations are shown,
-not edited. Deleting shows a toast with Undo. An annotation for the whole song is made with "+ Annotation on the
-whole song", shown with the annotations whose place is gone, above the sections. They are always shown:
+not edited. Deleting shows a toast with Undo. An annotation for the whole song is made with the annotation button
+(a speech bubble with +) in the bar under the song's header in edit mode, and shown with the annotations whose place is
+gone, above the sections (nothing is added above them in edit mode, so the song does not move). They are always shown:
 there is no preference to hide them.
 
 Where in a line a press lands is worked out from the lyrics as they are drawn, which with chords

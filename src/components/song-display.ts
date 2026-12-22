@@ -85,16 +85,6 @@ export class SongDisplay extends LitElement {
         cursor: pointer;
       }
 
-      .add-song-annotation {
-        border: 1px dashed var(--annotation-private-color);
-        border-radius: 6px;
-        background: none;
-        color: var(--annotation-private-color);
-        font-family: var(--font-family-annotation);
-        font-size: var(--font-annotation);
-        padding: 0 0.5em;
-        cursor: pointer;
-      }
     `,
   ]
 
@@ -125,19 +115,13 @@ export class SongDisplay extends LitElement {
       this._renderSection(section, index)
     )
 
+    // (a new one is added from the bar under the header, in edit mode: nothing is added here, so the song does not move)
     const song = this.annotations?.song ?? []
     const editing = this.editable && isEditMode()
     return html`${
-      song.length || editing
+      song.length
         ? html`<div class=${editing ? 'song-annotations editing' : 'song-annotations'} @click=${this._onSongAnnotationClick}>
               ${song.map(annotation => renderAnnotations([annotation], annotation.orphan))}
-              ${
-                editing
-                  ? html`<button class="add-song-annotation" @click=${this._onAddSongAnnotation}>
-                      + Annotation on the whole song
-                    </button>`
-                  : nothing
-              }
             </div>`
         : nothing
     }${sections}`
@@ -153,16 +137,6 @@ export class SongDisplay extends LitElement {
         { songIndex: this.songIndex, sectionIndex: 0 },
         { place: 'song', annotationId: annotation.dataset.annotationId },
         annotation
-      )
-    )
-  }
-
-  _onAddSongAnnotation(event: Event): void {
-    this.dispatchEvent(
-      new AnnotationRequestEvent(
-        { songIndex: this.songIndex, sectionIndex: 0 },
-        { place: 'song' },
-        event.currentTarget as HTMLElement
       )
     )
   }
