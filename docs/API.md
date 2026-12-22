@@ -3,6 +3,10 @@
 The browser can keep an old build offline while the Worker moves on. Migrate one area at a
 time, preserving the HTTP contract that those builds use. A public API is future work.
 
+Today's unversioned business routes are v1. The [Beta and Stable design](BETA_CHANNEL.md#worker-api-support)
+reserves a global URL version for breaking changes. The current Worker serves one contract.
+The OpenAPI document version is independent of release channels and API retirement.
+
 ## What runs today
 
 Hono handles the following internal operations.
