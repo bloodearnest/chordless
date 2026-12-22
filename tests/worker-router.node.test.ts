@@ -89,10 +89,22 @@ test('the API is refused to a page from another origin, before it is routed', as
 
 test('the PDF route is the Worker’s, not the app shell’s', async () => {
   const { send, assetRequests } = setup()
-  // (same origin, no database here: it answers that it is not set up)
+  // (same origin, no Cloudflare D1 database here: it answers that it is not set up)
   const response = await send('/api/print/pdf', { ...postJson('{}'), headers: { Origin: ORIGIN } })
   assert.equal(response.status, 503)
   assert.deepEqual(assetRequests, [])
+})
+
+test('only the exact PDF path rejects other methods before checking sign-in', async () => {
+  const { send, assetRequests } = setup()
+  for (const method of ['GET', 'HEAD', 'OPTIONS', 'PUT', 'DELETE']) {
+    const response = await send('/api/print/pdf?version=1', { method })
+    assert.equal(response.status, 405, method)
+    if (method !== 'HEAD') assert.deepEqual(await response.json(), { error: 'Use POST' })
+  }
+  assert.deepEqual(assetRequests, [])
+  for (const path of ['/api/print', '/api/print/pdf/', '/api/print/pdf/extra'])
+    assert.equal(await (await send(path, postJson('{}'))).text(), HTML)
 })
 
 test('the API answers the app itself, and tools that send neither header', async () => {
