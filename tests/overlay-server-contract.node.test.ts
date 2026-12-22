@@ -16,7 +16,7 @@ import {
 import type { Env } from '../worker/src/env.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { modelRequest } from './contract-request.ts'
-import { D1_LIMITS, d1Db } from './d1-db.ts'
+import { d1Db } from './d1-db.ts'
 import { FakeOverlays } from './overlay-server-fake.ts'
 
 const params = {
@@ -85,31 +85,27 @@ async function realServer() {
   }
 }
 
-test('overlay size checks count stored UTF-8 bytes and preserve the previous version on refusal', async () => {
+test('the submitted overlay body may contain exactly 1 MiB of UTF-8 JSON', async () => {
   const send = await realServer()
-  const write = (baseVersion: number, songs: Record<string, unknown>) =>
-    send('PUT', null, { baseVersion, body: { songs } })
-  const large = { text: '海'.repeat(700_000) }
-  const refused = async (version: number, text: string) => {
-    const result = await write(version, { s1: { text } })
-    assert.equal(result.status, 400)
-    assert.deepEqual(result.body, { error: 'The overlays are too large' })
-  }
-  await refused(0, large.text)
-  // The list used to check reachability is itself a bound D1 value.
-  const ids = Object.fromEntries(Array.from({ length: 3600 }, (_, i) => ['海'.repeat(190) + i, {}]))
-  assert.equal((await write(0, ids)).status, 400)
-  // The unreachable song is removed before measuring what must fit on the row.
-  assert.equal((await write(0, { s9: large, s1: { k: 'x' } })).status, 200)
+  const document = (text: string, id = 's1') => ({ songs: { [id]: { text } } })
+  const write = (baseVersion: number, text: string, id?: string) =>
+    send('PUT', null, { baseVersion, body: document(text, id) })
+  const limit = 1024 * 1024
+  const room = limit - Buffer.byteLength(JSON.stringify(document('')))
+  const text = '海'.repeat(Math.floor(room / 3)) + 'x'.repeat(room % 3)
+  assert.equal(Buffer.byteLength(JSON.stringify(document(text))), limit)
+
+  const tooLarge = await write(0, text + 'x')
+  assert.equal(tooLarge.status, 400)
+  assert.deepEqual(tooLarge.body, { error: 'The overlays are too large' })
+  assert.equal((await write(0, text)).status, 200)
   const saved = await send('GET', null)
-  assert.deepEqual(saved.body.body.songs, { s1: { k: 'x' } })
-  await refused(1, large.text)
-  // The JSON alone fits, but the other columns push the row over the limit.
-  const empty = JSON.stringify({ settings: {}, setlists: {}, songs: { s1: { text: '' } } })
-  await refused(1, '海'.repeat(Math.floor((D1_LIMITS.length - empty.length) / 3)))
+  assert.equal(saved.body.version, 1)
+  assert.equal(saved.body.body.songs.s1.text, text)
+
+  // An unreachable song is filtered only after the submitted document passes validation.
+  assert.equal((await write(1, text + 'x', 's9')).status, 400)
   assert.deepEqual(await send('GET', null), saved)
-  // A document larger than 1 MiB in UTF-8 still fits both limits.
-  assert.equal((await write(1, { s1: { text: '海'.repeat(500_000) } })).status, 200)
 })
 
 // ---- what is sent ----

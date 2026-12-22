@@ -23,20 +23,7 @@ import type { D1Db } from './d1.ts'
 import { conditionalJson, isRecord, Refusal, readJson } from './http.ts'
 import { SETLIST_ID } from './personal-contract.ts'
 
-/** The largest the document may be (a setlist's state with its annotations is a few KB) */
-const MAX_DOCUMENT_UNITS = 1024 * 1024
-
-// The Cloudflare D1 database limits both a bound string and the complete row to
-// 2,000,000 bytes. A UTF-16 code unit needs at most three bytes in UTF-8.
-const MAX_D1_BYTES = 2_000_000
-const TOO_LARGE = 'The overlays are too large'
-
-function d1Json(value: unknown): string {
-  const json = JSON.stringify(value)
-  if (json.length * 3 > MAX_D1_BYTES && new TextEncoder().encode(json).byteLength > MAX_D1_BYTES)
-    throw new Refusal(400, TOO_LARGE)
-  return json
-}
+const MAX_DOCUMENT_BYTES = 1024 * 1024
 
 interface Overlays {
   /** A setting's text, or null where it was deleted */
@@ -50,7 +37,8 @@ const empty = (): Overlays => ({ settings: {}, setlists: {}, songs: {} })
 /** The document as the client sent it, or the reason it is not one */
 function parse(value: unknown): Overlays | string {
   if (!isRecord(value)) return 'The overlays are an object'
-  if (JSON.stringify(value).length > MAX_DOCUMENT_UNITS) return TOO_LARGE
+  if (new TextEncoder().encode(JSON.stringify(value)).byteLength > MAX_DOCUMENT_BYTES)
+    return 'The overlays are too large'
   const { settings = {}, setlists = {}, songs = {}, ...rest } = value
   if (Object.keys(rest).length) return `Not part of the overlays: ${Object.keys(rest)[0]}`
   if (!isRecord(settings) || !isRecord(setlists) || !isRecord(songs)) return 'Not overlays'
@@ -79,7 +67,7 @@ async function reachableSetlists(db: D1Db, account: string, ids: string[]): Prom
       OR EXISTS (SELECT 1 FROM teams t JOIN churches c ON c.church_id = t.church_id
         JOIN church_members m ON m.church_id = c.church_id AND m.account_id = ?
         WHERE t.space_id = s.space_id AND c.ended_at IS NULL))`)
-    .bind(d1Json(ids), account, account)
+    .bind(JSON.stringify(ids), account, account)
     .all<{ setlist_id: string }>()
   return new Set(results.map(row => row.setlist_id))
 }
@@ -92,7 +80,7 @@ async function reachableSongs(db: D1Db, account: string, uuids: string[]): Promi
       WHERE ls.song_uuid IN (SELECT value FROM json_each(?)) AND (l.account_id = ?
       OR EXISTS (SELECT 1 FROM churches c JOIN church_members m ON m.church_id = c.church_id AND m.account_id = ?
         WHERE c.church_id = l.church_id AND c.ended_at IS NULL))`)
-    .bind(d1Json(uuids), account, account)
+    .bind(JSON.stringify(uuids), account, account)
     .all<{ song_uuid: string }>()
   return new Set(results.map(row => row.song_uuid))
 }
@@ -131,7 +119,7 @@ export async function writeOverlays(db: D1Db, account: string, request: Request)
     throw new Refusal(400, 'A write needs the version it was made from')
   const overlays = parse(sent.body)
   if (typeof overlays === 'string') throw new Refusal(400, overlays)
-  const body = d1Json(await reachable(db, account, overlays))
+  const body = JSON.stringify(await reachable(db, account, overlays))
   const now = new Date().toISOString()
   try {
     const result =
@@ -150,9 +138,6 @@ export async function writeOverlays(db: D1Db, account: string, request: Request)
             .run()
     if (result.meta.changes) return Response.json({ version: (base as number) + 1 })
   } catch (error) {
-    // The JSON may fit on its own while the account, version and timestamp push the row over.
-    if (/SQLITE_TOOBIG|string or blob too big/i.test(String(error)))
-      throw new Refusal(400, TOO_LARGE)
     /* v8 ignore next -- an unexpected Cloudflare D1 database failure must propagate to the Worker error handler */
     if (!/UNIQUE constraint failed|PRIMARY KEY/i.test(String(error))) throw error
   }
