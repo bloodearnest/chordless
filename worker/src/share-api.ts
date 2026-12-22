@@ -16,10 +16,10 @@ import {
 import { pathRoutes } from './api-paths.ts'
 import { privateResponse, Refusal, refusing } from './http.ts'
 import { requireSession } from './identity.ts'
-import { bundle } from './library-song-api.ts'
 import { SETLIST_ID } from './personal-contract.ts'
 import { setlistAccess } from './setlist-access.ts'
 import { createShare, findShare, readShare, stopShare } from './shares.ts'
+import { bundle } from './song-contract.ts'
 
 const collection = '/api/shares'
 const link = `${collection}/{shareId}`

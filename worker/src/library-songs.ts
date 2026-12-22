@@ -6,6 +6,7 @@ import { conditionalJson, isRecord, jsonResponse, Refusal, readJson } from './ht
 import { requireSession } from './identity.ts'
 import { parseBatchId, songActivity, type WriteSide } from './library-activity.ts'
 import { notifySongShares } from './share-notify.ts'
+import { bundle as bundleSchema, metadata } from './song-contract.ts'
 
 const MAX_BUNDLE_BYTES = 8 * 1024 * 1024
 /** What the detector's result may come to as JSON: a song with a hundred sections is a few KB */
@@ -40,31 +41,6 @@ export interface SongRow {
   modified_at: string
   deleted_at: string | null
 }
-interface SongMeta {
-  songId: string
-  title: string
-  ccli: string | null
-  key: string | null
-  licence: string | null
-  isDefault: boolean
-  variantOf: string | null
-  variantLabel: string
-  /** Where the chart came from, how it was made, and what the detector found (docs/DERIVED_CHARTS.md): left as they are if not sent */
-  importSource?: string | null
-  generator?: number | null
-  detection?: Record<string, unknown> | null
-  /** The song's form (docs/RECONCILE.md, "Storage and sync"): left as it is if not sent, cleared by null */
-  form?: Record<string, unknown> | null
-}
-interface SongBundle {
-  format: 1
-  chordpro: string
-  musicxml: string | null
-  /** The ChordPro before the edit that `chordpro` is (present only when it is edited), and the hash of that text then */
-  base?: string
-  editedFrom?: string
-}
-
 export function song(row: SongRow) {
   return {
     songUuid: row.song_uuid,
@@ -105,69 +81,37 @@ export function sideOf(row: SongRow): WriteSide {
   }
 }
 
-function parseMeta(value: unknown): SongMeta {
-  if (
-    !isRecord(value) ||
-    typeof value.songId !== 'string' ||
-    value.songId.length < 1 ||
-    value.songId.length > 200 ||
-    typeof value.title !== 'string' ||
-    value.title.length > 2000 ||
-    !(value.ccli === null || typeof value.ccli === 'string') ||
-    !(value.key === null || typeof value.key === 'string') ||
-    !(value.licence === null || typeof value.licence === 'string') ||
-    typeof value.isDefault !== 'boolean' ||
-    !(value.variantOf === null || typeof value.variantOf === 'string') ||
-    typeof value.variantLabel !== 'string' ||
-    value.variantLabel.length > 200 ||
-    !(
-      value.importSource === undefined ||
-      value.importSource === null ||
-      (typeof value.importSource === 'string' && /^[a-z][a-z0-9-]{0,31}$/.test(value.importSource))
-    ) ||
-    !(
-      value.generator === undefined ||
-      value.generator === null ||
-      (Number.isInteger(value.generator) &&
-        (value.generator as number) >= 1 &&
-        (value.generator as number) <= 9999)
-    ) ||
-    !(
-      value.detection === undefined ||
-      value.detection === null ||
-      (isRecord(value.detection) && JSON.stringify(value.detection).length <= MAX_DETECTION_CHARS)
-    ) ||
-    !(
-      value.form === undefined ||
-      value.form === null ||
-      (isRecord(value.form) && JSON.stringify(value.form).length <= MAX_FORM_CHARS)
-    )
-  )
-    throw new Refusal(400, 'Invalid song metadata')
-  return value as unknown as SongMeta
+// Bound these open-ended records before Zod copies their keys. Keep the exact JSON
+// for comparison and storage, including fields the Worker does not interpret.
+function storedRecord(value: unknown, limit: number) {
+  if (value === undefined || value === null) return value
+  if (!isRecord(value)) throw new Refusal(400, 'Invalid song metadata')
+  const serialized = JSON.stringify(value)
+  if (serialized.length > limit) throw new Refusal(400, 'Invalid song metadata')
+  return serialized
 }
 
-function parseBundle(value: unknown): SongBundle {
+function parseMeta(value: unknown) {
+  if (!isRecord(value)) throw new Refusal(400, 'Invalid song metadata')
+  const detection = storedRecord(value.detection, MAX_DETECTION_CHARS)
+  const form = storedRecord(value.form, MAX_FORM_CHARS)
+  const parsed = metadata.safeParse(value)
+  if (!parsed.success) throw new Refusal(400, 'Invalid song metadata')
+  return { ...parsed.data, detection, form }
+}
+
+function parseBundle(value: unknown) {
+  const parsed = bundleSchema.safeParse(value)
   if (
-    !isRecord(value) ||
-    value.format !== 1 ||
-    typeof value.chordpro !== 'string' ||
-    !(value.musicxml === null || typeof value.musicxml === 'string') ||
-    !(value.base === undefined || typeof value.base === 'string') ||
-    !(
-      value.editedFrom === undefined ||
-      (typeof value.editedFrom === 'string' &&
-        value.editedFrom.length >= 1 &&
-        value.editedFrom.length <= 128)
-    ) ||
-    // (the text before an edit is only there with an edit, and says which text it was)
-    (value.base === undefined) !== (value.editedFrom === undefined)
+    !parsed.success ||
+    (parsed.data.base === undefined) !== (parsed.data.editedFrom === undefined)
   )
     throw new Refusal(400, 'Invalid song bundle')
-  const bundle = value as unknown as SongBundle
-  if (new TextEncoder().encode(JSON.stringify(bundle)).byteLength > MAX_BUNDLE_BYTES)
+  // Hash and store the original field order and any fields added by newer clients.
+  const serialized = JSON.stringify(value)
+  if (new TextEncoder().encode(serialized).byteLength > MAX_BUNDLE_BYTES)
     throw new Refusal(413, 'Song bundle is too large')
-  return bundle
+  return { serialized, hasScore: parsed.data.musicxml === null ? 0 : 1 }
 }
 
 export function canWrite(access: LibraryAccess): boolean {
@@ -355,8 +299,7 @@ export async function putSong(
     throw new Refusal(400, 'Invalid base version')
   const meta = parseMeta(body.song)
   const batchId = parseBatchId(body.batch)
-  const bundle = parseBundle(body.bundle)
-  const serialized = JSON.stringify(bundle)
+  const { serialized, hasScore } = parseBundle(body.bundle)
   const hash = await sha256Hex(serialized)
   const now = new Date().toISOString()
   const current = await db
@@ -368,23 +311,12 @@ export async function putSong(
   if (!current && base !== null)
     return jsonResponse({ error: 'Song no longer exists', current: null }, 409)
   // What a chart is, and what was found of it: left as it was where the sender does not say (an older app does not), cleared where
-  // it says null; and whether it has a lead sheet is read from its bundle, so it cannot disagree with it
+  // it says null.
   const importSource =
     meta.importSource === undefined ? (current?.import_source ?? null) : meta.importSource
   const generator = meta.generator === undefined ? (current?.generator ?? null) : meta.generator
-  const detection =
-    meta.detection === undefined
-      ? (current?.detection ?? null)
-      : meta.detection === null
-        ? null
-        : JSON.stringify(meta.detection)
-  const form =
-    meta.form === undefined
-      ? (current?.form ?? null)
-      : meta.form === null
-        ? null
-        : JSON.stringify(meta.form)
-  const hasScore = bundle.musicxml === null ? 0 : 1
+  const detection = meta.detection === undefined ? (current?.detection ?? null) : meta.detection
+  const form = meta.form === undefined ? (current?.form ?? null) : meta.form
   // A chart that is in a church's library already, under another id, is not added again: the one that is there is told back, and
   // the sender takes it in place of its own (docs/CENTRAL_STORAGE.md, step 8: two teams' libraries become one). A person's own
   // library keeps what it is given
