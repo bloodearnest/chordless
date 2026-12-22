@@ -204,6 +204,14 @@ for personal sync. The model sends generated changes through the Worker router, 
 and response shapes against the OpenAPI source schemas, and compares results and stored records
 with the in-memory server.
 
+`tests/space-server-contract.node.test.ts` also sends mixed batches to the personal
+and team routes. It puts malformed entries between a create and an update, then
+tries a stale update. It checks the order of the results, the record returned on
+conflict and the stored version. A batch of 100 still gives a result per entry.
+A batch of 101 valid deletes must return 400 and leave the setlist in place.
+These requests deliberately skip input schema validation in the test client.
+Responses are still checked against the registered schemas.
+
 Run `just test-node tests/internal-api.node.test.ts` to exercise every method and path
 in `docs/openapi.json` through the Worker in process. The suite generates URL segments
 from the published parameter schemas. Each operation gets a cross-origin request

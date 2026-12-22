@@ -21,10 +21,9 @@ import {
   personalList,
   personalResults,
 } from '../worker/src/personal-contract.ts'
-import { handleRequest } from '../worker/src/router.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { parseSetlist } from '../worker/src/space-data.ts'
-import { modelRequest } from './contract-request.ts'
+import { contractRequest, modelRequest } from './contract-request.ts'
 import { d1Db } from './d1-db.ts'
 import { entryFor, FakeServer, initialSetlist, MODEL } from './space-server-fake.ts'
 
@@ -47,6 +46,8 @@ type Leaders = { leaderId: string | null; leaderName: string | null }[]
 
 /** A server to compare with: what it writes, and what it holds */
 interface RealServer {
+  close(): void
+  postBatch(body: unknown): Promise<Response>
   write(ops: SpaceOp[]): Promise<SpaceOpResult[]>
   list(): Promise<SpaceSetlist[]>
 }
@@ -69,14 +70,13 @@ async function personalServer(): Promise<RealServer> {
     env
   )
   const send = (method: string, path: string, body?: unknown) =>
-    handleRequest(
+    contractRequest(
       new Request(`https://example.test${path}`, {
         method,
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       }),
-      env,
-      { waitUntil() {} }
+      env
     )
   const library = libraryCreated.parse(await (await send('PUT', '/api/account/library')).json())
   for (const song of MODEL.songs)
@@ -85,10 +85,13 @@ async function personalServer(): Promise<RealServer> {
         `INSERT INTO library_songs (library_id, song_uuid, song_id, title, is_default, modified_at) VALUES (?, ?, ?, 'S', 1, ?)`
       )
       .run(library.libraryId, `uuid-${song}`, song, now)
+  const postBatch = (body: unknown) => send('POST', '/api/account/setlists/batch', body)
   return {
+    close: () => sql.close(),
+    postBatch,
     async write(ops: SpaceOp[]): Promise<SpaceOpResult[]> {
       personalChanges.parse({ ops })
-      const response = await send('POST', '/api/account/setlists/batch', { ops })
+      const response = await postBatch({ ops })
       assert.equal(response.status, 200)
       return personalResults.parse(await response.json()).results
     },
@@ -139,6 +142,8 @@ async function churchServer(): Promise<RealServer> {
       )
       .run(library, `uuid-${song}`, song, now)
   return {
+    close: () => sql.close(),
+    postBatch: body => contractRequest(request('POST', `/api/teams/${team}/batch`, body), env),
     async write(ops) {
       const response = await modelRequest(request('POST', `/api/teams/${team}/batch`, { ops }), env)
       assert.equal(response.status, 200)
@@ -235,41 +240,122 @@ const sameResult = (a: SpaceOpResult, b: SpaceOpResult) => {
     assert.deepEqual(a.current ? content(a.current as SpaceSetlist) : null, b.current ? content(b.current as SpaceSetlist) : null) // biome-ignore format: one line
 }
 
+// Deliberately bypass request-schema checks for these bodies. The Worker still
+// owes the caller one result per change, including malformed entries.
+function brokenChange(id: string, record: SpaceSetlist) {
+  const put = { kind: 'setlist', op: 'put', id, baseVersion: 1, record }
+  return fc.constantFrom(
+    null,
+    [],
+    'setlist',
+    {},
+    { ...put, kind: 'other' },
+    { ...put, op: 'other' },
+    { ...put, id: '' },
+    { ...put, baseVersion: undefined },
+    { ...put, baseVersion: '1' },
+    { kind: 'setlist', op: 'delete', id, baseVersion: 0 },
+    { ...put, record: { ...record, setlistId: 'other' } },
+    { ...put, record: { ...record, date: 'Sunday' } },
+    { ...put, record: { ...record, songs: [entryFor('a', { tempo: -1 })] } },
+    { ...put, record: { ...record, songs: [null] } }
+  )
+}
+
+const mixedBatch = (leaders: Leaders) =>
+  fc
+    .constantFrom(...MODEL.setlists)
+    .chain(id =>
+      fc
+        .tuple(recordArb(id, leaders), recordArb(id, leaders))
+        .chain(([first, last]) =>
+          fc
+            .array(brokenChange(id, last), { minLength: 1, maxLength: 8 })
+            .map(bad => ({ id, first, last, bad }))
+        )
+    )
+
 for (const [name, make, leaders] of [
   ["a person's setlists", personalServer, PERSONAL_LEADERS],
   ["a church team's setlists", churchServer, CHURCH_LEADERS],
 ] as const) {
+  test(`a bad change leaves its neighbours intact in ${name}`, async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        mixedBatch(leaders),
+        fc.boolean(),
+        async ({ id, first, last, bad }, full) => {
+          const real = await make()
+          try {
+            const create = { kind: 'setlist', op: 'put', id, baseVersion: null, record: first }
+            const update = { ...create, baseVersion: 1, record: last }
+            const stale = { ...update, record: first }
+            // Three valid changes, with a variable number of invalid entries between
+            // the first two. Exercise the 100-change boundary without 97 writes.
+            const invalid = full ? Array.from({ length: 97 }, (_, i) => bad[i % bad.length]) : bad
+            const ops = [create, ...invalid, update, stale]
+            const response = await real.postBatch({ ops })
+            assert.equal(response.status, 200)
+            const { results } = (await response.json()) as { results: SpaceOpResult[] }
+            assert.deepEqual(
+              results.map(result => result.status),
+              ['ok', ...invalid.map(() => 'invalid'), 'ok', 'conflict']
+            )
+            assert.deepEqual(results[0], { status: 'ok', version: 1 })
+            assert.deepEqual(results.at(-2), { status: 'ok', version: 2 })
+            const expected = { ...last, version: 2 }
+            sameResult(results[results.length - 1], { status: 'conflict', current: expected })
+            assert.deepEqual((await real.list()).map(content), [content(expected)])
+
+            // An oversized batch must reject all changes before applying the first delete.
+            const remove = { kind: 'setlist', op: 'delete', id, baseVersion: 2 }
+            const tooMany = await real.postBatch({ ops: Array(101).fill(remove) })
+            assert.equal(tooMany.status, 400)
+            assert.deepEqual((await real.list()).map(content), [content(expected)])
+          } finally {
+            real.close()
+          }
+        }
+      ),
+      params
+    )
+  })
+
   test(`the fake server answers every change, and holds what results, as the Worker does for ${name}`, async () => {
     await fc.assert(
       fc.asyncProperty(batchesArb(leaders), async batches => {
         const real = await make()
-        const fake = new FakeServer()
-        for (const batch of batches) {
-          // (the base versions are resolved against what the fake holds: if the two ever differ, the lists below say so)
-          const ops: SpaceOp[] = batch.map(op => {
-            const base = resolve(op.base, fake.setlists.get(op.id))
-            return op.op === 'delete'
-              ? {
-                  kind: 'setlist',
-                  op: 'delete',
-                  id: op.id,
-                  baseVersion: op.base === 'none' ? undefined : base,
-                }
-              : { kind: 'setlist', op: 'put', id: op.id, baseVersion: base, record: op.record }
-          }) as SpaceOp[]
-          const fromReal = await real.write(ops)
-          const fromFake = fake.write(structuredClone(ops))
-          assert.equal(fromReal.length, fromFake.length)
-          fromReal.forEach((result, i) => {
-            sameResult(result, fromFake[i])
-          })
-          const held = (await real.list())
-            .map(content)
-            .sort((a, b) => a.setlistId.localeCompare(b.setlistId))
-          const model = [...fake.setlists.values()]
-            .map(content)
-            .sort((a, b) => a.setlistId.localeCompare(b.setlistId))
-          assert.deepEqual(held, model)
+        try {
+          const fake = new FakeServer()
+          for (const batch of batches) {
+            // (the base versions are resolved against what the fake holds: if the two ever differ, the lists below say so)
+            const ops: SpaceOp[] = batch.map(op => {
+              const base = resolve(op.base, fake.setlists.get(op.id))
+              return op.op === 'delete'
+                ? {
+                    kind: 'setlist',
+                    op: 'delete',
+                    id: op.id,
+                    baseVersion: op.base === 'none' ? undefined : base,
+                  }
+                : { kind: 'setlist', op: 'put', id: op.id, baseVersion: base, record: op.record }
+            }) as SpaceOp[]
+            const fromReal = await real.write(ops)
+            const fromFake = fake.write(structuredClone(ops))
+            assert.equal(fromReal.length, fromFake.length)
+            fromReal.forEach((result, i) => {
+              sameResult(result, fromFake[i])
+            })
+            const held = (await real.list())
+              .map(content)
+              .sort((a, b) => a.setlistId.localeCompare(b.setlistId))
+            const model = [...fake.setlists.values()]
+              .map(content)
+              .sort((a, b) => a.setlistId.localeCompare(b.setlistId))
+            assert.deepEqual(held, model)
+          }
+        } finally {
+          real.close()
         }
       }),
       params
