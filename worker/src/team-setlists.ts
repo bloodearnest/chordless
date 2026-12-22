@@ -3,11 +3,10 @@ import type { SpaceOp, SpaceOpResult, SpaceSetlist } from '../../src/js/space-da
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { ChurchRequest } from './church-api.ts'
 import type { D1Db } from './d1.ts'
-import { etagMatches, isRecord, jsonResponse, Refusal, readJson } from './http.ts'
-import { changedSetlists, notifySetlistShares } from './share-notify.ts'
+import { etagMatches, isRecord, Refusal } from './http.ts'
+import { SETLIST_ID } from './personal-contract.ts'
+import { writeSetlistBatch } from './setlist-batch.ts'
 import { Invalid, parseSetlist } from './space-data.ts'
-
-const ID = /^[A-Za-z0-9_-]{1,64}$/
 
 interface TeamAccess {
   church: string
@@ -125,13 +124,7 @@ export async function teamSetlists(
     return Response.json(data, { headers })
   }
   if (resource === 'batch') {
-    const body = await readJson(request)
-    if (!Array.isArray(body.ops) || body.ops.length > 100) throw new Refusal(400, 'Invalid batch')
-    const results: SpaceOpResult[] = []
-    for (const op of body.ops)
-      results.push(await applyTeamSetlist(db, team, access, identity.sub, op))
-    await notifySetlistShares(env, changedSetlists(body.ops, results))
-    return jsonResponse({ results })
+    return writeSetlistBatch(request, env, op => applyTeamSetlist(db, team, access, identity.sub, op))
   }
   throw new Refusal(404, 'Not found')
 }
@@ -148,7 +141,7 @@ export async function applyTeamSetlist(
     !isRecord(value) ||
     value.kind !== 'setlist' ||
     typeof value.id !== 'string' ||
-    !ID.test(value.id)
+    !SETLIST_ID.test(value.id)
   )
     return { status: 'invalid', error: 'Not a setlist or an id' }
   const op = value as unknown as SpaceOp

@@ -5,11 +5,11 @@ import {
   RETIRED_PREFERENCE_KEYS,
 } from '../../src/js/personal-preference-keys.ts'
 
-export const personalSetlistId = /^[A-Za-z0-9_-]{1,64}$/
+export const SETLIST_ID = /^[A-Za-z0-9_-]{1,64}$/
 // Validate the envelope separately. A bad change gets its own result and the rest still run.
 const batchOf = <T extends z.ZodType>(operation: T) =>
   z.object({ ops: z.array(operation).max(100) })
-export const personalBatch = batchOf(z.unknown())
+export const setlistBatch = batchOf(z.unknown())
 
 const object = z.record(z.string(), z.unknown())
 const nullableText = z.string().nullable()
@@ -52,7 +52,7 @@ export const personalList = z.strictObject({ setlists: z.array(setlist) })
 
 const change = z.object({
   kind: z.literal('setlist'),
-  id: z.string().regex(personalSetlistId),
+  id: z.string().regex(SETLIST_ID),
   baseVersion: z.int().positive().nullable(),
 })
 const operation = z.union([
@@ -80,7 +80,7 @@ export const personalResults = z.strictObject({
 const settings = z.partialRecord(z.enum(PERSONAL_PREFERENCE_KEYS), nullableText)
 const overlays = z.strictObject({
   settings,
-  setlists: z.record(z.string().regex(personalSetlistId), object),
+  setlists: z.record(z.string().regex(SETLIST_ID), object),
   songs: z.record(z.string().min(1).max(200), object),
 })
 export const overlayDocument = z

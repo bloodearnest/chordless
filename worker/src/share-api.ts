@@ -7,8 +7,9 @@ import { answer, authenticated, body, errorBody, invalid } from './api-contract.
 import { privateResponse, Refusal, refusing } from './http.ts'
 import { requireSession } from './identity.ts'
 import { bundle } from './library-song-api.ts'
+import { SETLIST_ID } from './personal-contract.ts'
 import { setlistAccess } from './setlist-access.ts'
-import { createShare, findShare, readShare, SETLIST_ID, stopShare } from './shares.ts'
+import { createShare, findShare, readShare, stopShare } from './shares.ts'
 
 const collection = '/api/shares'
 const link = `${collection}/{shareId}`

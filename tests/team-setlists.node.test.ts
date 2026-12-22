@@ -142,7 +142,12 @@ test('church setlists enforce membership, library ownership and versions', async
     404
   )
   assert.equal((await call('admin', 'batch', { ops: Array(101).fill({}) })).status, 400)
-  assert.equal((await batch('admin', {})).status, 'invalid')
+  const mixed = await call('admin', 'batch', {
+    ops: [{}, { kind: 'setlist', id: 'absent', op: 'delete' }, null],
+  })
+  assert.equal(mixed.status, 200)
+  const { results } = (await mixed.json()) as { results: { status: string }[] }
+  assert.deepEqual(results.map(result => result.status), ['invalid', 'ok', 'invalid'])
   assert.equal(
     (await batch('admin', { kind: 'setlist', id: 'set', op: 'delete', baseVersion: -1 })).status,
     'invalid'
