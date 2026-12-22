@@ -53,7 +53,12 @@ describe('song-structure-dialog', () => {
     must(element.shadowRoot?.querySelector<HTMLElement>(selector))
   const editor = (element: SongStructureDialog) =>
     must(element.shadowRoot?.querySelector('structure-editor')?.shadowRoot)
+  /** The columns' own shadow root: the structures to start from, and their sections */
+  const columns = (element: SongStructureDialog) =>
+    must(element.shadowRoot?.querySelector('structure-columns')?.shadowRoot)
+  /** Press a button; '[data-structure="…"] ' names a structure's own (slotted under its column) */
   const press = async (element: SongStructureDialog, selector: string) => {
+    selector = selector.replace(/^\[data-structure="(\w+)"\] /, '[data-actions="$1"] ')
     inside(element, selector).click()
     await element.updateComplete
     await element.shadowRoot?.querySelector('structure-editor')?.updateComplete
@@ -63,10 +68,14 @@ describe('song-structure-dialog', () => {
     const { element, chosen } = await open()
     expect(modal(element).open).to.equal(true)
     expect(modal(element).getAttribute('heading')).to.equal('Song structure: Song')
-    expect(inside(element, '[data-structure="sheet"] .default')).to.exist
-    expect(inside(element, '[data-structure="sheet"] .summary').textContent).to.equal(
-      'Verse · Chorus ×2 · Bridge'
-    )
+    // (every structure side by side, the default marked, its sections one a line)
+    expect(columns(element).querySelector('[data-structure="sheet"] .default')).to.exist
+    expect(
+      [...columns(element).querySelectorAll('[data-structure="sheet"] .steps li')].map(li =>
+        li.textContent?.replace(/\s+/g, ' ').trim()
+      )
+    ).to.deep.equal(['Verse', 'Chorus ×2', 'Bridge'])
+    expect(columns(element).querySelectorAll('[data-structure]')).to.have.length(2)
     // (no song structure to remove yet)
     expect(element.shadowRoot?.querySelector('.remove')).to.equal(null)
     await press(element, '[data-structure="chart"] .start-from')
