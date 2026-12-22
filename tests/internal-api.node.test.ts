@@ -347,14 +347,20 @@ test('every OpenAPI operation checks origin and dispatches signed-out requests a
             const request = new Request(`https://example.test${path}`, {
               method,
               headers: { Origin: origin, 'Content-Type': 'application/json' },
-              body: method === 'POST' ? JSON.stringify(body) : undefined,
+              body: method === 'GET' ? undefined : JSON.stringify(body),
             })
             const response = await handleRequest(request, env, { waitUntil() {} }, google)
             assert.equal(response.status, status, `${key} from ${origin}`)
             assert.match(response.headers.get('Cache-Control') ?? '', /\bno-store\b/, key)
             const { data } = await checkAnswer(route, response)
-            if (status === 403)
+            if (status === 403) {
               assert.equal(data.error, 'Cross-origin requests are not allowed', key)
+              assert.equal(request.bodyUsed, false, key)
+            }
+            if (status === 401 && !publicRequests.has(key) && !cookieRequests.has(key)) {
+              assert.equal(data.error, 'Sign in first', key)
+              if (key !== 'POST /oauth/link') assert.equal(request.bodyUsed, false, key)
+            }
           }
         }),
         {

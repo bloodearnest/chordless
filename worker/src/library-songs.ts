@@ -3,7 +3,7 @@ import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env, SongBucket } from './env.ts'
 import { etagMatches, isRecord, jsonResponse, Refusal, readJson } from './http.ts'
-import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
+import { requireSession } from './identity.ts'
 import { parseBatchId, songActivity, type WriteSide } from './library-activity.ts'
 import { notifySongShares } from './share-notify.ts'
 
@@ -201,8 +201,7 @@ export async function authorizeLibrary(
 }> {
   const bucket = env.SONG_BUCKET
   if (!env.DB || !bucket) throw new Refusal(503, 'Song storage is not available')
-  const identity = await authenticate(request, [sessionProvider(env)])
-  if (!identity || identity.provider !== SESSION_PROVIDER) throw new Refusal(401, 'Sign in first')
+  const identity = await requireSession(request, env)
   const db = env.DB
   const libraryId =
     scope === 'teams'

@@ -8,7 +8,7 @@ import { registerChurches } from './church-api.ts'
 import { registerEmailImports } from './email-import-api.ts'
 import type { Env } from './env.ts'
 import { jsonResponse, privateResponse, Refusal, readJson } from './http.ts'
-import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
+import { requireSession } from './identity.ts'
 import { registerLibrary } from './library-api.ts'
 import { readOverlays, writeOverlays } from './overlays.ts'
 import {
@@ -85,9 +85,7 @@ const signedIn: MiddlewareHandler<Api> = async (c, next) => {
   const personal = personalPaths.has(c.req.path)
   if (!env.DB || (!personal && !env.SESSION_SIGNING_KEY))
     throw new Refusal(503, personal ? 'Personal storage is not available' : 'Not set up')
-  const identity = await authenticate(c.req.raw, [sessionProvider(env)])
-  if (!identity || identity.provider !== SESSION_PROVIDER)
-    return jsonResponse({ error: 'Sign in first' }, 401)
+  const identity = await requireSession(c.req.raw, env)
   if (c.req.raw.method === 'HEAD') throw new Refusal(404, 'Not found')
   c.set('accountId', identity.sub)
   c.set('db', env.DB)

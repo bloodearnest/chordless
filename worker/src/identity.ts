@@ -73,11 +73,20 @@ export function googleProvider(env: GoogleEnv, keys?: jose.JWTVerifyGetKey): Ide
   }
 }
 
+type SessionEnv = SessionKey & { DB?: D1Db }
+
+/** Require a Chordless account. Each resource still checks what that account may do. */
+export async function requireSession(request: Request, env: SessionEnv): Promise<Identity> {
+  const identity = await authenticate(request, [sessionProvider(env)])
+  if (!identity || identity.provider !== SESSION_PROVIDER) throw new Refusal(401, 'Sign in first')
+  return identity
+}
+
 /**
  * The Chordless session: its cookie (looked up in D1), or an access token the Worker signed; either way its
- * subject is an account. With no database there is no cookie to look up (a development Worker without one).
+ * subject is an account. Without the Cloudflare D1 database there is no cookie to look up (a development Worker without one).
  */
-export function sessionProvider(env: SessionKey & { DB?: D1Db }): IdentityProvider {
+export function sessionProvider(env: SessionEnv): IdentityProvider {
   const identity = (claims: { accountId: string; email: string } | null): Identity | null =>
     claims ? { provider: SESSION_PROVIDER, sub: claims.accountId, email: claims.email } : null
   return {

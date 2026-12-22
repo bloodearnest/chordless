@@ -11,7 +11,7 @@ import { churchOperations, inviteDetails, limited } from './church-management-ap
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
 import { privateResponse, Refusal, refusing } from './http.ts'
-import { authenticate, type Identity, SESSION_PROVIDER, sessionProvider } from './identity.ts'
+import { type Identity, requireSession } from './identity.ts'
 
 export interface ChurchRequest {
   request: Request
@@ -48,9 +48,7 @@ function dispatch(area: Area, handler?: Action, fallback?: Action): Handler<Api>
       if (!action && area === 'activity') throw new Refusal(405, 'Method not allowed')
       const db = c.env.DB
       if (!db) throw new Refusal(503, unavailable[area])
-      const identity = await authenticate(request, [sessionProvider(c.env)])
-      if (!identity || identity.provider !== SESSION_PROVIDER)
-        throw new Refusal(401, 'Sign in first')
+      const identity = await requireSession(request, c.env)
       if (!action) throw new Refusal(404, 'Not found')
       return action({ request, env: c.env, db, identity, params: c.req.param() })
     })
