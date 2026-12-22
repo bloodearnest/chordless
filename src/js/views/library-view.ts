@@ -816,6 +816,7 @@ export class LibraryView extends PageView {
 
       <song-info-dialog
         id="library-song-info-dialog"
+        library
         ${ref(this.#infoDialog)}
         @song-versions:changed=${(event: SongVersionsChangedEvent) => this.#versionsChanged(event)}
         @song-info-dialog:range-changed=${(event: SongRangeChangedEvent) => this.#rangeChanged(event)}

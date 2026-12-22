@@ -36,6 +36,7 @@ export class SongStructures extends LitElement {
   static override properties = {
     uuid: { attribute: false },
     db: { attribute: false },
+    editable: { type: Boolean },
     _structures: { state: true },
     _may: { state: true },
     _editing: { state: true },
@@ -44,6 +45,8 @@ export class SongStructures extends LitElement {
 
   declare uuid: string
   declare db: ChordlessDB | null
+  /** In the library: the structures can be changed there (by one who may change songs), and not from a setlist */
+  declare editable: boolean
   declare _structures: Structures | null
   declare _may: boolean
   /** The structure being edited, or none */
@@ -54,6 +57,7 @@ export class SongStructures extends LitElement {
     super()
     this.uuid = ''
     this.db = null
+    this.editable = false
     this._structures = null
     this._may = false
     this._editing = null
@@ -125,7 +129,7 @@ export class SongStructures extends LitElement {
   ]
 
   override willUpdate(changed: Map<string, unknown>): void {
-    if (changed.has('uuid') || changed.has('db')) void this._load()
+    if (changed.has('uuid') || changed.has('db') || changed.has('editable')) void this._load()
   }
 
   async _database(): Promise<ChordlessDB> {
@@ -136,7 +140,7 @@ export class SongStructures extends LitElement {
     this._editing = null
     const db = await this._database()
     const song = this.uuid ? await db.getSong(this.uuid) : undefined
-    this._may = mayChangeSong((await getSpaceById(db.spaceId))?.team?.role ?? null)
+    this._may = this.editable && mayChangeSong((await getSpaceById(db.spaceId))?.team?.role ?? null)
     this._structures = songStructures(song?.form)
   }
 

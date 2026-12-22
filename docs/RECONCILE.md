@@ -309,7 +309,7 @@ choose or edit one (with the import wizard's "confirm the order").
 
 **The library's part of (4) (built)**: the song's info dialog has a "Structure" part (`src/components/song-structures.ts`, the
 changes in `src/js/song-structures.ts`), closed at first with the default in one line; opened, the structures side by side, a column each ("SongSelect lead sheet", "SongSelect ChordPro chart", "Edited"; `src/components/structure-columns.ts`, which the setlist's "Song structure" dialog shows too), each by its sections' names (one sung again straight after itself once, with its times: "Chorus ×2"), the default marked, and why the
-sheet's may be wrong. A writer or above (anyone, in their own space) makes another the default ("Make default", a person's
+sheet's may be wrong. In the library (not from a setlist's song info, where they are shown but not changed: a setlist keeps its own), a writer or above (anyone, in their own space) makes another the default ("Make default", a person's
 choice), edits one (its sections moved up or down, taken out or added, and how many times each is sung in a row, "Chorus ×2", set with − and +; saved as the edited one, the default from then on), or
 removes the edited one (the default goes back to the person's choice, or the code's). The change is made to the song's form on the
 device and sent by the library's sync, as any change to a song's details: the Worker already takes a song's `form`. Editing a

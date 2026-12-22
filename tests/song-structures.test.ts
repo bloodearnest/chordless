@@ -59,10 +59,10 @@ describe('song-structures', () => {
     await deleteSpace(spaceId)
   })
 
-  const show = async (form: unknown = FORM) => {
+  const show = async (form: unknown = FORM, editable = true) => {
     await db.saveSong(makeSong({ uuid: 'u1', id: 'ccli-1', title: 'Song', form: form as never }))
     const element = await fixture<SongStructures>(
-      html`<song-structures .uuid=${'u1'} .db=${db}></song-structures>`
+      html`<song-structures .uuid=${'u1'} .db=${db} ?editable=${editable}></song-structures>`
     )
     await element._load()
     await element.updateComplete
@@ -230,6 +230,13 @@ describe('song-structures', () => {
     await db.saveSong(makeSong({ uuid: 'u2', id: 'ccli-2', title: 'No form' }))
     expect(await changeSongForm('u2', withoutEdited, db)).to.equal(undefined)
     expect((await db.getSong('u2'))?.form).to.equal(undefined)
+  })
+
+  it('offers no changes from a setlist: they are the library’s, and a setlist keeps its own', async () => {
+    const element = await show(FORM, false)
+    expect(root(element).querySelector('.actions')).to.equal(null)
+    // (the structures are still shown)
+    expect(steps(element, 'chart')).to.deep.equal(['Verse', 'Chorus', 'Bridge'])
   })
 
   it('offers no changes to a member who may not change songs', async () => {
