@@ -4,7 +4,7 @@ import type { D1Db } from './d1.ts'
 import type { Env, SongBucket } from './env.ts'
 import { etagMatches, isRecord, jsonResponse, Refusal, readJson } from './http.ts'
 import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
-import { activityStatements, parseBatchId, type WriteSide } from './library-activity.ts'
+import { parseBatchId, songActivity, type WriteSide } from './library-activity.ts'
 import { notifySongShares } from './share-notify.ts'
 
 const MAX_BUNDLE_BYTES = 8 * 1024 * 1024
@@ -314,7 +314,7 @@ export async function changeSongState(
   // A deletion or restore is a write of the song too, so it is in the history in the same batch
   const [change] = await db.batch([
     updateStatement,
-    ...activityStatements(db, {
+    ...songActivity(db, {
       libraryId,
       songUuid: songId,
       actorAccountId: accountId,
@@ -325,7 +325,7 @@ export async function changeSongState(
       modifiedAt: now,
       batchId: null,
       kind: deleted ? 'delete' : 'restore',
-    }),
+    }).statements,
   ])
   const updated = (change.results[0] as SongRow | undefined) ?? null
   if (!updated) {
@@ -495,7 +495,7 @@ export async function putSong(
   // The history is written in the same batch (docs/LIBRARY_HISTORY.md): an entry is only made where this write took, so a refused one leaves none
   const [result] = await db.batch([
     songWrite,
-    ...activityStatements(db, {
+    ...songActivity(db, {
       libraryId,
       songUuid: songId,
       actorAccountId: accountId,
@@ -515,7 +515,7 @@ export async function putSong(
       version: current ? current.version + 1 : 1,
       modifiedAt: now,
       batchId,
-    }),
+    }).statements,
   ])
   if (!result.meta.changes) {
     const fresh = await db

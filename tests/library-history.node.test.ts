@@ -328,3 +328,55 @@ test('a restore that loses a race to another save, or to losing the admin, chang
     0
   )
 })
+
+test('two edits in the same millisecond leave only the winning chart in history', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
+  const { put, meta, hooks, entries, sql } = setup()
+  try {
+    await put('writer', 's1', null, meta, 'original')
+    hooks.onPut = async () => {
+      hooks.onPut = undefined
+      assert.equal((await put('admin', 's1', 1, meta, 'winner')).status, 200)
+    }
+    assert.equal((await put('writer', 's1', 1, meta, 'loser')).status, 409)
+    assert.deepEqual(
+      entries().map(row => [row.version, row.actor]),
+      [
+        [1, 'writer'],
+        [2, 'admin'],
+      ]
+    )
+  } finally {
+    sql.close()
+  }
+})
+
+test('a conflicting restore in the same millisecond cannot keep a variant', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
+  const { sql, list, call, hooks, put, meta } = await threeCharts()
+  try {
+    const { entries } = await list('admin')
+    hooks.onPut = async () => {
+      hooks.onPut = undefined
+      assert.equal((await put('writer', 's1', 4, meta, 'winner')).status, 200)
+    }
+    const response = await call(
+      libraryRequest,
+      'admin',
+      'POST',
+      `${HISTORY}/${entries[3].id}/restore`,
+      {
+        baseVersion: 4,
+        keepAsVariant: { label: 'Kept' },
+      }
+    )
+    assert.equal(response.status, 409)
+    assert.equal(sql.prepare('SELECT count(*) AS n FROM library_songs').get()?.n, 1)
+    assert.deepEqual(
+      (await list('admin')).entries.map(entry => entry.kind),
+      ['edit', 'edit', 'edit', 'rename', 'import']
+    )
+  } finally {
+    sql.close()
+  }
+})

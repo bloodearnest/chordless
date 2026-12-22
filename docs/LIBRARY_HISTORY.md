@@ -74,7 +74,10 @@ that #520 has; a deleted song and its history are **kept** (below).
 
 **Imports in bulk** share a `batch`, and the feed shows them as one line ("Alex imported 137 songs"), openable.
 
-**Lost races** (a write refused by the version guard) are not logged; the device keeps its copy as now.
+**Lost races** leave no history entry. Two writes can target the same version in the same millisecond.
+The winning batch in the Cloudflare D1 database records that version in the activity table. A later
+batch checks for that entry before inserting its own. A restore keeps a variant only if its own
+activity ID was inserted. R2 may still contain an unreferenced bundle from a refused write.
 
 **Hidden setlist-only variants** (`docs/CHART_EDITOR.md`) are logged but left out of the feed unless filtered for.
 

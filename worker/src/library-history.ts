@@ -9,7 +9,7 @@
  */
 import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import { isRecord, jsonResponse, Refusal, readJson } from './http.ts'
-import { activityStatements } from './library-activity.ts'
+import { songActivity } from './library-activity.ts'
 import type { LibraryRequest } from './library-api.ts'
 import { type SongRow, sideOf, song } from './library-songs.ts'
 import { notifySongShares } from './share-notify.ts'
@@ -163,22 +163,20 @@ export async function history(
         accountId,
         accountId
       )
-    const statements = [
-      restore,
-      ...activityStatements(db, {
-        libraryId,
-        songUuid,
-        actorAccountId: accountId,
-        before: sideOf(current),
-        beforeVersion: current.version,
-        after: { ...sideOf(current), contentHash: found.hash },
-        version: current.version + 1,
-        modifiedAt: now,
-        batchId: null,
-        kind: 'revert',
-        summary: { of: found.id, ...(variantUuid ? { keptAs: variantUuid } : {}) },
-      }),
-    ]
+    const revert = songActivity(db, {
+      libraryId,
+      songUuid,
+      actorAccountId: accountId,
+      before: sideOf(current),
+      beforeVersion: current.version,
+      after: { ...sideOf(current), contentHash: found.hash },
+      version: current.version + 1,
+      modifiedAt: now,
+      batchId: null,
+      kind: 'revert',
+      summary: { of: found.id, ...(variantUuid ? { keptAs: variantUuid } : {}) },
+    })
+    const statements = [restore, ...revert.statements]
     if (keep && variantUuid) {
       const label = (keep.label as string).trim()
       const after = {
@@ -187,11 +185,12 @@ export async function history(
         variantOf: current.variant_of ?? current.song_uuid,
         variantLabel: label,
       }
+      // Only this restore's own history entry can authorize keeping its variant.
       statements.push(
         db
           .prepare(`INSERT INTO library_songs (library_id, song_uuid, song_id, title, ccli, song_key, licence, is_default, variant_of, variant_label, import_source, has_score, generator, detection, form, content_hash, bundle_ref, version, modified_at)
             SELECT ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?
-            WHERE EXISTS (SELECT 1 FROM library_songs WHERE library_id = ? AND song_uuid = ? AND version = ? AND modified_at = ?)`)
+            WHERE EXISTS (SELECT 1 FROM activity WHERE activity_id = ?)`)
           .bind(
             libraryId,
             variantUuid,
@@ -212,12 +211,9 @@ export async function history(
             current.content_hash,
             current.content_hash ? bundleKey(libraryId, variantUuid, current.content_hash) : null,
             now,
-            libraryId,
-            songUuid,
-            current.version + 1,
-            now
+            revert.activityId
           ),
-        ...activityStatements(db, {
+        ...songActivity(db, {
           libraryId,
           songUuid: variantUuid,
           actorAccountId: accountId,
@@ -227,7 +223,7 @@ export async function history(
           version: 1,
           modifiedAt: now,
           batchId: null,
-        })
+        }).statements
       )
     }
     const [result] = await db.batch(statements)
