@@ -5,6 +5,7 @@
  */
 import { expect } from '@open-wc/testing'
 import { ChordlessDB, DB_VERSION, OLDEST_UPGRADABLE } from '../src/js/db.ts'
+import { SpaceDataStore } from '../src/js/space-data-store.ts'
 import {
   oldDatabase,
   SCHEMA_V14,
@@ -46,6 +47,58 @@ describe('ChordlessDB upgrading', () => {
       expect(await schemaAfterOpening(old)).to.deep.equal(fresh)
     })
   }
+
+  it('keeps offline edits, deletions and their base revisions through an upgrade and restart', async () => {
+    const base = {
+      setlistId: 'sunday',
+      name: 'Morning',
+      date: '2026-12-20',
+      time: '',
+      type: '',
+      leaderId: null,
+      leaderName: null,
+      createdBy: null,
+      createdAt: '2026-12-18T12:00:00Z',
+      modifiedAt: '2026-12-19T12:00:00Z',
+      version: 4,
+      songs: [],
+      body: { extra: 'keep' },
+    }
+    const queued = [
+      {
+        id: 'a',
+        base,
+        change: {
+          kind: 'setlist',
+          id: base.setlistId,
+          op: 'put',
+          baseVersion: 4,
+          record: { ...base, name: 'Edited offline' },
+        },
+      },
+      {
+        id: 'b',
+        base: { ...base, setlistId: 'evening', version: 7 },
+        change: { kind: 'setlist', id: 'evening', op: 'delete', baseVersion: 7 },
+      },
+    ]
+    const name = await oldDatabase(16, SCHEMA_V16, { space_outbox: queued })
+    const pending = async () => {
+      const db = new ChordlessDB(name)
+      await db.init()
+      try {
+        return await new SpaceDataStore(db).pending()
+      } finally {
+        db.db?.close()
+      }
+    }
+    try {
+      expect(await pending()).to.deep.equal(queued)
+      expect(await pending()).to.deep.equal(queued)
+    } finally {
+      await deleteDatabase(name)
+    }
+  })
 
   it('is of the current version once opened', async () => {
     const name = await oldDatabase(OLDEST, SCHEMAS[OLDEST])
