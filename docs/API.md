@@ -102,6 +102,18 @@ and `X-Robots-Tag: noindex, nofollow`. HEAD on a share still requires sign-in. H
 a direct setlist access URL falls through to assets. The share page and live socket
 remain in the outer router.
 
+### Printing
+
+`POST /api/print/pdf` prints a signed-in person's setlist. It takes JSON with
+a mode and 1 to 60 charts and returns `application/pdf` with `private, no-store`.
+Other methods on this exact path get 405 before sign-in. The outer origin check
+still runs first.
+
+The schema describes the options clients send. The Worker keeps the existing size
+checks, defaults for missing or unrecognised options, per-account rate limit and
+[rendering behaviour](PRINTING.md). It strips lead sheets and score notes before
+passing the charts to the browser.
+
 ### Waiting email imports
 
 | Method | Path | Purpose |
@@ -236,6 +248,11 @@ The tests capture email locally.
 Run `just test-node tests/email-imports.node.test.ts` for waiting email imports.
 Generated cases vary the sender, expiry and which account reads or deletes an import.
 They check both accounts’ lists after each step, including repeated deletes.
+
+Run `just test-node tests/print-pdf.node.test.ts tests/worker-router.node.test.ts`
+for PDF dispatch and rendering contracts. Generated jobs vary the song count and
+layout. A local renderer captures what the Worker would give the browser, so no
+Cloudflare browser session is needed.
 
 ## Next steps
 

@@ -26,6 +26,8 @@ import {
   listPersonalSetlists,
   writePersonalSetlists,
 } from './personal-setlists.ts'
+import { printOperation } from './print-api.ts'
+import { handlePrintPdf, type RenderPdf } from './print-pdf.ts'
 import { registerSessions, type SessionDeps } from './session-api.ts'
 import { registerShares } from './share-api.ts'
 
@@ -37,7 +39,7 @@ const batchPath = `${setlistsPath}/batch`
 const personalPaths = new Set([overlaysPath, libraryPath, libraryAlias, setlistsPath, batchPath])
 
 export type Api = {
-  Bindings: Env & { sessionDeps?: SessionDeps }
+  Bindings: Env & { sessionDeps?: SessionDeps; renderPdf?: RenderPdf }
   Variables: { accountId: string; db: NonNullable<Env['DB']> }
 }
 
@@ -53,7 +55,7 @@ api.notFound(() => unmatched)
 
 export async function routeApi(
   request: Request,
-  env: Env,
+  env: Api['Bindings'],
   path: string,
   sessionDeps?: SessionDeps
 ): Promise<Response | undefined> {
@@ -269,3 +271,9 @@ registerShares(api, internalRoutes)
 registerSessions(api, internalRoutes)
 
 registerEmailImports(api, internalRoutes)
+
+internalRoutes.push(printOperation)
+api.on(printOperation.method, printOperation.path, c =>
+  handlePrintPdf(c.req.raw, c.env, c.env.renderPdf)
+)
+api.all(printOperation.path, () => jsonResponse({ error: 'Use POST' }, 405))
