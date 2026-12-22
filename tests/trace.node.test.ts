@@ -421,9 +421,12 @@ test('an error a handler caught and answered with a 500 is an exception on the s
       cause: new Error('SQLITE_CONSTRAINT: FOREIGN KEY'),
     })
   })
-  // (the router answers it, 500, as it did)
   const response = await caught.send('/s/abc', { traceparent: TRACEPARENT })
   assert.equal(response.status, 500)
+  assert.deepEqual(await response.json(), {
+    error: 'Internal server error',
+    message: 'Internal server error',
+  })
   const span = theSpan(caught.sent[0])
   const [event] = span.events
   assert.equal(event.name, 'exception')

@@ -37,8 +37,9 @@ names every secret `wrangler.toml` lists.
 ## Configuration is declared once and checked
 
 - **The Worker's secrets** are listed in `worker/src/config.ts` (name, whether it is needed, what it is for,
-  what a good value looks like). The Worker checks them as it starts and answers its own paths with a
-  500 naming what is wrong (never the values); `tests/config.node.test.ts` checks that `wrangler.toml` and
+  what a good value looks like). The Worker logs configuration problems once per instance, omitting
+  secret values. In production its own paths return a generic 500 with `server_misconfigured`.
+  The development Worker logs the problems and continues. `tests/config.node.test.ts` checks that `wrangler.toml` and
   `.dev.vars.example` list the same ones.
 - **The page's project** is `.env.development` / `.env.production`; `tests/environments.node.test.ts` checks
   they name different projects, and the Playwright tests check that the build carries production's and the

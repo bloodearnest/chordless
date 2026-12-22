@@ -8,7 +8,7 @@ import { routeApi } from './api.ts'
 import { churchLivePath, handleChurchLive } from './church-team-live.ts'
 import type { Env } from './env.ts'
 import type { GoogleApi } from './google-auth.ts'
-import { isCrossOrigin, jsonResponse, message } from './http.ts'
+import { internalError, isCrossOrigin, jsonResponse, message, privateResponse } from './http.ts'
 import { handleShareLive, shareLiveId } from './share-live.ts'
 import { withSharePreview } from './share-page.ts'
 import { handleTelemetry, TELEMETRY_PATH, type TelemetryDeps } from './telemetry.ts'
@@ -29,7 +29,7 @@ async function route(
 
   // (the API only: a share link's page, /s/<id>, is opened from other sites)
   if (API_PATHS.test(path) && isCrossOrigin(request, url)) {
-    return jsonResponse({ error: 'Cross-origin requests are not allowed' }, 403)
+    return privateResponse(jsonResponse({ error: 'Cross-origin requests are not allowed' }, 403))
   }
 
   try {
@@ -99,7 +99,7 @@ async function route(
   } catch (error) {
     console.error('Worker error:', message(error), error)
     recordError(error)
-    return jsonResponse({ error: 'Internal server error', message: message(error) }, 500)
+    return internalError()
   }
 }
 

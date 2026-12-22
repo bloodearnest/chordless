@@ -6,6 +6,7 @@
  * three agree (docs/ENVIRONMENTS.md).
  */
 import type { Env } from './env.ts'
+import { internalError } from './http.ts'
 
 export interface SecretSpec {
   name: keyof Env & string
@@ -104,5 +105,5 @@ export function misconfigured(request: Request, env: object): Response | null {
     console.error(`[config] The Worker is not set up: ${problems.join('; ')}`)
   }
   if ((env as { DEV_PAGES?: string }).DEV_PAGES) return null
-  return Response.json({ error: 'server_misconfigured', problems }, { status: 500 })
+  return internalError('server_misconfigured')
 }

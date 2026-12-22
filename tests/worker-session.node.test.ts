@@ -93,6 +93,7 @@ async function sessionRequest(request: Request, env: Env, now?: Date, google?: G
   assert.ok(route, path)
   const response = await routeApi(request, env, path, { now, google })
   assert.ok(response, path)
+  assert.equal(response.headers.get('Cache-Control'), 'private, no-store', path)
   await checkAnswer(route, response.clone())
   return response
 }
@@ -1269,6 +1270,7 @@ describe('the account', () => {
       }),
       e
     )
+    assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
     return { status: response.status, body: (await response.json()) as Record<string, unknown> }
   }
 
@@ -1315,9 +1317,10 @@ describe('the account', () => {
     const log = t.mock.method(console, 'error', () => {})
     assert.deepEqual(await ask(e, 'GET', ann.token), {
       status: 500,
-      body: { error: 'Internal server error', message: 'D1 is down' },
+      body: { error: 'Internal server error', message: 'Internal server error' },
     })
     assert.equal(log.mock.callCount(), 1)
+    assert.equal(log.mock.calls[0].arguments[1], 'D1 is down')
   })
 
   test('checks the session before reading JSON and preserves the account error bodies', async () => {

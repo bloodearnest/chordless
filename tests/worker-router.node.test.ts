@@ -245,7 +245,7 @@ test('only POST reaches the auth routes: other methods fall through to the asset
   ])
 })
 
-test('a route that throws is a JSON 500 with the reason, not a crash', async () => {
+test('a route that throws returns a private JSON 500 without exception details', async () => {
   const error = console.error
   console.error = () => {}
   try {
@@ -256,9 +256,11 @@ test('a route that throws is a JSON 500 with the reason, not a crash', async () 
     )
     assert.equal(response.status, 500)
     assert.equal(response.headers.get('Content-Type'), 'application/json')
-    const body = (await response.json()) as { error: string; message: string }
-    assert.equal(body.error, 'Internal server error')
-    assert.ok(body.message.length > 0)
+    assert.deepEqual(await response.json(), {
+      error: 'Internal server error',
+      message: 'Internal server error',
+    })
+    assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
   } finally {
     console.error = error
   }

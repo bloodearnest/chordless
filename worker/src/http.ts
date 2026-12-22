@@ -1,9 +1,7 @@
-import { recordError } from './trace.ts'
-
 /**
- * The text of an error, or of whatever else was thrown. An OAuth error from Google (oauth4webapi's
+ * Diagnostic text for Worker logs only. An OAuth error from Google (oauth4webapi's
  * ResponseBodyError) has the code and description Google gave, such as `invalid_client`, which its
- * message leaves out: they say what is wrong with the client, and hold no secret.
+ * message leaves out.
  */
 export function message(error: unknown): string {
   if (!(error instanceof Error)) return String(error)
@@ -47,19 +45,21 @@ export function jsonResponse(data: unknown, status = 200) {
   return Response.json(data, { status })
 }
 
-/** An answer to send as it is: thrown by a handler, and answered by `answering` */
+// Keep the existing error identifiers and the OpenAPI message field. Exception
+// text and deployment diagnostics belong in server logs only.
+export function internalError(
+  error: 'Internal server error' | 'server_misconfigured' = 'Internal server error'
+) {
+  return privateResponse(jsonResponse({ error, message: 'Internal server error' }, 500))
+}
+
+/** A handler's deliberate, client-facing refusal. */
 export class Refusal extends Error {
   status: number
   constructor(status: number, text: string) {
     super(text)
     this.status = status
   }
-}
-
-/** The status to pass on for an error from further on (the storage): a 4xx it gave, else 502 */
-function statusOf(error: unknown): number {
-  const status = (error as { status?: unknown } | null)?.status
-  return typeof status === 'number' && status >= 400 && status < 500 ? status : 502
 }
 
 /** Run a handler, answering a `Refusal` it throws with its status and text; anything else is thrown on */
@@ -69,20 +69,6 @@ export async function refusing(run: () => Promise<Response>): Promise<Response> 
   } catch (error) {
     if (error instanceof Refusal) return jsonResponse({ error: error.message }, error.status)
     throw error
-  }
-}
-
-/**
- * Run a handler. A `Refusal` is answered with its status and text; anything else is logged
- * (under `label`) and answered with the 4xx status it carries, or 502.
- */
-export async function answering(label: string, run: () => Promise<Response>): Promise<Response> {
-  try {
-    return await refusing(run)
-  } catch (error) {
-    console.error(`${label} error:`, message(error))
-    recordError(error)
-    return jsonResponse({ error: message(error) }, statusOf(error))
   }
 }
 

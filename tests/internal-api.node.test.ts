@@ -351,6 +351,7 @@ test('every OpenAPI operation checks origin and dispatches signed-out requests a
             })
             const response = await handleRequest(request, env, { waitUntil() {} }, google)
             assert.equal(response.status, status, `${key} from ${origin}`)
+            assert.match(response.headers.get('Cache-Control') ?? '', /\bno-store\b/, key)
             const { data } = await checkAnswer(route, response)
             if (status === 403)
               assert.equal(data.error, 'Cross-origin requests are not allowed', key)

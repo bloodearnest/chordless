@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { answering, etagMatches, message, readJson } from '../worker/src/http.ts'
+import { etagMatches, message, readJson } from '../worker/src/http.ts'
 
 test('message: the text of an error, or of whatever else was thrown', () => {
   assert.equal(message(new Error('Drive said no')), 'Drive said no')
@@ -32,20 +32,6 @@ test('etagMatches: If-None-Match is compared weakly, as Cloudflare makes the ETa
   assert.equal(etagMatches(asking('"abcd"'), etag), false)
   assert.equal(etagMatches(asking('W/"other"'), etag), false)
   assert.equal(etagMatches(asking(), etag), false)
-})
-
-test('answering: an error that carries a 4xx status is passed on, any other is a bad gateway', async () => {
-  const log = console.error
-  console.error = () => {}
-  try {
-    const fail = (status: number) =>
-      answering('Test', async () => Promise.reject(Object.assign(new Error('no'), { status })))
-    assert.equal((await fail(404)).status, 404)
-    assert.equal((await fail(500)).status, 502)
-    assert.equal((await answering('Test', async () => Promise.reject('plain'))).status, 502)
-  } finally {
-    console.error = log
-  }
 })
 
 test('readJson: a body that is not JSON, or not an object, is refused', async () => {
