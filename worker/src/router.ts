@@ -6,7 +6,6 @@
 
 import { routeApi } from './api.ts'
 import { churchLivePath, handleChurchLive } from './church-team-live.ts'
-import { handleEmailImports, isEmailImportPath } from './email-imports.ts'
 import type { Env } from './env.ts'
 import type { GoogleApi } from './google-auth.ts'
 import { isCrossOrigin, jsonResponse, message } from './http.ts'
@@ -45,9 +44,6 @@ async function route(
 
     // A setlist as a PDF, for a device that cannot print (docs/PRINTING.md)
     if (path === PRINT_PDF_PATH) return await handlePrintPdf(request, env)
-
-    // Setlists read from forwarded emails, waiting for the account that sent them
-    if (isEmailImportPath(path)) return await handleEmailImports(request, env)
 
     // A device joining a church team's live room (docs/LIVE_SYNC.md)
     const liveTeam = churchLivePath(path)

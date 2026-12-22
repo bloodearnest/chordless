@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { accountInfo, cleanName } from './account.ts'
 import { answer, authenticated, body, errorBody, invalid, json } from './api-contract.ts'
 import { registerChurches } from './church-api.ts'
+import { registerEmailImports } from './email-import-api.ts'
 import type { Env } from './env.ts'
 import { jsonResponse, privateResponse, Refusal, readJson } from './http.ts'
 import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
@@ -266,3 +267,5 @@ registerChurches(api, internalRoutes)
 registerShares(api, internalRoutes)
 
 registerSessions(api, internalRoutes)
+
+registerEmailImports(api, internalRoutes)

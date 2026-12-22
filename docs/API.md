@@ -102,6 +102,21 @@ and `X-Robots-Tag: noindex, nofollow`. HEAD on a share still requires sign-in. H
 a direct setlist access URL falls through to assets. The share page and live socket
 remain in the outer router.
 
+### Waiting email imports
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/email-imports` | List waiting setlists from the account's addresses, newest first |
+| GET | `/api/email-imports/{importId}` | Read one waiting setlist |
+| DELETE | `/api/email-imports/{importId}` | Remove it if present for this account |
+| GET | `/api/email-imports/{importId}/leader?team=…` | Match the leader to a worship leader in the team's church |
+
+The older dispatcher also accepted DELETE on the leader URL. It removes the whole
+import and is marked deprecated. A missing, expired or other account's import gives
+404 on read, a null leader on lookup and the same success response on delete.
+Replies use `private, no-store`. A malformed ID falls through to assets. Unsupported
+methods on valid paths, including HEAD, authenticate before returning 404.
+
 ### Sign-in and sessions
 
 All ten operations accept POST. Other methods fall through to assets. The existing
@@ -217,6 +232,10 @@ for session contracts and dispatch. Generated sequences sign in through a local 
 fake, a legacy blob, an email code or an email link. They mix refresh and cookie
 renewal, then sign out and check that both the cookie and refresh token stop working.
 The tests capture email locally.
+
+Run `just test-node tests/email-imports.node.test.ts` for waiting email imports.
+Generated cases vary the sender, expiry and which account reads or deletes an import.
+They check both accounts’ lists after each step, including repeated deletes.
 
 ## Next steps
 
