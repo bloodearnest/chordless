@@ -12372,7 +12372,7 @@
                   },
                   "setlistName": {
                     "type": "string",
-                    "description": "Only the first 200 UTF-16 code units are used."
+                    "description": "Only the first 200 Unicode code points are used."
                   },
                   "display": {
                     "type": "object",

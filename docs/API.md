@@ -122,7 +122,11 @@ a mode and 1 to 60 charts and returns `application/pdf` with `private, no-store`
 Other methods on this exact path get 405 before sign-in. The outer origin check
 still runs first.
 
-The schema describes the options clients send. The Worker returns 413 if the declared
+The Worker and OpenAPI share the print mode and chart schemas. The Worker checks
+the song count before validating individual charts so it can report the first
+invalid song by position. Printed names keep up to 200 Unicode code points.
+
+The Worker returns 413 if the declared
 or received request body exceeds 4,000,000 bytes. It stops reading at the first
 chunk over the limit, before parsing JSON or rendering. It keeps the existing
 defaults for missing or unrecognised options, per-account rate limit and

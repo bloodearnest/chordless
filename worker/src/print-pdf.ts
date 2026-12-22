@@ -10,21 +10,22 @@
  *
  * Lead sheets are not drawn (a song printed as one is sent as its chart), but the bars a part is drawn in are sent (`printCues`).
  */
+import type { z } from 'zod'
 import type { Env } from './env.ts'
-import { jsonResponse, Refusal, readCapped, refusing } from './http.ts'
+import { isRecord, jsonResponse, Refusal, readCapped, refusing } from './http.ts'
 import { requireSession } from './identity.ts'
+import { MAX_PRINT_SONGS, printChart, printMode } from './print-api.ts'
 import { annotateRequest, recordError } from './trace.ts'
 
 /** The most that is taken: a setlist's charts are a few kilobytes each, and this is a long way past a setlist */
 const MAX_BYTES = 4_000_000
-export const MAX_PRINT_SONGS = 60
 /** How long the page may take to draw, and the whole job to be made */
 const DRAW_MS = 20_000
 const JOB_MS = 45_000
 
 /** What the print page draws (src/js/print-page.ts): checked here only so that a bad body is a 400, not a blank page */
 export interface PrintPayload {
-  mode: 'everything' | 'as-set'
+  mode: z.infer<typeof printMode>
   blackAndWhite: boolean
   /** The pages are wider than tall */
   landscape: boolean
@@ -35,8 +36,17 @@ export interface PrintPayload {
   songs: Record<string, unknown>[]
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
+// Iterate by code point and stop early even when the name fills the request.
+function printName(value: unknown): string {
+  if (typeof value !== 'string') return ''
+  let name = ''
+  let count = 0
+  for (const character of value) {
+    name += character
+    if (++count === 200) break
+  }
+  return name
+}
 
 /** The bars of each part (`SongCues.placements`) a song is sent with, or null: no lead sheet, and no notes from one (`measures`) */
 function printCues(cues: unknown): Record<string, unknown> | null {
@@ -59,25 +69,26 @@ function printCues(cues: unknown): Record<string, unknown> | null {
 /** The payload if it is what the print page draws; a `Refusal` (400) if it is not */
 export function printPayload(body: unknown): PrintPayload {
   if (!isRecord(body)) throw new Refusal(400, 'The body is not an object')
-  const { mode, blackAndWhite, landscape, columns, setlistName, display, songs } = body
-  if (mode !== 'everything' && mode !== 'as-set') throw new Refusal(400, 'The mode is not known')
+  const { blackAndWhite, landscape, columns, setlistName, display, songs } = body
+  const mode = printMode.safeParse(body.mode)
+  if (!mode.success) throw new Refusal(400, 'The mode is not known')
   if (!Array.isArray(songs) || songs.length === 0 || songs.length > MAX_PRINT_SONGS)
     throw new Refusal(400, `A setlist of 1 to ${MAX_PRINT_SONGS} songs is needed`)
-  const checked = songs.map((song, place) => {
-    const sections = isRecord(song) && isRecord(song.parsed) ? song.parsed.sections : undefined
-    if (!isRecord(song) || typeof song.title !== 'string' || !Array.isArray(sections))
-      throw new Refusal(400, `Song ${place + 1} is not a chart`)
+  const checked = songs.map((value, place) => {
+    const chart = printChart.safeParse(value)
+    if (!chart.success) throw new Refusal(400, `Song ${place + 1} is not a chart`)
+    const song = chart.data
     // (the Worker draws charts only: a lead sheet, and the notes a chart takes from one, are the device's. The bars a part is drawn in
     // are kept: they are what a part with no words, or shown as chords, is drawn from)
     return { ...song, sheet: null, cues: printCues(song.cues) }
   })
   return {
-    mode,
+    mode: mode.data,
     blackAndWhite: blackAndWhite === true,
     landscape: landscape === true,
     // (one, as it was before there were two: a body that says nothing; landscape is two, as it is in the dialog)
     columns: landscape === true || columns === 2 ? 2 : 1,
-    setlistName: typeof setlistName === 'string' ? setlistName.slice(0, 200) : '',
+    setlistName: printName(setlistName),
     display: isRecord(display) ? display : {},
     songs: checked,
   }
