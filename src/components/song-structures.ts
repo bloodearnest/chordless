@@ -115,15 +115,24 @@ export class SongStructures extends LitElement {
         font-size: var(--font-ui-small);
         color: var(--text-secondary);
       }
+      /* (one a line, the width of the column, so each column's lines up with the others') */
       .actions {
         display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
+        flex-direction: column;
+        gap: 0.4rem;
         margin-top: 0.5rem;
       }
       .actions .btn {
         padding: 0.4rem 0.9rem;
         font-size: var(--font-ui-small);
+      }
+      /* (the default's place, where the others have Make default) */
+      .actions .is-default:disabled {
+        opacity: 1;
+        background: none;
+        border: 1px solid var(--border-color);
+        color: var(--text-secondary);
+        cursor: default;
       }
     `,
   ]
@@ -198,7 +207,7 @@ export class SongStructures extends LitElement {
           ? html`<div class="actions" slot="actions-${structure.name}" data-actions=${structure.name}>
             ${
               structure.isDefault
-                ? nothing
+                ? html`<button class="btn is-default" disabled aria-pressed="true">${t('structure-default')}</button>`
                 : html`<button class="btn use" ?disabled=${this._busy} @click=${() => this._use(structure.name)}>${t('structure-use')}</button>`
             }
             <button class="btn edit" ?disabled=${this._busy} @click=${() => {
