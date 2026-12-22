@@ -37,7 +37,7 @@ export const printOperation = {
     },
     400: { description: 'Invalid JSON, print mode or charts', content: errorBody },
     413: {
-      description: 'Declared length or decoded text length exceeds 4,000,000',
+      description: 'Declared or received request body exceeds 4,000,000 bytes',
       content: errorBody,
     },
     429: { description: 'Too many PDFs for this account', content: errorBody },

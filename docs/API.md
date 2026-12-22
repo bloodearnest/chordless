@@ -122,8 +122,10 @@ a mode and 1 to 60 charts and returns `application/pdf` with `private, no-store`
 Other methods on this exact path get 405 before sign-in. The outer origin check
 still runs first.
 
-The schema describes the options clients send. The Worker keeps the existing size
-checks, defaults for missing or unrecognised options, per-account rate limit and
+The schema describes the options clients send. The Worker returns 413 if the declared
+or received request body exceeds 4,000,000 bytes. It stops reading at the first
+chunk over the limit, before parsing JSON or rendering. It keeps the existing
+defaults for missing or unrecognised options, per-account rate limit and
 [rendering behaviour](PRINTING.md). It strips lead sheets and score notes before
 passing the charts to the browser.
 
