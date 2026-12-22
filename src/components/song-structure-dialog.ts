@@ -144,8 +144,9 @@ export class SongStructureDialog extends LitElement {
     this._modal.value?.close()
   }
 
+  /** Start from one of the song's structures (one it has: the buttons are its structures) */
   _start(name: StructureName): void {
-    this._editing = copyOfStructure(this._song?.form, name) ?? null
+    this._editing = copyOfStructure(this._song?.form, name) as SetlistStructure
   }
 
   _renderStarts(structures: SongStructures) {

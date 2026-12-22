@@ -567,7 +567,7 @@ export class SongCard extends LitElement {
               >${t('space-data-get-song')}</a></p>`
                 : this._renderLyricMatch()
             }
-            ${this.editMode && this.variant === 'setlist' ? this._renderStructure() : nothing}
+            ${this.editMode && this.variant === 'setlist' ? this._renderStructure(this.song) : nothing}
           </div>
 
           ${this.editMode ? this._renderEditControls() : nothing}
@@ -793,8 +793,7 @@ export class SongCard extends LitElement {
    * In a setlist's edit mode, the song's structure (docs/RECONCILE.md, "Structures"): its sections in order where a leader set one,
    * else "Song structure", which sets one. Not there for a song with no structures (no form)
    */
-  _renderStructure() {
-    const { form, _setlistEntry: entry } = this.song ?? {}
+  _renderStructure({ form, _setlistEntry: entry }: SongCardSong) {
     if (!songStructures(form)) return nothing
     const summary = entry?.structure ? summaryOf(runsFor(entry.structure.steps, form)) : ''
     return html`<button

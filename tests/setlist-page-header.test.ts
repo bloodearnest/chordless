@@ -27,6 +27,7 @@ import {
   OverviewSongClickEvent,
   OverviewSongDeleteEvent,
   OverviewSongKeyChangeEvent,
+  OverviewSongStructureEvent,
   type SetlistOverview,
 } from '../src/components/setlist-overview.ts'
 import { SetlistShareChangeEvent } from '../src/components/setlist-share.ts'
@@ -90,6 +91,14 @@ describe('the setlist page: header, menu and keys', () => {
       )
       overview.dispatchEvent(new OverviewSongDeleteEvent(99))
       expect(asked).to.equal(1)
+
+      let structured: number[] = []
+      rig.page.chooseSongStructure = async index => {
+        structured = [...structured, index]
+      }
+      overview.dispatchEvent(new OverviewSongStructureEvent(1))
+      overview.dispatchEvent(new OverviewSongStructureEvent(99))
+      expect(structured).to.deep.equal([1])
 
       let opened = 0
       rig.page._addSongModal.open = async () => {
