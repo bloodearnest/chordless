@@ -18,8 +18,7 @@ import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
 import { etagMatches, jsonResponse, Refusal, readJson } from './http.ts'
-
-export const SETLIST_ID = /^[A-Za-z0-9_-]{1,64}$/
+import { SETLIST_ID } from './personal-contract.ts'
 
 const DAY = 24 * 60 * 60 * 1000
 /** A share lasts two weeks after its setlist's date */

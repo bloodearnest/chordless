@@ -1,6 +1,6 @@
 /** Internal song sync. Both direct library and team URLs resolve to a library on every request. */
 import { z } from 'zod'
-import { errorBody, json } from './api-contract.ts'
+import { body, conditionalRead, errorBody, etagHeaders, invalid, json } from './api-contract.ts'
 import type { LibraryOperation } from './library-api.ts'
 import { changeSongState, listSongs, putSong, readSongBundle } from './library-songs.ts'
 
@@ -63,22 +63,20 @@ const upload = z
   .meta({ id: 'SongUpload' })
 const state = z.object({ baseVersion: version, deleted: z.boolean() }).meta({ id: 'SongState' })
 const saved = z.strictObject({ song, mergedInto: id.optional() }).meta({ id: 'SavedSong' })
-const invalid = { description: 'Invalid request', content: errorBody }
-const headers = { ETag: { schema: { type: 'string' as const } } }
 export const songOperations: LibraryOperation[] = [
   {
     method: 'get',
     path: '/songs',
     operationId: { libraries: 'listLibrarySongs', teams: 'listTeamSongs' },
     handler: ({ access, request }) => listSongs(access, request),
-    request: { headers: z.object({ 'If-None-Match': z.string().optional() }) },
+    request: conditionalRead,
     responses: {
       200: {
         description: 'Songs ordered by title and UUID',
-        headers,
+        headers: etagHeaders,
         content: json(z.strictObject({ songs: z.array(song) })),
       },
-      304: { description: 'Index unchanged', headers },
+      304: { description: 'Index unchanged', headers: etagHeaders },
     },
   },
   {
@@ -99,7 +97,7 @@ export const songOperations: LibraryOperation[] = [
     operationId: { libraries: 'setLibrarySongState', teams: 'setTeamSongState' },
     handler: ({ access, params, request, env }) =>
       changeSongState(access, params.songId, request, env),
-    request: { body: { required: true, content: json(state) } },
+    request: body(state),
     responses: {
       200: { description: 'Deleted or restored song', content: json(saved) },
       400: invalid,
@@ -111,7 +109,7 @@ export const songOperations: LibraryOperation[] = [
     path: '/songs/{songId}',
     operationId: { libraries: 'putLibrarySong', teams: 'putTeamSong' },
     handler: ({ access, params, request, env }) => putSong(access, params.songId, request, env),
-    request: { body: { required: true, content: json(upload) } },
+    request: body(upload),
     responses: {
       200: { description: 'Updated, unchanged or merged song', content: json(saved) },
       201: { description: 'New song', content: json(saved) },

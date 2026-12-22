@@ -1,3 +1,5 @@
+import { sha256Hex } from '../../src/js/utils/bytes.ts'
+
 /**
  * Diagnostic text for Worker logs only. An OAuth error from Google (oauth4webapi's
  * ResponseBodyError) has the code and description Google gave, such as `invalid_client`, which its
@@ -38,6 +40,19 @@ export function etagMatches(request: Request, etag: string): boolean {
   if (asked.trim() === '*') return true
   const opaque = (tag: string) => tag.trim().replace(/^W\//, '')
   return asked.split(',').some(tag => opaque(tag) === opaque(etag))
+}
+
+/** Serialize once so the ETag hashes exactly the JSON sent on a cache miss. */
+export async function conditionalJson(
+  request: Request,
+  data: object,
+  policy: 'private, no-cache' | 'private, no-store'
+) {
+  const body = JSON.stringify(data)
+  const etag = `"${await sha256Hex(body)}"`
+  const headers = { ETag: etag, 'Cache-Control': policy }
+  if (etagMatches(request, etag)) return new Response(null, { status: 304, headers })
+  return new Response(body, { headers: { ...headers, 'Content-Type': 'application/json' } })
 }
 
 /** A JSON answer */

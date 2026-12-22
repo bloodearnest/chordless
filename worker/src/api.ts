@@ -3,7 +3,17 @@ import type { RouteConfig } from '@hono/zod-openapi'
 import { type Handler, Hono, type MiddlewareHandler } from 'hono'
 import { z } from 'zod'
 import { accountInfo, cleanName } from './account.ts'
-import { answer, authenticated, body, errorBody, invalid, json } from './api-contract.ts'
+import {
+  answer,
+  authenticated,
+  body,
+  conditionalRead,
+  errorBody,
+  invalid,
+  json,
+  syncHeaders,
+  varyAuthorization,
+} from './api-contract.ts'
 import { registerChurches } from './church-api.ts'
 import { registerEmailImports } from './email-import-api.ts'
 import type { Env } from './env.ts'
@@ -116,7 +126,7 @@ const putAccount = {
   ...account,
   method: 'put',
   operationId: 'renameAccount',
-  request: { body: { required: true, content: json(rename) } },
+  request: body(rename),
   responses: {
     ...account.responses,
     400: { description: 'Invalid JSON, object or name', content: errorBody },
@@ -178,18 +188,14 @@ signedInRoute(
   c => ensurePersonalLibrary(c.var.db, c.var.accountId)
 )
 
-const listHeaders = {
-  ETag: { schema: { type: 'string' as const } },
-  'Cache-Control': { schema: { type: 'string' as const, enum: ['private, no-cache'] } },
-  Vary: { schema: { type: 'string' as const, enum: ['Authorization'] } },
-}
+const listHeaders = { ...syncHeaders, Vary: varyAuthorization }
 signedInRoute(
   {
     ...authenticated,
     path: setlistsPath,
     method: 'get',
     operationId: 'listPersonalSetlists',
-    request: { headers: z.object({ 'If-None-Match': z.string().optional() }) },
+    request: conditionalRead,
     responses: {
       ...personalErrors,
       200: {
@@ -208,7 +214,7 @@ signedInRoute(
     path: batchPath,
     method: 'post',
     operationId: 'writePersonalSetlists',
-    request: { body: { required: true, content: json(personalChanges) } },
+    request: body(personalChanges),
     responses: {
       ...personalErrors,
       200: {
@@ -227,7 +233,7 @@ signedInRoute(
     path: overlaysPath,
     method: 'get',
     operationId: 'readOverlays',
-    request: { headers: z.object({ 'If-None-Match': z.string().optional() }) },
+    request: conditionalRead,
     responses: {
       ...personalErrors,
       200: {

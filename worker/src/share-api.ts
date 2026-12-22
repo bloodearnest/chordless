@@ -3,12 +3,22 @@ import type { RouteConfig } from '@hono/zod-openapi'
 import type { Handler, Hono } from 'hono'
 import { z } from 'zod'
 import type { Api } from './api.ts'
-import { answer, authenticated, body, errorBody, invalid } from './api-contract.ts'
+import {
+  answer,
+  authenticated,
+  body,
+  conditionalRead,
+  errorBody,
+  etagHeaders,
+  invalid,
+  varyAuthorization,
+} from './api-contract.ts'
 import { privateResponse, Refusal, refusing } from './http.ts'
 import { requireSession } from './identity.ts'
 import { bundle } from './library-song-api.ts'
+import { SETLIST_ID } from './personal-contract.ts'
 import { setlistAccess } from './setlist-access.ts'
-import { createShare, findShare, readShare, SETLIST_ID, stopShare } from './shares.ts'
+import { createShare, findShare, readShare, stopShare } from './shares.ts'
 
 const collection = '/api/shares'
 const link = `${collection}/{shareId}`
@@ -51,10 +61,10 @@ const shared = details
   })
   .meta({ id: 'SharedSetlist' })
 const headers = {
-  ETag: { schema: { type: 'string' as const } },
+  ...etagHeaders,
   'Cache-Control': { schema: { type: 'string' as const, enum: ['no-cache'] } },
   'X-Robots-Tag': { schema: { type: 'string' as const, enum: ['noindex, nofollow'] } },
-  Vary: { schema: { type: 'string' as const, enum: ['Authorization'] } },
+  Vary: varyAuthorization,
 }
 const unavailable = { description: 'Sharing is not available', content: errorBody }
 const missing = { description: 'No such share or setlist', content: errorBody }
@@ -122,7 +132,7 @@ export function registerShares(api: Hono<Api>, routes: RouteConfig[]) {
       path: link,
       method: 'get',
       operationId: 'readSharedSetlist',
-      request: { params, headers: z.object({ 'If-None-Match': text.optional() }) },
+      request: { params, ...conditionalRead },
       responses: {
         200: { ...answer('Current setlist and charts', shared), headers },
         304: { description: 'Share unchanged', headers },

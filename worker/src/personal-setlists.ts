@@ -11,12 +11,11 @@
  */
 import type { SpaceOp, SpaceOpResult, SpaceSetlist } from '../../src/js/space-data-types.ts'
 import { ulid } from '../../src/js/ulid.ts'
-import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
-import { etagMatches, isRecord, jsonResponse, Refusal, readJson } from './http.ts'
-import { personalBatch, personalSetlistId } from './personal-contract.ts'
-import { changedSetlists, notifySetlistShares } from './share-notify.ts'
+import { conditionalJson, isRecord, jsonResponse } from './http.ts'
+import { SETLIST_ID } from './personal-contract.ts'
+import { writeSetlistBatch } from './setlist-batch.ts'
 import { Invalid, parseSetlist } from './space-data.ts'
 import { fromRow, type SetlistRow } from './team-setlists.ts'
 
@@ -38,7 +37,7 @@ async function apply(db: D1Db, account: string, value: unknown): Promise<SpaceOp
     !isRecord(value) ||
     value.kind !== 'setlist' ||
     typeof value.id !== 'string' ||
-    !personalSetlistId.test(value.id)
+    !SETLIST_ID.test(value.id)
   )
     return { status: 'invalid', error: 'Not a setlist or an id' }
   const op = value as unknown as SpaceOp
@@ -148,18 +147,9 @@ export async function listPersonalSetlists(db: D1Db, account: string, request: R
   // Kept by the browser and the service worker, and asked again each time (a 304 if nothing changed), as the
   // Team data is. Private: it is one person's, so a shared cache must not keep it for anyone else
   const data = { setlists: results.map(fromRow) }
-  const etag = `"${await sha256Hex(JSON.stringify(data))}"`
-  const headers = { ETag: etag, 'Cache-Control': 'private, no-cache' }
-  if (etagMatches(request, etag)) return new Response(null, { status: 304, headers })
-  return Response.json(data, { headers })
+  return conditionalJson(request, data, 'private, no-cache')
 }
 
 export async function writePersonalSetlists(db: D1Db, account: string, request: Request, env: Env) {
-  const parsed = personalBatch.safeParse(await readJson(request))
-  if (!parsed.success) throw new Refusal(400, 'Invalid batch')
-  const { ops } = parsed.data
-  const results: SpaceOpResult[] = []
-  for (const op of ops) results.push(await apply(db, account, op))
-  await notifySetlistShares(env, changedSetlists(ops, results))
-  return jsonResponse({ results })
+  return writeSetlistBatch(request, env, op => apply(db, account, op))
 }

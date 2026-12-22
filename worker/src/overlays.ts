@@ -19,11 +19,9 @@ import {
   PERSONAL_PREFERENCE_KEYS,
   RETIRED_PREFERENCE_KEYS,
 } from '../../src/js/personal-preference-keys.ts'
-import { sha256Hex } from '../../src/js/utils/bytes.ts'
 import type { D1Db } from './d1.ts'
-import { etagMatches, isRecord, Refusal, readJson } from './http.ts'
-
-const ID = /^[A-Za-z0-9_-]{1,64}$/
+import { conditionalJson, isRecord, Refusal, readJson } from './http.ts'
+import { SETLIST_ID } from './personal-contract.ts'
 
 /** The largest the document may be (a setlist's state with its annotations is a few KB) */
 const MAX_BYTES = 1024 * 1024
@@ -52,7 +50,7 @@ function parse(value: unknown): Overlays | string {
       return `Not a setting: ${key}`
   }
   for (const [id, overlay] of Object.entries(setlists))
-    if (!ID.test(id) || !isRecord(overlay)) return `Not a setlist overlay: ${id}`
+    if (!SETLIST_ID.test(id) || !isRecord(overlay)) return `Not a setlist overlay: ${id}`
   for (const [id, overlay] of Object.entries(songs))
     if (id.length < 1 || id.length > 200 || !isRecord(overlay)) return `Not a song overlay: ${id}`
   const kept = Object.fromEntries(
@@ -111,10 +109,7 @@ async function current(db: D1Db, account: string): Promise<{ version: number; bo
 
 export async function readOverlays(db: D1Db, account: string, request: Request) {
   const data = await current(db, account)
-  const etag = `"${await sha256Hex(JSON.stringify(data))}"`
-  const headers = { ETag: etag, 'Cache-Control': 'private, no-cache' }
-  if (etagMatches(request, etag)) return new Response(null, { status: 304, headers })
-  return Response.json(data, { headers })
+  return conditionalJson(request, data, 'private, no-cache')
 }
 
 export async function writeOverlays(db: D1Db, account: string, request: Request) {
