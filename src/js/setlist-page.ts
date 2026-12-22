@@ -115,7 +115,6 @@ import {
 } from './setlist/song-window.ts'
 import { WindowTuner, windowLevel } from './setlist/window-tuner.ts'
 import { controlsSetlist } from './setlist-control.ts'
-import { defaultStructure } from './setlist-structure.ts'
 import { getSongUserPrefs, setSongUserPref } from './song-user-prefs.ts'
 import { songSelectLink } from './songselect-link.ts'
 import { ensureDefaultSpace, getSpaceById, listSpaces, onChordless, syncsBack } from './space.ts'
@@ -2486,10 +2485,9 @@ export class SetlistPage {
       const space = await this._space()
       // A locally imported song has not entered the shared church library yet. Keep its entry
       // on this device until the library backend can give it a server version.
-      const record = await this._database().getSong(song.uuid)
-      const localSong = Boolean(space.team?.churchId && !record?.version)
-      // The order it is sung in: a copy of the library's default structure, kept as it is (docs/RECONCILE.md, "Structures")
-      const structure = defaultStructure(record?.form)
+      const localSong = Boolean(
+        space.team?.churchId && !(await this._database().getSong(song.uuid))?.version
+      )
 
       // Preload pads for the song's current key in the background
       if (songCurrentKey) {
@@ -2505,7 +2503,6 @@ export class SetlistPage {
           key: songCurrentKey, // Explicit snapshot of canonical key
           tempo: songCurrentTempo, // Explicit snapshot of canonical tempo
           notes: '',
-          ...(structure ? { structure } : {}),
           // (someone who does not control the setlist adds for themselves alone)
           ...(this._controls && !localSong ? {} : { local: true as const }),
         })

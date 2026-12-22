@@ -3,12 +3,11 @@
  * library, and the setlist with its details. The page that reviews the email is
  * components/setlist-email-import.ts; what it decides is passed in here.
  */
-import type { Setlist, SetlistEntry, SongRecord, SongWithContent } from './data-types.ts'
+import type { Setlist, SongRecord, SongWithContent } from './data-types.ts'
 import { type ChordlessDB, createSetlist } from './db.ts'
 import type { ImportedSong } from './email-setlist.ts'
 import { type LibrarySong, lyricsOf } from './import-plan.ts'
 import { addToLibrary } from './other-songs.ts'
-import { defaultStructure } from './setlist-structure.ts'
 
 /** The words of charts already read, by chart and its content: a chart is read once */
 export type LyricsCache = Map<string, string>
@@ -98,15 +97,6 @@ export interface ReviewedSong {
   library: LibrarySong
 }
 
-/** A song's structure for a setlist it is added to: a copy of the library's default (docs/RECONCILE.md, "Structures") */
-async function structureOf(
-  db: ChordlessDB,
-  uuid: string
-): Promise<Pick<SetlistEntry, 'structure'>> {
-  const structure = defaultStructure((await db.getSong(uuid))?.form)
-  return structure ? { structure } : {}
-}
-
 /** Save the setlist, with these songs in this order */
 export async function createImportedSetlist(
   db: ChordlessDB,
@@ -114,17 +104,14 @@ export async function createImportedSetlist(
   reviewed: ReviewedSong[]
 ): Promise<Setlist> {
   const setlist = createSetlist(details)
-  setlist.songs = await Promise.all(
-    reviewed.map(async ({ song, key, notes, library }, order) => ({
-      order,
-      songId: library.id,
-      songUuid: library.uuid,
-      key,
-      tempo: song.tempo,
-      notes,
-      ...(await structureOf(db, library.uuid)),
-    }))
-  )
+  setlist.songs = reviewed.map(({ song, key, notes, library }, order) => ({
+    order,
+    songId: library.id,
+    songUuid: library.uuid,
+    key,
+    tempo: song.tempo,
+    notes,
+  }))
   await db.saveSetlist(setlist)
   return setlist
 }
@@ -192,21 +179,17 @@ export async function updateImportedSetlist(
 ): Promise<Setlist> {
   const had = new Map(existing.songs.map(entry => [entry.songId, entry]))
   const now = new Set(reviewed.map(each => each.library.id))
-  const songs = await Promise.all(
-    reviewed.map(async ({ song, key, notes, library }) => {
-      const entry = had.get(library.id)
-      return {
-        // A song the setlist had keeps its structure: one added copies the library's
-        ...(entry ? {} : await structureOf(db, library.uuid)),
-        ...entry,
-        songId: library.id,
-        songUuid: entry?.songUuid ?? library.uuid,
-        key: key ?? entry?.key ?? null,
-        tempo: song.tempo ?? entry?.tempo ?? null,
-        notes: notes || entry?.notes || '',
-      }
-    })
-  )
+  const songs = reviewed.map(({ song, key, notes, library }) => {
+    const entry = had.get(library.id)
+    return {
+      ...entry,
+      songId: library.id,
+      songUuid: entry?.songUuid ?? library.uuid,
+      key: key ?? entry?.key ?? null,
+      tempo: song.tempo ?? entry?.tempo ?? null,
+      notes: notes || entry?.notes || '',
+    }
+  })
   const kept = [...existing.songs]
     .sort((a, b) => a.order - b.order)
     .filter(entry => !now.has(entry.songId) && keep.has(entry.songId))
