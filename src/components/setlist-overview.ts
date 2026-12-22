@@ -29,16 +29,6 @@ export class OverviewSongDeleteEvent extends Event {
   }
 }
 
-/** A song's structure button was pressed (docs/RECONCILE.md, "Structures") */
-export class OverviewSongStructureEvent extends Event {
-  static readonly type = 'setlist-overview:song-structure'
-  readonly index: number
-  constructor(index: number) {
-    super(OverviewSongStructureEvent.type, { bubbles: true, composed: true })
-    this.index = index
-  }
-}
-
 /** A song's key was changed */
 export class OverviewSongKeyChangeEvent extends Event {
   static readonly type = 'setlist-overview:song-key-change'
@@ -253,7 +243,6 @@ export class SetlistOverview extends LitElement {
                 .spaceId=${this.spaceId}
                 @song-card:click=${() => this._handleSongClick(index)}
                 @song-card:delete=${() => this._handleSongDelete(index)}
-                @song-card:structure=${() => this.dispatchEvent(new OverviewSongStructureEvent(index))}
                 @song-card:key-change=${(e: SongCardKeyChangeEvent) => this._handleSongKeyChange(index, e.key)}
                 @song-card:bpm-change=${(e: SongCardBpmChangeEvent) => this._handleSongBpmChange(index, e.bpm)}
               ></song-card>
@@ -311,7 +300,6 @@ declare global {
   interface GlobalEventHandlersEventMap {
     [OverviewSongClickEvent.type]: OverviewSongClickEvent
     [OverviewSongDeleteEvent.type]: OverviewSongDeleteEvent
-    [OverviewSongStructureEvent.type]: OverviewSongStructureEvent
     [OverviewSongKeyChangeEvent.type]: OverviewSongKeyChangeEvent
     [OverviewSongBpmChangeEvent.type]: OverviewSongBpmChangeEvent
     [OverviewAddSongEvent.type]: OverviewAddSongEvent

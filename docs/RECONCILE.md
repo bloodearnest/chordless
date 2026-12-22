@@ -280,10 +280,9 @@ intro's box, gone back to by a D.C.).
   library's, or take it away (the song is unstructured again). A step names a section by its lasting id; a section that is no
   longer in the song's form is left out.
 
-**Setting it (built)**: in a setlist's edit mode, a leader sets it from the bar under the song's header (the structure
-button, highlighted once the song has one, with its short codes on a tablet: "V1 P1 C ×2 B"; `src/components/song-bar.ts`),
-or from the overview: a song with a form has a "Song structure" button on its card,
-which shows its sections in order once it has one. It opens a dialog (`src/components/song-structure-dialog.ts`): with none,
+**Setting it (built)**: in a setlist's edit mode, a leader sets it from the song itself: the structure button in the bar under
+the song's header (highlighted once the song has one, with its short codes on a tablet: "V1 P1 C ×2 B"; `src/components/song-bar.ts`;
+not from the overview, which offers a song's key alone, as a convenience: the owner). It opens a dialog (`src/components/song-structure-dialog.ts`): with none,
 the leader starts from one of the song's structures (the default marked) and edits it in the same editor as the library's
 (`src/components/structure-editor.ts`); with one, they edit it, start again from the song's structures, or remove it. Saving it
 is a change to the setlist, as a key is, and it is `"edited": true` once its steps differ from the copy. Nothing shows it on the
