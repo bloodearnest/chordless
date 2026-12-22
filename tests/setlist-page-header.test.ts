@@ -24,7 +24,6 @@ import {
 } from '../src/components/setlist-info-dialog.ts'
 import {
   OverviewAddSongEvent,
-  OverviewSongBpmChangeEvent,
   OverviewSongClickEvent,
   OverviewSongDeleteEvent,
   OverviewSongKeyChangeEvent,
@@ -105,13 +104,6 @@ describe('the setlist page: header, menu and keys', () => {
       await waitUntil(async () => must(await rig.db.getSetlist(setlist.id)).songs[0].key === 'A')
       expect(must(await rig.db.getSetlist(setlist.id)).songs[0].key).to.equal('A')
       must(rig.page.overview.component).dispatchEvent(new OverviewSongKeyChangeEvent(0, ''))
-    })
-
-    it('changes the tempo of a song when told to', async () => {
-      const setlist = await rig.open()
-      must(rig.page.overview.component).dispatchEvent(new OverviewSongBpmChangeEvent(0, 88))
-      await waitUntil(async () => must(await rig.db.getSetlist(setlist.id)).songs[0].tempo === 88)
-      expect(must(await rig.db.getSetlist(setlist.id)).songs[0].tempo).to.equal(88)
     })
 
     it('removes the listeners from a component it replaces', async () => {

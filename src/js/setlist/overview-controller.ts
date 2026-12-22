@@ -1,6 +1,6 @@
 /**
  * The setlist page's overview: its <setlist-overview>, and its edit mode, in which the songs are
- * reordered by dragging (OverviewReorder) and their keys and tempos changed, and songs are added
+ * reordered by dragging (OverviewReorder) and their keys changed, and songs are added
  * and removed. What a change does to the setlist is the page's (OverviewHost); this is where the
  * overview's events are heard, and its edit mode kept.
  */
@@ -8,7 +8,6 @@ import type { AppHeader } from '../../components/app-header.ts'
 import {
   OverviewAddSongEvent,
   OverviewPitchChangeEvent,
-  OverviewSongBpmChangeEvent,
   OverviewSongClickEvent,
   OverviewSongDeleteEvent,
   OverviewSongKeyChangeEvent,
@@ -36,7 +35,6 @@ export interface OverviewHost {
   /** Offer songs to add */
   addSong(): void
   changeSongKeyInSetlist(index: number, key: string): Promise<void>
-  changeSongBpmInSetlist(index: number, bpm: number): Promise<void>
   /** A tuning was chosen for the setlist (null: the device's again) */
   changeSetlistTuning(tuning: Tuning | null): void
   /** An instrument pitch was chosen for the setlist (null: the device's again) */
@@ -116,11 +114,6 @@ export class OverviewController {
     component.addEventListener(
       OverviewTuningChangeEvent.type,
       ({ tuning }) => host.changeSetlistTuning(tuning),
-      { signal }
-    )
-    component.addEventListener(
-      OverviewSongBpmChangeEvent.type,
-      ({ index, bpm }) => void host.changeSongBpmInSetlist(index, bpm),
       { signal }
     )
   }
