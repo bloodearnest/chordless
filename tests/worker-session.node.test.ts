@@ -94,7 +94,7 @@ async function sessionRequest(request: Request, env: Env, now?: Date, google?: G
   const response = await routeApi(request, env, path, { now, google })
   assert.ok(response, path)
   assert.equal(response.headers.get('Cache-Control'), 'private, no-store', path)
-  await checkAnswer(route, response.clone())
+  await checkAnswer(route, response)
   return response
 }
 const googleRequest = (request: Request, env: Env, google: GoogleApi, now?: Date) =>

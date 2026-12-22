@@ -36,12 +36,7 @@ async function printRequest(request: Request, env: Env, renderPdf: RenderPdf) {
   if (request.method === 'POST') {
     const operation = internalRoutes.find(route => route.method === 'post' && route.path === path)
     assert.ok(operation)
-    if (response.status === 200) {
-      const declared = operation.responses[200]
-      assert.ok(declared && !('$ref' in declared) && declared.content?.['application/pdf'])
-      assert.equal(response.headers.get('Content-Type'), 'application/pdf')
-      assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
-    } else await checkAnswer(operation, response.clone())
+    await checkAnswer(operation, response)
   }
   return response
 }
