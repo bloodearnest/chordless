@@ -3,9 +3,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import fc from 'fast-check'
+import { Hono } from 'hono'
 import { z } from 'zod'
 import spec from '../docs/openapi.json' with { type: 'json' }
-import { internalRoutes } from '../worker/src/api.ts'
+import { type Api, internalRoutes } from '../worker/src/api.ts'
+import { pathRoutes } from '../worker/src/api-paths.ts'
 import type { Env } from '../worker/src/env.ts'
 import { personalChanges } from '../worker/src/personal-contract.ts'
 import { handleRequest } from '../worker/src/router.ts'
@@ -251,6 +253,17 @@ test('a team and its church library share the same song, content and version', a
     }),
     params
   )
+})
+
+test('route registration rejects undefined or incompatible parameter patterns', () => {
+  const { runtime } = pathRoutes(new Hono<Api>(), [], {
+    partial: /[a-z]+/,
+    prefix: /^[a-z]+/,
+    insensitive: /^[a-z]+$/i,
+  })
+  assert.throws(() => runtime('/songs/{unknown}'), /Missing pattern for unknown/)
+  for (const name of ['partial', 'prefix', 'insensitive'])
+    assert.throws(() => runtime(`/songs/{${name}}`), /anchored path pattern without flags/)
 })
 
 test('OpenAPI path parameters match the published URL, independent of older aliases', () => {

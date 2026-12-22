@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { answer, body, conditionalRead, invalid, json, syncHeaders } from './api-contract.ts'
-import { churchActivity, ENTRY_ID } from './church-activity.ts'
+import { churchActivity } from './church-activity.ts'
 import type { ChurchOperation } from './church-api.ts'
+import { ENTRY_ID } from './library-activity.ts'
 import { personalChanges, personalList, personalResults } from './personal-contract.ts'
 import { teamSetlists } from './team-setlists.ts'
 

@@ -4,8 +4,8 @@ import { body, conditionalRead, errorBody, etagHeaders, invalid, json } from './
 import type { LibraryOperation } from './library-api.ts'
 import { changeSongState, listSongs, putSong, readSongBundle } from './library-songs.ts'
 
-export const idPattern = '[A-Za-z0-9_-]{1,64}'
-const id = z.string().regex(new RegExp(`^${idPattern}$`))
+export const idPattern = /^[A-Za-z0-9_-]{1,64}$/
+const id = z.string().regex(idPattern)
 const text = z.string().nullable()
 const object = z.record(z.string(), z.unknown()).nullable()
 const metadata = z.object({
