@@ -7,6 +7,7 @@ import {
   OverviewSongClickEvent,
   OverviewSongDeleteEvent,
   OverviewSongKeyChangeEvent,
+  OverviewSongStructureEvent,
   OverviewTuningChangeEvent,
   type SetlistOverview,
 } from '../src/components/setlist-overview.ts'
@@ -16,6 +17,7 @@ import {
   SongCardDeleteEvent,
   SongCardKeyChangeEvent,
   type SongCardSong,
+  SongCardStructureEvent,
 } from '../src/components/song-card.ts'
 import { TuningChangeEvent, type TuningSelector } from '../src/components/tuning-selector.ts'
 import '../src/components/setlist-overview.ts'
@@ -97,7 +99,11 @@ describe('setlist-overview', () => {
     })
     cardAt(overview, 1).dispatchEvent(new SongCardKeyChangeEvent('E'))
     cardAt(overview, 0).dispatchEvent(new SongCardBpmChangeEvent(88))
-    expect(seen).to.deep.equal(['click 1', 'delete 0', 'key 1 E', 'bpm 0 88'])
+    overview.addEventListener(OverviewSongStructureEvent.type, event =>
+      seen.push(`structure ${(event as OverviewSongStructureEvent).index}`)
+    )
+    cardAt(overview, 1).dispatchEvent(new SongCardStructureEvent())
+    expect(seen).to.deep.equal(['click 1', 'delete 0', 'key 1 E', 'bpm 0 88', 'structure 1'])
   })
 
   describe('the instrument pitch for the setlist', () => {

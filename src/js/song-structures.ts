@@ -5,6 +5,7 @@
  * `song-form-document.ts`, so the library does not load the code that works a form out.
  */
 import type { Doubt, FormDocument, StructureName } from './song-form-document.ts'
+import { t } from './text.ts'
 
 /** A section a structure can name: its lasting id and its name in the chart ("Chorus 1") */
 export interface StructureSection {
@@ -80,6 +81,22 @@ export function songStructures(form: unknown): SongStructures | null {
     ]
   })
   return { structures, sections, chosen: kept.default.by === 'person' }
+}
+
+/** A structure's steps (ids) as runs of the sections of a song's form, those the form has not left out; none with no form */
+export function runsFor(steps: string[], form: unknown): Run[] {
+  const kept = formOf(form)
+  const byId = new Map(kept?.sections.map(({ id, name }) => [id, { id, name }]) ?? [])
+  return runsOf(steps.flatMap(id => byId.get(id) ?? []))
+}
+
+/** Runs as one line, for a summary: "Verse 1 · Chorus ×2 · Bridge" */
+export function summaryOf(runs: Run[]): string {
+  return runs
+    .map(({ section, times }) =>
+      times > 1 ? `${section.name} ${t('structure-times', { times })}` : section.name
+    )
+    .join(' · ')
 }
 
 /** Steps as runs: a section sung again straight after itself is one, with how many times */

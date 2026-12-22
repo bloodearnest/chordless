@@ -5,9 +5,11 @@ import type { FormDocument } from '../src/js/song-form-document.ts'
 import {
   defaultOf,
   formOf,
+  runsFor,
   runsOf,
   songStructures,
   stepsOf,
+  summaryOf,
   tidyRuns,
   withDefault,
   withEdited,
@@ -107,6 +109,27 @@ describe('runs: a section and how many times it is sung in a row', () => {
       { section: v, times: 1 },
     ])
     assert.deepEqual(stepsOf(runs), ['v', 'c', 'c', 'v'])
+  })
+
+  it('are a structure’s steps by the sections of a form, those it has not left out, and none with no form', () => {
+    assert.deepEqual(
+      runsFor(['v', 'c', 'c', 'gone'], form()).map(run => [run.section.name, run.times]),
+      [
+        ['Verse', 1],
+        ['Chorus', 2],
+      ]
+    )
+    assert.deepEqual(runsFor(['v'], null), [])
+  })
+
+  it('are one line for a summary, the times beside a section sung more than once', () => {
+    assert.equal(
+      summaryOf([
+        { section: v, times: 1 },
+        { section: c, times: 2 },
+      ]),
+      'Verse · Chorus ×2'
+    )
   })
 
   it('are joined again after a change, and one sung no times is left out', () => {

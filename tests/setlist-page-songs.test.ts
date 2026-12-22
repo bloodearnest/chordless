@@ -711,6 +711,45 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       expect(must(await rig.db.getSetlist(setlist.id)).songs[2]?.structure).to.equal(undefined)
     })
 
+    it('take the structure a leader chooses, lose it when they remove it, and keep it when they change nothing', async () => {
+      const setlist = await rig.open(2)
+      const form = {
+        v: 2,
+        sections: [
+          { id: 'v', name: 'Verse' },
+          { id: 'c', name: 'Chorus' },
+        ],
+        structures: { sheet: null, chart: { steps: ['v', 'c'] }, edited: null },
+        default: { structure: 'chart', by: 'code' },
+      }
+      must(rig.page.songs[0]).form = form
+      const dialog = must(rig.root.querySelector('song-structure-dialog'))
+      const asked: unknown[] = []
+      const answer = (chosen: unknown) => {
+        dialog.choose = async song => {
+          asked.push(song)
+          return chosen as never
+        }
+      }
+      const stored = async () => must(await rig.db.getSetlist(setlist.id)).songs[0]?.structure
+      const structure = { steps: ['c', 'v'], from: 'chart' as const, edited: true }
+      answer(structure)
+      await rig.page.chooseSongStructure(0)
+      expect(await stored()).to.deep.equal(structure)
+      expect(asked[0]).to.deep.include({ title: 'Alpha', form })
+      // (asked again, with the one it has)
+      answer(undefined)
+      await rig.page.chooseSongStructure(0)
+      expect(asked[1]).to.deep.include({ structure })
+      expect(await stored()).to.deep.equal(structure)
+      answer(null)
+      await rig.page.chooseSongStructure(0)
+      expect(await stored()).to.equal(undefined)
+      // (nothing for a song that is not there)
+      await rig.page.chooseSongStructure(9)
+      expect(asked).to.have.length(3)
+    })
+
     it('are not added to no setlist, and are not deleted from none', async () => {
       await rig.open()
       rig.page.currentSetlist = undefined

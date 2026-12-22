@@ -28,6 +28,8 @@ export interface RuntimeSong {
   parsed: ParsedChart
   /** What the detector found between its chart and its lead sheet (docs/DERIVED_CHARTS.md) */
   detection?: Record<string, unknown> | null
+  /** The song's form (docs/RECONCILE.md): its sections and the structures a leader can set this song's from */
+  form?: Record<string, unknown> | null
   /** Its position in the setlist */
   songIndex: number
   metadata: {
@@ -184,6 +186,7 @@ export async function buildRuntimeSongs(
     songs.push({
       ...(canonicalSong.missing ? { missing: true, ccliNumber: canonicalSong.ccliNumber } : {}),
       ...(canonicalSong.detection ? { detection: canonicalSong.detection } : {}),
+      ...(canonicalSong.form ? { form: canonicalSong.form } : {}),
       title:
         canonicalSong.deletedAt || songEntry.deletedChart
           ? t('setlist-deleted-song', { title })

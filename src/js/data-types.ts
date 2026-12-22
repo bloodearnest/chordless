@@ -458,6 +458,8 @@ export interface SongWithContent {
   libraryClash?: LibraryClash
   /** The index is known, but this device has no chart yet. */
   missing?: boolean
+  /** The song's form, as the library keeps it with the song (docs/RECONCILE.md): its sections and structures. Absent where it has none */
+  form?: Record<string, unknown> | null
   uuid: string
   id: string
   variantOf: string | null

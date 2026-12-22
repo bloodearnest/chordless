@@ -51,6 +51,21 @@ export function defaultStructure(form: unknown): SetlistStructure | undefined {
   return isSteps(steps) ? { steps: [...steps], from, edited: false } : undefined
 }
 
+/** A copy of one of a song's structures in the library, by name, for a setlist; none where the song has not that one */
+export function copyOfStructure(form: unknown, name: StructureName): SetlistStructure | undefined {
+  const kept = form as FormDocument | null | undefined
+  const structure = kept?.v === 2 ? kept.structures?.[name] : undefined
+  return isSteps(structure?.steps)
+    ? { steps: [...structure.steps], from: name, edited: false }
+    : undefined
+}
+
+/** A setlist's structure after a leader's edit: edited where its steps are not those it had */
+export function editedStructure(base: SetlistStructure, steps: string[]): SetlistStructure {
+  const same = steps.length === base.steps.length && steps.every((id, i) => id === base.steps[i])
+  return { steps: [...steps], from: base.from, edited: base.edited || !same }
+}
+
 /** A setlist structure as it came from storage or the network, or none where it is not one */
 export function readStructure(value: unknown): SetlistStructure | undefined {
   if (!value || typeof value !== 'object') return undefined
