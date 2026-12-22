@@ -9,7 +9,6 @@ import { churchLivePath, handleChurchLive } from './church-team-live.ts'
 import type { Env } from './env.ts'
 import type { GoogleApi } from './google-auth.ts'
 import { isCrossOrigin, jsonResponse, message } from './http.ts'
-import { handlePrintPdf, PRINT_PDF_PATH } from './print-pdf.ts'
 import { handleShareLive, shareLiveId } from './share-live.ts'
 import { withSharePreview } from './share-page.ts'
 import { handleTelemetry, TELEMETRY_PATH, type TelemetryDeps } from './telemetry.ts'
@@ -41,9 +40,6 @@ async function route(
 
     // The page's traces, on their way to Honeycomb (docs/OBSERVABILITY.md)
     if (path === TELEMETRY_PATH) return await handleTelemetry(request, env, ctx, telemetry)
-
-    // A setlist as a PDF, for a device that cannot print (docs/PRINTING.md)
-    if (path === PRINT_PDF_PATH) return await handlePrintPdf(request, env)
 
     // A device joining a church team's live room (docs/LIVE_SYNC.md)
     const liveTeam = churchLivePath(path)

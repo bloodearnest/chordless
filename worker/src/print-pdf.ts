@@ -15,11 +15,9 @@ import { jsonResponse, Refusal, refusing } from './http.ts'
 import { authenticate, SESSION_PROVIDER, sessionProvider } from './identity.ts'
 import { annotateRequest, recordError } from './trace.ts'
 
-export const PRINT_PDF_PATH = '/api/print/pdf'
-
 /** The most that is taken: a setlist's charts are a few kilobytes each, and this is a long way past a setlist */
 const MAX_BYTES = 4_000_000
-const MAX_SONGS = 60
+export const MAX_PRINT_SONGS = 60
 /** How long the page may take to draw, and the whole job to be made */
 const DRAW_MS = 20_000
 const JOB_MS = 45_000
@@ -63,8 +61,8 @@ export function printPayload(body: unknown): PrintPayload {
   if (!isRecord(body)) throw new Refusal(400, 'The body is not an object')
   const { mode, blackAndWhite, landscape, columns, setlistName, display, songs } = body
   if (mode !== 'everything' && mode !== 'as-set') throw new Refusal(400, 'The mode is not known')
-  if (!Array.isArray(songs) || songs.length === 0 || songs.length > MAX_SONGS)
-    throw new Refusal(400, `A setlist of 1 to ${MAX_SONGS} songs is needed`)
+  if (!Array.isArray(songs) || songs.length === 0 || songs.length > MAX_PRINT_SONGS)
+    throw new Refusal(400, `A setlist of 1 to ${MAX_PRINT_SONGS} songs is needed`)
   const checked = songs.map((song, place) => {
     const sections = isRecord(song) && isRecord(song.parsed) ? song.parsed.sections : undefined
     if (!isRecord(song) || typeof song.title !== 'string' || !Array.isArray(sections))
@@ -143,7 +141,6 @@ export function handlePrintPdf(
   render: RenderPdf = renderWithBrowser
 ): Promise<Response> {
   return refusing(async () => {
-    if (request.method !== 'POST') return jsonResponse({ error: 'Use POST' }, 405)
     if (!env.DB || !env.SESSION_SIGNING_KEY) return jsonResponse({ error: 'Not set up' }, 503)
     const identity = await authenticate(request, [sessionProvider(env)])
     if (!identity || identity.provider !== SESSION_PROVIDER) throw new Refusal(401, 'Sign in first')

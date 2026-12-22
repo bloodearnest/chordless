@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import fc from 'fast-check'
+import { internalRoutes, routeApi } from '../worker/src/api.ts'
 import type { Env } from '../worker/src/env.ts'
-import { handlePrintPdf, type PrintPayload, printPayload } from '../worker/src/print-pdf.ts'
+import { type PrintPayload, printPayload, type RenderPdf } from '../worker/src/print-pdf.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { withWorkerSpan } from '../worker/src/trace.ts'
+import { checkAnswer, checkInput } from './api-contract.ts'
 import { d1Db } from './d1-db.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
@@ -24,6 +27,24 @@ const body = (set: Record<string, unknown> = {}) => ({
   songs: [song('One'), song('Two', { songIndex: 1 })],
   ...set,
 })
+
+const path = '/api/print/pdf'
+
+async function printRequest(request: Request, env: Env, renderPdf: RenderPdf) {
+  const response = await routeApi(request, { ...env, renderPdf }, path)
+  assert.ok(response)
+  if (request.method === 'POST') {
+    const operation = internalRoutes.find(route => route.method === 'post' && route.path === path)
+    assert.ok(operation)
+    if (response.status === 200) {
+      const declared = operation.responses[200]
+      assert.ok(declared && !('$ref' in declared) && declared.content?.['application/pdf'])
+      assert.equal(response.headers.get('Content-Type'), 'application/pdf')
+      assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
+    } else await checkAnswer(operation, response.clone())
+  }
+  return response
+}
 
 function world(env: Partial<Env> = {}) {
   const { db } = d1Db()
@@ -52,7 +73,7 @@ function world(env: Partial<Env> = {}) {
       headers?: Record<string, string>
     } = {}
   ) =>
-    handlePrintPdf(
+    printRequest(
       new Request('https://chordless.app/api/print/pdf', {
         method,
         headers: {
@@ -218,7 +239,7 @@ test('a browser that fails with something that is not an Error is still a 502', 
 })
 
 /** The request's span, as the Worker sends it for the PDF route, whatever the stand-in browser does */
-async function spanOf(render: Parameters<typeof handlePrintPdf>[2]) {
+async function spanOf(render: RenderPdf) {
   const { db } = d1Db()
   const env = {
     DB: db,
@@ -251,7 +272,7 @@ async function spanOf(render: Parameters<typeof handlePrintPdf>[2]) {
         return new Response('{}')
       },
     },
-    () => handlePrintPdf(request, env, render)
+    () => printRequest(request, env, render)
   )
   await Promise.all(pending)
   const span = sent[0].resourceSpans[0].scopeSpans[0].spans[0]
@@ -336,4 +357,65 @@ test('a stalled browser reaches the PDF deadline and returns a retryable failure
   })
   assert.equal(answer.status, 502)
   assert.match(await answer.text(), /try again/)
+})
+
+test('generated print jobs respect chart limits, layout and score removal', async () => {
+  const { send, rendered } = world()
+  const operation = internalRoutes.find(route => route.method === 'post' && route.path === path)
+  assert.ok(operation)
+  await fc.assert(
+    fc.asyncProperty(
+      fc.record({
+        mode: fc.constantFrom('everything', 'as-set'),
+        columns: fc.option(fc.constantFrom(1, 2), { nil: undefined }),
+        landscape: fc.option(fc.boolean(), { nil: undefined }),
+        blackAndWhite: fc.option(fc.boolean(), { nil: undefined }),
+        setlistName: fc.string({ maxLength: 240 }),
+      }),
+      fc.oneof(fc.constantFrom(0, 1, 60, 61), fc.integer({ min: 1, max: 60 })),
+      fc.string(),
+      async (options, count, title) => {
+        const bars = { bars: [{ measure: 0, chords: [] }] }
+        const cues = { measures: ['notes'], placements: [bars, null] }
+        const songs = Array.from({ length: count }, (_, songIndex) =>
+          song(title, { songIndex, cues })
+        )
+        const job = { ...options, songs }
+        rendered.length = 0
+        const response = await send(job)
+        if (count === 0 || count > 60) {
+          assert.throws(() => checkInput(operation, job))
+          assert.equal(response.status, 400)
+          assert.equal(rendered.length, 0)
+          return
+        }
+        checkInput(operation, job)
+        assert.equal(response.status, 200)
+        assert.equal(rendered.length, 1)
+        const { payload } = rendered[0]
+        assert.equal(payload.columns, options.landscape ? 2 : (options.columns ?? 1))
+        assert.equal(payload.mode, options.mode)
+        assert.equal(payload.blackAndWhite, options.blackAndWhite ?? false)
+        assert.equal(payload.landscape, options.landscape ?? false)
+        assert.equal(payload.setlistName, options.setlistName.slice(0, 200))
+        assert.deepEqual(
+          payload.songs,
+          songs.map(chart => ({
+            ...chart,
+            sheet: null,
+            cues: {
+              melody: { title: null, notice: [], measures: [] },
+              key: '',
+              measures: [],
+              placements: [bars, null],
+            },
+          }))
+        )
+      }
+    ),
+    {
+      seed: Number(process.env.CHORDLESS_FUZZ_SEED ?? 20261222),
+      numRuns: Number(process.env.CHORDLESS_FUZZ_RUNS ?? 40),
+    }
+  )
 })
