@@ -6,6 +6,7 @@ import {
   type ShownStructure,
   type SongStructures as Structures,
   songStructures,
+  summaryOf,
   withDefault,
   withEdited,
   withoutEdited,
@@ -48,6 +49,7 @@ export class SongStructures extends LitElement {
     _structures: { state: true },
     _may: { state: true },
     _editing: { state: true },
+    _tab: { state: true },
     _busy: { state: true },
   }
 
@@ -57,6 +59,8 @@ export class SongStructures extends LitElement {
   declare _may: boolean
   /** The structure being edited, or none */
   declare _editing: StructureName | null
+  /** The structure whose tab is chosen: the default where none is, or it is gone */
+  declare _tab: StructureName | null
   declare _busy: boolean
 
   constructor() {
@@ -66,6 +70,7 @@ export class SongStructures extends LitElement {
     this._structures = null
     this._may = false
     this._editing = null
+    this._tab = null
     this._busy = false
   }
 
@@ -76,13 +81,45 @@ export class SongStructures extends LitElement {
         display: block;
         margin-top: 1rem;
       }
-      h3 {
-        margin: 0 0 0.25rem;
-        font-size: var(--font-ui);
+      summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0 0.75rem;
+        padding: 0.4rem 0;
+        list-style: none;
+        cursor: pointer;
       }
-      h4 {
-        margin: 0;
-        font-size: var(--font-ui);
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      .heading::before {
+        content: '▸';
+        display: inline-block;
+        width: 1em;
+        transition: transform 0.15s;
+      }
+      details[open] .heading::before {
+        transform: rotate(90deg);
+      }
+      summary:focus-visible {
+        outline: 2px solid var(--focus-ring, #3498db);
+        outline-offset: 2px;
+      }
+      .heading {
+        font-weight: 600;
+      }
+      .line {
+        flex: 1 1 12rem;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: var(--font-ui-small);
+        color: var(--text-secondary);
+      }
+      details[open] .line {
+        display: none;
       }
       .intro,
       .why,
@@ -90,50 +127,64 @@ export class SongStructures extends LitElement {
         font-size: var(--font-ui-small);
         color: var(--text-secondary);
       }
-      .structures {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-        gap: 0.75rem;
+      .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem;
         margin-top: 0.6rem;
+        border-bottom: 1px solid var(--border-color);
+      }
+      .tab {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        max-width: 100%;
+        text-align: left;
+        gap: 0.4rem;
+        padding: 0.4rem 0.75rem;
+        border: none;
+        border-bottom: 2px solid transparent;
+        background: none;
+        color: var(--text-secondary);
+        font: inherit;
+        font-size: var(--font-ui-small);
+        cursor: pointer;
+      }
+      .tab[aria-selected='true'] {
+        border-bottom-color: var(--button-bg, #2477ad);
+        color: inherit;
+        font-weight: 600;
+      }
+      .tab:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .tab:focus-visible {
+        outline: 2px solid var(--focus-ring, #3498db);
+        outline-offset: -2px;
+      }
+      .default {
+        padding: 0 0.4rem;
+        border-radius: 1em;
+        background: var(--tint);
+        font-weight: normal;
       }
       .structure {
         min-width: 0;
-        padding: 0.6rem 0.75rem;
-        border: 1px solid var(--border-color);
-        border-radius: 0.5em;
-      }
-      .structure.editing {
-        grid-column: 1 / -1;
-      }
-      .title {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 0 0.75rem;
-      }
-      .default {
-        padding: 0 0.5rem;
-        border-radius: 1em;
-        background: var(--tint);
+        padding-top: 0.4rem;
       }
       ol {
         list-style: none;
-        margin: 0.4rem 0;
+        margin: 0.2rem 0 0.4rem;
         padding: 0;
       }
       li {
         display: flex;
-        align-items: center;
-        gap: 0.25rem;
-        min-height: 1.75rem;
-        border-bottom: 1px solid var(--tint-border);
-      }
-      li:last-child {
-        border-bottom: none;
+        align-items: baseline;
+        gap: 0.5rem;
+        padding: 0.1rem 0;
       }
       .name {
-        flex: 1;
         min-width: 0;
         overflow-wrap: break-word;
       }
@@ -195,10 +246,13 @@ export class SongStructures extends LitElement {
   }
 
   _remove(): Promise<void> {
+    this._tab = null
     return this._change(withoutEdited)
   }
 
   _save(steps: string[]): Promise<void> {
+    // (the edited one, which is then the default, is shown)
+    this._tab = 'edited'
     return this._change(form => withEdited(form, steps, { at: new Date().toISOString() }))
   }
 
@@ -206,11 +260,7 @@ export class SongStructures extends LitElement {
     const may = this._may && !this._editing
     const editing = this._editing === structure.name
     return html`
-      <section class="structure ${editing ? 'editing' : ''}" data-structure=${structure.name}>
-        <div class="title">
-          <h4>${t(NAME_TEXT[structure.name])}</h4>
-          ${structure.isDefault ? html`<span class="default">${t('structure-default')}</span>` : nothing}
-        </div>
+      <section class="structure" role="tabpanel" data-structure=${structure.name}>
         ${
           editing
             ? html`<structure-editor
@@ -258,12 +308,35 @@ export class SongStructures extends LitElement {
   override render() {
     const structures = this._structures
     if (!structures) return nothing
+    const shown = structures.structures
+    const fallback = shown.find(structure => structure.isDefault) ?? (shown[0] as ShownStructure)
+    const selected = shown.find(structure => structure.name === this._tab) ?? fallback
     return html`
-      <h3>${t('structures-heading')}</h3>
-      <div class="intro">${t('structures-intro')}</div>
-      <div class="structures">
-        ${structures.structures.map(structure => this._renderStructure(structure, structures))}
-      </div>
+      <details>
+        <summary>
+          <span class="heading">${t('structures-heading')}</span>
+          <span class="line">${summaryOf(fallback.runs)}</span>
+        </summary>
+        <div class="intro">${t('structures-intro')}</div>
+        <div class="tabs" role="tablist">
+          ${shown.map(
+            structure => html`<button
+              class="tab"
+              role="tab"
+              data-tab=${structure.name}
+              aria-selected=${structure === selected ? 'true' : 'false'}
+              ?disabled=${Boolean(this._editing) && structure !== selected}
+              @click=${() => {
+                this._tab = structure.name
+              }}
+            >
+              ${t(NAME_TEXT[structure.name])}
+              ${structure.isDefault ? html`<span class="default">${t('structure-default')}</span>` : nothing}
+            </button>`
+          )}
+        </div>
+        ${this._renderStructure(selected, structures)}
+      </details>
     `
   }
 }
