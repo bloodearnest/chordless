@@ -3,35 +3,16 @@ import { z } from 'zod'
 import { body, conditionalRead, errorBody, etagHeaders, invalid, json } from './api-contract.ts'
 import type { LibraryOperation } from './library-api.ts'
 import { changeSongState, listSongs, putSong, readSongBundle } from './library-songs.ts'
+import { bundle, metadata } from './song-contract.ts'
 
 export const idPattern = /^[A-Za-z0-9_-]{1,64}$/
 const id = z.string().regex(idPattern)
-const text = z.string().nullable()
-const object = z.record(z.string(), z.unknown()).nullable()
-const metadata = z.object({
-  songId: z.string().min(1).max(200),
-  title: z.string().max(2000),
-  ccli: text,
-  key: text,
-  licence: text,
-  isDefault: z.boolean(),
-  variantOf: text,
-  variantLabel: z.string().max(200),
-  importSource: z
-    .string()
-    .regex(/^[a-z][a-z0-9-]{0,31}$/)
-    .nullable()
-    .optional(),
-  generator: z.int().min(1).max(9999).nullable().optional(),
-  detection: object.optional(),
-  form: object.optional(),
-})
 export const song = metadata
   .required()
   .extend({
     songUuid: id,
     hasScore: z.boolean().nullable(),
-    contentHash: text,
+    contentHash: z.string().nullable(),
     fileRef: z.null(),
     version: z.int().positive(),
     modifiedAt: z.string(),
@@ -39,18 +20,6 @@ export const song = metadata
   })
   .strict()
   .meta({ id: 'LibrarySong' })
-export const bundle = z
-  .object({
-    format: z.literal(1),
-    chordpro: z.string(),
-    musicxml: text,
-    base: z.string().optional(),
-    editedFrom: z.string().min(1).max(128).optional(),
-  })
-  .meta({
-    id: 'SongBundle',
-    description: 'At most 8 MiB serialized. Include base and editedFrom together for edits.',
-  })
 const version = z.int().positive()
 const upload = z
   .object({

@@ -431,11 +431,11 @@ test('library song bundles are private, versioned and stored under their library
     await request('admin', 'PUT', '/api/libraries/personal-admin/songs/large-song', {
       baseVersion: null,
       song: meta,
-      bundle: { format: 1, chordpro: 'x'.repeat(8 * 1024 * 1024), musicxml: null },
+      bundle: { format: 1, chordpro: 'é'.repeat(4 * 1024 * 1024), musicxml: null },
     }),
     env
   )
-  assert.equal(tooLarge.status, 413)
+  assert.equal(tooLarge.status, 413, 'the limit counts UTF-8 bytes including the JSON envelope')
 
   const archivedUpload = await libraryRequest(
     await request('admin', 'PUT', '/api/libraries/personal-admin/songs/archived-song', {

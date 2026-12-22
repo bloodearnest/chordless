@@ -46,8 +46,10 @@ The following paths are relative to `/api/libraries/{scopeId}` or `/api/teams/{s
 calls with the extra `library/` segment for a library or without it for a team still work.
 The Worker calls `authorizeLibrary` before dispatch, including for unknown pad paths
 and unsupported methods. PDF staging keeps its early 404 for methods other than POST. Responses vary by Authorization and use `private, no-store`,
-including refusals and 304s. The existing metadata and bundle parsers enforce size limits
-and paired edit fields. A bundle keeps its original field order for serialization and hashing.
+including refusals and 304s. Song uploads and OpenAPI share the metadata and bundle schemas in
+`worker/src/song-contract.ts`. The upload reader also checks size limits and paired edit
+fields. It serializes the original bundle once for the size check, content hash and R2
+write, preserving field order and any extra fields sent by newer clients.
 
 ### Churches and teams
 

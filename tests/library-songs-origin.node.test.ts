@@ -309,3 +309,43 @@ test('a bundle keeps the text before an edit, with the hash of it, and has both 
     400
   )
 })
+
+test('song upload keeps the original bundle field order and fields from newer clients', async () => {
+  const { meta, put, objects, read } = await setup()
+  const sent = {
+    musicxml: null,
+    extra: { label: 'refrain' },
+    chordpro: '{title: Alleluia}\n[G]Alléluia',
+    format: 1,
+  }
+  const serialized = JSON.stringify(sent)
+  assert.equal((await put('a', null, meta(), sent)).status, 201)
+  assert.deepEqual([...objects.values()], [serialized])
+  const saved = await read('a')
+  assert.equal(saved.song.contentHash, await sha256Hex(serialized))
+  assert.deepEqual(saved.bundle, sent)
+  assert.equal((await put('a', 1, meta(), sent)).status, 200)
+  assert.equal((await read('a')).song.version, 1)
+})
+
+test('invalid metadata takes precedence over a bad bundle and neither reaches storage', async () => {
+  const { meta, bundle, put, objects, sql } = await setup()
+  assert.equal((await put('a', null, null, bundle())).status, 400)
+  for (const over of [
+    { songId: '' },
+    { songId: 'x'.repeat(201) },
+    { title: 'x'.repeat(2001) },
+    { variantLabel: 'x'.repeat(201) },
+    { isDefault: 1 },
+    { ccli: 123 },
+    { key: false },
+    { licence: {} },
+    { variantOf: [] },
+  ]) {
+    const response = await put('a', null, meta(over), bundle({ format: 2 }))
+    assert.equal(response.status, 400)
+    assert.deepEqual(await response.json(), { error: 'Invalid song metadata' })
+  }
+  assert.equal(objects.size, 0)
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM library_songs').get()?.n, 0)
+})
