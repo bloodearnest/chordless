@@ -73,6 +73,10 @@ within a week.
 - **On every pull request, on Linux:** two shards in the `e2e-linux` matrix, with Playwright's build of WebKit for Linux. It
   always gets a runner. It is **advisory** while it is new there (`continue-on-error`): a failure shows on the pull request
   and does not stop a merge. Take that line out to make it required, once it has been steady.
+  A job that runs out of its time is *cancelled*, not failed, and `ci-ok` does not let that pass: the steps that can hang have
+  limits of their own, under the job's. What hung was the download of the 172 Ubuntu packages WebKit needs, from a mirror that is
+  at times very slow (4 of the first 36 jobs took from 12 minutes to their whole 20): each try at it has a minute (1 to 3 seconds is usual), and the
+  next goes on from there with another mirror (`scripts/ci/install-browser.sh`).
 - **Every day, on a Mac:** `macos-webkit.yml`, every test, on `main`. It is what is nearest to Safari itself: Linux's build
   has other fonts, media and system parts. A break only a Mac shows is found within a day, after the merge. Its schedule
   (21:23 UTC) is early on purpose: in December 2026 GitHub started this repository's daily schedules 6 to 8 hours late, which makes

@@ -218,8 +218,10 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    # WebKit is advisory while it is new here (2026-12-23): a failure shows on the pull request and blocks nothing
+    timeout-minutes: 25
+    # WebKit is advisory while it is new here (2026-12-23): a failure shows on the pull request and blocks nothing. Only a
+    # failure: a job that runs out of its own time is cancelled, which ci-ok does not let pass, so the steps that can hang have
+    # limits, which come to less than the job's
     continue-on-error: ${{ matrix.browser == 'webkit' }}
     permissions:
       contents: read
@@ -233,6 +235,7 @@ jobs:
         with:
           persist-credentials: false
       - id: setup
+        timeout-minutes: 10
         uses: ./.github/actions/setup
         with:
           tools: node just
@@ -240,7 +243,8 @@ jobs:
       - run: scripts/ci/fake-dev-vars.sh
       # In WebKit, not the tests tagged @logic: they do not depend on the browser, and Chromium runs them. The
       # weekly run, and a run by hand, run them there too
-      - run: |
+      - timeout-minutes: 12
+        run: |
           if [ "$BROWSER" = chromium ] || [ "$EVENT" = schedule ] || [ "$EVENT" = workflow_dispatch ]; then
             just test-e2e "$BROWSER" --shard="$SHARD/2"
           else
