@@ -42,6 +42,10 @@ to be tuned (they are constants in one place now, and a preference later).
 | Highest note | C♯5 or lower | D5 to E5 | F5 and above |
 | Lowest note | B3 or higher | G3 to A♯3 | F♯3 and below |
 
+These bands choose the words and the icon. The colour is finer: it goes from green to red a step for
+each semitone the key is out of the green (`out`, the worse end's), so one step out is not shown as bad
+as three. It is fully red at 6: a song's octave is chosen for it, so few keys are further out.
+
 A key is as good as its worse end. Many songs start out red in their original key (a song written
 for a man's voice, sung by a woman or a congregation, is often too high); the picker is for seeing
 which keys it stops being red in.
@@ -49,10 +53,10 @@ which keys it stops being red in.
 ## In the picker
 
 Built: `key-selector` takes the song's `range` and the key it is written in (`rangeKey`), and every
-key in its list is marked by `rangeStatus` (`describeRange` in `voice-range.ts` gives the tone, direction and
-words). A song with no range, or no key to measure it from, shows the picker as it was.
+key in its list is marked by `rangeStatus` (`describeRange` in `voice-range.ts` gives the tone, the semitones out, direction
+and words). A song with no range, or no key to measure it from, shows the picker as it was.
 
-- **Not by colour alone.** Each key has a round badge of its tone with an icon that says which way:
+- **Not by colour alone.** Each key has a round badge, from green to red, with an icon that says which way:
   a tick when it fits; a triangle up for the top at the edge (yellow), two stacked when too high
   (red); down for the bottom, the same; one up over one down when both ends are out. Every badge
   is drawn the same size (an SVG, not characters: side-by-side arrows would be wider than one),
@@ -61,10 +65,11 @@ words). A song with no range, or no key to measure it from, shows the picker as 
   colour, which reads the same on the popup's navy and on the lighter row of the key in use
   (coloured text on that row fails the contrast check).
 - **The notes, to say what the colour means.** Each key's row also says the lead sheet's lowest and
-  highest note in that key ("E4–F#5", named as the key names them), with the one that is out of
-  range in bold: A is red because the top is F#5. The screen-reader label has the same text, as it
-  must contain what is shown ("A +2, E4–F#5, too high"). The notes are in the full text colour: a
-  muted one fails the contrast check on the lighter row of the key in use.
+  highest note in that key ("E4–F#5", named as the key names them): A is red because the top is F#5. They support
+  the choice and are not what is chosen, so they are smaller than the key and muted, with the one that
+  is out of range in the full text colour. The screen-reader label has the same text, as it
+  must contain what is shown ("A +2, E4–F#5, too high"). On the lighter row of the key in use
+  they are all in the full text colour, as muted text fails the contrast check there.
 - **Only while choosing.** The badges are in the list of keys, where a key is chosen (the key in
   use is marked there too). The picker's button, and the key shown once chosen, are plain: the fit
   is for choosing, and then it gets out of the way.

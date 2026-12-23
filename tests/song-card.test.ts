@@ -156,7 +156,7 @@ describe('song-card', () => {
         option => option.querySelector('.option-label')?.textContent?.trim() === 'A'
       )
       const badge = must(keyA?.querySelector('.range-badge'))
-      expect(badge.classList.contains('tone-red')).to.equal(true)
+      expect(badge.getAttribute('data-out')).to.equal('5')
       expect(badge.getAttribute('data-direction')).to.equal('high')
     })
 
