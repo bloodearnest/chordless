@@ -7,6 +7,8 @@ import {
 import { rich } from '../js/rich-text.ts'
 import { resetDeviceId, supportId } from '../js/telemetry/ids.ts'
 import { t } from '../js/text.ts'
+import { renderCheckboxSetting } from './setting-row.ts'
+import { settingStyles } from './shared-styles.ts'
 
 /**
  * The switch for the anonymous usage reports (docs/OBSERVABILITY.md), and the support id that finds a
@@ -23,22 +25,11 @@ export class UsageReportsSetting extends LitElement {
   declare supportId: string
 
   static override styles = [
+    settingStyles,
     css`
       :host {
         display: block;
         margin: 1rem 0;
-      }
-
-      .toggle {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.75rem;
-        font-weight: 600;
-      }
-
-      .toggle input[type='checkbox'] {
-        width: 1.25rem;
-        height: 1.25rem;
       }
 
       p {
@@ -93,8 +84,7 @@ export class UsageReportsSetting extends LitElement {
     this.supportId = this._supportIdNow()
   }
 
-  _onTelemetryToggle(event: Event): void {
-    const value = (event.currentTarget as HTMLInputElement).checked
+  _setTelemetry(value: boolean): void {
     this.telemetry = value
     setTelemetryPreference(value)
     // (the app forgets the id when it hears of this, but this page does not run the app)
@@ -104,16 +94,13 @@ export class UsageReportsSetting extends LitElement {
 
   override render() {
     return html`
-      <label class="toggle" for="toggle-telemetry">
-        <input
-          type="checkbox"
-          id="toggle-telemetry"
-          name="usage-reports"
-          ?checked=${this.telemetry}
-          @change=${this._onTelemetryToggle}
-        />
-        <span>${t('usage-toggle')}</span>
-      </label>
+      <div class="settings">
+        ${renderCheckboxSetting(
+          { id: 'toggle-telemetry', label: t('usage-toggle') },
+          this.telemetry,
+          on => this._setTelemetry(on)
+        )}
+      </div>
       ${
         this.supportId
           ? html`<p class="support-id">

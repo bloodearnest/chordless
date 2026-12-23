@@ -65,10 +65,9 @@ preferences
 - localisation (raised 2026-11-30, later): the words are already in one Fluent file (`src/text/en.ts`,
   docs/COPY.md), in British English ("colour"). Think about choosing a language (from the browser, or a
   preference), an en-US variant, and what else follows (dates, the font names in Preferences)
-- move the rest of the configuration panels to settings rows (docs/THEME_SYSTEM.md, "Settings rows"; the media player's are
-  done): Preferences (with the theme, text size and font settings, and the usage reports checkbox on the privacy page), then
-  About (one panel for the version, offline, install, storage protection and "Kept between launches", a row each) and the
-  Account page's "This device" card, which repeats About's figures: a link to About in its place
+- move the About page to settings rows (docs/THEME_SYSTEM.md, "Settings rows"; the media player's settings and Preferences are
+  done): one panel for the version, offline, install, storage protection and "Kept between launches", a row each with a smaller
+  badge. The Account page's "This device" card repeats About's figures: a link to About in its place
 
 song edit UI
 - use a treble clef, rather than musical notes, for the lead sheet button so it reads as a score

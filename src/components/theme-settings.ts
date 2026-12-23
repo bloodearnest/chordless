@@ -1,4 +1,4 @@
-import { css, html, LitElement } from 'lit'
+import { css, html, LitElement, nothing } from 'lit'
 import { t } from '../js/text.ts'
 import {
   MAX_FONT_SCALE,
@@ -6,6 +6,8 @@ import {
   type ThemeObserver,
   themeManager,
 } from '../js/theme-manager.ts'
+import { renderSetting } from './setting-row.ts'
+import { settingStyles } from './shared-styles.ts'
 
 /**
  * ThemeSettings Component
@@ -25,47 +27,29 @@ export class ThemeSettings extends LitElement {
 
   _themeObserver: ThemeObserver
 
-  static override styles = css`
+  static override styles = [
+    settingStyles,
+    css`
     :host {
       display: block;
     }
 
-    .settings-group {
-      margin-bottom: 1rem;
-    }
-
-    .settings-group:last-child {
-      margin-bottom: 0;
-    }
-
-    .settings-label {
-      display: block;
-      font-size: var(--font-ui-small);
-      font-weight: 600;
-      margin-bottom: 0.25rem;
-    }
-
-    .settings-description {
-      font-size: var(--font-ui-small);
-      opacity: 0.7;
-      margin-bottom: 0.75rem;
-      line-height: 1.4;
-    }
-
-    /* Always the three side by side: they are short words */
+    /* The three side by side: they are short words, and wrap only at the largest text on the narrowest phone */
     .theme-buttons {
       display: flex;
+      flex-wrap: wrap;
       gap: 0.5rem;
     }
 
     .theme-button {
-      flex: 1 1 0;
-      min-width: 0;
-      padding: 0.6rem 0.5rem;
+      flex: 1 1 4.5em;
+      min-height: 2.75rem;
+      padding: 0.5rem;
       border: 2px solid var(--tint-border);
       border-radius: 6px;
       background: var(--tint-subtle);
       color: inherit;
+      font: inherit;
       font-size: var(--font-ui);
       font-weight: 600;
       cursor: pointer;
@@ -141,18 +125,21 @@ export class ThemeSettings extends LitElement {
 
     .preset-buttons {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+      /* Four across on a phone, two lines each; as many as there is room for at the largest text */
+      grid-template-columns: repeat(auto-fit, minmax(3.9em, 1fr));
       gap: 0.5rem;
       margin-top: 0.5rem;
     }
 
     .preset-button {
-      padding: 0.4rem 0.8rem;
+      min-width: 0;
+      min-height: 2.75rem;
+      padding: 0.25rem 0;
       border: 1px solid var(--tint-border);
       border-radius: 4px;
       background: var(--tint-subtle);
       color: inherit;
-      font-size: var(--font-ui-small);
+      font: inherit;
       cursor: pointer;
       transition: all 0.2s;
     }
@@ -160,16 +147,8 @@ export class ThemeSettings extends LitElement {
     .preset-button:hover {
       background: var(--tint-strong);
     }
-
-    .system-preference {
-      margin-top: 0.5rem;
-      padding: 0.5rem;
-      background: color-mix(in srgb, var(--color-primary, #2477ad) 10%, transparent);
-      border-left: 3px solid var(--color-primary, #2477ad);
-      border-radius: 2px;
-      font-size: var(--font-ui-small);
-    }
-  `
+  `,
+  ]
 
   constructor() {
     super()
@@ -223,86 +202,79 @@ export class ThemeSettings extends LitElement {
     }
   }
 
-  _detectSystemPreference(): void {
-    this._setTheme('system')
-  }
-
   override render() {
     const systemPreference = themeManager.detectSystemPreference()
     const usingSystemMode = this._currentTheme === 'system'
 
+    const themes = [
+      ['system', t('theme-system'), t('theme-system-label'), t('theme-system-title')],
+      ['light', t('theme-light'), t('theme-light-label'), nothing],
+      ['dark', t('theme-dark'), t('theme-dark-label'), nothing],
+    ] as const
+    const presets = [
+      [0.8, t('scale-small')],
+      [1, t('scale-normal')],
+      [1.25, t('scale-large')],
+      [1.5, t('scale-largest')],
+    ] as const
+
     return html`
-      <div class="settings-group">
-        <span class="settings-label">${t('theme-heading')}</span>
-        <div class="theme-buttons">
-          <button
-            class="theme-button ${this._currentTheme === 'system' ? 'active' : ''}"
-            @click=${this._detectSystemPreference}
-            aria-label=${t('theme-system-label')}
-            title=${t('theme-system-title')}
-          >
-            <span>${t('theme-system')}</span>
-          </button>
-          <button
-            class="theme-button ${this._currentTheme === 'light' ? 'active' : ''}"
-            @click=${() => this._setTheme('light')}
-            aria-label=${t('theme-light-label')}
-          >
-            <span>${t('theme-light')}</span>
-          </button>
-          <button
-            class="theme-button ${this._currentTheme === 'dark' ? 'active' : ''}"
-            @click=${() => this._setTheme('dark')}
-            aria-label=${t('theme-dark-label')}
-          >
-            <span>${t('theme-dark')}</span>
-          </button>
-        </div>
-        ${
-          usingSystemMode
-            ? html`
-              <div class="system-preference">
-                ${t('theme-following', { current: systemPreference })}
-              </div>
-            `
-            : ''
-        }
+      <div class="settings">
+        ${renderSetting(
+          {
+            id: 'theme',
+            label: t('theme-heading'),
+            ...(usingSystemMode
+              ? { description: t('theme-following', { current: systemPreference }) }
+              : {}),
+          },
+          html`<div class="theme-buttons">
+            ${themes.map(
+              ([theme, words, label, title]) => html`<button
+                type="button"
+                class="theme-button ${this._currentTheme === theme ? 'active' : ''}"
+                aria-label=${label}
+                aria-pressed=${this._currentTheme === theme ? 'true' : 'false'}
+                title=${title}
+                @click=${() => this._setTheme(theme)}
+              >
+                ${words}
+              </button>`
+            )}
+          </div>`,
+          { wide: true, group: true }
+        )}
+        ${renderSetting(
+          { id: 'font-scale', label: t('scale-heading'), description: t('scale-text') },
+          html`<div class="font-scale-controls">
+              <input
+                type="range"
+                id="font-scale"
+                class="scale-slider"
+                min=${MIN_FONT_SCALE}
+                max=${MAX_FONT_SCALE}
+                step="0.05"
+                .value=${this._fontScale.toString()}
+                @input=${this._handleFontScaleChange}
+                aria-label=${t('scale-slider-label')}
+                aria-describedby="font-scale-text"
+              />
+              <div class="scale-value">${Math.round(this._fontScale * 100)}%</div>
+            </div>
+            <div class="preset-buttons">
+              ${presets.map(
+                ([scale, words]) => html`<button
+                  type="button"
+                  class="preset-button"
+                  @click=${() => this._setPresetScale(scale)}
+                >
+                  ${words}
+                </button>`
+              )}
+            </div>`,
+          { wide: true }
+        )}
       </div>
-
-      <div class="settings-group">
-        <span class="settings-label">${t('scale-heading')}</span>
-        <div class="settings-description">
-          ${t('scale-text')}
-        </div>
-        <div class="font-scale-controls">
-          <input
-            type="range"
-            class="scale-slider"
-            min=${MIN_FONT_SCALE}
-            max=${MAX_FONT_SCALE}
-            step="0.05"
-            .value=${this._fontScale.toString()}
-            @input=${this._handleFontScaleChange}
-            aria-label=${t('scale-slider-label')}
-          />
-          <div class="scale-value">${Math.round(this._fontScale * 100)}%</div>
-        </div>
-        <div class="preset-buttons">
-          <button class="preset-button" @click=${() => this._setPresetScale(0.8)}>
-            ${t('scale-small')}
-          </button>
-          <button class="preset-button" @click=${() => this._setPresetScale(1.0)}>
-            ${t('scale-normal')}
-          </button>
-          <button class="preset-button" @click=${() => this._setPresetScale(1.25)}>
-            ${t('scale-large')}
-          </button>
-          <button class="preset-button" @click=${() => this._setPresetScale(1.5)}>
-            ${t('scale-largest')}
-          </button>
-        </div>
-      </div>
-
     `
   }
 }

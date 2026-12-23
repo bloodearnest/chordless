@@ -1,4 +1,4 @@
-import { css, html, LitElement } from 'lit'
+import { css, html, LitElement, nothing } from 'lit'
 import type { IconName } from '../js/icons.ts'
 import { PITCHES, type PitchId } from '../js/instrument-pitch.ts'
 import {
@@ -44,7 +44,14 @@ import { WakeLockController, WakeLockStateEvent, wakeLock } from '../js/wake-loc
 import { PLAYS } from '../js/what-do-you-play.ts'
 import './readability-settings.ts'
 import './theme-settings.ts'
-import { buttonStyles, panelStyles, statusStyles } from './shared-styles.ts'
+import { renderCheckboxSetting, renderSetting } from './setting-row.ts'
+import {
+  buttonStyles,
+  fieldStyles,
+  panelStyles,
+  settingStyles,
+  statusStyles,
+} from './shared-styles.ts'
 import { renderStatus } from './status-view.ts'
 
 /**
@@ -104,6 +111,8 @@ export class AppPreferences extends LitElement {
   static override styles = [
     panelStyles,
     buttonStyles,
+    fieldStyles,
+    settingStyles,
     statusStyles,
     css`
     :host {
@@ -155,72 +164,39 @@ export class AppPreferences extends LitElement {
       margin: 0 0 0.5rem;
     }
 
-    .toggle {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      margin: 0.5rem 0;
-      font-size: var(--font-ui-small);
-      font-weight: 600;
+    /* Two components' rows, one list */
+    readability-settings {
+      border-top: 1px solid var(--tint-border);
     }
 
-    .toggle input[type='checkbox'] {
-      width: 1.25rem;
-      height: 1.25rem;
-      flex-shrink: 0;
-    }
-
-    /* The settings Custom opens: under its text, set in from the radio buttons, with room between */
-    .custom-switches {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 0.75rem;
-      margin: 0.75rem 0 0 2.25rem;
-    }
-
-    .field {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.25rem 0.75rem;
-      margin: 0.5rem 0;
-      font-size: var(--font-ui-small);
-    }
-
-    .wake-power {
-      margin: 0 0 0.75rem;
-      font-size: var(--font-ui-small);
-      opacity: 0.75;
-    }
-
-    .field select {
-      font: inherit;
-      padding: 0.5rem;
-      border-radius: 4px;
-      border: 1px solid var(--border-color, #d5dbdb);
-      background: var(--bg-color, white);
-      color: inherit;
-      min-height: 2.5rem;
+    /* What follows the choice of what is played */
+    .radio-group + .settings {
+      margin-top: 0.75rem;
+      border-top: 1px solid var(--tint-border);
     }
 
     .radio-group {
       display: flex;
       flex-direction: column;
-      gap: 0.75rem;
+      gap: 0.25rem;
     }
 
     .radio-option {
+      box-sizing: border-box;
       display: flex;
       align-items: flex-start;
       gap: 0.75rem;
+      min-height: 2.75rem;
+      padding: 0.25rem 0;
+      line-height: 1.35;
       cursor: pointer;
     }
 
     .radio-option input[type='radio'] {
       width: 1.25rem;
       height: 1.25rem;
-      margin-top: 0.15rem;
+      margin-top: 0;
+      accent-color: var(--button-bg, #2477ad);
       cursor: pointer;
       flex-shrink: 0;
     }
@@ -228,7 +204,7 @@ export class AppPreferences extends LitElement {
     .radio-option-content {
       display: flex;
       flex-direction: column;
-      gap: 0.25rem;
+      gap: 0.1rem;
     }
 
     .radio-option-label {
@@ -238,8 +214,7 @@ export class AppPreferences extends LitElement {
 
     .radio-option-description {
       font-size: var(--font-ui-small);
-      opacity: 0.7;
-      line-height: 1.3;
+      opacity: 0.75;
     }
 
   `,
@@ -396,6 +371,219 @@ export class AppPreferences extends LitElement {
     return null
   }
 
+  /** The rows under "What do you play?": Custom's own switches, and the pitch or tuning of what is played */
+  _renderPlaySettings() {
+    const custom = this.musicianType === 'custom'
+    if (!custom && !this.pitchControls && !this.capoEnabled) return nothing
+    return html`
+      <div class="settings">
+        ${
+          custom
+            ? html`
+              ${renderCheckboxSetting(
+                { id: 'toggle-lyrics-only', label: t('pref-lyrics-only') },
+                this.lyricsOnly,
+                on => {
+                  this.lyricsOnly = on
+                  setLyricsOnlyPreference(on)
+                }
+              )}
+              ${renderCheckboxSetting(
+                { id: 'toggle-capo', label: t('pref-show-capo') },
+                this.capoEnabled,
+                on => {
+                  this.capoEnabled = on
+                  setCapoPreference(on)
+                }
+              )}
+              ${renderCheckboxSetting(
+                { id: 'toggle-pitch', label: t('pref-show-pitch') },
+                this.pitchControls,
+                on => {
+                  this.pitchControls = on
+                  setPitchControlsPreference(on)
+                }
+              )}
+            `
+            : nothing
+        }
+        ${
+          this.pitchControls
+            ? renderSetting(
+                { id: 'pitch', label: t('pref-my-instrument'), description: t('pref-pitch-text') },
+                html`<select id="pitch" name="pitch" class="field" aria-describedby="pitch-text" @change=${this._onPitchChange}>
+                  ${PITCHES.map(
+                    option => html`<option value=${option.id} ?selected=${option.id === this.pitch}>
+                      ${option.label}
+                    </option>`
+                  )}
+                </select>`
+              )
+            : nothing
+        }
+        ${
+          this.capoEnabled
+            ? renderSetting(
+                { id: 'tuning', label: t('pref-my-tuning'), description: t('pref-tuning-text') },
+                html`<select id="tuning" name="tuning" class="field" aria-describedby="tuning-text" @change=${this._onTuningChange}>
+                  ${TUNINGS.map(
+                    option => html`<option
+                      value=${option.semitones}
+                      ?selected=${option.semitones === this.tuning}
+                    >
+                      ${option.label}
+                    </option>`
+                  )}
+                </select>`
+              )
+            : nothing
+        }
+      </div>
+    `
+  }
+
+  _renderChordSettings() {
+    return html`
+      <div class="settings">
+        ${renderCheckboxSetting(
+          { id: 'toggle-use-nashville', label: t('pref-nashville') },
+          this.useNashville,
+          on => {
+            this.useNashville = on
+            setUseNashvilleNumbers(on)
+          }
+        )}
+        ${renderSetting(
+          { id: 'nashville-minor', label: t('pref-nashville-minor') },
+          html`<select id="nashville-minor" name="nashville-minor" class="field" @change=${this._onNashvilleMinorChange}>
+            <option value="relative-major" ?selected=${this.nashvilleMinor === 'relative-major'}>
+              ${t('pref-nashville-minor-relative')}
+            </option>
+            <option value="tonic" ?selected=${this.nashvilleMinor === 'tonic'}>
+              ${t('pref-nashville-minor-tonic')}
+            </option>
+          </select>`
+        )}
+        ${renderCheckboxSetting(
+          { id: 'toggle-unicode-accidentals', label: t('pref-unicode') },
+          this.useUnicodeAccidentals,
+          on => {
+            this.useUnicodeAccidentals = on
+            setUseUnicodeAccidentals(on)
+          }
+        )}
+        ${renderCheckboxSetting(
+          {
+            id: 'toggle-plain-names',
+            label: t('pref-plain-names'),
+            description: t('pref-plain-names-text'),
+          },
+          this.plainNames,
+          on => {
+            this.plainNames = on
+            setNoteNames(on ? 'plain' : 'scale')
+          }
+        )}
+        ${renderCheckboxSetting(
+          {
+            id: 'toggle-real-book',
+            label: t('pref-real-book'),
+            description: t('pref-real-book-text'),
+          },
+          this.realBook,
+          on => {
+            this.realBook = on
+            setRealBookPreference(on)
+          }
+        )}
+      </div>
+    `
+  }
+
+  _renderMovingSettings() {
+    return html`
+      <div class="settings">
+        ${renderCheckboxSetting(
+          {
+            id: 'toggle-scroll-to-top',
+            label: t('pref-scroll-top'),
+            description: t('pref-scroll-top-text'),
+          },
+          this.scrollToTop,
+          on => {
+            this.scrollToTop = on
+            setScrollToTopOnSwipe(on)
+          }
+        )}
+        ${renderSetting(
+          {
+            id: 'window-setting',
+            label: t('pref-window-label'),
+            description: t('pref-window-text'),
+          },
+          html`<select id="window-setting" name="window-setting" class="field" aria-describedby="window-setting-text" @change=${this._onWindowChange}>
+            ${WINDOW_CHOICES.map(
+              ([
+                value,
+                message,
+              ]) => html`<option value=${value} ?selected=${value === this.windowSetting}>
+                ${t(message)}
+              </option>`
+            )}
+          </select>`
+        )}
+      </div>
+    `
+  }
+
+  _renderScreenSettings() {
+    const unsupported = !WakeLockController.supported
+    const noLimit = !this.keepAwake || unsupported
+    return html`
+      <div class="settings">
+        ${renderCheckboxSetting(
+          {
+            id: 'toggle-keep-awake',
+            label: t('pref-keep-awake'),
+            description: t('pref-screen-text'),
+            disabled: unsupported,
+          },
+          this.keepAwake,
+          on => {
+            this.keepAwake = on
+            setKeepAwakePreference(on)
+          }
+        )}
+        ${this._renderWakeLockStatus()} ${this._renderWakeLockAction()}
+        ${renderSetting(
+          {
+            id: 'keep-awake-limit',
+            label: t('pref-battery-limit'),
+            description: html`<span id="wake-power" data-mains=${String(wakeLock.onMains)}
+              >${this._powerStatus()}</span
+            >`,
+            indent: true,
+            disabled: noLimit,
+          },
+          html`<select
+            id="keep-awake-limit"
+            name="keep-awake-limit"
+            class="field"
+            aria-describedby="keep-awake-limit-text"
+            ?disabled=${noLimit}
+            @change=${this._onKeepAwakeLimitChange}
+          >
+            ${KEEP_AWAKE_LIMITS.map(
+              minutes => html`<option value=${minutes} ?selected=${minutes === this.keepAwakeMinutes}>
+                ${minutes === 0 ? t('pref-no-limit') : this._limitLabel(minutes)}
+              </option>`
+            )}
+          </select>`
+        )}
+      </div>
+    `
+  }
+
   override render() {
     return html`
       <div class="preferences-content">
@@ -409,236 +597,50 @@ export class AppPreferences extends LitElement {
           <h3>${t('pref-behaviour-heading')}</h3>
 
           <section class="group">
-            <h4>${t('pref-play-heading')}</h4>
-            <p>${t('pref-play-text')}</p>
-          <div class="radio-group">
-            ${PLAYS.map(
-              option => html`
-                <label class="radio-option">
-                  <input
-                    type="radio"
-                    name="musician-type"
-                    value=${option.type}
-                    ?checked=${this.musicianType === option.type}
-                    @change=${this._onMusicianTypeChange}
-                  />
-                  <div class="radio-option-content">
-                    <span class="radio-option-label">${option.label}</span>
-                    <span class="radio-option-description">${option.description}</span>
-                  </div>
-                </label>
-              `
-            )}
-          </div>
-          ${
-            this.musicianType === 'custom'
-              ? html`
-                <div class="custom-switches">
-                <label class="toggle" for="toggle-lyrics-only">
-                  <input
-                    type="checkbox"
-                    id="toggle-lyrics-only"
-                    name="lyrics-only"
-                    ?checked=${this.lyricsOnly}
-                    @change=${this._onLyricsOnlyToggle}
-                  />
-                  <span>${t('pref-lyrics-only')}</span>
-                </label>
-                <label class="toggle" for="toggle-capo">
-                  <input
-                    type="checkbox"
-                    id="toggle-capo"
-                    name="enable-capo"
-                    ?checked=${this.capoEnabled}
-                    @change=${this._onCapoToggle}
-                  />
-                  <span>${t('pref-show-capo')}</span>
-                </label>
-                <label class="toggle" for="toggle-pitch">
-                  <input
-                    type="checkbox"
-                    id="toggle-pitch"
-                    name="enable-pitch"
-                    ?checked=${this.pitchControls}
-                    @change=${this._onPitchControlsToggle}
-                  />
-                  <span>${t('pref-show-pitch')}</span>
-                </label>
-                </div>
-              `
-              : ''
-          }
-          ${
-            this.pitchControls
-              ? html`
-                <label class="field" for="pitch">
-                  <span>${t('pref-my-instrument')}</span>
-                  <select id="pitch" name="pitch" @change=${this._onPitchChange}>
-                    ${PITCHES.map(
-                      option => html`<option value=${option.id} ?selected=${option.id === this.pitch}>
-                        ${option.label}
-                      </option>`
-                    )}
-                  </select>
-                </label>
-                <p>${t('pref-pitch-text')}</p>
-              `
-              : ''
-          }
-          ${
-            this.capoEnabled
-              ? html`
-                <label class="field" for="tuning">
-                  <span>${t('pref-my-tuning')}</span>
-                  <select id="tuning" name="tuning" @change=${this._onTuningChange}>
-                    ${TUNINGS.map(
-                      option => html`<option
-                        value=${option.semitones}
-                        ?selected=${option.semitones === this.tuning}
-                      >
-                        ${option.label}
-                      </option>`
-                    )}
-                  </select>
-                </label>
-                <p>${t('pref-tuning-text')}</p>
-              `
-              : ''
-          }
+            <h4 id="play-heading">${t('pref-play-heading')}</h4>
+            <p id="play-text">${t('pref-play-text')}</p>
+            <div
+              class="radio-group"
+              role="radiogroup"
+              aria-labelledby="play-heading"
+              aria-describedby="play-text"
+            >
+              ${PLAYS.map(
+                option => html`
+                  <label class="radio-option">
+                    <input
+                      type="radio"
+                      name="musician-type"
+                      value=${option.type}
+                      ?checked=${this.musicianType === option.type}
+                      @change=${this._onMusicianTypeChange}
+                    />
+                    <div class="radio-option-content">
+                      <span class="radio-option-label">${option.label}</span>
+                      <span class="radio-option-description">${option.description}</span>
+                    </div>
+                  </label>
+                `
+              )}
+            </div>
+            ${this._renderPlaySettings()}
           </section>
 
           <section class="group">
             <h4>${t('pref-chords-heading')}</h4>
-            <label class="toggle" for="toggle-use-nashville">
-              <input
-                type="checkbox"
-                id="toggle-use-nashville"
-                name="use-nashville-numbers"
-                ?checked=${this.useNashville}
-                @change=${this._onNashvilleToggle}
-              />
-              <span>${t('pref-nashville')}</span>
-            </label>
-            <label class="field" for="nashville-minor">
-              <span>${t('pref-nashville-minor')}</span>
-              <select id="nashville-minor" name="nashville-minor" @change=${this._onNashvilleMinorChange}>
-                <option value="relative-major" ?selected=${this.nashvilleMinor === 'relative-major'}>
-                  ${t('pref-nashville-minor-relative')}
-                </option>
-                <option value="tonic" ?selected=${this.nashvilleMinor === 'tonic'}>
-                  ${t('pref-nashville-minor-tonic')}
-                </option>
-              </select>
-            </label>
-            <label class="toggle" for="toggle-unicode-accidentals">
-              <input
-                type="checkbox"
-                id="toggle-unicode-accidentals"
-                name="use-unicode-accidentals"
-                ?checked=${this.useUnicodeAccidentals}
-                @change=${this._onAccidentalToggle}
-              />
-              <span>${t('pref-unicode')}</span>
-            </label>
-            <label class="toggle" for="toggle-plain-names">
-              <input
-                type="checkbox"
-                id="toggle-plain-names"
-                name="plain-note-names"
-                ?checked=${this.plainNames}
-                @change=${this._onPlainNamesToggle}
-              />
-              <span>${t('pref-plain-names')}</span>
-            </label>
-            <p>${t('pref-plain-names-text')}</p>
-          </section>
-
-          <section class="group">
-            <h4>${t('pref-leadsheets-heading')}</h4>
-            <label class="toggle" for="toggle-real-book">
-              <input
-                type="checkbox"
-                id="toggle-real-book"
-                name="lead-sheet-real-book"
-                ?checked=${this.realBook}
-                @change=${this._onRealBookToggle}
-              />
-              <span>${t('pref-real-book')}</span>
-            </label>
+            ${this._renderChordSettings()}
           </section>
 
           <section class="group">
             <h4>${t('pref-moving-heading')}</h4>
-            <label class="toggle" for="toggle-scroll-to-top">
-              <input
-                type="checkbox"
-                id="toggle-scroll-to-top"
-                name="scroll-to-top-on-swipe"
-                ?checked=${this.scrollToTop}
-                @change=${this._onScrollToTopToggle}
-              />
-              <span>${t('pref-scroll-top')}</span>
-            </label>
-          </section>
-
-          <section class="group">
-            <h4>${t('pref-window-heading')}</h4>
-            <p>${t('pref-window-text')}</p>
-            <label class="field" for="window-setting">
-              <span>${t('pref-window-label')}</span>
-              <select id="window-setting" name="window-setting" @change=${this._onWindowChange}>
-                ${WINDOW_CHOICES.map(
-                  ([
-                    value,
-                    message,
-                  ]) => html`<option value=${value} ?selected=${value === this.windowSetting}>
-                    ${t(message)}
-                  </option>`
-                )}
-              </select>
-            </label>
+            ${this._renderMovingSettings()}
           </section>
 
           <section class="group">
             <h4>${t('pref-screen-heading')}</h4>
-            <p>${t('pref-screen-text')}</p>
-          <label class="toggle" for="toggle-keep-awake">
-            <input
-              type="checkbox"
-              id="toggle-keep-awake"
-              name="keep-screen-awake"
-              ?checked=${this.keepAwake}
-              ?disabled=${!WakeLockController.supported}
-              @change=${this._onKeepAwakeToggle}
-            />
-            <span>${t('pref-keep-awake')}</span>
-          </label>
-          ${this._renderWakeLockStatus()}
-          <label class="field" for="keep-awake-limit">
-            <span>${t('pref-battery-limit')}</span>
-            <select
-              id="keep-awake-limit"
-              name="keep-awake-limit"
-              ?disabled=${!this.keepAwake || !WakeLockController.supported}
-              @change=${this._onKeepAwakeLimitChange}
-            >
-              ${KEEP_AWAKE_LIMITS.map(
-                minutes => html`<option
-                  value=${minutes}
-                  ?selected=${minutes === this.keepAwakeMinutes}
-                >
-                  ${minutes === 0 ? t('pref-no-limit') : this._limitLabel(minutes)}
-                </option>`
-              )}
-            </select>
-          </label>
-          <p class="wake-power" id="wake-power" data-mains=${String(wakeLock.onMains)}>
-            ${this._powerStatus()}
-          </p>
-          ${this._renderWakeLockAction()}
+            ${this._renderScreenSettings()}
           </section>
         </div>
-
       </div>
     `
   }
@@ -658,20 +660,9 @@ export class AppPreferences extends LitElement {
     setPitchPreference(this.pitch)
   }
 
-  _onPitchControlsToggle(event: Event): void {
-    this.pitchControls = (event.currentTarget as HTMLInputElement).checked
-    setPitchControlsPreference(this.pitchControls)
-  }
-
   _onTuningChange(event: Event): void {
     this.tuning = Number((event.currentTarget as HTMLSelectElement).value) as Tuning
     setTuningPreference(this.tuning)
-  }
-
-  _onLyricsOnlyToggle(event: Event): void {
-    const value = (event.currentTarget as HTMLInputElement).checked
-    this.lyricsOnly = value
-    setLyricsOnlyPreference(value)
   }
 
   _onNashvilleMinorChange(event: Event): void {
@@ -679,36 +670,6 @@ export class AppPreferences extends LitElement {
       (event.currentTarget as HTMLSelectElement).value === 'tonic' ? 'tonic' : 'relative-major'
     this.nashvilleMinor = value
     setNashvilleMinor(value)
-  }
-
-  _onNashvilleToggle(event: Event): void {
-    const value = (event.currentTarget as HTMLInputElement).checked
-    this.useNashville = value
-    setUseNashvilleNumbers(value)
-  }
-
-  _onAccidentalToggle(event: Event): void {
-    const value = (event.currentTarget as HTMLInputElement).checked
-    this.useUnicodeAccidentals = value
-    setUseUnicodeAccidentals(value)
-  }
-
-  _onPlainNamesToggle(event: Event): void {
-    const plain = (event.currentTarget as HTMLInputElement).checked
-    this.plainNames = plain
-    setNoteNames(plain ? 'plain' : 'scale')
-  }
-
-  _onRealBookToggle(event: Event): void {
-    const value = (event.currentTarget as HTMLInputElement).checked
-    this.realBook = value
-    setRealBookPreference(value)
-  }
-
-  _onKeepAwakeToggle(event: Event): void {
-    const value = (event.currentTarget as HTMLInputElement).checked
-    this.keepAwake = value
-    setKeepAwakePreference(value)
   }
 
   _onKeepAwakeLimitChange(event: Event): void {
@@ -722,18 +683,6 @@ export class AppPreferences extends LitElement {
     const value = stored === 'auto' ? 'auto' : (Number(stored) as 0 | 1 | 2)
     this.windowSetting = value
     setWindowSetting(value)
-  }
-
-  _onScrollToTopToggle(event: Event): void {
-    const value = (event.currentTarget as HTMLInputElement).checked
-    this.scrollToTop = value
-    setScrollToTopOnSwipe(value)
-  }
-
-  _onCapoToggle(event: Event): void {
-    const value = (event.currentTarget as HTMLInputElement).checked
-    this.capoEnabled = value
-    setCapoPreference(value)
   }
 }
 

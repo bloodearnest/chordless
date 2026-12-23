@@ -611,20 +611,19 @@ tuning-db = D♭ standard (-3)
 tuning-c = C standard (-4)
 tuning-b = B standard (-5)
 
-pref-chords-heading = Chords
+pref-chords-heading = Chords and lead sheets
 pref-nashville = Nashville numbers instead of letter names
 pref-nashville-minor = In a minor key, count numbers from
-pref-nashville-minor-relative = The relative major (6m is the tonic)
-pref-nashville-minor-tonic = The minor tonic (1m is the tonic)
+pref-nashville-minor-relative = Relative major (6m is the tonic)
+pref-nashville-minor-tonic = Minor tonic (1m is the tonic)
 pref-unicode = Unicode accidentals (♯/♭)
 pref-plain-names = Plain note names: F, C, E and B, not E♯, B♯, F♭ and C♭
 pref-plain-names-text = A few keys (F♯ and C♯ major, G♯, D♯ and A♯ minor, the flattest keys) name some notes E♯, B♯, F♭ or C♭, as the key's scale has them. This shows the plain name in chords and ranges. Lead sheets are still written with the scale's notes.
-pref-leadsheets-heading = Lead sheets
-pref-real-book = Real Book style: handwritten notation and chords conventions (-7, ø7, °)
+pref-real-book = Real Book style lead sheets
+pref-real-book-text = Handwritten notation, and its chord conventions (-7, ø7, °).
 pref-moving-heading = Moving between songs
-pref-scroll-top = Start each song at its top (off: find it where you left it)
-
-pref-window-heading = Drawing songs ahead
+pref-scroll-top = Start each song at its top
+pref-scroll-top-text = Off, you find it where you left it.
 pref-window-text = How many songs either side of the one you are on are ready before you swipe. Automatic starts wide and narrows if this device stutters; a long setlist drawn wide uses more memory.
 pref-window-label = Songs ready ahead
 pref-window-auto = Automatic
@@ -900,7 +899,7 @@ theme-light-label = Light theme
 theme-dark = Dark
 theme-dark-label = Dark theme
 # { $current } is the theme the system has now ("light" or "dark").
-theme-following = ✓ Following system preference (currently { $current })
+theme-following = Following system preference (currently { $current })
 
 scale-heading = Font size
 scale-text = All text in the app, lyrics included. Saved on this device only.

@@ -24,22 +24,31 @@ const description = ({ id, description }: SettingText) =>
 /**
  * One row of a settings panel (docs/THEME_SYSTEM.md, "Settings rows"; styled by settingStyles in
  * shared-styles.ts): what it is on the left, its control on the right, which goes under the words where
- * there is no room beside them. `wide` always puts it under them, for a control that needs the width.
+ * there is no room beside them. `wide` always puts it under them, for a control that needs the width. `group` is
+ * for a control of several parts, or a button with words of its own: the label names them all, and is for none of them.
  *
  * A function and not a component: a label has to be in the same shadow root as its control.
  */
 export function renderSetting(
   text: SettingText,
   control: unknown,
-  { wide = false }: { wide?: boolean } = {}
+  { wide = false, group = false }: { wide?: boolean; group?: boolean } = {}
 ) {
   return html`
-    <div class=${classes(text, wide ? 'wide' : '')}>
+    <div
+      class=${classes(text, wide ? 'wide' : '')}
+      role=${group ? 'group' : nothing}
+      aria-labelledby=${group ? `${text.id}-label` : nothing}
+    >
       <span class="setting-words">
-        <label class="setting-label" for=${text.id}>${text.label}</label>
+        ${
+          group
+            ? html`<span class="setting-label" id="${text.id}-label">${text.label}</span>`
+            : html`<label class="setting-label" for=${text.id}>${text.label}</label>`
+        }
         ${description(text)}
       </span>
-      <span class="setting-control">${control}</span>
+      <div class="setting-control">${control}</div>
     </div>
   `
 }

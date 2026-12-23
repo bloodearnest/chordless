@@ -59,13 +59,14 @@ between rows, not a box around each.
 - **On or off is a checkbox** (`renderCheckboxSetting`), never a pill-shaped switch: a tick is read at a glance, without
   colour. A tap anywhere on the row turns it.
 - **Anything else** is `renderSetting` with its control (a select, a number, a button), which goes under the words where there is
-  no room beside them; `wide` always puts it there.
+  no room beside them; `wide` always puts it there. `group` is for several controls under one label (the theme's buttons).
 - A setting that belongs to the one above is set in (`indent`). While that one is off it is greyed, and its control disabled.
 - A row is at least 2.75rem (44px) high, to tap.
 - Where rows would make a dialog scroll on a phone, fold the lesser ones in a `<details class="setting-fold">` (the player's
   settings do it with the click's; the Media player page, which can scroll, shows them all).
 
-The media player's settings are made of these; Preferences and About are still to be moved (TODO, "preferences").
+The media player's settings, Preferences and the usage reports checkbox (the privacy page) are made of these; About is still to
+be moved (TODO, "preferences").
 
 ## Chart colours and fonts
 

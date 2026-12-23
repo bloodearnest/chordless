@@ -10,7 +10,6 @@ export class PreferencesView extends PageView {
     return html`
       <app-header heading=${t('menu-preferences')}></app-header>
       <main class="home-content">
-        <h2 style="margin: 2rem 1rem 1rem 1rem">${t('menu-preferences')}</h2>
         <app-preferences id="app-preferences"></app-preferences>
         <p style="margin: 2rem 1rem">
           <a href="/contact">${t('footer-contact')}</a> ·
