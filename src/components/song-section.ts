@@ -110,6 +110,8 @@ export class SongSection extends LitElement {
     songIndex: { type: Number, attribute: 'song-index', reflect: true },
     /** @type {number} Index of this section within the song */
     sectionIndex: { type: Number, attribute: 'section-index', reflect: true },
+    /** How many times in a row it is sung here, in the song's structure in the setlist (shown after its title from 2) */
+    times: { type: Number },
     /** @type {boolean} Whether edit mode is active */
     editMode: { type: Boolean, reflect: true, attribute: 'edit-mode' },
     /** @type {string} Hide mode: 'none', 'collapse', 'chords', or 'lyrics' */
@@ -154,6 +156,7 @@ export class SongSection extends LitElement {
 
   declare songIndex: number
   declare sectionIndex: number
+  declare times: number
   declare editMode: boolean
   declare hideMode: HideMode
   declare isCollapsed: boolean
@@ -278,6 +281,19 @@ export class SongSection extends LitElement {
       white-space: nowrap;
       margin: 0;
       padding: 0;
+    }
+
+    /* How many times in a row the structure sings it: upright, bold and dark beside the grey italic title, in a box of its own */
+    .song-section-wrapper .section-times {
+      padding: 0 0.35em;
+      border: 1px solid var(--border-color, #d5dbdb);
+      border-radius: 0.35em;
+      color: var(--text-color, #1a1a1a);
+      font-size: var(--font-lyrics);
+      font-style: normal;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
     }
 
     .song-section-wrapper .section-note {
@@ -676,6 +692,7 @@ export class SongSection extends LitElement {
     this._wrapper = createRef()
     this.songIndex = 0
     this.sectionIndex = 0
+    this.times = 1
     this.editMode = false
     this.hideMode = 'none'
     this.isCollapsed = false
@@ -958,6 +975,7 @@ export class SongSection extends LitElement {
           <div class="section-header">
             <div class="section-title-wrapper">
               <h3 class="section-title" data-annotation-target="title">${label}</h3>
+              ${this.times > 1 ? html`<span class="section-times">${t('structure-times', { times: this.times })}</span>` : nothing}
               ${this.note ? html`<span class="section-note">${this.note}</span>` : ''}
               ${this._renderKeyChange()}
               ${this._renderMelodyMark()}

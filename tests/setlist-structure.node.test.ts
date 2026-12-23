@@ -7,6 +7,7 @@ import {
   defaultStructure,
   editedStructure,
   readStructure,
+  structureOrder,
 } from '../src/js/setlist-structure.ts'
 import { localRecord, sharedRecord } from '../src/js/space-data-records.ts'
 import type { SpaceSetlist } from '../src/js/space-data-types.ts'
@@ -91,6 +92,53 @@ describe('a structure a leader sets', () => {
     })
     assert.deepEqual(editedStructure(copy, ['c', 'v']).edited, true)
     assert.equal(editedStructure({ ...copy, edited: true }, ['v', 'c']).edited, true)
+  })
+})
+
+describe('the order a song is drawn in, from its structure', () => {
+  const at = (id: string, ...places: number[]) => ({
+    id,
+    name: id,
+    kind: 'verse',
+    words: true,
+    chart: places.map(place => ({ label: id, at: place, relation: 'same' })),
+    sheet: [],
+  })
+  const form = {
+    v: 2,
+    // (the chorus written twice in the chart, at 1 and 3; an intro only the sheet has)
+    sections: [at('v', 0), at('c', 1, 3), at('b', 2), at('intro')],
+    structures: { sheet: null, chart: { steps: ['v', 'c', 'b'] }, edited: null },
+    default: { structure: 'chart', by: 'code' },
+  }
+  const structure = (...steps: string[]) => ({ steps, from: 'chart' as const, edited: true })
+
+  it('is each step’s place in the chart, a section sung again straight after itself once with its times', () => {
+    assert.deepEqual(structureOrder(structure('intro', 'v', 'c', 'c', 'b', 'c', 'c', 'c'), form), [
+      { index: 0, times: 1 },
+      { index: 1, times: 2 },
+      { index: 2, times: 1 },
+      // (its second time: its second place in the chart)
+      { index: 3, times: 3 },
+    ])
+  })
+
+  it('takes a section’s last place in the chart where it is sung more times than the chart writes it', () => {
+    assert.deepEqual(structureOrder(structure('c', 'v', 'c', 'v', 'c'), form), [
+      { index: 1, times: 1 },
+      { index: 0, times: 1 },
+      { index: 3, times: 1 },
+      { index: 0, times: 1 },
+      { index: 3, times: 1 },
+    ])
+  })
+
+  it('is none with no structure, no form, or nothing of the chart in it: the chart as written', () => {
+    assert.equal(structureOrder(undefined, form), null)
+    assert.equal(structureOrder(structure('v'), null), null)
+    assert.equal(structureOrder(structure('v'), { v: 1 }), null)
+    assert.equal(structureOrder(structure('intro', 'gone'), form), null)
+    assert.equal(structureOrder(structure('v'), { v: 2, sections: [{ id: 'v' }] }), null)
   })
 })
 

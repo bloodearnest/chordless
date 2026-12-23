@@ -174,19 +174,20 @@ test.describe('Editing a setlist', () => {
     await page.evaluate(async uuid => {
       const { openDefaultSpace } = await import('/js/all-spaces.ts')
       const db = await openDefaultSpace()
-      const section = (id: string, name: string) => ({
+      // (each its place in Alpha's chart: its verse, then its chorus)
+      const section = (id: string, name: string, at: number) => ({
         id,
         kind: name.toLowerCase().replace(/ \d+$/, ''),
         name,
         words: true,
-        chart: [],
+        chart: [{ label: name, at, relation: 'same' }],
         sheet: [],
       })
       await db.updateSong(uuid, song => {
         song.form = {
           v: 2,
           made: { chart: 'c', sheet: null, by: 7 },
-          sections: [section('v1', 'Verse 1'), section('c', 'Chorus')],
+          sections: [section('v1', 'Verse 1', 0), section('c', 'Chorus', 1)],
           unplaced: [],
           structures: { sheet: null, chart: { steps: ['v1', 'c', 'c'] }, edited: null },
           default: { structure: 'chart', by: 'code' },
@@ -218,6 +219,10 @@ test.describe('Editing a setlist', () => {
     await expect(structure).toHaveAttribute('aria-label', 'Song structure: Verse 1 · Chorus ×2')
     await expect(page.locator('#app-header')).toHaveAttribute('edit-mode', '')
     await expect(page.locator('#app-header')).toContainText(ALPHA)
+    // (and the song is drawn in it: its chorus sung twice)
+    await expect(page.locator('#song-0 song-section[section-index="1"] .section-times')).toHaveText(
+      '×2'
+    )
     await expect
       .poll(async () => (await fromDB(page, 'getSetlist', 'seeded-setlist')).songs[0].structure)
       .toEqual({ steps: ['v1', 'c', 'c'], from: 'chart', edited: false })

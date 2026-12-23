@@ -285,8 +285,11 @@ the song's header (highlighted once the song has one, with its short codes on a 
 not from the overview, which offers a song's key alone, as a convenience: the owner). It opens a dialog (`src/components/song-structure-dialog.ts`): with none,
 the leader starts from one of the song's structures (the default marked) and edits it in the same editor as the library's
 (`src/components/structure-editor.ts`); with one, they edit it, start again from the song's structures, or remove it. Saving it
-is a change to the setlist, as a key is, and it is `"edited": true` once its steps differ from the copy. Nothing shows it on the
-live setlist yet: that follows.
+is a change to the setlist, as a key is, and it is `"edited": true` once its steps differ from the copy. The live setlist draws
+the song in it (`structureOrder` in `src/js/setlist-structure.ts`): each step's section in turn, the first time a section is
+sung its first place in the chart, then its next (a second chorus that the chart writes again), and a section sung again
+straight after itself drawn once, with its times after its title ("×2"). One sung again later is drawn in full again. A
+section hidden is hidden wherever it is drawn. Printing still follows the chart.
 
 From #680 until this was decided a song added to a setlist was given a copy of its default, and the church's ten newest setlists
 were given them by a backfill: nobody chose those, and `scripts/clear-setlist-structures.ts` takes them out.
@@ -314,7 +317,7 @@ sheet's may be wrong. In the library (not from a setlist's song info, where they
 choice), edits one (its sections moved up or down, taken out or added, and how many times each is sung in a row, "Chorus ×2", set with − and +; saved as the edited one, the default from then on), or
 removes the edited one (the default goes back to the person's choice, or the code's). The change is made to the song's form on the
 device and sent by the library's sync, as any change to a song's details: the Worker already takes a song's `form`. Editing a
-setlist's copy is the next pull request; the live setlist follows a structure after that.
+setlist's copy came next, and the live setlist follows it (above).
 
 ## What it replaces and what it keeps
 

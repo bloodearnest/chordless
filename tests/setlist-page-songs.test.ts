@@ -1,4 +1,6 @@
 import { type SongBar, SongBarStructureEvent } from '../src/components/song-bar.ts'
+import type { SongDisplay } from '../src/components/song-display.ts'
+import type { SongSection } from '../src/components/song-section.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { SpaceDataStore } from '../src/js/space-data-store.ts'
 import { makeEntry } from './builders.ts'
@@ -778,6 +780,58 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       ])
       expect(must(await rig.db.getSetlist(setlist.id)).songs[0]?.structure).to.deep.equal(structure)
       expect(rig.page.currentSongIndex).to.equal(0)
+    })
+
+    it('are drawn in their structure’s order once one is set, and a section hidden is hidden wherever it is drawn', async () => {
+      await rig.open(2)
+      const song = must(rig.page.songs[0])
+      const place = (id: string, name: string, at: number) => ({
+        id,
+        name,
+        kind: 'verse',
+        chart: [{ label: name, at, relation: 'same' }],
+      })
+      song.form = {
+        v: 2,
+        sections: [place('v', 'Verse 1', 0), place('c', 'Chorus', 1)],
+        structures: { sheet: null, chart: { steps: ['v', 'c'] }, edited: null },
+        default: { structure: 'chart', by: 'code' },
+      }
+      await rig.page._drawSong(0)
+      const display = must(rig.root.querySelector<SongDisplay>('#song-0 song-display'))
+      const drawn = () =>
+        [...(display.shadowRoot?.querySelectorAll<SongSection>('song-section') ?? [])].map(
+          section => [section.sectionIndex, section.times]
+        )
+      expect(drawn()).to.deep.equal([
+        [0, 1],
+        [1, 1],
+      ])
+      must(rig.root.querySelector('song-structure-dialog')).choose = async () => ({
+        steps: ['c', 'v', 'c', 'c'],
+        from: 'chart',
+        edited: true,
+      })
+      await rig.page.chooseSongStructure(0)
+      await display.updateComplete
+      expect(drawn()).to.deep.equal([
+        [1, 1],
+        [0, 1],
+        [1, 2],
+      ])
+      // (the chorus hidden: both its places)
+      await rig.page.sections.setHideMode(0, 1, 'show-none')
+      const choruses = [
+        ...(display.shadowRoot?.querySelectorAll<SongSection>('song-section[section-index="1"]') ??
+          []),
+      ]
+      expect(choruses.map(section => section.isHidden)).to.deep.equal([true, true])
+      // (and a song drawn again is drawn in it)
+      expect(rig.page._makeSongDisplay(song, 0).order).to.deep.equal([
+        { index: 1, times: 1 },
+        { index: 0, times: 1 },
+        { index: 1, times: 2 },
+      ])
     })
 
     it('leave a structure alone where the setlist changed while it was chosen, and offer a song with no form none', async () => {

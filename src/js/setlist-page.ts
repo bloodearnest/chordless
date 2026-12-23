@@ -117,6 +117,7 @@ import {
 } from './setlist/song-window.ts'
 import { WindowTuner, windowLevel } from './setlist/window-tuner.ts'
 import { controlsSetlist } from './setlist-control.ts'
+import { structureOrder } from './setlist-structure.ts'
 import { getSongUserPrefs, setSongUserPref } from './song-user-prefs.ts'
 import { songSelectLink } from './songselect-link.ts'
 import { ensureDefaultSpace, getSpaceById, listSpaces, onChordless, syncsBack } from './space.ts'
@@ -763,6 +764,8 @@ export class SetlistPage {
     display.tuning = this._tuningForDisplay()
     display.pitch = this._pitchForDisplay(song)
     display.annotations = this.annotations.chartAnnotations(index)
+    // (in its structure's order, where a leader set one: docs/RECONCILE.md, "Structures")
+    display.order = structureOrder(song._setlistEntry.structure, song.form)
     return display
   }
 
@@ -2573,6 +2576,9 @@ export class SetlistPage {
     song._setlistEntry = saved
     this.overview.refreshSongs()
     if (this.currentSongIndex === index) this.header.showBar(song)
+    // (the song is drawn in its new order, where it is drawn)
+    const display = this.root.querySelector<SongDisplay>(`#song-${index} song-display`)
+    if (display) display.order = structureOrder(saved.structure, song.form)
   }
 
   async changeSongKeyInSetlist(index: number, newKey: string) {

@@ -163,8 +163,8 @@ export class SectionController {
     )
   }
 
-  /** The parts of a song that are drawn, with their places in it. A part with only chords or only words has no choice to make */
-  #choosable(songIndex: number): { section: SongSection; sectionIndex: number }[] {
+  /** Every part of a song that is drawn: in the page, and in its song-display (a part drawn twice, in a structure, twice) */
+  #songSections(songIndex: number): SongSection[] {
     const found = [
       ...this.host.root.querySelectorAll<SongSection>(`song-section[song-index="${songIndex}"]`),
     ]
@@ -174,6 +174,11 @@ export class SectionController {
       found.push(...root.querySelectorAll<SongSection>(`song-section[song-index="${songIndex}"]`))
     }
     return found
+  }
+
+  /** The parts of a song that are drawn, with their places in it. A part with only chords or only words has no choice to make */
+  #choosable(songIndex: number): { section: SongSection; sectionIndex: number }[] {
+    return this.#songSections(songIndex)
       .map(section => ({ section, sectionIndex: Number(section.getAttribute('section-index')) }))
       .filter(
         ({ section, sectionIndex }) =>
@@ -355,17 +360,21 @@ export class SectionController {
   }
 
   updateDOM(songIndex: number, sectionIndex: number) {
-    const component = this.find(songIndex, sectionIndex)
-    if (!component) {
-      return
-    }
-    const state = this.resolve(songIndex, sectionIndex, component)
+    // (every place it is drawn: a song in its structure's order draws a section sung again later again)
+    const components = this.#songSections(songIndex).filter(
+      component => component.sectionIndex === sectionIndex
+    )
+    const first = components[0]
+    if (!first) return
+    const state = this.resolve(songIndex, sectionIndex, first)
     const editing = isEditMode()
     // Apply state via reactive properties
-    component.hideMode = state.hideMode
-    component.isCollapsed = state.isCollapsed
-    component.isHidden = state.isHidden
-    component.editMode = editing
+    for (const component of components) {
+      component.hideMode = state.hideMode
+      component.isCollapsed = state.isCollapsed
+      component.isHidden = state.isHidden
+      component.editMode = editing
+    }
   }
 
   listen() {

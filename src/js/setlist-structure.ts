@@ -66,6 +66,47 @@ export function editedStructure(base: SetlistStructure, steps: string[]): Setlis
   return { steps: [...steps], from: base.from, edited: base.edited || !same }
 }
 
+/** A step of a song drawn in its structure's order: the chart's section (its place in the chart), and how many times in a row */
+export interface DrawnStep {
+  index: number
+  times: number
+}
+
+/**
+ * The order to draw a song in, from its structure in the setlist: each step the chart's section it is (a section the chart writes
+ * more than once, the nth time it is sung its nth place in the chart, else its last), a section sung again straight after itself
+ * one step with its times. Sections the chart has not (only the lead sheet's) are left out. None with no structure, no form, or
+ * nothing of the chart in it: the song is drawn as its chart is written
+ */
+export function structureOrder(
+  structure: SetlistStructure | undefined,
+  form: unknown
+): DrawnStep[] | null {
+  const kept = form as FormDocument | null | undefined
+  if (!structure || kept?.v !== 2 || !Array.isArray(kept.sections)) return null
+  const places = new Map(
+    kept.sections.map(section => [section.id, (section.chart ?? []).map(variant => variant.at)])
+  )
+  const visits = new Map<string, number>()
+  const steps: DrawnStep[] = []
+  let previous: string | null = null
+  for (const id of structure.steps) {
+    const at = places.get(id) ?? []
+    if (!at.length) continue
+    const last = steps.at(-1)
+    // (straight after itself, the same section again: once more, and not its next place in the chart)
+    if (id === previous && last) {
+      last.times++
+      continue
+    }
+    const visit = visits.get(id) ?? 0
+    steps.push({ index: at[Math.min(visit, at.length - 1)] as number, times: 1 })
+    visits.set(id, visit + 1)
+    previous = id
+  }
+  return steps.length ? steps : null
+}
+
 /** A setlist structure as it came from storage or the network, or none where it is not one */
 export function readStructure(value: unknown): SetlistStructure | undefined {
   if (!value || typeof value !== 'object') return undefined
