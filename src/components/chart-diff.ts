@@ -8,7 +8,7 @@ import './song-display.ts'
 export interface ChartLabel {
   /** "In your library", "Importing" */
   heading: string
-  /** "Imported by Jo, 3 Oct 2026, SongSelect": what is known */
+  /** "Added by Jo on 3/10/2026, SongSelect": what is known */
   detail: string
 }
 

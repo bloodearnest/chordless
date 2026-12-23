@@ -7,6 +7,7 @@ import type { SongRecord } from './data-types.ts'
 import { LEAD_SHEET_SOURCE } from './derived-rows.ts'
 import { SONGSELECT, songSource } from './song-source.ts'
 import { t } from './text.ts'
+import { getWeeksAgo, toLocalDateString } from './utils/date-utils.ts'
 
 /** What a version offers, given whether this device has a lead sheet for it: the bar grid and the notation need one */
 export function viewsOf(hasScore: boolean): { sheet: boolean } {
@@ -14,7 +15,7 @@ export function viewsOf(hasScore: boolean): { sheet: boolean } {
 }
 
 /** Whether what the detector found is a difference: another key, or a section that differs (read carefully: a result of another shape is none) */
-function differs(detection: NonNullable<SongRecord['detection']>): boolean {
+export function differs(detection: NonNullable<SongRecord['detection']>): boolean {
   const sections = Array.isArray(detection.sections) ? (detection.sections as unknown[]) : []
   return (
     detection.key === false ||
@@ -23,6 +24,16 @@ function differs(detection: NonNullable<SongRecord['detection']>): boolean {
       return typeof found?.differences === 'number' && found.differences > 0
     })
   )
+}
+
+/** When a version was last used in a setlist, or is next to be, or that it is in none; nothing where that was not looked at */
+export function describeUse(lastUsed: string | null | undefined, now = new Date()): string {
+  if (lastUsed === undefined) return ''
+  if (lastUsed === null) return t('version-not-used')
+  const when = getWeeksAgo(lastUsed, now)
+  return lastUsed > toLocalDateString(now)
+    ? t('version-next-used', { when })
+    : t('version-last-used', { when })
 }
 
 /** Where a version comes from, as the list says it */
@@ -59,11 +70,13 @@ export function badgeOf(song: SongRecord, hasScore: boolean, all: SongRecord[]):
   return null
 }
 
+type Named = Pick<SongRecord, 'variantLabel' | 'importSource'>
+
 /**
  * What a version is called in the list. A version the person has not named is "Original", which says nothing: a SongSelect one is "SongSelect"
  * unless the song has another made from its lead sheet, and then "SongSelect ChordPro". A name the person gave is kept.
  */
-export function nameOf(song: SongRecord, all: SongRecord[]): string {
+export function nameOf(song: Named, all: Named[]): string {
   if (song.variantLabel && song.variantLabel !== 'Original') return song.variantLabel
   if (songSource(song.importSource) !== SONGSELECT) return t('versions-original')
   return all.some(each => songSource(each.importSource) === LEAD_SHEET_SOURCE)

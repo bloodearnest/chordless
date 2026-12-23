@@ -38,6 +38,8 @@ interface Row {
   version: number
   modifiedAt: string
   deletedAt: string | null
+  /** When it was first written (by an account with no name) */
+  createdAt: string
   bundle: Bundle
 }
 
@@ -73,6 +75,8 @@ const told = (row: Row) => ({
 const PATH =
   /^\/api\/(libraries|teams)\/([A-Za-z0-9_-]{1,64})\/(?:library\/)?songs(?:\/([A-Za-z0-9_-]{1,64})(?:\/(bundle))?)?$/
 
+const CREATORS = /^\/api\/(libraries|teams)\/[A-Za-z0-9_-]{1,64}\/(?:library\/)?song-creators$/
+
 export class FakeLibrary {
   songs = new Map<string, Row>()
   /** Every write is refused, as a reader's is (the switch of a test of what a device does then) */
@@ -89,6 +93,13 @@ export class FakeLibrary {
     body?: unknown
   ): Promise<FakeAnswer> {
     this.requests++
+    if (method === 'GET' && CREATORS.test(path)) {
+      const creators = [...this.songs.values()]
+        .filter(row => !row.deletedAt)
+        .sort((a, b) => a.songUuid.localeCompare(b.songUuid))
+        .map(row => ({ songUuid: row.songUuid, at: row.createdAt, by: null }))
+      return { status: 200, body: { creators } }
+    }
     const match = PATH.exec(path)
     if (!match) return { status: 404, body: { error: 'Not found' } }
     const [, , , uuid, resource] = match
@@ -174,6 +185,7 @@ export class FakeLibrary {
         version: (row?.version ?? 0) + 1,
         modifiedAt: this.#now(),
         deletedAt: !row && put.deleted === true ? this.#now() : (row?.deletedAt ?? null),
+        createdAt: row?.createdAt ?? this.#now(),
         bundle: put.bundle,
       }
       // (the same song again changes nothing, and its version stays)

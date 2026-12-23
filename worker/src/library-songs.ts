@@ -176,6 +176,25 @@ export async function listSongs({ db, libraryId }: Authorized, request: Request)
   return conditionalJson(request, data, 'private, no-store')
 }
 
+/**
+ * Who added each song and when: its first history entry, if that is of its first version. A song that is older than the history starts
+ * with a `baseline`, whose time is not when it was added: it says who, if it names someone, and is left out if not. Apart from the list of songs, whose shape apps that are out
+ * already hold to (docs/API.md)
+ */
+export async function listSongCreators({ db, libraryId }: Authorized) {
+  // (one row of the `activity_song` index is read for each song)
+  const rows = await db
+    .prepare(`SELECT s.song_uuid AS songUuid, CASE WHEN a.kind = 'baseline' THEN NULL ELSE a.at END AS at, p.name AS by FROM library_songs s
+      JOIN activity a ON a.activity_id = (SELECT x.activity_id FROM activity x
+        WHERE x.library_id = s.library_id AND x.song_uuid = s.song_uuid ORDER BY x.activity_id LIMIT 1)
+        AND CASE WHEN a.kind = 'baseline' THEN a.actor_account_id IS NOT NULL ELSE a.version = 1 END
+      LEFT JOIN accounts p ON p.account_id = a.actor_account_id
+      WHERE s.library_id = ? AND s.deleted_at IS NULL ORDER BY s.song_uuid`)
+    .bind(libraryId)
+    .all<{ songUuid: string; at: string | null; by: string | null }>()
+  return Response.json({ creators: rows.results })
+}
+
 export async function readSongBundle({ db, bucket, libraryId }: Authorized, songId: string) {
   const row = await db
     .prepare('SELECT * FROM library_songs WHERE library_id = ? AND song_uuid = ?')

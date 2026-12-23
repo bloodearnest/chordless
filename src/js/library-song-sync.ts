@@ -28,6 +28,12 @@ interface SongBundle {
   base?: string
   editedFrom?: string
 }
+/** Who added a song to the library (null: no name given, or gone) and when (null: not known) */
+interface SongCreator {
+  songUuid: string
+  at: string | null
+  by: string | null
+}
 interface SongIndex {
   songs: SpaceSong[]
 }
@@ -725,6 +731,9 @@ async function syncLibrarySongsNow(
     progress?.(++sent, toSend.length)
   })
   await recordClashes(db, found, racing, local, remote)
+  // (a library with no songs has nobody to name)
+  if ((remote.size || toSend.length) && !(await recordCreated(root, db, local, connection)))
+    unfinished = true
   if (conflicts.length) {
     // (a conflict that does not clear comes back every sync: which songs, and why, is what finds it)
     const where = {
@@ -922,6 +931,38 @@ async function recordClashes(
       delete current.libraryClash
     })
   }
+}
+
+/** Where who added each song is asked for: beside the songs, whose own answers do not say it */
+const creatorsPath = (root: string) => root.replace(/songs$/, 'song-creators')
+
+/**
+ * Keep who added each song to the library, and when: written once a song, with no part in what is compared or sent. The songs do not
+ * wait on it: whether it could be asked is given back, so that the next sync tries again. A Worker without the route (404) has
+ * nothing to say.
+ */
+async function recordCreated(
+  root: string,
+  db: ChordlessDB,
+  local: Map<string, SongRecord>,
+  connection: WorkerConnection
+): Promise<boolean> {
+  let creators: SongCreator[]
+  try {
+    const response = await callWorker({ path: creatorsPath(root) }, connection)
+    creators = ((await response.json()) as { creators: SongCreator[] }).creators
+    if (!Array.isArray(creators)) return false
+  } catch (error) {
+    return error instanceof TeamError && error.status === 404
+  }
+  for (const { songUuid, at, by } of creators) {
+    const known = local.get(songUuid)?.created
+    if (known?.at === at && known.by === by) continue
+    await db.updateSong(songUuid, song => {
+      song.created = { at, by }
+    })
+  }
+  return true
 }
 
 async function upload(

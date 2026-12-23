@@ -131,6 +131,11 @@ export interface SongRecord {
   importSource: string
   sourceUrl: string | null
   modifiedDate: string
+  /**
+   * When it was added to its library and by whom, as the library says: absent where it does not know. `importDate` is not that on a
+   * device that downloaded the song: there it is when the library's copy last changed (see createdOf, song-source.ts)
+   */
+  created?: { at: string | null; by: string | null }
 
   /** SHA-256 of the last ChordPro + MusicXML bundle this device received from its library. */
   libraryHash?: string | null
@@ -475,6 +480,9 @@ export interface SongWithContent {
   importDate: string
   importUser: string | null
   importSource: string
+  /** Who added it and when, and whether it has been in step with a library: see createdOf (song-source.ts) */
+  created?: SongRecord['created']
+  libraryHash?: string | null
   modifiedDate: string
   title: string
   artist: string | null | undefined
@@ -507,12 +515,20 @@ export interface SongWithContent {
   spaceId?: string
   /** That space's name, set where the device has more than one */
   spaceName?: string
-  /** How many variants the song has, set by getLibrarySongs when it lists every variant */
-  variantCount?: number
+  /**
+   * For an entry that stands for a song and not for one version of it (song-choice.ts): the versions it lists, those behind them (a chart
+   * whose lead sheet says the same), and the uuids of those a search found, where it did not find them all
+   */
+  versions?: { listed: SongWithContent[]; behind: SongWithContent[]; found: string[] }
+  /** For such an entry, found by a search: the version that matched best */
+  foundIn?: SongWithContent
   /** Set by getLibrarySongs when asked: the last setlist the song was played in */
   lastUsageInfo?: { date: string; leader: string; key: string | null }
-  /** For a version that has not been played, when another version of its song has */
-  playedInOtherVersion?: boolean
+  /**
+   * Set by getLibrarySongs when asked: the date of the last setlist this version was used in, up to today, or else of the next one it
+   * is in; null where it is in none
+   */
+  lastUsed?: string | null
 }
 
 /** The space's song index, independent of whether this device has the chart. */

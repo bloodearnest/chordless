@@ -1,5 +1,6 @@
 import { expect } from '@open-wc/testing'
 import { openDefaultSpace } from '../src/js/all-spaces.ts'
+import type { SongUsage } from '../src/js/db.ts'
 
 import {
   addChart,
@@ -16,6 +17,7 @@ import {
   hashText,
   importAsOriginal,
   importAsVariant,
+  lastUsedIn,
   overwriteSong,
   replaceSong,
   setDefaultVariant,
@@ -283,9 +285,9 @@ describe('variants', () => {
   it('a variant shares the song, but is not its default until made so', async () => {
     const title = unique('Two versions')
     const original = await createSong(chart(title))
-    const variant = await createVariant(original.uuid, 'Capo 2', chart(title, { key: 'E' }))
+    const variant = await createVariant(original.uuid, 'Acoustic', chart(title, { key: 'E' }))
     expect(variant.id).to.equal(original.id)
-    expect(variant.variantLabel).to.equal('Capo 2')
+    expect(variant.variantLabel).to.equal('Acoustic')
     expect(variant.isDefault).to.equal(false)
 
     const uuids = (await getSongVariants(original.id)).map(song => song.uuid)
@@ -341,7 +343,7 @@ describe('getLibrarySongs', () => {
     expect(matching[0].id).to.equal(song.id)
   })
 
-  it('lists every variant of a song, together, the default first then the oldest, when asked, each with how many there are', async () => {
+  it('lists every variant of a song, together, the default first then the oldest, when asked', async () => {
     const title = unique('Every variant')
     const song = await createSong(chart(title))
     const newer = await createVariant(song.uuid, 'Newer', chart(title, { key: 'A' }))
@@ -353,14 +355,7 @@ describe('getLibrarySongs', () => {
     const matching = (await getLibrarySongs(db, { allVariants: true })).filter(
       entry => entry.title === title
     )
-    expect(matching.map(entry => [entry.variantLabel, entry.variantCount])).to.deep.equal([
-      ['Original', 3],
-      ['Older', 3],
-      ['Newer', 3],
-    ])
-    // (and the count is not given when only the defaults are listed)
-    const defaults = (await getLibrarySongs(db)).filter(entry => entry.title === title)
-    expect(defaults[0].variantCount).to.equal(undefined)
+    expect(matching.map(entry => entry.variantLabel)).to.deep.equal(['Original', 'Older', 'Newer'])
   })
 
   it('says when and by whom a song was last played, only when asked', async () => {
@@ -492,11 +487,11 @@ describe('which version of a song a setlist entry plays', () => {
       const [originalCard, newdayCard] = [original, newday].map(version =>
         must(cards.find(card => card.uuid === version.uuid))
       )
-      // the original has never been played, and the card can say so, since the song has
+      // the original has never been played, though the song has
       expect(originalCard.lastUsageInfo).to.equal(undefined)
-      expect(originalCard.playedInOtherVersion).to.equal(true)
+      expect(originalCard.lastUsed).to.equal(null)
       expect(newdayCard.lastUsageInfo).to.include({ date: '2026-10-12', key: 'A' })
-      expect(newdayCard.playedInOtherVersion).to.equal(undefined)
+      expect(newdayCard.lastUsed).to.equal('2026-10-12')
     })
 
     it('is when any version was, for the one card that stands for the song', async () => {
@@ -515,7 +510,7 @@ describe('which version of a song a setlist entry plays', () => {
         each => each.id === original.id
       )
       expect(card.lastUsageInfo?.date).to.equal('2026-09-01')
-      expect(card.playedInOtherVersion).to.equal(undefined)
+      expect(card.lastUsed).to.equal('2026-09-01')
     })
 
     it('counts an entry whose version is not here for the default, which it plays', async () => {
@@ -551,9 +546,24 @@ describe('which version of a song a setlist entry plays', () => {
       )
       for (const card of cards) {
         expect(card.lastUsageInfo).to.equal(undefined)
-        expect(card.playedInOtherVersion).to.equal(undefined)
+        expect(card.lastUsed).to.equal(null)
       }
     })
+  })
+})
+
+describe('lastUsedIn', () => {
+  const now = new Date(2026, 5, 10)
+  const on = (...dates: string[]) => dates.map(setlistDate => ({ setlistDate }) as SongUsage)
+
+  it('is the last date up to today, whatever is planned after it', () => {
+    expect(lastUsedIn(on('2026-06-17', '2026-06-10', '2026-06-01'), now)).to.equal('2026-06-10')
+  })
+
+  it('is the next date where it has only been planned, and nothing where it is in no dated setlist', () => {
+    expect(lastUsedIn(on('2026-06-24', '2026-06-17'), now)).to.equal('2026-06-17')
+    expect(lastUsedIn(on(''), now)).to.equal(null)
+    expect(lastUsedIn([], now)).to.equal(null)
   })
 })
 

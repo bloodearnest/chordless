@@ -54,6 +54,8 @@ Fields stored in the `songs` store (per space):
   `copy` or `import` is read as no source, which is empty; the version 8 upgrade empties them in
   existing databases, and the true origin of such a song is not guessed). There is no place yet for
   a person to write a source of their own.
+- `created` (optional): who added it to its library and when, as the library's `song-creators` say. Sync writes it and never sends it.
+  `importDate` is not that on a device that downloaded the song: there it is when the library's copy had last changed.
 - `modifiedDate`: when this variant was last edited
 - Sync metadata: `fileRef`, `fileModified`, `lastSyncedAt`, `fileProps`, `contentHash`
 

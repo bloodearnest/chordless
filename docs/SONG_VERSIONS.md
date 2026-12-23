@@ -1,7 +1,7 @@
 # Song versions: one source each, chosen by song first
 
-Status: **a design. Nothing here is built, and no data is changed until the owner approves the move.** The direction was
-settled with the owner on 2026-12-23; the decisions are at the end. It replaces parts of three pages, listed under
+Status: **slices 1 and 2 are built (below); the rest is a design, and no data is changed until the owner approves the move.** The
+direction was settled with the owner on 2026-12-23; the decisions are at the end. It replaces parts of three pages, listed under
 "What it replaces". "Version" is what the app says; the code and the older pages say "variant". They are the same thing.
 
 ## Why
@@ -37,6 +37,7 @@ SongSelect chart is behind "Show SongSelect ChordPro". In the church's library t
 
 - It is about what is *listed*. Both versions exist, each with its own source, and nothing is mixed.
 - The detector decides only this. If it is wrong, a version is one tap further away; no one sees wrong words or chords.
+- A chart that is the song's default is always listed, and so is one whose lead sheet version is not on this device.
 - Where it finds a difference (other words or chords, another key), both are listed, and a person chooses the default.
 - Import no longer asks "one version or two?": there are always two, and the detector says how they are listed.
 
@@ -47,8 +48,22 @@ version.)
 
 - A search looks in every version's words, title, artist and name, and answers with the song.
 - **A song that lists one version** is added, or opened, at once: no extra step.
-- **A song that lists several** says how many on its card. Choosing it shows them, the default first and marked, with what each offers.
-- A version found by its own name, or by words only it has, is marked in that step.
+- **A song that lists several** says how many on its card. Choosing it shows them, **the default first (and marked), then the most
+  recently used**, those never used last. Each says what it offers, who added it and when, and when it was last used.
+- A version found by its own name, or by words only it has, is marked in that step, and the card says what was found.
+- A song was last played when any of its versions was. A version was last used in the newest setlist up to today that plays
+  it; one that is only in setlists to come says when it is to be used, and one in none that it is not used yet.
+- **Who added a version, and when,** is the first entry of its history in the library (`docs/LIBRARY_HISTORY.md`), which the Worker gives at
+  `song-creators` and a device keeps as `created`. A version older than the history has no such entry: unless this device imported it, and so knows, it says
+  "Not recorded who added it", never the date it was downloaded or last changed.
+- The same song in two spaces is two cards: each space has its own versions.
+
+`src/js/song-choice.ts` says which songs and versions are listed, `<song-version-dialog>` asks, and the Versions list in a song's
+details opens another version from an open song.
+
+**Open, to settle before slice 4:** a collapsed song is added to a setlist at once, as its lead sheet version, so Add Song has no way yet to pick the
+SongSelect chart behind it (from the library it is opened in the song's details). No song is collapsed until the move, so nobody meets this
+today. Proposed: change the version of a song already in the setlist, which slice 3 brings, rather than a question for every song added.
 
 ## Editing makes a version
 
@@ -105,8 +120,8 @@ sheet version is made then (the owner wants them all as soon as the app can show
 
 | # | Slice | Changes data |
 |---|---|---|
-| 1 | **One reading of a sheet.** The text generated at import and what is drawn in a structure are read by the same rules (today the later fixes are for drawing only) | no |
-| 2 | **Finding by song.** One card a song, the version step, the collapsed pair | no |
+| 1 (built) | **One reading of a sheet.** The text generated at import and what is drawn in a structure are read by the same rules (today the later fixes are for drawing only) | no |
+| 2 (built) | **Finding by song.** One card a song, the version step, the collapsed pair | no |
 | 3 | **Import makes two versions**, with no question asked; the setlist's version can be changed from the song | new imports only |
 | 4 | **The move** of the existing songs, above: every song with a lead sheet gets both versions | **yes, with approval** |
 | 5 | **Notation in the structure's order.** Today the lead sheet view is the whole sheet as printed | no |

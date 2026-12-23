@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { SongRecord } from '../src/js/data-types.ts'
-import { badgeOf, nameOf, viewsOf } from '../src/js/version-views.ts'
+import { badgeOf, describeUse, nameOf, viewsOf } from '../src/js/version-views.ts'
 
 const song = (over: Partial<SongRecord> = {}): SongRecord =>
   ({
@@ -93,16 +93,28 @@ describe('nameOf', () => {
     const own = song({ variantLabel: 'Original' })
     assert.equal(nameOf(own, [own]), 'SongSelect')
     assert.equal(nameOf(song({ variantLabel: '' }), [own]), 'SongSelect')
-    assert.equal(nameOf(own, [own, song({ uuid: 'c', variantLabel: 'Capo 2' })]), 'SongSelect')
+    assert.equal(nameOf(own, [own, song({ uuid: 'c', variantLabel: 'Acoustic' })]), 'SongSelect')
     assert.equal(nameOf(own, [own, sheet]), 'SongSelect ChordPro')
   })
 
   it('keeps a name the person gave, and leaves other versions as they are', () => {
-    const named = song({ variantLabel: 'Capo 2' })
-    assert.equal(nameOf(named, [named, sheet]), 'Capo 2')
+    const named = song({ variantLabel: 'Acoustic' })
+    assert.equal(nameOf(named, [named, sheet]), 'Acoustic')
     assert.equal(nameOf(sheet, [sheet]), sheet.variantLabel)
     const manual = song({ variantLabel: 'Original', importSource: 'manual' })
     assert.equal(nameOf(manual, [manual]), 'Original')
     assert.equal(nameOf(song({ variantLabel: '', importSource: 'manual' }), []), 'Original')
+  })
+})
+
+describe('describeUse', () => {
+  const now = new Date(2026, 5, 10)
+
+  it('says when it was last used, when it is next to be, or that it is in no setlist', () => {
+    assert.equal(describeUse('2026-05-27', now), 'Last used 2 weeks ago')
+    assert.equal(describeUse('2026-06-10', now), 'Last used today')
+    assert.equal(describeUse('2026-06-13', now), 'To be used in 3 days')
+    assert.equal(describeUse(null, now), 'Not used yet')
+    assert.equal(describeUse(undefined, now), '')
   })
 })

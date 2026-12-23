@@ -10,8 +10,8 @@ const chart = (verse: string, key = 'G') =>
   `{title: Grace}\n{key: ${key}}\n{comment: Verse 1}\n${verse}\n{comment: Chorus}\n[G]Hallelujah\n`
 const CHARTS: [string, string] = [chart('[G]Amazing grace'), chart('[Am]Amazing grace', 'A')]
 const LABELS: [{ heading: string; detail: string }, { heading: string; detail: string }] = [
-  { heading: 'In your library', detail: 'Imported by Simon' },
-  { heading: 'Importing', detail: 'Imported by Jo' },
+  { heading: 'In your library', detail: 'Added by Simon' },
+  { heading: 'Importing', detail: 'Added by Jo' },
 ]
 
 describe('chart-diff', () => {
@@ -44,7 +44,7 @@ describe('chart-diff', () => {
     const tabs = all(el, '[role=tab]')
     expect(tabs.map(text)).to.deep.equal(['In your library · key G', 'Importing · key A'])
     expect(tabs.map(tab => tab.getAttribute('aria-selected'))).to.deep.equal(['true', 'false'])
-    expect(text($(el, '.detail'))).to.equal('Imported by Simon')
+    expect(text($(el, '.detail'))).to.equal('Added by Simon')
     expect(($(el, 'song-display') as SongDisplay).parsed?.sections.map(s => s.label)).to.deep.equal(
       ['Verse 1', 'Chorus']
     )
@@ -55,7 +55,7 @@ describe('chart-diff', () => {
     const el = await show(CHARTS)
     ;(all(el, '[role=tab]')[1] as HTMLElement).click()
     await el.updateComplete
-    expect(text($(el, '.detail'))).to.equal('Imported by Jo')
+    expect(text($(el, '.detail'))).to.equal('Added by Jo')
     expect(chordsShown(el)).to.include('Am')
     ;(all(el, '[role=tab]')[0] as HTMLElement).click()
     await el.updateComplete

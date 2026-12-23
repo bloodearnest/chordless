@@ -18,17 +18,37 @@ export function songSource(recorded: string | null | undefined): string {
   return recorded && !WAYS_OF_ARRIVING.has(recorded) ? recorded : ''
 }
 
-/** What is known of who made a song and when, to say beside it: "Imported by Jo, 3/10/2026, SongSelect" */
-export function describeOrigin(song: {
+interface Provenance {
+  created?: { at: string | null; by: string | null }
   importUser?: string | null
   importDate?: string
   importSource?: string | null
-}): string {
+  libraryHash?: string | null
+}
+
+/**
+ * Who made a song and when: as its library says, or else as the device that imported it noted. Null where neither knows: the
+ * `importDate` of a song that was downloaded is when the library's copy last changed, so it is not given as when it was made.
+ */
+function createdOf(song: Provenance): { at?: string | null; by: string | null } | null {
+  if (song.created) return song.created
+  if (!song.importUser && (song.libraryHash || !song.importDate)) return null
+  return { at: song.importDate, by: song.importUser ?? null }
+}
+
+/** What is known of who made a song and when, to say beside it: "Added by Jo on 3/10/2026, SongSelect" */
+export function describeOrigin(song: Provenance): string {
+  const { at, by: user = null } = createdOf(song) ?? {}
+  const date = at ? new Date(at).toLocaleDateString() : ''
   const source = song.importSource === 'songselect' ? 'SongSelect' : song.importSource
-  const date = song.importDate ? new Date(song.importDate).toLocaleDateString() : ''
   return [
-    song.importUser ? t('origin-imported-by', { user: song.importUser }) : t('origin-unknown'),
-    date,
+    user && date
+      ? t('origin-added-by-on', { user, date })
+      : user
+        ? t('origin-added-by', { user })
+        : date
+          ? t('origin-added-on', { date })
+          : t('origin-unknown'),
     source && !['file', 'paste', 'manual'].includes(source) ? source : '',
   ]
     .filter(Boolean)

@@ -2,7 +2,13 @@
 import { z } from 'zod'
 import { body, conditionalRead, errorBody, etagHeaders, invalid, json } from './api-contract.ts'
 import type { LibraryOperation } from './library-api.ts'
-import { changeSongState, listSongs, putSong, readSongBundle } from './library-songs.ts'
+import {
+  changeSongState,
+  listSongCreators,
+  listSongs,
+  putSong,
+  readSongBundle,
+} from './library-songs.ts'
 import { bundle, metadata } from './song-contract.ts'
 
 export const idPattern = /^[A-Za-z0-9_-]{1,64}$/
@@ -20,6 +26,9 @@ export const song = metadata
   })
   .strict()
   .meta({ id: 'LibrarySong' })
+const creator = z
+  .strictObject({ songUuid: id, at: z.string().nullable(), by: z.string().nullable() })
+  .meta({ id: 'SongCreator' })
 const version = z.int().positive()
 const upload = z
   .object({
@@ -46,6 +55,18 @@ export const songOperations: LibraryOperation[] = [
         content: json(z.strictObject({ songs: z.array(song) })),
       },
       304: { description: 'Index unchanged', headers: etagHeaders },
+    },
+  },
+  {
+    method: 'get',
+    path: '/song-creators',
+    operationId: { libraries: 'listLibrarySongCreators', teams: 'listTeamSongCreators' },
+    handler: ({ access }) => listSongCreators(access),
+    responses: {
+      200: {
+        description: 'Who added each song and when, where the history of the library has it',
+        content: json(z.strictObject({ creators: z.array(creator) })),
+      },
     },
   },
   {

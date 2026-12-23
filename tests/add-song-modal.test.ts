@@ -1,10 +1,12 @@
 import { expect } from '@open-wc/testing'
 import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import '../src/components/app-modal.ts'
+import '../src/components/song-version-dialog.ts'
+import { SongSelectEvent } from '../src/components/song-list.ts'
 import type { SongWithContent } from '../src/js/data-types.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
 import { AddSongModal } from '../src/js/setlist/add-song-modal.ts'
-import { createSong } from '../src/js/song-utils.ts'
+import { createSong, createVariant } from '../src/js/song-utils.ts'
 import { settle, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
@@ -37,7 +39,8 @@ describe('AddSongModal', () => {
       <app-modal id="add-song-modal" size="fullscreen">
         <div slot="header"><input id="add-song-search-input" type="text" /></div>
         <div id="add-song-results"></div>
-      </app-modal>`
+      </app-modal>
+      <song-version-dialog id="add-song-version-dialog"></song-version-dialog>`
     document.body.append(root)
     picked = []
     modal = new AddSongModal({ root, getDb: () => db, onPick: song => picked.push(song) })
@@ -88,6 +91,38 @@ describe('AddSongModal', () => {
     expect(picked[0].id).to.equal(song.id)
   })
 
+  it('asks which version of a song that has several, and adds that one', async () => {
+    const title = `Several ${stamp}`
+    const song = await createSong(chart(title))
+    const acoustic = await createVariant(song.uuid, 'Acoustic', `${chart(title)}\n[D]More`)
+    await modal.open()
+    await type(title)
+    expect(listed()).to.deep.equal([title])
+    const list = results().querySelector('song-list')
+    const choose = () =>
+      list.dispatchEvent(new SongSelectEvent(list.songs[0], 0, new Event('click')))
+    const dialog = root.querySelector('song-version-dialog')
+    const isOpen = () => dialog._modal.value.hasAttribute('open')
+
+    choose()
+    await waitUntil(isOpen, 'it asks which')
+    dialog._modal.value.close()
+    await settle()
+    expect(picked).to.deep.equal([])
+    // (still open, and still searching)
+    expect(modalElement().hasAttribute('open')).to.equal(true)
+    await type('zzzz-no-such-song')
+    expect(listed()).to.deep.equal([])
+
+    choose()
+    await waitUntil(isOpen, 'it asks again')
+    dialog.shadowRoot.querySelector(`[data-uuid="${acoustic.uuid}"]`).click()
+    await waitUntil(() => picked.length > 0, 'it is chosen')
+    expect(picked.map(({ uuid, versions }) => [uuid, versions])).to.deep.equal([
+      [acoustic.uuid, undefined],
+    ])
+  })
+
   it('closes when asked, and stops filtering', async () => {
     await createSong(chart(`Closing ${stamp}`))
     await modal.open()
@@ -117,6 +152,7 @@ describe('AddSongModal', () => {
       dbName: 'org-empty',
       getAllSongs: async () => [],
       getAllSongIndex: async () => [],
+      getAllSongUsage: async () => new Map(),
     } as unknown as ChordlessDB
     modal = new AddSongModal({
       root,

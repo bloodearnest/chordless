@@ -154,9 +154,9 @@ describe('buildRuntimeSongs', () => {
   })
 
   it("carries the song's version label, for the card to show", async () => {
-    const songId = await addSong(chart(), { variantLabel: 'Simon, capo 3' })
+    const songId = await addSong(chart(), { variantLabel: 'Simon, acoustic' })
     const [song] = await build([{ songId, order: 0 }])
-    expect(song.variantLabel).to.equal('Simon, capo 3')
+    expect(song.variantLabel).to.equal('Simon, acoustic')
   })
 
   it("transposes to the setlist's key, keeping the original", async () => {

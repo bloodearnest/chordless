@@ -1,6 +1,10 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { HelpTooltip } from '../src/components/help-tooltip.ts'
-import { type SongVersions, SongVersionsChangedEvent } from '../src/components/song-versions.ts'
+import {
+  type SongVersionOpenEvent,
+  type SongVersions,
+  SongVersionsChangedEvent,
+} from '../src/components/song-versions.ts'
 import '../src/components/song-versions.ts'
 import type { SongRecord } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
@@ -72,6 +76,51 @@ describe('song-versions', () => {
     new Promise<void>(resolve =>
       el.addEventListener(SongVersionsChangedEvent.type, () => resolve(), { once: true })
     )
+
+  it('has a chart that says the same as its lead sheet behind a button', async () => {
+    await add('sheet', {
+      importSource: 'songselect-lead-sheet',
+      variantLabel: 'SongSelect Leadsheet',
+      detection: { key: true, sections: [] },
+    })
+    await add('chart', { importSource: 'songselect', isDefault: false, variantOf: 'sheet' })
+    const el = await show()
+    expect(all(el, '.label').map(text)).to.deep.equal(['SongSelect Leadsheet'])
+    const button = must($(el, '.show-behind'))
+    expect(text(button)).to.equal('Show SongSelect ChordPro')
+    button.click()
+    await el.updateComplete
+    expect(all(el, '.label').map(text)).to.deep.equal([
+      'SongSelect Leadsheet',
+      'SongSelect ChordPro',
+    ])
+    expect($(el, '.show-behind')).to.equal(null)
+    // (another song starts with them behind again)
+    el.songId = 'ccli-2'
+    await el.updateComplete
+    el.songId = 'ccli-1'
+    await el.updateComplete
+    await el._load()
+    await el.updateComplete
+    expect(all(el, '.label')).to.have.length(1)
+  })
+
+  it('opens another version than the one open, where one can be opened', async () => {
+    await add('a')
+    await add('b', { isDefault: false, variantLabel: 'Acoustic' })
+    const el = await show()
+    expect(all(el, '.open')).to.have.length(0)
+    el.openUuid = 'a'
+    await el.updateComplete
+    const [button, ...others] = all(el, '.open')
+    expect(others).to.have.length(0)
+    let opened = ''
+    el.addEventListener('song-versions:open', event => {
+      opened = (event as SongVersionOpenEvent).uuid
+    })
+    must(button).click()
+    expect(opened).to.equal('b')
+  })
 
   it('says what each version can be played as, and where it came from', async () => {
     const sheet = {
@@ -182,35 +231,64 @@ describe('song-versions', () => {
     await add('variant', {
       isDefault: false,
       variantOf: 'default',
-      variantLabel: 'Capo 3',
+      variantLabel: 'Acoustic',
       key: null,
       importUser: null,
+      // (downloaded: its date is not when it was made)
+      libraryHash: 'hash',
     })
     const el = await show()
     const items = all(el, 'li')
     expect(items.map(item => text(item.querySelector('.label')))).to.deep.equal([
       'SongSelect',
-      'Capo 3',
+      'Acoustic',
     ])
     expect(text(items[0].querySelector('.default'))).to.equal('Default')
-    expect(text(items[0].querySelector('.origin'))).to.contain('Imported by Jo')
+    expect(text(items[0].querySelector('.origin'))).to.contain('Added by Jo on ')
     expect(text(items[0].querySelector('.origin'))).to.contain('SongSelect')
     expect(text(items[0].querySelector('.origin'))).to.contain('key G')
-    expect(text(items[1].querySelector('.origin'))).to.contain('Importer unknown')
+    expect(text(items[1].querySelector('.origin'))).to.contain('Not recorded who added it')
     expect(items[1].querySelector('.default')).to.equal(null)
     await expect(el).to.be.accessible(A11Y)
   })
 
+  it('says when each was last used, and lists the most recently used after the default', async () => {
+    await add('default')
+    await add('never', { isDefault: false, variantLabel: 'Never' })
+    await add('gone', { isDefault: false, variantLabel: 'Gone' })
+    await add('used', { isDefault: false, variantLabel: 'Used' })
+    const on = (date: string, songUuid: string) =>
+      db.saveSetlist(
+        makeSetlist({ id: date, date, songs: [makeEntry({ songUuid, songId: 'ccli-1' })] })
+      )
+    await on('2020-01-05', 'used')
+    // (what a deleted version was used for is not said of the default)
+    await on('2020-02-02', 'gone')
+    await db.updateSong('gone', song => {
+      song.deletedAt = '2026-01-01'
+    })
+    const el = await show()
+    const said = all(el, 'li').map(item => [
+      text(item.querySelector('.label')),
+      text(item.querySelector('.used'))?.replace(/\d+/, 'N'),
+    ])
+    expect(said).to.deep.equal([
+      ['Original', 'Not used yet'],
+      ['Used', 'Last used N years ago'],
+      ['Never', 'Not used yet'],
+    ])
+  })
+
   it('makes a variant the default, and tells the page', async () => {
     await add('default')
-    await add('variant', { isDefault: false, variantOf: 'default', variantLabel: 'Capo 3' })
+    await add('variant', { isDefault: false, variantOf: 'default', variantLabel: 'Acoustic' })
     const el = await show()
     const done = changed(el)
     all(el, 'li')[1].querySelector<HTMLElement>('.make-default')?.click()
     await done
     await el.updateComplete
     expect(must(await db.getSong('variant')).isDefault).to.equal(true)
-    expect(text(all(el, 'li')[0].querySelector('.label'))).to.equal('Capo 3')
+    expect(text(all(el, 'li')[0].querySelector('.label'))).to.equal('Acoustic')
     expect(all(el, '.make-default')).to.have.length(1)
   })
 
@@ -228,11 +306,11 @@ describe('song-versions', () => {
     $(el, '.rename')?.click()
     await el.updateComplete
     const typed = $(el, 'input[name=name]') as HTMLInputElement
-    typed.value = 'Simon, capo 3'
+    typed.value = 'Simon, acoustic'
     const done = changed(el)
     $(el, 'form')?.dispatchEvent(new Event('submit', { cancelable: true }))
     await done
-    expect(must(await db.getSong('only')).variantLabel).to.equal('Simon, capo 3')
+    expect(must(await db.getSong('only')).variantLabel).to.equal('Simon, acoustic')
   })
 
   it('deletes a variant only after a second tap, offering to cancel, calling it Delete song when it is the only one', async () => {
@@ -505,7 +583,7 @@ describe('song-versions', () => {
       expect($(el, '.delete')).to.equal(null)
       expect(text($(el, '.only-admin'))).to.equal('Only an admin can delete a song.')
 
-      await add('second', { isDefault: false, variantOf: 'only', variantLabel: 'Capo 3' })
+      await add('second', { isDefault: false, variantOf: 'only', variantLabel: 'Acoustic' })
       el = await show()
       expect(all(el, '.delete').length).to.equal(2)
       expect($(el, '.only-admin')).to.equal(null)

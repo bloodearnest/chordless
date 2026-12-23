@@ -49,10 +49,14 @@ function harness(local: SongRecord | null, chart: Partial<ChordProRecord> = {}) 
     ...chart,
   }
   let score: ScoreRecord | undefined
-  const library: { song: SpaceSong | null; bundle: Record<string, unknown> | null } = {
-    song: null,
-    bundle: null,
-  }
+  const library: {
+    song: SpaceSong | null
+    bundle: Record<string, unknown> | null
+    /** Whether the list has an ETag, and is a 304 where it has not changed */
+    tagged: boolean
+    creators: Response | { songUuid: string; at: string; by: string | null }[]
+  } = { song: null, bundle: null, tagged: false, creators: [] }
+  const asked: string[] = []
   const puts: { song: Record<string, unknown>; bundle: Record<string, unknown> }[] = []
   const db = {
     async getAllSongs() {
@@ -84,8 +88,18 @@ function harness(local: SongRecord | null, chart: Partial<ChordProRecord> = {}) 
     origin: 'https://example.test',
     async fetch(input, init) {
       const path = new URL(String(input)).pathname
-      if (path.endsWith('/library/songs') && init?.method === 'GET')
-        return Response.json({ songs: library.song ? [library.song] : [] })
+      if (init?.method === 'GET') asked.push(path)
+      if (path.endsWith('/library/songs') && init?.method === 'GET') {
+        const etag = `"${library.song?.version}"`
+        const headers: HeadersInit = library.tagged ? { ETag: etag } : {}
+        return new Headers(init.headers).get('If-None-Match') === etag
+          ? new Response(null, { status: 304, headers })
+          : Response.json({ songs: library.song ? [library.song] : [] }, { headers })
+      }
+      if (path.endsWith('/library/song-creators'))
+        return library.creators instanceof Response
+          ? library.creators.clone()
+          : Response.json({ creators: library.creators })
       if (path.endsWith('/song-1/bundle'))
         return Response.json({ song: library.song, bundle: library.bundle })
       assert.equal(init?.method, 'PUT')
@@ -126,7 +140,7 @@ function harness(local: SongRecord | null, chart: Partial<ChordProRecord> = {}) 
       return Response.json({ song: library.song })
     },
   }
-  return { db, connection, library, puts, local: () => localSong, chart: () => localChart }
+  return { db, connection, library, puts, asked, local: () => localSong, chart: () => localChart }
 }
 
 test('a song that says where it came from sends it, and what was found of it, and takes them in on another device', async () => {
@@ -357,4 +371,44 @@ test('where this device changed the song’s details and the library changed its
   await syncLibrarySongs('team-1', device.db, device.connection)
   assert.equal(device.local()?.importSource, 'songselect')
   assert.equal(device.local()?.title, 'Song, renamed')
+})
+
+const ADDED = { at: '2026-11-01T00:00:00.000Z', by: 'Ann' }
+
+test('who added a song, and when, is kept for a song that is here and one that is not, and never sent', async () => {
+  const one = harness(song())
+  one.library.creators = [{ songUuid: 'song-1', ...ADDED }]
+  await syncLibrarySongs('team-creators-1', one.db, one.connection)
+  assert.deepEqual(one.local()?.created, ADDED)
+  assert.equal(one.puts.length, 1)
+  assert.equal('created' in (one.puts[0]?.song ?? {}), false)
+
+  const two = harness(null)
+  Object.assign(two.library, one.library)
+  await syncLibrarySongs('team-creators-2', two.db, two.connection)
+  assert.deepEqual(two.local()?.created, ADDED)
+  assert.equal(two.puts.length, 0)
+})
+
+test('the songs are synced where who added them cannot be asked, and it is asked again, but not of a Worker that has no such route', async () => {
+  const creatorsAsked = (asked: string[]) =>
+    asked.filter(path => path.endsWith('/song-creators')).length
+  for (const [status, again] of [
+    [503, 1],
+    [404, 0],
+  ] as const) {
+    const one = harness(song())
+    const team = `team-creators-${status}`
+    one.library.tagged = true
+    one.library.creators = Response.json({ error: 'no' }, { status })
+    await syncLibrarySongs(team, one.db, one.connection)
+    assert.equal(one.puts.length, 1)
+    // (its own change made the list new: asked once more, and then the list is as it was)
+    await syncLibrarySongs(team, one.db, one.connection)
+    const before = creatorsAsked(one.asked)
+    one.library.creators = [{ songUuid: 'song-1', ...ADDED }]
+    await syncLibrarySongs(team, one.db, one.connection)
+    assert.equal(creatorsAsked(one.asked) - before, again)
+    assert.deepEqual(one.local()?.created, again ? ADDED : undefined)
+  }
 })

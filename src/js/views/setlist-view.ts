@@ -15,6 +15,7 @@ import '../../components/song-card.ts'
 import '../../components/song-display.ts'
 import '../../components/song-info-dialog.ts'
 import '../../components/song-structure-dialog.ts'
+import '../../components/song-version-dialog.ts'
 import '../../components/song-section.ts'
 import '../../components/song-bar.ts'
 import '../../components/song-settings-popover.ts'
@@ -120,6 +121,7 @@ export function setlistTemplate({
           <p style="text-align: center; color: #95a5a6">${t('songs-search-start')}</p>
         </div>
       </app-modal>
+      <song-version-dialog id="add-song-version-dialog"></song-version-dialog>
 
       <app-modal
         id="delete-setlist-modal"

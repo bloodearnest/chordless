@@ -36,9 +36,27 @@ describe('a song’s source', () => {
         importDate: '2026-10-23T11:00:00Z',
         importSource: 'songselect',
       })
-    ).to.equal(`Imported by Jo, ${date}, SongSelect`)
-    expect(describeOrigin({ importSource: 'Hillsong' })).to.equal('Importer unknown, Hillsong')
-    expect(describeOrigin({ importUser: 'Jo', importSource: 'paste' })).to.equal('Imported by Jo')
-    expect(describeOrigin({})).to.equal('Importer unknown')
+    ).to.equal(`Added by Jo on ${date}, SongSelect`)
+    expect(describeOrigin({ importSource: 'Hillsong' })).to.equal(
+      'Not recorded who added it, Hillsong'
+    )
+    expect(describeOrigin({ importUser: 'Jo', importSource: 'paste' })).to.equal('Added by Jo')
+    expect(describeOrigin({})).to.equal('Not recorded who added it')
+  })
+
+  it('goes by what the library says, and never gives the date of a download as when a song was made', () => {
+    const at = '2026-10-23T11:00:00Z'
+    const date = new Date(at).toLocaleDateString()
+    const downloaded = { importDate: '2026-12-01', importUser: null, libraryHash: 'hash' }
+    expect(describeOrigin({ ...downloaded, created: { at, by: 'Ann' } })).to.equal(
+      `Added by Ann on ${date}`
+    )
+    expect(describeOrigin({ ...downloaded, created: { at, by: null } })).to.equal(
+      `Added on ${date}`
+    )
+    expect(describeOrigin({ ...downloaded, created: { at: null, by: 'Ann' } })).to.equal(
+      'Added by Ann'
+    )
+    expect(describeOrigin(downloaded)).to.equal('Not recorded who added it')
   })
 })

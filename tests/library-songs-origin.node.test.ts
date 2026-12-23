@@ -45,9 +45,9 @@ async function setup() {
     GOOGLE_CLIENT_SECRET: 'test-secret',
     ASSETS: { fetch: async () => new Response() },
   } satisfies Env
-  const send = async (method: string, path: string, body?: unknown) =>
+  const send = async (method: string, path: string, body?: unknown, root = 'songs') =>
     libraryRequest(
-      new Request(`https://example.test/api/libraries/library/songs${path}`, {
+      new Request(`https://example.test/api/libraries/library/${root}${path}`, {
         method,
         headers: {
           Authorization: `Bearer ${await signAccessToken({ accountId: 'writer', sessionId: 's', email: 'writer@example.com' }, env)}`,
@@ -361,4 +361,42 @@ test('form and detection each accept 32 KiB of UTF-8 JSON and refuse one byte mo
     assert.equal((await put('a', 1, meta(changed), bundle())).status, 400, field)
   }
   assert.equal((await read('a')).song.version, 1)
+})
+
+test('the creators say who added a song and when, not who changed it since, and nothing where its history does not have that', async () => {
+  const { sql, now, meta, bundle, put, send } = await setup()
+  sql.prepare('UPDATE accounts SET name = ? WHERE account_id = ?').run('Ann', 'writer')
+  const other = (songId: string) => meta({ songId, ccli: null })
+  await put('a', null, meta(), bundle())
+  await put('a', 1, meta(), bundle({ chordpro: '{title: Holy}\n[A]Holy' }))
+  await put('b', null, other('title-b'), bundle())
+  await put('c', null, other('title-c'), bundle())
+  await put('d', null, other('title-d'), bundle())
+  const added = sql.prepare("SELECT MIN(at) AS at FROM activity WHERE song_uuid = 'a'").get()
+  // (b is older than the history, c has none at all, and whoever added d has gone)
+  sql
+    .prepare("UPDATE activity SET kind = 'baseline', actor_account_id = NULL WHERE song_uuid = 'b'")
+    .run()
+  sql.prepare("DELETE FROM activity WHERE song_uuid = 'c'").run()
+  sql.prepare("UPDATE activity SET actor_account_id = NULL, at = ? WHERE song_uuid = 'd'").run(now)
+
+  await put('e', null, other('title-e'), bundle())
+  await put('f', null, other('title-f'), bundle())
+  await put('g', null, other('title-g'), bundle())
+  // (f is older than the history too, but who added it was told since; g has lost its first entries)
+  sql
+    .prepare(
+      "UPDATE activity SET kind = 'baseline', actor_account_id = 'writer' WHERE song_uuid = 'f'"
+    )
+    .run()
+  sql.prepare("UPDATE activity SET version = 2 WHERE song_uuid = 'g'").run()
+  await send('PATCH', '/e', { baseVersion: 1, deleted: true })
+  const answer = await send('GET', '', undefined, 'song-creators')
+  assert.deepEqual(await answer.json(), {
+    creators: [
+      { songUuid: 'a', at: added?.at, by: 'Ann' },
+      { songUuid: 'd', at: now, by: null },
+      { songUuid: 'f', at: null, by: 'Ann' },
+    ],
+  })
 })

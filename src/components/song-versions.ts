@@ -3,7 +3,9 @@ import './help-tooltip.ts'
 import { openDefaultSpace } from '../js/all-spaces.ts'
 import type { SongRecord } from '../js/data-types.ts'
 import type { ChordlessDB } from '../js/db.ts'
+import { listVersions } from '../js/song-choice.ts'
 import { describeOrigin } from '../js/song-source.ts'
+import { lastUsedIn, usageOfVersion } from '../js/song-utils.ts'
 import {
   deleteOnlyVersion,
   deleteVariant,
@@ -18,8 +20,11 @@ import { mayDeleteSong } from '../js/team-roles.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'
-import { type Badge, badgeOf, nameOf, viewsOf } from '../js/version-views.ts'
+import { type Badge, badgeOf, describeUse, nameOf, viewsOf } from '../js/version-views.ts'
 import { buttonStyles } from './shared-styles.ts'
+
+/** A version, with the date it was last used (see describeUse) */
+type Version = SongRecord & { lastUsed: string | null }
 
 /** A view the version cannot be played as, with the reason on hover (and on a tap or a focus, where there is no hover) */
 const offView = (words: string, reason: string) =>
@@ -36,21 +41,35 @@ export class SongVersionsChangedEvent extends Event {
   }
 }
 
+/** A version was chosen to be opened in the library */
+export class SongVersionOpenEvent extends Event {
+  static readonly type = 'song-versions:open'
+  readonly uuid: string
+  constructor(uuid: string) {
+    super(SongVersionOpenEvent.type, { bubbles: true, composed: true })
+    this.uuid = uuid
+  }
+}
+
 /**
- * The versions of a song: each variant with who imported it and when, which is the default, and
+ * The versions of a song: the default, then the most recently used, each with who added it and when, when it was last used, and
  * what to do with it (make it the default, rename it, delete it after a second tap). Another song
- * can be merged into this one as a variant of it.
+ * can be merged into this one as a variant of it. A SongSelect chart whose lead sheet says the same is behind a button
+ * (docs/SONG_VERSIONS.md, "Collapsed").
  *
  * Usage:
  *   <song-versions .songId=${song.id}></song-versions>   (the default space's database, or `db`)
  *
  * Events:
  * @fires SongVersionsChangedEvent after any change
+ * @fires SongVersionOpenEvent when another version is to be opened (only with `openUuid`)
  */
 export class SongVersions extends LitElement {
   static override properties = {
     songId: { attribute: false },
     db: { attribute: false },
+    openUuid: { attribute: false },
+    _showBehind: { state: true },
     _variants: { state: true },
     _withSheet: { state: true },
     _others: { state: true },
@@ -63,7 +82,11 @@ export class SongVersions extends LitElement {
 
   declare songId: string
   declare db: ChordlessDB | null
-  declare _variants: SongRecord[]
+  /** The version open in the library, whose others can be opened; empty where none can (a setlist plays the version it names) */
+  declare openUuid: string
+  /** The versions that are not listed are shown too */
+  declare _showBehind: boolean
+  declare _variants: Version[]
   /** The uuids of the versions that have a lead sheet on this device */
   declare _withSheet: Set<string>
   /** The other songs of the library, to merge into this one: one record (the default) of each */
@@ -185,6 +208,8 @@ export class SongVersions extends LitElement {
     super()
     this.songId = ''
     this.db = null
+    this.openUuid = ''
+    this._showBehind = false
     this._variants = []
     this._withSheet = new Set()
     this._others = []
@@ -196,6 +221,7 @@ export class SongVersions extends LitElement {
   }
 
   override willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has('songId')) this._showBehind = false
     if (changed.has('songId') || changed.has('db')) void this._load()
   }
 
@@ -211,7 +237,13 @@ export class SongVersions extends LitElement {
       for (const variant of variants)
         if (await db.getScore(variant.uuid)) withSheet.add(variant.uuid)
       this._withSheet = withSheet
-      this._variants = variants
+      const usage = await db.getSongUsageFromSetlists(this.songId)
+      // (a deleted version is still what its setlists play)
+      const every = await db.getSongVariants(this.songId, { includeDeleted: true })
+      this._variants = variants.map(variant => ({
+        ...variant,
+        lastUsed: lastUsedIn(usageOfVersion(variant.uuid, usage, every)),
+      }))
       this._mayDeleteSong = mayDeleteSong((await getSpaceById(db.spaceId))?.team?.role ?? null)
       const songs = new Map<string, SongRecord>()
       for (const record of await db.getAllSongs()) {
@@ -296,7 +328,7 @@ export class SongVersions extends LitElement {
     </div>`
   }
 
-  _renderVariant(variant: SongRecord) {
+  _renderVariant(variant: Version) {
     const several = this._variants.length > 1
     const renaming = this._renaming === variant.uuid
     const deleting = this._deleting === variant.uuid
@@ -311,6 +343,7 @@ export class SongVersions extends LitElement {
         <div class="origin">
           ${variant.key ? t('versions-origin-key', { origin: describeOrigin(variant), key: variant.key }) : describeOrigin(variant)}
         </div>
+        <div class="origin used">${describeUse(variant.lastUsed)}</div>
         ${
           renaming
             ? html`
@@ -329,6 +362,14 @@ export class SongVersions extends LitElement {
             `
             : html`
               <div class="actions">
+                ${
+                  this.openUuid && variant.uuid !== this.openUuid
+                    ? html`<button class="btn open" @click=${() =>
+                        this.dispatchEvent(
+                          new SongVersionOpenEvent(variant.uuid)
+                        )}>${t('versions-open')}</button>`
+                    : nothing
+                }
                 ${
                   variant.isDefault
                     ? nothing
@@ -382,10 +423,22 @@ export class SongVersions extends LitElement {
 
   override render() {
     if (!this._variants.length) return nothing
+    const { listed, behind } = listVersions(this._variants)
     return html`
       <section aria-labelledby="versions-heading">
         <h3 id="versions-heading">${t('versions-heading')}</h3>
-        <ul>${this._variants.map(variant => this._renderVariant(variant))}</ul>
+        <ul>${[...listed, ...(this._showBehind ? behind : [])].map(variant => this._renderVariant(variant))}</ul>
+        ${
+          this._showBehind
+            ? nothing
+            : behind.map(
+                variant => html`<div class="actions">
+                  <button class="btn show-behind" @click=${() => {
+                    this._showBehind = true
+                  }}>${t('versions-show', { name: nameOf(variant, this._variants) })}</button>
+                </div>`
+              )
+        }
         ${
           this._others.length
             ? html`
@@ -430,5 +483,8 @@ customElements.define('song-versions', SongVersions)
 declare global {
   interface HTMLElementTagNameMap {
     'song-versions': SongVersions
+  }
+  interface GlobalEventHandlersEventMap {
+    [SongVersionOpenEvent.type]: SongVersionOpenEvent
   }
 }

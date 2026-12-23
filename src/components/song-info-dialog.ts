@@ -12,7 +12,7 @@ import type { AppModal } from './app-modal.ts'
 import './app-modal.ts'
 import type { Appearance, SongRangeChangeEvent } from './song-info.ts'
 import './song-info.ts'
-import type { SongVersionsChangedEvent } from './song-versions.ts'
+import type { SongVersionOpenEvent, SongVersionsChangedEvent } from './song-versions.ts'
 import './song-versions.ts'
 import './song-history.ts'
 import './song-structures.ts'
@@ -51,6 +51,7 @@ interface InfoData {
  * Usage:
  *   <song-info-dialog id="song-info-dialog"></song-info-dialog>
  *   dialog.show(songId, { title })
+ *   dialog.show(songId, { title, open: uuid }) // in the library: its other versions can be opened (song-versions:open)
  *
  * The song is loaded from the default space's database unless `db` is
  * set. showData() shows already-loaded data (used by the dev page).
@@ -60,6 +61,7 @@ export class SongInfoDialog extends LitElement {
     db: { attribute: false },
     library: { type: Boolean },
     _title: { state: true },
+    _openUuid: { state: true },
     _data: { state: true }, // {song, appearances, loading} given to showData()
   }
 
@@ -67,6 +69,8 @@ export class SongInfoDialog extends LitElement {
   /** Shown in the library, where a song's structures are changed: not from a setlist, which keeps its own */
   declare library: boolean
   declare _title: string
+  /** The version that is open, whose others can be opened; empty where they cannot */
+  declare _openUuid: string
   declare _data: InfoData | null
 
   _modal: Ref<AppModal>
@@ -83,6 +87,7 @@ export class SongInfoDialog extends LitElement {
     this.db = null
     this.library = false
     this._title = ''
+    this._openUuid = ''
     this._data = null
     // Loads the song shown by show(). A newer run supersedes an older one, so a
     // slow load can't overwrite a newer song's details.
@@ -124,9 +129,14 @@ export class SongInfoDialog extends LitElement {
    * @param options.title - Title to show, e.g. the setlist's version of
    *   it. Defaults to the stored song's. Key and tempo always come from the song
    *   itself (its original), with the keys it was played in listed in its history.
+   * @param options.open - The uuid of the version that is open, where another can be opened in its place
    */
-  async show(songId: string, { title = '' }: { title?: string } = {}): Promise<void> {
+  async show(
+    songId: string,
+    { title = '', open = '' }: { title?: string; open?: string } = {}
+  ): Promise<void> {
     this._title = title
+    this._openUuid = open
     this._data = null
     this._shown = [songId, title]
     this._load.run([songId, title])
@@ -201,6 +211,8 @@ export class SongInfoDialog extends LitElement {
             <song-versions
               .songId=${song.id}
               .db=${this.db}
+              .openUuid=${this._openUuid}
+              @song-versions:open=${(_: SongVersionOpenEvent) => this.close()}
               @song-versions:changed=${(event: SongVersionsChangedEvent) => {
                 // (the song is gone: so is what the dialog shows)
                 if (event.songDeleted) this.close()
