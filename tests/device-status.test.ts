@@ -3,6 +3,8 @@ import type { DeviceStatus } from '../src/components/device-status.ts'
 import { apiCompatibility } from '../src/js/api-compatibility.ts'
 import { AppUpdateChangeEvent, appUpdate } from '../src/js/app-update.ts'
 import { INSTALL_CHANGE_EVENT } from '../src/js/install.ts'
+import { SpaceOutboxChangedEvent } from '../src/js/space-data-store.ts'
+import { SyncStatusEvent } from '../src/js/sync-status.ts'
 import { versionLine } from '../src/js/version-line.ts'
 import { suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 import '../src/components/device-status.ts'
@@ -407,6 +409,42 @@ describe('device-status', () => {
       })
       await el._protect()
       expect(el._storage?.persisted).to.equal(false)
+    })
+  })
+
+  describe('sync', () => {
+    const synced = { signedIn: true, synced: new Date().toISOString(), waiting: 0 }
+
+    it('follows a sync that ends and a change that waits, until it is removed', async () => {
+      const el = await show()
+      await waitUntil(() => el._loaded, 'everything to be asked')
+      let reads = 0
+      let now = { ...synced, waiting: 1 }
+      el.readSync = async () => {
+        reads++
+        return now
+      }
+      window.dispatchEvent(new SpaceOutboxChangedEvent('a-space'))
+      await waitUntil(() => state(el, 'sync-status') === 'waiting', 'the change to show')
+      expect(el.shadowRoot?.querySelector('a[href="/account"]')).to.not.equal(null)
+      now = synced
+      window.dispatchEvent(new SyncStatusEvent('a-space'))
+      await waitUntil(() => state(el, 'sync-status') === 'synced', 'the sync to show')
+      expect(el.shadowRoot?.querySelector('a[href="/account"]')).to.equal(null)
+      el.remove()
+      window.dispatchEvent(new SyncStatusEvent('a-space'))
+      expect(reads).to.equal(2)
+    })
+
+    it('says it cannot tell when it cannot be read', async () => {
+      const el = await show()
+      await waitUntil(() => el._loaded, 'everything to be asked')
+      el.readSync = async () => {
+        throw new Error('no database')
+      }
+      await el._loadSync()
+      await el.updateComplete
+      expect(state(el, 'sync-status')).to.equal('unknown')
     })
   })
 

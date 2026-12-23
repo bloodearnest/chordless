@@ -9,6 +9,7 @@ const FINE: DeviceFacts = {
   update: 'current',
   storage: 'persistent',
   launch: 'kept',
+  sync: 'synced',
 }
 const says = (facts: Partial<DeviceFacts>) => {
   const { state, look } = deviceSummary({ ...FINE, ...facts })
@@ -25,6 +26,8 @@ test('says it is ready when nothing stands in the way, and only of what is alrea
   // What a browser does not say is not a problem to report, and nor is a first launch
   assert.equal(says({ storage: 'unknown', launch: 'unknown' }), 'ready good')
   assert.equal(says({ launch: 'first', update: 'failed' }), 'ready good')
+  // Someone who has not signed in keeps their songs here alone, by choice
+  assert.equal(says({ sync: 'signed-out' }), 'ready good')
 })
 
 test('an update that is ready does not stop it being ready', () => {
@@ -33,10 +36,19 @@ test('an update that is ready does not stop it being ready', () => {
 })
 
 test('says the worst thing first', () => {
-  const all = { offline: 'none', launch: 'partial', update: 'retired', storage: 'best-effort' }
+  const all = {
+    offline: 'none',
+    launch: 'partial',
+    update: 'retired',
+    sync: 'waiting',
+    storage: 'best-effort',
+  }
   assert.equal(says(all), 'no-offline bad')
   assert.equal(says({ ...all, offline: 'not-yet' }), 'not-yet warn')
   assert.equal(says({ ...all, offline: 'ready' }), 'cleared bad')
-  assert.equal(says({ update: 'retired', storage: 'best-effort' }), 'retired warn')
+  assert.equal(says({ ...all, offline: 'ready', launch: 'kept' }), 'retired warn')
+  assert.equal(says({ sync: 'waiting', storage: 'best-effort' }), 'waiting warn')
+  assert.equal(says({ sync: 'stale', storage: 'best-effort' }), 'behind warn')
+  assert.equal(says({ sync: 'never' }), 'behind warn')
   assert.equal(says({ storage: 'best-effort' }), 'unprotected warn')
 })

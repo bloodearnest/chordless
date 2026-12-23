@@ -9,14 +9,14 @@ export interface DeviceFacts {
   update: string
   storage: string
   launch: string
+  sync: string
 }
 
 /**
  * The answer at the top of the This device page: whether Chordless can be relied on here, or the one thing that
  * most stands in the way. The worst is first: no app offline, then data that was lost, then a sync that has
- * stopped, then data the browser may clear.
- *
- * It says "already on this device" on purpose: the page does not know whether the latest changes were synced.
+ * stopped or is behind, then data the browser may clear. Someone who is not signed in keeps their songs on this device
+ * alone, which is not a problem to report.
  */
 export function deviceSummary(facts: DeviceFacts): StatusShown & { state: string } {
   if (!facts.known)
@@ -58,6 +58,22 @@ export function deviceSummary(facts: DeviceFacts): StatusShown & { state: string
       icon: 'warning',
       label: t('device-retired'),
       detail: t('device-retired-detail'),
+    }
+  if (facts.sync === 'waiting')
+    return {
+      state: 'waiting',
+      look: 'warn',
+      icon: 'clock',
+      label: t('device-waiting'),
+      detail: t('device-waiting-detail'),
+    }
+  if (['never', 'stale'].includes(facts.sync))
+    return {
+      state: 'behind',
+      look: 'warn',
+      icon: 'clock',
+      label: t('device-behind'),
+      detail: t('device-behind-detail'),
     }
   if (facts.storage === 'best-effort')
     return {

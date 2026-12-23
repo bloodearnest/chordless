@@ -2,6 +2,7 @@ import { css, html, LitElement, nothing } from 'lit'
 import { apiCompatibility } from '../js/api-compatibility.ts'
 import { AppUpdateChangeEvent, appUpdate, type RunningVersion } from '../js/app-update.ts'
 import { deviceSummary } from '../js/device-summary.ts'
+import { type DeviceSync, deviceSync, syncStatus } from '../js/device-sync.ts'
 import {
   currentInstallMode,
   INSTALL_CHANGE_EVENT,
@@ -9,7 +10,9 @@ import {
   promptInstall,
 } from '../js/install.ts'
 import { CLIENT_API_VERSION, DB_VERSION } from '../js/release-versions.ts'
+import { SpaceOutboxChangedEvent } from '../js/space-data-store.ts'
 import { type LaunchReport, launchReport } from '../js/storage-survival.ts'
+import { SyncStatusEvent } from '../js/sync-status.ts'
 import { t } from '../js/text.ts'
 import { versionLine } from '../js/version-line.ts'
 import { buttonStyles, panelStyles, settingStyles, statusStyles } from './shared-styles.ts'
@@ -39,6 +42,7 @@ export class DeviceStatus extends LitElement {
     _storage: { state: true },
     _launch: { state: true },
     _now: { state: true },
+    _sync: { state: true },
     _loaded: { state: true },
   }
 
@@ -48,6 +52,8 @@ export class DeviceStatus extends LitElement {
   declare _storage: StorageInfo | null
   declare _launch: LaunchReport | null
   declare _now: number
+  /** Whether this device has what the others have; null if it cannot be read */
+  declare _sync: DeviceSync | null
   /** Whether everything has been asked: until then the page does not say how things are */
   declare _loaded: boolean
 
@@ -123,11 +129,21 @@ export class DeviceStatus extends LitElement {
     this._storage = null
     this._launch = null
     this._now = Date.now()
+    this._sync = null
     this._loaded = false
   }
 
+  /** What this device's sync is (a test gives its own) */
+  readSync: () => Promise<DeviceSync> = deviceSync
+
+  #tick: ReturnType<typeof setInterval> | undefined
+
   override connectedCallback() {
     super.connectedCallback()
+    // A sync that ends, a change that waits, and the time going by all change what the Sync row says
+    window.addEventListener(SyncStatusEvent.type, this._loadSync)
+    window.addEventListener(SpaceOutboxChangedEvent.type, this._loadSync)
+    this.#tick = setInterval(this._loadSync, 15_000)
     apiCompatibility.addEventListener('change', this._refresh)
     window.addEventListener(AppUpdateChangeEvent.type, this._refresh)
     window.addEventListener(INSTALL_CHANGE_EVENT, this._refreshInstall)
@@ -138,6 +154,9 @@ export class DeviceStatus extends LitElement {
   }
 
   override disconnectedCallback() {
+    window.removeEventListener(SyncStatusEvent.type, this._loadSync)
+    window.removeEventListener(SpaceOutboxChangedEvent.type, this._loadSync)
+    clearInterval(this.#tick)
     apiCompatibility.removeEventListener('change', this._refresh)
     window.removeEventListener(AppUpdateChangeEvent.type, this._refresh)
     window.removeEventListener(INSTALL_CHANGE_EVENT, this._refreshInstall)
@@ -170,7 +189,17 @@ export class DeviceStatus extends LitElement {
     }
     await this._loadStorage()
     this._launch = await launchReport().catch(() => null)
+    await this._loadSync()
     this._loaded = true
+  }
+
+  _loadSync = async (): Promise<void> => {
+    try {
+      this._sync = await this.readSync()
+    } catch (error) {
+      console.warn('[DeviceStatus] Could not read the sync:', error)
+      this._sync = null
+    }
   }
 
   async _loadStorage(): Promise<void> {
@@ -503,12 +532,14 @@ export class DeviceStatus extends LitElement {
     const offline = this._offlineStatus()
     const storage = this._storageStatus()
     const launch = this._launchStatus()
+    const sync = syncStatus(this._sync)
     const summary = deviceSummary({
       known: this._loaded,
       offline: offline.state,
       update: this._updateStatus().state,
       storage: storage.state,
       launch: launch.state,
+      sync: sync.state,
     })
     return html`
       <div class="content">
@@ -520,6 +551,17 @@ export class DeviceStatus extends LitElement {
           <h3>${t('about-app-heading')}</h3>
           <div class="settings">
             ${this._renderVersion(launch)}
+            ${
+              this._loaded
+                ? renderStatusRow(t('device-sync-heading'), sync, {
+                    id: 'sync-status',
+                    actions:
+                      sync.state === 'synced'
+                        ? nothing
+                        : html`<a class="btn" href="/account">${t('menu-account')}</a>`,
+                  })
+                : nothing
+            }
             ${renderStatusRow(t('about-offline-heading'), offline, { id: 'offline-status' })}
             ${renderStatusRow(t('about-install-heading'), this._installStatus(), {
               id: 'install-status',
