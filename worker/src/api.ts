@@ -136,7 +136,26 @@ const putAccount = {
   },
 } satisfies RouteConfig
 
-export const internalRoutes: RouteConfig[] = []
+const versions = z.array(z.int().positive())
+const compatibility = {
+  tags: ['internal'],
+  method: 'get',
+  path: '/api/compatibility',
+  operationId: 'getApiCompatibility',
+  security: [],
+  responses: {
+    200: answer(
+      'Business API major versions. Only explicit retirement requires an update.',
+      z.object({ supported: versions.min(1), retired: versions })
+    ),
+    403: authenticated.responses[403],
+    500: authenticated.responses[500],
+  },
+} satisfies RouteConfig
+
+export const internalRoutes: RouteConfig[] = [compatibility]
+api.get(compatibility.path, () => jsonResponse({ supported: [1], retired: [] }))
+
 function signedInRoute(route: RouteConfig, handler: Handler<Api>) {
   internalRoutes.push(route)
   const paths = route.path === libraryPath ? [libraryPath, libraryAlias] : [route.path]

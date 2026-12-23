@@ -283,6 +283,7 @@ test('OpenAPI path parameters match the published URL, independent of older alia
 // Expected responses for the operations that allow a request without a session.
 // Send an empty object on POST and use a share ID absent from the fixture.
 const publicRequests = new Map([
+  ['GET /api/compatibility', 200],
   ['GET /api/shares/{shareId}', 404],
   ['POST /api/church-invites/lookup', 400],
   ['POST /oauth/callback', 400],
