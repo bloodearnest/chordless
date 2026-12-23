@@ -55,6 +55,10 @@ released-api:
 release-notes:
     node scripts/client-release.ts notes
 
+# Draft Stable notes from two published CalVers, including all intervening merges.
+stable-draft previous candidate:
+    @node scripts/client-release.ts draft {{quote(previous)}} {{quote(candidate)}}
+
 # Exercise each published sync client against the candidate Worker.
 released-sync:
     node scripts/released-sync.ts
