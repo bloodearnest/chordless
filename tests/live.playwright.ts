@@ -1,5 +1,6 @@
 // The setlist page in use: moving between songs, scrolling, sections, and
 // editing the setlist (order, deleting, keys)
+import type { SongRecord } from '../src/js/data-types.ts'
 import {
   enterEditMode,
   expect,
@@ -226,6 +227,58 @@ test.describe('Editing a setlist', () => {
     await expect
       .poll(async () => (await fromDB(page, 'getSetlist', 'seeded-setlist')).songs[0].structure)
       .toEqual({ steps: ['v1', 'c', 'c'], from: 'chart', edited: false })
+  })
+
+  test('a leader changes a song’s version from the bar under its header, on a 320px phone, stays in edit mode, and undoes it', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 })
+    const url = await seedSetlist(page)
+    await page.evaluate(async uuid => {
+      const { openDefaultSpace } = await import('/js/all-spaces.ts')
+      const db = await openDefaultSpace()
+      await db.saveChordPro({
+        id: 'chordpro-acoustic',
+        content: '{title: Alpha Song}\n{key: G}\n\n{comment: Verse 1}\n[G]Another way to sing it',
+        contentHash: 'acoustic',
+        lastModified: Date.now(),
+      })
+      await db.saveSong({
+        ...((await db.getSong(uuid)) as SongRecord),
+        uuid: 'song-acoustic',
+        variantLabel: 'Acoustic',
+        isDefault: false,
+        chordproFileId: 'chordpro-acoustic',
+      })
+    }, uuid(ALPHA))
+    await page.goto(url)
+    await expect(page.locator('#app-header')).toContainText(/11 Oct/)
+    await page.keyboard.press('ArrowRight')
+    await expect(page.locator('#app-header')).toContainText(ALPHA)
+    await enterEditMode(page)
+    await page
+      .locator('song-bar')
+      .getByRole('button', { name: /^Choose the version/ })
+      .click()
+    const dialog = page.locator('#song-version-dialog')
+    await expect(dialog.locator('.version', { hasText: 'In this setlist' })).toHaveCount(1)
+    const sideways = () =>
+      page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+      )
+    expect(await sideways()).toBeLessThanOrEqual(0)
+    await dialog.locator('.version', { hasText: 'Acoustic' }).click()
+    const words = page.locator('#song-0').getByText('Another').first()
+    await expect(words).toBeVisible()
+    await expect(page.locator('#app-header')).toHaveAttribute('edit-mode', '')
+    await expect(page.locator('#app-header')).toContainText(ALPHA)
+    expect(await sideways()).toBeLessThanOrEqual(0)
+    const played = async () =>
+      (await fromDB(page, 'getSetlist', 'seeded-setlist')).songs[0].songUuid
+    expect(await played()).toBe('song-acoustic')
+    await page.locator('app-toast').getByRole('button', { name: 'Undo' }).click()
+    await expect.poll(played).toBe(uuid(ALPHA))
+    await expect(words).toBeHidden()
   })
 
   test('dragging a song in edit mode reorders the setlist, and saves it', async ({ page }) => {

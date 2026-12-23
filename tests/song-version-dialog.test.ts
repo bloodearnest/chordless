@@ -44,12 +44,19 @@ describe('song-version-dialog', () => {
       getScore: async (uuid: string) => (uuids.includes(uuid) ? { uuid } : undefined),
     }) as unknown as ChordlessDB
 
-  async function open(versions: SongWithContent[], { search = '', db = dbWith() } = {}) {
+  async function open(
+    versions: SongWithContent[],
+    {
+      search = '',
+      db = dbWith(),
+      playing,
+    }: { search?: string; db?: ChordlessDB; playing?: string } = {}
+  ) {
     const dialog = await fixture<SongVersionDialog>(
       html`<song-version-dialog></song-version-dialog>`
     )
     const song = must(findSongs(versions, search)[0])
-    const chosen = dialog.choose(song, db)
+    const chosen = dialog.choose(song, db, playing ? { playing } : {})
     await waitUntil(() => modal(dialog).hasAttribute('open'), 'it opens')
     await dialog.updateComplete
     return { dialog, song, chosen }
@@ -148,6 +155,20 @@ describe('song-version-dialog', () => {
     const { dialog: behind } = await open(versions, { search: 'somebody' })
     expect(marked(behind)).to.deep.equal(['chart'])
     expect(rows(behind)).to.have.length(3)
+  })
+
+  it('says which one the setlist has now, and shows it if it was behind', async () => {
+    const versions = [version('sheet', SHEET), version('chart', CHART)]
+    const marked = (dialog: SongVersionDialog) =>
+      rows(dialog).map(row => [row.dataset.uuid, words(row.querySelector('.playing')) ?? null])
+    const { dialog } = await open(versions, { playing: 'sheet' })
+    expect(marked(dialog)).to.deep.equal([['sheet', 'In this setlist']])
+    const { dialog: behind } = await open(versions, { playing: 'chart' })
+    expect(marked(behind)).to.deep.equal([
+      ['sheet', null],
+      ['chart', 'In this setlist'],
+    ])
+    await expect(behind).to.be.accessible(A11Y)
   })
 
   it('says when a version is not on the device, which cannot be chosen', async () => {

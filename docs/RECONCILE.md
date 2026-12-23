@@ -324,7 +324,7 @@ not from the overview, which offers a song's key alone, as a convenience: the ow
 the leader starts from one of the song's structures (the default marked) and edits it in the same editor as the library's
 (`src/components/structure-editor.ts`); with one, they edit it, start again from the song's structures, or remove it. Saving it
 is a change to the setlist, as a key is, and it is `"edited": true` once its steps differ from the copy. The live setlist
-draws the song in it at once.
+draws the song in it at once. Having the setlist play another version of the song takes its structure off (`docs/SONG_VERSIONS.md`).
 
 **Drawing it (built)** (`src/js/structure-drawing.ts`; the owner, 2026-12-23). A song with a structure is drawn from **the source its structure is of**, with
 nothing matched by likeness: its steps are parts, and a part says where it is written.

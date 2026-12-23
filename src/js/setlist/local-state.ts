@@ -314,6 +314,53 @@ export function saveSetlistLocalState(
 }
 
 /**
+ * What a person keeps for a song (its capo, its pitch, their private annotations), moved to the version of it the setlist plays now, where
+ * that is another than it was kept for and has nothing kept of its own. How its sections are shown stays with the version it was set on:
+ * those are kept by their number, which is another section in another version.
+ * @param songIdOf The song a version is of, by the version's uuid
+ */
+export async function carryToVersions(
+  setlistId: string | null,
+  songs: SongRef[],
+  songIdOf: (uuid: string) => Promise<string | undefined>
+): Promise<void> {
+  const carried = (stored: StoredState) =>
+    [stored.capos, stored.pitches, stored.annotations, stored.notes].filter(
+      record => record !== undefined
+    ) as Record<string, unknown>[]
+  try {
+    const saved = readSaved(setlistId)
+    if (saved.v !== 2) return
+    const here = new Set(songs.flatMap(song => [song.songUuid, song.songId]))
+    const elsewhere = new Set(
+      carried(saved as unknown as StoredState)
+        .flatMap(Object.keys)
+        .filter(key => !here.has(key))
+    )
+    const moves: [from: string, to: string][] = []
+    for (const uuid of elsewhere) {
+      const songId = await songIdOf(uuid)
+      const to = songId && songs.find(song => song.songId === songId)?.songUuid
+      if (to) moves.push([uuid, to])
+    }
+    if (!moves.length) return
+    // (read again: it may have been saved while the versions were looked up)
+    const stored = readSaved(setlistId) as unknown as StoredState
+    for (const record of carried(stored)) {
+      for (const [from, to] of moves) {
+        if (record[from] === undefined || record[to] !== undefined) continue
+        record[to] = record[from]
+        delete record[from]
+      }
+    }
+    localStorage.setItem(keyFor(setlistId), JSON.stringify(stored))
+  } catch (error) {
+    console.error('Failed to carry what is kept to another version:', error)
+    reportError(error, { 'chordless.error.where': 'local-state.carry' })
+  }
+}
+
+/**
  * A page that moves a song moves what it holds for the songs by place: a record kept by song
  * index with its keys renumbered (null drops the key).
  */

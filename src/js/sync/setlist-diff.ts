@@ -1,6 +1,6 @@
 /**
  * What differs between two versions of a setlist, in words, for a message: the songs added and
- * removed, a different order, and a song's key, tempo, notes, annotations or structure. Pure, so a setlist that arrives some
+ * removed, a different order, and a song's version, key, tempo, notes, annotations or structure. Pure, so a setlist that arrives some
  * other way (a future live push from the leader) can be described the same way.
  */
 import type { Setlist, SetlistEntry } from '../data-types.ts'
@@ -24,7 +24,7 @@ const keyOf = (entry: SetlistEntry) => entry.songId
 /**
  * What `after` has that `before` does not, as short phrases: "+ Song" (added), "− Song"
  * (removed), "order changed", "Song: key G → A", "Song: 90 → 100 BPM", "Song: notes changed",
- * "Song: annotations changed", "Song: structure changed", "details changed".
+ * "Song: annotations changed", "Song: structure changed", "Song: version changed", "details changed".
  * Empty if the two are the same.
  */
 export function describeSetlistChange(
@@ -48,6 +48,10 @@ export function describeSetlistChange(
   for (const entry of after.songs) {
     const earlier = was.get(keyOf(entry))
     if (!earlier) continue
+    // (an entry from before entries named the version says only the song)
+    if (earlier.songUuid && entry.songUuid && earlier.songUuid !== entry.songUuid) {
+      changes.push(`${titleOf(entry)}: version changed`)
+    }
     if ((earlier.key ?? null) !== (entry.key ?? null)) {
       changes.push(`${titleOf(entry)}: key ${earlier.key ?? '—'} → ${entry.key ?? '—'}`)
     }

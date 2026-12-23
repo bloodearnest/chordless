@@ -187,7 +187,7 @@ export class SetlistHeader {
 
   /**
    * The bar under the header, for the song shown (or none, on the overview): its annotation, and for a leader its structure in
-   * the setlist (docs/RECONCILE.md, "Structures"); and each person's capo and pitch where those are on
+   * the setlist (docs/RECONCILE.md, "Structures") and, where it has several, its version; and each person's capo and pitch where those are on
    */
   showBar(song: RuntimeSong | null) {
     const bar = this.#find<SongBar>('#song-bar')
@@ -202,6 +202,22 @@ export class SetlistHeader {
     bar.hasForm = Boolean(songStructures(song.form))
     const structure = song._setlistEntry.structure
     bar.structure = structure ? runsFor(structure.steps, song.form) : null
+    void this.#showVersions(song, bar)
+  }
+
+  /** The song the version button was last worked out for */
+  #versionsFor: RuntimeSong | null = null
+
+  /** The version button: for whoever may change the song for the setlist, where it has a version other than the one playing */
+  async #showVersions(song: RuntimeSong, bar: SongBar): Promise<void> {
+    // (the button stays as it is while the same song is looked at again: it may have the focus)
+    if (this.#versionsFor?.songId !== song.songId) bar.hasVersions = false
+    this.#versionsFor = song
+    const versions = this.host.mayChangeSong(song)
+      ? await this.host._database().getSongVariants(song.songId)
+      : []
+    if (this.#versionsFor !== song) return
+    bar.hasVersions = versions.some(version => version.uuid !== song._setlistEntry.songUuid)
   }
 
   /**

@@ -1,6 +1,6 @@
 # Song versions: one source each, chosen by song first
 
-Status: **slices 1 and 2 are built (below); the rest is a design, and no data is changed until the owner approves the move.** The
+Status: **slices 1 and 2, and changing a setlist's version (slice 3), are built (below); the rest is a design, and no data is changed until the owner approves the move.** The
 direction was settled with the owner on 2026-12-23; the decisions are at the end. It replaces parts of three pages, listed under
 "What it replaces". "Version" is what the app says; the code and the older pages say "variant". They are the same thing.
 
@@ -61,9 +61,18 @@ version.)
 `src/js/song-choice.ts` says which songs and versions are listed, `<song-version-dialog>` asks, and the Versions list in a song's
 details opens another version from an open song.
 
-**Open, to settle before slice 4:** a collapsed song is added to a setlist at once, as its lead sheet version, so Add Song has no way yet to pick the
-SongSelect chart behind it (from the library it is opened in the song's details). No song is collapsed until the move, so nobody meets this
-today. Proposed: change the version of a song already in the setlist, which slice 3 brings, rather than a question for every song added.
+**Changing the version a setlist has (built).** A collapsed song is added to a setlist at once, as its lead sheet version: nothing is asked of
+every song added. To have another version, whoever may change the song presses the version button in the bar under its header, in edit mode
+(`src/components/song-bar.ts`; shown only where the song has another version on the device), and chooses from the same dialog, which marks the
+one the setlist has now.
+
+- The key and tempo stay as they were shown (`entryPlaying`, `src/js/song-versions.ts`). The structure is taken off: it names sections of
+  the version it was set on. Undo, in the message that follows, puts back the version and the structure, and keeps a key or tempo set since.
+- The song is drawn again in its place, so edit mode and the rest of the page stay as they are.
+- What each person keeps on their device for the song (capo, pitch, private annotations) goes with it to the new version, unless that
+  version has its own (`carryToVersions`, `src/js/setlist/local-state.ts`): on this device at once, on others when they next draw the setlist.
+  How sections are shown does not: it is kept by section number. It stays with the old version, and is there again after an undo.
+- A version that has not reached the church's library cannot be chosen yet: nobody else could open it.
 
 ## Editing makes a version
 
@@ -122,7 +131,7 @@ sheet version is made then (the owner wants them all as soon as the app can show
 |---|---|---|
 | 1 (built) | **One reading of a sheet.** The text generated at import and what is drawn in a structure are read by the same rules (today the later fixes are for drawing only) | no |
 | 2 (built) | **Finding by song.** One card a song, the version step, the collapsed pair | no |
-| 3 | **Import makes two versions**, with no question asked; the setlist's version can be changed from the song | new imports only |
+| 3 | **Import makes two versions**, with no question asked; the setlist's version can be changed from the song (this second part is built) | new imports only |
 | 4 | **The move** of the existing songs, above: every song with a lead sheet gets both versions | **yes, with approval** |
 | 5 | **Notation in the structure's order.** Today the lead sheet view is the whole sheet as printed | no |
 | 6 | **Tidying.** The code that places a chart's chords on a sheet's bars goes, once nothing has both | no |

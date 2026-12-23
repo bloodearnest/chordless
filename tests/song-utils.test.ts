@@ -343,6 +343,16 @@ describe('getLibrarySongs', () => {
     expect(matching[0].id).to.equal(song.id)
   })
 
+  it('gives only the versions of one song when asked for it', async () => {
+    const title = unique('Only this')
+    const song = await createSong(chart(title))
+    const other = await createVariant(song.uuid, 'Acoustic', chart(title, { key: 'A' }))
+    await createSong(chart(unique('Another')))
+    const db = await openDefaultSpace()
+    const versions = await getLibrarySongs(db, { allVariants: true, songId: song.id })
+    expect(versions.map(version => version.uuid)).to.deep.equal([song.uuid, other.uuid])
+  })
+
   it('lists every variant of a song, together, the default first then the oldest, when asked', async () => {
     const title = unique('Every variant')
     const song = await createSong(chart(title))
