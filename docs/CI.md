@@ -536,11 +536,12 @@ on the same build to finish recording it.
 
 ### Writing release notes
 
-For a change someone using Chordless will notice, add a new file with a unique name
-under `release-notes/`, for example `release-notes/about-version.md`. Start with
+Ordinary merges need no release note. Use a descriptive PR title so the change is
+easy to identify when drafting the Stable summary. To suggest wording for a change,
+optionally add a file with a unique name under `release-notes/`, for example
+`release-notes/about-version.md`. Start with
 `## New`, `## Improved` or `## Fixed`, then write one short paragraph about what
-the person can now do. Lines can wrap. Link the file in the PR or mark the change
-as having no user-facing effect.
+the person can now do. Lines can wrap.
 
 Commit the file and run `just release-notes` to preview the grouped notes. The
 preview reads Git commits, so it excludes uncommitted files. It compares the last
@@ -552,3 +553,18 @@ Local CI, the GitHub lint job and the serialized deployment check the notes. A
 malformed new entry stops deployment before version reservation. The publication
 tag is still written only after smoke succeeds. Worker-only deployments that reuse
 a published client leave pending notes for the next new client.
+
+### Drafting Stable notes
+
+Refresh the tags with `git fetch origin --tags`. Run `just stable-draft PREVIOUS CANDIDATE`
+with the last promoted Stable CalVer and the published candidate. While there is
+one channel, try any two published versions, for example
+`just stable-draft 2026.12.23.1 2026.12.23.13`. Both endpoints are explicit so a
+skipped promotion, an intervening Beta or a newer checkout cannot shift the range.
+
+The command prints Markdown and makes no changes. It groups optional entries still
+present in the candidate and lists the first-parent commit titles for review. Main
+uses merge commits, so each PR appears once with its number. Review the list for
+changes without entries, combine related work, and omit internal or reverted changes.
+Remove the checklist before publishing the summary. The command does not promote a build or
+publish the reviewed summary.

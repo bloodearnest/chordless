@@ -170,14 +170,13 @@ offer a compatible Beta repair first. Keep recovery and export accessible on mig
   source commit, artifact hash, schema compatibility, smoke result and promotion time. Alert on missed
   promotions and provide a manual path for urgent forward fixes. The schedule is a target because
   [GitHub Actions scheduled runs can be delayed or dropped](https://docs.github.com/en/actions/how-tos/troubleshoot-workflows#scheduled-workflows-are-delayed).
-- **Release notes:** The [PR template](../.github/pull_request_template.md) asks authors to add a short
-  entry in Git under **New**, **Improved** or **Fixed**, or mark that the PR has no user-facing change.
-  The author writes the text once and the build pipeline assembles it. The single live channel
-  already records [grouped notes](CI.md#writing-release-notes) in its publication tags. Generate each channel's notes
-  from its last successful promotion to the candidate, including all the changes that made it through
-  Beta into Stable. Omit changes reverted before promotion. A skipped Monday leaves the starting point
-  unchanged. Publish notes separately from the bundle and attach them to the promotion record before
-  moving the pointer. If notes fail to generate or publish, leave the channel on its current release.
+- **Release notes:** Ordinary merges and Beta releases need no formal changelog.
+  At Stable promotion, [draft notes](CI.md#drafting-stable-notes) from the merged PRs and
+  optional entries since the last successful Stable promotion. Review the draft for user-facing
+  changes under **New**, **Improved** and **Fixed**. Omit changes reverted before promotion.
+  A skipped Monday leaves the starting point unchanged. Publish the reviewed notes separately
+  from the bundle and attach them to the promotion record before moving the pointer. If notes
+  fail to generate or publish, leave Stable on its current release.
 - **What’s new:** Show the running release's notes in About and offer a preview for an update that is
   ready. Keep the running notes available offline. A return from Beta on the same build should still
   show the Stable summary. Release notes use the existing update flow and add no notifications.

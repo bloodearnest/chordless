@@ -137,3 +137,49 @@ test('release notes group wrapped entries by category and omit empty sections', 
   ])
     assert.throws(() => groupNotes([entry(bad)]), /example.md/)
 })
+
+test('a Stable draft spans skipped releases and stops at the selected publication', () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'stable-draft-'))
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.org', ...args], {
+      cwd,
+      stdio: 'pipe',
+    })
+  const version = (n: number) => `2026.12.23.${n}`
+  const draft = (from: number, to: number) =>
+    execFileSync(
+      process.execPath,
+      [resolve('scripts/client-release.ts'), 'draft', version(from), version(to)],
+      { cwd, encoding: 'utf8', stdio: 'pipe' }
+    ).trim()
+  const commit = (n: number) => {
+    git('add', '-A')
+    git('commit', '--allow-empty', '-m', `Change (#${n})`)
+    git('tag', '-a', `published/${version(n)}`, '-m', 'Published')
+  }
+  try {
+    git('init', '--initial-branch=fixture')
+    const dir = join(cwd, 'release-notes')
+    mkdirSync(dir)
+    writeFileSync(join(dir, 'previous.md'), '## New\nAlready shipped.')
+    commit(1)
+    writeFileSync(join(dir, 'reverted.md'), '## Fixed\nReverted.')
+    writeFileSync(join(dir, 'keep.md'), '## Improved\nStill here.')
+    commit(2)
+    rmSync(join(dir, 'reverted.md'))
+    commit(3)
+    commit(4)
+    writeFileSync(join(dir, 'keep.md'), '## Improved\nLater edit.')
+    commit(5)
+    git('tag', '-a', `client/${version(6)}`, '-m', 'Reserved')
+    const result = draft(1, 4)
+    assert.match(result, /## Improved\n\n- Still here\./)
+    assert.deepEqual(result.match(/#\d+/g), ['#2', '#3', '#4'])
+    assert.doesNotMatch(result, /Already shipped|Reverted|Later edit/)
+    assert.equal(draft(4, 4), 'No changes since the previous release.')
+    assert.throws(() => draft(4, 1), /does not descend/)
+    assert.throws(() => draft(1, 6), /Expected a published client/)
+  } finally {
+    rmSync(cwd, { recursive: true, force: true })
+  }
+})

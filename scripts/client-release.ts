@@ -48,7 +48,7 @@ function pushTag(name: string, message: string) {
 
 const sections = ['New', 'Improved', 'Fixed']
 
-export function groupNotes(entries: { file: string; text: string }[]): string {
+export function groupNotes(entries: { file: string; text: string }[], draft = false): string {
   const groups = new Map(sections.map(section => [section, [] as string[]]))
   for (const { file, text } of entries) {
     const [heading, ...lines] = text.trim().split(/\r?\n/)
@@ -59,14 +59,15 @@ export function groupNotes(entries: { file: string; text: string }[]): string {
     group.push(`- ${paragraph.replace(/\s*\n\s*/g, ' ')}`)
   }
   return Array.from(groups)
-    .filter(([, items]) => items.length)
-    .map(([heading, items]) => `## ${heading}\n\n${items.join('\n')}`)
+    .filter(([, items]) => draft || items.length)
+    .map(([heading, items]) => `## ${heading}\n\n${items.join('\n')}`.trimEnd())
     .join('\n\n')
 }
 
 // Compare the two trees so a note added and reverted before promotion disappears.
 // A failed reservation never moves the starting point.
-function releaseNotes(previous: string | undefined) {
+function releaseNotes(previous: string | undefined, candidate?: string) {
+  const target = candidate ? `refs/tags/published/${candidate}` : 'HEAD'
   const path = 'release-notes/*.md'
   const entries = previous
     ? git(
@@ -75,20 +76,56 @@ function releaseNotes(previous: string | undefined) {
         '--name-only',
         '-z',
         `refs/tags/published/${previous}`,
-        'HEAD',
+        target,
         '--',
         path
       )
-    : git('ls-tree', '-r', '-z', '--name-only', 'HEAD', '--', 'release-notes/')
+    : git('ls-tree', '-r', '-z', '--name-only', target, '--', 'release-notes/')
   return groupNotes(
     entries
       .split('\0')
       .filter(file => file.endsWith('.md'))
       .map(file => ({
         file,
-        text: git('show', `HEAD:${file}`),
-      }))
+        text: git('show', `${target}:${file}`),
+      })),
+    candidate !== undefined
   )
+}
+
+// Stable can skip many publications. Anchor both ends to the commits that passed
+// smoke, even if the current checkout already contains later changes.
+function stableDraft(previous: string, candidate: string) {
+  const published = new Set(publishedVersions())
+  for (const version of [previous, candidate])
+    if (!published.has(version))
+      throw new Error(
+        `Expected a published client version, got ${version}. Fetch release tags first.`
+      )
+  const from = `refs/tags/published/${previous}`
+  const to = `refs/tags/published/${candidate}`
+  const base = git('rev-parse', `${from}^{commit}`)
+  if (git('merge-base', from, to) !== base)
+    throw new Error(`${candidate} does not descend from ${previous}`)
+  if (git('rev-parse', `${to}^{commit}`) === base) return 'No changes since the previous release.'
+
+  const notes = releaseNotes(previous, candidate)
+  const changes = git(
+    'log',
+    '--first-parent',
+    '--reverse',
+    '--format=- [ ] %s (%h)',
+    `${from}..${to}`
+  )
+  return [
+    `# Chordless ${candidate} (draft)`,
+    notes,
+    `## Review changes since ${previous}`,
+    'Summarise user-facing changes under New, Improved or Fixed. Omit reverted and internal changes. Remove this checklist before publishing.',
+    changes,
+  ]
+    .filter(Boolean)
+    .join('\n\n')
 }
 
 function publish(release: Release) {
@@ -165,10 +202,16 @@ function stamp(dir: string, manifest: Manifest, release: Release) {
 
 if (process.argv[1] === import.meta.filename) {
   const mode = process.argv[2]
-  if (mode === 'notes') {
+  if (mode === 'draft') {
+    console.log(stableDraft(process.argv[3], process.argv[4]))
+  } else if (mode === 'notes') {
     console.log(releaseNotes(publishedVersions()[0]) || 'No new release notes.')
-    process.exit(0)
+  } else {
+    stampRelease(mode)
   }
+}
+
+function stampRelease(mode: string) {
   const dir = 'dist/client'
   const manifest: Manifest = JSON.parse(readFileSync(join(dir, 'version.json'), 'utf8'))
   if (mode === 'published') {
