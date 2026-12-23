@@ -33,7 +33,7 @@ chords. It is stored with the version, so the version does not need the chart af
 
 Most lead sheets agree with their chart. Where the detector finds **no difference** (`detection`; variations do not count: extra chords, other
 qualities, extra sections and small changes to the words are fine, the owner), the song shows **one option, the lead sheet version**, and the
-SongSelect chart is behind "Show SongSelect ChordPro chart". In the church's library that is 134 of 137 pairs.
+SongSelect chart is behind "Show SongSelect ChordPro". In the church's library that is 134 of 137 pairs.
 
 - It is about what is *listed*. Both versions exist, each with its own source, and nothing is mixed.
 - The detector decides only this. If it is wrong, a version is one tap further away; no one sees wrong words or chords.
@@ -138,4 +138,4 @@ Edits would make a lead sheet version, by the same rules as above.
 3. **Past setlists may show the lead sheet's words** after the move, with small differences from what was shown at the time.
 4. **When an edited version is made the default**, the app says how many upcoming setlists still play the import and offers to change them; never
    silently.
-5. **The names people see: "SongSelect ChordPro chart" and "SongSelect Leadsheet".** An edited version has the name its maker gives it.
+5. **The names people see: "SongSelect ChordPro" and "SongSelect Leadsheet".** An edited version has the name its maker gives it.
