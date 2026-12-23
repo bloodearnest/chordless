@@ -174,19 +174,20 @@ test.describe('Editing a setlist', () => {
     await page.evaluate(async uuid => {
       const { openDefaultSpace } = await import('/js/all-spaces.ts')
       const db = await openDefaultSpace()
-      const section = (id: string, name: string) => ({
-        id,
+      // (each its part in Alpha's chart, by its place there: its verse, then its chorus)
+      const section = (id: string, name: string, at: number) => ({
+        id: `section-${id}`,
         kind: name.toLowerCase().replace(/ \d+$/, ''),
         name,
         words: true,
-        chart: [],
+        chart: [{ id, label: name, at: [at], relation: 'first' }],
         sheet: [],
       })
       await db.updateSong(uuid, song => {
         song.form = {
-          v: 2,
-          made: { chart: 'c', sheet: null, by: 7 },
-          sections: [section('v1', 'Verse 1'), section('c', 'Chorus')],
+          v: 3,
+          made: { chart: 'c', sheet: null, by: 8 },
+          sections: [section('v1', 'Verse 1', 0), section('c', 'Chorus', 1)],
           unplaced: [],
           structures: { sheet: null, chart: { steps: ['v1', 'c', 'c'] }, edited: null },
           default: { structure: 'chart', by: 'code' },

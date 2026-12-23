@@ -3,27 +3,23 @@ import { expect, fixture, html } from '@open-wc/testing'
 import type { SongStructureDialog } from '../src/components/song-structure-dialog.ts'
 import '../src/components/song-structure-dialog.ts'
 import type { FormDocument } from '../src/js/song-form-document.ts'
+import { makeFormSection } from './builders.ts'
 import { must } from './must.ts'
 import { waitUntil } from './test-helpers.ts'
 
 const { describe, it } = window
 
-const section = (id: string, name: string) => ({
-  id,
-  kind: name.toLowerCase(),
-  name,
-  words: true,
-  chart: [],
-  sheet: [],
-})
-
 const FORM: FormDocument = {
-  v: 2,
-  made: { chart: 'c', sheet: 's', by: 7 },
-  sections: [section('v', 'Verse'), section('c', 'Chorus'), section('b', 'Bridge')],
+  v: 3,
+  made: { chart: 'c', sheet: 's', by: 8 },
+  sections: [
+    makeFormSection('v', 'Verse', 0),
+    makeFormSection('c', 'Chorus', 1),
+    makeFormSection('b', 'Bridge', 2),
+  ],
   unplaced: [],
   structures: {
-    sheet: { steps: ['v', 'c', 'c', 'b'], sure: true },
+    sheet: { steps: ['sv', 'sc', 'sc', 'sb'], sure: true },
     chart: { steps: ['v', 'c', 'b'] },
     edited: null,
   },
@@ -74,7 +70,7 @@ describe('song-structure-dialog', () => {
       [...columns(element).querySelectorAll('[data-structure="sheet"] .steps li')].map(li =>
         li.textContent?.replace(/\s+/g, ' ').trim()
       )
-    ).to.deep.equal(['Verse', 'Chorus ×2', 'Bridge'])
+    ).to.deep.equal(['VERSE', 'CHORUS ×2', 'BRIDGE'])
     expect(columns(element).querySelectorAll('[data-structure]')).to.have.length(2)
     // (no song structure to remove yet)
     expect(element.shadowRoot?.querySelector('.remove')).to.equal(null)
@@ -99,11 +95,15 @@ describe('song-structure-dialog', () => {
   })
 
   it('edits a structure the song has, starts again from the library, or removes it', async () => {
-    const set = { steps: ['c', 'v'], from: 'sheet' as const, edited: true }
+    const set = { steps: ['sc', 'sv'], from: 'sheet' as const, edited: true }
     const kept = await open(set)
     expect(
       [...editor(kept.element).querySelectorAll('.name')].map(name => name.textContent)
-    ).to.deep.equal(['Chorus', 'Verse'])
+    ).to.deep.equal(['CHORUS', 'VERSE'])
+    // (the parts it adds are the sheet's, as its steps are)
+    expect(
+      [...editor(kept.element).querySelectorAll('select option')].map(option => option.textContent)
+    ).to.include.members(['VERSE', 'CHORUS', 'BRIDGE'])
     // (saved as it was: still edited)
     must(editor(kept.element).querySelector<HTMLButtonElement>('.save')).click()
     expect(await kept.chosen).to.deep.equal(set)
@@ -113,7 +113,7 @@ describe('song-structure-dialog', () => {
     await press(again.element, '[data-structure="sheet"] .start-from')
     must(editor(again.element).querySelector<HTMLButtonElement>('.save')).click()
     expect(await again.chosen).to.deep.equal({
-      steps: ['v', 'c', 'c', 'b'],
+      steps: ['sv', 'sc', 'sc', 'sb'],
       from: 'sheet',
       edited: false,
     })

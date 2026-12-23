@@ -2,7 +2,7 @@ import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import { copyOfStructure, editedStructure, type SetlistStructure } from '../js/setlist-structure.ts'
 import type { StructureName } from '../js/song-form-document.ts'
-import { runsFor, type SongStructures, songStructures } from '../js/song-structures.ts'
+import { partsFor, runsFor, type SongStructures, songStructures } from '../js/song-structures.ts'
 import { t } from '../js/text.ts'
 import type { AppModal, ModalCloseEvent } from './app-modal.ts'
 import './app-modal.ts'
@@ -126,12 +126,12 @@ export class SongStructureDialog extends LitElement {
     `
   }
 
-  _renderEditor(editing: SetlistStructure, structures: SongStructures) {
+  _renderEditor(editing: SetlistStructure) {
     const had = this._song?.structure
     return html`
       <structure-editor
         .runs=${runsFor(editing.steps, this._song?.form)}
-        .sections=${structures.sections}
+        .sections=${partsFor(editing.steps, this._song?.form)}
         @structure-editor:save=${(event: StructureEditorSaveEvent) => this._done(editedStructure(editing, event.steps))}
         @structure-editor:cancel=${() => this._modal.value?.close()}
       ></structure-editor>
@@ -162,7 +162,7 @@ export class SongStructureDialog extends LitElement {
         ${
           structures
             ? this._editing
-              ? this._renderEditor(this._editing, structures)
+              ? this._renderEditor(this._editing)
               : this._renderStarts(structures)
             : nothing
         }

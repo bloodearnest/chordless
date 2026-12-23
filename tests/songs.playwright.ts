@@ -177,30 +177,41 @@ test.describe('Song info', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 568 })
-    const section = (id: string, name: string) => ({
-      id,
+    // (each its part in the chart, id `id`, and on the sheet, `s` + `id`)
+    const section = (id: string, name: string, at: number) => ({
+      id: `section-${id}`,
       kind: 'verse',
       name,
       words: true,
-      chart: [],
-      sheet: [],
+      chart: [{ id, label: name, at: [at], relation: 'first' }],
+      sheet: [
+        {
+          id: `s${id}`,
+          box: at,
+          name: name.toUpperCase(),
+          row: 0,
+          part: id,
+          by: 'name',
+          sure: true,
+        },
+      ],
     })
     const sections = [
-      section('v', 'Verse 1'),
-      section('p', 'Pre-Chorus 1'),
-      section('c', 'Chorus 1'),
-      section('i', 'Instrumental 2'),
-      section('b', 'Bridge (Vamp)'),
+      section('v', 'Verse 1', 0),
+      section('p', 'Pre-Chorus 1', 1),
+      section('c', 'Chorus 1', 2),
+      section('i', 'Instrumental 2', 3),
+      section('b', 'Bridge (Vamp)', 4),
     ]
     await seedSong(page, {
       form: {
-        v: 2,
-        made: { chart: 'c', sheet: 's', by: 5 },
+        v: 3,
+        made: { chart: 'c', sheet: 's', by: 8 },
         sections,
         unplaced: [],
         structures: {
           sheet: {
-            steps: ['v', 'p', 'c', 'i', 'v', 'p', 'c', 'i', 'b', 'c', 'c'],
+            steps: ['sv', 'sp', 'sc', 'si', 'sv', 'sp', 'sc', 'si', 'sb', 'sc', 'sc'],
             sure: false,
             why: ['ending-mark'],
           },

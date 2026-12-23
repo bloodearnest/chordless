@@ -185,7 +185,7 @@ export class SongStructures extends LitElement {
   }
 
   /** What can be done with a structure: under its sections, or an editor in their place */
-  _renderSlotted(structure: ShownStructure, structures: Structures) {
+  _renderSlotted(structure: ShownStructure) {
     const may = this._may && !this._editing
     return html`
       ${
@@ -193,7 +193,7 @@ export class SongStructures extends LitElement {
           ? html`<structure-editor
               slot="panel-${structure.name}"
               .runs=${structure.runs}
-              .sections=${structures.sections}
+              .sections=${structure.parts}
               .busy=${this._busy}
               @structure-editor:save=${(event: StructureEditorSaveEvent) => this._save(event.steps)}
               @structure-editor:cancel=${() => {
@@ -238,7 +238,7 @@ export class SongStructures extends LitElement {
         </summary>
         <div class="intro">${t('structures-intro')}</div>
         <structure-columns .structures=${shown} .editing=${this._editing}>
-          ${shown.map(structure => this._renderSlotted(structure, structures))}
+          ${shown.map(structure => this._renderSlotted(structure))}
         </structure-columns>
       </details>
     `

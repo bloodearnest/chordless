@@ -243,6 +243,41 @@ keeps each order it can make (a structure), and a person chooses**; it defaults 
 }
 ```
 
+**The document, version 3: a step is the exact part sung** (the owner, 2026-12-23). Version 2's steps named sections ("Chorus 1"),
+so a structure could not say which of a section's places was sung, Chorus 1a or Chorus 1b, though the reading had matched each:
+`song-form.ts` knows each step's variant, and `form-binding.ts` each row's. What a section is and what a part is:
+
+- **A section** is the song's music, one of its form: "Chorus 1". Its kind (the short code), whether it has words (whether its
+  times count), "does the structure sing every section with words?" and "one song or two?" are of sections.
+- **A part** is one place the section is written: a place in the chart ("Chorus 1b", at chart section 5), or a row of words of a
+  box of the lead sheet ("CHORUS 1b", or `VERSE`'s second row). A section has a part for each.
+
+So each part has a lasting id of its own, and every structure's steps are parts: the chart's structure the chart's, the sheet's the
+sheet's, an edited one those of the one it was edited from (its editor adds parts of that kind). A part of the sheet names the
+chart's part it is bound to, so a song is drawn in either structure exactly, from the chart:
+
+```
+"sections": [
+  { "id": "<ULID>", "kind": "chorus", "name": "Chorus 1", "words": true,
+    "chart": [ { "id": "<ULID>", "label": "Chorus 1a", "at": [2],    "relation": "first" },
+               { "id": "<ULID>", "label": "Chorus 1b", "at": [5, 6], "relation": "some-words" } ],
+                                            each place the chart writes it: its chart sections, the one labelled and those that
+                                            go on from it (`~~`), not only the first
+    "sheet": [ { "id": "<ULID>", "box": 3, "name": "CHORUS 1a", "row": 0, "part": "<the chart's part's id>",
+                 "by": "name", "sure": true } ] } ],
+"structures": { "sheet": { "steps": ["<a sheet part's id>", ...], ... }, "chart": { "steps": ["<a chart part's id>", ...] },
+                "edited": { "steps": [...], ... } | null }
+```
+
+- A part's id is kept when the form is worked out again, by its section, its label (the chart's) or its box, name, row and binding
+  (the sheet's): a sheet read again with its boxes moved gives new ids, and its structure is worked out again anyway.
+- A box named for two sections ("INTRO / TURNAROUND") is a part for each: the sheet's structure names the one sung each time.
+- Back-to-back parts of a section without words are one step, the first: Shout Of The King's two INSTRUMENTAL boxes in a row.
+- A form of an older version keeps nothing (`FORM_VERSION` 8): there were no edited structures, and the setlists' were cleared.
+- Measured on the church's library (162 songs, 2026-12-23, from the backup of 2026-12-22): every structure is the same section by
+  section as version 2's (299 of 299), now with its exact parts; 42 songs' default structures sing a later part of a section
+  (Chorus 1b, Pre-Chorus 1b), which version 2 could not say. A form is 3.2 KB in the middle and 6.7 KB at most.
+
 **The default**: a person's choice (`"by": "person"`) is kept; else the edited order where there is one; else the sheet's where
 it is sure; else the chart's. The sheet's order is **sure** where every go is bound sure to a section, it sings every section of
 the chart that has words, and the play order met nothing it is known to get wrong. The reader says which (`why`):
@@ -267,7 +302,7 @@ intro's box, gone back to by a D.C.).
 `structure`, **a copy** of one of the song's structures (it is not `order`, which is the song's place in the setlist):
 
 ```
-"structure": { "steps": ["<id>", ...], "from": "sheet | chart | edited", "edited": false }
+"structure": { "steps": ["<a part's id>", ...], "from": "sheet | chart | edited", "edited": false }
 ```
 
 - **It is a leader's choice, not given to every song** (the owner, 2026-12-21: a structure is new to leaders, who do not set one
@@ -277,7 +312,7 @@ intro's box, gone back to by a D.C.).
 - **Copied again from the library only when asked**: a fix to a song's structure in the library does not move one a team has
   rehearsed.
 - The leader can **edit it for this setlist** (`"edited": true`, a section repeated, left out or moved), without changing the
-  library's, or take it away (the song is unstructured again). A step names a section by its lasting id; a section that is no
+  library's, or take it away (the song is unstructured again). A step names a part by its lasting id (version 3, above); a part that is no
   longer in the song's form is left out.
 
 **Setting it (built)**: in a setlist's edit mode, a leader sets it from the song itself: the structure button in the bar under
@@ -296,8 +331,8 @@ Choosing or editing it is an edit of the setlist (edit mode). On the device it i
 came on a round trip, so this needs no change to a table or to the Worker. One this app cannot read stays in `extra` as it came. A
 share link does not carry it: the receiver's charts are new songs with no form, so its steps would name nothing.
 
-**What the backfill does**: works every form out again as version 2 (`FORM_VERSION` 4), keeping a version 1 form's person
-order (`"from": "person"` or `"confirmed": true`) as its edited order. No song has one yet.
+**What the backfill does**: works every form out again, as version 3 now (`FORM_VERSION` 8); a form of an older version keeps
+nothing.
 
 Measured on the church's library (162 songs, its stored sheets, 2026-12-21): the sheet's structure is the default for 134 of the
 140 songs with a lead sheet; of the other 6, 3 have a 1st ending marked on its first bar only (`ending-mark`), and 3 no

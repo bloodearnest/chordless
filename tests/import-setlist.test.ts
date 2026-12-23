@@ -196,7 +196,7 @@ describe('importing a setlist into the library', () => {
       await library.saveSong({
         ...record,
         form: {
-          v: 2,
+          v: 3,
           structures: { sheet: null, chart: { steps: ['v', 'c'] }, edited: null },
           default: { structure: 'chart', by: 'code' },
         },
@@ -257,7 +257,7 @@ describe('importing a setlist into the library', () => {
       it('keeps the structure of a song the setlist had, and gives a song added none', async () => {
         const record = await addChart(library, ALPHA, ADD)
         const form = {
-          v: 2,
+          v: 3,
           structures: { sheet: null, chart: { steps: ['v'] }, edited: null },
           default: { structure: 'chart', by: 'code' },
         }

@@ -5,7 +5,7 @@ import '../src/components/song-structures.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import type { FormDocument } from '../src/js/song-form-document.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
-import { makeSong } from './builders.ts'
+import { makeFormSection, makeSong } from './builders.ts'
 import { must } from './must.ts'
 import {
   clearToasts,
@@ -19,22 +19,17 @@ const { describe, it, beforeEach, afterEach } = window
 
 suppressConsoleLogs()
 
-const section = (id: string, name: string) => ({
-  id,
-  kind: name.toLowerCase(),
-  name,
-  words: true,
-  chart: [],
-  sheet: [],
-})
-
 const FORM: FormDocument = {
-  v: 2,
-  made: { chart: 'c', sheet: 's', by: 5 },
-  sections: [section('v', 'Verse'), section('c', 'Chorus'), section('b', 'Bridge')],
+  v: 3,
+  made: { chart: 'c', sheet: 's', by: 8 },
+  sections: [
+    makeFormSection('v', 'Verse', 0),
+    makeFormSection('c', 'Chorus', 1),
+    makeFormSection('b', 'Bridge', 2),
+  ],
   unplaced: [],
   structures: {
-    sheet: { steps: ['v', 'c', 'v', 'c'], sure: false, why: ['ending-mark'] },
+    sheet: { steps: ['sv', 'sc', 'sv', 'sc'], sure: false, why: ['ending-mark'] },
     chart: { steps: ['v', 'c', 'b'] },
     edited: null,
   },
@@ -114,7 +109,7 @@ describe('song-structures', () => {
 
   it('shows each structure by its sections, the default marked, and why the sheet’s may be wrong', async () => {
     const element = await show()
-    expect(steps(element, 'sheet')).to.deep.equal(['Verse', 'Chorus', 'Verse', 'Chorus'])
+    expect(steps(element, 'sheet')).to.deep.equal(['VERSE', 'CHORUS', 'VERSE', 'CHORUS'])
     expect(columns(element).querySelector('[data-structure="sheet"] .why')?.textContent).to.contain(
       '1st ending'
     )
@@ -131,7 +126,7 @@ describe('song-structures', () => {
   it('says the first structure in its line where the default names a structure the song has not', async () => {
     const element = await show({ ...FORM, default: { structure: 'edited', by: 'person' } })
     expect(root(element).querySelector('summary .line')?.textContent).to.equal(
-      'Verse · Chorus · Verse · Chorus'
+      'VERSE · CHORUS · VERSE · CHORUS'
     )
   })
 
