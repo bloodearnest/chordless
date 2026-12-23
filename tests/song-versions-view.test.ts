@@ -77,32 +77,45 @@ describe('song-versions', () => {
       el.addEventListener(SongVersionsChangedEvent.type, () => resolve(), { once: true })
     )
 
-  it('has a chart that says the same as its lead sheet behind a button', async () => {
-    await add('sheet', {
-      importSource: 'songselect-lead-sheet',
-      variantLabel: 'SongSelect Leadsheet',
-      detection: { key: true, sections: [] },
+  describe('of a song with a chart whose lead sheet says the same', () => {
+    beforeEach(async () => {
+      await add('sheet', {
+        importSource: 'songselect-lead-sheet',
+        variantLabel: 'SongSelect Leadsheet',
+        detection: { key: true, sections: [] },
+      })
+      await add('chart', { importSource: 'songselect', isDefault: false, variantOf: 'sheet' })
     })
-    await add('chart', { importSource: 'songselect', isDefault: false, variantOf: 'sheet' })
-    const el = await show()
-    expect(all(el, '.label').map(text)).to.deep.equal(['SongSelect Leadsheet'])
-    const button = must($(el, '.show-behind'))
-    expect(text(button)).to.equal('Show SongSelect ChordPro')
-    button.click()
-    await el.updateComplete
-    expect(all(el, '.label').map(text)).to.deep.equal([
-      'SongSelect Leadsheet',
-      'SongSelect ChordPro',
-    ])
-    expect($(el, '.show-behind')).to.equal(null)
-    // (another song starts with them behind again)
-    el.songId = 'ccli-2'
-    await el.updateComplete
-    el.songId = 'ccli-1'
-    await el.updateComplete
-    await el._load()
-    await el.updateComplete
-    expect(all(el, '.label')).to.have.length(1)
+
+    it('does not show the chart, unless it is the one that is open', async () => {
+      const el = await show()
+      expect(all(el, '.label').map(text)).to.deep.equal(['SongSelect Leadsheet'])
+      el.openUuid = 'chart'
+      await el.updateComplete
+      expect(all(el, '.label').map(text)).to.deep.equal([
+        'SongSelect Leadsheet',
+        'SongSelect ChordPro',
+      ])
+    })
+
+    it('deletes the song with both, counting the setlists of either', async () => {
+      const plays = (songUuid: string) =>
+        db.saveSetlist(
+          makeSetlist({ id: songUuid, songs: [makeEntry({ songUuid, songId: 'ccli-1' })] })
+        )
+      await plays('sheet')
+      await plays('chart')
+      const el = await show()
+      const button = must($(el, '.delete'))
+      expect(text(button)).to.equal('Delete song')
+      button.click()
+      await waitUntil(() => $(el, '.confirm'), 'it asks')
+      expect(text($(el, '.confirm'))).to.contain('2 setlists')
+      const done = changed(el)
+      $(el, '.confirm-delete')?.click()
+      await done
+      expect(await db.getAllSongs()).to.deep.equal([])
+    })
   })
 
   it('opens another version than the one open, where one can be opened', async () => {

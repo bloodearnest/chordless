@@ -26,6 +26,7 @@ import {
   usageOf,
   wordSimilarity,
 } from '../src/js/library-repair.ts'
+import { LEAD_SHEET_SOURCE } from '../src/js/song-source.ts'
 import { hashText } from '../src/js/song-utils.ts'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
 import { must } from './must.ts'
@@ -358,6 +359,14 @@ describe('which songs are the same song twice', () => {
     expect(
       planMerge([withText(june, IN_G), withText(may, IN_G)], new Map()).merges[0].keep.uuid
     ).to.equal('may')
+  })
+
+  it('leaves the version made from a lead sheet alone, though it reads the same as the chart', () => {
+    const sheet = { ...may, importSource: LEAD_SHEET_SOURCE }
+    expect(planMerge([withText(sheet, IN_G), withText(june, IN_G)], new Map())).to.deep.equal({
+      merges: [],
+      distinct: [],
+    })
   })
 
   it('finds a song by title when it has no CCLI number', () => {

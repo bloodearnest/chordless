@@ -6,11 +6,10 @@
 import { html, type TemplateResult } from 'lit'
 import type { SongRecord } from '../js/data-types.ts'
 import type { KeptMelody, LeadSheetOutcome, MelodyRead } from '../js/lead-sheet.ts'
-import type { SettledSheet, SheetAnalysis, SheetPick } from '../js/lead-sheet-import.ts'
+import type { ImportedSheet } from '../js/lead-sheet-import.ts'
 import type { ChartComparison } from '../js/library-repair.ts'
 import type { Score } from '../js/score.ts'
-import { describeOrigin, SONGSELECT } from '../js/song-source.ts'
-import type { CreateSongOptions } from '../js/song-utils.ts'
+import { describeOrigin, isSongSelects, SONGSELECT } from '../js/song-source.ts'
 import { t } from '../js/text.ts'
 import type { ChartLabel } from './chart-diff.ts'
 
@@ -26,6 +25,8 @@ export interface ImportItem {
   /** The lead sheet PDF staged on the server for this song, to be made the song's PDF */
   stageId?: string
   song: SongRecord
+  /** The version that has the ChordPro chart, which the one coming is compared with (not `song` where that is its lead sheet's version) */
+  chart?: SongRecord
   chordproText: string
   isDuplicate: boolean
   choice: DuplicateChoice | null
@@ -52,11 +53,7 @@ export interface ImportItem {
   /** The score read from the lead sheet, in whatever key, to be put on the song's row or rows (docs/DERIVED_CHARTS.md) */
   sheetScore?: Score
   /** What came of putting it there: what was kept, and why */
-  sheet?: SettledSheet
-  /** The lead sheet does not match the ChordPro chart: what the person is to choose between, what they have picked, and whether it is done */
-  decision?: { analysis: SheetAnalysis; pick: SheetPick; done?: boolean }
-  /** The song is not saved yet (it waits on the decision): what to save it with */
-  create?: { options: CreateSongOptions; origin?: string }
+  sheet?: ImportedSheet
   /** Whether it was saved just now (a new song's); undefined while it waits on a choice about a song the library has */
   melodySaved?: boolean
   /** Where the chart came from, and who is importing it */
@@ -83,7 +80,6 @@ export function statusOf(item: ImportItem): string {
     'as-variant': t('import-status-variant'),
     'use-existing': t('import-status-not-imported'),
   }
-  if (item.decision && !item.decision.done) return t('import-status-choose')
   if (!item.isDuplicate) return t('import-status-new')
   if (item.auto && item.choice === 'update') return t('import-status-same-song')
   if (item.comparison?.verdict === 'identical') {
@@ -120,7 +116,7 @@ export function suggested(item: ImportItem): DuplicateChoice | null {
 export function updatesWithoutAsking(item: ImportItem): boolean {
   const verdict = item.comparison?.verdict
   const sameSong = verdict === 'same-chart' || verdict === 'other-key'
-  const lesser = item.song.importSource === SONGSELECT && item.source !== SONGSELECT
+  const lesser = isSongSelects(item.chart as SongRecord) && item.source !== SONGSELECT
   return sameSong && !lesser
 }
 
@@ -139,7 +135,7 @@ function renderDuplicate(item: ImportItem, index: number, alone: boolean, on: Du
   // (the library's chart, and the imported one)
   const charts: [string, string] = [item.existingText as string, item.chordproText]
   const labels: [ChartLabel, ChartLabel] = [
-    { heading: t('import-chart-library'), detail: describeOrigin(item.song) },
+    { heading: t('import-chart-library'), detail: describeOrigin(item.chart as SongRecord) },
     {
       heading: t('import-chart-importing'),
       detail: describeOrigin({

@@ -1,121 +1,71 @@
 /**
- * What an import does with a song's lead sheet once it has read it (`docs/DERIVED_CHARTS.md`, "The import review"): the detector says
- * whether the song's ChordPro chart and its lead sheet agree. Where they do, the lead sheet is put on the song's own row. Where they do
- * not, nothing is written until the person chooses (`SheetPick`): both, as two versions; only the ChordPro chart; or only the lead
- * sheet's version (`derived-rows.ts`).
+ * What an import does with a song's lead sheet once it has read it (docs/SONG_VERSIONS.md, "Import"): the song has two versions,
+ * SongSelect's ChordPro and the one made from the lead sheet, with nothing asked. The detector says whether the two agree, which decides
+ * which of them the song is (`derived-rows.ts`), and what the page says.
  */
 import type { SongRecord } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
-import { type Derived, deriveFromLeadSheet } from './derived-chart.ts'
-import {
-  attachLeadSheet,
-  keepOnlyChordPro,
-  keepOnlyLeadSheet,
-  leadSheetRowOf,
-  withHeader,
-} from './derived-rows.ts'
+import { deriveFromLeadSheet } from './derived-chart.ts'
+import { attachLeadSheet, pairOf } from './derived-rows.ts'
+import { readOfMelody } from './lead-sheet.ts'
 import type { Score } from './score.ts'
 import { writeMusicXml } from './score-musicxml.ts'
-
-/** What the person keeps of a song whose lead sheet does not match its ChordPro chart */
-export type SheetPick = 'both' | 'chordpro' | 'sheet'
-
-/** What the detector makes of a song's lead sheet and its ChordPro chart, with nothing written */
-export interface SheetAnalysis {
-  musicxml: string
-  derived: Derived
-  /** The sections of the ChordPro chart that differ from the lead sheet, by their labels (none for a chart that is only in another key) */
-  differing: string[]
-  /** Whether the two are in different keys */
-  otherKey: boolean
-  /** Whether they do not agree (and, where the song does not have this lead sheet already, the person chooses) */
-  differs: boolean
-  /** Whether the song has this lead sheet already, as it is */
-  unchanged: boolean
-  /** Whether the song had a lead sheet before this one */
-  had: boolean
-  /** The ChordPro made from the lead sheet, as the version made from it would have it (for the person to see) */
-  preview: string
-}
+import { listVersions } from './song-choice.ts'
 
 /** What came of a lead sheet in an import */
-export interface SettledSheet {
-  /** The two agree, and the lead sheet is on the song's row; or what the person chose where they do not */
-  outcome: 'matched' | SheetPick
+export interface ImportedSheet {
   /** Whether the lead sheet could be kept */
   saved: boolean
+  /** Whether it says the same as the ChordPro chart */
+  matches: boolean
+  /** The sections that differ, by their labels (none for a chart that is only in another key) */
   differing: string[]
+  /** Whether the two are in different keys */
   otherKey: boolean
   /** The lead sheet was the song's already */
   unchanged: boolean
   /** The song had a lead sheet before this one */
   had: boolean
-  /** The version made from the lead sheet, where both are kept: its uuid and the key it is in (to add to a setlist) */
-  version?: { uuid: string; key: string }
+  /** The version that has the lead sheet, where it was kept */
+  version?: SongRecord
+  /** Whether the song lists both versions, the chart's and the lead sheet's, for a person to choose from */
+  both: boolean
+  /** The versions this made */
+  made: SongRecord[]
 }
 
-/** Read what a lead sheet and a ChordPro chart make of each other, and write nothing */
-export async function analyseLeadSheet(
+/** Put a song's lead sheet beside its ChordPro chart (`chart` is the chart's own version, with `chordproText` in it) */
+export async function importLeadSheet(
   db: ChordlessDB,
-  song: SongRecord,
+  chart: SongRecord,
   chordproText: string,
   score: Score
-): Promise<SheetAnalysis> {
+): Promise<ImportedSheet> {
   const musicxml = writeMusicXml(score)
   const derived = await deriveFromLeadSheet(score, musicxml, chordproText)
   const sections = [
     ...(derived.detection?.sections ?? []),
     ...(derived.detection?.sheetSections ?? []),
   ]
-  const kept = await db.getScore(song.uuid)
-  // (the song has this lead sheet already if its own row has it, or the version made from it)
-  const made = await leadSheetRowOf(db, song)
-  const has = kept?.xml === musicxml || (made && (await db.getScore(made.uuid))?.xml === musicxml)
-  return {
-    musicxml,
-    derived,
+  const { sheet } = await pairOf(db, chart)
+  const kept = await db.getScore(sheet?.uuid ?? chart.uuid)
+  const found = {
+    matches: derived.proposal !== 'two-rows',
     differing: sections.filter(section => section.differences > 0).map(section => section.label),
     otherKey: derived.detection?.key === false,
-    differs: derived.proposal === 'two-rows',
-    unchanged: Boolean(has),
-    had: Boolean(kept ?? made),
-    preview: withHeader(derived.generated, song.title, derived.sheetKey),
+    unchanged: kept?.xml === musicxml,
+    had: Boolean(kept),
   }
-}
-
-/**
- * Put a song's lead sheet on its row or rows, as the person chose: where the two agree there is nothing to choose (`pick` is not given),
- * and the lead sheet goes on the song's own row.
- */
-export async function settleLeadSheet(
-  db: ChordlessDB,
-  song: SongRecord,
-  analysis: SheetAnalysis,
-  pick?: SheetPick
-): Promise<SettledSheet> {
-  const found = {
-    differing: analysis.differing,
-    otherKey: analysis.otherKey,
-    unchanged: analysis.unchanged,
-    had: analysis.had,
-  }
-  const outcome = analysis.differs ? (pick ?? 'both') : 'matched'
-  const sheet = { musicxml: analysis.musicxml, derived: analysis.derived }
   try {
-    const current = (await db.getSong(song.uuid)) ?? song
-    if (outcome === 'matched') await attachLeadSheet(db, current, sheet, 'one-row')
-    else if (outcome === 'chordpro') await keepOnlyChordPro(db, current)
-    else if (outcome === 'sheet') await keepOnlyLeadSheet(db, current, sheet)
-    else await attachLeadSheet(db, current, sheet, 'two-rows')
-    const made = outcome === 'both' ? await leadSheetRowOf(db, current) : undefined
-    return {
-      ...found,
-      outcome,
-      saved: true,
-      ...(made ? { version: { uuid: made.uuid, key: made.key ?? analysis.derived.sheetKey } } : {}),
-    }
+    const melody = readOfMelody(score)
+    const range = melody && { low: melody.low, high: melody.high }
+    const attached = await attachLeadSheet(db, chart, { musicxml, derived, range })
+    const pair = await pairOf(db, attached.sheet)
+    const { listed } = listVersions(await db.getSongVariants(chart.id))
+    const both = Boolean(pair.sheet) && listed.some(({ uuid }) => uuid === pair.chart?.uuid)
+    return { ...found, saved: true, version: attached.sheet, both, made: attached.made }
   } catch (error) {
     console.warn('[Import] Could not keep the lead sheet:', error)
-    return { ...found, outcome, saved: false }
+    return { ...found, saved: false, both: false, made: [] }
   }
 }

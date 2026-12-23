@@ -1,5 +1,10 @@
 import { expect } from '@open-wc/testing'
-import { describeOrigin, songSource } from '../src/js/song-source.ts'
+import {
+  describeOrigin,
+  isSongSelects,
+  LEAD_SHEET_SOURCE,
+  songSource,
+} from '../src/js/song-source.ts'
 
 const { describe, it } = window
 
@@ -42,6 +47,15 @@ describe('a song’s source', () => {
     )
     expect(describeOrigin({ importUser: 'Jo', importSource: 'paste' })).to.equal('Added by Jo')
     expect(describeOrigin({})).to.equal('Not recorded who added it')
+  })
+
+  it('is SongSelect for its chart and for the version made from its lead sheet', () => {
+    expect(isSongSelects({ importSource: 'songselect' })).to.equal(true)
+    expect(isSongSelects({ importSource: LEAD_SHEET_SOURCE })).to.equal(true)
+    expect(isSongSelects({ importSource: 'paste' })).to.equal(false)
+    expect(describeOrigin({ importSource: LEAD_SHEET_SOURCE })).to.equal(
+      'Not recorded who added it, SongSelect'
+    )
   })
 
   it('goes by what the library says, and never gives the date of a download as when a song was made', () => {

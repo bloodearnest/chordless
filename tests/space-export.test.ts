@@ -1,7 +1,7 @@
 import { expect } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
 import { GENERATOR_VERSION } from '../src/js/derived-chart.ts'
-import { attachLeadSheet, leadSheetRowOf } from '../src/js/derived-rows.ts'
+import { attachLeadSheet, pairOf } from '../src/js/derived-rows.ts'
 import { PAD_FILE_KEYS } from '../src/js/pad-keys.ts'
 import { listPadSets, padSetSize, setPadSources, uploadPadSet } from '../src/js/pad-set-service.ts'
 import { collectPersonalLayer, restorePersonalLayer } from '../src/js/personal-layer.ts'
@@ -251,20 +251,16 @@ describe('Exporting a space, and importing one', () => {
         sections: [],
         sheetSections: [],
       }
-      await attachLeadSheet(
-        source,
-        original,
-        {
-          musicxml: SHEET,
-          derived: {
-            generated: '[A]Alpha from its lead sheet',
-            sheetKey: 'A',
-            detection,
-            proposal: 'two-rows',
-          },
+      await attachLeadSheet(source, original, {
+        musicxml: SHEET,
+        derived: {
+          generated: '[A]Alpha from its lead sheet',
+          sheetKey: 'A',
+          detection,
+          proposal: 'two-rows',
         },
-        'two-rows'
-      )
+        range: null,
+      })
 
       const exported = await readExport(await createExport(source, 'Grace Church'))
       await importIntoSpace(exported, destination)
@@ -273,10 +269,37 @@ describe('Exporting a space, and importing one', () => {
       expect(songs.map(song => song.id)).to.deep.equal(['ccli-1234', 'ccli-1234'])
       const imported = must(songs.find(song => song.isDefault))
       expect(imported.detection).to.deep.equal(detection)
-      const variant = must(await leadSheetRowOf(destination, imported))
+      const variant = must((await pairOf(destination, imported)).sheet)
       expect(variant.ccliNumber).to.equal('1234')
       expect(variant.generator).to.equal(GENERATOR_VERSION)
       expect((await destination.getScore(variant.uuid))?.xml).to.equal(SHEET)
+    })
+
+    it('restores a song that is its lead sheet’s version, with the chart as a variant of it', async () => {
+      const text = `${ALPHA}\nCCLI Song # 1234`
+      const original = await addChart(source, text, { ...ADD, importSource: 'songselect' })
+      await attachLeadSheet(source, original, {
+        musicxml: SHEET,
+        derived: {
+          generated: '[G]Alpha from its lead sheet',
+          sheetKey: 'G',
+          detection: null,
+          proposal: 'one-row',
+        },
+        range: null,
+      })
+
+      const exported = await readExport(await createExport(source, 'Grace Church'))
+      await importIntoSpace(exported, destination)
+
+      const songs = await destination.getAllSongs()
+      expect(songs).to.have.length(2)
+      const { chart, sheet } = await pairOf(destination, must(songs.find(song => song.isDefault)))
+      expect(sheet?.isDefault).to.equal(true)
+      expect(chart?.variantOf).to.equal(sheet?.uuid)
+      expect((await destination.getChordPro(must(chart).chordproFileId))?.content).to.equal(text)
+      expect((await destination.getScore(must(sheet).uuid))?.xml).to.equal(SHEET)
+      expect(await destination.getScore(must(chart).uuid)).to.equal(undefined)
     })
 
     it('adds none the second time, and replaces none the space has', async () => {

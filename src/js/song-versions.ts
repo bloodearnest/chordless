@@ -7,7 +7,8 @@
 import type { Setlist, SetlistEntry, SongRecord } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import { ChordProParser } from './parser.ts'
-import { SONGSELECT, songSource } from './song-source.ts'
+import { listVersions } from './song-choice.ts'
+import { isSongSelects } from './song-source.ts'
 import {
   type ChartIdentity,
   moveToIdentity,
@@ -173,8 +174,8 @@ export async function linkSong(
   if (fillGaps) {
     const fromDetails = await chartDetails(db, wasDefault.uuid)
     const intoDetails = await chartDetails(db, target.uuid)
-    const fromOfficial = songSource(wasDefault.importSource) === SONGSELECT
-    const intoOfficial = songSource(target.importSource) === SONGSELECT
+    const fromOfficial = isSongSelects(wasDefault)
+    const intoOfficial = isSongSelects(target)
     if (fromOfficial !== intoOfficial) {
       // SongSelect is the authority: its chart is left as it is, and the other is given its details,
       // replacing any that differ
@@ -248,19 +249,21 @@ export function moveEntries(
   return moved > 0 ? { setlist: { ...setlist, songs }, moved } : null
 }
 
-/** How many setlists a song (one of its versions) is in */
-export async function setlistsUsing(db: ChordlessDB, uuid: string): Promise<number> {
+/** How many setlists any of these versions of a song is in */
+export async function setlistsUsing(db: ChordlessDB, ...uuids: string[]): Promise<number> {
   return (await db.getAllSetlists({ acrossLibrary: true })).filter(setlist =>
-    setlist.songs.some(entry => entry.songUuid === uuid)
+    setlist.songs.some(entry => uuids.includes(entry.songUuid))
   ).length
 }
 
-/** Hide the only active version. Existing setlists keep the chart. */
+/** Hide the only version a song lists, and a chart that is not listed as its lead sheet says the same. Existing setlists keep them. */
 export async function deleteOnlyVersion(db: ChordlessDB, uuid: string): Promise<void> {
   const song = await db.getSong(uuid)
   if (!song) throw new Error(`Song not found: ${uuid}`)
-  if ((await db.getSongVariants(song.id)).length > 1) {
+  const { listed, behind } = listVersions(await db.getSongVariants(song.id))
+  if (listed.length > 1) {
     throw new Error('The song has other versions: delete this one as a version')
   }
-  await db.setSongDeleted(uuid, true)
+  // (the chart first: if the second fails, the song is still there)
+  for (const each of [...behind, ...listed]) await db.setSongDeleted(each.uuid, true)
 }

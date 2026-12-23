@@ -54,8 +54,8 @@ export class SongVersionOpenEvent extends Event {
 /**
  * The versions of a song: the default, then the most recently used, each with who added it and when, when it was last used, and
  * what to do with it (make it the default, rename it, delete it after a second tap). Another song
- * can be merged into this one as a variant of it. A SongSelect chart whose lead sheet says the same is behind a button
- * (docs/SONG_VERSIONS.md, "Collapsed").
+ * can be merged into this one as a variant of it. A SongSelect chart whose lead sheet says the same is not shown,
+ * unless it is the one that is open (docs/SONG_VERSIONS.md, "Collapsed").
  *
  * Usage:
  *   <song-versions .songId=${song.id}></song-versions>   (the default space's database, or `db`)
@@ -69,7 +69,6 @@ export class SongVersions extends LitElement {
     songId: { attribute: false },
     db: { attribute: false },
     openUuid: { attribute: false },
-    _showBehind: { state: true },
     _variants: { state: true },
     _withSheet: { state: true },
     _others: { state: true },
@@ -84,8 +83,6 @@ export class SongVersions extends LitElement {
   declare db: ChordlessDB | null
   /** The version open in the library, whose others can be opened; empty where none can (a setlist plays the version it names) */
   declare openUuid: string
-  /** The versions that are not listed are shown too */
-  declare _showBehind: boolean
   declare _variants: Version[]
   /** The uuids of the versions that have a lead sheet on this device */
   declare _withSheet: Set<string>
@@ -209,7 +206,6 @@ export class SongVersions extends LitElement {
     this.songId = ''
     this.db = null
     this.openUuid = ''
-    this._showBehind = false
     this._variants = []
     this._withSheet = new Set()
     this._others = []
@@ -221,7 +217,6 @@ export class SongVersions extends LitElement {
   }
 
   override willUpdate(changed: Map<string, unknown>): void {
-    if (changed.has('songId')) this._showBehind = false
     if (changed.has('songId') || changed.has('db')) void this._load()
   }
 
@@ -282,7 +277,10 @@ export class SongVersions extends LitElement {
 
   /** Ask to delete a version, once it is known how many setlists have it */
   async _askToDelete(variant: SongRecord): Promise<void> {
-    this._usedIn = await setlistsUsing(await this._database(), variant.uuid)
+    // (deleting the only version listed deletes the song, and the chart behind it with it)
+    const only = listVersions(this._variants).listed.length === 1
+    const gone = only ? this._variants.map(({ uuid }) => uuid) : [variant.uuid]
+    this._usedIn = await setlistsUsing(await this._database(), ...gone)
     this._deleting = variant.uuid
   }
 
@@ -329,7 +327,7 @@ export class SongVersions extends LitElement {
   }
 
   _renderVariant(variant: Version) {
-    const several = this._variants.length > 1
+    const several = listVersions(this._variants).listed.length > 1
     const renaming = this._renaming === variant.uuid
     const deleting = this._deleting === variant.uuid
     return html`
@@ -424,21 +422,11 @@ export class SongVersions extends LitElement {
   override render() {
     if (!this._variants.length) return nothing
     const { listed, behind } = listVersions(this._variants)
+    const shown = [...listed, ...behind.filter(({ uuid }) => uuid === this.openUuid)]
     return html`
       <section aria-labelledby="versions-heading">
         <h3 id="versions-heading">${t('versions-heading')}</h3>
-        <ul>${[...listed, ...(this._showBehind ? behind : [])].map(variant => this._renderVariant(variant))}</ul>
-        ${
-          this._showBehind
-            ? nothing
-            : behind.map(
-                variant => html`<div class="actions">
-                  <button class="btn show-behind" @click=${() => {
-                    this._showBehind = true
-                  }}>${t('versions-show', { name: nameOf(variant, this._variants) })}</button>
-                </div>`
-              )
-        }
+        <ul>${shown.map(variant => this._renderVariant(variant))}</ul>
         ${
           this._others.length
             ? html`

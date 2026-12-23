@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { SongWithContent } from '../src/js/data-types.ts'
-import { LEAD_SHEET_SOURCE } from '../src/js/derived-rows.ts'
 import { ChordProParser } from '../src/js/parser.ts'
 import { findSongs, listVersions, onlyVersion } from '../src/js/song-choice.ts'
+import { LEAD_SHEET_SOURCE } from '../src/js/song-source.ts'
 
 const agree = { key: true, sections: [{ label: 'Verse', differences: 0, variations: 3 }] }
 const differ = { key: true, sections: [{ label: 'Verse', differences: 1 }] }

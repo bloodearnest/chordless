@@ -10,6 +10,9 @@ import { t } from './text.ts'
 /** The source of a chart that came from SongSelect, which is the authority on the details of its song */
 export const SONGSELECT = 'songselect'
 
+/** The source of the version of a song made from its SongSelect lead sheet (docs/SONG_VERSIONS.md) */
+export const LEAD_SHEET_SOURCE = 'songselect-lead-sheet'
+
 /** Ways a song gets from one place to another, which some code once recorded as its source */
 const WAYS_OF_ARRIVING = new Set(['drive', 'copy', 'import'])
 
@@ -36,11 +39,17 @@ function createdOf(song: Provenance): { at?: string | null; by: string | null } 
   return { at: song.importDate, by: song.importUser ?? null }
 }
 
+/** Whether a chart is SongSelect's own: its ChordPro, or what its lead sheet makes */
+export function isSongSelects(song: { importSource?: string | null }): boolean {
+  const source = songSource(song.importSource)
+  return source === SONGSELECT || source === LEAD_SHEET_SOURCE
+}
+
 /** What is known of who made a song and when, to say beside it: "Added by Jo on 3/10/2026, SongSelect" */
 export function describeOrigin(song: Provenance): string {
   const { at, by: user = null } = createdOf(song) ?? {}
   const date = at ? new Date(at).toLocaleDateString() : ''
-  const source = song.importSource === 'songselect' ? 'SongSelect' : song.importSource
+  const source = isSongSelects(song) ? 'SongSelect' : song.importSource
   return [
     user && date
       ? t('origin-added-by-on', { user, date })

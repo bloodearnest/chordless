@@ -4,8 +4,8 @@ import '../src/components/song-version-dialog.ts'
 import type { SongVersionDialog } from '../src/components/song-version-dialog.ts'
 import type { SongWithContent } from '../src/js/data-types.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
-import { LEAD_SHEET_SOURCE } from '../src/js/derived-rows.ts'
 import { findSongs } from '../src/js/song-choice.ts'
+import { LEAD_SHEET_SOURCE } from '../src/js/song-source.ts'
 import { makeSong } from './builders.ts'
 import { must } from './must.ts'
 import { A11Y, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
@@ -122,42 +122,31 @@ describe('song-version-dialog', () => {
     expect((await chosen)?.uuid).to.equal('A')
   })
 
-  it('has a chart that says the same as its lead sheet behind a button', async () => {
-    const { dialog, chosen } = await open([
+  it('does not show a chart that says the same as its lead sheet, though the search found it', async () => {
+    const { dialog } = await open(
+      [
+        version('sheet', SHEET),
+        version('chart', { ...CHART, artist: 'Somebody' }),
+        version('Acoustic', { importSource: 'editor' }),
+      ],
+      { search: 'somebody' }
+    )
+    expect(rows(dialog).map(row => row.dataset.uuid)).to.deep.equal(['sheet', 'Acoustic'])
+    expect(dialog.shadowRoot?.querySelector('.found')).to.equal(null)
+  })
+
+  it('marks what the search found', async () => {
+    const versions = [
       version('sheet', SHEET),
       version('chart', CHART),
       version('Acoustic', { importSource: 'editor' }),
-    ])
-    expect(rows(dialog).map(row => row.dataset.uuid)).to.deep.equal(['sheet', 'Acoustic'])
-    const show = must(dialog.shadowRoot?.querySelector<HTMLButtonElement>('.show-behind'))
-    expect(words(show)).to.equal('Show SongSelect ChordPro')
-    show.click()
-    await dialog.updateComplete
-    expect(dialog.shadowRoot?.querySelector('.show-behind')).to.equal(null)
-    expect(words(rows(dialog)[2])).to.contain('SongSelect ChordPro')
-    must(rows(dialog)[2]).click()
-    expect((await chosen)?.uuid).to.equal('chart')
-  })
-
-  it('marks what the search found, and shows it if it was behind', async () => {
-    const versions = [
-      version('sheet', SHEET),
-      version('chart', { ...CHART, artist: 'Somebody' }),
-      version('Acoustic', { importSource: 'editor' }),
     ]
-    const marked = (dialog: SongVersionDialog) =>
-      rows(dialog)
-        .filter(row => row.querySelector('.found'))
-        .map(row => row.dataset.uuid)
     const { dialog } = await open(versions, { search: 'acoustic' })
-    expect(marked(dialog)).to.deep.equal(['Acoustic'])
-    expect(rows(dialog)).to.have.length(2)
-    const { dialog: behind } = await open(versions, { search: 'somebody' })
-    expect(marked(behind)).to.deep.equal(['chart'])
-    expect(rows(behind)).to.have.length(3)
+    const found = rows(dialog).filter(row => row.querySelector('.found'))
+    expect(found.map(row => row.dataset.uuid)).to.deep.equal(['Acoustic'])
   })
 
-  it('says which one the setlist has now, and shows it if it was behind', async () => {
+  it('says which one the setlist has now, and shows a chart that is not listed if it is that', async () => {
     const versions = [version('sheet', SHEET), version('chart', CHART)]
     const marked = (dialog: SongVersionDialog) =>
       rows(dialog).map(row => [row.dataset.uuid, words(row.querySelector('.playing')) ?? null])

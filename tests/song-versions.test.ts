@@ -307,6 +307,17 @@ describe('the versions of a song', () => {
       expect(await setlistsUsing(db, 'stays')).to.equal(2)
     })
 
+    it('hides the chart that is not listed, as its lead sheet says the same, with it', async () => {
+      await add('sheet', {
+        importSource: 'songselect-lead-sheet',
+        detection: { key: true, sections: [] },
+      })
+      await add('chart', { importSource: 'songselect', isDefault: false, variantOf: 'sheet' })
+      await deleteOnlyVersion(db, 'sheet')
+      expect(await db.getAllSongs()).to.deep.equal([])
+      expect((await db.getSong('chart'))?.deletedAt).to.be.a('string')
+    })
+
     it('is not for a song with other versions, or a song that is not there', async () => {
       await add('a')
       await add('b', { isDefault: false, variantOf: 'a' })
