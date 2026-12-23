@@ -50,6 +50,12 @@ export class ReadabilitySettings extends LitElement {
         gap: 0.75rem;
       }
 
+      .btn {
+        min-height: 2.75rem;
+        padding: 0.5rem 1rem;
+        font-size: var(--font-ui-small);
+      }
+
       .chips {
         display: flex;
         gap: 0.35rem;
@@ -130,8 +136,13 @@ export class ReadabilitySettings extends LitElement {
           ${TEXT_COLOURS.map(field => chip(shownColour(this._theme, this._colours, field)))}
           ${tint(this._colours.chord_tint)} ${tint(this._colours.annotation_tint)}
         </span>
-        <button class="btn" type="button" @click=${() => this._dialog.value?.show()}>
-          ${t('colours-customise')}
+        <button
+          class="btn"
+          type="button"
+          aria-label=${t('colours-customise')}
+          @click=${() => this._dialog.value?.show()}
+        >
+          ${t('colours-change')}
         </button>
       </div>
     `

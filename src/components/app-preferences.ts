@@ -149,8 +149,8 @@ export class AppPreferences extends LitElement {
     }
 
     .group + .group {
-      margin-top: 1rem;
-      padding-top: 1rem;
+      margin-top: 0.5rem;
+      padding-top: 0.75rem;
       border-top: 1px solid var(--tint-border);
     }
 
@@ -354,10 +354,12 @@ export class AppPreferences extends LitElement {
       : ''
   }
 
+  /** How the wake lock is, when there is more to say than the checkbox does: on and waiting for a setlist, or off, is what it says */
   _renderWakeLockStatus() {
     const { look, icon, label, detail } = this._wakeLockDisplay()
+    if (look === 'idle' || wakeLock.state === 'off') return nothing
     return renderStatus(
-      { look: look === 'idle' ? 'none' : look, icon, label, detail },
+      { look, icon, label, detail },
       { id: 'wake-lock-status', state: wakeLock.state }
     )
   }
@@ -598,12 +600,10 @@ export class AppPreferences extends LitElement {
 
           <section class="group">
             <h4 id="play-heading">${t('pref-play-heading')}</h4>
-            <p id="play-text">${t('pref-play-text')}</p>
             <div
               class="radio-group"
               role="radiogroup"
               aria-labelledby="play-heading"
-              aria-describedby="play-text"
             >
               ${PLAYS.map(
                 option => html`
