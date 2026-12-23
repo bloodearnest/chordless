@@ -137,8 +137,8 @@ For each of the 134 songs with one row that has both:
 | structures set on setlists | cleared (the owner: there are none to keep) |
 | the song's form | worked out again: each version's has its own parts only |
 
-The 3 songs that are already two rows stay as they are. Whether their lead sheet versions become the default, as a new import's do, is to be
-decided with the move. Songs with only a chart do not change.
+The 3 songs that are already two rows keep them, and their lead sheet versions become the default, as a new import's do (the owner, 2026-12-23);
+setlists that play the chart go on playing it. Songs with only a chart do not change.
 
 `scripts/move-song-versions.ts` does it, from a backup: a dry run unless told `--apply`. It drives the code an import uses, tries its SQL on its
 own copy of the database, and a second run finds nothing to do. A chart is moved only where it is known to be SongSelect's: its row says so, or its

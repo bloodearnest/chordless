@@ -2,7 +2,7 @@
  * Move the songs of a library to two versions each: SongSelect's ChordPro, and the one made from its lead sheet (docs/SONG_VERSIONS.md,
  * "Moving what exists"). A one-off, run by hand; a new import makes the two itself.
  *
- *   node scripts/move-song-versions.ts --library <id> --export <folder> [--backup .backups/server] [--names] [--apply]
+ *   node scripts/move-song-versions.ts --library <id> --export <folder> [--backup .backups/server] [--names] [--songselect <ccli>,…] [--apply]
  *
  * It reads the newest run of a backup (`just backup`): the Cloudflare D1 database's rows, and each song's current bundle from the copy of the
  * bucket. The rows are made by the code an import uses (`derived-rows.ts`). It prints what would change, writes the SQL and the
@@ -10,7 +10,7 @@
  * the bundles are stored in R2 and then the SQL is run on the Cloudflare D1 database, and a row that has changed since the backup is left alone.
  *
  * `--export` is a folder of SongSelect's own ChordPro files (`<ccli>-<title>.cho`): most songs came from before a song said where it was
- * from, so a chart is taken for SongSelect's only where its sections, words and chords are the file's. Any other is listed, and is not moved.
+ * from, so a chart is taken for SongSelect's only where its sections, words and chords are the file's. Any other is listed, and is not moved unless `--songselect` names it.
  *
  * It prints titles, the names of sections and counts only: never words or chords.
  */
@@ -36,7 +36,7 @@ import { ChordProParser } from '../src/js/parser.ts'
 import { readMusicXml } from '../src/js/score-musicxml-read.ts'
 import { type FormDocument, formDocument, isCurrent } from '../src/js/song-form-document.ts'
 import { LEAD_SHEET_SOURCE, SONGSELECT } from '../src/js/song-source.ts'
-import { chartFields } from '../src/js/song-utils.ts'
+import { chartFields, setDefaultVariant } from '../src/js/song-utils.ts'
 import { t } from '../src/js/text.ts'
 import { ulid } from '../src/js/ulid.ts'
 
@@ -50,7 +50,7 @@ const exported = option('--export')
 const backup = option('--backup') ?? '.backups/server'
 if (!library || !exported) {
   console.error(
-    'usage: node scripts/move-song-versions.ts --library <id> --export <folder> [--backup .backups/server] [--names] [--apply]'
+    'usage: node scripts/move-song-versions.ts --library <id> --export <folder> [--backup .backups/server] [--names] [--songselect <ccli>,…] [--apply]'
   )
   process.exit(2)
 }
@@ -134,11 +134,13 @@ const files = new Map(
     .filter(name => name.endsWith('.cho'))
     .map(name => [name.split('-')[0], name])
 )
+/** The songs whose charts the owner says are SongSelect's, by CCLI number: for one that has no file to compare with */
+const known = option('--songselect')?.split(',') ?? []
 /** Whether a chart is SongSelect's own, as its file has it */
 function isSongSelects(row: Row): boolean {
   const { chordpro, base } = bundleOf(row)
   if (base !== undefined) return false
-  if (row.import_source === SONGSELECT) return true
+  if (row.import_source === SONGSELECT || known.includes(row.ccli ?? '')) return true
   const file = row.ccli && files.get(row.ccli)
   return Boolean(
     file && music(readFileSync(join(exported as string, file), 'utf8')) === music(chordpro)
@@ -366,6 +368,7 @@ const report = {
   differ: [] as string[],
   notSongSelects: [] as string[],
   remade: [] as string[],
+  defaults: [] as string[],
   untouched: 0,
   forms: 0,
 }
@@ -409,6 +412,11 @@ for (const songId of songIds) {
         derived,
         range: melody && { low: melody.low, high: melody.high },
       })
+      // (as a new import's is: the owner, 2026-12-23. A setlist that plays the chart goes on playing it)
+      if (sheetRow && chartRow.is_default === 1) {
+        await setDefaultVariant(sheetRow.song_uuid, local.device)
+        report.defaults.push(sheetRow.title)
+      }
       for (const [uuid, song] of [...local.songs].reverse()) {
         const row = versions.find(each => each.song_uuid === uuid)
         // (the song's other versions, a person's own: not of the pair)
@@ -639,6 +647,7 @@ list('Songs to be moved to two versions', report.moved, args.includes('--names')
 list('Not moved: the lead sheet differs from the chart', report.differ)
 list("Not moved: the chart is not known to be SongSelect's", report.notSongSelects)
 list('Two versions already, the lead sheet version made again', report.remade)
+list('Their lead sheet version becomes the default', report.defaults)
 console.log(
   `\nOther rows: ${report.forms} to have the form worked out again, ${report.untouched} as they are`
 )
