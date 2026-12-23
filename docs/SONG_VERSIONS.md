@@ -100,15 +100,16 @@ otherwise, the schema is drawn and approved first (`docs/SCHEMA_RULES.md`).
 
 ## Slices
 
-Each its own branch and pull request. The library changes only at slice 5, when everything that reads it is ready.
+Each its own branch and pull request. The library changes only at slice 4, when everything that reads it is ready: every song's lead
+sheet version is made then (the owner wants them all as soon as the app can show them), and not before, as until a song is one card (slice 2) each would be a second card.
 
 | # | Slice | Changes data |
 |---|---|---|
 | 1 | **One reading of a sheet.** The text generated at import and what is drawn in a structure are read by the same rules (today the later fixes are for drawing only) | no |
 | 2 | **Finding by song.** One card a song, the version step, the collapsed pair | no |
-| 3 | **Notation in the structure's order.** Today the lead sheet view is the whole sheet as printed | no |
-| 4 | **Import makes two versions**, with no question asked; the setlist's version can be changed from the song | new imports only |
-| 5 | **The move** of the existing songs, above | **yes, with approval** |
+| 3 | **Import makes two versions**, with no question asked; the setlist's version can be changed from the song | new imports only |
+| 4 | **The move** of the existing songs, above: every song with a lead sheet gets both versions | **yes, with approval** |
+| 5 | **Notation in the structure's order.** Today the lead sheet view is the whole sheet as printed | no |
 | 6 | **Tidying.** The code that places a chart's chords on a sheet's bars goes, once nothing has both | no |
 | 7 | **The editor**, as in `docs/CHART_EDITOR.md` with the rules above | as people edit |
 
