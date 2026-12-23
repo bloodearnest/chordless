@@ -571,24 +571,23 @@ pref-behaviour-heading = Behaviour and options
 pref-accessibility-heading = Appearance and accessibility
 
 pref-play-heading = What do you play?
-pref-play-text = What each song shows when you open it, and which controls you get.
 pref-lyrics-only = By default show only the lyrics
 pref-show-capo = Show the capo and tuning controls
 pref-show-pitch = Show the instrument pitch controls
 pref-my-instrument = My instrument
-pref-pitch-text = Each setlist, and each song, can have its own: choose it there, in edit mode.
+pref-pitch-text = Each setlist and song can have its own, in edit mode.
 pref-my-tuning = My guitar is tuned
-pref-tuning-text = Each setlist can have its own tuning: choose it on the setlist, in edit mode.
+pref-tuning-text = Each setlist can have its own, in edit mode.
 
 # The choices of "What do you play?" (and the first-use setup): the choice and a line under it.
 play-singer = I sing, or play drums
-play-singer-description = Lyrics only by default, and no key controls
+play-singer-description = Lyrics only at first, no key controls
 play-guitarist = I play guitar
-play-guitarist-description = Chords and lyrics, with capo and tuning controls
+play-guitarist-description = Chords, lyrics, capo and tuning
 play-transposing = I play a B♭, E♭ or F instrument
-play-transposing-description = Chords and lyrics, with an instrument pitch control
+play-transposing-description = Chords, lyrics and instrument pitch
 play-general = Another instrument
-play-general-description = Chords and lyrics, as they are written
+play-general-description = Chords and lyrics, as written
 play-custom = Custom
 play-custom-description = Choose each setting yourself
 
@@ -606,28 +605,28 @@ tuning-c = C standard (-4)
 tuning-b = B standard (-5)
 
 pref-chords-heading = Chords and lead sheets
-pref-nashville = Nashville numbers instead of letter names
+pref-nashville = Nashville numbers
 pref-nashville-minor = In a minor key, count numbers from
 pref-nashville-minor-relative = Relative major (6m is the tonic)
 pref-nashville-minor-tonic = Minor tonic (1m is the tonic)
 pref-unicode = Unicode accidentals (♯/♭)
-pref-plain-names = Plain note names: F, C, E and B, not E♯, B♯, F♭ and C♭
-pref-plain-names-text = A few keys (F♯ and C♯ major, G♯, D♯ and A♯ minor, the flattest keys) name some notes E♯, B♯, F♭ or C♭, as the key's scale has them. This shows the plain name in chords and ranges. Lead sheets are still written with the scale's notes.
+pref-plain-names = Plain note names
+pref-plain-names-text = F, C, E and B, not E♯, B♯, F♭ and C♭, in chords and ranges. Lead sheets keep the scale's names.
 pref-real-book = Real Book style lead sheets
 pref-real-book-text = Handwritten notation, and its chord conventions (-7, ø7, °).
 pref-moving-heading = Moving between songs
 pref-scroll-top = Start each song at its top
 pref-scroll-top-text = Off, you find it where you left it.
-pref-window-text = How many songs either side of the one you are on are ready before you swipe. Automatic starts wide and narrows if this device stutters; a long setlist drawn wide uses more memory.
+pref-window-text = How many songs each side are drawn before you swipe. More is smoother, but takes more memory.
 pref-window-label = Songs ready ahead
 pref-window-auto = Automatic
 pref-window-small = Few (1)
 pref-window-medium = Some (2)
 pref-window-large = Many (3)
 pref-screen-heading = Screen
-pref-screen-text = Keep the screen on while a setlist is open.
+pref-screen-text = While a setlist is open.
 pref-keep-awake = Keep the screen awake
-pref-battery-limit = On battery, let go after no touch for
+pref-battery-limit = On battery, let go after
 pref-no-limit = No limit
 
 # A limit in words, in a sentence ("no touch for { $limit }"). { $count } is the number.
@@ -662,7 +661,7 @@ wake-ready = Ready
 wake-ready-detail = The screen is kept awake while a setlist is open.
 wake-power-mains = On mains power: there is no time limit.
 wake-power-battery = On battery: the time limit applies.
-wake-power-unknown = This device can't say whether it is on mains power, so the time limit always applies.
+wake-power-unknown = This device can't say if it is plugged in, so the limit always applies.
 wake-ask-again = Ask again
 
 ## This device (the version, updates, offline use, install and storage)
@@ -846,10 +845,12 @@ menu-device = This device
 ## Theme, text size, chart colours and fonts (Preferences > Appearance and accessibility)
 
 colours-heading = Chart colours and fonts
-colours-text-light = Your own colour and font for the lyrics, chords and annotations, and a highlight behind chords or annotations (some readers with dyslexia or visual stress find it easier). The colours are for the light theme: the dark theme has its own.
-colours-text-dark = Your own colour and font for the lyrics, chords and annotations, and a highlight behind chords or annotations (some readers with dyslexia or visual stress find it easier). The colours are for the dark theme: the light theme has its own.
+colours-text-light = For the light theme. Some readers with dyslexia or visual stress find a highlight easier.
+colours-text-dark = For the dark theme. Some readers with dyslexia or visual stress find a highlight easier.
 colours-summary-label = Your chart colours
 colours-customise = Change colours and fonts
+# The same button as it is shown, beside the colours (the one above is its name, read out).
+colours-change = Change
 colours-dialog-heading = Chart colours and fonts
 colours-editing-light = Colours for the light theme. Switch to dark to edit its colours. Fonts apply to both.
 colours-editing-dark = Colours for the dark theme. Switch to light to edit its colours. Fonts apply to both.
@@ -879,7 +880,7 @@ tint-none = None
 tint-none-label = None for { $part }
 
 font-heading = App font
-font-text = For menus, buttons and settings, from the fonts your device has. The chart's fonts are with its colours.
+font-text = For menus, buttons and settings.
 # { $area } is the part: App, Lyrics or Chords.
 font-picker-label = { $area } font
 # { $name } is what the app uses there unless another is chosen: one of the three below, or for the
@@ -913,7 +914,7 @@ theme-dark-label = Dark theme
 theme-following = Following system preference (currently { $current })
 
 scale-heading = Font size
-scale-text = All text in the app, lyrics included. Saved on this device only.
+scale-text = All text, lyrics included, on this device only.
 scale-slider-label = Font scale slider
 scale-small = Small 80%
 scale-normal = Normal 100%

@@ -47,10 +47,10 @@ describe('readability-settings', () => {
       (ThemeManager.themes.light as Record<string, string>)['chord-color']
     )
     expect(shown.slice(4).every(chip => chip.classList.contains('none'))).to.equal(true)
-    expect(el.shadowRoot?.textContent).to.contain('for the light theme')
+    expect(el.shadowRoot?.textContent).to.contain('For the light theme')
 
     const open = [...(el.shadowRoot?.querySelectorAll('button') ?? [])].find(
-      button => button.textContent?.trim() === 'Change colours and fonts'
+      button => button.getAttribute('aria-label') === 'Change colours and fonts'
     ) as HTMLButtonElement
     open.click()
     const dialog = el.shadowRoot?.querySelector('chart-colours-dialog')
@@ -69,7 +69,7 @@ describe('readability-settings', () => {
     await el.updateComplete
     expect(chips(el)[1]?.style.getPropertyValue('--chip')).to.equal('#ff00ff')
     expect(chips(el)[4]?.style.getPropertyValue('--chip')).to.equal('#5c5212')
-    expect(el.shadowRoot?.textContent).to.contain('for the dark theme')
+    expect(el.shadowRoot?.textContent).to.contain('For the dark theme')
   })
 
   it('carries over a preset that has gone as its own colour in each theme', async () => {

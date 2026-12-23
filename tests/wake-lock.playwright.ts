@@ -67,13 +67,12 @@ test('the library and the home page do not ask for the screen', { tag: '@logic' 
   expect(await log(page)).toMatchObject({ requested: 0 })
 })
 
-test('the Preferences panel shows the state: ready on a page with no setlist, awake over one', async ({
+test('the Preferences panel says the screen is awake over a setlist, and nothing when the checkbox says it all', async ({
   page,
 }) => {
   await openApp(page, '/preferences')
-  const idle = page.locator('app-preferences #wake-lock-status')
-  await expect(idle).toHaveAttribute('data-state', 'idle')
-  await expect(idle).toContainText('Ready')
+  await expect(page.locator('app-preferences #toggle-keep-awake')).toBeChecked()
+  await expect(page.locator('app-preferences #wake-lock-status')).toHaveCount(0)
 
   const panel = await preferencesOverSetlist(page)
   const status = panel.locator('#wake-lock-status')
@@ -84,7 +83,7 @@ test('the Preferences panel shows the state: ready on a page with no setlist, aw
 
   await panel.getByRole('checkbox', { name: 'Keep the screen awake' }).uncheck()
   await expect(panel.locator('#keep-awake-limit')).toBeDisabled()
-  await expect(status).toHaveAttribute('data-state', 'off')
+  await expect(status).toHaveCount(0)
   expect(await log(page)).toMatchObject({ released: 1 })
 })
 
@@ -175,12 +174,13 @@ test("the menu's Preferences modal shows the state of the page under it", {
   await expect(status).toContainText('Awake')
   await page.keyboard.press('Escape')
 
-  // Over the library, it is not
+  // Over the library, it is not: the checkbox says all there is to say
   await page.getByRole('button', { name: 'Navigation menu' }).click()
   await page.locator('nav-menu').getByRole('link', { name: 'Song Library' }).click()
   await expect(page).toHaveURL(/\/songs$/)
   await expect.poll(() => log(page)).toMatchObject({ released: 1 })
   await page.getByRole('button', { name: 'Navigation menu' }).click()
   await page.locator('nav-menu').getByRole('button', { name: 'Preferences' }).click()
-  await expect(status).toContainText('Ready')
+  await expect(page.locator('nav-menu app-preferences #toggle-keep-awake')).toBeVisible()
+  await expect(status).toHaveCount(0)
 })
