@@ -17,7 +17,14 @@ suppressConsoleLogs()
 describe('song-version-dialog', () => {
   const version = (uuid: string, over: Partial<SongWithContent> = {}) =>
     ({
-      ...makeSong({ uuid, id: 'ccli-1', title: 'Amazing', variantLabel: uuid, isDefault: false }),
+      ...makeSong({
+        uuid,
+        id: 'ccli-1',
+        title: 'Amazing',
+        variantLabel: uuid,
+        isDefault: false,
+        importSource: '',
+      }),
       key: 'G',
       ...over,
     }) as SongWithContent
@@ -28,6 +35,8 @@ describe('song-version-dialog', () => {
     detection: { key: true, sections: [] },
   }
   const CHART = { importSource: 'songselect', variantLabel: 'Original', variantOf: 'sheet' }
+
+  const MADE = '2026-10-03T12:00:00Z'
 
   /** The lead sheets on the device, by the versions that have one */
   const dbWith = (...uuids: string[]) =>
@@ -52,27 +61,27 @@ describe('song-version-dialog', () => {
   const words = (element: Element | null | undefined) =>
     element?.textContent?.replace(/\s+/g, ' ').trim()
 
-  it('lists the versions, the default first and marked, with what each offers and when it was played', async () => {
+  it('lists the versions, the default first and marked, then the last used, with what each offers, who added it and when it was used', async () => {
     const { dialog } = await open(
       [
-        version('Capo 3', { key: null, playedInOtherVersion: true }),
+        version('Never', { lastUsed: null, libraryHash: 'hash' }),
+        version('Acoustic', { key: null, lastUsed: '2020-02-02', created: { at: MADE, by: 'Jo' } }),
         version('First', {
           isDefault: true,
-          lastUsageInfo: { date: '2020-01-05', leader: 'Ann', key: 'A' },
+          lastUsed: '2020-01-05',
+          created: { at: MADE, by: null },
         }),
-        version('Never'),
       ],
       { db: dbWith('First') }
     )
     expect(modal(dialog).heading).to.equal('Versions of Amazing')
     await waitUntil(() => words(rows(dialog)[0])?.includes('Notation'), 'it finds the lead sheet')
     const said = rows(dialog).map(words)
-    expect(said[0]).to.match(
-      /^First Default Key G • ChordPro • Bar grid • Notation • Last played \d+ years ago$/
-    )
-    expect(said.slice(1)).to.deep.equal([
-      'Capo 3 ChordPro • Not played in this version',
-      'Never Key G • ChordPro',
+    const date = new Date(MADE).toLocaleDateString()
+    expect(said.map(each => each?.replace(/\d+ years ago/, 'years ago'))).to.deep.equal([
+      `First Default Key G • ChordPro • Bar grid • Notation Added on ${date} Last used years ago`,
+      `Acoustic ChordPro Added by Jo on ${date} Last used years ago`,
+      'Never Key G • ChordPro Not recorded who added it Not used yet',
     ])
     await expect(dialog).to.be.accessible(A11Y)
   })
@@ -110,9 +119,9 @@ describe('song-version-dialog', () => {
     const { dialog, chosen } = await open([
       version('sheet', SHEET),
       version('chart', CHART),
-      version('Capo 3', { importSource: 'editor' }),
+      version('Acoustic', { importSource: 'editor' }),
     ])
-    expect(rows(dialog).map(row => row.dataset.uuid)).to.deep.equal(['sheet', 'Capo 3'])
+    expect(rows(dialog).map(row => row.dataset.uuid)).to.deep.equal(['sheet', 'Acoustic'])
     const show = must(dialog.shadowRoot?.querySelector<HTMLButtonElement>('.show-behind'))
     expect(words(show)).to.equal('Show SongSelect ChordPro')
     show.click()
@@ -127,14 +136,14 @@ describe('song-version-dialog', () => {
     const versions = [
       version('sheet', SHEET),
       version('chart', { ...CHART, artist: 'Somebody' }),
-      version('Capo 3', { importSource: 'editor' }),
+      version('Acoustic', { importSource: 'editor' }),
     ]
     const marked = (dialog: SongVersionDialog) =>
       rows(dialog)
         .filter(row => row.querySelector('.found'))
         .map(row => row.dataset.uuid)
-    const { dialog } = await open(versions, { search: 'capo' })
-    expect(marked(dialog)).to.deep.equal(['Capo 3'])
+    const { dialog } = await open(versions, { search: 'acoustic' })
+    expect(marked(dialog)).to.deep.equal(['Acoustic'])
     expect(rows(dialog)).to.have.length(2)
     const { dialog: behind } = await open(versions, { search: 'somebody' })
     expect(marked(behind)).to.deep.equal(['chart'])

@@ -94,7 +94,7 @@ describe('AddSongModal', () => {
   it('asks which version of a song that has several, and adds that one', async () => {
     const title = `Several ${stamp}`
     const song = await createSong(chart(title))
-    const capo = await createVariant(song.uuid, 'Capo 3', `${chart(title)}\n[D]More`)
+    const acoustic = await createVariant(song.uuid, 'Acoustic', `${chart(title)}\n[D]More`)
     await modal.open()
     await type(title)
     expect(listed()).to.deep.equal([title])
@@ -116,10 +116,10 @@ describe('AddSongModal', () => {
 
     choose()
     await waitUntil(isOpen, 'it asks again')
-    dialog.shadowRoot.querySelector(`[data-uuid="${capo.uuid}"]`).click()
+    dialog.shadowRoot.querySelector(`[data-uuid="${acoustic.uuid}"]`).click()
     await waitUntil(() => picked.length > 0, 'it is chosen')
     expect(picked.map(({ uuid, versions }) => [uuid, versions])).to.deep.equal([
-      [capo.uuid, undefined],
+      [acoustic.uuid, undefined],
     ])
   })
 
@@ -152,6 +152,7 @@ describe('AddSongModal', () => {
       dbName: 'org-empty',
       getAllSongs: async () => [],
       getAllSongIndex: async () => [],
+      getAllSongUsage: async () => new Map(),
     } as unknown as ChordlessDB
     modal = new AddSongModal({
       root,

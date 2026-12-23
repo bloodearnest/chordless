@@ -87,10 +87,10 @@ describe('song-card', () => {
 
     it('names the version of the song, unless it is just the original', async () => {
       const named = await show({
-        song: song({ variantLabel: 'Simon, capo 3' }),
+        song: song({ variantLabel: 'Simon, acoustic' }),
         variant: 'setlist',
       })
-      expect(text(named, '.variant-label')).to.equal('Simon, capo 3')
+      expect(text(named, '.variant-label')).to.equal('Simon, acoustic')
       expect(
         part(await show({ song: song({ variantLabel: 'Original' }) }), 'variant-label')
       ).to.equal(null)
@@ -105,8 +105,10 @@ describe('song-card', () => {
       })
       const label = async (over: Partial<SongCardSong>) =>
         text(await show({ song: song(over) }), '.variant-label')
-      expect(await label({ variantLabel: 'Capo 3', versions: versions(3) })).to.equal('3 versions')
-      expect(await label({ variantLabel: 'Capo 3', versions: versions(1) })).to.equal('Capo 3')
+      expect(await label({ variantLabel: 'Acoustic', versions: versions(3) })).to.equal(
+        '3 versions'
+      )
+      expect(await label({ variantLabel: 'Acoustic', versions: versions(1) })).to.equal('Acoustic')
       expect(await label({ variantLabel: 'Original', versions: versions(1) })).to.equal(undefined)
       // (a lead sheet that stands for its chart too has nothing to be told from)
       const sheet = { variantLabel: 'SongSelect Leadsheet' }
@@ -115,9 +117,9 @@ describe('song-card', () => {
     })
 
     it('marks a search in the name of a version', async () => {
-      const searched = await show({ song: song({ variantLabel: 'Capo 3' }), search: 'capo' })
+      const searched = await show({ song: song({ variantLabel: 'Acoustic' }), search: 'acoustic' })
       expect(searched.shadowRoot?.querySelector('.variant-label mark')?.textContent).to.equal(
-        'Capo'
+        'Acoustic'
       )
       expect(part(searched, 'match')).to.equal(null)
     })
@@ -363,7 +365,9 @@ describe('song-card', () => {
       const found = async (foundIn: SongCardSong['foundIn'], search: string) =>
         text(await show({ song: song({ versions, foundIn }), search }), '.match')
       const same = { title: 'Amazing Grace', artist: 'John Newton' }
-      expect(await found({ ...same, variantLabel: 'Capo 3' }, 'capo')).to.equal('VersionCapo 3')
+      expect(await found({ ...same, variantLabel: 'Acoustic' }, 'acoustic')).to.equal(
+        'VersionAcoustic'
+      )
       expect(await found({ ...same, title: 'New Britain' }, 'britain')).to.equal(
         'VersionNew Britain'
       )

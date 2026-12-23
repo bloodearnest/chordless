@@ -5,6 +5,7 @@ import type { SongRecord } from '../js/data-types.ts'
 import type { ChordlessDB } from '../js/db.ts'
 import { listVersions } from '../js/song-choice.ts'
 import { describeOrigin } from '../js/song-source.ts'
+import { lastUsedIn, usageOfVersion } from '../js/song-utils.ts'
 import {
   deleteOnlyVersion,
   deleteVariant,
@@ -19,8 +20,11 @@ import { mayDeleteSong } from '../js/team-roles.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage } from '../js/utils/errors.ts'
-import { type Badge, badgeOf, nameOf, viewsOf } from '../js/version-views.ts'
+import { type Badge, badgeOf, describeUse, nameOf, viewsOf } from '../js/version-views.ts'
 import { buttonStyles } from './shared-styles.ts'
+
+/** A version, with the date it was last used (see describeUse) */
+type Version = SongRecord & { lastUsed: string | null }
 
 /** A view the version cannot be played as, with the reason on hover (and on a tap or a focus, where there is no hover) */
 const offView = (words: string, reason: string) =>
@@ -48,7 +52,7 @@ export class SongVersionOpenEvent extends Event {
 }
 
 /**
- * The versions of a song: each variant with who imported it and when, which is the default, and
+ * The versions of a song: the default, then the most recently used, each with who added it and when, when it was last used, and
  * what to do with it (make it the default, rename it, delete it after a second tap). Another song
  * can be merged into this one as a variant of it. A SongSelect chart whose lead sheet says the same is behind a button
  * (docs/SONG_VERSIONS.md, "Collapsed").
@@ -82,7 +86,7 @@ export class SongVersions extends LitElement {
   declare openUuid: string
   /** The versions that are not listed are shown too */
   declare _showBehind: boolean
-  declare _variants: SongRecord[]
+  declare _variants: Version[]
   /** The uuids of the versions that have a lead sheet on this device */
   declare _withSheet: Set<string>
   /** The other songs of the library, to merge into this one: one record (the default) of each */
@@ -233,7 +237,13 @@ export class SongVersions extends LitElement {
       for (const variant of variants)
         if (await db.getScore(variant.uuid)) withSheet.add(variant.uuid)
       this._withSheet = withSheet
-      this._variants = variants
+      const usage = await db.getSongUsageFromSetlists(this.songId)
+      // (a deleted version is still what its setlists play)
+      const every = await db.getSongVariants(this.songId, { includeDeleted: true })
+      this._variants = variants.map(variant => ({
+        ...variant,
+        lastUsed: lastUsedIn(usageOfVersion(variant.uuid, usage, every)),
+      }))
       this._mayDeleteSong = mayDeleteSong((await getSpaceById(db.spaceId))?.team?.role ?? null)
       const songs = new Map<string, SongRecord>()
       for (const record of await db.getAllSongs()) {
@@ -318,7 +328,7 @@ export class SongVersions extends LitElement {
     </div>`
   }
 
-  _renderVariant(variant: SongRecord) {
+  _renderVariant(variant: Version) {
     const several = this._variants.length > 1
     const renaming = this._renaming === variant.uuid
     const deleting = this._deleting === variant.uuid
@@ -333,6 +343,7 @@ export class SongVersions extends LitElement {
         <div class="origin">
           ${variant.key ? t('versions-origin-key', { origin: describeOrigin(variant), key: variant.key }) : describeOrigin(variant)}
         </div>
+        <div class="origin used">${describeUse(variant.lastUsed)}</div>
         ${
           renaming
             ? html`

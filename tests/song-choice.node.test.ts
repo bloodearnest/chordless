@@ -70,6 +70,18 @@ describe('listVersions', () => {
     assert.deepEqual(listed(sheet({ missing: true }), chart), [['sheet', 'chart'], []])
   })
 
+  it('lists the default first, then the most recently used, and those never used last', () => {
+    assert.deepEqual(
+      listed(
+        version('never', { lastUsed: null }),
+        version('old', { lastUsed: '2026-01-04' }),
+        version('new', { lastUsed: '2026-11-01' }),
+        version('default', { isDefault: true, lastUsed: null })
+      ),
+      [['default', 'new', 'old', 'never'], []]
+    )
+  })
+
   it('lists every version that a person made, linked or not', () => {
     const made = version('mine', { variantOf: 'sheet', importSource: 'editor' })
     assert.deepEqual(listed(sheet(), made), [['sheet', 'mine'], []])
@@ -78,11 +90,11 @@ describe('listVersions', () => {
 
 describe('findSongs', () => {
   const alpha = version('a', { isDefault: true })
-  const capo = version('a2', { variantLabel: 'Capo 3', variantOf: 'a' }, 'Other lyrics here')
+  const acoustic = version('a2', { variantLabel: 'Acoustic', variantOf: 'a' }, 'Other lyrics here')
   const beta = version('b', { id: 'ccli-2', title: 'Beta', isDefault: true })
 
   it('is one entry a song, its default version, with its versions, in the order given', () => {
-    const songs = findSongs([capo, beta, alpha])
+    const songs = findSongs([acoustic, beta, alpha])
     assert.deepEqual(uuids(songs), ['a', 'b'])
     assert.deepEqual(uuids(songs[0]?.versions?.listed), ['a', 'a2'])
     assert.deepEqual(songs[0]?.versions?.found, [])
@@ -96,24 +108,23 @@ describe('findSongs', () => {
 
   it('stands for the song with a version that is on the device, or the default where none is', () => {
     const gone = { ...alpha, missing: true }
-    assert.equal(findSongs([gone, capo])[0]?.uuid, 'a2')
-    assert.equal(findSongs([gone, { ...capo, missing: true }])[0]?.uuid, 'a')
+    assert.equal(findSongs([gone, acoustic])[0]?.uuid, 'a2')
+    assert.equal(findSongs([gone, { ...acoustic, missing: true }])[0]?.uuid, 'a')
   })
 
   it('was last played when any of its versions was', () => {
     const played = (date: string) => ({ date, leader: 'Jo', key: 'G' })
     const [song] = findSongs([
-      { ...alpha, playedInOtherVersion: true },
-      { ...capo, lastUsageInfo: played('2026-02-01') },
-      { ...capo, uuid: 'a3', lastUsageInfo: played('2026-03-01') },
+      alpha,
+      { ...acoustic, lastUsageInfo: played('2026-02-01') },
+      { ...acoustic, uuid: 'a3', lastUsageInfo: played('2026-03-01') },
     ])
     assert.equal(song?.lastUsageInfo?.date, '2026-03-01')
-    assert.equal(song?.playedInOtherVersion, undefined)
   })
 
   it('finds a song by the name of one version, or by words only it has, and says which', () => {
-    for (const search of ['capo', 'other lyrics']) {
-      const [song, ...others] = findSongs([alpha, capo, beta], search)
+    for (const search of ['acoustic', 'other lyrics']) {
+      const [song, ...others] = findSongs([alpha, acoustic, beta], search)
       assert.deepEqual(others, [])
       assert.equal(song?.uuid, 'a')
       assert.equal(song?.foundIn?.uuid, 'a2')
@@ -123,16 +134,16 @@ describe('findSongs', () => {
 
   it('marks no version where all of them match, and has the best match first', () => {
     const songs = findSongs(
-      [version('w', { id: 'ccli-3', title: 'Not alpha' }), alpha, capo],
+      [version('w', { id: 'ccli-3', title: 'Not alpha' }), alpha, acoustic],
       'alpha'
     )
     assert.deepEqual(uuids(songs), ['a', 'w'])
     assert.deepEqual(songs[0]?.versions?.found, [])
-    assert.deepEqual(findSongs([alpha, capo], 'zzzz'), [])
+    assert.deepEqual(findSongs([alpha, acoustic], 'zzzz'), [])
   })
 
   it('is all of them for a search of nothing but spaces', () => {
-    assert.deepEqual(uuids(findSongs([alpha, capo, beta], '  ')), ['a', 'b'])
+    assert.deepEqual(uuids(findSongs([alpha, acoustic, beta], '  ')), ['a', 'b'])
   })
 })
 

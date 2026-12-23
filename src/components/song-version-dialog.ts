@@ -2,17 +2,17 @@ import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import type { SongWithContent } from '../js/data-types.ts'
 import type { ChordlessDB } from '../js/db.ts'
+import { describeOrigin } from '../js/song-source.ts'
 import { t } from '../js/text.ts'
-import { getWeeksAgo } from '../js/utils/date-utils.ts'
-import { nameOf, viewsOf } from '../js/version-views.ts'
+import { describeUse, nameOf, viewsOf } from '../js/version-views.ts'
 import type { AppModal, ModalCloseEvent } from './app-modal.ts'
 import './app-modal.ts'
 import { buttonStyles } from './shared-styles.ts'
 
 /**
  * Which version of a song to open, or to add to a setlist (docs/SONG_VERSIONS.md, "Finding a song"): asked after the song is chosen, and
- * only where it has several. The default is first, and each says what it offers and when it was last played. A version that says the same
- * as one listed is behind a button, unless it is what the search found.
+ * only where it has several. The default is first, then the most recently used, and each says what it offers, who added it and when, and when
+ * it was last used. A version that says the same as one listed is behind a button, unless it is what the search found.
  *
  * Usage:
  *   <song-version-dialog></song-version-dialog>
@@ -140,21 +140,16 @@ export class SongVersionDialog extends LitElement {
     this._modal.value?.close()
   }
 
-  /** Its key, what it can be shown as, and when it was last played */
+  /** Its key, and what it can be shown as */
   _about(version: SongWithContent): string {
     if (version.missing) return t('space-data-missing-song')
-    const { key, lastUsageInfo, playedInOtherVersion } = version
+    const { key } = version
     return [
       ...(key ? [t('version-choose-key', { key })] : []),
       t('versions-view-chordpro'),
       ...(viewsOf(this._withSheet.has(version.uuid)).sheet
         ? [t('versions-view-bars'), t('versions-view-notation')]
         : []),
-      ...(lastUsageInfo
-        ? [t('card-last-played', { when: getWeeksAgo(lastUsageInfo.date) })]
-        : playedInOtherVersion
-          ? [t('version-choose-not-played')]
-          : []),
     ].join(' • ')
   }
 
@@ -167,6 +162,12 @@ export class SongVersionDialog extends LitElement {
           ${song.versions?.found.includes(version.uuid) ? html`<span class="found">${t('version-choose-found')}</span>` : nothing}
         </span>
         <div class="about">${this._about(version)}</div>
+        ${
+          version.missing
+            ? nothing
+            : html`<div class="about">${describeOrigin(version)}</div>
+              <div class="about">${describeUse(version.lastUsed)}</div>`
+        }
       </button>
     </li>`
   }

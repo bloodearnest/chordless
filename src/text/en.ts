@@ -1257,9 +1257,12 @@ import-bulk-update = Update all { $count }
 import-bulk-skip = Do not import any
 import-bulk-apply = Import all with these choices
 
-# Where a song came from, beside it. { $user } is who imported it.
-origin-imported-by = Imported by { $user }
-origin-unknown = Importer unknown
+# Where a song, or one version of it, came from, beside it. { $user } is who imported or made it, { $date } the day.
+origin-added-by-on = Added by { $user } on { $date }
+origin-added-by = Added by { $user }
+origin-added-on = Added on { $date }
+# Songs from before the library kept a history, and songs downloaded from it
+origin-unknown = Not recorded who added it
 
 # The name of a song's version made from its SongSelect lead sheet, when it is not the same as the SongSelect ChordPro (docs/DERIVED_CHARTS.md)
 variant-songselect-lead-sheet = SongSelect Leadsheet
@@ -1864,8 +1867,12 @@ action-done = Done
 versions-heading = Versions
 versions-original = Original
 versions-default = Default
-# { $origin } is who made the version and when ("Imported by Jo, 3/10/2026"), { $key } its key.
+# { $origin } is who made the version and when ("Added by Jo on 3/10/2026"), { $key } its key.
 versions-origin-key = { $origin }, key { $key }
+# When a version was used in a setlist. { $when } is a time from the when- messages: "2 weeks ago", "tomorrow", "in 3 days".
+version-last-used = Last used { $when }
+version-next-used = To be used { $when }
+version-not-used = Not used yet
 
 # What a version of a song can be played as, in the list of versions (docs/DERIVED_CHARTS.md): the chords and lyrics, the bar grid and the notation.
 versions-view-chordpro = ChordPro
@@ -1910,7 +1917,6 @@ versions-merge-button = Merge as a variant
 version-choose-heading = Versions of { $title }
 version-choose-key = Key { $key }
 version-choose-found = Matches your search
-version-choose-not-played = Not played in this version
 
 ## A song's structures, in its info dialog: the orders its sections are sung in (docs/RECONCILE.md, "Structures")
 

@@ -18,7 +18,7 @@ import type {
   SongRecord,
   SongWithContent,
 } from './data-types.ts'
-import type { ChordlessDB } from './db.ts'
+import type { ChordlessDB, SongUsage } from './db.ts'
 import { NO_CHANGE, normalizeTitle } from './db.ts'
 import { keyOfChart } from './library-repair.ts'
 import { ChordProParser } from './parser.ts'
@@ -27,6 +27,7 @@ import { songSource } from './song-source.ts'
 import { formOf } from './song-structures.ts'
 import { reportError } from './telemetry/telemetry.ts'
 import { ulid } from './ulid.ts'
+import { toLocalDateString } from './utils/date-utils.ts'
 import { hashText } from './utils/hash.ts'
 import type { NoteRange } from './voice-range.ts'
 
@@ -120,6 +121,8 @@ export async function getSongWithContent(
     importDate: song.importDate,
     importUser: song.importUser,
     importSource: song.importSource,
+    created: song.created,
+    libraryHash: song.libraryHash,
     modifiedDate: song.modifiedDate,
     // (only where it has been checked, so a song that has not is what it was)
     ...(song.detection ? { detection: song.detection } : {}),
@@ -164,7 +167,7 @@ export async function getSongWithContent(
  * @param options.allVariants list every variant of a song, not only its default: the songs
  *   to choose from are made of these (song-choice.ts)
  * @param options.withLastUsage also set lastUsageInfo on each song, from the setlist it was
- *   last played in: {date, leader, key}
+ *   last played in: {date, leader, key}, and lastUsed
  */
 export async function getLibrarySongs(
   db: ChordlessDB,
@@ -173,7 +176,10 @@ export async function getLibrarySongs(
     allVariants = false,
   }: { withLastUsage?: boolean; allVariants?: boolean } = {}
 ): Promise<SongWithContent[]> {
-  const localRecords = await db.getAllSongs()
+  const everyRecord = await db.getAllSongs({ includeDeleted: true })
+  const localRecords = everyRecord.filter(song => !song.deletedAt)
+  const deleted = everyRecord.filter(song => song.deletedAt)
+  const usageOf = withLastUsage ? await db.getAllSongUsage() : new Map<string, SongUsage[]>()
   const records: Pick<SongRecord, 'uuid' | 'id' | 'isDefault'>[] = [...localRecords]
   const known = new Set(records.map(song => song.uuid))
   for (const indexed of await db.getAllSongIndex()) {
@@ -192,21 +198,18 @@ export async function getLibrarySongs(
     try {
       const song = await getSongWithContent(record.uuid, db)
       if (withLastUsage) {
-        const usage = await db.getSongUsageFromSetlists(song.id)
+        const usage = usageOf.get(song.id) ?? []
         // (each version says when it was played, and not when another was; the default alone
-        // stands for the song, and says when any was)
-        const versions = records.filter(each => each.id === record.id)
-        const own = allVariants
-          ? usage.filter(each => versionForEntry(each, versions)?.uuid === record.uuid)
-          : usage
+        // stands for the song, and says when any was. A deleted version is still what its setlists play)
+        const versions = [...records, ...deleted].filter(each => each.id === record.id)
+        const own = allVariants ? usageOfVersion(record.uuid, usage, versions) : usage
+        song.lastUsed = lastUsedIn(own)
         if (own.length > 0) {
           song.lastUsageInfo = {
             date: own[0].setlistDate,
             leader: own[0].leader,
             key: own[0].playedInKey,
           }
-        } else if (usage.length > 0) {
-          song.playedInOtherVersion = true
         }
       }
       songs.push(song)
@@ -280,6 +283,22 @@ export function versionForEntry<T extends Pick<SongRecord, 'uuid' | 'isDefault'>
     variants.find(variant => variant.isDefault) ??
     variants[0]
   )
+}
+
+/** Of the setlists a song is in, those that play this version of it (see versionForEntry) */
+export function usageOfVersion(
+  uuid: string,
+  usage: SongUsage[],
+  versions: Pick<SongRecord, 'uuid' | 'isDefault'>[]
+): SongUsage[] {
+  return usage.filter(entry => versionForEntry(entry, versions)?.uuid === uuid)
+}
+
+/** The date of the last of these setlists (newest first) up to today, or else of the next one; null where there is none */
+export function lastUsedIn(usage: SongUsage[], now = new Date()): string | null {
+  const today = toLocalDateString(now)
+  const dates = usage.map(entry => entry.setlistDate).filter(Boolean)
+  return dates.find(date => date <= today) ?? dates.at(-1) ?? null
 }
 
 /** The song, with its chart, that a setlist entry plays (see versionForEntry) */

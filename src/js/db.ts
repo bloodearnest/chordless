@@ -889,20 +889,25 @@ export class ChordlessDB {
   }
 
   // Song Usage operations (workspace-specific)
+  /** The setlists a song is in, the newest first */
   async getSongUsageFromSetlists(songId: string): Promise<SongUsage[]> {
-    if (!songId) return []
+    return (await this.getAllSongUsage()).get(songId) ?? []
+  }
 
+  /** The setlists each song is in, by its id, the newest first: one read of the setlists, for a list of songs */
+  async getAllSongUsage(): Promise<Map<string, SongUsage[]>> {
     const tx = this.#transaction(['setlists', 'people'], 'readonly')
     const all: Setlist[] = await requestResult(tx.objectStore('setlists').getAll())
     const setlists = this.teamId ? all.filter(setlist => this.#mine(setlist)) : all
     const people: Person[] = await requestResult(tx.objectStore('people').getAll())
-    const appearances: SongUsage[] = []
+    const usage = new Map<string, SongUsage[]>()
     for (const setlist of setlists) {
       if (!Array.isArray(setlist.songs)) continue
 
       setlist.songs.forEach((song, index) => {
-        if (song.songId !== songId) return
-
+        if (!song.songId) return
+        const appearances = usage.get(song.songId) ?? []
+        usage.set(song.songId, appearances)
         appearances.push({
           songId: song.songId,
           songUuid: song.songUuid,
@@ -917,7 +922,9 @@ export class ChordlessDB {
       })
     }
 
-    return appearances.sort((a, b) => (b.setlistDate || '').localeCompare(a.setlistDate || ''))
+    for (const appearances of usage.values())
+      appearances.sort((a, b) => (b.setlistDate || '').localeCompare(a.setlistDate || ''))
+    return usage
   }
 
   // Melodies (docs/LEAD_SHEETS.md)

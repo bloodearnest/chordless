@@ -224,6 +224,9 @@ test('a team and its church library share the same song, content and version', a
         const created = await send('putTeamSong', 201, { baseVersion: null, song: meta, bundle })
         assert.deepEqual(await send('readLibrarySongBundle', 200), { song: created.song, bundle })
         assert.deepEqual(await send('listTeamSongs', 200), { songs: [created.song] })
+        const added = await send('listTeamSongCreators', 200)
+        z.tuple([z.looseObject({ songUuid: z.literal(songId) })]).parse(added.creators)
+        assert.deepEqual(await send('listLibrarySongCreators', 200), added)
         const listed = await send('listTeamSongHistory', 200)
         assert.equal(listed.mayRestore, true)
         const [{ id }] = z

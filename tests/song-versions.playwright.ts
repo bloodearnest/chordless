@@ -2,17 +2,21 @@
 // which version, asked once the song is chosen. The dialog only has its content then, so its fit on a phone is tested here.
 import { expect, openApp, seedSetlist, test } from './fixtures.ts'
 
-const LONG_NAME = 'Capo 3, the short one without the second bridge, for the evening'
+const LONG_NAME = 'Acoustic, the short one without the second bridge, for the evening'
 
-/** Give the seeded Bravo Song a second version, found by its name or by words only it has */
+/** Give the seeded Bravo Song a second version, found by its name or by words only it has, that a person with a long name added */
 async function addVersion(page) {
   return page.evaluate(async variantLabel => {
     const { openDefaultSpace } = await import('/js/all-spaces.ts')
     const { createVariant } = await import('/js/song-utils.ts')
-    await openDefaultSpace()
+    const db = await openDefaultSpace()
     const text =
       '{title: Bravo Song}\n{key: E}\n\n{comment: Verse 1}\n[E]Another [A]line\n\n{comment: Tag}\n[E]Hallelujah'
-    return (await createVariant('song-bravosong', variantLabel, text)).uuid
+    const { uuid } = await createVariant('song-bravosong', variantLabel, text)
+    await db.updateSong(uuid, song => {
+      song.created = { at: '2026-10-03T12:00:00Z', by: 'Bartholomew Featherstonehaugh' }
+    })
+    return uuid
   }, LONG_NAME)
 }
 
@@ -55,6 +59,9 @@ test.describe('A song with several versions', () => {
       await expect(versions).toHaveCount(2)
       await expect(versions.first()).toContainText('Default')
       await expect(versions.last()).toContainText('Matches your search')
+      await expect(versions.last()).toContainText('Added by Bartholomew Featherstonehaugh on')
+      await expect(versions.last()).toContainText('Not used yet')
+      await expect(versions.first()).toContainText('used ')
       expect((await overflow(page)).sideways).toBeLessThanOrEqual(0)
       if (height >= 667) expect((await overflow(page)).up).toBeLessThanOrEqual(0)
 
@@ -70,7 +77,7 @@ test.describe('A song with several versions', () => {
     const uuid = await addVersion(page)
     await page.goto('/setlist/seeded-setlist')
     await page.getByRole('button', { name: 'Add Song' }).click()
-    await page.locator('#add-song-search-input').fill('capo')
+    await page.locator('#add-song-search-input').fill('acoustic')
     await page.locator('#add-song-results song-card').click()
     await page.locator('song-version-dialog button.version', { hasText: LONG_NAME }).click()
     await expect

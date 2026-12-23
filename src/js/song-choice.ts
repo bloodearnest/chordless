@@ -12,7 +12,7 @@ import { differs } from './version-views.ts'
 type Version = Pick<
   SongRecord,
   'uuid' | 'isDefault' | 'variantOf' | 'importSource' | 'detection'
-> & { missing?: boolean }
+> & { missing?: boolean; lastUsed?: string | null }
 
 /** Whether a lead sheet's version stands for this SongSelect chart: the detector compared the two and found no difference */
 function standsFor(sheet: Version, chart: Version): boolean {
@@ -23,7 +23,7 @@ function standsFor(sheet: Version, chart: Version): boolean {
 }
 
 /**
- * The versions of a song that are listed, the default first, and those behind them: a SongSelect chart whose lead sheet says the same
+ * The versions of a song that are listed, the default first and then the most recently used (never used last), and those behind them: a SongSelect chart whose lead sheet says the same
  * (docs/SONG_VERSIONS.md, "Collapsed"). A chart that is the song's default is always listed.
  */
 export function listVersions<T extends Version>(versions: T[]): { listed: T[]; behind: T[] } {
@@ -31,11 +31,14 @@ export function listVersions<T extends Version>(versions: T[]): { listed: T[]; b
     !version.isDefault &&
     songSource(version.importSource) === SONGSELECT &&
     versions.some(each => standsFor(each, version))
+  const ordered = versions.toSorted(
+    (a, b) =>
+      Number(b.isDefault) - Number(a.isDefault) ||
+      (b.lastUsed ?? '').localeCompare(a.lastUsed ?? '')
+  )
   return {
-    listed: versions
-      .filter(version => !isBehind(version))
-      .sort((a, b) => Number(b.isDefault) - Number(a.isDefault)),
-    behind: versions.filter(isBehind),
+    listed: ordered.filter(version => !isBehind(version)),
+    behind: ordered.filter(isBehind),
   }
 }
 
@@ -50,7 +53,6 @@ function entryOf(versions: SongWithContent[]): SongWithContent {
   return {
     ...shown,
     lastUsageInfo: played,
-    playedInOtherVersion: undefined,
     versions: { listed, behind, found: [] },
   }
 }

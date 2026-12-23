@@ -24,6 +24,7 @@ const params = {
 }
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
 const ROOT = '/api/libraries/personal-admin/songs'
+const CREATORS = '/api/libraries/personal-admin/song-creators'
 
 /** The Worker, as a person with a library of their own meets it */
 async function realLibrary() {
@@ -67,6 +68,7 @@ async function realLibrary() {
   return async (method: string, path: string, ifNoneMatch: string | null, body?: unknown) => {
     const template = path
       .replace(ROOT, '/api/libraries/{scopeId}/songs')
+      .replace(CREATORS, '/api/libraries/{scopeId}/song-creators')
       .replace(/\/songs\/[^/]+/, '/songs/{songId}')
     const route = internalRoutes.find(r => r.path === template && r.method === method.toLowerCase())
     assert.ok(route, `${method} ${template}`)
@@ -126,7 +128,7 @@ const opArb = fc.oneof(
 
 /** An answer without when it was written, and without the ETag (which has it in) */
 const plain = (answer: { status: number; body?: unknown }) =>
-  JSON.parse(JSON.stringify({ status: answer.status, body: answer.body }, (name, value) => (name === 'modifiedAt' ? undefined : name === 'deletedAt' ? 'set' : value))) // biome-ignore format: one line
+  JSON.parse(JSON.stringify({ status: answer.status, body: answer.body }, (name, value) => (name === 'modifiedAt' ? undefined : name === 'deletedAt' || name === 'at' ? 'set' : value))) // biome-ignore format: one line
 
 test('the fake song library answers every change and read as the Worker does', async () => {
   await fc.assert(
@@ -184,6 +186,11 @@ test('the fake song library answers every change and read as the Worker does', a
           await fake.handle('GET', ROOT, null),
         ]
         assert.deepEqual(plain(index1), plain(index2))
+        const [creators1, creators2] = [
+          await real('GET', CREATORS, null),
+          await fake.handle('GET', CREATORS, null),
+        ]
+        assert.deepEqual(plain(creators1), plain(creators2))
       }
     }),
     params

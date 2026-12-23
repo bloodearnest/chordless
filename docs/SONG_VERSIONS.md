@@ -48,9 +48,14 @@ version.)
 
 - A search looks in every version's words, title, artist and name, and answers with the song.
 - **A song that lists one version** is added, or opened, at once: no extra step.
-- **A song that lists several** says how many on its card. Choosing it shows them, the default first and marked, with what each offers.
+- **A song that lists several** says how many on its card. Choosing it shows them, **the default first (and marked), then the most
+  recently used**, those never used last. Each says what it offers, who added it and when, and when it was last used.
 - A version found by its own name, or by words only it has, is marked in that step, and the card says what was found.
-- A song was last played when any of its versions was; in the version step each says when it was itself.
+- A song was last played when any of its versions was. A version was last used in the newest setlist up to today that plays
+  it; one that is only in setlists to come says when it is to be used, and one in none that it is not used yet.
+- **Who added a version, and when,** is the first entry of its history in the library (`docs/LIBRARY_HISTORY.md`), which the Worker gives at
+  `song-creators` and a device keeps as `created`. A version older than the history has no such entry: unless this device imported it, and so knows, it says
+  "Not recorded who added it", never the date it was downloaded or last changed.
 - The same song in two spaces is two cards: each space has its own versions.
 
 `src/js/song-choice.ts` says which songs and versions are listed, `<song-version-dialog>` asks, and the Versions list in a song's

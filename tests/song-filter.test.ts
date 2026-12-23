@@ -246,11 +246,11 @@ describe('matching in songs with missing fields, and quoting long lines', () => 
 
   it('finds a variant by what it is called', () => {
     const songs = [
-      { title: 'Grace', variantLabel: 'Capo 3' },
+      { title: 'Grace', variantLabel: 'Acoustic' },
       { title: 'Grace', variantLabel: 'Original' },
     ]
-    expect(filterSongs(songs, 'capo')).to.deep.equal([songs[0]])
-    expect(matchedFields(songs[0], 'CAPO').label).to.equal(true)
+    expect(filterSongs(songs, 'acoustic')).to.deep.equal([songs[0]])
+    expect(matchedFields(songs[0], 'ACOUSTIC').label).to.equal(true)
   })
 
   it('matches nothing in a song with no title or artist, and nothing at all for no search', () => {

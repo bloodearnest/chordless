@@ -7,6 +7,7 @@ import type { SongRecord } from './data-types.ts'
 import { LEAD_SHEET_SOURCE } from './derived-rows.ts'
 import { SONGSELECT, songSource } from './song-source.ts'
 import { t } from './text.ts'
+import { getWeeksAgo, toLocalDateString } from './utils/date-utils.ts'
 
 /** What a version offers, given whether this device has a lead sheet for it: the bar grid and the notation need one */
 export function viewsOf(hasScore: boolean): { sheet: boolean } {
@@ -23,6 +24,16 @@ export function differs(detection: NonNullable<SongRecord['detection']>): boolea
       return typeof found?.differences === 'number' && found.differences > 0
     })
   )
+}
+
+/** When a version was last used in a setlist, or is next to be, or that it is in none; nothing where that was not looked at */
+export function describeUse(lastUsed: string | null | undefined, now = new Date()): string {
+  if (lastUsed === undefined) return ''
+  if (lastUsed === null) return t('version-not-used')
+  const when = getWeeksAgo(lastUsed, now)
+  return lastUsed > toLocalDateString(now)
+    ? t('version-next-used', { when })
+    : t('version-last-used', { when })
 }
 
 /** Where a version comes from, as the list says it */

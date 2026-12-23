@@ -194,7 +194,7 @@ describe('song-clash', () => {
         other: {
           ...same,
           title: 'New name',
-          variantLabel: 'Capo 2',
+          variantLabel: 'Acoustic',
           isDefault: true,
           origin: null,
         },
@@ -205,7 +205,7 @@ describe('song-clash', () => {
     )
     expect(rows).to.deep.equal([
       ['Title', 'Old name', 'New name'],
-      ['Name of this version', 'None', 'Capo 2'],
+      ['Name of this version', 'None', 'Acoustic'],
       ['Shown first', 'No', 'Yes'],
       ['Where it came from', 'SongSelect lead sheet', 'None'],
     ])

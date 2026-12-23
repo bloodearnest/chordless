@@ -667,7 +667,7 @@ describe('song-import', () => {
       await paste(element, chart(title, '[Am]Amazing grace'))
       expect(await said(element)).to.contain('The same words, with different chords')
       expect($(element, 'details').open).to.equal(true)
-      expect($(element, 'chart-diff').shadowRoot.textContent).to.contain('Imported by Simon')
+      expect($(element, 'chart-diff').shadowRoot.textContent).to.contain('Added by Simon')
       expect($(element, '.pick-as-variant').checked).to.equal(true)
       expect($(element, '.pick-update').checked).to.equal(false)
       expect(
@@ -716,7 +716,7 @@ describe('song-import', () => {
       expect($(element, '.pick-use-existing').checked).to.equal(true)
       expect($(element, 'details').open).to.equal(false)
       const detail = $(element, 'chart-diff').shadowRoot.textContent
-      expect(detail).to.contain('Imported by Simon')
+      expect(detail).to.contain('Added by Simon')
       expect(detail).to.contain('SongSelect')
     })
 
@@ -729,7 +729,7 @@ describe('song-import', () => {
       expect(await said(element)).to.contain('Variant name for your current song')
       const input = $(element, '.variant-label')
       expect(input.value).to.equal('Alternate chords')
-      input.value = 'Simon, capo 3'
+      input.value = 'Simon, acoustic'
       input.dispatchEvent(new Event('input'))
       $(element, '.apply').click()
       await waitFor(() => $(element, '.choices'))
@@ -742,7 +742,7 @@ describe('song-import', () => {
       expect(original.uuid).to.not.equal(existing.uuid)
       const kept = must(await db.getSong(existing.uuid))
       expect(kept.variantOf).to.equal(original.uuid)
-      expect(kept.variantLabel).to.equal('Simon, capo 3')
+      expect(kept.variantLabel).to.equal('Simon, acoustic')
     })
 
     it("imports as a variant: the library's chart stays the original, the import has the name typed", async () => {

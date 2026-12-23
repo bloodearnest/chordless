@@ -72,7 +72,7 @@ export class AddSongModal {
 
       const db = this.#getDb()
       const songs = withSongsFromElsewhere(
-        await getLibrarySongs(db, { allVariants: true }),
+        await getLibrarySongs(db, { withLastUsage: true, allVariants: true }),
         await this.#getElsewhere(db.dbName)
       )
       if (songs.length === 0) {

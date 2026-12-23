@@ -71,7 +71,7 @@ describe('the versions of a song', () => {
 
     it('renames a variant, with nothing meaning "Original", and marks it changed for sync', async () => {
       await add('a')
-      expect((await renameVariant(db, 'a', '  Capo 3  ')).variantLabel).to.equal('Capo 3')
+      expect((await renameVariant(db, 'a', '  Acoustic  ')).variantLabel).to.equal('Acoustic')
       expect((await get('a')).metadataChangedAt).to.be.a('string')
       expect((await renameVariant(db, 'a', ' ')).variantLabel).to.equal('Original')
       let failure = ''
@@ -110,7 +110,7 @@ describe('the versions of a song', () => {
       })
       await db.saveSetlist(setlist)
 
-      await linkSong(db, 'title-amazing', 'ccli-1', 'Simon, capo 3')
+      await linkSong(db, 'title-amazing', 'ccli-1', 'Simon, acoustic')
 
       const hand = await get('hand')
       expect(hand.id).to.equal('ccli-1')
@@ -118,7 +118,7 @@ describe('the versions of a song', () => {
       expect(hand.title).to.equal('Amazing')
       expect(hand.isDefault).to.equal(false)
       expect(hand.variantOf).to.equal('official')
-      expect(hand.variantLabel).to.equal('Simon, capo 3')
+      expect(hand.variantLabel).to.equal('Simon, acoustic')
       expect(hand.metadataChangedAt).to.be.a('string')
       expect((await get('official')).isDefault).to.equal(true)
       expect(must(await db.getSetlist(setlist.id)).songs[0]).to.include({
@@ -152,7 +152,7 @@ describe('the versions of a song', () => {
         ccliNumber: null,
         isDefault: false,
         variantOf: 'hand',
-        variantLabel: 'Capo',
+        variantLabel: 'Acoustic',
       })
       await linkSong(db, 'title-amazing', 'ccli-1')
       expect((await variantsOf(db, 'ccli-1')).map(song => song.uuid).sort()).to.deep.equal([
@@ -162,7 +162,7 @@ describe('the versions of a song', () => {
       ])
       expect((await get('hand-two')).isDefault).to.equal(false)
       expect((await get('hand-two')).variantOf).to.equal('hand')
-      expect((await get('hand-two')).variantLabel).to.equal('Capo')
+      expect((await get('hand-two')).variantLabel).to.equal('Acoustic')
     })
 
     it('will not fold a song into itself, or into one that is not there', async () => {

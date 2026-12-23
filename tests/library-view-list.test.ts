@@ -125,18 +125,18 @@ describe('the library view', () => {
 
     it('lists a card for the song, not for each version, finds it by the name of one, and asks which to open', async () => {
       await addChart(db, ALPHA, ADD)
-      const capo = await addChart(db, ALPHA.replace('[G]Alpha', '[A]Alpha'), {
+      const acoustic = await addChart(db, ALPHA.replace('[G]Alpha', '[A]Alpha'), {
         ...ADD,
-        variantLabel: 'Capo 2',
+        variantLabel: 'Acoustic',
       })
       await open()
       expect(titles()).to.have.length(1)
       expect(titles()[0]).to.contain('2 versions')
 
-      searchBox().value = 'capo'
+      searchBox().value = 'acoustic'
       searchBox().dispatchEvent(new Event('input'))
       await view.updateComplete
-      await waitUntil(() => titles()[0]?.includes('Capo 2'), 'it says which it found')
+      await waitUntil(() => titles()[0]?.includes('Acoustic'), 'it says which it found')
 
       const list = must(view.querySelector('song-list'))
       const dialog = must(view.querySelector('song-version-dialog'))
@@ -153,9 +153,9 @@ describe('the library view', () => {
 
       list.dispatchEvent(new SongSelectEvent(must(list.songs[0]), 0, new Event('click')))
       await waitUntil(() => dialog._modal.value?.hasAttribute('open'), 'it asks again')
-      must(rows().find(row => row.dataset.uuid === capo.uuid)).click()
+      must(rows().find(row => row.dataset.uuid === acoustic.uuid)).click()
       await waitUntil(() => opened().length > 0, 'the version is opened')
-      expect(opened()).to.deep.equal([{ url: `/songs/${capo.uuid}`, replace: undefined }])
+      expect(opened()).to.deep.equal([{ url: `/songs/${acoustic.uuid}`, replace: undefined }])
     })
 
     it('opens another version of the song from its details', async () => {

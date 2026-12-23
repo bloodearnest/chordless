@@ -161,7 +161,7 @@ Arrangements (a new variant) come later; this is **fix only**. Entry point and t
 Built: `compareCharts` and `chart-diff`, Keep both (`keepBoth`) and the fixed Replace (`replaceSong`) in
 `song-utils.ts`, and the import page's choices with the suggestion below as the highlighted button (the
 same chart again is not asked about). Each side of the comparison says who imported it, when, and its
-source. New imports record the signed-in person's name as `importUser` ("Imported by"); songs from
+source. New imports record the signed-in person's name as `importUser` ("Added by"); songs from
 before have it backfilled by the library repair (`planImporters`). Not built: item 5, the repair's preview.
 
 **Today.** Importing a chart looks for an existing song by CCLI number, then by normalised title
