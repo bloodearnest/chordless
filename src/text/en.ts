@@ -664,7 +664,24 @@ wake-power-battery = On battery: the time limit applies.
 wake-power-unknown = This device can't say if it is plugged in, so the limit always applies.
 wake-ask-again = Ask again
 
-## This device (the version, updates, offline use, install and storage)
+## This device (the version, updates, sync, offline use, install and storage)
+
+# The Sync row: its status is "Synced { $when }" (space-synced), or one of these.
+device-sync-heading = Sync
+device-sync-detail = This device had the latest setlists then.
+device-sync-stale-detail = There may be newer setlists. It syncs by itself when Chordless is open with a connection.
+device-sync-never-detail = It syncs by itself when Chordless is open with a connection.
+# { $count } is the number of setlist changes made here that the server does not have.
+device-sync-waiting =
+    { $count ->
+        [one] { $count } setlist change to send
+       *[other] { $count } setlist changes to send
+    }
+device-sync-waiting-detail = Keep Chordless open with a connection until they have gone.
+device-sync-signed-out = Not signed in
+device-sync-signed-out-detail = This device is not syncing. Sign in to get your latest setlists here, and to send your changes.
+device-sync-unknown = Can't tell
+device-sync-unknown-detail = This device's sync could not be read.
 
 # The answer at the top of the page: whether Chordless can be relied on here, or what most stands in the way.
 device-checking = Checking
@@ -679,6 +696,10 @@ device-cleared = Some data here was cleared
 device-cleared-detail = Check that your setlists are here before you rely on this device. Signing in brings back what was synced.
 device-retired = Ready offline, but not syncing
 device-retired-detail = What is on this device still opens. Update Chordless, below, to sync again.
+device-waiting = Ready offline, with changes to send
+device-waiting-detail = What is on this device opens without a connection, but your other devices and your team do not have your latest changes yet.
+device-behind = Ready offline, but maybe not up to date
+device-behind-detail = What is on this device opens without a connection, but there may be newer setlists. Open Chordless with a connection to get them.
 device-unprotected = Ready offline, for now
 device-unprotected-detail = The songs and setlists on this device open without a connection, but the browser may clear them. Installing Chordless, or asking the browser to keep them, helps.
 
