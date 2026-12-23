@@ -1,6 +1,7 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { apiCompatibility } from '../js/api-compatibility.ts'
 import { AppUpdateChangeEvent, appUpdate, type RunningVersion } from '../js/app-update.ts'
+import { deviceSummary } from '../js/device-summary.ts'
 import {
   currentInstallMode,
   INSTALL_CHANGE_EVENT,
@@ -10,8 +11,9 @@ import {
 import { CLIENT_API_VERSION, DB_VERSION } from '../js/release-versions.ts'
 import { type LaunchReport, launchReport } from '../js/storage-survival.ts'
 import { t } from '../js/text.ts'
+import { versionLine } from '../js/version-line.ts'
 import { buttonStyles, panelStyles, settingStyles, statusStyles } from './shared-styles.ts'
-import { renderStatusRow, type StatusShown } from './status-view.ts'
+import { renderStatus, renderStatusRow, type StatusShown } from './status-view.ts'
 import './why-install.ts'
 import './device-data.ts'
 
@@ -22,13 +24,14 @@ interface StorageInfo {
 }
 
 /**
- * AppAbout
+ * DeviceStatus
  *
- * The app's housekeeping, a row for each in one panel: which version is running and whether a new one
- * is ready, whether it is installed, whether it will open offline, and whether the browser
- * will keep this device's songs and setlists or may clear them to make room.
+ * How Chordless is on this device (docs/ROUTING.md, `/device`): first the answer, whether it can be relied on here
+ * (device-summary.ts), then a row for each thing behind it: which version is running and whether a new one is
+ * ready, whether it will open offline, whether it is installed, and whether the browser will keep this device's
+ * songs and setlists or may clear them to make room. Then what is kept here, and the repair page.
  */
-export class AppAbout extends LitElement {
+export class DeviceStatus extends LitElement {
   static override properties = {
     _installMode: { state: true },
     _running: { state: true },
@@ -36,6 +39,7 @@ export class AppAbout extends LitElement {
     _storage: { state: true },
     _launch: { state: true },
     _now: { state: true },
+    _loaded: { state: true },
   }
 
   declare _installMode: InstallMode
@@ -44,6 +48,8 @@ export class AppAbout extends LitElement {
   declare _storage: StorageInfo | null
   declare _launch: LaunchReport | null
   declare _now: number
+  /** Whether everything has been asked: until then the page does not say how things are */
+  declare _loaded: boolean
 
   static override styles = [
     panelStyles,
@@ -55,7 +61,7 @@ export class AppAbout extends LitElement {
         display: block;
       }
 
-      .about-content {
+      .content {
         padding: 1rem;
         display: flex;
         flex-direction: column;
@@ -68,6 +74,15 @@ export class AppAbout extends LitElement {
 
       .panel h3 {
         margin-bottom: 0.5rem;
+      }
+
+      /* The answer: bigger than what is behind it */
+      .summary .status {
+        margin: 0;
+      }
+
+      .summary .status-label {
+        font-size: var(--font-ui);
       }
 
       details {
@@ -108,6 +123,7 @@ export class AppAbout extends LitElement {
     this._storage = null
     this._launch = null
     this._now = Date.now()
+    this._loaded = false
   }
 
   override connectedCallback() {
@@ -154,6 +170,7 @@ export class AppAbout extends LitElement {
     }
     await this._loadStorage()
     this._launch = await launchReport().catch(() => null)
+    this._loaded = true
   }
 
   async _loadStorage(): Promise<void> {
@@ -407,25 +424,6 @@ export class AppAbout extends LitElement {
     }
   }
 
-  /** "Version abc123, released 12 October 2026" */
-  _versionLine(): string {
-    const running = this._running
-    if (!running) return t('about-version-unknown')
-    const date = running.released ? new Date(running.released) : null
-    if (date && !Number.isNaN(date.getTime())) {
-      return t('about-version-released', {
-        version: running.version,
-        date: date.toLocaleDateString(undefined, {
-          timeZone: running.buildId ? 'UTC' : undefined,
-          day: 'numeric',
-          month: 'long',
-          year: 'numeric',
-        }),
-      })
-    }
-    return t('about-version', { version: running.version })
-  }
-
   /** A size in words: "3.2 MB", "24 GB" */
   _size(bytes: number): string {
     const units = ['B', 'KB', 'MB', 'GB', 'TB']
@@ -454,17 +452,17 @@ export class AppAbout extends LitElement {
     try {
       await navigator.storage.persist()
     } catch (error) {
-      console.warn('[About] Persistent storage request failed:', error)
+      console.warn('[DeviceStatus] Persistent storage request failed:', error)
     }
     await this._loadStorage()
   }
 
   // ==================== Render ====================
 
-  _renderVersion() {
+  _renderVersion(launch: StatusShown & { state: string }) {
     const running = this._running
     return renderStatusRow(
-      html`<span id="app-version">${this._versionLine()}</span>`,
+      html`<span id="app-version">${versionLine(this._running)}</span>`,
       this._updateStatus(),
       {
         id: 'update-status',
@@ -480,27 +478,49 @@ export class AppAbout extends LitElement {
             >
               ${t('action-check-for-updates')}
             </button>`,
-        more: running
-          ? html`<details>
-              <summary>${t('about-technical-details')}</summary>
-              <p>${t('about-client-contract', { schema: DB_VERSION, api: CLIENT_API_VERSION })}</p>
-              <p>${t('about-client-build', { build: (running.buildId ?? running.version).slice(0, 12) })}</p>
-            </details>`
-          : nothing,
+        more: html`<details>
+            <summary>${t('about-technical-details')}</summary>
+            ${
+              running
+                ? html`<p>${t('about-client-contract', { schema: DB_VERSION, api: CLIENT_API_VERSION })}</p>
+                  <p>${t('about-client-build', { build: (running.buildId ?? running.version).slice(0, 12) })}</p>`
+                : nothing
+            }
+            ${
+              // (something lost is a row of its own)
+              launch.state === 'partial'
+                ? nothing
+                : html`<p id="launch-status" data-state=${launch.state}>
+                    ${t('about-launch-heading')}: ${launch.label}. ${launch.detail}
+                  </p>`
+            }
+          </details>`,
       }
     )
   }
 
   override render() {
+    const offline = this._offlineStatus()
+    const storage = this._storageStatus()
+    const launch = this._launchStatus()
+    const summary = deviceSummary({
+      known: this._loaded,
+      offline: offline.state,
+      update: this._updateStatus().state,
+      storage: storage.state,
+      launch: launch.state,
+    })
     return html`
-      <div class="about-content">
+      <div class="content">
+        <div class="panel summary">
+          ${renderStatus(summary, { id: 'device-summary', state: summary.state })}
+        </div>
+
         <div class="panel">
           <h3>${t('about-app-heading')}</h3>
           <div class="settings">
-            ${this._renderVersion()}
-            ${renderStatusRow(t('about-offline-heading'), this._offlineStatus(), {
-              id: 'offline-status',
-            })}
+            ${this._renderVersion(launch)}
+            ${renderStatusRow(t('about-offline-heading'), offline, { id: 'offline-status' })}
             ${renderStatusRow(t('about-install-heading'), this._installStatus(), {
               id: 'install-status',
               actions: html`<why-install></why-install>
@@ -512,7 +532,7 @@ export class AppAbout extends LitElement {
                     : nothing
                 }`,
             })}
-            ${renderStatusRow(t('about-storage-heading'), this._storageStatus(), {
+            ${renderStatusRow(t('about-storage-heading'), storage, {
               id: 'storage-status',
               actions:
                 this._storage?.persisted === false
@@ -521,9 +541,11 @@ export class AppAbout extends LitElement {
                     </button>`
                   : nothing,
             })}
-            ${renderStatusRow(t('about-launch-heading'), this._launchStatus(), {
-              id: 'launch-status',
-            })}
+            ${
+              launch.state === 'partial'
+                ? renderStatusRow(t('about-launch-heading'), launch, { id: 'launch-status' })
+                : nothing
+            }
           </div>
         </div>
 
@@ -541,10 +563,10 @@ export class AppAbout extends LitElement {
   }
 }
 
-customElements.define('app-about', AppAbout)
+customElements.define('device-status', DeviceStatus)
 
 declare global {
   interface HTMLElementTagNameMap {
-    'app-about': AppAbout
+    'device-status': DeviceStatus
   }
 }

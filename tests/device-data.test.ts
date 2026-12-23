@@ -1,4 +1,4 @@
-/** What this device keeps, for the About page (device-data.ts, device-data.ts's component): the storage figures and each library's contents */
+/** What this device keeps, for the This device page (device-data.ts, device-data.ts's component): the storage figures and each library's contents */
 import { expect } from '@open-wc/testing'
 import type { DeviceData } from '../src/components/device-data.ts'
 import '../src/components/device-data.ts'
@@ -162,7 +162,7 @@ describe('what each library holds', () => {
   })
 })
 
-describe('the data section of the About page', () => {
+describe('the data section of the This device page', () => {
   const made: DeviceData[] = []
   afterEach(() => {
     for (const each of made.splice(0)) each.remove()
@@ -487,7 +487,7 @@ describe('exporting a library', () => {
   })
 })
 
-describe('the export button of the About page', () => {
+describe('the export button of the This device page', () => {
   const made: DeviceData[] = []
   afterEach(() => {
     for (const each of made.splice(0)) each.remove()
@@ -598,7 +598,7 @@ describe('the export button of the About page', () => {
   })
 })
 
-describe('the import of the About page', () => {
+describe('the import of the This device page', () => {
   const made: DeviceData[] = []
   afterEach(() => {
     for (const each of made.splice(0)) each.remove()

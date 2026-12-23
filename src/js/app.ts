@@ -109,7 +109,7 @@ function showRetirement() {
   toast(t('api-update-required'), {
     kind: 'error',
     details: t('api-update-required-detail'),
-    action: { label: t('api-update-options'), run: () => void goTo('/about') },
+    action: { label: t('api-update-options'), run: () => void goTo('/device') },
   })
 }
 apiCompatibility.addEventListener('change', showRetirement)

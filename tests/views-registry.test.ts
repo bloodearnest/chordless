@@ -72,19 +72,27 @@ describe('the about page', () => {
     const element = await views.about.load({ name: 'about' } as Route)
     document.body.append(element)
     await (element as unknown as { updateComplete: Promise<unknown> }).updateComplete
-    expect(element.querySelector('#about-blurb')?.textContent).to.contain(
-      'Chordless shows the lyrics'
-    )
-    expect(element.querySelector('app-about')).to.not.equal(null)
+    expect(
+      element.querySelector('about-chordless')?.shadowRoot?.querySelector('#about-blurb')
+        ?.textContent
+    ).to.contain('Chordless shows the lyrics')
+    expect(element.querySelector('device-status')).to.equal(null)
     expect(
       Array.from(element.querySelectorAll('a'), link => link.getAttribute('href'))
-    ).to.deep.equal([
-      '/contact',
-      '/privacy.html',
-      '/terms.html',
-      '/licences.html',
-      '/ios-debugging.html',
-    ])
+    ).to.deep.equal(['/contact', '/privacy.html', '/terms.html', '/licences.html'])
+    element.remove()
+  })
+})
+
+describe('the this device page', () => {
+  it('shows how the app is here, with a way to About and to help', async () => {
+    const element = await views.device.load({ name: 'device' } as Route)
+    document.body.append(element)
+    await (element as unknown as { updateComplete: Promise<unknown> }).updateComplete
+    expect(element.querySelector('device-status')).to.not.equal(null)
+    expect(
+      Array.from(element.querySelectorAll('a'), link => link.getAttribute('href'))
+    ).to.deep.equal(['/about', '/contact', '/privacy.html', '/terms.html', '/ios-debugging.html'])
     element.remove()
   })
 })

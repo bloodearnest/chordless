@@ -50,7 +50,7 @@ auth change, to be reviewed with the owner before anything is built.
 ## Telling whether it was cleared (built)
 
 Each launch leaves a marker (a count and two times) in localStorage and in a small IndexedDB database of
-its own, and reads the ones the last launch left (`src/js/storage-survival.ts`). The About page says
+its own, and reads the ones the last launch left (`src/js/storage-survival.ts`). The This device page says
 what it found ("Kept between launches": kept, partly cleared, or nothing from an earlier launch), and
 with reports on, `chordless.storage.launch` carries it (docs/OBSERVABILITY.md). It was added for a
 Safari web app (File, Add to Dock) that opened as a first use every time. A page load is a launch, and

@@ -1,5 +1,5 @@
 /**
- * What this device keeps for Chordless, for the About page (docs/CHURCH_UI.md): the browser's total for the site, the app's
+ * What this device keeps for Chordless, for the This device page (docs/CHURCH_UI.md): the browser's total for the site, the app's
  * own files, the pads and media, and what each library holds (Personal, and each church's). The size of a library is an
  * estimate (the text of its charts and the JSON of its setlists), because the browser reports one figure for the whole site
  * and none for each local IndexedDB database; Chrome and Edge add one for all the databases together.

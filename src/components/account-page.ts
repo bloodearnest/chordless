@@ -246,7 +246,7 @@ export class AccountPage extends LitElement {
           </div>
         </section>
         <p class="hint" id="device-storage">
-          ${rich('account-device-storage', undefined, { about: words => html`<a href="/about">${words}</a>` })}
+          ${rich('account-device-storage', undefined, { device: words => html`<a href="/device">${words}</a>` })}
         </p>
       </div>
       <app-modal

@@ -12,7 +12,8 @@
  *   { name: 'songs', search: string }        /songs?q=<search>: the list, searched
  *   { name: 'song-clash', songUuid?: string } /songs/<song uuid>?clash (a song changed in two places: which version to use),
  *                                             /songs?clash (the songs waiting for that choice)
- *   { name: 'preferences' | 'account' | 'import-song' | 'import-setlist' | 'about' | 'contact' | 'speed-test' | 'media' }
+ *   { name: 'preferences' | 'account' | 'import-song' | 'import-setlist' | 'about' | 'device' | 'contact' | 'speed-test' | 'media' }
+ *                                             /about is what Chordless is, /device how it is on this device;
  *                                             /account is Account and Teams (/storage still opens it);
  *                                             /join is a team space's invite link
  *   { name: 'church', churchId }             /account/church/<id>: one church (its details, teams, people, invites)
@@ -43,6 +44,7 @@ export type PageName =
   | 'import-song'
   | 'import-setlist'
   | 'about'
+  | 'device'
   | 'contact'
   | 'speed-test'
   | 'media'
@@ -72,6 +74,7 @@ const PAGES: Readonly<Record<string, PageName | 'songs' | 'join' | 'sign-in'>> =
   '/import-song': 'import-song',
   '/import-setlist': 'import-setlist',
   '/about': 'about',
+  '/device': 'device',
   '/contact': 'contact',
   '/speed-test': 'speed-test',
   '/join': 'join',

@@ -36,7 +36,7 @@ Still as it was, and what this plan changes:
 3. **Your churches:** a card for each: its name, your role, its teams with their counts, sync status. **Open** goes to the
    church page. **Create a church** makes the church and its first team (replaces "Create a new Team").
 4. **Joining:** "To join a church, open the invite link you were sent, or type its code." (`/join`)
-5. **This device:** a link to the About page, which says what is kept here and how much room it takes.
+5. **This device:** a link to the This device page (`/device`), which says what is kept here and how much room it takes.
 
 ### `/account/church/<id>` (Church page; replaces the church console and a team's own page)
 
@@ -60,7 +60,7 @@ out by its own width (a container query), so nothing runs off the side and every
 - **Leave this church.** The last admin cannot leave without appointing another.
 
 There is nothing about the device on this page: a church's teams are all on every device, and what is stored here, and how to
-export it, import it or take it off, is on the About page (by Personal and by church, not by team).
+export it, import it or take it off, is on the This device page (by Personal and by church, not by team).
 
 ### The home page
 
@@ -120,7 +120,7 @@ Every team a person is on is on every device they use: there is no taking one of
      in `church_invites`, migration `0029`; docs/SPACES.md, "An invitation to several teams"). The invite dialog's team
      checklist makes one invitation and shows its one link. Pending invitations are listed in the people table and can be
      cancelled (`GET /api/churches/<id>/invites`, `DELETE /api/churches/<id>/invites/<invite>`, admins only).
-   - **Data on the About page.** Built: the section "Your data on this device" (`device-data.ts`, `device-data.ts` in the
+   - **Data on the This device page** (`/device`; it was on About until 2026-12-23). Built: the section "Your data on this device" (`device-data.ts`, `device-data.ts` in the
      components): the browser's total for the site, the app's own files and the pads and media (counted apart, as the bulky part:
      the Cache Storage caches, the pads' being `padsets-cache-v1`), the databases together where the browser says (Chrome and
      Edge), and for Personal and each church how many songs the library holds (once), how many setlists (all its teams') and about

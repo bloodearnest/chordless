@@ -45,7 +45,7 @@ needs no chart copied (it is refused by the page where it makes no sense).
 
 ## Export and import
 
-The About page's data section (`docs/CHURCH_UI.md`): a person's own Personal library, and, for a church admin, the whole church (songs,
+The This device page's data section (`docs/CHURCH_UI.md`): a person's own Personal library, and, for a church admin, the whole church (songs,
 setlists, teams, people) can be exported to a zip and imported again; an import adds what is missing and deletes nothing, and lists the
 people in a church's file who are not members yet, to be invited one by one.
 

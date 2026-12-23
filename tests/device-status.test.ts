@@ -1,16 +1,17 @@
 import { expect, fixture, html } from '@open-wc/testing'
-import type { AppAbout } from '../src/components/app-about.ts'
+import type { DeviceStatus } from '../src/components/device-status.ts'
 import { apiCompatibility } from '../src/js/api-compatibility.ts'
 import { AppUpdateChangeEvent, appUpdate } from '../src/js/app-update.ts'
 import { INSTALL_CHANGE_EVENT } from '../src/js/install.ts'
+import { versionLine } from '../src/js/version-line.ts'
 import { suppressConsoleLogs, waitUntil } from './test-helpers.ts'
-import '../src/components/app-about.ts'
+import '../src/components/device-status.ts'
 
 const { describe, it, afterEach } = window
 
 suppressConsoleLogs()
 
-describe('app-about', () => {
+describe('device-status', () => {
   const restores: Array<() => void> = []
   afterEach(() => {
     while (restores.length) restores.pop()?.()
@@ -34,15 +35,15 @@ describe('app-about', () => {
   }
 
   const show = async () => {
-    const el = await fixture<AppAbout>(html`<app-about></app-about>`)
+    const el = await fixture<DeviceStatus>(html`<device-status></device-status>`)
     // (it loads as it is added, and what it reads last is the storage)
     await waitUntil(() => el._storage !== null, 'the page to load')
     await el.updateComplete
     return el
   }
-  const state = (el: AppAbout, id: string) =>
+  const state = (el: DeviceStatus, id: string) =>
     el.shadowRoot?.querySelector(`#${id}`)?.getAttribute('data-state')
-  const text = (el: AppAbout) => el.shadowRoot?.textContent?.replace(/\s+/g, ' ') ?? ''
+  const text = (el: DeviceStatus) => el.shadowRoot?.textContent?.replace(/\s+/g, ' ') ?? ''
 
   describe('the update panel', () => {
     const statusWith = async (flags: Record<string, unknown>) => {
@@ -153,20 +154,6 @@ describe('app-about', () => {
     })
   })
 
-  describe('the version', () => {
-    it('says which, and when it was released', async () => {
-      const el = await show()
-      el._running = null
-      expect(el._versionLine()).to.equal('Version unknown')
-      el._running = { version: 'abc123', released: '' }
-      expect(el._versionLine()).to.equal('Version abc123')
-      el._running = { version: 'abc123', released: 'not a date' }
-      expect(el._versionLine()).to.equal('Version abc123')
-      el._running = { version: 'abc123', released: '2026-10-12' }
-      expect(el._versionLine()).to.match(/^Version abc123, released .*2026/)
-    })
-  })
-
   describe('offline', () => {
     it('is ready when this version’s files are saved, and not yet when they are not', async () => {
       const el = await show()
@@ -201,7 +188,7 @@ describe('app-about', () => {
       })
       const el = await show()
       expect(asked).to.deep.equal(['cache-abc123'])
-      expect(el._versionLine()).to.contain('Version 2026.12.23.3')
+      expect(versionLine(el._running)).to.contain('Version 2026.12.23.3')
       const details = el.shadowRoot?.querySelector('details')
       expect(details?.open).to.equal(false)
       expect(details?.textContent).to.contain('Build aaaaaaaaaaaa')
@@ -233,7 +220,7 @@ describe('app-about', () => {
       let running: { version: string; released: string } | null = null
       replaceMethod(appUpdate, 'runningVersion', async () => running)
       const el = await show()
-      expect(el._versionLine()).to.equal('Version unknown')
+      expect(versionLine(el._running)).to.equal('Version unknown')
       running = { version: 'v-claimed', released: '' }
       navigator.serviceWorker.dispatchEvent(new Event('controllerchange'))
       await waitUntil(() => el._running?.version === 'v-claimed', 'the version is asked again')
@@ -295,6 +282,21 @@ describe('app-about', () => {
       controlled: true,
       caches: 1,
     } as const
+
+    it('is a row only when something was lost, and otherwise one of the technical details', async () => {
+      const el = await show()
+      await waitUntil(() => el._loaded, 'everything to be asked')
+      const status = () => el.shadowRoot?.querySelector('#launch-status')
+      el._launch = launch
+      await el.updateComplete
+      expect(status()?.closest('details')).to.not.equal(null)
+      expect(status()?.textContent).to.contain('Opened 3 times')
+      el._launch = { ...launch, localStorage: 'new' }
+      await el.updateComplete
+      expect(status()?.closest('details')).to.equal(null)
+      expect(status()?.getAttribute('data-look')).to.equal('bad')
+      expect(state(el, 'device-summary')).to.not.equal('checking')
+    })
 
     it('says what the last launch left, or that nothing was there', async () => {
       const el = await show()
