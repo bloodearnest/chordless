@@ -1,5 +1,8 @@
 # Derived charts: a song's ChordPro and its lead sheet, kept together
 
+> **A new design is under review (2026-12-23): `docs/SONG_VERSIONS.md`.** If approved it replaces "The model: one row, or two" and "Editing".
+> What is below is what is built.
+
 Status: **partly built.** The generator (`src/js/derive-chordpro.ts`) and the detector (`src/js/chart-diff.ts`) are built, tested
 and merged, and nothing in the app uses them yet. The rest is a design, below, with a plan in slices (the last section). It was
 settled with the user on 2026-12-03 and 2026-12-04; an earlier draft of this page (a generated chart made for every song, then

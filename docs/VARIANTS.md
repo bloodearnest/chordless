@@ -1,5 +1,8 @@
 # Song variants
 
+> **A new design is under review (2026-12-23): `docs/SONG_VERSIONS.md`.** If approved it replaces decision 3 (a card for every version) and the
+> fix in place. What is below is what is built.
+
 Status: mostly built. The origin fields on a variant, the import choices (compare, keep both, replace),
 the versions list and merging are built (below); the chart editor is not. Decisions are the user's,
 recorded 2026-10-13.
