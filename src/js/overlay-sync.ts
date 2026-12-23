@@ -76,6 +76,10 @@ function loadSnapshot(storage: KeyValues, spaceId: string): Snapshot {
   // (the settings were one item, `preferences`, before each was its own: a record of that one would read, with no such item kept
   // here now, as a deletion of every setting; dropped, each setting is put together with what is on the server as one never seen)
   delete seen.preferences
+  // Older builds recorded an empty hash for settings they did not understand.
+  // Once understood, these need a first sync, not a deletion.
+  for (const [key, hash] of Object.entries(seen))
+    if (key.startsWith('setting:') && hash === '') delete seen[key]
   return seen
 }
 
@@ -96,15 +100,20 @@ interface Local {
 }
 
 export interface OverlayInput {
-  db: ChordlessDB
+  db: Pick<ChordlessDB, 'spaceId' | 'getAllSetlists' | 'getSetlist' | 'saveSetlist' | 'getAllSongs'>
   connection: WorkerConnection
   storage?: KeyValues
   /** Only the setlists' overlays: a church team's space (see the top) */
   only?: 'setlists'
 }
 
-/** Whether a sync deals with an item */
-const deals = ({ only }: OverlayInput, key: ItemKey) => !only || key.startsWith('setlist:')
+// Leave unfamiliar settings in the shared document without tracking them locally.
+// Otherwise their absence on this device looks like a deletion on the next sync.
+const settings = new Set<string>(PERSONAL_PREFERENCE_KEYS.map(name => `setting:${name}`))
+function deals({ only }: OverlayInput, key: ItemKey) {
+  if (only) return key.startsWith('setlist:')
+  return !key.startsWith('setting:') || settings.has(key)
+}
 
 /** What this device keeps for the space, by item: nothing for an item it keeps nothing of */
 async function collect({
@@ -190,8 +199,6 @@ async function take(
     return true
   }
   // (a setting: only those that describe the person, and only text)
-  const known: readonly string[] = PERSONAL_PREFERENCE_KEYS
-  if (!known.includes(id)) return true
   if (taken === null) storage.removeItem(id)
   else if (typeof body.value === 'string') storage.setItem(id, body.value)
   return true

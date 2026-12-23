@@ -162,15 +162,31 @@ describe('syncing what a person keeps for themselves', () => {
     expect(two.storage.getItem('tuning')).to.equal(null)
     expect(JSON.parse(two.storage.getItem(`song-prefs-${two.db.spaceId}`) ?? '')).to.deep.equal({})
     expect(await two.sync()).to.deep.equal({ sent: 0, taken: 0 })
-    // (a setting this build does not know, from a newer one, is not kept here, nor is its deletion anything to take)
-    server.body.settings = { ...server.body.settings, 'a-setting-of-later': 'on' }
+  })
+
+  it('preserves a newer setting across repeated syncs and writes of known settings', async () => {
+    const server = new Server()
+    const one = await device(server)
+    server.body.settings = { future: 'on', removed: null }
+    await one.sync()
+    one.storage.setItem('pitch', 'Bb')
+    await one.sync()
+    expect(server.body.settings).to.deep.equal({ future: 'on', removed: null, pitch: 'Bb' })
+    expect(one.storage.getItem('future')).to.equal(null)
+    server.body.settings.future = null
     server.version++
-    await two.sync()
-    expect(two.storage.getItem('a-setting-of-later')).to.equal(null)
-    server.body.settings = { ...server.body.settings, 'a-setting-of-later': null }
-    server.version++
-    await two.sync()
-    expect(two.storage.getItem('a-setting-of-later')).to.equal(null)
+    expect(await one.sync()).to.deep.equal({ sent: 0, taken: 0 })
+    expect(one.storage.getItem('future')).to.equal(null)
+  })
+
+  it('takes a newly understood setting despite an older build recording an empty hash', async () => {
+    const server = new Server()
+    const one = await device(server)
+    one.storage.setItem(`overlay-sync-${one.db.spaceId}`, JSON.stringify({ 'setting:pitch': '' }))
+    server.body.settings = { pitch: 'Bb' }
+    await one.sync()
+    expect(server.body.settings.pitch).to.equal('Bb')
+    expect(one.storage.getItem('pitch')).to.equal('Bb')
   })
 
   it('takes the songs a person added for themselves, and puts them back after the shared ones', async () => {
