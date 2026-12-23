@@ -10652,7 +10652,7 @@
             }
           },
           "403": {
-            "description": "Cross-origin request",
+            "description": "Cross-origin request or retired client (CLIENT_UPDATE_REQUIRED)",
             "content": {
               "application/json": {
                 "schema": {

@@ -18,8 +18,9 @@ last decision in place. Explicit support clears a remembered retirement after a 
 
 The app checks at online startup and reconnect without sending credentials. The shared
 Worker client waits up to two seconds for a pending check. Cached charts remain available
-during the check. The same client recognises HTTP 410 with `{"error":"CLIENT_UPDATE_REQUIRED"}`
-as a retirement during a session. Other 410 responses, such as expired shares, are unrelated.
+during the check. The client recognises `{"error":"CLIENT_UPDATE_REQUIRED"}`
+on HTTP 410 or 403 as retirement during a session. Ordinary refusals and expired shares
+do not trigger an update.
 The decision is stored per API major on that device. Pending edits stay queued. **Update
 options** opens About for the existing update and repair controls.
 
@@ -31,7 +32,12 @@ removes it, and retirement never extends its local deadline. Once the app confir
 retirement it leaves live rooms and stops polling shares. It rejoins on restored support.
 
 The Worker uses one release policy for the compatibility response and for request dispatch.
-After the origin check, a retired business API returns HTTP 410 with
+For `GET /api/shares/{shareId}` retirement returns HTTP 403. Older recipients delete their
+local copy on any 404 or 410 before reading the body. A 403 lets them use the copy until
+its existing deadline. Those builds may only learn they need an update on the next
+compatibility check. Keep 410 for an expired or stopped share on a supported API.
+
+After the origin check, all other retired business requests return HTTP 410 with
 `{"error":"CLIENT_UPDATE_REQUIRED"}` and `Cache-Control: private, no-store` before session
 lookup, body parsing or storage access. HEAD has no body. This covers legacy aliases and
 new live connections even when the client never checks compatibility. The Worker leaves

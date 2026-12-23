@@ -76,7 +76,7 @@ export class ApiUpdateRequired extends UserError {
 export async function fetchBusinessApi(input: string | URL, init: RequestInit, send = fetch) {
   if (!(await apiCompatibility.canSync())) throw new ApiUpdateRequired()
   const response = await send(input, init)
-  if (response.status === 410) {
+  if (response.status === 410 || response.status === 403) {
     const reply = await response
       .clone()
       .json()

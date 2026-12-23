@@ -139,7 +139,7 @@ test.describe('A setlist shared by a link the Worker keeps', () => {
     const overview = page.locator('setlist-overview')
     await expect(overview).toContainText('Amazing Grace')
     await page.route(`**/api/shares/${ID}`, route =>
-      route.fulfill({ status: 410, json: { error: 'CLIENT_UPDATE_REQUIRED' } })
+      route.fulfill({ status: 403, json: { error: 'CLIENT_UPDATE_REQUIRED' } })
     )
     await page.reload()
     await expect(

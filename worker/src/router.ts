@@ -8,6 +8,7 @@ import { type ApiEnv, retiredBusinessApi, routeApi } from './api.ts'
 import { churchLivePath, handleChurchLive } from './church-team-live.ts'
 import type { GoogleApi } from './google-auth.ts'
 import { internalError, isCrossOrigin, jsonResponse, message, privateResponse } from './http.ts'
+import { isShareDownload } from './share-api.ts'
 import { handleShareLive, shareLiveId } from './share-live.ts'
 import { withSharePreview } from './share-page.ts'
 import { handleTelemetry, TELEMETRY_PATH, type TelemetryDeps } from './telemetry.ts'
@@ -36,10 +37,13 @@ async function route(
       // Check before Hono, legacy aliases and live upgrades. An old build can
       // send a queued write without ever asking about compatibility.
       if (path !== TELEMETRY_PATH && retiredBusinessApi(path, env)) {
+        // Older recipients erase the cached setlist on any 404 or 410, before
+        // reading the error code. An update must leave its local expiry intact.
+        const status = request.method === 'GET' && isShareDownload(path) ? 403 : 410
         const response =
           request.method === 'HEAD'
-            ? new Response(null, { status: 410 })
-            : jsonResponse({ error: 'CLIENT_UPDATE_REQUIRED' }, 410)
+            ? new Response(null, { status })
+            : jsonResponse({ error: 'CLIENT_UPDATE_REQUIRED' }, status)
         return privateResponse(response)
       }
       const response = await routeApi(request, env, path, google ? { google } : undefined)
