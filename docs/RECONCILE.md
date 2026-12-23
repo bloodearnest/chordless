@@ -272,7 +272,8 @@ chart's part it is bound to, if it is one of the chart's. A song is drawn in eit
 - A part's id is kept when the form is worked out again, by its section, its label (the chart's) or its box, name, row and binding
   (the sheet's): a sheet read again with its boxes moved gives new ids, and its structure is worked out again anyway.
 - A box named for two sections ("INTRO / TURNAROUND") is a part for each: the sheet's structure names the one sung each time.
-- Back-to-back parts of a section without words are one step, the first: Shout Of The King's two INSTRUMENTAL boxes in a row.
+- Back-to-back parts of a section without words are one step, the first: Shout Of The King's two INSTRUMENTAL boxes in a row. (A chart
+  made from the sheet has a section for each box, and both are steps.)
 - A form of an older version keeps nothing (`FORM_VERSION` 8): there were no edited structures, and the setlists' were cleared.
 - Measured on the church's library (162 songs, 2026-12-23, from the backup of 2026-12-22): every structure is the same section by
   section as version 2's (299 of 299), now with its exact parts; 42 songs' default structures sing a later part of a section
@@ -330,6 +331,8 @@ nothing matched by likeness: its steps are parts, and a part says where it is wr
 - **The lead sheet's draws the lead sheet's parts**: the sheet's names (CHORUS 1a), and the words and chords written in each box, read
   as `deriveSections` reads them. The chart lends only how the words are broken into lines and spelled (`reconcileChordPro`). The version of
   the song made from its lead sheet is written by the same code (`sheetChart`, docs/DERIVED_CHARTS.md, "The generator").
+- **Where the chart was made from the lead sheet, its sections are the sheet's parts**, already written, and are drawn as they are. This does
+  not need the lead sheet on the device; the bars and notes of each part do.
 - **An edited one draws whichever of the two it was edited from**: its steps are that one's parts.
 - One sung again straight after itself is drawn once, with its times after its title ("×2"); one sung again later is drawn in
   full again. Both places are one part: hidden or folded in one, it is in the other. Printing is the same (docs/PRINTING.md).
@@ -339,15 +342,22 @@ nothing matched by likeness: its steps are parts, and a part says where it is wr
 - Chords played between two lines of words end the line before, as a chart writes them; more than two get a line of their own.
 - Where its chords are entered as something that is not a chord (words, in Nothing Else), those are left out.
 - **It is drawn as its chart where it cannot be drawn exactly**: it has no form; its chart's sections are not where the form has them (the chart was
-  edited since); its lead sheet is not on the device, or is not the one the form was read from; or a step is not of the form.
+  edited since); its lead sheet is not on the device, or is not the one the form was read from (but for a chart made from it); or a step is not of the form.
 - A box with a 1st and a 2nd ending under one row of words is one part: sung twice it says "×2", with the 1st ending's bars.
 
 Measured on the church's library (2026-12-23): all 162 charts' structures and all 137 lead sheets' are drawn, 66 parts of the sheets' as chords only.
 
-**Still to do: a form for the chart made from the sheet.** The form of that version binds its sections to the sheet's parts by their
-words, as for any chart, though each was made from one part. Over the 137 songs that gives a structure from the sheet to 131, and to
-134 from the SongSelect ChordPro: Holy And Anointed One, Worthy Of It All and Yet Not I have a row it is not sure of. Each section is to be bound to
-the part it was made from, in the order they were written, before the church's songs are given this version (docs/SONG_VERSIONS.md).
+**The chart made from the sheet (built)** (`bindMade`, `src/js/form-binding.ts`; 2026-12-23). Each of its sections says which part of the sheet it was
+made from, the bar its box starts at and its row of words (`{x_chordless_part: 17/2}`, docs/DERIVED_CHARTS.md, "The generator"), and is bound by that
+(`"by": "made"`), always sure. Its words and its name are not compared with anything, so a person can change both.
+
+- A section a person took out is not sung; one they added is not of the sheet; one they copied is the part once.
+- If a section names a bar where no box starts (another sheet, or one read differently since), the whole chart is bound by its names and
+  words, as any chart is.
+- Measured on the church's library (2026-12-23, from the backup of 2026-12-22), making the chart of each of the 140 songs with a lead sheet:
+  all 140 are bound this way, every box has a section, and 137 have a structure from the sheet (134 sure, 3 with `ending-mark`), each drawn
+  as the chart's own sections. The other three (All Hail The Lamb, I Love You Lord, Our God He Reigns) are sheets that name no sections, so
+  they have none by either version. Bound by words, 134 had one.
 
 **An open problem: a corrected chart.** A chart can be edited in the app and a lead sheet cannot, so a correction to a chart's words or chords does not
 reach the song where it is drawn from its lead sheet. The owner, 2026-12-23: a problem for later; assume no corrected charts for now.

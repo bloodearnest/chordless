@@ -43,7 +43,7 @@ const section = (id: string, name: string, at: number) => ({
 
 const form = (overrides: Partial<FormDocument> = {}): FormDocument => ({
   v: 3,
-  made: { chart: 'c', sheet: 's', by: 8 },
+  made: { chart: 'c', sheet: 's', by: 9 },
   sections: [section('v', 'Verse', 0), section('c', 'Chorus', 1), section('b', 'Bridge', 2)],
   unplaced: [],
   structures: {
@@ -151,6 +151,34 @@ describe('a song’s structures', () => {
       ['Verse 1a', 'Verse']
     )
     assert.deepEqual(shortSummaryOf(sheet?.runs ?? []), 'V1 V2 V')
+  })
+
+  it('name a part of a chart made from the sheet as its section is, and offer no lead-in to it', () => {
+    const verse = section('v', 'VERSE 2', 0)
+    const [part] = verse.sheet
+    assert.ok(part)
+    const made = (id: string, row: number, by: 'made' | 'lead-in') => ({ ...part, id, row, by })
+    const kept = form({
+      sections: [
+        {
+          ...verse,
+          sheet: [made('lead', 0, 'lead-in'), made('one', 0, 'made'), made('two', 2, 'made')],
+        },
+      ],
+      structures: {
+        sheet: { steps: ['one', 'two'], sure: true },
+        chart: { steps: ['v'] },
+        edited: null,
+      },
+    })
+    const [sheet] = songStructures(kept)?.structures ?? []
+    assert.deepEqual(
+      sheet?.parts.map(({ id, name }) => [id, name]),
+      [
+        ['one', 'VERSE 2'],
+        ['two', 'VERSE 2'],
+      ]
+    )
   })
 
   it('say why the sheet’s is not sure, and leave out a step naming a section the form has not', () => {

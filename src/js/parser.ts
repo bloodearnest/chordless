@@ -19,6 +19,12 @@ const ALL_DIRECTIVES = /^(?:\{[^{}]*\}\s*){2,}$/
 /** `{x_chordless_chords_only: yes}` after a section's label: its words are not the song's (`ChartSection.chordsOnly`) */
 export const CHORDS_ONLY = 'x_chordless_chords_only'
 
+/**
+ * `{x_chordless_part: 9/2}` after a section's label: the part of the lead sheet it was made from, as the bar its box starts at and the
+ * row of words under it, both counted from 1 (`sheet-chart.ts`). Read by `chart-read.ts`: nothing that shows a chart has a use for it
+ */
+export const SHEET_PART = 'x_chordless_part'
+
 export class ChordProParser {
   /** @param minor where the Nashville numbers of a minor key count from, when the chart is written in them */
   parse(content: string, minor: NashvilleMinor = DEFAULT_NASHVILLE_MINOR): ParsedChart {
@@ -102,6 +108,7 @@ export class ChordProParser {
             if (currentSection && value === 'yes') currentSection.chordsOnly = true
             continue
           }
+          if (name === SHEET_PART) continue
           metadata[name] = value
           if (name === 'keychange' && value) {
             // (the key of the sections from here on; and of this one, if it has no lines yet: a change on or after its label)

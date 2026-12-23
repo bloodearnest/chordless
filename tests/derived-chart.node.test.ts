@@ -28,7 +28,10 @@ describe('deriveFromLeadSheet', () => {
   it('makes one row where the ChordPro and the lead sheet agree, with the lead sheet’s chords and section names', async () => {
     const derived = await deriveFromLeadSheet(sheet(), XML, CHART)
     assert.equal(derived.proposal, 'one-row')
-    assert.equal(derived.generated, '{comment: VERSE}\n[C]Holy [F]is the [G]Lord God Almighty\n')
+    assert.equal(
+      derived.generated,
+      '{comment: VERSE}\n{x_chordless_part: 1/1}\n[C]Holy [F]is the [G]Lord God Almighty\n'
+    )
     const { detection } = derived
     assert.equal(detection?.detector, DETECTOR_VERSION)
     assert.equal(detection?.generator, GENERATOR_VERSION)

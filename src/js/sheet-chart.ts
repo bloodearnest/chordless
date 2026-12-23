@@ -3,12 +3,15 @@
  * with every chord it has and the words each section sings, as ChordPro. A structure drawn from the sheet (`structure-drawing.ts`) puts
  * its chords and words in lines the same way (`linesOfPart`), so a song reads the same with a structure and without.
  *
+ * Each section says which part of the sheet it was made from (`SHEET_PART`), so that the song's form has it bound exactly (`bindMade`,
+ * `form-binding.ts`), with nothing to work out from its name or its words.
+ *
  * This is not the text the difference detector compares with the song's ChordPro (`toChordPro`): that one leaves out what a chart
  * leaves out, and is what the detector was measured with.
  */
 import type { ChartSegment } from './data-types.ts'
 import { type DerivedSection, deriveSections, type SheetRow } from './derive-chordpro.ts'
-import { CHORDS_ONLY } from './parser.ts'
+import { CHORDS_ONLY, SHEET_PART } from './parser.ts'
 import { indexChart, type LaidOutSection, reconcileChordPro } from './reconcile-chordpro.ts'
 import type { Score, ScoreMeasure } from './score.ts'
 import { isSingerMark, isTempoMark } from './score-directions.ts'
@@ -129,14 +132,17 @@ const wordsIn = (section: DerivedSection) =>
 /** A section of the chart as ChordPro */
 interface Written {
   name: string
+  /** Where it is on the sheet: the bar its box starts at and its row of words, from 1 */
+  part: string
   key: string | undefined
   chordsOnly: boolean
   lines: ChartSegment[][]
 }
 
-const textOf = ({ name, key, chordsOnly, lines }: Written) =>
+const textOf = ({ name, part, key, chordsOnly, lines }: Written) =>
   [
     `{comment: ${name}}`,
+    `{${SHEET_PART}: ${part}}`,
     ...(key ? [`{keychange: ${key}}`] : []),
     ...(chordsOnly ? [`{${CHORDS_ONLY}: yes}`] : []),
     ...lines.map(line =>
@@ -193,6 +199,7 @@ export function sheetChart(
         inKey = now
         return textOf({
           name: names[i] as string,
+          part: `${box.from + 1}/${section.row + 1}`,
           key: changed ? now : undefined,
           chordsOnly:
             instrumental &&

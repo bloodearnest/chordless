@@ -182,7 +182,10 @@ export function chartForm(chart: ReadChart): ChartForm {
         )
       : 'first'
     section.variants.push({ ...variant, relation })
-    section.words ||= parts.some(part => part.lines.some(line => line.kind === 'sung'))
+    // (words that are not the song's, a singer's own over an instrumental, are none to sing)
+    section.words ||= parts.some(
+      part => !part.chordsOnly && part.lines.some(line => line.kind === 'sung')
+    )
     steps.push({ section: id, variant: section.variants.length - 1, written: true })
   }
   return { sections, written: steps, guess: guessFlow(sections, steps) }

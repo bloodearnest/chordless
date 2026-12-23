@@ -48,8 +48,8 @@ describe('sheetChart', () => {
       bar(2, 'Sing to Him now', { section: 'CHORUS', chords: [[0, 'F']] }),
     ]
     const wanted = [
-      '{comment: VERSE}\n[C]Holy [Am]is the [G]Lord\n',
-      '{comment: CHORUS}\n[F]Sing to Him now\n',
+      '{comment: VERSE}\n{x_chordless_part: 1/1}\n[C]Holy [Am]is the [G]Lord\n',
+      '{comment: CHORUS}\n{x_chordless_part: 2/1}\n[F]Sing to Him now\n',
     ].join('\n')
     assert.equal(chartOf(sheet), wanted)
     const chart =
@@ -93,8 +93,25 @@ describe('sheetChart', () => {
     assert.deepEqual(names(chartOf(box('for all our days', 'for all our days'))), ['CHORUS 1 & 2'])
     const text = chartOf(box('for all our days', 'till He comes back'))
     assert.deepEqual(names(text), ['CHORUS 1', 'CHORUS 2'])
-    assert.match(text, /CHORUS 1\}\nSing to Him now for all our days\n/)
-    assert.match(text, /CHORUS 2\}\nSing to Him now till He comes back\n/)
+    assert.match(text, /CHORUS 1\}\n\{x_chordless_part: 1\/1\}\nSing to Him now for all our days\n/)
+    assert.match(
+      text,
+      /CHORUS 2\}\n\{x_chordless_part: 1\/2\}\nSing to Him now till He comes back\n/
+    )
+  })
+
+  it('says which part of the sheet each section was made from: the bar its box starts at, and its row of words', () => {
+    const text = chartOf([
+      bar(1, 'Holy is the Lord', { section: 'VERSE' }, 'Mighty is the King'),
+      bar(2, 'God of all time', {}, 'Lord of all days'),
+      bar(3, 'Sing to Him now', { section: 'CHORUS' }),
+    ])
+    const parts = readChart(text).sections.map(section => section.part)
+    assert.deepEqual(parts, [
+      { bar: 1, row: 1 },
+      { bar: 1, row: 2 },
+      { bar: 3, row: 1 },
+    ])
   })
 
   it('puts the words before the first box in the section they lead into', () => {

@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { ScoreMeasure } from '../src/js/score.ts'
+import { sheetChart } from '../src/js/sheet-chart.ts'
 import {
   FORM_VERSION,
   type FormDocument,
@@ -613,4 +614,84 @@ test('a box named for two sections is the first the first time the sheet comes t
   }
   assert.equal((await named('INTRO / INSTRUMENTAL 2', 'Instrumental 2'))?.[3], 'Instrumental 2')
   assert.equal((await named('INTRO / TAG', 'Instrumental'))?.[3], 'Intro')
+})
+
+/** A box with a row of words for each verse */
+const verses = (name: string, ...rows: string[][]): ScoreMeasure[] => {
+  const measures = box(name, rows[0] as string[])
+  return measures.map((measure, k) => ({
+    ...measure,
+    voices: measure.voices.map(events =>
+      events.map((event, i) =>
+        event.kind === 'note'
+          ? { ...event, syllables: rows.map(row => row[k * 3 + i] ?? '') }
+          : event
+      )
+    ),
+  }))
+}
+const steps = (form: FormDocument) => form.structures.sheet?.steps.map(id => partOf(form, id))
+const without = (text: string, label: string) =>
+  text
+    .split('\n\n')
+    .filter(section => !section.includes(`{comment: ${label}}`))
+    .join('\n\n')
+
+test('a chart made from the lead sheet: each section is the part it was made from, by its own name', async () => {
+  const sheet = sheetOf([verses('VERSE', VERSE1, VERSE2), box('CHORUS', CHORUS)])
+  const text = sheetChart(sheet.score, null, { key: 'C' })
+  const form = await formDocument(text, sheet)
+  const parts = form.sections.flatMap(section => section.sheet)
+  assert.ok(parts.every(part => part.by === 'made' && part.sure && part.part))
+  // (each part's name is that of the section it was made from)
+  const labels = new Map(form.sections.flatMap(s => s.chart).map(part => [part.id, part.label]))
+  assert.deepEqual(
+    parts.map(part => part.name),
+    parts.map(part => labels.get(part.part as string))
+  )
+  assert.deepEqual([form.default.structure, form.structures.sheet?.sure], ['sheet', true])
+  assert.deepEqual(steps(form), ['VERSE 1:0', 'CHORUS:0', 'VERSE 2:1', 'CHORUS:0'])
+})
+
+test('a section taken out of a chart made from the lead sheet is taken out of its structure', async () => {
+  const sheet = sheetOf([
+    box('VERSE', VERSE1),
+    box('BRIDGE', ['faco', 'fado', 'fafo', 'fago']),
+    box('CHORUS', CHORUS),
+  ])
+  const text = without(sheetChart(sheet.score, null, { key: 'C' }), 'BRIDGE')
+  const form = await formDocument(text, sheet)
+  assert.deepEqual(steps(form), ['VERSE:0', 'CHORUS:0'])
+})
+
+test('a verse taken out from between two others leaves the box to be sung with those that are left', async () => {
+  const third = ['jaco', 'jado', 'jafo', 'jago']
+  const [first, ...rest] = verses('VERSE', VERSE1, VERSE2, third)
+  const last = rest.pop() as ScoreMeasure
+  const sheet = sheetOf([
+    [
+      { ...(first as ScoreMeasure), repeatStart: true },
+      ...rest,
+      { ...last, barline: 'repeat-end' },
+    ],
+    box('CHORUS', CHORUS),
+  ])
+  const text = without(sheetChart(sheet.score, null, { key: 'C' }), 'VERSE 2')
+  const form = await formDocument(text, sheet)
+  assert.deepEqual(steps(form), ['VERSE 1:0', 'VERSE 3:2', 'CHORUS:0'])
+})
+
+test('two instrumentals in a row are both in the structure of a chart made from the lead sheet, as it has a section for each', async () => {
+  const played = () => [0, 1].map(() => bar([note('C')], { chords: [{ start: 0, text: 'C' }] }))
+  const named = (name: string) =>
+    played().map((measure, k) => (k ? measure : { ...measure, section: name }))
+  const sheet = sheetOf([
+    box('VERSE', VERSE1),
+    named('INSTRUMENTAL'),
+    named('INSTRUMENTAL'),
+    box('CHORUS', CHORUS),
+  ])
+  const form = await formDocument(sheetChart(sheet.score, null, { key: 'C' }), sheet)
+  assert.equal(form.structures.sheet?.steps.length, 4)
+  assert.equal(new Set(form.structures.sheet?.steps).size, 4)
 })

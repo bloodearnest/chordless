@@ -62,7 +62,16 @@ const space = fc.constantFrom('', ' ', '  ', '\t')
 const directiveLine = fc
   .tuple(
     space,
-    fc.constantFrom('title', 'key', 'artist', 'tempo', 'keychange', 'x_chordless_range', 'soc'),
+    fc.constantFrom(
+      'title',
+      'key',
+      'artist',
+      'tempo',
+      'keychange',
+      'x_chordless_range',
+      'x_chordless_part',
+      'soc'
+    ),
     space,
     chordproish
   )
@@ -745,4 +754,12 @@ test('words are not a chord: a bracket with a space between letters, or a letter
     ),
     params
   )
+})
+
+test('a section says which part of a lead sheet it was made from; anything but a bar and a row says nothing', () => {
+  const partOf = (value: string) =>
+    readChart(`{comment: VERSE}\n{x_chordless_part: ${value}}\n[C]Holy`).sections[0]?.part
+  assert.deepEqual(partOf('12/2'), { bar: 12, row: 2 })
+  for (const value of ['', '12', '0/1', '1/0', '1/2/3', '-1/1', 'a/b'])
+    assert.equal(partOf(value), undefined)
 })

@@ -2,7 +2,8 @@
  * A song of a setlist drawn in the structure a leader set for it (docs/RECONCILE.md, "Structures"): the parts the structure names, in
  * its order, and nothing else. A chart's structure draws the chart's own parts, with its names, words and chords. A lead sheet's draws
  * the lead sheet's: its names, and the words and chords written in it, for which the chart lends only the breaks between lines and the
- * spelling (`reconcileChordPro`). An edited one draws whichever of the two it was edited from.
+ * spelling (`reconcileChordPro`). An edited one draws whichever of the two it was edited from. Where the chart was made from the lead
+ * sheet (`sheet-chart.ts`) its sections are the sheet's parts, already written, and are drawn as they are.
  *
  * Each step names the exact part sung (`FormDocument`), so nothing is matched here by its name or its words. Where a step cannot be
  * drawn exactly, there is no drawing, and the song is shown as its chart is written: a part that is not in the song's form (or not
@@ -100,6 +101,30 @@ function chartDrawing(
   return { parsed, order: orderOf(steps, id => (parts.get(id) as ChartPart).at), sheet: null }
 }
 
+/**
+ * The drawing of a lead sheet's structure where the chart was made from the sheet: each part is the section made from it, as it is
+ * written. `known` says whether the sheet is the one it was made from, and so has the bars and notes of each
+ */
+function madeDrawing(
+  steps: string[],
+  sung: SheetPart[],
+  chart: Map<string, ChartPart>,
+  parsed: ParsedChart,
+  known: boolean
+): Drawing {
+  const own = new Map(sung.map(part => [part.id, chart.get(part.part as string) as ChartPart]))
+  const parts = sung.map(({ id, box, row }) => {
+    const index = (own.get(id) as ChartPart).at[0] as number
+    return { index, home: index, box, row }
+  })
+  // (a section a person has made go on into another (`~~`) is no longer one part of the sheet)
+  const whole = [...own.values()].every(part => part.at.length === 1)
+  return {
+    ...chartDrawing(steps, own, parsed),
+    sheet: known && whole ? { parts, absorbed: [] } : null,
+  }
+}
+
 /** The drawing of a lead sheet's structure: the sheet's parts, in the structure's order */
 function sheetDrawing(
   source: DrawingSource,
@@ -184,12 +209,14 @@ export async function drawingOf(
   if (!steps.every(id => names.has(id))) return null
   const kept = await record()
   const sheet = scoreWithKey(kept, source.originalKey)
-  if (!kept || !sheet || form.made.sheet !== (await sha256Hex(kept.xml))) return null
+  const known = Boolean(kept && sheet) && form.made.sheet === (await sha256Hex(kept?.xml ?? ''))
   const sung = form.sections.flatMap(section =>
     section.sheet.flatMap(part => {
       const name = names.get(part.id)
       return name === undefined ? [] : [{ part, section, name }]
     })
   )
-  return sheetDrawing(source, steps, sung, chart, sheet)
+  const made = sung.map(each => each.part).filter(part => part.by === 'made')
+  if (made.length) return madeDrawing(steps, made, chart, source.parsed, known)
+  return known && sheet ? sheetDrawing(source, steps, sung, chart, sheet) : null
 }
