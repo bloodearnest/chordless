@@ -87,14 +87,14 @@ song
 - **A section has a stable id** (a ULID, assigned once, `docs/SCHEMA_RULES.md`), a name, a kind (verse, chorus,
   pre-chorus, bridge, intro, instrumental, outro, tag) and whether it has words. The id never changes when a chart or
   sheet is edited; a rename or a move changes nothing.
-- **The chart and the sheet are views onto the form.** Chords come from the chart's section; bars, the notated sheet
-  and the melody from the sheet's; the words from the chart (or the sheet's, where the chart has none). A feature asks
+- **The chart and the sheet are views onto the form.** A song shown as its chart takes its chords and words from the chart's section, and bars,
+  the notated sheet and the melody from the sheet's; one drawn in its lead sheet's structure takes all of them from the sheet ("Drawing it", below). A feature asks
   the form for "the bars of the chorus" and gets the sheet's measures of whichever part is bound to that id, or nothing.
 - **Order is a property of the form, not of either file.** The `flow` is the order sung. A chart mostly writes each
   section once, so its own order is not the order sung (stage 2, below). The default is proposed, and confirmed by a person
   when the song is imported: the sheet's unrolled order (`playOrder`, `playSteps`) where there is a sheet, else a guess from
   the chart (`guessFlow`). A setlist overrides it (song-structure work: order and repeat counts are the leader's; show and hide is each person's).
-  A setlist structure names section ids, so it survives renames. This replaces the hash ids and label hints in the
+  A setlist structure names the ids of parts (version 3, below), so it survives renames. This replaces the hash ids and label hints in the
   structure work.
 - **A difference is recorded, not hidden.** Where the bound parts disagree (the sheet's chorus has other chords, or a
   different number of lines, or the chart's has a tag line the sheet lacks) the pairing says so per section, and the
@@ -254,7 +254,7 @@ so a structure could not say which of a section's places was sung, Chorus 1a or 
 
 So each part has a lasting id of its own, and every structure's steps are parts: the chart's structure the chart's, the sheet's the
 sheet's, an edited one those of the one it was edited from (its editor adds parts of that kind). A part of the sheet names the
-chart's part it is bound to, so a song is drawn in either structure exactly, from the chart:
+chart's part it is bound to, if it is one of the chart's. A song is drawn in either structure exactly ("Drawing it", below):
 
 ```
 "sections": [
@@ -320,8 +320,30 @@ the song's header (highlighted once the song has one, with its short codes on a 
 not from the overview, which offers a song's key alone, as a convenience: the owner). It opens a dialog (`src/components/song-structure-dialog.ts`): with none,
 the leader starts from one of the song's structures (the default marked) and edits it in the same editor as the library's
 (`src/components/structure-editor.ts`); with one, they edit it, start again from the song's structures, or remove it. Saving it
-is a change to the setlist, as a key is, and it is `"edited": true` once its steps differ from the copy. Nothing shows it on the
-live setlist yet: that follows.
+is a change to the setlist, as a key is, and it is `"edited": true` once its steps differ from the copy. The live setlist
+draws the song in it at once.
+
+**Drawing it (built)** (`src/js/structure-drawing.ts`; the owner, 2026-12-23). A song with a structure is drawn from **the source its structure is of**, with
+nothing matched by likeness: its steps are parts, and a part says where it is written.
+
+- **The chart's structure draws the chart's sections**: its names, words and chords, in the structure's order.
+- **The lead sheet's draws the lead sheet's parts**: the sheet's names (CHORUS 1a), and the words and chords written in each box, read
+  as `deriveSections` reads them. The chart lends only how the words are broken into lines and spelled (`reconcileChordPro`).
+- **An edited one draws whichever of the two it was edited from**: its steps are that one's parts.
+- One sung again straight after itself is drawn once, with its times after its title ("×2"); one sung again later is drawn in
+  full again. Both places are one part: hidden or folded in one, it is in the other. Printing is the same (docs/PRINTING.md).
+- **An instrumental part with words** (a singer's ad-libs on the recording the sheet was written from) keeps them, but is shown as its
+  chords to start with (`ChartSection.chordsOnly`); anyone can show the words. It is one where the chart's own part has no words, or, for a part the
+  chart has not got, where its kind is an intro, instrumental, interlude, turnaround or riff.
+- Where its chords are entered as something that is not a chord (words, in Nothing Else), those are left out.
+- **It is drawn as its chart where it cannot be drawn exactly**: it has no form; its chart's sections are not where the form has them (the chart was
+  edited since); its lead sheet is not on the device, or is not the one the form was read from; or a step is not of the form.
+- A box with a 1st and a 2nd ending under one row of words is one part: sung twice it says "×2", with the 1st ending's bars.
+
+Measured on the church's library (2026-12-23): all 162 charts' structures and all 137 lead sheets' are drawn, 66 parts of the sheets' as chords only.
+
+**An open problem: a corrected chart.** A chart can be edited in the app and a lead sheet cannot, so a correction to a chart's words or chords does not
+reach the song where it is drawn from its lead sheet. The owner, 2026-12-23: a problem for later; assume no corrected charts for now.
 
 From #680 until this was decided a song added to a setlist was given a copy of its default, and the church's ten newest setlists
 were given them by a backfill: nobody chose those, and `scripts/clear-setlist-structures.ts` takes them out.
@@ -348,8 +370,8 @@ changes in `src/js/song-structures.ts`), closed at first with the default in one
 sheet's may be wrong. In the library (not from a setlist's song info, where they are shown but not changed: a setlist keeps its own), a writer or above (anyone, in their own space) makes another the default ("Make default", a person's
 choice), edits one (its sections moved up or down, taken out or added, and how many times each is sung in a row, "Chorus ×2", set with − and +; saved as the edited one, the default from then on), or
 removes the edited one (the default goes back to the person's choice, or the code's). The change is made to the song's form on the
-device and sent by the library's sync, as any change to a song's details: the Worker already takes a song's `form`. Editing a
-setlist's copy is the next pull request; the live setlist follows a structure after that.
+device and sent by the library's sync, as any change to a song's details: the Worker already takes a song's `form`. A setlist's
+copy is edited, and drawn, as above.
 
 ## What it replaces and what it keeps
 
