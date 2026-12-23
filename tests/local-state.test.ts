@@ -1,5 +1,6 @@
 import { expect } from '@open-wc/testing'
 import {
+  carryToVersions,
   clearSetlistLocalState,
   loadSetlistAnnotations,
   loadSetlistLocalState,
@@ -63,6 +64,59 @@ describe('what a setlist keeps on this device', () => {
     // (but a song that is in it and has nothing set has nothing kept)
     saveSetlistLocalState('s1', { sectionState: {}, capoValues: {} }, songs)
     expect(loadSetlistLocalState('s1', songs).capoValues).to.deep.equal({})
+  })
+
+  describe('goes with a song to another version of it', () => {
+    const versions: Record<string, string> = { ua: 'a', ua2: 'a', gone: 'z' }
+    const looked: string[] = []
+    const songIdOf = async (uuid: string) => {
+      looked.push(uuid)
+      return versions[uuid]
+    }
+    const now = [{ songId: 'a', songUuid: 'ua2' }, songs[1], songs[2]]
+    const keep = (state: object) =>
+      localStorage.setItem('state-s1', JSON.stringify({ v: 2, sections: {}, capos: {}, ...state }))
+    const kept = () => JSON.parse(localStorage.getItem('state-s1') as string)
+    beforeEach(() => {
+      looked.length = 0
+    })
+
+    it('its capo, pitch and annotations, but not how its sections are shown', async () => {
+      const sections = { ua: { 0: hidden } }
+      keep({ sections, capos: { ua: 3, ub: 1 }, pitches: { ua: 'Bb' }, annotations: { ua: ['x'] } })
+      await carryToVersions('s1', now, songIdOf)
+      const { capos, pitches, annotations, sections: left } = kept()
+      expect({ capos, pitches, annotations, left }).to.deep.equal({
+        capos: { ua2: 3, ub: 1 },
+        pitches: { ua2: 'Bb' },
+        annotations: { ua2: ['x'] },
+        left: sections,
+      })
+    })
+
+    it('unless that version has its own, or the song is not in the setlist', async () => {
+      keep({ capos: { ua: 3, ua2: 5, gone: 2, unknown: 1 } })
+      await carryToVersions('s1', now, songIdOf)
+      expect(kept().capos).to.deep.equal({ ua: 3, ua2: 5, gone: 2, unknown: 1 })
+    })
+
+    it('and looks nothing up where all of it is for the songs as they are', async () => {
+      keep({ capos: { ua: 3, b: 2 } })
+      await carryToVersions('s1', songs, songIdOf)
+      await carryToVersions('nothing-kept', songs, songIdOf)
+      expect(looked).to.deep.equal([])
+    })
+
+    it('and is left as it was where the versions cannot be looked up', async () => {
+      const real = console.error
+      console.error = () => {}
+      keep({ capos: { ua: 3 } })
+      await carryToVersions('s1', now, async () => {
+        throw new Error('no database')
+      })
+      console.error = real
+      expect(kept().capos).to.deep.equal({ ua: 3 })
+    })
   })
 
   it('a song that is in the setlist twice shares what is set', () => {
