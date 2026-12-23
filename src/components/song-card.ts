@@ -2,7 +2,6 @@ import { css, html, LitElement, nothing } from 'lit'
 import { rangeOfMetadata } from '../js/chart-range.ts'
 import type { ParsedChart } from '../js/data-types.ts'
 import { type SongMelody, songMelody } from '../js/melody-analysis.ts'
-import { runsFor, songStructures, summaryOf } from '../js/song-structures.ts'
 import { formatArtistNames } from '../js/song-utils.ts'
 import { songSelectLink } from '../js/songselect-link.ts'
 import { t } from '../js/text.ts'
@@ -30,10 +29,8 @@ export interface SongCardSong {
     tempo?: string | number | null
     timeSignature?: string | null
   } | null
-  /** In a setlist: the entry it is, which names the song (its melody is looked up by that), and its structure if a leader set one */
-  _setlistEntry?: { songUuid: string; structure?: { steps: string[] } }
-  /** In a setlist: the song's form in the library, whose sections a structure names */
-  form?: Record<string, unknown> | null
+  /** In a setlist: the entry it is, which names the song (its melody is looked up by that) */
+  _setlistEntry?: { songUuid: string }
   /** In a setlist: the key it is in, and the key the chart was written in */
   currentKey?: string
   originalKey?: string | null
@@ -72,14 +69,6 @@ export class SongCardDeleteEvent extends Event {
   }
 }
 
-/** Its song structure button was pressed (in a setlist's edit mode) */
-export class SongCardStructureEvent extends Event {
-  static readonly type = 'song-card:structure'
-  constructor() {
-    super(SongCardStructureEvent.type, { bubbles: true, composed: true })
-  }
-}
-
 /** A new key was chosen */
 export class SongCardKeyChangeEvent extends Event {
   static readonly type = 'song-card:key-change'
@@ -89,20 +78,6 @@ export class SongCardKeyChangeEvent extends Event {
     this.key = key
   }
 }
-
-/** A new tempo was chosen */
-export class SongCardBpmChangeEvent extends Event {
-  static readonly type = 'song-card:bpm-change'
-  readonly bpm: number
-  constructor(bpm: number) {
-    super(SongCardBpmChangeEvent.type, { bubbles: true, composed: true })
-    this.bpm = bpm
-  }
-}
-
-/** The tempos the player and the song's own BPM stepper allow */
-const BPM_MIN = 40
-const BPM_MAX = 240
 
 const MAJOR_KEYS = ['Ab', 'A', 'Bb', 'B', 'C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G']
 const MINOR_KEYS = ['Abm', 'Am', 'Bbm', 'Bm', 'Cm', 'C#m', 'Dm', 'Ebm', 'Em', 'Fm', 'F#m', 'Gm']
@@ -124,7 +99,6 @@ const MINOR_KEYS = ['Abm', 'Am', 'Bbm', 'Bm', 'Cm', 'C#m', 'Dm', 'Ebm', 'Em', 'F
  * @fires SongCardClickEvent - When the card is clicked, outside edit mode (song)
  * @fires SongCardDeleteEvent - When the delete button is pressed in edit mode (song)
  * @fires SongCardKeyChangeEvent - When a new key is chosen in edit mode (key)
- * @fires SongCardBpmChangeEvent - When a new tempo is entered in edit mode, in a setlist (bpm)
  *
  * CSS Parts:
  * @csspart card - The main card container
@@ -410,65 +384,10 @@ export class SongCard extends LitElement {
       display: none;
     }
 
-    .bpm-edit {
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-      padding: 0 0.5rem;
-      font-size: var(--font-ui-small);
-      color: var(--text-color, #1a1a1a);
-    }
 
-    .bpm-edit input {
-      box-sizing: border-box;
-      width: 4.5rem;
-      min-height: 2.5rem;
-      padding: 0.4rem 0.6rem;
-      border: 2px solid var(--border-light, #ecf0f1);
-      border-radius: 6px;
-      background: var(--bg-secondary, #ecf0f1);
-      color: inherit;
-      font: inherit;
-      font-size: var(--font-ui);
-      text-align: center;
-    }
 
     :host([variant='setlist']) .card-content {
       padding: 1.2rem 1.5rem;
-    }
-
-    /* In a setlist's edit mode, the song's structure: "Song structure" to set one, or its sections in order */
-    .structure-button {
-      max-width: 100%;
-      margin-top: 0.5rem;
-      padding: 0.25rem 0.75rem;
-      border: 1px dashed var(--border-color);
-      border-radius: 1em;
-      background: none;
-      color: var(--text-secondary);
-      font: inherit;
-      font-size: var(--font-ui-small);
-      text-align: left;
-      cursor: pointer;
-      overflow-wrap: anywhere;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-
-    .structure-button.set {
-      border-style: solid;
-      color: inherit;
-    }
-
-    .structure-button:hover {
-      background: var(--tint);
-    }
-
-    .structure-button:focus-visible {
-      outline: 2px solid var(--focus-ring, #3498db);
-      outline-offset: 2px;
     }
 
     /* A setlist's card is as wide as its column: the edit controls are measured against that */
@@ -567,7 +486,6 @@ export class SongCard extends LitElement {
               >${t('space-data-get-song')}</a></p>`
                 : this._renderLyricMatch()
             }
-            ${this.editMode && this.variant === 'setlist' ? this._renderStructure(this.song) : nothing}
           </div>
 
           ${this.editMode ? this._renderEditControls() : nothing}
@@ -715,7 +633,6 @@ export class SongCard extends LitElement {
         >
           <app-icon name="delete" size="18" class="delete-icon"></app-icon>
         </button>
-        ${this._renderBpmEdit()}
         ${this._renderKeyEdit()}
         <div class="drag-handle" part="drag-handle">☰</div>
       </div>
@@ -742,37 +659,6 @@ export class SongCard extends LitElement {
     `
   }
 
-  /** In a setlist, the tempo can be changed too: a number box, which a touch screen gives a number pad */
-  _renderBpmEdit() {
-    if (this.variant !== 'setlist') return ''
-    const tempo = Number(this._tempo())
-    return html`
-      <label class="bpm-edit" @click=${(e: Event) => e.stopPropagation()}>
-        ${t('player-bpm')}
-        <input
-          type="number"
-          inputmode="numeric"
-          min=${BPM_MIN}
-          max=${BPM_MAX}
-          .value=${tempo > 0 ? String(tempo) : ''}
-          @change=${this._handleBpmEditChange}
-        />
-      </label>
-    `
-  }
-
-  _handleBpmEditChange(e: Event): void {
-    const input = e.target as HTMLInputElement
-    const bpm = Math.round(input.valueAsNumber)
-    // Anything else (empty, out of range) goes back to what the song has
-    if (!(bpm >= BPM_MIN && bpm <= BPM_MAX)) {
-      const tempo = Number(this._tempo())
-      input.value = tempo > 0 ? String(tempo) : ''
-      return
-    }
-    this.dispatchEvent(new SongCardBpmChangeEvent(bpm))
-  }
-
   _handleKeyEditChange(e: KeyChangeEvent): void {
     e.stopPropagation()
     this.dispatchEvent(new SongCardKeyChangeEvent(e.value))
@@ -789,24 +675,6 @@ export class SongCard extends LitElement {
   }
 
   // Delete button handler
-  /**
-   * In a setlist's edit mode, the song's structure (docs/RECONCILE.md, "Structures"): its sections in order where a leader set one,
-   * else "Song structure", which sets one. Not there for a song with no structures (no form)
-   */
-  _renderStructure({ form, _setlistEntry: entry }: SongCardSong) {
-    if (!songStructures(form)) return nothing
-    const summary = entry?.structure ? summaryOf(runsFor(entry.structure.steps, form)) : ''
-    return html`<button
-      class="structure-button ${summary ? 'set' : ''}"
-      part="structure-button"
-      aria-label=${summary ? t('song-structure-label', { summary }) : t('song-structure')}
-      @click=${(event: Event) => {
-        event.stopPropagation()
-        this.dispatchEvent(new SongCardStructureEvent())
-      }}
-    >${summary || t('song-structure')}</button>`
-  }
-
   _handleDelete(e: Event): void {
     e.stopPropagation() // Prevent click from bubbling to card
     if (this.song) this.dispatchEvent(new SongCardDeleteEvent(this.song))
@@ -843,8 +711,6 @@ declare global {
   interface GlobalEventHandlersEventMap {
     [SongCardClickEvent.type]: SongCardClickEvent
     [SongCardDeleteEvent.type]: SongCardDeleteEvent
-    [SongCardStructureEvent.type]: SongCardStructureEvent
     [SongCardKeyChangeEvent.type]: SongCardKeyChangeEvent
-    [SongCardBpmChangeEvent.type]: SongCardBpmChangeEvent
   }
 }

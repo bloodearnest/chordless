@@ -4,7 +4,7 @@ import { t } from '../js/text.ts'
 import type { Tuning } from '../js/tuning.ts'
 import './icon.ts'
 import type { PitchChangeEvent } from './pitch-selector.ts'
-import type { SongCardBpmChangeEvent, SongCardKeyChangeEvent } from './song-card.ts'
+import type { SongCardKeyChangeEvent } from './song-card.ts'
 import './pitch-selector.ts'
 import type { TuningChangeEvent } from './tuning-selector.ts'
 import './tuning-selector.ts'
@@ -29,16 +29,6 @@ export class OverviewSongDeleteEvent extends Event {
   }
 }
 
-/** A song's structure button was pressed (docs/RECONCILE.md, "Structures") */
-export class OverviewSongStructureEvent extends Event {
-  static readonly type = 'setlist-overview:song-structure'
-  readonly index: number
-  constructor(index: number) {
-    super(OverviewSongStructureEvent.type, { bubbles: true, composed: true })
-    this.index = index
-  }
-}
-
 /** A song's key was changed */
 export class OverviewSongKeyChangeEvent extends Event {
   static readonly type = 'setlist-overview:song-key-change'
@@ -48,18 +38,6 @@ export class OverviewSongKeyChangeEvent extends Event {
     super(OverviewSongKeyChangeEvent.type, { bubbles: true, composed: true })
     this.index = index
     this.key = key
-  }
-}
-
-/** A song's tempo was changed */
-export class OverviewSongBpmChangeEvent extends Event {
-  static readonly type = 'setlist-overview:song-bpm-change'
-  readonly index: number
-  readonly bpm: number
-  constructor(index: number, bpm: number) {
-    super(OverviewSongBpmChangeEvent.type, { bubbles: true, composed: true })
-    this.index = index
-    this.bpm = bpm
   }
 }
 
@@ -253,9 +231,7 @@ export class SetlistOverview extends LitElement {
                 .spaceId=${this.spaceId}
                 @song-card:click=${() => this._handleSongClick(index)}
                 @song-card:delete=${() => this._handleSongDelete(index)}
-                @song-card:structure=${() => this.dispatchEvent(new OverviewSongStructureEvent(index))}
                 @song-card:key-change=${(e: SongCardKeyChangeEvent) => this._handleSongKeyChange(index, e.key)}
-                @song-card:bpm-change=${(e: SongCardBpmChangeEvent) => this._handleSongBpmChange(index, e.bpm)}
               ></song-card>
             `
           })}
@@ -290,10 +266,6 @@ export class SetlistOverview extends LitElement {
     this.dispatchEvent(new OverviewSongKeyChangeEvent(index, key))
   }
 
-  _handleSongBpmChange(index: number, bpm: number): void {
-    this.dispatchEvent(new OverviewSongBpmChangeEvent(index, bpm))
-  }
-
   _handleAddSong() {
     this.dispatchEvent(new OverviewAddSongEvent())
   }
@@ -311,9 +283,7 @@ declare global {
   interface GlobalEventHandlersEventMap {
     [OverviewSongClickEvent.type]: OverviewSongClickEvent
     [OverviewSongDeleteEvent.type]: OverviewSongDeleteEvent
-    [OverviewSongStructureEvent.type]: OverviewSongStructureEvent
     [OverviewSongKeyChangeEvent.type]: OverviewSongKeyChangeEvent
-    [OverviewSongBpmChangeEvent.type]: OverviewSongBpmChangeEvent
     [OverviewAddSongEvent.type]: OverviewAddSongEvent
     [OverviewPrintEvent.type]: OverviewPrintEvent
     [OverviewShareEvent.type]: OverviewShareEvent

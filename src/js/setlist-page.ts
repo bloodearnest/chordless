@@ -2581,12 +2581,6 @@ export class SetlistPage {
     })
   }
 
-  async changeSongBpmInSetlist(index: number, bpm: number) {
-    await this.#changeEntry(index, entry => {
-      entry.tempo = bpm
-    })
-  }
-
   /** Set the annotations everyone with the setlist sees on the song at `index` (docs/ANNOTATIONS.md) */
   async setAnnotations(index: number, annotations: SharedChartAnnotation[]) {
     await this.#changeEntry(index, entry => withAnnotations(entry, annotations), false)
