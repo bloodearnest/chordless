@@ -78,10 +78,19 @@ function nthOfLabel(sections: ChartSection[], index: number): number {
   return nth
 }
 
-function findSection(sections: ChartSection[], label: string | null, nth: number): number {
+const exactly = (label: string | null) => label
+/** A lead sheet's names are in capitals where the chart's are not: another version of the song has "TURNAROUND" for "Turnaround" */
+const anyCase = (label: string | null) => label?.toLowerCase() ?? null
+
+function findSection(
+  sections: ChartSection[],
+  label: string | null,
+  nth: number,
+  as = exactly
+): number {
   let seen = 0
   for (let i = 0; i < sections.length; i++) {
-    if ((sections[i] as ChartSection).label !== label) continue
+    if (as((sections[i] as ChartSection).label) !== as(label)) continue
     if (seen === nth) return i
     seen++
   }
@@ -275,10 +284,13 @@ function sectionFor(
     })
     if (best >= 0) return { index: best, sure: true }
   }
+  // (after its first line, which tells sections of one name apart where another version has more of them)
+  const inCapitals = findSection(sections, anchor.label, anchor.nth, anyCase)
+  if (inCapitals >= 0) return { index: inCapitals, sure: true }
   // The same name, another one of them (one was taken away)
   const same = sections
     .map((section, i) => ({ section, i }))
-    .filter(({ section }) => section.label === anchor.label)
+    .filter(({ section }) => anyCase(section.label) === anyCase(anchor.label))
   const near = same.sort((a, b) => Math.abs(a.i - anchor.nth) - Math.abs(b.i - anchor.nth))[0]
   return near ? { index: near.i, sure: false } : null
 }
