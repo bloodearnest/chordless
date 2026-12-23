@@ -53,7 +53,7 @@ test.describe('Song library', () => {
     await expect(
       keySelector.getByRole('option', { name: /^A\s/ }).locator('.range-badge')
     ).toHaveAttribute('title', 'too high')
-    // (and the notes it comes to in A, the one out of range in bold)
+    // (and the notes it comes to in A, the one out of range marked)
     const notes = keySelector.getByRole('option', { name: /^A\s/ }).locator('.option-notes')
     await expect(notes).toHaveText('E4–F#5')
     await expect(notes.locator('.out')).toHaveText('F#5')

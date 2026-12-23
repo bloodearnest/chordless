@@ -58,16 +58,23 @@ test('the lowest note: green from B3, yellow from G3 to A#3, red below G3', () =
 })
 
 test('the song is as good as its worse end', () => {
-  assert.deepEqual(rangeStatus(range('G3', 'F#5')), { status: 'red', low: 'yellow', high: 'red' })
+  assert.deepEqual(rangeStatus(range('G3', 'F#5')), {
+    status: 'red',
+    low: 'yellow',
+    high: 'red',
+    out: 5,
+  })
   assert.deepEqual(rangeStatus(range('F#3', 'D5')), {
     status: 'red',
     low: 'red',
     high: 'yellow',
+    out: 5,
   })
   assert.deepEqual(rangeStatus(range('A#3', 'D5')), {
     status: 'yellow',
     low: 'yellow',
     high: 'yellow',
+    out: 1,
   })
 })
 
@@ -87,6 +94,13 @@ test('a key is its distance from the key the range was written in', () => {
   }
 })
 
+test('every semitone further from the green is one more out, at either end', () => {
+  const outs = (from: NoteRange, step: number) =>
+    [0, 1, 2, 3, 4, 5, 6, 7].map(steps => rangeStatus(from, steps * step).out)
+  assert.deepEqual(outs(range('D4', 'C#5'), 1), [0, 1, 2, 3, 4, 5, 6, 7])
+  assert.deepEqual(outs(range('B3', 'A4'), -1), [0, 1, 2, 3, 4, 5, 6, 7])
+})
+
 test('a song that starts red is red in its own key and green in a lower one', () => {
   // 10,000 Reasons, written in G: D4 to F#5
   const reasons = range('D4', 'F#5')
@@ -98,31 +112,37 @@ test('a song that starts red is red in its own key and green in a lower one', ()
 test('a check is told in a tone, a direction and words, so colour is never the only sign', () => {
   assert.deepEqual(describeRange(rangeStatus(range('D4', 'C5'))), {
     tone: 'green',
+    out: 0,
     direction: 'none',
     words: '',
   })
   assert.deepEqual(describeRange(rangeStatus(range('D4', 'E5'))), {
     tone: 'yellow',
+    out: 3,
     direction: 'high',
     words: 'high',
   })
   assert.deepEqual(describeRange(rangeStatus(range('A#3', 'C5'))), {
     tone: 'yellow',
+    out: 1,
     direction: 'low',
     words: 'low',
   })
   assert.deepEqual(describeRange(rangeStatus(range('D4', 'F#5'))), {
     tone: 'red',
+    out: 5,
     direction: 'high',
     words: 'too high',
   })
   assert.deepEqual(describeRange(rangeStatus(range('F#3', 'C5'))), {
     tone: 'red',
+    out: 5,
     direction: 'low',
     words: 'too low',
   })
   assert.deepEqual(describeRange(rangeStatus(range('G3', 'F#5'))), {
     tone: 'red',
+    out: 5,
     direction: 'both',
     words: 'too high, low',
   })

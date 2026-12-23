@@ -101,19 +101,19 @@ describe('key-selector', () => {
       )
     const noteOf = (key: string) => optionOf(key).querySelector('.range-badge')
 
-    it('marks each key with a badge: a tone, and an icon that says which way, by how the melody fits it', async () => {
+    it('marks each key with a badge: how far out it is, and an icon that says which way, by how the melody fits it', async () => {
       await withRange(D4_TO_E5)
-      // [key, tone, direction, triangles drawn, hover tip]
+      // [key, semitones out, direction, triangles drawn, hover tip]
       const cases: [string, string, string, number, string][] = [
-        ['A', 'tone-red', 'high', 2, 'too high'], // F#5: two stacked
-        ['G', 'tone-yellow', 'high', 1, 'high'], // E5
-        ['F', 'tone-yellow', 'high', 1, 'high'], // D5
-        ['E', 'tone-green', 'none', 0, 'in range'], // C#5
-        ['D', 'tone-yellow', 'low', 1, 'low'], // A3 at the bottom
+        ['A', '5', 'high', 2, 'too high'], // F#5: two stacked
+        ['G', '3', 'high', 1, 'high'], // E5
+        ['F', '1', 'high', 1, 'high'], // D5
+        ['E', '0', 'none', 0, 'in range'], // C#5
+        ['D', '2', 'low', 1, 'low'], // A3 at the bottom
       ]
-      for (const [key, tone, direction, triangles, tip] of cases) {
+      for (const [key, out, direction, triangles, tip] of cases) {
         const badge = must(noteOf(key))
-        expect(badge.classList.contains(tone), key).to.equal(true)
+        expect(badge.getAttribute('data-out'), key).to.equal(out)
         expect(badge.getAttribute('data-direction'), key).to.equal(direction)
         expect(badge.querySelectorAll('polygon'), key).to.have.length(triangles)
         expect(badge.getAttribute('title'), key).to.equal(tip)
@@ -121,6 +121,24 @@ describe('key-selector', () => {
       }
       // (a tick, not a triangle, for a key that fits)
       expect(noteOf('E')?.querySelector('path')).to.exist
+    })
+
+    it('gives each semitone further out a colour of its own, redder than the last', async () => {
+      await withRange(D4_TO_E5)
+      const colourOf = (key: string) => getComputedStyle(must(noteOf(key))).backgroundColor
+      /** The hue, in oklch: about 150 is green, 28 is red */
+      const hueOf = (key: string) => Number(/([\d.]+)\)$/.exec(colourOf(key))?.[1])
+      const hues = ['E', 'F', 'F#', 'G', 'Ab', 'A'].map(hueOf) // 0 to 5 out
+      for (let out = 1; out < hues.length; out++) {
+        expect(hues[out - 1] - hues[out], `${out} out`).to.be.greaterThan(10)
+      }
+    })
+
+    it('shows the notes smaller than the key', async () => {
+      await withRange(D4_TO_E5)
+      const sizeOf = (part: string) =>
+        Number.parseFloat(getComputedStyle(must(optionOf('A')?.querySelector(part))).fontSize)
+      expect(sizeOf('.option-notes')).to.be.lessThan(sizeOf('.option-label') * 0.8)
     })
 
     it('draws an up and a down triangle when both ends are out', async () => {
@@ -133,7 +151,7 @@ describe('key-selector', () => {
       // F#3–C5 in G: the bottom is red, the top fits
       await withRange({ low: 54, high: 72 })
       const badge = must(noteOf('G'))
-      expect(badge.classList.contains('tone-red')).to.equal(true)
+      expect(badge.getAttribute('data-out')).to.equal('5')
       expect(badge.getAttribute('data-direction')).to.equal('low')
       expect(badge.querySelectorAll('polygon')).to.have.length(2)
     })
@@ -170,7 +188,7 @@ describe('key-selector', () => {
       expect(notesOf('F#')).to.equal('E#4–D#5')
     })
 
-    it('puts the note that is out of range in bold, and none when the key fits', async () => {
+    it('marks the note that is out of range, and none when the key fits', async () => {
       await withRange(D4_TO_E5)
       const outOf = (key: string) =>
         [...(optionOf(key)?.querySelectorAll('.option-notes .out') ?? [])].map(e => e.textContent)
@@ -235,10 +253,10 @@ describe('key-selector', () => {
     it('measures from the key the range is written in, not from the key in use', async () => {
       // the song is in G now; the chart (and the range) are in A, so G is two down: D5, the edge
       await withRange(D4_TO_E5, 'A')
-      expect(noteOf('G')?.classList.contains('tone-yellow')).to.equal(true)
-      expect(noteOf('A')?.classList.contains('tone-yellow')).to.equal(true)
+      expect(noteOf('G')?.getAttribute('data-out')).to.equal('1')
+      expect(noteOf('A')?.getAttribute('data-out')).to.equal('3')
       // F# is three down, C#5 at the top and B3 at the bottom: green
-      expect(noteOf('F#')?.classList.contains('tone-green')).to.equal(true)
+      expect(noteOf('F#')?.getAttribute('data-out')).to.equal('0')
     })
 
     it('shows nothing when there is no range, or no key it is written in', async () => {

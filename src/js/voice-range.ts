@@ -37,6 +37,8 @@ export interface RangeCheck {
   status: RangeStatus
   low: RangeStatus
   high: RangeStatus
+  /** How many semitones the worse end is outside the green: 0 when both ends are in it */
+  out: number
 }
 
 const ORDER: RangeStatus[] = ['green', 'yellow', 'red']
@@ -44,6 +46,8 @@ const ORDER: RangeStatus[] = ['green', 'yellow', 'red']
 /** A status for a person to read: which way it is out, and words, as well as the colour (which is never all of it) */
 export interface RangeNote {
   tone: RangeStatus
+  /** How many semitones outside the green its worse end is: the badge's colour goes by this */
+  out: number
   /** Which end is out of range: none when all is well */
   direction: 'none' | 'high' | 'low' | 'both'
   /** What is out of range ('too high, low'): none when all is well */
@@ -73,7 +77,7 @@ export function describeRange(check: RangeCheck): RangeNote {
   const high = check.high !== 'green'
   const low = check.low !== 'green'
   const direction = high && low ? 'both' : high ? 'high' : low ? 'low' : 'none'
-  return { tone: check.status, direction, words }
+  return { tone: check.status, out: check.out, direction, words }
 }
 
 /**
@@ -88,7 +92,8 @@ export function rangeStatus(range: NoteRange, semitones = 0): RangeCheck {
   const highStatus: RangeStatus =
     high <= RANGE_LIMITS.high.green ? 'green' : high <= RANGE_LIMITS.high.yellow ? 'yellow' : 'red'
   const status = ORDER[Math.max(ORDER.indexOf(lowStatus), ORDER.indexOf(highStatus))]
-  return { status, low: lowStatus, high: highStatus }
+  const out = Math.max(0, RANGE_LIMITS.low.green - low, high - RANGE_LIMITS.high.green)
+  return { status, low: lowStatus, high: highStatus, out }
 }
 
 /**

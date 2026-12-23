@@ -32,8 +32,8 @@ export class KeyChangeEvent extends Event {
  * @property {Array<string>} keys - Available keys to select from
  * @property {string} originalKey - Original key of the song (marked with *)
  * @property {boolean} editMode - Whether the key can be changed
- * @property {NoteRange|null} range - The melody's range, if known: each key is then marked as green,
- *   yellow or red by whether the range fits voices in it (docs/RANGE.md), with a mark and words
+ * @property {NoteRange|null} range - The melody's range, if known: each key is then marked
+ *   from green to red by how far out of the voices' range it is (docs/RANGE.md), with a mark and words
  * @property {string} rangeKey - The key the range is written in (the chart's own)
  *
  * Events:

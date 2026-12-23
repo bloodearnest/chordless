@@ -1,9 +1,14 @@
 import { css, html, svg } from 'lit'
+import { styleMap } from 'lit/directives/style-map.js'
 import { t } from '../js/text.ts'
 import type { RangeNote } from '../js/voice-range.ts'
 
+/** The semitones outside the green at which a badge is fully red */
+const REDDEST = 6
+
 /**
- * A key's fit to the melody's range as an icon in a round badge of the tone (docs/RANGE.md): a
+ * A key's fit to the melody's range as an icon in a round badge (docs/RANGE.md). Its colour is a
+ * step on the way from green to red for each semitone the key is out of range. The icon is a
  * tick when it fits, a triangle up for too high and down for too low, two stacked when it is too
  * far (red), and one of each when both ends are out. The icon is drawn to the same size in every
  * case, so the badges line up whatever they say, which side-by-side arrows (▲▲) would not. The
@@ -11,7 +16,9 @@ import type { RangeNote } from '../js/voice-range.ts'
  */
 export function rangeBadge(note: RangeNote) {
   return html`<span
-    class="range-badge tone-${note.tone}"
+    class="range-badge"
+    style=${styleMap({ '--range-out': `${Math.round((Math.min(note.out, REDDEST) / REDDEST) * 100)}%` })}
+    data-out=${note.out}
     data-direction=${note.direction}
     title=${note.words || t('range-in-range')}
     aria-hidden="true"
@@ -44,10 +51,10 @@ function icon({ tone, direction }: RangeNote) {
 /** The badge's look: put it in the styles of a component that uses rangeBadge */
 export const rangeBadgeStyles = css`
     /*
-     * A key's range: a round badge of the tone, with an icon that says which way, in dark on the
-     * solid colour. That reads the same on the popup's navy and on the lighter row of the key in
-     * use, which coloured text does not (it fails the contrast check there). Every badge is the
-     * same size, so they line up.
+     * A key's range: a round badge between green and red (--range-out, set by rangeBadge), with an
+     * icon that says which way, in dark on the solid colour. That reads the same on the popup's
+     * navy and on the lighter row of the key in use, which coloured text does not (it fails the
+     * contrast check there). Every badge is the same size, so they line up.
      */
     .range-badge {
       display: inline-flex;
@@ -58,6 +65,12 @@ export const rangeBadgeStyles = css`
       height: 1.75rem;
       border-radius: 50%;
       color: #14202b;
+      /* (oklch goes round the hues, by way of yellow and orange: mixed in sRGB the middle is brown) */
+      background: color-mix(
+        in oklch,
+        color-mix(in srgb, var(--color-danger, #e74c3c) 85%, white) var(--range-out, 0%),
+        var(--color-success, #27ae60)
+      );
     }
 
     .range-badge svg {
@@ -69,17 +82,5 @@ export const rangeBadgeStyles = css`
 
     .range-badge svg polygon {
       stroke: none;
-    }
-
-    .tone-green {
-      background: var(--color-success, #27ae60);
-    }
-
-    .tone-yellow {
-      background: var(--color-warning, #f39c12);
-    }
-
-    .tone-red {
-      background: color-mix(in srgb, var(--color-danger, #e74c3c) 70%, white);
     }
 `

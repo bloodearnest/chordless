@@ -32,7 +32,7 @@ class RangedPicker extends OptionPicker<string> {
   static override properties = { ...OptionPicker.properties, value: { type: String } }
 
   _options(): PickerOption<string>[] {
-    const range = { tone: 'red', direction: 'high', words: 'too high' } as const
+    const range = { tone: 'red', out: 5, direction: 'high', words: 'too high' } as const
     return [
       { value: 'with', label: 'with', hint: '+2', range, notes: { low: 'E4', high: 'F#5' } },
       { value: 'without', label: 'without', hint: '', range },

@@ -39,7 +39,7 @@ export interface PickerOption<V> {
   hint: string
   /** How the option fares for the melody's range (key-selector), shown by a coloured badge whose icon says which way, not by colour alone */
   range?: RangeNote
-  /** The melody's lowest and highest note in this key, by name: the ends that are out of range are in bold */
+  /** The melody's lowest and highest note in this key, by name: the ends that are out of range stand out a little */
   notes?: { low: string; high: string }
 }
 
@@ -162,16 +162,21 @@ export abstract class OptionPicker<V extends string | number> extends LitElement
       text-align: right;
     }
 
-    /* (in the full text colour: a muted one fails the contrast check on the lighter row of the key in use) */
+    /* Supporting information: smaller and quieter than the key, which is what is being chosen */
     .option-notes {
       min-width: 9ch;
+      color: color-mix(in srgb, currentColor 70%, transparent);
+      font-size: 0.7em;
       text-align: right;
       font-variant-numeric: tabular-nums;
     }
 
-    /* the note that is out of range: said in weight as well as in the badge's colour */
-    .option-notes .out {
-      font-weight: 700;
+    /* The note that is out of range is in the full text colour. So is all of it on a lighter row
+       (the key in use, or one pointed at), where muted text fails the contrast check */
+    .option-notes .out,
+    .picker-option:hover .option-notes,
+    .picker-option.selected .option-notes {
+      color: var(--header-text, #fff);
     }
 
   `,
@@ -259,7 +264,7 @@ export abstract class OptionPicker<V extends string | number> extends LitElement
     return `${key}${notes}, ${range.words || t('range-in-range')}`
   }
 
-  /** The lowest and highest note, the end that is out of range in bold */
+  /** The lowest and highest note, the end that is out of range marked */
   _renderNotes(notes: { low: string; high: string }, range: RangeNote | undefined) {
     const highOut = range?.direction === 'high' || range?.direction === 'both'
     const lowOut = range?.direction === 'low' || range?.direction === 'both'
