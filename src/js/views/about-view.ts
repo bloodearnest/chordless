@@ -10,8 +10,7 @@ export class AboutView extends PageView {
     return html`
       <app-header heading=${t('menu-about')}></app-header>
       <main class="home-content">
-        <h2 style="margin: 2rem 1rem 1rem 1rem">${t('about-heading')}</h2>
-        <p id="about-blurb" style="margin: 0 1rem 1rem">
+        <p id="about-blurb" style="margin: 1rem 1rem 0">
           ${t('about-blurb')}
         </p>
         <app-about id="app-about"></app-about>

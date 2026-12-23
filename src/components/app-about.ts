@@ -1,4 +1,4 @@
-import { css, html, LitElement } from 'lit'
+import { css, html, LitElement, nothing } from 'lit'
 import { apiCompatibility } from '../js/api-compatibility.ts'
 import { AppUpdateChangeEvent, appUpdate, type RunningVersion } from '../js/app-update.ts'
 import {
@@ -10,8 +10,8 @@ import {
 import { CLIENT_API_VERSION, DB_VERSION } from '../js/release-versions.ts'
 import { type LaunchReport, launchReport } from '../js/storage-survival.ts'
 import { t } from '../js/text.ts'
-import { buttonStyles, panelStyles, statusStyles } from './shared-styles.ts'
-import { renderStatus, type StatusShown } from './status-view.ts'
+import { buttonStyles, panelStyles, settingStyles, statusStyles } from './shared-styles.ts'
+import { renderStatusRow, type StatusShown } from './status-view.ts'
 import './why-install.ts'
 import './device-data.ts'
 
@@ -24,7 +24,7 @@ interface StorageInfo {
 /**
  * AppAbout
  *
- * The app's housekeeping, one panel for each: which version is running and whether a new one
+ * The app's housekeeping, a row for each in one panel: which version is running and whether a new one
  * is ready, whether it is installed, whether it will open offline, and whether the browser
  * will keep this device's songs and setlists or may clear them to make room.
  */
@@ -48,6 +48,7 @@ export class AppAbout extends LitElement {
   static override styles = [
     panelStyles,
     buttonStyles,
+    settingStyles,
     statusStyles,
     css`
       :host {
@@ -58,26 +59,43 @@ export class AppAbout extends LitElement {
         padding: 1rem;
         display: flex;
         flex-direction: column;
-        gap: 1.5rem;
+        gap: 1rem;
       }
 
-      .version-line {
-        font-size: var(--font-ui-small);
-        opacity: 0.75;
-        margin: 0 0 0.5rem;
+      .panel {
+        padding: 1rem;
+      }
+
+      .panel h3 {
+        margin-bottom: 0.5rem;
       }
 
       details {
         font-size: var(--font-ui-small);
         overflow-wrap: anywhere;
-        margin-bottom: 0.75rem;
       }
-      summary { cursor: pointer; }
+
+      summary {
+        cursor: pointer;
+      }
+
+      .panel details p {
+        margin: 0.25rem 0 0;
+      }
 
       .actions {
         display: flex;
         flex-wrap: wrap;
-        gap: 0.5rem;
+        align-items: center;
+        gap: 0.5rem 1rem;
+      }
+
+      .actions .btn {
+        box-sizing: border-box;
+        text-decoration: none;
+        min-height: 2.75rem;
+        padding: 0.5rem 1rem;
+        font-size: var(--font-ui-small);
       }
     `,
   ]
@@ -443,81 +461,70 @@ export class AppAbout extends LitElement {
 
   // ==================== Render ====================
 
+  _renderVersion() {
+    const running = this._running
+    return renderStatusRow(
+      html`<span id="app-version">${this._versionLine()}</span>`,
+      this._updateStatus(),
+      {
+        id: 'update-status',
+        actions: appUpdate.ready
+          ? html`<button class="btn primary" type="button" @click=${() => appUpdate.apply()}>
+              ${t('about-reload-now')}
+            </button>`
+          : html`<button
+              class="btn"
+              type="button"
+              ?disabled=${appUpdate.checking || appUpdate.installing || !appUpdate.available}
+              @click=${this._checkNow}
+            >
+              ${t('action-check-for-updates')}
+            </button>`,
+        more: running
+          ? html`<details>
+              <summary>${t('about-technical-details')}</summary>
+              <p>${t('about-client-contract', { schema: DB_VERSION, api: CLIENT_API_VERSION })}</p>
+              <p>${t('about-client-build', { build: (running.buildId ?? running.version).slice(0, 12) })}</p>
+            </details>`
+          : nothing,
+      }
+    )
+  }
+
   override render() {
-    const update = this._updateStatus()
-    const offline = this._offlineStatus()
-    const install = this._installStatus()
-    const storage = this._storageStatus()
-    const launch = this._launchStatus()
     return html`
       <div class="about-content">
         <div class="panel">
-          <h3>${t('about-version-heading')}</h3>
-          <p class="version-line" id="app-version">
-            ${this._versionLine()}
-          </p>
-          ${
-            this._running
-              ? html`
-            <details>
-              <summary>${t('about-technical-details')}</summary>
-              <p>${t('about-client-contract', { schema: DB_VERSION, api: CLIENT_API_VERSION })}</p>
-              <p>${t('about-client-build', { build: (this._running.buildId ?? this._running.version).slice(0, 12) })}</p>
-            </details>
-          `
-              : ''
-          }
-          ${renderStatus(update, { id: 'update-status', state: update.state })}
-          <div class="actions">
-            ${
-              appUpdate.ready
-                ? html`<button class="btn primary" type="button" @click=${() => appUpdate.apply()}>
-                  ${t('about-reload-now')}
-                </button>`
-                : html`<button
-                  class="btn"
-                  type="button"
-                  ?disabled=${appUpdate.checking || appUpdate.installing || !appUpdate.available}
-                  @click=${this._checkNow}
-                >
-                  ${t('action-check-for-updates')}
-                </button>`
-            }
+          <h3>${t('about-app-heading')}</h3>
+          <div class="settings">
+            ${this._renderVersion()}
+            ${renderStatusRow(t('about-offline-heading'), this._offlineStatus(), {
+              id: 'offline-status',
+            })}
+            ${renderStatusRow(t('about-install-heading'), this._installStatus(), {
+              id: 'install-status',
+              actions: html`<why-install></why-install>
+                ${
+                  this._installMode === 'prompt'
+                    ? html`<button class="btn primary" type="button" @click=${this._install}>
+                      ${t('about-install-button')}
+                    </button>`
+                    : nothing
+                }`,
+            })}
+            ${renderStatusRow(t('about-storage-heading'), this._storageStatus(), {
+              id: 'storage-status',
+              actions:
+                this._storage?.persisted === false
+                  ? html`<button class="btn" type="button" @click=${this._protect}>
+                      ${t('about-storage-protect')}
+                    </button>`
+                  : nothing,
+            })}
+            ${renderStatusRow(t('about-launch-heading'), this._launchStatus(), {
+              id: 'launch-status',
+            })}
           </div>
-        </div>
-
-        <div class="panel">
-          <h3>${t('about-offline-heading')}</h3>
-          ${renderStatus(offline, { id: 'offline-status', state: offline.state })}
-        </div>
-
-        <div class="panel">
-          <h3>${t('about-install-heading')}</h3>
-          ${renderStatus(install, { id: 'install-status', state: install.state })}
-          <p><why-install></why-install></p>
-          ${
-            this._installMode === 'prompt'
-              ? html`<div class="actions">
-                <button class="btn primary" type="button" @click=${this._install}>
-                  ${t('about-install-button')}
-                </button>
-              </div>`
-              : ''
-          }
-        </div>
-
-        <div class="panel">
-          <h3>${t('about-storage-heading')}</h3>
-          ${renderStatus(storage, { id: 'storage-status', state: storage.state })}
-          ${
-            this._storage?.persisted === false
-              ? html`<div class="actions">
-                <button class="btn" type="button" @click=${this._protect}>
-                  ${t('about-storage-protect')}
-                </button>
-              </div>`
-              : ''
-          }
         </div>
 
         <device-data></device-data>
@@ -528,11 +535,6 @@ export class AppAbout extends LitElement {
           <div class="actions">
             <a class="btn" id="repair-link" href="/repair.html" rel="external">${t('about-repair-link')}</a>
           </div>
-        </div>
-
-        <div class="panel">
-          <h3>${t('about-launch-heading')}</h3>
-          ${renderStatus(launch, { id: 'launch-status', state: launch.state })}
         </div>
       </div>
     `

@@ -43,10 +43,18 @@ test.beforeEach(async ({ page }) => {
   })
 })
 
-test('the About page has its four panels, and the version that is running', async ({ page }) => {
+test('the About page has a row for each thing it says of the app, and the version that is running', async ({
+  page,
+}) => {
   await openApp(page, '/about')
   const about = page.locator('app-about')
-  for (const heading of ['Version', 'Offline', 'Install', 'Storage on this device']) {
+  for (const heading of [
+    'Version',
+    'Offline',
+    'Install',
+    'Storage on this device',
+    'Kept between launches',
+  ]) {
     await expect(about.getByRole('heading', { name: heading })).toBeVisible()
   }
   await expect(about.locator('#app-version')).toContainText(/Version [0-9a-z]+/)

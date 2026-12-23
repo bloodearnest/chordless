@@ -36,7 +36,7 @@ Still as it was, and what this plan changes:
 3. **Your churches:** a card for each: its name, your role, its teams with their counts, sync status. **Open** goes to the
    church page. **Create a church** makes the church and its first team (replaces "Create a new Team").
 4. **Joining:** "To join a church, open the invite link you were sent, or type its code." (`/join`)
-5. **This device:** storage, as now.
+5. **This device:** a link to the About page, which says what is kept here and how much room it takes.
 
 ### `/account/church/<id>` (Church page; replaces the church console and a team's own page)
 
