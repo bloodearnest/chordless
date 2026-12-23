@@ -1,0 +1,139 @@
+# Song versions: one source each, chosen by song first
+
+Status: **a design, for the owner's review. Nothing here is built, and no data is changed until it is approved.** The direction was
+settled with the owner on 2026-12-23; what is still open is at the end. It replaces parts of three pages, listed under
+"What it replaces". "Version" is what the app says; the code and the older pages say "variant". They are the same thing.
+
+## Why
+
+Each person chooses how they see a song (lyrics, chords, both, the bar grid, the lead sheet), and all of them must be in step. Today a
+song with a SongSelect ChordPro and a lead sheet that agree is one version with both on it: words and chords come from the ChordPro, bars and
+notation from the sheet, and code matches the sections of one to the other. Two people in one band can be reading two sources, and the
+matching is where most of the work and the faults have been.
+
+## The model
+
+- **A version has one source.** Everything it shows comes from that source, so its views cannot disagree.
+- **A setlist entry names a version** (`songUuid`, as now). The leader chooses it; each person chooses their view of it.
+- **A song has one default version.**
+
+| | Chart version | Lead sheet version |
+|---|---|---|
+| source | ChordPro | MusicXML |
+| lyrics, chords, both | yes | yes, from the ChordPro generated from the sheet |
+| notation | no | yes |
+| bar grid | only where the text marks its bars | yes |
+| edited | yes | not in place: an edit makes a chart version |
+| section names and structure | the chart's | the sheet's |
+
+The generated ChordPro takes its **layout** from the SongSelect chart (line breaks and spelling, `reconcileChordPro`), never its words or
+chords. It is stored with the version, so the version does not need the chart afterwards.
+
+## Collapsed: two versions shown as one
+
+Most lead sheets agree with their chart. Where the detector finds **no difference** (`detection`; variations do not count: extra chords, other
+qualities, extra sections and small changes to the words are fine, the owner), the song shows **one option, the lead sheet version**, and the
+SongSelect chart is behind "Show SongSelect chart". In the church's library that is 134 of 137 pairs.
+
+- It is about what is *listed*. Both versions exist, each with its own source, and nothing is mixed.
+- The detector decides only this. If it is wrong, a version is one tap further away; no one sees wrong words or chords.
+- Where it finds a difference (other words or chords, another key), both are listed, and a person chooses the default.
+- Import no longer asks "one version or two?": there are always two, and the detector says how they are listed.
+
+## Finding a song
+
+The library and Add Song list **songs, not versions**: one card a song. (This reverses decision 3 of `docs/VARIANTS.md`, a card for every
+version.)
+
+- A search looks in every version's words, title, artist and name, and answers with the song.
+- **A song that lists one version** is added, or opened, at once: no extra step.
+- **A song that lists several** says how many on its card. Choosing it shows them, the default first and marked, with what each offers.
+- A version found by its own name, or by words only it has, is marked in that step.
+
+## Editing makes a version
+
+**An import is never changed by a person.** So importing again cannot overwrite anyone's work, and the original is always there.
+
+- **The first edit makes a version**, named by the person, `variant_of` the one it was made from.
+- **Later edits change that version in place**, for those who may (the roles in `docs/CHART_EDITOR.md`). For someone who may make versions but not
+  change that one, an edit makes another.
+- **On saving, the app offers where to use it**: "Use in this setlist" when opened from one, and "Make this the default" for those who
+  may. Without these a fix reaches nobody, as setlists go on naming the import.
+- **An edit of a lead sheet version is a chart version**: the generated ChordPro, edited. It has no notation, and no bar grid until bar marks
+  can be carried in the text of sections with words (`chartBars` reads them only in sections of chords alone).
+- **"This setlist only"** stays as designed: a hidden version that belongs to one setlist.
+- When an import is made again and its text changes, versions made from it say that their original has changed.
+
+The layer that keeps an edit on the imported row (`base`, `editedFrom`, `resetEdit`) is then not needed for imports. Nothing has written it,
+as the editor is not built. `editedFrom` may still serve the last point above.
+
+## Moving what exists
+
+**The song's existing row becomes the lead sheet version, and the SongSelect chart gets a new row.** The other way round (the chart keeps the row,
+the sheet gets a new one) would take notation and bars from every setlist that has them, or need every entry rewritten, along with what
+each person's devices keep under the song's uuid.
+
+For each of the 134 songs with one row that has both:
+
+1. a new row, the SongSelect chart: its text as imported, no score, not the default, `variant_of` the existing row;
+2. the existing row keeps its uuid, its place as the default and its score. Its text becomes the generated ChordPro.
+   `keepOnlyLeadSheet` (`src/js/derived-rows.ts`) already does this half.
+
+| | what happens |
+|---|---|
+| setlist entries, shares, last played | unchanged: they name the same uuid |
+| key and tempo of an entry | unchanged: a collapsed pair is in one key |
+| words and chords shown | the sheet's, in past setlists too. Small differences will be visible |
+| shared and private annotations | found again by the text around them (`annotations/anchor.ts`); any that cannot be placed is kept as an orphan, never dropped |
+| what a person hid or folded | kept by section number, so it could land on another section. Moved by the form, which knows which part of the sheet each chart section is; cleared where it does not know |
+| structures set on setlists | cleared (the owner: there are none to keep) |
+| the song's form | worked out again: each version's has its own parts only |
+
+The 3 songs that are already two rows stay as they are, with the default they have. Songs with only a chart do not change.
+
+**Before it is run:** a dry run on a backup that reports, by title and count only, how many annotations are orphaned and how many hidden sections are
+cleared; then the owner's approval; then a backup of the library. It can be undone: the chart's text is on its new row, and the library's
+history keeps the old bundle.
+
+**No new table or column is expected**: `variant_of`, `import_source`, `generator`, `has_score` and `detection` say all of it. If the build finds
+otherwise, the schema is drawn and approved first (`docs/SCHEMA_RULES.md`).
+
+## Slices
+
+Each its own branch and pull request. The library changes only at slice 5, when everything that reads it is ready.
+
+| # | Slice | Changes data |
+|---|---|---|
+| 1 | **One reading of a sheet.** The text generated at import and what is drawn in a structure are read by the same rules (today the later fixes are for drawing only) | no |
+| 2 | **Finding by song.** One card a song, the version step, the collapsed pair | no |
+| 3 | **Notation in the structure's order.** Today the lead sheet view is the whole sheet as printed | no |
+| 4 | **Import makes two versions**, with no question asked; the setlist's version can be changed from the song | new imports only |
+| 5 | **The move** of the existing songs, above | **yes, with approval** |
+| 6 | **Tidying.** The code that places a chart's chords on a sheet's bars goes, once nothing has both | no |
+| 7 | **The editor**, as in `docs/CHART_EDITOR.md` with the rules above | as people edit |
+
+## Later: editing a lead sheet
+
+An editor for *corrections* looks feasible; a general notation editor is not proposed. The score is plain data (`src/js/score.ts`) that is already
+read from and written to MusicXML, and Verovio draws it again quickly: about 120 ms for a made-up sheet of 90 bars and 720 notes, on a
+computer (2026-12-23; not measured on a phone or an old iPad). A note given an `id` in the MusicXML keeps it in the drawing, so a tap can be traced to its
+note, and from there to its words. A chord symbol's id is not kept, so a chord would be found by its bar and its place in it.
+
+In order of size: chords and words; section names; repeats and endings; then pitches and lengths, where each bar has to go on adding up.
+Edits would make a lead sheet version, by the same rules as above.
+
+## What it replaces
+
+- `docs/VARIANTS.md`: decision 3 (a card for every version), and the fix in place under "Editing a chart".
+- `docs/DERIVED_CHARTS.md`: "The model: one row, or two" (now always two, sometimes listed as one) and "Editing" (an edit as a layer on the row).
+- `docs/CHART_EDITOR.md`: "Fix the song" as a change in place. It becomes an edited version made the default. The editor, the other scopes and the
+  roles stand.
+- `docs/RECONCILE.md`: a form that joins a chart's parts and a sheet's, and the open problem of a corrected chart, which a version with one source
+  does not have.
+
+## Open
+
+1. **Setlists that already name the import** when an edited version is made the default. Recommended: say how many upcoming setlists play the import
+   and offer to change them; never silently.
+2. **Past setlists show the lead sheet's words** after the move. Recommended: accept it, as a past setlist is a record of the songs, not of their text.
+3. **The names people see.** Recommended: "Lead sheet" and "SongSelect chart", and an edited version by the name its maker gives it.

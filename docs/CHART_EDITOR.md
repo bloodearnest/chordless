@@ -1,5 +1,8 @@
 # The chart editor: changing a chart, and where the change is kept
 
+> **A new design is under review (2026-12-23): `docs/SONG_VERSIONS.md`.** If approved, an edit always makes a version, and "Fix the song" is no longer
+> a change in place.
+
 Status: **a design, nothing built.** Settled with the user on 2026-12-05 (the decisions are listed at the end). It
 supersedes the "Editing songs" paragraph of `docs/PERSONAL_LAYER.md` and the editor plan in `docs/VARIANTS.md`
 ("Editing a chart"); both point here. The data plumbing it writes through is built: `src/js/chart-edit.ts`
