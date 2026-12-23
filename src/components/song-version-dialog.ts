@@ -10,19 +10,21 @@ import './app-modal.ts'
 import { buttonStyles } from './shared-styles.ts'
 
 /**
- * Which version of a song to open, or to add to a setlist (docs/SONG_VERSIONS.md, "Finding a song"): asked after the song is chosen, and
+ * Which version of a song to open, to add to a setlist, or to have a setlist play instead of another (docs/SONG_VERSIONS.md, "Finding a song"): asked after the song is chosen, and
  * only where it has several. The default is first, then the most recently used, and each says what it offers, who added it and when, and when
- * it was last used. A version that says the same as one listed is behind a button, unless it is what the search found.
+ * it was last used. A version that says the same as one listed is behind a button, unless it is what the search found, or the one playing.
  *
  * Usage:
  *   <song-version-dialog></song-version-dialog>
  *   const version = await dialog.choose(song, db) // a song of findSongs(); undefined where none was chosen
+ *   await dialog.choose(song, db, { playing: uuid }) // says which one the setlist has now
  */
 export class SongVersionDialog extends LitElement {
   static override properties = {
     _song: { state: true },
     _withSheet: { state: true },
     _showBehind: { state: true },
+    _playing: { state: true },
   }
 
   /** The song, as song-choice.ts gives it: with its versions */
@@ -31,6 +33,8 @@ export class SongVersionDialog extends LitElement {
   declare _withSheet: Set<string>
   /** The versions that are not listed are shown too */
   declare _showBehind: boolean
+  /** The version the setlist plays now, where it is asked which it is to play instead */
+  declare _playing: string | undefined
 
   _modal: Ref<AppModal> = createRef()
   /** Settles the open choose() */
@@ -42,6 +46,7 @@ export class SongVersionDialog extends LitElement {
     this._song = null
     this._withSheet = new Set()
     this._showBehind = false
+    this._playing = undefined
   }
 
   static override styles = [
@@ -72,6 +77,7 @@ export class SongVersionDialog extends LitElement {
         gap: 0.25rem 0.5rem;
       }
       .default,
+      .playing,
       .found {
         padding: 0.05rem 0.5rem;
         border-radius: 1em;
@@ -81,6 +87,10 @@ export class SongVersionDialog extends LitElement {
       }
       .found {
         border-style: dashed;
+      }
+      .playing {
+        background: var(--color-info);
+        color: var(--button-text, #fff);
       }
       .about {
         margin-top: 0.2rem;
@@ -97,7 +107,11 @@ export class SongVersionDialog extends LitElement {
   ]
 
   /** Open the dialog for a song; settles when it closes */
-  async choose(song: SongWithContent, db: ChordlessDB): Promise<SongWithContent | undefined> {
+  async choose(
+    song: SongWithContent,
+    db: ChordlessDB,
+    { playing }: { playing?: string } = {}
+  ): Promise<SongWithContent | undefined> {
     this.#settle?.(undefined)
     this.#chosen = undefined
     const chosen = new Promise<SongWithContent | undefined>(resolve => {
@@ -106,7 +120,8 @@ export class SongVersionDialog extends LitElement {
     const { behind = [], found = [] } = song.versions ?? {}
     this._song = song
     this._withSheet = new Set()
-    this._showBehind = behind.some(version => found.includes(version.uuid))
+    this._playing = playing
+    this._showBehind = behind.some(({ uuid }) => uuid === playing || found.includes(uuid))
     void this._findSheets(song, db)
     await this.updateComplete
     this._modal.value?.show()
@@ -159,6 +174,7 @@ export class SongVersionDialog extends LitElement {
         <span class="name">
           ${nameOf(version, this._versions(song))}
           ${version.isDefault ? html`<span class="default">${t('versions-default')}</span>` : nothing}
+          ${version.uuid === this._playing ? html`<span class="playing">${t('version-choose-playing')}</span>` : nothing}
           ${song.versions?.found.includes(version.uuid) ? html`<span class="found">${t('version-choose-found')}</span>` : nothing}
         </span>
         <div class="about">${this._about(version)}</div>

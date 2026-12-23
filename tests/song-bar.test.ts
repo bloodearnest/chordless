@@ -5,7 +5,11 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import { CapoChangeEvent, type CapoSelector } from '../src/components/capo-selector.ts'
 import '../src/components/capo-selector.ts'
-import { type SongBar, SongBarStructureEvent } from '../src/components/song-bar.ts'
+import {
+  type SongBar,
+  SongBarStructureEvent,
+  SongBarVersionEvent,
+} from '../src/components/song-bar.ts'
 import '../src/components/song-bar.ts'
 import { AnnotationRequestEvent } from '../src/components/song-section.ts'
 import {
@@ -78,6 +82,19 @@ describe('song-bar', () => {
     let asked = 0
     element.addEventListener(SongBarStructureEvent.type, () => asked++)
     box(element, 'structure').click()
+    expect(asked).to.equal(1)
+  })
+
+  it('offers the versions of a song that has another, and asks for them', async () => {
+    const element = await show({ leader: false })
+    expect(root(element).querySelector('[data-menu="version"]')).to.equal(null)
+    element.hasVersions = true
+    await element.updateComplete
+    const button = box(element, 'version')
+    expect(button.getAttribute('aria-label')).to.equal('Choose the version for this setlist')
+    let asked = 0
+    element.addEventListener(SongBarVersionEvent.type, () => asked++)
+    button.click()
     expect(asked).to.equal(1)
   })
 

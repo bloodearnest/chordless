@@ -20,6 +20,14 @@ export class SongBarStructureEvent extends Event {
   }
 }
 
+/** The version button was pressed: which of the song's versions the setlist plays (docs/SONG_VERSIONS.md) */
+export class SongBarVersionEvent extends Event {
+  static readonly type = 'song-bar:version'
+  constructor() {
+    super(SongBarVersionEvent.type, { bubbles: true, composed: true })
+  }
+}
+
 /** How the song is shown: its icon, and its name in the list */
 const SHOW: Record<SongDisplay, { icon: IconName; name: () => string }> = {
   lyrics: { icon: 'lyrics', name: () => t('settings-display-lyrics') },
@@ -53,6 +61,7 @@ type Picker = OptionPicker<string | number>
  *   <song-bar slot="bar" ?edit-mode=${…}><capo-selector slot="capo"></capo-selector><pitch-selector slot="pitch"></pitch-selector></song-bar>
  *
  * @fires SongBarStructureEvent - The structure button was pressed
+ * @fires SongBarVersionEvent - The version button was pressed
  * @fires AnnotationRequestEvent - The annotation button was pressed (for the song: sectionIndex 0, place 'song')
  * @fires SongDisplayChangeEvent - Another way to show the song was chosen
  * @fires PadSetChoiceEvent - Other pads were chosen for the song (undefined: the usual)
@@ -65,6 +74,7 @@ export class SongBar extends LitElement {
     sheetUnavailable: { attribute: false },
     structure: { attribute: false },
     hasForm: { attribute: false },
+    hasVersions: { attribute: false },
     leader: { attribute: false },
     capo: { attribute: false },
     pitch: { attribute: false },
@@ -84,6 +94,8 @@ export class SongBar extends LitElement {
   declare structure: Run[] | null
   /** The song has structures to start from (a form): the structure button is offered */
   declare hasForm: boolean
+  /** The song has another version, and which one the setlist plays is the person's to set: the version button is offered */
+  declare hasVersions: boolean
   /** The person controls the setlist: its structure is theirs to set */
   declare leader: boolean
   /** Each shown only where turned on (preferences; the media player and its pads) */
@@ -101,6 +113,7 @@ export class SongBar extends LitElement {
     this.sheetUnavailable = false
     this.structure = null
     this.hasForm = false
+    this.hasVersions = false
     this.leader = false
     this.capo = false
     this.pitch = false
@@ -437,6 +450,17 @@ export class SongBar extends LitElement {
               ><app-icon name="structure" size="20"></app-icon><span class="words">${structure ? shortSummaryOf(structure) : t('song-bar-structure')}</span></button>`
               : nothing
           }
+          ${
+            this.hasVersions
+              ? html`<button
+                class="box"
+                data-menu="version"
+                aria-label=${t('song-bar-version-label')}
+                title=${t('song-bar-version-label')}
+                @click=${() => this.dispatchEvent(new SongBarVersionEvent())}
+              ><app-icon name="layers" size="20"></app-icon><span class="words">${t('song-bar-version')}</span></button>`
+              : nothing
+          }
           <button
             class="box"
             data-menu="annotation"
@@ -471,5 +495,6 @@ declare global {
   }
   interface GlobalEventHandlersEventMap {
     [SongBarStructureEvent.type]: SongBarStructureEvent
+    [SongBarVersionEvent.type]: SongBarVersionEvent
   }
 }

@@ -55,6 +55,9 @@ toast-setlist-restore-failed = Couldn't bring the setlist back.
 toast-setlist-restored = Brought back { $title }.
 
 toast-setlist-song-add-failed = Couldn't add the song to the setlist.
+toast-setlist-version-changed = { $title }: this setlist now has the version “{ $version }”.
+toast-setlist-version-failed = Couldn't change the version of the song.
+toast-setlist-version-not-in-library = “{ $version }” isn't in the church's library yet, so other people couldn't open it. Try again once it is there.
 toast-setlist-song-remove-failed = Couldn't remove the song from the setlist.
 
 toast-setlist-create-failed = Couldn't create the setlist.
@@ -1938,6 +1941,8 @@ versions-merge-button = Merge as a variant
 version-choose-heading = Versions of { $title }
 version-choose-key = Key { $key }
 version-choose-found = Matches your search
+# Beside the version of the song that the setlist has now, where another can be chosen for it.
+version-choose-playing = In this setlist
 
 ## A song's structures, in its info dialog: the orders its sections are sung in (docs/RECONCILE.md, "Structures")
 
@@ -1985,6 +1990,10 @@ song-bar-label = This song
 # On a tablet, beside the icons: the song's structure (where it has none), and an annotation on the whole song.
 song-bar-structure = Structure
 song-bar-annotation = Annotation
+# The button that opens the song's versions, to choose which one this setlist has.
+song-bar-version = Version
+# For a screen reader, and as a tooltip: the version button.
+song-bar-version-label = Choose the version for this setlist
 # For a screen reader, and as a tooltip: the annotation button.
 song-bar-annotation-label = Annotation on the whole song
 # Each person's own, for a screen reader and as a tooltip: { $value } is what is chosen ("Lyrics and chords", "2", "B♭").

@@ -1,4 +1,8 @@
-import { type SongBar, SongBarStructureEvent } from '../src/components/song-bar.ts'
+import {
+  type SongBar,
+  SongBarStructureEvent,
+  SongBarVersionEvent,
+} from '../src/components/song-bar.ts'
 import type { SongDisplay } from '../src/components/song-display.ts'
 import type { SongSection } from '../src/components/song-section.ts'
 import { ChordlessDB } from '../src/js/db.ts'
@@ -30,6 +34,7 @@ import {
 import { loadSetlistLocalState } from '../src/js/setlist/local-state.ts'
 import { getSongUserPrefs, saveSongUserPrefs } from '../src/js/song-user-prefs.ts'
 import { setSpaceReadOnly } from '../src/js/space.ts'
+import { sampleRecord } from './score-sample.ts'
 import { chartOf, must, useSetlistPage } from './setlist-page-harness.ts'
 import { nothingFor, settle } from './test-helpers.ts'
 
@@ -837,6 +842,257 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       await rig.page.chooseSongStructure(1)
       expect(asked[0]).to.deep.include({ form: null })
       expect(song._setlistEntry.structure).to.equal(undefined)
+    })
+
+    describe('play another version of the song', () => {
+      /** Another version of the first song: in A, at 120, with one line of its own */
+      async function another() {
+        const [first] = rig.songs
+        const record = must(await rig.db.getSong(must(first).uuid))
+        const uuid = `other-${crypto.randomUUID()}`
+        await rig.db.saveChordPro({
+          id: `chordpro-${uuid}`,
+          content:
+            '{title: Alpha}\n{key: A}\n\n{start_of_verse: Verse 1}\n[A]Another way\n{end_of_verse}',
+          contentHash: uuid,
+          lastModified: Date.now(),
+        })
+        await rig.db.saveSong({
+          ...record,
+          uuid,
+          variantLabel: 'Acoustic',
+          isDefault: false,
+          chordproFileId: `chordpro-${uuid}`,
+          key: 'A',
+          originalKey: 'A',
+          tempo: 120,
+        })
+        return uuid
+      }
+      const dialog = () => must(rig.root.querySelector('song-version-dialog'))
+      const choose = (uuid: string | undefined) => {
+        const asked: { playing?: string | undefined }[] = []
+        dialog().choose = async (song, _db, options = {}) => {
+          asked.push(options)
+          return [...must(song.versions).listed, ...must(song.versions).behind].find(
+            version => version.uuid === uuid
+          )
+        }
+        return asked
+      }
+      /** The words drawn (each section has its own shadow root) */
+      const text = () =>
+        [
+          ...(rig.root
+            .querySelector<SongDisplay>('#song-0 song-display')
+            ?.shadowRoot?.querySelectorAll('song-section') ?? []),
+        ]
+          .map(section => section.shadowRoot?.textContent)
+          .join(' ')
+      const press = (label: string) => {
+        const shown = must(document.querySelector('app-toast'))
+        must(
+          [...must(shown.shadowRoot).querySelectorAll('button')].find(
+            button => button.textContent?.trim() === label
+          )
+        ).click()
+      }
+      const toastText = () => document.querySelector('app-toast')?.shadowRoot?.textContent ?? ''
+      let made: string
+      beforeEach(async () => {
+        made = await another()
+      })
+      afterEach(async () => {
+        document.querySelector('app-toast')?.remove()
+        await rig.db.deleteSong(made)
+      })
+
+      it('from the bar, drawn where it is, and undone from the toast', async () => {
+        setCapoPreference(true)
+        const setlist = await rig.open(2, {}, { songIndex: 0 })
+        const was = must(rig.songs[0]).uuid
+        const stored = async () => must(must(await rig.db.getSetlist(setlist.id)).songs[0])
+        const structure = { steps: ['v'], from: 'chart' as const, edited: false }
+        await rig.db.updateSetlist(setlist.id, each => {
+          must(each.songs[0]).structure = structure
+        })
+        must(rig.page.songs[0])._setlistEntry.structure = structure
+        must(rig.page.songs[0]).currentCapo = 3
+        const second = rig.page.songs[1]
+        const bar = must($<SongBar>('#song-bar'))
+        await waitUntil(() => bar.hasVersions, 'the bar offers it')
+        const asked = choose(made)
+        bar.dispatchEvent(new SongBarVersionEvent())
+        await waitUntil(() => text().includes('Another'), 'it is drawn')
+        expect(asked).to.deep.equal([{ playing: was }])
+        const entry = await stored()
+        expect(entry).to.deep.include({ songUuid: made, key: 'G', tempo: 90 })
+        expect(entry.structure).to.equal(undefined)
+        expect(rig.page.currentSongIndex).to.equal(0)
+        expect(rig.page.songs[1]).to.equal(second)
+        // (the capo this person set for the song goes with it)
+        expect(rig.page.songs[0]?.currentCapo).to.equal(3)
+        expect(bar.hasVersions).to.equal(true)
+
+        await waitUntil(() => toastText().includes('Acoustic'), 'it says so')
+        press('Undo')
+        await waitUntil(() => text() && !text().includes('Another'), 'it is as it was')
+        expect(await stored()).to.deep.include({ songUuid: was, key: 'G', tempo: 90 })
+        expect((await stored()).structure).to.deep.include({ steps: ['v'] })
+        expect(rig.page.songs[0]?.currentCapo).to.equal(3)
+      })
+
+      it('and undoing it keeps the key set since', async () => {
+        const setlist = await rig.open(2)
+        choose(made)
+        await rig.page.chooseSongVersion(0)
+        await rig.db.updateSetlist(setlist.id, each => {
+          must(each.songs[0]).key = 'D'
+        })
+        await waitUntil(() => toastText().includes('Acoustic'), 'it says so')
+        press('Undo')
+        await waitUntil(
+          () => rig.page.songs[0]?._setlistEntry.songUuid === must(rig.songs[0]).uuid,
+          'it is as it was'
+        )
+        expect(must(await rig.db.getSetlist(setlist.id)).songs[0]?.key).to.equal('D')
+      })
+
+      it('or not, where none, the same one, or no song is chosen', async () => {
+        await rig.open(2)
+        const song = rig.page.songs[0]
+        for (const uuid of [undefined, must(rig.songs[0]).uuid]) {
+          const asked = choose(uuid)
+          await rig.page.chooseSongVersion(0)
+          expect(asked).to.have.length(1)
+        }
+        await rig.page.chooseSongVersion(9)
+        expect(rig.page.songs[0]).to.equal(song)
+      })
+
+      it('or not, where the song was taken out while it was chosen', async () => {
+        const setlist = await rig.open(2)
+        dialog().choose = async song => {
+          await rig.page.deleteSongFromSetlist(0)
+          return must(song.versions).listed.find(version => version.uuid === made)
+        }
+        await rig.page.chooseSongVersion(0)
+        const { songs } = must(await rig.db.getSetlist(setlist.id))
+        expect(songs.map(entry => entry.songUuid)).to.deep.equal([must(rig.songs[1]).uuid])
+      })
+
+      it('but not one the church’s library does not have yet', async () => {
+        await rig.open(2)
+        rig.page._space = async () => ({ team: { churchId: 'church' } }) as never
+        choose(made)
+        await rig.page.chooseSongVersion(0)
+        await waitUntil(() => toastText().includes('library yet'), 'it says so')
+        expect(rig.page.songs[0]?._setlistEntry.songUuid).to.equal(must(rig.songs[0]).uuid)
+      })
+
+      it('or not, where the song, or the version, is no longer in the library', async () => {
+        await rig.open(2)
+        const song = must(rig.page.songs[0])
+        const none = choose(made)
+        must(rig.page.songs[1]).songId = 'none'
+        await rig.page.chooseSongVersion(1)
+        expect(none).to.have.length(0)
+        dialog().choose = async () => ({ uuid: 'deleted' }) as never
+        await rig.page.chooseSongVersion(0)
+        expect(rig.page.songs[0]).to.equal(song)
+        // (and what plays now can be gone itself: the entry is all there is to say which it was)
+        song._canonicalSong = null
+        song._setlistEntry = { ...song._setlistEntry, songUuid: 'gone' }
+        const asked = choose(made)
+        await rig.page.chooseSongVersion(0)
+        expect(asked).to.deep.equal([{ playing: 'gone' }])
+        expect(rig.page.songs[0]).to.equal(song)
+      })
+
+      it('or not, where another device took the song out of the stored setlist', async () => {
+        const setlist = await rig.open(2)
+        await rig.db.updateSetlist(setlist.id, each => {
+          each.songs.shift()
+        })
+        choose(made)
+        await rig.page.chooseSongVersion(0)
+        const { songs } = must(await rig.db.getSetlist(setlist.id))
+        expect(songs.map(entry => entry.songUuid)).to.deep.equal([must(rig.songs[1]).uuid])
+      })
+
+      it('in its lyrics, where it was shown as a lead sheet and this version has none', async () => {
+        const { uuid } = must(rig.songs[0])
+        await rig.db.saveScore(sampleRecord(uuid, 'G'))
+        await rig.open(2, {}, { songIndex: 0 })
+        await rig.page.setMelodyMode(0, true)
+        expect(rig.page._melodyOn.has(0)).to.equal(true)
+        const visits = rig.visited.length
+        choose(made)
+        await rig.page.chooseSongVersion(0)
+        expect(rig.page._melodyOn.has(0)).to.equal(false)
+        expect(rig.visited.slice(visits).map(visit => visit.replace)).to.deep.equal([true])
+        await rig.db.deleteScore(uuid)
+      })
+
+      it('and is saved, and can be undone, once the page has been left', async () => {
+        const setlist = await rig.open(2)
+        const played = async () =>
+          must(await rig.db.getSetlist(setlist.id)).songs[0]?.songUuid ?? ''
+        choose(made)
+        const parse = rig.page.parser.parse.bind(rig.page.parser)
+        rig.page.parser.parse = (...args) => {
+          rig.page.dispose()
+          return parse(...args)
+        }
+        await rig.page.chooseSongVersion(0)
+        expect(await played()).to.equal(made)
+        await waitUntil(() => toastText().includes('Acoustic'), 'it says so')
+        press('Undo')
+        let now = made
+        await waitUntil(async () => {
+          now = await played()
+          return now !== made
+        }, 'it is as it was')
+        expect(now).to.equal(must(rig.songs[0]).uuid)
+      })
+
+      it('and is not undone where the song was taken out of the setlist since', async () => {
+        const setlist = await rig.open(2)
+        choose(made)
+        await rig.page.chooseSongVersion(0)
+        await waitUntil(() => toastText().includes('Acoustic'), 'it says so')
+        await rig.page.deleteSongFromSetlist(0)
+        press('Undo')
+        await settle()
+        const { songs } = must(await rig.db.getSetlist(setlist.id))
+        expect(songs.map(entry => entry.songUuid)).to.deep.equal([must(rig.songs[1]).uuid])
+        expect(toastText()).not.to.include('Couldn')
+      })
+
+      it('and says when it could not be undone', async () => {
+        await rig.open(2)
+        choose(made)
+        await rig.page.chooseSongVersion(0)
+        await waitUntil(() => toastText().includes('Acoustic'), 'it says so')
+        rig.page.editSetlist = async () => {
+          throw new Error('full')
+        }
+        press('Undo')
+        await waitUntil(() => toastText().includes('Couldn'), 'it says so')
+      })
+
+      it('and says when it could not be changed, and tries again', async () => {
+        await rig.open(2)
+        dialog().choose = async () => {
+          throw new Error('no dialog')
+        }
+        await rig.page.chooseSongVersion(0)
+        await waitUntil(() => toastText().includes('Couldn'), 'it says so')
+        choose(made)
+        press('Try again')
+        await waitUntil(() => rig.page.songs[0]?._setlistEntry.songUuid === made, 'it is changed')
+        await waitUntil(() => toastText().includes('Acoustic'), 'it says so')
+      })
     })
 
     it('fill the bar from nothing where it is not there', async () => {

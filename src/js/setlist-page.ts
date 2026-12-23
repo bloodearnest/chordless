@@ -22,7 +22,7 @@ import {
 import { OverviewPrintEvent, OverviewShareEvent } from '../components/setlist-overview.ts'
 import { PrintRequestEvent, type SetlistPrintDialog } from '../components/setlist-print-dialog.ts'
 import { type SetlistShare, SetlistShareChangeEvent } from '../components/setlist-share.ts'
-import { type SongBar, SongBarStructureEvent } from '../components/song-bar.ts'
+import { type SongBar, SongBarStructureEvent, SongBarVersionEvent } from '../components/song-bar.ts'
 import type { SongDisplay } from '../components/song-display.ts'
 import { type SongInfoDialog, SongRangeChangedEvent } from '../components/song-info-dialog.ts'
 import {
@@ -33,6 +33,7 @@ import {
   type SongSettingsPopover,
 } from '../components/song-settings-popover.ts'
 import type { SongStructureDialog } from '../components/song-structure-dialog.ts'
+import type { SongVersionDialog } from '../components/song-version-dialog.ts'
 import { findSetlistSpace, openDefaultSpace } from './all-spaces.ts'
 import { canShareAnnotations, withAnnotations } from './annotations/store.ts'
 import { DoubleClickToggleEvent, SongChangeEvent } from './app-events.ts'
@@ -82,6 +83,7 @@ import { listenForNavigationKeys } from './setlist/keyboard-navigation.ts'
 import { type LayoutWatcher, watchLayout } from './setlist/layout-check.ts'
 import {
   afterMove,
+  carryToVersions,
   clearSetlistLocalState,
   loadSetlistLocalState,
   loadSetlistPitch,
@@ -122,7 +124,10 @@ import {
 } from './setlist/song-window.ts'
 import { WindowTuner, windowLevel } from './setlist/window-tuner.ts'
 import { controlsSetlist } from './setlist-control.ts'
+import { findSongs } from './song-choice.ts'
 import { getSongUserPrefs, setSongUserPref } from './song-user-prefs.ts'
+import { getLibrarySongs } from './song-utils.ts'
+import { entryPlaying } from './song-versions.ts'
 import { songSelectLink } from './songselect-link.ts'
 import { ensureDefaultSpace, getSpaceById, listSpaces, onChordless, syncsBack } from './space.ts'
 import { hasUnsentChanges } from './space-data-runtime.ts'
@@ -147,6 +152,7 @@ import { normalizeCapo } from './utils/capo.ts'
 import { formatSetlistDate, setlistTitle } from './utils/date-utils.ts'
 import { errorMessage } from './utils/errors.ts'
 import { showStatusMessage } from './utils/status-message.ts'
+import { nameOf } from './version-views.ts'
 import type { ViewState } from './views/page-view.ts'
 
 // Configuration constants
@@ -653,6 +659,8 @@ export class SetlistPage {
       // Kick off background pad caching for all keys in this setlist
       preloadPadKeysForSongs(this.songs)
 
+      // (a song may play another version than when this person last saw it: what they keep for it goes with it)
+      await this.#carryToVersions()
       // The annotations on each song, to draw with it
       await this.annotations.load()
       /* v8 ignore next -- the view can be left while the annotations load: the guard every load here has */
@@ -1834,6 +1842,11 @@ export class SetlistPage {
         () => void this.chooseSongStructure(this.currentSongIndex),
         { signal }
       )
+      bar?.addEventListener(
+        SongBarVersionEvent.type,
+        () => void this.chooseSongVersion(this.currentSongIndex),
+        { signal }
+      )
 
       // How the whole song is shown: its lyrics, its chords, both, or its lead sheet
       bar?.addEventListener(
@@ -2601,6 +2614,137 @@ export class SetlistPage {
     await display.updateComplete
     this.sections.applyAll(section)
     await this.applyMelodyMode(index)
+  }
+
+  /**
+   * Choose which version of a song the setlist plays (docs/SONG_VERSIONS.md): for whoever may change the song. The song is drawn again
+   * where it is, so edit mode, and the song in view, stay; and it can be undone
+   */
+  async chooseSongVersion(index: number) {
+    const song = this.songs[index]
+    const dialog = this.root.querySelector<SongVersionDialog>('#song-version-dialog')
+    if (!song || !dialog || !this.mayChangeSong(song)) return
+    const { _setlistEntry: entry } = song
+    const db = this._database()
+    // (an older entry names the song alone: the version shown for it is the one it plays)
+    const playing = song._canonicalSong?.uuid ?? entry.songUuid
+    try {
+      const versions = await getLibrarySongs(db, {
+        withLastUsage: true,
+        allVariants: true,
+        songId: song.songId,
+      })
+      const [choice] = findSongs(versions)
+      if (!choice) return
+      const chosen = await dialog.choose(choice, db, { playing })
+      if (!chosen || chosen.uuid === playing) return
+      const [was, now] = await Promise.all([db.getSong(playing), db.getSong(chosen.uuid)])
+      if (!now) return
+      const version = nameOf(now, versions)
+      // (a version made here has not entered the shared church library: nobody else could open it)
+      if (!entry.local && !now.version && (await this._space()).team?.churchId) {
+        toast(t('toast-setlist-version-not-in-library', { version }))
+        return
+      }
+      const next = entryPlaying(entry, was ?? now, now)
+      const changed = await this.#playVersion(entry, stored => {
+        const { songUuid, songId, key, tempo } = next
+        Object.assign(stored, { songUuid, songId, key, tempo })
+        // (a structure is of the sections of the version it was set on)
+        delete stored.structure
+      })
+      if (!changed) return
+      toast(t('toast-setlist-version-changed', { title: song.title, version }), {
+        action: { label: t('action-undo'), run: () => void this.#undoVersion(entry, next) },
+      })
+    } catch (error) {
+      console.error('Error changing the version of a song:', error)
+      toast(t('toast-setlist-version-failed'), {
+        kind: 'error',
+        details: errorMessage(error),
+        action: {
+          label: t('action-try-again'),
+          run: () => void this.chooseSongVersion(this.songs.indexOf(song)),
+        },
+      })
+    }
+  }
+
+  /** Have the setlist play the version it did; a key, tempo or structure set since is kept */
+  async #undoVersion(before: SetlistEntry, after: SetlistEntry) {
+    try {
+      await this.#playVersion(after, stored => {
+        stored.songUuid = before.songUuid
+        stored.songId = before.songId
+        if (stored.key === after.key) stored.key = before.key
+        if (stored.tempo === after.tempo) stored.tempo = before.tempo
+        if (before.structure && !stored.structure) stored.structure = before.structure
+      })
+    } catch (error) {
+      console.error('Error undoing the version of a song:', error)
+      toast(t('toast-setlist-version-failed'), { kind: 'error', details: errorMessage(error) })
+    }
+  }
+
+  /** Change which version the song of this entry is, wherever it now is in the setlist, and draw that song again; whether it was changed */
+  async #playVersion(entry: SetlistEntry, change: (entry: SetlistEntry) => void) {
+    // (as it is stored: a page left while the song was being drawn has the entry from before)
+    const { songs } = this.currentSetlist as Setlist
+    const index = songs.findIndex(stored => sameSong(stored, entry))
+    const song = this.songs[index]
+    if (!song) return false
+    // (what is kept on this device is read again below)
+    if (!this._disposed) this.saveState()
+    await this.#changeEntry(index, change, false)
+    const saved = this.currentSetlist?.songs[index]
+    // (a page that was left has only to save it; and one drawn again meanwhile has it already)
+    if (this._disposed || this.songs[index] !== song) return true
+    if (!saved || saved.songUuid === song._setlistEntry.songUuid) return false
+    await this.#replaceSong(index, saved)
+    return true
+  }
+
+  /** Draw one song again from another entry, in its place, the rest of the page as it is */
+  async #replaceSong(index: number, entry: SetlistEntry) {
+    const before = this.songs[index]
+    const [song] = await buildRuntimeSongs(
+      { ...(this.currentSetlist as Setlist), songs: [entry] },
+      { db: this._database(), parser: this.parser }
+    )
+    if (this._disposed || !song || this.songs[index] !== before) return
+    this.songs[index] = song
+    preloadPadKeysForSongs([song])
+    await this.#carryToVersions()
+    await this.annotations.load()
+    /* v8 ignore next -- the view can be left while it loads: the guard every draw here has */
+    if (this._disposed || this.songs[index] !== song) return
+    this.loadState()
+
+    const asSheet = this._melodyOn.has(index)
+    if (this._songDrawn(index)) {
+      this._undrawSong(index)
+      // (another text: from its top)
+      this._scrollsWhenDrawn.delete(`song-${index}`)
+      await this._drawSong(index)
+    }
+    this.overview.refreshSongs()
+    this.updateNavigationMenu()
+    if (this.currentSongIndex !== index) return
+    // (its bars, for the click and the pads; and its lead sheet, if it is shown as that and has one)
+    await this.applyMelodyMode(index)
+    void this.header.show(song, true)
+    if (asSheet && !this._melodyOn.has(index)) this.navigateTo(index, { replace: true })
+    this._tellMediaPlayer()
+  }
+
+  /** Move what this person keeps for the songs to the versions of them the setlist plays now */
+  #carryToVersions(): Promise<void> {
+    const db = this._database()
+    return carryToVersions(
+      this.currentSetlistId,
+      this.songs.map(song => song._setlistEntry),
+      async uuid => (await db.getSong(uuid))?.id ?? (await db.getSongIndex(uuid))?.songId
+    )
   }
 
   async changeSongKeyInSetlist(index: number, newKey: string) {
