@@ -2,12 +2,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { SetlistEntry } from '../src/js/data-types.ts'
-import {
-  copyOfStructure,
-  defaultStructure,
-  editedStructure,
-  readStructure,
-} from '../src/js/setlist-structure.ts'
+import { copyOfStructure, editedStructure, readStructure } from '../src/js/setlist-structure.ts'
 import { localRecord, sharedRecord } from '../src/js/space-data-records.ts'
 import type { SpaceSetlist } from '../src/js/space-data-types.ts'
 import { makeEntry, makeSetlist } from './builders.ts'
@@ -16,57 +11,9 @@ const form = (
   structure: 'sheet' | 'chart' | 'edited',
   structures: Record<string, { steps: unknown } | null> = {}
 ) => ({
-  v: 2,
+  v: 3,
   structures: { sheet: null, chart: { steps: ['v', 'c'] }, edited: null, ...structures },
   default: { structure, by: 'code' },
-})
-
-describe('the structure a song is added to a setlist with', () => {
-  it('is a copy of the library’s default', () => {
-    const sheet = { steps: ['v', 'c', 'v', 'c'], sure: true }
-    assert.deepEqual(defaultStructure(form('sheet', { sheet })), {
-      steps: ['v', 'c', 'v', 'c'],
-      from: 'sheet',
-      edited: false,
-    })
-    const edited = { steps: ['c', 'v'] }
-    assert.deepEqual(defaultStructure(form('edited', { edited }))?.from, 'edited')
-  })
-
-  it('is the chart’s where the default names one the song has not', () => {
-    assert.deepEqual(defaultStructure(form('sheet')), {
-      steps: ['v', 'c'],
-      from: 'chart',
-      edited: false,
-    })
-    assert.deepEqual(defaultStructure({ ...form('chart'), default: undefined })?.from, 'chart')
-  })
-
-  it('is none with no form, a form of no version this knows, or no steps', () => {
-    for (const none of [
-      undefined,
-      null,
-      'form',
-      { v: 3 },
-      { v: 2 },
-      form('chart', { chart: { steps: [] } }),
-    ]) {
-      assert.equal(defaultStructure(none), undefined)
-    }
-    assert.equal(defaultStructure(form('chart', { chart: { steps: ['v', ''] } })), undefined)
-  })
-
-  it('is a first version form’s one order: the person’s, the sheet’s or the guess', () => {
-    const v1 = (from: string, confirmed = false) => ({
-      v: 1,
-      flow: { steps: ['v'], from, confirmed },
-    })
-    assert.equal(defaultStructure(v1('person'))?.from, 'edited')
-    assert.equal(defaultStructure(v1('sheet', true))?.from, 'edited')
-    assert.equal(defaultStructure(v1('sheet'))?.from, 'sheet')
-    assert.equal(defaultStructure(v1('guess'))?.from, 'chart')
-    assert.equal(defaultStructure({ v: 1 }), undefined)
-  })
 })
 
 describe('a structure a leader sets', () => {
@@ -79,6 +26,7 @@ describe('a structure a leader sets', () => {
     })
     assert.equal(copyOfStructure(form('chart'), 'edited'), undefined)
     assert.equal(copyOfStructure({ v: 1 }, 'chart'), undefined)
+    assert.equal(copyOfStructure({ ...form('chart'), v: 2 }, 'chart'), undefined)
   })
 
   it('is edited where its steps change, and stays so', () => {

@@ -4,14 +4,24 @@
  * removing the edited one). Pure: the form is read and given back, and the caller keeps it. Only types are read from
  * `song-form-document.ts`, so the library does not load the code that works a form out.
  */
-import type { Doubt, FormDocument, StructureName } from './song-form-document.ts'
+import type {
+  Doubt,
+  FormDocument,
+  FormDocumentSection,
+  SheetPart,
+  StructureName,
+} from './song-form-document.ts'
 import { t } from './text.ts'
 
-/** A section a structure can name: its lasting id and its name in the chart ("Chorus 1") */
+/**
+ * A part a structure can name, the exact one sung: a place the chart writes a section, by the chart's label ("Chorus 1b"), or a row
+ * of a box of the lead sheet, by the sheet's name ("CHORUS 1a"; "VERSE · 2" for its second row of words)
+ */
 export interface StructureSection {
+  /** The part's lasting id in the form (`ChartPart.id`, `SheetPart.id`) */
   id: string
   name: string
-  /** What kind of section it is (`SectionKind`: "chorus"), for its short code */
+  /** What kind of section it is a part of (`SectionKind`: "chorus"), for its short code */
   kind?: string
 }
 
@@ -23,8 +33,10 @@ export interface Run {
 
 export interface ShownStructure {
   name: StructureName
-  /** Its steps, those of its sections that are in the form, a section sung again straight after itself one with its times */
+  /** Its steps, those of its parts that are in the form, a part sung again straight after itself one with its times */
   runs: Run[]
+  /** The parts that can be added to it in an editor: the sheet's for the sheet's (or one edited from it), else the chart's */
+  parts: StructureSection[]
   /** The one a leader starts from when they set the song's structure in a setlist */
   isDefault: boolean
   /** Why the sheet's is not sure (none for the chart's and the edited one) */
@@ -34,8 +46,6 @@ export interface ShownStructure {
 
 export interface SongStructures {
   structures: ShownStructure[]
-  /** The song's sections, which an edited structure can name */
-  sections: StructureSection[]
   /** A person chose the default (not this code) */
   chosen: boolean
 }
@@ -67,18 +77,59 @@ export function chosenStructure(
   )
 }
 
-/** A form of the version this reads (2), or none */
+/** A form of the version this reads (3), or none */
 export function formOf(form: unknown): FormDocument | null {
   const kept = form as FormDocument | null | undefined
-  return kept?.v === 2 && kept.structures?.chart && Array.isArray(kept.sections) ? kept : null
+  return kept?.v === 3 && kept.structures?.chart && Array.isArray(kept.sections) ? kept : null
+}
+
+/** A row of a box is no step of its own: words for another row, a pickup into the next box, or a section within it */
+const NOT_SUNG: ReadonlySet<SheetPart['by']> = new Set(['alternate', 'pickup', 'within'])
+
+/** The parts of a form a structure can name, the chart's and the sheet's, by their ids */
+function partsOf(kept: FormDocument): {
+  chart: StructureSection[]
+  sheet: StructureSection[]
+  byId: Map<string, StructureSection>
+} {
+  const sung = (section: FormDocumentSection) =>
+    section.sheet.filter(part => !NOT_SUNG.has(part.by))
+  // (a box with words for more than one verse, a row each: each row by its number)
+  const rows = new Map<string, number>()
+  for (const part of kept.sections.flatMap(sung)) {
+    const box = `${part.box}:${part.name}`
+    rows.set(box, Math.max(rows.get(box) ?? 0, part.row + 1))
+  }
+  const chart = kept.sections.flatMap(section =>
+    section.chart.map(part => ({
+      id: part.id,
+      name: part.label || section.name,
+      kind: section.kind,
+    }))
+  )
+  const sheet = kept.sections.flatMap(section =>
+    sung(section)
+      .filter(part => part.sure)
+      .map(part => {
+        const name = part.name || section.name
+        return {
+          id: part.id,
+          name:
+            (rows.get(`${part.box}:${part.name}`) as number) > 1
+              ? t('structure-sheet-row', { name, row: part.row + 1 })
+              : name,
+          kind: section.kind,
+        }
+      })
+  )
+  return { chart, sheet, byId: new Map([...chart, ...sheet].map(part => [part.id, part])) }
 }
 
 /** What a song's form says of its structures, the edited one first, then the sheet's and the chart's; none with no form */
 export function songStructures(form: unknown): SongStructures | null {
   const kept = formOf(form)
   if (!kept) return null
-  const sections = kept.sections.map(({ id, name, kind }) => ({ id, name, kind }))
-  const byId = new Map(sections.map(section => [section.id, section]))
+  const { byId } = partsOf(kept)
   const structures = NAMES.flatMap(name => {
     const structure = kept.structures[name]
     if (!structure) return []
@@ -88,20 +139,33 @@ export function songStructures(form: unknown): SongStructures | null {
       {
         name,
         runs,
+        parts: partsFor(structure.steps, kept),
         isDefault: kept.default.structure === name,
         why: sheet?.why ?? [],
         sure: sheet ? sheet.sure : true,
       },
     ]
   })
-  return { structures, sections, chosen: kept.default.by === 'person' }
+  return { structures, chosen: kept.default.by === 'person' }
 }
 
-/** A structure's steps (ids) as runs of the sections of a song's form, those the form has not left out; none with no form */
+/** A structure's steps (part ids) as runs of the parts of a song's form, those the form has not left out; none with no form */
 export function runsFor(steps: string[], form: unknown): Run[] {
   const kept = formOf(form)
-  const byId = new Map(kept?.sections.map(({ id, name, kind }) => [id, { id, name, kind }]) ?? [])
+  const byId = kept ? partsOf(kept).byId : new Map<string, StructureSection>()
   return runsOf(steps.flatMap(id => byId.get(id) ?? []))
+}
+
+/**
+ * The parts that can be added to a structure with these steps: the sheet's where it names the sheet's parts (it is the sheet's, or
+ * edited from it), else the chart's
+ */
+export function partsFor(steps: string[], form: unknown): StructureSection[] {
+  const kept = formOf(form)
+  if (!kept) return []
+  const { chart, sheet } = partsOf(kept)
+  const sheetIds = new Set(sheet.map(part => part.id))
+  return steps.some(id => sheetIds.has(id)) ? sheet : chart
 }
 
 /** Runs as one line, for a summary: "Verse 1 · Chorus ×2 · Bridge" */
@@ -149,7 +213,7 @@ export function shortSummaryOf(runs: Run[]): string {
     .join(' ')
 }
 
-/** Steps as runs: a section sung again straight after itself is one, with how many times */
+/** Steps as runs: a part sung again straight after itself is one, with how many times */
 export function runsOf(steps: StructureSection[]): Run[] {
   const runs: Run[] = []
   for (const section of steps) {
@@ -165,7 +229,7 @@ export function tidyRuns(runs: Run[]): Run[] {
   return runsOf(runs.flatMap(run => Array.from({ length: run.times }, () => run.section)))
 }
 
-/** Runs as steps, the ids of their sections: each as many times as it is sung */
+/** Runs as steps, the ids of their parts: each as many times as it is sung */
 export function stepsOf(runs: Run[]): string[] {
   return runs.flatMap(run => Array.from({ length: run.times }, () => run.section.id))
 }
@@ -176,7 +240,7 @@ export function withDefault(form: FormDocument, name: StructureName): FormDocume
 }
 
 /**
- * The form with a structure a person edited (the sections' ids, in the order sung): the default from now on, which a form worked out
+ * The form with a structure a person edited (the parts' ids, in the order sung): the default from now on, which a form worked out
  * again keeps. `by` is who, `at` when (an ISO time)
  */
 export function withEdited(
@@ -184,8 +248,8 @@ export function withEdited(
   steps: string[],
   { by, at }: { by?: string; at: string }
 ): FormDocument {
-  const known = new Set(form.sections.map(section => section.id))
-  const kept = steps.filter(id => known.has(id))
+  const { byId } = partsOf(form)
+  const kept = steps.filter(id => byId.has(id))
   if (!kept.length) return form
   const edited = { steps: kept, ...(by ? { by } : {}), at }
   const structures = { ...form.structures, edited }

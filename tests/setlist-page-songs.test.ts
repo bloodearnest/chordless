@@ -1,7 +1,7 @@
 import { type SongBar, SongBarStructureEvent } from '../src/components/song-bar.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { SpaceDataStore } from '../src/js/space-data-store.ts'
-import { makeEntry } from './builders.ts'
+import { makeEntry, makeFormSection } from './builders.ts'
 import { deleteDatabase, waitUntil } from './test-helpers.ts'
 /**
  * What the setlist page does with a song's sections, key, tempo, capo and settings, and the state
@@ -697,7 +697,7 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       const setlist = await rig.open(2)
       const song = await rig.saveSong('Echo', 'E', 100)
       const form = {
-        v: 2,
+        v: 3,
         structures: {
           sheet: { steps: ['v', 'c', 'v'], sure: true },
           chart: { steps: ['v'] },
@@ -716,11 +716,8 @@ describe('the setlist page: sections, key, tempo and capo', () => {
     it('take the structure a leader chooses, lose it when they remove it, and keep it when they change nothing', async () => {
       const setlist = await rig.open(2)
       const form = {
-        v: 2,
-        sections: [
-          { id: 'v', name: 'Verse' },
-          { id: 'c', name: 'Chorus' },
-        ],
+        v: 3,
+        sections: [makeFormSection('v', 'Verse', 0), makeFormSection('c', 'Chorus', 1)],
         structures: { sheet: null, chart: { steps: ['v', 'c'] }, edited: null },
         default: { structure: 'chart', by: 'code' },
       }
@@ -756,11 +753,8 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       const setlist = await rig.open(2)
       const song = must(rig.page.songs[0])
       song.form = {
-        v: 2,
-        sections: [
-          { id: 'v', name: 'Verse 1', kind: 'verse' },
-          { id: 'c', name: 'Chorus', kind: 'chorus' },
-        ],
+        v: 3,
+        sections: [makeFormSection('v', 'Verse 1', 0), makeFormSection('c', 'Chorus', 1)],
         structures: { sheet: null, chart: { steps: ['v', 'c'] }, edited: null },
         default: { structure: 'chart', by: 'code' },
       }

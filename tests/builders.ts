@@ -16,6 +16,7 @@ import type {
 } from '../src/js/data-types.ts'
 import type { ImportedSong } from '../src/js/email-setlist.ts'
 import type { PadSet } from '../src/js/pad-set-service.ts'
+import type { FormDocumentSection } from '../src/js/song-form-document.ts'
 
 const NOW = '2026-10-11T10:00:00.000Z'
 
@@ -121,3 +122,18 @@ export const makeAnnotation = (
   anchor: ChartAnnotation['anchor'] = { kind: 'song' },
   text = id
 ): ChartAnnotation => ({ id, anchor, body: { kind: 'text', text }, modified: NOW })
+
+/**
+ * A section of a song's form (`FormDocument`, v3), written once in the chart and boxed once on the lead sheet: its chart's part has the
+ * id `id` (at the chart's section `at`), its sheet's part `s` + `id` (named as the sheet names it, "CHORUS")
+ */
+export const makeFormSection = (id: string, name: string, at: number): FormDocumentSection => ({
+  id: `section-${id}`,
+  kind: name.toLowerCase().replace(/ \d+$/, ''),
+  name,
+  words: true,
+  chart: [{ id, label: name, at: [at], relation: 'first' }],
+  sheet: [
+    { id: `s${id}`, box: at, name: name.toUpperCase(), row: 0, part: id, by: 'name', sure: true },
+  ],
+})

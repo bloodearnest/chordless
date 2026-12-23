@@ -7,6 +7,7 @@ import {
   codeOf,
   defaultOf,
   formOf,
+  partsFor,
   runsFor,
   runsOf,
   shortSummaryOf,
@@ -20,22 +21,33 @@ import {
 } from '../src/js/song-structures.ts'
 import { mayChangeSong } from '../src/js/team-roles.ts'
 
-const section = (id: string, name: string) => ({
-  id,
+/** A section written once in the chart (its part's id `id`) and boxed once on the sheet (`s` + `id`) */
+const section = (id: string, name: string, at: number) => ({
+  id: `section-${id}`,
   kind: name.toLowerCase(),
   name,
   words: true,
-  chart: [],
-  sheet: [],
+  chart: [{ id, label: name, at: [at], relation: 'first' as const }],
+  sheet: [
+    {
+      id: `s${id}`,
+      box: at,
+      name: name.toUpperCase(),
+      row: 0,
+      part: id,
+      by: 'name' as const,
+      sure: true,
+    },
+  ],
 })
 
 const form = (overrides: Partial<FormDocument> = {}): FormDocument => ({
-  v: 2,
-  made: { chart: 'c', sheet: 's', by: 5 },
-  sections: [section('v', 'Verse'), section('c', 'Chorus'), section('b', 'Bridge')],
+  v: 3,
+  made: { chart: 'c', sheet: 's', by: 8 },
+  sections: [section('v', 'Verse', 0), section('c', 'Chorus', 1), section('b', 'Bridge', 2)],
   unplaced: [],
   structures: {
-    sheet: { steps: ['v', 'c', 'v', 'c', 'b', 'c', 'c'], sure: true },
+    sheet: { steps: ['sv', 'sc', 'sv', 'sc', 'sb', 'sc', 'sc'], sure: true },
     chart: { steps: ['v', 'c', 'b'] },
     edited: null,
   },
@@ -45,7 +57,7 @@ const form = (overrides: Partial<FormDocument> = {}): FormDocument => ({
 })
 
 describe('a song’s structures', () => {
-  it('are the edited one, the sheet’s and the chart’s, by their sections’ names, with the default marked', () => {
+  it('are the edited one, the sheet’s and the chart’s, each by its own parts’ names, with the default marked', () => {
     const shown = songStructures(form())
     assert.deepEqual(
       shown?.structures.map(structure => [
@@ -54,22 +66,97 @@ describe('a song’s structures', () => {
         structure.isDefault,
       ]),
       [
-        ['sheet', 'Verse×1 Chorus×1 Verse×1 Chorus×1 Bridge×1 Chorus×2', true],
+        ['sheet', 'VERSE×1 CHORUS×1 VERSE×1 CHORUS×1 BRIDGE×1 CHORUS×2', true],
         ['chart', 'Verse×1 Chorus×1 Bridge×1', false],
       ]
     )
-    assert.deepEqual(shown?.sections, [
-      { id: 'v', name: 'Verse', kind: 'verse' },
-      { id: 'c', name: 'Chorus', kind: 'chorus' },
-      { id: 'b', name: 'Bridge', kind: 'bridge' },
-    ])
+    // (an editor of each adds its own kind of part)
+    assert.deepEqual(
+      shown?.structures.map(structure => structure.parts.map(part => part.id)),
+      [
+        ['sv', 'sc', 'sb'],
+        ['v', 'c', 'b'],
+      ]
+    )
+    assert.deepEqual(shown?.structures[1]?.parts[0], { id: 'v', name: 'Verse', kind: 'verse' })
     assert.equal(shown?.chosen, false)
+  })
+
+  it('name a chart’s part by its label, and a row of a box with words for more than one verse by its number', () => {
+    const verse = {
+      id: 'section-v',
+      kind: 'verse',
+      name: 'Verse',
+      words: true,
+      chart: [
+        { id: 'v1', label: 'Verse 1a', at: [0], relation: 'first' as const },
+        { id: 'v2', label: '', at: [2], relation: 'some-words' as const },
+      ],
+      sheet: [0, 1].map(row => ({
+        id: `sv${row}`,
+        box: 0,
+        name: 'VERSE',
+        row,
+        part: row ? 'v2' : 'v1',
+        by: 'words' as const,
+        sure: true,
+      })),
+    }
+    const kept = form({
+      sections: [
+        {
+          ...verse,
+          sheet: [
+            ...verse.sheet,
+            // (words for another row, and one not sure: no part a structure names)
+            {
+              ...(verse.sheet[0] as (typeof verse.sheet)[number]),
+              id: 'alt',
+              by: 'alternate' as const,
+            },
+            {
+              ...(verse.sheet[0] as (typeof verse.sheet)[number]),
+              id: 'unsure',
+              row: 2,
+              sure: false,
+            },
+            // (a box with no name: its section's)
+            {
+              ...(verse.sheet[0] as (typeof verse.sheet)[number]),
+              id: 'unnamed',
+              box: 1,
+              name: '',
+            },
+          ],
+        },
+      ],
+      structures: {
+        sheet: { steps: ['sv0', 'sv1', 'unnamed'], sure: true },
+        chart: { steps: ['v1', 'v2'] },
+        edited: null,
+      },
+    })
+    const [sheet, chart] = songStructures(kept)?.structures ?? []
+    assert.deepEqual(
+      sheet?.runs.map(run => run.section.name),
+      ['VERSE · 1', 'VERSE · 2', 'Verse']
+    )
+    assert.deepEqual(
+      sheet?.parts.map(part => part.id),
+      ['sv0', 'sv1', 'unnamed']
+    )
+    // (a part with no label of its own is its section's name)
+    assert.deepEqual(
+      chart?.runs.map(run => run.section.name),
+      ['Verse 1a', 'Verse']
+    )
+    assert.deepEqual(shortSummaryOf(sheet?.runs ?? []), 'V1 V2 V')
   })
 
   it('say why the sheet’s is not sure, and leave out a step naming a section the form has not', () => {
     const doubtful = form({
       structures: {
-        sheet: { steps: ['v', 'v', 'gone', 'c'], sure: false, why: ['ending-mark'] },
+        sheet: { steps: ['sv', 'sv', 'gone', 'sc'], sure: false, why: ['ending-mark'] },
         chart: { steps: ['v'] },
         edited: { steps: ['c'] },
       },
@@ -83,8 +170,8 @@ describe('a song’s structures', () => {
         false,
         ['ending-mark'],
         [
-          ['v', 2],
-          ['c', 1],
+          ['sv', 2],
+          ['sc', 1],
         ],
       ]
     )
@@ -103,7 +190,13 @@ describe('a song’s structures', () => {
   })
 
   it('are none with no form, or one of a version this does not read', () => {
-    for (const none of [undefined, null, { v: 1 }, { v: 2 }, { v: 2, structures: {} }]) {
+    for (const none of [
+      undefined,
+      null,
+      { v: 1 },
+      form({ v: 2 } as unknown as Partial<FormDocument>),
+      { v: 3, structures: {} },
+    ]) {
       assert.equal(songStructures(none), null)
       assert.equal(formOf(none), null)
     }
@@ -124,7 +217,7 @@ describe('runs: a section and how many times it is sung in a row', () => {
     assert.deepEqual(stepsOf(runs), ['v', 'c', 'c', 'v'])
   })
 
-  it('are a structure’s steps by the sections of a form, those it has not left out, and none with no form', () => {
+  it('are a structure’s steps by the parts of a form, those it has not left out, and none with no form', () => {
     assert.deepEqual(
       runsFor(['v', 'c', 'c', 'gone'], form()).map(run => [run.section.name, run.times]),
       [
@@ -132,7 +225,23 @@ describe('runs: a section and how many times it is sung in a row', () => {
         ['Chorus', 2],
       ]
     )
+    assert.deepEqual(
+      runsFor(['sv', 'sc'], form()).map(run => run.section.name),
+      ['VERSE', 'CHORUS']
+    )
     assert.deepEqual(runsFor(['v'], null), [])
+  })
+
+  it('offer the parts of the kind a structure’s steps are: the sheet’s for steps of the sheet, else the chart’s', () => {
+    assert.deepEqual(
+      partsFor(['sc', 'sv'], form()).map(part => part.id),
+      ['sv', 'sc', 'sb']
+    )
+    assert.deepEqual(
+      partsFor(['c'], form()).map(part => part.id),
+      ['v', 'c', 'b']
+    )
+    assert.deepEqual(partsFor(['c'], null), [])
   })
 
   it('are a short line where there is little room: each section’s code and number, the times beside it', () => {
@@ -178,7 +287,7 @@ describe('changing a song’s structures', () => {
     assert.deepEqual(withDefault(form(), 'edited').default, { structure: 'sheet', by: 'code' })
   })
 
-  it('keeps an edited one, which is then the default, without the sections the form has not', () => {
+  it('keeps an edited one, which is then the default, without the parts the form has not', () => {
     const edited = withEdited(form(), ['c', 'x', 'v', 'c'], {
       by: 'p1',
       at: '2026-12-21T00:00:00Z',

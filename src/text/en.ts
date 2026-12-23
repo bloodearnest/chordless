@@ -1900,6 +1900,9 @@ structure-move-down = Move { $section } down
 structure-take-out = Take { $section } out
 # How many times a section is sung in a row, beside it.
 structure-times = ×{ $times }
+# A row of words of a box of the lead sheet with words for more than one verse, as a structure names it: { $name } is the box's name
+# ("VERSE"), { $row } which row (2 for its second verse).
+structure-sheet-row = { $name } · { $row }
 # The count beside a section being edited, for a screen reader.
 structure-times-label = { $section }, { $times ->
     [one] once

@@ -6,7 +6,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { ScoreMeasure } from '../src/js/score.ts'
-import { FORM_VERSION, formDocument, isCurrent } from '../src/js/song-form-document.ts'
+import {
+  FORM_VERSION,
+  type FormDocument,
+  formDocument,
+  isCurrent,
+} from '../src/js/song-form-document.ts'
 import { isUlid } from '../src/js/ulid.ts'
 import { bar, melodyOf, note } from './score-build.ts'
 
@@ -36,6 +41,22 @@ const sheetOf = (boxes: ScoreMeasure[][]) => {
   )
   return { score, musicxml: JSON.stringify(boxes.length) + boxes.map(b => b.length).join(',') }
 }
+/** The section a step is a part of: one of its places in the chart, or of its rows on the sheet */
+const sectionOf = (form: FormDocument, id: string) =>
+  form.sections.find(
+    section =>
+      section.chart.some(part => part.id === id) || section.sheet.some(part => part.id === id)
+  )
+/** The exact part a step is: the chart's label, or the sheet's box name and row */
+const partOf = (form: FormDocument, id: string) => {
+  for (const section of form.sections) {
+    const chart = section.chart.find(part => part.id === id)
+    if (chart) return chart.label
+    const sheet = section.sheet.find(part => part.id === id)
+    if (sheet) return `${sheet.name}:${sheet.row}`
+  }
+  return undefined
+}
 /** The structure a form uses where a setlist chooses none */
 const used = (form: Awaited<ReturnType<typeof formDocument>>) =>
   (form.structures[form.default.structure] ?? form.structures.chart).steps
@@ -46,7 +67,7 @@ const VERSE2 = ['daco', 'dado', 'dafo', 'dago']
 
 test('a song with no lead sheet: its chart’s sections with ids of their own, and the order guessed', async () => {
   const form = await formDocument(CHART, null)
-  assert.equal(form.v, 2)
+  assert.equal(form.v, 3)
   assert.equal(form.made.by, FORM_VERSION)
   assert.equal(form.made.sheet, null)
   assert.deepEqual(
@@ -63,7 +84,7 @@ test('a song with no lead sheet: its chart’s sections with ids of their own, a
   )
   assert.ok(form.sections.every(section => isUlid(section.id)))
   assert.equal(new Set(form.sections.map(section => section.id)).size, 3)
-  const name = (id: string) => form.sections.find(section => section.id === id)?.name
+  const name = (id: string) => sectionOf(form, id)?.name
   assert.equal(form.default.structure, 'chart')
   assert.deepEqual(used(form).map(name), ['Verse 1', 'Chorus', 'Verse 2', 'Chorus'])
   assert.equal(form.split, null)
@@ -80,7 +101,7 @@ test('with a lead sheet: its parts bound to the sections, and the order it plays
     box('CHORUS', CHORUS),
   ])
   const form = await formDocument(CHART, sheet)
-  const name = (id: string) => form.sections.find(section => section.id === id)?.name
+  const name = (id: string) => sectionOf(form, id)?.name
   assert.deepEqual([form.default.structure, form.structures.sheet?.sure], ['sheet', true])
   assert.deepEqual(used(form).map(name), ['Verse 1', 'Chorus', 'Verse 2', 'Chorus'])
   assert.deepEqual(
@@ -121,6 +142,12 @@ test('a part only the sheet has is a section of its own, and a part bound to not
   )
   // (with a part of the sheet bound to nothing, its order is not the sheet's: the guess stands)
   assert.equal(form.default.structure, 'chart')
+  // (worked out again, the part left for a person keeps its id)
+  const again = await formDocument(CHART, sheet, { previous: form })
+  assert.deepEqual(
+    again.unplaced.map(part => part.id),
+    form.unplaced.map(part => part.id)
+  )
 })
 
 test('an unnamed first box with no words, where the chart has no intro, is an intro only the sheet has', async () => {
@@ -145,7 +172,7 @@ test('a section repeated on the sheet is a step each time it is sung: the times 
     CHART,
     sheetOf([box('VERSE 1', VERSE1), repeated, box('VERSE 2', VERSE2)])
   )
-  const name = (id: string) => form.sections.find(section => section.id === id)?.name
+  const name = (id: string) => sectionOf(form, id)?.name
   assert.deepEqual(form.structures.sheet?.steps.map(name), [
     'Verse 1',
     'Chorus',
@@ -176,19 +203,37 @@ test('a section without words repeated on the sheet is one step: only the sung s
     chart,
     sheetOf([intro, box('VERSE 1', VERSE1), repeated(box('CHORUS', CHORUS))])
   )
-  const name = (id: string) => form.sections.find(section => section.id === id)?.name
+  const name = (id: string) => sectionOf(form, id)?.name
   assert.deepEqual(form.structures.sheet?.steps.map(name), ['Intro', 'Verse 1', 'Chorus', 'Chorus'])
+  // (and two boxes of it in a row, each its own part of the sheet: one step, the first)
+  const instrumental = () =>
+    [1, 2, 3].map(n => bar([note('C')], { number: n, section: n === 1 ? 'INTRO' : undefined }))
+  const twice = await formDocument(
+    chart,
+    sheetOf([box('VERSE 1', VERSE1), instrumental(), instrumental(), box('CHORUS', CHORUS)])
+  )
+  const steps = twice.structures.sheet?.steps ?? []
+  assert.deepEqual(
+    steps.map(id => sectionOf(twice, id)?.name),
+    ['Verse 1', 'Intro', 'Chorus']
+  )
+  assert.equal(partOf(twice, steps[1] as string), 'INTRO:0')
+  assert.equal(sectionOf(twice, steps[1] as string)?.sheet.length, 2)
 })
 
-test('worked out again, a form keeps its sections’ ids, a structure a person edited, and a default a person chose', async () => {
+test('worked out again, a form keeps its sections’ and parts’ ids, a structure a person edited, and a default a person chose', async () => {
   const sheet = sheetOf([box('VERSE 1', VERSE1), box('CHORUS', CHORUS), box('VERSE 2', VERSE2)])
   const first = await formDocument(CHART, sheet)
   const again = await formDocument(CHART, sheet, { previous: first })
-  assert.deepEqual(
-    again.sections.map(section => section.id),
-    first.sections.map(section => section.id)
-  )
-  // (an edited structure is kept, with the ids it names, even where the chart is changed: a section gone is left out of it; and it
+  const ids = (form: FormDocument) =>
+    form.sections.map(section => [
+      section.id,
+      section.chart.map(part => part.id),
+      section.sheet.map(part => part.id),
+    ])
+  assert.deepEqual(ids(again), ids(first))
+  assert.deepEqual(again.structures, first.structures)
+  // (an edited structure is kept, with the ids it names, even where the chart is changed: a part gone is left out of it; and it
   // is the default)
   const steps = [...first.structures.chart.steps].reverse()
   const theirs = {
@@ -200,12 +245,13 @@ test('worked out again, a form keeps its sections’ ids, a structure a person e
   }
   const changed = CHART.replace('{comment: Verse 2}\n[G]daco dado dafo dago', '')
   const kept = await formDocument(changed, null, { previous: theirs })
-  const known = new Set(kept.sections.map(section => section.id))
+  const known = new Set(kept.sections.flatMap(section => section.chart.map(part => part.id)))
   assert.deepEqual(kept.structures.edited, {
     steps: steps.filter(id => known.has(id)),
     by: 'someone',
     at: '2026-12-21T00:00:00Z',
   })
+  assert.equal(kept.structures.edited?.steps.length, steps.length - 1)
   assert.deepEqual(kept.default, { structure: 'edited', by: 'code' })
   // (a default a person chose is kept, where that structure is still there)
   const chose = { ...first, default: { structure: 'chart' as const, by: 'person' as const } }
@@ -218,15 +264,82 @@ test('worked out again, a form keeps its sections’ ids, a structure a person e
     structure: 'chart',
     by: 'code',
   })
-  // (a form of the first version kept an order a person set or confirmed: it is the edited structure)
-  const v1 = {
-    v: 1 as const,
-    sections: first.sections,
-    flow: { steps, from: 'guess' as const, confirmed: true },
-  }
-  assert.deepEqual((await formDocument(CHART, sheet, { previous: v1 })).structures.edited, {
-    steps,
-  })
+  // (a form of an older version keeps nothing: its structures named sections, not parts)
+  const older = { ...theirs, v: 2 } as unknown as FormDocument
+  const fresh = await formDocument(CHART, sheet, { previous: older })
+  assert.equal(fresh.structures.edited, null)
+  assert.notDeepEqual(ids(fresh), ids(first))
+})
+
+test('each step is the exact part sung: the chart’s place for the chart’s structure, the sheet’s row for the sheet’s', async () => {
+  // (the chorus written twice, its second with other words: Chorus 1a and Chorus 1b, one section)
+  const chart = [
+    '{title: Song}',
+    '{key: G}',
+    '{comment: Verse 1}',
+    '[G]baco bado bafo bago',
+    '{comment: Chorus 1a}',
+    '[C]caco cado cafo cago',
+    '{comment: Verse 2}',
+    '[G]daco dado dafo dago',
+    '{comment: Chorus 1b}',
+    '[C]keco kedo kefo kego',
+  ].join('\n')
+  const CHORUS_B = ['keco', 'kedo', 'kefo', 'kego']
+  const form = await formDocument(
+    chart,
+    sheetOf([
+      box('VERSE 1', VERSE1),
+      box('CHORUS 1a', CHORUS),
+      box('VERSE 2', VERSE2),
+      box('CHORUS 1b', CHORUS_B),
+    ])
+  )
+  const chorus = form.sections.find(section => section.name === 'Chorus 1')
+  assert.deepEqual(
+    chorus?.chart.map(part => [part.label, part.at]),
+    [
+      ['Chorus 1a', [1]],
+      ['Chorus 1b', [3]],
+    ]
+  )
+  // (each part has an id of its own, and each of the sheet's is bound to the chart's part it is)
+  const parts = form.sections.flatMap(section => [...section.chart, ...section.sheet])
+  assert.ok(parts.every(part => isUlid(part.id)))
+  assert.equal(new Set(parts.map(part => part.id)).size, parts.length)
+  assert.deepEqual(
+    chorus?.sheet.map(part => [part.name, partOf(form, part.part as string)]),
+    [
+      ['CHORUS 1a', 'Chorus 1a'],
+      ['CHORUS 1b', 'Chorus 1b'],
+    ]
+  )
+  assert.deepEqual(
+    form.structures.chart.steps.map(id => partOf(form, id)),
+    ['Verse 1', 'Chorus 1a', 'Verse 2', 'Chorus 1b']
+  )
+  assert.deepEqual(
+    form.structures.sheet?.steps.map(id => partOf(form, id)),
+    ['VERSE 1:0', 'CHORUS 1a:0', 'VERSE 2:0', 'CHORUS 1b:0']
+  )
+})
+
+test('a section the chart goes on with (~~) is one part, all its places', async () => {
+  const chart = [
+    '{title: Song}',
+    '{key: G}',
+    '{comment: Verse 1}',
+    '[G]baco bado bafo bago',
+    '{comment: ~~}',
+    '[G]bico bido bifo bigo',
+    '{comment: Chorus}',
+    '[C]caco cado cafo cago',
+  ].join('\n')
+  const form = await formDocument(chart, null)
+  assert.deepEqual(
+    form.sections.map(section => section.chart.map(part => [part.label, part.at])),
+    [[['Verse 1', [0, 1]]], [['Chorus', [2]]]]
+  )
 })
 
 test('a form is current only for the chart, the sheet and the code it was worked out from', async () => {
@@ -302,9 +415,7 @@ test('a phrase repeated inside a section is one go of it; a section with a verse
     sheetOf([repeated(box('VERSE 1', VERSE1), 0, 0), box('CHORUS', CHORUS)])
   )
   const named = (form: typeof phrase) =>
-    (form.structures.sheet?.steps ?? []).map(
-      id => form.sections.find(section => section.id === id)?.name
-    )
+    (form.structures.sheet?.steps ?? []).map(id => sectionOf(form, id)?.name)
   assert.deepEqual(named(phrase), ['Verse 1', 'Chorus'])
   // (VERSE 1 & 2, a row each, repeated in part: the repeat is the second verse, however much of the box it plays)
   const rows = (name: string, a: string[], b: string[]) => {
@@ -336,24 +447,19 @@ test('a hymn, one verse of music with every verse under it, is sung round once a
     sheetOf([verses, box('CHORUS', CHORUS), box('ENDING', ['gaco', 'gado', 'gafo', 'gago'])])
   )
   assert.deepEqual(
-    (form.structures.sheet?.steps ?? []).map(
-      id => form.sections.find(section => section.id === id)?.name
-    ),
+    (form.structures.sheet?.steps ?? []).map(id => sectionOf(form, id)?.name),
     ['Verse 1', 'Chorus', 'Verse 2', 'Chorus', 'Verse 3', 'Chorus', 'Ending']
   )
   // (and with no ending, round to the last chorus)
   const plain = await formDocument(chart, sheetOf([verses, box('CHORUS', CHORUS)]))
   assert.deepEqual(
-    (plain.structures.sheet?.steps ?? []).map(
-      id => plain.sections.find(section => section.id === id)?.name
-    ),
+    (plain.structures.sheet?.steps ?? []).map(id => sectionOf(plain, id)?.name),
     ['Verse 1', 'Chorus', 'Verse 2', 'Chorus', 'Verse 3', 'Chorus']
   )
 })
 
 test('the sheet’s structure is sure where it sings every section with words and meets no case that changes its order', async () => {
-  const name = (form: Awaited<ReturnType<typeof formDocument>>) => (id: string) =>
-    form.sections.find(section => section.id === id)?.name
+  const name = (form: FormDocument) => (id: string) => sectionOf(form, id)?.name
   // (a section of the chart with words the sheet never sings: not sure, and the chart's is the default)
   const short = await formDocument(CHART, sheetOf([box('VERSE 1', VERSE1), box('CHORUS', CHORUS)]))
   assert.deepEqual(short.structures.sheet?.why, ['missing-section'])
@@ -421,7 +527,7 @@ test('a D.S. that lands on a box’s last bar, its pickup into the next, is no g
     },
   ]
   const form = await formDocument(CHART, sheetOf([withSegno, withDs, box('VERSE 2', VERSE2)]))
-  const name = (id: string) => form.sections.find(section => section.id === id)?.name
+  const name = (id: string) => sectionOf(form, id)?.name
   // (the chorus again after the D.S., and no verse)
   assert.deepEqual(form.structures.sheet?.steps.map(name), [
     'Verse 1',
@@ -481,7 +587,7 @@ test('a box named for two sections is the first the first time the sheet comes t
     },
   ]
   const form = await formDocument(chart, sheetOf([quiet, box('VERSE 1', VERSE1), withDc]))
-  const name = (id: string) => form.sections.find(section => section.id === id)?.name
+  const name = (id: string) => sectionOf(form, id)?.name
   assert.deepEqual(form.structures.sheet?.steps.map(name), [
     'Intro',
     'Verse 1',
@@ -490,14 +596,20 @@ test('a box named for two sections is the first the first time the sheet comes t
     'Verse 1',
     'Chorus',
   ])
+  // (the box sung as its second name is a part of its own: that row, by that name, bound to the chart's turnaround)
+  const [intro, , , turnaround] = form.structures.sheet?.steps ?? []
+  assert.deepEqual(
+    [intro, turnaround].map(id => partOf(form, id as string)),
+    ['INTRO / TURNAROUND:0', 'TURNAROUND:0']
+  )
+  const own = sectionOf(form, turnaround as string)?.sheet.find(part => part.id === turnaround)
+  assert.equal(partOf(form, own?.part as string), 'Turnaround')
   // (a second name with a number is that section; one the chart does not have leaves the section the box is bound to)
   const named = async (boxName: string, second: string) => {
     const quietly = [{ ...(quiet[0] as ScoreMeasure), section: boxName }, ...quiet.slice(1)]
     const theirs = chart.replace('{comment: Turnaround}', `{comment: ${second}}`)
     const it = await formDocument(theirs, sheetOf([quietly, box('VERSE 1', VERSE1), withDc]))
-    return it.structures.sheet?.steps.map(
-      id => it.sections.find(section => section.id === id)?.name
-    )
+    return it.structures.sheet?.steps.map(id => sectionOf(it, id)?.name)
   }
   assert.equal((await named('INTRO / INSTRUMENTAL 2', 'Instrumental 2'))?.[3], 'Instrumental 2')
   assert.equal((await named('INTRO / TAG', 'Instrumental'))?.[3], 'Intro')

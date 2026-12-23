@@ -19,7 +19,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { readMusicXml } from '../src/js/score-musicxml-read.ts'
-import { formDocument, isCurrent, type KeptForm } from '../src/js/song-form-document.ts'
+import { type FormDocument, formDocument, isCurrent } from '../src/js/song-form-document.ts'
 
 const args = process.argv.slice(2)
 const option = (name: string) => {
@@ -94,7 +94,7 @@ for (const row of rows) {
     counts.unreadable++
     continue
   }
-  const previous = row.form ? (JSON.parse(row.form) as KeptForm) : null
+  const previous = row.form ? (JSON.parse(row.form) as FormDocument) : null
   if (await isCurrent(previous, bundle.chordpro, bundle.musicxml ?? null)) {
     counts.current++
     continue
@@ -140,8 +140,17 @@ for (const row of rows) {
     counts.split++
     splits.push(`${row.title}: ${form.split.why}`)
   }
-  const short = (id: string) =>
-    form.sections.find(section => section.id === id)?.name || '(no label)'
+  // (each step the exact part sung: the chart's label, or the sheet's box and its row of words)
+  const short = (id: string) => {
+    for (const section of form.sections) {
+      const chart = section.chart.find(part => part.id === id)
+      if (chart) return chart.label || section.name || '(no label)'
+      const sheet = section.sheet.find(part => part.id === id)
+      if (sheet)
+        return `${sheet.name || section.name || '(no name)'}${sheet.row ? ` row ${sheet.row + 1}` : ''}`
+    }
+    return '(none)'
+  }
   const used = form.structures[form.default.structure] ?? form.structures.chart
   flows.push(`${row.title} (${form.default.structure}): ${used.steps.map(short).join(' · ')}`)
   defaults.set(form.default.structure, (defaults.get(form.default.structure) ?? 0) + 1)
