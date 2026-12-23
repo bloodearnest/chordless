@@ -130,6 +130,27 @@ test.describe('A setlist shared by a link the Worker keeps', () => {
     await expect(page.locator('setlist-overview')).toContainText('Be Still')
   })
 
+  test('an API retirement keeps a cached share playable and offers an update', async ({
+    context,
+    page,
+  }) => {
+    await serveShare(context)
+    await page.goto(`/s/${ID}`)
+    const overview = page.locator('setlist-overview')
+    await expect(overview).toContainText('Amazing Grace')
+    await page.route(`**/api/shares/${ID}`, route =>
+      route.fulfill({ status: 410, json: { error: 'CLIENT_UPDATE_REQUIRED' } })
+    )
+    await page.reload()
+    await expect(
+      page.locator('app-toast').getByRole('button', { name: 'Update options' })
+    ).toBeVisible()
+    await expect(overview).toContainText('Amazing Grace')
+    await page.keyboard.press('ArrowRight')
+    await expect(page).toHaveURL(new RegExp(`/s/${ID}/song/0$`))
+    await expect(page.locator('#main-content')).toContainText('how')
+  })
+
   test('says it has ended when the Worker says so, and keeps nothing', { tag: '@logic' }, async ({
     context,
     page,

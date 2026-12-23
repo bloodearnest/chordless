@@ -7,7 +7,7 @@
 import { cleanName } from './clean-name.ts'
 import { t } from './text.ts'
 import { UserError } from './utils/errors.ts'
-import { TeamError } from './worker-call.ts'
+import { fetchBusinessApi, TeamError } from './worker-call.ts'
 
 export interface AccountInfo {
   /** The name they gave (or Google gave at a first sign-in); null if they have none yet */
@@ -55,7 +55,7 @@ export function forgetAccount(): void {
 
 async function call(method: 'GET' | 'PUT', body?: object): Promise<AccountInfo> {
   // (who is asking is the session cookie, which goes by itself)
-  const response = await fetch('/api/account', {
+  const response = await fetchBusinessApi('/api/account', {
     method,
     headers: body ? { 'Content-Type': 'application/json' } : {},
     body: body ? JSON.stringify(body) : undefined,

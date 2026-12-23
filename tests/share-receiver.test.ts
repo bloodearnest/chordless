@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing'
+import { apiCompatibility } from '../src/js/api-compatibility.ts'
 import { ChordlessDB, createSetlist } from '../src/js/db.ts'
 import {
   databaseExists,
@@ -382,6 +383,29 @@ describe('Receiving a link to a share the Worker keeps', () => {
     expect(await open(status(404), OTHER)).to.deep.equal({ state: 'ended' })
     held = await inside()
     expect(held.setlists).to.have.length(0)
+  })
+
+  it('keeps an unexpired share on API retirement and still honours a genuine 410 after rollback', async () => {
+    await open(worker().fetchFile)
+    const before = await inside()
+    const retired = async () => Response.json({ error: 'CLIENT_UPDATE_REQUIRED' }, { status: 410 })
+    try {
+      const result = await open(retired)
+      expect(result.state).to.equal('ready')
+      expect(apiCompatibility.retired).to.equal(true)
+      expect(await inside()).to.deep.equal(before)
+      const blocked = worker()
+      expect((await open(blocked.fetchFile)).state).to.equal('ready')
+      expect(await open(blocked.fetchFile, OTHER)).to.deep.equal({
+        state: 'unavailable',
+        offline: false,
+      })
+      expect(blocked.calls).to.be.empty
+    } finally {
+      apiCompatibility.setRetired(false)
+    }
+    expect(await open(status(410))).to.deep.equal({ state: 'ended' })
+    expect((await inside()).setlists).to.be.empty
   })
 
   it('keeps the songs another received setlist still uses when one ends', async () => {

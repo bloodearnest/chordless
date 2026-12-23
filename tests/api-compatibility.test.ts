@@ -1,7 +1,9 @@
 import { expect } from '@open-wc/testing'
+import { saveAccountName } from '../src/js/account-info.ts'
 import { ApiCompatibility, apiCompatibility } from '../src/js/api-compatibility.ts'
+import { churchClient } from '../src/js/church-client.ts'
 import { UserError } from '../src/js/utils/errors.ts'
-import { callWorker, TeamError } from '../src/js/worker-call.ts'
+import { ApiUpdateRequired, callWorker, TeamError } from '../src/js/worker-call.ts'
 
 const { describe, it, afterEach } = window
 
@@ -100,6 +102,23 @@ describe('API compatibility', () => {
     await callWorker(request, server).catch(() => {})
     expect(calls).to.equal(2)
   })
+
+  for (const [name, attempt] of [
+    ['account edit', () => saveAccountName('Ann')],
+    ['public invite lookup', () => churchClient.lookupInvite('KXR7M2QD')],
+  ] as const) {
+    it(`recognises retirement during ${name} and prevents another request`, async () => {
+      let calls = 0
+      window.fetch = async () => {
+        calls++
+        return Response.json({ error: 'CLIENT_UPDATE_REQUIRED' }, { status: 410 })
+      }
+      expect(await attempt().catch(error => error)).to.be.instanceOf(ApiUpdateRequired)
+      expect(apiCompatibility.retired).to.equal(true)
+      expect(await attempt().catch(error => error)).to.be.instanceOf(ApiUpdateRequired)
+      expect(calls).to.equal(1)
+    })
+  }
 
   it('still pauses this page when browser storage is unavailable', async () => {
     const own = Object.getOwnPropertyDescriptor(window, 'localStorage')

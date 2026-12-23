@@ -18,6 +18,7 @@ import { addChart } from './song-utils.ts'
 import { listSpaces } from './space.ts'
 import { recordSpan, reportError } from './telemetry/telemetry.ts'
 import { toLocalDateString } from './utils/date-utils.ts'
+import { ApiUpdateRequired, fetchBusinessApi } from './worker-call.ts'
 
 /** The database of received setlists and their songs (one for all shares) */
 export const SHARED_DB_ID = 'shared-with-me'
@@ -239,10 +240,15 @@ async function openServerShare(
 
   let response: Response
   try {
-    response = await fetchFile(`/api/shares/${encodeURIComponent(shareId)}`, {
-      headers: known?.etag && !fresh && !expired ? { 'If-None-Match': known.etag } : {},
-    })
-  } catch {
+    response = await fetchBusinessApi(
+      `/api/shares/${encodeURIComponent(shareId)}`,
+      {
+        headers: known?.etag && !fresh && !expired ? { 'If-None-Match': known.etag } : {},
+      },
+      fetchFile
+    )
+  } catch (error) {
+    if (error instanceof ApiUpdateRequired) return unreachable('update_required', false)
     return unreachable('offline', true)
   }
   trail['chordless.share.http_status'] = response.status

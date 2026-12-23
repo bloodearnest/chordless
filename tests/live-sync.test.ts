@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing'
+import { apiCompatibility } from '../src/js/api-compatibility.ts'
 import { LiveChangeEvent, type LiveState } from '../src/js/live.ts'
 import type { LiveChannelEvents, LiveStatus } from '../src/js/live-channel.ts'
 import type { Changed } from '../src/js/live-protocol.ts'
@@ -260,6 +261,27 @@ function rig(initial: LiveTarget[] = [teamTarget()]) {
 }
 
 describe('Live sync', () => {
+  it('stops live retries and share polling while retired and rejoins after rollback', async () => {
+    const { sync, state, win, settle } = rig([teamTarget(), recipient])
+    sync.start()
+    try {
+      await settle()
+      apiCompatibility.setRetired(true)
+      win.dispatchEvent(new Event('online'))
+      await settle()
+      expect(state.channels).to.have.length(2)
+      expect(state.channels.every(channel => channel.stopped && !channel.retries)).to.equal(true)
+      expect(state.polls[0].stopped).to.equal(true)
+      apiCompatibility.setRetired(false)
+      await settle()
+      expect(state.channels).to.have.length(4)
+      expect(state.channels.slice(2).every(channel => channel.started)).to.equal(true)
+    } finally {
+      sync.stop()
+      apiCompatibility.setRetired(false)
+    }
+  })
+
   it('joins the channels of what is live', async () => {
     const { sync, state, settle } = rig([teamTarget(), recipient])
     sync.start()
