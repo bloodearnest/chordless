@@ -5,7 +5,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { hashBuild } from '../scripts/build-hash.ts'
+import { buildManifest } from '../scripts/build-hash.ts'
+import { CLIENT_API_VERSION, DB_VERSION, OLDEST_UPGRADABLE } from '../src/js/release-versions.ts'
 
 const build = (files: Record<string, string>) => {
   const dir = mkdtempSync(join(tmpdir(), 'build-hash-'))
@@ -28,7 +29,7 @@ test('the same files hash the same, wherever the checkout was', () => {
     'client/a.js': 'one',
   })
   try {
-    assert.equal(hashBuild(a), hashBuild(b))
+    assert.deepEqual(buildManifest(a), buildManifest(b))
   } finally {
     rmSync(a, { recursive: true })
     rmSync(b, { recursive: true })
@@ -44,7 +45,7 @@ test('a changed file, a renamed file or a changed setting changes the hash', () 
     build({ ...files, 'chordless/wrangler.json': JSON.stringify({ name: 'other' }) }),
   ]
   try {
-    assert.equal(new Set(dirs.map(hashBuild)).size, dirs.length)
+    assert.equal(new Set(dirs.map(dir => buildManifest(dir).hash)).size, dirs.length)
   } finally {
     for (const dir of dirs) rmSync(dir, { recursive: true })
   }
@@ -53,9 +54,34 @@ test('a changed file, a renamed file or a changed setting changes the hash', () 
 test('the version file the hash is written to does not change the hash', () => {
   const dir = build({ 'client/a.js': 'one' })
   try {
-    const before = hashBuild(dir)
+    const before = buildManifest(dir)
     writeFileSync(join(dir, 'client/version.json'), '{"hash":"x"}')
-    assert.equal(hashBuild(dir), before)
+    assert.deepEqual(buildManifest(dir), before)
+  } finally {
+    rmSync(dir, { recursive: true })
+  }
+})
+
+test('the release identifies the client independently of the Worker and records its upgrade range', () => {
+  const dir = build({
+    'client/index.html': 'shell',
+    'client/service-worker.js': 'one',
+    'chordless/index.js': 'api',
+  })
+  try {
+    const first = buildManifest(dir)
+    assert.match(first.client.buildId, /^[0-9a-f]{64}$/)
+    assert.equal(first.client.apiMajor, CLIENT_API_VERSION)
+    assert.deepEqual(first.client.indexedDB, {
+      version: DB_VERSION,
+      oldestUpgradable: OLDEST_UPGRADABLE,
+    })
+    writeFileSync(join(dir, 'chordless/index.js'), 'new api')
+    const next = buildManifest(dir)
+    assert.notEqual(next.hash, first.hash)
+    assert.deepEqual(next.client, first.client)
+    writeFileSync(join(dir, 'client/service-worker.js'), 'two')
+    assert.notEqual(buildManifest(dir).client.buildId, first.client.buildId)
   } finally {
     rmSync(dir, { recursive: true })
   }

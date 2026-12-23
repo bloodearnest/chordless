@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import { CLIENT_API_VERSION, DB_VERSION, OLDEST_UPGRADABLE } from '../src/js/release-versions.ts'
 
 const VERSION_FILE = 'client/version.json'
 const MACHINE_KEYS = ['configPath', 'userConfigPath']
@@ -25,19 +26,29 @@ const contentOf = (path: string): Buffer => {
   return Buffer.from(JSON.stringify(config))
 }
 
-export const hashBuild = (dist: string): string => {
+// A Worker-only deploy must not create a new client release. Include the contract
+// in both identities, even if a change to it leaves the bundle bytes untouched.
+export function buildManifest(dist: string) {
+  const contract = {
+    apiMajor: CLIENT_API_VERSION,
+    indexedDB: { version: DB_VERSION, oldestUpgradable: OLDEST_UPGRADABLE },
+  }
+  const clientHash = createHash('sha256').update(JSON.stringify(contract)).update('\0')
   const hash = createHash('sha256')
   for (const path of filesIn(dist)) {
     const name = relative(dist, path).split('\\').join('/')
     if (name === VERSION_FILE) continue
-    hash.update(`${name}\0`).update(contentOf(path)).update('\0')
+    const bytes = contentOf(path)
+    hash.update(`${name}\0`).update(bytes).update('\0')
+    if (name.startsWith('client/')) clientHash.update(`${name}\0`).update(bytes).update('\0')
   }
-  return hash.digest('hex')
+  const client = { buildId: clientHash.digest('hex'), ...contract }
+  return { hash: hash.update(JSON.stringify(client)).digest('hex'), client }
 }
 
 if (process.argv[1] === import.meta.filename) {
   const dist = process.argv[2] ?? 'dist'
-  const hash = hashBuild(dist)
-  writeFileSync(join(dist, VERSION_FILE), `${JSON.stringify({ hash })}\n`)
-  console.log(hash)
+  const manifest = buildManifest(dist)
+  writeFileSync(join(dist, VERSION_FILE), `${JSON.stringify(manifest)}\n`)
+  console.log(manifest.hash)
 }

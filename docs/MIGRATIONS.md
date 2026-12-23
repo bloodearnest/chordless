@@ -7,10 +7,11 @@ for the planned compatibility policy.
 The rules for what a table looks like (`STRICT`, foreign keys, ids, `WITHOUT ROWID`, `CHECK`s) are in
 [SCHEMA_RULES.md](SCHEMA_RULES.md); this file is how a change of shape is rolled out.
 
-## The database on a device
+## The local IndexedDB database
 
-One IndexedDB database per space (named by the space's id), opened by `ChordlessDB.init()` in `src/js/db.ts`.
-`DB_VERSION` is its schema version, and what the browser gives us is small:
+One local IndexedDB database per space (named by the space's id), opened by `ChordlessDB.init()` in `src/js/db.ts`.
+The browser and the release manifest use the same schema version, `DB_VERSION` in
+`src/js/release-versions.ts`. The browser handles upgrades as follows.
 
 - `indexedDB.open(name, version)` runs `onupgradeneeded` if the stored version is lower, in one
   **versionchange transaction**. It is atomic: if the handler throws or the transaction aborts, nothing
@@ -31,7 +32,7 @@ finds them.
 ### The floor
 
 The oldest supported local IndexedDB database schema is v14 (`OLDEST_UPGRADABLE` in
-`db.ts`). An older version aborts the upgrade and raises `DatabaseTooOldError`. The data
+`src/js/release-versions.ts`). An older version aborts the upgrade and raises `DatabaseTooOldError`. The data
 stays untouched regardless of sign-in. Unsynced edits may exist only on that device.
 
 Keep the forward path from v14 and every subsequent shipped schema, including Beta, even

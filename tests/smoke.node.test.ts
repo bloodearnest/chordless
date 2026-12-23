@@ -11,10 +11,17 @@ import { resolve } from 'node:path'
 import { test } from 'node:test'
 
 const HASH = 'a'.repeat(64)
+const client = {
+  buildId: 'b'.repeat(64),
+  apiMajor: 2,
+  indexedDB: { version: 17, oldestUpgradable: 14 },
+}
 const names = (build: string) => Array.from({ length: 60 }, (_, i) => `/assets/${build}-${i}.js`)
 
 /** How the server answers the page and the service worker before it has the new ones for everyone */
 interface Edge {
+  client?: typeof client | null
+  policy?: { supported: number[]; retired: number[] }
   /** The first requests for each of them, whatever they ask, get the build before's */
   staleFor?: number
   /** A request that has no query (as the old smoke test asked) gets the build before's, as a cache that ignored no-cache would */
@@ -49,7 +56,17 @@ async function smoke(edge: Edge) {
       response.end(body)
     }
     if (url.pathname === '/version.json')
-      return send(200, 'application/json', JSON.stringify({ hash: HASH }))
+      return send(
+        200,
+        'application/json',
+        JSON.stringify({ hash: HASH, client: edge.client === undefined ? client : edge.client })
+      )
+    if (url.pathname === '/api/compatibility')
+      return send(
+        200,
+        'application/json',
+        JSON.stringify(edge.policy ?? { supported: [1, 2], retired: [] })
+      )
     for (const [path, kind] of [
       ['/', 'page'],
       ['/service-worker.js', 'worker'],
@@ -140,4 +157,25 @@ test('a page that is the build before’s for good fails it, whatever is asked',
   assert.equal(status, 1)
   assert.match(output, /Files of the app that are not the file/)
   assert.match(output, /\/assets\/old-\d+\.js: HTTP 404/)
+})
+
+test('the deploy needs a client release with a usable local IndexedDB schema range', async () => {
+  for (const candidate of [null, { ...client, indexedDB: { version: 14, oldestUpgradable: 17 } }]) {
+    const { status, output } = await smoke({ client: candidate })
+    assert.equal(status, 1, output)
+    assert.match(output, /no valid client release/)
+  }
+})
+
+test('the live Worker must explicitly support the client API without retiring it', async () => {
+  for (const policy of [
+    { supported: [1], retired: [] },
+    { supported: [1, 2], retired: [2] },
+    { supported: [1, 2], retired: [1] },
+    { supported: [2], retired: [0] },
+  ]) {
+    const { status, output } = await smoke({ policy })
+    assert.equal(status, 1, output)
+    assert.match(output, /does not confirm support for client API v2/)
+  }
 })

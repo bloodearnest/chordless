@@ -12,6 +12,7 @@ import type {
   TempoInput,
 } from './data-types.ts'
 import { leaderName } from './leaders.ts'
+import { DB_VERSION, OLDEST_UPGRADABLE } from './release-versions.ts'
 import { queueSpaceChange, SpaceDataStore } from './space-data-store.ts'
 import type { SpaceRecordKind } from './space-data-types.ts'
 import { setAmbient } from './telemetry/context.ts'
@@ -29,12 +30,7 @@ import { ensurePersistentStorage } from './utils/persistence.ts'
 // NOTE: This now stores ALL space data in one database per space.
 // Space metadata is stored separately in the 'spaces' database.
 
-export const DB_VERSION = 17
-/**
- * The oldest local IndexedDB database schema we can upgrade (docs/MIGRATIONS.md, "The floor").
- * Keep this path even when the API used by an older build retires.
- */
-export const OLDEST_UPGRADABLE = 14
+export { DB_VERSION, OLDEST_UPGRADABLE }
 
 // Setlist types
 export const SETLIST_TYPES: Readonly<Record<string, string>> = {

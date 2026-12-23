@@ -27,7 +27,31 @@ fi
 # files below: a location that serves the new assets can still run the old Worker for a moment, and on 2026-12-05 seven
 # deploys of a run of twenty-five were rolled back for /api answering with the app shell. Prints a line for each problem.
 api_problems() {
-  local page response code body path share
+  local page response code body path share manifest major policy
+  # A new client can arrive at an edge before the Worker it needs. Check both
+  # on every retry, using the manifest for the exact deployment under test.
+  manifest=$(curl -fsS --max-time 20 -H 'Cache-Control: no-cache' "$site/version.json?$(date +%s)$RANDOM")
+  major=$(jq -er --arg hash "$expected" '
+    def positive: type == "number" and . > 0 and . == floor;
+    select(.hash == $hash) | .client |
+    select(.buildId | test("^[0-9a-f]{64}$")) |
+    select(.indexedDB.version | positive) |
+    select(.indexedDB.oldestUpgradable | positive) |
+    select(.indexedDB.oldestUpgradable <= .indexedDB.version) |
+    .apiMajor | select(positive)' <<<"$manifest")
+  if [ -z "$major" ]; then
+    echo "$site/version.json has no valid client release for the expected build"
+  else
+    if ! policy=$(curl -fsS --max-time 20 "$site/api/compatibility") ||
+      ! jq -es --argjson major "$major" '
+        def versions: type == "array" and all(.[]; type == "number" and . > 0 and . == floor);
+        length == 1 and (.[0] |
+          (.supported | versions and index($major) != null) and
+          (.retired | versions) and
+          (.supported - .retired == .supported))' <<<"$policy" >/dev/null; then
+      echo "$site/api/compatibility does not confirm support for client API v$major"
+    fi
+  fi
   page=$(curl -fsS --max-time 20 "$site/") || echo "$site/ does not answer"
   grep -qi '<title>' <<<"$page" || echo "$site/ is not the page"
   # An unauthenticated request must reach each API, rather than being served the SPA fallback.

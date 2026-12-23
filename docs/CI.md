@@ -413,7 +413,11 @@ One run, in order, so a deploy never runs before what it depends on:
    would lose its change otherwise.) Additive infrastructure goes first, which is the order a deploy
    needs. To remove something, deploy the code that stops using it, then remove it in a second pull request.
 3. **Build**, in a job with no secrets: `vite build`, and `scripts/build-hash.ts`, a hash of everything
-   shipped (the build is reproducible: the same hash from any checkout), written to `/version.json`.
+   shipped, written to `/version.json`. Its `client` field holds the [release metadata](BETA_CHANNEL.md#one-contract-per-build).
+   Both IDs are reproducible across checkouts. The smoke test checks the client build ID
+   format and local IndexedDB schema range and requires `/api/compatibility` to confirm
+   support for its API major. The usual retry window allows the Worker and the assets to
+   reach the same location at different times.
 4. **Deploy**, in the `production` environment (main only), the one job with the Cloudflare token. It
    skips itself when the commit is not the newest on `main`, or when the live `/version.json` already
    has this build's hash (`force` overrides); the live site is asked, not a record kept, so a failed or
