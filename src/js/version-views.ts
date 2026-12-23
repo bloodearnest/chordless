@@ -4,8 +4,7 @@
  * says it is SongSelect's, SongSelect's and in agreement with its lead sheet, or made from SongSelect's. Pure: the list says it.
  */
 import type { SongRecord } from './data-types.ts'
-import { LEAD_SHEET_SOURCE } from './derived-rows.ts'
-import { SONGSELECT, songSource } from './song-source.ts'
+import { isSongSelects, LEAD_SHEET_SOURCE, SONGSELECT, songSource } from './song-source.ts'
 import { t } from './text.ts'
 import { getWeeksAgo, toLocalDateString } from './utils/date-utils.ts'
 
@@ -39,18 +38,13 @@ export function describeUse(lastUsed: string | null | undefined, now = new Date(
 /** Where a version comes from, as the list says it */
 export type Badge = 'songselect' | 'matches' | 'based-on'
 
-const isSongSelect = (song: SongRecord) => {
-  const origin = songSource(song.importSource)
-  return origin === SONGSELECT || origin === LEAD_SHEET_SOURCE
-}
-
 /**
  * The badge of a version: SongSelect's own, SongSelect's own and in agreement with its lead sheet (it has one, and the detector found
  * no difference), or a variant of something that is SongSelect's; none for any other. `all` are the song's versions, to follow a variant to
  * what it was made from.
  */
 export function badgeOf(song: SongRecord, hasScore: boolean, all: SongRecord[]): Badge | null {
-  if (isSongSelect(song)) {
+  if (isSongSelects(song)) {
     return songSource(song.importSource) === SONGSELECT &&
       song.detection &&
       hasScore &&
@@ -64,7 +58,7 @@ export function badgeOf(song: SongRecord, hasScore: boolean, all: SongRecord[]):
     seen.add(from)
     const parent = byUuid.get(from)
     if (!parent) return null
-    if (isSongSelect(parent)) return 'based-on'
+    if (isSongSelects(parent)) return 'based-on'
     from = parent.variantOf
   }
   return null

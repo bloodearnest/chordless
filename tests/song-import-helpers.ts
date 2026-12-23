@@ -55,16 +55,21 @@ export async function said(element: any): Promise<string> {
 export const waitFor = (check: () => unknown, timeout = 2000) =>
   waitUntil(check, 'Timed out waiting', { interval: 10, timeout })
 
-/** Run with saving a melody failing, as a full disk would make it */
+/** Run with saving a lead sheet failing, as a full disk would make it: by itself, or with the version made from it */
 export async function whileScoresCannotBeSaved(run: () => Promise<unknown>): Promise<void> {
   const db = ChordlessDB.prototype
-  const saveScore = db.saveScore
+  const { saveScore, saveLibraryBundle } = db
   db.saveScore = async () => {
     throw new Error('disk full')
+  }
+  db.saveLibraryBundle = async function (song, chart, score) {
+    if (score) throw new Error('disk full')
+    return saveLibraryBundle.call(this, song, chart, score)
   }
   try {
     await run()
   } finally {
     db.saveScore = saveScore
+    db.saveLibraryBundle = saveLibraryBundle
   }
 }

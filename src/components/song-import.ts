@@ -33,7 +33,6 @@ import {
   importAsVariant,
   replaceSong,
   setSongRange,
-  unsavedSong,
 } from '../js/song-utils.ts'
 import { songSelectLink } from '../js/songselect-link.ts'
 import {
@@ -63,13 +62,13 @@ import {
   suggested,
   updatesWithoutAsking,
 } from './import-duplicates.ts'
-import { isUndecided, renderSheetChoice } from './import-sheet-choice.ts'
 import type {
   SetlistDetailsIdentifyEvent,
   SetlistDetailsSaveEvent,
 } from './setlist-details-form.ts'
 import './setlist-details-form.ts'
 import { importTargetOf } from '../js/default-space.ts'
+import { isLeadSheetVersion, pairOf } from '../js/derived-rows.ts'
 import { displayPreferencesContext } from '../js/display-preferences.ts'
 import {
   chartWithLeadSheet,
@@ -78,13 +77,7 @@ import {
   type LeadSheetRead,
   type MelodyRead,
 } from '../js/lead-sheet.ts'
-import {
-  analyseLeadSheet,
-  type SettledSheet,
-  type SheetAnalysis,
-  type SheetPick,
-  settleLeadSheet,
-} from '../js/lead-sheet-import.ts'
+import { type ImportedSheet, importLeadSheet } from '../js/lead-sheet-import.ts'
 import { goTo } from '../js/navigation.ts'
 import { describeSignature, noteName } from '../js/pitch.ts'
 import type { Score } from '../js/score.ts'
@@ -146,11 +139,10 @@ export interface IncomingSong {
   staged?: StagedPdf
 }
 
-/** What came of a song's lead sheet when it was read: put on its row, or waiting for a choice, with whether the melody was saved */
+/** What came of a song's lead sheet: the versions it made, and whether it (or its melody alone) was saved */
 interface KeptSheet {
-  sheet?: SettledSheet
+  sheet?: ImportedSheet
   saved?: boolean
-  decision?: ImportItem['decision']
 }
 
 /** The most the Worker takes of a PDF (`worker/src/library-pdf.ts`) */
@@ -238,11 +230,7 @@ export class SongImport extends LitElement {
   _incoming: IncomingSong[] = []
   /** The songs this import made new in the space (taken back if it is changed) */
   _created: SongRecord[] = []
-  /** Which of a song's two versions goes in a setlist, where both were kept */
-  _version: 'chordpro' | 'sheet' = 'chordpro'
-  _afterVersion: (() => void) | null = null
-  _versionModalRef: Ref<AppModal> = createRef()
-  /** The staged PDFs not yet made their songs' PDFs, by the uuid of the song */
+  /** The staged PDFs not yet made their songs' PDFs, by the uuid of the version */
   _staged: StagedPdfs = new Map()
   /** Makes what was imported reach the server (a test swaps it) */
   keep = keepOnServer
@@ -717,34 +705,36 @@ export class SongImport extends LitElement {
         // (a download from SongSelect is SongSelect's, though it came as a file or as text)
         const origin = originOfChart(source, chordproText)
         const existing = await findExistingSong(ccliNumber, title, db)
-        const options = { ccliNumber, title, importSource: origin, importUser }
-        const existingText = existing
-          ? ((await db.getChordPro(existing.chordproFileId))?.content ?? '')
+        // (what is compared is the ChordPro version, which is not what the song plays where its lead sheet's version is)
+        const compared = existing ? ((await pairOf(db, existing)).chart ?? existing) : undefined
+        const existingText = compared
+          ? ((await db.getChordPro(compared.chordproFileId))?.content ?? '')
           : ''
-        const comparison = existing ? compareCharts(existingText, chordproText) : undefined
-        // A song that is new, or the library's with the same ChordPro chart, is put together with its lead sheet now, unless the lead sheet does
-        // not match the chart: then the person is asked what to keep, and nothing of the song is saved or sent until they have said
-        const together = !existing || comparison?.verdict === 'identical'
-        const about = existing ?? unsavedSong(chordproText, options)
-        const analysis =
-          together && sheet ? await analyseLeadSheet(db, about, chordproText, sheet) : undefined
-        const waits = Boolean(analysis?.differs && !analysis.unchanged)
-        let song = about
+        const comparison = compared ? compareCharts(existingText, chordproText) : undefined
+        if (origin === SONGSELECT) await this._noteLicence(chordproText)
+        // A song that is new, or the library's with the same ChordPro chart, is put together with its lead sheet now
+        const identical = comparison?.verdict === 'identical'
+        let chart = compared
+        let sourceSet = false
+        if (!chart) {
+          const options = { ccliNumber, title, importSource: origin, importUser }
+          chart = await createSong(chordproText, options, db)
+          this._created.push(chart)
+        } else if (identical) {
+          // (if it is now known to be SongSelect's, the library's record of where it is from, which said a file, or nothing, catches up)
+          const improved = await this._catchUpSource(chart, origin)
+          sourceSet = Boolean(improved)
+          chart = improved ?? chart
+        }
         let kept: KeptSheet = {}
-        if (waits && analysis) kept = { decision: { analysis, pick: 'both' } }
-        else {
-          if (origin === SONGSELECT) await this._noteLicence(chordproText)
-          if (!existing) {
-            song = await createSong(chordproText, options, db)
-            this._created.push(song)
-          }
-          if (together) {
-            this._keepStaged(song, staged)
-            kept = await this._settleSheet(song, analysis, sheet, notes)
-          }
+        if (!existing || identical) {
+          kept = await this._keepSheet(chart, chordproText, sheet, notes)
+          this._keepStaged(kept.sheet?.version ?? chart, staged?.stageId)
+          if (!existing) this._created.push(...(kept.sheet?.made ?? []))
         }
         const item: ImportItem = {
-          song,
+          song: existing ?? chart,
+          chart,
           chordproText,
           isDuplicate: Boolean(existing),
           choice: null,
@@ -754,8 +744,6 @@ export class SongImport extends LitElement {
           sheetScore: sheet,
           stageId: staged?.stageId,
           sheet: kept.sheet,
-          decision: kept.decision,
-          ...(waits && !existing ? { create: { options, origin } } : {}),
           melodySaved: kept.saved,
           source: origin,
           importUser,
@@ -763,12 +751,10 @@ export class SongImport extends LitElement {
         if (existing) {
           item.existingText = existingText
           item.comparison = comparison
-          if (comparison?.verdict === 'identical') {
+          if (identical) {
             // (the same chart again: nothing to ask of it)
             item.choice = 'use-existing'
-            // and if it is now known to be SongSelect's, the library's record of where it is from
-            // (which said a file, or nothing) catches up, once the lead sheet is settled
-            if (!waits && (await this._catchUpSource(existing, origin))) item.sourceSet = true
+            item.sourceSet = sourceSet
           } else item.pick = suggested(item)
         }
         imports.push(item)
@@ -848,9 +834,9 @@ export class SongImport extends LitElement {
     return this.stage(await getSpaceById(this._spaceId), pdf, name, workerConnection())
   }
 
-  /** Remember a song's staged PDF, to make it the song's PDF once the song is on the server */
-  _keepStaged(song: SongRecord, staged: StagedPdf | undefined): void {
-    if (staged) this._staged.set(song.uuid, staged.stageId)
+  /** Remember a staged PDF, to make it the PDF of the version it was read into once that is on the server */
+  _keepStaged(version: SongRecord, stageId: string | undefined): void {
+    if (stageId) this._staged.set(version.uuid, stageId)
   }
 
   /**
@@ -858,8 +844,6 @@ export class SongImport extends LitElement {
    * is written on this device first, so a failure says so, with a way to try again: nothing is lost, and what is waiting is still here.
    */
   async _keepOnServer(): Promise<void> {
-    // (every song waits on a choice: nothing was saved, so there is nothing to send)
-    if (this._imports.length && this._imports.every(item => isUndecided(item))) return
     try {
       await this.keep(
         await getSpaceById(this._spaceId),
@@ -884,106 +868,35 @@ export class SongImport extends LitElement {
   }
 
   /**
-   * Put the song's lead sheet on its row, if one was read (docs/DERIVED_CHARTS.md), where it matches the ChordPro chart or the song has it
-   * already. A melody that came with no sheet to put (a chart that has its range already, and a sheet with nothing sung) is kept as it was.
-   * `analysis` is what was made of the sheet already, if it was.
-   */
-  async _settleSheet(
-    song: SongRecord,
-    analysis: SheetAnalysis | undefined,
-    sheet: Score | undefined,
-    notes: KeptMelody | undefined
-  ): Promise<KeptSheet> {
-    if (!sheet || !analysis) {
-      return { saved: notes ? await this._keepMelody(song, notes) : undefined }
-    }
-    const settled = await settleLeadSheet(this._database(), song, analysis)
-    return { sheet: settled, saved: settled.saved }
-  }
-
-  /**
-   * Put the song's lead sheet on its row, if one was read, for a song that is saved: where the lead sheet does not match the ChordPro chart
-   * the person is asked what to keep (`decision`), and nothing is written until they say. (A song that is saved after a choice about its
-   * chart, which is what this is for: the new and the identical are put together in `receiveAll`.)
+   * Put a song's lead sheet beside its ChordPro chart, if one was read: the song has two versions, with nothing asked
+   * (docs/SONG_VERSIONS.md). A melody that came with no sheet to put (a chart that has its range already, and a sheet with nothing sung)
+   * is kept as it was. A version made from a lead sheet is no chart to put one beside.
    */
   async _keepSheet(
-    song: SongRecord,
+    chart: SongRecord,
     chartText: string,
     sheet: Score | undefined,
     notes: KeptMelody | undefined
   ): Promise<KeptSheet> {
-    const analysis = sheet
-      ? await analyseLeadSheet(this._database(), song, chartText, sheet)
-      : undefined
-    if (analysis?.differs && !analysis.unchanged) {
-      return { decision: { analysis, pick: 'both' } }
-    }
-    return this._settleSheet(song, analysis, sheet, notes)
-  }
-
-  /** The library's record of where a song is from said a file, or nothing, and the chart is SongSelect's: it catches up. True if it did. */
-  async _catchUpSource(existing: SongRecord, origin: string | undefined): Promise<boolean> {
-    if (origin !== SONGSELECT || !sourceToImprove(existing.importSource)) return false
-    await this._database().updateSong(existing.uuid, stored => {
-      stored.importSource = SONGSELECT
-      stored.metadataChangedAt = new Date().toISOString()
-    })
-    return true
-  }
-
-  /** The person picks what to keep, not yet done */
-  _pickSheet(item: ImportItem, pick: SheetPick): void {
-    this._imports = this._imports.map(i =>
-      i === item && i.decision ? { ...i, decision: { ...i.decision, pick } } : i
-    )
+    if (isLeadSheetVersion(chart)) return {}
+    if (!sheet) return { saved: notes ? await this._keepMelody(chart, notes) : undefined }
+    const kept = await importLeadSheet(this._database(), chart, chartText, sheet)
+    return { sheet: kept, saved: kept.saved }
   }
 
   /**
-   * Do what the person picked for a song whose lead sheet does not match its ChordPro chart. This is where the song is saved, if it is new,
-   * and where its PDF is made its own (unless only the ChordPro chart is kept: the lead sheet is not used then).
+   * The library's record of where a chart is from said a file, or nothing, and it is SongSelect's: it catches up. The song as it now is,
+   * if it did.
    */
-  async _applySheetPick(item: ImportItem): Promise<void> {
-    const { decision } = item
-    if (!decision) return
-    const db = this._database()
-    try {
-      let song = item.song
-      if (item.create) {
-        if (item.create.origin === SONGSELECT) await this._noteLicence(item.chordproText)
-        song = await createSong(item.chordproText, item.create.options, db)
-        this._created.push(song)
-      }
-      const settled = await settleLeadSheet(db, song, decision.analysis, decision.pick)
-      const sourceSet = item.isDuplicate
-        ? await this._catchUpSource(song, item.source ?? '')
-        : undefined
-      this._applied = true
-      if (decision.pick !== 'chordpro' && item.stageId) this._staged.set(song.uuid, item.stageId)
-      this._imports = this._imports.map(i =>
-        i === item
-          ? {
-              ...i,
-              song,
-              create: undefined,
-              sheet: settled,
-              melodySaved: settled.saved,
-              sourceSet: sourceSet || i.sourceSet,
-              decision: { ...decision, done: true },
-            }
-          : i
-      )
-    } catch (error) {
-      console.error('[Import] Failed to import a song:', error)
-      this._showError(
-        failedWith(
-          error,
-          t('import-song-failed', { reason: errorMessage(error) }),
-          t('import-song-failed-plain')
-        )
-      )
-      return
-    }
-    await this._keepOnServer()
+  async _catchUpSource(
+    existing: SongRecord,
+    origin: string | undefined
+  ): Promise<SongRecord | undefined> {
+    if (origin !== SONGSELECT || !sourceToImprove(existing.importSource)) return undefined
+    return this._database().updateSong(existing.uuid, stored => {
+      stored.importSource = SONGSELECT
+      stored.metadataChangedAt = new Date().toISOString()
+    })
   }
 
   /** A song already in the library, and the same ChordPro chart: nothing is asked of the chart, and it says what the lead sheet did */
@@ -992,11 +905,9 @@ export class SongImport extends LitElement {
       return html`<p class="already">${t('import-already-updated')}</p>`
     }
     if (!(item.isDuplicate && item.comparison?.verdict === 'identical')) return ''
-    // (a lead sheet that waits for a choice is asked about below, not told of)
-    if (isUndecided(item)) return ''
     const sheet = item.sheet
     // (a lead sheet that came and is not the song's already: the ChordPro chart is unchanged, and the sheet is not)
-    if (sheet && !sheet.unchanged && sheet.outcome === 'matched') {
+    if (sheet?.saved && !sheet.unchanged) {
       return html`<p class="already">${t('import-line-chordpro-unchanged')}</p><p class="already">${t(sheet.had ? 'import-line-sheet-updated' : 'import-line-sheet-added')}</p>`
     }
     return html`<p class="already">${t('import-already-identical')}${item.sourceSet ? ` ${t('import-already-source')}` : ''}</p>`
@@ -1043,13 +954,16 @@ export class SongImport extends LitElement {
     if (item.melodySaved === false) {
       return t('import-melody-not-saved')
     }
-    const outcome = item.sheet?.outcome
-    if (outcome === 'both') return t('import-sheet-saved-both')
-    if (outcome === 'chordpro') return t('import-sheet-saved-chordpro')
-    if (outcome === 'sheet') return t('import-sheet-saved-sheet')
-    if (item.notes || item.sheet) {
-      return t('import-melody-kept')
+    const { sheet } = item
+    if (sheet) {
+      const differs = sheet.otherKey
+        ? t('import-line-sheet-key')
+        : t('import-line-sheet-differs', { sections: sheet.differing.join(', ') })
+      // (a song that has both in one row, from before there were two versions, and the same lead sheet again, stays as it is)
+      const two = sheet.version && isLeadSheetVersion(sheet.version)
+      return `${sheet.matches ? t('import-line-sheet-matches') : differs} ${t(two ? 'import-sheet-saved-both' : 'import-melody-kept')}`
     }
+    if (item.notes) return t('import-melody-kept')
     // (a range read from the lead sheet always comes with its notes)
     return ''
   }
@@ -1155,14 +1069,12 @@ export class SongImport extends LitElement {
     try {
       const db = this._database()
       const saved = await db.updateSetlist(setlistId, setlist => {
-        for (const { song, key, sheet } of this._imports) {
-          // (a song kept as two versions: the one the person picked)
-          const version = this._version === 'sheet' ? sheet?.version : undefined
+        for (const { song, key } of this._imports) {
           setlist.songs.push({
             order: setlist.songs.length,
             songId: song.id,
-            songUuid: version?.uuid ?? song.uuid,
-            key: version?.key ?? key ?? null,
+            songUuid: song.uuid,
+            key: key ?? null,
             tempo: null,
             notes: '',
           })
@@ -1185,7 +1097,7 @@ export class SongImport extends LitElement {
 
   _addToChosenSetlist(): void {
     const select = this._setlistSelect.value
-    if (select) this._askVersion(() => void this._addToSetlist(select.value))
+    if (select) void this._addToSetlist(select.value)
   }
 
   _libraryOnly(): void {
@@ -1273,7 +1185,6 @@ export class SongImport extends LitElement {
     if (this._state === 'pick') return this._renderPick()
     const several = this._imports.length > 1
     const unresolved = this._imports.filter(item => isUnresolved(item))
-    const undecided = this._imports.filter(item => isUndecided(item))
     return html`
       <h2>${several ? t('import-done-many', { count: this._imports.length }) : this._headingOf(this._imports[0])}</h2>
       ${this._applying ? html`<p class="status" role="status">${this._applying}</p>` : ''}
@@ -1284,18 +1195,7 @@ export class SongImport extends LitElement {
           ? html`<p class="status error">${t('import-skipped', { skipped: this._skipped.join(', ') })}</p>`
           : ''
       }
-      ${unresolved.length ? renderDuplicates(unresolved, this._imports.length, this._duplicateActions) : undecided.length ? undecided.map((item, index) => renderSheetChoice(item, index, this._sheetActions)) : this._renderChoices()}
-      <app-modal ${ref(this._versionModalRef)} heading=${t('import-which-version')}>
-        <p>${t('import-which-version-help')}</p>
-        <div class="version-choices">
-          <button class="btn primary version-chordpro" @click=${() => this._chooseVersion('chordpro')}>
-            ${t('import-version-chordpro')}
-          </button>
-          <button class="btn primary version-sheet" @click=${() => this._chooseVersion('sheet')}>
-            ${t('import-version-sheet')}
-          </button>
-        </div>
-      </app-modal>
+      ${unresolved.length ? renderDuplicates(unresolved, this._imports.length, this._duplicateActions) : this._renderChoices()}
       <app-modal ${ref(this._newSetlistModalRef)} heading=${t('setlist-create-heading')}>
         ${
           this._newSetlist
@@ -1323,16 +1223,10 @@ export class SongImport extends LitElement {
   _headingOf(item: ImportItem): string {
     if (!item.isDuplicate) return t('import-imported', { title: item.song.title })
     const sheet = item.sheet
-    const changed = (sheet && !sheet.unchanged) || (item.decision && !item.decision.done)
+    const changed = sheet && !sheet.unchanged
     return t(changed ? 'import-in-library-changed' : 'import-in-library', {
       title: item.song.title,
     })
-  }
-
-  /** What the page does when the person chooses what to keep of a lead sheet that does not match */
-  _sheetActions = {
-    pick: (item: ImportItem, pick: SheetPick) => this._pickSheet(item, pick),
-    apply: (item: ImportItem) => void this._applySheetPick(item),
   }
 
   /** Which space the songs go into (when there is a choice) */
@@ -1472,26 +1366,15 @@ export class SongImport extends LitElement {
       // (a long list takes a while: it says how far it has got)
       if (todo.length > 1)
         this._applying = t('import-progress', { n: index + 1, total: todo.length })
-      const incoming = { importSource: item.source ?? '', importUser: item.importUser }
-      const label = item.label?.trim() || undefined
-      const db = this._database()
       try {
-        let song = item.song
-        if (item.pick === 'update')
-          song = await replaceSong(item.song.uuid, item.chordproText, incoming, db)
-        else if (item.pick === 'as-original') {
-          song = (await importAsOriginal(item.song.uuid, item.chordproText, incoming, label, db))
-            .added
-        } else if (item.pick === 'as-variant') {
-          // (the library's chart stays the song the setlists see; the new variant is its own)
-          song = await importAsVariant(item.song.uuid, item.chordproText, incoming, label, db)
-        }
-        // (the melody is kept with the song whichever chart is taken: a lead sheet may have changed)
-        const kept = await this._keepSheet(song, item.chordproText, item.sheetScore, item.notes)
-        // (a lead sheet that waits for a choice has its PDF made the song's when it is chosen)
-        if (item.stageId && !kept.decision) this._staged.set(song.uuid, item.stageId)
+        const { song, chart } = await this._carryOutPick(item, item.pick)
+        // (the lead sheet is kept with the song whichever chart is taken: it is put beside the one the library now has)
+        const text =
+          item.pick === 'use-existing' ? (item.existingText as string) : item.chordproText
+        const kept = await this._keepSheet(chart, text, item.sheetScore, item.notes)
+        this._keepStaged(kept.sheet?.version ?? chart, item.stageId)
         this._applied = true
-        this._setChoice(item, item.pick, song, { sheet: kept.sheet, decision: kept.decision })
+        this._setChoice(item, item.pick, song, { sheet: kept.sheet, melodySaved: kept.saved })
       } catch (error) {
         console.error('[Import] Failed to import a duplicate:', error)
         this._showError(
@@ -1506,6 +1389,44 @@ export class SongImport extends LitElement {
     }
   }
 
+  /** Do what is picked with one chart: the version that is now the song for a setlist, and the one that has the ChordPro */
+  async _carryOutPick(
+    item: ImportItem,
+    pick: DuplicateChoice
+  ): Promise<{ song: SongRecord; chart: SongRecord }> {
+    const db = this._database()
+    const { song, chordproText } = item
+    const chart = item.chart as SongRecord
+    const incoming = { importSource: item.source ?? '', importUser: item.importUser }
+    const label = item.label?.trim() || undefined
+    if (pick === 'as-original') {
+      const { added } = await importAsOriginal(song.uuid, chordproText, incoming, label, db)
+      return { song: added, chart: added }
+    }
+    if (pick === 'as-variant') {
+      // (the library's chart stays the song the setlists see; the new variant is its own)
+      const added = await importAsVariant(song.uuid, chordproText, incoming, label, db)
+      return { song: added, chart: added }
+    }
+    if (pick === 'use-existing') return { song, chart }
+    // (a song with its lead sheet's version alone is given its chart: what the lead sheet made is never written over)
+    if (isLeadSheetVersion(chart)) {
+      return {
+        song,
+        chart: await importAsVariant(song.uuid, chordproText, incoming, 'Original', db),
+      }
+    }
+    let replaced = await replaceSong(chart.uuid, chordproText, incoming, db)
+    // (what the detector found was of the chart that is gone: with no lead sheet to compare the new one with, nothing is known of it)
+    if (!item.sheetScore && replaced.detection && item.comparison?.verdict !== 'same-chart') {
+      replaced = (await db.updateSong(chart.uuid, row => {
+        row.detection = null
+      })) as SongRecord
+    }
+    /* v8 ignore next -- the song goes only if it is deleted while its chart is being replaced */
+    return { song: (await db.getSong(song.uuid)) ?? song, chart: replaced }
+  }
+
   _setChoice(
     item: ImportItem,
     choice: DuplicateChoice,
@@ -1515,38 +1436,11 @@ export class SongImport extends LitElement {
     this._imports = this._imports.map(i => (i === item ? { ...i, choice, song, ...more } : i))
   }
 
-  /** Whether the page is about one song that was kept as two versions, so that adding it to a setlist needs to know which */
-  _hasTwoVersions(): boolean {
-    return this._imports.length === 1 && Boolean(this._imports[0]?.sheet?.version)
-  }
-
-  /** Ask which of a song's two versions is wanted, and then do what was asked (a setlist is the only place that needs to know) */
-  _askVersion(next: () => void): void {
-    if (!this._hasTwoVersions()) {
-      next()
-      return
-    }
-    this._afterVersion = next
-    this._versionModal()?.show()
-  }
-
-  _chooseVersion(version: 'chordpro' | 'sheet'): void {
-    this._version = version
-    this._versionModal()?.close()
-    const next = this._afterVersion
-    this._afterVersion = null
-    next?.()
-  }
-
-  _versionModal(): AppModal | undefined {
-    return this._versionModalRef.value
-  }
-
   _renderChoices() {
     // (songs are saved when they arrive, and the button only goes to them: with every song already
     // in the library as it is, there is nothing to save, but there is still a way on: to the library)
     const nothingToKeep = this._imports.every(item => item.comparison?.verdict === 'identical')
-    // (a setlist is for one song, which may have two versions: several songs at once go to the library)
+    // (a setlist is for one song, several at once go to the library)
     const single = this._imports.length === 1
     return html`
       <div class="choices">
@@ -1576,7 +1470,7 @@ export class SongImport extends LitElement {
         ${
           single
             ? html`
-              <button class="choice new-setlist" @click=${() => this._askVersion(() => void this._openNewSetlist())}>
+              <button class="choice new-setlist" @click=${this._openNewSetlist}>
                 <span class="icon">➕</span>
                 <span class="content">
                   <span class="title">${t('setlist-create-heading')}</span>

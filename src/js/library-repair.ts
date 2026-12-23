@@ -23,7 +23,7 @@ export { licenceOfChart } from './ccli-licence.ts'
 import type { ScoreRecord, Setlist, SongRecord } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import { lyricsOf } from './import-plan.ts'
-import { SONGSELECT, songSource } from './song-source.ts'
+import { LEAD_SHEET_SOURCE, SONGSELECT, songSource } from './song-source.ts'
 import { linkSong, moveEntries } from './song-versions.ts'
 import { convertChordToNashville } from './transpose.ts'
 
@@ -404,10 +404,14 @@ function chooseToKeep(records: SongRecord[], usage: Map<string, number>): SongRe
   )[0]
 }
 
-/** Which songs are the same chart twice, and which one of each to keep */
+/**
+ * Which songs are the same chart twice, and which one of each to keep. The version made from a song's lead sheet is not looked at: it says
+ * the same as the song's chart on purpose, and has a source of its own.
+ */
 export function planMerge(songs: SongWithText[], usage: Map<string, number>): MergePlan {
   const byIdentity = new Map<string, SongWithText[]>()
   for (const entry of songs) {
+    if (songSource(entry.song.importSource) === LEAD_SHEET_SOURCE) continue
     const identity = identityOf(entry.song)
     byIdentity.set(identity, [...(byIdentity.get(identity) ?? []), entry])
   }

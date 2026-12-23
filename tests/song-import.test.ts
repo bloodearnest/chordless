@@ -354,7 +354,7 @@ describe('song-import', () => {
         const element: any = await importer()
         await element.importFiles([file('a.cho', chartText)])
         expect(element._imports[0].comparison.verdict).to.equal('identical')
-        expect(element._imports[0].sourceSet, recorded).to.equal(undefined)
+        expect(element._imports[0].sourceSet, recorded).to.equal(false)
         expect(await sourceOf(song.uuid), recorded).to.equal(recorded)
         expect(await said(element)).to.not.contain('Its source is now')
       }

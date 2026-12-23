@@ -7,7 +7,7 @@
 import type { Setlist, SetlistEntry, SongRecord } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import { ChordProParser } from './parser.ts'
-import { SONGSELECT, songSource } from './song-source.ts'
+import { isSongSelects } from './song-source.ts'
 import {
   type ChartIdentity,
   moveToIdentity,
@@ -173,8 +173,8 @@ export async function linkSong(
   if (fillGaps) {
     const fromDetails = await chartDetails(db, wasDefault.uuid)
     const intoDetails = await chartDetails(db, target.uuid)
-    const fromOfficial = songSource(wasDefault.importSource) === SONGSELECT
-    const intoOfficial = songSource(target.importSource) === SONGSELECT
+    const fromOfficial = isSongSelects(wasDefault)
+    const intoOfficial = isSongSelects(target)
     if (fromOfficial !== intoOfficial) {
       // SongSelect is the authority: its chart is left as it is, and the other is given its details,
       // replacing any that differ

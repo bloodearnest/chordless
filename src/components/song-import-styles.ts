@@ -447,19 +447,5 @@ export const songImportStyles = [
       padding: 0.5rem 1.25rem;
       font-size: var(--font-ui-small);
     }
-
-    .sheet-choice h3 {
-      margin: 0.5rem 0;
-    }
-
-    .sheet-choice details {
-      margin: 0.75rem 0;
-    }
-
-    .version-choices {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.5rem;
-    }
   `,
 ]

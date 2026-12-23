@@ -4,8 +4,7 @@
  * given the versions, and show what this says.
  */
 import type { SongRecord, SongWithContent } from './data-types.ts'
-import { LEAD_SHEET_SOURCE } from './derived-rows.ts'
-import { SONGSELECT, songSource } from './song-source.ts'
+import { LEAD_SHEET_SOURCE, SONGSELECT, songSource } from './song-source.ts'
 import { filterSongs, normalizeTerm } from './utils/song-filter.ts'
 import { differs } from './version-views.ts'
 

@@ -1100,41 +1100,20 @@ import-range-other-key = The lead sheet is in another key than the chart ({ $sig
 import-range-no-melody = The lead sheet had no melody to read, so there is no range.
 import-range-unreadable = The lead sheet could not be read, so there is no range.
 import-range-none = No lead sheet came with this song, so there is no range.
-# What the import says of a song the library has, and of a lead sheet that does not match its ChordPro chart (docs/DERIVED_CHARTS_IMPORT_REVIEW.svg)
+# What the import says of a song the library has, and of a lead sheet that does not match its ChordPro chart (docs/SONG_VERSIONS.md)
 import-in-library = ℹ️ { $title } is already in your library
 import-in-library-changed = 🔄 { $title } is already in your library
 import-imported = ✅ Imported: { $title }
 import-line-chordpro-unchanged = ChordPro: unchanged.
-import-line-sheet-added = Lead sheet: added. It matches the ChordPro chart, so there is nothing to choose.
-import-line-sheet-updated = Lead sheet: updated. It matches the ChordPro chart.
+import-line-sheet-added = Lead sheet: added.
+import-line-sheet-updated = Lead sheet: updated.
 # { $sections } are the sections of the ChordPro chart that the lead sheet does not match.
-import-line-sheet-differs = Lead sheet: updated. It does not match the ChordPro chart in { $sections }.
-import-line-sheet-key = Lead sheet: updated. It is in a different key from the ChordPro chart.
-import-sheet-heading = { $title }
-import-sheet-which = Choose which to keep.
-import-sheet-compare = Compare the two
-import-sheet-label-chordpro = SongSelect ChordPro chart
-import-sheet-label-sheet = Made from the lead sheet
-import-sheet-legend = What would you like to keep?
-import-sheet-both = Both as two separate versions of the song
-import-sheet-both-help = The ChordPro chart as it is, and the lead sheet as a second version. Either can go in a setlist.
-import-sheet-chordpro = Only the ChordPro chart
-import-sheet-chordpro-help = The ChordPro chart from SongSelect. The lead sheet is not used, so this song has no bar grid or sheet music.
-import-sheet-sheet = Only the lead sheet's version
-import-sheet-sheet-help = The lead sheet's version takes the place of the SongSelect ChordPro chart, with bar grid and sheet music.
-import-sheet-replaces = This replaces what the library has for this song now. Setlists that use it keep working.
-import-sheet-saves = The lead sheet is not saved until you choose.
-import-sheet-button = Import this song
-import-sheet-saved-both = Saved as two versions: "SongSelect ChordPro", and "SongSelect Leadsheet", made from the lead sheet.
-import-sheet-saved-chordpro = Saved as the SongSelect ChordPro chart only.
-import-sheet-saved-sheet = Saved as the lead sheet's version only.
-import-which-version = Which version?
-import-which-version-help = This song has two versions. Which one do you want to use?
-import-version-chordpro = ChordPro chart
-import-version-sheet = Lead sheet version
+import-line-sheet-differs = The lead sheet does not match the ChordPro chart in { $sections }.
+import-line-sheet-key = The lead sheet is in a different key from the ChordPro chart.
+import-line-sheet-matches = The lead sheet matches the ChordPro chart.
+import-sheet-saved-both = The song has two versions: "SongSelect ChordPro" and "SongSelect Leadsheet".
 import-melody-not-saved = The lead sheet could not be saved, so the song has only its range.
 import-melody-kept = The lead sheet is kept with the song.
-# { $sections } are the sections of the chart that the lead sheet does not agree with.
 import-not-on-server = The import is saved on this device, but not on the server yet. Nothing is lost.
 
 import-range-set = Set the range yourself
@@ -1234,7 +1213,6 @@ import-nothing-many = Nothing to save: they are all in the library
 
 # What came of each song, in the list of them (and counted: "3 new; 2 updated"). Lower case: it follows the song's name.
 import-status-new = new
-import-status-choose = needs a choice
 import-status-updated = updated
 import-status-original = imported as the original
 import-status-variant = imported as a variant
