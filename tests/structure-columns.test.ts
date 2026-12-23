@@ -10,4 +10,24 @@ describe('structure-columns', () => {
     const element = await fixture<StructureColumns>(html`<structure-columns></structure-columns>`)
     expect(element.shadowRoot?.querySelector('.columns')).to.equal(null)
   })
+
+  it('says where the lead sheet’s sections have the chart’s names', async () => {
+    const structure = {
+      name: 'sheet' as const,
+      runs: [{ section: { id: 'v', name: 'Verse 1' }, times: 1 }],
+      parts: [],
+      isDefault: true,
+      why: [],
+      sure: true,
+      chartNames: true,
+    }
+    const element = await fixture<StructureColumns>(
+      html`<structure-columns .structures=${[structure]}></structure-columns>`
+    )
+    const why = () => element.shadowRoot?.querySelector('.why')?.textContent
+    expect(why()).to.contain('doesn’t name its sections')
+    element.structures = [{ ...structure, chartNames: false }]
+    await element.updateComplete
+    expect(why()).to.equal(undefined)
+  })
 })

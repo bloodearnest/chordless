@@ -25,6 +25,7 @@ import {
   sings,
 } from './score-structure.ts'
 import { boxLabel, INSTRUMENTAL, rowNames } from './section-label.ts'
+import { namedByChart } from './sheet-names.ts'
 import { parseChord, transposeKeyName } from './transpose.ts'
 
 /** The most bars before the first box with a name that are the first words of its section, not a section */
@@ -152,14 +153,15 @@ const textOf = ({ name, part, key, chordsOnly, lines }: Written) =>
 
 /**
  * The ChordPro of a lead sheet, written in `key` (the key the sheet is in). `chordpro` is the song's own, where it has one: only its
- * line ends and its spelling are taken (`reconcileChordPro`), and what it has no words for: words over an instrumental that are
+ * line ends and its spelling are taken (`reconcileChordPro`), its names for a sheet that has none (`namedByChart`), and what it has no words for: words over an instrumental that are
  * nowhere in it are a singer's own, on the recording the sheet was written from. They are kept, and shown when they are asked for.
  */
 export function sheetChart(
-  score: Score,
+  sheet: Score,
   chordpro: string | null,
   { key, lastRowLastPass = false }: { key: string; lastRowLastPass?: boolean }
 ): string {
+  const score = chordpro === null ? sheet : namedByChart(sheet, chordpro)
   const boxes = sheetSections(score)
   const wanted = partsOfSheet(score, boxes, deriveSections(score, { lastRowLastPass }))
   const drawn = deriveSections(score, { lastRowLastPass, forDrawing: wanted })

@@ -18,7 +18,7 @@ const WHY_TEXT: Record<Doubt, Parameters<typeof t>[0]> = {
 /**
  * A song's structures (docs/RECONCILE.md, "Structures") side by side, a column each: the SongSelect lead sheet's, the SongSelect
  * ChordPro chart's and an edited one, the default marked, each its sections one a line (a section sung again straight after itself
- * once, with its times) and why the sheet's may be wrong. They wrap where they do not fit. What can be done with each is the owner's:
+ * once, with its times), whether the sheet's has the chart's names, and why it may be wrong. They wrap where they do not fit. What can be done with each is the owner's:
  * the library's screen and the setlist's dialog put its buttons in the slot "actions-<name>", and an editor in place of its sections
  * in "panel-<name>". While one is being edited (`editing`), it alone is shown, the width of them all.
  *
@@ -133,6 +133,7 @@ export class StructureColumns extends LitElement {
                   </li>`
                 )}
               </ol>
+              ${structure.chartNames ? html`<div class="why">${t('structure-names-from-chart')}</div>` : nothing}
               ${structure.why.map(why => html`<div class="why">${t(WHY_TEXT[why])}</div>`)}
             </slot>
             <slot name="actions-${structure.name}"></slot>

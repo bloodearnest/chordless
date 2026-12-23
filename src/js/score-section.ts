@@ -222,7 +222,8 @@ export function drawnCues(
   drawing: Drawing
 ): SongCues | null {
   if (!found) return null
-  const { melody, key } = found
+  const { key } = found
+  const melody = drawing.sheet?.melody ?? found.melody
   const { sections, metadata } = drawing.parsed
   const songKey = String(metadata.key ?? '')
   const shift = getKeyOffset(key, songKey)

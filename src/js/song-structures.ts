@@ -43,6 +43,8 @@ export interface ShownStructure {
   /** Why the sheet's is not sure (none for the chart's and the edited one) */
   why: Doubt[]
   sure: boolean
+  /** The sheet's, where the sheet names no section: these are the chart's names for them */
+  chartNames: boolean
 }
 
 export interface SongStructures {
@@ -126,11 +128,23 @@ export function partsOf(kept: FormDocument): {
   return { chart, sheet, byId: new Map([...chart, ...sheet].map(part => [part.id, part])) }
 }
 
+/** The parts of a form as they are shown: `partsOf`, and a name for the one section of a song that neither the chart nor the sheet names */
+function shownPartsOf(kept: FormDocument): ReturnType<typeof partsOf> {
+  const parts = partsOf(kept)
+  const shown = (part: StructureSection) =>
+    part.name || kept.sections.length > 1 ? part : { ...part, name: t('structure-whole-song') }
+  return {
+    chart: parts.chart.map(shown),
+    sheet: parts.sheet.map(shown),
+    byId: new Map([...parts.byId].map(([id, part]) => [id, shown(part)])),
+  }
+}
+
 /** What a song's form says of its structures, the edited one first, then the sheet's and the chart's; none with no form */
 export function songStructures(form: unknown): SongStructures | null {
   const kept = formOf(form)
   if (!kept) return null
-  const { byId } = partsOf(kept)
+  const { byId } = shownPartsOf(kept)
   const structures = NAMES.flatMap(name => {
     const structure = kept.structures[name]
     if (!structure) return []
@@ -144,6 +158,7 @@ export function songStructures(form: unknown): SongStructures | null {
         isDefault: kept.default.structure === name,
         why: sheet?.why ?? [],
         sure: sheet ? sheet.sure : true,
+        chartNames: sheet?.names === 'chart',
       },
     ]
   })
@@ -153,7 +168,7 @@ export function songStructures(form: unknown): SongStructures | null {
 /** A structure's steps (part ids) as runs of the parts of a song's form, those the form has not left out; none with no form */
 export function runsFor(steps: string[], form: unknown): Run[] {
   const kept = formOf(form)
-  const byId = kept ? partsOf(kept).byId : new Map<string, StructureSection>()
+  const byId = kept ? shownPartsOf(kept).byId : new Map<string, StructureSection>()
   return runsOf(steps.flatMap(id => byId.get(id) ?? []))
 }
 
@@ -164,7 +179,7 @@ export function runsFor(steps: string[], form: unknown): Run[] {
 export function partsFor(steps: string[], form: unknown): StructureSection[] {
   const kept = formOf(form)
   if (!kept) return []
-  const { chart, sheet } = partsOf(kept)
+  const { chart, sheet } = shownPartsOf(kept)
   const sheetIds = new Set(sheet.map(part => part.id))
   return steps.some(id => sheetIds.has(id)) ? sheet : chart
 }

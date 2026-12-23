@@ -17,13 +17,14 @@ import { type Binding, bindMade, bindSheet } from './form-binding.ts'
 import type { Score } from './score.ts'
 import { landingBars, playSteps, type SheetSection, sheetSections } from './score-structure.ts'
 import { boxLabel, type LabelPart, partName } from './section-label.ts'
+import { namedByChart } from './sheet-names.ts'
 import { chartForm, type Relation } from './song-form.ts'
 import { defaultOf } from './song-structures.ts'
 import { ulid } from './ulid.ts'
 import { sha256Hex } from './utils/bytes.ts'
 
 /** The version of the code that works a form out: a form made by an older one is stale, and is worked out again */
-export const FORM_VERSION = 9
+export const FORM_VERSION = 10
 
 /**
  * A place the chart writes a section: "Chorus 1b". `at` is the chart's sections it is (`ReadChart.sections`, the same places as
@@ -85,8 +86,11 @@ export interface FormDocument {
   /** Rows of the sheet bound to no section, and not sure of one: what a person is to place */
   unplaced: SheetPart[]
   structures: {
-    /** The order the lead sheet plays, its parts: none with no sheet, or a go bound to no part sure */
-    sheet: (Structure & { sure: boolean; why?: Doubt[] }) | null
+    /**
+     * The order the lead sheet plays, its parts: none with no sheet, or a go bound to no part sure. `names`: the sheet names no
+     * section, and its parts are where the chart's are on it, by the chart's names (`namedByChart`)
+     */
+    sheet: (Structure & { sure: boolean; why?: Doubt[]; names?: 'chart' }) | null
     /** The guess from the chart, its parts */
     chart: Structure
     /** One a person set in the library: kept when the form is worked out again */
@@ -153,9 +157,11 @@ export async function formDocument(
 ): Promise<FormDocument> {
   const chart = readChart(chordpro)
   const form = chartForm(chart)
-  const made = sheet && bindMade(chart, form, sheet.score)
-  const bindings = made ?? (sheet ? bindSheet(chart, form, sheet.score) : [])
-  const boxes = sheet ? sheetSections(sheet.score) : []
+  // (a sheet that names no section is read with the chart's names over them, where the chart's words place them)
+  const score = sheet && namedByChart(sheet.score, chordpro)
+  const made = score && bindMade(chart, form, score)
+  const bindings = made ?? (score ? bindSheet(chart, form, score) : [])
+  const boxes = score ? sheetSections(score) : []
   // (a form of an older version keeps nothing: its structures named sections, not the parts sung)
   const previous = options.previous?.v === 3 ? options.previous : null
   const idFor = lastingIds(previous, options.now)
@@ -266,9 +272,11 @@ export async function formDocument(
     return part
   }
   let sheetStructure: FormDocument['structures']['sheet'] = null
-  // (a sheet that names no sections, as Our God He Reigns' (its every section within one box), does not say the order)
+  // (a sheet that names no sections, with every section within one box, does not say the order; one of a chart with one section,
+  // All Hail The Lamb's, has no other to say)
   const names = boxes.filter(box => box.name && box.name !== 'CODA').length
-  if (sheet && names > 0) {
+  const single = boxes.length === 1 && form.sections.length === 1
+  if (score && (names > 0 || single)) {
     const kinds = new Map(form.sections.map(section => [section.id, section.kind]))
     const closes = (box: number) =>
       bindings.some(
@@ -279,7 +287,7 @@ export async function formDocument(
       )
     const doubts = new Set<Doubt>()
     // (a box of a chart made from the sheet that no section is of any more: a person took it out)
-    const goes = goesOf(sheet.score, bindings, closes).filter(go =>
+    const goes = goesOf(score, bindings, closes).filter(go =>
       bindings.some(binding => binding.box === go.box)
     )
     // (a box named for two sections, bound to one, "INTRO / TURNAROUND": the first time the sheet comes to it is the first, each
@@ -326,7 +334,7 @@ export async function formDocument(
       return made ? part.id !== before?.id : section !== sectionOf(before)
     })
     if (steps.length && steps.every(part => part !== null)) {
-      for (const doubt of readingDoubts(sheet.score)) doubts.add(doubt)
+      for (const doubt of readingDoubts(score)) doubts.add(doubt)
       // (every section of the chart with words is sung: in a step, or within a box the structure sings)
       const singing = new Set(steps.map(part => home.get(part.id)))
       const within = new Set(
@@ -341,7 +349,12 @@ export async function formDocument(
         doubts.add('missing-section')
       const why = [...doubts].sort()
       const ids = steps.map(part => part.id)
-      sheetStructure = why.length ? { steps: ids, sure: false, why } : { steps: ids, sure: true }
+      sheetStructure = {
+        steps: ids,
+        sure: !why.length,
+        ...(why.length ? { why } : {}),
+        ...(score === sheet?.score ? {} : { names: 'chart' }),
+      }
     }
   }
   // (a structure a person edited is theirs: kept, as far as its parts are still there)

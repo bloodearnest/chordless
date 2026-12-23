@@ -387,9 +387,30 @@ test('"one song or two?" is asked where the detector found a difference, the key
   assert.equal((await formDocument(CHART, null, { detection: { key: false } })).split, null)
 })
 
-test('a sheet that names no sections binds its sections within its box, asks nothing, and leaves the order to the guess', async () => {
-  // (Our God He Reigns: one box of bars with every section's words in it, and a CODA)
-  const sheet = sheetOf([box(null, [...VERSE1, ...CHORUS, ...VERSE2])])
+test('a sheet that names no sections has the chart’s names for them, where its words say where each is, and says so', async () => {
+  const sheet = sheetOf([box(null, VERSE1), box(null, CHORUS), box(null, VERSE2)])
+  const form = await formDocument(CHART, sheet)
+  assert.deepEqual(form.structures.sheet, {
+    steps: form.sections.map(section => section.sheet[0]?.id),
+    sure: true,
+    names: 'chart',
+  })
+  assert.deepEqual(
+    used(form).map(id => partOf(form, id)),
+    ['Verse 1:0', 'Chorus:0', 'Verse 2:0']
+  )
+  assert.deepEqual([form.default.structure, form.unplaced, form.split], ['sheet', [], null])
+  // (one with names of its own has no mark)
+  const named = sheetOf([box('VERSE 1', VERSE1), box('CHORUS', CHORUS), box('VERSE 2', VERSE2)])
+  assert.equal(
+    Object.hasOwn((await formDocument(CHART, named)).structures.sheet ?? {}, 'names'),
+    false
+  )
+})
+
+test('a sheet that names no sections, and sings words the chart has not, binds what it can within its box and leaves the order to the guess', async () => {
+  const other = ['zuzo', 'zozo', 'zaza', 'zizi', 'zuzu', 'zozu', 'zazu', 'zizu']
+  const sheet = sheetOf([box(null, [...VERSE1, ...CHORUS, ...VERSE2, ...other])])
   const form = await formDocument(CHART, sheet)
   assert.deepEqual(
     form.sections.map(
@@ -397,8 +418,20 @@ test('a sheet that names no sections binds its sections within its box, asks not
     ),
     [true, true, true]
   )
-  assert.deepEqual(form.unplaced, [])
+  assert.deepEqual([form.structures.sheet, form.unplaced, form.split], [null, [], null])
   assert.equal(form.default.structure, 'chart')
+})
+
+test('a song of one section, with no name on the sheet or in the chart, has a structure of that section', async () => {
+  // (All Hail The Lamb, I Love You Lord)
+  const chart = `{title: Song}\n{key: G}\n[G]${VERSE1.join(' ')}`
+  const form = await formDocument(chart, sheetOf([box(null, VERSE1)]))
+  const [only] = form.sections
+  assert.deepEqual(form.structures.sheet, { steps: [only?.sheet[0]?.id], sure: true })
+  assert.equal(form.split, null)
+  // (not where the words are another song's)
+  const other = await formDocument(chart, sheetOf([box(null, VERSE2)]))
+  assert.equal(other.structures.sheet, null)
 })
 
 /** A box whose bars are repeated: `from` and `to` are the bars (counted from 0) the repeat signs stand at */

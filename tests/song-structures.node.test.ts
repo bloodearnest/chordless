@@ -272,6 +272,45 @@ describe('runs: a section and how many times it is sung in a row', () => {
     assert.deepEqual(partsFor(['c'], null), [])
   })
 
+  it('say where the sheet names no section, and the names are the chart’s', () => {
+    const { structures } = form()
+    const named = form({
+      structures: { ...structures, sheet: { steps: ['sv', 'sc'], sure: true, names: 'chart' } },
+    })
+    const marks = (of: FormDocument) =>
+      songStructures(of)?.structures.map(({ name, chartNames }) => [name, chartNames])
+    assert.deepEqual(marks(named), [
+      ['sheet', true],
+      ['chart', false],
+    ])
+    assert.deepEqual(marks(form()), [
+      ['sheet', false],
+      ['chart', false],
+    ])
+  })
+
+  it('call the one section of a song that has no name the whole song, and no section of a longer one', () => {
+    const only = section('v', '', 0)
+    const whole = form({
+      sections: [only],
+      structures: { sheet: { steps: ['sv'], sure: true }, chart: { steps: ['v'] }, edited: null },
+    })
+    const names = (of: FormDocument) =>
+      songStructures(of)?.structures.map(each => each.runs.map(run => run.section.name))
+    assert.deepEqual(names(whole), [['Whole song'], ['Whole song']])
+    for (const id of ['v', 'sv']) {
+      assert.deepEqual(
+        runsFor([id], whole).map(run => run.section.name),
+        ['Whole song']
+      )
+      assert.deepEqual(
+        partsFor([id], whole).map(part => [part.id, part.name]),
+        [[id, 'Whole song']]
+      )
+    }
+    assert.deepEqual(names({ ...whole, sections: [only, section('c', 'Chorus', 1)] }), [[''], ['']])
+  })
+
   it('are a short line where there is little room: each section’s code and number, the times beside it', () => {
     assert.equal(
       shortSummaryOf([
