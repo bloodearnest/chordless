@@ -20,6 +20,7 @@ const names = (build: string) => Array.from({ length: 60 }, (_, i) => `/assets/$
 
 /** How the server answers the page and the service worker before it has the new ones for everyone */
 interface Edge {
+  expectedVersion?: string
   client?: typeof client | null
   policy?: { supported: number[]; retired: number[] }
   /** The first requests for each of them, whatever they ask, get the build before's */
@@ -104,6 +105,7 @@ async function smoke(edge: Edge) {
       env: {
         ...process.env,
         PATH: `${resolve('tests/fixtures/record-sleep')}:${process.env.PATH}`,
+        CLIENT_VERSION: edge.expectedVersion ?? '',
         SMOKE_FILES_WAIT: '4',
         SMOKE_RETRY_SECONDS: '1',
       },
@@ -178,4 +180,10 @@ test('the live Worker must explicitly support the client API without retiring it
     assert.equal(status, 1, output)
     assert.match(output, /does not confirm support for client API v2/)
   }
+})
+
+test('smoke rejects a published shell missing its assigned release label', async () => {
+  const { status, output } = await smoke({ expectedVersion: '2026.12.23.1' })
+  assert.equal(status, 1, output)
+  assert.match(output, /do not both identify client 2026.12.23.1/)
 })

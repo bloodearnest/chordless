@@ -54,6 +54,13 @@ api_problems() {
   fi
   page=$(curl -fsS --max-time 20 "$site/") || echo "$site/ does not answer"
   grep -qi '<title>' <<<"$page" || echo "$site/ is not the page"
+  if [ -n "${CLIENT_VERSION:-}" ]; then
+    local label
+    label=$(jq -er --arg version "$CLIENT_VERSION" '.client | select(.version == $version) | .version + " " + .buildId' <<<"$manifest")
+    if [ -z "$label" ] || ! grep -Fq "name=\"chordless-release\" content=\"$label\"" <<<"$page"; then
+      echo "The page and manifest do not both identify client $CLIENT_VERSION"
+    fi
+  fi
   # An unauthenticated request must reach each API, rather than being served the SPA fallback.
   for path in /api/churches /api/churches/smoke/teams /api/church-invites/join /api/teams/smoke/data /api/teams/smoke/library/songs /api/account /api/account/library /api/account/overlays; do
     response=$(curl -sS --max-time 20 -w $'\n%{http_code}' "$site$path") || { echo "$site$path did not answer"; continue; }
