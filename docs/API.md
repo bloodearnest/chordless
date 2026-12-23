@@ -315,6 +315,14 @@ another member’s notes and unknown song fields. A writer who becomes a reader 
 still read but cannot replay writes or deletions. Removing membership prevents both
 reads and writes with the same session. The test checks conditional reads too.
 
+The settings replay writes every candidate personal preference, lets a published
+client sync twice and clear one known setting, then checks the result on a fresh
+device. Run this before adding a key to `PERSONAL_PREFERENCE_KEYS`. Some older
+clients turn settings they do not understand into deletions on their second sync.
+Ship support for preserving unknown settings first. The replay covers protected
+releases only. Older installations still using the same API can also sync, so
+consider those clients before exposing a new setting.
+
 The replay simulates the delayed write at the transport boundary. Browser tests cover
 the local IndexedDB database queue and reconnect events separately.
 

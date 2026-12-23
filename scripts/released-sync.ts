@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
+import { type OverlayInput, syncOverlays } from '../src/js/overlay-sync.ts'
+import { PERSONAL_PREFERENCE_KEYS } from '../src/js/personal-preference-keys.ts'
 import {
   personalDataTransport,
   type SpaceDataTransport,
@@ -87,6 +89,47 @@ async function replay(
   assert.deepEqual((await read(old)).data.setlists, [])
 }
 
+// No charts or setlists on either device. Each keeps its own settings and sync history.
+function device(connection: WorkerConnection) {
+  const values = new Map<string, string>()
+  return {
+    connection,
+    db: {
+      spaceId: 'personal',
+      getAllSetlists: async () => [],
+      getAllSongs: async () => [],
+      getSetlist: async () => undefined,
+      saveSetlist: async () => assert.fail('Unexpected setlist write'),
+    },
+    storage: {
+      getItem: key => values.get(key) ?? null,
+      setItem: (key, value) => values.set(key, value),
+      removeItem: key => values.delete(key),
+    },
+  } satisfies OverlayInput
+}
+
+async function replaySettings(dir: string, connection: WorkerConnection) {
+  const released: typeof import('../src/js/overlay-sync.ts') = await import(
+    pathToFileURL(`${dir}/src/js/overlay-sync.ts`).href
+  )
+  const current = device(connection)
+  const old = device(connection)
+  for (const key of PERSONAL_PREFERENCE_KEYS) current.storage.setItem(key, `value-${key}`)
+  await syncOverlays(current)
+  await released.syncOverlays(old)
+  // The second sync must delete only the setting this person actually cleared.
+  assert.equal(old.storage.getItem('pitch'), 'value-pitch')
+  old.storage.removeItem('pitch')
+  await released.syncOverlays(old)
+  await syncOverlays(current)
+  assert.equal(current.storage.getItem('pitch'), null)
+  const fresh = device(connection)
+  await syncOverlays(fresh)
+  for (const key of PERSONAL_PREFERENCE_KEYS)
+    assert.equal(fresh.storage.getItem(key), key === 'pitch' ? null : `value-${key}`, key)
+}
+
 async function exercise(dir: string) {
   const released: typeof import('../src/js/space-data.ts') = await import(
     pathToFileURL(`${dir}/src/js/space-data.ts`).href
@@ -121,6 +164,7 @@ async function exercise(dir: string) {
       }
     }
     const connection = await signedIn('me')
+    await replaySettings(dir, connection)
     const leaders = {
       names: async () => new Map([['leader', 'Sam']]),
       idFor: async (name: string) => {
@@ -210,7 +254,7 @@ async function exercise(dir: string) {
 }
 
 for (const { version } of protectedReleases()) {
-  console.log(`Testing personal and team setlist sync from client ${version}`)
+  console.log(`Testing settings and setlist sync from client ${version}`)
   // Keep relative imports in the released tree. Bare package imports resolve to the checkout's dependencies.
   const dir = mkdtempSync('.released-sync-')
   try {
