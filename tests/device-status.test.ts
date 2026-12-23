@@ -2,6 +2,7 @@ import { expect, fixture, html } from '@open-wc/testing'
 import type { DeviceStatus } from '../src/components/device-status.ts'
 import { apiCompatibility } from '../src/js/api-compatibility.ts'
 import { AppUpdateChangeEvent, appUpdate } from '../src/js/app-update.ts'
+import type { DeviceSync } from '../src/js/device-sync.ts'
 import { INSTALL_CHANGE_EVENT } from '../src/js/install.ts'
 import { SpaceOutboxChangedEvent } from '../src/js/space-data-store.ts'
 import { SyncStatusEvent } from '../src/js/sync-status.ts'
@@ -38,8 +39,8 @@ describe('device-status', () => {
 
   const show = async () => {
     const el = await fixture<DeviceStatus>(html`<device-status></device-status>`)
-    // (it loads as it is added, and what it reads last is the storage)
-    await waitUntil(() => el._storage !== null, 'the page to load')
+    // (it loads as it is added, and shows its rows when it has asked for everything)
+    await waitUntil(() => el._loaded, 'the page to load')
     await el.updateComplete
     return el
   }
@@ -287,7 +288,6 @@ describe('device-status', () => {
 
     it('is a row only when something was lost, and otherwise one of the technical details', async () => {
       const el = await show()
-      await waitUntil(() => el._loaded, 'everything to be asked')
       const status = () => el.shadowRoot?.querySelector('#launch-status')
       el._launch = launch
       await el.updateComplete
@@ -417,7 +417,6 @@ describe('device-status', () => {
 
     it('follows a sync that ends and a change that waits, until it is removed', async () => {
       const el = await show()
-      await waitUntil(() => el._loaded, 'everything to be asked')
       let reads = 0
       let now = { ...synced, waiting: 1 }
       el.readSync = async () => {
@@ -438,7 +437,6 @@ describe('device-status', () => {
 
     it('says it cannot tell when it cannot be read', async () => {
       const el = await show()
-      await waitUntil(() => el._loaded, 'everything to be asked')
       el.readSync = async () => {
         throw new Error('no database')
       }
@@ -446,6 +444,38 @@ describe('device-status', () => {
       await el.updateComplete
       expect(state(el, 'sync-status')).to.equal('unknown')
     })
+  })
+
+  it('holds the rows back until everything is known, with the repair page there all along', async () => {
+    let answer = (_sync: DeviceSync) => {}
+    const el = document.createElement('device-status') as DeviceStatus
+    el.readSync = () => new Promise(resolve => (answer = resolve))
+    document.body.append(el)
+    try {
+      await waitUntil(() => el._launch !== null, 'all but the sync')
+      await el.updateComplete
+      expect(state(el, 'device-summary')).to.equal('checking')
+      expect(el.shadowRoot?.querySelector('details')).to.equal(null)
+      expect(el.shadowRoot?.querySelector('#repair-link')).to.not.equal(null)
+      answer({ signedIn: true, synced: new Date().toISOString(), waiting: 0 })
+      await waitUntil(() => state(el, 'sync-status') === 'synced', 'the rows')
+      expect(el.shadowRoot?.querySelector('details')).to.not.equal(null)
+    } finally {
+      el.remove()
+    }
+  })
+
+  it('does not wait for ever on a sync that cannot be read', async () => {
+    const el = document.createElement('device-status') as DeviceStatus
+    el.syncWaitMs = 10
+    el.readSync = () => new Promise(() => {})
+    document.body.append(el)
+    try {
+      await waitUntil(() => state(el, 'sync-status') === 'unknown', 'the rows, without it')
+      expect(state(el, 'offline-status')).to.be.a('string')
+    } finally {
+      el.remove()
+    }
   })
 
   it('shows each panel’s state', async () => {
