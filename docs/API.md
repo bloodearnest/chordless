@@ -306,13 +306,17 @@ of publication order. Keep the existing comparison against the PR base too.
 
 Run `just released-sync` to exercise the same protected clients, even when they share
 an OpenAPI snapshot. For each publication the check loads the tagged TypeScript
-transport and merge code with the checkout’s npm dependencies. It runs a personal
-setlist edit against the candidate Worker through Hono, with a synthetic account and
+transport and merge code with the checkout’s npm dependencies. It runs personal and team
+setlist edits against the candidate Worker through Hono, with synthetic accounts and
 the Cloudflare D1 database migrations on in-memory SQLite. A stale edit must receive
 a conflict, preserve newer metadata and the leader when merged, and fail to recreate
-a deleted setlist. The test checks conditional reads too. It simulates the delayed
-write at the transport boundary. Browser tests cover the local IndexedDB database
-queue and reconnect events separately.
+a deleted setlist. The team replay also checks that an offline key change preserves
+another member’s notes and unknown song fields. A writer who becomes a reader can
+still read but cannot replay writes or deletions. Removing membership prevents both
+reads and writes with the same session. The test checks conditional reads too.
+
+The replay simulates the delayed write at the transport boundary. Browser tests cover
+the local IndexedDB database queue and reconnect events separately.
 
 `oasdiff` is pinned in `mise.toml`. Errors such as removing a route or making a
 request body mandatory fail the check. Review warnings and keep old requests working

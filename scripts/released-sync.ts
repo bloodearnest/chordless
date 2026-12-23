@@ -3,15 +3,89 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
-import { personalDataTransport, type SpaceDataTransport } from '../src/js/space-data.ts'
+import {
+  personalDataTransport,
+  type SpaceDataTransport,
+  spaceDataTransport,
+} from '../src/js/space-data.ts'
 import type { SpaceOp, SpaceSetlist } from '../src/js/space-data-types.ts'
 import type { WorkerConnection } from '../src/js/worker-call.ts'
 import { modelRequest } from '../tests/contract-request.ts'
 import { d1Db } from '../tests/d1-db.ts'
+import { entryFor } from '../tests/space-server-fake.ts'
 import { signAccessToken } from '../worker/src/session-tokens.ts'
 import { protectedReleases } from './released-api.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
+
+const put = (record: SpaceSetlist, baseVersion: number | null): SpaceOp => ({
+  id: record.setlistId,
+  kind: 'setlist',
+  op: 'put',
+  record,
+  baseVersion,
+})
+const read = async (client: SpaceDataTransport, etag: string | null = null) => {
+  const result = await client.read({ all: true, etag })
+  assert.ok('data' in result && result.etag)
+  return result
+}
+
+async function replay(
+  old: SpaceDataTransport,
+  current: SpaceDataTransport,
+  initial: SpaceSetlist,
+  mergeSpaceRecord: typeof import('../src/js/space-data-merge.ts').mergeSpaceRecord,
+  leaderId: string
+) {
+  assert.deepEqual(await old.write([put(initial, null)]), [{ status: 'ok', version: 1 }])
+  const { data, etag } = await read(old)
+  const [base] = data.setlists
+  assert.equal(base.version, 1)
+  assert.deepEqual(base.songs, initial.songs)
+  assert.deepEqual(await old.read({ all: true, etag }), { unchanged: true })
+
+  // The published client edits offline while a newer client adds metadata and a leader.
+  const offline = {
+    ...base,
+    songs: base.songs.map(song => ({ ...song, key: 'E' })),
+    name: 'Evening',
+  }
+  const newer = {
+    ...base,
+    leaderId,
+    songs: base.songs.map(song => ({ ...song, notes: 'Repeat', extra: { future: 42 } })),
+    body: { future: { value: 42 } },
+  }
+  assert.deepEqual(await current.write([put(newer, 1)]), [{ status: 'ok', version: 2 }])
+  const [stale] = await old.write([put(offline, 1)])
+  assert.ok(stale.status === 'conflict')
+  const remote = stale.current as SpaceSetlist
+  assert.equal(remote.version, 2)
+  assert.equal(remote.leaderId, leaderId)
+  const merged = mergeSpaceRecord('setlist', base, offline, remote)
+  assert.equal(merged.conflict, false)
+  assert.deepEqual(await old.write([put(merged.record as SpaceSetlist, remote.version)]), [
+    { status: 'ok', version: 3 },
+  ])
+  const [saved] = (await read(current, etag)).data.setlists
+  assert.equal(saved.version, 3)
+  assert.equal(saved.name, offline.name)
+  assert.equal(saved.leaderId, newer.leaderId)
+  assert.deepEqual(saved.body, newer.body)
+  assert.deepEqual(
+    saved.songs,
+    newer.songs.map(song => ({ ...song, key: 'E' }))
+  )
+
+  // An outstanding edit must not recreate a deleted setlist.
+  assert.deepEqual(
+    await current.write([{ id: initial.setlistId, kind: 'setlist', op: 'delete', baseVersion: 3 }]),
+    [{ status: 'ok', version: 0 }]
+  )
+  assert.deepEqual(await old.write([put(offline, 1)]), [{ status: 'missing' }])
+  assert.deepEqual((await read(old)).data.setlists, [])
+}
 
 async function exercise(dir: string) {
   const released: typeof import('../src/js/space-data.ts') = await import(
@@ -31,19 +105,22 @@ async function exercise(dir: string) {
       ASSETS: { fetch: async () => new Response() },
     }
     const now = new Date().toISOString()
-    sql.prepare('INSERT INTO accounts (account_id, created_at) VALUES (?, ?)').run('me', now)
-    const token = await signAccessToken(
-      { accountId: 'me', sessionId: 's', email: 'me@example.com' },
-      env
-    )
-    const connection: WorkerConnection = {
-      origin: 'https://example.test',
-      fetch: async (input, init) => {
-        const request = new Request(input, init)
-        request.headers.set('Authorization', `Bearer ${token}`)
-        return modelRequest(request, env)
-      },
+    const signedIn = async (accountId: string): Promise<WorkerConnection> => {
+      sql.prepare('INSERT INTO accounts (account_id, created_at) VALUES (?, ?)').run(accountId, now)
+      const token = await signAccessToken(
+        { accountId, sessionId: 's', email: `${accountId}@example.com` },
+        env
+      )
+      return {
+        origin: 'https://example.test',
+        fetch: async (input, init) => {
+          const request = new Request(input, init)
+          request.headers.set('Authorization', `Bearer ${token}`)
+          return modelRequest(request, env)
+        },
+      }
     }
+    const connection = await signedIn('me')
     const leaders = {
       names: async () => new Map([['leader', 'Sam']]),
       idFor: async (name: string) => {
@@ -51,23 +128,8 @@ async function exercise(dir: string) {
         return 'leader'
       },
     }
-    const old = released.personalDataTransport(connection, leaders)
-    const current = personalDataTransport(connection, leaders)
-    const id = 'sunday'
-    const put = (record: SpaceSetlist, baseVersion: number | null): SpaceOp => ({
-      id,
-      kind: 'setlist',
-      op: 'put',
-      record,
-      baseVersion,
-    })
-    const read = async (client: SpaceDataTransport, etag: string | null = null) => {
-      const result = await client.read({ all: true, etag })
-      assert.ok('data' in result && result.etag)
-      return result
-    }
-    const first = {
-      setlistId: id,
+    const first: SpaceSetlist = {
+      setlistId: 'sunday',
       date: '2026-12-20',
       time: '',
       type: '',
@@ -80,45 +142,75 @@ async function exercise(dir: string) {
       version: 0,
       modifiedAt: now,
     }
-    assert.deepEqual(await old.write([put(first, null)]), [{ status: 'ok', version: 1 }])
-    const { data, etag } = await read(old)
-    const [base] = data.setlists
-    assert.equal(base.version, 1)
-    assert.deepEqual(await old.read({ all: true, etag }), { unchanged: true })
+    await replay(
+      released.personalDataTransport(connection, leaders),
+      personalDataTransport(connection, leaders),
+      first,
+      mergeSpaceRecord,
+      'leader'
+    )
 
-    // The published client edits offline while a newer client adds metadata and a leader.
-    const offline = { ...base, name: 'Evening' }
-    const newer = { ...base, leaderId: 'leader', body: { future: { value: 42 } } }
-    assert.deepEqual(await current.write([put(newer, 1)]), [{ status: 'ok', version: 2 }])
-    const [stale] = await old.write([put(offline, 1)])
-    assert.ok(stale.status === 'conflict')
-    const remote = stale.current as SpaceSetlist
-    assert.equal(remote.version, 2)
-    assert.equal(remote.leaderId, 'leader')
-    const merged = mergeSpaceRecord('setlist', base, offline, remote)
-    assert.equal(merged.conflict, false)
-    assert.deepEqual(await old.write([put(merged.record as SpaceSetlist, remote.version)]), [
-      { status: 'ok', version: 3 },
-    ])
-    const [saved] = (await read(current, etag)).data.setlists
-    assert.equal(saved.version, 3)
-    assert.equal(saved.name, offline.name)
-    assert.equal(saved.leaderId, newer.leaderId)
-    assert.deepEqual(saved.body, newer.body)
+    // Two distinct accounts share a team's setlist. Only the administrator uses today's client.
+    const created = await connection.fetch(new URL('/api/churches', connection.origin), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Church', country: 'GB', city: 'York' }),
+    })
+    assert.ok(created.ok)
+    const { id: church } = (await created.json()) as { id: string }
+    const team = sql.prepare('SELECT space_id FROM teams WHERE church_id = ?').get(church)?.space_id
+    assert.ok(typeof team === 'string')
+    const writer = await signedIn('writer')
+    sql
+      .prepare(
+        "INSERT INTO church_members (church_id, account_id, role, joined_at) VALUES (?, 'writer', 'writer', ?)"
+      )
+      .run(church, now)
+    sql
+      .prepare(`INSERT INTO library_songs (library_id, song_uuid, song_id, title, is_default, modified_at)
+      SELECT library_id, 'uuid-song', 'song', 'Song', 1, ? FROM libraries WHERE church_id = ?`)
+      .run(now, church)
+    const oldTeam = released.spaceDataTransport(team, writer, true)
+    const currentTeam = spaceDataTransport(team, connection, true)
+    const service = { ...first, songs: [entryFor('song', { key: 'D' })] }
+    await replay(oldTeam, currentTeam, service, mergeSpaceRecord, 'me')
 
-    // An outstanding edit must not recreate a deleted setlist.
-    assert.deepEqual(await current.write([{ id, kind: 'setlist', op: 'delete', baseVersion: 3 }]), [
-      { status: 'ok', version: 0 },
+    // A queued edit still has the right revision, but its author is now a reader.
+    assert.deepEqual(await currentTeam.write([put({ ...service, setlistId: 'second' }, null)]), [
+      { status: 'ok', version: 1 },
     ])
-    assert.deepEqual(await old.write([put(offline, 1)]), [{ status: 'missing' }])
-    assert.deepEqual((await read(old)).data.setlists, [])
+    const [before] = (await read(oldTeam)).data.setlists
+    const pending = put({ ...before, songs: [entryFor('song', { key: 'G' })] }, before.version)
+    sql
+      .prepare(
+        "UPDATE church_members SET role = 'reader' WHERE church_id = ? AND account_id = 'writer'"
+      )
+      .run(church)
+    const denied = await oldTeam.write([
+      pending,
+      { kind: 'setlist', id: before.setlistId, op: 'delete', baseVersion: before.version },
+    ])
+    assert.deepEqual(
+      denied.map(result => result.status),
+      ['forbidden', 'forbidden']
+    )
+    assert.deepEqual((await read(oldTeam)).data.setlists, [before])
+    assert.deepEqual((await read(currentTeam)).data.setlists, [before])
+
+    // Removing membership must also stop reads and retries using the same session.
+    sql
+      .prepare("DELETE FROM church_members WHERE church_id = ? AND account_id = 'writer'")
+      .run(church)
+    await assert.rejects(read(oldTeam), { status: 404 })
+    await assert.rejects(oldTeam.write([pending]), { status: 404 })
+    assert.deepEqual((await read(currentTeam)).data.setlists, [before])
   } finally {
     sql.close()
   }
 }
 
 for (const { version } of protectedReleases()) {
-  console.log(`Testing personal setlist sync from client ${version}`)
+  console.log(`Testing personal and team setlist sync from client ${version}`)
   // Keep relative imports in the released tree. Bare package imports resolve to the checkout's dependencies.
   const dir = mkdtempSync('.released-sync-')
   try {
