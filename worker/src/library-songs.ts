@@ -178,13 +178,14 @@ export async function listSongs({ db, libraryId }: Authorized, request: Request)
 
 /**
  * Who added each song and when: its first history entry, if that is of its first version. A song that is older than the history starts
- * with a `baseline`, whose time is not when it was added: it says who, if it names someone, and is left out if not. Apart from the list of songs, whose shape apps that are out
- * already hold to (docs/API.md)
+ * with a `baseline`, whose own time is not when it was added: if it names someone it says who, and when if its summary has that
+ * (`addedAt`, docs/LIBRARY_HISTORY.md), and it is left out if not. Apart from the list of songs, whose shape apps that are out already
+ * hold to (docs/API.md)
  */
 export async function listSongCreators({ db, libraryId }: Authorized) {
   // (one row of the `activity_song` index is read for each song)
   const rows = await db
-    .prepare(`SELECT s.song_uuid AS songUuid, CASE WHEN a.kind = 'baseline' THEN NULL ELSE a.at END AS at, p.name AS by FROM library_songs s
+    .prepare(`SELECT s.song_uuid AS songUuid, CASE WHEN a.kind = 'baseline' THEN json_extract(a.summary, '$.addedAt') ELSE a.at END AS at, p.name AS by FROM library_songs s
       JOIN activity a ON a.activity_id = (SELECT x.activity_id FROM activity x
         WHERE x.library_id = s.library_id AND x.song_uuid = s.song_uuid ORDER BY x.activity_id LIMIT 1)
         AND CASE WHEN a.kind = 'baseline' THEN a.actor_account_id IS NOT NULL ELSE a.version = 1 END

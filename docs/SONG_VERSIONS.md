@@ -54,7 +54,7 @@ version.)
 - A song was last played when any of its versions was. A version was last used in the newest setlist up to today that plays
   it; one that is only in setlists to come says when it is to be used, and one in none that it is not used yet.
 - **Who added a version, and when,** is the first entry of its history in the library (`docs/LIBRARY_HISTORY.md`), which the Worker gives at
-  `song-creators` and a device keeps as `created`. A version older than the history has no such entry: unless this device imported it, and so knows, it says
+  `song-creators` and a device keeps as `created`. A version older than the history has no such entry, unless its baseline was told who added it (and when): without that, and unless this device imported it, and so knows, it says
   "Not recorded who added it", never the date it was downloaded or last changed.
 - The same song in two spaces is two cards: each space has its own versions.
 

@@ -390,6 +390,13 @@ test('the creators say who added a song and when, not who changed it since, and 
     )
     .run()
   sql.prepare("UPDATE activity SET version = 2 WHERE song_uuid = 'g'").run()
+  // (and so is h, and when it was added was told too)
+  await put('h', null, other('title-h'), bundle())
+  sql
+    .prepare(
+      "UPDATE activity SET kind = 'baseline', actor_account_id = 'writer', summary = ? WHERE song_uuid = 'h'"
+    )
+    .run(JSON.stringify({ addedAt: '2022-04-10T12:00:00.000Z' }))
   await send('PATCH', '/e', { baseVersion: 1, deleted: true })
   const answer = await send('GET', '', undefined, 'song-creators')
   assert.deepEqual(await answer.json(), {
@@ -397,6 +404,7 @@ test('the creators say who added a song and when, not who changed it since, and 
       { songUuid: 'a', at: added?.at, by: 'Ann' },
       { songUuid: 'd', at: now, by: null },
       { songUuid: 'f', at: null, by: 'Ann' },
+      { songUuid: 'h', at: '2022-04-10T12:00:00.000Z', by: 'Ann' },
     ],
   })
 })

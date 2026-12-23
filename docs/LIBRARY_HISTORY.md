@@ -65,7 +65,10 @@ the person in `summary`; what is kept about a removed person is the minimum, to 
 **The text is in R2 already, and is not copied** (built in slice 1): a song's bundle is stored under its own hash, `library/<library>/songs/<song>/<hash>.json`, immutable and never removed, so an entry's `content_hash` names the revision's text. **No code may delete a bundle object that an `activity` row names**, so the day a cleanup of old bundles is written, it must leave them. The same text twice is one object. The song's bundle is unchanged (`base` and `editedFrom` in `DERIVED_CHARTS` stay: they mean "the text a regeneration starts from", not history).
 
 **A song with no history yet** gets a baseline entry from the Worker on its next write (the bundle as it was just before
-it), so the first edit can be undone. No backfill job.
+it), so the first edit can be undone. No backfill job. Its `at` is when the baseline was written, not when the song was added; who added
+the song, where that was told later, is the baseline's actor, and when is `addedAt` in its `summary`. (On 2026-12-23 this was filled in
+by hand for the one library with songs from before its history: the actor as its owner said, `addedAt` the date of the first setlist
+that has the version, at midday UTC, and none for a version in no setlist.)
 
 **Revert is a new entry.** Putting an old text back writes an ordinary write of that text (kind `revert`, naming the entry it
 restores); history is never rewritten or removed. First slice: the whole chart, with the existing `chart-diff` comparison
