@@ -495,14 +495,14 @@ test.describe('The media player is optional', () => {
     await page.goto('/media')
     const player = page
       .locator('media-player-settings')
-      .getByRole('switch', { name: 'Enable Media Player' })
-    await expect(player).toHaveAttribute('aria-checked', 'false')
+      .getByRole('checkbox', { name: 'Enable Media Player' })
+    await expect(player).not.toBeChecked()
     // Give a load that was going to happen time to (the app has loaded when the network is quiet)
     await page.waitForLoadState('networkidle')
     expect(await playerDefined(page)).toBe(false)
 
     await player.click()
-    await expect(player).toHaveAttribute('aria-checked', 'true')
+    await expect(player).toBeChecked()
     await page.waitForFunction(() => customElements.get('media-player'))
   })
 

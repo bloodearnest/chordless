@@ -5,7 +5,13 @@ import { PadSetsController } from '../js/pad-sets-controller.ts'
 import { rich } from '../js/rich-text.ts'
 import { t } from '../js/text.ts'
 import './pad-set-upload.ts'
-import { fieldStyles, switchStyles } from './shared-styles.ts'
+import { renderCheckboxSetting, renderSetting } from './setting-row.ts'
+import { fieldStyles, settingStyles } from './shared-styles.ts'
+
+/** The settings that are on or off */
+type OnOffSetting = {
+  [K in keyof MediaSettings]-?: MediaSettings[K] extends boolean ? K : never
+}[keyof MediaSettings]
 
 /** The media player settings changed; settings is the new settings */
 export class MediaSettingsChangeEvent extends Event {
@@ -42,12 +48,15 @@ export class MediaPlayerSettings extends LitElement {
     autoDoubleClick: { type: Boolean, attribute: false },
     doubleClickBelowBpm: { type: Number, attribute: false },
     uploads: { type: Boolean },
+    folds: { type: Boolean },
     _uploadOpen: { state: true },
   }
 
   declare mediaPlayerEnabled: boolean
   /** Offer "Upload a new pad set…" in the pad select (the media player page does; the player's own popover does not) */
   declare uploads: boolean
+  /** Fold the click's own settings away on a screen too short for them all (the player's dialog, which must not scroll on a phone) */
+  declare folds: boolean
   /** The upload form is open, under the select */
   declare _uploadOpen: boolean
   declare padsEnabled: boolean
@@ -60,71 +69,15 @@ export class MediaPlayerSettings extends LitElement {
   _padSets: PadSetsController
 
   static override styles = [
-    switchStyles,
+    settingStyles,
     fieldStyles,
     css`
       :host {
         display: block;
       }
 
-      h2 {
-        margin: 0 0 1rem 0;
-        font-size: var(--font-ui-small);
-        font-weight: 600;
-      }
-
-      .setting-group {
-        margin-bottom: 1.5rem;
-      }
-
-      .setting-group:last-child {
-        margin-bottom: 0;
-      }
-
-      .setting-item {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
-        padding: 0.75rem;
-        background: var(--tint);
-        border-radius: 4px;
-        margin-bottom: 0.5rem;
-      }
-
-      .setting-item:last-child {
-        margin-bottom: 0;
-      }
-
-      .setting-item.disabled {
-        opacity: 0.5;
-        pointer-events: none;
-      }
-
-      .setting-item.indent {
-        margin-left: 1.5rem;
-        background: var(--tint-subtle);
-      }
-
-      .setting-label {
-        display: block;
-        font-size: var(--font-ui);
-        font-weight: 500;
-      }
-
-      .setting-description {
-        font-size: var(--font-ui-small);
-        opacity: 0.7;
-        margin-top: 0.25rem;
-      }
-
       .bpm-input {
         width: 6rem;
-        flex-shrink: 0;
-      }
-
-      .padset-select {
-        margin-top: 0.5rem;
       }
 
       .padset-message {
@@ -145,6 +98,7 @@ export class MediaPlayerSettings extends LitElement {
 
     Object.assign(this, loadMediaSettings())
     this.uploads = false
+    this.folds = false
     this._uploadOpen = false
 
     this._padSets = new PadSetsController(this)
@@ -167,33 +121,9 @@ export class MediaPlayerSettings extends LitElement {
     this.dispatchEvent(new MediaSettingsChangeEvent(settings))
   }
 
-  /** An on/off switch, a real button so it works from the keyboard and screen readers */
-  _renderSwitch(
-    label: string,
-    on: boolean,
-    onToggle: () => void,
-    { master = false, disabled = false }: { master?: boolean; disabled?: boolean } = {}
-  ) {
-    return html`
-      <button
-        type="button"
-        role="switch"
-        class="toggle-switch ${master ? 'master' : ''} ${on ? 'active' : ''}"
-        aria-checked=${on ? 'true' : 'false'}
-        aria-label=${label}
-        ?disabled=${disabled}
-        @click=${onToggle}
-      ></button>
-    `
-  }
-
-  _toggleEmphasiseDownbeat(): void {
-    this.emphasiseDownbeat = !this.emphasiseDownbeat
-    this._saveSettings()
-  }
-
-  _toggleAutoDoubleClick(): void {
-    this.autoDoubleClick = !this.autoDoubleClick
+  /** Turn one of the settings on or off, and keep it */
+  _turn(setting: OnOffSetting, on: boolean): void {
+    this[setting] = on
     this._saveSettings()
   }
 
@@ -202,26 +132,6 @@ export class MediaPlayerSettings extends LitElement {
     const value = Number((event.target as HTMLInputElement).value)
     if (!Number.isFinite(value) || value < 20 || value > 200) return
     this.doubleClickBelowBpm = Math.round(value)
-    this._saveSettings()
-  }
-
-  _toggleMediaPlayer(): void {
-    this.mediaPlayerEnabled = !this.mediaPlayerEnabled
-    this._saveSettings()
-  }
-
-  _togglePads(): void {
-    this.padsEnabled = !this.padsEnabled
-    this._saveSettings()
-  }
-
-  _toggleMetronome(): void {
-    this.metronomeEnabled = !this.metronomeEnabled
-    this._saveSettings()
-  }
-
-  _toggleStereoSplit(): void {
-    this.stereoSplitEnabled = !this.stereoSplitEnabled
     this._saveSettings()
   }
 
@@ -263,204 +173,178 @@ export class MediaPlayerSettings extends LitElement {
     }
   }
 
-  override render() {
+  /** The select of the pad sets, what it is doing, and the upload form it opens */
+  _renderPadSelect(disabled: boolean) {
+    const { list, groups, activeId, loading, switching, error } = this._padSets
     return html`
-      <div class="container">
-        <h2>${t('mps-heading')}</h2>
-
-        <!-- Master toggle -->
-        <div class="setting-group">
-          <div class="setting-item">
-            <div>
-              <div class="setting-label">${t('mps-player')}</div>
-              <div class="setting-description">${t('mps-player-text')}</div>
-            </div>
-            ${this._renderSwitch(
-              t('mps-player'),
-              this.mediaPlayerEnabled,
-              this._toggleMediaPlayer,
-              { master: true }
-            )}
-          </div>
-        </div>
-
-        <!-- Metronome settings -->
-        <div class="setting-group">
-          <div class="setting-item ${!this.mediaPlayerEnabled ? 'disabled' : ''}">
-            <div>
-              <div class="setting-label">${t('mps-metronome')}</div>
-              <div class="setting-description">${t('mps-metronome-text')}</div>
-            </div>
-            ${this._renderSwitch(t('mps-metronome'), this.metronomeEnabled, this._toggleMetronome, {
-              disabled: !this.mediaPlayerEnabled,
-            })}
-          </div>
-
-          <!-- Stereo split (only when metronome enabled) -->
-          <div
-            class="setting-item indent ${
-              !this.mediaPlayerEnabled || !this.metronomeEnabled ? 'disabled' : ''
-            }"
-          >
-            <div>
-              <div class="setting-label">${t('mps-stereo')}</div>
-              <div class="setting-description">${t('mps-stereo-text')}</div>
-            </div>
-            ${this._renderSwitch(
-              t('mps-stereo'),
-              this.stereoSplitEnabled,
-              this._toggleStereoSplit,
-              { disabled: !this.mediaPlayerEnabled || !this.metronomeEnabled }
-            )}
-          </div>
-
-          <div
-            class="setting-item indent ${
-              !this.mediaPlayerEnabled || !this.metronomeEnabled ? 'disabled' : ''
-            }"
-          >
-            <div>
-              <div class="setting-label">${t('mps-downbeat')}</div>
-              <div class="setting-description">${t('mps-downbeat-text')}</div>
-            </div>
-            ${this._renderSwitch(
-              t('mps-downbeat'),
-              this.emphasiseDownbeat,
-              this._toggleEmphasiseDownbeat,
-              { disabled: !this.mediaPlayerEnabled || !this.metronomeEnabled }
-            )}
-          </div>
-
-          <div
-            class="setting-item indent ${
-              !this.mediaPlayerEnabled || !this.metronomeEnabled ? 'disabled' : ''
-            }"
-          >
-            <div>
-              <div class="setting-label">${t('mps-double')}</div>
-              <div class="setting-description">${t('mps-double-text')}</div>
-            </div>
-            ${this._renderSwitch(
-              t('mps-double'),
-              this.autoDoubleClick,
-              this._toggleAutoDoubleClick,
-              { disabled: !this.mediaPlayerEnabled || !this.metronomeEnabled }
-            )}
-          </div>
-
-          <div
-            class="setting-item indent ${
-              !this.mediaPlayerEnabled || !this.metronomeEnabled || !this.autoDoubleClick
-                ? 'disabled'
-                : ''
-            }"
-          >
-            <div>
-              <label class="setting-label" for="double-click-below-bpm">${t('mps-double-below')}</label>
-            </div>
-            <input
-              id="double-click-below-bpm"
-              class="field bpm-input"
-              type="number"
-              inputmode="numeric"
-              min="20"
-              max="200"
-              .value=${String(this.doubleClickBelowBpm)}
-              ?disabled=${!this.mediaPlayerEnabled || !this.metronomeEnabled || !this.autoDoubleClick}
-              @input=${this._handleBelowBpmInput}
-            />
-          </div>
-        </div>
-        <!-- Pads settings -->
-        <div class="setting-group">
-          <div class="setting-item ${!this.mediaPlayerEnabled ? 'disabled' : ''}">
-            <div>
-              <div class="setting-label">${t('mps-pads')}</div>
-              <div class="setting-description">${t('mps-pads-text')}</div>
-            </div>
-            ${this._renderSwitch(t('mps-pads'), this.padsEnabled, this._togglePads, {
-              disabled: !this.mediaPlayerEnabled,
-            })}
-          </div>
-
-          <div
-            class="setting-item indent ${
-              !this.mediaPlayerEnabled || !this.padsEnabled ? 'disabled' : ''
-            }"
-          >
-            <div style="flex: 1;">
-              <label class="setting-label" for="padset-select">${t('mps-padset')}</label>
-              <div class="setting-description">
+      <select
+        id="padset-select"
+        name="padset-select"
+        class="field"
+        aria-describedby="padset-select-text"
+        @change=${this._handlePadSetChange}
+        ?disabled=${loading || switching || disabled}
+      >
+        ${
+          // Selected on the option, not .value on the select: Lit sets the
+          // select's value before rendering its options, so a value whose
+          // option is new in this render was ignored
+          list.length
+            ? html`
                 ${
-                  this._padSets.list.length || this._padSets.loading
-                    ? t('mps-padset-text')
-                    : this.uploads
-                      ? t('mps-padset-none-upload')
-                      : rich('mps-padset-none', undefined, {
-                          media: words => html`<a href="/media">${words}</a>`,
-                        })
+                  activeId || this._uploadOpen
+                    ? nothing
+                    : html`<option value="" selected disabled>${t('mps-padset-choose')}</option>`
                 }
-              </div>
-              <select
-                id="padset-select"
-                name="padset-select"
-                class="field padset-select"
-                @change=${this._handlePadSetChange}
-                ?disabled=${this._padSets.loading || this._padSets.switching || !this.mediaPlayerEnabled || !this.padsEnabled}
-              >
-                ${
-                  // Selected on the option, not .value on the select: Lit sets the
-                  // select's value before rendering its options, so a value whose
-                  // option is new in this render was ignored
-                  this._padSets.list.length
-                    ? html`
-                        ${
-                          this._padSets.activeId || this._uploadOpen
-                            ? nothing
-                            : html`<option value="" selected disabled>${t('mps-padset-choose')}</option>`
-                        }
-                        ${this._padSets.groups.map(group =>
-                          group.name === null
-                            ? this._renderPadOptions(group.sets)
-                            : html`<optgroup label=${group.name}>
-                                ${this._renderPadOptions(group.sets)}
-                              </optgroup>`
-                        )}
-                      `
-                    : this._uploadOpen
-                      ? nothing
-                      : html`<option value="" selected disabled>${t('mps-padset-none-yet')}</option>`
-                }
-                ${
-                  this.uploads
-                    ? html`<option
-                      value=${MediaPlayerSettings.UPLOAD}
-                      .selected=${this._uploadOpen}
-                    >
-                      ${t('mps-padset-upload')}
-                    </option>`
-                    : nothing
-                }
-              </select>
-              ${
-                this._padSets.loading || this._padSets.switching
-                  ? html`<div class="padset-message">${t('mps-padset-preparing')}</div>`
-                  : ''
-              }
-              ${
-                this._padSets.error
-                  ? html`<div class="padset-message error">${this._padSets.error}</div>`
-                  : ''
-              }
-              ${
-                this._uploadOpen
-                  ? html`<pad-set-upload @pad-set-upload:uploaded=${this._onUploaded}></pad-set-upload>`
-                  : nothing
-              }
-            </div>
-          </div>
-        </div>
+                ${groups.map(group =>
+                  group.name === null
+                    ? this._renderPadOptions(group.sets)
+                    : html`<optgroup label=${group.name}>
+                        ${this._renderPadOptions(group.sets)}
+                      </optgroup>`
+                )}
+              `
+            : this._uploadOpen
+              ? nothing
+              : html`<option value="" selected disabled>${t('mps-padset-none-yet')}</option>`
+        }
+        ${
+          this.uploads
+            ? html`<option value=${MediaPlayerSettings.UPLOAD} .selected=${this._uploadOpen}>
+              ${t('mps-padset-upload')}
+            </option>`
+            : nothing
+        }
+      </select>
+      ${loading || switching ? html`<div class="padset-message">${t('mps-padset-preparing')}</div>` : nothing}
+      ${error ? html`<div class="padset-message error">${error}</div>` : nothing}
+      ${
+        this._uploadOpen
+          ? html`<pad-set-upload @pad-set-upload:uploaded=${this._onUploaded}></pad-set-upload>`
+          : nothing
+      }
+    `
+  }
 
+  /** What the pad select is for, or how to have a pad set when there are none */
+  _padSetText() {
+    if (this._padSets.list.length || this._padSets.loading) return t('mps-padset-text')
+    if (this.uploads) return t('mps-padset-none-upload')
+    return rich('mps-padset-none', undefined, {
+      media: words => html`<a href="/media">${words}</a>`,
+    })
+  }
+
+  /** The rows under the metronome: how its click sounds */
+  _renderClickSettings(noClick: boolean) {
+    const noDouble = noClick || !this.autoDoubleClick
+    return html`
+        ${renderCheckboxSetting(
+          {
+            id: 'stereo-split',
+            label: t('mps-stereo'),
+            description: t('mps-stereo-text'),
+            indent: true,
+            disabled: noClick,
+          },
+          this.stereoSplitEnabled,
+          on => this._turn('stereoSplitEnabled', on)
+        )}
+        ${renderCheckboxSetting(
+          {
+            id: 'emphasise-downbeat',
+            label: t('mps-downbeat'),
+            description: t('mps-downbeat-text'),
+            indent: true,
+            disabled: noClick,
+          },
+          this.emphasiseDownbeat,
+          on => this._turn('emphasiseDownbeat', on)
+        )}
+        ${renderCheckboxSetting(
+          {
+            id: 'double-click',
+            label: t('mps-double'),
+            description: t('mps-double-text'),
+            indent: true,
+            disabled: noClick,
+          },
+          this.autoDoubleClick,
+          on => this._turn('autoDoubleClick', on)
+        )}
+        ${renderSetting(
+          {
+            id: 'double-click-below-bpm',
+            label: t('mps-double-below'),
+            indent: true,
+            disabled: noDouble,
+          },
+          html`<input
+            id="double-click-below-bpm"
+            class="field bpm-input"
+            type="number"
+            inputmode="numeric"
+            min="20"
+            max="200"
+            .value=${String(this.doubleClickBelowBpm)}
+            ?disabled=${noDouble}
+            @input=${this._handleBelowBpmInput}
+          />`
+        )}
+    `
+  }
+
+  override render() {
+    // What depends on a setting that is off cannot be chosen
+    const noPlayer = !this.mediaPlayerEnabled
+    const noClick = noPlayer || !this.metronomeEnabled
+    const noPads = noPlayer || !this.padsEnabled
+    return html`
+      <div class="settings">
+        ${renderCheckboxSetting(
+          { id: 'media-player-on', label: t('mps-player'), description: t('mps-player-text') },
+          this.mediaPlayerEnabled,
+          on => this._turn('mediaPlayerEnabled', on)
+        )}
+        ${renderCheckboxSetting(
+          {
+            id: 'metronome-on',
+            label: t('mps-metronome'),
+            description: t('mps-metronome-text'),
+            disabled: noPlayer,
+          },
+          this.metronomeEnabled,
+          on => this._turn('metronomeEnabled', on)
+        )}
+        ${
+          this.folds
+            ? html`<details class="setting-fold" ?open=${matchMedia('(min-height: 60rem)').matches}>
+              <summary>${t('mps-click-more')}</summary>
+              ${this._renderClickSettings(noClick)}
+            </details>`
+            : this._renderClickSettings(noClick)
+        }
+        ${renderCheckboxSetting(
+          {
+            id: 'pads-on',
+            label: t('mps-pads'),
+            description: t('mps-pads-text'),
+            disabled: noPlayer,
+          },
+          this.padsEnabled,
+          on => this._turn('padsEnabled', on)
+        )}
+        ${renderSetting(
+          {
+            id: 'padset-select',
+            label: t('mps-padset'),
+            description: this._padSetText(),
+            indent: true,
+            disabled: noPads,
+          },
+          this._renderPadSelect(noPads),
+          { wide: true }
+        )}
       </div>
     `
   }

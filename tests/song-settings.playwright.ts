@@ -215,7 +215,7 @@ test.describe('Media player settings', () => {
 
     const modal = player.locator('app-modal')
     await expect(modal).toHaveAttribute('open', '')
-    await expect(modal.getByRole('switch', { name: 'Enable Pads' })).toBeVisible()
+    await expect(modal.getByRole('checkbox', { name: 'Enable Pads' })).toBeVisible()
     // Esc still closes it after a click inside
     await modal.getByText('Background pad audio playback').click()
     await page.keyboard.press('Escape')
@@ -223,25 +223,51 @@ test.describe('Media player settings', () => {
     await expect(modal.locator('media-player-settings')).toHaveCount(0)
   })
 
-  test('its switches work from the keyboard, and are off limits while the player is off', async ({
+  test("the player's settings fit a phone, with the click's folded away", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 })
+    await seedSong(page, { setlistId: 'player-phone-setlist' })
+    await page.goto('/setlist/player-phone-setlist')
+    const player = page.locator('media-player')
+    await player.getByRole('button', { name: 'Expand player' }).click()
+    await player.getByRole('button', { name: 'Settings' }).click()
+    await expect(player.getByRole('checkbox', { name: 'Enable Pads' })).toBeVisible()
+    const body = player.locator('app-modal .modal-body')
+    const over = () =>
+      body.evaluate(element => ({
+        sideways: element.scrollWidth - element.clientWidth,
+        down: element.scrollHeight - element.clientHeight,
+      }))
+    const downbeat = player.getByRole('checkbox', { name: 'Emphasise downbeat' })
+    await expect(downbeat).toBeHidden()
+    await expect.poll(over).toEqual({ sideways: 0, down: 0 })
+
+    // The narrowest phone, folded and not: it may scroll down there, never sideways
+    await page.setViewportSize({ width: 320, height: 568 })
+    expect((await over()).sideways).toBe(0)
+    await player.getByText('Click options').click()
+    await expect(downbeat).toBeVisible()
+    expect((await over()).sideways).toBe(0)
+  })
+
+  test('its checkboxes work from the keyboard, and are off limits while the player is off', async ({
     page,
   }) => {
     await page.goto('/media')
     const settings = page.locator('media-player-settings')
-    const player = settings.getByRole('switch', { name: 'Enable Media Player' })
-    const pads = settings.getByRole('switch', { name: 'Enable Pads' })
-    await expect(player).toHaveAttribute('aria-checked', 'true')
+    const player = settings.getByRole('checkbox', { name: 'Enable Media Player' })
+    const pads = settings.getByRole('checkbox', { name: 'Enable Pads' })
+    await expect(player).toBeChecked()
 
-    const padsWere = await pads.getAttribute('aria-checked')
+    await expect(pads).toBeChecked()
     await pads.focus()
     await page.keyboard.press('Space')
-    await expect(pads).not.toHaveAttribute('aria-checked', must(padsWere))
+    await expect(pads).not.toBeChecked()
 
     await player.focus()
-    await page.keyboard.press('Enter')
-    await expect(player).toHaveAttribute('aria-checked', 'false')
+    await page.keyboard.press('Space')
+    await expect(player).not.toBeChecked()
     await expect(pads).toBeDisabled()
-    await expect(settings.getByRole('switch', { name: 'Stereo Split (L/R)' })).toBeDisabled()
+    await expect(settings.getByRole('checkbox', { name: 'Stereo Split (L/R)' })).toBeDisabled()
   })
 
   test('turning the media player off in preferences hides it on setlists', {
@@ -253,9 +279,9 @@ test.describe('Media player settings', () => {
     await expect(page.locator('media-player')).toBeVisible()
 
     await page.goto('/media')
-    const masterToggle = page.getByRole('switch', { name: 'Enable Media Player' })
+    const masterToggle = page.getByRole('checkbox', { name: 'Enable Media Player' })
     await masterToggle.click()
-    await expect(masterToggle).toHaveAttribute('aria-checked', 'false')
+    await expect(masterToggle).not.toBeChecked()
 
     await page.goto('/setlist/player-test-setlist')
     await expect(page.locator('#app-header')).toContainText(/Sun,? 11 Oct/)
