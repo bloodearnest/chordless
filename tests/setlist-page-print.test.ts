@@ -12,7 +12,7 @@ import {
 import type { SharedChartAnnotation } from '../src/js/data-types.ts'
 import { setCapoPreference } from '../src/js/preferences.ts'
 import { t } from '../src/js/text.ts'
-import { makeAnnotation, makeEntry } from './builders.ts'
+import { makeAnnotation, makeEntry, makeFormSection } from './builders.ts'
 import { installFakeAuthWorker, sessionFor } from './fake-auth-worker.ts'
 import { sampleRecord } from './score-sample.ts'
 import { must, useSetlistPage } from './setlist-page-harness.ts'
@@ -126,6 +126,39 @@ describe('the setlist page: printing', () => {
       [3, 3],
     ])
     expect(paper()?.renderRoot.querySelectorAll('.where')[1].textContent).to.contain('Song 3 of 3')
+  })
+
+  it('prints a song in the structure the leader set for it, and one with none as its chart', async () => {
+    await rig.open(2)
+    const song = must(rig.page.songs[0])
+    song.form = {
+      v: 3,
+      sections: [makeFormSection('v', 'Verse 1', 0), makeFormSection('c', 'Chorus', 1)],
+      structures: { sheet: null, chart: { steps: ['v', 'c'] }, edited: null },
+      default: { structure: 'chart', by: 'code' },
+    }
+    must(rig.root.querySelector('song-structure-dialog')).choose = async () => ({
+      steps: ['v', 'c', 'c'],
+      from: 'chart',
+      edited: true,
+    })
+    await rig.page.chooseSongStructure(0)
+    stubPrint()
+    let seen: SetlistPrint | null = null
+    window.print = () => {
+      printed++
+      seen = paper()
+    }
+    dialog().dispatchEvent(new PrintRequestEvent('as-set', {}, false, false))
+    await waitUntil(() => printed === 1, 'it printed')
+    const songs = must(seen as SetlistPrint | null).songs
+    expect(songs.map(printedSong => printedSong.order)).to.deep.equal([
+      [
+        { index: 0, times: 1 },
+        { index: 1, times: 2 },
+      ],
+      null,
+    ])
   })
 
   it('prints the annotations the setlist has for a song, drawn with it', async () => {

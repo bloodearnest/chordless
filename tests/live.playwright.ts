@@ -219,6 +219,10 @@ test.describe('Editing a setlist', () => {
     await expect(structure).toHaveAttribute('aria-label', 'Song structure: Verse 1 · Chorus ×2')
     await expect(page.locator('#app-header')).toHaveAttribute('edit-mode', '')
     await expect(page.locator('#app-header')).toContainText(ALPHA)
+    // (and the song is drawn in it: its chorus sung twice)
+    await expect(page.locator('#song-0 song-section[section-index="1"] .section-times')).toHaveText(
+      '×2'
+    )
     await expect
       .poll(async () => (await fromDB(page, 'getSetlist', 'seeded-setlist')).songs[0].structure)
       .toEqual({ steps: ['v1', 'c', 'c'], from: 'chart', edited: false })

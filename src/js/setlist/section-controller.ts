@@ -163,8 +163,8 @@ export class SectionController {
     )
   }
 
-  /** The parts of a song that are drawn, with their places in it. A part with only chords or only words has no choice to make */
-  #choosable(songIndex: number): { section: SongSection; sectionIndex: number }[] {
+  /** Every part of a song that is drawn: in the page, and in its song-display (a part drawn twice, in a structure, twice) */
+  #songSections(songIndex: number): SongSection[] {
     const found = [
       ...this.host.root.querySelectorAll<SongSection>(`song-section[song-index="${songIndex}"]`),
     ]
@@ -174,6 +174,11 @@ export class SectionController {
       found.push(...root.querySelectorAll<SongSection>(`song-section[song-index="${songIndex}"]`))
     }
     return found
+  }
+
+  /** The parts of a song that are drawn, with their places in it. A part with only chords or only words has no choice to make */
+  #choosable(songIndex: number): { section: SongSection; sectionIndex: number }[] {
+    return this.#songSections(songIndex)
       .map(section => ({ section, sectionIndex: Number(section.getAttribute('section-index')) }))
       .filter(
         ({ section, sectionIndex }) =>
@@ -217,6 +222,11 @@ export class SectionController {
     this.host.saveState()
   }
 
+  /** What a part is shown as when it is opened again: all of it, but for one whose words are not the song's (`ChartSection.chordsOnly`) */
+  #openMode(section: SongSection | null | undefined): HideMode {
+    return section?.chordsOnly ? section.getRecommendedHideMode() : 'none'
+  }
+
   async setHideMode(songIndex: number, sectionIndex: number, mode: string) {
     const component = this.find(songIndex, sectionIndex)
     const state = this.ensureOverride(songIndex, sectionIndex, component)
@@ -250,7 +260,7 @@ export class SectionController {
           state.hideMode = 'hide'
           state.isCollapsed = false
         } else {
-          state.hideMode = 'none'
+          state.hideMode = this.#openMode(component)
         }
       }
       this.host.saveState()
@@ -276,6 +286,14 @@ export class SectionController {
 
   async animateToggle(songIndex: number, sectionIndex: number, details: HTMLDetailsElement) {
     const state = this.ensureOverride(songIndex, sectionIndex)
+    /** Every place it is drawn, the one that moves too: they show the same whichever was pressed */
+    const follow = () => {
+      for (const section of this.#songSections(songIndex)) {
+        if (section.sectionIndex !== sectionIndex) continue
+        section.hideMode = state.hideMode
+        section.isCollapsed = state.isCollapsed
+      }
+    }
     const content = details.querySelector<HTMLElement>('.section-content')
     const wrapper = details.closest<HTMLElement>('.song-section-wrapper') || details
     if (!content) return
@@ -289,8 +307,9 @@ export class SectionController {
     if (isOpening) {
       // Opening: update state first
       state.isCollapsed = false
-      state.hideMode = 'none'
+      state.hideMode = this.#openMode(this.find(songIndex, sectionIndex))
       this.host.saveState()
+      follow()
 
       // Update wrapper classes
       wrapper.classList.remove('section-collapsed')
@@ -337,6 +356,7 @@ export class SectionController {
           state.isCollapsed = true
           state.hideMode = 'collapse'
           this.host.saveState()
+          follow()
 
           // Update wrapper classes (adds section-collapsed)
           wrapper.classList.add('section-collapsed')
@@ -355,17 +375,21 @@ export class SectionController {
   }
 
   updateDOM(songIndex: number, sectionIndex: number) {
-    const component = this.find(songIndex, sectionIndex)
-    if (!component) {
-      return
-    }
-    const state = this.resolve(songIndex, sectionIndex, component)
+    // (every place it is drawn: a song in its structure's order draws a section sung again later again)
+    const components = this.#songSections(songIndex).filter(
+      component => component.sectionIndex === sectionIndex
+    )
+    const first = components[0]
+    if (!first) return
+    const state = this.resolve(songIndex, sectionIndex, first)
     const editing = isEditMode()
     // Apply state via reactive properties
-    component.hideMode = state.hideMode
-    component.isCollapsed = state.isCollapsed
-    component.isHidden = state.isHidden
-    component.editMode = editing
+    for (const component of components) {
+      component.hideMode = state.hideMode
+      component.isCollapsed = state.isCollapsed
+      component.isHidden = state.isHidden
+      component.editMode = editing
+    }
   }
 
   listen() {
@@ -389,8 +413,9 @@ export class SectionController {
         if (typeof songIndex !== 'number' || typeof sectionIndex !== 'number') {
           return
         }
-        const component = this.find(songIndex, sectionIndex)
-        const details = component?.getDetailsElement()
+        // (the one that was pressed, where a part is drawn more than once)
+        const pressed = this.#songSections(songIndex).find(each => each === event.composedPath()[0])
+        const details = (pressed ?? this.find(songIndex, sectionIndex))?.getDetailsElement()
         if (details) {
           this.animateToggle(songIndex, sectionIndex, details)
         }

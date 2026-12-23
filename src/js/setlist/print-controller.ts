@@ -11,7 +11,7 @@ import type { SectionState } from '../data-types.ts'
 import { currentDisplayPreferences } from '../display-preferences.ts'
 import type { PitchId } from '../instrument-pitch.ts'
 import type { Score } from '../score.ts'
-import { songCues } from '../score-section.ts'
+import { cuesOf } from '../score-shown.ts'
 import { traced } from '../telemetry/telemetry.ts'
 import type { Tuning } from '../tuning.ts'
 import { callWorker } from '../worker-call.ts'
@@ -112,12 +112,14 @@ export async function buildPrintSongs(
           time: song.metadata.timeSignature,
           capo,
         }),
-        parsed: song.parsed,
+        // (as the page draws it, in the structure a leader set for it)
+        parsed: song.drawn?.parsed ?? song.parsed,
+        order: song.drawn?.order ?? null,
         capo,
         tuning: host.tuning(),
         pitch: host.pitch(song),
         annotations: host.annotations(song.songIndex),
-        cues: songCues(found, song.parsed),
+        cues: cuesOf(found, song.parsed, song.drawn),
         content,
         sheet:
           asSheet && found

@@ -104,7 +104,12 @@ import {
   printSongs,
   sharePdf,
 } from './setlist/print-controller.ts'
-import { buildRuntimeSongs, parseTempoMetadata, type RuntimeSong } from './setlist/runtime-songs.ts'
+import {
+  buildRuntimeSongs,
+  drawSong,
+  parseTempoMetadata,
+  type RuntimeSong,
+} from './setlist/runtime-songs.ts'
 import { isJump } from './setlist/scroll-distance.ts'
 import { SectionController } from './setlist/section-controller.ts'
 import { SetlistHeader } from './setlist/setlist-header.ts'
@@ -757,13 +762,19 @@ export class SetlistPage {
   /** A song's chart, as the page has capo, tuning, pitch and annotations now */
   _makeSongDisplay(song: RuntimeSong, index: number): SongDisplay {
     const display = document.createElement('song-display')
-    display.parsed = song.parsed
+    this.#setDrawing(display, song, index)
     display.songIndex = song.songIndex
     display.capo = this._capoEnabled ? song.currentCapo || 0 : 0
     display.tuning = this._tuningForDisplay()
     display.pitch = this._pitchForDisplay(song)
-    display.annotations = this.annotations.chartAnnotations(index)
     return display
+  }
+
+  /** What a song's chart is drawn from: the chart as it is written, or the structure a leader set (docs/RECONCILE.md, "Structures") */
+  #setDrawing(display: SongDisplay, song: RuntimeSong, index: number): void {
+    display.parsed = song.drawn?.parsed ?? song.parsed
+    display.order = song.drawn?.order ?? null
+    display.annotations = this.annotations.chartAnnotations(index)
   }
 
   /** Whether a song has its chart in the page yet (docs/LAZY_SONGS.md) */
@@ -2132,6 +2143,12 @@ export class SetlistPage {
     song.currentKey = parsed.metadata.key
     song.currentBPM = currentBPM
     this.overview.refreshSongs()
+    if (songEntry.structure) {
+      const drawing = await drawSong(song, this._database())
+      // (changed again meanwhile: the later change draws it)
+      if (song.parsed !== parsed) return
+      song.drawn = drawing
+    } else song.drawn = null
 
     // Update DOM (a song not drawn yet is drawn with the new text when it is: nothing to draw again)
     const drawn = this._songDrawn(songIndex)
@@ -2220,7 +2237,7 @@ export class SetlistPage {
     const content = this.root.querySelector<HTMLElement>(`#song-${index} .song-content`)
     if (!song || !content) return
     const melody = await this.melodyOf(song)
-    attachCues(content, melody)
+    attachCues(content, melody, song.drawn)
     const found = this._melodyOn.has(index) ? melody : null
     // (a song with no melody stays in its lyrics)
     if (!found) this._melodyOn.delete(index)
@@ -2573,6 +2590,17 @@ export class SetlistPage {
     song._setlistEntry = saved
     this.overview.refreshSongs()
     if (this.currentSongIndex === index) this.header.showBar(song)
+    const drawing = await drawSong(song, this._database())
+    if (song._setlistEntry !== saved) return
+    song.drawn = drawing
+    // (drawn in it where it is: nothing else of the page changes)
+    const section = this.root.querySelector<HTMLElement>(`#song-${index}`)
+    const display = section?.querySelector<SongDisplay>('song-display')
+    if (!section || !display) return
+    this.#setDrawing(display, song, index)
+    await display.updateComplete
+    this.sections.applyAll(section)
+    await this.applyMelodyMode(index)
   }
 
   async changeSongKeyInSetlist(index: number, newKey: string) {
