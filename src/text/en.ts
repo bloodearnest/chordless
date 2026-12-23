@@ -1089,7 +1089,7 @@ import-sheet-sheet-help = The lead sheet's version takes the place of the SongSe
 import-sheet-replaces = This replaces what the library has for this song now. Setlists that use it keep working.
 import-sheet-saves = The lead sheet is not saved until you choose.
 import-sheet-button = Import this song
-import-sheet-saved-both = Saved as two versions: "SongSelect ChordPro", and "SongSelect Lead Sheet", made from the lead sheet.
+import-sheet-saved-both = Saved as two versions: "SongSelect ChordPro", and "SongSelect Leadsheet", made from the lead sheet.
 import-sheet-saved-chordpro = Saved as the SongSelect ChordPro chart only.
 import-sheet-saved-sheet = Saved as the lead sheet's version only.
 import-which-version = Which version?
@@ -1250,7 +1250,7 @@ origin-imported-by = Imported by { $user }
 origin-unknown = Importer unknown
 
 # The name of a song's version made from its SongSelect lead sheet, when it is not the same as the SongSelect ChordPro (docs/DERIVED_CHARTS.md)
-variant-songselect-lead-sheet = SongSelect Lead Sheet
+variant-songselect-lead-sheet = SongSelect Leadsheet
 
 # What a version the person has not named is called in the list of versions, where it came from SongSelect: the only version of the song, or (with one made from its lead sheet too) its ChordPro (docs/DERIVED_CHARTS.md)
 variant-songselect = SongSelect
@@ -1903,9 +1903,6 @@ structure-move-down = Move { $section } down
 structure-take-out = Take { $section } out
 # How many times a section is sung in a row, beside it.
 structure-times = ×{ $times }
-# A row of words of a box of the lead sheet with words for more than one verse, as a structure names it: { $name } is the box's name
-# ("VERSE"), { $row } which row (2 for its second verse).
-structure-sheet-row = { $name } · { $row }
 # The count beside a section being edited, for a screen reader.
 structure-times-label = { $section }, { $times ->
     [one] once

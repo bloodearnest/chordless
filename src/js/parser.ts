@@ -16,6 +16,9 @@ import {
 /** A line that is nothing but two or more directives */
 const ALL_DIRECTIVES = /^(?:\{[^{}]*\}\s*){2,}$/
 
+/** `{x_chordless_chords_only: yes}` after a section's label: its words are not the song's (`ChartSection.chordsOnly`) */
+export const CHORDS_ONLY = 'x_chordless_chords_only'
+
 export class ChordProParser {
   /** @param minor where the Nashville numbers of a minor key count from, when the chart is written in them */
   parse(content: string, minor: NashvilleMinor = DEFAULT_NASHVILLE_MINOR): ParsedChart {
@@ -92,6 +95,11 @@ export class ChordProParser {
               lines: [],
               ...(key ? { key } : {}),
             }
+            continue
+          }
+          if (name === CHORDS_ONLY) {
+            // (said of its section, not of the song)
+            if (currentSection && value === 'yes') currentSection.chordsOnly = true
             continue
           }
           metadata[name] = value

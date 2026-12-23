@@ -24,11 +24,13 @@
  *
  * Nothing here reads or writes stored data, and the same chart and sheet always give the same bindings.
  */
-import { type LabelPart, parseLabel, type ReadChart } from './chart-read.ts'
+import type { ReadChart } from './chart-read.ts'
 import type { Score } from './score.ts'
 import { isSingerMark, isTempoMark } from './score-directions.ts'
 import {
   goesThrough,
+  isAlternateRow,
+  isPickupRow,
   lyricSimilarity,
   type PlayStep,
   playSteps,
@@ -36,6 +38,7 @@ import {
   stepWords,
   verseRows,
 } from './score-structure.ts'
+import { boxLabel, type LabelPart } from './section-label.ts'
 import { type ChartForm, type FormSection, variantWords } from './song-form.ts'
 
 export interface Binding {
@@ -69,20 +72,6 @@ export const RIVAL_BY = 0.2
 export const WITHIN_WORDS = 0.6
 /** By how much the best section's words must beat the next for words alone to be sure */
 export const CLEAR_BY = 0.15
-
-/** A sheet's box name read as a label: ranges (`1 - 4`) and lists (`1, 2 & 3`) are each of their numbers */
-export function boxLabel(name: string) {
-  const listed = name
-    // (not `Chorus 1 - 4/4`: a time)
-    .replace(/(\d+)\s*-\s*(\d+)(?![\d/])/g, (whole, from: string, to: string) => {
-      const [a, b] = [Number(from), Number(to)]
-      return b > a && b - a < 12
-        ? Array.from({ length: b - a + 1 }, (_, i) => a + i).join(' & ')
-        : whole
-    })
-    .replace(/\s*,\s*/g, ' & ')
-  return parseLabel(listed)
-}
 
 /** The step that is the whole of a box, as played the first time */
 const boxStep = (box: number, from: number, to: number): PlayStep => ({
@@ -141,24 +130,6 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
   }
 
   const bindings: Binding[] = []
-  /** Whether a row's words are marked as alternatives, "*" before them */
-  const starred = (box: { from: number; to: number }, row: number) =>
-    melody.measures
-      .slice(box.from, box.to)
-      .some(measure =>
-        measure.voices.some(voice =>
-          voice.some(event => event.kind === 'note' && (event.syllables[row] ?? '').startsWith('*'))
-        )
-      )
-  /** Whether a row has words of its own in these bars (`stepWords` gives a row with none the first row's) */
-  const sings = (from: number, to: number, row: number) =>
-    melody.measures
-      .slice(from, to)
-      .some(measure =>
-        measure.voices.some(voice =>
-          voice.some(event => event.kind === 'note' && !event.cue && event.syllables[row])
-        )
-      )
   boxes.forEach((box, index) => {
     const step = boxStep(index, box.from, box.to)
     const rows = Math.max(1, verseRows(melody, step))
@@ -230,19 +201,13 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
     for (let row = 0; row < rows; row++) {
       // (a row of other words for some of the rows above it, each marked "*" as its footnote is: part of the box, not a section)
       const first = bindings.find(each => each.box === index && each.row === 0)
-      if (row > 0 && first && starred(box, row)) {
+      if (row > 0 && first && isAlternateRow(melody, box, row)) {
         bindings.push({ ...first, row, by: 'alternate', sure: true, score: 0 })
         continue
       }
       // (a row with words in the box's last bar only is the pickup into the next box's row of that number: Way Maker's first CHORUS
       // has one row, and under its last bar "You are here" twice, into VERSE 2 & 3's two rows. Part of the box, not a section)
-      if (
-        row > 0 &&
-        first &&
-        box.to - box.from > 1 &&
-        !sings(box.from, box.to - 1, row) &&
-        sings(box.to - 1, box.to, row)
-      ) {
+      if (row > 0 && first && isPickupRow(melody, box, row)) {
         bindings.push({ ...first, row, by: 'pickup', sure: true, score: 0 })
         continue
       }

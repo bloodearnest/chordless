@@ -1,7 +1,7 @@
 /**
  * The ChordPro made from a lead sheet (`derive-chordpro.ts`) takes its layout from the song's SongSelect ChordPro, where there is one
  * (`docs/DERIVED_CHARTS.md`, "The generator"). The words, chords and bars stay the sheet's; what is taken from the ChordPro is what
- * the sheet does not say: where a line ends, how a word is spelt, a word the sheet prints in two pieces, the name of a section. Over
+ * the sheet does not say: where a line ends, how a word is spelt, a word the sheet prints in two pieces. Over
  * 137 songs this lifts the lines reproduced exactly from 53% to about 85%.
  *
  * Nothing here reads or writes stored data, and the same inputs always give the same text.
@@ -259,8 +259,13 @@ function lineEndsOf(section: ChartSection | null): {
   return { keys, surfaces, ends }
 }
 
+/** A section with the ChordPro's layout, and what the ChordPro calls the section with its words (null: they are none of its) */
+export interface LaidOutSection extends DerivedSection {
+  chartLabel?: string | null
+}
+
 /** One section, with the ChordPro's layout */
-function reconcileSection(section: DerivedSection, chart: ChartIndex): DerivedSection {
+function reconcileSection(section: DerivedSection, chart: ChartIndex): LaidOutSection {
   const written = wordsOf(section)
   const { words, ends: generatorEnds } = joinSplitWords(written.words, written.ends, chart)
   spellAsChart(words, chart)
@@ -295,20 +300,18 @@ function reconcileSection(section: DerivedSection, chart: ChartIndex): DerivedSe
       line = []
     }
   })
-  const named = matched?.label && words.length >= 3
   return {
     ...section,
-    name: named ? (matched?.label as string) : section.name,
-    verse: named ? 0 : section.verse,
     lines,
+    chartLabel: matched ? matched.label : null,
   }
 }
 
 /**
- * The generated sections with the layout of the song's SongSelect ChordPro: where its lines end, how its words are spelt, the words
- * the sheet prints in two pieces, and its names for the sections. A section with no match in the ChordPro is left as it was made.
+ * The generated sections with the layout of the song's SongSelect ChordPro: where its lines end, how its words are spelt, and the
+ * words the sheet prints in two pieces. Their names stay the sheet's. A section with no match in the ChordPro is left as it was made.
  */
-export function reconcileChordPro(sections: DerivedSection[], chordpro: string): DerivedSection[] {
+export function reconcileChordPro(sections: DerivedSection[], chordpro: string): LaidOutSection[] {
   const chart = indexChart(chordpro)
   return sections.map(section => (section.lyrical ? reconcileSection(section, chart) : section))
 }

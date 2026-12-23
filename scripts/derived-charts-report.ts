@@ -7,7 +7,7 @@
  *
  * The folder holds `<id>-<title>.cho` (a SongSelect ChordPro) and `<id>-lead-<key>.pdf` (its lead sheet): a song with both is
  * measured. It prints the layout scores of the chart made from the lead sheet alone, then with the ChordPro's layout taken
- * (`reconcileChordPro`), the songs by how many of their lines are reproduced exactly, the worst songs, and what the detector finds.
+ * (`reconcileChordPro`: what the detector compares), then of the chart the lead sheet's version shows (`sheetChart`), the songs by how many of their lines are reproduced exactly, the worst songs, and what the detector finds.
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -21,6 +21,7 @@ import {
 import { deriveSections, toChordPro } from '../src/js/derive-chordpro.ts'
 import { reconcileChordPro } from '../src/js/reconcile-chordpro.ts'
 import { readScorePdf } from '../src/js/score-pdfjs.ts'
+import { sheetChart } from '../src/js/sheet-chart.ts'
 import { noteToSemitone } from '../src/js/transpose.ts'
 
 const folder = process.argv[2]
@@ -39,6 +40,7 @@ interface Song {
   name: string
   raw: LayoutScore
   reconciled: LayoutScore
+  shown: LayoutScore
   detections: string[]
 }
 
@@ -66,6 +68,7 @@ for (const file of files.filter(f => f.endsWith('.cho'))) {
     name: file.replace(/\.cho$/, ''),
     raw: layoutScore(chordpro, toChordPro(made)),
     reconciled: layoutScore(chordpro, reconciled),
+    shown: layoutScore(chordpro, sheetChart(score, chordpro, { key: leadKey })),
     detections: [...comparison.chart, ...comparison.sheet].flatMap(s =>
       s.differences.map(d => d.kind)
     ),
@@ -75,6 +78,7 @@ for (const file of files.filter(f => f.endsWith('.cho'))) {
 console.log(`${songs.length} songs with a ChordPro and a lead sheet\n`)
 console.log('the lead sheet alone   ', describeScore(sumScores(songs.map(s => s.raw))))
 console.log('with the ChordPro      ', describeScore(sumScores(songs.map(s => s.reconciled))))
+console.log('the chart it shows     ', describeScore(sumScores(songs.map(s => s.shown))))
 
 const share = (s: Song) => (s.reconciled.lines ? s.reconciled.linesExact / s.reconciled.lines : 1)
 const band = (low: number, high: number) =>

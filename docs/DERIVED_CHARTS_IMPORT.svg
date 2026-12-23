@@ -16,7 +16,7 @@
 
   <rect class="note" x="36" y="184" width="688" height="100" rx="6"/>
   <text x="52" y="210" class="t">The lead sheet and the chart differ in Verse 2, Bridge, so they are kept as two versions:</text>
-  <text x="52" y="230" class="t">the SongSelect chart, and "SongSelect Lead Sheet", made from the lead sheet.</text>
+  <text x="52" y="230" class="t">the SongSelect chart, and "SongSelect Leadsheet", made from the lead sheet.</text>
   <rect class="btn" x="52" y="244" width="170" height="30" rx="5"/>
   <text x="68" y="264" class="t">Keep as one version</text>
   <text x="240" y="264" class="s">(or the other key: "...is in another key than the chart, so they are kept as two versions...")</text>

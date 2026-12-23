@@ -10,17 +10,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import fc from 'fast-check'
-import {
-  type LabelPart,
-  type Mark,
-  parseLabel,
-  readChart,
-  readMark,
-  type SectionKind,
-  toParsedChart,
-  writeChart,
-} from '../src/js/chart-read.ts'
+import { type Mark, readChart, readMark, toParsedChart, writeChart } from '../src/js/chart-read.ts'
 import { ChordProParser } from '../src/js/parser.ts'
+import { type LabelPart, parseLabel, type SectionKind } from '../src/js/section-label.ts'
 import { noteToSemitone, parseChord, transposeChordBySemitones } from '../src/js/transpose.ts'
 
 const params = {

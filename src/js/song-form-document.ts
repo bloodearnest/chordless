@@ -12,10 +12,11 @@
  * Worked out again (a chart, a sheet or this code changed: `made`), a document keeps the ids of the sections and parts it had, and
  * what a person decided (an edited structure, a default chosen). Nothing here reads or writes stored data.
  */
-import { type LabelPart, readChart } from './chart-read.ts'
-import { type Binding, bindSheet, boxLabel } from './form-binding.ts'
+import { readChart } from './chart-read.ts'
+import { type Binding, bindSheet } from './form-binding.ts'
 import type { Score } from './score.ts'
 import { landingBars, playSteps, type SheetSection, sheetSections } from './score-structure.ts'
+import { boxLabel, type LabelPart, partName } from './section-label.ts'
 import { chartForm, type Relation } from './song-form.ts'
 import { defaultOf } from './song-structures.ts'
 import { ulid } from './ulid.ts'
@@ -140,10 +141,6 @@ function lastingIds(previous: FormDocument | null, now?: number): (key: string) 
     return kept.get(key)?.[n] ?? ulid(now)
   }
 }
-
-/** A label's part as a name: "Turnaround", "Chorus 2b" */
-const partName = (part: LabelPart) =>
-  `${part.name}${part.number === null ? '' : ` ${part.number}`}${part.variant ?? ''}`
 
 /**
  * The form of a song, from its chart, its lead sheet (the score read from it and the MusicXML kept of it) and what the detector

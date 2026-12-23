@@ -3,6 +3,7 @@ import { statusOf } from '../src/components/import-duplicates.ts'
 import { SongImportedEvent } from '../src/components/song-import.ts'
 import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import { createSetlist, normalizeTitle } from '../src/js/db.ts'
+import { GENERATOR_VERSION } from '../src/js/derived-chart.ts'
 import { parseChartText } from '../src/js/email-setlist.ts'
 import { offerIncoming } from '../src/js/incoming-songs.ts'
 import type { ScoreEvent } from '../src/js/score.ts'
@@ -323,8 +324,8 @@ describe('song-import: corners', () => {
       const rows = (await db.getAllSongs()).filter(row => row.id === item.song.id)
       expect(rows).to.have.length(2)
       const own = must(rows.find(row => row.variantOf === item.song.uuid))
-      expect(own.variantLabel).to.equal('SongSelect Lead Sheet')
-      expect(own.generator).to.equal(1)
+      expect(own.variantLabel).to.equal('SongSelect Leadsheet')
+      expect(own.generator).to.equal(GENERATOR_VERSION)
       expect(await db.getScore(own.uuid)).to.not.equal(undefined)
       // (the chart's own row has no lead sheet, and the song's default is still the ChordPro chart)
       expect(await db.getScore(item.song.uuid)).to.equal(undefined)
@@ -391,7 +392,7 @@ describe('song-import: corners', () => {
       const db = await openDefaultSpace()
       expect((await db.getAllSongs()).filter(row => row.id === item.song.id)).to.have.length(1)
       expect(await db.getScore(item.song.uuid)).to.not.equal(undefined)
-      expect((await db.getSong(item.song.uuid))?.generator).to.equal(1)
+      expect((await db.getSong(item.song.uuid))?.generator).to.equal(GENERATOR_VERSION)
       expect(await said(element)).to.contain("Saved as the lead sheet's version only.")
     })
 

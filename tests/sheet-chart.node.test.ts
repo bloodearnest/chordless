@@ -1,0 +1,192 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import { readChart, toParsedChart } from '../src/js/chart-read.ts'
+import { ChordProParser } from '../src/js/parser.ts'
+import type { ScoreMeasure } from '../src/js/score.ts'
+import { sheetChart } from '../src/js/sheet-chart.ts'
+import { type MeasureOptions, measure, melodyOf } from './score-build.ts'
+
+/** A bar of four quarter notes, sung to `words` (a string of four syllables), and to a row of its own for each of `more` */
+function bar(number: number, words: string, options: MeasureOptions = {}, ...more: string[]) {
+  const syllables = words.split(' ')
+  const made = measure(
+    number,
+    [0, 1, 2, 3].map(i => `C4:1:${syllables[i] ?? ''}`),
+    options
+  )
+  return withRows(made, ...more)
+}
+
+/** The bar with more rows of words under its notes (`_`: none under that note) */
+function withRows(made: ScoreMeasure, ...more: string[]): ScoreMeasure {
+  for (const [at, row] of more.entries())
+    row.split(' ').forEach((syllable, i) => {
+      const event = made.voices[0]?.[i]
+      if (event?.kind === 'note') event.syllables[at + 1] = syllable === '_' ? '' : syllable
+    })
+  return made
+}
+
+const chartOf = (measures: ScoreMeasure[], chordpro: string | null = null, key = 'C') =>
+  sheetChart(melodyOf(null, measures), chordpro, { key })
+
+const names = (text: string) => [...text.matchAll(/\{comment: ([^}]*)\}/g)].map(match => match[1])
+
+const ending = (label: string) => ({ label, start: true, stop: true, closed: true })
+
+describe('sheetChart', () => {
+  it('writes the sheet’s sections by its own names, with every chord, whatever the song’s ChordPro calls them', () => {
+    const sheet = [
+      bar(1, 'Holy is the Lord', {
+        section: 'VERSE',
+        chords: [
+          [0, 'C'],
+          [1, 'Am'],
+          [3, 'G'],
+        ],
+      }),
+      bar(2, 'Sing to Him now', { section: 'CHORUS', chords: [[0, 'F']] }),
+    ]
+    const wanted = [
+      '{comment: VERSE}\n[C]Holy [Am]is the [G]Lord\n',
+      '{comment: CHORUS}\n[F]Sing to Him now\n',
+    ].join('\n')
+    assert.equal(chartOf(sheet), wanted)
+    const chart =
+      '{comment: Verse 1}\n[C]Holy is the Lord\n\n{comment: Chorus 1a}\n[F]Sing to Him now'
+    assert.equal(chartOf(sheet, chart), wanted)
+  })
+
+  it('writes a section for each row of words under a box, named for its row', () => {
+    const box = (section: string) => [bar(1, 'one two three four', { section }, 'five six sev en')]
+    assert.deepEqual(names(chartOf(box('VERSE 2 & 3'))), ['VERSE 2', 'VERSE 3'])
+    assert.deepEqual(names(chartOf(box('VERSE'))), ['VERSE 1', 'VERSE 2'])
+    assert.deepEqual(names(chartOf(box('VERSE 2'))), ['VERSE 2 (1)', 'VERSE 2 (2)'])
+  })
+
+  it('leaves out a row that is no section: other words for a row above, a pickup, and one with words only before the box', () => {
+    const next = bar(3, 'Sing to Him now', { section: 'CHORUS' })
+    const verse = (last: string, ...rows: string[]) => [
+      bar(1, 'Holy is the Lord', { section: 'VERSE' }, ...rows),
+      bar(2, 'God of all time', {}, last),
+      next,
+    ]
+    assert.deepEqual(names(chartOf(verse('_ _ _ _', '*Mighty is the King'))), ['VERSE', 'CHORUS'])
+    assert.deepEqual(names(chartOf(verse('_ _ _ And'))), ['VERSE', 'CHORUS'])
+    assert.deepEqual(names(chartOf(verse('Lord of all days', 'Mighty is the King'))), [
+      'VERSE 1',
+      'VERSE 2',
+      'CHORUS',
+    ])
+    // (each verse has its own word into the chorus)
+    const into = withRows(measure(2, ['C4:2:time', 'r:1', 'C4:1:And']), 'days _ Now')
+    const [first] = verse('_ _ _ _', 'Mighty is the King') as [ScoreMeasure, ...ScoreMeasure[]]
+    assert.deepEqual(names(chartOf([first, into, next])), ['VERSE 1', 'VERSE 2', 'CHORUS'])
+  })
+
+  it('writes a box named for two sections, with one row of words, as each, where they do not sing the same', () => {
+    const box = (first: string, second: string) => [
+      bar(1, 'Sing to Him now', { section: 'CHORUS 1 & 2', repeatStart: true }),
+      bar(2, first, { ending: ending('1'), barline: 'repeat-end' }),
+      bar(3, second, { ending: ending('2') }),
+    ]
+    assert.deepEqual(names(chartOf(box('for all our days', 'for all our days'))), ['CHORUS 1 & 2'])
+    const text = chartOf(box('for all our days', 'till He comes back'))
+    assert.deepEqual(names(text), ['CHORUS 1', 'CHORUS 2'])
+    assert.match(text, /CHORUS 1\}\nSing to Him now for all our days\n/)
+    assert.match(text, /CHORUS 2\}\nSing to Him now till He comes back\n/)
+  })
+
+  it('puts the words before the first box in the section they lead into', () => {
+    const first = bar(1, '_ _ _ And')
+    const [note] = first.voices as [ScoreMeasure['voices'][number]]
+    for (const event of note)
+      if (event.kind === 'note' && event.syllables[0] === '_') event.syllables[0] = ''
+    const text = chartOf([first, bar(2, 'Holy is the Lord', { section: 'VERSE' })])
+    assert.deepEqual(names(text), ['VERSE'])
+    assert.match(text, /And\s+Holy is the Lord/)
+  })
+
+  it('names a box with no name: an intro, by the ChordPro’s section of its words, or as a section', () => {
+    const chords = measure(1, ['r:4'], {
+      chords: [
+        [0, 'C'],
+        [2, 'F'],
+      ],
+    })
+    const verse = bar(2, 'Holy is the Lord', { section: 'VERSE' })
+    assert.deepEqual(names(chartOf([chords, verse])), ['INTRO', 'VERSE'])
+    const hymn = [
+      bar(1, 'Holy is the Lord'),
+      bar(2, 'God of all time'),
+      bar(3, 'now and ever more'),
+    ]
+    assert.deepEqual(names(chartOf(hymn)), ['Section'])
+    const chart = '{comment: Verse 1}\nHoly is the Lord\nGod of all time\nnow and ever more'
+    assert.deepEqual(names(chartOf(hymn, chart)), ['Verse 1'])
+  })
+
+  it('says where the key changes, once', () => {
+    const text = chartOf([
+      bar(1, 'Holy is the Lord', { section: 'VERSE 1' }),
+      bar(2, 'Sing to Him now', { section: 'VERSE 2', fifths: 2 }),
+      bar(3, 'God of all time', { section: 'VERSE 3', fifths: 2 }),
+      bar(4, 'now and ever more', { section: 'VERSE 4' }),
+    ])
+    const at = text.split('\n\n').map(part => /\{keychange: (\S+)\}/.exec(part)?.[1])
+    assert.deepEqual(at, [undefined, 'D', undefined, 'C'])
+    assert.deepEqual(
+      new ChordProParser().parse(text).sections.map(section => section.key),
+      [undefined, 'D', 'D', 'C']
+    )
+  })
+
+  it('keeps a singer’s own words over an instrumental, and says that only its chords are shown', () => {
+    const sheet = [
+      bar(1, 'Holy is the Lord', { section: 'VERSE', chords: [[0, 'C']] }),
+      bar(2, 'Oh we love You', { section: 'INSTRUMENTAL', chords: [[0, 'F']] }),
+    ]
+    const verse = '{comment: Verse}\n[C]Holy is the Lord\n'
+    const shown = (chordpro: string | null) =>
+      new ChordProParser().parse(chartOf(sheet, chordpro)).sections.map(each => each.chordsOnly)
+    assert.deepEqual(shown(`${verse}\n{comment: Instrumental}\n[F]`), [undefined, true])
+    assert.match(chartOf(sheet, verse), /\[F\]Oh we love You/)
+    // (the song's own chart sings it)
+    assert.deepEqual(shown(`${verse}\n{comment: Instrumental}\n[F]Oh we love You`), [
+      undefined,
+      undefined,
+    ])
+    assert.deepEqual(shown(`${verse}\n{comment: Instrumental}\n[F]Hear us sing a new song`), [
+      undefined,
+      undefined,
+    ])
+  })
+
+  it('is read back the same by both of the app’s readers', () => {
+    const text = chartOf([
+      bar(
+        1,
+        'Holy is the Lord',
+        {
+          section: 'VERSE',
+          chords: [
+            [0, 'C'],
+            [2, 'G/B'],
+          ],
+        },
+        'Mighty is the King'
+      ),
+      bar(2, 'Oh we love You', { section: 'INSTRUMENTAL', fifths: 2, chords: [[0, 'D']] }),
+    ])
+    const parsed = new ChordProParser().parse(text)
+    assert.deepEqual(toParsedChart(readChart(text)), parsed)
+    assert.deepEqual(
+      parsed.sections.map(section => [section.label, section.key, section.chordsOnly]),
+      [
+        ['VERSE 1', undefined, undefined],
+        ['VERSE 2', undefined, undefined],
+        ['INSTRUMENTAL', 'D', true],
+      ]
+    )
+  })
+})

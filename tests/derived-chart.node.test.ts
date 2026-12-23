@@ -25,11 +25,10 @@ const XML = '<score-partwise/>'
 const CHART = '{key: C}\n{comment: Verse 1}\n[C]Holy is [F]the Lord God Almighty'
 
 describe('deriveFromLeadSheet', () => {
-  it('makes one row where the ChordPro and the lead sheet agree, with the ChordPro’s layout and its section names', async () => {
+  it('makes one row where the ChordPro and the lead sheet agree, with the lead sheet’s chords and section names', async () => {
     const derived = await deriveFromLeadSheet(sheet(), XML, CHART)
     assert.equal(derived.proposal, 'one-row')
-    assert.match(derived.generated, /\{comment: Verse 1\}/)
-    assert.match(derived.generated.replace(/\[[^\]]*\]/g, ''), /Holy is the Lord God Almighty/)
+    assert.equal(derived.generated, '{comment: VERSE}\n[C]Holy [F]is the [G]Lord God Almighty\n')
     const { detection } = derived
     assert.equal(detection?.detector, DETECTOR_VERSION)
     assert.equal(detection?.generator, GENERATOR_VERSION)

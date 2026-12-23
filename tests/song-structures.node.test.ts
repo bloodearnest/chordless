@@ -139,7 +139,7 @@ describe('a song’s structures', () => {
     const [sheet, chart] = songStructures(kept)?.structures ?? []
     assert.deepEqual(
       sheet?.runs.map(run => run.section.name),
-      ['VERSE · 1', 'VERSE · 2', 'Verse']
+      ['VERSE 1', 'VERSE 2', 'Verse']
     )
     assert.deepEqual(
       sheet?.parts.map(part => part.id),
