@@ -48,7 +48,7 @@ row.** The SongSelect ChordPro and the score are on it; it offers every view; it
 | score | none | yes |
 | views | ChordPro only | ChordPro, lead sheet, iReal |
 | `variant_of` | none: the song's default version | row A |
-| `variant_label` | as now | "SongSelect Lead Sheet" (`t()`) |
+| `variant_label` | as now | "SongSelect Leadsheet" (`t()`) |
 
 Both rows are tied to **the same PDF**, so that uploading it again, or reading it again, reaches both. The leader chooses between
 the rows (a setlist entry names one: `songUuid`), and is told what each turns on and off.
@@ -144,7 +144,7 @@ the result for the import review (below). The generator and the detector are pla
 as it does the PDF reader.
 
 - **The generated ChordPro is a function of its inputs:** the score, the SongSelect ChordPro where there is one (the generator
-  takes its layout, spelling, line ends and section names from it: it reproduces 85% of its lines instead of 53%, below), and the
+  takes its line ends and spelling from it: it reproduces 85% of its lines instead of 53%, below), and the
   generator's version. Same inputs, same text.
 - **It is made again, in place (same uuid),** when the PDF is uploaded again or the SongSelect ChordPro or the generator changes.
   Row B with no edit takes the new text. Row B **with** edits keeps them, takes the new text as its `base`, and is flagged: its
@@ -209,17 +209,49 @@ section it began in, and lines chosen over the whole verse (where a sentence end
 bars cost a little less, a light preference that agreed with the SongSelect charts' own lines no worse than none and better than a
 strong one; more than ten words costs more). It uses no stored data, and the same score always gives the same text.
 
+**There are two readings of a sheet, for two uses** (2026-12-23):
+
+- **What the detector compares** (`deriveSections` and `toChordPro`): it leaves out what a chart leaves out (chords between two words
+  that a chart would not write, bars with nothing sung), and is what the detector was measured with. Nobody sees it.
+- **What is stored and shown** (`sheetChart`, `src/js/sheet-chart.ts`; `GENERATOR_VERSION` 2): the lead sheet's version of the song is the
+  lead sheet. A song drawn in the sheet's structure (docs/RECONCILE.md, "Structures") puts its lines out with the same code (`linesOfPart`), so it reads the
+  same with a structure and without:
+  - **every chord the sheet has**, those between words and at the end of a line too;
+  - **the sheet's own names** for its sections, never the ChordPro's. A box with a row of words for each verse is a section for each:
+    "VERSE 2 & 3" is VERSE 2 and VERSE 3, "VERSE" with two rows VERSE 1 and VERSE 2, and "VERSE 2" with two VERSE 2 (1) and VERSE 2 (2)
+    (`rowNames`, `src/js/section-label.ts`). "CHORUS 1 & 2" with one row and an ending each is each chorus, where they do not sing the same;
+  - not a section: other words for a row (a footnote's `*`), a row with only a pickup into the next box, or with words only before its own;
+  - a box of a bar or two before the first name is the first words of the section it leads into. Any other box with no name is INTRO (first,
+    with no words), what the ChordPro calls the section with its words, or "Section";
+  - `{keychange}` where the sheet's key signature changes;
+  - **a singer's own words over an instrumental** (an intro, instrumental, interlude, turnaround or riff whose words the ChordPro has not got) are kept, and
+    the section says that only its chords are shown to start with:
+
+        {comment: INSTRUMENTAL}
+        {x_chordless_chords_only: yes}
+        [G]Oh [C]oh
+
+    ChordPro has no such directive; the `x_` prefix is for an application's own (docs/RANGE.md), which other programs ignore. It is said of
+    the section it is in, after its label, and is not one of the song's (`ChartSection.chordsOnly`).
+
+A chart stored before this is not made again by itself: it is when its lead sheet is imported again.
+
 **Measured over the 137 songs, against the SongSelect ChordPro:**
 
 | | authored lines reproduced exactly | line ends in the right place (F1) | section names found |
 |---|---|---|---|
 | the generator alone (the score only) | 53% | 0.69 | 3% |
-| + the ChordPro's line ends, spelling, split words, section names | 81% | 0.90 | 82% |
-| + each section aligned with its ChordPro section, near-miss words taken from it | 85% (92% without cue lines) | 0.89 | 82% |
+| + the ChordPro's line ends, spelling, split words | 81% | 0.90 | 3% |
+| + each section aligned with its ChordPro section, near-miss words taken from it | 85% (92% without cue lines) | 0.89 | 3% |
+| the chart that is stored and shown (`sheetChart`) | 85% | 0.89 | 4% |
+
+The names are found so seldom because the sheet writes them in capitals and in its own way, and they are kept so. (Until 2026-12-23 the
+ChordPro's were taken, and 82% were found: a song read by its lead sheet had the ChordPro's sections.) Of the 137 songs, 113 gained chords with
+`sheetChart`, and what the detector finds did not change in any.
 
 Left over (453 lines): 226 cues and directions only the ChordPro has ("(To Chorus 1a)"), 79 lines with the same words in another order
 or grouping, 76 cut differently, 67 with a word or two different, 5 of text only the ChordPro has. Songs by the share of their lines
-reproduced exactly (cue lines counted): 98% or more 17, 95-98% 8, 90-95% 26, 80-90% 49, under 80% 37; leaving the cue lines out, 63 of
+reproduced exactly (cue lines counted): 98% or more 17, 95-98% 10, 90-95% 25, 80-90% 46, under 80% 39; leaving the cue lines out, 63 of
 137 are at 95% or more. This is `reconcileChordPro` (`src/js/reconcile-chordpro.ts`), measured by `node scripts/derived-charts-report.ts <folder of
 exports>` (`src/js/chart-layout-score.ts`), on the songs its rules were tuned on.
 
@@ -229,7 +261,7 @@ ChordPro there is. Taking the layout from the SongSelect ChordPro (the prototype
 
 ## What users see
 
-- **A pair of rows** (case 2) is one **grouped card** in lists: the SongSelect ChordPro and the SongSelect Lead Sheet, with the views
+- **A pair of rows** (case 2) is one **grouped card** in lists: the SongSelect ChordPro and the SongSelect Leadsheet, with the views
   each offers. A variant someone makes is a card of its own, as now.
 - **Icons** say what a version can show: ChordPro, the bar grid (iReal), the notation. One that is not available is dimmed and
   says why on hover ("two sections differ from the lead sheet"); before a leader picks, the picker says what the choice turns off.

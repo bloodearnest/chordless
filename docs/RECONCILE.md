@@ -50,7 +50,7 @@ below count a song once per library; the percentages may stand, the counts are t
   When I Survey (a chord clash in a verse), You Are Good and Greater Than It All (words missing: a bridge in another
   language, a verse in the sheet's small type). Two of the three are what the sheet's reader misses, not another version;
   all three are kept as two versions in the church's library (the import split them: an "Original", with the detector's
-  result stored, and a "SongSelect Lead Sheet" made from the sheet), so its form asks nothing of them. Run over the stored MusicXML alone the detector says 11, the
+  result stored, and a "SongSelect Leadsheet" made from the sheet), so its form asks nothing of them. Run over the stored MusicXML alone the detector says 11, the
   8 more all words missing (5 of a later verse of the chart, 3 of a chorus of the sheet): the small type is in the PDF, not
   the MusicXML, so the detector is to be run with the PDF. Reconciling is the
   exception's opposite: most songs are one song.
@@ -58,7 +58,7 @@ below count a song once per library; the percentages may stand, the counts are t
   Days, In Christ Alone, and Awesome God, the Newday arrangement: the chorus twice and two bridges of its own, no verses,
   are variants the owner made by hand). Paired with the other's sheet
   as if one song, each is in another key than the sheet (no real pair of the 141 is), and Awesome God's chart binds
-  nothing of it. The one with the sheet is SongSelect's, and is to be named so ("SongSelect Lead Sheet", as a split
+  nothing of it. The one with the sheet is SongSelect's, and is to be named so ("SongSelect Leadsheet", as a split
   names it).
 
 Where matching is done today, each in its own way:
@@ -328,7 +328,8 @@ nothing matched by likeness: its steps are parts, and a part says where it is wr
 
 - **The chart's structure draws the chart's sections**: its names, words and chords, in the structure's order.
 - **The lead sheet's draws the lead sheet's parts**: the sheet's names (CHORUS 1a), and the words and chords written in each box, read
-  as `deriveSections` reads them. The chart lends only how the words are broken into lines and spelled (`reconcileChordPro`).
+  as `deriveSections` reads them. The chart lends only how the words are broken into lines and spelled (`reconcileChordPro`). The version of
+  the song made from its lead sheet is written by the same code (`sheetChart`, docs/DERIVED_CHARTS.md, "The generator").
 - **An edited one draws whichever of the two it was edited from**: its steps are that one's parts.
 - One sung again straight after itself is drawn once, with its times after its title ("×2"); one sung again later is drawn in
   full again. Both places are one part: hidden or folded in one, it is in the other. Printing is the same (docs/PRINTING.md).
@@ -342,6 +343,11 @@ nothing matched by likeness: its steps are parts, and a part says where it is wr
 - A box with a 1st and a 2nd ending under one row of words is one part: sung twice it says "×2", with the 1st ending's bars.
 
 Measured on the church's library (2026-12-23): all 162 charts' structures and all 137 lead sheets' are drawn, 66 parts of the sheets' as chords only.
+
+**Still to do: a form for the chart made from the sheet.** The form of that version binds its sections to the sheet's parts by their
+words, as for any chart, though each was made from one part. Over the 137 songs that gives a structure from the sheet to 131, and to
+134 from the SongSelect ChordPro: Holy And Anointed One, Worthy Of It All and Yet Not I have a row it is not sure of. Each section is to be bound to
+the part it was made from, in the order they were written, before the church's songs are given this version (docs/SONG_VERSIONS.md).
 
 **An open problem: a corrected chart.** A chart can be edited in the app and a lead sheet cannot, so a correction to a chart's words or chords does not
 reach the song where it is drawn from its lead sheet. The owner, 2026-12-23: a problem for later; assume no corrected charts for now.
