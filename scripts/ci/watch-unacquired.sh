@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Cancel a CI run that is only waiting for a runner, so that rerun-unacquired.yml re-runs it in minutes
+# Cancel a run that is only waiting for a runner, so that rerun-unacquired.yml re-runs it in minutes
 # and not after GitHub's own 15 (docs/CI.md, "A job that never gets a runner"). It is a job of the run
-# (ci.yml: "Watch for a runner"), polling the run's jobs through the API.
+# (macos-webkit.yml: "Watch for a runner"), polling the run's jobs through the API.
 #
 # A job that gets a runner does so in seconds (34 of 38 macOS jobs: 6 s; the others waited 5 to 10
 # minutes, and the stuck ones the whole 15). It cancels only when all of this holds, and has held for a
@@ -11,8 +11,8 @@
 #   - a job has been waiting for a runner for at least three minutes since it was queued.
 # There is no way to cancel one job, so the run is cancelled; its other jobs are all done.
 #
-# Env: GH_TOKEN, GH_REPO, RUN_ID, RUN_ATTEMPT. In a Deploy run the CI jobs are named "CI / ...": the jobs
-# looked at are those named like this job's own, minus its title. Always exits 0: it must never be what
+# Env: GH_TOKEN, GH_REPO, RUN_ID, RUN_ATTEMPT. Where a workflow is called by another its jobs are named
+# "CI / ...": the jobs looked at are those named like this job's own, minus its title. Always exits 0: it must never be what
 # fails a run.
 set -uo pipefail
 

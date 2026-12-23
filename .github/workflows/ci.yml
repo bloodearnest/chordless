@@ -9,7 +9,7 @@ on:
     inputs:
       # A string, not a boolean: on the other triggers `inputs` is empty, and an empty value must mean "run them"
       slow-e2e:
-        description: '"skip" leaves out the macOS and Windows end-to-end jobs (and the watchdog for their runners): deploy.yml does, as the pull request has passed them and a deploy must not wait for a runner (docs/CI.md)'
+        description: '"skip" leaves out the Windows and the WebKit end-to-end jobs: deploy.yml does, as the pull request has run them on the same tree (docs/CI.md)'
         type: string
         default: run
   workflow_dispatch:
@@ -209,29 +209,44 @@ jobs:
           path: .stats/performance/
           retention-days: 7
 
+  # Chromium, and Safari's engine: Playwright's WebKit for Linux, which is not Safari on a Mac, but always gets a
+  # runner. The Mac's is a workflow of its own, daily (macos-webkit.yml; docs/CI.md)
   e2e-linux:
-    name: End to end (Linux, Chromium, ${{ matrix.shard }}/2)
+    name: End to end (Linux, ${{ matrix.browser == 'webkit' && 'WebKit' || 'Chromium' }}, ${{ matrix.shard }}/2)
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # WebKit is advisory while it is new here (2026-12-23): a failure shows on the pull request and blocks nothing
+    continue-on-error: ${{ matrix.browser == 'webkit' }}
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
+        browser: ${{ fromJSON(inputs.slow-e2e == 'skip' && '["chromium"]' || '["chromium", "webkit"]') }}
         shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup
+      - id: setup
+        uses: ./.github/actions/setup
         with:
           tools: node just
-          browser: chromium
+          browser: ${{ matrix.browser }}
       - run: scripts/ci/fake-dev-vars.sh
-      - run: just test-e2e chromium --shard="$SHARD/2"
+      # In WebKit, not the tests tagged @logic: they do not depend on the browser, and Chromium runs them. The
+      # weekly run, and a run by hand, run them there too
+      - run: |
+          if [ "$BROWSER" = chromium ] || [ "$EVENT" = schedule ] || [ "$EVENT" = workflow_dispatch ]; then
+            just test-e2e "$BROWSER" --shard="$SHARD/2"
+          else
+            just test-e2e "$BROWSER" --shard="$SHARD/2" --grep-invert @logic
+          fi
         env:
+          BROWSER: ${{ matrix.browser }}
+          EVENT: ${{ github.event_name }}
           SHARD: ${{ matrix.shard }}
           # Three browsers at once on the runner's four processors: 2.0 minutes, to 2.4 with two
           CHORDLESS_WORKERS: 3
@@ -241,11 +256,16 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-linux-chromium-${{ matrix.shard }}-report
+          name: e2e-linux-${{ matrix.browser }}-${{ matrix.shard }}-report
           path: |
             playwright-report/
             test-results/
           retention-days: 7
+      # (the unit job saves Chromium and the Linux packages)
+      - if: env.SAVE_CACHE == 'true' && matrix.browser == 'webkit' && matrix.shard == 1
+        uses: ./.github/actions/save-cache
+        with:
+          setup: ${{ steps.setup.outputs.save }}
 
   # The deploy's smoke test (scripts/ci/smoke.sh), on a local preview of the build: a change to the Worker or to what the
   # smoke test asks for that would have it fail a deploy and roll it back (as the removal of the Drive routes did on
@@ -320,58 +340,6 @@ jobs:
         with:
           setup: ${{ steps.setup.outputs.save }}
 
-  # macOS, with Safari's own engine: advisory. Not in `ci-ok`, so a pull request shows its result, and a
-  # failure, and is blocked by neither: GitHub's arm64 macOS pool is often short of runners, and a merge
-  # waiting for one was worse than the break it might have caught (docs/CI.md). Linux and Windows still
-  # gate. (2 workers: 3.8 minutes; 3 were slower on its three processors, 4.8)
-  e2e-macos:
-    name: End to end (macOS, WebKit)
-    needs: changes
-    if: needs.changes.outputs.code == 'true' && inputs.slow-e2e != 'skip'
-    runs-on: macos-15
-    timeout-minutes: 30
-    permissions:
-      contents: read
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - id: setup
-        uses: ./.github/actions/setup
-        with:
-          tools: node just
-          browser: webkit
-      - run: scripts/ci/fake-dev-vars.sh
-      # Not the tests tagged @logic: they do not depend on the browser or the platform, and Linux runs
-      # them. The weekly run, and a run by hand, run them here too
-      - run: |
-          if [ "$EVENT" = schedule ] || [ "$EVENT" = workflow_dispatch ]; then
-            just test-e2e "$BROWSER"
-          else
-            just test-e2e "$BROWSER" --grep-invert @logic
-          fi
-        env:
-          EVENT: ${{ github.event_name }}
-          BROWSER: webkit
-          CHORDLESS_WORKERS: "2"
-      - if: always()
-        run: node scripts/flaky-summary.ts
-      - if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: e2e-webkit-report
-          path: |
-            playwright-report/
-            test-results/
-          retention-days: 7
-      - if: env.SAVE_CACHE == 'true'
-        uses: ./.github/actions/save-cache
-        with:
-          setup: ${{ steps.setup.outputs.save }}
-
   # Only when the lockfile changed: the new versions are then the pull request's doing. Advisory only:
   # not in `ci-ok`, so a failure shows on the pull request but blocks no merge (a new advisory is not
   # always the change's doing, and Dependabot's pull requests are all lockfile changes). Any other
@@ -410,29 +378,6 @@ jobs:
           tools: just terraform
           npm: "false"
       - run: just lint-infra
-
-  # Cancels the run when nothing else is running and a job is still waiting for a runner (macOS arm64 is
-  # at times short of them), so that rerun-unacquired.yml re-runs it in minutes and not after GitHub's own
-  # 15. Not part of ci-ok: it only helps (scripts/ci/watch-unacquired.sh, docs/CI.md)
-  watch-runners:
-    name: Watch for a runner
-    needs: changes
-    if: inputs.slow-e2e != 'skip'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    permissions:
-      actions: write # cancel the run
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: scripts/ci/watch-unacquired.sh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.run_id }}
-          RUN_ATTEMPT: ${{ github.run_attempt }}
 
   # The one required check: every job above passed, or was skipped as not needed (a change of
   # prose only, nothing in infra/, an unchanged lockfile)

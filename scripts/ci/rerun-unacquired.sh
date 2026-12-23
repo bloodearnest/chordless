@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Re-run a CI run whose only failure is a job that GitHub never gave a runner (docs/CI.md,
+# Re-run a run whose only failure is a job that GitHub never gave a runner (docs/CI.md,
 # "A job that never gets a runner"): macOS arm64 runners are short of capacity at times, and a job that
 # waits 15 minutes for one is cancelled with "The job was not acquired by Runner of type hosted even
-# after multiple attempts". That says nothing of the code, and the run then fails as a whole (`ci-ok`).
+# after multiple attempts". That says nothing of the code, and the run then fails as a whole.
 #
 # It re-runs the failed jobs only when *every* job that failed or was cancelled (`ci-ok`, which only
 # counts the others, aside) either had no runner and says exactly that, or was cancelled by the run's own

@@ -206,9 +206,9 @@ none of them `built`, skips the build. A failure keeps its trace: in a whole run
 console and network (the page's DOM at each step costs a fifth of the run), and with the DOM in a
 run that names files, so run a failing file again to look into it.
 
-**`@logic`.** CI's macOS (WebKit) and Windows (Edge) jobs skip the tests tagged `@logic`
-(`test('...', { tag: '@logic' }, async ...)`, or on a `test.describe`), about half, to save their time
-and the flakiness of their runners; Linux runs them all. Tag a test `@logic` when it would behave the same in any
+**`@logic`.** On a pull request, CI's WebKit and Windows (Edge) jobs skip the tests tagged `@logic`
+(`test('...', { tag: '@logic' }, async ...)`, or on a `test.describe`), about half, to save their time;
+Chromium on Linux runs them all, and so do the daily macOS run and the weekly one. Tag a test `@logic` when it would behave the same in any
 browser on any platform: app logic, what is saved, what a dialog says, a request's answer. Leave it untagged
 when it leans on the browser or the platform: layout and themes, scrolling and touch, drag, the service
 worker and offline, the keyboard and focus, files and sharing, audio, the screen wake lock, storage. A
