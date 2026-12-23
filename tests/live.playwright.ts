@@ -374,8 +374,12 @@ test.describe('Editing a setlist', () => {
     const cards = page.locator('setlist-overview song-card')
     const remove = cards.nth(1).getByRole('button', { name: 'Remove song' })
     const modal = page.locator('#delete-song-modal[open]')
+    // Pressed with the mouse where the button is, as a person does. Playwright's click() first has the browser scroll
+    // its target into view, and just after a dialog closes, WebKit on a Mac then moved the row to the first song: 15 of
+    // 48 times, and never for a plain press (2026-12-23, docs/TESTING.md)
+    let button = { x: 0, y: 0 }
     const askToRemove = async () => {
-      await remove.click()
+      await page.mouse.click(button.x, button.y)
       await expect(modal).toContainText(BRAVO)
     }
 
@@ -387,6 +391,8 @@ test.describe('Editing a setlist', () => {
         await expect(page.locator('#overview')).toBeInViewport({ ratio: 0.99 })
         await enterEditMode(page)
         await expect(remove).toBeVisible()
+        const box = must(await remove.boundingBox())
+        button = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
       },
       { timeout: 15000 }
     )
