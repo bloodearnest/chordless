@@ -1,7 +1,7 @@
-import { availableParallelism } from 'node:os'
 import { defineConfig, devices } from '@playwright/test'
 
 import { BUILT_PORT, DEV_PORT } from './playwright.ports.ts'
+import { testWorkers } from './scripts/test-workers.ts'
 
 // The tests run their own servers, on ports of their own, chosen at random for each run
 // (playwright.ports.ts): a run must never meet the development server on 8787 (the origin the
@@ -50,13 +50,8 @@ export default defineConfig({
 
   timeout: 30 * 1000,
   fullyParallel: true,
-  // A worker for every two processors the machine lets this have (one a core, where each core runs
-  // two threads; a CI runner's share, in a container): more make each test slower, not the run
-  // shorter, as the browsers, the servers and the unit tests beside them (`just test`) need the rest.
-  // Two at least: CI's macOS runner has three cores with a thread each, which would make one.
-  // CHORDLESS_WORKERS says how many instead (CI's end-to-end jobs, docs/CI.md)
-  workers:
-    Number(process.env.CHORDLESS_WORKERS) || Math.max(2, Math.floor(availableParallelism() / 2)),
+  // Two at least: a machine with three processors would have one (docs/TESTING.md, "How much of the machine a run takes")
+  workers: testWorkers({ atLeast: 2 }),
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   // In CI, failures also annotate the PR's diff, the HTML report is kept as an artifact, and the JSON

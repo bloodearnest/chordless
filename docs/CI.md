@@ -94,7 +94,7 @@ lower the coverage floor; `just test` still does all three locally.
 How many Playwright workers each end-to-end job runs is set in `ci.yml` (`CHORDLESS_WORKERS`), from
 how long the tests took (2026-10-25): Linux 2.0 minutes with three, 2.4 with two; macOS 3.8 with two,
 4.8 with three (it has three processors; without the `@logic` tests); Windows 4.2 either way, so three. Locally it is one for
-every two processors. Linux Chromium and Windows Edge each run two parallel shards with three
+every two processors, and four at most (`docs/TESTING.md`). Linux Chromium and Windows Edge each run two parallel shards with three
 workers per runner. Every scheduled shard must pass for `ci-ok`. To reproduce the first shard
 on a pull request, use `CHORDLESS_WORKERS=3 just test-e2e chromium --shard=1/2` or
 `CHORDLESS_WORKERS=3 just test-edge-shard 1 --grep-invert @logic`. For the weekly or manual

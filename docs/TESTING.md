@@ -262,10 +262,17 @@ what every iPhone and iPad browser uses. It is opt-in, not part of `just test`: 
 the run. Use it for layout and modal problems reported on Apple devices. `just install-webkit` fetches
 it once (on Linux it also needs system libraries: `sudo npx playwright install-deps webkit`).
 
+## How much of the machine a run takes
+
+A runner has at most four tests going at once, or one for every two processors on a smaller machine
+(`scripts/test-workers.ts`; decided 2026-12-23). A developer's computer often has the runs of several sessions on it, and at
+half of 24 processors each, two of them overloaded it: tests that were right timed out. `just ci` runs one suite after another.
+`just test` has two runners going, the node and then the browser unit tests beside the Playwright ones, so each has half.
+`CHORDLESS_WORKERS` sets another number, for any of them; CI sets its own for the end-to-end jobs (`docs/CI.md`).
+
 ## Property tests
 
-Use `CHORDLESS_WORKERS=3 just ci` to run the suites in sequence with three workers per suite.
-The setting also applies to each suite run separately. `just test` runs suites concurrently.
+Use `CHORDLESS_WORKERS=3 just ci` to run them with three workers (above, "How much of the machine a run takes").
 
 To replay a weekly run, use the command in the job summary, for example
 `CHORDLESS_WORKERS=3 just test-fuzz 12345`. This runs the Node files using
