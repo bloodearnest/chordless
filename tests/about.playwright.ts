@@ -55,6 +55,27 @@ test('the About page has its four panels, and the version that is running', asyn
   await expect(about.locator('#app-version')).toContainText(/released \d{1,2} \w+ \d{4}/)
 })
 
+test('the release and its technical details fit a narrow phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await page.route('**/about', async route => {
+    const response = await route.fetch()
+    await route.fulfill({
+      response,
+      body: (await response.text()).replace(
+        '</head>',
+        `<meta name="chordless-release" content="2026.12.23.3 ${'a'.repeat(64)}"></head>`
+      ),
+    })
+  })
+  await openApp(page, '/about')
+  const about = page.locator('app-about')
+  await expect(about.locator('#app-version')).toContainText('Version 2026.12.23.3')
+  await about.getByText('Technical details').click()
+  await expect(about.getByText('Build aaaaaaaaaaaa')).toBeVisible()
+  await expect(about.getByText(/Local schema \d+ · API v\d+/)).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+})
+
 test('checking for updates, and an update that arrives', async ({ page }) => {
   await openApp(page, '/about')
   const about = page.locator('app-about')

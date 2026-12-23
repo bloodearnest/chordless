@@ -102,6 +102,19 @@ time separately so promoting the same artifact preserves its identity.
 
 The planned channel cookie selects a build. An open tab keeps using its own API URLs.
 
+### Client release numbers
+
+About shows the installed client’s CalVer, for example `2026.12.23.3`. This is the third
+number reserved on 23 December 2026 UTC. A retry keeps the original date and number.
+A failed rollout can leave a gap. Worker-only changes and promoting the same client
+preserve its number. Show the channel separately when channel selection ships.
+
+The production workflow embeds `client.version` and `client.buildId` in the cached HTML
+shell. About, support details, speed test reports and browser telemetry read the running
+page’s version even without a connection. **Technical details** shows the local IndexedDB
+schema the client writes, its API major and the first 12 characters of its build ID.
+The service worker cache key stays independent. See [release records](CI.md#client-release-records).
+
 ### Which versions stay live
 
 Support every API required by **current Beta, current Stable, the previous distinct Stable

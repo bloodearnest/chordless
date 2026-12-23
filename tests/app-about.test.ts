@@ -185,6 +185,29 @@ describe('app-about', () => {
       expect(el._offlineStatus().state).to.equal('none')
     })
 
+    it('shows the client version and technical details and uses the cache hash for offline readiness', async () => {
+      const asked: string[] = []
+      replaceMethod(appUpdate, 'runningVersion', async () => ({
+        version: '2026.12.23.3',
+        buildId: 'a'.repeat(64),
+        cacheVersion: 'abc123',
+        released: '2026-12-23',
+      }))
+      pretend(window, 'caches', {
+        has: async (key: string) => {
+          asked.push(key)
+          return true
+        },
+      })
+      const el = await show()
+      expect(asked).to.deep.equal(['cache-abc123'])
+      expect(el._versionLine()).to.contain('Version 2026.12.23.3')
+      const details = el.shadowRoot?.querySelector('details')
+      expect(details?.open).to.equal(false)
+      expect(details?.textContent).to.contain('Build aaaaaaaaaaaa')
+      expect(details?.textContent).to.contain('Local schema')
+    })
+
     it('is found out by asking for this version’s cache, and is not known when that fails', async () => {
       replaceMethod(appUpdate, 'runningVersion', async () => ({ version: 'v-test', released: '' }))
       const asked: string[] = []

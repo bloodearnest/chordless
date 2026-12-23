@@ -675,6 +675,9 @@ wake-ask-again = Ask again
 ## About (the version, updates, offline use, install and storage)
 
 about-version-heading = Version
+about-technical-details = Technical details
+about-client-contract = Local schema { $schema } · API v{ $api }
+about-client-build = Build { $build }
 about-version-unknown = Version unknown
 # { $version } is the build's id.
 about-version = Version { $version }
