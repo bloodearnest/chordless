@@ -100,6 +100,9 @@ test('a stalled update leaves the page open offline and can be retried', async (
     .click()
   const item = page.locator('nav-menu').getByRole('button', { name: /Update ready/ })
   await expect(item).toBeVisible()
+  // The dev server has no precache. The menu can appear before the background
+  // sync modules finish loading, especially on Windows Edge.
+  await page.waitForLoadState('networkidle')
   await context.setOffline(true)
   try {
     await item.click()

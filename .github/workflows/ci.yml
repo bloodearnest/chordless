@@ -66,8 +66,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The first parent of GitHub's test merge is the PR base.
-          fetch-depth: 2
+          # Include published client tags and their OpenAPI snapshots.
+          fetch-depth: 0
       - id: setup
         uses: ./.github/actions/setup
         with:
@@ -78,6 +78,7 @@ jobs:
           # zizmor's online audits (impostor-commit) read the actions' repositories
           GH_TOKEN: ${{ github.token }}
       - run: just openapi-compat HEAD^1
+      - run: just released-api
       - if: env.SAVE_CACHE == 'true'
         uses: ./.github/actions/save-cache
         with:

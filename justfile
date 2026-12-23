@@ -42,6 +42,15 @@ openapi-compat base="origin/main":
     @sha=$(git rev-parse --verify --end-of-options {{quote(base)}}'^{commit}') && \
       oasdiff breaking --allow-external-refs=false --fail-on ERR "$sha:docs/openapi.json" docs/openapi.json
 
+# Check the candidate Worker against successful client releases and rollback targets.
+released-api:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    refs=$(node scripts/released-api.ts)
+    while read -r ref; do
+        just openapi-compat "$ref"
+    done <<<"$refs"
+
 # (`just lint` stops at the audit without the network: run this, not its steps by hand)
 # Biome, the TypeScript projects, knip and wrangler.toml: the lint checks that need no network. Run it while working
 check:
@@ -101,6 +110,7 @@ ci:
     # Recipes with optional arguments need their own invocation.
     just lint
     just openapi-compat
+    just released-api
     just test-node
     just test-unit
     just coverage-check

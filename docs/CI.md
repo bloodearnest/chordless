@@ -488,6 +488,11 @@ Nothing planned here that is not in `infra/TODO` (a rollback drill, a deploy fre
 ## Client release records
 
 The production deploy job runs one at a time and checks out the full tag history.
+Like the GitHub lint job and local `just ci`, it runs [`just released-api`](API.md#checking-changes-against-older-clients).
+Checking again under the deployment lock covers releases that landed while CI ran.
+A failure stops the job before reserving a new client version or deploying the Worker.
+For a local run, refresh release tags with `git fetch origin --tags`.
+
 It needs `contents: write` to create annotated tags with the workflow token.
 `scripts/client-release.ts` looks up the client build ID in the `client/YYYY.MM.DD.N`
 tags. Each annotation records the client manifest, first commit and UTC reservation
