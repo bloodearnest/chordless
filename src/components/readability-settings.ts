@@ -14,7 +14,8 @@ import { t } from '../js/text.ts'
 import { ThemeChangeEvent } from '../js/theme-manager.ts'
 import type { ChartColoursDialog } from './chart-colours-dialog.ts'
 import { shownColour, shownTheme } from './chart-colours-dialog.ts'
-import { buttonStyles, fieldStyles } from './shared-styles.ts'
+import { renderSetting } from './setting-row.ts'
+import { buttonStyles, fieldStyles, settingStyles } from './shared-styles.ts'
 import './chart-colours-dialog.ts'
 
 /**
@@ -36,31 +37,10 @@ export class ReadabilitySettings extends LitElement {
   static override styles = [
     buttonStyles,
     fieldStyles,
+    settingStyles,
     css`
       :host {
         display: block;
-      }
-
-      .group {
-        margin-bottom: 1rem;
-      }
-
-      .group:last-child {
-        margin-bottom: 0;
-      }
-
-      .label {
-        display: block;
-        font-size: var(--font-ui-small);
-        font-weight: 600;
-        margin-bottom: 0.25rem;
-      }
-
-      .description {
-        font-size: var(--font-ui-small);
-        opacity: 0.7;
-        margin-bottom: 0.75rem;
-        line-height: 1.3;
       }
 
       .summary {
@@ -154,7 +134,6 @@ export class ReadabilitySettings extends LitElement {
           ${t('colours-customise')}
         </button>
       </div>
-      <chart-colours-dialog ${ref(this._dialog)}></chart-colours-dialog>
     `
   }
 
@@ -162,7 +141,9 @@ export class ReadabilitySettings extends LitElement {
     return html`
       <select
         class="field"
-        aria-label=${t('font-heading')}
+        id="app-font"
+        name="app-font"
+        aria-describedby="app-font-text"
         .value=${this._appFont}
         @change=${(event: Event) => this._chooseAppFont(event)}
       >
@@ -179,21 +160,22 @@ export class ReadabilitySettings extends LitElement {
 
   override render() {
     return html`
-      <div class="group">
-        <span class="label">${t('font-heading')}</span>
-        <div class="description">
-          ${t('font-text')}
-        </div>
-        ${this._renderAppFont()}
+      <div class="settings">
+        ${renderSetting(
+          { id: 'app-font', label: t('font-heading'), description: t('font-text') },
+          this._renderAppFont()
+        )}
+        ${renderSetting(
+          {
+            id: 'chart-colours',
+            label: t('colours-heading'),
+            description: t(this._theme === 'dark' ? 'colours-text-dark' : 'colours-text-light'),
+          },
+          this._renderSummary(),
+          { wide: true, group: true }
+        )}
       </div>
-
-      <div class="group">
-        <span class="label">${t('colours-heading')}</span>
-        <div class="description">
-          ${t(this._theme === 'dark' ? 'colours-text-dark' : 'colours-text-light')}
-        </div>
-        ${this._renderSummary()}
-      </div>
+      <chart-colours-dialog ${ref(this._dialog)}></chart-colours-dialog>
     `
   }
 }

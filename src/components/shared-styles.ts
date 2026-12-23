@@ -131,7 +131,7 @@ export const fieldStyles = css`
 export const settingStyles = css`
   /* On a wide screen a control stays near its words */
   .settings {
-    max-width: 48rem;
+    max-width: 52rem;
   }
 
   .setting {
@@ -194,6 +194,11 @@ export const settingStyles = css`
     overflow-wrap: anywhere;
   }
 
+  /* A sentence is not squeezed beside a control: the control goes under it */
+  .setting:not(.checkbox) .setting-words:has(.setting-description) {
+    flex-basis: 14rem;
+  }
+
   .setting-label {
     font-weight: 600;
   }
@@ -207,8 +212,18 @@ export const settingStyles = css`
     max-width: 100%;
   }
 
+  /* A control beside its words is as wide as what it says */
+  .setting-control select.field {
+    width: auto;
+    max-width: 100%;
+  }
+
   .setting.wide .setting-control {
     flex: 1 1 100%;
+  }
+
+  .setting.wide .setting-control select.field {
+    width: 100%;
   }
 
   .setting input[type='checkbox'] {

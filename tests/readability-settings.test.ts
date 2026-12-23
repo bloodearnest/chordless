@@ -33,8 +33,8 @@ describe('readability-settings', () => {
   const show = () =>
     fixture<ReadabilitySettings>(html`<readability-settings></readability-settings>`)
   const root = document.documentElement
-  const select = (el: ReadabilitySettings, label: string) =>
-    el.shadowRoot?.querySelector(`select[aria-label="${label}"]`) as HTMLSelectElement
+  const appFont = (el: ReadabilitySettings) =>
+    el.shadowRoot?.querySelector('#app-font') as HTMLSelectElement
   const chips = (el: ReadabilitySettings) => [
     ...(el.shadowRoot?.querySelectorAll<HTMLElement>('.chips .chip') ?? []),
   ]
@@ -88,8 +88,8 @@ describe('readability-settings', () => {
 
   it('chooses the app font, and leaves the chart fonts to the dialog', async () => {
     const el = await show()
-    expect(select(el, 'Lyrics font')).to.equal(null)
-    const app = select(el, 'App font')
+    expect(el.shadowRoot?.querySelectorAll('select')).to.have.length(1)
+    const app = appFont(el)
     app.value = 'serif'
     app.dispatchEvent(new Event('change'))
     expect(getFontChoice('ui')).to.equal('serif')
@@ -109,7 +109,7 @@ describe('readability-settings', () => {
     applyAppearance()
     const el = await show()
     expect(chips(el)[4]?.classList.contains('none')).to.equal(true)
-    expect(select(el, 'App font').value).to.equal('default')
+    expect(appFont(el).value).to.equal('default')
     expect(root.style.getPropertyValue('--chord-tint-bg')).to.equal('')
     expect(root.style.getPropertyValue('--lyrics-color')).to.equal('')
     expect(root.style.getPropertyValue('--font-family-chords')).to.equal('')
