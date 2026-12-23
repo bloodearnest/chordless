@@ -128,6 +128,9 @@ is no fixed expiry. Retain additional versions if recovery or rollout needs more
 | Promote B | B (v2) | B (v2) | A (v1) | v1, v2 |
 | Promote C | C (v2) | C (v2) | B (v2) | v2 |
 
+[Rehearse the channel selection](API.md#checking-changes-against-older-clients)
+with `just check-channels` before switching to independent channel pointers.
+
 If A remains a rollback target after C ships, v1 stays live. A build ages out independently
 of its API. An older build using a supported contract can still sync.
 

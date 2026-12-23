@@ -8,6 +8,20 @@ import { publishedVersions, type Release, releases } from './client-release.ts'
 // While there is one channel, its last two publications stand in for Stable and its predecessor.
 const rollback: string[] = []
 
+interface Protection {
+  channels?: { beta: string; stable: string; previous: string }
+  rollback?: string[]
+}
+
+function selection(args: string[]): Protection {
+  if (!args.length) return { rollback }
+  const [beta, stable, previous, ...extra] = args
+  if (!beta || !stable || !previous)
+    throw new Error('Supply published versions for Beta, Stable and previous Stable')
+  console.error(`Checking Beta ${beta}, Stable ${stable}, previous Stable ${previous}`)
+  return { channels: { beta, stable, previous }, rollback: [...rollback, ...extra] }
+}
+
 function checkSchema(label: string, schema: Release['indexedDB']) {
   if (
     !Number.isSafeInteger(schema?.version) ||
@@ -21,7 +35,7 @@ function checkSchema(label: string, schema: Release['indexedDB']) {
 export function protectedClients(
   published: string[],
   records: Release[],
-  extra: string[],
+  { channels, rollback = [] }: Protection,
   policy: typeof deployedApiVersions,
   candidate = clientContract()
 ) {
@@ -54,21 +68,39 @@ export function protectedClients(
       )
     history.set(version, record)
   }
-  const targets = new Set([...published.slice(0, 2), ...extra])
-  return Array.from(targets, version => {
+  const active = channels
+    ? [channels.beta, channels.stable, channels.previous]
+    : published.slice(0, 2)
+  const targets = new Set([...active, ...rollback])
+  const publishedRecord = (version: string) => {
     const record = history.get(version)
     if (!record) throw new Error(`Missing published client record for ${version}`)
+    return record
+  }
+  if (channels) {
+    const stable = publishedRecord(channels.stable)
+    const previous = publishedRecord(channels.previous)
+    if (stable.buildId === previous.buildId)
+      throw new Error('Supply the previous distinct Stable build, even after a repeat promotion')
+    const { version, oldestUpgradable } = stable.indexedDB
+    if (previous.indexedDB.version > version || previous.indexedDB.version < oldestUpgradable)
+      throw new Error(
+        `Stable ${stable.version} cannot open the local IndexedDB database from ${previous.version}`
+      )
+  }
+  return Array.from(targets, version => {
+    const record = publishedRecord(version)
     requireSupport(`Client ${version}`, record.apiMajor)
     return record
   })
 }
 
-export function protectedReleases() {
-  return protectedClients(publishedVersions(), releases(), rollback, deployedApiVersions)
+export function protectedReleases(args: string[]) {
+  return protectedClients(publishedVersions(), releases(), selection(args), deployedApiVersions)
 }
 
 if (process.argv[1] === import.meta.filename) {
-  const targets = protectedReleases()
+  const targets = protectedReleases(process.argv.slice(2))
   const checked = new Set<string>()
   for (const { version, apiMajor } of targets) {
     // A retry may first succeed at a different commit from the reservation.

@@ -304,6 +304,19 @@ An unpublished reservation never displaces a successful release. When channels s
 use the [protected channel pointers](BETA_CHANNEL.md#which-versions-stay-live) instead
 of publication order. Keep the existing comparison against the PR base too.
 
+To rehearse separate channels, run
+`just check-channels BETA STABLE PREVIOUS_STABLE [ROLLBACK ...]` with published
+CalVers. For example, `just check-channels 2026.12.23.13 2026.12.23.9 2026.12.23.4 2026.12.23.1`
+tests four clients against the checkout’s Worker. It compares OpenAPI snapshots,
+checks API support and runs the sync replays below. It also checks that Stable
+declares support for opening the previous Stable local IndexedDB database schema.
+Beta may be ahead. When Beta and Stable share a build, pass its version twice
+and supply the last distinct Stable release as the third argument.
+
+This is a read-only rehearsal. It takes the channel versions from the arguments,
+keeps any configured rollback targets and does not change the default CI selection.
+It does not move pointers, exercise browser migrations or deploy a build.
+
 Run `just released-sync` to exercise the same protected clients, even when they share
 an OpenAPI snapshot. For each publication the check loads the tagged TypeScript
 transport and merge code with the checkout’s npm dependencies. It runs personal and team
