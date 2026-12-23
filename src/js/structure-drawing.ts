@@ -22,6 +22,7 @@ import { type SheetSection, sheetSections } from './score-structure.ts'
 import { INSTRUMENTAL } from './section-label.ts'
 import type { SetlistStructure } from './setlist-structure.ts'
 import { keyOfBox, linesOfPart } from './sheet-chart.ts'
+import { namedByChart } from './sheet-names.ts'
 import type { ChartPart, FormDocumentSection, SheetPart } from './song-form-document.ts'
 import { formOf, partsOf } from './song-structures.ts'
 import { getKeyOffset, transposeChordBySemitones } from './transpose.ts'
@@ -52,6 +53,8 @@ export interface Drawing {
   order: DrawnStep[]
   /** The lead sheet's parts, where they are what is drawn; null where it is the chart's */
   sheet: {
+    /** The sheet's score, its boxes those the parts are in: with the chart's names over them where it has none (`namedByChart`) */
+    melody: Score
     parts: DrawnPart[]
     /** Sections of the chart that go on from another (`~~`), each with that other: the sheet's part is both */
     absorbed: [index: number, home: number][]
@@ -73,6 +76,10 @@ const isWhere = (part: ChartPart, sections: ChartSection[]) =>
   part.at.length > 0 &&
   part.at.every(index => sections[index]) &&
   ((sections[part.at[0] as number] as ChartSection).label ?? '').trim() === part.label.trim()
+
+/** Whether a box is the one a part of the form is in, by its name: the part's, or one of those it is over ("Verse 1 & Verse 2") */
+const isOver = (box: SheetSection | undefined, { name }: SheetPart) =>
+  box?.name === name || Boolean(box?.name.split(' & ').includes(name))
 
 const hasWords = (sections: (ChartSection | undefined)[]) =>
   sections.some(section =>
@@ -103,14 +110,14 @@ function chartDrawing(
 
 /**
  * The drawing of a lead sheet's structure where the chart was made from the sheet: each part is the section made from it, as it is
- * written. `known` says whether the sheet is the one it was made from, and so has the bars and notes of each
+ * written. `melody` is the sheet it was made from, which has the bars and notes of each; null where that is not known
  */
 function madeDrawing(
   steps: string[],
   sung: SheetPart[],
   chart: Map<string, ChartPart>,
   parsed: ParsedChart,
-  known: boolean
+  melody: Score | null
 ): Drawing {
   const own = new Map(sung.map(part => [part.id, chart.get(part.part as string) as ChartPart]))
   const parts = sung.map(({ id, box, row }) => {
@@ -121,7 +128,7 @@ function madeDrawing(
   const whole = [...own.values()].every(part => part.at.length === 1)
   return {
     ...chartDrawing(steps, own, parsed),
-    sheet: known && whole ? { parts, absorbed: [] } : null,
+    sheet: melody && whole ? { melody, parts, absorbed: [] } : null,
   }
 }
 
@@ -185,7 +192,7 @@ function sheetDrawing(
   return {
     parsed: { ...parsed, sections },
     order: orderOf(steps, id => [indexes.get(id) as number]),
-    sheet: { parts, absorbed },
+    sheet: { melody, parts, absorbed },
   }
 }
 
@@ -217,6 +224,12 @@ export async function drawingOf(
     })
   )
   const made = sung.map(each => each.part).filter(part => part.by === 'made')
-  if (made.length) return madeDrawing(steps, made, chart, source.parsed, known)
-  return known && sheet ? sheetDrawing(source, steps, sung, chart, sheet) : null
+  const melody = known && sheet ? namedByChart(sheet.melody, source.sourceText) : null
+  // (parts by the chart's names, and a chart changed since: its sections may be elsewhere on the sheet now, or not to be found)
+  const boxes = melody && form.structures.sheet?.names ? sheetSections(melody) : null
+  const there = !boxes || sung.every(({ part }) => isOver(boxes[part.box], part))
+  if (made.length) return madeDrawing(steps, made, chart, source.parsed, there ? melody : null)
+  return melody && sheet && there
+    ? sheetDrawing(source, steps, sung, chart, { ...sheet, melody })
+    : null
 }

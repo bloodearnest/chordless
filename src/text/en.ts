@@ -1914,6 +1914,10 @@ structure-default = Default
 # Why the lead sheet's structure may be wrong, under it.
 structure-why-ending-mark = A 1st ending on the SongSelect lead sheet is marked on its first bar only, so it may be read wrong: check it against the lead sheet.
 structure-why-missing-section = It leaves out a section of the SongSelect ChordPro chart that has words.
+# Under the lead sheet's structure, for a lead sheet that has no names over its sections.
+structure-names-from-chart = The SongSelect lead sheet doesn’t name its sections, so these are the ChordPro chart’s names.
+# The one section of a song that has a single section with no name.
+structure-whole-song = Whole song
 # The buttons on a structure.
 structure-use = Make default
 structure-edit = Edit

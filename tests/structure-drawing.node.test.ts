@@ -282,6 +282,34 @@ describe('the lead sheet’s structure', () => {
     assert.deepEqual(drawn(must(none)), [['VERSE 1', 1, '[C]baco bado [Am]bafo bago']])
   })
 
+  test('draws a sheet that names no sections by the chart’s names, with its bars, while the chart places them', async () => {
+    const unnamed = numbered([
+      box('', ['C', 'Am'], VERSE1, VERSE2),
+      box('', ['F', 'G'], CHORUS),
+    ]).measures.map(measure => ({ ...measure, section: null }))
+    const chart = CHART.replace('{comment: Intro}\n[C] [G]\n', '')
+    const { form, record, draw } = await songOf(chart, melodyOf('Song', unnamed))
+    const steps = must(form.structures.sheet).steps
+    const drawing = must(await draw(steps))
+    assert.deepEqual(drawn(drawing), [
+      ['Verse 1', 1, '[C]baco bado [Am]bafo bago'],
+      ['Chorus', 1, '[F]caco cado [G]cafo cago'],
+      ['Verse 2', 1, '[C]daco dado [Am]dafo dago'],
+      ['Chorus', 1, '[F]caco cado [G]cafo cago'],
+    ])
+    // (each has the bars of its own box, though the sheet's score has none)
+    const cues = must(cuesOf(scoreWithKey(record, 'C'), drawing.parsed, drawing))
+    assert.deepEqual(
+      cues.placements.map(placement => placement?.bars.length),
+      [2, 2, 2]
+    )
+    // (a chart whose words have changed since says nothing of where they are, or that they are elsewhere)
+    const changed = chart.replace('caco cado cafo cago', 'mimo mamo memo mumo')
+    assert.equal(await draw(steps, { sourceText: changed }), null)
+    const swapped = chart.replace('comment: Chorus', 'comment: Tag')
+    assert.equal(await draw(steps, { sourceText: swapped }), null)
+  })
+
   test('draws none without the lead sheet the form was worked out from', async () => {
     const { form, draw, record } = await songOf()
     const verse = [sheetId(form, 'VERSE 1')]
@@ -533,5 +561,21 @@ describe('the lead sheet’s structure, of a chart made from the sheet', () => {
     const { form: whole, draw: drawWhole } = await made()
     const parsed = new ChordProParser().parse('{comment: INTRO}\n[C]')
     assert.equal(await drawWhole(must(whole.structures.sheet).steps, { parsed }), null)
+  })
+
+  test('has no bars where the sheet names no sections, and the chart’s names for them are not those of its form', async () => {
+    const { measures } = numbered([box('', ['C', 'Am'], VERSE1), box('', ['F', 'G'], CHORUS)])
+    const sheet = melodyOf(
+      'Song',
+      measures.map(measure => ({ ...measure, section: null }))
+    )
+    const text = '{comment: Verse}\nbaco bado bafo bago\n\n{comment: Chorus}\ncaco cado cafo cago'
+    const chart = sheetChart(sheet, text, { key: 'C' })
+    const { form, draw } = await songOf(chart, sheet)
+    const { steps, names } = must(form.structures.sheet)
+    assert.equal(names, 'chart')
+    assert.equal(must(await draw(steps)).sheet?.parts.length, 2)
+    const renamed = chart.replace('comment: Chorus', 'comment: Tag')
+    assert.equal(must(await draw(steps, { sourceText: renamed })).sheet, null)
   })
 })

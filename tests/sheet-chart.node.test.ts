@@ -57,6 +57,22 @@ describe('sheetChart', () => {
     assert.equal(chartOf(sheet, chart), wanted)
   })
 
+  it('names the sections of a sheet that names none by the ChordPro’s, where its words are', () => {
+    const sheet = [
+      bar(1, 'Holy is the Lord', { chords: [[0, 'C']] }),
+      bar(2, 'Sing to Him now', { chords: [[0, 'F']] }),
+    ]
+    const chart = '{comment: Verse 1}\nHoly is the Lord\n\n{comment: Chorus}\nSing to Him now'
+    assert.equal(
+      chartOf(sheet, chart),
+      [
+        '{comment: Verse 1}\n{x_chordless_part: 1/1}\n[C]Holy is the Lord\n',
+        '{comment: Chorus}\n{x_chordless_part: 2/1}\n[F]Sing to Him now\n',
+      ].join('\n')
+    )
+    assert.deepEqual(names(chartOf(sheet)), ['Section'])
+  })
+
   it('writes a section for each row of words under a box, named for its row', () => {
     const box = (section: string) => [bar(1, 'one two three four', { section }, 'five six sev en')]
     assert.deepEqual(names(chartOf(box('VERSE 2 & 3'))), ['VERSE 2', 'VERSE 3'])

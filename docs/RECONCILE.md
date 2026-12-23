@@ -265,7 +265,9 @@ chart's part it is bound to, if it is one of the chart's. A song is drawn in eit
                                             go on from it (`~~`), not only the first
     "sheet": [ { "id": "<ULID>", "box": 3, "name": "CHORUS 1a", "row": 0, "part": "<the chart's part's id>",
                  "by": "name", "sure": true } ] } ],
-"structures": { "sheet": { "steps": ["<a sheet part's id>", ...], ... }, "chart": { "steps": ["<a chart part's id>", ...] },
+"structures": { "sheet": { "steps": ["<a sheet part's id>", ...], ..., "names": "chart" },
+                                            "names" only where the sheet names no sections, and these are the chart's names
+                "chart": { "steps": ["<a chart part's id>", ...] },
                 "edited": { "steps": [...], ... } | null }
 ```
 
@@ -356,8 +358,29 @@ made from, the bar its box starts at and its row of words (`{x_chordless_part: 1
   words, as any chart is.
 - Measured on the church's library (2026-12-23, from the backup of 2026-12-22), making the chart of each of the 140 songs with a lead sheet:
   all 140 are bound this way, every box has a section, and 137 have a structure from the sheet (134 sure, 3 with `ending-mark`), each drawn
-  as the chart's own sections. The other three (All Hail The Lamb, I Love You Lord, Our God He Reigns) are sheets that name no sections, so
-  they have none by either version. Bound by words, 134 had one.
+  as the chart's own sections. The other three (All Hail The Lamb, I Love You Lord, Our God He Reigns) are sheets that name no sections, and
+  had none by either version until the chart's names were put on them (next). Bound by words, 134 had one.
+
+**A sheet that names no sections (built)** (`namedByChart`, `src/js/sheet-names.ts`; `FORM_VERSION` 10, `GENERATOR_VERSION` 4; the owner,
+2026-12-23). Three of the church's 140 sheets have no box over any bar. Where the song's chart names at least two sections, the words of each
+are found on the sheet, and a box with the chart's name is put at the bar they start at. Everything that reads the sheet's boxes for its
+structure then reads those: the form, the chart made from the sheet, and the drawing.
+
+- **The order is still the sheet's own**, from its repeats, endings and coda. Only the names, and where one section ends and the next
+  begins, come from the chart. The structure says so (`"names": "chart"`), and the "Structure" part has a line about it under the sheet's column.
+- **All or nothing.** Every section of the chart with words must be found (70% of its letters, in order), and those found must be 85% of what
+  the sheet sings. If not, the sheet is left as it is, with no names, and has a structure only if it is a song of one section. A sheet that
+  names any section is never given the chart's names.
+- A section without words (an instrumental, an ending) is the bars with nothing sung after the section the chart writes it after. One with
+  no such bars is not on the sheet.
+- **The names are of the reading, not of the sheet**: the MusicXML that is kept, the lead sheet that is shown, and what the detector compares
+  have none. So a drawing puts the names on again from the chart as it is now. If the chart has changed so that they fall elsewhere, the
+  song is shown as its chart until its form is worked out again.
+- **A song of one section** that neither the chart nor the sheet names (All Hail The Lamb, I Love You Lord) has a structure of that section,
+  shown as "Whole song" where the chart has no name for it.
+- Measured on the church's library (2026-12-23, from the backup of 2026-12-22): all 140 songs with a lead sheet have a structure from the sheet,
+  137 of them sure (3 with `ending-mark`), and no song but those three changes. Our God He Reigns is Verse 1, Chorus, Instrumental, Verse 2,
+  Chorus, Instrumental, Verse 3, Chorus, Ending, by its SongSelect chart and by the one made from the sheet.
 
 **An open problem: a corrected chart.** A chart can be edited in the app and a lead sheet cannot, so a correction to a chart's words or chords does not
 reach the song where it is drawn from its lead sheet. The owner, 2026-12-23: a problem for later; assume no corrected charts for now.
@@ -374,8 +397,8 @@ share link does not carry it: the receiver's charts are new songs with no form, 
 nothing.
 
 Measured on the church's library (162 songs, its stored sheets, 2026-12-21): the sheet's structure is the default for 134 of the
-140 songs with a lead sheet; of the other 6, 3 have a 1st ending marked on its first bar only (`ending-mark`), and 3 no
-structure from the sheet at all (a sheet that names no sections).
+140 songs with a lead sheet; of the other 6, 3 have a 1st ending marked on its first bar only (`ending-mark`), and 3 had no
+structure from the sheet at all (a sheet that names no sections: since built, "A sheet that names no sections" above).
 
 **The order of work, each its own pull request**: (1) the document's version 2 and the reasons the sheet's order is not sure (built),
 (2) the backfill run again (done, `FORM_VERSION` 5, 2026-12-21), (3) the setlist's `structure`, kept and synced (built; set by a leader, not
@@ -575,7 +598,8 @@ with a question, then 3 more, read again from their PDFs. Their bindings are now
   kind is that last (CHORUS 3, where the chart stops at Chorus 2); an unboxed coda of 8 bars or more is a section of its own.
 - **A section the sheet does not box is "within" the box its words are in** (`by: 'within'`, sure): the owner's decision, not
   bindings of a range of bars, which only two songs needed (Love Came Down's interludes and tag; Our God He Reigns, whose sheet
-  names no sections, and whose order is then the guess). It is not a step of the order sung.
+  names no sections: its boxes are now put there from the chart's words, "A sheet that names no sections" above). It is not a step of the
+  order sung.
 - **The order sung**: each repeat counts its own times through, on past a D.S. or D.C. (Way Maker's endings go to 6); "4th time
   to Coda" counts the times through the song; a jump lands in the repeat it falls in; endings with no repeat sign count the times
   they are come to.

@@ -213,11 +213,12 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
 
 - **What the detector compares** (`deriveSections` and `toChordPro`): it leaves out what a chart leaves out (chords between two words
   that a chart would not write, bars with nothing sung), and is what the detector was measured with. Nobody sees it.
-- **What is stored and shown** (`sheetChart`, `src/js/sheet-chart.ts`; `GENERATOR_VERSION` 3): the lead sheet's version of the song is the
+- **What is stored and shown** (`sheetChart`, `src/js/sheet-chart.ts`; `GENERATOR_VERSION` 4): the lead sheet's version of the song is the
   lead sheet. A song drawn in the sheet's structure (docs/RECONCILE.md, "Structures") puts its lines out with the same code (`linesOfPart`), so it reads the
   same with a structure and without:
   - **every chord the sheet has**, those between words and at the end of a line too;
-  - **the sheet's own names** for its sections, never the ChordPro's. A box with a row of words for each verse is a section for each:
+  - **the sheet's own names** for its sections, never the ChordPro's, unless the sheet names none at all (docs/RECONCILE.md, "A sheet that
+    names no sections"). A box with a row of words for each verse is a section for each:
     "VERSE 2 & 3" is VERSE 2 and VERSE 3, "VERSE" with two rows VERSE 1 and VERSE 2, and "VERSE 2" with two VERSE 2 (1) and VERSE 2 (2)
     (`rowNames`, `src/js/section-label.ts`). "CHORUS 1 & 2" with one row and an ending each is each chorus, where they do not sing the same;
   - not a section: other words for a row (a footnote's `*`), a row with only a pickup into the next box, or with words only before its own;
