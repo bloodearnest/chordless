@@ -215,6 +215,12 @@ worker and offline, the keyboard and focus, files and sharing, audio, the screen
 new test is untagged, so it runs everywhere until someone judges it. See what a platform runs with
 `npx playwright test --list --grep-invert @logic`.
 
+**A click just after a dialog closes, in the setlist.** `locator.click()` has the browser scroll its target into view
+first, even one that is in view. In WebKit on a Mac, within a few hundred milliseconds of a dialog closing, that can move the
+setlist's row of songs to the next one, which the page takes for a swipe (it leaves edit mode). A person's click does not
+do it. Press with `page.mouse.click()` at the button's place there, as "deleting a song asks first" does
+(`tests/live.playwright.ts`).
+
 Import `test` and `expect` from `tests/fixtures.js`, not `@playwright/test`. Its `test`
 fails any test whose page throws an uncaught error, starts with the first-use modal answered
 (`test.use({ firstUse: true })` opts out), and pins the date to 14 October 2026 (the clock still
