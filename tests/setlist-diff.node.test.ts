@@ -51,10 +51,10 @@ describe('describing what a setlist changed', () => {
     )
   })
 
-  it('takes a different chart of the same song for the same song', () => {
+  it('takes a different chart of the same song for the same song: not one added and one removed', () => {
     assert.deepEqual(
       describe_(setlist([song('a')]), setlist([song('a', { songUuid: 'another-chart' })])),
-      []
+      ['A: version changed']
     )
   })
 
@@ -121,6 +121,12 @@ describe('describing what a setlist changed', () => {
       assert.deepEqual(describe_(copied, edited), ['A: structure changed'])
       assert.deepEqual(describe_(edited, none), ['A: structure changed'])
       assert.deepEqual(describe_(copied, setlist([song('a', { structure: structure(false) })])), [])
+    })
+
+    it('says when a song’s version changed, but not where an older entry names none', () => {
+      const plays = (songUuid: string) => setlist([{ ...song('a'), songUuid }])
+      assert.deepEqual(describe_(plays('one'), plays('two')), ['A: version changed'])
+      assert.deepEqual(describe_(plays(''), plays('two')), [])
     })
 
     it('treats a song with no note text as one with none, and says when the older note text arrives', () => {
