@@ -38,8 +38,6 @@ const ALLOWED: Record<string, string> = {
     'a menu, capped by max-width: 90vw below it, so it is never wider than the screen',
   'src/components/song-settings-popover.ts: min-width: 250px':
     'a popover, capped by max-width: 90vw below it, so it is never wider than the screen',
-  'src/css/style.css: min-width: 250px':
-    'the nav menu’s popover: 250px fits the narrowest phone (320px), and nav-menu.ts caps it with max-width: 90vw',
 }
 
 function filesUnder(dir: string, extensions: string[]): string[] {

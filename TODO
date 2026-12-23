@@ -147,11 +147,8 @@ accessibility (found by the axe checks in the unit tests)
   fixed (tests/chart-diff.test.ts)
 
 styles
-- src/css/style.css has many rules for elements that now live inside components' shadow
-  DOM, where page CSS can't reach (.nav-menu-item, .key-selector, .expand-toggle, ...).
-  Remove them, checking each against the light DOM pages and the two light-DOM
-  components (chord-display, setlist-overview)
-
+- `edit-mode-ui.ts` still fades `.normal-mode-control` elements in and out, and nothing has that class: remove it when the
+  setlist page is moved to Lit ("ui", above). Its styles went with the others that matched nothing (2026-12-23)
 
 offline
 - an update shows as a dot on the menu button and a first item in the menu, and on the This device
