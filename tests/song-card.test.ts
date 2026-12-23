@@ -98,17 +98,28 @@ describe('song-card', () => {
       expect(part(await show({ song: song() }), 'variant-label')).to.equal(null)
     })
 
-    it('says "Original" where the song has other versions to tell it from, and marks a search in the name', async () => {
-      const several = await show({ song: song({ variantLabel: 'Original', variantCount: 2 }) })
-      expect(text(several, '.variant-label')).to.equal('Original')
-      const unnamed = await show({ song: song({ variantLabel: '', variantCount: 2 }) })
-      expect(text(unnamed, '.variant-label')).to.equal('Original')
-      const alone = await show({ song: song({ variantLabel: 'Original', variantCount: 1 }) })
-      expect(part(alone, 'variant-label')).to.equal(null)
+    it('says how many versions a song has to choose from, and for one version its name', async () => {
+      const versions = (listed: number, behind = 0) => ({
+        listed: Array(listed).fill(null),
+        behind: Array(behind).fill(null),
+      })
+      const label = async (over: Partial<SongCardSong>) =>
+        text(await show({ song: song(over) }), '.variant-label')
+      expect(await label({ variantLabel: 'Capo 3', versions: versions(3) })).to.equal('3 versions')
+      expect(await label({ variantLabel: 'Capo 3', versions: versions(1) })).to.equal('Capo 3')
+      expect(await label({ variantLabel: 'Original', versions: versions(1) })).to.equal(undefined)
+      // (a lead sheet that stands for its chart too has nothing to be told from)
+      const sheet = { variantLabel: 'SongSelect Leadsheet' }
+      expect(await label({ ...sheet, versions: versions(1, 1) })).to.equal(undefined)
+      expect(await label({ ...sheet, versions: versions(1) })).to.equal('SongSelect Leadsheet')
+    })
+
+    it('marks a search in the name of a version', async () => {
       const searched = await show({ song: song({ variantLabel: 'Capo 3' }), search: 'capo' })
       expect(searched.shadowRoot?.querySelector('.variant-label mark')?.textContent).to.equal(
         'Capo'
       )
+      expect(part(searched, 'match')).to.equal(null)
     })
 
     it('cleans the artist: the credit words go, and more than two become “et al”', async () => {
@@ -288,25 +299,6 @@ describe('song-card', () => {
       )
     })
 
-    it('says a version has not been played when another version of the song has, and not otherwise', async () => {
-      expect(last(await show({ song: song({ playedInOtherVersion: true }) }))).to.equal(
-        'Not played in this version'
-      )
-      expect(
-        last(
-          await show({ song: song({ spaceName: 'Gateway Church', playedInOtherVersion: true }) })
-        )
-      ).to.equal('Gateway Church • Not played in this version')
-      // (a version that has been played says when, and not this)
-      const played = await show({
-        song: song({
-          playedInOtherVersion: true,
-          lastUsageInfo: { date: '2020-01-05', leader: 'Ann', key: 'A' },
-        }),
-      })
-      expect(last(played)).to.not.contain('Not played')
-    })
-
     it('says nothing for a song never played, or in a setlist', async () => {
       expect(last(await show({ song: song() }))).to.equal(undefined)
       expect(
@@ -323,7 +315,7 @@ describe('song-card', () => {
       expect(card.shadowRoot?.querySelector('.title mark')?.textContent).to.equal('Grace')
       const byArtist = await show({ song: song(), search: 'newton' })
       expect(byArtist.shadowRoot?.querySelector('.artist mark')?.textContent).to.equal('Newton')
-      expect(part(card, 'lyric-match')).to.equal(null)
+      expect(part(card, 'match')).to.equal(null)
     })
 
     it('does not mark anything for no search, or one it does not find', async () => {
@@ -337,8 +329,8 @@ describe('song-card', () => {
 
     it('quotes the lyric line when the words found are only in the lyrics', async () => {
       const card = await show({ song: song({ parsed }), search: 'blind but' })
-      expect(part(card, 'lyric-match')?.textContent).to.contain('Was blind but now I see')
-      expect(card.shadowRoot?.querySelector('.lyric-match mark')?.textContent).to.equal('blind but')
+      expect(part(card, 'match')?.textContent).to.contain('Was blind but now I see')
+      expect(card.shadowRoot?.querySelector('.match mark')?.textContent).to.equal('blind but')
     })
 
     it('quotes a line in which lower case changes the length, by its words', async () => {
@@ -349,7 +341,7 @@ describe('song-card', () => {
         song: song({ parsed: odd, title: 'Y', artist: 'Z' }),
         search: 'grace',
       })
-      expect(card.shadowRoot?.querySelector('.lyric-match mark')?.textContent).to.equal('grace')
+      expect(card.shadowRoot?.querySelector('.match mark')?.textContent).to.equal('grace')
     })
 
     it('marks other forms of the words searched for, in the title and the lyric line', async () => {
@@ -363,19 +355,36 @@ describe('song-card', () => {
         song: song({ parsed: sung, title: 'Y', artist: 'Z' }),
         search: 'praises',
       })
-      expect(found.shadowRoot?.querySelector('.lyric-match mark')?.textContent).to.equal('praising')
+      expect(found.shadowRoot?.querySelector('.match mark')?.textContent).to.equal('praising')
+    })
+
+    it('says what a search found in a version that the card does not show', async () => {
+      const versions = { listed: [null, null], behind: [] }
+      const found = async (foundIn: SongCardSong['foundIn'], search: string) =>
+        text(await show({ song: song({ versions, foundIn }), search }), '.match')
+      const same = { title: 'Amazing Grace', artist: 'John Newton' }
+      expect(await found({ ...same, variantLabel: 'Capo 3' }, 'capo')).to.equal('VersionCapo 3')
+      expect(await found({ ...same, title: 'New Britain' }, 'britain')).to.equal(
+        'VersionNew Britain'
+      )
+      expect(await found({ ...same, artist: 'Chris Tomlin' }, 'tomlin')).to.equal(
+        'VersionChris Tomlin'
+      )
+      expect(await found({ ...same, parsed }, 'blind')).to.contain('Was blind but now I see')
+      // (the card's own title says why it was found)
+      expect(await found({ ...same, variantLabel: 'Grace' }, 'grace')).to.equal(undefined)
     })
 
     it('quotes nothing when the chart has none of the words', async () => {
       const card = await show({ song: song({ parsed }), search: 'zzz' })
-      expect(part(card, 'lyric-match')).to.equal(null)
+      expect(part(card, 'match')).to.equal(null)
     })
 
     it('does not quote them when the title matched, or the song has no chart', async () => {
       expect(
-        part(await show({ song: song({ parsed, title: 'Blind' }), search: 'blind' }), 'lyric-match')
+        part(await show({ song: song({ parsed, title: 'Blind' }), search: 'blind' }), 'match')
       ).to.equal(null)
-      expect(part(await show({ song: song(), search: 'blind' }), 'lyric-match')).to.equal(null)
+      expect(part(await show({ song: song(), search: 'blind' }), 'match')).to.equal(null)
     })
   })
 

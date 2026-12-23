@@ -161,8 +161,8 @@ export async function getSongWithContent(
  * The library's songs, by title: one entry for each song (its default variant, not
  * every variant), with its chart parsed. A song that can't be loaded is left out.
  * @param db the space's database
- * @param options.allVariants list every variant of a song, not only its default (each with
- *   `variantCount`), for choosing which to open or add
+ * @param options.allVariants list every variant of a song, not only its default: the songs
+ *   to choose from are made of these (song-choice.ts)
  * @param options.withLastUsage also set lastUsageInfo on each song, from the setlist it was
  *   last played in: {date, leader, key}
  */
@@ -183,9 +183,7 @@ export async function getLibrarySongs(
 
   // One song per deterministic id (its default), or every variant of each
   const byId = new Map<string, Pick<SongRecord, 'uuid' | 'id' | 'isDefault'>>()
-  const variantCounts = new Map<string, number>()
   for (const record of records) {
-    variantCounts.set(record.id, (variantCounts.get(record.id) ?? 0) + 1)
     if (record.isDefault || !byId.has(record.id)) byId.set(record.id, record)
   }
 
@@ -193,11 +191,10 @@ export async function getLibrarySongs(
   for (const record of allVariants ? records : byId.values()) {
     try {
       const song = await getSongWithContent(record.uuid, db)
-      if (allVariants) song.variantCount = variantCounts.get(record.id)
       if (withLastUsage) {
         const usage = await db.getSongUsageFromSetlists(song.id)
-        // (a card that is one version of a song says when that version was played, and not
-        // another's; a card that is the song says when any was)
+        // (each version says when it was played, and not when another was; the default alone
+        // stands for the song, and says when any was)
         const versions = records.filter(each => each.id === record.id)
         const own = allVariants
           ? usage.filter(each => versionForEntry(each, versions)?.uuid === record.uuid)

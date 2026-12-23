@@ -1876,6 +1876,10 @@ versions-view-no-sheet = This version has no lead sheet
 versions-badge-songselect = SongSelect
 versions-badge-matches = SongSelect, matches lead sheet
 versions-badge-based-on = Based on SongSelect
+# Opens another version of the song in the library.
+versions-open = Open
+# Shows a version that is not listed as another says the same. { $name } is what it is called ("SongSelect ChordPro").
+versions-show = Show { $name }
 versions-variant-name = Variant name
 versions-label-example = Alternate
 versions-admin-only = Only an admin can delete a song.
@@ -1901,6 +1905,12 @@ versions-merge-which = The song to merge in
 versions-merge-choose = Choose a song
 versions-fill = Fill in details one is missing (artist, copyright, tempo, time) from the other. Details already there are never changed.
 versions-merge-button = Merge as a variant
+
+## Choosing a version of a song, to open it or add it to a setlist (docs/SONG_VERSIONS.md, "Finding a song")
+version-choose-heading = Versions of { $title }
+version-choose-key = Key { $key }
+version-choose-found = Matches your search
+version-choose-not-played = Not played in this version
 
 ## A song's structures, in its info dialog: the orders its sections are sung in (docs/RECONCILE.md, "Structures")
 
@@ -2096,6 +2106,10 @@ card-local = Just me
 card-local-title = Added on this device only
 card-remove = Remove song
 card-lyrics = Lyrics
+# In place of a version's name, on the card of a song that has two or more to choose from.
+card-versions = { $count } versions
+# Before the name of the version a search found.
+card-version-found = Version
 # { $source } is the setlist the song was last played in.
 card-from = From { $source }
 
@@ -2333,7 +2347,6 @@ live-lead-failed = Could not reach the other devices
 annotation-shared-title = Shared with everyone
 annotation-private-title = Just you
 card-last-played = Last played { $when }
-card-not-played-here = Not played in this version
 leader-email-invalid = That does not look like an email address.
 leader-email-theirs = They have that address already.
 leader-email-other = { $name } has that address already: merge them to join the two.

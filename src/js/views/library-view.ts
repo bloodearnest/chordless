@@ -27,7 +27,12 @@ import '../../components/library-space-filter.ts'
 import '../../components/song-card.ts'
 import '../../components/song-display.ts'
 import type { SongInfoDialog, SongRangeChangedEvent } from '../../components/song-info-dialog.ts'
-import type { SongVersionsChangedEvent } from '../../components/song-versions.ts'
+import type { SongVersionDialog } from '../../components/song-version-dialog.ts'
+import '../../components/song-version-dialog.ts'
+import type {
+  SongVersionOpenEvent,
+  SongVersionsChangedEvent,
+} from '../../components/song-versions.ts'
 import '../../components/song-info-dialog.ts'
 import type { SongSelectEvent } from '../../components/song-list.ts'
 import '../../components/song-list.ts'
@@ -61,6 +66,7 @@ import {
 import { buildUrl, type Route } from '../router.ts'
 import { attachCues, scoreWithKey, shownSheet, showScore } from '../score-shown.ts'
 import { isEditMode, setBodyEditMode } from '../setlist/edit-mode-ui.ts'
+import { findSongs, onlyVersion } from '../song-choice.ts'
 import { createLibrarySongModel } from '../song-model-factory.ts'
 import { setSongUserPref } from '../song-user-prefs.ts'
 import { getLibrarySongs } from '../song-utils.ts'
@@ -71,7 +77,7 @@ import { reportError } from '../telemetry/telemetry.ts'
 import { toast } from '../toast.ts'
 import { getAvailableKeys, transposeKeyName, transposeSong } from '../transpose.ts'
 import { errorMessage } from '../utils/errors.ts'
-import { filterSongs, warmSearch } from '../utils/song-filter.ts'
+import { warmSearch } from '../utils/song-filter.ts'
 import { PageView, type ViewState } from './page-view.ts'
 
 export class LibraryView extends PageView {
@@ -110,6 +116,7 @@ export class LibraryView extends PageView {
   #songView = createRef<HTMLElement>()
   #content = createRef<HTMLElement>()
   #infoDialog = createRef<SongInfoDialog>()
+  #versionDialog = createRef<SongVersionDialog>()
   #resetModal = createRef<AppModal>()
   #keySelector = createRef<KeySelector>()
 
@@ -370,8 +377,15 @@ export class LibraryView extends PageView {
     }
   }
 
-  #openSong(song: SongWithContent): void {
-    goTo(buildUrl({ name: 'songs', songUuid: song.uuid }))
+  /** Open a song of the list: its version, or the one chosen where it lists several */
+  async #openSong(song: SongWithContent): Promise<void> {
+    const dialog = this.#versionDialog.value as SongVersionDialog
+    const version = onlyVersion(song) ?? (await dialog.choose(song, await this.#dbFor(song)))
+    if (version) this.#openVersion(version.uuid)
+  }
+
+  #openVersion(songUuid: string): void {
+    goTo(buildUrl({ name: 'songs', songUuid }))
   }
 
   // ==================== Scrolling between the list and the song ====================
@@ -667,7 +681,10 @@ export class LibraryView extends PageView {
     if (!this.#parsed || !this.#song) return
     const dialog = this.#infoDialog.value as SongInfoDialog
     dialog.db = await this.#dbFor(this.#song)
-    await dialog.show(this.#song.id, { title: this.#parsed.metadata.title })
+    await dialog.show(this.#song.id, {
+      title: this.#parsed.metadata.title,
+      open: this.#song.uuid,
+    })
   }
 
   // ==================== Template ====================
@@ -694,9 +711,9 @@ export class LibraryView extends PageView {
       <song-list
       variant="library"
       empty-message=${t('status-songs-no-match')}
-      .songs=${filterSongs(filterByPlace(songs, this._leftOut, names), this._search)}
+      .songs=${findSongs(filterByPlace(songs, this._leftOut, names), this._search)}
       .search=${this._search}
-      @song-list:select=${(event: SongSelectEvent) => event.song && this.#openSong(event.song)}
+      @song-list:select=${(event: SongSelectEvent) => event.song && void this.#openSong(event.song)}
     ></song-list>`
   }
 
@@ -819,8 +836,10 @@ export class LibraryView extends PageView {
         library
         ${ref(this.#infoDialog)}
         @song-versions:changed=${(event: SongVersionsChangedEvent) => this.#versionsChanged(event)}
+        @song-versions:open=${(event: SongVersionOpenEvent) => this.#openVersion(event.uuid)}
         @song-info-dialog:range-changed=${(event: SongRangeChangedEvent) => this.#rangeChanged(event)}
       ></song-info-dialog>
+      <song-version-dialog ${ref(this.#versionDialog)}></song-version-dialog>
 
       <app-modal
         id="library-reset-confirm-modal"

@@ -507,8 +507,13 @@ export interface SongWithContent {
   spaceId?: string
   /** That space's name, set where the device has more than one */
   spaceName?: string
-  /** How many variants the song has, set by getLibrarySongs when it lists every variant */
-  variantCount?: number
+  /**
+   * For an entry that stands for a song and not for one version of it (song-choice.ts): the versions it lists, those behind them (a chart
+   * whose lead sheet says the same), and the uuids of those a search found, where it did not find them all
+   */
+  versions?: { listed: SongWithContent[]; behind: SongWithContent[]; found: string[] }
+  /** For such an entry, found by a search: the version that matched best */
+  foundIn?: SongWithContent
   /** Set by getLibrarySongs when asked: the last setlist the song was played in */
   lastUsageInfo?: { date: string; leader: string; key: string | null }
   /** For a version that has not been played, when another version of its song has */

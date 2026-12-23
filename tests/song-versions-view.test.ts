@@ -1,6 +1,10 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { HelpTooltip } from '../src/components/help-tooltip.ts'
-import { type SongVersions, SongVersionsChangedEvent } from '../src/components/song-versions.ts'
+import {
+  type SongVersionOpenEvent,
+  type SongVersions,
+  SongVersionsChangedEvent,
+} from '../src/components/song-versions.ts'
 import '../src/components/song-versions.ts'
 import type { SongRecord } from '../src/js/data-types.ts'
 import { ChordlessDB } from '../src/js/db.ts'
@@ -72,6 +76,51 @@ describe('song-versions', () => {
     new Promise<void>(resolve =>
       el.addEventListener(SongVersionsChangedEvent.type, () => resolve(), { once: true })
     )
+
+  it('has a chart that says the same as its lead sheet behind a button', async () => {
+    await add('sheet', {
+      importSource: 'songselect-lead-sheet',
+      variantLabel: 'SongSelect Leadsheet',
+      detection: { key: true, sections: [] },
+    })
+    await add('chart', { importSource: 'songselect', isDefault: false, variantOf: 'sheet' })
+    const el = await show()
+    expect(all(el, '.label').map(text)).to.deep.equal(['SongSelect Leadsheet'])
+    const button = must($(el, '.show-behind'))
+    expect(text(button)).to.equal('Show SongSelect ChordPro')
+    button.click()
+    await el.updateComplete
+    expect(all(el, '.label').map(text)).to.deep.equal([
+      'SongSelect Leadsheet',
+      'SongSelect ChordPro',
+    ])
+    expect($(el, '.show-behind')).to.equal(null)
+    // (another song starts with them behind again)
+    el.songId = 'ccli-2'
+    await el.updateComplete
+    el.songId = 'ccli-1'
+    await el.updateComplete
+    await el._load()
+    await el.updateComplete
+    expect(all(el, '.label')).to.have.length(1)
+  })
+
+  it('opens another version than the one open, where one can be opened', async () => {
+    await add('a')
+    await add('b', { isDefault: false, variantLabel: 'Capo 3' })
+    const el = await show()
+    expect(all(el, '.open')).to.have.length(0)
+    el.openUuid = 'a'
+    await el.updateComplete
+    const [button, ...others] = all(el, '.open')
+    expect(others).to.have.length(0)
+    let opened = ''
+    el.addEventListener('song-versions:open', event => {
+      opened = (event as SongVersionOpenEvent).uuid
+    })
+    must(button).click()
+    expect(opened).to.equal('b')
+  })
 
   it('says what each version can be played as, and where it came from', async () => {
     const sheet = {

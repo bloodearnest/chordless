@@ -14,7 +14,7 @@ export function viewsOf(hasScore: boolean): { sheet: boolean } {
 }
 
 /** Whether what the detector found is a difference: another key, or a section that differs (read carefully: a result of another shape is none) */
-function differs(detection: NonNullable<SongRecord['detection']>): boolean {
+export function differs(detection: NonNullable<SongRecord['detection']>): boolean {
   const sections = Array.isArray(detection.sections) ? (detection.sections as unknown[]) : []
   return (
     detection.key === false ||
@@ -59,11 +59,13 @@ export function badgeOf(song: SongRecord, hasScore: boolean, all: SongRecord[]):
   return null
 }
 
+type Named = Pick<SongRecord, 'variantLabel' | 'importSource'>
+
 /**
  * What a version is called in the list. A version the person has not named is "Original", which says nothing: a SongSelect one is "SongSelect"
  * unless the song has another made from its lead sheet, and then "SongSelect ChordPro". A name the person gave is kept.
  */
-export function nameOf(song: SongRecord, all: SongRecord[]): string {
+export function nameOf(song: Named, all: Named[]): string {
   if (song.variantLabel && song.variantLabel !== 'Original') return song.variantLabel
   if (songSource(song.importSource) !== SONGSELECT) return t('versions-original')
   return all.some(each => songSource(each.importSource) === LEAD_SHEET_SOURCE)

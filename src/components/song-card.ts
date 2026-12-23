@@ -37,14 +37,14 @@ export interface SongCardSong {
   /** In a setlist: the tempo it is played at, where it has been changed from the chart's */
   currentBPM?: number | null
   lastUsageInfo?: { date: string; leader: string; key: string | null }
-  /** Another version of the song has been played, and this one has not */
-  playedInOtherVersion?: boolean
   /** Set for a song from another database than the space's: where it is from */
   source?: { label: string }
   /** The space the song is in, to say so where the library holds more than one space's songs */
   spaceName?: string
-  /** How many variants the song has, where every variant is listed */
-  variantCount?: number
+  /** Where the card is of a song and not of one version of it (song-choice.ts): the versions it lists, and those behind them */
+  versions?: { listed: unknown[]; behind: unknown[] }
+  /** For such a card, in a search: the version that matched best */
+  foundIn?: Pick<SongCardSong, 'title' | 'artist' | 'variantLabel' | 'parsed'>
   /** The older record of when it was last played */
   lastUsedAt?: string
 }
@@ -244,7 +244,7 @@ export class SongCard extends LitElement {
       border-radius: 2px;
     }
 
-    .lyric-match {
+    .match {
       font-size: var(--font-ui-small);
       color: var(--text-secondary, #5f6b6d);
       margin-top: 0.5rem;
@@ -484,7 +484,7 @@ export class SongCard extends LitElement {
               href=${songSelectLink({ title: this.song.title, ccli: this.song.ccliNumber ?? null })}
               target="_blank" rel="noopener" @click=${(event: Event) => event.stopPropagation()}
               >${t('space-data-get-song')}</a></p>`
-                : this._renderLyricMatch()
+                : this._renderMatch()
             }
           </div>
 
@@ -521,25 +521,44 @@ export class SongCard extends LitElement {
     return parts
   }
 
-  /** For a song found by its words alone: the line that matched */
-  _renderLyricMatch() {
+  /** For a song found by something its card does not say: the name of the version that matched, or the line of it that did */
+  _renderMatch() {
     const { song, search } = this
-    if (!song?.parsed || !search) return ''
-    const found = matchedFields(song, search)
-    if (found.title || found.artist) return ''
-    const snippet = lyricSnippet(song.parsed, search)
+    if (!song || !search) return ''
+    const shown = matchedFields(song, search)
+    if (shown.title || shown.artist) return ''
+    const version = song.foundIn ?? song
+    const found = matchedFields(version, search)
+    const name = found.label
+      ? version.variantLabel
+      : found.title
+        ? version.title
+        : found.artist && version.artist
+    if (name && name !== this._label())
+      return html`<div class="match" part="match">
+        <span class="match-label">${t('card-version-found')}</span>${this._mark(name)}
+      </div>`
+    const snippet = version.parsed && lyricSnippet(version.parsed, search)
     if (!snippet) return ''
-    return html`<div class="lyric-match" part="lyric-match">
+    return html`<div class="match" part="match">
       <span class="match-label">${t('card-lyrics')}</span>${snippet.before}<mark>${snippet.match}</mark>${snippet.after}
     </div>`
   }
 
-  /** The version of the song, when it has a name worth showing */
+  /** The version of the song, when it has a name worth showing; none for a song with several to choose from, which says how many */
+  _label(): string {
+    const { variantLabel, versions } = this.song as SongCardSong
+    const label = variantLabel?.trim() || 'Original'
+    if (label === 'Original' || (versions && versions.listed.length > 1)) return ''
+    // (the lead sheet's version, standing for the chart too: there is nothing to tell it from)
+    return versions?.behind.length && label === t('variant-songselect-lead-sheet') ? '' : label
+  }
+
   _renderVariantLabel() {
-    const label = this.song?.variantLabel?.trim() || 'Original'
-    // "Original" is only worth saying where the song has other versions to tell it from
-    if (label === 'Original' && !((this.song?.variantCount ?? 1) > 1)) return ''
-    return html`<div class="variant-label" part="variant-label">${this._mark(label)}</div>`
+    const count = this.song?.versions?.listed.length ?? 1
+    const label = this._label()
+    if (count < 2 && !label) return ''
+    return html`<div class="variant-label" part="variant-label">${count > 1 ? t('card-versions', { count }) : this._mark(label)}</div>`
   }
 
   _renderMeta(): string {
@@ -585,8 +604,7 @@ export class SongCard extends LitElement {
   }
 
   _renderLastPlayed() {
-    const { lastUsageInfo, lastUsedAt, source, spaceName, playedInOtherVersion } = this
-      .song as SongCardSong
+    const { lastUsageInfo, lastUsedAt, source, spaceName } = this.song as SongCardSong
 
     if (source) {
       return html`<div class="last-played" part="last-played">${t('card-from', { source: source.label })}</div>`
@@ -612,9 +630,6 @@ export class SongCard extends LitElement {
     } else if (lastUsedAt) {
       // Fallback to old lastUsedAt field
       parts.push(t('card-last-played', { when: getWeeksAgo(lastUsedAt) }))
-    } else if (playedInOtherVersion) {
-      // (it has not been played, and the song has: so it is said, not left to look as if it had)
-      parts.push(t('card-not-played-here'))
     }
 
     return parts.length

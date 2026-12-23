@@ -341,7 +341,7 @@ describe('getLibrarySongs', () => {
     expect(matching[0].id).to.equal(song.id)
   })
 
-  it('lists every variant of a song, together, the default first then the oldest, when asked, each with how many there are', async () => {
+  it('lists every variant of a song, together, the default first then the oldest, when asked', async () => {
     const title = unique('Every variant')
     const song = await createSong(chart(title))
     const newer = await createVariant(song.uuid, 'Newer', chart(title, { key: 'A' }))
@@ -353,14 +353,7 @@ describe('getLibrarySongs', () => {
     const matching = (await getLibrarySongs(db, { allVariants: true })).filter(
       entry => entry.title === title
     )
-    expect(matching.map(entry => [entry.variantLabel, entry.variantCount])).to.deep.equal([
-      ['Original', 3],
-      ['Older', 3],
-      ['Newer', 3],
-    ])
-    // (and the count is not given when only the defaults are listed)
-    const defaults = (await getLibrarySongs(db)).filter(entry => entry.title === title)
-    expect(defaults[0].variantCount).to.equal(undefined)
+    expect(matching.map(entry => entry.variantLabel)).to.deep.equal(['Original', 'Older', 'Newer'])
   })
 
   it('says when and by whom a song was last played, only when asked', async () => {

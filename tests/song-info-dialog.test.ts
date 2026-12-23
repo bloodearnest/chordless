@@ -2,7 +2,7 @@ import { expect } from '@open-wc/testing'
 import '../src/components/song-info-dialog.ts'
 import { SongRangeChangeEvent } from '../src/components/song-info.ts'
 import { SongRangeChangedEvent } from '../src/components/song-info-dialog.ts'
-import { SongVersionsChangedEvent } from '../src/components/song-versions.ts'
+import { SongVersionOpenEvent, SongVersionsChangedEvent } from '../src/components/song-versions.ts'
 import { must } from './must.ts'
 import { A11Y, clearToasts, settle, shownToast, waitUntil } from './test-helpers.ts'
 
@@ -131,6 +131,23 @@ describe('song-info-dialog', () => {
     expect(closed).to.equal(0)
     versions.dispatchEvent(new SongVersionsChangedEvent(true))
     expect(closed).to.equal(1)
+  })
+
+  it('offers the other versions to open only to a page that can open one, and closes when it does', async () => {
+    await setUp()
+    let closed = 0
+    dialog.close = () => {
+      closed++
+    }
+    const versions = () => dialog.shadowRoot.querySelector('song-versions')
+    await dialog.show('fast', { open: 'fast' })
+    await loaded()
+    expect(versions().openUuid).to.equal('fast')
+    versions().dispatchEvent(new SongVersionOpenEvent('other'))
+    expect(closed).to.equal(1)
+    await dialog.show('fast')
+    await loaded()
+    expect(versions().openUuid).to.equal('')
   })
 
   describe('setting the melody range', () => {

@@ -1,20 +1,23 @@
 import { type AppModal, ModalCloseEvent } from '../../components/app-modal.ts'
 import { SongSelectEvent } from '../../components/song-list.ts'
+import type { SongVersionDialog } from '../../components/song-version-dialog.ts'
 import type { SongWithContent } from '../data-types.ts'
 import type { ChordlessDB } from '../db.ts'
 import { addToLibrary, getSongsElsewhere, withSongsFromElsewhere } from '../other-songs.ts'
+import { findSongs, onlyVersion } from '../song-choice.ts'
 import { getLibrarySongs } from '../song-utils.ts'
 import { reportError } from '../telemetry/telemetry.ts'
 import { t } from '../text.ts'
-import { filterSongs, warmSearch } from '../utils/song-filter.ts'
+import { warmSearch } from '../utils/song-filter.ts'
 import { showStatusMessage } from '../utils/status-message.ts'
 
 /**
  * The "Add song" modal of a setlist: the library's songs, searchable, to choose one. Songs
  * from the device's other databases (received in shared setlists, other spaces) are
- * listed too; choosing one adds it to the library first.
+ * listed too; choosing one adds it to the library first. A song that lists several versions asks which.
  * Works with the elements the setlist view has for it, found in `root`:
- * #add-song-modal (an <app-modal>), #add-song-search-input and #add-song-results.
+ * #add-song-modal (an <app-modal>), #add-song-search-input, #add-song-results and #add-song-version-dialog
+ * (a <song-version-dialog>).
  */
 export class AddSongModal {
   #root: Element
@@ -25,7 +28,7 @@ export class AddSongModal {
   /**
    * @param options.root where the modal's elements are
    * @param options.getDb the space's database
-   * @param options.onPick a song was chosen; the modal stays open until close() is called
+   * @param options.onPick a song (the version of it) was chosen; the modal stays open until close() is called
    * @param options.getElsewhere the songs of the device's other databases (for tests to replace)
    */
   constructor({
@@ -83,7 +86,7 @@ export class AddSongModal {
       }
 
       input.value = ''
-      this.#renderResults(songs)
+      this.#renderResults(findSongs(songs))
       warmSearch(songs)
       modal.show()
 
@@ -96,7 +99,7 @@ export class AddSongModal {
         'input',
         event => {
           const search = (event.target as HTMLInputElement).value
-          this.#renderResults(filterSongs(songs, search), search)
+          this.#renderResults(findSongs(songs, search), search)
         },
         { signal: listening.signal }
       )
@@ -118,7 +121,10 @@ export class AddSongModal {
 
   async #pick(song: SongWithContent): Promise<void> {
     try {
-      this.#onPick(song.source ? await addToLibrary(song, this.#getDb()) : song)
+      const dialog = this.#root.querySelector<SongVersionDialog>('#add-song-version-dialog')
+      const version = onlyVersion(song) ?? (await dialog?.choose(song, this.#getDb()))
+      if (!version) return
+      this.#onPick(version.source ? await addToLibrary(version, this.#getDb()) : version)
     } catch (error) {
       console.error('[Add Song Modal] Could not add the song to the library:', error)
       const results = this.#results

@@ -8,7 +8,7 @@ import { expect } from '@open-wc/testing'
 import type { LitElement } from 'lit'
 import type { AppHeader } from '../src/components/app-header.ts'
 import { SongSelectEvent } from '../src/components/song-list.ts'
-import { SongVersionsChangedEvent } from '../src/components/song-versions.ts'
+import { SongVersionOpenEvent, SongVersionsChangedEvent } from '../src/components/song-versions.ts'
 import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
@@ -123,23 +123,46 @@ describe('the library view', () => {
       expect(searchBox().value).to.equal('beta')
     })
 
-    it('lists a card for each variant of a song, with its name, and finds one by its name', async () => {
+    it('lists a card for the song, not for each version, finds it by the name of one, and asks which to open', async () => {
       await addChart(db, ALPHA, ADD)
-      await addChart(db, ALPHA.replace('[G]Alpha words', '[A]Alpha words'), {
+      const capo = await addChart(db, ALPHA.replace('[G]Alpha', '[A]Alpha'), {
         ...ADD,
         variantLabel: 'Capo 2',
       })
       await open()
-      expect(titles()).to.have.length(2)
-      expect(titles().filter(card => card.includes('Alpha Song'))).to.have.length(2)
-      expect(titles().some(card => card.includes('Capo 2'))).to.equal(true)
-      expect(titles().some(card => card.includes('Test'))).to.equal(true)
+      expect(titles()).to.have.length(1)
+      expect(titles()[0]).to.contain('2 versions')
 
       searchBox().value = 'capo'
       searchBox().dispatchEvent(new Event('input'))
       await view.updateComplete
-      await waitUntil(() => titles().length === 1, 'the list narrows')
-      expect(titles()[0]).to.contain('Capo 2')
+      await waitUntil(() => titles()[0]?.includes('Capo 2'), 'it says which it found')
+
+      const list = must(view.querySelector('song-list'))
+      const dialog = must(view.querySelector('song-version-dialog'))
+      const rows = () => [
+        ...(dialog.shadowRoot?.querySelectorAll<HTMLButtonElement>('.version') ?? []),
+      ]
+      // (closed without choosing: nothing is opened)
+      list.dispatchEvent(new SongSelectEvent(must(list.songs[0]), 0, new Event('click')))
+      await waitUntil(() => rows().length === 2, 'it asks which')
+      const opened = () => visited.filter(({ url }) => !url.includes('?'))
+      dialog._modal.value?.close()
+      await view.updateComplete
+      expect(opened()).to.deep.equal([])
+
+      list.dispatchEvent(new SongSelectEvent(must(list.songs[0]), 0, new Event('click')))
+      await waitUntil(() => dialog._modal.value?.hasAttribute('open'), 'it asks again')
+      must(rows().find(row => row.dataset.uuid === capo.uuid)).click()
+      await waitUntil(() => opened().length > 0, 'the version is opened')
+      expect(opened()).to.deep.equal([{ url: `/songs/${capo.uuid}`, replace: undefined }])
+    })
+
+    it('opens another version of the song from its details', async () => {
+      await addChart(db, ALPHA, ADD)
+      await open()
+      must(view.querySelector('song-info-dialog')).dispatchEvent(new SongVersionOpenEvent('other'))
+      expect(visited).to.deep.equal([{ url: '/songs/other', replace: undefined }])
     })
 
     it('looks again when the versions of a song change, and goes back to the list when the song is gone', async () => {
