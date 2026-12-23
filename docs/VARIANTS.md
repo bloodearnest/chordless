@@ -1,7 +1,7 @@
 # Song variants
 
-> **A new design is under review (2026-12-23): `docs/SONG_VERSIONS.md`.** If approved it replaces decision 3 (a card for every version) and the
-> fix in place. What is below is what is built.
+> **`docs/SONG_VERSIONS.md` (2026-12-23) goes on from this page.** It has replaced decision 3 (a card for every version): songs are listed, and the
+> version is chosen after (built). It also replaces the fix in place, which is not built. The rest of what is below is what is built.
 
 Status: mostly built. The origin fields on a variant, the import choices (compare, keep both, replace),
 the versions list and merging are built (below); the chart editor is not. Decisions are the user's,
@@ -19,8 +19,8 @@ recorded 2026-10-13.
 
 A song is a deterministic `id` (`ccli-<n>` or `title-<normalised title>`). Each chart under that
 id is a record with its own `uuid`; one has `isDefault`, and `variantOf` names the record a copy
-came from (docs/DATA_MODEL.md). A setlist entry points at one `songUuid`. The library shows
-the default of each song. There is no UI for variants. They are made by import (`forceNew`), by
+came from (docs/DATA_MODEL.md). A setlist entry points at one `songUuid`. The library and Add Song
+show one card for each song, and ask which version where it lists several. Variants are made by import (`forceNew`), by
 receiving a share (the newest chart becomes the default) and by "Add to my library" (the copy is
 a variant, not the default). `overwriteSong` replaces a chart in place (an import of a song the
 library has); sync sees the changed hash and uploads it.
@@ -30,10 +30,9 @@ library has); sync sees the changed hash and uploads it.
 writes into the entries (docs/RANGE.md, "Re-importing a whole library") and the library's "last played" all go by it. If the
 version it names is not in the library (or is another song's now) it plays the song's default. Until
 2026-11-05 the setlist page and sharing went by the song's id, so an entry that named a version
-other than the default showed the default's chart. Last played is per version: a card that is one
-version says when that version was played, and says "Not played in this version" when another
-version has been; the one card that stands for a song when only the defaults are listed says when
-any version was.
+other than the default showed the default's chart. Last played is per version: a song's card says
+when any version of it was, and where a version is chosen each says when it was, or "Not played in
+this version" when only another has been.
 
 ## Decisions
 
@@ -52,7 +51,8 @@ any version was.
    or another space never becomes the default by arriving: today's rule (the newest
    chart wins) goes. Two people setting it at once: the later change wins. In the "Shared with
    me" database there is no space: the default is the earliest there too.
-3. **Every variant is a card.** (Decided 2026-10-23, replacing a second "variant step" in the song
+3. **Every variant is a card.** *Replaced on 2026-12-23: one card a song, then the version
+   (docs/SONG_VERSIONS.md, "Finding a song").* (Decided 2026-10-23, replacing a second "variant step" in the song
    picker.) The library list and the setlist's Add Song picker list each variant of a song as its own
    card, together and the default first, each with what it is called (a song with several variants
    shows "Original" too, to tell it from the others), and a search finds a variant by its name as well
@@ -224,7 +224,7 @@ the merge cover it afterwards); a variant's origin space is not recorded (decisi
 
 ## Order of work
 
-(Steps 2 and 3 below are built: the picker is the cards in decision 3, and the versions list is above.)
+(Steps 2 and 3 below are built, but for "other arrangements": the variant step is in docs/SONG_VERSIONS.md, and the versions list is above.)
 
 1. Data: origin fields and their Drive properties, the default rule (earliest import; share and
    copy never displace), the bundle's origin.
