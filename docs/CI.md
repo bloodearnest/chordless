@@ -492,6 +492,9 @@ Like the GitHub lint job and local `just ci`, it runs [`just released-api`](API.
 Checking again under the deployment lock covers releases that landed while CI ran.
 A failure stops the job before reserving a new client version or deploying the Worker.
 For a local run, refresh release tags with `git fetch origin --tags`.
+Local `just ci` and the GitHub lint job also run `just released-sync` against each
+protected release. This executes historical client code in the test job only.
+The deployment job repeats the contract and version checks without running old clients.
 
 It needs `contents: write` to create annotated tags with the workflow token.
 `scripts/client-release.ts` looks up the client build ID in the `client/YYYY.MM.DD.N`

@@ -35,8 +35,12 @@ export function protectedClients(
   })
 }
 
+export function protectedReleases() {
+  return protectedClients(publishedVersions(), releases(), rollback, deployedApiVersions)
+}
+
 if (process.argv[1] === import.meta.filename) {
-  const targets = protectedClients(publishedVersions(), releases(), rollback, deployedApiVersions)
+  const targets = protectedReleases()
   const checked = new Set<string>()
   for (const { version, apiMajor } of targets) {
     // A retry may first succeed at a different commit from the reservation.
