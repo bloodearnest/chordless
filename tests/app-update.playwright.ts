@@ -1,5 +1,5 @@
 // The menu button's dot and the menu's first item, when a new version of the app is ready
-import { expect, openApp, test } from './fixtures.ts'
+import { expect, openApp, seedSetlist, test } from './fixtures.ts'
 
 /** Give the app a registration it can be told about an update through, and a worker to ask */
 test.beforeEach(async ({ page }) => {
@@ -117,4 +117,33 @@ test('a stalled update leaves the page open offline and can be retried', async (
   await page.locator('app-toast').getByRole('button', { name: 'Try again' }).click()
   await reloaded
   expect(await page.evaluate(() => sessionStorage.getItem('asked'))).toBe('SKIP_WAITING')
+})
+
+test('retirement on reconnect leaves the setlist open and offers update and repair', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await seedSetlist(page, { setlistId: 'old-client' })
+  await openApp(page, '/setlist/old-client')
+  const overview = page.locator('setlist-overview')
+  await expect(overview).toBeVisible()
+  await page.evaluate(() => {
+    const real = window.fetch
+    window.fetch = async (input, init) =>
+      String(input) === '/api/compatibility'
+        ? Response.json({ supported: [2], retired: [1] })
+        : real(input, init)
+    window.dispatchEvent(new Event('online'))
+  })
+  const toast = page.locator('app-toast')
+  await expect(toast).toContainText('Update required to sync')
+  await expect(overview).toBeVisible()
+  await expect(page).toHaveURL(/\/setlist\/old-client$/)
+  await toast.getByRole('button', { name: 'Update options' }).click()
+  const about = page.locator('app-about')
+  await expect(about.locator('#update-status')).toHaveAttribute('data-state', 'retired')
+  await expect(about.locator('#repair-link')).toHaveAttribute('href', '/repair.html')
+  await expect(about.getByRole('button', { name: 'Check for updates' })).toBeEnabled()
+  await installNewVersion(page)
+  await expect(about.getByRole('button', { name: 'Reload now' })).toBeEnabled()
 })

@@ -692,6 +692,9 @@ update-takeover-failed = Couldn't switch to the update.
 update-takeover-details = The new version didn't respond. You can keep using this page and try again when you're ready to reload.
 about-update-failed = Couldn't check
 about-update-failed-detail = The server couldn't be reached. Are you offline? It tries again from time to time.
+api-update-required = Update required to sync
+api-update-required-detail = This version of Chordless can no longer sync. Your pending edits stay on this device. Update when you're ready to reload.
+api-update-options = Update options
 about-update-current = Up to date
 # { $ago } is when ("just now", "5 minutes ago").
 about-update-checked = Checked { $ago }.

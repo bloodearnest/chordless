@@ -7,12 +7,33 @@ Today's unversioned business routes are v1. The [Beta and Stable design](BETA_CH
 reserves a global URL version for breaking changes. The current Worker serves one contract.
 The OpenAPI document version is independent of release channels and API retirement.
 
+## Compatibility before sync
+
+`GET /api/compatibility` is independent of the business API major. It requires no session
+and returns `Cache-Control: private, no-store`. Today it returns
+`{"supported":[1],"retired":[]}`. Each list contains positive integer majors. The lists
+must be disjoint and at least one major must be supported. Only an explicit retirement
+pauses sync. An unknown version, malformed response, timeout or network error leaves the
+last decision in place. Explicit support clears a remembered retirement after a rollback.
+
+The app checks at online startup and reconnect without sending credentials. The shared
+Worker client waits up to two seconds for a pending check. Cached charts remain available
+during the check. The same client recognises HTTP 410 with `{"error":"CLIENT_UPDATE_REQUIRED"}`
+as a retirement during a session. Other 410 responses, such as expired shares, are unrelated.
+The decision is stored per API major on that device. Pending edits stay queued. **Update
+options** opens About for the existing update and repair controls.
+
+There are no retired versions today. Before retiring v1, enforce the refusal on the Worker
+before dispatching any retired write, including requests from builds predating this check.
+Keep compatibility, recovery and app downloads available.
+
 ## What runs today
 
 Hono handles the following internal operations.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
+| GET | `/api/compatibility` | Check supported and retired business API versions |
 | GET, PUT | `/api/account` | Read the account or update its name |
 | GET, PUT | `/api/account/library` | Read the library counts or ensure the library exists |
 | GET | `/api/account/setlists` | Read personal setlists in date and id order |

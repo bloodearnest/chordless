@@ -1,4 +1,5 @@
 import { css, html, LitElement } from 'lit'
+import { apiCompatibility } from '../js/api-compatibility.ts'
 import { AppUpdateChangeEvent, appUpdate } from '../js/app-update.ts'
 import {
   currentInstallMode,
@@ -85,6 +86,7 @@ export class AppAbout extends LitElement {
 
   override connectedCallback() {
     super.connectedCallback()
+    apiCompatibility.addEventListener('change', this._refresh)
     window.addEventListener(AppUpdateChangeEvent.type, this._refresh)
     window.addEventListener(INSTALL_CHANGE_EVENT, this._refreshInstall)
     // On the first visit the worker takes control of a page that is already showing, and only
@@ -94,6 +96,7 @@ export class AppAbout extends LitElement {
   }
 
   override disconnectedCallback() {
+    apiCompatibility.removeEventListener('change', this._refresh)
     window.removeEventListener(AppUpdateChangeEvent.type, this._refresh)
     window.removeEventListener(INSTALL_CHANGE_EVENT, this._refreshInstall)
     navigator.serviceWorker?.removeEventListener('controllerchange', this._reload)
@@ -179,6 +182,15 @@ export class AppAbout extends LitElement {
         icon: 'warning',
         label: t('about-update-failed'),
         detail: t('about-update-failed-detail'),
+      }
+    }
+    if (apiCompatibility.retired) {
+      return {
+        state: 'retired',
+        look: 'warn',
+        icon: 'warning',
+        label: t('api-update-required'),
+        detail: t('api-update-required-detail'),
       }
     }
     if (!appUpdate.available) {

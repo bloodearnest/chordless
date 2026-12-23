@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing'
+import { apiCompatibility } from '../src/js/api-compatibility.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import { getLibrarySongs, getSongWithContent } from '../src/js/song-utils.ts'
 import {
@@ -281,6 +282,40 @@ describe('D1 device data sync and outbox', () => {
     await engine(store, server).sync()
     expect(server.data.setlists).to.have.length(1)
     expect(server.data.setlists[0].version).to.equal(1)
+    expect(await store.pending()).to.deep.equal([])
+  })
+
+  it('keeps a queued edit retryable when its batch requires an update', async () => {
+    const { db, store } = await ready(spaceData([remote()]))
+    await db.updateSetlist('setlist-1', row => {
+      row.name = 'Edited before retirement'
+    })
+    const [queued] = await store.pending()
+    let calls = 0
+    const transport = spaceDataTransport('team', {
+      origin: location.origin,
+      fetch: async () => {
+        calls++
+        return Response.json({ error: 'CLIENT_UPDATE_REQUIRED' }, { status: 410 })
+      },
+    })
+    try {
+      for (let i = 0; i < 2; i++) {
+        const error = await engine(store, transport)
+          .sync()
+          .catch(error => error)
+        expect(error.message).to.equal('Update required to sync')
+        const [kept] = await store.pending()
+        expect(kept.change).to.deep.equal(queued.change)
+        expect(kept.refusal).to.equal(undefined)
+      }
+      expect(calls).to.equal(1)
+    } finally {
+      apiCompatibility.setRetired(false)
+    }
+    const server = new Server()
+    await engine(store, server).sync()
+    expect(server.data.setlists[0].name).to.equal('Edited before retirement')
     expect(await store.pending()).to.deep.equal([])
   })
 

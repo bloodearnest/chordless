@@ -20,6 +20,7 @@ export class TeamError extends UserError {
   }
 }
 
+import { apiCompatibility, UPDATE_REQUIRED } from './api-compatibility.ts'
 import { timedFetch } from './telemetry/telemetry.ts'
 import { t } from './text.ts'
 import { UserError } from './utils/errors.ts'
@@ -76,6 +77,7 @@ export async function callWorker(
   if (connection.signedIn && !(await connection.signedIn())) {
     throw new Error('Not authenticated - please authorize first')
   }
+  if (!(await apiCompatibility.canSync())) throw new UserError(t('api-update-required'))
   const url = new URL(path, connection.origin)
   for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, value)
   const headers: Record<string, string> = { ...extraHeaders }
@@ -90,6 +92,10 @@ export async function callWorker(
   if (response.ok || (allowNotModified && response.status === 304)) return response
   // (the answer is read first: it is not left open while the session is asked about)
   const reason = await reasonOf(response)
+  if (response.status === 410 && reason === UPDATE_REQUIRED) {
+    apiCompatibility.setRetired(true)
+    throw new UserError(t('api-update-required'))
+  }
   if (response.status === 401 && (await connection.signedOut?.())) throw new SignedOutError()
   throw new TeamError(describe ? describe(reason, response.status) : reason, response.status)
 }
