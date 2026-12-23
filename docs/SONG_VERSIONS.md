@@ -137,8 +137,13 @@ For each of the 134 songs with one row that has both:
 | structures set on setlists | cleared (the owner: there are none to keep) |
 | the song's form | worked out again: each version's has its own parts only |
 
-The 3 songs that are already two rows stay as they are. Whether their lead sheet versions become the default, as a new import's do, is to be
-decided with the move. Songs with only a chart do not change.
+The 3 songs that are already two rows keep them, and their lead sheet versions become the default, as a new import's do (the owner, 2026-12-23);
+setlists that play the chart go on playing it. Songs with only a chart do not change.
+
+`scripts/move-song-versions.ts` does it, from a backup: a dry run unless told `--apply`. It drives the code an import uses, tries its SQL on its
+own copy of the database, and a second run finds nothing to do. A chart is moved only where it is known to be SongSelect's: its row says so, or its
+sections, words and chords are those of SongSelect's own file; the others are listed. The chart's new row starts its history with a baseline that names who
+added the song and when. The 3 that are two rows have their lead sheet version made again by the present generator, in place.
 
 **Before it is run:** a dry run on a backup that reports, by title and count only, how many annotations are orphaned and how many hidden sections are
 cleared; then the owner's approval; then a backup of the library. It can be undone: the chart's text is on its new row, and the library's
@@ -157,7 +162,7 @@ sheet version is made then (the owner wants them all as soon as the app can show
 | 1 (built) | **One reading of a sheet.** The text generated at import and what is drawn in a structure are read by the same rules (today the later fixes are for drawing only) | no |
 | 2 (built) | **Finding by song.** One card a song, the version step, the collapsed pair | no |
 | 3 (built) | **Import makes two versions**, with no question asked; the setlist's version can be changed from the song | new imports only |
-| 4 | **The move** of the existing songs, above: every song with a lead sheet gets both versions | **yes, with approval** |
+| 4 (the script is built, not run) | **The move** of the existing songs, above: every song with a lead sheet gets both versions | **yes, with approval** |
 | 5 | **Notation in the structure's order.** Today the lead sheet view is the whole sheet as printed | no |
 | 6 | **Tidying.** The code that places a chart's chords on a sheet's bars goes, once nothing has both | no |
 | 7 | **The editor**, as in `docs/CHART_EDITOR.md` with the rules above | as people edit |

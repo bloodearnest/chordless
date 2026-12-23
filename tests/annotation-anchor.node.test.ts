@@ -438,3 +438,35 @@ test('healing keeps the annotations that did not move as they are', () => {
   assert.equal(healed?.private[1], sources.private[1])
   assert.notEqual(healed?.private[0], sources.private[0])
 })
+
+test('a section is found in a version of the song that has its name in capitals', () => {
+  const chart = [
+    section('Turnaround', ' '),
+    section('Verse 1', 'Amazing grace'),
+    section('Turnaround', ' '),
+  ]
+  const sheet = [
+    section('TURNAROUND', ' '),
+    section('VERSE 1', 'Amazing grace'),
+    section('TURNAROUND', ' '),
+  ]
+  assert.deepEqual(resolveAnchor(sheet, sectionAnchor(chart, 2)), {
+    place: 'section',
+    section: 2,
+    sure: true,
+  })
+  // One of them is not there: on the other, as a guess
+  assert.deepEqual(resolveAnchor(sheet.slice(0, 2), sectionAnchor(chart, 2)), {
+    place: 'section',
+    section: 0,
+    sure: false,
+  })
+  // A chart that has the name both ways: the one that is written the same
+  assert.deepEqual(
+    resolveAnchor(
+      [section('CHORUS', ' '), section('Chorus', ' ')],
+      sectionAnchor([section('Chorus', ' ')], 0)
+    ),
+    { place: 'section', section: 1, sure: true }
+  )
+})
