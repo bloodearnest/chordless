@@ -43,13 +43,9 @@ openapi-compat base="origin/main":
       oasdiff breaking --allow-external-refs=false --fail-on ERR "$sha:docs/openapi.json" docs/openapi.json
 
 # Check the candidate Worker against successful client releases and rollback targets.
-released-api:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    refs=$(node scripts/released-api.ts)
-    while read -r ref; do
-        just openapi-compat "$ref"
-    done <<<"$refs"
+released-api $channels="":
+    @read -ra versions <<<"$channels"; refs=$(node scripts/released-api.ts "${versions[@]}") && \
+      while read -r ref; do just openapi-compat "$ref" || exit 1; done <<<"$refs"
 
 # Preview the committed release notes since the last successful publication.
 release-notes:
@@ -60,8 +56,13 @@ stable-draft previous candidate:
     @node scripts/client-release.ts draft {{quote(previous)}} {{quote(candidate)}}
 
 # Exercise each published sync client against the candidate Worker.
-released-sync:
-    node scripts/released-sync.ts
+released-sync $channels="":
+    @read -ra versions <<<"$channels"; node scripts/released-sync.ts "${versions[@]}"
+
+# Rehearse a channel split with published CalVers, without moving any releases.
+check-channels $beta $stable $previous *$rollback:
+    @just released-api "${beta:?} ${stable:?} ${previous:?} $rollback"
+    @just released-sync "$beta $stable $previous $rollback"
 
 # (`just lint` stops at the audit without the network: run this, not its steps by hand)
 # Biome, the TypeScript projects, knip and wrangler.toml: the lint checks that need no network. Run it while working

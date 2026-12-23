@@ -253,7 +253,7 @@ async function exercise(dir: string) {
   }
 }
 
-for (const { version } of protectedReleases()) {
+for (const { version } of protectedReleases(process.argv.slice(2))) {
   console.log(`Testing settings and setlist sync from client ${version}`)
   // Keep relative imports in the released tree. Bare package imports resolve to the checkout's dependencies.
   const dir = mkdtempSync('.released-sync-')
