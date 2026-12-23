@@ -11,7 +11,7 @@ import { type Derived, GENERATOR_VERSION } from './derived-chart.ts'
 import { keyOfChart } from './library-repair.ts'
 import { scoreRecord } from './score-record.ts'
 import { LEAD_SHEET_SOURCE, SONGSELECT } from './song-source.ts'
-import { keepShown } from './song-utils.ts'
+import { keepShown, setDefaultVariant } from './song-utils.ts'
 import { detailsOf, withDetails } from './song-versions.ts'
 import { t } from './text.ts'
 import { ulid } from './ulid.ts'
@@ -137,16 +137,20 @@ async function saveVersion(
   return row
 }
 
-/** A version of its own for the lead sheet, a variant of the chart, which stays what the song is */
-function addSheetRow(
+/**
+ * A version of its own for the lead sheet, a variant of the chart. It takes the chart's place as the song's default if `asDefault`; the
+ * chart keeps its uuid, so setlists that play it go on playing it
+ */
+async function addSheetRow(
   db: ChordlessDB,
   chart: SongRecord,
   sheet: LeadSheet,
-  chartText: string
+  chartText: string,
+  asDefault: boolean
 ): Promise<SongRecord> {
   const now = new Date().toISOString()
   const text = textOf(chart.title, sheet, chartText)
-  return saveVersion(
+  const row = await saveVersion(
     db,
     {
       ...sharedOf(chart),
@@ -167,6 +171,9 @@ function addSheetRow(
     text,
     sheet
   )
+  if (!asDefault) return row
+  await setDefaultVariant(row.uuid, db)
+  return (await db.getSong(row.uuid)) as SongRecord
 }
 
 /**
@@ -283,9 +290,9 @@ export interface AttachedSheet {
 
 /**
  * Put a PDF's lead sheet beside the chart it was compared with, as a version of its own (docs/SONG_VERSIONS.md). A song that has both
- * versions has the lead sheet's made again in place. Otherwise, where the two agree and the chart is SongSelect's and unedited, the chart's
- * row becomes the lead sheet's version (it is what the song is, and what setlists play) and the chart a variant of it; where they do not,
- * or the chart is a person's, the chart stays what the song is and the lead sheet's version is a variant of it.
+ * versions has the lead sheet's made again in place. Otherwise the lead sheet's version takes the place the chart had: where the two agree,
+ * the chart's row becomes it (so setlists that play the song play it), and the chart a variant of it; where they do not, it is a new row,
+ * and the default if the chart was. A chart that is a person's (not SongSelect's, or edited) stays what the song is.
  */
 export async function attachLeadSheet(
   db: ChordlessDB,
@@ -307,11 +314,12 @@ export async function attachLeadSheet(
     return { sheet: row, made: [] }
   }
   const agrees = sheet.derived.proposal !== 'two-rows'
-  if (agrees && chart.importSource === SONGSELECT && record.base === undefined) {
+  const isImport = chart.importSource === SONGSELECT && record.base === undefined
+  if (agrees && isImport) {
     const rows = await takeRowForSheet(db, chart, sheet, record.content)
     return { sheet: rows.sheet, made: [rows.chart] }
   }
-  const row = await addSheetRow(db, chart, sheet, record.content)
+  const row = await addSheetRow(db, chart, sheet, record.content, isImport && chart.isDefault)
   if (own) await db.deleteScore(chart.uuid)
   await keepFound(db, chart, sheet)
   return { sheet: row, made: [row] }

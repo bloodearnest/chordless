@@ -28,6 +28,7 @@ import {
 import { wantsPads } from '../media-player-loader.ts'
 import { listPadSets } from '../pad-set-service.ts'
 import { buildUrl, type Route } from '../router.ts'
+import { listVersions } from '../song-choice.ts'
 import { runsFor, songStructures } from '../song-structures.ts'
 import { getSongUserPrefs } from '../song-user-prefs.ts'
 import { t } from '../text.ts'
@@ -217,7 +218,10 @@ export class SetlistHeader {
       ? await this.host._database().getSongVariants(song.songId)
       : []
     if (this.#versionsFor !== song) return
-    bar.hasVersions = versions.some(version => version.uuid !== song._setlistEntry.songUuid)
+    // (a chart whose lead sheet says the same is not offered)
+    bar.hasVersions = listVersions(versions).listed.some(
+      version => version.uuid !== song._setlistEntry.songUuid
+    )
   }
 
   /**

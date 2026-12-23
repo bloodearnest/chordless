@@ -10,6 +10,7 @@ import { attachLeadSheet, pairOf } from './derived-rows.ts'
 import { readOfMelody } from './lead-sheet.ts'
 import type { Score } from './score.ts'
 import { writeMusicXml } from './score-musicxml.ts'
+import { listVersions } from './song-choice.ts'
 
 /** What came of a lead sheet in an import */
 export interface ImportedSheet {
@@ -27,6 +28,8 @@ export interface ImportedSheet {
   had: boolean
   /** The version that has the lead sheet, where it was kept */
   version?: SongRecord
+  /** Whether the song lists both versions, the chart's and the lead sheet's, for a person to choose from */
+  both: boolean
   /** The versions this made */
   made: SongRecord[]
 }
@@ -57,9 +60,12 @@ export async function importLeadSheet(
     const melody = readOfMelody(score)
     const range = melody && { low: melody.low, high: melody.high }
     const attached = await attachLeadSheet(db, chart, { musicxml, derived, range })
-    return { ...found, saved: true, version: attached.sheet, made: attached.made }
+    const pair = await pairOf(db, attached.sheet)
+    const { listed } = listVersions(await db.getSongVariants(chart.id))
+    const both = Boolean(pair.sheet) && listed.some(({ uuid }) => uuid === pair.chart?.uuid)
+    return { ...found, saved: true, version: attached.sheet, both, made: attached.made }
   } catch (error) {
     console.warn('[Import] Could not keep the lead sheet:', error)
-    return { ...found, saved: false, made: [] }
+    return { ...found, saved: false, both: false, made: [] }
   }
 }

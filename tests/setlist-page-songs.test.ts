@@ -942,6 +942,31 @@ describe('the setlist page: sections, key, tempo and capo', () => {
         expect(rig.page.songs[0]?.currentCapo).to.equal(3)
       })
 
+      it('but the bar offers none where the other is a chart its lead sheet says the same as, unless that is playing', async () => {
+        const { uuid } = must(rig.songs[0])
+        const before = must(await rig.db.getSong(uuid))
+        await rig.db.updateSong(uuid, song => {
+          song.importSource = 'songselect-lead-sheet'
+          song.isDefault = true
+        })
+        await rig.db.updateSong(made, song => {
+          song.importSource = 'songselect'
+          song.variantOf = uuid
+          song.detection = { key: true, sections: [] }
+        })
+        try {
+          await rig.open(2, {}, { songIndex: 0 })
+          await settle()
+          const bar = must($<SongBar>('#song-bar'))
+          expect(bar.hasVersions).to.equal(false)
+          choose(made)
+          await rig.page.chooseSongVersion(0)
+          await waitUntil(() => bar.hasVersions, 'there is a way back')
+        } finally {
+          await rig.db.saveSong(before)
+        }
+      })
+
       it('and undoing it keeps the key set since', async () => {
         const setlist = await rig.open(2)
         choose(made)

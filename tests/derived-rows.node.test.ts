@@ -75,6 +75,10 @@ function database(
     async getSong(uuid: string) {
       return state.songs.get(uuid)
     },
+    async saveSong(row: SongRecord) {
+      writes.push('saveSong')
+      state.songs.set(row.uuid, row)
+    },
     async updateSong(uuid: string, change: (s: SongRecord) => unknown) {
       writes.push('updateSong')
       const current = state.songs.get(uuid)
@@ -197,8 +201,8 @@ describe('attachLeadSheet, where the lead sheet agrees with SongSelect’s chart
   })
 })
 
-describe('attachLeadSheet, where the chart stays what the song is', () => {
-  it('makes the lead sheet’s version a variant of the chart, where they differ', async () => {
+describe('attachLeadSheet, where the lead sheet has a row of its own', () => {
+  it('makes the lead sheet’s version the default, a variant of the chart, where they differ', async () => {
     const found = { ...DETECTION, key: false }
     const { db, state, get, text } = database([song()], undefined, [scoreOf('chart', 'older')])
     const { sheet: row, made } = await attachLeadSheet(
@@ -209,7 +213,9 @@ describe('attachLeadSheet, where the chart stays what the song is', () => {
     assert.equal(state.songs.size, 2)
     assert.deepEqual(made, [row])
     assert.equal(row.variantOf, 'chart')
-    assert.equal(row.isDefault, false)
+    assert.equal(row.isDefault, true)
+    assert.equal(get(row.uuid).isDefault, true)
+    assert.equal(get('chart').isDefault, false)
     assert.equal(row.variantLabel, 'SongSelect Leadsheet')
     assert.equal(row.importSource, LEAD_SHEET_SOURCE)
     assert.equal(row.key, 'A')
@@ -221,13 +227,25 @@ describe('attachLeadSheet, where the chart stays what the song is', () => {
     assert.deepEqual(get('chart').detection, found)
   })
 
-  it('does so too for a chart that is a person’s: not SongSelect’s, or edited', async () => {
+  it('leaves the default another version of the song has', async () => {
+    const chart = song({ isDefault: false })
+    const mine = song({ uuid: 'mine', chordproFileId: 'mine-file', importSource: 'editor' })
+    const { db, get } = database([chart, mine])
+    const { sheet: row } = await attachLeadSheet(db, chart, sheet())
+    assert.equal(row.isDefault, false)
+    assert.equal(get('mine').isDefault, true)
+  })
+
+  it('leaves a chart that is a person’s the default: not SongSelect’s, or edited', async () => {
     const typed = database([song({ importSource: 'paste' })])
     const row = await attachLeadSheet(typed.db, song({ importSource: 'paste' }), sheet(AGREES))
     assert.equal(row.sheet.variantOf, 'chart')
+    assert.equal(row.sheet.isDefault, false)
+    assert.equal(typed.get('chart').isDefault, true)
     const edited = database([song()], [chartRecord({ base: 'as it came' })])
     assert.equal((await attachLeadSheet(edited.db, song(), sheet(AGREES))).sheet.variantOf, 'chart')
     assert.equal(edited.text(edited.get('chart')), CHART)
+    assert.equal(edited.get('chart').isDefault, true)
   })
 })
 

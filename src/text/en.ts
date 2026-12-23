@@ -1111,7 +1111,7 @@ import-line-sheet-updated = Lead sheet: updated.
 import-line-sheet-differs = The lead sheet does not match the ChordPro chart in { $sections }.
 import-line-sheet-key = The lead sheet is in a different key from the ChordPro chart.
 import-line-sheet-matches = The lead sheet matches the ChordPro chart.
-import-sheet-saved-both = The song has two versions: "SongSelect ChordPro" and "SongSelect Leadsheet".
+import-sheet-saved-both = The song has two versions: "SongSelect Leadsheet" and "SongSelect ChordPro".
 import-melody-not-saved = The lead sheet could not be saved, so the song has only its range.
 import-melody-kept = The lead sheet is kept with the song.
 import-not-on-server = The import is saved on this device, but not on the server yet. Nothing is lost.
@@ -1887,8 +1887,6 @@ versions-badge-matches = SongSelect, matches lead sheet
 versions-badge-based-on = Based on SongSelect
 # Opens another version of the song in the library.
 versions-open = Open
-# Shows a version that is not listed as another says the same. { $name } is what it is called ("SongSelect ChordPro").
-versions-show = Show { $name }
 versions-variant-name = Variant name
 versions-label-example = Alternate
 versions-admin-only = Only an admin can delete a song.

@@ -12,7 +12,7 @@ import { buttonStyles } from './shared-styles.ts'
 /**
  * Which version of a song to open, to add to a setlist, or to have a setlist play instead of another (docs/SONG_VERSIONS.md, "Finding a song"): asked after the song is chosen, and
  * only where it has several. The default is first, then the most recently used, and each says what it offers, who added it and when, and when
- * it was last used. A version that says the same as one listed is behind a button, unless it is what the search found, or the one playing.
+ * it was last used. A chart whose lead sheet says the same is not shown, unless it is the one playing.
  *
  * Usage:
  *   <song-version-dialog></song-version-dialog>
@@ -23,7 +23,6 @@ export class SongVersionDialog extends LitElement {
   static override properties = {
     _song: { state: true },
     _withSheet: { state: true },
-    _showBehind: { state: true },
     _playing: { state: true },
   }
 
@@ -31,8 +30,6 @@ export class SongVersionDialog extends LitElement {
   declare _song: SongWithContent | null
   /** The uuids of the versions that have a lead sheet on this device */
   declare _withSheet: Set<string>
-  /** The versions that are not listed are shown too */
-  declare _showBehind: boolean
   /** The version the setlist plays now, where it is asked which it is to play instead */
   declare _playing: string | undefined
 
@@ -45,7 +42,6 @@ export class SongVersionDialog extends LitElement {
     super()
     this._song = null
     this._withSheet = new Set()
-    this._showBehind = false
     this._playing = undefined
   }
 
@@ -98,11 +94,6 @@ export class SongVersionDialog extends LitElement {
         font-weight: 400;
         color: var(--text-secondary);
       }
-      .show-behind {
-        margin-top: 0.75rem;
-        padding: 0.4rem 0.9rem;
-        font-size: var(--font-ui-small);
-      }
     `,
   ]
 
@@ -117,11 +108,9 @@ export class SongVersionDialog extends LitElement {
     const chosen = new Promise<SongWithContent | undefined>(resolve => {
       this.#settle = resolve
     })
-    const { behind = [], found = [] } = song.versions ?? {}
     this._song = song
     this._withSheet = new Set()
     this._playing = playing
-    this._showBehind = behind.some(({ uuid }) => uuid === playing || found.includes(uuid))
     void this._findSheets(song, db)
     await this.updateComplete
     this._modal.value?.show()
@@ -190,20 +179,8 @@ export class SongVersionDialog extends LitElement {
 
   _renderVersions(song: SongWithContent) {
     const { listed, behind } = song.versions ?? { listed: [song], behind: [] }
-    const shown = this._showBehind ? [...listed, ...behind] : listed
-    return html`
-      <ul>${shown.map(version => this._renderVersion(version, song))}</ul>
-      ${
-        this._showBehind
-          ? nothing
-          : behind.map(
-              version =>
-                html`<button class="btn show-behind" @click=${() => {
-                  this._showBehind = true
-                }}>${t('versions-show', { name: nameOf(version, this._versions(song)) })}</button>`
-            )
-      }
-    `
+    const shown = [...listed, ...behind.filter(({ uuid }) => uuid === this._playing)]
+    return html`<ul>${shown.map(version => this._renderVersion(version, song))}</ul>`
   }
 
   override render() {

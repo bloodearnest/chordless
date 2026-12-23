@@ -61,6 +61,9 @@ function database(options: { fail?: boolean } = {}) {
     async deleteScore(uuid: string) {
       scores.delete(uuid)
     },
+    async saveSong(row: SongRecord) {
+      songs.set(row.uuid, row)
+    },
     async updateSong(uuid: string, change: (s: SongRecord) => unknown) {
       const draft = { ...(songs.get(uuid) as SongRecord) }
       change(draft)
@@ -97,6 +100,8 @@ describe('importLeadSheet', () => {
       otherKey: false,
       unchanged: false,
       had: false,
+      // (the chart is kept, and not listed)
+      both: false,
     })
     assert.equal(version?.uuid, 'chart')
     assert.equal(made.length, 1)
@@ -109,7 +114,9 @@ describe('importLeadSheet', () => {
     const key = await importLeadSheet(db, song(), CHART, score(2))
     assert.equal(key.matches, false)
     assert.equal(key.otherKey, true)
+    assert.equal(key.both, true)
     assert.equal(key.version?.variantOf, 'chart')
+    assert.equal(key.version?.isDefault, true)
     assert.equal(key.version?.key, 'D')
     assert.equal(songs.size, 2)
     const line = CHART.split('\n')[2]

@@ -219,16 +219,17 @@ describe('song-import: corners', () => {
       expect(await textOf(own)).to.equal(item.chordproText)
       expect(await db.getScore(own.uuid)).to.equal(undefined)
       expect((own.detection as { key: boolean }).key).to.equal(true)
-      // (the person is told of both, and both are what this import made)
+      // (the chart is not listed, so the person is not told of two; both are what this import made)
       const shown = await said(element)
       expect(shown).to.contain('The lead sheet matches the ChordPro chart.')
-      expect(shown).to.contain('The song has two versions')
+      expect(shown).to.contain('The lead sheet is kept with the song.')
+      expect(shown).not.to.contain('two versions')
       expect(element._created.map((row: SongRecord) => row.uuid).sort()).to.deep.equal(
         rows.map(row => row.uuid).sort()
       )
     })
 
-    it('makes two versions of a lead sheet in another key too, and the song stays the ChordPro chart', async () => {
+    it('makes two versions of a lead sheet in another key too, and the song is the lead sheet’s', async () => {
       const element = await importerKeeping(async () => read({ fifths: 2 }))
       const moved: string[][] = []
       element.keep = async (_space: unknown, waiting: Map<string, string>) => {
@@ -245,12 +246,13 @@ describe('song-import: corners', () => {
       const rows = await versionsOf(item.song)
       expect(rows).to.have.length(2)
       expect(rows.find(row => row.isDefault)?.uuid).to.equal(item.song.uuid)
-      const own = must(rows.find(row => row.variantOf === item.song.uuid))
+      const own = must(rows.find(row => row.uuid === item.song.uuid))
+      expect(own.variantOf).to.equal(item.chart.uuid)
       expect(own.variantLabel).to.equal('SongSelect Leadsheet')
       expect(own.generator).to.equal(GENERATOR_VERSION)
       expect(own.key).to.equal('D')
       expect(await db.getScore(own.uuid)).to.not.equal(undefined)
-      expect(await db.getScore(item.song.uuid)).to.equal(undefined)
+      expect(await db.getScore(item.chart.uuid)).to.equal(undefined)
       // (the PDF is the lead sheet's version's)
       expect(moved).to.deep.equal([[own.uuid]])
       const shown = await said(element)
@@ -377,12 +379,13 @@ describe('song-import: corners', () => {
         had: false,
         differing: ['Verse 2', 'Bridge'],
         version: makeSong({ importSource: LEAD_SHEET_SOURCE }),
+        both: true,
       }
       expect(element._melodyKept({ sheet })).to.equal(
-        'The lead sheet does not match the ChordPro chart in Verse 2, Bridge. The song has two versions: "SongSelect ChordPro" and "SongSelect Leadsheet".'
+        'The lead sheet does not match the ChordPro chart in Verse 2, Bridge. The song has two versions: "SongSelect Leadsheet" and "SongSelect ChordPro".'
       )
-      // (one row has both, from before there were two versions)
-      const one = { ...sheet, matches: true, version: makeSong({ importSource: 'songselect' }) }
+      // (the chart is not listed beside it)
+      const one = { ...sheet, matches: true, both: false }
       expect(element._melodyKept({ sheet: one })).to.equal(
         'The lead sheet matches the ChordPro chart. The lead sheet is kept with the song.'
       )
@@ -414,7 +417,7 @@ describe('song-import: corners', () => {
         source: 'songselect',
         leadSheet: leadSheet(),
       })
-      expect(await said(element)).to.contain('The song has two versions')
+      expect(await said(element)).to.contain('The lead sheet is kept with the song.')
 
       // a sheet in another key gives the chart no range, and is kept as a version of its own
       const other = await importerKeeping(async () => read({ fifths: 1 }))
@@ -477,7 +480,7 @@ describe('song-import: corners', () => {
       expect(await element._db.getScore(element._imports[0].song.uuid)).to.equal(undefined)
     })
 
-    it('keeps no melody from a sheet in another key, or one that cannot be read, and still imports the chart', async () => {
+    it('puts no melody on the chart from a sheet in another key, or one that cannot be read, and still imports the chart', async () => {
       for (const notes of [
         async () => read({ fifths: 1 }),
         async () => Promise.reject(new Error('bad')),
@@ -489,7 +492,7 @@ describe('song-import: corners', () => {
           leadSheet: leadSheet(),
         })
         expect(element._imports).to.have.length(1)
-        expect(await (await openDefaultSpace()).getScore(element._imports[0].song.uuid)).to.equal(
+        expect(await (await openDefaultSpace()).getScore(element._imports[0].chart.uuid)).to.equal(
           undefined
         )
       }

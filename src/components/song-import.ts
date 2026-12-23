@@ -145,6 +145,10 @@ interface KeptSheet {
   saved?: boolean
 }
 
+/** The version that is the song, for a setlist or to open: the lead sheet's, where keeping the sheet has made that the default */
+const playedOf = (song: SongRecord, { sheet }: KeptSheet): SongRecord =>
+  sheet?.version?.isDefault ? sheet.version : song
+
 /** The most the Worker takes of a PDF (`worker/src/library-pdf.ts`) */
 const MAX_STAGED_PDF = 1024 * 1024
 
@@ -733,7 +737,7 @@ export class SongImport extends LitElement {
           if (!existing) this._created.push(...(kept.sheet?.made ?? []))
         }
         const item: ImportItem = {
-          song: existing ?? chart,
+          song: playedOf(existing ?? chart, kept),
           chart,
           chordproText,
           isDuplicate: Boolean(existing),
@@ -959,9 +963,7 @@ export class SongImport extends LitElement {
       const differs = sheet.otherKey
         ? t('import-line-sheet-key')
         : t('import-line-sheet-differs', { sections: sheet.differing.join(', ') })
-      // (a song that has both in one row, from before there were two versions, and the same lead sheet again, stays as it is)
-      const two = sheet.version && isLeadSheetVersion(sheet.version)
-      return `${sheet.matches ? t('import-line-sheet-matches') : differs} ${t(two ? 'import-sheet-saved-both' : 'import-melody-kept')}`
+      return `${sheet.matches ? t('import-line-sheet-matches') : differs} ${t(sheet.both ? 'import-sheet-saved-both' : 'import-melody-kept')}`
     }
     if (item.notes) return t('import-melody-kept')
     // (a range read from the lead sheet always comes with its notes)
@@ -1374,7 +1376,10 @@ export class SongImport extends LitElement {
         const kept = await this._keepSheet(chart, text, item.sheetScore, item.notes)
         this._keepStaged(kept.sheet?.version ?? chart, item.stageId)
         this._applied = true
-        this._setChoice(item, item.pick, song, { sheet: kept.sheet, melodySaved: kept.saved })
+        this._setChoice(item, item.pick, playedOf(song, kept), {
+          sheet: kept.sheet,
+          melodySaved: kept.saved,
+        })
       } catch (error) {
         console.error('[Import] Failed to import a duplicate:', error)
         this._showError(
