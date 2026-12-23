@@ -247,6 +247,8 @@ jobs:
       # Repeat under the deploy lock with any releases published while CI ran.
       - if: steps.live.outputs.deploy == 'true'
         run: just released-api
+      - if: steps.live.outputs.deploy == 'true'
+        run: just release-notes
       - id: release
         if: steps.live.outputs.deploy == 'true'
         env:

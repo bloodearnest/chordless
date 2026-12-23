@@ -172,7 +172,8 @@ offer a compatible Beta repair first. Keep recovery and export accessible on mig
   [GitHub Actions scheduled runs can be delayed or dropped](https://docs.github.com/en/actions/how-tos/troubleshoot-workflows#scheduled-workflows-are-delayed).
 - **Release notes:** The [PR template](../.github/pull_request_template.md) asks authors to add a short
   entry in Git under **New**, **Improved** or **Fixed**, or mark that the PR has no user-facing change.
-  The author writes the text once and the build pipeline assembles it. Generate each channel's notes
+  The author writes the text once and the build pipeline assembles it. The single live channel
+  already records [grouped notes](CI.md#writing-release-notes) in its publication tags. Generate each channel's notes
   from its last successful promotion to the candidate, including all the changes that made it through
   Beta into Stable. Omit changes reverted before promotion. A skipped Monday leaves the starting point
   unchanged. Publish notes separately from the bundle and attach them to the promotion record before

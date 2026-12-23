@@ -36,6 +36,7 @@ function pushTag(name: string, message: string) {
     '-c',
     'user.email=41898282+github-actions[bot]@users.noreply.github.com',
     'tag',
+    '--cleanup=whitespace', // Keep the Markdown headings in the annotation.
     '-a',
     name,
     '-m',
@@ -45,21 +46,60 @@ function pushTag(name: string, message: string) {
   git('-c', 'credential.helper=!gh auth git-credential', 'push', 'origin', 'refs/tags/' + name)
 }
 
-// Only a successful smoke test advances the starting point for the next notes.
+const sections = ['New', 'Improved', 'Fixed']
+
+export function groupNotes(entries: { file: string; text: string }[]): string {
+  const groups = new Map(sections.map(section => [section, [] as string[]]))
+  for (const { file, text } of entries) {
+    const [heading, ...lines] = text.trim().split(/\r?\n/)
+    const group = groups.get(heading.replace(/^## /, ''))
+    const paragraph = lines.join('\n').trim()
+    if (!heading.startsWith('## ') || !group || !paragraph || /\n\s*\n|^#/m.test(paragraph))
+      throw new Error(`${file}: expected ## New, ## Improved or ## Fixed and one paragraph`)
+    group.push(`- ${paragraph.replace(/\s*\n\s*/g, ' ')}`)
+  }
+  return Array.from(groups)
+    .filter(([, items]) => items.length)
+    .map(([heading, items]) => `## ${heading}\n\n${items.join('\n')}`)
+    .join('\n\n')
+}
+
+// Compare the two trees so a note added and reverted before promotion disappears.
+// A failed reservation never moves the starting point.
+function releaseNotes(previous: string | undefined) {
+  const path = 'release-notes/*.md'
+  const entries = previous
+    ? git(
+        'diff',
+        '--diff-filter=A',
+        '--name-only',
+        '-z',
+        `refs/tags/published/${previous}`,
+        'HEAD',
+        '--',
+        path
+      )
+    : git('ls-tree', '-r', '-z', '--name-only', 'HEAD', '--', 'release-notes/')
+  return groupNotes(
+    entries
+      .split('\0')
+      .filter(file => file.endsWith('.md'))
+      .map(file => ({
+        file,
+        text: git('show', `HEAD:${file}`),
+      }))
+  )
+}
+
 function publish(release: Release) {
   if (!calver.test(release.version)) throw new Error('Missing client version')
-  const name = 'published/' + release.version
-  const published = publishedVersions().map(version => 'published/' + version)
-  if (published.includes(name)) return
-  const path = 'release-notes/*.md'
-  const entries = published[0]
-    ? git('diff', '--diff-filter=A', '--name-only', published[0], 'HEAD', '--', path)
-    : git('ls-files', '--', path)
-  const notes = entries
-    .split('\n')
-    .filter(Boolean)
-    .map(file => git('show', 'HEAD:' + file))
-  pushTag(name, [`Chordless ${release.version}`, ...notes].join('\n\n'))
+  const published = publishedVersions()
+  if (published.includes(release.version)) return
+  const notes = releaseNotes(published[0])
+  pushTag(
+    `published/${release.version}`,
+    [`Chordless ${release.version}`, notes].filter(Boolean).join('\n\n')
+  )
 }
 
 const tag = 'client/'
@@ -125,6 +165,10 @@ function stamp(dir: string, manifest: Manifest, release: Release) {
 
 if (process.argv[1] === import.meta.filename) {
   const mode = process.argv[2]
+  if (mode === 'notes') {
+    console.log(releaseNotes(publishedVersions()[0]) || 'No new release notes.')
+    process.exit(0)
+  }
   const dir = 'dist/client'
   const manifest: Manifest = JSON.parse(readFileSync(join(dir, 'version.json'), 'utf8'))
   if (mode === 'published') {

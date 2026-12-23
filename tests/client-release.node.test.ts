@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import test from 'node:test'
-import { allocate } from '../scripts/client-release.ts'
+import { allocate, groupNotes } from '../scripts/client-release.ts'
 
 const client = {
   buildId: 'a'.repeat(64),
@@ -40,7 +40,10 @@ test('a fresh deploy checkout reuses a durable release tag and stamps the same s
       git(root, 'clone', remote, name)
       const cwd = join(root, name)
       mkdirSync(join(cwd, 'release-notes'), { recursive: true })
-      writeFileSync(join(cwd, 'release-notes', name + '.md'), 'Notes for ' + name)
+      writeFileSync(join(cwd, 'release-notes', `${name}.md`), `## Fixed\n\nNotes for ${name}`)
+      if (name === 'first')
+        writeFileSync(join(cwd, 'release-notes', 'reverted.md'), '## New\n\nReverted')
+      if (name === 'retry') rmSync(join(cwd, 'release-notes', 'reverted.md'))
       git(cwd, 'add', 'release-notes')
       git(
         cwd,
@@ -54,6 +57,11 @@ test('a fresh deploy checkout reuses a durable release tag and stamps the same s
         name
       )
       git(cwd, 'push', 'origin', 'HEAD')
+      const preview = execFileSync(process.execPath, [script, 'notes'], {
+        cwd,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }).trim()
       const dir = join(cwd, 'dist/client')
       mkdirSync(dir, { recursive: true })
       writeFileSync(join(dir, 'index.html'), '<html><head></head></html>')
@@ -76,6 +84,10 @@ test('a fresh deploy checkout reuses a durable release tag and stamps the same s
       if (name === 'retry' || name === 'second') {
         for (let i = 0; i < 2; i++)
           execFileSync(process.execPath, [script, 'published'], { cwd, stdio: 'pipe' })
+        assert.equal(
+          git(cwd, 'tag', '--list', '--format=%(contents)', `published/${version}`),
+          `Chordless ${version}\n\n${preview}`
+        )
       }
       return manifest.client
     }
@@ -87,13 +99,41 @@ test('a fresh deploy checkout reuses a durable release tag and stamps the same s
     const notes = (version: string) =>
       git(remote, 'tag', '--list', '--format=%(contents)', 'published/' + version)
     assert.ok(notes(first.version).includes('Chordless ' + first.version))
-    assert.ok(notes(first.version).includes('Notes for first'))
+    assert.equal(
+      notes(first.version),
+      `Chordless ${first.version}\n\n## Fixed\n\n- Notes for first\n- Notes for preview\n- Notes for retry`
+    )
     const second = run('second', 'b'.repeat(64))
     assert.notEqual(first.version, second.version)
     assert.equal(git(remote, 'tag', '--list').split('\n').length, 4)
-    assert.equal(notes(second.version), 'Chordless ' + second.version + '\n\nNotes for second')
+    assert.equal(
+      notes(second.version),
+      `Chordless ${second.version}\n\n## Fixed\n\n- Notes for second`
+    )
     assert.equal(git(remote, 'rev-parse', `client/${first.version}^{}`), first.commit)
   } finally {
     rmSync(root, { force: true, recursive: true })
   }
+})
+
+test('release notes group wrapped entries by category and omit empty sections', () => {
+  assert.equal(groupNotes([]), '')
+  const entry = (text: string) => ({ file: 'release-notes/example.md', text })
+  assert.equal(
+    groupNotes([
+      entry('## Fixed\n\nOne fix.'),
+      entry('## New\r\n\r\nA wrapped\r\nentry.'),
+      entry('## Fixed\nAnother fix.'),
+    ]),
+    '## New\n\n- A wrapped entry.\n\n## Fixed\n\n- One fix.\n- Another fix.'
+  )
+  for (const bad of [
+    '',
+    'New\nTitle',
+    '## Improved',
+    '## Other\nText',
+    '## New\nFirst\n\nSecond',
+    '## New\nFirst\n## Fixed\nSecond',
+  ])
+    assert.throws(() => groupNotes([entry(bad)]), /example.md/)
 })
