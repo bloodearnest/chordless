@@ -1350,6 +1350,30 @@ describe('the account', () => {
     assert.equal((await put('{"name":"Ann"}', ann.token)).status, 200)
   })
 
+  test('retiring v1 mid-session refuses a valid write before reading it, and rollback accepts it', async () => {
+    const { e, sql } = withDb()
+    const ann = await emailAccount(e, sql, 'ann@hotmail.example', 'Ann')
+    const request = new Request('https://chordless.test/api/account', {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${ann.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Ann Lee' }),
+    })
+    const retired = await handleRequest(
+      request,
+      {
+        ...e,
+        apiVersions: { supported: [2], retired: [1] },
+      },
+      { waitUntil() {} }
+    )
+    assert.equal(retired.status, 410)
+    assert.deepEqual(await retired.json(), { error: 'CLIENT_UPDATE_REQUIRED' })
+    assert.equal(request.bodyUsed, false)
+    assert.equal((await ask(e, 'GET', ann.token)).body.name, 'Ann')
+    assert.equal((await handleAccount(request, e)).status, 200)
+    assert.equal((await ask(e, 'GET', ann.token)).body.name, 'Ann Lee')
+  })
+
   test('account names round trip with whitespace normalized, leaving other accounts unchanged', async () => {
     const { e, sql } = withDb()
     const ann = await emailAccount(e, sql, 'ann@hotmail.example')

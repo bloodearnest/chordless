@@ -23,9 +23,17 @@ as a retirement during a session. Other 410 responses, such as expired shares, a
 The decision is stored per API major on that device. Pending edits stay queued. **Update
 options** opens About for the existing update and repair controls.
 
-There are no retired versions today. Before retiring v1, enforce the refusal on the Worker
-before dispatching any retired write, including requests from builds predating this check.
-Keep compatibility, recovery and app downloads available.
+The Worker uses one release policy for the compatibility response and for request dispatch.
+After the origin check, a retired business API returns HTTP 410 with
+`{"error":"CLIENT_UPDATE_REQUIRED"}` and `Cache-Control: private, no-store` before session
+lookup, body parsing or storage access. HEAD has no body. This covers legacy aliases and
+new live connections even when the client never checks compatibility. Existing sockets
+are unaffected. Compatibility, telemetry, OAuth, session routes (including sign-out),
+recovery and app downloads stay independent of the business API major.
+
+No version is retired today. When adding v2, resolve the major from the URL in
+`retiredBusinessApi` before dispatch. Verify [protected releases and rollback targets](BETA_CHANNEL.md#which-versions-stay-live)
+before changing the policy. A build or channel header cannot change a URL's major.
 
 ## What runs today
 

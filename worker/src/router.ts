@@ -4,9 +4,8 @@
  * it runs in Node as well as in the Worker (`index.ts` passes in what only the Worker has).
  */
 
-import { routeApi } from './api.ts'
+import { type ApiEnv, retiredBusinessApi, routeApi } from './api.ts'
 import { churchLivePath, handleChurchLive } from './church-team-live.ts'
-import type { Env } from './env.ts'
 import type { GoogleApi } from './google-auth.ts'
 import { internalError, isCrossOrigin, jsonResponse, message, privateResponse } from './http.ts'
 import { handleShareLive, shareLiveId } from './share-live.ts'
@@ -19,7 +18,7 @@ const API_PATHS = /^\/(oauth|session|api)(\/|$)/
 
 async function route(
   request: Request,
-  env: Env,
+  env: ApiEnv,
   ctx: { waitUntil(promise: Promise<unknown>): void },
   google?: GoogleApi,
   telemetry?: TelemetryDeps
@@ -34,6 +33,15 @@ async function route(
 
   try {
     if (API_PATHS.test(path)) {
+      // Check before Hono, legacy aliases and live upgrades. An old build can
+      // send a queued write without ever asking about compatibility.
+      if (path !== TELEMETRY_PATH && retiredBusinessApi(path, env)) {
+        const response =
+          request.method === 'HEAD'
+            ? new Response(null, { status: 410 })
+            : jsonResponse({ error: 'CLIENT_UPDATE_REQUIRED' }, 410)
+        return privateResponse(response)
+      }
       const response = await routeApi(request, env, path, google ? { google } : undefined)
       if (response) return response
     }
@@ -106,7 +114,7 @@ async function route(
 /** The Worker's response to a request, with its own span if the page sent its trace context (trace.ts) */
 export function handleRequest(
   request: Request,
-  env: Env,
+  env: ApiEnv,
   ctx: { waitUntil(promise: Promise<unknown>): void },
   google?: GoogleApi,
   telemetry?: TelemetryDeps
