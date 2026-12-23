@@ -79,6 +79,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       - run: just openapi-compat HEAD^1
       - run: just released-api
+      - run: just release-notes
       - run: just released-sync
       - if: env.SAVE_CACHE == 'true'
         uses: ./.github/actions/save-cache

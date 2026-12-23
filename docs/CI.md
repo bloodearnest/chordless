@@ -527,9 +527,28 @@ use a temporary preview number without writing tags. Unlabelled development buil
 use the service worker version when available.
 
 After smoke succeeds the workflow adds `published/YYYY.MM.DD.N` once. Its annotation
-holds the release notes with that version as the heading. Add a new Markdown file
-under `release-notes/` for a user-facing change. The workflow collects files added
-since the last published version, so a failed rollout does not consume a note.
+holds the release notes with that version as the heading. The workflow collects
+files added since the last successful publication, so a failed rollout does not
+consume a note.
 A release reservation on its own does not establish successful publication. If writing
 the publication tag fails after smoke, the site stays up. Rerun Deploy with `force`
 on the same build to finish recording it.
+
+### Writing release notes
+
+For a change someone using Chordless will notice, add a new file with a unique name
+under `release-notes/`, for example `release-notes/about-version.md`. Start with
+`## New`, `## Improved` or `## Fixed`, then write one short paragraph about what
+the person can now do. Lines can wrap. Link the file in the PR or mark the change
+as having no user-facing effect.
+
+Commit the file and run `just release-notes` to preview the grouped notes. The
+preview reads Git commits, so it excludes uncommitted files. It compares the last
+published tree with HEAD and only includes added Markdown files. When reverting
+an unpublished change, remove its note too. Editing a published file does not
+announce it again. Empty sections are omitted.
+
+Local CI, the GitHub lint job and the serialized deployment check the notes. A
+malformed new entry stops deployment before version reservation. The publication
+tag is still written only after smoke succeeds. Worker-only deployments that reuse
+a published client leave pending notes for the next new client.

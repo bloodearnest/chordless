@@ -51,6 +51,10 @@ released-api:
         just openapi-compat "$ref"
     done <<<"$refs"
 
+# Preview the committed release notes since the last successful publication.
+release-notes:
+    node scripts/client-release.ts notes
+
 # Exercise each published sync client against the candidate Worker.
 released-sync:
     node scripts/released-sync.ts
@@ -115,6 +119,7 @@ ci:
     just lint
     just openapi-compat
     just released-api
+    just release-notes
     just released-sync
     just test-node
     just test-unit
