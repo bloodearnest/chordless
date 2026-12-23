@@ -4,10 +4,9 @@
 Sunday services. Changes that pass CI still ship continuously to Beta. A release makes an update
 available. It does not reload an open setlist.
 
-This design assumes [central storage](CENTRAL_STORAGE.md) is in place. D1 holds setlists, people, the
-song index, preferences and personal overlays, with local copies for offline use. The index carries
-the song IDs used in setlists. Personal song files and lead sheets stay on the device, with optional
-Google Drive sync. A file or a newer revision that has not reached Drive may exist only on that device.
+Both channels share [central storage](CENTRAL_STORAGE.md). The Cloudflare D1 database holds
+metadata, setlists and personal overlays. R2 stores content such as charts and lead sheets.
+The local IndexedDB database can hold the only copy of a new song or an offline edit.
 
 ## Choose a release channel
 
@@ -55,17 +54,19 @@ incoming share caches. See [Build](BUILD.md) for the current offline lifecycle.
 
 ## Local migrations and Reset to Stable
 
-**Beta can migrate local databases backed by D1 ahead of Stable.** Once a migration has shipped to
-Beta, keep a tested forward path from that schema for the supported upgrade window. For example,
-Beta can upgrade from v15 to v16 while Stable remains on v15. A later Stable release can open v16
-or upgrade it to v17. An IndexedDB open at a lower version fails, so a bad migration is fixed with
-a forward repair shipped immediately to Beta. Test that repair on devices that took the bad build and
-on devices that skipped it. Copy data first when a later repair may need the original.
+Keep a forward upgrade path indefinitely from every local IndexedDB database schema shipped to
+either channel, including intermediate Beta releases. The existing implementation starts at v14
+([Migrations](MIGRATIONS.md)). API retirement never raises that floor. A device can skip releases
+and upgrade directly without downloading intermediate builds or calling their APIs.
 
-**Personal song files have their own store.** Both channels must be able to read and write it, preserve
-song IDs and round-trip fields they do not understand. Prefer compatible changes that leave the IndexedDB
-version alone. If a version bump is necessary, ship a Stable reader that can handle it before Beta
-upgrades the store. Test with songs absent from Google Drive and local revisions newer than Drive's.
+Before sync, preserve song IDs, local-only content, pending uploads, queued changes, deletion
+records and their base revisions. Convert old queued changes to the current format. If another
+device edited the same item, use normal conflict handling. If sign-in expired, keep the queue
+while the person signs in again. Test interruption and retry at each migration step.
+
+Beta can advance the schema ahead of Stable. An older build cannot open a newer schema. Check
+compatibility before returning to Stable and ship a forward repair for a faulty migration. Test
+both devices that took the faulty build and devices that skipped it.
 
 **Reset to Stable** is a separate emergency action, available even if Beta cannot open a space. It
 requires a connection. Fetch and verify the Stable build, check that it can read the song store, and
@@ -78,30 +79,56 @@ and repair the affected server records separately.
 
 ## Worker API support
 
-Keep an old API contract working for at least **30 days after the first Stable promotion that supports
-its replacement**. A Beta release does not start the clock. The current Stable client always remains
-supported. Record the qualifying promotion, the earliest retirement date and the planned API minimum.
-Retire on the first eligible Monday or later if the rollout needs more time.
+### One contract per build
 
-1. Add the replacement alongside the old contract. Preserve reads, writes, revision checks, conflict
-   handling and tombstones across both versions, including edits queued by an offline client.
-2. For a breaking D1 change, add the new tables or columns before deploying code that needs them.
-   Backfill and maintain both representations while supported code needs both. Remove the old one
-   in a later migration after supported APIs and Worker versions no longer depend on it.
-3. Promote the replacement client to Stable. Test a supported older client against the live contract
-   before retirement, including reconnecting with edits queued under the old version.
-4. Once eligible, raise the API minimum and retire the old contract. The Worker rejects retired
-   requests with `CLIENT_UPDATE_REQUIRED` before any write. CI checks the recorded Stable promotion
-   date before allowing the minimum to advance.
+Each client build targets one global API major version. Existing unversioned business URLs
+are v1. Introduce `/api/v2/…` across the API on the first breaking change. Keep compatible changes
+on the same version. Share Hono handlers where behaviour is unchanged and adapt only the differences.
+Record the API major alongside the build ID and local IndexedDB schema in the release manifest.
+The channel cookie selects a build. It never selects the contract for a request from an open tab.
 
-Each build declares its API version. On online startup, the app checks a small uncached compatibility
-endpoint before opening a space or starting sync. An unsupported build shows **Update required** with
-working update and recovery controls. If the floor rises while a setlist is already open, leave the
-setlist on screen, pause sync and preserve queued edits. Offline startup can use the cached app until
-it learns that its version is retired. Remember a confirmed retirement so going offline after that does
-not bypass the startup block. Offer a compatible Beta repair or Reset to Stable if the available
-Stable build cannot open the device's current schema. Ship these controls to Stable before the first
-API retirement.
+### Which versions stay live
+
+Support every API required by **current Beta, current Stable, the previous distinct Stable
+release and all available rollback targets**. Compute the union from release records. A skipped
+Monday, failed promotion or republishing the same build leaves the grace period intact. There
+is no fixed expiry. Retain additional versions if recovery or rollout needs more time.
+
+| Successful release change | Beta | Stable | Previous Stable | Required APIs without other rollback targets |
+| --- | --- | --- | --- | --- |
+| Beta tries v2 | B (v2) | A (v1) | earlier (v1) | v1, v2 |
+| Promote B | B (v2) | B (v2) | A (v1) | v1, v2 |
+| Promote C | C (v2) | C (v2) | B (v2) | v2 |
+
+If A remains a rollback target after C ships, v1 stays live. A build ages out independently
+of its API. An older build using a supported contract can still sync.
+
+1. Deploy compatible additions to the Cloudflare D1 database and Worker before publishing
+   a dependent client. Backfill and maintain both representations where necessary.
+2. Keep an OpenAPI snapshot per supported major. Check each against its released contract
+   and test real supported clients against the candidate Worker. Include offline replay,
+   mixed-version edits, unknown fields, conflicts, revision checks and tombstones.
+3. Before retirement, CI verifies that every protected build still works, including rollback
+   targets. Block retirement on missing release records. Remove old storage only after every
+   supported API and deployable Worker has stopped using it.
+
+### Returning after an API retires
+
+Keep the update, compatibility and [recovery](RECOVERY.md) paths available indefinitely,
+independent of business API versions, sign-in and opening a space. Ship these controls to
+Stable and verify direct upgrades before retiring the first contract.
+
+On online startup check an uncached compatibility endpoint before starting sync. A confirmed
+retirement pauses sync and offers **Update required**. The Worker must also reject retired
+requests with `CLIENT_UPDATE_REQUIRED` before any write, including when support changes
+mid-session. Keep the live setlist on screen. Preserve queued edits and stop background retries.
+An offline start can still use the cached app. Remember confirmed retirement for that API across
+restarts so reconnecting cannot resume retired writes. A failed check alone proves nothing.
+
+A returning device takes a compatible update and migrates locally before resuming sync. A
+failed download or takeover must leave the existing installation usable and offer a retry.
+API retirement alone never calls for Reset to Stable. If Stable cannot open a Beta schema,
+offer a compatible Beta repair first. Keep recovery and export accessible on migration failure.
 
 ## Build, promote and publish the changelog
 
@@ -204,8 +231,9 @@ from, a chart, a lead sheet added, a song deleted and restored, a setlist edited
 `moveServerOn` in `tests/realistic-library.ts`, over the real handlers (the tests there use a fake checked against them), so
 this tier and the pull request tier try the same.
 
-Also serve a snapshot's own old build against the candidate Worker, so an old client's queued edits
-are tried under the API support window. A guard test fails if the current build has an IndexedDB store,
+For a supported contract, replay the snapshot's queued edits against the candidate Worker
+using the old build. For a retired contract, verify refusal before any write, then upgrade
+and replay the preserved queue with the new build. A guard test fails if the current build has an IndexedDB store,
 local storage key or cache the snapshot's step 3 does not fill. Another fails if what the current build hashes or stores about
 a song's agreement with the library (`libraryHash`, `libraryMetadataHash`) is not one of the definitions in `PAST_BUILDS`
 (`tests/library-metadata-hash.node.test.ts` pins the details hash), and a snapshot's stored hashes are checked against those
@@ -242,11 +270,10 @@ test on real state.
 2. Put the durable agent rules in `CLAUDE.md` (`AGENTS.md` points to it). Update [Migrations](MIGRATIONS.md)
    with the expand, migrate and retire procedure and [CI](CI.md) with the release steps. Add a PR
    compatibility section for changes to the API, D1 or IndexedDB. Ask which released clients were
-   tested, how the change rolls out and, for retirement, which Stable promotion started the clock.
-3. Test against the deployed Stable client and older API versions still in their support window. Cover
+   tested, how the change rolls out and, for retirement, which builds and rollback targets still depend on it.
+3. Test the candidate Worker against every protected release. Cover
    queued edits on reconnect, direct Stable upgrades, intermediate Beta schemas, forward repairs and a
-   reset that preserves an unsynced song and its ID. Test the API floor with a device that skips the
-   whole window, including access to recovery when it cannot open a space.
+   reset that preserves an unsynced song and its ID. Test retirement with a device that skips several releases, including access to recovery when it cannot open a space.
 4. Verify all three choices in Chromium and WebKit and on an installed iOS app. Include a skipped Monday,
    same-build promotion, several Beta releases in one Stable changelog, a reverted change, failed
    precaching, multiple open windows and offline relaunch. Check that a Beta publish leaves the Stable

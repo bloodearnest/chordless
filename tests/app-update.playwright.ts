@@ -30,7 +30,8 @@ const installNewVersion = page =>
     registration.waiting = {
       postMessage: (message: { type: string }) => {
         sessionStorage.setItem('asked', message.type)
-        navigator.serviceWorker.dispatchEvent(new Event('controllerchange'))
+        if (!sessionStorage.getItem('stall-update'))
+          navigator.serviceWorker.dispatchEvent(new Event('controllerchange'))
       },
     }
     registration.dispatchEvent(new Event('updatefound'))
@@ -81,6 +82,39 @@ test('choosing the item asks the new worker to take over, and reloads the page',
     .locator('nav-menu')
     .getByRole('button', { name: /Update ready/ })
     .click()
+  await reloaded
+  expect(await page.evaluate(() => sessionStorage.getItem('asked'))).toBe('SKIP_WAITING')
+})
+
+test('a stalled update leaves the page open offline and can be retried', async ({
+  page,
+  context,
+}) => {
+  await openApp(page, '/')
+  await installNewVersion(page)
+  await page.evaluate(() => sessionStorage.setItem('stall-update', 'yes'))
+  await page
+    .locator('app-header')
+    .first()
+    .getByRole('button', { name: /Navigation menu/ })
+    .click()
+  const item = page.locator('nav-menu').getByRole('button', { name: /Update ready/ })
+  await expect(item).toBeVisible()
+  await context.setOffline(true)
+  try {
+    await item.click()
+    await expect(item).toBeHidden()
+    const retry = page.locator('app-toast').getByRole('button', { name: 'Try again' })
+    await expect(retry).toBeVisible({ timeout: 8000 })
+    await page.evaluate(() => {
+      sessionStorage.removeItem('stall-update')
+      sessionStorage.removeItem('asked')
+    })
+  } finally {
+    await context.setOffline(false)
+  }
+  const reloaded = page.waitForEvent('load')
+  await page.locator('app-toast').getByRole('button', { name: 'Try again' }).click()
   await reloaded
   expect(await page.evaluate(() => sessionStorage.getItem('asked'))).toBe('SKIP_WAITING')
 })

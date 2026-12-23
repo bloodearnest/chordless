@@ -1,8 +1,8 @@
 # Migrations
 
-What changes when the shape of stored data does: the database on a device (IndexedDB), and what is in Drive.
-They are different problems. The database of a device changes only when that device's app does; Drive is
-shared by devices on different builds at the same time.
+The local IndexedDB database upgrades on each device when its app opens. The Cloudflare D1
+database must work with multiple deployed clients at once. See [Beta and Stable releases](BETA_CHANNEL.md#worker-api-support)
+for the planned compatibility policy.
 
 The rules for what a table looks like (`STRICT`, foreign keys, ids, `WITHOUT ROWID`, `CHECK`s) are in
 [SCHEMA_RULES.md](SCHEMA_RULES.md); this file is how a change of shape is rolled out.
@@ -30,20 +30,14 @@ finds them.
 
 ### The floor
 
-Steps for old versions are dropped, and `OLDEST_UPGRADABLE` (in `db.ts`, 14 now) says which are left. A database of an
-older version is **not upgraded**: the upgrade is aborted, which leaves it exactly as it was, and `init()` decides:
+The oldest supported local IndexedDB database schema is v14 (`OLDEST_UPGRADABLE` in
+`db.ts`). An older version aborts the upgrade and raises `DatabaseTooOldError`. The data
+stays untouched regardless of sign-in. Unsynced edits may exist only on that device.
 
-- **Signed in with Google, with Drive** (`getSignInState()` is `signed-in`): the database is deleted and made again, and
-  the sync brings the songs and setlists back from Drive. A toast says so. What is lost is what Drive never had: what
-  was not synced yet, and state of this device alone (`setlist_local`). The space's link to its Drive folder is not in this
-  database (it is in the spaces database), so the sync knows where to look.
-- **Otherwise** (signed out, no Drive, or a sign-in Google no longer honours): **it is not cleared.** It is left as it is,
-  `init()` rejects with `DatabaseTooOldError`, and a toast says the data is old, untouched, and that signing in with
-  Google brings it back from Drive. Nothing is deleted for want of a copy.
-
-Raising the floor is a decision about who still has such a device: look at `chordless.db.version` (below) first, and
-when nobody does, drop the steps and the tests of the versions below it. It also moves `OLDEST` in
-`tests/db-upgrade.test.ts` (it is `OLDEST_UPGRADABLE`) and removes the snapshots under it.
+Keep the forward path from v14 and every subsequent shipped schema, including Beta, even
+after the corresponding API retires. Keep the fixtures in `tests/old-database.ts` and test
+direct upgrades including pending edits. Never infer that a device holds no unsynced data
+from its age or the absence of telemetry.
 
 ### Rules for a change
 
@@ -145,14 +139,13 @@ request that adds one is merged:
 - `tests/db-upgrade.test.ts`: from every version below the current one, the upgrade gives a new database's stores
   and indexes, and there is a snapshot for each.
 - A step's own test builds the old records and checks the new (`db.test.ts` for the older steps, `db-scores.test.ts`).
-- `tests/db-open.test.ts`: what opening reports and tells (below), and a database below the floor: untouched with no sign-in
-  (and with a sign-in that has no Drive), cleared and made again with one.
+- `tests/db-open.test.ts`: what opening reports and tells (below), and preservation of the local IndexedDB database below the floor.
 
 ## What is reported
 
 `chordless.db.open` is one span, only when an open is **upgraded**, **blocked** or **failed** (the many plain opens
-are not worth the spans): `chordless.db.outcome` (`upgraded`, `blocked`, `failed`, `cleared` and `too_old`: below the floor,
-with a sign-in and without), `.old_version` (when there was one), `.drive` (`too_old`: where the account's Google Drive stood; until 2026-12-02 `.sign_in`), `.new_version`, `.open_ms`, and for a failure `.error` (the DOMException's name: `VersionError`,
+are not worth the spans): `chordless.db.outcome` (`upgraded`, `blocked`, `failed`, and `too_old`),
+`.old_version` (when there was one), `.new_version`, `.open_ms`, and for a failure `.error` (the DOMException's name: `VersionError`,
 `AbortError`, ...) and `.error_message`. Every browser span carries `chordless.db.version`, the version of the database
 last opened, so how far the devices have been upgraded is a query (COUNT_DISTINCT `device.id` by
 `chordless.db.version`), and a smeared rollout can be seen to finish. See `docs/OBSERVABILITY.md`.

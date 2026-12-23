@@ -12,6 +12,9 @@
  * dot and the menu's first item.
  */
 
+import { t } from './text.ts'
+import { toast } from './toast.ts'
+
 /** Whether a new version is ready changed (sent on window) */
 export class AppUpdateChangeEvent extends Event {
   static readonly type = 'app-update:change'
@@ -168,42 +171,40 @@ export class AppUpdate {
     this.#changed()
   }
 
-  /**
-   * Take the new version: the waiting worker takes over, and the page reloads under it. If it does
-   * not (it was replaced by a newer one while waiting, or never activates), the page cannot be left
-   * with buttons that do nothing: after a few seconds the stuck worker is unregistered and the page
-   * reloaded, so a fresh one is installed and takes over at once (as a first visit does).
-   */
+  /** Reload only on the requested takeover. A timeout must leave the offline installation intact. */
   apply(): void {
-    const registration = this.#registration
-    const waiting = registration?.waiting
     if (this.#applying) return
     this.#applying = true
-    if (!waiting || !this.#container) {
+    const waiting = this.#registration?.waiting
+    const container = this.#container
+    if (!waiting || !container) {
+      // Another window may already have applied the update.
       this.#reload()
       return
     }
-    const gave = setTimeout(() => void this.#unstick(registration), this.#takeoverWaitMs)
-    this.#container.addEventListener(
-      'controllerchange',
-      () => {
-        clearTimeout(gave)
-        this.#reload()
-      },
-      { once: true }
-    )
-    waiting.postMessage({ type: 'SKIP_WAITING' })
-  }
 
-  /** The waiting version did not take over: remove the registration, and reload to make a new one */
-  async #unstick(registration: ServiceWorkerRegistration | undefined): Promise<void> {
-    try {
-      await registration?.unregister()
-    } catch {
-      // (the reload is the point: a registration that stays is tried again by the next press)
+    const taken = () => {
+      clearTimeout(timer)
+      this.#reload()
     }
-    this.#applying = false
-    this.#reload()
+    const failed = () => {
+      // A late takeover must not reload a setlist after the person resumed playing.
+      container.removeEventListener('controllerchange', taken)
+      this.#applying = false
+      toast(t('update-takeover-failed'), {
+        kind: 'error',
+        details: t('update-takeover-details'),
+        action: { label: t('action-try-again'), run: () => this.apply() },
+      })
+    }
+    const timer = setTimeout(failed, this.#takeoverWaitMs)
+    container.addEventListener('controllerchange', taken, { once: true })
+    try {
+      waiting.postMessage({ type: 'SKIP_WAITING' })
+    } catch {
+      clearTimeout(timer)
+      failed()
+    }
   }
 
   #set(ready: boolean): void {
