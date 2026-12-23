@@ -335,6 +335,7 @@ nothing matched by likeness: its steps are parts, and a part says where it is wr
 - **An instrumental part with words** (a singer's ad-libs on the recording the sheet was written from) keeps them, but is shown as its
   chords to start with (`ChartSection.chordsOnly`); anyone can show the words. It is one where the chart's own part has no words, or, for a part the
   chart has not got, where its kind is an intro, instrumental, interlude, turnaround or riff.
+- Chords played between two lines of words end the line before, as a chart writes them; more than two get a line of their own.
 - Where its chords are entered as something that is not a chord (words, in Nothing Else), those are left out.
 - **It is drawn as its chart where it cannot be drawn exactly**: it has no form; its chart's sections are not where the form has them (the chart was
   edited since); its lead sheet is not on the device, or is not the one the form was read from; or a step is not of the form.

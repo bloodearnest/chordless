@@ -234,9 +234,7 @@ export async function drawSong(song: RuntimeSong, db: ChordlessDB): Promise<Draw
   try {
     // (loaded for the songs that have one: it reads lead sheets)
     const { drawingOf } = await import('../structure-drawing.ts')
-    return await drawingOf({ ...song, form: song.form ?? null, structure }, () =>
-      db.getScore(songUuid)
-    )
+    return await drawingOf({ ...song, structure }, () => db.getScore(songUuid))
   } catch (error) {
     // (the song is shown as its chart is written: a setlist is never stopped by one song)
     console.error('[Structure] Could not draw a song in its structure:', error)

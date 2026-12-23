@@ -20,7 +20,7 @@ import type {
 } from './data-types.ts'
 import { type DerivedSection, deriveSections } from './derive-chordpro.ts'
 import { reconcileChordPro } from './reconcile-chordpro.ts'
-import type { Score } from './score.ts'
+import type { Score, ScoreMeasure } from './score.ts'
 import { wordsOf } from './score-section.ts'
 import { scoreWithKey } from './score-shown.ts'
 import { type SheetSection, sheetSections } from './score-structure.ts'
@@ -68,7 +68,7 @@ export interface Drawing {
 
 export interface DrawingSource {
   structure: SetlistStructure | undefined
-  form: unknown
+  form?: unknown
   /** The song's chart, in the key it is shown in */
   parsed: ParsedChart
   sourceText: string
@@ -80,7 +80,7 @@ export interface DrawingSource {
 const isWhere = (part: ChartPart, sections: ChartSection[]) =>
   part.at.length > 0 &&
   part.at.every(index => sections[index]) &&
-  (sections[part.at[0] as number]?.label ?? '').trim() === part.label.trim()
+  ((sections[part.at[0] as number] as ChartSection).label ?? '').trim() === part.label.trim()
 
 /** Kinds of section with nothing to sing: how one only the lead sheet has is told from a part of the song with words of its own */
 const INSTRUMENTAL: ReadonlySet<string> = new Set([
@@ -99,21 +99,20 @@ const hasWords = (sections: (ChartSection | undefined)[]) =>
 /** Steps as they are drawn: the same part again straight after itself is drawn once, with its times */
 function orderOf(steps: string[], sectionsOf: (id: string) => number[]): DrawnStep[] {
   const order: DrawnStep[] = []
-  let first: DrawnStep | null = null
+  let times = 0
   steps.forEach((id, i) => {
-    if (first && id === steps[i - 1]) {
-      first.times++
-      return
-    }
-    const drawn = sectionsOf(id).map(index => ({ index, times: 1 }))
-    first = drawn[0] ?? null
-    order.push(...drawn)
+    times = id === steps[i - 1] ? times + 1 : 1
+    if (id === steps[i + 1]) return
+    // (a part of more than one section has its times after the first's title)
+    order.push(...sectionsOf(id).map((index, at) => ({ index, times: at ? 1 : times })))
   })
   return order
 }
 
 /** Whether a chord of the sheet is one: words can be written as chords (a second set of words above the first), which are not drawn */
 const isChord = (text: string) => {
+  // (parseChord takes no text for a sign that is not a chord, and it is not one either)
+  if (!text) return false
   const { isValid, isSpecial } = parseChord(text)
   return isValid || isSpecial
 }
@@ -169,7 +168,8 @@ function keyOf(
   box: SheetSection,
   key: string | null | undefined
 ): string | undefined {
-  const fifths = (score.measures[box.from]?.fifths ?? 0) - (score.measures[0]?.fifths ?? 0)
+  const fifthsAt = (index: number) => (score.measures[index] as ScoreMeasure).fifths
+  const fifths = fifthsAt(box.from) - fifthsAt(0)
   return key && fifths ? transposeKeyName(key, (((fifths * 7) % 12) + 12) % 12) : undefined
 }
 
@@ -178,8 +178,7 @@ function chartDrawing(
   steps: string[],
   parts: Map<string, ChartPart>,
   parsed: ParsedChart
-): Drawing | null {
-  if (!steps.every(id => parts.has(id))) return null
+): Drawing {
   return { parsed, order: orderOf(steps, id => (parts.get(id) as ChartPart).at), sheet: null }
 }
 

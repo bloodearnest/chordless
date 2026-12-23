@@ -205,6 +205,21 @@ describe('deriveChordPro, structure', () => {
     }
   })
 
+  it('gives no pickup where the words after the rest finish a word begun before it', () => {
+    const lead = bar(
+      [
+        note('C', 4, { duration: 1, syllables: ['hal-'] }),
+        rest({ start: 1, duration: 1 }),
+        note('C', 4, { start: 2, duration: 2, syllables: ['le.'] }),
+      ],
+      { section: 'A' }
+    )
+    const next = bar([note('C', 4, { duration: 4, syllables: ['now'] })], { section: 'B' })
+    const [a, b] = deriveSections(melodyOf(null, [lead, next]))
+    assert.match(words([a as never]).join(), /le\.$/)
+    assert.deepEqual(words([b as never]), ['now'])
+  })
+
   it('keeps a chord in the pickup measure that is before the pickup with the section before', () => {
     const lead = bar(
       [rest({ duration: 2 }), note('C', 4, { start: 2, duration: 2, syllables: ['Come'] })],
@@ -531,6 +546,23 @@ describe('deriveSections, for drawing', () => {
     ])
   })
 
+  it('has the pickup into such a box each time it is played', () => {
+    const score = melodyOf(null, [
+      measure(1, ['C4:1:verse', 'r:2', 'C4:1:oh'], { section: 'VERSE' }),
+      sung(['all'], { section: 'CHORUS 1 & 2', repeatStart: true }),
+      sung(['first'], { ending: ending('1'), barline: 'repeat-end' }),
+      sung(['second'], { ending: ending('2') }),
+    ])
+    const forDrawing = [
+      { box: 1, row: 0 },
+      { box: 1, row: 1 },
+    ]
+    assert.deepEqual(words(deriveSections(score, { forDrawing })), [
+      [1, 0, 'oh all first'],
+      [1, 1, 'oh all second'],
+    ])
+  })
+
   it('makes only the parts asked for', () => {
     const score = melodyOf(null, [
       bar([rest({ duration: 4 })], { section: 'Intro', chords: chord('C') }),
@@ -539,5 +571,7 @@ describe('deriveSections, for drawing', () => {
     assert.deepEqual(words(deriveSections(score, { forDrawing: [{ box: 1, row: 1 }] })), [
       [1, 1, 'two'],
     ])
+    // (none for a row the sheet has no words in)
+    assert.deepEqual(deriveSections(score, { forDrawing: [{ box: 1, row: 4 }] }), [])
   })
 })

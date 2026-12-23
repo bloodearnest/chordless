@@ -132,6 +132,15 @@ describe('the chart’s structure', () => {
     ])
   })
 
+  test('draws a part of the chart that has no name', async () => {
+    const chart = CHART.replace('{comment: Intro}\n', '')
+    const { form, draw } = await songOf(chart)
+    const first = must(form.sections.flatMap(section => section.chart).find(part => !part.at[0]))
+    const drawing = must(await draw([first.id, chartId(form, 'Chorus')]))
+    assert.deepEqual(drawn(drawing).at(-1), ['Chorus', 1, '[F]caco cado cafo cago'])
+    assert.equal(drawing.order[0]?.index, 0)
+  })
+
   test('draws none where the chart’s sections are not where the form has them, or a step is not of the song', async () => {
     const { form, draw } = await songOf()
     const verse = chartId(form, 'Verse 1')
@@ -234,6 +243,44 @@ describe('the lead sheet’s structure', () => {
     assert.equal(await verse(['Am', 'F', 'C']), '[C]baco bado\n[Am] [F] [C]\n[G]bafo bago')
   })
 
+  test('draws words before the first chord, and draws none where a part has nothing in its box, or is not one a structure can name', async () => {
+    const late = [bar([note('C', 4, { duration: 4, syllables: ['ah'] })], { section: 'VERSE 1' })]
+    const { form, draw } = await songOf(
+      CHART,
+      numbered([[...late, ...box('', ['C', 'G'], VERSE1).map(m => ({ ...m, section: null }))]])
+    )
+    const verse = sheetId(form, 'VERSE 1')
+    assert.match(String(drawn(must(await draw([verse])))[0]?.[2]), /^ah \[C\]baco bado/)
+    const changed = (over: object) => ({
+      ...form,
+      sections: form.sections.map(section => ({
+        ...section,
+        sheet: section.sheet.map(part => ({ ...part, ...over })),
+      })),
+    })
+    assert.equal(await draw([verse], { form: changed({ box: 9 }) }), null)
+    assert.equal(await draw([verse], { form: changed({ sure: false }) }), null)
+    // (one that is not sure stays out of the way of the others)
+    const { form: whole, draw: drawWhole } = await songOf()
+    const unsure = {
+      ...whole,
+      sections: whole.sections.map(section => ({
+        ...section,
+        sheet: section.sheet.map(part =>
+          part.name === 'TURNAROUND' ? { ...part, sure: false } : part
+        ),
+      })),
+    }
+    const drawing = must(await drawWhole([sheetId(whole, 'CHORUS')], { form: unsure }))
+    assert.equal(drawing.sheet?.parts.length, 4)
+  })
+
+  test('draws the sheet as it is written for a song of no key', async () => {
+    const { form, draw } = await songOf()
+    const none = await draw([sheetId(form, 'VERSE 1')], { currentKey: null })
+    assert.deepEqual(drawn(must(none)), [['VERSE 1', 1, '[C]baco bado [Am]bafo bago']])
+  })
+
   test('draws none without the lead sheet the form was worked out from', async () => {
     const { form, draw, record } = await songOf()
     const verse = [sheetId(form, 'VERSE 1')]
@@ -284,8 +331,41 @@ describe('the lead sheet’s structure', () => {
     )
     assert.deepEqual(cues.measures[0], [0, 1])
     assert.equal(drawnCues(null, drawing), null)
+    // (none for a song drawn as its chart, and none without a key to show a chord in)
+    assert.equal(drawnCues(found, { ...drawing, sheet: null }), null)
     assert.deepEqual(cuesOf(found, drawing.parsed, drawing), cues)
     assert.equal(cuesOf(found, parsed, null)?.placements.length, 4)
+  })
+
+  test('has the bars of a verse whose words are under another’s, and the notes of the last part', async () => {
+    const both = numbered([
+      box('VERSE', ['C', 'Am'], VERSE1, VERSE2),
+      box('TURNAROUND', ['F', 'C']).map(measure => ({
+        ...measure,
+        voices: measure.voices.map(voice =>
+          voice.map(event => (event.kind === 'note' ? { ...event, cue: true } : event))
+        ),
+      })),
+    ])
+    const { form, draw, record } = await songOf(CHART, both)
+    const ids = form.sections.flatMap(section => section.sheet).map(part => part.id)
+    const drawing = must(await draw(ids))
+    const cues = must(drawnCues(scoreWithKey(record, 'C'), drawing))
+    // (the sheet plays the verse once, for both)
+    const parts = must(drawing.sheet).parts
+    assert.deepEqual(
+      parts.map(({ box, row, index }) => [box, row, Boolean(cues.placements[index])]),
+      [
+        [0, 0, true],
+        [0, 1, true],
+        [1, 0, true],
+      ]
+    )
+    assert.deepEqual(cues.measures[must(parts[2]).index], [2, 3])
+    // (a song whose chart says no key)
+    const { key: _, ...metadata } = drawing.parsed.metadata
+    const keyless = { ...drawing, parsed: { ...drawing.parsed, metadata } }
+    assert.ok(drawnCues(scoreWithKey(record, 'C'), keyless as Drawing))
   })
 
   test('keeps an annotation against the chart, and finds it on the part drawn', async () => {
@@ -356,5 +436,44 @@ describe('the lead sheet’s structure', () => {
     const { sections } = drawnAnnotations(parsed.sections, drawing, sources)
     assert.equal(sections[2]?.title.length, 1)
     assert.equal(sections[3]?.title.length, 0)
+    // (and one whose section was named something else: it is found by its words, which are in that part now)
+    const renamed = { ...sectionAnchor(parsed.sections, 3), label: 'Tag' }
+    const found = drawnAnnotations(parsed.sections, drawing, {
+      shared: [makeAnnotation('a', renamed)],
+      private: [],
+    })
+    assert.deepEqual(
+      found.sections.map(section => section.title),
+      found.sections.map((_, i) => (i === 2 ? [{ id: 'a', text: 'a', shared: true }] : []))
+    )
+    assert.deepEqual(found.song, [])
+  })
+
+  test('finds an annotation whose section is gone by its line, and has the song’s own and those with no place for the song', async () => {
+    const { form, draw, parsed } = await songOf()
+    const drawing = must(await draw(steps(form)))
+    const line = textAnchor(parsed.sections, 2, 0, 5)
+    assert.ok(line.kind === 'text')
+    const { sectionHead: _, ...lost } = { ...line, label: 'Refrain' }
+    const words = { lineText: 'nothing like it at all', before: 'xx', after: 'yy' }
+    const found = drawnAnnotations(parsed.sections, drawing, {
+      shared: [
+        makeAnnotation('line', lost),
+        makeAnnotation('song', { kind: 'song' }),
+        makeAnnotation('gone', { ...lost, ...words }),
+      ],
+      private: [],
+    })
+    assert.deepEqual(
+      found.sections[2]?.lines.map(each => each.annotation.id),
+      ['line']
+    )
+    assert.deepEqual(
+      found.song.map(each => [each.id, each.orphan ?? false]),
+      [
+        ['song', false],
+        ['gone', true],
+      ]
+    )
   })
 })

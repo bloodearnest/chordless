@@ -45,7 +45,18 @@ const box = (name: string, chords: string[], words: string[]): ScoreMeasure[] =>
 const SHEET = melodyOf(
   'Echo',
   [
-    ...box('INTRO', ['C', 'G'], ['ooh', 'yeah', 'ooh', 'yeah']),
+    // (a beat to lead in, and the last chord held for a bar)
+    bar([note('C', 4, { duration: 1, syllables: ['mm'] })], {
+      section: 'INTRO',
+      chords: [{ start: 0, text: 'F' }],
+      length: 1,
+      full: false,
+    }),
+    ...box('', ['C', 'G'], ['ooh', 'yeah', 'ooh', 'yeah']).map(each => ({
+      ...each,
+      section: null,
+    })),
+    bar([note('C', 4, { duration: 4, syllables: ['ooh'] })]),
     ...box('VERSE 1', ['C', 'Am'], ['baco', 'bado', 'bafo', 'bago']),
     ...box('CHORUS', ['F', 'G'], ['caco', 'cado', 'cafo', 'cago']),
   ].map((measure, i) => ({ ...measure, number: i + 1 }))
@@ -119,6 +130,70 @@ describe('the setlist page: a song in its lead sheet’s structure', () => {
     expect(shown()).to.deep.equal([
       ['VERSE 1', 1, ['D', 'Bm']],
       ['CHORUS', 2, ['G', 'A']],
+    ])
+  })
+
+  it('is drawn in its structure again when its key is changed from the header', async () => {
+    await open('VERSE 1', 'CHORUS')
+    rig.page.showSong(0, true)
+    rig.page.currentSongIndex = 0
+    await rig.page.handleKeyChange('E')
+    expect(shown()).to.deep.equal([
+      ['VERSE 1', 1, ['E', 'C#m']],
+      ['CHORUS', 1, ['A', 'B']],
+    ])
+    // (two at once: the first to have been overtaken draws nothing)
+    await Promise.all([rig.page.reRenderSong(0), rig.page.reRenderSong(0)])
+    expect(parts().map(each => each.label)).to.deep.equal(['VERSE 1', 'CHORUS'])
+  })
+
+  it('keeps the last structure chosen where one is chosen while another is being drawn, and one chosen for a song not drawn yet', async () => {
+    await open('VERSE 1', 'CHORUS')
+    const dialog = must(rig.root.querySelector('song-structure-dialog'))
+    const choose = (steps: string[] | null) => {
+      dialog.choose = async () => steps && { steps: steps.map(part), from: 'sheet', edited: true }
+      return rig.page.chooseSongStructure(0)
+    }
+    const real = rig.db.getScore
+    let asked = false
+    let go = () => {}
+    const held = new Promise<void>(resolve => {
+      go = resolve
+    })
+    rig.db.getScore = async (...args) => {
+      asked = true
+      await held
+      return real.apply(rig.db, args)
+    }
+    try {
+      const first = choose(['CHORUS'])
+      await waitUntil(() => asked, 'the first to be drawn')
+      const second = choose(null)
+      await waitUntil(() => !rig.page.songs[0]?._setlistEntry.structure, 'the second to be kept')
+      go()
+      await Promise.all([first, second])
+    } finally {
+      rig.db.getScore = real
+    }
+    expect(rig.page.songs[0]?.drawn).to.equal(null)
+    expect(parts().map(each => each.label)).to.deep.equal(['Intro', 'Verse 1', 'Chorus'])
+    must(rig.$('#song-0 song-display')).remove()
+    await choose(['CHORUS'])
+    expect(rig.$('#song-0 song-display')).to.equal(null)
+    expect(rig.page.songs[0]?.drawn?.order).to.have.length(1)
+  })
+
+  it('has every bar of the sheet’s intro, from the beat that leads in to the one its last chord is held for', async () => {
+    await open('INTRO', 'VERSE 1')
+    const bars = () => parts()[0]?.placement?.bars ?? []
+    await rig.page.applyMelodyMode(0)
+    expect(
+      bars().map(each => [each.lead ?? 0, each.chords.map(chord => chord.text)])
+    ).to.deep.equal([
+      [3, ['N.C.', 'F']],
+      [0, ['C']],
+      [0, ['G']],
+      [0, []],
     ])
   })
 

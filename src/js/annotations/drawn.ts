@@ -7,7 +7,7 @@
 import type { ChartSection } from '../data-types.ts'
 import type { Drawing, DrawnPart } from '../structure-drawing.ts'
 import { sectionOfAnchor } from './anchor.ts'
-import { annotationsBySection, type ChartAnnotations } from './shown.ts'
+import { annotationsBySection, type ChartAnnotations, type SectionAnnotations } from './shown.ts'
 import { type AnnotationSources, allAnnotations } from './store.ts'
 
 /** The chart's sections with the drawn parts in their places: the first part drawn of each, or `instead` of that one, another part of it */
@@ -82,7 +82,7 @@ export function drawnAnnotations(
         ...found.sections.flatMap(section => section.title),
         ...found.song.map(({ orphan: _, ...annotation }) => annotation),
       ],
-      lines: found.sections[place]?.lines ?? [],
+      lines: (found.sections[place] as SectionAnnotations).lines,
     }
   }
   return result

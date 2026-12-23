@@ -433,8 +433,8 @@ export function deriveSections(
     // (an ending that is not the last of its brackets goes back to repeat: the lead-in under the last leaves the section)
     if (staysInRepeat(ms, last)) return null
     const at = pickupAt(item(ms, last))
-    if (at === null || continuesWord(ms, item(secs, k - 1).from, last, at)) return null
-    return { index: last, at }
+    if (at === null) return null
+    return continuesWord(ms, item(secs, k - 1).from, last, at) ? null : { index: last, at }
   })
   // the end of a word that the section before began, in the first measure of each
   const tails = secs.map((sec, k) => {
