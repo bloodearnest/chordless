@@ -1,7 +1,7 @@
 # Song versions: one source each, chosen by song first
 
-Status: **a design, for the owner's review. Nothing here is built, and no data is changed until it is approved.** The direction was
-settled with the owner on 2026-12-23; what is still open is at the end. It replaces parts of three pages, listed under
+Status: **a design. Nothing here is built, and no data is changed until the owner approves the move.** The direction was
+settled with the owner on 2026-12-23; the decisions are at the end. It replaces parts of three pages, listed under
 "What it replaces". "Version" is what the app says; the code and the older pages say "variant". They are the same thing.
 
 ## Why
@@ -33,7 +33,7 @@ chords. It is stored with the version, so the version does not need the chart af
 
 Most lead sheets agree with their chart. Where the detector finds **no difference** (`detection`; variations do not count: extra chords, other
 qualities, extra sections and small changes to the words are fine, the owner), the song shows **one option, the lead sheet version**, and the
-SongSelect chart is behind "Show SongSelect chart". In the church's library that is 134 of 137 pairs.
+SongSelect chart is behind "Show SongSelect ChordPro chart". In the church's library that is 134 of 137 pairs.
 
 - It is about what is *listed*. Both versions exist, each with its own source, and nothing is mixed.
 - The detector decides only this. If it is wrong, a version is one tap further away; no one sees wrong words or chords.
@@ -58,7 +58,7 @@ version.)
 - **Later edits change that version in place**, for those who may (the roles in `docs/CHART_EDITOR.md`). For someone who may make versions but not
   change that one, an edit makes another.
 - **On saving, the app offers where to use it**: "Use in this setlist" when opened from one, and "Make this the default" for those who
-  may. Without these a fix reaches nobody, as setlists go on naming the import.
+  may, which then offers to change the upcoming setlists that still play the import. Without these a fix reaches nobody, as setlists go on naming the import.
 - **An edit of a lead sheet version is a chart version**: the generated ChordPro, edited. It has no notation, and no bar grid until bar marks
   can be carried in the text of sections with words (`chartBars` reads them only in sections of chords alone).
 - **"This setlist only"** stays as designed: a hidden version that belongs to one setlist.
@@ -131,9 +131,11 @@ Edits would make a lead sheet version, by the same rules as above.
 - `docs/RECONCILE.md`: a form that joins a chart's parts and a sheet's, and the open problem of a corrected chart, which a version with one source
   does not have.
 
-## Open
+## Decided (the owner, 2026-12-23)
 
-1. **Setlists that already name the import** when an edited version is made the default. Recommended: say how many upcoming setlists play the import
-   and offer to change them; never silently.
-2. **Past setlists show the lead sheet's words** after the move. Recommended: accept it, as a past setlist is a record of the songs, not of their text.
-3. **The names people see.** Recommended: "Lead sheet" and "SongSelect chart", and an edited version by the name its maker gives it.
+1. **Edits of either source make a version**; an import is never changed by a person.
+2. **A collapsed song shows the lead sheet version**, with the chart behind it.
+3. **Past setlists may show the lead sheet's words** after the move, with small differences from what was shown at the time.
+4. **When an edited version is made the default**, the app says how many upcoming setlists still play the import and offers to change them; never
+   silently.
+5. **The names people see: "SongSelect ChordPro chart" and "SongSelect Leadsheet".** An edited version has the name its maker gives it.
