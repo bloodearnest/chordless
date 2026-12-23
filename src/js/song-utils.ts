@@ -166,6 +166,7 @@ export async function getSongWithContent(
  * @param db the space's database
  * @param options.allVariants list every variant of a song, not only its default: the songs
  *   to choose from are made of these (song-choice.ts)
+ * @param options.songId only this song's (its deterministic id)
  * @param options.withLastUsage also set lastUsageInfo on each song, from the setlist it was
  *   last played in: {date, leader, key}, and lastUsed
  */
@@ -174,16 +175,19 @@ export async function getLibrarySongs(
   {
     withLastUsage = false,
     allVariants = false,
-  }: { withLastUsage?: boolean; allVariants?: boolean } = {}
+    songId,
+  }: { withLastUsage?: boolean; allVariants?: boolean; songId?: string } = {}
 ): Promise<SongWithContent[]> {
-  const everyRecord = await db.getAllSongs({ includeDeleted: true })
+  const everyRecord = songId
+    ? await db.getSongVariants(songId, { includeDeleted: true })
+    : await db.getAllSongs({ includeDeleted: true })
   const localRecords = everyRecord.filter(song => !song.deletedAt)
   const deleted = everyRecord.filter(song => song.deletedAt)
   const usageOf = withLastUsage ? await db.getAllSongUsage() : new Map<string, SongUsage[]>()
   const records: Pick<SongRecord, 'uuid' | 'id' | 'isDefault'>[] = [...localRecords]
   const known = new Set(records.map(song => song.uuid))
   for (const indexed of await db.getAllSongIndex()) {
-    if (!known.has(indexed.songUuid))
+    if (!known.has(indexed.songUuid) && (!songId || indexed.songId === songId))
       records.push({ uuid: indexed.songUuid, id: indexed.songId, isDefault: indexed.isDefault })
   }
 

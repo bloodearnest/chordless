@@ -11,6 +11,7 @@ import {
   deleteOnlyVersion,
   deleteVariant,
   detailsOf,
+  entryPlaying,
   linkSong,
   makeDefault,
   renameVariant,
@@ -56,6 +57,24 @@ describe('the versions of a song', () => {
       }),
     })
   const get = async (uuid: string) => must(await db.getSong(uuid))
+
+  describe('an entry of a setlist that is to play another version', () => {
+    const plays = (uuid: string, key: string, tempo: number) =>
+      makeSong({ uuid, id: 'ccli-1', key, originalKey: key, tempo }) as SongRecord
+    const [was, now] = [plays('one', 'G', 90), plays('two', 'A', 100)]
+
+    it('keeps the key and tempo it has of its own', () => {
+      const entry = makeEntry({ songId: 'ccli-1', songUuid: 'one', key: 'D', tempo: 80 })
+      expect(entryPlaying(entry, was, now)).to.deep.equal({ ...entry, songUuid: 'two' })
+    })
+
+    it('is given those it showed, where it had none and the versions differ', () => {
+      const entry = makeEntry({ songId: 'ccli-1', songUuid: 'one', key: null, tempo: null })
+      expect(entryPlaying(entry, was, now)).to.deep.include({ key: 'G', tempo: 90 })
+      const same = plays('two', 'G', 90)
+      expect(entryPlaying(entry, was, same)).to.deep.include({ key: null, tempo: null })
+    })
+  })
 
   describe('listing, renaming and the default', () => {
     it('lists the default first, then the oldest first', async () => {

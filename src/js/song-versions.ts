@@ -209,8 +209,24 @@ export async function deleteVariant(db: ChordlessDB, uuid: string): Promise<Song
   return others[0]
 }
 
+type Shown = Pick<SongRecord, 'uuid' | 'id' | 'key' | 'originalKey' | 'tempo'>
+
 /** The key a song is shown in when nothing else says: its own, else the chart's */
-const showsKey = (song: SongRecord): string | null => song.key || song.originalKey || null
+const showsKey = (song: Shown): string | null => song.key || song.originalKey || null
+
+/**
+ * A setlist's entry playing `now` instead of `was`, in the key and tempo it showed: an entry with none of its own used those of the
+ * song it played, and keeps showing them
+ */
+export function entryPlaying(entry: SetlistEntry, was: Shown, now: Shown): SetlistEntry {
+  return {
+    ...entry,
+    songUuid: now.uuid,
+    songId: now.id,
+    key: entry.key || (showsKey(was) !== showsKey(now) ? showsKey(was) : null),
+    tempo: entry.tempo ?? (was.tempo !== now.tempo ? was.tempo : null),
+  }
+}
 
 /** The setlist's entries moved from the removed songs to the one kept, keeping what they showed */
 export function moveEntries(
@@ -227,14 +243,7 @@ export function moveEntries(
     if (!group) return entry
     const gone = group.remove.find(record => record.uuid === entry.songUuid) as SongRecord
     moved++
-    return {
-      ...entry,
-      songUuid: group.keep.uuid,
-      songId: group.keep.id,
-      // (an entry that used the removed song's own key or tempo keeps showing them)
-      key: entry.key || (showsKey(gone) !== showsKey(group.keep) ? showsKey(gone) : null),
-      tempo: entry.tempo ?? (gone.tempo !== group.keep.tempo ? gone.tempo : null),
-    }
+    return entryPlaying(entry, gone, group.keep)
   })
   return moved > 0 ? { setlist: { ...setlist, songs }, moved } : null
 }
