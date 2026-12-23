@@ -65,6 +65,30 @@ async function reasonOf(response: Response): Promise<string> {
   return response.statusText || `Error ${response.status}`
 }
 
+export class ApiUpdateRequired extends UserError {
+  constructor() {
+    super(t('api-update-required'))
+  }
+}
+
+/** Both signed-in and public business calls must notice retirement. Leave other
+ * responses intact for the caller, including a share's own 410 Gone. */
+export async function fetchBusinessApi(input: string | URL, init: RequestInit, send = fetch) {
+  if (!(await apiCompatibility.canSync())) throw new ApiUpdateRequired()
+  const response = await send(input, init)
+  if (response.status === 410) {
+    const reply = await response
+      .clone()
+      .json()
+      .catch(() => null)
+    if (reply?.error === UPDATE_REQUIRED) {
+      apiCompatibility.setRetired(true)
+      throw new ApiUpdateRequired()
+    }
+  }
+  return response
+}
+
 /**
  * Make a call to the Worker. Resolves with the response when it is a success; throws a
  * `TeamError` when it is not. `describe` may add to the reason.
@@ -77,25 +101,24 @@ export async function callWorker(
   if (connection.signedIn && !(await connection.signedIn())) {
     throw new Error('Not authenticated - please authorize first')
   }
-  if (!(await apiCompatibility.canSync())) throw new UserError(t('api-update-required'))
   const url = new URL(path, connection.origin)
   for (const [key, value] of Object.entries(query ?? {})) url.searchParams.set(key, value)
   const headers: Record<string, string> = { ...extraHeaders }
   const raw = body instanceof Blob
   if (body !== undefined) headers['Content-Type'] = raw ? body.type : 'application/json'
   // (a span for the call, with its traceparent: the Worker's span is its child)
-  const response = await timedFetch('worker', connection.fetch)(url, {
-    method,
-    headers,
-    body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
-  })
+  const response = await fetchBusinessApi(
+    url,
+    {
+      method,
+      headers,
+      body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
+    },
+    timedFetch('worker', connection.fetch)
+  )
   if (response.ok || (allowNotModified && response.status === 304)) return response
   // (the answer is read first: it is not left open while the session is asked about)
   const reason = await reasonOf(response)
-  if (response.status === 410 && reason === UPDATE_REQUIRED) {
-    apiCompatibility.setRetired(true)
-    throw new UserError(t('api-update-required'))
-  }
   if (response.status === 401 && (await connection.signedOut?.())) throw new SignedOutError()
   throw new TeamError(describe ? describe(reason, response.status) : reason, response.status)
 }

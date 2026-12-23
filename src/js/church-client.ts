@@ -1,7 +1,7 @@
 /** Authenticated church administration and invitation calls. */
 
 import type { MemberRole } from './team-roles.ts'
-import { callWorker, TeamError, type WorkerCall } from './worker-call.ts'
+import { callWorker, fetchBusinessApi, TeamError, type WorkerCall } from './worker-call.ts'
 import { workerConnection } from './worker-connection.ts'
 
 /** Team membership may have changed. */
@@ -131,7 +131,7 @@ export const churchClient = {
    * ended). Other failures (offline, too many tries) throw.
    */
   async lookupInvite(code: string): Promise<ChurchInviteLookup | null> {
-    const response = await window.fetch('/api/church-invites/lookup', {
+    const response = await fetchBusinessApi('/api/church-invites/lookup', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ code }),

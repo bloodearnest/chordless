@@ -11,6 +11,7 @@
  */
 
 import { withSpace } from './all-spaces.ts'
+import { apiCompatibility } from './api-compatibility.ts'
 import { getLive, LiveChangeEvent, type LiveState } from './live.ts'
 import { LiveChannel, type LiveChannelEvents, type LiveStatus } from './live-channel.ts'
 import type { Changed, Goto, Here } from './live-protocol.ts'
@@ -159,6 +160,7 @@ export class LiveSync {
 
   start(): void {
     const { win, doc } = this.#deps
+    apiCompatibility.addEventListener('change', this.#refresh)
     win.addEventListener(LiveChangeEvent.type, this.#refresh)
     win.addEventListener(TeamSpacesAddedEvent.type, this.#refresh)
     win.addEventListener(SyncPushedEvent.type, this.#onPushed)
@@ -170,6 +172,7 @@ export class LiveSync {
 
   stop(): void {
     const { win, doc } = this.#deps
+    apiCompatibility.removeEventListener('change', this.#refresh)
     win.removeEventListener(LiveChangeEvent.type, this.#refresh)
     win.removeEventListener(TeamSpacesAddedEvent.type, this.#refresh)
     win.removeEventListener(SyncPushedEvent.type, this.#onPushed)
@@ -187,7 +190,7 @@ export class LiveSync {
     const refresh = ++this.#refreshes
     let targets: LiveTarget[]
     try {
-      targets = this.#away ? [] : await this.#deps.targets()
+      targets = this.#away || apiCompatibility.retired ? [] : await this.#deps.targets()
     } catch (error) {
       // (the database or the setlist could not be read: no channels, and the tick carries on)
       console.warn('[LiveSync] Could not tell what is live:', error)
