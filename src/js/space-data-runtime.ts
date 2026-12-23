@@ -1,5 +1,6 @@
 /** Current-space wiring; account-wide polling and sockets remain step 5 of the D1 plan. */
 
+import { apiCompatibility } from './api-compatibility.ts'
 import { DataChangeEvent } from './data-changes.ts'
 import { type ChordlessDB, openSpace } from './db.ts'
 import { isAuthenticated } from './google-auth.ts'
@@ -266,6 +267,7 @@ export async function syncSpaceDataFor(
     progress?: (sent: number, total: number) => void
   } = {}
 ): Promise<void> {
+  if (!(await apiCompatibility.canSync())) throw new UserError(t('api-update-required'))
   if (!navigator.onLine) return
   const space = await getSpaceById(spaceId)
   // A Personal space still on this device alone or still linked to Drive moves to Chordless first, if it is to (switch-to-chordless.ts):
@@ -447,8 +449,9 @@ export async function moveSpaceToServerNow(
 
 /** Network failures retain the outbox; ticks, reconnect, and an explicit retry can send it later. */
 function send(spaceId: string | undefined, trigger: SyncTrigger): void {
-  if (!spaceId) return
+  if (!spaceId || apiCompatibility.retired) return
   void syncSpaceDataFor(spaceId, { trigger }).catch(error => {
+    if (apiCompatibility.retired) return
     if (error instanceof LibrarySongSyncConflict) {
       void tellClashes(spaceId)
       return

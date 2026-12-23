@@ -972,6 +972,63 @@
     "parameters": {}
   },
   "paths": {
+    "/api/compatibility": {
+      "get": {
+        "tags": ["internal"],
+        "operationId": "getApiCompatibility",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Business API major versions. Only explicit retirement requires an update.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "supported": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0
+                      },
+                      "minItems": 1
+                    },
+                    "retired": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0
+                      }
+                    }
+                  },
+                  "required": ["supported", "retired"]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Cross-origin request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/account": {
       "get": {
         "tags": ["internal"],

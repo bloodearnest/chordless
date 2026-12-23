@@ -4,6 +4,7 @@
  * #view-outlet. The menu and the media player stay while views come and go.
  */
 import '../components/nav-menu.ts'
+import { apiCompatibility } from './api-compatibility.ts'
 import { AppRouter, RouteChangeEvent } from './app-router.ts'
 import { appUpdate } from './app-update.ts'
 import { startFirstUseSetup } from './first-use.ts'
@@ -12,9 +13,11 @@ import { maybeAskName } from './account-name.ts'
 import { listenForLaunches } from './launch.ts'
 import { holdLibraries, librariesOn, releaseLibraries } from './library-scope.ts'
 import { startMediaPlayer } from './media-player-loader.ts'
-import { setRouter } from './navigation.ts'
+import { goTo, setRouter } from './navigation.ts'
 import { ensurePersonalSpace } from './space.ts'
 import { afterPaint } from './telemetry/frames.ts'
+import { t } from './text.ts'
+import { toast } from './toast.ts'
 import { views } from './views/registry.ts'
 
 const outlet = document.getElementById('view-outlet')
@@ -28,6 +31,14 @@ const router = new AppRouter({
 setRouter(router)
 document.addEventListener(RouteChangeEvent.type, event => {
   document.body.dataset.view = event.route.name
+})
+
+// Start before any space sync. The cached page can open while the check is in flight.
+apiCompatibility.start()
+window.addEventListener('online', () => void apiCompatibility.check())
+window.addEventListener('storage', event => {
+  if (event.key === apiCompatibility.key && event.newValue === '1')
+    apiCompatibility.setRetired(true)
 })
 
 // A branch preview starts with the songs of an export, if the dev server has one (docs/PREVIEWS.md); a
@@ -93,6 +104,16 @@ import('./share-receiver.ts').then(({ tidySharedWithMe }) => tidySharedWithMe())
 // The teams the person is in that this device has not set up (a second device, a new browser)
 import('./team-memberships.ts').then(({ watchTeamMemberships }) => watchTeamMemberships())
 void appUpdate.start()
+function showRetirement() {
+  if (!apiCompatibility.retired) return
+  toast(t('api-update-required'), {
+    kind: 'error',
+    details: t('api-update-required-detail'),
+    action: { label: t('api-update-options'), run: () => void goTo('/about') },
+  })
+}
+apiCompatibility.addEventListener('change', showRetirement)
+showRetirement()
 // Setlists from the person's emails, waiting to be made: told of with a toast and the menu (docs/EMAIL_IMPORT.md)
 import('./waiting-imports.ts').then(({ waitingImports }) => waitingImports.start())
 // The heavy files the worker did not install (the PDF reader, Verovio): fetched once the page is idle, for offline

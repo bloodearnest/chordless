@@ -1,5 +1,6 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { AppAbout } from '../src/components/app-about.ts'
+import { apiCompatibility } from '../src/js/api-compatibility.ts'
 import { AppUpdateChangeEvent, appUpdate } from '../src/js/app-update.ts'
 import { INSTALL_CHANGE_EVENT } from '../src/js/install.ts'
 import { suppressConsoleLogs, waitUntil } from './test-helpers.ts'
@@ -126,6 +127,12 @@ describe('app-about', () => {
       expect(el.shadowRoot?.querySelector<HTMLButtonElement>('.actions .btn')?.disabled).to.equal(
         true
       )
+    })
+
+    it('does not say up to date when sync needs a new version', async () => {
+      pretend(apiCompatibility, 'retired', true)
+      expect(await statusWith({ ready: false, available: true })).to.equal('retired')
+      expect(await statusWith({ ready: true })).to.equal('ready')
     })
 
     it('draws again when the update changes', async () => {

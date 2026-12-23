@@ -57,6 +57,15 @@ const crossOrigin: Record<string, string>[] = [
   { 'Sec-Fetch-Site': 'same-site' },
 ]
 
+test('compatibility is available before sign-in without any storage bindings', async () => {
+  const { send, assetRequests } = setup()
+  const response = await send('/api/compatibility')
+  assert.equal(response.status, 200)
+  assert.match(response.headers.get('Cache-Control') ?? '', /no-store/)
+  assert.deepEqual(await response.json(), { supported: [1], retired: [] })
+  assert.deepEqual(assetRequests, [])
+})
+
 test('setlist access reaches the Worker handler instead of the app shell', async () => {
   const { send, assetRequests } = setup()
   assert.equal((await send('/api/setlists/set-1/access')).status, 503)
