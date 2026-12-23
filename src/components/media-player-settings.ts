@@ -48,12 +48,15 @@ export class MediaPlayerSettings extends LitElement {
     autoDoubleClick: { type: Boolean, attribute: false },
     doubleClickBelowBpm: { type: Number, attribute: false },
     uploads: { type: Boolean },
+    folds: { type: Boolean },
     _uploadOpen: { state: true },
   }
 
   declare mediaPlayerEnabled: boolean
   /** Offer "Upload a new pad set…" in the pad select (the media player page does; the player's own popover does not) */
   declare uploads: boolean
+  /** Fold the click's own settings away on a screen too short for them all (the player's dialog, which must not scroll on a phone) */
+  declare folds: boolean
   /** The upload form is open, under the select */
   declare _uploadOpen: boolean
   declare padsEnabled: boolean
@@ -95,6 +98,7 @@ export class MediaPlayerSettings extends LitElement {
 
     Object.assign(this, loadMediaSettings())
     this.uploads = false
+    this.folds = false
     this._uploadOpen = false
 
     this._padSets = new PadSetsController(this)
@@ -231,29 +235,10 @@ export class MediaPlayerSettings extends LitElement {
     })
   }
 
-  override render() {
-    // What depends on a setting that is off cannot be chosen
-    const noPlayer = !this.mediaPlayerEnabled
-    const noClick = noPlayer || !this.metronomeEnabled
+  /** The rows under the metronome: how its click sounds */
+  _renderClickSettings(noClick: boolean) {
     const noDouble = noClick || !this.autoDoubleClick
-    const noPads = noPlayer || !this.padsEnabled
     return html`
-      <div class="settings">
-        ${renderCheckboxSetting(
-          { id: 'media-player-on', label: t('mps-player'), description: t('mps-player-text') },
-          this.mediaPlayerEnabled,
-          on => this._turn('mediaPlayerEnabled', on)
-        )}
-        ${renderCheckboxSetting(
-          {
-            id: 'metronome-on',
-            label: t('mps-metronome'),
-            description: t('mps-metronome-text'),
-            disabled: noPlayer,
-          },
-          this.metronomeEnabled,
-          on => this._turn('metronomeEnabled', on)
-        )}
         ${renderCheckboxSetting(
           {
             id: 'stereo-split',
@@ -306,6 +291,39 @@ export class MediaPlayerSettings extends LitElement {
             @input=${this._handleBelowBpmInput}
           />`
         )}
+    `
+  }
+
+  override render() {
+    // What depends on a setting that is off cannot be chosen
+    const noPlayer = !this.mediaPlayerEnabled
+    const noClick = noPlayer || !this.metronomeEnabled
+    const noPads = noPlayer || !this.padsEnabled
+    return html`
+      <div class="settings">
+        ${renderCheckboxSetting(
+          { id: 'media-player-on', label: t('mps-player'), description: t('mps-player-text') },
+          this.mediaPlayerEnabled,
+          on => this._turn('mediaPlayerEnabled', on)
+        )}
+        ${renderCheckboxSetting(
+          {
+            id: 'metronome-on',
+            label: t('mps-metronome'),
+            description: t('mps-metronome-text'),
+            disabled: noPlayer,
+          },
+          this.metronomeEnabled,
+          on => this._turn('metronomeEnabled', on)
+        )}
+        ${
+          this.folds
+            ? html`<details class="setting-fold" ?open=${matchMedia('(min-height: 60rem)').matches}>
+              <summary>${t('mps-click-more')}</summary>
+              ${this._renderClickSettings(noClick)}
+            </details>`
+            : this._renderClickSettings(noClick)
+        }
         ${renderCheckboxSetting(
           {
             id: 'pads-on',

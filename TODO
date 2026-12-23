@@ -69,8 +69,6 @@ preferences
   done): Preferences (with the theme, text size and font settings, and the usage reports checkbox on the privacy page), then
   About (one panel for the version, offline, install, storage protection and "Kept between launches", a row each) and the
   Account page's "This device" card, which repeats About's figures: a link to About in its place
-- the media player's settings, opened from the player, still scroll up and down on a 375 x 667 phone (about 770px of
-  rows in 530px): fold the click's settings away, or say less
 
 song edit UI
 - use a treble clef, rather than musical notes, for the lead sheet button so it reads as a score

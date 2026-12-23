@@ -62,6 +62,8 @@ between rows, not a box around each.
   no room beside them; `wide` always puts it there.
 - A setting that belongs to the one above is set in (`indent`). While that one is off it is greyed, and its control disabled.
 - A row is at least 2.75rem (44px) high, to tap.
+- Where rows would make a dialog scroll on a phone, fold the lesser ones in a `<details class="setting-fold">` (the player's
+  settings do it with the click's; the Media player page, which can scroll, shows them all).
 
 The media player's settings are made of these; Preferences and About are still to be moved (TODO, "preferences").
 

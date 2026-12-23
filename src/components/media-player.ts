@@ -1066,6 +1066,7 @@ export class MediaPlayer extends LitElement {
           this._showingSettings
             ? html`
               <media-player-settings
+                folds
                 .mediaPlayerEnabled=${true}
                 .padsEnabled=${this._padsEnabled}
                 .metronomeEnabled=${this._metronomeGlobalEnabled}

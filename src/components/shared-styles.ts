@@ -166,6 +166,25 @@ export const settingStyles = css`
     cursor: default;
   }
 
+  /* Rows folded away behind a line of their own, set in as they are */
+  .setting-fold {
+    border-top: 1px solid var(--tint-border);
+  }
+
+  .setting-fold > summary {
+    box-sizing: border-box;
+    min-height: 2.75rem;
+    padding: 0.75rem 0 0.75rem 1.25rem;
+    font-size: var(--font-ui-small);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .setting-fold > summary:focus-visible {
+    outline: 2px solid var(--focus-ring, #3498db);
+    outline-offset: -2px;
+  }
+
   .setting-words {
     flex: 1 1 9rem;
     min-width: 0;

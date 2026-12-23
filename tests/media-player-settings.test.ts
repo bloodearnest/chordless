@@ -153,6 +153,26 @@ describe('media-player-settings', () => {
     localStorage.removeItem('media-settings')
   })
 
+  it("folds the click's settings away only where it is asked to", async () => {
+    await show()
+    expect(settings.shadowRoot.querySelector('details')).to.equal(null)
+    settings.folds = true
+    await settings.updateComplete
+    const fold = settings.shadowRoot.querySelector('details')
+    expect([...fold.querySelectorAll('input')].map(input => input.id)).to.deep.equal([
+      'stereo-split',
+      'emphasise-downbeat',
+      'double-click',
+      'double-click-below-bpm',
+    ])
+    // Changing a setting leaves it as the person has it
+    fold.open = true
+    checkbox('stereo-split').click()
+    await settings.updateComplete
+    expect(fold.open).to.equal(true)
+    localStorage.removeItem('media-settings')
+  })
+
   it('shows what the pad sets are doing: preparing, or an error', async () => {
     await show()
     settings._padSets.switching = true

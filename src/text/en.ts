@@ -916,6 +916,8 @@ mps-player = Enable Media Player
 mps-player-text = Master control for all media player features
 mps-metronome = Enable Metronome
 mps-metronome-text = Click track with tempo and time signature
+# The line that unfolds the settings under the metronome, in the player's own settings on a short screen
+mps-click-more = Click options
 mps-stereo = Stereo Split (L/R)
 mps-stereo-text = Pads → Left, Click → Right
 mps-downbeat = Emphasise downbeat

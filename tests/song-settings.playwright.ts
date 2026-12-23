@@ -223,16 +223,30 @@ test.describe('Media player settings', () => {
     await expect(modal.locator('media-player-settings')).toHaveCount(0)
   })
 
-  test("the player's settings fit the narrowest phone sideways", async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 568 })
-    await seedSong(page, { setlistId: 'player-narrow-setlist' })
-    await page.goto('/setlist/player-narrow-setlist')
+  test("the player's settings fit a phone, with the click's folded away", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 })
+    await seedSong(page, { setlistId: 'player-phone-setlist' })
+    await page.goto('/setlist/player-phone-setlist')
     const player = page.locator('media-player')
     await player.getByRole('button', { name: 'Expand player' }).click()
     await player.getByRole('button', { name: 'Settings' }).click()
     await expect(player.getByRole('checkbox', { name: 'Enable Pads' })).toBeVisible()
     const body = player.locator('app-modal .modal-body')
-    expect(await body.evaluate(element => element.scrollWidth - element.clientWidth)).toBe(0)
+    const over = () =>
+      body.evaluate(element => ({
+        sideways: element.scrollWidth - element.clientWidth,
+        down: element.scrollHeight - element.clientHeight,
+      }))
+    const downbeat = player.getByRole('checkbox', { name: 'Emphasise downbeat' })
+    await expect(downbeat).toBeHidden()
+    await expect.poll(over).toEqual({ sideways: 0, down: 0 })
+
+    // The narrowest phone, folded and not: it may scroll down there, never sideways
+    await page.setViewportSize({ width: 320, height: 568 })
+    expect((await over()).sideways).toBe(0)
+    await player.getByText('Click options').click()
+    await expect(downbeat).toBeVisible()
+    expect((await over()).sideways).toBe(0)
   })
 
   test('its checkboxes work from the keyboard, and are off limits while the player is off', async ({
