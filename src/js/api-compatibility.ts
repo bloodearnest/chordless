@@ -1,5 +1,5 @@
-/** The unversioned business routes are v1. This check stays outside versioned routing. */
-export const CLIENT_API_VERSION = 1
+import { CLIENT_API_VERSION } from './release-versions.ts'
+
 export const UPDATE_REQUIRED = 'CLIENT_UPDATE_REQUIRED'
 
 function versions(value: unknown): value is number[] {

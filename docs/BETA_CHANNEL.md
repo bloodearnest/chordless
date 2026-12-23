@@ -1,8 +1,11 @@
 # Beta and Stable releases
 
-**Status: agreed design, not implemented.** Stable app releases go out on Monday mornings, after
-Sunday services. Changes that pass CI still ship continuously to Beta. A release makes an update
-available. It does not reload an open setlist.
+**Status** — One channel is live. Release metadata and API retirement handling are in place.
+Separate channels and scheduled promotion are planned.
+
+Under this design, Stable releases will go out on Monday mornings after Sunday services.
+Changes that pass CI will ship continuously to Beta. A release makes an update available
+without reloading an open setlist.
 
 Both channels share [central storage](CENTRAL_STORAGE.md). The Cloudflare D1 database holds
 metadata, setlists and personal overlays. R2 stores content such as charts and lead sheets.
@@ -84,8 +87,20 @@ and repair the affected server records separately.
 Each client build targets one global API major version. Existing unversioned business URLs
 are v1. Introduce `/api/v2/…` across the API on the first breaking change. Keep compatible changes
 on the same version. Share Hono handlers where behaviour is unchanged and adapt only the differences.
-Record the API major alongside the build ID and local IndexedDB schema in the release manifest.
-The channel cookie selects a build. It never selects the contract for a request from an open tab.
+
+The deploy build writes a client manifest inside `/version.json`. The channel-independent
+`client.buildId` identifies the client files and compatibility metadata. `client.apiMajor`
+records the contract. `client.indexedDB.version` is the space schema this build writes and
+`client.indexedDB.oldestUpgradable` is the earliest existing space schema it can upgrade.
+A fresh installation can create the current schema. The top-level `hash` also covers the
+Worker, so it can change while the client stays the same.
+
+Keep a copy of the client manifest with each future immutable release. The live URL
+describes only the current deployment. It cannot identify a cached tab or supply the
+history of protected builds. A promotion should record the source commit and promotion
+time separately so promoting the same artifact preserves its identity.
+
+The planned channel cookie selects a build. An open tab keeps using its own API URLs.
 
 ### Which versions stay live
 
