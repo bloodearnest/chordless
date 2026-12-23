@@ -365,3 +365,18 @@ test('a chart’s words are read whole where a chord sits in a word, or SongSele
   assert.ok(variant)
   assert.deepEqual(variantWords(chart, variant), ['jesus', 'holy', 'anointed', 'one'])
 })
+
+test('a section whose words are a singer’s own, shown as its chords, has none that are sung', () => {
+  const form = chartForm(
+    readChart(
+      '{comment: Verse}\n[G]Holy\n{comment: Instrumental}\n{x_chordless_chords_only: yes}\n[C]Oh yeah\n'
+    )
+  )
+  assert.deepStrictEqual(
+    form.sections.map(section => [section.name, section.words]),
+    [
+      ['Verse', true],
+      ['Instrumental', false],
+    ]
+  )
+})

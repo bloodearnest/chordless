@@ -13,6 +13,7 @@ import type { Score, ScoreMeasure } from '../src/js/score.ts'
 import { writeMusicXml } from '../src/js/score-musicxml.ts'
 import { drawnCues } from '../src/js/score-section.ts'
 import { cuesOf, scoreWithKey } from '../src/js/score-shown.ts'
+import { sheetChart } from '../src/js/sheet-chart.ts'
 import { type FormDocument, formDocument } from '../src/js/song-form-document.ts'
 import { type Drawing, drawingOf } from '../src/js/structure-drawing.ts'
 import { transposeSong } from '../src/js/transpose.ts'
@@ -475,5 +476,62 @@ describe('the lead sheet’s structure', () => {
         ['gone', true],
       ]
     )
+  })
+})
+
+describe('the lead sheet’s structure, of a chart made from the sheet', () => {
+  const made = () => songOf(sheetChart(SHEET, CHART, { key: 'C' }))
+
+  test('draws the chart’s own sections, as they are written, with the bars of each', async () => {
+    const { form, parsed, draw, record } = await made()
+    const { steps } = must(form.structures.sheet)
+    const drawing = must(await draw(steps))
+    assert.equal(drawing.parsed, parsed)
+    assert.deepEqual(
+      drawing.order.map(({ index }) => parsed.sections[index]?.label),
+      ['INTRO', 'VERSE 1', 'CHORUS', 'TURNAROUND', 'VERSE 2']
+    )
+    assert.deepEqual(
+      drawing.sheet?.parts.map(part => [part.index, part.home, part.box, part.row]),
+      [0, 1, 2, 3, 4].map(i => [i, i, i, 0])
+    )
+    assert.ok(must(cuesOf(scoreWithKey(record, 'C'), parsed, drawing)))
+  })
+
+  test('is drawn without the lead sheet, or with another, but then with no bars of it', async () => {
+    const { form, parsed, record, draw } = await made()
+    const { steps } = must(form.structures.sheet)
+    for (const kept of [undefined, { ...record, xml: `${record.xml} ` }]) {
+      const drawing = must(
+        await drawingOf(
+          {
+            structure: { steps, from: 'sheet', edited: false },
+            form,
+            parsed,
+            sourceText: '',
+            originalKey: 'C',
+            currentKey: 'C',
+          },
+          async () => kept
+        )
+      )
+      assert.equal(drawing.parsed, parsed)
+      assert.equal(drawing.order.length, 5)
+      assert.equal(drawing.sheet, null)
+    }
+    assert.ok(await draw(steps))
+  })
+
+  test('has no bars where a person made one section go on into another, and is not drawn once a section is gone', async () => {
+    const text = sheetChart(SHEET, CHART, { key: 'C' }).replace(
+      '{comment: TURNAROUND}',
+      '{comment: ~~}'
+    )
+    const { form, draw } = await songOf(text)
+    const drawing = await draw(must(form.structures.sheet).steps)
+    assert.equal(must(drawing).sheet, null)
+    const { form: whole, draw: drawWhole } = await made()
+    const parsed = new ChordProParser().parse('{comment: INTRO}\n[C]')
+    assert.equal(await drawWhole(must(whole.structures.sheet).steps, { parsed }), null)
   })
 })

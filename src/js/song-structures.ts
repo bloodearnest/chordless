@@ -84,8 +84,8 @@ export function formOf(form: unknown): FormDocument | null {
   return kept?.v === 3 && kept.structures?.chart && Array.isArray(kept.sections) ? kept : null
 }
 
-/** A row of a box is no step of its own: words for another row, a pickup into the next box, or a section within it */
-const NOT_SUNG: ReadonlySet<SheetPart['by']> = new Set(['alternate', 'pickup', 'within'])
+/** A row of a box is no step of its own: words for another row, a pickup into the next box or a lead-in to it, or a section within it */
+const NOT_SUNG: ReadonlySet<SheetPart['by']> = new Set(['alternate', 'pickup', 'lead-in', 'within'])
 
 /** The parts of a form a structure can name, the chart's and the sheet's, by their ids */
 export function partsOf(kept: FormDocument): {
@@ -102,6 +102,8 @@ export function partsOf(kept: FormDocument): {
     rows.set(box, (rows.get(box) ?? new Set()).add(part.row))
   }
   const rowName = (part: SheetPart, name: string) => {
+    // (the chart made from the sheet has a name for each row already, and the part has that name)
+    if (part.by === 'made') return name
     const all = [...(rows.get(`${part.box}:${part.name}`) as Set<number>)].sort((a, b) => a - b)
     return rowNames(name, all.length)[all.indexOf(part.row)] as string
   }

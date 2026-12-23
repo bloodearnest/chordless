@@ -11,7 +11,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import fc from 'fast-check'
 import { readChart } from '../src/js/chart-read.ts'
-import { bindSheet, unbound } from '../src/js/form-binding.ts'
+import { bindMade, bindSheet, unbound } from '../src/js/form-binding.ts'
 import type { ScoreMeasure } from '../src/js/score.ts'
 import { boxLabel } from '../src/js/section-label.ts'
 import { chartForm } from '../src/js/song-form.ts'
@@ -799,4 +799,77 @@ test('a box name is read as a label, with ranges and lists of numbers', () => {
   assert.deepStrictEqual(numbers('Chorus 1  -  4/4'), ['chorus 1'])
   // (a range too long to be verses is left as written)
   assert.deepStrictEqual(numbers('VERSE 1 - 40'), ['verse 1'])
+})
+
+/** A chart made from a sheet: its sections' labels, each with the part it says it is */
+const madeOf = (...sections: [label: string, part: string | null][]) => {
+  const chart = readChart(
+    sections
+      .map(([label, part], i) =>
+        [
+          `{comment: ${label}}`,
+          ...(part ? [`{x_chordless_part: ${part}}`] : []),
+          `[G]${LETTERS[i]}ab ${LETTERS[i]}ob ${LETTERS[i]}ub`,
+        ].join('\n')
+      )
+      .join('\n\n')
+  )
+  return { chart, form: chartForm(chart) }
+}
+/** Bars 1 and 2 with no name over them, then a box at bar 3 and one at bar 5 */
+const BOXES = melodyOf('Song', [
+  bar([note('C')], { number: 1 }),
+  bar([note('C')], { number: 2 }),
+  bar([note('C')], { number: 3, section: 'VERSE' }),
+  bar([note('C')], { number: 4 }),
+  bar([note('C')], { number: 5, section: 'CHORUS' }),
+])
+const madeBindings = (...sections: [label: string, part: string | null][]) => {
+  const { chart, form } = madeOf(...sections)
+  const labels = new Map(form.sections.map(section => [section.id, section]))
+  return (
+    bindMade(chart, form, BOXES)?.map(({ box, row, section, variant, by, sure }) => [
+      box,
+      row,
+      labels.get(section as string)?.variants[variant as number]?.label,
+      by,
+      sure,
+    ]) ?? null
+  )
+}
+
+test('a chart made from the sheet is bound by the part each section says it is, whatever it is called', () => {
+  assert.deepEqual(
+    madeBindings(['INTRO', '1/1'], ['Bridge', '3/1'], ['Tag', '3/2'], ['Verse', '5/1']),
+    [
+      [0, 0, 'INTRO', 'made', true],
+      [1, 0, 'Bridge', 'made', true],
+      [1, 1, 'Tag', 'made', true],
+      [2, 0, 'Verse', 'made', true],
+    ]
+  )
+})
+
+test('a made chart’s section that a person added is bound to nothing, one they copied once, and one they took out not at all', () => {
+  assert.deepEqual(
+    madeBindings(['INTRO', '1/1'], ['Verse 1', '3/1'], ['Mine', null], ['Verse 9', '3/1']),
+    [
+      [0, 0, 'INTRO', 'made', true],
+      [1, 0, 'Verse 1', 'made', true],
+    ]
+  )
+})
+
+test('the first words before a made chart’s first section are a lead-in to it', () => {
+  assert.deepEqual(madeBindings(['Verse', '3/1'], ['Chorus', '5/1']), [
+    [0, 0, 'Verse', 'lead-in', true],
+    [1, 0, 'Verse', 'made', true],
+    [2, 0, 'Chorus', 'made', true],
+  ])
+})
+
+test('a chart that says no parts, or one of a sheet whose boxes are elsewhere, is not bound as made', () => {
+  assert.equal(madeBindings(['Verse', null], ['Chorus', null]), null)
+  assert.equal(madeBindings(['Verse', '3/1'], ['Chorus', '4/1']), null)
+  assert.equal(madeBindings(['Verse', '99/1']), null)
 })

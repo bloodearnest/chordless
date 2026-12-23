@@ -22,6 +22,9 @@
  * Then, rows of other words sure of the same verse cannot both be right (the sheet matching that sent every verse back to the
  * first): both are put to a person.
  *
+ * A chart that was made from the sheet (`sheet-chart.ts`) says which part of it each section is, and is bound by that and nothing else
+ * (`bindMade`).
+ *
  * Nothing here reads or writes stored data, and the same chart and sheet always give the same bindings.
  */
 import type { ReadChart } from './chart-read.ts'
@@ -54,9 +57,10 @@ export interface Binding {
    * `alternate`: a row of other words for the rows above it, marked by a footnote's "*" (How Great Thou Art's fifth row). `pickup`:
    * a row with words in the box's last bar only, the pickup into the next box's row of the same number (Way Maker's first CHORUS).
    * `within`: a section of the chart the sheet does not box, whose words are in this row of the box (Love Came Down's Tag, the end of
-   * its CHORUS 1): the box stands for both, and the order sung has the box's section, not this one
+   * its CHORUS 1): the box stands for both, and the order sung has the box's section, not this one. `made`: the chart's section was
+   * made from this row, and says so
    */
-  by: 'name' | 'words' | 'lead-in' | 'intro' | 'alternate' | 'pickup' | 'within' | 'none'
+  by: 'made' | 'name' | 'words' | 'lead-in' | 'intro' | 'alternate' | 'pickup' | 'within' | 'none'
   sure: boolean
   /** How alike its words and the section's are, 0 to 1 (0 with no words to say) */
   score: number
@@ -81,6 +85,35 @@ const boxStep = (box: number, from: number, to: number): PlayStep => ({
   spans: [[from, to]],
   pass: 1,
 })
+
+/**
+ * The bindings of a chart that was made from this sheet: each section is the part it says it is (`ReadSection.part`). Null for any
+ * other chart, and for one made from a sheet whose boxes are not where it has them (read again since, or another sheet), which is bound
+ * as any chart is. A box that no section is of has been taken out of the chart by a person, and is bound to nothing: it is not sung.
+ */
+export function bindMade(chart: ReadChart, form: ChartForm, melody: Score): Binding[] | null {
+  const boxes = sheetSections(melody)
+  const bindings: Binding[] = []
+  for (const section of form.sections)
+    for (const [variant, { sections }] of section.variants.entries()) {
+      const part = chart.sections[sections[0] as number]?.part
+      // (one a person added is of no part)
+      if (!part) continue
+      const box = boxes.findIndex(each => each.from === part.bar - 1)
+      if (box < 0) return null
+      const row = part.row - 1
+      // (and one a person copied is the part once)
+      if (bindings.some(each => each.box === box && each.row === row)) continue
+      bindings.push({ box, row, section: section.id, variant, by: 'made', sure: true, score: 1 })
+    }
+  bindings.sort((a, b) => a.box - b.box || a.row - b.row)
+  const [first] = bindings
+  if (!first) return null
+  // (the first words, before the first box with a name, are written in its section)
+  if (first.box === 1 && !boxes[0]?.name)
+    bindings.unshift({ ...first, box: 0, row: 0, by: 'lead-in', score: 0 })
+  return bindings
+}
 
 export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Binding[] {
   const boxes = sheetSections(melody)

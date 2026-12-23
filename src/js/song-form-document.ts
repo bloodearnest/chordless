@@ -13,7 +13,7 @@
  * what a person decided (an edited structure, a default chosen). Nothing here reads or writes stored data.
  */
 import { readChart } from './chart-read.ts'
-import { type Binding, bindSheet } from './form-binding.ts'
+import { type Binding, bindMade, bindSheet } from './form-binding.ts'
 import type { Score } from './score.ts'
 import { landingBars, playSteps, type SheetSection, sheetSections } from './score-structure.ts'
 import { boxLabel, type LabelPart, partName } from './section-label.ts'
@@ -23,7 +23,7 @@ import { ulid } from './ulid.ts'
 import { sha256Hex } from './utils/bytes.ts'
 
 /** The version of the code that works a form out: a form made by an older one is stale, and is worked out again */
-export const FORM_VERSION = 8
+export const FORM_VERSION = 9
 
 /**
  * A place the chart writes a section: "Chorus 1b". `at` is the chart's sections it is (`ReadChart.sections`, the same places as
@@ -40,7 +40,7 @@ export interface ChartPart {
 export interface SheetPart {
   id: string
   box: number
-  /** The box's name on the sheet ("CHORUS 1a"; "" for one with none); for a box named for two sections, the one this is ("TURNAROUND") */
+  /** The box's name on the sheet ("CHORUS 1a"; "" for one with none); for a box named for two sections, the one this is ("TURNAROUND"); for a section made from it, the section's */
   name: string
   row: number
   /** The chart's part (`ChartPart.id`) it is; null for one the chart has not (an intro only the sheet has), or one not placed */
@@ -153,7 +153,8 @@ export async function formDocument(
 ): Promise<FormDocument> {
   const chart = readChart(chordpro)
   const form = chartForm(chart)
-  const bindings = sheet ? bindSheet(chart, form, sheet.score) : []
+  const made = sheet && bindMade(chart, form, sheet.score)
+  const bindings = made ?? (sheet ? bindSheet(chart, form, sheet.score) : [])
   const boxes = sheet ? sheetSections(sheet.score) : []
   // (a form of an older version keeps nothing: its structures named sections, not the parts sung)
   const previous = options.previous?.v === 3 ? options.previous : null
@@ -197,8 +198,13 @@ export async function formDocument(
   const partOf = new Map<Binding, SheetPart>()
   const sheetOnly = new Map<string, FormDocumentSection>()
   const unplaced: SheetPart[] = []
+  const labelOf = ({ section, variant }: Binding) => {
+    const { chart: places } = byFormId.get(section as string) as FormDocumentSection
+    return (places[variant as number] as ChartPart).label
+  }
   for (const binding of bindings) {
-    const name = boxName(binding.box)
+    // (made from the sheet: as the chart's own section is labelled)
+    const name = binding.by === 'made' ? labelOf(binding) : boxName(binding.box)
     const part: SheetPart = {
       id: idFor(sheetKey({ ...binding, name })),
       box: binding.box,
@@ -272,7 +278,10 @@ export async function formDocument(
           ['ending', 'outro', 'tag', 'coda'].includes(kinds.get(binding.section) as string)
       )
     const doubts = new Set<Doubt>()
-    const goes = goesOf(sheet.score, bindings, closes)
+    // (a box of a chart made from the sheet that no section is of any more: a person took it out)
+    const goes = goesOf(sheet.score, bindings, closes).filter(go =>
+      bindings.some(binding => binding.box === go.box)
+    )
     // (a box named for two sections, bound to one, "INTRO / TURNAROUND": the first time the sheet comes to it is the first, each
     // time after, from other boxes, the next (God Is Able's turnaround is its intro's box, gone back to by a D.C.))
     const visits = new Map<number, number>()
@@ -288,7 +297,8 @@ export async function formDocument(
           binding.section !== null &&
           !['pickup', 'alternate', 'within'].includes(binding.by)
       )
-      if (part === null || labels.length < 2 || new Set(mine.map(b => b.section)).size > 1)
+      // (a chart made from the sheet has a section for each already, or one that is both)
+      if (part === null || made || labels.length < 2 || new Set(mine.map(b => b.section)).size > 1)
         return part
       const label = labels[Math.min(visit, labels.length) - 1] as LabelPart
       const section = form.sections.find(
@@ -305,13 +315,15 @@ export async function formDocument(
     // (a section with words sung again straight after itself is a step again: shown as one, with how many times, "Chorus ×2"; one
     // without words, an intro or an instrumental, is played as long as it is played, and is one step however many times its music
     // repeats, the owner: the times that matter are the sung ones)
-    // (two boxes of it in a row, Shout Of The King's two INSTRUMENTAL boxes, are one step too: the first)
+    // (two boxes of it in a row, Shout Of The King's two INSTRUMENTAL boxes, are one step too: the first. A chart made from the sheet
+    // has a section for each, and both are played)
     const sectionOf = (part: SheetPart | null) => (part ? home.get(part.id) : undefined)
     const steps = sung.filter((part, k) => {
       const section = sectionOf(part)
       if (k === 0 || part === null) return true
       if (section?.words) return true
-      return section !== sectionOf(sung[k - 1] as SheetPart | null)
+      const before = sung[k - 1] as SheetPart | null
+      return made ? part.id !== before?.id : section !== sectionOf(before)
     })
     if (steps.length && steps.every(part => part !== null)) {
       for (const doubt of readingDoubts(sheet.score)) doubts.add(doubt)
@@ -381,19 +393,22 @@ export function goesOf(
     bindings.filter(binding => binding.by === 'lead-in').map(binding => binding.box)
   )
   // (a row of alternative words, or a pickup into the next box, is no verse to sing)
-  const rows = (box: number) =>
-    Math.max(
-      1,
-      ...bindings
-        .filter(
-          binding =>
-            binding.box === box &&
-            binding.by !== 'alternate' &&
-            binding.by !== 'pickup' &&
-            binding.by !== 'within'
-        )
-        .map(binding => binding.row + 1)
-    )
+  const verses = (box: number) => {
+    const sung = bindings
+      .filter(
+        binding =>
+          binding.box === box &&
+          binding.by !== 'alternate' &&
+          binding.by !== 'pickup' &&
+          binding.by !== 'within'
+      )
+      .map(binding => binding.row)
+    return sung.length ? [...new Set(sung)].sort((a, b) => a - b) : [0]
+  }
+  const rows = (box: number) => verses(box).length
+  /** The row a box sings the nth time: its last, once each has been sung */
+  const rowAt = (box: number, times: number) =>
+    verses(box)[Math.min(times, rows(box) - 1)] as number
   const landings = new Set(landingBars(score.measures))
   const sung = new Map<number, number>()
   const goes: { box: number; row: number }[] = []
@@ -418,7 +433,7 @@ export function goesOf(
     if (last?.box !== step.section || again) {
       const times = sung.get(step.section) ?? 0
       sung.set(step.section, times + 1)
-      goes.push({ box: step.section, row: Math.min(times, rows(step.section) - 1) })
+      goes.push({ box: step.section, row: rowAt(step.section, times) })
     }
     last = { box: step.section, pass: step.pass }
   }
@@ -437,7 +452,7 @@ export function goesOf(
     for (const go of round) {
       const times = sung.get(go.box) as number
       sung.set(go.box, times + 1)
-      sungThrough.push({ box: go.box, row: Math.min(times, rows(go.box) - 1) })
+      sungThrough.push({ box: go.box, row: rowAt(go.box, times) })
     }
   return [...sungThrough, ...closing]
 }

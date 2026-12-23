@@ -177,8 +177,6 @@ storage/sync
   by hand. Not built: the limits (`RANGE_LIMITS`) as a preference, so a group of altos or a younger group can have
   their own
 - variants and editing a chart: plan in docs/VARIANTS.md (origin on each variant, the space's default, a chart editor for fixes and arrangements; the picker's cards and the versions list are built)
-- the form of a chart made from a lead sheet: bind each section to the sheet's part it was made from, not by its words (docs/RECONCILE.md,
-  "Still to do"). Needed before the church's existing songs are given their SongSelect Leadsheet versions
 - conflict resolution (currently Drive wins when edited on two devices, and the local edit is
   silently dropped). Idea: keep the losing edit as a conflict copy of the setlist instead.
   Left for now: with immediate sync of the changed record (below) two devices rarely edit the

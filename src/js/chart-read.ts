@@ -7,7 +7,7 @@
  * Nothing here reads or writes stored data, and the same text always gives the same form.
  */
 import type { ChartLine, ChartMetadata, ChartSection, ParsedChart } from './data-types.ts'
-import { CHORDS_ONLY } from './parser.ts'
+import { CHORDS_ONLY, SHEET_PART } from './parser.ts'
 import { type Label, parseLabel } from './section-label.ts'
 import {
   DEFAULT_NASHVILLE_MINOR,
@@ -76,6 +76,8 @@ export interface ReadSection {
   lines: ReadLine[]
   /** `{x_chordless_chords_only: yes}`: its words are not the song's (`ChartSection.chordsOnly`) */
   chordsOnly?: true
+  /** `{x_chordless_part: 9/2}`: the part of the lead sheet it was made from, the bar its box starts at and its row, from 1 */
+  part?: { bar: number; row: number }
   /** Text after the label's directive on its line, trimmed: `{comment: Chorus} (first time a cappella)` (in `label.note` too) */
   after: string | null
   /** Which of `ReadChart.source` holds its label (null for lines before any label) */
@@ -252,6 +254,9 @@ export function readChart(content: string): ReadChart {
           sections.push(current)
         } else if (part.name === CHORDS_ONLY && part.value !== null) {
           if (current && part.value === 'yes') current.chordsOnly = true
+        } else if (part.name === SHEET_PART && part.value !== null) {
+          const [, bar, row] = /^([1-9]\d*)\/([1-9]\d*)$/.exec(part.value) ?? []
+          if (current && bar && row) current.part = { bar: Number(bar), row: Number(row) }
         } else if (part.value !== null && part.name) {
           directives.push(part)
           if (part.name === 'key' && key === null && !sections.length) key = part.value

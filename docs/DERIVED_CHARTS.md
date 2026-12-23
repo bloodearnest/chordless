@@ -213,7 +213,7 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
 
 - **What the detector compares** (`deriveSections` and `toChordPro`): it leaves out what a chart leaves out (chords between two words
   that a chart would not write, bars with nothing sung), and is what the detector was measured with. Nobody sees it.
-- **What is stored and shown** (`sheetChart`, `src/js/sheet-chart.ts`; `GENERATOR_VERSION` 2): the lead sheet's version of the song is the
+- **What is stored and shown** (`sheetChart`, `src/js/sheet-chart.ts`; `GENERATOR_VERSION` 3): the lead sheet's version of the song is the
   lead sheet. A song drawn in the sheet's structure (docs/RECONCILE.md, "Structures") puts its lines out with the same code (`linesOfPart`), so it reads the
   same with a structure and without:
   - **every chord the sheet has**, those between words and at the end of a line too;
@@ -224,6 +224,12 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
   - a box of a bar or two before the first name is the first words of the section it leads into. Any other box with no name is INTRO (first,
     with no words), what the ChordPro calls the section with its words, or "Section";
   - `{keychange}` where the sheet's key signature changes;
+  - **which part of the sheet each section was made from**, after its label: the bar its box starts at and its row of words, both counted from 1:
+
+        {comment: VERSE 2}
+        {x_chordless_part: 5/2}
+
+    The song's form binds the section by this (docs/RECONCILE.md, "The chart made from the sheet"), and nothing else reads it. It is not shown;
   - **a singer's own words over an instrumental** (an intro, instrumental, interlude, turnaround or riff whose words the ChordPro has not got) are kept, and
     the section says that only its chords are shown to start with:
 
