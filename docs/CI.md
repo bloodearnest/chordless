@@ -49,9 +49,9 @@ Update any already-enabled auto-merge requests to use merge commits too.
 | Unit tests | Linux, Chromium | `just test-unit` | - |
 | Coverage | Linux | `just coverage-check`, on the two runs' reports | node, unit |
 | End to end | Linux, Chromium (two shards) | `just test-e2e chromium` | - |
+| End to end | Linux, WebKit (two shards) | `just test-e2e webkit` (advisory: a failure shows, and blocks nothing) | - |
 | Performance | Linux, Chromium | `just performance` | - |
 | Smoke test | Linux | `just smoke` (a local preview of the build, asked what a deploy's smoke test asks) | - |
-| End to end | macOS, WebKit | `just test-e2e webkit` (advisory: not in `ci-ok`) | - |
 | End to end | Windows, Edge (two shards) | `just test-e2e msedge` | - |
 | Advisories | Linux | `just advisories` (advisory: not in `ci-ok`) | only when `package-lock.json` changed |
 | Terraform | Linux | `just lint-infra` | only when `infra/` changed |
@@ -62,12 +62,30 @@ A pull request that changes only notes (`docs/` except `docs/openapi.json`, and 
 nothing shipped is made from them. (Other Markdown, such as the READMEs, may ship, so it runs CI. A change to `docs/coverage-floor.json` alone is not checked until the next code change.) Runs with no base to compare, as on `main` before a deploy, always run everything.
 
 `ci-ok` is the one required check, so jobs can be renamed, split or skipped without touching the
-ruleset. The Windows end-to-end job is required too (it is in `ci-ok`'s `needs`), and the macOS one is **advisory** (its own job, `e2e-macos`, outside `ci-ok`: a pull request shows its result, and a failure, and is blocked by neither; decided 2026-11-23, when GitHub's macOS pool left merges waiting for a runner for an hour). They are
-slow (4 to 6 minutes against Linux's 2) and their runners flaky (macOS: see "A job that never gets a runner", below), so they skip the tests tagged `@logic`
-(`--grep-invert @logic`): about half of them, the ones that do not depend on the browser or the platform
-(`docs/TESTING.md`). Linux runs every test, every time. The weekly run (Mondays, 06:00 UTC) and a run by hand run them all, so a break only they would catch is found within a week.
+ruleset. The Windows end-to-end job is required too (it is in `ci-ok`'s `needs`). It is slow (4 to 6 minutes against
+Linux's 2), so on a pull request it skips the tests tagged `@logic` (`--grep-invert @logic`): about half of them, the ones
+that do not depend on the browser or the platform (`docs/TESTING.md`). So does WebKit. Chromium on Linux runs every test,
+every time. The weekly run (Mondays, 06:00 UTC) and a run by hand run them all, so a break only they would catch is found
+within a week.
 
-**A deploy does not run them** (`deploy.yml` calls `ci.yml` with `slow-e2e: skip`, which leaves out the macOS and Windows jobs and the watchdog for their runners). The pull request has passed both on this same tree, a reusable workflow's caller waits for every job in it (so they could not run alongside the deploy without being a workflow of their own), and a deploy waiting for a macOS runner is the one place that capacity problem cost something real (2026-11-23: two of six deploys). Linux Chromium, the unit and node tests, lint and the build still gate it. What this gives up is a break that only the merged result shows, on WebKit or Edge only, seen at the next pull request or the weekly run, not before the deploy.
+**WebKit (Safari's engine) runs in two places** (decided 2026-12-23):
+
+- **On every pull request, on Linux:** two shards in the `e2e-linux` matrix, with Playwright's build of WebKit for Linux. It
+  always gets a runner. It is **advisory** while it is new there (`continue-on-error`): a failure shows on the pull request
+  and does not stop a merge. Take that line out to make it required, once it has been steady.
+- **Every day, on a Mac:** `macos-webkit.yml`, every test, on `main`. It is what is nearest to Safari itself: Linux's build
+  has other fonts, media and system parts. A break only a Mac shows is found within a day, after the merge. Its schedule
+  (21:23 UTC) is early on purpose: in December 2026 GitHub started this repository's daily schedules 6 to 8 hours late, which makes
+  it about 04:00, and of the 165 macOS attempts of 19 to 23 December, 64 got no machine but none of the 10 between 02:00 and
+  12:59 UTC. If schedules start on time again, move it.
+
+It was the Mac's job that ran on pull requests until then. GitHub is often short of Macs ("A job that never gets a runner",
+below), so many pull requests ended with a failed run and no WebKit result at all.
+
+**A deploy does not run them** (`deploy.yml` calls `ci.yml` with `slow-e2e: skip`, which leaves out the Windows and WebKit
+jobs). The pull request has run both on this same tree, and a reusable workflow's caller waits for every job in it. Linux
+Chromium, the unit and node tests, lint and the build still gate it. What this gives up is a break that only the merged
+result shows, on WebKit or Edge only, seen at the next pull request, the daily or the weekly run, not before the deploy.
 
 `just ci` runs the Linux jobs' checks in order, and fails if they changed any file. CI never writes to
 the repository: it does not retake the Help pictures (fonts differ between machines), record stats or
@@ -75,7 +93,7 @@ lower the coverage floor; `just test` still does all three locally.
 
 How many Playwright workers each end-to-end job runs is set in `ci.yml` (`CHORDLESS_WORKERS`), from
 how long the tests took (2026-10-25): Linux 2.0 minutes with three, 2.4 with two; macOS 3.8 with two,
-4.8 with three (it has three processors); Windows 4.2 either way, so three. Locally it is one for
+4.8 with three (it has three processors; without the `@logic` tests); Windows 4.2 either way, so three. Locally it is one for
 every two processors. Linux Chromium and Windows Edge each run two parallel shards with three
 workers per runner. Every scheduled shard must pass for `ci-ok`. To reproduce the first shard
 on a pull request, use `CHORDLESS_WORKERS=3 just test-e2e chromium --shard=1/2` or
@@ -93,8 +111,8 @@ and move whole development files between the halves by editing the list. Check w
 that the two selections together match `just test-e2e msedge --list` exactly once, with
 and without the PR filter.
 
-Both Chromium shards also run on deploy. The unit job saves the shared Linux cache, and the
-first Edge shard saves the Windows cache.
+Both Chromium shards also run on deploy. The unit job saves the shared Linux cache, the first Edge shard
+the Windows cache, and the first WebKit shard its browser (on the weekly run: a deploy has no WebKit job).
 
 The weekly schedule also runs `just test-fuzz` with a seed derived from the workflow run ID.
 The job summary records the command to replay it. A rerun keeps the same seed. This job runs
@@ -180,14 +198,14 @@ manual monitor. Deploys remain independent of the monitor.
 
 ### A job that never gets a runner (`.github/workflows/rerun-unacquired.yml`)
 
-The macOS jobs run on GitHub's arm64 pool, which is at times short of capacity (its own annotation says so).
+The daily macOS job (`macos-webkit.yml`) runs on GitHub's arm64 pool, which is at times short of capacity (its own annotation says so).
 A job that waits about 15 minutes for a runner is cancelled with "The job was not acquired by Runner of type
-hosted even after multiple attempts", and the run then failed as a whole, because `ci-ok` counted it (it no longer does: macOS is advisory, below and above). That
+hosted even after multiple attempts", and the run then failed as a whole, because `ci-ok` counted it (a pull request has no macOS job now). That
 says nothing of the code: on 2026-11-16 three of the day's attempts were lost to it, and a deploy was missed.
 Over the 43 macOS attempts before that, 38 passed, none failed a test, and one was a capacity cancel (the
 others were superseded by a newer push, or by hand).
 
-When a CI run ends in failure, `rerun-unacquired.yml` runs `scripts/ci/rerun-unacquired.sh`, which
+When that run, or a CI run (for its Windows jobs), ends in failure, `rerun-unacquired.yml` runs `scripts/ci/rerun-unacquired.sh`, which
 re-runs the failed jobs (`gh run rerun --failed`) **only if every job that failed or was cancelled, apart from
 `ci-ok`, had no runner and carries that annotation**. It leaves alone:
 
@@ -202,41 +220,39 @@ re-runs the failed jobs (`gh run rerun --failed`) **only if every job that faile
 It also re-runs a run that the **watchdog** cancelled (below): its jobs are then cancelled with "canceled by
 @github-actions", which a person's cancel, with their own name, is not.
 
-**The watchdog** (`watch-runners` in `ci.yml`, "Watch for a runner", `scripts/ci/watch-unacquired.sh`) is there
+**The watchdog** (`watch-runners` in `macos-webkit.yml`, "Watch for a runner", `scripts/ci/watch-unacquired.sh`) is there
 so that a stuck job is retried in minutes and not after GitHub's own 15. A job that gets a runner does so in
 seconds (34 of 38 macOS jobs: 6 s; four waited 5 to 10 minutes, and GitHub appears to try again about every 5).
 There is no way to cancel or re-run one queued job, so the watchdog polls the run's jobs every 20 seconds and
 **cancels the run only when all of this holds**, and has held for a minute (the instant between one job
 finishing and the next starting looks the same):
 
-- **no other job is running**, so nothing in progress is lost to the cancel: it waits for the other end-to-end
-  jobs to finish;
+- **no other job is running**, so nothing in progress is lost to the cancel: it waits for any other
+  job to finish;
 - **no job has failed** (a failed run is not retried, so there is nothing to gain);
 - a job has been **waiting for a runner for at least three minutes** since it was queued.
 
-It then says so in the run's summary, and the re-run above does the rest. It looks only at the run's own jobs
-(in a Deploy run, those named "CI / …", not the deploy's own, which wait for CI), leaves `ci-ok` out, does
-nothing at attempt 3, and always exits 0. It needs `actions: write`, so `deploy.yml` gives its call of CI that;
-a pull request from Dependabot or a fork has a read-only token, where the cancel is refused and nothing
-happens. `ci-ok` does not wait for it. Its cases, and the reason for each condition (take one away and a test
-fails), are in `tests/flaky-summary.node.test.ts`. **Not known until it has run for real:** whether a fresh
-request gets a runner sooner than the old one would have (the summary says when it cancelled, so a week of
-runs will show it), and whether the text of a cancel by the workflow's token is as the re-run expects
-(`canceled by @github-actions`): if not, a cancelled run is simply not re-run, as before.
+It then says so in the run's summary, and the re-run above does the rest. It looks only at the run's own jobs,
+does nothing at attempt 3, and always exits 0. It needs `actions: write`. Its cases, and the reason for each condition (take one away and a test
+fails), are in `tests/flaky-summary.node.test.ts`. A cancel by the workflow's token does read as the re-run expects, and
+a run was re-run by it to its third attempt (#729, #737). If the third gets no Mac either, the day's run fails and GitHub
+emails so: it says nothing of the code, and the next day's asks again.
 
 It checks out only the default branch and takes nothing from the run but its numbers and commit SHA, in `env`
 (zizmor's `dangerous-triggers` is ignored for this one file, in `.github/zizmor.yml`, for that reason). It
 always exits 0: it must never be what fails a run. The cases are tested in `tests/flaky-summary.node.test.ts`
 with a fake `gh`.
 
-It listens to CI only, not Deploy: a deploy does not run the macOS and Windows jobs, so it never has a job
-waiting for a runner, and listening to it only added a run of this workflow for every deploy. GitHub cannot
-filter `workflow_run` by conclusion, so every CI run that finishes still makes one: "skipped" when the run
-passed, and "success" when it looked and found nothing to re-run (a real failure, or a newer push).
+It listens to the macOS run and to CI, not Deploy: a deploy has no job that waits for a scarce runner, and listening to
+it only added a run of this workflow for every deploy. GitHub cannot filter `workflow_run` by conclusion, so every run that
+finishes still makes one: "skipped" when the run passed, and "success" when it looked and found nothing to re-run (a real
+failure, or a newer push).
 
-**Done 2026-11-23, when it did outlast this:** the macOS job is advisory (`e2e-macos`, not in `ci-ok`), and a deploy does not run it. The watchdog and the re-run still retry it, so its result usually arrives, but nothing waits for it. Not done, and the other options: an Intel macOS runner (`macos-15-intel`, a
-separate pool, slower), or macOS only on `main` with Linux WebKit on pull requests (loses the real Safari
-engine before merge, which has caught a WebKit-only bug: `docs/test-catches.jsonl`, 2026-10-22).
+**How it got here.** On 2026-11-23, when the shortage left merges waiting for an hour, the macOS job became advisory. On
+2026-12-23, with runs on several pull requests failing after three attempts and no Mac, it left pull requests for a daily run, and WebKit on Linux
+took its place there. That option had been turned down in November because a Mac had once caught a WebKit-only bug before a
+merge (2026-10-22: going back twice quickly). A result on every pull request, from the same engine on Linux, was judged
+worth more than a Mac's on some.
 
 ## Actions, and why so few
 
@@ -339,7 +355,7 @@ passed. The same stamp spares a developer's `just lint` the network once a lockf
 
 A pull request can read `main`'s caches but not save any, and `main` never reads a pull request's, so
 nothing a pull request does can end up in what `main` builds. Caches are saved on `main` only, by one
-job per key: unit tests (Linux packages, Chromium), lint (its tools), and the macOS and Windows jobs
+job per key: unit tests (Linux packages, Chromium), lint (its tools), WebKit's first shard on Linux, and the macOS and Windows jobs
 (their own). A weekly run of CI on `main` keeps them from expiring (GitHub drops a cache unused for a
 week). The deploy job uses no cache at all.
 

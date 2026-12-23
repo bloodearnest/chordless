@@ -19,8 +19,8 @@ mostly): they write a great deal of the code, but under human direction and
 review, and the design, the priorities and the decisions are the author's.
 
 The tests, the docs and the checks in CI are what keep that honest. There are
-3500+ automated tests, and they run on Linux, macOS and Windows on every
-change.
+3500+ automated tests, and they run on Linux and Windows, in the engines of
+Chrome, Edge and Safari, on every change, and on a Mac every day.
 
 ## Why Chordless?
 
