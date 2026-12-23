@@ -4,6 +4,7 @@ import type { Space } from '../js/data-types.ts'
 import { defaultSpaceOf, setDefaultSpaceId } from '../js/default-space.ts'
 import type { SignInState } from '../js/google-auth.ts'
 import { goTo } from '../js/navigation.ts'
+import { rich } from '../js/rich-text.ts'
 import { isOneOfMine, listSpaces, updateSpace } from '../js/space.ts'
 import { teamColours } from '../js/team-colours.ts'
 import { TeamSpacesAddedEvent } from '../js/team-memberships.ts'
@@ -24,7 +25,6 @@ import {
 import './space-card.ts'
 import { SpaceGoneEvent } from './space-manager.ts'
 import './space-manager.ts'
-import './storage-summary.ts'
 
 /**
  * Account and Teams (docs/ACCOUNT.md): who is signed in, then the Personal space and the Teams on
@@ -245,10 +245,9 @@ export class AccountPage extends LitElement {
             <a class="btn" id="join" href="/join">${t('invite-join-link')}</a>
           </div>
         </section>
-        <div class="panel">
-          <h3>${t('account-device-heading')}</h3>
-          <storage-summary></storage-summary>
-        </div>
+        <p class="hint" id="device-storage">
+          ${rich('account-device-storage', undefined, { about: words => html`<a href="/about">${words}</a>` })}
+        </p>
       </div>
       <app-modal
         ${ref(this._dataModal)}

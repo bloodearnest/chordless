@@ -270,8 +270,8 @@ export const statusStyles = css`
     --look: var(--text-tertiary, #95a5a6);
     display: flex;
     align-items: center;
-    gap: 1rem;
-    margin: 0.75rem 0;
+    gap: 0.75rem;
+    margin: 0.5rem 0;
   }
 
   .status[data-look='good'] {
@@ -291,32 +291,53 @@ export const statusStyles = css`
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 3.5rem;
-    height: 3.5rem;
+    width: 2rem;
+    height: 2rem;
     border-radius: 50%;
-    border: 3px solid var(--look);
+    border: 2px solid var(--look);
     background: color-mix(in srgb, var(--look) 18%, transparent);
   }
 
   /* Something that is on has a glow around it */
   .status[data-look='good'] .status-badge {
-    box-shadow: 0 0 0.75rem color-mix(in srgb, var(--look) 70%, transparent);
+    box-shadow: 0 0 0.4rem color-mix(in srgb, var(--look) 70%, transparent);
   }
 
   .status-text {
     display: flex;
     flex-direction: column;
-    gap: 0.15rem;
+    gap: 0.1rem;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .status-label {
-    font-weight: 700;
-    font-size: var(--font-ui);
+    font-weight: 600;
+    font-size: var(--font-ui-small);
   }
 
   .status-detail {
     font-size: var(--font-ui-small);
     opacity: 0.75;
     line-height: 1.3;
+  }
+
+  /* A status as a settings row (renderStatusRow) */
+  .setting.status-row .setting-words {
+    flex-basis: 14rem;
+  }
+
+  .status-row h4 {
+    margin: 0;
+    font-size: inherit;
+  }
+
+  .status-row .status {
+    margin: 0.25rem 0 0;
+  }
+
+  .status-more {
+    flex: 1 1 100%;
+    min-width: 0;
   }
 `

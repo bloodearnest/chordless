@@ -541,7 +541,8 @@ account-churches-create = Create a church
 account-personal-heading = Personal Space
 account-personal-hint = Your own library, just for you: try out Chordless, or keep songs and setlists for events that are not your church's, such as a wedding, a small group or a concert.
 # { $names } is the Teams that were put on this device, a list.
-account-device-heading = This device
+# <about> is a link to the About page.
+account-device-storage = What this device keeps, and how much room it takes, is on the <about>About page</about>.
 
 account-link-google = Connect Google account
 account-logout = Log out
@@ -563,13 +564,6 @@ account-signed-in = Signed in.
 account-signin-failed = Signing in failed: { $reason }
 account-logged-out = Logged out on this device.
 account-logout-failed = Logging out failed: { $reason }
-
-storage-heading = Storage Usage
-storage-browser-data = Song and setlist data
-storage-app-cache = Application code
-storage-media-cache = Media Data (e.g. Pads)
-storage-unreadable = Unable to read local storage details.
-storage-footnote = Data stored on this device only.
 
 ## Preferences
 
@@ -673,7 +667,7 @@ wake-ask-again = Ask again
 
 ## About (the version, updates, offline use, install and storage)
 
-about-version-heading = Version
+about-app-heading = The app on this device
 about-technical-details = Technical details
 about-client-contract = Local schema { $schema } · API v{ $api }
 about-client-build = Build { $build }
@@ -1667,7 +1661,6 @@ footer-terms = Terms of service
 footer-licences = Open source licences
 footer-ios-debugging = iOS Debugging
 
-about-heading = About Chordless
 about-blurb = Chordless shows the lyrics and chords of worship songs for church, as a setlist you can arrange and play from. Chords can be hidden or shown for each verse, the key can be changed, and one touch moves between songs. It works offline, and your songs and setlists are kept on your device and by Chordless.
 
 home-create = Create new setlist

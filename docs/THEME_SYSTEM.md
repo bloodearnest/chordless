@@ -64,9 +64,10 @@ between rows, not a box around each.
 - A row is at least 2.75rem (44px) high, to tap.
 - Where rows would make a dialog scroll on a phone, fold the lesser ones in a `<details class="setting-fold">` (the player's
   settings do it with the click's; the Media player page, which can scroll, shows them all).
+- A state, not a setting (About: the version, offline, storage) is `renderStatusRow` (`status-view.ts`): a heading, its badge
+  with a word and why, and what can be done about it on the right.
 
-The media player's settings, Preferences and the usage reports checkbox (the privacy page) are made of these; About is still to
-be moved (TODO, "preferences").
+The media player's settings, Preferences, the usage reports checkbox (the privacy page) and About are made of these.
 
 ## Chart colours and fonts
 

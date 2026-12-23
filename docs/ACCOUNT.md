@@ -33,7 +33,6 @@ keeps the scopes apart: the account first, then one card per space, then the dev
 | `people-list.ts`, `person-rows.ts` | The one list of a space's people: a Team's members, invites and visiting leaders, or a Personal space's leaders (the first section of the space page) |
 | `team-membership-panel.ts`, `team-licence-panel.ts`, `team-storage-panel.ts` | A Team's place for the person (stop sharing, leave), its CCLI licence number and its storage (sections of the space page) |
 | `space-export-panel.ts` | The panel of the Data modal (export and import). It takes the space it is given |
-| `storage-summary.ts` | The device |
 | `team-space-wizard.ts` (`/account/new`), `team-join.ts` (`/join`) | Making a Team, and joining one: docs/SPACES.md |
 | `media-page.ts` (`/media`) | The media player and the pad sets |
 
@@ -77,8 +76,7 @@ Personal and Team Spaces
 To join a Team, open the invite link its admin sent you.
 [Create a new Team]
 
-This device
-  Browser data 2.1 MB · App cache 6 MB · Media cache 180 MB
+What this device keeps, and how much room it takes, is on the About page.
 ```
 
 ### The account card
@@ -139,8 +137,8 @@ the sign-in backup (download, import), which were for fixing a sign-in and are n
 
 ### This device
 
-The browser's own total for the app's data, and the caches (the app, and media), which belong to the
-device and not to a space.
+A link to the About page (`device-data.ts`), which has the browser's own total for the app's data and the caches (the app, and
+media). They belong to the device and not to a space, and were once shown here too (`storage-summary.ts`, removed).
 
 ## The space page: `/account/space/<id>`
 

@@ -83,6 +83,9 @@ export class DeviceData extends LitElement {
     buttonStyles,
     css`
       :host { display: block; }
+      .panel { padding: 1rem; }
+      .panel h3 { margin-bottom: 0.5rem; }
+      .panel p { margin-bottom: 0.5rem; }
       ul { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-direction: column; }
       li { font-size: var(--font-ui-small); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; padding: 0.4rem 0; border-top: 1px solid var(--panel-border, rgb(128 128 128 / 0.25)); }
       li:first-child { border-top: none; }
@@ -91,7 +94,7 @@ export class DeviceData extends LitElement {
       h4 { margin: 1rem 0 0.25rem; font-size: var(--font-ui-small); text-transform: none; }
       .total { font-weight: 600; }
       .actions { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
-      .actions .btn { min-height: 2.75rem; padding: 0.5rem 1rem; }
+      .actions .btn { min-height: 2.75rem; padding: 0.5rem 1rem; font-size: var(--font-ui-small); }
       .pending { flex-basis: 100%; box-sizing: border-box; min-width: 0; max-width: 100%; border: 1px solid var(--panel-border, rgb(128 128 128 / 0.35)); border-radius: 6px; padding: 0.75rem; }
       .pending p { margin: 0 0 0.5rem; font-size: var(--font-ui-small); }
       .row { display: flex; flex-wrap: wrap; gap: 0.5rem; }

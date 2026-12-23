@@ -60,7 +60,7 @@ describe('account-page', () => {
   const cards = (el: AccountPage) =>
     Array.from(el.shadowRoot?.querySelectorAll<SpaceCard>('space-card') ?? [])
 
-  it('shows the account, a card for each space, and the device', async () => {
+  it('shows the account, a card for each space, and where to see what the device keeps', async () => {
     const first = await space('First')
     const second = await space('Second')
     setDefaultSpaceId(first.id)
@@ -70,7 +70,9 @@ describe('account-page', () => {
     expect(cards(el).map(card => card.space.id)).to.include.members([first.id, second.id])
     // (a team is made by a church's admin, on the church's page: there is no Drive team to make here)
     expect(el.shadowRoot?.querySelector('a#create-team')).to.equal(null)
-    expect(el.shadowRoot?.querySelector('storage-summary')).to.not.equal(null)
+    expect(el.shadowRoot?.querySelector('#device-storage a')?.getAttribute('href')).to.equal(
+      '/about'
+    )
     expect(el.shadowRoot?.textContent).to.contain('invite link')
   })
 
