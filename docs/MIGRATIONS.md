@@ -7,6 +7,28 @@ for the planned compatibility policy.
 The rules for what a table looks like (`STRICT`, foreign keys, ids, `WITHOUT ROWID`, `CHECK`s) are in
 [SCHEMA_RULES.md](SCHEMA_RULES.md); this file is how a change of shape is rolled out.
 
+## Changing a stored format and its API
+
+1. **Expand.** Make the Cloudflare D1 database additions compatible with the running
+   Worker and rollback targets. Production deploys the Worker before applying migrations.
+   Ship the migration before any code that requires it, or keep that code disabled until
+   the migration completes. Add compatible reads before a client starts writing new fields.
+2. **Migrate.** Keep both representations usable during the transition. Backfill where
+   needed and test retry after interruption. Replay an offline edit against a newer record
+   and check that unknown fields, explicit deletions and pending edits survive. For
+   example, an older client can turn an unfamiliar setting into a deletion on its second
+   sync even when the API accepts both requests.
+3. **Retire.** Check [protected releases and rollback targets](BETA_CHANNEL.md#which-versions-stay-live)
+   before retiring an API. Remove an old representation only once every supported API
+   and deployable Worker can do without it. Keep the local IndexedDB database upgrade
+   path for offline devices after their API retires.
+
+`just released-api` checks the candidate’s declared local IndexedDB database range
+against **every published client**. Its version must be at least the highest shipped
+version and its upgrade floor must cover the lowest published floor. A reservation
+without a publication does not change either bound. The check reads release metadata.
+The [upgrade tests](#tests) exercise the actual migrations.
+
 ## The local IndexedDB database
 
 One local IndexedDB database per space (named by the space's id), opened by `ChordlessDB.init()` in `src/js/db.ts`.

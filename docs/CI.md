@@ -505,6 +505,8 @@ Nothing planned here that is not in `infra/TODO` (a rollback drill, a deploy fre
 
 The production deploy job runs one at a time and checks out the full tag history.
 Like the GitHub lint job and local `just ci`, it runs [`just released-api`](API.md#checking-changes-against-older-clients).
+It checks API support for protected clients and the [local IndexedDB database
+upgrade range](MIGRATIONS.md#changing-a-stored-format-and-its-api) for all published clients.
 Checking again under the deployment lock covers releases that landed while CI ran.
 A failure stops the job before reserving a new client version or deploying the Worker.
 For a local run, refresh release tags with `git fetch origin --tags`.

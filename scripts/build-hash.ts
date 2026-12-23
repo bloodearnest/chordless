@@ -28,11 +28,15 @@ const contentOf = (path: string): Buffer => {
 
 // A Worker-only deploy must not create a new client release. Include the contract
 // in both identities, even if a change to it leaves the bundle bytes untouched.
-export function buildManifest(dist: string) {
-  const contract = {
+export function clientContract() {
+  return {
     apiMajor: CLIENT_API_VERSION,
     indexedDB: { version: DB_VERSION, oldestUpgradable: OLDEST_UPGRADABLE },
   }
+}
+
+export function buildManifest(dist: string) {
+  const contract = clientContract()
   const clientHash = createHash('sha256').update(JSON.stringify(contract)).update('\0')
   const hash = createHash('sha256')
   for (const path of filesIn(dist)) {

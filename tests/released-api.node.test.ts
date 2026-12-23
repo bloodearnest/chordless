@@ -66,3 +66,43 @@ test('missing history, orphan publications and unpublished rollback targets fail
     /Missing published client record/
   )
 })
+
+test('retiring an API keeps the full local IndexedDB database upgrade path', () => {
+  const candidate = { apiMajor: 2, indexedDB: { oldestUpgradable: 14, version: 18 } }
+  const v2 = { supported: [2], retired: [1] }
+  const recent = releases
+    .slice(2)
+    .map(r => ({ ...r, indexedDB: { oldestUpgradable: 16, version: 17 } }))
+  const check = (indexedDB: typeof candidate.indexedDB) => {
+    const history = [{ ...releases[0], indexedDB }, ...recent]
+    const published = history.map(r => r.version).reverse()
+    return protectedClients(published, history, [], v2, candidate)
+  }
+  assert.deepEqual(check({ oldestUpgradable: 14, version: 18 }), [...recent].reverse())
+  assert.throws(() => check({ oldestUpgradable: 13, version: 17 }), /2026\.12\.01\.1.*v13/)
+  assert.throws(() => check({ oldestUpgradable: 14, version: 19 }), /2026\.12\.01\.1.*v19/)
+  assert.throws(() => protectedClients(versions, recent, [], v2, candidate), /Missing published/)
+})
+
+test('checks published schema ranges, ignoring reservations that never shipped', () => {
+  const reserved = { ...releases[0], indexedDB: { oldestUpgradable: 14, version: 99 } }
+  assert.doesNotThrow(() =>
+    protectedClients(versions.slice(0, 3), [reserved, ...releases.slice(1)], [], policy)
+  )
+  for (const indexedDB of [
+    { oldestUpgradable: 0, version: 17 },
+    { oldestUpgradable: 16, version: 15 },
+    { oldestUpgradable: 14, version: 16.5 },
+    { oldestUpgradable: NaN, version: 17 },
+  ]) {
+    const invalid = { ...releases[0], indexedDB }
+    assert.throws(
+      () => protectedClients(versions, [invalid, ...releases.slice(1)], [], policy),
+      /invalid local IndexedDB/
+    )
+    assert.throws(
+      () => protectedClients(versions, releases, [], policy, invalid),
+      /Candidate client has an invalid/
+    )
+  }
+})
