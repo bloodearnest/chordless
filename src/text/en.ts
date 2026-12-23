@@ -1111,7 +1111,10 @@ import-line-sheet-updated = Lead sheet: updated.
 import-line-sheet-differs = The lead sheet does not match the ChordPro chart in { $sections }.
 import-line-sheet-key = The lead sheet is in a different key from the ChordPro chart.
 import-line-sheet-matches = The lead sheet matches the ChordPro chart.
-import-sheet-saved-both = The song has two versions: "SongSelect Leadsheet" and "SongSelect ChordPro".
+# The lead sheet differs from the song's chart, or the chart is somebody's own: both are versions to choose from.
+import-sheet-default = The lead sheet is a version of its own, and the song's default.
+import-sheet-not-default = The lead sheet is a version of its own. The song's default is still another version.
+import-sheet-make-default = Make the lead sheet the default
 import-melody-not-saved = The lead sheet could not be saved, so the song has only its range.
 import-melody-kept = The lead sheet is kept with the song.
 import-not-on-server = The import is saved on this device, but not on the server yet. Nothing is lost.

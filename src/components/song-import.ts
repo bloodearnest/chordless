@@ -34,6 +34,7 @@ import {
   replaceSong,
   setSongRange,
 } from '../js/song-utils.ts'
+import { makeDefault } from '../js/song-versions.ts'
 import { songSelectLink } from '../js/songselect-link.ts'
 import {
   keepOnServer,
@@ -950,7 +951,7 @@ export class SongImport extends LitElement {
     }
     const settable = !range && key && this._canSetRange(item)
     const kept = this._melodyKept(item)
-    return html`${text ? html`<p class="range">${text}</p>` : ''}${kept ? html`<p class="range">${kept}</p>` : ''}${text && melody && key ? this._renderHowRead(melody, key) : ''}${settable ? this._renderRangePickers(item, key) : ''}`
+    return html`${text ? html`<p class="range">${text}</p>` : ''}${kept ? html`<p class="range">${kept}</p>` : ''}${this._renderMakeDefault(item)}${text && melody && key ? this._renderHowRead(melody, key) : ''}${settable ? this._renderRangePickers(item, key) : ''}`
   }
 
   /** What the page says of the lead sheet's whole melody: kept with the song, or why it is not (docs/LEAD_SHEETS.md) */
@@ -963,11 +964,41 @@ export class SongImport extends LitElement {
       const differs = sheet.otherKey
         ? t('import-line-sheet-key')
         : t('import-line-sheet-differs', { sections: sheet.differing.join(', ') })
-      return `${sheet.matches ? t('import-line-sheet-matches') : differs} ${t(sheet.both ? 'import-sheet-saved-both' : 'import-melody-kept')}`
+      return `${sheet.matches ? t('import-line-sheet-matches') : differs} ${t(!sheet.both ? 'import-melody-kept' : sheet.version?.isDefault ? 'import-sheet-default' : 'import-sheet-not-default')}`
     }
     if (item.notes) return t('import-melody-kept')
     // (a range read from the lead sheet always comes with its notes)
     return ''
+  }
+
+  /** The way to have the lead sheet as the song's default, where another version (a chart of somebody's own) is still that */
+  _renderMakeDefault(item: ImportItem) {
+    const version = item.sheet?.both ? item.sheet.version : undefined
+    if (!version || version.isDefault) return ''
+    return html`<button class="btn make-default" type="button" @click=${() => this._makeSheetDefault(item, version.uuid)}>${t('import-sheet-make-default')}</button>`
+  }
+
+  /** Make a song's lead sheet its default: the version a setlist is then given. Setlists that have the song are not changed */
+  async _makeSheetDefault(item: ImportItem, uuid: string): Promise<void> {
+    try {
+      const db = this._database()
+      await makeDefault(db, uuid)
+      const version = (await db.getSong(uuid)) as SongRecord
+      this._imports = this._imports.map(each =>
+        each.sheet?.version?.uuid === uuid
+          ? { ...each, song: version, sheet: { ...each.sheet, version } }
+          : each
+      )
+    } catch (error) {
+      console.error('[Import] Could not make the lead sheet the default:', error)
+      toast(t('toast-version-default-failed'), {
+        kind: 'error',
+        details: errorMessage(error),
+        action: { label: t('action-try-again'), run: () => this._makeSheetDefault(item, uuid) },
+      })
+      return
+    }
+    await this._keepOnServer()
   }
 
   /** Whether the page is about this one song, which is in the library as it is to stay, and has no range */

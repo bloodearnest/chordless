@@ -87,7 +87,7 @@ A SongSelect chart that comes with its lead sheet makes two versions, and nothin
 |---|---|
 | the two agree, and the chart is SongSelect's and unedited | **the song's row becomes the lead sheet version** and stays the default, so setlists that play the song play it; the chart goes to a new row, a variant of it |
 | they differ, or are in two keys | the lead sheet version is a new row, a variant of the chart, and **becomes the default** if the chart was. The chart keeps its row, so setlists that play it go on playing it |
-| the chart was typed or edited by a person | the chart stays the default, and the lead sheet version is a new row, a variant of it |
+| the chart was typed or edited by a person | the chart stays the default, and the lead sheet version is a new row, a variant of it. The import page has a button to make the lead sheet the default instead |
 | it has a lead sheet version already | that version is made again in place, whatever the two now are to each other: which one is the default never changes. An edit of it is kept |
 | one row has both, from before this, and the same lead sheet comes again | nothing: it waits for the move (slice 4). With another lead sheet it is made two, as above |
 

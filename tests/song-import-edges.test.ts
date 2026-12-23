@@ -25,7 +25,7 @@ import {
   waitFor,
   whileScoresCannotBeSaved,
 } from './song-import-helpers.ts'
-import { clearToasts, shownToast, suppressConsoleLogs } from './test-helpers.ts'
+import { clearToasts, shownToast, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, afterEach } = window
 
@@ -257,7 +257,8 @@ describe('song-import: corners', () => {
       expect(moved).to.deep.equal([[own.uuid]])
       const shown = await said(element)
       expect(shown).to.contain('The lead sheet is in a different key from the ChordPro chart.')
-      expect(shown).to.contain('The song has two versions')
+      expect(shown).to.contain("a version of its own, and the song's default")
+      expect($(element, '.make-default')).to.equal(null)
       // (there is nothing to choose: where to put the song is next)
       expect($(element, '.new-setlist')).to.exist
     })
@@ -378,11 +379,11 @@ describe('song-import: corners', () => {
         unchanged: false,
         had: false,
         differing: ['Verse 2', 'Bridge'],
-        version: makeSong({ importSource: LEAD_SHEET_SOURCE }),
+        version: makeSong({ importSource: LEAD_SHEET_SOURCE, isDefault: true }),
         both: true,
       }
       expect(element._melodyKept({ sheet })).to.equal(
-        'The lead sheet does not match the ChordPro chart in Verse 2, Bridge. The song has two versions: "SongSelect Leadsheet" and "SongSelect ChordPro".'
+        "The lead sheet does not match the ChordPro chart in Verse 2, Bridge. The lead sheet is a version of its own, and the song's default."
       )
       // (the chart is not listed beside it)
       const one = { ...sheet, matches: true, both: false }
@@ -597,7 +598,37 @@ describe('song-import: corners', () => {
       expect(sheet.version.variantOf).to.equal(song.uuid)
       const db = await openDefaultSpace()
       expect(await db.getScore(sheet.version.uuid)).to.not.equal(undefined)
-      expect(await said(element)).to.contain('The song has two versions')
+      expect(await said(element)).to.contain('default is still another version')
+
+      // (the person importing can have the lead sheet as the default instead: a failure says so, and can be tried again)
+      const save = element._db.saveSong
+      element._db.saveSong = async () => {
+        throw new Error('disk full')
+      }
+      clearToasts()
+      $(element, '.make-default').click()
+      await waitUntil(() => shownToast(), 'it says it failed')
+      expect(shownToast()?.message).to.contain("Couldn't make it the default")
+      element._db.saveSong = save
+      expect(element._imports[0].song.uuid).to.equal(song.uuid)
+      let kept = 0
+      element.keep = async () => {
+        kept++
+      }
+      // (another song of the list is left as it is)
+      const other = { ...element._imports[0], song: { ...song, uuid: 'other' }, sheet: undefined }
+      element._imports = [...element._imports, other]
+      must(shownToast()?.action).run()
+      await waitUntil(() => kept, 'it is sent to the server')
+      expect((await db.getSong(sheet.version.uuid))?.isDefault).to.equal(true)
+      expect((await db.getSong(song.uuid))?.isDefault).to.equal(false)
+      // (and it is what a setlist is given)
+      expect(element._imports[0].song.uuid).to.equal(sheet.version.uuid)
+      expect(element._imports[1]).to.equal(other)
+      element._imports = element._imports.slice(0, 1)
+      expect(await said(element)).to.contain("and the song's default")
+      expect($(element, '.make-default')).to.equal(null)
+      clearToasts()
     })
 
     it('says what the lead sheet did when the song is already in the library and the ChordPro chart is the same', async () => {
