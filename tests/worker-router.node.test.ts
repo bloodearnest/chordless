@@ -6,6 +6,7 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { type ApiEnv, internalRoutes } from '../worker/src/api.ts'
 import type { Env } from '../worker/src/env.ts'
 import { handleRequest } from '../worker/src/router.ts'
 
@@ -36,7 +37,7 @@ function setupEnv(env: Partial<Env> = {}, assetRequests: string[] = []) {
 }
 
 /** The static assets: records what was asked of them, and answers HTML (or a script, for .js) */
-function setup(env: Partial<Env> = {}) {
+function setup(env: Partial<ApiEnv> = {}) {
   const assetRequests: string[] = []
   const full = setupEnv(env, assetRequests)
   const ctx = { waitUntil() {} }
@@ -64,6 +65,45 @@ test('compatibility is available before sign-in without any storage bindings', a
   assert.match(response.headers.get('Cache-Control') ?? '', /no-store/)
   assert.deepEqual(await response.json(), { supported: [1], retired: [] })
   assert.deepEqual(assetRequests, [])
+})
+
+const afterRetirement = { apiVersions: { supported: [2], retired: [1] } }
+
+test('retirement covers every business operation, old aliases and new live connections', async () => {
+  const { send, assetRequests } = setup(afterRetirement)
+  const operations = internalRoutes.filter(
+    r => r.path.startsWith('/api/') && r.path !== '/api/compatibility'
+  )
+  for (const { method, path } of [
+    ...operations,
+    { method: 'PUT', path: '/api/account/library/batch' },
+    { method: 'GET', path: '/api/teams/team-a/live' },
+    { method: 'GET', path: '/api/share/file-a/live' },
+  ]) {
+    const response = await send(path.replaceAll(/\{[^}]+\}/g, 'example'), {
+      method: method.toUpperCase(),
+      headers: path.endsWith('/live') ? { Upgrade: 'websocket' } : {},
+    })
+    assert.equal(response.status, 410, path)
+    assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
+    assert.deepEqual(await response.json(), { error: 'CLIENT_UPDATE_REQUIRED' })
+  }
+  const head = await send('/api/account', { method: 'HEAD' })
+  assert.equal(head.status, 410)
+  assert.equal(head.body, null)
+  assert.deepEqual(assetRequests, [])
+})
+
+test('retirement leaves origin checks, compatibility, sign-out, telemetry and repair in place', async () => {
+  const { send, assetRequests } = setup(afterRetirement)
+  assert.equal((await send('/api/account', { headers: crossOrigin[0] })).status, 403)
+  assert.deepEqual(await (await send('/api/compatibility')).json(), afterRetirement.apiVersions)
+  assert.equal((await send('/session/logout', postJson('{}'))).status, 200)
+  assert.equal((await send('/api/otlp/v1/traces')).status, 405)
+  for (const path of ['/repair.html', '/repair.js', '/service-worker.js', '/assets/app.js']) {
+    assert.equal((await send(path)).status, 200)
+    assert.equal(assetRequests.at(-1), `GET ${path}`)
+  }
 })
 
 test('setlist access reaches the Worker handler instead of the app shell', async () => {

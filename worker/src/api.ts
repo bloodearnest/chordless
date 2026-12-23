@@ -49,8 +49,14 @@ const setlistsPath = '/api/account/setlists'
 const batchPath = `${setlistsPath}/batch`
 const personalPaths = new Set([overlaysPath, libraryPath, libraryAlias, setlistsPath, batchPath])
 
+// The deployed contract is fixed by the Worker build. Tests can exercise a future
+// retirement without changing the running policy or trusting a request header.
+type ApiVersions = { supported: readonly number[]; retired: readonly number[] }
+const deployed: ApiVersions = { supported: [1], retired: [] }
+export type ApiEnv = Env & { apiVersions?: ApiVersions }
+
 export type Api = {
-  Bindings: Env & { sessionDeps?: SessionDeps; renderPdf?: RenderPdf }
+  Bindings: ApiEnv & { sessionDeps?: SessionDeps; renderPdf?: RenderPdf }
   Variables: { accountId: string; db: NonNullable<Env['DB']> }
 }
 
@@ -154,7 +160,16 @@ const compatibility = {
 } satisfies RouteConfig
 
 export const internalRoutes: RouteConfig[] = [compatibility]
-api.get(compatibility.path, () => jsonResponse({ supported: [1], retired: [] }))
+api.get(compatibility.path, c => jsonResponse(c.env.apiVersions ?? deployed))
+
+/** All business URLs today are v1. Resolve the URL major here when v2 ships. */
+export function retiredBusinessApi(path: string, env: ApiEnv) {
+  return (
+    path.startsWith('/api/') &&
+    path !== compatibility.path &&
+    (env.apiVersions ?? deployed).retired.includes(1)
+  )
+}
 
 function signedInRoute(route: RouteConfig, handler: Handler<Api>) {
   internalRoutes.push(route)
