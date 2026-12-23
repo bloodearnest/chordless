@@ -9,6 +9,8 @@ cd "$(dirname "$0")/../.." || exit 1
 port=${1:-8793}
 just build >/dev/null || exit 1
 hash=$(node scripts/build-hash.ts) || exit 1
+CLIENT_VERSION=$(node scripts/client-release.ts preview) || exit 1
+export CLIENT_VERSION
 
 # The tables the Worker reads, in the local Cloudflare D1 database the preview uses (the migrations, again and again
 # harmless): the share check needs them

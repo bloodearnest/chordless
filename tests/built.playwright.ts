@@ -52,6 +52,8 @@ test('after one visit, every view opens with no network', async ({ page, context
     { timeout: 30_000 }
   )
 
+  const { client } = await (await page.request.get('/version.json')).json()
+  expect(client.version).toMatch(/^\d{4}\.\d{2}\.\d{2}\.\d+$/)
   await context.setOffline(true)
   try {
     for (const [path, view] of VIEWS) {
@@ -60,6 +62,11 @@ test('after one visit, every view opens with no network', async ({ page, context
         async () => {
           await page.goto(path)
           await expect(page.locator(view), path).toBeVisible()
+          if (path === '/about') {
+            await expect(page.locator('#app-version')).toContainText(client.version)
+            await page.getByText('Technical details', { exact: true }).click()
+            await expect(page.getByText('Build ' + client.buildId.slice(0, 12))).toBeVisible()
+          }
         },
         { timeout: 10_000 }
       )

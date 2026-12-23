@@ -15,6 +15,13 @@
 import { t } from './text.ts'
 import { toast } from './toast.ts'
 
+export interface RunningVersion {
+  version: string
+  released: string
+  buildId?: string
+  cacheVersion?: string
+}
+
 /** Whether a new version is ready changed (sent on window) */
 export class AppUpdateChangeEvent extends Event {
   static readonly type = 'app-update:change'
@@ -97,11 +104,24 @@ export class AppUpdate {
     return this.#registration !== undefined
   }
 
-  /**
-   * Which version of the app is running, and when it was released (an ISO date, or '' if
-   * unknown), asked of the worker that serves it. Null if it can't say.
-   */
-  async runningVersion(): Promise<{ version: string; released: string } | null> {
+  /** The installed shell identifies the page even before a service worker takes
+   * control, or after another tab updates. Never ask the live site for its label. */
+  async runningVersion(): Promise<RunningVersion | null> {
+    const label = document.head.querySelector<HTMLMetaElement>(
+      'meta[name="chordless-release"]'
+    )?.content
+    const worker = await this.#workerVersion()
+    if (!label) return worker
+    const [version, buildId] = label.split(' ')
+    return {
+      version,
+      buildId,
+      cacheVersion: worker?.version,
+      released: version.split('.').slice(0, 3).join('-'),
+    }
+  }
+
+  async #workerVersion(): Promise<RunningVersion | null> {
     const controller = this.#container?.controller
     if (!controller) return null
     return new Promise(resolve => {

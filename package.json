@@ -12,6 +12,7 @@
     "test:browser:ui": "playwright test --ui",
     "test:browser:headed": "playwright test --headed",
     "build": "vite build",
+    "build:preview": "vite build && node scripts/build-hash.ts && node scripts/client-release.ts preview",
     "preview": "vite preview",
     "typecheck": "tsc -b"
   },

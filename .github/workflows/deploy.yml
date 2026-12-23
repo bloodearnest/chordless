@@ -195,7 +195,7 @@ jobs:
       # (GitHub lists each deploy against this address, in the repository's Deployments)
       url: https://chordless.app
     permissions:
-      contents: read
+      contents: write # reserve the client/<CalVer> tag in the serialized deploy
     # One deploy at a time, and none cancelled: it must not be cut short, and a deploy puts back the version before
     # it only if its own smoke test fails
     concurrency:
@@ -207,6 +207,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # include the annotated client release tags
       - if: inputs.skip_infra
         run: echo "The infrastructure was not planned or applied (skip_infra)." | tee -a "$GITHUB_STEP_SUMMARY"
       # Not the newest commit on main (it may have moved on while this run waited its turn): a newer run will
@@ -245,6 +246,14 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      - id: release
+        if: steps.live.outputs.deploy == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(mise exec -- node scripts/client-release.ts deploy)
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          echo "Client $version" >>"$GITHUB_STEP_SUMMARY"
       # Through scripts/ci/retry-transient.sh, here and below: Cloudflare's API sometimes says "try again later" (2026-12-17: code
       # 10021, a D1 binding that failed to generate), and the same deploy a minute later is fine. A failure that would be the same
       # again is not run again. Each of these can be run twice with the same result: the deploy makes a version, a restore point
@@ -273,6 +282,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       - id: smoke
         if: steps.live.outputs.deploy == 'true'
+        env:
+          CLIENT_VERSION: ${{ steps.release.outputs.version }}
         run: scripts/ci/smoke.sh "$HASH"
       # The previous version takes over again (Durable Object migrations are not undone: they only add)
       - if: failure() && steps.smoke.conclusion == 'failure'
@@ -284,7 +295,11 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       - if: steps.live.outputs.deploy == 'true' && steps.smoke.conclusion == 'success'
-        run: echo "Deployed ${HASH:0:12} (${GITHUB_SHA:0:7})." | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mise exec -- node scripts/client-release.ts published
+          echo "Deployed ${HASH:0:12} (${GITHUB_SHA:0:7})." | tee -a "$GITHUB_STEP_SUMMARY"
 
   lighthouse:
     needs: deploy

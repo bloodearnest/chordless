@@ -1,0 +1,122 @@
+/** The serialized production deploy reserves a number before any client can see it.
+ * An annotated Git tag holds the record even if deployment fails. Never reuse a number. */
+import { execFileSync } from 'node:child_process'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import type { buildManifest } from './build-hash.ts'
+
+type Manifest = ReturnType<typeof buildManifest>
+type Release = Manifest['client'] & { version: string; reservedAt: string; commit: string }
+
+export function allocate(
+  client: Manifest['client'],
+  history: Release[],
+  commit: string,
+  now: Date
+): Release {
+  const reservedAt = now.toISOString()
+  const prefix = reservedAt.slice(0, 10).replaceAll('-', '.') + '.'
+  let last = 0
+  for (const release of history) {
+    if (release.buildId === client.buildId) return release
+    if (release.version.startsWith(prefix))
+      last = Math.max(last, Number(release.version.slice(prefix.length)))
+  }
+  return { ...client, version: prefix + (last + 1), reservedAt, commit }
+}
+
+function git(...args: string[]) {
+  return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }).trim()
+}
+
+function pushTag(name: string, message: string) {
+  git(
+    '-c',
+    'user.name=github-actions[bot]',
+    '-c',
+    'user.email=41898282+github-actions[bot]@users.noreply.github.com',
+    'tag',
+    '-a',
+    name,
+    '-m',
+    message
+  )
+  // A stale checkout or competing allocation fails rather than overwriting a tag.
+  git('-c', 'credential.helper=!gh auth git-credential', 'push', 'origin', 'refs/tags/' + name)
+}
+
+// Only a successful smoke test advances the starting point for the next notes.
+function publish(release: Release) {
+  if (!calver.test(release.version)) throw new Error('Missing client version')
+  const name = 'published/' + release.version
+  const published = git('tag', '--list', '--sort=-version:refname', 'published/*').split('\n')
+  if (published.includes(name)) return
+  const path = 'release-notes/*.md'
+  const entries = published[0]
+    ? git('diff', '--diff-filter=A', '--name-only', published[0], 'HEAD', '--', path)
+    : git('ls-files', '--', path)
+  const notes = entries
+    .split('\n')
+    .filter(Boolean)
+    .map(file => git('show', 'HEAD:' + file))
+  pushTag(name, [`Chordless ${release.version}`, ...notes].join('\n\n'))
+}
+
+const tag = 'client/'
+const calver = /^\d{4}\.\d{2}\.\d{2}\.[1-9]\d*$/
+
+function releases(): Release[] {
+  const lines = git(
+    'for-each-ref',
+    '--format=%(refname:strip=3) %(contents:subject)',
+    'refs/tags/client/'
+  )
+  if (!lines) return []
+  return lines.split('\n').map(line => {
+    const version = line.split(' ')[0]
+    const record: Release = JSON.parse(line.slice(version.length + 1))
+    if (
+      !calver.test(version) ||
+      record.version !== version ||
+      !/^[a-f0-9]{64}$/.test(record.buildId)
+    ) {
+      throw new Error(`Invalid client release record for ${version}`)
+    }
+    return record
+  })
+}
+
+/** Attach the label to the installed shell. The client ID identifies the payload
+ * before stamping, so a retry can look it up without knowing the label first. */
+function stamp(dir: string, manifest: Manifest, release: Release) {
+  if (
+    !calver.test(release.version) ||
+    !/^[a-f0-9]{64}$/.test(release.buildId) ||
+    release.buildId !== manifest.client.buildId
+  )
+    throw new Error('Invalid client release')
+  const index = join(dir, 'index.html')
+  const html = readFileSync(index, 'utf8')
+  if (!html.includes('</head>') || html.includes('name="chordless-release"'))
+    throw new Error('Expected an unstamped app shell')
+  const meta = `<meta name="chordless-release" content="${release.version} ${release.buildId}">`
+  writeFileSync(index, html.replace('</head>', meta + '</head>'))
+  writeFileSync(join(dir, 'version.json'), JSON.stringify({ ...manifest, client: release }) + '\n')
+}
+
+if (process.argv[1] === import.meta.filename) {
+  const mode = process.argv[2]
+  const dir = 'dist/client'
+  const manifest: Manifest = JSON.parse(readFileSync(join(dir, 'version.json'), 'utf8'))
+  if (mode === 'published') {
+    publish(manifest.client as Release)
+  } else {
+    if (mode !== 'deploy' && mode !== 'preview') throw new Error('Expected deploy or preview')
+    const history = mode === 'deploy' ? releases() : []
+    const release = allocate(manifest.client, history, git('rev-parse', 'HEAD'), new Date())
+    stamp(dir, manifest, release)
+    if (mode === 'deploy' && !history.includes(release))
+      pushTag(tag + release.version, JSON.stringify(release))
+    console.log(release.version)
+  }
+}

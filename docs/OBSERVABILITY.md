@@ -480,8 +480,8 @@ idle, only if reports are on, and again when they are turned on.
   the call spans are our own wrapper, so that they are the calls we choose.
 - Every span gets `baselineAttributes()` as it starts: the device id, the page's name, live, online,
   the display mode, the device (see Identity above), and what `context.ts` knows (nothing yet: step 4 sets the session, setlist, song and
-  account ids there). Resource: `service.name` `chordless-web`, `service.version` (the service
-  worker's), `deployment.environment.name`, `user_agent.original`.
+  account ids there). Resource: `service.name` `chordless-web`, `service.version` (the installed client’s CalVer,
+  with the service worker version as a fallback for unlabelled builds), `deployment.environment.name`, `user_agent.original`.
 - Batches go every five seconds, and when the page is hidden or left, through `GatedExporter`, which
   drops a batch while offline or when reports are off (nothing is queued across page loads).
 - Preference `telemetry` (the privacy page, `<usage-reports-setting>`; on unless `false`; off where storage cannot be

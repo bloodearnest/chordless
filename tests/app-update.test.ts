@@ -193,6 +193,30 @@ describe('AppUpdate', () => {
     expect(update.ready).to.equal(true)
   })
 
+  it('reads the installed release without a controller and keeps the cache key separate', async () => {
+    const buildId = 'a'.repeat(64)
+    const meta = new DOMParser().parseFromString(
+      `<meta name="chordless-release" content="2026.12.23.3 ${buildId}">`,
+      'text/html'
+    ).head.firstElementChild
+    document.head.append(must(meta))
+    try {
+      container.controller = null
+      await start()
+      const expected = { version: '2026.12.23.3', released: '2026-12-23', buildId }
+      expect(await update.runningVersion()).to.deep.equal({ ...expected, cacheVersion: undefined })
+      const worker = new FakeWorker()
+      worker.postMessage = (_message: unknown, transfer?: Transferable[]) => {
+        const port = transfer?.[0] as MessagePort
+        port.postMessage({ version: 'cachekey', released: '2026-11-19' })
+      }
+      container.controller = worker
+      expect(await update.runningVersion()).to.deep.equal({ ...expected, cacheVersion: 'cachekey' })
+    } finally {
+      meta?.remove()
+    }
+  })
+
   it('asks the worker which version is running', async () => {
     const answers = new FakeWorker()
     answers.postMessage = (message: unknown, transfer?: Transferable[]) => {

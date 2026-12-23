@@ -110,7 +110,7 @@ export default defineConfig({
     ...(needsBuilt
       ? [
           {
-            command: `npm run build && npm run preview -- --port ${BUILT_PORT} --strictPort`,
+            command: `npm run build:preview && npm run preview -- --port ${BUILT_PORT} --strictPort`,
             url: `http://localhost:${BUILT_PORT}`,
             reuseExistingServer: reuseServers,
             timeout: 120 * 1000,

@@ -412,8 +412,8 @@ One run, in order, so a deploy never runs before what it depends on:
    differing is a pass. (Every stack, not those a push changed: a run that a newer one superseded
    would lose its change otherwise.) Additive infrastructure goes first, which is the order a deploy
    needs. To remove something, deploy the code that stops using it, then remove it in a second pull request.
-3. **Build**, in a job with no secrets: `vite build`, and `scripts/build-hash.ts`, a hash of everything
-   shipped, written to `/version.json`. Its `client` field holds the [release metadata](BETA_CHANNEL.md#one-contract-per-build).
+3. **Build**, in a job with no secrets: `vite build`, and `scripts/build-hash.ts`, a hash of the build
+   before the release number is added, written to `/version.json`. Its `client` field holds the [release metadata](BETA_CHANNEL.md#one-contract-per-build).
    Both IDs are reproducible across checkouts. The smoke test checks the client build ID
    format and local IndexedDB schema range and requires `/api/compatibility` to confirm
    support for its API major. The usual retry window allows the Worker and the assets to
@@ -422,7 +422,7 @@ One run, in order, so a deploy never runs before what it depends on:
    skips itself when the commit is not the newest on `main`, or when the live `/version.json` already
    has this build's hash (`force` overrides); the live site is asked, not a record kept, so a failed or
    rolled back deploy is tried again. Otherwise: the Worker's secrets are checked
-   (`check-prod-secrets.ts`), `wrangler deploy` runs from the built artifact, `scripts/ci/smoke.sh` waits
+   (`check-prod-secrets.ts`), the [client release](#client-release-records) is assigned, `wrangler deploy` runs from the labelled artifact, `scripts/ci/smoke.sh` waits
    for the site to run that hash and answer (the same script runs in every pull request's checks, on a local preview of the build: `just smoke`, so a deploy does not find first that it asks for a route that is gone; the migrations of the register of teams' D1 database,
    `migrations/`, are applied between the two, after a restore point for the database is noted in the job's
    summary (D1 Time Travel: `docs/MIGRATIONS.md`, "Backing up first"); they only add, so the previous Worker still runs on
@@ -484,3 +484,26 @@ does not record another deployment. The deploy job has no access to the Worker's
 ## Next
 
 Nothing planned here that is not in `infra/TODO` (a rollback drill, a deploy freeze, the Honeycomb stack in CI).
+
+## Client release records
+
+The production deploy job runs one at a time and checks out the full tag history.
+It needs `contents: write` to create annotated tags with the workflow token.
+`scripts/client-release.ts` looks up the client build ID in the `client/YYYY.MM.DD.N`
+tags. Each annotation records the client manifest, first commit and UTC reservation
+time as JSON. A new ID gets the next number for the UTC day, starting at 1. A failed
+reservation stops deployment. Never move, delete or recycle these tags.
+
+The build and client hashes identify the reproducible payload before labelling.
+The deploy adds the label to `index.html` and `version.json`. Smoke verifies that both
+agree on the expected version and client ID. `just smoke` and the built browser tests
+use a temporary preview number without writing tags. Unlabelled development builds
+use the service worker version when available.
+
+After smoke succeeds the workflow adds `published/YYYY.MM.DD.N` once. Its annotation
+holds the release notes with that version as the heading. Add a new Markdown file
+under `release-notes/` for a user-facing change. The workflow collects files added
+since the last published version, so a failed rollout does not consume a note.
+A release reservation on its own does not establish successful publication. If writing
+the publication tag fails after smoke, the site stays up. Rerun Deploy with `force`
+on the same build to finish recording it.

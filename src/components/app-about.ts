@@ -1,12 +1,13 @@
 import { css, html, LitElement } from 'lit'
 import { apiCompatibility } from '../js/api-compatibility.ts'
-import { AppUpdateChangeEvent, appUpdate } from '../js/app-update.ts'
+import { AppUpdateChangeEvent, appUpdate, type RunningVersion } from '../js/app-update.ts'
 import {
   currentInstallMode,
   INSTALL_CHANGE_EVENT,
   type InstallMode,
   promptInstall,
 } from '../js/install.ts'
+import { CLIENT_API_VERSION, DB_VERSION } from '../js/release-versions.ts'
 import { type LaunchReport, launchReport } from '../js/storage-survival.ts'
 import { t } from '../js/text.ts'
 import { buttonStyles, panelStyles, statusStyles } from './shared-styles.ts'
@@ -38,7 +39,7 @@ export class AppAbout extends LitElement {
   }
 
   declare _installMode: InstallMode
-  declare _running: { version: string; released: string } | null
+  declare _running: RunningVersion | null
   declare _offline: boolean | null
   declare _storage: StorageInfo | null
   declare _launch: LaunchReport | null
@@ -65,6 +66,13 @@ export class AppAbout extends LitElement {
         opacity: 0.75;
         margin: 0 0 0.5rem;
       }
+
+      details {
+        font-size: var(--font-ui-small);
+        overflow-wrap: anywhere;
+        margin-bottom: 0.75rem;
+      }
+      summary { cursor: pointer; }
 
       .actions {
         display: flex;
@@ -121,7 +129,8 @@ export class AppAbout extends LitElement {
     this._running = await appUpdate.runningVersion()
     // Offline use needs this version's files saved: the worker's own copy of them
     try {
-      this._offline = this._running ? await caches.has(`cache-${this._running.version}`) : false
+      const cache = this._running?.buildId ? this._running.cacheVersion : this._running?.version
+      this._offline = cache ? await caches.has(`cache-${cache}`) : false
     } catch {
       this._offline = null
     }
@@ -389,6 +398,7 @@ export class AppAbout extends LitElement {
       return t('about-version-released', {
         version: running.version,
         date: date.toLocaleDateString(undefined, {
+          timeZone: running.buildId ? 'UTC' : undefined,
           day: 'numeric',
           month: 'long',
           year: 'numeric',
@@ -446,6 +456,17 @@ export class AppAbout extends LitElement {
           <p class="version-line" id="app-version">
             ${this._versionLine()}
           </p>
+          ${
+            this._running
+              ? html`
+            <details>
+              <summary>${t('about-technical-details')}</summary>
+              <p>${t('about-client-contract', { schema: DB_VERSION, api: CLIENT_API_VERSION })}</p>
+              <p>${t('about-client-build', { build: (this._running.buildId ?? this._running.version).slice(0, 12) })}</p>
+            </details>
+          `
+              : ''
+          }
           ${renderStatus(update, { id: 'update-status', state: update.state })}
           <div class="actions">
             ${

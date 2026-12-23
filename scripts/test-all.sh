@@ -21,7 +21,7 @@ done
 export CHORDLESS_E2E_PORT CHORDLESS_E2E_BUILT_PORT
 CHORDLESS_PORT=$CHORDLESS_E2E_PORT CHORDLESS_VITE_CACHE=e2e setsid npm run dev >.stats/dev-server.log 2>&1 &
 servers=($!)
-setsid bash -c 'npm run build && npm run preview -- --port "$CHORDLESS_E2E_BUILT_PORT" --strictPort' >.stats/built-server.log 2>&1 &
+setsid bash -c 'npm run build:preview && npm run preview -- --port "$CHORDLESS_E2E_BUILT_PORT" --strictPort' >.stats/built-server.log 2>&1 &
 servers+=($!)
 stop_servers() {
   for server in "${servers[@]}"; do kill -- -"$server" 2>/dev/null; done
