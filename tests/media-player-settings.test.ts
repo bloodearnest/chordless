@@ -20,11 +20,11 @@ describe('media-player-settings', () => {
       heard.push((event as Event & { settings: unknown }).settings)
     )
 
-    const downbeat = settings.shadowRoot.querySelector('[aria-label="Emphasise downbeat"]')
-    expect(downbeat.getAttribute('aria-checked')).to.equal('true')
+    const downbeat = settings.shadowRoot.querySelector('#emphasise-downbeat')
+    expect(downbeat.checked).to.equal(true)
     downbeat.click()
     await settings.updateComplete
-    expect(downbeat.getAttribute('aria-checked')).to.equal('false')
+    expect(downbeat.checked).to.equal(false)
 
     const below = settings.shadowRoot.querySelector('#double-click-below-bpm')
     expect(below.value).to.equal('72')
@@ -99,43 +99,57 @@ describe('media-player-settings', () => {
     await waitUntil(() => !settings._padSets.loading, 'the pad sets loaded')
     return settings
   }
-  const switchFor = (label: string) =>
-    settings.shadowRoot.querySelector(`[aria-label="${label}"]`) as HTMLButtonElement
+  const checkbox = (id: string) => settings.shadowRoot.querySelector(`#${id}`) as HTMLInputElement
   const saved = () => JSON.parse(localStorage.getItem('media-settings') ?? '{}')
 
-  it('saves each switch, and greys out what depends on the player being on', async () => {
+  it('saves each setting', async () => {
     await show()
-    const before = { ...saved() }
-    for (const [label, key] of [
-      ['Enable Pads', 'padsEnabled'],
-      ['Enable Metronome', 'metronomeEnabled'],
-      ['Stereo Split (L/R)', 'stereoSplitEnabled'],
-      ['Double the click for slow songs', 'autoDoubleClick'],
+    for (const [id, key] of [
+      ['media-player-on', 'mediaPlayerEnabled'],
+      ['pads-on', 'padsEnabled'],
+      ['metronome-on', 'metronomeEnabled'],
+      ['stereo-split', 'stereoSplitEnabled'],
+      ['double-click', 'autoDoubleClick'],
     ] as const) {
-      // Off and on again: a switch under one that is off cannot be pressed
+      // Off and on again: a setting under one that is off cannot be changed
       for (let press = 0; press < 2; press++) {
         const was = settings[key]
-        switchFor(label).click()
+        checkbox(id).click()
         await settings.updateComplete
-        expect(settings[key], label).to.equal(!was)
-        expect(saved()[key], label).to.equal(!was)
+        expect(settings[key], id).to.equal(!was)
+        expect(saved()[key], id).to.equal(!was)
+        expect(checkbox(id).checked, id).to.equal(!was)
       }
     }
-    expect(before).to.not.equal(undefined)
+    localStorage.removeItem('media-settings')
+  })
 
-    const player = settings.shadowRoot.querySelector(
-      '[aria-label="Enable Media Player"]'
-    ) as HTMLButtonElement
-    const wasEnabled = settings.mediaPlayerEnabled
-    player.click()
+  it('greys out, and disables, what depends on a setting that is off', async () => {
+    await show()
+    const off = () =>
+      [...settings.shadowRoot.querySelectorAll('.setting.disabled')].map(row => {
+        const control = row.querySelector('input, select')
+        expect(control.disabled, control.id).to.equal(true)
+        return control.id
+      })
+    const click = ['stereo-split', 'emphasise-downbeat', 'double-click', 'double-click-below-bpm']
+    expect(off()).to.deep.equal([])
+
+    checkbox('double-click').click()
     await settings.updateComplete
-    expect(saved().mediaPlayerEnabled).to.equal(!wasEnabled)
-    const disabled = settings.shadowRoot.querySelectorAll('.setting-item.disabled').length
-    player.click()
+    expect(off()).to.deep.equal(['double-click-below-bpm'])
+
+    checkbox('metronome-on').click()
     await settings.updateComplete
-    expect(settings.shadowRoot.querySelectorAll('.setting-item.disabled').length).to.not.equal(
-      disabled
-    )
+    expect(off()).to.deep.equal(click)
+
+    checkbox('pads-on').click()
+    await settings.updateComplete
+    expect(off()).to.deep.equal([...click, 'padset-select'])
+
+    checkbox('media-player-on').click()
+    await settings.updateComplete
+    expect(off()).to.deep.equal(['metronome-on', ...click, 'pads-on', 'padset-select'])
     localStorage.removeItem('media-settings')
   })
 

@@ -125,55 +125,85 @@ export const fieldStyles = css`
 `
 
 /**
- * An on/off switch: <button role="switch" class="toggle-switch"> with .active
- * when on. Add .master for the green one that turns a whole feature on.
+ * The rows of a settings panel, in a <div class="settings"> (setting-row.ts makes the markup): what a
+ * setting is on the left and its control on the right, with a line between one row and the next.
  */
-export const switchStyles = css`
-  .toggle-switch {
-    position: relative;
-    flex-shrink: 0;
-    width: 50px;
-    height: 28px;
-    padding: 0;
-    border: none;
-    border-radius: 14px;
-    background: var(--tint-border);
+export const settingStyles = css`
+  /* On a wide screen a control stays near its words */
+  .settings {
+    max-width: 48rem;
+  }
+
+  .setting {
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1rem;
+    /* Big enough to tap */
+    min-height: 2.75rem;
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--tint-border);
+    font-size: var(--font-ui-small);
+    line-height: 1.35;
+  }
+
+  .setting:first-child {
+    border-top: none;
+  }
+
+  .setting.checkbox {
+    flex-wrap: nowrap;
     cursor: pointer;
-    transition: background 0.2s;
   }
 
-  .toggle-switch::after {
-    content: '';
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    background: white;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
-    transition: transform 0.2s;
+  .setting.indent {
+    margin-left: 1.25rem;
   }
 
-  .toggle-switch:focus-visible {
+  .setting.disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .setting-words {
+    flex: 1 1 9rem;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    overflow-wrap: anywhere;
+  }
+
+  .setting-label {
+    font-weight: 600;
+  }
+
+  .setting-description {
+    opacity: 0.75;
+  }
+
+  .setting-control {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .setting.wide .setting-control {
+    flex: 1 1 100%;
+  }
+
+  .setting input[type='checkbox'] {
+    flex-shrink: 0;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: 0;
+    accent-color: var(--button-bg, #2477ad);
+    cursor: inherit;
+  }
+
+  .setting input[type='checkbox']:focus-visible {
     outline: 2px solid var(--focus-ring, #3498db);
     outline-offset: 2px;
-  }
-
-  .toggle-switch:disabled {
-    cursor: not-allowed;
-  }
-
-  .toggle-switch.active {
-    background: var(--button-bg, #2477ad);
-  }
-
-  .toggle-switch.master.active {
-    background: var(--color-success, #27ae60);
-  }
-
-  .toggle-switch.active::after {
-    transform: translateX(22px);
   }
 `
 

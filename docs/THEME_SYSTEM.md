@@ -50,6 +50,21 @@ semantic sizes derive from it: `--font-lyrics`, `--font-chords`, `--font-annotat
 `--font-ui-small`, `--font-icon`. Spacing that should keep the device's proportions is built on
 `--font-base-auto`, so a larger text setting does not eat the screen.
 
+## Settings rows
+
+A setting is a row (`setting-row.ts`, with `settingStyles` from `shared-styles.ts`, inside a `<div class="settings">`): what it
+is on the left, with a sentence under it where the label does not say enough, and its control on the right. A thin line is
+between rows, not a box around each.
+
+- **On or off is a checkbox** (`renderCheckboxSetting`), never a pill-shaped switch: a tick is read at a glance, without
+  colour. A tap anywhere on the row turns it.
+- **Anything else** is `renderSetting` with its control (a select, a number, a button), which goes under the words where there is
+  no room beside them; `wide` always puts it there.
+- A setting that belongs to the one above is set in (`indent`). While that one is off it is greyed, and its control disabled.
+- A row is at least 2.75rem (44px) high, to tap.
+
+The media player's settings are made of these; Preferences and About are still to be moved (TODO, "preferences").
+
 ## Chart colours and fonts
 
 The theme keeps the brand: backgrounds, the header and the app's own text are always the theme's. What is

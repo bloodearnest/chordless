@@ -65,11 +65,12 @@ preferences
 - localisation (raised 2026-11-30, later): the words are already in one Fluent file (`src/text/en.ts`,
   docs/COPY.md), in British English ("colour"). Think about choosing a language (from the browser, or a
   preference), an en-US variant, and what else follows (dates, the font names in Preferences)
-- revisit the configuration panels (Preferences, Storage, media player settings): too much variety in layout and
-  controls. Settings rows, switches vs checkboxes, toggle buttons vs radios, button sizes all differ; headings repeat
-  ("Appearance" twice, "Media Player Settings" twice). Settle on one settings row pattern in shared-styles.js.
-  Decided: on/off settings use checkboxes, not pill-shaped toggle switches (pills are poor UX), sized for touch (a
-  large box and a big tap target on the whole row)
+- move the rest of the configuration panels to settings rows (docs/THEME_SYSTEM.md, "Settings rows"; the media player's are
+  done): Preferences (with the theme, text size and font settings, and the usage reports checkbox on the privacy page), then
+  About (one panel for the version, offline, install, storage protection and "Kept between launches", a row each) and the
+  Account page's "This device" card, which repeats About's figures: a link to About in its place
+- the media player's settings, opened from the player, still scroll up and down on a 375 x 667 phone (about 770px of
+  rows in 530px): fold the click's settings away, or say less
 
 song edit UI
 - use a treble clef, rather than musical notes, for the lead sheet button so it reads as a score
@@ -355,8 +356,6 @@ library
    it; apostrophe contractions and ends of words ("singin'")
  - ccli report nag
 
-- Make the settings controls and panels (About: version, install, offline, storage status) more compact; they are all a little large.
-- The info icon is an i-in-a-circle inside a second circle. Want one circle only: either just an `i` inside our current border circle, or the icon without the border.
 - Shared with me (docs/SHARING.md, "Shared with me"): built the database, the home page group, and tidying (expiry, and dropping a setlist once the user has it in a space). Search across all databases (library page and add-song modal, tagged "From …") and "Add to my library" (a copy into the current space) are built. Still to do: deleting received songs by hand; warnings on space delete/Reset from Drive. Links are shorter (128-bit key + 6-character setlist code that sends space members straight to their own setlist).
 - server-sent invite emails: decided against for now (docs/SPACES.md, "Invites are for an email address"); the share sheet / WhatsApp / Gmail buttons cover it. Revisit if links get lost, after rate limits
 

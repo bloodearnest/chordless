@@ -30,7 +30,6 @@ export class MediaPage extends LitElement {
     return html`
       <div class="content">
         <div class="panel">
-          <h3>${t('page-media')}</h3>
           <p>${t('media-page-text')}</p>
           <media-player-settings uploads></media-player-settings>
         </div>

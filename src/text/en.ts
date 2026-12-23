@@ -912,7 +912,6 @@ scale-largest = Largest 150%
 
 ## The media player's settings
 
-mps-heading = 🎵 Media Player Settings
 mps-player = Enable Media Player
 mps-player-text = Master control for all media player features
 mps-metronome = Enable Metronome
