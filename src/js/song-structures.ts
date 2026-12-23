@@ -87,7 +87,7 @@ export function formOf(form: unknown): FormDocument | null {
 const NOT_SUNG: ReadonlySet<SheetPart['by']> = new Set(['alternate', 'pickup', 'within'])
 
 /** The parts of a form a structure can name, the chart's and the sheet's, by their ids */
-function partsOf(kept: FormDocument): {
+export function partsOf(kept: FormDocument): {
   chart: StructureSection[]
   sheet: StructureSection[]
   byId: Map<string, StructureSection>
