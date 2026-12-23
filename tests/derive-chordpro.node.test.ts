@@ -444,3 +444,100 @@ describe('deriveChordPro, structure', () => {
     assert.deepEqual(lines(score), ['declares'])
   })
 })
+
+describe('deriveSections, for drawing', () => {
+  const ending = (label: string) => ({ label, start: true, stop: true, closed: false })
+  const sung = (syllables: string[], over: Parameters<typeof bar>[1] = {}) =>
+    bar([note('C', 4, { duration: 4, syllables })], over)
+  const words = (sections: ReturnType<typeof deriveSections>) =>
+    sections.map(s => [
+      s.box,
+      s.row,
+      s.lines
+        .flat()
+        .map(w => w.text.trim())
+        .join(' '),
+    ])
+  const chord = (text: string) => [{ start: 0, text }]
+
+  it('keeps the chords after the last word, four bars to a line, which a chart made to compare leaves out', () => {
+    const score = melodyOf(null, [
+      sung(['Hi.'], { section: 'Verse', chords: chord('C') }),
+      ...['D', 'E', 'F', 'G', 'A'].map(text =>
+        bar([rest({ duration: 4 })], { chords: chord(text) })
+      ),
+    ])
+    assert.deepEqual(deriveSections(score, { forDrawing: [{ box: 0, row: 0 }] })[0]?.after, [
+      ['D', 'E', 'F', 'G'],
+      ['A'],
+    ])
+    assert.equal(deriveSections(score)[0]?.after, undefined)
+  })
+
+  it('breaks the chords of a section with no words into lines', () => {
+    const score = melodyOf(
+      null,
+      ['C', 'D', 'E', 'F', 'G'].map((text, i) =>
+        bar([rest({ duration: 4 })], { chords: chord(text), section: i ? null : 'Intro' })
+      )
+    )
+    const chords = (options = {}) =>
+      deriveSections(score, options)[0]?.lines.map(line => line.map(w => w.chord).join(' '))
+    assert.deepEqual(chords({ forDrawing: [{ box: 0, row: 0 }] }), ['C D E F', 'G'])
+    assert.deepEqual(chords(), ['C D E F G'])
+  })
+
+  it('sings words written once in every row, two bars of them or more', () => {
+    const verse = (...tail: string[]) =>
+      melodyOf(null, [
+        sung(['one', 'two'], { section: 'Verse' }),
+        ...tail.map(word => sung([word, ''])),
+      ])
+    const forDrawing = [
+      { box: 0, row: 0 },
+      { box: 0, row: 1 },
+    ]
+    assert.deepEqual(words(deriveSections(verse('we', 'sing'), { forDrawing })), [
+      [0, 0, 'one we sing'],
+      [0, 1, 'two we sing'],
+    ])
+    // (a bar alone is a word the second verse leaves out)
+    assert.deepEqual(words(deriveSections(verse('oh'), { forDrawing })), [
+      [0, 0, 'one oh'],
+      [0, 1, 'two'],
+    ])
+    assert.deepEqual(words(deriveSections(verse('we', 'sing'))), [
+      [0, 0, 'one we sing'],
+      [0, 1, 'two'],
+    ])
+  })
+
+  it('reads a box named for two sections, with one row of words, once for each time it is played', () => {
+    // (Majesty's CHORUS 1 & 2 and Waiting Here For You's: each chorus has its own ending)
+    const score = melodyOf(null, [
+      sung(['all'], { section: 'CHORUS 1 & 2', repeatStart: true }),
+      sung(['first'], { ending: ending('1'), barline: 'repeat-end' }),
+      sung(['second'], { ending: ending('2') }),
+      sung(['after']),
+      sung(['bridge'], { section: 'BRIDGE' }),
+    ])
+    const forDrawing = [
+      { box: 0, row: 0 },
+      { box: 0, row: 1 },
+    ]
+    assert.deepEqual(words(deriveSections(score, { forDrawing })), [
+      [0, 0, 'all first'],
+      [0, 1, 'all second after'],
+    ])
+  })
+
+  it('makes only the parts asked for', () => {
+    const score = melodyOf(null, [
+      bar([rest({ duration: 4 })], { section: 'Intro', chords: chord('C') }),
+      sung(['one', 'two'], { section: 'Verse' }),
+    ])
+    assert.deepEqual(words(deriveSections(score, { forDrawing: [{ box: 1, row: 1 }] })), [
+      [1, 1, 'two'],
+    ])
+  })
+})
