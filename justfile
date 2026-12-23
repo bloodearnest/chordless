@@ -51,6 +51,10 @@ released-api:
         just openapi-compat "$ref"
     done <<<"$refs"
 
+# Exercise each published sync client against the candidate Worker.
+released-sync:
+    node scripts/released-sync.ts
+
 # (`just lint` stops at the audit without the network: run this, not its steps by hand)
 # Biome, the TypeScript projects, knip and wrangler.toml: the lint checks that need no network. Run it while working
 check:
@@ -111,6 +115,7 @@ ci:
     just lint
     just openapi-compat
     just released-api
+    just released-sync
     just test-node
     just test-unit
     just coverage-check
