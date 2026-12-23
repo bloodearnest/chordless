@@ -20,6 +20,9 @@ import { renderStatus, renderStatusRow, type StatusShown } from './status-view.t
 import './why-install.ts'
 import './device-data.ts'
 
+/** What a row shows, and the name of its state */
+type RowStatus = StatusShown & { state: string }
+
 /** What the browser says of the device's storage for this app */
 interface StorageInfo {
   persisted: boolean | null
@@ -54,7 +57,7 @@ export class DeviceStatus extends LitElement {
   declare _now: number
   /** Whether this device has what the others have; null if it cannot be read */
   declare _sync: DeviceSync | null
-  /** Whether everything has been asked: until then the page does not say how things are */
+  /** Whether everything has been asked: until then the rows are not shown, as each answer would move the ones under it */
   declare _loaded: boolean
 
   static override styles = [
@@ -136,6 +139,9 @@ export class DeviceStatus extends LitElement {
   /** What this device's sync is (a test gives its own) */
   readSync: () => Promise<DeviceSync> = deviceSync
 
+  /** How long the page waits for the sync before it shows the rest (a test gives its own) */
+  syncWaitMs = 3000
+
   #tick: ReturnType<typeof setInterval> | undefined
 
   override connectedCallback() {
@@ -189,7 +195,11 @@ export class DeviceStatus extends LitElement {
     }
     await this._loadStorage()
     this._launch = await launchReport().catch(() => null)
-    await this._loadSync()
+    // (the local IndexedDB databases can keep it waiting, as while another tab holds them: the rest is not held up for them)
+    await Promise.race([
+      this._loadSync(),
+      new Promise(resolve => setTimeout(resolve, this.syncWaitMs)),
+    ])
     this._loaded = true
   }
 
@@ -220,7 +230,7 @@ export class DeviceStatus extends LitElement {
 
   // ==================== What each panel shows ====================
 
-  _updateStatus(): StatusShown & { state: string } {
+  _updateStatus(): RowStatus {
     if (appUpdate.ready) {
       return {
         state: 'ready',
@@ -294,7 +304,7 @@ export class DeviceStatus extends LitElement {
     return t('ago-hours', { count: Math.floor(minutes / 60) })
   }
 
-  _offlineStatus(): StatusShown & { state: string } {
+  _offlineStatus(): RowStatus {
     if (this._offline === null || !navigator.serviceWorker) {
       return {
         state: 'none',
@@ -321,7 +331,7 @@ export class DeviceStatus extends LitElement {
         }
   }
 
-  _installStatus(): StatusShown & { state: string } {
+  _installStatus(): RowStatus {
     switch (this._installMode) {
       case 'installed':
         return {
@@ -366,7 +376,7 @@ export class DeviceStatus extends LitElement {
     }
   }
 
-  _storageStatus(): StatusShown & { state: string } {
+  _storageStatus(): RowStatus {
     const info = this._storage
     // Only what is used: the quota a browser reports is not the real limit (Chrome says 10 GB
     // more than is used, whatever the disk), and this app uses megabytes
@@ -400,7 +410,7 @@ export class DeviceStatus extends LitElement {
   }
 
   /** Whether what the last launch left on this device was still there (src/js/storage-survival.ts) */
-  _launchStatus(): StatusShown & { state: string } {
+  _launchStatus(): RowStatus {
     const launch = this._launch
     const kept = launch ? [launch.localStorage, launch.indexedDb].filter(s => s === 'kept') : []
     if (!launch || [launch.localStorage, launch.indexedDb].every(s => s === 'unavailable')) {
@@ -488,7 +498,7 @@ export class DeviceStatus extends LitElement {
 
   // ==================== Render ====================
 
-  _renderVersion(launch: StatusShown & { state: string }) {
+  _renderVersion(launch: RowStatus) {
     const running = this._running
     return renderStatusRow(
       html`<span id="app-version">${versionLine(this._running)}</span>`,
@@ -528,40 +538,25 @@ export class DeviceStatus extends LitElement {
     )
   }
 
-  override render() {
-    const offline = this._offlineStatus()
-    const storage = this._storageStatus()
-    const launch = this._launchStatus()
-    const sync = syncStatus(this._sync)
-    const summary = deviceSummary({
-      known: this._loaded,
-      offline: offline.state,
-      update: this._updateStatus().state,
-      storage: storage.state,
-      launch: launch.state,
-      sync: sync.state,
-    })
+  /** The rows: drawn once, when everything is known, so that none moves from under a finger */
+  _renderApp({
+    offline,
+    storage,
+    launch,
+    sync,
+  }: Record<'offline' | 'storage' | 'launch' | 'sync', RowStatus>) {
     return html`
-      <div class="content">
-        <div class="panel summary">
-          ${renderStatus(summary, { id: 'device-summary', state: summary.state })}
-        </div>
-
         <div class="panel">
           <h3>${t('about-app-heading')}</h3>
           <div class="settings">
             ${this._renderVersion(launch)}
-            ${
-              this._loaded
-                ? renderStatusRow(t('device-sync-heading'), sync, {
-                    id: 'sync-status',
-                    actions:
-                      sync.state === 'synced'
-                        ? nothing
-                        : html`<a class="btn" href="/account">${t('menu-account')}</a>`,
-                  })
-                : nothing
-            }
+            ${renderStatusRow(t('device-sync-heading'), sync, {
+              id: 'sync-status',
+              actions:
+                sync.state === 'synced'
+                  ? nothing
+                  : html`<a class="btn" href="/account">${t('menu-account')}</a>`,
+            })}
             ${renderStatusRow(t('about-offline-heading'), offline, { id: 'offline-status' })}
             ${renderStatusRow(t('about-install-heading'), this._installStatus(), {
               id: 'install-status',
@@ -590,6 +585,29 @@ export class DeviceStatus extends LitElement {
             }
           </div>
         </div>
+    `
+  }
+
+  override render() {
+    const offline = this._offlineStatus()
+    const storage = this._storageStatus()
+    const launch = this._launchStatus()
+    const sync = syncStatus(this._sync)
+    const summary = deviceSummary({
+      known: this._loaded,
+      offline: offline.state,
+      update: this._updateStatus().state,
+      storage: storage.state,
+      launch: launch.state,
+      sync: sync.state,
+    })
+    return html`
+      <div class="content">
+        <div class="panel summary">
+          ${renderStatus(summary, { id: 'device-summary', state: summary.state })}
+        </div>
+
+        ${this._loaded ? this._renderApp({ offline, storage, launch, sync }) : nothing}
 
         <device-data></device-data>
 

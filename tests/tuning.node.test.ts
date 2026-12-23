@@ -149,6 +149,13 @@ describe('shapes, over every tuning, pitch and capo', () => {
     )
   })
 
+  test('a stored capo that is not a number or text is no capo', () => {
+    // (what the weekly run of these properties found, 2026-12-21: Number() threw)
+    for (const value of [{ toString: '' }, Object.create(null), Symbol('2'), [2], true, null])
+      assert.equal(normalizeCapo(value), 0)
+    assert.equal(normalizeCapo('2'), 2)
+  })
+
   test('a capo from anything stored is a whole fret from 0 to 11, and stays one', () => {
     fc.assert(
       fc.property(
