@@ -1,6 +1,6 @@
 # Song versions: one source each, chosen by song first
 
-Status: **slices 1 and 2, and changing a setlist's version (slice 3), are built (below); the rest is a design, and no data is changed until the owner approves the move.** The
+Status: **slices 1, 2 and 3 are built (below); the rest is a design, and no data is changed until the owner approves the move.** The
 direction was settled with the owner on 2026-12-23; the decisions are at the end. It replaces parts of three pages, listed under
 "What it replaces". "Version" is what the app says; the code and the older pages say "variant". They are the same thing.
 
@@ -39,7 +39,7 @@ SongSelect chart is behind "Show SongSelect ChordPro". In the church's library t
 - The detector decides only this. If it is wrong, a version is one tap further away; no one sees wrong words or chords.
 - A chart that is the song's default is always listed, and so is one whose lead sheet version is not on this device.
 - Where it finds a difference (other words or chords, another key), both are listed, and a person chooses the default.
-- Import no longer asks "one version or two?": there are always two, and the detector says how they are listed.
+- Import does not ask "one version or two?": there are always two, and the detector says how they are listed ("Import", below).
 
 ## Finding a song
 
@@ -74,6 +74,25 @@ one the setlist has now.
   How sections are shown does not: it is kept by section number. It stays with the old version, and is there again after an undo.
 - A version that has not reached the church's library cannot be chosen yet: nobody else could open it.
 
+## Import (built)
+
+A SongSelect chart that comes with its lead sheet makes two versions, and nothing is asked (`attachLeadSheet`, `src/js/derived-rows.ts`;
+`importLeadSheet`, `src/js/lead-sheet-import.ts`). The page says whether the two agree, and that the song has both.
+
+| the song | what the import does |
+|---|---|
+| the two agree, and the chart is SongSelect's and unedited | **the song's row becomes the lead sheet version** and stays the default, so setlists that play the song play it; the chart goes to a new row, a variant of it |
+| they differ, or are in two keys; or the chart was typed or edited by a person | the chart stays the default, and the lead sheet version is a new row, a variant of it |
+| it has a lead sheet version already | that version is made again in place, whatever the two now are to each other: which one is the default never changes. An edit of it is kept |
+| one row has both, from before this, and the same lead sheet comes again | nothing: it waits for the move (slice 4). With another lead sheet it is made two, as above |
+
+- A chart that comes again is compared with the song's **chart version**, never with what a lead sheet made, and an update is written to the
+  chart version. A song with only a lead sheet version is given the chart as another version.
+- The chart's new row is written before the song's own is changed, and taken away again if that fails.
+- What the detector found is kept on the chart's row (`detection`).
+- The repair of a library (`planMerge`) does not take a lead sheet version for a second copy of its chart.
+- A chart with no lead sheet is one version, as it was.
+
 ## Editing makes a version
 
 **An import is never changed by a person.** So importing again cannot overwrite anyone's work, and the original is always there.
@@ -101,7 +120,7 @@ For each of the 134 songs with one row that has both:
 
 1. a new row, the SongSelect chart: its text as imported, no score, not the default, `variant_of` the existing row;
 2. the existing row keeps its uuid, its place as the default and its score. Its text becomes the generated ChordPro.
-   `keepOnlyLeadSheet` (`src/js/derived-rows.ts`) already does this half.
+   `takeRowForSheet` (`src/js/derived-rows.ts`) does both for a new import.
 
 | | what happens |
 |---|---|
@@ -131,7 +150,7 @@ sheet version is made then (the owner wants them all as soon as the app can show
 |---|---|---|
 | 1 (built) | **One reading of a sheet.** The text generated at import and what is drawn in a structure are read by the same rules (today the later fixes are for drawing only) | no |
 | 2 (built) | **Finding by song.** One card a song, the version step, the collapsed pair | no |
-| 3 | **Import makes two versions**, with no question asked; the setlist's version can be changed from the song (this second part is built) | new imports only |
+| 3 (built) | **Import makes two versions**, with no question asked; the setlist's version can be changed from the song | new imports only |
 | 4 | **The move** of the existing songs, above: every song with a lead sheet gets both versions | **yes, with approval** |
 | 5 | **Notation in the structure's order.** Today the lead sheet view is the whole sheet as printed | no |
 | 6 | **Tidying.** The code that places a chart's chords on a sheet's bars goes, once nothing has both | no |
