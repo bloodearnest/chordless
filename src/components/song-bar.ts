@@ -458,7 +458,7 @@ export class SongBar extends LitElement {
                 aria-label=${t('song-bar-version-label')}
                 title=${t('song-bar-version-label')}
                 @click=${() => this.dispatchEvent(new SongBarVersionEvent())}
-              ><app-icon name="layers" size="20"></app-icon><span class="words">${t('song-bar-version')}</span></button>`
+              ><app-icon name="versions" size="20"></app-icon><span class="words">${t('song-bar-version')}</span></button>`
               : nothing
           }
           <button
