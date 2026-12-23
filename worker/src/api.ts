@@ -52,7 +52,7 @@ const personalPaths = new Set([overlaysPath, libraryPath, libraryAlias, setlists
 // The deployed contract is fixed by the Worker build. Tests can exercise a future
 // retirement without changing the running policy or trusting a request header.
 type ApiVersions = { supported: readonly number[]; retired: readonly number[] }
-const deployed: ApiVersions = { supported: [1], retired: [] }
+export const deployedApiVersions: ApiVersions = { supported: [1], retired: [] }
 export type ApiEnv = Env & { apiVersions?: ApiVersions }
 
 export type Api = {
@@ -160,14 +160,14 @@ const compatibility = {
 } satisfies RouteConfig
 
 export const internalRoutes: RouteConfig[] = [compatibility]
-api.get(compatibility.path, c => jsonResponse(c.env.apiVersions ?? deployed))
+api.get(compatibility.path, c => jsonResponse(c.env.apiVersions ?? deployedApiVersions))
 
 /** All business URLs today are v1. Resolve the URL major here when v2 ships. */
 export function retiredBusinessApi(path: string, env: ApiEnv) {
   return (
     path.startsWith('/api/') &&
     path !== compatibility.path &&
-    (env.apiVersions ?? deployed).retired.includes(1)
+    (env.apiVersions ?? deployedApiVersions).retired.includes(1)
   )
 }
 

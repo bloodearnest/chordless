@@ -289,6 +289,20 @@ that contains the specification. The checker reads local files and Git objects o
 its first parent (the target branch at the time of the run). On a merge to main the
 first parent is the previous main. Even a PR editing only `docs/openapi.json` runs CI.
 
+Run `just released-api` to check clients that reached users. Fetch the tags first with
+`git fetch origin --tags`. The recipe itself is offline. It checks the API major of the
+candidate and each protected client against the same policy the Worker serves. A
+missing publication history, missing client record, omitted or retired major, or a
+missing OpenAPI snapshot fails the check. It compares each distinct published spec
+with the candidate using `just openapi-compat`. A reservation can precede a successful
+retry, so the baseline comes from the publication commit.
+
+With one channel, protect the most recent two publications by publication time. List
+any older rollback targets by CalVer in `rollback` in `scripts/released-api.ts`.
+An unpublished reservation never displaces a successful release. When channels split,
+use the [protected channel pointers](BETA_CHANNEL.md#which-versions-stay-live) instead
+of publication order. Keep the existing comparison against the PR base too.
+
 `oasdiff` is pinned in `mise.toml`. Errors such as removing a route or making a
 request body mandatory fail the check. Review warnings and keep old requests working
 while adding a replacement. The comparison covers only the documented contract.

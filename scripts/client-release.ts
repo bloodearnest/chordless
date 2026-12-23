@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import type { buildManifest } from './build-hash.ts'
 
 type Manifest = ReturnType<typeof buildManifest>
-type Release = Manifest['client'] & { version: string; reservedAt: string; commit: string }
+export type Release = Manifest['client'] & { version: string; reservedAt: string; commit: string }
 
 export function allocate(
   client: Manifest['client'],
@@ -49,7 +49,7 @@ function pushTag(name: string, message: string) {
 function publish(release: Release) {
   if (!calver.test(release.version)) throw new Error('Missing client version')
   const name = 'published/' + release.version
-  const published = git('tag', '--list', '--sort=-version:refname', 'published/*').split('\n')
+  const published = publishedVersions().map(version => 'published/' + version)
   if (published.includes(name)) return
   const path = 'release-notes/*.md'
   const entries = published[0]
@@ -65,7 +65,24 @@ function publish(release: Release) {
 const tag = 'client/'
 const calver = /^\d{4}\.\d{2}\.\d{2}\.[1-9]\d*$/
 
-function releases(): Release[] {
+// Publication order can differ from reservation order when a build is retried.
+export function publishedVersions(): string[] {
+  const lines = git(
+    'for-each-ref',
+    '--sort=-version:refname',
+    '--sort=-taggerdate',
+    '--format=%(objecttype) %(refname:strip=3)',
+    'refs/tags/published/'
+  )
+  if (!lines) return []
+  return lines.split('\n').map(line => {
+    const [type, version] = line.split(' ')
+    if (type !== 'tag' || !calver.test(version)) throw new Error('Invalid publication tag: ' + line)
+    return version
+  })
+}
+
+export function releases(): Release[] {
   const lines = git(
     'for-each-ref',
     '--format=%(refname:strip=3) %(contents:subject)',
@@ -78,6 +95,8 @@ function releases(): Release[] {
     if (
       !calver.test(version) ||
       record.version !== version ||
+      !Number.isSafeInteger(record.apiMajor) ||
+      record.apiMajor < 1 ||
       !/^[a-f0-9]{64}$/.test(record.buildId)
     ) {
       throw new Error(`Invalid client release record for ${version}`)

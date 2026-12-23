@@ -232,7 +232,7 @@ jobs:
             echo "Live: ${live:0:12}; deploying: ${HASH:0:12}"
           fi
       - if: steps.live.outputs.deploy == 'true'
-        run: scripts/ci/setup-tools.sh node
+        run: scripts/ci/setup-tools.sh node just github:oasdiff/oasdiff
       # (no cache: the job with the token runs what it installs itself)
       - if: steps.live.outputs.deploy == 'true'
         run: mise exec -- npm ci
@@ -246,6 +246,9 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      # Repeat under the deploy lock with any releases published while CI ran.
+      - if: steps.live.outputs.deploy == 'true'
+        run: just released-api
       - id: release
         if: steps.live.outputs.deploy == 'true'
         env:
