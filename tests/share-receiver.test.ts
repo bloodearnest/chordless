@@ -385,10 +385,18 @@ describe('Receiving a link to a share the Worker keeps', () => {
     expect(held.setlists).to.have.length(0)
   })
 
+  it('keeps an ordinary 403 separate from an update refusal', async () => {
+    await open(worker().fetchFile)
+    const forbidden = async () =>
+      Response.json({ error: 'Cross-origin requests are not allowed' }, { status: 403 })
+    expect((await open(forbidden)).state).to.equal('ready')
+    expect(apiCompatibility.retired).to.equal(false)
+  })
+
   it('keeps an unexpired share on API retirement and still honours a genuine 410 after rollback', async () => {
     await open(worker().fetchFile)
     const before = await inside()
-    const retired = async () => Response.json({ error: 'CLIENT_UPDATE_REQUIRED' }, { status: 410 })
+    const retired = async () => Response.json({ error: 'CLIENT_UPDATE_REQUIRED' }, { status: 403 })
     try {
       const result = await open(retired)
       expect(result.state).to.equal('ready')

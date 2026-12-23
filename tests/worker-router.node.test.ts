@@ -67,6 +67,7 @@ test('compatibility is available before sign-in without any storage bindings', a
   assert.deepEqual(assetRequests, [])
 })
 
+const shareDownload = '/api/shares/sh_aaaaaaaaaaaaaaaaaaaaaa'
 const afterRetirement = { apiVersions: { supported: [2], retired: [1] } }
 
 test('retirement covers every business operation, old aliases and new live connections', async () => {
@@ -80,17 +81,28 @@ test('retirement covers every business operation, old aliases and new live conne
     { method: 'GET', path: '/api/teams/team-a/live' },
     { method: 'GET', path: '/api/share/file-a/live' },
   ]) {
-    const response = await send(path.replaceAll(/\{[^}]+\}/g, 'example'), {
+    const url =
+      path === '/api/shares/{shareId}' ? shareDownload : path.replaceAll(/\{[^}]+\}/g, 'example')
+    const response = await send(url, {
       method: method.toUpperCase(),
       headers: path.endsWith('/live') ? { Upgrade: 'websocket' } : {},
     })
-    assert.equal(response.status, 410, path)
+    assert.equal(response.status, method === 'get' && url === shareDownload ? 403 : 410, path)
     assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
     assert.deepEqual(await response.json(), { error: 'CLIENT_UPDATE_REQUIRED' })
   }
   const head = await send('/api/account', { method: 'HEAD' })
   assert.equal(head.status, 410)
   assert.equal(head.body, null)
+  assert.deepEqual(assetRequests, [])
+})
+
+test('retired share downloads preserve copies on clients that erase them on any 404 or 410', async () => {
+  const { send, assetRequests } = setup(afterRetirement)
+  const response = await send(shareDownload, { headers: { 'If-None-Match': '"old"' } })
+  assert.equal(response.status, 403)
+  assert.equal(response.headers.get('Cache-Control'), 'private, no-store')
+  assert.deepEqual(await response.json(), { error: 'CLIENT_UPDATE_REQUIRED' })
   assert.deepEqual(assetRequests, [])
 })
 

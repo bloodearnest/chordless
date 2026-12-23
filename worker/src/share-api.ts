@@ -26,6 +26,11 @@ const link = `${collection}/{shareId}`
 const access = '/api/setlists/{setlistId}/access'
 const sharePattern = /^sh_[A-Za-z0-9_-]{22}$/
 const shareId = z.string().regex(sharePattern)
+
+export function isShareDownload(path: string) {
+  return path.startsWith(`${collection}/`) && sharePattern.test(path.slice(collection.length + 1))
+}
+
 const setlistId = z.string().regex(SETLIST_ID)
 const target = z.object({ setlistId })
 const text = z.string()
@@ -138,7 +143,10 @@ export function registerShares(api: Hono<Api>, routes: RouteConfig[]) {
       responses: {
         200: { ...answer('Current setlist and charts', shared), headers },
         304: { description: 'Share unchanged', headers },
-        403: authenticated.responses[403],
+        403: {
+          description: 'Cross-origin request or retired client (CLIENT_UPDATE_REQUIRED)',
+          content: errorBody,
+        },
         404: missing,
         410: { description: 'Share expired or stopped', content: errorBody },
         500: authenticated.responses[500],
