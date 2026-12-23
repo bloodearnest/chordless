@@ -12,6 +12,7 @@ import type {
   Setlist,
   SetlistEntry,
   SetlistLocalState,
+  SharedChartAnnotation,
   SongInput,
 } from '../src/js/data-types.ts'
 import type { ImportedSong } from '../src/js/email-setlist.ts'
@@ -121,7 +122,7 @@ export const makeAnnotation = (
   id: string,
   anchor: ChartAnnotation['anchor'] = { kind: 'song' },
   text = id
-): ChartAnnotation => ({ id, anchor, body: { kind: 'text', text }, modified: NOW })
+): SharedChartAnnotation => ({ id, anchor, body: { kind: 'text', text }, modified: NOW })
 
 /**
  * A section of a song's form (`FormDocument`, v3), written once in the chart and boxed once on the lead sheet: its chart's part has the

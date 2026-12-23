@@ -15,6 +15,8 @@ import type { ChordlessDB } from '../db.ts'
 import type { PitchId } from '../instrument-pitch.ts'
 import { getNashvilleMinor } from '../preferences.ts'
 import { songOfEntry } from '../song-utils.ts'
+import type { Drawing } from '../structure-drawing.ts'
+import { reportError } from '../telemetry/telemetry.ts'
 import { t } from '../text.ts'
 import { type NashvilleMinor, transposeSong } from '../transpose.ts'
 
@@ -25,7 +27,10 @@ export interface RuntimeSong {
   missing?: boolean
   ccliNumber?: string | null
   title: string
+  /** Its chart, in the key it is in now */
   parsed: ParsedChart
+  /** How it is drawn where a leader set its structure in this setlist (docs/RECONCILE.md, "Structures"); null: as its chart is written */
+  drawn: Drawing | null
   /** What the detector found between its chart and its lead sheet (docs/DERIVED_CHARTS.md) */
   detection?: Record<string, unknown> | null
   /** The song's form (docs/RECONCILE.md): its sections and the structures a leader can set this song's from */
@@ -192,6 +197,7 @@ export async function buildRuntimeSongs(
           ? t('setlist-deleted-song', { title })
           : title,
       parsed: parsed,
+      drawn: null,
       songIndex: songEntry.order,
       metadata: {
         ...parsed.metadata,
@@ -213,5 +219,26 @@ export async function buildRuntimeSongs(
     })
   }
 
+  await Promise.all(
+    songs.map(async song => {
+      song.drawn = await drawSong(song, db)
+    })
+  )
   return songs
+}
+
+/** How a song is drawn now, by its structure in the setlist: null where it has none, or cannot be drawn in it exactly */
+export async function drawSong(song: RuntimeSong, db: ChordlessDB): Promise<Drawing | null> {
+  const { structure, songUuid } = song._setlistEntry
+  if (!structure || song.missing) return null
+  try {
+    // (loaded for the songs that have one: it reads lead sheets)
+    const { drawingOf } = await import('../structure-drawing.ts')
+    return await drawingOf({ ...song, structure }, () => db.getScore(songUuid))
+  } catch (error) {
+    // (the song is shown as its chart is written: a setlist is never stopped by one song)
+    console.error('[Structure] Could not draw a song in its structure:', error)
+    reportError(error, { 'chordless.error.where': 'structure.draw' })
+    return null
+  }
 }

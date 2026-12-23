@@ -297,6 +297,23 @@ export function playSteps(melody: Score, order = playOrder(melody)): PlayStep[] 
 }
 
 /**
+ * The times the sheet plays a box, each the runs of bars played: a time starts where the sheet comes to the box from another, or a
+ * repeat takes it round again
+ */
+export function goesThrough(steps: PlayStep[], box: number): [number, number][][] {
+  const goes: [number, number][][] = []
+  let last: PlayStep | null = null
+  for (const step of steps) {
+    if (step.section === box) {
+      if (last?.section !== box || step.pass > last.pass) goes.push([])
+      goes[goes.length - 1]?.push(...step.spans.map(([a, b]): [number, number] => [a, b]))
+    }
+    last = step
+  }
+  return goes
+}
+
+/**
  * The lyric words of a run of measures, for a verse (0 is the first). A verse the run has no words
  * for (the chorus a second time, written once) is read from the first.
  */

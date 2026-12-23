@@ -7,6 +7,8 @@ import { reconcileChordPro } from '../src/js/reconcile-chordpro.ts'
 const section = (name: string, lines: string[][], verse = 0): DerivedSection => ({
   name,
   verse,
+  box: 0,
+  row: 0,
   lyrical: true,
   lines: lines.map(line =>
     line.map(piece => {
@@ -183,6 +185,8 @@ describe('reconcileChordPro', () => {
     const chords: DerivedSection = {
       name: 'INTRO',
       verse: 0,
+      box: 0,
+      row: 0,
       lyrical: false,
       lines: [[{ chord: 'G', text: '' }]],
     }

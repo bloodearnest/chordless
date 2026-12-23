@@ -35,6 +35,11 @@ export interface ChartSection {
    * from its own key: its chords are in it. `transposeSong` moves it with them
    */
   key?: string
+  /**
+   * It has words, but the song has none in this part: a singer's own, in an instrumental of the recording a lead sheet was written
+   * from. Shown as its chords until a person asks for the words (`structure-drawing.ts`)
+   */
+  chordsOnly?: true
   lines: ChartLine[]
 }
 

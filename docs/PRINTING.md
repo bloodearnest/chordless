@@ -8,6 +8,9 @@ setlist. There is no PDF library: the page is laid out by the browser and a prin
 
 Each song starts on a page of its own and runs onto more pages if it needs them. A song has its title, its writers, a line of
 "Key - G | Tempo - 72 | Time - 4/4" (and "Capo - 3"), its parts, and under them the notice SongSelect's own charts have.
+A song the leader has set a structure for is printed in it, as the page draws it (docs/RECONCILE.md, "Drawing it"; `PrintSong.order`): one sung again later is
+printed again, and one sung again straight after itself once, with "×2" after its name. Both places of a part are in the same state. An instrumental part
+with a singer's ad-libs is printed as its chords.
 
 Two choices (`PrintMode`, `print-plan.ts`):
 

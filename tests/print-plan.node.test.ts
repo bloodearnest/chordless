@@ -9,14 +9,17 @@ import {
 } from '../src/js/setlist/print-plan.ts'
 
 test('everything: every part is shown and open, in the one hide mode the song prints as', () => {
-  assert.deepEqual(everythingStates('both', 2), [
+  assert.deepEqual(everythingStates('both', [false, false]), [
     { hideMode: 'none', isCollapsed: false, isHidden: false },
     { hideMode: 'none', isCollapsed: false, isHidden: false },
   ])
   // ('lyrics' hides the chords, and 'chords' hides the lyrics)
-  assert.equal(everythingStates('lyrics', 1)[0].hideMode, 'chords')
-  assert.equal(everythingStates('chords', 1)[0].hideMode, 'lyrics')
-  assert.deepEqual(everythingStates('both', 0), [])
+  assert.equal(everythingStates('lyrics', [false])[0].hideMode, 'chords')
+  assert.equal(everythingStates('chords', [false])[0].hideMode, 'lyrics')
+  // (a part whose words are not the song's prints its chords, or where chords are not printed its name)
+  assert.equal(everythingStates('both', [true])[0].hideMode, 'lyrics')
+  assert.equal(everythingStates('lyrics', [true])[0].hideMode, 'collapse')
+  assert.deepEqual(everythingStates('both', []), [])
 })
 
 test('a song prints as its lead sheet when it is chosen (everything) or shown as one (as set), and has one', () => {

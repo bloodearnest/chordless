@@ -28,6 +28,7 @@ import { type LabelPart, parseLabel, type ReadChart } from './chart-read.ts'
 import type { Score } from './score.ts'
 import { isSingerMark, isTempoMark } from './score-directions.ts'
 import {
+  goesThrough,
   lyricSimilarity,
   type PlayStep,
   playSteps,
@@ -104,22 +105,6 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
       spans.push(...step.spans.map(([a, b]): [number, number] => [a, b]))
     }
     return spans
-  }
-  /**
-   * The times the sheet plays a box, each the runs of bars played: a time starts where the sheet comes to the box from another, or
-   * a repeat takes it round again
-   */
-  const goesThrough = (box: number): [number, number][][] => {
-    const goes: [number, number][][] = []
-    let last: PlayStep | null = null
-    for (const step of steps) {
-      if (step.section === box) {
-        if (last?.section !== box || step.pass > last.pass) goes.push([])
-        goes[goes.length - 1]?.push(...step.spans.map(([a, b]): [number, number] => [a, b]))
-      }
-      last = step
-    }
-    return goes
   }
   /** The words of a row before the last bar of the box's first time through (where a pickup to what follows is) */
   const wordsBefore = (box: number, row: number) => {
@@ -213,7 +198,7 @@ export function bindSheet(chart: ReadChart, form: ChartForm, melody: Score): Bin
     // A box named for more sections than it has rows of words: each time it is played is the next of them, by the words of what is
     // played that time (Majesty's CHORUS 1 & 2: a repeat half way through it, so Chorus 1 is its first half, Chorus 2 all of it)
     // (not where the chart has them as one: You Are Holy's CHORUS 1 & 2 (sung together) is two counter-melodies sung at once)
-    const goes = goesThrough(index)
+    const goes = goesThrough(steps, index)
     const each = parts.map(part => ofPart(part)[0]?.section.id)
     if (
       parts.length > rows &&

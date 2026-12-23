@@ -39,6 +39,35 @@ describe('song-display', () => {
     expect(sections(display).map(section => section.label)).to.deep.equal([''])
   })
 
+  it('draws its sections in the order it is given, a section again where it is sung again, and its times', async () => {
+    const chart = '{title: A}\n{key: G}\n\n{comment: Verse 1}\n[G]One\n\n{comment: Chorus}\n[C]Two'
+    const display = await show({ parsed: parse(chart), songIndex: 2 })
+    display.order = [
+      { index: 1, times: 2 },
+      { index: 0, times: 1 },
+      { index: 1, times: 1 },
+      // (a place the chart has not: left out)
+      { index: 9, times: 1 },
+    ]
+    await display.updateComplete
+    expect(
+      sections(display).map(section => [section.label, section.sectionIndex, section.times])
+    ).to.deep.equal([
+      ['Chorus', 1, 2],
+      ['Verse 1', 0, 1],
+      ['Chorus', 1, 1],
+    ])
+    await sections(display)[0]?.updateComplete
+    expect(sections(display)[0]?.shadowRoot?.querySelector('.section-times')?.textContent).to.equal(
+      '×2'
+    )
+    expect(sections(display)[1]?.shadowRoot?.querySelector('.section-times')).to.equal(null)
+    // (none: as the chart writes them)
+    display.order = null
+    await display.updateComplete
+    expect(sections(display).map(section => section.sectionIndex)).to.deep.equal([0, 1])
+  })
+
   it('tells each section the capo, and the key to play in', async () => {
     const display = await show({ parsed: parse(CHART), capo: 2 })
     expect(sections(display)[0].capo).to.equal(2)

@@ -48,13 +48,16 @@ const HIDE_MODE: Record<PrintContent, HideMode> = {
   sheet: 'none',
 }
 
-/** The states of a song's `count` parts when everything is printed: all shown, open, in the one hide mode */
-export function everythingStates(content: PrintContent, count: number): SectionState[] {
-  return Array.from({ length: count }, () => ({
-    hideMode: HIDE_MODE[content],
-    isCollapsed: false,
-    isHidden: false,
-  }))
+/**
+ * The states of a song's parts when everything is printed: all shown, open, in the one hide mode. `chordsOnly` says of each part whether
+ * its words are not the song's (`ChartSection.chordsOnly`): only its chords are printed, or where chords are not, only its name
+ */
+export function everythingStates(content: PrintContent, chordsOnly: boolean[]): SectionState[] {
+  return chordsOnly.map(only => {
+    if (only && content === 'lyrics')
+      return { hideMode: 'collapse', isCollapsed: true, isHidden: false }
+    return { hideMode: only ? 'lyrics' : HIDE_MODE[content], isCollapsed: false, isHidden: false }
+  })
 }
 
 /**

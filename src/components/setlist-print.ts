@@ -10,6 +10,7 @@ import {
   type PrintContent,
   type PrintMode,
 } from '../js/setlist/print-plan.ts'
+import type { DrawnStep } from '../js/structure-drawing.ts'
 import { t } from '../js/text.ts'
 import type { Tuning } from '../js/tuning.ts'
 import './score-view.ts'
@@ -46,6 +47,8 @@ export interface PrintSong {
    * ask, docs/PRINTING.md); otherwise the mode and `resolve` say
    */
   states?: SectionState[]
+  /** The order its parts are drawn in, where a leader set its structure (`Drawing.order`); null or none: as `parsed` has them */
+  order?: DrawnStep[] | null
 }
 
 /** What the charts read from the page for the paper: its colours, and the sizes of its text (the same for the print and for measuring it) */
@@ -349,12 +352,17 @@ export class SetlistPrint extends LitElement {
       const sections = [
         ...(display.shadowRoot as ShadowRoot).querySelectorAll<SongSection>('song-section'),
       ]
-      const states = song.states ?? everythingStates(song.content, sections.length)
+      const states =
+        song.states ??
+        everythingStates(
+          song.content,
+          sections.map(section => section.chordsOnly)
+        )
       const resolve = this.resolve
       sections.forEach((section, index) => {
         const state =
           !song.states && this.mode === 'as-set' && resolve
-            ? resolve(song.songIndex, index, section)
+            ? resolve(song.songIndex, section.sectionIndex, section)
             : states[index]
         section.hideMode = state.hideMode
         section.isCollapsed = state.isCollapsed
@@ -445,6 +453,7 @@ export class SetlistPrint extends LitElement {
                       : html`<div class="chart">
                           <song-display
                             .parsed=${song.parsed}
+                            .order=${song.order ?? null}
                             .songIndex=${song.songIndex}
                             .capo=${song.capo}
                             .tuning=${song.tuning}
