@@ -68,7 +68,7 @@ the person in `summary`; what is kept about a removed person is the minimum, to 
 it), so the first edit can be undone. No backfill job. Its `at` is when the baseline was written, not when the song was added; who added
 the song, where that was told later, is the baseline's actor, and when is `addedAt` in its `summary`. (On 2026-12-23 this was filled in
 by hand for the one library with songs from before its history: the actor as its owner said, `addedAt` the date of the first setlist
-that has the version, at midday UTC, and none for a version in no setlist.)
+that has the version, at midday UTC. An original in no setlist has the date of the song's other version, and a song with neither has none.)
 
 **Revert is a new entry.** Putting an old text back writes an ordinary write of that text (kind `revert`, naming the entry it
 restores); history is never rewritten or removed. First slice: the whole chart, with the existing `chart-diff` comparison
