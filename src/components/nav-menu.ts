@@ -432,9 +432,9 @@ export class NavMenu extends LitElement {
                 <span>${t('menu-import')}</span>
               </a>
 
-          <a href="/about" class="nav-menu-item" part="nav-item">
-            <app-icon name="info" size="20" class="nav-icon"></app-icon>
-            <span>${t('menu-about')}</span>
+          <a href="/device" class="nav-menu-item" part="nav-item">
+            <app-icon name="device" size="20" class="nav-icon"></app-icon>
+            <span>${t('menu-device')}</span>
           </a>
         </nav>
       </dialog>

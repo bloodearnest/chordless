@@ -71,7 +71,7 @@ describe('account-page', () => {
     // (a team is made by a church's admin, on the church's page: there is no Drive team to make here)
     expect(el.shadowRoot?.querySelector('a#create-team')).to.equal(null)
     expect(el.shadowRoot?.querySelector('#device-storage a')?.getAttribute('href')).to.equal(
-      '/about'
+      '/device'
     )
     expect(el.shadowRoot?.textContent).to.contain('invite link')
   })

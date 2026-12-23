@@ -17,6 +17,7 @@ const VIEWS = [
   ['/import-song', 'import-song-view'],
   ['/import-setlist', 'import-setlist-view'],
   ['/about', 'about-view'],
+  ['/device', 'device-view'],
   ['/contact', 'contact-view'],
   ['/speed-test', 'speed-test-view'],
   ['/sign-in', 'sign-in-view'],
@@ -62,7 +63,7 @@ test('after one visit, every view opens with no network', async ({ page, context
         async () => {
           await page.goto(path)
           await expect(page.locator(view), path).toBeVisible()
-          if (path === '/about') {
+          if (path === '/device') {
             await expect(page.locator('#app-version')).toContainText(client.version)
             await page.getByText('Technical details', { exact: true }).click()
             await expect(page.getByText('Build ' + client.buildId.slice(0, 12))).toBeVisible()
@@ -374,8 +375,8 @@ test('the repair page changes nothing when there is no connection', async ({ pag
   expect(kept.caches).toBe(1)
 })
 
-test('the About page offers the repair page', async ({ page }) => {
-  await page.goto('/about')
+test('the This device page offers the repair page', async ({ page }) => {
+  await page.goto('/device')
   await expect(page.locator('#repair-link')).toHaveAttribute('href', '/repair.html')
 })
 

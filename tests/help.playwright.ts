@@ -84,7 +84,7 @@ test.describe('Help', () => {
       .getByRole('button', { name: /Navigation menu/ })
       .first()
       .click()
-    await expect(page.getByRole('link', { name: 'About' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'This device', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: /^Help/ })).toHaveCount(0)
   })
 })

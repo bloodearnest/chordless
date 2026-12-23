@@ -541,8 +541,8 @@ account-churches-create = Create a church
 account-personal-heading = Personal Space
 account-personal-hint = Your own library, just for you: try out Chordless, or keep songs and setlists for events that are not your church's, such as a wedding, a small group or a concert.
 # { $names } is the Teams that were put on this device, a list.
-# <about> is a link to the About page.
-account-device-storage = What this device keeps, and how much room it takes, is on the <about>About page</about>.
+# <device> is a link to the This device page.
+account-device-storage = What this device keeps, and how much room it takes, is on the <device>This device</device> page.
 
 account-link-google = Connect Google account
 account-logout = Log out
@@ -665,9 +665,25 @@ wake-power-battery = On battery: the time limit applies.
 wake-power-unknown = This device can't say whether it is on mains power, so the time limit always applies.
 wake-ask-again = Ask again
 
-## About (the version, updates, offline use, install and storage)
+## This device (the version, updates, offline use, install and storage)
 
-about-app-heading = The app on this device
+# The answer at the top of the page: whether Chordless can be relied on here, or what most stands in the way.
+device-checking = Checking
+device-checking-detail = Looking at how Chordless is on this device.
+device-ready = Ready to use offline
+device-ready-detail = The app, and the songs and setlists already on this device, open without a connection.
+device-ready-update-detail = The app, and the songs and setlists already on this device, open without a connection. There is an update to load when you have a moment.
+device-not-yet = Not ready offline yet
+device-no-offline = Needs a connection
+device-no-offline-detail = This browser can't save the app, so it opens only when you are online.
+device-cleared = Some data here was cleared
+device-cleared-detail = Check that your setlists are here before you rely on this device. Signing in brings back what was synced.
+device-retired = Ready offline, but not syncing
+device-retired-detail = What is on this device still opens. Update Chordless, below, to sync again.
+device-unprotected = Ready offline, for now
+device-unprotected-detail = The songs and setlists on this device open without a connection, but the browser may clear them. Installing Chordless, or asking the browser to keep them, helps.
+
+about-app-heading = The app
 about-technical-details = Technical details
 about-client-contract = Local schema { $schema } · API v{ $api }
 about-client-build = Build { $build }
@@ -825,6 +841,7 @@ menu-email-imports =
        *[other] { $count } setlists from your email
     }
 menu-about = About
+menu-device = This device
 
 ## Theme, text size, chart colours and fonts (Preferences > Appearance and accessibility)
 
@@ -1637,6 +1654,7 @@ title-sign-in = Sign in - Chordless
 title-import-setlist = Import a Setlist - Chordless
 title-library = Song Library - Chordless
 title-about = About - Chordless
+title-device = This device - Chordless
 title-contact = Contact - Chordless
 title-speed-test = Speed test - Chordless
 title-join = Join a team - Chordless
@@ -1654,14 +1672,24 @@ page-media = Media player
 page-shared = Shared setlist
 page-load-failed = This page could not be loaded. Reload to try again.
 
-# The links along the bottom of the About, Preferences and Contact pages.
+# The links along the bottom of the About, This device, Preferences and Contact pages.
+footer-about = About Chordless
 footer-contact = Contact
 footer-privacy = Privacy policy
 footer-terms = Terms of service
 footer-licences = Open source licences
 footer-ios-debugging = iOS Debugging
 
-about-blurb = Chordless shows the lyrics and chords of worship songs for church, as a setlist you can arrange and play from. Chords can be hidden or shown for each verse, the key can be changed, and one touch moves between songs. It works offline, and your songs and setlists are kept on your device and by Chordless.
+about-blurb = Chordless shows the lyrics and chords of a worship set on your phone or tablet, laid out to be read while you play.
+about-point-sent = <strong>Sent a setlist?</strong> Just open the link. You don't need an account, and it opens without a connection afterwards.
+about-point-yours = <strong>Yours to read your way.</strong> Change the key, use a capo, or hide the chords on a verse you know.
+about-point-touch = <strong>One touch while you play.</strong> Swipe to the next song, scroll the one you are on.
+about-point-offline = <strong>Works without wifi.</strong> Your songs and setlists are kept on your device, and by Chordless when you sign in.
+about-point-church = <strong>Made for church teams.</strong> A church shares one library of songs, and each team has its own setlists.
+about-open = Open Chordless
+about-made-by = Chordless is made by a software engineer who is also a church worship leader.
+# After the version. <device> is a link to the This device page.
+about-device-link = <device>Updates, storage and repair on this device</device>
 
 home-create = Create new setlist
 home-create-submit = Create Setlist

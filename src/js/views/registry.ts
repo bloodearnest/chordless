@@ -114,6 +114,11 @@ export const views: Record<string, ViewEntry> = {
     () => import('./about-view.ts'),
     () => t('title-about')
   ),
+  device: view(
+    'device-view',
+    () => import('./device-view.ts'),
+    () => t('title-device')
+  ),
   contact: view(
     'contact-view',
     () => import('./contact-view.ts'),

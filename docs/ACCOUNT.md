@@ -76,7 +76,7 @@ Personal and Team Spaces
 To join a Team, open the invite link its admin sent you.
 [Create a new Team]
 
-What this device keeps, and how much room it takes, is on the About page.
+What this device keeps, and how much room it takes, is on the This device page.
 ```
 
 ### The account card
@@ -137,7 +137,7 @@ the sign-in backup (download, import), which were for fixing a sign-in and are n
 
 ### This device
 
-A link to the About page (`device-data.ts`), which has the browser's own total for the app's data and the caches (the app, and
+A link to the This device page, `/device` (`device-data.ts`), which has the browser's own total for the app's data and the caches (the app, and
 media). They belong to the device and not to a space, and were once shown here too (`storage-summary.ts`, removed).
 
 ## The space page: `/account/space/<id>`

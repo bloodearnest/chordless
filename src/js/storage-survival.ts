@@ -3,7 +3,7 @@
  * (File, Add to Dock) was reported to open as a first use every time: its sign-in, songs and
  * settings gone. Nothing in the page can say which store was cleared, or when, so each launch
  * leaves a small marker in localStorage and in an IndexedDB database of its own, and reads the
- * ones the last launch left. What it found is shown on the About page and, with reports on, sent
+ * ones the last launch left. What it found is shown on the This device page and, with reports on, sent
  * as one span (docs/OBSERVABILITY.md, `chordless.storage.launch`).
  *
  * The marker is a count and two times, never anything of the person's. It is its own database
@@ -230,7 +230,7 @@ let launch: Promise<LaunchReport> | null = null
 
 /**
  * This launch's report: the check is made once for a page, however many ask (the start-up, and the
- * About page), as a second run would find the first's marker and call the launch kept.
+ * This device page), as a second run would find the first's marker and call the launch kept.
  */
 export function launchReport(): Promise<LaunchReport> {
   launch ??= checkLaunch()

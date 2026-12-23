@@ -12,6 +12,7 @@ export class PreferencesView extends PageView {
       <main class="home-content">
         <app-preferences id="app-preferences"></app-preferences>
         <p style="margin: 2rem 1rem">
+          <a href="/about">${t('footer-about')}</a> ·
           <a href="/contact">${t('footer-contact')}</a> ·
           <a href="/privacy.html" rel="external">${t('footer-privacy')}</a> ·
           <a href="/terms.html" rel="external">${t('footer-terms')}</a>

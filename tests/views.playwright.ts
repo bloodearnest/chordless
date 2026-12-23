@@ -66,6 +66,7 @@ test.describe('Moving between views', () => {
     ['/import-song', 'import-song-view', 'Import Songs - Chordless'],
     ['/songs', 'library-view', 'Song Library - Chordless'],
     ['/about', 'about-view', 'About - Chordless'],
+    ['/device', 'device-view', 'This device - Chordless'],
     ['/contact', 'contact-view', 'Contact - Chordless'],
     ['/speed-test', 'speed-test-view', 'Speed test - Chordless'],
   ]) {

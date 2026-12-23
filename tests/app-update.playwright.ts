@@ -140,7 +140,7 @@ test('retirement on reconnect leaves the setlist open and offers update and repa
   await expect(overview).toBeVisible()
   await expect(page).toHaveURL(/\/setlist\/old-client$/)
   await toast.getByRole('button', { name: 'Update options' }).click()
-  const about = page.locator('app-about')
+  const about = page.locator('device-status')
   await expect(about.locator('#update-status')).toHaveAttribute('data-state', 'retired')
   await expect(about.locator('#repair-link')).toHaveAttribute('href', '/repair.html')
   await expect(about.getByRole('button', { name: 'Check for updates' })).toBeEnabled()
