@@ -87,7 +87,7 @@ describe('song-versions', () => {
       importSource: 'songselect-lead-sheet',
       variantOf: 'chart',
       isDefault: false,
-      variantLabel: 'SongSelect Lead Sheet',
+      variantLabel: 'SongSelect Leadsheet',
       generator: 1,
     })
     await add('mine', {
@@ -109,7 +109,7 @@ describe('song-versions', () => {
         tip => tip.message
       )
     ).to.deep.equal(['This version has no lead sheet', 'This version has no lead sheet'])
-    expect(off(named('SongSelect Lead Sheet'))).to.have.length(0)
+    expect(off(named('SongSelect Leadsheet'))).to.have.length(0)
     expect(text(named('Mine'))).to.contain('Based on SongSelect')
   })
 

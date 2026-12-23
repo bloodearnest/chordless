@@ -342,3 +342,18 @@ test('a key change before any label is the key of the lines before one, and a di
   )
   assert.equal(chart.metadata.soc, undefined)
 })
+
+test('a section whose words are not the song’s says so itself, and the song does not', () => {
+  const chart = parse(
+    '{x_chordless_chords_only: yes}\n{comment: Verse}\nHoly\n{comment: Solo}\n{x_chordless_chords_only: yes}\n[C]Oh\n{comment: Outro}\n{x_chordless_chords_only: no}\nAmen'
+  )
+  assert.deepEqual(
+    chart.sections.map(section => [section.label, section.chordsOnly]),
+    [
+      ['Verse', undefined],
+      ['Solo', true],
+      ['Outro', undefined],
+    ]
+  )
+  assert.equal('x_chordless_chords_only' in chart.metadata, false)
+})

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { ChordProRecord, ScoreRecord, SongRecord } from '../src/js/data-types.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
+import { GENERATOR_VERSION } from '../src/js/derived-chart.ts'
 import { analyseLeadSheet, settleLeadSheet } from '../src/js/lead-sheet-import.ts'
 import { measure, melodyOf } from './score-build.ts'
 
@@ -176,7 +177,7 @@ describe('settleLeadSheet', () => {
     assert.equal(songs.size, 1)
     assert.match(charts.get('chart-file')?.content ?? '', /^\{title: Holy\}\n\{key: D\}/)
     assert.equal(songs.get('chart')?.key, 'D')
-    assert.equal(songs.get('chart')?.generator, 1)
+    assert.equal(songs.get('chart')?.generator, GENERATOR_VERSION)
     assert.equal(scores.has('chart'), true)
   })
 

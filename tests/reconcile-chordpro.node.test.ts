@@ -57,22 +57,19 @@ describe('reconcileChordPro', () => {
     )
   })
 
-  it('takes the ChordPro’s name for a section that is mostly its words, and numbers it no more', () => {
+  it('keeps the sheet’s name for a section, and says what the ChordPro calls it', () => {
     const made = section('VERSE', [['Holy ', 'is ', 'the ', 'Lord ', 'God ', 'almighty ']], 1)
     const [verse] = reconcileChordPro([made], CHART)
-    assert.equal(verse?.name, 'Verse 1')
-    assert.equal(verse?.verse, 0)
+    assert.equal(verse?.name, 'VERSE')
+    assert.equal(verse?.verse, 1)
+    assert.equal(verse?.chartLabel, 'Verse 1')
   })
 
-  it('keeps the generator’s name where the words are not the ChordPro’s', () => {
+  it('says so where the words are not the ChordPro’s', () => {
     const made = section('BRIDGE', [['Nothing ', 'like ', 'any ', 'of ', 'these ', 'words ']])
     const [bridge] = reconcileChordPro([made], CHART)
     assert.equal(bridge?.name, 'BRIDGE')
-  })
-
-  it('keeps the generator’s name for a section of fewer than three words', () => {
-    const made = section('TAG', [['Holy ', 'is ']])
-    assert.equal(reconcileChordPro([made], CHART)[0]?.name, 'TAG')
+    assert.equal(bridge?.chartLabel, null)
   })
 
   it('joins a word the sheet prints in two pieces, where the ChordPro has it whole', () => {
@@ -197,7 +194,7 @@ describe('reconcileChordPro', () => {
     const chart =
       '{comment: Verse}\nHoly is the Lord\nAlt. lyrics: something else\n\n{comment: Empty}\n'
     const made = section('VERSE', [['Holy ', 'is ', 'the ', 'Lord ']])
-    assert.equal(reconcileChordPro([made], chart)[0]?.name, 'Verse')
+    assert.equal(reconcileChordPro([made], chart)[0]?.chartLabel, 'Verse')
   })
 
   it('reads a ChordPro section with no label', () => {

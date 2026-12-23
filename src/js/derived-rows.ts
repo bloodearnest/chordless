@@ -1,6 +1,6 @@
 /**
  * Write what a lead sheet makes of a song into the rows (`docs/DERIVED_CHARTS.md`, "The model: one row, or two"): the lead sheet goes on the
- * song's own row where the two agree, and on a row of its own where they do not ("SongSelect Lead Sheet", a variant of the first, with the
+ * song's own row where the two agree, and on a row of its own where they do not ("SongSelect Leadsheet", a variant of the first, with the
  * ChordPro made from the sheet). Made again for a new PDF, a row of the second kind is changed in place, and an edit of it is kept.
  * These write this device's database; the sync takes them to the library.
  */

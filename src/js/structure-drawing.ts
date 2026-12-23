@@ -11,28 +11,19 @@
  *
  * Loaded only for a song that has a structure: it brings the code that reads words and chords out of a lead sheet with it.
  */
-import type {
-  ChartLine,
-  ChartSection,
-  ChartSegment,
-  ParsedChart,
-  ScoreRecord,
-} from './data-types.ts'
-import { type DerivedSection, deriveSections } from './derive-chordpro.ts'
+import type { ChartSection, ParsedChart, ScoreRecord } from './data-types.ts'
+import { deriveSections } from './derive-chordpro.ts'
 import { reconcileChordPro } from './reconcile-chordpro.ts'
-import type { Score, ScoreMeasure } from './score.ts'
+import type { Score } from './score.ts'
 import { wordsOf } from './score-section.ts'
 import { scoreWithKey } from './score-shown.ts'
 import { type SheetSection, sheetSections } from './score-structure.ts'
+import { INSTRUMENTAL } from './section-label.ts'
 import type { SetlistStructure } from './setlist-structure.ts'
+import { keyOfBox, linesOfPart } from './sheet-chart.ts'
 import type { ChartPart, FormDocumentSection, SheetPart } from './song-form-document.ts'
 import { formOf, partsOf } from './song-structures.ts'
-import {
-  getKeyOffset,
-  parseChord,
-  transposeChordBySemitones,
-  transposeKeyName,
-} from './transpose.ts'
+import { getKeyOffset, transposeChordBySemitones } from './transpose.ts'
 import { sha256Hex } from './utils/bytes.ts'
 
 /** A section to draw (an index into the drawing's sections), and how many times in a row it is sung there */
@@ -82,15 +73,6 @@ const isWhere = (part: ChartPart, sections: ChartSection[]) =>
   part.at.every(index => sections[index]) &&
   ((sections[part.at[0] as number] as ChartSection).label ?? '').trim() === part.label.trim()
 
-/** Kinds of section with nothing to sing: how one only the lead sheet has is told from a part of the song with words of its own */
-const INSTRUMENTAL: ReadonlySet<string> = new Set([
-  'intro',
-  'instrumental',
-  'interlude',
-  'turnaround',
-  'riff',
-])
-
 const hasWords = (sections: (ChartSection | undefined)[]) =>
   sections.some(section =>
     section?.lines.some(line => wordsOf(line.segments.map(s => s.lyrics).join('')).length > 0)
@@ -107,70 +89,6 @@ function orderOf(steps: string[], sectionsOf: (id: string) => number[]): DrawnSt
     order.push(...sectionsOf(id).map((index, at) => ({ index, times: at ? 1 : times })))
   })
   return order
-}
-
-/** Whether a chord of the sheet is one: words can be written as chords (a second set of words above the first), which are not drawn */
-const isChord = (text: string) => {
-  // (parseChord takes no text for a sign that is not a chord, and it is not one either)
-  if (!text) return false
-  const { isValid, isSpecial } = parseChord(text)
-  return isValid || isSpecial
-}
-
-/** Lines of the sheet as the chart's are kept: a segment for each chord, with the words up to the next */
-function linesOf(section: DerivedSection, chordOf: (text: string) => ChartSegment): ChartLine[] {
-  /** Chords with no words under them, a space between them */
-  const alone = (written: string[]) => {
-    const chords = written.filter(isChord)
-    return chords.map((chord, i) => ({
-      ...chordOf(chord),
-      lyrics: i < chords.length - 1 ? ' ' : '',
-    }))
-  }
-  const lines: ChartSegment[][] = []
-  /** Chords played after a line's last word: one or two are the end of the line, more are a line, or lines, of their own */
-  const playOn = (written: string[][]) => {
-    const chords = written.map(line => line.filter(isChord)).filter(line => line.length)
-    const last = lines.at(-1)
-    if (!last || chords.flat().length > 2) return void lines.push(...chords.map(alone))
-    const end = last.at(-1)
-    if (end && chords.length) end.lyrics = `${end.lyrics.trimEnd()} `
-    last.push(...alone(chords.flat()))
-  }
-  for (const [i, words] of section.lines.entries()) {
-    if (!section.lyrical) {
-      lines.push(alone(words.map(word => word.chord)))
-      continue
-    }
-    const segments: ChartSegment[] = []
-    for (const [k, { chord, text }] of words.entries()) {
-      const chords = chord.split(' ').filter(isChord)
-      // (of the chords before a line's first word, the last is the word's: the others are played while the line before ends)
-      if (i > 0 && k === 0 && chords.length > 1) playOn([chords.splice(0, chords.length - 1)])
-      segments.push(...chords.map(chordOf))
-      const last = segments.at(-1)
-      if (last) last.lyrics += text
-      else segments.push({ chord: '', lyrics: text })
-    }
-    lines.push(segments)
-  }
-  playOn(section.after ?? [])
-  for (const line of lines) {
-    const end = line.at(-1)
-    if (end) end.lyrics = end.lyrics.trimEnd()
-  }
-  return lines.map(segments => ({ segments }))
-}
-
-/** The key a box of the sheet is in, where the sheet has changed key by it: the song's moved as far as the key signature has */
-function keyOf(
-  score: Score,
-  box: SheetSection,
-  key: string | null | undefined
-): string | undefined {
-  const fifthsAt = (index: number) => (score.measures[index] as ScoreMeasure).fifths
-  const fifths = fifthsAt(box.from) - fifthsAt(0)
-  return key && fifths ? transposeKeyName(key, (((fifths * 7) % 12) + 12) % 12) : undefined
 }
 
 /** The drawing of a chart's structure: its own sections, in the structure's order */
@@ -208,14 +126,18 @@ function sheetDrawing(
     if (!found) continue
     const own = part.part === null ? undefined : chart.get(part.part)
     const home = own?.at[0] ?? null
-    const key = keyOf(melody, boxes[part.box] as SheetSection, currentKey)
-    const lines = linesOf(found, text => ({
-      ...transposeChordBySemitones(text, shift, key ?? currentKey ?? null),
-      lyrics: '',
+    const key = keyOfBox(melody, boxes[part.box] as SheetSection, currentKey)
+    const lines = linesOfPart(found).map(line => ({
+      segments: line.map(({ chord, lyrics }) =>
+        chord
+          ? { ...transposeChordBySemitones(chord, shift, key ?? currentKey ?? null), lyrics }
+          : { chord, lyrics }
+      ),
     }))
     // (words over a part the song has none in, a singer's own on the recording the sheet was written from: kept, not shown at first)
-    const wordless = own
-      ? !hasWords(own.at.map(index => parsed.sections[index]))
+    const theirs = own?.at.map(index => parsed.sections[index])
+    const wordless = theirs
+      ? !hasWords(theirs) || theirs.every(each => each?.chordsOnly)
       : INSTRUMENTAL.has(section.kind)
     const drawn: ChartSection = {
       type: 'section',

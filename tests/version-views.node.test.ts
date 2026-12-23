@@ -86,7 +86,7 @@ describe('nameOf', () => {
     uuid: 'b',
     importSource: 'songselect-lead-sheet',
     isDefault: false,
-    variantLabel: 'SongSelect Lead Sheet',
+    variantLabel: 'SongSelect Leadsheet',
   })
 
   it('calls a SongSelect version "SongSelect", and its ChordPro "SongSelect ChordPro" beside one made from the lead sheet', () => {

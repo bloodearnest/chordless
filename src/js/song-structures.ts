@@ -4,6 +4,7 @@
  * removing the edited one). Pure: the form is read and given back, and the caller keeps it. Only types are read from
  * `song-form-document.ts`, so the library does not load the code that works a form out.
  */
+import { rowNames } from './section-label.ts'
 import type {
   Doubt,
   FormDocument,
@@ -15,7 +16,7 @@ import { t } from './text.ts'
 
 /**
  * A part a structure can name, the exact one sung: a place the chart writes a section, by the chart's label ("Chorus 1b"), or a row
- * of a box of the lead sheet, by the sheet's name ("CHORUS 1a"; "VERSE · 2" for its second row of words)
+ * of a box of the lead sheet, by the sheet's name ("CHORUS 1a"; "VERSE 2" for the second row of words of a "VERSE": `rowNames`)
  */
 export interface StructureSection {
   /** The part's lasting id in the form (`ChartPart.id`, `SheetPart.id`) */
@@ -94,11 +95,15 @@ export function partsOf(kept: FormDocument): {
 } {
   const sung = (section: FormDocumentSection) =>
     section.sheet.filter(part => !NOT_SUNG.has(part.by))
-  // (a box with words for more than one verse, a row each: each row by its number)
-  const rows = new Map<string, number>()
+  // (a box with words for more than one verse, a row each: each row by a name of its own)
+  const rows = new Map<string, Set<number>>()
   for (const part of kept.sections.flatMap(sung)) {
     const box = `${part.box}:${part.name}`
-    rows.set(box, Math.max(rows.get(box) ?? 0, part.row + 1))
+    rows.set(box, (rows.get(box) ?? new Set()).add(part.row))
+  }
+  const rowName = (part: SheetPart, name: string) => {
+    const all = [...(rows.get(`${part.box}:${part.name}`) as Set<number>)].sort((a, b) => a - b)
+    return rowNames(name, all.length)[all.indexOf(part.row)] as string
   }
   const chart = kept.sections.flatMap(section =>
     section.chart.map(part => ({
@@ -110,17 +115,11 @@ export function partsOf(kept: FormDocument): {
   const sheet = kept.sections.flatMap(section =>
     sung(section)
       .filter(part => part.sure)
-      .map(part => {
-        const name = part.name || section.name
-        return {
-          id: part.id,
-          name:
-            (rows.get(`${part.box}:${part.name}`) as number) > 1
-              ? t('structure-sheet-row', { name, row: part.row + 1 })
-              : name,
-          kind: section.kind,
-        }
-      })
+      .map(part => ({
+        id: part.id,
+        name: rowName(part, part.name || section.name),
+        kind: section.kind,
+      }))
   )
   return { chart, sheet, byId: new Map([...chart, ...sheet].map(part => [part.id, part])) }
 }

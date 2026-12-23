@@ -299,7 +299,7 @@ test('a library song keeps one source PDF, private, replaced by the next, and re
     ).derived
   const agree = await proposal('agree')
   assert.equal(agree.proposal, 'one-row')
-  assert.match(agree.generated, /\{comment: Verse 1\}/)
+  assert.match(agree.generated, /\{comment: VERSE 1\}/)
   assert.equal((await proposal('differ')).proposal, 'two-rows')
   assert.equal((await proposal('keyed')).proposal, 'two-rows')
   // (a chart whose bundle is not there, or is not JSON, or has no ChordPro, is no chart)

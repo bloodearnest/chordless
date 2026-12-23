@@ -370,6 +370,36 @@ export function verseRows(melody: Score, step: PlayStep): number {
   return rows
 }
 
+/** Whether a row has words of its own in these bars (`stepWords` gives a row with none the first row's) */
+export const sings = (
+  melody: Score,
+  { from, to }: Pick<SheetSection, 'from' | 'to'>,
+  row: number
+): boolean =>
+  melody.measures
+    .slice(from, to)
+    .some(measure =>
+      measure.voices.some(voice =>
+        voice.some(event => event.kind === 'note' && !event.cue && event.syllables[row])
+      )
+    )
+
+/** Whether a row of a box is other words for the rows above it, marked by a footnote's "*" (How Great Thou Art's fifth row) */
+export const isAlternateRow = (melody: Score, box: SheetSection, row: number) =>
+  melody.measures
+    .slice(box.from, box.to)
+    .some(measure =>
+      measure.voices.some(voice =>
+        voice.some(event => event.kind === 'note' && (event.syllables[row] ?? '').startsWith('*'))
+      )
+    )
+
+/** Whether a row of a box has words in its last bar only: the pickup into the next box's row of that number (Way Maker's first CHORUS) */
+export const isPickupRow = (melody: Score, { from, to }: SheetSection, row: number) =>
+  to - from > 1 &&
+  !sings(melody, { from, to: to - 1 }, row) &&
+  sings(melody, { from: to - 1, to }, row)
+
 /** The chart sections the lyrics of every verse of a step say, best match first for each verse; null where none is near */
 export function matchVerses(melody: Score, step: PlayStep, chart: ChartText[]): (string | null)[] {
   const chartWords = chart.map(c => lyricWords(c.text))

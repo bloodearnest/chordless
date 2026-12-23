@@ -7,54 +7,13 @@
  * Nothing here reads or writes stored data, and the same text always gives the same form.
  */
 import type { ChartLine, ChartMetadata, ChartSection, ParsedChart } from './data-types.ts'
+import { CHORDS_ONLY } from './parser.ts'
+import { type Label, parseLabel } from './section-label.ts'
 import {
   DEFAULT_NASHVILLE_MINOR,
   type NashvilleMinor,
   normalizeSongChordsToStandard,
 } from './transpose.ts'
-
-export type SectionKind =
-  | 'verse'
-  | 'pre-chorus'
-  | 'chorus'
-  | 'post-chorus'
-  | 'bridge'
-  | 'intro'
-  | 'instrumental'
-  | 'interlude'
-  | 'turnaround'
-  | 'ending'
-  | 'outro'
-  | 'tag'
-  | 'vamp'
-  | 'riff'
-  | 'coda'
-  | 'other'
-
-/** One section a label names: `Chorus 1b` is { kind: chorus, number: 1, variant: b } */
-export interface LabelPart {
-  kind: SectionKind
-  /** The words of the name as written (`Pre Chorus`, `VERSE`, `Yoruba`) */
-  name: string
-  number: number | null
-  /** A letter after the number (`1b`), or alone (`Bridge A`), lower case */
-  variant: string | null
-}
-
-export interface Label {
-  /** The label as written, trimmed */
-  text: string
-  /** The sections it names: one, or more for `Intro / Turnaround` and `Chorus 1 and 2` */
-  parts: LabelPart[]
-  /** What the label says beside the name: `(a cappella)`, `- twice`, and the text after the directive */
-  note: string | null
-  /** A time signature the label gives (`Outro - 5/4`) */
-  time: string | null
-  /** The parts are sung at once (`Chorus 1 and 2 (sung together)`), not one after the other */
-  together: boolean
-  /** `~~`: no section of its own, a break in the one before (SongSelect splits a long section into stanzas so) */
-  continues: boolean
-}
 
 const ROOT = '(?:[A-G][#b♯♭]?|[#b♯♭]?[1-7])'
 /** A chord's name: a root (a letter, or a Nashville number), what is built on it, and perhaps a bass. `parseChord` takes any
@@ -115,6 +74,8 @@ export interface ReadSection {
   /** That `{keychange}`, where there was one: null for a section in the chart's own key */
   keyChange: string | null
   lines: ReadLine[]
+  /** `{x_chordless_chords_only: yes}`: its words are not the song's (`ChartSection.chordsOnly`) */
+  chordsOnly?: true
   /** Text after the label's directive on its line, trimmed: `{comment: Chorus} (first time a cappella)` (in `label.note` too) */
   after: string | null
   /** Which of `ReadChart.source` holds its label (null for lines before any label) */
@@ -123,120 +84,12 @@ export interface ReadSection {
 
 export interface ReadChart {
   source: SourceLine[]
-  /** Every directive but a label, in order: a later one of the same name wins, as in `ChordProParser` */
+  /** Every directive but those of a section (a label, `{x_chordless_chords_only}`), in order: a later one of the same name wins, as in `ChordProParser` */
   directives: Directive[]
   sections: ReadSection[]
   /** The CCLI lines at the end (from `CCLI Song #` on), not blank */
   trailer: string[]
   ccliSongNumber: string | null
-}
-
-const KINDS: [RegExp, SectionKind][] = [
-  [/^verse$/, 'verse'],
-  [/^pre[- ]?chorus$/, 'pre-chorus'],
-  [/^(?:chorus|refrain)$/, 'chorus'],
-  [/^post[- ]?chorus$/, 'post-chorus'],
-  [/^bridge$/, 'bridge'],
-  [/^intro$/, 'intro'],
-  [/^(?:instrumental|solo)$/, 'instrumental'],
-  [/^interlude$/, 'interlude'],
-  [/^turn ?around$/, 'turnaround'],
-  [/^ending$/, 'ending'],
-  [/^outro$/, 'outro'],
-  [/^tag$/, 'tag'],
-  [/^vamp$/, 'vamp'],
-  [/^riff$/, 'riff'],
-  [/^coda$/, 'coda'],
-]
-
-/** The names of the kinds written out, for a name cut short (`INSTR`, `TURNAROUN`) */
-const SPELT: [string, SectionKind][] = [
-  ['verse', 'verse'],
-  ['prechorus', 'pre-chorus'],
-  ['chorus', 'chorus'],
-  ['postchorus', 'post-chorus'],
-  ['bridge', 'bridge'],
-  ['introduction', 'intro'],
-  ['instrumental', 'instrumental'],
-  ['interlude', 'interlude'],
-  ['turnaround', 'turnaround'],
-  ['ending', 'ending'],
-  ['outro', 'outro'],
-  ['vamp', 'vamp'],
-  ['coda', 'coda'],
-]
-
-function kindOf(name: string): SectionKind {
-  const plain = name.toLowerCase().replace(/\s+/g, ' ').trim()
-  const kind = KINDS.find(([pattern]) => pattern.test(plain))?.[1]
-  if (kind) return kind
-  // (a name cut short, of four letters or more, that begins one kind's name only: `INSTR.` is Instrumental, `INTER` Interlude)
-  const letters = plain.replace(/[^a-z]/g, '')
-  const begun = letters.length >= 4 ? SPELT.filter(([spelt]) => spelt.startsWith(letters)) : []
-  return begun.length === 1 ? (begun[0]?.[1] as SectionKind) : 'other'
-}
-
-/** One part of a label: a name, then perhaps a number, a variant letter, or both (`Chorus 1b`, `Bridge A`, `1b`) */
-function parsePart(text: string, before: LabelPart | undefined): LabelPart {
-  const words = text.split(/\s+/).filter(Boolean)
-  let number: number | null = null
-  let variant: string | null = null
-  const last = words[words.length - 1] as string
-  const numbered = /^(\d+)([a-z])?$/i.exec(last)
-  if (numbered) {
-    number = Number(numbered[1])
-    variant = numbered[2]?.toLowerCase() ?? null
-    words.pop()
-  } else if (words.length > 1 && /^[A-Z]$/.test(last)) {
-    variant = last.toLowerCase()
-    words.pop()
-  }
-  // (`Bridge 1a / 1b`, `Chorus 1 and 2`: a number alone is another of the part before)
-  if (!words.length && before) return { kind: before.kind, name: before.name, number, variant }
-  const name = words.join(' ')
-  return { kind: kindOf(name), name, number, variant }
-}
-
-/** What a section's label says: `Chorus 1a`, `Bridge 2 (a cappella)`, `Intro / Turnaround`, `Outro - 5/4` */
-export function parseLabel(text: string, after: string | null = null): Label {
-  let rest = text.trim()
-  // (the text after the directive, `(first time a cappella)`, is a note, its brackets left off)
-  const afterNote =
-    after
-      ?.trim()
-      .replace(/^\((.*?)\)?$/, '$1')
-      .trim() || null
-  if (/^~+$/.test(rest)) {
-    return { text: rest, parts: [], note: afterNote, time: null, together: false, continues: true }
-  }
-  const notes: string[] = []
-  let time: string | null = null
-  const bracketed = /\s*\(([^()]*)\)?\s*$/.exec(rest)
-  if (bracketed && bracketed.index > 0) {
-    notes.push((bracketed[1] as string).trim())
-    rest = rest.slice(0, bracketed.index)
-  }
-  const dash = /\s+-\s+/.exec(rest)
-  if (dash) {
-    const said = rest.slice(dash.index + dash[0].length).trim()
-    rest = rest.slice(0, dash.index)
-    if (/^\d+\/\d+$/.test(said)) time = said
-    else notes.unshift(said)
-  }
-  if (afterNote) notes.push(afterNote)
-  const parts: LabelPart[] = []
-  for (const piece of rest.split(/\s+\/\s+|\s+(?:and|&)\s+/i)) {
-    if (piece.trim()) parts.push(parsePart(piece.trim(), parts.at(-1)))
-  }
-  const note = notes.filter(Boolean).join('; ') || null
-  return {
-    text: text.trim(),
-    parts,
-    note,
-    time,
-    together: /\btogether\b/i.test(note ?? ''),
-    continues: false,
-  }
 }
 
 /** What a bracket holds: `[|]`, `[||:]`, `[.]`, `[N.C.]`, `[(D)]`, `[F2(no3)]` */
@@ -397,6 +250,8 @@ export function readChart(content: string): ReadChart {
             source: index,
           }
           sections.push(current)
+        } else if (part.name === CHORDS_ONLY && part.value !== null) {
+          if (current && part.value === 'yes') current.chordsOnly = true
         } else if (part.value !== null && part.name) {
           directives.push(part)
           if (part.name === 'key' && key === null && !sections.length) key = part.value
@@ -477,6 +332,7 @@ export function toParsedChart(
       ? { type: 'section', label, note: section.after, lines: [] }
       : { type: 'section', label, lines: [] }
     if (section.keyChange) out.key = section.keyChange
+    if (section.chordsOnly) out.chordsOnly = true
     for (const each of section.lines) {
       const parsed = segmentsOf(each.pieces)
       if (parsed.segments.length) out.lines.push(parsed)

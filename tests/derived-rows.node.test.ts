@@ -260,7 +260,7 @@ describe('attachLeadSheet, two rows', () => {
     assert.notEqual(row.uuid, 'chart')
     assert.equal(row.variantOf, 'chart')
     assert.equal(row.isDefault, false)
-    assert.equal(row.variantLabel, 'SongSelect Lead Sheet')
+    assert.equal(row.variantLabel, 'SongSelect Leadsheet')
     assert.equal(row.importSource, LEAD_SHEET_SOURCE)
     assert.equal(row.generator, GENERATOR_VERSION)
     assert.equal(row.detection, null)

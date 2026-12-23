@@ -19,8 +19,9 @@
  *
  * Nothing here reads or writes stored data, and the same chart always gives the same form.
  */
-import type { ReadChart, ReadSection, SectionKind } from './chart-read.ts'
+import type { ReadChart, ReadSection } from './chart-read.ts'
 import { lyricSimilarity } from './score-structure.ts'
+import type { SectionKind } from './section-label.ts'
 import { lyricWords } from './utils/lyric-words.ts'
 
 /** How a later variant of a section is to its first */

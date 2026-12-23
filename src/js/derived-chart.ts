@@ -1,17 +1,17 @@
 /**
  * What a lead sheet makes of a song, with the song's ChordPro to hand (`docs/DERIVED_CHARTS.md`, "Who makes what"): the ChordPro made from
- * its score (with the layout of the song's own ChordPro, where it has one), and what the difference detector finds between the two,
+ * its score (`sheet-chart.ts`: the sheet's sections and chords, with the line ends of the song's own ChordPro, where it has one), and what the difference detector finds between the two,
  * which decides whether the song is one row or two. The Worker runs this where it reads a PDF; nothing here reads or writes stored data.
  */
 import { compareCharts, DETECTOR_VERSION, type SectionComparison } from './chart-diff.ts'
 import { deriveSections, toChordPro } from './derive-chordpro.ts'
-import { reconcileChordPro } from './reconcile-chordpro.ts'
 import type { Score } from './score.ts'
+import { sheetChart } from './sheet-chart.ts'
 import { noteToSemitone } from './transpose.ts'
 import { sha256Hex } from './utils/bytes.ts'
 
-/** The version of the generator (`derive-chordpro.ts`, `reconcile-chordpro.ts`): raised when what it makes from a score changes */
-export const GENERATOR_VERSION = 1
+/** The version of the generator (`sheet-chart.ts`, and what it uses): raised when what it makes from a score changes */
+export const GENERATOR_VERSION = 2
 
 /** What the detector found in a section: the numbers, and the label to say them by */
 export interface SectionSummary {
@@ -104,33 +104,35 @@ const summarise = (sections: SectionComparison[]): SectionSummary[] =>
 
 /**
  * Make the ChordPro of a lead sheet and say how it differs from the song's ChordPro (`null`, or a text with no words, where the song
- * has none). The two are compared as the sheet made them, and what is offered is made with the ChordPro's layout (its spelling and
- * line ends would otherwise hide a difference in the words).
+ * has none). The two are compared as `toChordPro` writes the sheet, with nothing taken from the ChordPro (its spelling and line ends
+ * would hide a difference in the words); what is offered is the sheet's own chart (`sheetChart`).
  */
 export async function deriveFromLeadSheet(
   score: Score,
   musicxml: string,
   chordpro: string | null
 ): Promise<Derived> {
-  let sections = deriveSections(score)
-  if (!hasContent(chordpro))
+  if (!hasContent(chordpro)) {
+    const key = sheetKeyName(score)
     return {
-      generated: toChordPro(sections),
-      sheetKey: sheetKeyName(score),
+      generated: sheetChart(score, null, { key }),
+      sheetKey: key,
       detection: null,
       proposal: 'sheet-only',
     }
+  }
   const chart = chartTonic(chordpro)
   const shift = chart === null ? 0 : (((chart - sheetTonic(score)) % 12) + 12) % 12
-  let comparison = compareCharts(chordpro, toChordPro(sections), { shift })
+  let comparison = compareCharts(chordpro, toChordPro(deriveSections(score)), { shift })
+  let lastRowLastPass = false
   // (a box with more endings than rows of words may sing its last row the last time, not its own: read so, the chart may agree)
   const differences = (c: typeof comparison) =>
     [...c.chart, ...c.sheet].reduce((sum, section) => sum + section.differences.length, 0)
   if (differences(comparison) > 0) {
-    const other = deriveSections(score, { lastRowLastPass: true })
-    const theirs = compareCharts(chordpro, toChordPro(other), { shift })
+    const other = toChordPro(deriveSections(score, { lastRowLastPass: true }))
+    const theirs = compareCharts(chordpro, other, { shift })
     if (differences(theirs) < differences(comparison)) {
-      sections = other
+      lastRowLastPass = true
       comparison = theirs
     }
   }
@@ -146,12 +148,11 @@ export async function deriveFromLeadSheet(
   const different =
     detection.key === false ||
     [...detection.sections, ...detection.sheetSections].some(s => s.differences > 0)
+  const sheetKey =
+    detection.key === false ? sheetKeyName(score) : (chartKeyText(chordpro) ?? sheetKeyName(score))
   return {
-    generated: toChordPro(reconcileChordPro(sections, chordpro)),
-    sheetKey:
-      detection.key === false
-        ? sheetKeyName(score)
-        : (chartKeyText(chordpro) ?? sheetKeyName(score)),
+    generated: sheetChart(score, chordpro, { key: sheetKey, lastRowLastPass }),
+    sheetKey,
     detection,
     proposal: different ? 'two-rows' : 'one-row',
   }
