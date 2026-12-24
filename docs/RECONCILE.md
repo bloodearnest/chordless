@@ -548,6 +548,9 @@ re-deriving this design is against, one step lower, so it is the first stage.
   pre-chorus written after a verse is the chart saying what follows. It gives the sheet's order for 19 of the 55, with 83
   changes in all to make them the sheets' (the written order, 108), nearer in 21 songs and further in 4. Singing a lone
   unnumbered verse twice was tried and dropped: as many songs wrong as right.
+- **A song with no chorus** (the owner's rule, 2026-12-24, for hymns mostly; `FORM_VERSION` 11): its instrumental section (an instrumental,
+  interlude or turnaround, not an intro) is played between each verse and the next, where the chart writes nothing between them, and not
+  after the last. "Be Thou My Vision" writes it once and plays it four times.
 - The sheets are no clean answer: matching still sends later verses back to the first (stage 3), and a sheet is one
   arrangement (Ancient of Days is sung V C V C B V C B on its sheet). The guess is for the 20 songs with no sheet, and
   for where matching is not sure: a proposal confirmed at import, or in a setlist.
