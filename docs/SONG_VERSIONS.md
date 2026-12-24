@@ -177,9 +177,66 @@ sheet version is made then (the owner wants them all as soon as the app can show
 | 2 (built) | **Finding by song.** One card a song, the version step, the collapsed pair | no |
 | 3 (built) | **Import makes two versions**, with no question asked; the setlist's version can be changed from the song | new imports only |
 | 4 (done 2026-12-23) | **The move** of the existing songs, above: every song with a lead sheet gets both versions | **yes, with approval** |
-| 5 | **Notation in the structure's order.** Today the lead sheet view is the whole sheet as printed | no |
+| 5a (proposed) | **No sheet music for another structure.** The lead sheet view is off where a setlist's structure is not the lead sheet's: "Sheet music and the structure", below | no |
+| 5b (proposed, later) | **Notation in the structure's order.** Today the lead sheet view is the whole sheet as printed | no |
 | 6 | **Tidying.** The code that places a chart's chords on a sheet's bars goes, once nothing has both | no |
 | 7 | **The editor**, as in `docs/CHART_EDITOR.md` with the rules above | as people edit |
+
+## Sheet music and the structure (proposed 2026-12-24, not decided)
+
+The lead sheet view shows the whole sheet as printed. Where a setlist plays the song in another order, the words and chords follow that order and
+the sheet does not, so two people in one team would read different songs. Two steps: turn the view off there now, and draw the sheet in the
+structure's order later.
+
+### 5a, now: the view is off where the structure is not the lead sheet's
+
+- **The rule.** The lead sheet view is offered when the setlist's entry has no structure, or when its steps are the same as the lead sheet's own
+  (`structures.sheet.steps`). It compares the steps, not where the structure came from: a chart's structure with the same steps keeps the view, and
+  an edited one put back to the lead sheet's order gets it back.
+- **What a person sees.** "Lead sheet" stays in the display choice, greyed, with the reason: this setlist plays the song in another order. Somebody
+  who had chosen it sees words and chords. Their choice is kept, and the sheet comes back if the structure does.
+- **The same rule everywhere a setlist shows a sheet:** the page, an address that asks for the sheet, and printing.
+- **Not affected.** The song in the library, where the sheet can always be read as printed. A structure that cannot be drawn: the song is shown as
+  written, so the sheet still agrees with it. The bars and notes inside the words and chords, which are already drawn for each section.
+- **Who it affects today:** nobody. In the backup of 2026-12-24 no setlist in the Gateway library has a structure set. It would matter as soon as they
+  are used: the chart's order differs from the lead sheet's in 126 of the 140 songs.
+
+### 5b, later: can the sheet be drawn in the structure's order?
+
+**Yes.** A trial (thrown away, not in the app) took all 140 lead sheets, changed the order of each (sections moved, one sung twice), wrote the result as
+a new score and drew it. All 140 were drawn, with no warning from Verovio. One song was looked at by eye: it read as proper sheet music, with
+the faults listed below. The other 139 were not checked for being musically right.
+
+How it would work: take the bars of each step from the score, put them in the order of the structure with that step's own row of words, drop the
+repeat, D.S. and coda signs, and draw the new score. The stored sheet is not changed. The transposing and drawing code stays as it is.
+
+| Measured on the 140 | |
+| --- | --- |
+| Time to draw, median (longest) | 99 ms (193 ms), against 115 ms for the printed sheets. On a computer, once loaded; not measured on a phone or an old iPad |
+| Bars as printed, median (most) | 59 (149) |
+| Bars with every repeat written out, median (most) | 92 (209), about one and a half times as long |
+
+What is hard, most important first:
+
+1. **Lead-ins.** The first words of a section are often sung in the last bar of the one before it, so they must move with their section. Drawing them as a
+   short bar of their own at its start avoids most clashes. Today's rule finds a lead-in after a silence of a beat or more (282 of them); up to 48
+   more, in 35 songs, follow a shorter rest and would be left behind. The trial had one: the "I" before the ending of Raise A Hallelujah.
+2. **Which ending.** 39 songs have a part with first and second endings. A changed structure does not say which one a step takes, so a rule is needed:
+   for example, the last ending on the last time through.
+3. **A structure is a summary.** It leaves out short tags, turnarounds and wordless repeats. Rebuilding the bars from the lead sheet's own steps gave exactly the
+   order it is played in for only 9 of the 140. So the lead sheet's own structure should go on showing the sheet as printed, and a changed one would lose
+   some short links between sections.
+4. **Smaller things:** ties cut where sections are parted, a key or time change (3 and 16 sheets) that has to be stated again, and hymns with several
+   verses under the same notes.
+
+It is a moderate piece of work, mostly in the first three points and in checking songs by eye. The editor (slice 7) does not depend on it.
+
+### To decide
+
+1. **Does changing only how many times a section is sung turn the sheet off?** Proposed: yes. The printed repeat signs would then be wrong, and
+   the rule stays simple. The cost is that one more chorus loses the sheet.
+2. **For 5b, are repeats written out, or shown as "×3"?** Proposed: "×3" where the bars are the same, as the words and chords do.
+3. **When is 5b built?** Proposed: 5a now, and 5b after slices 6 and 7, unless people start setting structures and miss the sheet.
 
 ## Later: editing a lead sheet
 
