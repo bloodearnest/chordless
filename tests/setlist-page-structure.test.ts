@@ -12,6 +12,8 @@ import {
   type SongSection,
 } from '../src/components/song-section.ts'
 import { SongDisplayChangeEvent } from '../src/components/song-settings-popover.ts'
+import type { StructureViewer } from '../src/components/structure-viewer.ts'
+import { setStructureViewer } from '../src/js/preferences.ts'
 import type { ScoreMeasure } from '../src/js/score.ts'
 import { writeMusicXml } from '../src/js/score-musicxml.ts'
 import { loadSetlistAnnotations } from '../src/js/setlist/local-state.ts'
@@ -342,6 +344,128 @@ describe('the setlist page: a song in its lead sheet’s structure', () => {
       await rig.page.renderSetlist(setlist.id)
       await rig.page._drawSong(0)
       await waitUntil(() => sheet(), 'the sheet to come back')
+    })
+  })
+
+  describe('and the structure viewer (docs/RECONCILE.md)', () => {
+    const viewer = () => rig.$<StructureViewer>('#song-0 structure-viewer')
+    const entries = () => viewer()?.entries.map(each => [each.code, each.times, each.name])
+    const labels = () => parts().map(each => [each.label, each.times])
+    const turn = async (on: boolean) => {
+      setStructureViewer(on)
+      await waitUntil(() => Boolean(viewer()) === on, `the viewer ${on ? 'on' : 'off'}`)
+    }
+    /** The song with no structure of the leader's */
+    const plain = () =>
+      rig.open(0, {
+        songs: [makeEntry({ order: 0, songId: `title-${uuid}`, songUuid: uuid, key: 'C' })],
+      })
+
+    it('is not there, and changes nothing, unless it is turned on', async () => {
+      await open('VERSE 1', 'CHORUS', 'VERSE 1')
+      expect(viewer()).to.equal(null)
+      expect(labels()).to.deep.equal([
+        ['VERSE 1', 1],
+        ['CHORUS', 1],
+        ['VERSE 1', 1],
+      ])
+      const [song] = await buildPrintSongs(rig.page._printHost(), 'everything', {})
+      expect(song?.structure).to.equal('')
+    })
+
+    it('has the order sung, over a song with each section once, on and off in the page that is open', async () => {
+      await open('VERSE 1', 'CHORUS', 'VERSE 1', 'CHORUS', 'CHORUS')
+      rig.page.showSong(0, true)
+      rig.page.currentSongIndex = 0
+      await turn(true)
+      expect(entries()).to.deep.equal([
+        ['V1', 1, 'VERSE 1'],
+        ['C', 1, 'CHORUS'],
+        ['V1', 1, 'VERSE 1'],
+        ['C', 2, 'CHORUS'],
+      ])
+      await waitUntil(() => parts().length === 2, 'each section once')
+      expect(labels()).to.deep.equal([
+        ['VERSE 1', 1],
+        ['CHORUS', 1],
+      ])
+      const printed = async (as: 'both' | 'sheet') =>
+        (await buildPrintSongs(rig.page._printHost(), 'everything', { 0: as }))[0]
+      expect((await printed('both'))?.structure).to.equal('V1 C V1 C ×2')
+      expect((await printed('both'))?.order).to.have.length(2)
+      await turn(false)
+      await waitUntil(() => parts().length === 4, 'the song written out')
+    })
+
+    it('shows a song the leader set no structure for in its lead sheet’s, and as its chart again when it is off', async () => {
+      await plain()
+      expect(labels().map(([label]) => label)).to.deep.equal(['Intro', 'Verse 1', 'Chorus'])
+      await turn(true)
+      expect(entries()?.map(([code]) => code)).to.deep.equal(['I', 'V1', 'C'])
+      await waitUntil(() => parts()[1]?.label === 'VERSE 1', 'the sheet’s sections')
+      await turn(false)
+      await waitUntil(() => parts()[1]?.label === 'Verse 1', 'the chart’s sections')
+    })
+
+    it('has none for a song with no structure but its chart’s, which stays as it is written', async () => {
+      setStructureViewer(true)
+      const [song] = rig.songs
+      await rig.open(1)
+      expect(rig.page.songs[0]?.title).to.equal(song?.title)
+      expect(viewer()).to.equal(null)
+      expect(rig.page.songs[0]?.drawn).to.equal(null)
+    })
+
+    it('goes by the last of two changes made at once', async () => {
+      await open('VERSE 1', 'CHORUS', 'VERSE 1')
+      setStructureViewer(true)
+      setStructureViewer(false)
+      await rig.page.reRenderSong(0)
+      expect(viewer()).to.equal(null)
+      expect(parts()).to.have.length(3)
+    })
+
+    it('keeps up with the key and the structure the leader sets', async () => {
+      setStructureViewer(true)
+      await open('VERSE 1', 'CHORUS')
+      await rig.page.changeSongKeyInSetlist(0, 'D')
+      await rig.page._drawSong(0)
+      await waitUntil(() => chordsOf(parts()[0])?.[0] === 'D', 'the song in D')
+      const first = viewer()
+      const dialog = must(rig.root.querySelector('song-structure-dialog'))
+      dialog.choose = async () => ({ steps: [part('CHORUS')], from: 'sheet', edited: true })
+      await rig.page.chooseSongStructure(0)
+      expect(entries()?.map(([code]) => code)).to.deep.equal(['C'])
+      // (one viewer, the same one, before the song)
+      expect(rig.$$('#song-0 structure-viewer')).to.deep.equal([first])
+      expect(rig.$('#song-0')?.firstElementChild).to.equal(first)
+    })
+
+    it('scrolls the song to the section tapped, or to the next one shown where that is hidden', async () => {
+      setStructureViewer(true)
+      await open('INTRO', 'VERSE 1', 'CHORUS')
+      const section = must(rig.$('#song-0'))
+      const asked: number[] = []
+      section.scrollBy = ((options: ScrollToOptions) => {
+        asked.push(Math.round(options.top ?? 0))
+      }) as typeof section.scrollBy
+      const topOf = (at: number) =>
+        Math.round(
+          must(parts()[at]).getBoundingClientRect().top -
+            section.getBoundingClientRect().top -
+            Number.parseFloat(getComputedStyle(section).paddingTop)
+        )
+      const press = (at: number) =>
+        must(viewer()?.shadowRoot?.querySelectorAll<HTMLElement>('li button')[at]).click()
+      press(2)
+      expect(asked).to.deep.equal([topOf(2)])
+      must(parts()[1]).style.display = 'none'
+      press(1)
+      expect(asked[1]).to.equal(topOf(2))
+      // (nothing from there on is shown: it stays where it is)
+      must(parts()[2]).style.display = 'none'
+      press(1)
+      expect(asked).to.have.length(2)
     })
   })
 

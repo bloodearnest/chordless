@@ -142,6 +142,16 @@ export class SongDisplay extends LitElement {
     }${sections}`
   }
 
+  /**
+   * Where a section (an index into `parsed`'s) is first drawn, or, where it is hidden and so has no place, the next one that is shown;
+   * null where nothing is from there on
+   */
+  sectionAt(index: number): Element | null {
+    let section = this.shadowRoot?.querySelector(`song-section[section-index="${index}"]`) ?? null
+    while (section && !section.getClientRects().length) section = section.nextElementSibling
+    return section
+  }
+
   /** Edit mode: an annotation of the song's is tapped to change it */
   _onSongAnnotationClick(event: Event): void {
     if (!this.editable || !isEditMode()) return

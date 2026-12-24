@@ -13,6 +13,7 @@ import {
   getPitchPreference,
   getRealBookPreference,
   getScrollToTopOnSwipe,
+  getStructureViewer,
   getTuningPreference,
   getUseNashvilleNumbers,
   getUseUnicodeAccidentals,
@@ -32,6 +33,7 @@ import {
   setPitchPreference,
   setRealBookPreference,
   setScrollToTopOnSwipe,
+  setStructureViewer,
   setTuningPreference,
   setUseNashvilleNumbers,
   setUseUnicodeAccidentals,
@@ -77,6 +79,7 @@ export class AppPreferences extends LitElement {
     useUnicodeAccidentals: { type: Boolean, attribute: false },
     plainNames: { type: Boolean, attribute: false },
     realBook: { type: Boolean, attribute: false },
+    structureViewer: { type: Boolean, attribute: false },
     musicianType: { type: String, attribute: false },
     capoEnabled: { type: Boolean, attribute: false },
     lyricsOnly: { type: Boolean, attribute: false },
@@ -95,6 +98,7 @@ export class AppPreferences extends LitElement {
   /** Notes named plainly (F, not E♯ in F♯ major): docs/TRANSPOSING.md */
   declare plainNames: boolean
   declare realBook: boolean
+  declare structureViewer: boolean
   declare musicianType: MusicianType
   declare capoEnabled: boolean
   declare lyricsOnly: boolean
@@ -234,6 +238,7 @@ export class AppPreferences extends LitElement {
     this.useUnicodeAccidentals = getUseUnicodeAccidentals()
     this.plainNames = getNoteNames() === 'plain'
     this.realBook = getRealBookPreference()
+    this.structureViewer = getStructureViewer()
     this.musicianType = getMusicianType()
     this.capoEnabled = getCapoPreference()
     this.lyricsOnly = getLyricsOnlyPreference()
@@ -549,6 +554,25 @@ export class AppPreferences extends LitElement {
     `
   }
 
+  _renderStructureSettings() {
+    return html`
+      <div class="settings">
+        ${renderCheckboxSetting(
+          {
+            id: 'toggle-structure-viewer',
+            label: t('pref-structure-viewer'),
+            description: t('pref-structure-viewer-text'),
+          },
+          this.structureViewer,
+          on => {
+            this.structureViewer = on
+            setStructureViewer(on)
+          }
+        )}
+      </div>
+    `
+  }
+
   _renderScreenSettings() {
     const unsupported = !WakeLockController.supported
     const noLimit = !this.keepAwake || unsupported
@@ -645,6 +669,11 @@ export class AppPreferences extends LitElement {
           <section class="group">
             <h4>${t('pref-moving-heading')}</h4>
             ${this._renderMovingSettings()}
+          </section>
+
+          <section class="group">
+            <h4>${t('pref-structure-heading')}</h4>
+            ${this._renderStructureSettings()}
           </section>
 
           <section class="group">

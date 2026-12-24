@@ -191,6 +191,7 @@ describe('app-preferences', () => {
         ['#toggle-unicode-accidentals', 'use-unicode-accidentals', '1'],
         ['#toggle-plain-names', 'note-names', 'plain'],
         ['#toggle-real-book', 'lead-sheet-real-book', '1'],
+        ['#toggle-structure-viewer', 'structure-viewer', '1'],
         ['#toggle-keep-awake', 'keep_screen_awake', 'false'],
         ['#toggle-scroll-to-top', 'scroll_to_top_on_swipe', 'false'],
       ] as const) {
