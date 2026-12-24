@@ -42,6 +42,12 @@ describe('leadsSetlist', () => {
       leadsSetlist({ leaderId: 'bob' }, people, { email: null, chosenPersonId: 'bob' }),
       true
     )
+    // (someone else was chosen, or someone who is not among the people any more)
+    for (const chosenPersonId of ['ann', 'gone'])
+      assert.equal(
+        leadsSetlist({ leaderId: 'bob' }, people, { email: null, chosenPersonId }),
+        false
+      )
     assert.equal(leadsSetlist({ leaderId: undefined }, people, me), false)
     assert.equal(
       leadsSetlist({ leaderId: 'ann' }, people, { email: null, chosenPersonId: null }),
