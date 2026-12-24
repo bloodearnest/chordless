@@ -28,7 +28,7 @@ describe('helpFor', () => {
       expect(helpFor(route)?.title).to.equal('Song Library')
   })
 
-  it('has help for the setlists, importing and this device, headed as their pages are', () => {
+  it('has help for the setlists, importing, this device, the account and a church, headed as their pages are', () => {
     for (const [route, title] of [
       [{ name: 'home' }, 'Setlists'],
       [{ name: 'home', shared: true }, 'Setlists'],
@@ -36,6 +36,9 @@ describe('helpFor', () => {
       [{ name: 'import-setlist' }, 'Import a Setlist'],
       [{ name: 'import-setlist', importId: 'i' }, 'Import a Setlist'],
       [{ name: 'device' }, 'This device'],
+      [{ name: 'account' }, 'Account and Teams'],
+      [{ name: 'church', churchId: 'c' }, 'Church'],
+      [{ name: 'church-activity', churchId: 'c' }, 'Activity'],
     ] as const satisfies [Route, string][])
       expect(helpFor(route)?.title).to.equal(title)
   })
@@ -56,6 +59,9 @@ describe('helpFor', () => {
       { name: 'import-song' },
       { name: 'import-setlist' },
       { name: 'device' },
+      { name: 'account' },
+      { name: 'church', churchId: 'c' },
+      { name: 'church-activity', churchId: 'c' },
       { name: 'songs' },
       { name: 'setlist', setlistId: 'a', songIndex: -1 },
       { name: 'setlist', setlistId: 'a', songIndex: 0 },

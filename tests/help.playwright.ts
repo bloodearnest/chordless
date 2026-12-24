@@ -83,6 +83,9 @@ test.describe('Help', () => {
     ['/import-song', 'Import Songs', 'Ways to import'],
     ['/import-setlist', 'Import a Setlist', 'Send the email'],
     ['/device', 'This device', 'Before a service'],
+    ['/account', 'Account and Teams', 'Joining a church, or starting one'],
+    ['/account/church/none', 'Church', 'Who can do what'],
+    ['/account/church/none/activity', 'Activity', 'Undo a mistake'],
   ] as const) {
     test(`${name} has its own help, which fits a narrow phone`, { tag: '@logic' }, async ({
       page,
@@ -103,7 +106,7 @@ test.describe('Help', () => {
         )
         .toBe(0)
       expect(await help.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
-      if (SHOTS) await help.screenshot({ path: `${SHOTS}/help-${path.slice(1) || 'home'}.png` })
+      if (SHOTS) await help.screenshot({ path: `${SHOTS}/help-${name}.png` })
     })
   }
 
