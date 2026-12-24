@@ -8,6 +8,7 @@ import { test } from 'node:test'
 import type { D1Statement } from '../worker/src/d1.ts'
 import type { Env } from '../worker/src/env.ts'
 import { handleRequest } from '../worker/src/router.ts'
+import { writeSetlistBatch } from '../worker/src/setlist-batch.ts'
 import type { TelemetryDeps } from '../worker/src/telemetry.ts'
 import {
   annotateRequest,
@@ -197,7 +198,11 @@ test('the route is the path with its ids replaced', () => {
 })
 
 /** Run `run` as a traced request, and what was sent for it: the spans of the one batch, by name */
-async function traceCalls(run: (env: Env) => Promise<unknown>, env: Partial<Env> = {}) {
+async function traceCalls(
+  run: (env: Env) => Promise<unknown>,
+  env: Partial<Env> = {},
+  tracestate = ''
+) {
   const { sent, ...rest } = setup(env)
   const full = {
     OTLP_ENDPOINT: 'https://api.eu1.honeycomb.test/v1/traces',
@@ -211,7 +216,9 @@ async function traceCalls(run: (env: Env) => Promise<unknown>, env: Partial<Env>
       return new Response('{}')
     },
   }
-  const request = new Request(`${ORIGIN}/api/config`, { headers: { traceparent: TRACEPARENT } })
+  const request = new Request(`${ORIGIN}/api/config`, {
+    headers: { traceparent: TRACEPARENT, tracestate },
+  })
   let thrown: unknown
   try {
     await withWorkerSpan(
@@ -234,6 +241,72 @@ async function traceCalls(run: (env: Env) => Promise<unknown>, env: Partial<Env>
   void rest
   return { spans, batches: sent.length, thrown }
 }
+
+test('the Hono span and its calls inherit only recognised sync context and a fixed timer weight', async () => {
+  const { spans } = await traceCalls(
+    async () => {
+      await tracedFetch(async () => new Response('ok'))('https://example.test/')
+    },
+    {},
+    'other=a,chordless=tick:incremental'
+  )
+  assert.equal(spans.length, 2)
+  for (const span of spans) {
+    const facts = attributes(span)
+    assert.equal(facts.SampleRate, 10)
+    assert.equal(facts['chordless.sync.trigger'], 'tick')
+    assert.equal(facts['chordless.sync.operation'], 'Incremental sync')
+  }
+  for (const state of ['manual:full', 'tick:full:999', 'secret:full', 'tick:unknown']) {
+    const { send, sent } = setup()
+    await send('/api/compatibility', { traceparent: TRACEPARENT, tracestate: `chordless=${state}` })
+    const facts = attributes(theSpan(sent[0]))
+    assert.equal(facts.SampleRate, undefined)
+    assert.equal(facts['chordless.sync.trigger'], state === 'manual:full' ? 'manual' : undefined)
+    assert.equal(facts['chordless.sync.operation'], state === 'manual:full' ? 'Sync' : undefined)
+  }
+})
+
+test('mixed setlist writes count outcomes on the server span without recording the changes', async () => {
+  const results = [
+    { status: 'ok', version: 1 },
+    { status: 'conflict', current: 'private content' },
+    { status: 'missing' },
+    { status: 'invalid', error: 'private error' },
+    { status: 'forbidden', error: 'private refusal' },
+    { status: 'ok', version: 2 },
+  ] as const
+  const batch = () =>
+    new Request(`${ORIGIN}/api/account/setlists/batch`, {
+      method: 'POST',
+      body: JSON.stringify({ ops: results.map(() => ({ id: 'private id' })) }),
+    })
+  const { spans, thrown } = await traceCalls(async env => {
+    let index = 0
+    const response = await writeSetlistBatch(batch(), env, async () => results[index++])
+    assert.equal(response.status, 200)
+    assert.deepEqual(await response.json(), { results })
+  })
+  assert.equal(thrown, undefined)
+  assert.equal(spans.length, 1)
+  const facts = attributes(spans[0])
+  assert.equal(facts['chordless.batch.total'], 6)
+  assert.equal(facts['chordless.batch.ok'], 2)
+  for (const status of ['conflict', 'missing', 'invalid', 'forbidden'])
+    assert.equal(facts[`chordless.batch.${status}`], 1)
+  assert.doesNotMatch(JSON.stringify(spans), /private/)
+  const partial = await traceCalls(async env => {
+    let first = true
+    await writeSetlistBatch(batch(), env, async () => {
+      if (!first) throw new Error('write failed')
+      first = false
+      return results[0]
+    })
+  })
+  assert.ok(partial.thrown instanceof Error)
+  assert.equal(attributes(partial.spans[0])['chordless.batch.ok'], 1)
+  assert.equal(attributes(partial.spans[0])['chordless.batch.total'], 6)
+})
 
 test('a share lookup records its D1 call on the matched Hono span even on a miss', async () => {
   const { db } = d1Db()

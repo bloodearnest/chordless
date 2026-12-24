@@ -22,13 +22,13 @@ import { GatedExporter } from '../src/js/telemetry/gated-exporter.ts'
 import { getDeviceId, resetDeviceId } from '../src/js/telemetry/ids.ts'
 import { sampler } from '../src/js/telemetry/sampler.ts'
 import { stampSpans } from '../src/js/telemetry/span-processor.ts'
+import { TICK_SAMPLE } from '../src/js/telemetry/sync-trace.ts'
 import {
   countCall,
   phase,
   recordSpan,
   reportError,
   resetTelemetryState,
-  TICK_SAMPLE,
   tally,
   timedFetch as timedFetchNow,
   traced as tracedNow,
@@ -383,6 +383,41 @@ describe('the sampler', () => {
     )
     expect(names()).to.have.members(['GET', 'chordless.sync.feed', 'chordless.sync.run'])
     for (const span of finished()) expect(span.attributes.SampleRate, span.name).to.equal(10)
+  })
+
+  it('sends the sampled sync context only to our Worker and only during the sync', async () => {
+    pageProvider(SAMPLED_ID)
+    const states: (string | null)[] = []
+    respond = async (_input, init) => {
+      states.push(new Headers(init?.headers).get('tracestate'))
+      return new Response('{}')
+    }
+    for (const [trigger, operation] of [
+      ['tick', 'Incremental sync'],
+      ['manual', 'Sync'],
+    ]) {
+      await traced(
+        'chordless.sync.run',
+        {
+          'chordless.sync.trigger': trigger,
+          'chordless.sync.operation': operation,
+        },
+        () =>
+          phase('chordless.sync.feed', {}, async () => {
+            await timedFetch('worker')('/api/x')
+            await timedFetch('drive')(DRIVE)
+          }),
+        { trackCalls: true }
+      )
+    }
+    await timedFetch('worker')('/api/x')
+    expect(states).to.deep.equal([
+      'chordless=tick:incremental',
+      null,
+      'chordless=manual:full',
+      null,
+      null,
+    ])
   })
 
   it('reports nothing of a trace that is not kept, and the call is still made, with the sampled flag off', async () => {

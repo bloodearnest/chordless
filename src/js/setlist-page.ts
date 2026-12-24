@@ -477,6 +477,7 @@ export class SetlistPage {
     const [scores, drawn] = await Promise.all([this._scoresIn(setlist), this._timeDrawing()])
     if (this._disposed) return
     startSetlistSession({
+      layout: this._layout?.summary,
       setlistId: setlist.id,
       date: setlist.date,
       songs: this.songs.length,

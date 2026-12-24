@@ -8,12 +8,14 @@
  */
 import { getLive } from '../live.ts'
 import { getTelemetryPreference } from '../preferences.ts'
+import type { LayoutWatcher } from '../setlist/layout-check.ts'
 import { setAmbient } from './context.ts'
 import { FrameMonitor } from './frames.ts'
 import { getDeviceId } from './ids.ts'
 import { recordSpan } from './telemetry.ts'
 
 export interface SetlistOpened {
+  layout?: LayoutWatcher['summary']
   setlistId: string
   /** YYYY-MM-DD */
   date: string
@@ -48,6 +50,7 @@ export interface SetlistOpened {
 const OPENING_MS = 10_000
 
 interface Session {
+  layout?: LayoutWatcher['summary']
   setlistId: string
   date: string
   hasUnsent: () => boolean
@@ -94,6 +97,7 @@ export function startSetlistSession(opened: SetlistOpened): void {
   endSetlistSession()
   if (!getTelemetryPreference()) return
   session = {
+    layout: opened.layout,
     setlistId: opened.setlistId,
     date: opened.date,
     hasUnsent: opened.hasUnsent,
@@ -219,6 +223,12 @@ export function endSetlistSession(left: 'page' | 'navigation' = 'navigation'): v
     'chordless.setlist.song_changes': ended.songChanges,
     'chordless.setlist.transposes': ended.transposes,
     'chordless.setlist.edit_entries': ended.editEntries,
+    ...(ended.layout && {
+      'chordless.layout.checks': ended.layout.checks,
+      'chordless.layout.failures': ended.layout.failures,
+      'chordless.layout.max_resizes': ended.layout.maxResizes,
+      'chordless.layout.max_visual_resizes': ended.layout.maxVisualResizes,
+    }),
     // (frames.ts: the frames that took 50 ms or more, in the first seconds and in the moments
     // after a scroll, a tap or a key; none if nothing was measured)
     ...(total.frames === 0

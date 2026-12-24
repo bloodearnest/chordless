@@ -183,22 +183,12 @@ test('a setlist session: opened, then left, with the same session id on both and
     })
     .toBe(2)
 
-  // (three: the two after the turn, and the one the page asks for, late, when a setlist opens)
-  const checks = () => spans.filter(span => span.name === 'chordless.layout.check')
-  await expect.poll(() => checks().length).toBe(3)
-  const phaseOf = (check: (typeof spans)[number]) =>
-    (check.attributes['chordless.layout.phase'] as { stringValue: string }).stringValue
-  expect(checks().map(phaseOf).sort()).toEqual(['late', 'open', 'settled'])
-  for (const check of checks()) {
-    expect(check.attributes['chordless.layout.ok']).toEqual({ boolValue: true })
-  }
-  // (the two after the turn read the window as it was turned to; the one at opening may be before it)
-  for (const check of checks().filter(check => phaseOf(check) !== 'open')) {
-    expect(check.attributes['chordless.layout.inner_width']).toEqual({ intValue: 1366 })
-  }
-
+  // Three healthy checks (open, settled and late) share the leave span.
+  expect(spans.filter(span => span.name === 'chordless.layout.check')).toHaveLength(0)
   const open = spans.find(span => span.name === 'chordless.setlist.open')
   const leave = spans.find(span => span.name === 'chordless.setlist.leave')
+  expect(leave?.attributes['chordless.layout.checks']).toEqual({ intValue: 3 })
+  expect(leave?.attributes['chordless.layout.failures']).toEqual({ intValue: 0 })
   expect(open?.attributes['chordless.setlist.songs']).toEqual({ intValue: 4 })
   expect(open?.attributes['chordless.setlist.source']).toEqual({ stringValue: 'library' })
   // (what drawing cost, and how smoothly it ran, are measured: their size is the device's)

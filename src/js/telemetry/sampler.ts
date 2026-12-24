@@ -5,7 +5,7 @@
  * (`ParentBased`), and it travels in `traceparent`'s sampled flag. A trace that is kept says by how
  * much it stands for, as Honeycomb's `SampleRate`, so that its counts are scaled.
  */
-import type { Attributes, Context, SpanKind } from '@opentelemetry/api'
+import { type Attributes, type Context, createTraceState, type SpanKind } from '@opentelemetry/api'
 import {
   ParentBasedSampler,
   type Sampler,
@@ -13,7 +13,7 @@ import {
   type SamplingResult,
   TraceIdRatioBasedSampler,
 } from '@opentelemetry/sdk-trace'
-import { TICK_SAMPLE } from './telemetry.ts'
+import { syncTraceValue, TICK_SAMPLE } from './sync-trace.ts'
 
 class TickSampler implements Sampler {
   #ratio = new TraceIdRatioBasedSampler(1 / TICK_SAMPLE)
@@ -25,12 +25,14 @@ class TickSampler implements Sampler {
     _kind: SpanKind,
     attributes: Attributes
   ): SamplingResult {
+    const sync = syncTraceValue(attributes)
+    const state = sync ? { traceState: createTraceState().set('chordless', sync) } : {}
     if (attributes['chordless.sync.trigger'] !== 'tick') {
-      return { decision: SamplingDecision.RECORD_AND_SAMPLED }
+      return { decision: SamplingDecision.RECORD_AND_SAMPLED, ...state }
     }
     const { decision } = this.#ratio.shouldSample(undefined, traceId)
     return decision === SamplingDecision.RECORD_AND_SAMPLED
-      ? { decision, attributes: { SampleRate: TICK_SAMPLE } }
+      ? { decision, ...state, attributes: { SampleRate: TICK_SAMPLE } }
       : { decision }
   }
 
