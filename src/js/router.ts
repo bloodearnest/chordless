@@ -9,6 +9,7 @@
  *   { name: 'home' }                          /
  *   { name: 'home', shared: true }            /?shared: the home page of what was shared by link
  *   { name: 'songs', songUuid?: string, melody?: true }  /songs, /songs/<song uuid> (?melody: the song's melody sheet, not its lyrics)
+ *   { name: 'songs', songUuid, versions: true }  /songs/<song uuid>?versions: the song, with its versions open to be managed
  *   { name: 'songs', search: string }        /songs?q=<search>: the list, searched
  *   { name: 'song-clash', songUuid?: string } /songs/<song uuid>?clash (a song changed in two places: which version to use),
  *                                             /songs?clash (the songs waiting for that choice)
@@ -58,7 +59,7 @@ export type Route =
   | { name: 'church'; churchId: string }
   | { name: 'church-activity'; churchId: string }
   | { name: 'space'; spaceId: string }
-  | { name: 'songs'; songUuid?: string; search?: string; melody?: true }
+  | { name: 'songs'; songUuid?: string; search?: string; melody?: true; versions?: true }
   | { name: 'song-clash'; songUuid?: string }
   | { name: 'setlist'; setlistId: string; songIndex: number; melody?: true }
   | { name: 'share'; fileId: string; songIndex: number }
@@ -181,6 +182,7 @@ export function matchRoute(location: string | { pathname: string; search?: strin
   const librarySong = path.match(SONGS_SONG_PATH)
   if (librarySong) {
     const route = { name: 'songs' as const, songUuid: decode(librarySong[1]) }
+    if (new URLSearchParams(search).has('versions')) return { ...route, versions: true }
     return melody ? { ...route, melody: true } : route
   }
 
@@ -234,7 +236,8 @@ export function buildUrl(route: Route): string {
   switch (route.name) {
     case 'songs':
       if (route.songUuid) {
-        return `/songs/${encodeURIComponent(route.songUuid)}${route.melody ? '?melody' : ''}`
+        const shown = route.versions ? '?versions' : route.melody ? '?melody' : ''
+        return `/songs/${encodeURIComponent(route.songUuid)}${shown}`
       }
       return route.search ? `/songs?q=${encodeURIComponent(route.search)}` : '/songs'
     case 'song-clash':

@@ -190,8 +190,8 @@ export function sheetChart(
       const name = nameOfBox(box)
       const kinds = boxLabel(name).parts.map(part => part.kind)
       const instrumental = kinds.length > 0 && kinds.every(kind => INSTRUMENTAL.has(kind))
-      // (a sheet with no name over a box, as a hymn of one part has none: the song's own chart has one)
-      const unnamed = index === 0 && !parts[0]?.lyrical ? 'INTRO' : 'Section'
+      // (a sheet with no name over a box, as a hymn of one part has none: the song's own chart may have one, and else words are a verse)
+      const unnamed = parts[0]?.lyrical ? 'VERSE' : index === 0 ? 'INTRO' : 'Section'
       const names = name
         ? rowNames(name, parts.length)
         : rowNames(unnamed, parts.length).map((each, i) => parts[i]?.chartLabel || each)

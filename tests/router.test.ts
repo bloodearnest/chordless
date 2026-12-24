@@ -77,6 +77,7 @@ describe('matchRoute', () => {
     // A song of the library
     ['/songs/abc-123', { name: 'songs', songUuid: 'abc-123' }],
     // A song changed in two places is chosen over on a page of its own, and the songs waiting for that are listed
+    ['/songs/abc-123?versions', { name: 'songs', songUuid: 'abc-123', versions: true }],
     ['/songs/abc-123?clash', { name: 'song-clash', songUuid: 'abc-123' }],
     ['/songs/a%20b?clash', { name: 'song-clash', songUuid: 'a b' }],
     ['/songs?clash', { name: 'song-clash' }],
@@ -163,6 +164,7 @@ describe('buildUrl', () => {
       '/setlist/abc/song/4?melody',
     ],
     [{ name: 'songs', songUuid: 'abc-123', melody: true }, '/songs/abc-123?melody'],
+    [{ name: 'songs', songUuid: 'abc-123', versions: true }, '/songs/abc-123?versions'],
     [{ name: 'song-clash', songUuid: 'abc-123' }, '/songs/abc-123?clash'],
     [{ name: 'song-clash' }, '/songs?clash'],
     [{ name: 'song-clash', songUuid: 'a b' }, '/songs/a%20b?clash'], // ids are encoded

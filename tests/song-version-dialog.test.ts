@@ -170,6 +170,33 @@ describe('song-version-dialog', () => {
     expect(words(gone)).to.equal('Gone The chart is not on this device yet.')
   })
 
+  it('links to the versions in the library, at the one playing, and closes when it is followed', async () => {
+    const link = (dialog: SongVersionDialog) =>
+      dialog.shadowRoot?.querySelector<HTMLAnchorElement>('.manage a')
+    const versions = [
+      version('Gone', { isDefault: true, missing: true }),
+      version('A'),
+      version('B'),
+    ]
+    const { dialog } = await open(versions)
+    expect(link(dialog)?.getAttribute('href')).to.equal('/songs/A?versions')
+    const { dialog: playing, chosen } = await open(versions, { playing: 'B' })
+    const followed = must(link(playing))
+    expect(followed.getAttribute('href')).to.equal('/songs/B?versions')
+    // (no router here: the page must not go anywhere)
+    playing.addEventListener('click', event => event.preventDefault())
+    followed.click()
+    expect(await chosen).to.equal(undefined)
+  })
+
+  it('has no such link for a song of another space, or with nothing on the device', async () => {
+    const source = { dbId: 'other' } as SongWithContent['source']
+    const { dialog } = await open([version('A', { source }), version('B', { source })])
+    expect(dialog.shadowRoot?.querySelector('.manage')).to.equal(null)
+    const { dialog: gone } = await open([version('A', { missing: true })])
+    expect(gone.shadowRoot?.querySelector('.manage')).to.equal(null)
+  })
+
   it('can be used when the lead sheets cannot be read', async () => {
     const db = {
       getScore: async () => {

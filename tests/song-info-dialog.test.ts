@@ -150,6 +150,18 @@ describe('song-info-dialog', () => {
     expect(versions().openUuid).to.equal('')
   })
 
+  it('has the versions first for a person who came to manage them', async () => {
+    await setUp()
+    const first = () => dialog.shadowRoot.querySelector('song-versions, song-info').localName
+    await dialog.show('fast', { open: 'fast', versions: true })
+    await loaded()
+    expect(first()).to.equal('song-versions')
+    expect(dialog.shadowRoot.querySelectorAll('song-versions')).to.have.lengthOf(1)
+    await dialog.show('fast', { open: 'fast' })
+    await loaded()
+    expect(first()).to.equal('song-info')
+  })
+
   describe('setting the melody range', () => {
     const rangeChange = (range, key = 'G') => new SongRangeChangeEvent('ranged', range, key)
     const infoOf = () => dialog.shadowRoot.querySelector('song-info')

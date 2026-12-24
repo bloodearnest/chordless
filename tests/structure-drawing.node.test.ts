@@ -164,11 +164,11 @@ describe('the lead sheet’s structure', () => {
     const { form, draw } = await songOf()
     const drawing = must(await draw(steps(form)))
     assert.deepEqual(drawn(drawing), [
-      ['INTRO', 1, '[C]ooh yeah [G]ooh yeah'],
-      ['VERSE 1', 1, '[C]baco bado [Am]bafo bago'],
-      ['CHORUS', 2, '[F]caco cado [G]cafo cago'],
-      ['TURNAROUND', 1, '[F]hey hey [C]hey hey'],
-      ['VERSE 2', 1, '[C]daco dado [Am]dafo dago'],
+      ['INTRO', 1, '[C]Ooh yeah [G]ooh yeah'],
+      ['VERSE 1', 1, '[C]Baco bado [Am]bafo bago'],
+      ['CHORUS', 2, '[F]Caco cado [G]cafo cago'],
+      ['TURNAROUND', 1, '[F]Hey hey [C]hey hey'],
+      ['VERSE 2', 1, '[C]Daco dado [Am]dafo dago'],
     ])
     // (each in the place of the chart's section it is, and the one the chart has not after them)
     assert.deepEqual(
@@ -190,7 +190,7 @@ describe('the lead sheet’s structure', () => {
   test('is in the key the setlist has', async () => {
     const { form, draw } = await songOf(CHART, SHEET, 'D')
     const drawing = must(await draw([sheetId(form, 'VERSE 1')]))
-    assert.deepEqual(drawn(drawing), [['VERSE 1', 1, '[D]baco bado [Bm]bafo bago']])
+    assert.deepEqual(drawn(drawing), [['VERSE 1', 1, '[D]Baco bado [Bm]bafo bago']])
   })
 
   test('gives a part after a change of the key signature its key', async () => {
@@ -213,7 +213,7 @@ describe('the lead sheet’s structure', () => {
     ])
     const { form, draw } = await songOf(CHART, odd)
     const parts = drawn(must(await draw([sheetId(form, 'VERSE 1'), sheetId(form, 'CHORUS')])))
-    assert.equal(parts[0]?.[2], '[C]baco bado bafo bago')
+    assert.equal(parts[0]?.[2], '[C]Baco bado bafo bago')
     // (four of them: a line of their own)
     assert.deepEqual(String(parts[1]?.[2]).split('\n').length > 1, true)
     assert.equal(
@@ -238,10 +238,10 @@ describe('the lead sheet’s structure', () => {
       const { form, draw } = await songOf(chart, verseWith(chords))
       return drawn(must(await draw([sheetId(form, 'VERSE 1')])))[0]?.[2]
     }
-    assert.equal(await verse([]), '[C]baco bado\n[G]bafo bago')
-    assert.equal(await verse(['Am', 'F']), '[C]baco bado [Am] [F]\n[G]bafo bago')
+    assert.equal(await verse([]), '[C]Baco bado\n[G]Bafo bago')
+    assert.equal(await verse(['Am', 'F']), '[C]Baco bado [Am] [F]\n[G]Bafo bago')
     // (more are a line of their own)
-    assert.equal(await verse(['Am', 'F', 'C']), '[C]baco bado\n[Am] [F] [C]\n[G]bafo bago')
+    assert.equal(await verse(['Am', 'F', 'C']), '[C]Baco bado\n[Am] [F] [C]\n[G]Bafo bago')
   })
 
   test('draws words before the first chord, and draws none where a part has nothing in its box, or is not one a structure can name', async () => {
@@ -251,7 +251,7 @@ describe('the lead sheet’s structure', () => {
       numbered([[...late, ...box('', ['C', 'G'], VERSE1).map(m => ({ ...m, section: null }))]])
     )
     const verse = sheetId(form, 'VERSE 1')
-    assert.match(String(drawn(must(await draw([verse])))[0]?.[2]), /^ah \[C\]baco bado/)
+    assert.match(String(drawn(must(await draw([verse])))[0]?.[2]), /^Ah \[C\]baco bado/)
     const changed = (over: object) => ({
       ...form,
       sections: form.sections.map(section => ({
@@ -279,7 +279,7 @@ describe('the lead sheet’s structure', () => {
   test('draws the sheet as it is written for a song of no key', async () => {
     const { form, draw } = await songOf()
     const none = await draw([sheetId(form, 'VERSE 1')], { currentKey: null })
-    assert.deepEqual(drawn(must(none)), [['VERSE 1', 1, '[C]baco bado [Am]bafo bago']])
+    assert.deepEqual(drawn(must(none)), [['VERSE 1', 1, '[C]Baco bado [Am]bafo bago']])
   })
 
   test('draws a sheet that names no sections by the chart’s names, with its bars, while the chart places them', async () => {
@@ -292,10 +292,10 @@ describe('the lead sheet’s structure', () => {
     const steps = must(form.structures.sheet).steps
     const drawing = must(await draw(steps))
     assert.deepEqual(drawn(drawing), [
-      ['Verse 1', 1, '[C]baco bado [Am]bafo bago'],
-      ['Chorus', 1, '[F]caco cado [G]cafo cago'],
-      ['Verse 2', 1, '[C]daco dado [Am]dafo dago'],
-      ['Chorus', 1, '[F]caco cado [G]cafo cago'],
+      ['Verse 1', 1, '[C]Baco bado [Am]bafo bago'],
+      ['Chorus', 1, '[F]Caco cado [G]cafo cago'],
+      ['Verse 2', 1, '[C]Daco dado [Am]dafo dago'],
+      ['Chorus', 1, '[F]Caco cado [G]cafo cago'],
     ])
     // (each has the bars of its own box, though the sheet's score has none)
     const cues = must(cuesOf(scoreWithKey(record, 'C'), drawing.parsed, drawing))

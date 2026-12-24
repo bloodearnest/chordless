@@ -241,7 +241,7 @@ export class LibraryView extends PageView {
 
   override updated(changed: PropertyValues<this>): void {
     if (changed.has('route')) {
-      void this.#syncSong()
+      void this.#syncSong().then(() => this.#versionsFromRoute())
       this.#melodyFromRoute()
     }
   }
@@ -386,6 +386,14 @@ export class LibraryView extends PageView {
 
   #openVersion(songUuid: string): void {
     goTo(buildUrl({ name: 'songs', songUuid }))
+  }
+
+  /** A route that asks for the song's versions (the link of <song-version-dialog>) opens them, once: a reload or going back does not */
+  async #versionsFromRoute(): Promise<void> {
+    const { versions, ...rest } = this.#route
+    if (!versions || this.#song?.uuid !== rest.songUuid) return
+    await goTo(buildUrl(rest), { replace: true })
+    await this.#showInfo({ versions: true })
   }
 
   // ==================== Scrolling between the list and the song ====================
@@ -677,13 +685,14 @@ export class LibraryView extends PageView {
     if (keySelector?.value && keySelector.value !== '-') this.#updateKeySelector(keySelector.value)
   }
 
-  async #showInfo(): Promise<void> {
+  async #showInfo({ versions = false } = {}): Promise<void> {
     if (!this.#parsed || !this.#song) return
     const dialog = this.#infoDialog.value as SongInfoDialog
     dialog.db = await this.#dbFor(this.#song)
     await dialog.show(this.#song.id, {
       title: this.#parsed.metadata.title,
       open: this.#song.uuid,
+      versions,
     })
   }
 

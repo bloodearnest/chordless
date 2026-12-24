@@ -199,9 +199,10 @@ describe('a sheet its chart was made from', () => {
     assert.deepEqual(boxes(namedByChart(score, `${edited}\n${edited}`)), names)
   })
 
-  test('is left as it is where the chart had no names to give it', () => {
+  test('has its verses named where nothing gave it names, and is left as it is where they are only “Section”, as they were', () => {
     const none = sheetChart(score, null, { key: 'C' })
-    assert.match(none, /\{comment: Section 1\}/)
-    assert.equal(namedByChart(score, none), score)
+    assert.match(none, /\{comment: VERSE 1\}/)
+    assert.deepEqual(boxes(namedByChart(score, none)), ['1 VERSE 1 & VERSE 2'])
+    assert.equal(namedByChart(score, none.replaceAll('VERSE', 'Section')), score)
   })
 })

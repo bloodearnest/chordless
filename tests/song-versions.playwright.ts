@@ -71,6 +71,36 @@ test.describe('A song with several versions', () => {
     })
   }
 
+  test('is managed in the library from the link under its versions, which a reload does not open again', async ({
+    page,
+  }) => {
+    await openApp(page, '/')
+    await seedSetlist(page)
+    await addVersion(page)
+    const manage = page.getByRole('link', { name: 'Manage this song in the library' })
+    const details = page.locator('song-info-dialog app-modal[open]')
+
+    // (from a setlist: another page)
+    await page.goto('/setlist/seeded-setlist')
+    await page.getByRole('button', { name: 'Add Song' }).click()
+    await page.locator('#add-song-search-input').fill('bravo')
+    await page.locator('#add-song-results song-card').click()
+    await manage.click()
+    await expect(details.locator('song-versions')).toContainText(LONG_NAME)
+    await expect(page).toHaveURL(/\/songs\/song-bravosong$/)
+    await page.reload()
+    await expect(page.locator('library-view song-section').first()).toBeVisible()
+    await expect(details).toHaveCount(0)
+
+    // (and in the library itself, where the page stays)
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.goto('/songs')
+    await page.locator('song-card', { hasText: 'Bravo Song' }).click()
+    await manage.click()
+    await expect(details.locator('song-versions')).toBeInViewport()
+    await expect(page).toHaveURL(/\/songs\/song-bravosong$/)
+  })
+
   test('is added to a setlist as the version chosen, over the open Add Song', async ({ page }) => {
     await openApp(page, '/')
     await seedSetlist(page)
