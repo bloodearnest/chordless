@@ -184,8 +184,7 @@ export async function applyTeamSetlist(
     if (!there) return { status: 'ok', version: 0 }
     if (!(await canStillWrite(db, team, account, op.id)))
       return { status: 'forbidden', error: NOT_ALLOWED }
-    const row = await current(db, team, op.id, account)
-    return row ? { status: 'conflict', current: row } : { status: 'ok', version: 0 }
+    return { status: 'conflict', current: await current(db, team, op.id, account) }
   }
   if (op.op !== 'put' || (base !== null && (!Number.isInteger(base) || (base as number) < 1)))
     return { status: 'invalid', error: 'A write needs a base version' }

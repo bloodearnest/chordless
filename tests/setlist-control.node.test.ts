@@ -118,6 +118,14 @@ describe('isSomeoneElses', () => {
       ),
       true
     )
+    // (not signed in: nothing says that they made it)
+    assert.equal(
+      isSomeoneElses(setlist({ leaderId: undefined }), team('writer'), people, {
+        email: null,
+        chosenPersonId: null,
+      }),
+      true
+    )
   })
   it('is never one of your own space', () => {
     assert.equal(isSomeoneElses(setlist(), undefined, people, me), false)
