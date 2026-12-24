@@ -1,0 +1,50 @@
+# Keep WebKit for Linux, and the Ubuntu packages it needs, in the cache that pull requests read. Only `main` saves caches,
+# and nothing else on it runs WebKit on Linux but the weekly CI (a deploy does not): without this each pull request
+# downloads both, from servers that are at times very slow (docs/CI.md, "Caches")
+name: Cache WebKit
+
+on:
+  schedule:
+    - cron: "41 2 * * *"
+  # A new version of Playwright wants another browser: at once, not at the next night's run
+  push:
+    branches: [main]
+    paths:
+      [
+        package-lock.json,
+        scripts/ci/install-browser.sh,
+        .github/actions/**,
+        .github/workflows/webkit-cache.yml,
+      ]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: webkit-cache
+  cancel-in-progress: false
+
+env:
+  # mise downloads its tools from GitHub, and an anonymous call is limited (ci.yml says more)
+  MISE_GITHUB_TOKEN: ${{ github.token }}
+
+jobs:
+  cache:
+    name: Cache WebKit for Linux
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: setup
+        uses: ./.github/actions/setup
+        with:
+          tools: node just
+          browser: webkit
+      - uses: ./.github/actions/save-cache
+        with:
+          setup: ${{ steps.setup.outputs.save }}

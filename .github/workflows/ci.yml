@@ -234,8 +234,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - id: setup
-        timeout-minutes: 10
+      - timeout-minutes: 10
         uses: ./.github/actions/setup
         with:
           tools: node just
@@ -267,11 +266,6 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
-      # (the unit job saves Chromium and the Linux packages)
-      - if: env.SAVE_CACHE == 'true' && matrix.browser == 'webkit' && matrix.shard == 1
-        uses: ./.github/actions/save-cache
-        with:
-          setup: ${{ steps.setup.outputs.save }}
 
   # The deploy's smoke test (scripts/ci/smoke.sh), on a local preview of the build: a change to the Worker or to what the
   # smoke test asks for that would have it fail a deploy and roll it back (as the removal of the Drive routes did on
