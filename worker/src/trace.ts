@@ -1,12 +1,5 @@
-/**
- * The Worker's own span for a call that carries the page's `traceparent` (docs/OBSERVABILITY.md).
- * Cloudflare's native spans ignore the header and are roots of their own, so for the page's calls
- * the Worker makes one that is a real child of the page's call span: the context is read by the W3C
- * propagator, and the span is made by the OTel SDK with it as parent, with the facts the runtime gives
- * us. It goes to the same destination as the page's traces (an exporter that is `forward`), after the
- * response is made, and never changes it.
- */
-
+/** Hono owns the HTTP server span. Each request has its own exporter and child span budget (docs/OBSERVABILITY.md). */
+import { httpInstrumentationMiddleware } from '@hono/otel'
 import {
   type Attributes,
   context,
@@ -33,7 +26,6 @@ import {
   ATTR_ERROR_TYPE,
   ATTR_HTTP_REQUEST_METHOD,
   ATTR_HTTP_RESPONSE_STATUS_CODE,
-  ATTR_HTTP_ROUTE,
   ATTR_NETWORK_PROTOCOL_NAME,
   ATTR_NETWORK_PROTOCOL_VERSION,
   ATTR_SERVER_ADDRESS,
@@ -53,6 +45,8 @@ import {
   ATTR_HTTP_RESPONSE_BODY_SIZE,
   ATTR_RPC_METHOD,
 } from '@opentelemetry/semantic-conventions/incubating'
+import { Context } from 'hono'
+import { routePath } from 'hono/route'
 import type { Env } from './env.ts'
 import { forward, parseHeaders, type TelemetryDeps, withinLimit } from './telemetry.ts'
 
@@ -131,9 +125,19 @@ type Value = string | number | undefined
 /** What the context of a request being traced holds: its tracer, and how many spans it has made below ours */
 interface Tracing {
   tracer: Tracer
+  route?: string
   children: number
 }
 const TRACING = createContextKey('chordless.worker.tracing')
+
+// Hono restores the middleware index after next(). Read the matched endpoint before
+// authentication or validation can short-circuit, and drop parameter constraints.
+export function captureRoute(c: Context): void {
+  const tracing = context.active().getValue(TRACING) as Tracing | undefined
+  if (!tracing) return
+  const path = routePath(c, c.req.routeIndex + 1)
+  if (path) tracing.route = path.replace(/(:\w+)\{[^/]+\}/g, '$1')
+}
 
 /** The calls of one request that are spans: a request makes a few, and spans are what Honeycomb bills */
 const MAX_CHILD_SPANS = 50
@@ -165,7 +169,7 @@ const errorType = (error: unknown): string => (error instanceof Error ? error.na
  * Add attributes to the span of the request being handled, for what only the handler knows (why a
  * sign-in was refused). Nothing happens when the request is not traced.
  */
-export function annotateRequest(attributes: Record<string, string | number>): void {
+export function annotateRequest(attributes: Attributes): void {
   trace.getActiveSpan()?.setAttributes(attributes)
 }
 
@@ -406,32 +410,50 @@ export async function withWorkerSpan(
   const version = env.CF_VERSION_METADATA?.id
   const provider = providerFor(env, deps, withinLimit(request, env))
   const tracer = provider.getTracer(SERVICE_NAME)
-  const span = tracer.startSpan('chordless.worker.handle', { kind: SpanKind.SERVER }, parent)
   const tracing: Tracing = { tracer, children: 0 }
-
-  let response: Response | undefined
-  let thrown: unknown
+  const url = new URL(request.url)
+  // The origin and retirement checks and the asset fallback live outside the API
+  // router. Run the middleware around all of them so it sees the final response.
+  const c = new Context(request)
+  const getRoute = () => tracing.route ?? routeOf(url.pathname)
+  const instrument = httpInstrumentationMiddleware({
+    tracerProvider: provider,
+    getRoute,
+    spanNameFactory: () => `${request.method} ${getRoute()}`,
+    getUrlFull: () => url.origin,
+  })
   try {
-    response = await context.with(trace.setSpan(parent, span).setValue(TRACING, tracing), run)
-  } catch (error) {
-    thrown = error
-    span.recordException(error instanceof Error ? error : new Error(String(error)))
+    await context.with(parent.setValue(TRACING, tracing), () =>
+      instrument(c, async () => {
+        try {
+          c.res = await run()
+        } finally {
+          annotateHttp(request, url, version, c.finalized ? c.res : undefined)
+        }
+      })
+    )
+    return c.res
+  } finally {
+    ctx.waitUntil(provider.shutdown())
   }
-  const status = response?.status ?? 500
+}
+
+function annotateHttp(
+  request: Request,
+  url: URL,
+  version: string | undefined,
+  response?: Response
+) {
   const cf = (request as { cf?: CloudflareProperties }).cf
   const attributes: Record<string, Value> = {
-    [ATTR_HTTP_REQUEST_METHOD]: request.method,
-    [ATTR_HTTP_ROUTE]: routeOf(new URL(request.url).pathname),
-    [ATTR_URL_PATH]: new URL(request.url).pathname,
-    [ATTR_URL_SCHEME]: new URL(request.url).protocol.slice(0, -1),
-    [ATTR_HTTP_RESPONSE_STATUS_CODE]: status,
+    [ATTR_URL_PATH]: url.pathname,
+    [ATTR_URL_SCHEME]: url.protocol.slice(0, -1),
     [ATTR_HTTP_REQUEST_BODY_SIZE]: contentLength(request.headers),
     [ATTR_HTTP_RESPONSE_BODY_SIZE]: response ? contentLength(response.headers) : undefined,
-    [ATTR_SERVER_ADDRESS]: new URL(request.url).hostname,
-    [ATTR_SERVER_PORT]: portOf(new URL(request.url)),
+    [ATTR_SERVER_ADDRESS]: url.hostname,
+    [ATTR_SERVER_PORT]: portOf(url),
     [ATTR_NETWORK_PROTOCOL_NAME]: 'http',
     [ATTR_NETWORK_PROTOCOL_VERSION]: cf?.httpProtocol?.split('/')[1],
-    [ATTR_ERROR_TYPE]: response ? (status >= 500 ? String(status) : undefined) : errorType(thrown),
     [ATTR_USER_AGENT_ORIGINAL]: request.headers.get('User-Agent') ?? undefined,
     'cloudflare.ray_id': request.headers.get('cf-ray')?.split('-')[0],
     'cloudflare.colo': cf?.colo,
@@ -442,16 +464,11 @@ export async function withWorkerSpan(
     [ATTR_GEO_LOCALITY_NAME]: cf?.city,
     'chordless.geo.timezone': cf?.timezone,
     'cloudflare.script_version.id': version,
-    'chordless.outcome': status >= 500 ? 'error' : 'ok',
+    'chordless.outcome': !response || response.status >= 500 ? 'error' : 'ok',
   }
-  span.setAttributes(
+  annotateRequest(
     Object.fromEntries(
       Object.entries(attributes).filter(([, value]) => value !== undefined && value !== '')
     )
   )
-  if (status >= 500) span.setStatus({ code: SpanStatusCode.ERROR })
-  span.end()
-  ctx.waitUntil(provider.shutdown())
-  if (!response) throw thrown
-  return response
 }
