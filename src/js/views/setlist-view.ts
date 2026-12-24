@@ -14,6 +14,7 @@ import '../../components/sign-in-form.ts'
 import '../../components/song-card.ts'
 import '../../components/song-display.ts'
 import '../../components/song-info-dialog.ts'
+import '../../components/edit-scope-dialog.ts'
 import '../../components/song-structure-dialog.ts'
 import '../../components/song-version-dialog.ts'
 import '../../components/song-section.ts'
@@ -94,6 +95,7 @@ export function setlistTemplate({
 
       <song-info-dialog id="song-info-dialog"></song-info-dialog>
       <song-structure-dialog id="song-structure-dialog"></song-structure-dialog>
+      <edit-scope-dialog id="edit-scope-dialog"></edit-scope-dialog>
       <song-version-dialog id="song-version-dialog"></song-version-dialog>
       <setlist-info-dialog id="setlist-info-dialog"></setlist-info-dialog>
       ${shareable ? html`<setlist-share id="setlist-share"></setlist-share>` : nothing}

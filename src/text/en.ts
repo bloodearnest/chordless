@@ -227,14 +227,14 @@ help-account-joining-create-text = You become its admin. Add its teams, then inv
 
 ### A church
 
-help-church-intro-1 = The teams of your church, the people in it and what each of them can do. Everyone in the church can open every team’s setlists, and all of its songs.
+help-church-intro-1 = The teams of your church, the people in it and what each of them can do. Everyone has all of the church’s songs, and the setlists of the teams they are on.
 help-church-roles-heading = Who can do what
 help-church-roles-member-label = Church member
 help-church-roles-member-text = Plays from the setlists. They can set a song up for themselves, such as a capo or what each section shows. It stays the same for everyone else.
 help-church-roles-leader-label = Worship leader
-help-church-roles-leader-text = Also makes setlists and changes them, for any team, and adds songs to the library.
+help-church-roles-leader-text = Also makes and changes setlists, for the teams they are on, and adds songs to the library. Chordless asks before they change a setlist someone else leads.
 help-church-roles-admin-label = Admin
-help-church-roles-admin-text = Also corrects and deletes songs for everyone, and looks after the teams, the people and the church’s details.
+help-church-roles-admin-text = On every team. Also corrects and deletes songs for everyone, and looks after the teams, the people and the church’s details.
 help-church-admins-heading = For admins
 help-church-admins-invite-label = Invite someone
 help-church-admins-invite-text = Choose their role, and one team or more. Chordless emails them a link, and shows it to you to send another way. It works once, for a week.
@@ -1664,10 +1664,19 @@ setlist-info-wrong-space = Added to the wrong place?
 setlist-info-move = Move to this place
 setlist-info-delete = Delete setlist
 # { $space } is the Team the setlist is in.
-setlist-info-delete-blocked = In { $space }, only the leader of a setlist or an admin can delete it.
+setlist-info-delete-blocked = In { $space }, only a setlist’s leader, a worship leader on the team or an admin can delete it.
 # { $leader } is the person who leads it.
-setlist-only-leader = Only { $leader } or an admin can change this setlist.
-setlist-only-its-leader = Only its leader or an admin can change this setlist.
+setlist-only-leader = Only { $leader }, a worship leader on the team or an admin can change this setlist.
+setlist-only-its-leader = Only its leader, a worship leader on the team or an admin can change this setlist.
+
+# Asked of someone who may change a setlist that another person leads, before they do. { $leader } is that person.
+edit-scope-heading = This is { $leader }’s setlist
+edit-scope-heading-unknown = This is someone else’s setlist
+edit-scope-text = Change it for everyone, or only for yourself? Nobody else sees what you change for yourself, such as a capo.
+# The same, for what has no personal form: the setlist's date, name and leader, and deleting it.
+edit-scope-text-shared = What you change here, you change for everyone.
+edit-scope-everyone = Change it for everyone
+edit-scope-me = Just for me
 
 info-time = Time
 info-type = Type

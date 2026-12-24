@@ -1294,7 +1294,7 @@ describe('the setlist page: header, menu and keys', () => {
         await rig.page._loadDialogActions(dialog, { ...setlist, leaderId: 'ann' })
         expect(dialog.deleteBlocked).to.equal(null)
         await rig.page._loadDialogActions(dialog, { ...setlist, leaderId: 'bea' })
-        expect(dialog.deleteBlocked).to.contain('only the leader')
+        expect(dialog.deleteBlocked).to.contain('only a setlist’s leader')
       } finally {
         await updateSpace(space, { team: undefined })
       }
@@ -1334,14 +1334,18 @@ describe('the setlist page: header, menu and keys', () => {
         await rig.page.showSetlistInfo()
         // (it cannot be changed at all by someone who does not lead it: and says so)
         expect(dialog.readonly).to.equal(true)
-        expect(dialog.readonlyReason).to.contain('Only its leader or an admin')
+        expect(dialog.readonlyReason).to.contain(
+          'Only its leader, a worship leader on the team or an admin'
+        )
         // (and names the leader, when there is one)
         await rig.db.savePeople([
           { id: 'bea', name: 'Bea', emails: [], modifiedDate: '' } as Person,
         ])
         must(rig.page.currentSetlist).leaderId = 'bea'
         await rig.page.showSetlistInfo()
-        expect(dialog.readonlyReason).to.contain('Only Bea or an admin')
+        expect(dialog.readonlyReason).to.contain(
+          'Only Bea, a worship leader on the team or an admin'
+        )
 
         await updateSpace(space, { team: { id: 'team-1', role: 'admin' } })
         await rig.page.showSetlistInfo()
