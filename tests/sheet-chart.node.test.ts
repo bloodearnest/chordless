@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { readChart, toParsedChart } from '../src/js/chart-read.ts'
 import { ChordProParser } from '../src/js/parser.ts'
-import type { ScoreMeasure } from '../src/js/score.ts'
+import type { ScoreDirection, ScoreMeasure } from '../src/js/score.ts'
 import { sheetChart } from '../src/js/sheet-chart.ts'
 import { type MeasureOptions, measure, melodyOf } from './score-build.ts'
 
@@ -103,13 +103,13 @@ describe('sheetChart', () => {
     assert.deepEqual(names(chartOf(verse('_ _ _ And'))), ['VERSE', 'CHORUS'])
     assert.deepEqual(names(chartOf(verse('Lord of all days', 'Mighty is the King'))), [
       'VERSE 1',
-      'VERSE 2',
       'CHORUS',
+      'VERSE 2',
     ])
     // (each verse has its own word into the chorus)
     const into = withRows(measure(2, ['C4:2:time', 'r:1', 'C4:1:And']), 'days _ Now')
     const [first] = verse('_ _ _ _', 'Mighty is the King') as [ScoreMeasure, ...ScoreMeasure[]]
-    assert.deepEqual(names(chartOf([first, into, next])), ['VERSE 1', 'VERSE 2', 'CHORUS'])
+    assert.deepEqual(names(chartOf([first, into, next])), ['VERSE 1', 'CHORUS', 'VERSE 2'])
   })
 
   it('writes a box named for two sections, with one row of words, as each, where they do not sing the same', () => {
@@ -137,8 +137,8 @@ describe('sheetChart', () => {
     const parts = readChart(text).sections.map(section => section.part)
     assert.deepEqual(parts, [
       { bar: 1, row: 1 },
-      { bar: 1, row: 2 },
       { bar: 3, row: 1 },
+      { bar: 1, row: 2 },
     ])
   })
 
@@ -258,6 +258,77 @@ describe('sheetChart', () => {
     ])
   })
 
+  describe('in the order the sheet first sings them', () => {
+    const direction = (kind: ScoreDirection['kind'], al: ScoreDirection['al'] = null) => ({
+      directions: [{ kind, al, time: null, text: '' }],
+    })
+    /** The part of the sheet each section is, and the number it is kept under */
+    const parts = (text: string) =>
+      readChart(text).sections.map(({ part }) => `${part?.bar}/${part?.row}`)
+    const places = (text: string) =>
+      toParsedChart(readChart(text)).sections.map(({ place }, at) => place ?? at)
+
+    it('has a verse after the chorus where it is sung, and each section kept by its place on the sheet (All Hail King Jesus)', () => {
+      const text = chartOf([
+        bar(
+          1,
+          'one two three four',
+          {
+            section: 'VERSE 1 - 3',
+            repeatStart: true,
+            barline: 'repeat-end',
+            ...direction('segno'),
+          },
+          'five six sev en',
+          'eight nine ten more'
+        ),
+        bar(2, 'Sing to Him now', { section: 'CHORUS' }),
+        bar(3, 'Oh we love You', { section: 'TURNAROUND', ...direction('da-segno') }),
+        bar(4, 'God of all time', { section: 'BRIDGE' }),
+      ])
+      assert.deepEqual(names(text), [
+        'VERSE 1',
+        'VERSE 2',
+        'CHORUS',
+        'TURNAROUND',
+        'VERSE 3',
+        'BRIDGE',
+      ])
+      assert.deepEqual(parts(text), ['1/1', '1/2', '2/1', '3/1', '1/3', '4/1'])
+      assert.deepEqual(places(text), [0, 1, 3, 4, 2, 5])
+      assert.deepEqual(new ChordProParser().parse(text), toParsedChart(readChart(text)))
+    })
+
+    it('leaves a section the sheet only plays the end of after the one it is written after', () => {
+      // (a coda in the last bar of a box that is not come to but by it)
+      const text = chartOf([
+        bar(1, 'Holy is the Lord', { section: 'VERSE', ...direction('to-coda') }),
+        bar(2, 'Sing to Him now', { section: 'CHORUS', ...direction('da-capo', 'coda') }),
+        bar(3, 'God of all time', { section: 'BRIDGE' }),
+        bar(4, 'now and ever more'),
+        bar(5, 'Oh we love You'),
+        bar(6, 'till He comes back', direction('coda')),
+        bar(7, 'the end of it', { section: 'ENDING' }),
+      ])
+      assert.deepEqual(names(text), ['VERSE', 'CHORUS', 'BRIDGE', 'ENDING'])
+    })
+
+    it('says the key each section is in as the order goes', () => {
+      const text = chartOf([
+        bar(1, 'one two three four', { section: 'VERSE', repeatStart: true }, 'a b c d'),
+        bar(2, 'Sing to Him now', { section: 'CHORUS', fifths: 2, barline: 'repeat-end' }),
+      ])
+      assert.deepEqual(
+        new ChordProParser().parse(text).sections.map(({ label, key }) => [label, key]),
+        [
+          ['VERSE 1', undefined],
+          ['CHORUS', 'D'],
+          ['VERSE 2', 'C'],
+        ]
+      )
+    })
+  })
+
   it('is read back the same by both of the app’s readers', () => {
     const text = chartOf([
       bar(
@@ -280,8 +351,8 @@ describe('sheetChart', () => {
       parsed.sections.map(section => [section.label, section.key, section.chordsOnly]),
       [
         ['VERSE 1', undefined, undefined],
-        ['VERSE 2', undefined, undefined],
         ['INSTRUMENTAL', 'D', true],
+        ['VERSE 2', 'C', undefined],
       ]
     )
   })
