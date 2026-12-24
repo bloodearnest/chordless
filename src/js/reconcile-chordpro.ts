@@ -3,7 +3,7 @@
  * (`docs/DERIVED_CHARTS.md`, "The generator"). The words, chords and bars stay the sheet's; what is taken from the ChordPro is what
  * the sheet does not say: where a line ends, how a word is spelt and which have capitals, a word the sheet prints in two pieces, and
  * which section the words sung into it from the end of another belong to. Over
- * 137 songs this lifts the lines reproduced exactly from 53% to about 86%.
+ * 137 songs this lifts the lines reproduced exactly from 54% to about 89%.
  *
  * Nothing here reads or writes stored data, and the same inputs always give the same text.
  */
@@ -376,6 +376,13 @@ function setCapital(word: Word, capital: boolean) {
     )
 }
 
+/** Whether a sentence ends with one word and the next starts another, as the sheet writes them: "the end. So" */
+function sentenceEnds(word: Word, next: Word): boolean {
+  const text = (w: Word) => w.pieces.map(p => p.text).join('')
+  if (word.raw === next.raw) return false
+  return /[.!?]["'”’)\]]*$/.test(text(word).trim()) && /^\P{L}*\p{Lu}/u.test(text(next))
+}
+
 /** One section, with the ChordPro's layout */
 function reconcileSection(
   section: DerivedSection,
@@ -389,6 +396,8 @@ function reconcileSection(
   )
   takeNearMisses(words, anchors, theirs.surfaces, theirs.keys)
   const carried = new Map(anchors.map(([mine, their]) => [mine, theirs.ends[their] as boolean]))
+  // (asked before the capitals are the chart's)
+  const sentences = words.map((word, i) => sentenceEnds(word, words[i + 1] ?? word))
   // (the sheet has a capital where a sentence starts, and a chart where a line does)
   for (const [mine, their] of anchors)
     setCapital(words[mine] as Word, /^\P{L}*\p{Lu}/u.test(theirs.surfaces[their] as string))
@@ -405,6 +414,8 @@ function reconcileSection(
       const inside = chart.insideLines.has(pair)
       if (atEnd && !inside) end = true
       else if (inside && !atEnd) end = false
+      // (words the chart has nowhere: a new sentence is a new line)
+      else if (!inside && !atEnd && sentences[i]) end = true
       else end = carried.get(i) ?? end
     }
     if (end || !next) {

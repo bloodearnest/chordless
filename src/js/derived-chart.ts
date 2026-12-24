@@ -11,7 +11,7 @@ import { noteToSemitone } from './transpose.ts'
 import { sha256Hex } from './utils/bytes.ts'
 
 /** The version of the generator (`sheet-chart.ts`, and what it uses): raised when what it makes from a score changes */
-export const GENERATOR_VERSION = 9
+export const GENERATOR_VERSION = 10
 
 /** What the detector found in a section: the numbers, and the label to say them by */
 export interface SectionSummary {
