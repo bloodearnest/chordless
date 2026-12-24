@@ -125,11 +125,11 @@ test('the pictures of the setlist pages and the library', async ({ page }, testI
   await annotationEditor.getByRole('button', { name: 'Done' }).click()
   await expect(annotationEditor).toBeHidden()
   await page.mouse.move(0, 0)
-  // (the player floats over the corner of the page: not in this picture)
+  // (the player is over the edge of the page: not in this picture)
   await page.locator('media-player').evaluate(el => {
     el.style.visibility = 'hidden'
   })
-  // (just the title and the line: the section's own controls and the player float over the rest)
+  // (just the title and the line: the section's own controls and the player are over the rest)
   await shot(chorus.locator('.chord-line'), 'song-annotation', {
     pad: 14,
     also: chorus.locator('.section-title'),

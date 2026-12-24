@@ -4,35 +4,114 @@ import { css } from 'lit'
 export const mediaPlayerStyles = css`
   :host {
     display: inline-block;
+    position: relative;
     /*
-     * The host keeps its box where the player is by default: dragging moves the player
-     * with a transform, which moves nothing of the layout. Left to take pointer events, that
-     * empty box would sit over the page. Only the player itself (and the settings modal) do.
+     * The host is the size of the tab. What is off the page's edge (the tab or the player, whichever is away) is
+     * cut off there: on a desktop there is more of the window beyond it. Nothing else is cut: a tooltip can stick out.
      */
+    clip-path: inset(-100vh 0 -100vh -100vw);
+    /* (its box does not take the pointer from the page while the tab is away) */
     pointer-events: none;
   }
 
+  .tab,
   .player,
-  .collapsed-pill,
   app-modal {
     pointer-events: auto;
   }
 
+  /* The tab and the player are both on the edge, and the one that is not wanted is slid off it. (It is hidden only when it has gone,
+     but the other is there at once, to take the focus) */
+  .tab,
   .player {
-    background: var(--player-bg, #34495e);
-    border-radius: 10px;
-    color: var(--player-text, white);
-    width: fit-content;
-    animation: fadeIn 0.2s ease-in-out;
+    transition:
+      transform 0.2s ease-out,
+      visibility 0s;
   }
 
-  @keyframes fadeIn {
-    from {
-      opacity: 0;
+  .tab[inert],
+  .player[inert] {
+    transform: translateX(100%);
+    visibility: hidden;
+    transition:
+      transform 0.2s ease-in,
+      visibility 0s 0.2s;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tab,
+    .player,
+    .tab[inert],
+    .player[inert] {
+      transition: none;
     }
-    to {
-      opacity: 1;
+  }
+
+  .tab {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .tab-button {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--player-button, 2.75rem);
+    height: var(--player-button, 2.75rem);
+    padding: 0;
+  }
+
+  .tab-button + .tab-button {
+    border-top: 1px solid var(--tint-border);
+  }
+
+  .tab-button:disabled {
+    opacity: 0.4;
+  }
+
+  /* (less tall than a finger, to leave the room to the song: it can be touched a little above and beside it too) */
+  .expand {
+    height: var(--player-handle, 2rem);
+  }
+
+  .expand::after {
+    content: '';
+    position: absolute;
+    inset: -0.5rem 0 0 -0.5rem;
+  }
+
+  /* A phone on its side has little height, and the song's structure is above this: there it is a row (--player-tab, style.css) */
+  @media (max-height: 30rem) {
+    .tab {
+      flex-direction: row;
     }
+
+    .expand {
+      width: var(--player-handle, 2rem);
+      height: auto;
+    }
+
+    .tab-button + .tab-button {
+      border-top: none;
+      border-left: 1px solid var(--tint-border);
+    }
+  }
+
+  .player {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(min(100vw, var(--app-width, 100vw)) - 1rem);
+    background: var(--player-bg, #34495e);
+    border-radius: 10px 0 0 10px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+    color: var(--player-text, white);
+    /* (what is said of a pad that did not load is longer than the player is wide) */
+    --help-tooltip-max-width: 12rem;
+    --help-tooltip-white-space: normal;
   }
 
   .title-bar {
@@ -40,14 +119,14 @@ export const mediaPlayerStyles = css`
     align-items: stretch;
     justify-content: space-between;
     background: rgba(0, 0, 0, 0.2);
-    border-radius: 10px 10px 0 0;
+    border-radius: 10px 0 0 0;
     border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-    cursor: move;
-    user-select: none;
   }
 
   .title-bar-content {
+    /* (a long title is cut short: it does not widen the player) */
     flex: 1;
+    width: 0;
     font-size: var(--font-ui);
     font-weight: 500;
     opacity: 0.8;
@@ -84,10 +163,6 @@ export const mediaPlayerStyles = css`
       background 0.2s;
     padding: 0;
     line-height: 1;
-  }
-
-  .title-bar-button:last-child {
-    border-radius: 0 10px 0 0;
   }
 
   .title-bar-button:hover {
@@ -583,49 +658,44 @@ export const mediaPlayerStyles = css`
     letter-spacing: 0.05em;
   }
 
-  .collapsed-pill {
-    display: flex;
-    height: 4rem;
-    border-radius: 2rem;
-    overflow: hidden;
-    background: rgba(52, 73, 94, 0.4);
-    -webkit-backdrop-filter: blur(4px);
-    backdrop-filter: blur(4px);
-    animation: fadeIn 0.2s ease-in-out;
-  }
+  /* A phone: too narrow for the knobs beside the display, so it goes over them, and the song's own buttons are in two rows */
+  @media (max-width: 30rem) {
+    .container {
+      grid-template-columns: minmax(0, 1fr) 1px auto;
+      grid-template-rows: auto auto auto;
+      padding: 0.75rem;
+    }
 
-  .pill-button {
-    width: 3.5rem;
-    border: 0;
-    background: transparent;
-    color: var(--player-text, white);
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    line-height: 1;
-    transition: background 0.2s;
-  }
+    .led-display-section {
+      grid-column: 1 / -1;
+    }
 
-  /* The play side is the main target. A triangle's weight is at its base, so it sits right of
-     centre to look centred, and the pill's round end takes some of the room on the left */
-  .pill-button:first-child {
-    width: 4.5rem;
-    padding-left: 0.6rem;
-  }
+    .divider {
+      display: none;
+    }
 
-  .pill-button + .pill-button {
-    border-left: 1px solid rgba(255, 255, 255, 0.25);
-  }
+    .play-stop-section {
+      grid-row: 2 / 4;
+      flex-direction: column;
+      justify-content: space-between;
+    }
 
-  .pill-button:active:not(:disabled) {
-    background: rgba(52, 73, 94, 0.8);
-  }
+    .play-stop-section .cassette-buttons {
+      flex: 0 0 auto;
+    }
 
-  .pill-button:disabled {
-    opacity: 0.35;
-    cursor: default;
-  }
+    .speed-button {
+      flex: 0 0 auto;
+      align-self: flex-end;
+      margin: 0;
+    }
 
+    .knobs-section {
+      grid-row: 2;
+    }
+
+    .toggles-section {
+      grid-row: 3;
+    }
+  }
 `

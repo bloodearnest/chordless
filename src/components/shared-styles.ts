@@ -341,3 +341,39 @@ export const statusStyles = css`
     min-width: 0;
   }
 `
+
+/** A tab on the right edge of the page, over the song (the song's structure, the media player). It is small, light and grey, and lets what
+    is under it show through (no blur, which would hide it): the words and chords are what is read, and this only when it is looked for */
+export const edgeTabStyles = css`
+  .edge-tab {
+    color: var(--text-secondary);
+    background: color-mix(in srgb, var(--bg-secondary) 75%, transparent);
+    border: 1px solid var(--tint-border);
+    border-right: none;
+    border-radius: 8px 0 0 8px;
+  }
+
+  .edge-tab button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: none;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .edge-tab button:disabled {
+    cursor: default;
+  }
+
+  .edge-tab button:focus-visible {
+    outline: 2px solid var(--button-bg);
+    outline-offset: -2px;
+  }
+
+  @media (hover: hover) {
+    .edge-tab button:enabled:hover {
+      background: var(--tint);
+    }
+  }
+`

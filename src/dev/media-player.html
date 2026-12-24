@@ -60,8 +60,11 @@
         color: white;
       }
 
-      .player-container {
-        margin-top: 2rem;
+      /* (on the edge of the window, as in the app) */
+      #player {
+        position: fixed;
+        right: 0;
+        bottom: 1rem;
       }
 
       .info-box {
@@ -108,9 +111,7 @@
       </div>
     </div>
 
-    <div class="player-container">
-      <media-player id="player" current-key="C" bpm="120" time-signature="4/4"></media-player>
-    </div>
+    <media-player id="player" current-key="C" bpm="120" time-signature="4/4"></media-player>
 
     <div class="info-box">
       <h3>ℹ️ How it works</h3>

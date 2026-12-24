@@ -2,7 +2,7 @@ import { expect } from '@open-wc/testing'
 import '../src/components/media-player.ts'
 import { SongChangeEvent } from '../src/js/app-events.ts'
 import type { RuntimeSong } from '../src/js/setlist/runtime-songs.ts'
-import { suppressConsoleLogs } from './test-helpers.ts'
+import { suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 
@@ -149,12 +149,12 @@ describe('the media player and the keyboard', () => {
         player._collapsed = collapsed
         await player.updateComplete
         expect(player.hasAttribute('active')).to.equal(true)
-        expect(!!player.shadowRoot.querySelector('.collapsed-pill')).to.equal(collapsed)
+        expect(player.shadowRoot.querySelector('.player').inert).to.equal(collapsed)
       }
     })
   })
 
-  describe('the collapsed pill', () => {
+  describe('the tab', () => {
     let started
     let stopped
 
@@ -172,26 +172,26 @@ describe('the media player and the keyboard', () => {
       await player.updateComplete
     })
 
-    const buttons = () => [...player.shadowRoot.querySelectorAll('.pill-button')]
+    const button = name => player.shadowRoot.querySelector(`.tab-button.${name}`)
 
     it('has play, stop and expand; play starts the song without expanding', async () => {
-      expect(buttons()).to.have.length(3)
-      expect(buttons()[0].disabled).to.equal(false)
-      buttons()[0].click()
+      expect(player.shadowRoot.querySelectorAll('.tab-button')).to.have.length(3)
+      expect(button('play').disabled).to.equal(false)
+      button('play').click()
       expect(started).to.equal(1)
       expect(player._collapsed).to.equal(true)
     })
 
     it('stop is disabled until something plays, then stops', async () => {
-      expect(buttons()[1].disabled).to.equal(true)
+      expect(button('stop').disabled).to.equal(true)
       player._metronomeRunning = true
       await player.updateComplete
-      buttons()[1].click()
+      button('stop').click()
       expect(stopped).to.equal(1)
     })
 
     it('expand opens the full player', async () => {
-      buttons()[2].click()
+      button('expand').click()
       expect(player._collapsed).to.equal(false)
     })
   })
@@ -229,31 +229,28 @@ describe('the media player and the keyboard', () => {
 
     afterEach(() => page?.remove())
 
-    // The player is moved with a transform, which leaves its box where it was by default
-    it('can be clicked where the player is by default, once it has been dragged away', async () => {
+    it('can be clicked beside the tab, and where the full player is once that is closed', async () => {
       page = document.createElement('button')
       page.textContent = 'Page'
       page.style.cssText = 'position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1'
       document.body.append(page)
-      player.style.cssText = 'position: fixed; bottom: 1rem; right: 1rem; z-index: 1000'
+      player.style.cssText = 'position: fixed; bottom: 1rem; right: 0; z-index: 1000'
+      const at = () => {
+        const box = player.getBoundingClientRect()
+        return describeHit(document.elementFromPoint(box.left - 40, box.top + box.height / 2))
+      }
       player._collapsed = false
       await player.updateComplete
-      const box = player.getBoundingClientRect()
-      const x = box.left + box.width / 2
-      const y = box.top + box.height / 2
+      await waitUntil(() => at() === 'media-player', 'the full player to be there')
 
-      // Where it is, it is what is hit
-      expect(describeHit(document.elementFromPoint(x, y))).to.equal('media-player')
-
-      player._dragOffsetX = -Math.round(box.width + 40)
-      player._dragOffsetY = -Math.round(box.height + 40)
+      player._collapsed = true
       await player.updateComplete
-      expect(describeHit(document.elementFromPoint(x, y))).to.equal('button')
-
-      // And the player is still there to be used, where it was dragged to
-      const moved = player.shadowRoot.querySelector('.player').getBoundingClientRect()
-      const hit = document.elementFromPoint(moved.left + moved.width / 2, moved.top + 5)
-      expect(describeHit(hit)).to.equal('media-player')
+      await waitUntil(() => at() === 'button', 'the page to be there')
+      // (the tab slides in as the full player goes)
+      const box = player.getBoundingClientRect()
+      const onTab = () =>
+        describeHit(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))
+      await waitUntil(() => onTab() === 'media-player', 'the tab to be there')
     })
   })
 })
