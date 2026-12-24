@@ -272,12 +272,17 @@ and Cloudflare's own support says it is a platform gap they are working on); the
 https://github.com/cloudflare/workers-sdk/discussions/11062. A custom span in the Worker cannot take
 the caller's trace id either: parent-child wiring is automatic only.
 
-**So the Worker makes its own span** (`worker/src/trace.ts`, `chordless.worker.handle`, service
-`chordless-worker`, its own dataset). For a request that carries a valid, sampled `traceparent` (only the
-page's calls to the Worker do), it takes the caller's trace id and its span id as parent, and sends one
-span (made with the OTel SDK) to the same destination as the page's traces, after the response, in `waitUntil`: it
-never changes the answer, and is not made without a destination or from a sender over the `TELEMETRY`
-limit. Attributes: method, `http.route` (the path with its ids as `:id`), status, `server.address`,
+**Hono owns the Worker’s HTTP server span** (`@hono/otel` in `worker/src/trace.ts`, service
+`chordless-worker`). For calls with a valid sampled `traceparent`, it continues the page’s trace
+under the calling span. The middleware wraps the whole request so it sees the final response even
+when an origin check rejects the call or the API router falls through to assets. It names the span
+by method and route, for example `GET /api/shares/:shareId`. The API supplies its matched Hono
+pattern without parameter constraints. Outside the API we still replace long IDs with `:id`.
+
+Hono records the method, route, status and failures. We limit `url.full` to the origin and keep
+the path separately in `url.path`, excluding the query. Handlers add attributes and caught errors
+to this same span. The request’s provider sends the batch after the response in `waitUntil`,
+subject to the `TELEMETRY` limit and a configured destination. We add `server.address`,
 `user_agent.original`, `cloudflare.ray_id`, from `request.cf` the colo, ASN and where it came from (country,
 continent, region, city, timezone), the Worker's version (the `[version_metadata]` binding, also
 `service.version`), and `chordless.outcome`. Not available to us: `cpu_time_ms`, time to first byte and the
@@ -287,7 +292,7 @@ then it is one line in `wrangler.toml` to turn off.
 
 **The Worker's calls are spans below it** (`tracedFetch` and `tracedStub` in `trace.ts`). The Worker has
 async context (`AsyncLocalStorage`, from `nodejs_compat`; the OTel context manager is
-`@opentelemetry/context-async-hooks`), so `chordless.worker.handle` is the active span while the request
+`@opentelemetry/context-async-hooks`), so Hono’s server span is active while the request
 runs and what it awaits is below it, with no explicit parenting. `tracedFetch` wraps the Drive calls of a
 team space, a share's download and the token endpoint: `chordless.worker.fetch`, with the method, host,
 path (never the query) and status, ended when the response's headers arrive; the body is never read or

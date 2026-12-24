@@ -71,13 +71,34 @@ test('a call with the page’s trace context gets a span that is a child of the 
   assert.equal(span.parentSpanId, PARENT)
   assert.match(span.spanId, /^[0-9a-f]{16}$/)
   assert.notEqual(span.spanId, PARENT)
-  assert.equal(span.name, 'chordless.worker.handle')
+  assert.equal(span.name, 'GET /api/config')
   assert.equal(span.kind, 2)
   assert.equal(span.status.code ?? 0, 0) // OTLP leaves the default (UNSET) out
   assert.ok(BigInt(span.endTimeUnixNano) >= BigInt(span.startTimeUnixNano))
   const resource = sent[0].resourceSpans[0].resource.attributes
   assert.deepEqual(resource[0], { key: 'service.name', value: { stringValue: 'chordless-worker' } })
   assert.deepEqual(resource[1], { key: 'service.version', value: { stringValue: 'version-1' } })
+})
+
+test('Hono owns one server span with the matched route and no query or credentials', async () => {
+  const { send, sent } = setup()
+  const response = await send(`/api/shares/sh_${'a'.repeat(22)}?code=secret`, {
+    traceparent: TRACEPARENT,
+    authorization: 'Bearer secret',
+  })
+  assert.equal(response.status, 503)
+  assert.equal(sent.length, 1)
+  const scopes = sent[0].resourceSpans[0].scopeSpans
+  assert.equal(scopes.length, 1)
+  assert.equal(scopes[0].scope.name, '@hono/otel')
+  assert.equal(scopes[0].spans.length, 1)
+  const span = theSpan(sent[0])
+  assert.equal(span.name, 'GET /api/shares/:shareId')
+  assert.equal(attributes(span)['http.route'], '/api/shares/:shareId')
+  assert.equal(attributes(span)['http.response.status_code'], 503)
+  assert.equal(attributes(span)['chordless.outcome'], 'error')
+  assert.equal(span.status.code, 2)
+  assert.doesNotMatch(JSON.stringify(sent), /secret/)
 })
 
 test('it records the route, the status, the ray and what the runtime knows of where it came from', async () => {
@@ -107,6 +128,7 @@ test('it records the route, the status, the ray and what the runtime knows of wh
   assert.deepEqual(attributes(theSpan(sent[0])), {
     'http.request.method': 'GET',
     'http.route': '/files/:id',
+    'url.full': ORIGIN,
     'url.path': '/files/3f2504e0-4f89-41d3-9a0c-0305e82c3301',
     'url.scheme': 'https',
     'http.request.body.size': 12,
@@ -137,7 +159,7 @@ test('a request that fails is an error on the span, and still fails the same way
   // (it is thrown on to the runtime, as it was)
   await assert.rejects(send('/somewhere', { traceparent: TRACEPARENT }), /boom/)
   const span = theSpan(sent[0])
-  assert.deepEqual(span.status, { code: 2 })
+  assert.equal(span.status.code, 2)
   assert.equal(attributes(span)['chordless.outcome'], 'error')
 })
 
@@ -204,8 +226,8 @@ async function traceCalls(run: () => Promise<unknown>, env: Partial<Env> = {}) {
     thrown = error
   }
   await Promise.all(pending)
-  const spans: Record<string, any>[] = sent.flatMap(
-    batch => batch.resourceSpans[0].scopeSpans[0].spans
+  const spans: Record<string, any>[] = sent.flatMap(batch =>
+    batch.resourceSpans[0].scopeSpans.flatMap((scope: any) => scope.spans)
   )
   void rest
   return { spans, batches: sent.length, thrown }
@@ -231,7 +253,7 @@ test('a call made while a request is traced is a span below ours, with no query 
   assert.equal(batches, 1)
   const [call, handle] = [
     spans.find(s => s.name === 'chordless.worker.fetch'),
-    spans.find(s => s.name === 'chordless.worker.handle'),
+    spans.find(s => s.name === 'GET /api/config'),
   ]
   assert.equal(call?.parentSpanId, handle?.spanId)
   assert.equal(call?.traceId, TRACE)
@@ -339,7 +361,7 @@ test('the calls of two requests at once are each below their own', async () => {
     })
     await Promise.all([fetcher('https://x.test/1'), fetcher('https://x.test/2')])
   })
-  const handle = spans.find(s => s.name === 'chordless.worker.handle')
+  const handle = spans.find(s => s.name === 'GET /api/config')
   const calls = spans.filter(s => s.name === 'chordless.worker.fetch')
   assert.equal(calls.length, 2)
   for (const call of calls) assert.equal(call.parentSpanId, handle?.spanId)

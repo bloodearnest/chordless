@@ -41,6 +41,7 @@ import { printOperation } from './print-api.ts'
 import { handlePrintPdf, type RenderPdf } from './print-pdf.ts'
 import { registerSessions, type SessionDeps } from './session-api.ts'
 import { registerShares } from './share-api.ts'
+import { captureRoute } from './trace.ts'
 
 const overlaysPath = '/api/account/overlays'
 const libraryPath = '/api/account/library'
@@ -63,6 +64,10 @@ export type Api = {
 // Use the same URL.pathname as the origin check and legacy router, without decoding it again.
 const api = new Hono<Api>({
   getPath: req => new URL(req.url).pathname,
+})
+api.use(async (c, next) => {
+  captureRoute(c)
+  await next()
 })
 // Only a routing miss falls through. A handler's own 404 is a real answer.
 // This marker stays inside the Worker and never has a body to consume.
