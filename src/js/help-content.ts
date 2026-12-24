@@ -240,6 +240,146 @@ const device = (): HelpPage => ({
   ],
 })
 
+const account = (): HelpPage => ({
+  title: t('menu-account'),
+  intro: [t('help-account-intro-1')],
+  sections: [
+    {
+      heading: t('help-account-you-heading'),
+      items: [
+        {
+          label: t('help-account-you-signin-label'),
+          text: t('help-account-you-signin-text'),
+        },
+        {
+          label: t('help-account-you-name-label'),
+          text: t('help-account-you-name-text'),
+        },
+        {
+          label: t('help-account-you-logout-label'),
+          text: t('help-account-you-logout-text'),
+        },
+      ],
+    },
+    {
+      heading: t('help-account-libraries-heading'),
+      items: [
+        {
+          label: t('help-account-libraries-personal-label'),
+          text: t('help-account-libraries-personal-text'),
+        },
+        {
+          label: t('help-account-libraries-church-label'),
+          text: t('help-account-libraries-church-text'),
+        },
+        {
+          label: t('help-account-libraries-default-label'),
+          text: t('help-account-libraries-default-text'),
+        },
+        {
+          label: t('help-account-libraries-sync-label'),
+          text: t('help-account-libraries-sync-text'),
+        },
+      ],
+    },
+    {
+      heading: t('help-account-joining-heading'),
+      items: [
+        {
+          label: t('help-account-joining-invite-label'),
+          text: t('help-account-joining-invite-text'),
+        },
+        {
+          label: t('help-account-joining-create-label'),
+          text: t('help-account-joining-create-text'),
+        },
+      ],
+    },
+  ],
+})
+
+const church = (): HelpPage => ({
+  title: t('page-church'),
+  intro: [t('help-church-intro-1')],
+  sections: [
+    {
+      heading: t('help-church-roles-heading'),
+      items: [
+        {
+          label: t('help-church-roles-member-label'),
+          text: t('help-church-roles-member-text'),
+        },
+        {
+          label: t('help-church-roles-leader-label'),
+          text: t('help-church-roles-leader-text'),
+        },
+        {
+          label: t('help-church-roles-admin-label'),
+          text: t('help-church-roles-admin-text'),
+        },
+      ],
+    },
+    {
+      heading: t('help-church-admins-heading'),
+      items: [
+        {
+          label: t('help-church-admins-invite-label'),
+          text: t('help-church-admins-invite-text'),
+        },
+        {
+          label: t('help-church-admins-person-label'),
+          text: t('help-church-admins-person-text'),
+        },
+        {
+          label: t('help-church-admins-teams-label'),
+          text: t('help-church-admins-teams-text'),
+        },
+      ],
+    },
+    {
+      heading: t('help-church-more-heading'),
+      items: [
+        {
+          label: t('help-church-more-activity-label'),
+          text: t('help-church-more-activity-text'),
+        },
+        {
+          label: t('help-church-more-leave-label'),
+          text: t('help-church-more-leave-text'),
+        },
+        {
+          label: t('help-church-more-offline-label'),
+          text: t('help-church-more-offline-text'),
+        },
+      ],
+    },
+  ],
+})
+
+const activity = (): HelpPage => ({
+  title: t('page-church-activity'),
+  intro: [t('help-activity-intro-1')],
+  sections: [
+    {
+      heading: t('help-activity-using-heading'),
+      items: [
+        {
+          label: t('help-activity-using-filter-label'),
+          text: t('help-activity-using-filter-text'),
+        },
+        {
+          label: t('help-activity-using-open-label'),
+          text: t('help-activity-using-open-text'),
+        },
+        {
+          label: t('help-activity-using-undo-label'),
+          text: t('help-activity-using-undo-text'),
+        },
+      ],
+    },
+  ],
+})
+
 const overview = (): HelpPage => ({
   title: t('help-overview-title'),
   intro: [t('help-overview-intro-1'), t('help-overview-intro-2')],
@@ -587,6 +727,12 @@ export function helpFor(route: Route | null | undefined): HelpPage | undefined {
       return importSetlist()
     case 'device':
       return device()
+    case 'account':
+      return account()
+    case 'church':
+      return church()
+    case 'church-activity':
+      return activity()
     case 'setlist':
     case 'share':
       return route.songIndex < 0 ? overview() : song()

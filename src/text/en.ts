@@ -200,6 +200,67 @@ help-device-data-import-text = Adds what a file has and the library does not. No
 help-device-data-repair-label = Repair
 help-device-data-repair-text = For a blank page, or one with no menu. It fetches the app again and leaves your songs and setlists alone.
 
+### Account and Teams
+
+help-account-intro-1 = Chordless works without an account, on this device alone. Sign in, and your songs and setlists are kept safe, are on all your devices, and you can join your church.
+help-account-you-heading = Your account
+help-account-you-signin-label = Signing in
+help-account-you-signin-text = Use your email address, and Chordless sends you a link and a code. Or use a Google account. There is no password to remember.
+help-account-you-name-label = Name
+help-account-you-name-text = What the other people in your church see.
+help-account-you-logout-label = Log out
+help-account-you-logout-text = Only on this device. The songs and setlists already here stay.
+help-account-libraries-heading = Your libraries
+help-account-libraries-personal-label = Personal Space
+help-account-libraries-personal-text = Your own songs and setlists. Nobody else sees them, unless you share one.
+help-account-libraries-church-label = Churches
+help-account-libraries-church-text = A church has one library of songs, and a set of teams, each with its own setlists. Manage opens the church’s page, with its people and teams.
+help-account-libraries-default-label = Default
+help-account-libraries-default-text = Where your new setlists and imported songs go, unless you choose somewhere else at the time. This choice is for this device only.
+help-account-libraries-sync-label = Sync
+help-account-libraries-sync-text = It happens by itself. Press the button if you are waiting for something and want it now.
+help-account-joining-heading = Joining a church, or starting one
+help-account-joining-invite-label = You have an invite
+help-account-joining-invite-text = Open the link in it. If you use the installed app and the link opens in your browser, get the code there, then [enter the code](/join) in the app.
+help-account-joining-create-label = Create a church
+help-account-joining-create-text = You become its admin. Add its teams, then invite the people.
+
+### A church
+
+help-church-intro-1 = The teams of your church, the people in it and what each of them can do. Everyone in the church can open every team’s setlists, and all of its songs.
+help-church-roles-heading = Who can do what
+help-church-roles-member-label = Church member
+help-church-roles-member-text = Plays from the setlists. They can set a song up for themselves, such as a capo or what each section shows. It stays the same for everyone else.
+help-church-roles-leader-label = Worship leader
+help-church-roles-leader-text = Also makes setlists and changes them, for any team, and adds songs to the library.
+help-church-roles-admin-label = Admin
+help-church-roles-admin-text = Also corrects and deletes songs for everyone, and looks after the teams, the people and the church’s details.
+help-church-admins-heading = For admins
+help-church-admins-invite-label = Invite someone
+help-church-admins-invite-text = Choose their role, and one team or more. Chordless emails them a link, and shows it to you to send another way. It works once, for a week.
+help-church-admins-person-label = Edit a person
+help-church-admins-person-text = Change their role or their teams, or remove them from the church.
+help-church-admins-teams-label = Teams
+help-church-admins-teams-text = Add a team, or edit one to change its name or its colour. Archive a team you no longer use: its setlists are kept, and you can bring it back.
+help-church-more-heading = Everyone
+help-church-more-activity-label = Activity
+help-church-more-activity-text = What changed in the church’s library, and who changed it. Admins can have it as a daily email.
+help-church-more-leave-label = Leave this church
+help-church-more-leave-text = Its setlists and songs go from your devices. If you are its only admin, make someone else an admin first.
+help-church-more-offline-label = No connection?
+help-church-more-offline-text = The church’s teams and people can only be changed online. Its setlists and songs still open.
+
+### A church's activity
+
+help-activity-intro-1 = What changed in the church’s library, the newest first: songs added, edited, deleted and put back, and people joining and leaving. Changes to setlists are not here.
+help-activity-using-heading = Using it
+help-activity-using-filter-label = Find a change
+help-activity-using-filter-text = Choose the kind of change, who made it, or one song.
+help-activity-using-open-label = Tap a song
+help-activity-using-open-text = Shows the song’s history: each change to it, and what was different.
+help-activity-using-undo-label = Undo a mistake
+help-activity-using-undo-text = An admin can restore an earlier chart from the song’s history. The one it replaces stays in the history too, so nothing is lost.
+
 ### The setlist overview
 
 help-overview-title = Setlist Overview
@@ -364,7 +425,7 @@ confirm-setlist-move-button = Move
 # { $title } is the setlist, { $from } the space it is in and { $to } the one it is going to.
 confirm-setlist-move-message = Moves { $title } from { $from } to { $to }. The charts it uses are copied, and its leader is added to { $to } if they are not there already. It is removed from { $from }.
 
-confirm-logout-heading = Log out of Google?
+confirm-logout-heading = Log out?
 confirm-logout-button = Log Out
 confirm-logout-message = This signs you out on this device only. Other devices stay signed in. Your songs and setlists stay on this device.
 
@@ -521,9 +582,7 @@ action-getting-them = Getting them…
 
 account-signed-out-name = Not signed in
 account-signed-out-text =
-    Your songs and setlists stay on this device. Signing in lets you access Team data that is shared with you.
-
-    If you sign in with a Google account your personal data is synced between your devices. Otherwise, just team data is.
+    Your songs and setlists stay on this device. Sign in to keep them safe with Chordless, on all your devices, and to see your church's setlists and songs.
 
 ## Lead sheets, and the pads that play under a song
 
