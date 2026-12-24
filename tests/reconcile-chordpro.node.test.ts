@@ -178,6 +178,42 @@ describe('reconcileChordPro', () => {
     assert.equal(bridge?.lines.length, 2)
   })
 
+  describe('a new sentence, in words the ChordPro has nowhere', () => {
+    const linesOf = (words: string) => {
+      const made = section('BRIDGE', [words.split(' ').map(word => `${word} `)])
+      const [bridge] = reconcileChordPro([made], CHART)
+      return bridge?.lines.map(line =>
+        line
+          .map(w => w.text)
+          .join('')
+          .trim()
+      )
+    }
+
+    it('is a new line', () => {
+      assert.deepEqual(linesOf('We are here. So come now! And “sing.” Then rest'), [
+        'We are here.',
+        'So come now!',
+        'And “sing.”',
+        'Then rest',
+      ])
+    })
+
+    it('is not one without the stop, or without the capital', () => {
+      assert.deepEqual(linesOf('We are here, So come. now'), ['We are here, So come. now'])
+    })
+
+    it('is not one for a word sung again and again', () => {
+      assert.deepEqual(linesOf('Hey. Hey. Hey. We are here'), ['Hey. Hey. Hey.', 'We are here'])
+    })
+
+    it('leaves the lines of words that the ChordPro has as it has them', () => {
+      const [first, ...others] = linesOf('Holy is the Lord. God almighty') ?? []
+      assert.equal(first, 'Holy is the Lord. God almighty')
+      assert.deepEqual(others, [])
+    })
+  })
+
   it('leaves a section that is only chords as it was made', () => {
     const chords: DerivedSection = {
       name: 'INTRO',
