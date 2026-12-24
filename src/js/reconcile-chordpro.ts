@@ -2,8 +2,8 @@
  * The ChordPro made from a lead sheet (`derive-chordpro.ts`) takes its layout from the song's SongSelect ChordPro, where there is one
  * (`docs/DERIVED_CHARTS.md`, "The generator"). The words, chords and bars stay the sheet's; what is taken from the ChordPro is what
  * the sheet does not say: where a line ends, how a word is spelt and which have capitals, a word the sheet prints in two pieces, and
- * which section the words sung into it from the end of another belong to. Over
- * 137 songs this lifts the lines reproduced exactly from 54% to about 89%.
+ * which of two sections the words at the edge between them belong to. Over
+ * 137 songs this lifts the lines reproduced exactly from 58% to about 95%.
  *
  * Nothing here reads or writes stored data, and the same inputs always give the same text.
  */
@@ -38,6 +38,10 @@ export interface ChartIndex {
   insideLines: Set<string>
 }
 
+/** What a chart writes in brackets that is not sung: "(To Chorus 1b)", "(Ch. 2)", "(2nd Ending)", "(Last x)", "(3.)" */
+const DIRECTION =
+  /\((?:(?:to\s+)?(?:v(?:erse|mp|s?\.|\s?\d)|pre-?ch|ch(?:orus|\.|\s?\d)|br(?:idge|\.)|(?:tag|end|ending|coda|outro)\b|turn\.|int\.|interlude|instr)|\d+(?:\.|x|(?:st|nd|rd|th)\s+(?:x|time|ending))|last\s+(?:x|time)|repeat\b)[^)]*\)/gi
+
 const lettersOf = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '')
 
 /** What a sheet leaves out of a word and a chart does not ("ev'ry" is "every"): both are read as the full word */
@@ -62,6 +66,7 @@ export function indexChart(chordpro: string): ChartIndex {
       const text = line.segments.map(s => s.lyrics).join('')
       if (/alt(ernate|\.)?\s*lyrics/i.test(text)) continue
       const words = text
+        .replace(DIRECTION, ' ')
         .replace(/\s-\s/g, '')
         .split(/\s+/)
         // (a chord whose bracket is not closed is part of the word after it: no spelling to take)
@@ -304,65 +309,185 @@ const isLine = (words: Word[]) =>
   (chordsOn(words).length > 0 &&
     /[.!?]["”’)]*\s*$/.test(words.flatMap(word => word.pieces.map(piece => piece.text)).join('')))
 
-/** The most words sung into a section from the bars before it */
-const MOST_OPENING_WORDS = 8
+/** The most words of a phrase that is cut between two sections */
+const MOST_CUT_WORDS = 8
+
+/** Whether a run of words is in a list, from a place in it */
+const runsFrom = (list: string[], at: number, run: string[]) =>
+  run.length > 0 && at >= 0 && run.every((key, i) => list[at + i] === key)
+
+const endsWith = (list: string[], run: string[]) => runsFrom(list, list.length - run.length, run)
+
+/** How many times a run of words is in a list */
+const timesIn = (list: string[], run: string[]) =>
+  list.filter((_, i) => runsFrom(list, i, run)).length
+
+const chartKeysOf = ({ matched }: ReadSection) =>
+  matched ? matched.lines.flat().map(word => word.key) : []
+
+/** The words of a section, without the chords after the last of them (a word with no letters) */
+function keysOf({ words }: ReadSection): string[] {
+  const keys = words.map(word => unelide(word.raw))
+  while (keys.length && !keys[keys.length - 1]) keys.pop()
+  return keys
+}
+
+const copyOf = (word: Word): Word => ({ ...word, pieces: word.pieces.map(p => ({ ...p })) })
+
+/** Two parts of a word as one ("a" and "Gain") */
+function joined(start: Word, end: Word): Word {
+  const [first, rest] = [copyOf(start), copyOf(end)]
+  // (the chords after the first part are played after the whole word)
+  const after = first.pieces.findLastIndex(piece => piece.text.trim()) + 1
+  const last = first.pieces[after - 1] as DerivedWord
+  last.text = last.text.trimEnd()
+  setCapital(rest, false)
+  return {
+    pieces: [...first.pieces.slice(0, after), ...rest.pieces, ...first.pieces.slice(after)],
+    raw: start.raw + end.raw,
+  }
+}
+
+/**
+ * The last words of a section are sometimes sung in the first bar of the next one, and the sheet has them in that one ("Lord of", and
+ * then an interlude that starts with "all"). Where the ChordPro ends the section before with them, and does not start this one with them,
+ * they go back to it. Their chords are played in both: they are the first of the section they were in.
+ */
+function returnClosings(sections: ReadSection[]) {
+  sections.slice(1).forEach((from, n) => {
+    const to = sections[n] as ReadSection
+    const mine = keysOf(from)
+    const own = keysOf(to)
+    const theirs = chartKeysOf(to)
+    for (let count = Math.min(MOST_CUT_WORDS, mine.length); count > 0; count--) {
+      const head = mine.slice(0, count)
+      if (runsFrom(chartKeysOf(from), 0, head)) continue
+      const whole = [...own.slice(-3), ...head]
+      const parts = [
+        ...own.slice(-3, -1),
+        own[own.length - 1] + (head[0] as string),
+        ...head.slice(1),
+      ]
+      const cut = endsWith(theirs, parts)
+      if (!cut && !endsWith(theirs, whole)) continue
+      // (it sings them already, and what it ends with is something else)
+      const closing = cut ? parts : whole
+      if (timesIn(own, closing) >= timesIn(theirs, closing)) continue
+      const words = from.words.slice(0, count).map(copyOf)
+      // (of the chords before a word, the last is the word's)
+      const first = words[0]?.pieces[0] as DerivedWord
+      first.chord = first.chord.split(' ').pop() as string
+      for (const word of from.words.slice(0, count)) {
+        word.raw = ''
+        word.pieces = word.pieces
+          .filter(piece => piece.chord)
+          .map(piece => ({ ...piece, text: '' }))
+      }
+      // (the chords after its last word come after the words it gets back)
+      const at = own.length
+      if (cut) to.words[at - 1] = joined(to.words[at - 1] as Word, words.shift() as Word)
+      to.words.splice(at, 0, ...words)
+      to.ends.splice(at - 1, 0, ...words.map(() => false))
+      return
+    }
+  })
+}
+
+/** A section that starts with the words another ends with: whether it has them already, and whether it has the rest of the last of them */
+interface Opened {
+  to: ReadSection
+  has: boolean
+  cut?: boolean
+}
 
 /**
  * The opening words of a section are often printed in the last bar of another: of the one before it, or of a chorus that goes back to the
  * next verse. Where the ChordPro begins a section with the last words of this one, and does not sing them here, they are put at the start of
  * the section they open. Where that one has them already (each time round has its own), they are left out here, and the chords on them stay.
- * The last of them may be a part of a word that ends in the section they open ("the ri" for "the river").
+ * The last of them may be a part of a word that ends in the section they open ("the ri" for "the river"), which may have the rest of it.
  */
 function placeOpenings(sections: ReadSection[], chart: ChartIndex) {
-  const keys = sections.map(({ words }) => words.map(w => unelide(w.raw)))
-  const starts = (list: string[], at: number, run: string[]) =>
-    run.length > 0 && run.every((key, i) => list[at + i] === key)
-  const endsWith = (list: string[], run: string[]) => starts(list, list.length - run.length, run)
-  const moves: { from: ReadSection; count: number; to: ReadSection[] }[] = []
-  sections.forEach((from, n) => {
-    const mine = keys[n] as string[]
-    for (let count = Math.min(MOST_OPENING_WORDS, mine.length - 1); count > 0; count--) {
-      const tail = mine.slice(-count)
-      if (follows(chart, mine[mine.length - count - 1] as string, tail[0] as string)) continue
-      const cut = chart.vocabulary.has(tail[count - 1] as string) ? null : tail.pop()
-      if (endsWith(from.matched?.lines.flat().map(w => w.key) ?? [], tail)) {
+  const keys = sections.map(keysOf)
+  /** The words at the end of what is left of a section that are another's, and whose */
+  const cutFrom = (from: ReadSection, n: number, mine: string[]) => {
+    const closing = chartKeysOf(from)
+    for (let count = Math.min(MOST_CUT_WORDS, mine.length - 1); count > 0; count--) {
+      const at = mine.length - count
+      const written = mine.slice(at)
+      const cut = chart.vocabulary.has(written[count - 1] as string) ? null : written[count - 1]
+      const tail = cut ? written.slice(0, -1) : written
+      // (words the ChordPro does sing one after the other are only another section's where the sheet has them here once more than it does)
+      const goesOn = follows(chart, mine[at - 1] as string, written[0] as string)
+      // (where the ChordPro ends this section part of the way through them, only the words after that are another's)
+      const end = closing.slice(-3)
+      if (written.some((_, i) => i && runsFrom(mine, at + i - end.length, end))) continue
+      if (goesOn && !(from.matched && timesIn(mine, written) > timesIn(closing, written))) continue
+      if (endsWith(closing, tail)) {
         // (the ChordPro ends this section with them too: they are its own, unless they are here twice)
-        if (!endsWith(mine.slice(0, -count), tail)) break
+        if (!endsWith(mine.slice(0, at), tail)) return null
       }
-      const opened = sections.flatMap((to, k) => {
-        const theirs = to.matched?.lines.flat().map(w => w.key) ?? []
+      const words = from.words.slice(at, mine.length)
+      const opened = sections.flatMap((to, k): Opened[] => {
+        const theirs = chartKeysOf(to)
         const own = keys[k] as string[]
-        if (!starts(theirs, 0, tail)) return []
-        if (cut) {
-          const whole = theirs.slice(0, count)
-          return whole[count - 1]?.startsWith(cut) && starts(own, 0, whole)
+        const whole = theirs.slice(0, count)
+        const last = whole[count - 1]
+        // (the rest of the word is where the section starts)
+        if (
+          k !== n &&
+          last === `${written[count - 1]}${own[0]}` &&
+          runsFrom(theirs, 0, [...written.slice(0, -1), last, ...own.slice(1, 2)])
+        )
+          return [{ to, has: false, cut: true }]
+        if (cut)
+          return last?.startsWith(cut) &&
+            runsFrom(whole, 0, tail.length ? tail : whole) &&
+            runsFrom(own, 0, whole)
             ? [{ to, has: true }]
             : []
-        }
+        if (!runsFrom(theirs, 0, tail)) return []
         // (first: where the opening words are sung again and again, what comes after them looks the same with or without them)
-        if (starts(own, 0, theirs.slice(0, count + 1))) return [{ to, has: true }]
-        return starts(theirs, count, own.slice(0, 2)) ? [{ to, has: false }] : []
+        if (runsFrom(own, 0, theirs.slice(0, count + 1))) return [{ to, has: true }]
+        return runsFrom(theirs, count, own.slice(0, 2)) ? [{ to, has: false }] : []
       })
-      const to = opened.filter(({ has }) => !has).map(({ to }) => to)
-      if (!to.length && (!opened.length || isLine(from.words.slice(-count)))) continue
-      moves.push({ from, count, to })
-      break
+      const to = opened.filter(({ has }) => !has)
+      if (!to.length && (!opened.length || isLine(words))) continue
+      // (one word is often a section's first by chance: it is one only after the end of a line or a sentence)
+      if (!to.length && goesOn && count === 1 && !cut) {
+        const text = (from.words[at - 1] as Word).pieces.map(p => p.text).join('')
+        if (!from.ends[at - 1] && !/[.!?]["'”’)\]]*\s*$/.test(text)) continue
+      }
+      return { from, count, to }
+    }
+    return null
+  }
+  const moves: { from: ReadSection; count: number; to: Opened[] }[] = []
+  sections.forEach((from, n) => {
+    // (a first and a second ending may each lead into a section of their own)
+    let mine = keys[n] as string[]
+    for (let move = cutFrom(from, n, mine); move; move = cutFrom(from, n, mine)) {
+      moves.push(move)
+      mine = mine.slice(0, -move.count)
     }
   })
   // (all are found before any is moved, so each section is looked at as the sheet has it)
   const opened = new Set<ReadSection>()
   for (const { from, count, to } of moves) {
-    const lacking = to.filter(section => !opened.has(section))
+    const lacking = to.filter(({ to }) => !opened.has(to))
+    // (counted from its end: it may have been given its own opening words)
+    const place = keysOf(from).length - count
     // (another go of the same words has opened it: they are said twice, but no line is lost)
-    if (!lacking.length && isLine(from.words.slice(-count))) continue
-    const words = from.words.splice(-count)
-    if (!lacking.length) from.played = chordsOn(words)
-    from.ends.splice(-count)
-    from.ends[from.ends.length - 1] = true
-    for (const section of lacking) {
+    if (!lacking.length && isLine(from.words.slice(place, place + count))) continue
+    const words = from.words.splice(place, count)
+    if (!lacking.length) from.played.unshift(...chordsOn(words))
+    from.ends.splice(place, count)
+    from.ends[place - 1] = true
+    for (const { to: section, cut } of lacking) {
       opened.add(section)
-      section.words.unshift(...words.map(w => ({ ...w, pieces: w.pieces.map(p => ({ ...p })) })))
-      section.ends.unshift(...words.map(() => false))
+      const start = words.map(copyOf)
+      if (cut) section.words[0] = joined(start.pop() as Word, section.words[0] as Word)
+      section.words.unshift(...start)
+      section.ends.unshift(...start.map(() => false))
     }
   }
 }
@@ -404,7 +529,7 @@ function reconcileSection(
   const lines: DerivedWord[][] = []
   let line: DerivedWord[] = []
   words.forEach((word, i) => {
-    if (!line.length) setCapital(word, true)
+    if (!line.some(piece => piece.text.trim())) setCapital(word, true)
     line.push(...word.pieces)
     const next = words[i + 1]
     let end = generatorEnds[i] as boolean
@@ -439,10 +564,9 @@ function reconcileSection(
 export function reconcileChordPro(sections: DerivedSection[], chordpro: string): LaidOutSection[] {
   const chart = indexChart(chordpro)
   const read = sections.map(section => (section.lyrical ? readSection(section, chart) : null))
-  placeOpenings(
-    read.filter(each => each !== null),
-    chart
-  )
+  const lyrical = read.filter(each => each !== null)
+  returnClosings(lyrical)
+  placeOpenings(lyrical, chart)
   return sections.map((section, i) => {
     const words = read[i]
     return words ? reconcileSection(section, words, chart) : section

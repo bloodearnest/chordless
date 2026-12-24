@@ -146,7 +146,7 @@ the result for the import review (below). The generator and the detector are pla
 as it does the PDF reader.
 
 - **The generated ChordPro is a function of its inputs:** the score, the SongSelect ChordPro where there is one (the generator
-  takes its line ends and spelling from it: it reproduces 89% of its lines instead of 54%, below), and the
+  takes its line ends and spelling from it: it reproduces 95% of its lines instead of 58%, below), and the
   generator's version. Same inputs, same text.
 - **It is made again, in place (same uuid),** when the PDF is uploaded again or the SongSelect ChordPro or the generator changes.
   Row B with no edit takes the new text. Row B **with** edits keeps them, takes the new text as its `base`, and is flagged: its
@@ -217,7 +217,7 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
 
 - **What the detector compares** (`deriveSections` and `toChordPro`): it leaves out what a chart leaves out (chords between two words
   that a chart would not write, bars with nothing sung), and is what the detector was measured with. Nobody sees it.
-- **What is stored and shown** (`sheetChart`, `src/js/sheet-chart.ts`; `GENERATOR_VERSION` 10): the lead sheet's version of the song is the
+- **What is stored and shown** (`sheetChart`, `src/js/sheet-chart.ts`; `GENERATOR_VERSION` 11): the lead sheet's version of the song is the
   lead sheet. It has:
   - **every chord the sheet has**, those between words and at the end of a line too;
   - **the sheet's own names** for its sections, never the ChordPro's, unless the sheet names none at all (docs/RECONCILE.md, "A sheet that
@@ -237,6 +237,12 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
     put at the start of the section they open, where the ChordPro begins that section with them and does not sing them where the sheet has them. Where that
     section has them already they are left out, though the sheet cuts the last word short at the bar line, and a chord on the first of them stays after the
     words before it: no chord is ever lost. Words with more chords, or a full stop, are a line of the song and stay;
+  - **the closing words of a section that the sheet prints at the start of the next** go back to the one they close, where the ChordPro ends it with them
+    and does not start the next one with them. Their chords are played in both sections. So the ChordPro decides which of two sections the words
+    at the edge between them are in, up to eight of them, and only those: a word cut between two sections is made whole, words it has in both places stay,
+    and the sheet's sections, their names and their order are never changed;
+  - **what the ChordPro says to play next is not sung**: "(To Chorus 1b)", "(2nd Ending)" and "(Last x)" are left out of its words before anything is
+    compared with them (`DIRECTION`);
   - **the bars after a box's endings** are in the rows of words that come to them (the 2nd time through), not in one that goes back at the 1st ending;
   - **an ending nobody sings** (a 2nd ending, where the box has one row of words): its last words, after a rest, are the start of the next section;
   - **the ChordPro's capitals**, and one at the start of every line (a sheet has them where a sentence starts);
@@ -280,13 +286,16 @@ line of those words (its words are hidden to start with, as an instrumental's ar
 Version 10 (2026-12-24): the new line at a new sentence (above), in 39 of the songs. More lines are exactly the ChordPro's, and the score for line ends is a
 little lower (0.92 before), since each of these is an end that the ChordPro has not got.
 
-**Measured over the 137 songs, against the SongSelect ChordPro** (version 10):
+Version 11 (2026-12-24): the words at the edge between two sections, both ways (above), and the ChordPro’s directions left out of its words, in 63 songs. The
+measure leaves them out too, which is most of the rise in the table: measured that way, version 10 is at 94.7% of lines, and version 11 at 95.7%.
+
+**Measured over the 137 songs, against the SongSelect ChordPro** (version 11):
 
 | | authored lines reproduced exactly | line ends in the right place (F1) | section names found |
 |---|---|---|---|
-| the generator alone (the score only) | 54% | 0.70 | 3% |
-| + each section aligned with its ChordPro section: its line ends, spelling, near-miss words | 89% | 0.91 | 3% |
-| the chart that is stored and shown (`sheetChart`) | 89% | 0.91 | 4% |
+| the generator alone (the score only) | 58% | 0.72 | 3% |
+| + each section aligned with its ChordPro section: its line ends, spelling, near-miss words | 95% | 0.95 | 3% |
+| the chart that is stored and shown (`sheetChart`) | 96% | 0.95 | 4% |
 
 The names are found so seldom because the sheet writes them in capitals and in its own way, and they are kept so. (Until 2026-12-23 the
 ChordPro's were taken, and 82% were found: a song read by its lead sheet had the ChordPro's sections.) Of the 137 songs, 113 gained chords with
@@ -294,8 +303,7 @@ ChordPro's were taken, and 82% were found: a song read by its lead sheet had the
 
 Left over, with an earlier version (453 lines): 226 cues and directions only the ChordPro has ("(To Chorus 1a)"), 79 lines with the same words in another order
 or grouping, 76 cut differently, 67 with a word or two different, 5 of text only the ChordPro has. Songs by the share of their lines
-reproduced exactly, with version 10 (cue lines counted): 98% or more 28, 95-98% 15, 90-95% 32, 80-90% 45, under 80% 17. With the earlier one, leaving the cue lines out, 63 of
-137 are at 95% or more. This is `reconcileChordPro` (`src/js/reconcile-chordpro.ts`), measured by `node scripts/derived-charts-report.ts <folder of
+reproduced exactly, with version 11: 98% or more 85, 95-98% 11, 90-95% 24, 80-90% 11, under 80% 6. This is `reconcileChordPro` (`src/js/reconcile-chordpro.ts`), measured by `node scripts/derived-charts-report.ts <folder of
 exports>` (`src/js/chart-layout-score.ts`), on the songs its rules were tuned on.
 
 **What this means:** a generated ChordPro is not good enough to replace the SongSelect ChordPro. So it is never the default

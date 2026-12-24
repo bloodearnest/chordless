@@ -472,6 +472,192 @@ describe('reconcileChordPro', () => {
     })
   })
 
+  describe('the words at the edge between two sections', () => {
+    const chart = [
+      '{comment: Verse}',
+      'Lanterns over the water',
+      'Carry me to the river',
+      '',
+      '{comment: Chorus}',
+      'Gather the morning in',
+      'Ring all the bells of the town',
+      '',
+      '{comment: Bridge}',
+      'Again we will climb the hill',
+    ].join('\n')
+    /** A section's lines as one row each: "[G]Lanterns over" */
+    const linesOf = (sections: DerivedSection[], from = chart) =>
+      reconcileChordPro(sections, from).map(({ lines }) =>
+        lines.map(line =>
+          line
+            .map(({ chord, text }) => (chord ? `[${chord}]` : '') + text)
+            .join('')
+            .trim()
+        )
+      )
+    const words = (text: string) => text.split(' ').map(word => `${word} `)
+    const verse = (...last: string[]) =>
+      section('VERSE', [words('Lanterns over the water'), [...words('Carry me'), ...last]])
+    const chorus = (...first: string[]) =>
+      section('CHORUS', [
+        [...first, ...words('Gather the morning in')],
+        words('Ring all the bells of the town'),
+      ])
+    const whole = ['Lanterns over the water', 'Carry me to the river']
+
+    it('go back to the section that ends with them, and their chords are played in both', () => {
+      const made = linesOf([verse('to '), chorus('D G|the ', 'C|river ')])
+      assert.deepEqual(made[0], ['Lanterns over the water', 'Carry me to [G]the [C]river'])
+      assert.equal(made[1]?.[0], '[D G][C]Gather the morning in')
+      assert.equal(made[1]?.length, 2)
+    })
+
+    it('go back where the last word of the section is cut in two', () => {
+      const made = linesOf([verse('to ', 'the ', 'G|riv ', 'D|'), chorus('C|Er ')])
+      assert.deepEqual(made[0], ['Lanterns over the water', 'Carry me to the [G]riv[C]er', '[D]'])
+      assert.equal(made[1]?.[0], '[C]Gather the morning in')
+    })
+
+    it('stay where the section before has them already', () => {
+      const made = linesOf([verse('to ', 'the ', 'river '), chorus('the ', 'river ')])
+      assert.deepEqual(made[0], whole)
+      assert.match(made[1]?.join(' ') ?? '', /^The river/)
+    })
+
+    it('stay where the section before has sung them, and is cut off in another go of them', () => {
+      const again = (...last: string[]) =>
+        section('VERSE', [
+          words('Lanterns over the water'),
+          words('Carry me to the river'),
+          [...words('Carry me to'), ...last],
+        ])
+      const made = linesOf([again(), chorus('the ', 'river ')])
+      assert.match(made[1]?.join(' ') ?? '', /^The river/)
+      const cut = linesOf([again('the ', 'riv '), chorus('er ')])
+      assert.match(cut[1]?.join(' ') ?? '', /^Er/)
+    })
+
+    it('stay where the ChordPro starts the section with them too', () => {
+      const both = chart.replace('Gather the', 'The river\nGather the')
+      const made = linesOf([verse('to '), chorus('the ', 'river ')], both)
+      assert.deepEqual(made[0], ['Lanterns over the water', 'Carry me to'])
+      assert.equal(made[1]?.[0], 'The river')
+    })
+
+    it('go on to the next section where the rest of their last word is there', () => {
+      const cut = section('CHORUS', [
+        words('Gather the morning in'),
+        [...words('Ring all the bells of the town'), 'G|a '],
+      ])
+      const bridge = section('BRIDGE', [['C|Gain ', ...words('we will climb the hill')]])
+      const made = linesOf([cut, bridge])
+      assert.deepEqual(made[0], ['Gather the morning in', 'Ring all the bells of the town'])
+      assert.deepEqual(made[1], ['[G]A[C]gain we will climb the hill'])
+    })
+
+    it('are left out where they are only the start of a word that the next section has', () => {
+      const cut = section('CHORUS', [
+        words('Gather the morning in'),
+        [...words('Ring all the bells of the town'), 'Aga '],
+      ])
+      const bridge = section('BRIDGE', [words('Again we will climb the hill')])
+      assert.deepEqual(linesOf([cut, bridge])[0], [
+        'Gather the morning in',
+        'Ring all the bells of the town',
+      ])
+    })
+
+    it('are found one after the other where two endings lead to two sections', () => {
+      const both = section('VERSE', [
+        words('Lanterns over the water'),
+        words('Carry me to the river'),
+        words('Gather the'),
+        words('Again we'),
+      ])
+      const made = linesOf([
+        both,
+        section('CHORUS', [words('morning in'), words('Ring all the bells of the town')]),
+        section('BRIDGE', [words('will climb the hill')]),
+      ])
+      assert.deepEqual(made, [
+        whole,
+        ['Gather the morning in', 'Ring all the bells of the town'],
+        ['Again we will climb the hill'],
+      ])
+    })
+
+    it('are a section’s own up to where the ChordPro ends it', () => {
+      // ("the river gather" is not the chorus's: the verse ends after "the river")
+      const river = chart.replace('Gather the', 'To the river gather the')
+      const made = linesOf(
+        [
+          verse('to ', 'the ', 'river ', 'to ', 'the '),
+          section('CHORUS', [words('river gather the morning in')]),
+        ],
+        river
+      )
+      assert.deepEqual(made[0], whole)
+      assert.equal(made[1]?.[0], 'To the river gather the morning in')
+    })
+
+    it('may be words the ChordPro has in a row, where the sheet has them once more than it does', () => {
+      const round = [
+        '{comment: Verse}',
+        'Sing to the hills Sing to the hills',
+        'The day is long and the road is wide',
+        '',
+        '{comment: Chorus}',
+        'Sing to the hills of home',
+      ].join('\n')
+      const verse = (...more: string[][]) =>
+        section('VERSE', [
+          words('Sing to the hills Sing to the hills'),
+          words('The day is long and the road is wide'),
+          ...more,
+        ])
+      const home = section('CHORUS', [words('of home')])
+      const made = linesOf([verse(words('Sing to the hills')), home], round)
+      assert.deepEqual(made[0], [
+        'Sing to the hills Sing to the hills',
+        'The day is long and the road is wide',
+      ])
+      assert.deepEqual(made[1], ['Sing to the hills of home'])
+    })
+
+    it('are not one word that another section starts with by chance', () => {
+      const chance = [
+        '{comment: Verse}',
+        'We will gather in the evening',
+        'Under a quiet sky tonight',
+        '',
+        '{comment: Chorus}',
+        'Gather the morning in',
+      ].join('\n')
+      const verse = (last: string[]) =>
+        section('VERSE', [words('We will gather in the evening'), last])
+      const chorus = section('CHORUS', [words('Gather the morning in')])
+      // (sung in the middle of a line, "will gather" is the ChordPro's too)
+      const made = linesOf([verse(words('Under a quiet sky will gather')), chorus], chance)
+      assert.match(made[0]?.[1] ?? '', /will gather$/)
+      // (after the end of a sentence it is the pickup)
+      const pickup = linesOf([verse(words('Under a quiet will. gather')), chorus], chance)
+      assert.match(pickup[0]?.[1] ?? '', /will\.$/)
+    })
+
+    it('are looked for in what the ChordPro sings, not in what it says to play next', () => {
+      for (const direction of ['(To Chorus 1b)', '(2nd Ending)', '(Last x)', '(Ch. 2)', '(3.)']) {
+        const directed = chart.replace('the river', `the river ${direction}`)
+        assert.deepEqual(linesOf([verse('to '), chorus('the ', 'river ')], directed)[0], whole)
+      }
+      // (a bracket that is sung is words)
+      const sung = chart.replace('the river', 'the river (to children)')
+      assert.deepEqual(linesOf([verse('to '), chorus('the ', 'river ')], sung)[0], [
+        'Lanterns over the water',
+        'Carry me to',
+      ])
+    })
+  })
+
   it('joins a word cut in two though half of it is a word of the song', () => {
     const chart = '{comment: Verse}\nYour kingdom come\nThe king is here'
     const made = section('VERSE', [['Your ', 'king ', 'dom ', 'come ']])
