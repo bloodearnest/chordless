@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing'
+import '../src/components/structure-viewer.ts'
 import { autohideHeader } from '../src/js/setlist/header-autohide.ts'
 
 describe('autohideHeader', () => {
@@ -128,6 +129,48 @@ describe('autohideHeader', () => {
     scrollTo(200)
     abort.abort()
     expect(header.tucked).to.equal(false)
+  })
+
+  describe('and a song’s structure, in its corner', () => {
+    const addStructure = () => {
+      const viewer = document.createElement('structure-viewer')
+      section.prepend(viewer)
+      return viewer
+    }
+
+    it('moves up with the header, stays at the top once that is away, and moves down with it', () => {
+      const viewer = addStructure()
+      scrollTo(40)
+      expect(viewer.style.transform).to.equal('translateY(-40px)')
+      scrollTo(400)
+      expect(header.tucked).to.equal(true)
+      expect(viewer.style.transform).to.equal('translateY(-50px)')
+      scrollTo(370)
+      expect(viewer.style.transform).to.equal('translateY(-20px)')
+      scrollTo(0)
+      expect(viewer.style.transform).to.equal('')
+    })
+
+    it('is put at the top as the song scrolls on, where it is drawn while the header is away', () => {
+      scrollTo(400)
+      const viewer = addStructure()
+      scrollTo(500)
+      expect(viewer.style.transform).to.equal('translateY(-50px)')
+    })
+
+    it('is under the header for a swipe to another song, and stays there on a wider screen', () => {
+      const viewer = addStructure()
+      scrollTo(400)
+      container.dispatchEvent(new Event('scroll'))
+      expect(viewer.style.transform).to.equal('')
+      scrollTo(800)
+      expect(viewer.style.transform).to.equal('translateY(-50px)')
+      phone = false
+      onMediaChange?.()
+      expect(viewer.style.transform).to.equal('')
+      scrollTo(1200)
+      expect(viewer.style.transform).to.equal('')
+    })
   })
 
   it('takes no notice of scrolling that is not a song', () => {

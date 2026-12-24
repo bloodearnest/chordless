@@ -19,7 +19,7 @@ export class StructureJumpEvent extends Event {
 
 /**
  * The order a song's sections are sung in, at the top right of the song (docs/RECONCILE.md, "The structure viewer"). It stays there as
- * the song scrolls, and takes no room of its own: it is over the chart, with a background that lets a chord under it be read (and no
+ * the song scrolls (on a phone it moves up to the top of the screen as the header goes: `header-autohide.ts`), and takes no room of its own: it is over the chart, with a background that lets a chord under it be read (and no
  * blur, which would hide it). On a phone it is closed to a button, which folds the list out under it, and it is then open, in every song,
  * until that button closes it. A list too long for the screen scrolls by itself, and fades where there is more of it.
  *
@@ -66,15 +66,10 @@ export class StructureViewer extends LitElement {
       right: calc(-1 * var(--song-margin, 0px));
       color: var(--text-secondary);
       font-size: 0.875rem;
-      background: color-mix(in srgb, var(--bg-secondary) 60%, transparent);
+      background: color-mix(in srgb, var(--bg-secondary) 40%, transparent);
       border: 1px solid var(--tint-border);
       border-right: none;
       border-radius: 8px 0 0 8px;
-    }
-
-    /* (over the words of a narrow screen: less is seen through it, so that it can be read) */
-    nav.opened {
-      background: color-mix(in srgb, var(--bg-secondary) 95%, transparent);
     }
 
     button {
@@ -120,7 +115,7 @@ export class StructureViewer extends LitElement {
       max-height: calc(100dvh - var(--header-height, 4rem) - 9rem);
       overflow-y: auto;
       scrollbar-width: none;
-      --fade: 2.75rem;
+      --fade: 1.5rem;
     }
 
     /* More of it than there is room for: it fades at an end that has more, and the song does not scroll on from it */
@@ -146,11 +141,12 @@ export class StructureViewer extends LitElement {
       display: block;
     }
 
-    /* (every target is 44px, as they are tapped while playing: the text is small, not what is touched) */
+    /* (close together, so that a long order is seen whole and covers less of the song. It is less exact to touch, but one section off is
+       near the place) */
     li button {
       width: 100%;
       min-width: 2.75rem;
-      min-height: 2.75rem;
+      min-height: 1.5rem;
       padding: 0 0.5rem;
       text-align: left;
       white-space: nowrap;
