@@ -70,6 +70,21 @@ describe('the print page', () => {
     })
   })
 
+  it('has the order a song is sung in under its title, but not over its lead sheet', async () => {
+    await window.renderPrint({
+      mode: 'everything',
+      blackAndWhite: false,
+      landscape: false,
+      columns: 1,
+      setlistName: '',
+      display: currentDisplayPreferences(),
+      songs: [{ ...song(0), structure: 'V1 C ×2' }, song(1)],
+    })
+    const paper = document.querySelector<SetlistPrint>('setlist-print')
+    const lines = [...(paper?.renderRoot.querySelectorAll('.structure') ?? [])]
+    expect(lines.map(line => line.textContent)).to.deep.equal(['V1 C ×2'])
+  })
+
   it('draws again from the start when it is asked again', async () => {
     const request = {
       mode: 'everything' as const,

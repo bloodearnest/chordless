@@ -10,8 +10,10 @@ import { licenceOfChart } from '../ccli-licence.ts'
 import type { SectionState } from '../data-types.ts'
 import { currentDisplayPreferences } from '../display-preferences.ts'
 import type { PitchId } from '../instrument-pitch.ts'
+import { getStructureViewer } from '../preferences.ts'
 import type { Score } from '../score.ts'
 import { cuesOf } from '../score-shown.ts'
+import { runsFor, shortSummaryOf } from '../song-structures.ts'
 import { traced } from '../telemetry/telemetry.ts'
 import type { Tuning } from '../tuning.ts'
 import { callWorker } from '../worker-call.ts'
@@ -124,6 +126,11 @@ export async function buildPrintSongs(
         // (as the page draws it, in the structure a leader set for it)
         parsed: song.drawn?.parsed ?? song.parsed,
         order: song.drawn?.order ?? null,
+        // (the order it is sung in, where each section is there once)
+        structure:
+          song.drawn && getStructureViewer()
+            ? shortSummaryOf(runsFor(song.drawn.steps, song.form))
+            : '',
         capo,
         tuning: host.tuning(),
         pitch: host.pitch(song),

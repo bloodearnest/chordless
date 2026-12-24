@@ -49,6 +49,8 @@ export interface PrintSong {
   states?: SectionState[]
   /** The order its parts are drawn in, where a leader set its structure (`Drawing.order`); null or none: as `parsed` has them */
   order?: DrawnStep[] | null
+  /** The order its sections are sung in, as short codes ("V1 C ×2 B"), where the chart has each once (the structure viewer); '' for none */
+  structure?: string
 }
 
 /** What the charts read from the page for the paper: its colours, and the sizes of its text (the same for the print and for measuring it) */
@@ -312,7 +314,8 @@ export class SetlistPrint extends LitElement {
       font-size: 11pt;
       font-style: italic;
     }
-    .meta {
+    .meta,
+    .structure {
       margin: 0.2em 0 0;
       font-size: 10pt;
       color: #333;
@@ -442,6 +445,7 @@ export class SetlistPrint extends LitElement {
                     <h1>${song.title}</h1>
                     ${song.author ? html`<p class="author">${song.author}</p>` : nothing}
                     ${song.meta ? html`<p class="meta">${song.meta}</p>` : nothing}
+                    ${song.structure && !song.sheet ? html`<p class="structure">${song.structure}</p>` : nothing}
                   </header>
                   ${
                     song.sheet
