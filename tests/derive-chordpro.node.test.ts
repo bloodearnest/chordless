@@ -639,7 +639,7 @@ describe('deriveSections, for drawing', () => {
     })
 
     it('has the words of an ending nobody sings in the section they lead into, after a rest of half a beat', () => {
-      const into = (forDrawing: { box: number; row: number }[]) =>
+      const into = (forDrawing: { box: number; row: number }[], lastRowLastPass = false) =>
         words(
           deriveSections(
             melodyOf(null, [
@@ -648,13 +648,13 @@ describe('deriveSections, for drawing', () => {
               measure(4, ['C4:2:two', 'r:0.5', 'C4:1.5:Hear'], { ending: ending('2') }),
               sung(['bells'], { section: 'ENDING' }),
             ]),
-            { forDrawing }
+            { forDrawing, lastRowLastPass }
           )
         ).at(-1)?.[2]
-      assert.equal(
-        into([both[0] as { box: number; row: number }, { box: 1, row: 0 }]),
-        'Hear bells'
-      )
+      const once = [both[0] as { box: number; row: number }, { box: 1, row: 0 }]
+      assert.equal(into(once), 'Hear bells')
+      // (the one row read with the last ending sings it)
+      assert.equal(into(once, true), 'bells')
       // (a row that sings the ending has them)
       assert.equal(into([...both, { box: 1, row: 0 }]), 'bells')
     })
