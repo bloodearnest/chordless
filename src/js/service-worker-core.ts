@@ -11,6 +11,13 @@ interface WaitEvent {
   waitUntil(promise: Promise<unknown>): void
 }
 
+/** Requests that need not come to the worker at all (Chrome 123 and later; not in TypeScript's library) */
+interface InstallEvent extends WaitEvent {
+  addRoutes?(
+    routes: { condition: { urlPattern: { pathname: string } }; source: 'network' }[]
+  ): Promise<void>
+}
+
 interface WorkerMessage {
   waitUntil(promise: Promise<unknown>): void
   data?: { type?: string; data?: AuthMessageData; messageId?: string } | null
@@ -30,7 +37,8 @@ export interface WorkerScope {
     claim(): Promise<void>
   }
   skipWaiting(): Promise<void>
-  addEventListener(type: 'install' | 'activate', listener: (event: WaitEvent) => void): void
+  addEventListener(type: 'install', listener: (event: InstallEvent) => void): void
+  addEventListener(type: 'activate', listener: (event: WaitEvent) => void): void
   addEventListener(type: 'message', listener: (event: WorkerMessage) => void): void
   addEventListener(type: 'fetch', listener: (event: WorkerFetch) => void): void
 }
@@ -45,6 +53,12 @@ export interface WorkerConfig {
   deferred: Record<string, string>
   releasedAt: string
 }
+
+/**
+ * The Worker's own requests (the API and the sign-in), which are the browser's to make: a service worker is not replaced
+ * while requests are coming to it, so a sync held up an update (docs/RECOVERY.md, "When a downloaded update does not take over")
+ */
+const NETWORK_ONLY = ['/api/', '/oauth/', '/session/']
 
 export function startServiceWorker(
   scope: WorkerScope,
@@ -68,6 +82,13 @@ export function startServiceWorker(
     // the page asks for it (a SKIP_WAITING message: see app-update.ts) or the app is closed and
     // opened again, so a page that is open and playing is never changed under the user.
     const activate = !scope.registration.active
+    // Where the browser can, it does not even ask this worker about them. Where it cannot, or will not, they are left
+    // to it one at a time (the fetch handler)
+    const routes = NETWORK_ONLY.map(prefix => ({
+      condition: { urlPattern: { pathname: `${prefix}*` } },
+      source: 'network' as const,
+    }))
+    event.waitUntil(Promise.resolve(event.addRoutes?.(routes)).catch(() => {}))
     event.waitUntil(
       caches.open(CACHE_NAME).then(async cache => {
         // Not cache.addAll, which keeps any 200: the host answers a file it has not got (yet, while a
@@ -269,10 +290,8 @@ export function startServiceWorker(
       return
     }
 
-    // API and auth requests (the Worker's): left to the browser, not passed on from here. A service worker
-    // is not replaced while it is answering a request, so passing on a sync held up an update until the
-    // sync was done (docs/RECOVERY.md, "When a downloaded update does not take over")
-    if (['/api/', '/oauth/', '/session/'].some(prefix => url.pathname.startsWith(prefix))) {
+    // API and auth requests, where the browser still asks: left to it, not passed on from here
+    if (NETWORK_ONLY.some(prefix => url.pathname.startsWith(prefix))) {
       return
     }
 

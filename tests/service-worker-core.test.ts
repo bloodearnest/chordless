@@ -141,6 +141,27 @@ describe('the service worker', () => {
       expect(scope.log).to.deep.equal(['skipWaiting'])
     })
 
+    it('has the browser keep the Worker’s requests from it, and installs where the browser will not', async () => {
+      const asked: unknown[] = []
+      for (const refuses of [false, true]) {
+        start()
+        const waited: Promise<unknown>[] = []
+        scope.listeners.install({
+          waitUntil: (p: Promise<unknown>) => waited.push(p),
+          addRoutes: async (routes: unknown) => {
+            asked.push(routes)
+            if (refuses) throw new TypeError('No routes here')
+          },
+        } as never)
+        await Promise.all(waited)
+      }
+      const routes = ['/api/*', '/oauth/*', '/session/*'].map(pathname => ({
+        condition: { urlPattern: { pathname } },
+        source: 'network',
+      }))
+      expect(asked).to.deep.equal([routes, routes])
+    })
+
     it('fails the install when a file is the app shell, not the file (the host has not got it yet)', async () => {
       start({ precache: ['/assets/a.js', '/'] })
       fetchImpl = async request => {

@@ -18,11 +18,14 @@ update took over in the meantime, the button reloads the page under it. A late r
 cannot reload the setlist.
 
 A browser does not replace a service worker that has work under way (a request it is answering, a message it is still
-handling), whatever `skipWaiting()` asks. In Chromium, a worker that was busy when it was asked was not replaced
-once it was quiet either, however often it was asked again: only when the page reloaded or closed. That is how a phone
-could not be updated on 2026-12-24: its syncs went through the worker, one request after another. So:
+handling), whatever `skipWaiting()` asks. In Chrome 159, a worker that had requests coming to it when it was asked was
+not replaced for at least 15 seconds after they stopped either, nor when it was asked again: only once the page
+reloaded or closed. That is how a phone could not be updated on 2026-12-24: its syncs went through the worker, one
+request after another. So:
 
-- the worker leaves `/api/`, `/oauth/` and `/session/` to the browser: it does not pass them on;
+- `/api/`, `/oauth/` and `/session/` do not go to the worker: it gives the browser a static route for them as it installs
+  (`addRoutes`, Chrome 123 and later). Elsewhere the worker is asked and leaves them to the browser, without passing them
+  on, which is enough for all but requests with no pause between them;
 - the page tells the worker to stop fetching the deferred files (`STOP_DEFERRED`) before it asks the new one to take over.
   The rest are fetched the next time the app loads;
 - anything added to the worker that takes more than a moment needs a way to be stopped too. Ordinary update retries keep the service worker registration and

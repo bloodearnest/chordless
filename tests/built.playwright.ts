@@ -77,7 +77,7 @@ test('after one visit, every view opens with no network', async ({ page, context
   }
 })
 
-test('an update takes over at once while the app is syncing', async ({ page }) => {
+test('an update takes over at once while the app is syncing', async ({ page, context }) => {
   await page.goto('/')
   await waitForServiceWorker(page)
   // The same worker under another address is a new version to the browser: it installs, and waits
@@ -86,14 +86,18 @@ test('an update takes over at once while the app is syncing', async ({ page }) =
   })
   const header = page.locator('app-header').first()
   await expect(header.locator('.update-dot')).toBeVisible({ timeout: 20_000 })
-  // Requests one after another, as a sync makes, with no moment between them
+  // Requests one after another that each take a while, as a sync makes
+  await context.route('**/api/compatibility?slow', async route => {
+    await new Promise(resolve => setTimeout(resolve, 700))
+    await route.fulfill({ json: {} }).catch(() => {})
+  })
   await page.evaluate(() => {
     const ask = async (): Promise<void> => {
-      await fetch('/api/compatibility', { cache: 'no-store' }).catch(() => {})
+      await fetch('/api/compatibility?slow').catch(() => {})
       return ask()
     }
     void ask()
-    void ask()
+    setTimeout(ask, 350)
   })
   await header.getByRole('button', { name: /Navigation menu/ }).click()
   const reloaded = page.waitForEvent('load')
