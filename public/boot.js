@@ -3,6 +3,14 @@
 // Set window name so bookmarklet can find and reuse this tab
 window.name = 'chordless'
 
+// On Android the page runs to the bottom of the screen, behind the bar that is swiped to go home, instead of the
+// system filling that strip with the app's navy. What must be clear of the bar keeps to --safe-bottom (style.css).
+// Not on an iPhone: there it also puts the page under the status bar, which was tried and taken out (#601, #604)
+if (/Android/.test(navigator.userAgent)) {
+  const viewport = document.querySelector('meta[name="viewport"]')
+  if (viewport) viewport.content += ', viewport-fit=cover'
+}
+
 // Register service worker (not below the floor: floor.js has shown its message)
 if ('serviceWorker' in navigator && !window.chordlessBelowFloor) {
   // The page should be controlled by the service worker (the auth blob lives behind it). On
