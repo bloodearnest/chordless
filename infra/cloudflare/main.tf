@@ -297,6 +297,17 @@ import {
   id = "${var.account_id}/5f29b307-f375-4330-a9a8-e4a4b5c0fe82"
 }
 
+# Stamped client releases only. No public bucket access or Worker binding during staging.
+resource "cloudflare_r2_bucket" "client_releases" {
+  account_id = var.account_id
+  name       = "chordless-releases"
+  location   = "WEUR"
+
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
 # Private song bundles (worker/src/library-songs.ts, docs/CENTRAL_STORAGE.md): the production Worker's
 # bucket. Development uses wrangler's local R2, not a remote bucket.
 resource "cloudflare_r2_bucket" "song_library" {

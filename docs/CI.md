@@ -545,6 +545,33 @@ A release reservation on its own does not establish successful publication. If w
 the publication tag fails after smoke, the site stays up. Rerun Deploy with `force`
 on the same build to finish recording it.
 
+### Staging client bundles
+
+The optional staging step runs after reservation and before Wrangler deployment.
+Wrangler still serves the site. Staging neither publishes a release nor moves a channel.
+The two [planned channels](BETA_CHANNEL.md) continue to share one live client.
+
+1. Approve the Terraform apply for the private `chordless-releases` R2 bucket.
+2. Create an R2 Object Read & Write token scoped only to that bucket. Put its S3 key ID
+   and secret in the GitHub `production` environment as `RELEASES_ACCESS_KEY_ID` and
+   `RELEASES_SECRET_ACCESS_KEY`. Keep the song library and Terraform credentials separate.
+3. Set the `production` variable `STAGE_CLIENT_BUNDLES` to `true`. The next deployment
+   runs `just stage-client-bundle`. To stage the current build immediately, run Deploy
+   with `force` on main. This also redeploys the Worker. Remove the variable to stop staging.
+
+`just smoke` runs `just check-client-bundle` locally without credentials. It inventories the
+stamped shell, service worker and all client files, including lazy imports. The inventory
+omits Wrangler control files and `version.json`, whose deployment hash changes on a
+Worker-only deploy. The client release record stays in the inventory.
+
+The uploader requires a matching reservation tag. It creates objects under
+`releases/<build-id>/` using [conditional writes](https://developers.cloudflare.com/r2/api/s3/api/)
+and reads each back byte for byte. It writes and verifies `bundle.json` last. That file
+lists paths, byte lengths and SHA-256 digests. Ignore any prefix without a verified
+inventory. A failed upload stops deployment. Retry the same build to finish an interrupted
+upload. If an existing object differs, investigate the mismatch before retrying.
+No automatic cleanup runs during staging.
+
 ### Writing release notes
 
 Ordinary merges need no release note. Use a descriptive PR title so the change is

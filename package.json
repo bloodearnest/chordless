@@ -57,6 +57,7 @@
     "@web/test-runner": "^1.0.1",
     "@web/test-runner-commands": "^1.0.1",
     "@web/test-runner-playwright": "^1.0.2",
+    "aws4fetch": "^1.0.20",
     "fast-check": "^4.11.0",
     "knip": "^6.53.0",
     "lighthouse": "^13.9.1",

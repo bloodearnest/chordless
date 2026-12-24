@@ -11,6 +11,7 @@ just build >/dev/null || exit 1
 hash=$(node scripts/build-hash.ts) || exit 1
 just verify-build "$hash" || exit 1
 CLIENT_VERSION=$(node scripts/client-release.ts preview) || exit 1
+just check-client-bundle || exit 1
 export CLIENT_VERSION
 
 # The tables the Worker reads, in the local Cloudflare D1 database the preview uses (the migrations, again and again

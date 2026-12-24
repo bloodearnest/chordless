@@ -269,6 +269,13 @@ jobs:
           version=$(mise exec -- node scripts/client-release.ts deploy)
           echo "version=$version" >>"$GITHUB_OUTPUT"
           echo "Client $version" >>"$GITHUB_STEP_SUMMARY"
+      # Stage a verified copy only. Wrangler remains the source of both shell and assets.
+      - if: steps.live.outputs.deploy == 'true' && vars.STAGE_CLIENT_BUNDLES == 'true'
+        run: just stage-client-bundle
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          RELEASES_ACCESS_KEY_ID: ${{ secrets.RELEASES_ACCESS_KEY_ID }}
+          RELEASES_SECRET_ACCESS_KEY: ${{ secrets.RELEASES_SECRET_ACCESS_KEY }}
       # Through scripts/ci/retry-transient.sh, here and below: Cloudflare's API sometimes says "try again later" (2026-12-17: code
       # 10021, a D1 binding that failed to generate), and the same deploy a minute later is fine. A failure that would be the same
       # again is not run again. Each of these can be run twice with the same result: the deploy makes a version, a restore point
