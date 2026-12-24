@@ -66,7 +66,7 @@ export class StructureViewer extends LitElement {
       right: calc(-1 * var(--song-margin, 0px));
       color: var(--text-secondary);
       font-size: 0.875rem;
-      background: color-mix(in srgb, var(--bg-secondary) 40%, transparent);
+      background: color-mix(in srgb, var(--bg-secondary) 75%, transparent);
       border: 1px solid var(--tint-border);
       border-right: none;
       border-radius: 8px 0 0 8px;
