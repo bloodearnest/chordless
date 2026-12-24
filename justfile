@@ -47,6 +47,10 @@ released-api $channels="":
     @read -ra versions <<<"$channels"; refs=$(node scripts/released-api.ts "${versions[@]}") && \
       while read -r ref; do just openapi-compat "$ref" || exit 1; done <<<"$refs"
 
+# Check the downloaded artifact before assigning a release number.
+verify-build hash dist="dist":
+    @node scripts/build-hash.ts --verify {{quote(hash)}} {{quote(dist)}}
+
 # Preview the committed release notes since the last successful publication.
 release-notes:
     node scripts/client-release.ts notes

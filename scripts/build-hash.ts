@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import { CLIENT_API_VERSION, DB_VERSION, OLDEST_UPGRADABLE } from '../src/js/release-versions.ts'
 
 const VERSION_FILE = 'client/version.json'
@@ -50,9 +51,23 @@ export function buildManifest(dist: string) {
   return { hash: hash.update(JSON.stringify(client)).digest('hex'), client }
 }
 
-if (process.argv[1] === import.meta.filename) {
-  const dist = process.argv[2] ?? 'dist'
+export function verifyBuild(dist: string, expectedHash: string) {
   const manifest = buildManifest(dist)
-  writeFileSync(join(dist, VERSION_FILE), `${JSON.stringify(manifest)}\n`)
-  console.log(manifest.hash)
+  if (manifest.hash !== expectedHash)
+    throw new Error(`Build hash mismatch: expected ${expectedHash}, got ${manifest.hash}`)
+  // version.json is excluded from its own hash. Check it independently, before stamping.
+  const recorded = JSON.parse(readFileSync(join(dist, VERSION_FILE), 'utf8'))
+  if (!isDeepStrictEqual(recorded, manifest))
+    throw new Error('version.json does not match the build')
+}
+
+if (process.argv[1] === import.meta.filename) {
+  if (process.argv[2] === '--verify') {
+    verifyBuild(process.argv[4] ?? 'dist', process.argv[3])
+  } else {
+    const dist = process.argv[2] ?? 'dist'
+    const manifest = buildManifest(dist)
+    writeFileSync(join(dist, VERSION_FILE), `${JSON.stringify(manifest)}\n`)
+    console.log(manifest.hash)
+  }
 }

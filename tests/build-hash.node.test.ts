@@ -1,11 +1,11 @@
 /** The hash of a build (scripts/build-hash.ts): the same for the same files wherever they were built, and different when any changes */
 
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { buildManifest } from '../scripts/build-hash.ts'
+import { buildManifest, verifyBuild } from '../scripts/build-hash.ts'
 import { CLIENT_API_VERSION, DB_VERSION, OLDEST_UPGRADABLE } from '../src/js/release-versions.ts'
 
 const build = (files: Record<string, string>) => {
@@ -85,4 +85,29 @@ test('the release identifies the client independently of the Worker and records 
   } finally {
     rmSync(dir, { recursive: true })
   }
+})
+
+test('deployment requires the complete artifact and the hash from the build job', t => {
+  const dir = build({
+    'client/index.html': 'shell',
+    'client/.assetsignore': 'wrangler.json',
+    'chordless/index.js': 'api',
+  })
+  t.after(() => rmSync(dir, { recursive: true }))
+  const manifest = buildManifest(dir)
+  writeFileSync(join(dir, 'client/version.json'), JSON.stringify(manifest))
+  verifyBuild(dir, manifest.hash)
+  assert.throws(() => verifyBuild(dir, 'another build'), /Build hash mismatch/)
+  rmSync(join(dir, 'client/.assetsignore'))
+  assert.throws(() => verifyBuild(dir, manifest.hash), /Build hash mismatch/)
+})
+
+test('verification rejects a changed client contract without rewriting version.json', t => {
+  const dir = build({ 'client/index.html': 'shell' })
+  t.after(() => rmSync(dir, { recursive: true }))
+  const manifest = buildManifest(dir)
+  manifest.client.apiMajor++
+  writeFileSync(join(dir, 'client/version.json'), JSON.stringify(manifest))
+  assert.throws(() => verifyBuild(dir, manifest.hash), /version.json does not match/)
+  assert.equal(readFileSync(join(dir, 'client/version.json'), 'utf8'), JSON.stringify(manifest))
 })

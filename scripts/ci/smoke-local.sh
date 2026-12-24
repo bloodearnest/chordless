@@ -9,6 +9,7 @@ cd "$(dirname "$0")/../.." || exit 1
 port=${1:-8793}
 just build >/dev/null || exit 1
 hash=$(node scripts/build-hash.ts) || exit 1
+just verify-build "$hash" || exit 1
 CLIENT_VERSION=$(node scripts/client-release.ts preview) || exit 1
 export CLIENT_VERSION
 
