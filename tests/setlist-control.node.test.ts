@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { Person, Setlist, SetlistEntry } from '../src/js/data-types.ts'
-import { controlsSetlist, leadsSetlist } from '../src/js/setlist-control.ts'
+import { controlsSetlist, isSomeoneElses, leadsSetlist } from '../src/js/setlist-control.ts'
 import { setlistContent, setlistContentHash, withLocalSongs } from '../src/js/sync/setlist-hash.ts'
 import { mayChangeSetlist } from '../src/js/team-roles.ts'
 
@@ -42,6 +42,12 @@ describe('leadsSetlist', () => {
       leadsSetlist({ leaderId: 'bob' }, people, { email: null, chosenPersonId: 'bob' }),
       true
     )
+    // (someone else was chosen, or someone who is not among the people any more)
+    for (const chosenPersonId of ['ann', 'gone'])
+      assert.equal(
+        leadsSetlist({ leaderId: 'bob' }, people, { email: null, chosenPersonId }),
+        false
+      )
     assert.equal(leadsSetlist({ leaderId: undefined }, people, me), false)
     assert.equal(
       leadsSetlist({ leaderId: 'ann' }, people, { email: null, chosenPersonId: null }),
@@ -51,10 +57,24 @@ describe('leadsSetlist', () => {
 })
 
 describe('controlsSetlist', () => {
-  it('lets any worship leader manage a church team setlist', () => {
-    const church = (role: 'writer' | 'admin' | 'reader') => ({
-      team: { id: 'team', churchId: 'church', role },
+  it('is, in a church’s team, an admin’s, its leader’s, and the worship leaders’ who are on the team', () => {
+    const church = (role: 'writer' | 'admin' | 'reader', followed?: boolean) => ({
+      team: {
+        id: 'team',
+        churchId: 'church',
+        role,
+        ...(followed === undefined ? {} : { followed }),
+      },
     })
+    assert.equal(controlsSetlist(setlist(), church('writer', true), people, me), true)
+    assert.equal(controlsSetlist(setlist(), church('writer', false), people, me), false)
+    assert.equal(
+      controlsSetlist(setlist({ leaderId: 'ann' }), church('writer', false), people, me),
+      true
+    )
+    assert.equal(controlsSetlist(setlist(), church('admin', false), people, me), true)
+    assert.equal(controlsSetlist(setlist(), church('reader', true), people, me), false)
+    // (a device from before it was kept who is on the team)
     assert.equal(controlsSetlist(setlist(), church('writer'), people, me), true)
     assert.equal(controlsSetlist(setlist(), church('admin'), people, me), true)
     assert.equal(controlsSetlist(setlist(), church('reader'), people, me), false)
@@ -86,6 +106,36 @@ describe('controlsSetlist', () => {
       controlsSetlist(setlist({ leaderId: undefined }), team('reader'), people, me),
       false
     )
+  })
+})
+
+describe('isSomeoneElses', () => {
+  it('is a team’s setlist that another person leads, or made if nobody can be found to lead it', () => {
+    assert.equal(isSomeoneElses(setlist(), team('writer'), people, me), true)
+    assert.equal(isSomeoneElses(setlist(), team('admin'), people, me), true)
+    assert.equal(isSomeoneElses(setlist({ leaderId: 'ann' }), team('writer'), people, me), false)
+    assert.equal(isSomeoneElses(setlist({ leaderId: 'gone' }), team('writer'), people, me), false)
+    assert.equal(
+      isSomeoneElses(
+        setlist({ leaderId: undefined, createdBy: 'bob@example.com' }),
+        team('writer'),
+        people,
+        me
+      ),
+      true
+    )
+    // (not signed in: nothing says that they made it)
+    assert.equal(
+      isSomeoneElses(setlist({ leaderId: undefined }), team('writer'), people, {
+        email: null,
+        chosenPersonId: null,
+      }),
+      true
+    )
+  })
+  it('is never one of your own space', () => {
+    assert.equal(isSomeoneElses(setlist(), undefined, people, me), false)
+    assert.equal(isSomeoneElses(setlist(), {} as never, people, me), false)
   })
 })
 

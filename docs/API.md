@@ -133,6 +133,9 @@ limit applies after trimming, regardless of the text’s UTF-8 byte length.
 | GET | `/api/teams/{teamId}/data` | Read setlists and people with an ETag and `private, no-cache` |
 | POST | `/api/teams/{teamId}/batch` | Apply up to 100 changes with a result for each |
 
+A team's setlist may be written by an admin of the church, the worship leader who leads it, or a worship leader on the
+team (`docs/PERSONAL_LAYER.md`, "Who controls a setlist"). A change by anyone else has the result `forbidden`.
+
 Within `/api/churches/{churchId}` the Worker also handles these paths.
 
 | Method | Suffix | Purpose |

@@ -33,7 +33,7 @@ export interface OverviewHost {
   /** Ask whether to take a song out of the setlist, and do */
   showDeleteSongConfirmation(index: number, song: RuntimeSong): Promise<void>
   /** Offer songs to add */
-  addSong(): void
+  addSong(): Promise<void>
   changeSongKeyInSetlist(index: number, key: string): Promise<void>
   /** A tuning was chosen for the setlist (null: the device's again) */
   changeSetlistTuning(tuning: Tuning | null): void
@@ -98,7 +98,7 @@ export class OverviewController {
       },
       { signal }
     )
-    component.addEventListener(OverviewAddSongEvent.type, () => host.addSong(), { signal })
+    component.addEventListener(OverviewAddSongEvent.type, () => void host.addSong(), { signal })
     component.addEventListener(
       OverviewSongKeyChangeEvent.type,
       ({ index, key }) => {

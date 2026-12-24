@@ -43,6 +43,7 @@ test('church setlists enforce membership, library ownership and versions', async
       .run(id, role, role, now)
   const team = sql.prepare('SELECT space_id FROM teams WHERE church_id = ?').get(id)
     ?.space_id as string
+  sql.prepare('INSERT INTO followed_teams (account_id, space_id) VALUES (?, ?)').run('writer', team)
   const library = sql.prepare('SELECT library_id FROM libraries WHERE church_id = ?').get(id)
     ?.library_id as string
   const other = await contractRequest(
@@ -315,4 +316,84 @@ test('church setlists enforce membership, library ownership and versions', async
   assert.equal((await batch('admin', old(3, { leaderId: 'admin' }))).status, 'ok')
   assert.equal(leaderNameOf(), null, 'replaced by the person chosen')
   assert.deepEqual(sql.prepare('PRAGMA foreign_key_check').all(), [])
+})
+
+test('a setlist is changed by an admin, its leader, and the worship leaders on its team, and nobody else', async () => {
+  const { db, sql } = d1Db()
+  const now = new Date().toISOString()
+  sql
+    .prepare(
+      "INSERT INTO churches (church_id, name, country, city, created_at, updated_at) VALUES ('church', 'Church', 'GB', 'York', ?, ?)"
+    )
+    .run(now, now)
+  const people = {
+    admin: 'admin', // (on no team)
+    on: 'writer',
+    off: 'writer',
+    leader: 'writer', // (who leads the setlist, and is not on the team)
+    member: 'reader',
+  }
+  for (const [id, role] of Object.entries(people)) {
+    sql.prepare('INSERT INTO accounts (account_id, created_at) VALUES (?, ?)').run(id, now)
+    sql
+      .prepare(
+        "INSERT INTO church_members (church_id, account_id, role, joined_at) VALUES ('church', ?, ?, ?)"
+      )
+      .run(id, role, now)
+  }
+  sql
+    .prepare(
+      "INSERT INTO libraries (library_id, church_id, created_at) VALUES ('library', 'church', ?)"
+    )
+    .run(now)
+  for (const team of ['team', 'other'])
+    sql
+      .prepare(
+        "INSERT INTO teams (space_id, name, owner_account_id, owner_email, created_at, updated_at, church_id) VALUES (?, ?, 'admin', 'admin@example.com', ?, ?, 'church')"
+      )
+      .run(team, team, now, now)
+  const follow = sql.prepare('INSERT INTO followed_teams (account_id, space_id) VALUES (?, ?)')
+  follow.run('on', 'team')
+  follow.run('member', 'team')
+  follow.run('off', 'other') // (on another team: that is not this one)
+
+  const record = {
+    setlistId: 'set',
+    date: '2026-11-22',
+    time: '',
+    type: '',
+    name: 'Sunday',
+    leaderId: 'leader',
+    createdBy: null,
+    createdAt: now,
+    body: {},
+    songs: [],
+  }
+  const apply = async (who: keyof typeof people, op: Record<string, unknown>) =>
+    applyTeamSetlist(
+      db,
+      'team',
+      { church: 'church', library: 'library', role: people[who], archived: null },
+      who,
+      { kind: 'setlist', id: 'set', ...op }
+    )
+  const put = (baseVersion: number | null) => ({ op: 'put', baseVersion, record })
+
+  // Making one: naming yourself its leader does not make you one of the team
+  assert.equal((await apply('off', put(null))).status, 'forbidden')
+  assert.equal((await apply('leader', put(null))).status, 'forbidden')
+  assert.equal((await apply('on', put(null))).status, 'ok')
+  // Changing it
+  const refused = await apply('off', put(1))
+  assert.equal(refused.status, 'forbidden')
+  assert.match('error' in refused ? refused.error : '', /worship leader on the team/)
+  assert.equal((await apply('member', put(1))).status, 'forbidden')
+  assert.equal((await apply('leader', put(1))).status, 'ok')
+  assert.equal((await apply('on', put(2))).status, 'ok')
+  assert.equal((await apply('admin', put(3))).status, 'ok')
+  // Deleting it, and the same delete sent again
+  const remove = { op: 'delete', baseVersion: 4 }
+  assert.equal((await apply('off', remove)).status, 'forbidden')
+  assert.equal((await apply('leader', remove)).status, 'ok')
+  assert.equal((await apply('leader', remove)).status, 'ok')
 })

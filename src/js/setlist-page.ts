@@ -5,6 +5,7 @@ import {
 } from '../components/app-header.ts'
 import type { AppModal } from '../components/app-modal.ts'
 import { CapoChangeEvent, type CapoSelector } from '../components/capo-selector.ts'
+import type { EditScope, EditScopeDialog } from '../components/edit-scope-dialog.ts'
 import { KeyChangeEvent, type KeySelector } from '../components/key-selector.ts'
 import {
   type MusicalMetadataDisplay,
@@ -121,7 +122,7 @@ import {
   songsToDrop,
 } from './setlist/song-window.ts'
 import { WindowTuner, windowLevel } from './setlist/window-tuner.ts'
-import { controlsSetlist } from './setlist-control.ts'
+import { controlsSetlist, isSomeoneElses, type Me } from './setlist-control.ts'
 import { findSongs } from './song-choice.ts'
 import { getSongUserPrefs, setSongUserPref } from './song-user-prefs.ts'
 import { getLibrarySongs } from './song-utils.ts'
@@ -216,8 +217,15 @@ export class SetlistPage {
   _capoEnabled: boolean
   /** How the guitar is tuned for this setlist, or null for the device's (docs/PERSONAL_LAYER.md) */
   _tuning: Tuning | null = null
-  /** Whether the person using the device controls this setlist: may change what everyone has (docs/PERSONAL_LAYER.md) */
+  /**
+   * Whether what the person using the device changes is for everyone (docs/PERSONAL_LAYER.md): they may change the setlist, and it
+   * is theirs or they have said that they mean to (`askScope`). Until then, and for anyone else, it is for themselves alone
+   */
   _controls = true
+  /** Whether they may change the setlist for everyone, once they have said that they mean to */
+  _mayControl = true
+  /** The setlist, someone else's, that they said they mean to change for everyone: asked once, while the page is open */
+  _agreedFor: string | null = null
   /** Whether the instrument pitch controls are on (docs/PERSONAL_LAYER.md) */
   _pitchEnabled: boolean = getPitchControlsPreference()
   /** The instrument pitch for this setlist, or null for the device's */
@@ -614,7 +622,7 @@ export class SetlistPage {
         return
       }
 
-      this._controls = await this._decideControls(setlist)
+      await this._settleControls(setlist)
 
       if (setlist.songs.length === 0) {
         console.warn('[WARN] Setlist has no songs')
@@ -1309,9 +1317,11 @@ export class SetlistPage {
       dialog.addEventListener(SetlistDetailsIdentifyEvent.type, this._identifyHandler)
     }
     // (who leads it, or what role this person has, may have changed since the page was shown)
-    this._controls = await this._decideControls(this.currentSetlist)
-    dialog.readonly = this._readOnly || !this._controls
-    dialog.readonlyReason = !this._readOnly && !this._controls ? await this._whoControlsNote() : ''
+    await this._settleControls(this.currentSetlist)
+    dialog.readonly = this._readOnly || !this._mayControl
+    dialog.readonlyReason =
+      !this._readOnly && !this._mayControl ? await this._whoControlsNote() : ''
+    dialog.beforeEdit = async () => (await this.askScope({ sharedOnly: true })) === 'everyone'
     await this._loadDialogPeople(dialog)
     await this._loadDialogActions(dialog, this.currentSetlist)
     await dialog.show(this.currentSetlist)
@@ -1352,7 +1362,7 @@ export class SetlistPage {
     const madeIt =
       !leader && Boolean(email) && normalizeEmail(setlist.createdBy) === normalizeEmail(email)
     const allowed = space.team?.churchId
-      ? role === 'writer' || role === 'admin'
+      ? await this._decideControls(setlist)
       : mayChangeSetlist(role, leadsIt, madeIt)
     if (!allowed) {
       dialog.deleteBlocked = t('setlist-info-delete-blocked', { space: spaceTitle(space) })
@@ -1805,7 +1815,11 @@ export class SetlistPage {
     // Listen to the edit-mode-toggle event from app-header
     appHeader.addEventListener(
       EditModeToggleEvent.type,
-      () => {
+      async () => {
+        const editing = this.currentSongIndex < 0 ? this.overview.editMode : isEditMode()
+        // (at once, unless there is something to ask)
+        if (!editing && this._mustAsk && !(await this.askScope())) return
+
         // Check if we're on overview or song view
         if (this.currentSongIndex < 0) {
           // We're on overview - toggle overview edit mode
@@ -2367,7 +2381,7 @@ export class SetlistPage {
     // (the setlist can be gone, and the view with it)
     if (this._disposed || !latest) return
     // (who leads it may have changed)
-    this._controls = await this._decideControls(latest)
+    await this._settleControls(latest)
     const previousHash = setlistContentHash(before)
     if (setlistContentHash(latest) === previousHash) {
       // Nothing to show: only what sync keeps of the file changed, which later saves must carry
@@ -2425,8 +2439,66 @@ export class SetlistPage {
     )
   }
 
+  /** Work out what the person may do to this setlist, and whether it is for everyone yet (`_mayControl`, `_controls`) */
+  async _settleControls(setlist: Setlist): Promise<void> {
+    this._mayControl = await this._decideControls(setlist)
+    this._controls =
+      this._mayControl &&
+      (this._agreedFor === setlist.id ||
+        !isSomeoneElses(
+          setlist,
+          await this._space(),
+          await this._database().getAllPeople(),
+          await this._me()
+        ))
+  }
+
+  /** Who is using the device, as far as who leads the setlist can be told from the people */
+  async _me(): Promise<Me> {
+    const user = await getSignedInUser()
+    /* v8 ignore next -- signed in or not is one expression: the rule's own tests cover both */
+    const email = user ? user.email : null
+    return { email, chosenPersonId: chosenMeId(this._database().spaceId) }
+  }
+
+  /** Whether they may change the setlist for everyone, and have not yet said that they mean to */
+  get _mustAsk(): boolean {
+    return this._mayControl && !this._controls
+  }
+
   /**
-   * Whether the person using the device controls the setlist (docs/PERSONAL_LAYER.md, "Who controls a
+   * Before a change that could be for everyone, to a setlist someone else leads: ask who it is for. It is asked again each time
+   * until the answer is "everyone", which holds for as long as the page is open.
+   * @returns 'me' for anyone who may only change it for themselves, with no question; undefined if they closed the question
+   */
+  async askScope({ sharedOnly = false } = {}): Promise<EditScope | undefined> {
+    const setlist = this.currentSetlist
+    if (this._controls) return 'everyone'
+    if (!this._mustAsk || !setlist) return 'me'
+    const leader = leaderName(
+      await this._database().getAllPeople(),
+      setlist.leaderId,
+      setlist.leaderName
+    )
+    const dialog = this.root.querySelector<EditScopeDialog>('#edit-scope-dialog')
+    const scope = await dialog?.choose({ leader, sharedOnly })
+    if (this._disposed) return undefined
+    if (scope === 'everyone') {
+      this._agreedFor = setlist.id
+      this._controls = true
+      // (what is on the page shows the controls of someone who may change it)
+      if (this.overview.component) this.overview.component.controls = true
+      const song = this.songs[this.currentSongIndex]
+      if (song) {
+        this.header.showBar(song)
+        this.header.showSongSettings()
+      }
+    }
+    return scope
+  }
+
+  /**
+   * Whether the person using the device may change the setlist for everyone (docs/PERSONAL_LAYER.md, "Who controls a
    * setlist"): they may change its songs, order, keys, tempos and details for everyone, and share
    * annotations. Everyone else has what they keep for themselves, and what they added for themselves.
    * A setlist received by link is nobody's here, and nor is any in a space that does not sync back
@@ -2438,14 +2510,7 @@ export class SetlistPage {
     const space = await this._space()
     if (!syncsBack(space)) return false
     if (!space.team) return true
-    const db = this._database()
-    const user = await getSignedInUser()
-    /* v8 ignore next -- signed in or not is one expression: the rule's own tests cover both */
-    const email = user ? user.email : null
-    return controlsSetlist(setlist, space, await db.getAllPeople(), {
-      email,
-      chosenPersonId: chosenMeId(db.spaceId),
-    })
+    return controlsSetlist(setlist, space, await this._database().getAllPeople(), await this._me())
   }
 
   /** Who can change this setlist, for those who cannot */
@@ -2597,8 +2662,9 @@ export class SetlistPage {
     }
   }
 
-  /** Offer songs to add to the setlist */
-  addSong() {
+  /** Offer songs to add to the setlist (someone else's: once they have said who the song is for) */
+  async addSong() {
+    if (this._mustAsk && !(await this.askScope())) return
     this._addSongModal.open()
   }
 

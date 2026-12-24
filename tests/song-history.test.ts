@@ -285,6 +285,18 @@ describe('song-history', () => {
     expect($(el, '.restore')).to.not.equal(null)
   })
 
+  it('takes the list away as soon as it looks again, so that nothing of the old one can be pressed', async () => {
+    const el = await show()
+    const listed = () => $(el, '.compare') !== null
+    expect(listed()).to.equal(true)
+    const looking = el._load()
+    await el.updateComplete
+    expect(listed()).to.equal(false)
+    await looking
+    await el.updateComplete
+    expect(listed()).to.equal(true)
+  })
+
   it('brings a deleted song back, for an admin, from its newest entry', async () => {
     history = {
       entries: [entry('E5', 'delete', { version: 4 }), ...newest],

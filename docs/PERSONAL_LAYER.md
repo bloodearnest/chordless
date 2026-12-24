@@ -29,18 +29,26 @@ leader's, and the sync only ever sends the leader's.
 
 The people who may change the shared setlist are:
 
-- **its leader**: the setlist's `leaderId` is a person whose address is the signed-in account's, as
-  `mayDeleteSetlist` and the Worker's delete rule already decide it;
-- **a team admin or the owner**, for any setlist of the team. This covers the leader's device being
-  broken: no new machinery;
+- **its leader**: the setlist's `leaderId` is a person whose address is the signed-in account's;
+- **an admin of the church**, for any setlist of any team. This covers the leader's device being broken: no new
+  machinery;
+- **a worship leader (`writer`) who is on the setlist's team** (`followed_teams`, which only an admin sets). A worship leader
+  of the church who is not on the team cannot (user, 2026-12-24; from 2026-12-05 any could);
 - **you, in a personal space, always**, whoever the setlist records as its leader.
 
-Everyone else, writers who are not its leader and readers alike, has the personal layer and nothing more.
-They see the setlist, play it, and fit it to themselves.
+Everyone else has the personal layer and nothing more. They see the setlist, play it, and fit it to themselves.
 
-(What the **writer** role means follows from this: a writer makes setlists and leads them, and adds songs and
-fixes charts in the library. A reader does neither (pads may be added by any member). Neither changes
-someone else's setlist.)
+**Someone else's setlist is asked about first** (`edit-scope-dialog.ts`, `SetlistPage.askScope`). The worry is another
+leader's setlist changed by accident, so whoever may change a setlist they do not lead, an admin too, is asked when they turn
+on edit mode, add a song, or edit the setlist's details: **Just for me**, which is the personal layer as anyone else has
+it, or **Change it for everyone**. "Everyone" holds while the page is open; "just for me" is asked again the next time. The
+one who leads it is asked nothing.
+
+The Worker refuses a change from anyone else (`worker/src/team-setlists.ts`); it cannot know whether the person was asked.
+Adding a song to a setlist from Import Songs, or updating one from an email, is not asked about: the setlist is chosen by name there.
+
+(What the **writer** role means follows from this: a writer makes setlists for their teams and leads them, and adds songs to
+the library. A reader does neither (pads may be added by any member).)
 
 ## What is shared, and who changes it
 
@@ -52,9 +60,8 @@ Only the people above change these:
 - **shared annotations**: those made with "Everyone" (`SetlistEntry.annotations`).
 
 The point is **protection against accidents**, not a question of trust: a key knocked while someone tries
-to scroll should not reach the whole band. So the controls are not offered to anyone else. The Worker
-could enforce it (it can read a setlist's leader, as the delete rule does); that is left until it is
-wanted, and the client's check is advisory, as other rules are.
+to scroll should not reach the whole band. So the controls are not offered to anyone else, nor to those who may
+change someone else's setlist until they say that they mean to.
 
 A last-minute change must still be possible for the leader, and for the person who has to cover for them
 (an admin). For everyone else the personal layer is the way to adapt, which is why it has to be good.
@@ -202,7 +209,7 @@ What is built and will change:
   play?" (#193). The transposing instrument's pitch moves the chords and the lead sheet's notes.
 - "Everyone" annotations are for those who control the setlist; the rest have "Just me".
 - The overlays and the person's settings sync between their devices (`overlay-sync.ts`).
-- Shared annotations, the delete rule (a writer deletes a setlist they lead, an admin any) and the
+- Shared annotations, the delete rule (whoever controls a setlist may delete it) and the
   Worker's check of it, the 409 on a stale write, and the default space are built.
 
 ## Implementation plan
@@ -259,7 +266,8 @@ Pull requests, in order, each building on `main` as it is:
 4. **Who controls a setlist** (built): the controls for key, tempo, order, removal and "Everyone"
    annotations offered only to them. The page decides it once per setlist (`_controls`); the overview
    shows plain text, no drag handles or delete buttons; the song's key picker and BPM steppers are
-   locked; the info dialog says who can change it. The Worker stays advisory.
+   locked; the info dialog says who can change it. The Worker enforces who may since
+   2026-12-24, and a setlist someone else leads is asked about first.
 5. **Songs added locally** (built, with 4): someone who does not control the setlist adds a song as an
    entry flagged `local` in their own copy; it is marked "Just me" in the overview and can be removed
    and changed by them alone.

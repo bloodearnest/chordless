@@ -79,6 +79,8 @@ export class SetlistInfoDialog extends LitElement {
     readonly: { type: Boolean },
     /** Why it cannot be changed here, when it cannot: said under what the setlist is */
     readonlyReason: { attribute: false },
+    /** Asked when the pencil is pressed, if given: editing starts only if it says so */
+    beforeEdit: { attribute: false },
     /** Why this setlist cannot be deleted (or moved, which deletes it from here), if it cannot */
     deleteBlocked: { attribute: false },
     /** The other spaces on this device the setlist could be moved to */
@@ -116,6 +118,7 @@ export class SetlistInfoDialog extends LitElement {
   declare allowOtherLeader: boolean
   declare readonly: boolean
   declare readonlyReason: string
+  declare beforeEdit: (() => Promise<boolean>) | null
   declare deleteBlocked: string | null
   declare moveTargets: { id: string; name: string }[]
   declare _setlist: Setlist | null
@@ -132,6 +135,7 @@ export class SetlistInfoDialog extends LitElement {
     this.allowOtherLeader = true
     this.readonly = false
     this.readonlyReason = ''
+    this.beforeEdit = null
     this.deleteBlocked = null
     this.moveTargets = []
     this._setlist = null
@@ -149,6 +153,11 @@ export class SetlistInfoDialog extends LitElement {
   /** Open straight into editing */
   async edit(setlist: Setlist): Promise<void> {
     await this.show(setlist)
+    this._editing = true
+  }
+
+  async _startEditing(): Promise<void> {
+    if (this.beforeEdit && !(await this.beforeEdit())) return
     this._editing = true
   }
 
@@ -209,9 +218,7 @@ export class SetlistInfoDialog extends LitElement {
                 slot="header-actions"
                 class="edit-button"
                 aria-label=${t('setlist-info-edit-label')}
-                @click=${() => {
-                  this._editing = true
-                }}
+                @click=${this._startEditing}
               >
                 <app-icon name="edit"></app-icon>
               </button>
