@@ -205,6 +205,26 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       expect(rig.page.sections.states[0][1].hideMode).to.equal('none')
     })
 
+    it('show only the chords, when shown again, of a section whose words are not the song’s', async () => {
+      const song = await rig.saveSong('Echo', 'C')
+      const id = song.uuid.replace('song-', '')
+      await rig.db.saveChordPro({
+        id: `chordpro-${id}`,
+        content:
+          '{title: Echo}\n{key: C}\n{comment: Instrumental}\n{x_chordless_chords_only: yes}\n[C]ooh [G]yeah',
+        contentHash: `${id}-chords-only`,
+        lastModified: Date.now(),
+      })
+      await rig.open(0, {
+        songs: [makeEntry({ order: 0, songId: song.id, songUuid: song.uuid, key: 'C' })],
+      })
+      await rig.page.sections.setHideMode(0, 0, 'hide')
+      expect(rig.page.sections.states[0][0].isHidden).to.equal(true)
+      await rig.page.sections.setHideMode(0, 0, 'hide')
+      expect(rig.page.sections.states[0][0].isHidden).to.equal(false)
+      expect(rig.page.sections.states[0][0].hideMode).to.equal('lyrics')
+    })
+
     it('open a collapsed section again, and collapse an open one', async () => {
       await rig.open()
       rig.page.sections.states = {
