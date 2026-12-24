@@ -16,6 +16,7 @@ export interface EmailMessage {
 /** The part of an R2 bucket the song, PDF and pad routes use */
 export interface SongBucket {
   get(key: string): Promise<{
+    size?: number
     text(): Promise<string>
     arrayBuffer(): Promise<ArrayBuffer>
     /** The object as it arrives (a pad is streamed to the device, not held) */
@@ -32,7 +33,7 @@ export interface SongBucket {
     key: string,
     value: string | ArrayBuffer | Blob,
     options?: { httpMetadata?: { contentType?: string }; customMetadata?: Record<string, string> }
-  ): Promise<unknown>
+  ): Promise<{ size: number } | null | void>
   delete(keys: string[]): Promise<void>
 }
 

@@ -123,7 +123,7 @@ export function handleRequest(
   google?: GoogleApi,
   telemetry?: TelemetryDeps
 ): Promise<Response> {
-  return withWorkerSpan(request, env, ctx, telemetry, () =>
-    route(request, env, ctx, google, telemetry)
+  return withWorkerSpan(request, env, ctx, telemetry, bindings =>
+    route(request, bindings, ctx, google, telemetry)
   )
 }
