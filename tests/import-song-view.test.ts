@@ -27,8 +27,9 @@ describe('the import song view', () => {
     setDefaultSpaceId(before)
   })
 
-  async function show() {
+  async function show(route?: ImportSongView['route']) {
     view = document.createElement('import-song-view')
+    view.route = route
     document.body.append(view)
     await view.updateComplete
   }
@@ -36,6 +37,12 @@ describe('the import song view', () => {
   it('offers the import form', async () => {
     await show()
     expect(view.querySelector('song-import')).to.not.equal(null)
+  })
+
+  it('asks for the lead sheet of the song it is opened for', async () => {
+    await show({ name: 'import-song', songUuid: 'song-1' })
+    expect(view.querySelector('song-import')).to.equal(null)
+    expect(view.querySelector('add-lead-sheet')?.songUuid).to.equal('song-1')
   })
 
   it('still offers the form when the space is view-only', async () => {

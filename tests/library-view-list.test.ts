@@ -14,11 +14,15 @@ import { ChordlessDB } from '../src/js/db.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import { setRouter } from '../src/js/navigation.ts'
 import type { Route } from '../src/js/router.ts'
+import { writeMusicXml } from '../src/js/score-musicxml.ts'
+import { scoreRecord } from '../src/js/score-record.ts'
 import { SHARED_DB_ID } from '../src/js/share-receiver.ts'
 import { addChart } from '../src/js/song-utils.ts'
-import { createSpace, deleteSpace, setSpaceReadOnly } from '../src/js/space.ts'
+import { createSpace, deleteSpace, setSpaceReadOnly, updateSpace } from '../src/js/space.ts'
+import type { TeamRole } from '../src/js/team-roles.ts'
 import { LibraryView } from '../src/js/views/library-view.ts'
 import { must } from './must.ts'
+import { measure, melodyOf } from './score-build.ts'
 import { deleteDatabase, nothingFor, suppressConsoleLogs, wait, waitUntil } from './test-helpers.ts'
 
 const { describe, it, beforeEach, afterEach } = window
@@ -85,7 +89,7 @@ describe('the library view', () => {
     // The list (or why there is none), and the song if one is asked for, or the move away from it
     const shown = () =>
       visited.length > 0 ||
-      (view.querySelector('song-list, status-message:not([state="loading"])') &&
+      (view.querySelector('song-list, sheetless-songs, status-message:not([state="loading"])') &&
         (!('songUuid' in route && route.songUuid) || view.querySelector('.song-content')))
     await waitUntil(shown, 'the library shows what it was asked for', { timeout: 5000 })
     await (view.querySelector('song-list') as LitElement | null)?.updateComplete
@@ -95,7 +99,94 @@ describe('the library view', () => {
     [...(view.querySelector('song-list')?.shadowRoot?.querySelectorAll('song-card') ?? [])].map(
       card => card.shadowRoot?.textContent?.replace(/\s+/g, ' ').trim() ?? ''
     )
+  const sheetless = () => view.querySelector('sheetless-songs')?.shadowRoot
   const heading = () => must(view.querySelector<AppHeader>('#library-app-header')).heading
+
+  describe('the songs with no lead sheet', () => {
+    const toggle = () =>
+      view
+        .querySelector('library-space-filter')
+        ?.shadowRoot?.querySelector<HTMLButtonElement>('.no-lead-sheet')
+    const cards = () => [...(sheetless()?.querySelectorAll('song-card') ?? [])]
+    const texts = () => cards().map(card => card.shadowRoot?.textContent ?? '')
+
+    /** This person's role in the church the library is of */
+    const as = (role: TeamRole) =>
+      updateSpace(spaceId, { team: { id: 'team-1', churchId: 'church-1', role } })
+
+    beforeEach(async () => {
+      await as('admin')
+      await addChart(db, ALPHA, ADD)
+      const { uuid } = must(await addChart(db, BETA, ADD))
+      await db.saveScore(
+        scoreRecord(uuid, writeMusicXml(melodyOf('T', [measure(1, ['C4:4:La'])])), 'D')
+      )
+    })
+
+    it('are counted, and are the list once the toggle is pressed, with the search kept', async () => {
+      await open({ name: 'songs', search: 'song' })
+      expect(titles()).to.have.length(2)
+      expect(must(toggle()).textContent).to.contain('(1)')
+      must(toggle()).click()
+      expect(visited).to.deep.equal([{ url: '/songs?q=song&no-lead-sheet', replace: true }])
+
+      view.route = { name: 'songs', search: 'song', noLeadSheet: true }
+      await waitUntil(() => texts().length === 1)
+      expect(texts()[0]).to.contain('Alpha Song')
+      expect(must(toggle()).getAttribute('aria-pressed')).to.equal('true')
+      must(toggle()).click()
+      expect(must(visited.at(-1)).url).to.equal('/songs?q=song')
+    })
+
+    it('are for an admin of the church: for anyone else there is no toggle, and a link to them is the library', async () => {
+      for (const team of ['writer', null] as const) {
+        if (team) await as(team)
+        else await updateSpace(spaceId, { team: undefined })
+        await open({ name: 'songs', noLeadSheet: true })
+        expect(titles()).to.have.length(2)
+        expect(Boolean(toggle())).to.equal(false)
+        expect(Boolean(sheetless())).to.equal(false)
+        view.remove()
+      }
+    })
+
+    it('keep the toggle on as a search is typed', async () => {
+      await open({ name: 'songs', noLeadSheet: true })
+      searchBox().value = 'alpha'
+      searchBox().dispatchEvent(new Event('input', { bubbles: true }))
+      await pastPause()
+      expect(must(visited.at(-1)).url).to.equal('/songs?q=alpha&no-lead-sheet')
+    })
+
+    it('have a link to SongSelect, a way to add the lead sheet where the library is not read only, and open', async () => {
+      await setSpaceReadOnly(spaceId, true)
+      await open({ name: 'songs', noLeadSheet: true })
+      await waitUntil(() => cards().length === 1)
+      const link = (name: string) => sheetless()?.querySelector<HTMLAnchorElement>(name)
+      expect(must(link('a.find')).href).to.contain('songselect.ccli.com')
+      expect(Boolean(link('a.add'))).to.equal(false)
+
+      view.remove()
+      await setSpaceReadOnly(spaceId, false)
+      await open({ name: 'songs', noLeadSheet: true })
+      await waitUntil(() => link('a.add'))
+      const { uuid } = must((await db.getAllSongs()).find(song => song.title === 'Alpha Song'))
+      expect(must(link('a.add')).getAttribute('href')).to.equal(`/import-song?song=${uuid}`)
+      must(must(cards()[0]).shadowRoot?.querySelector<HTMLElement>('.card')).click()
+      await waitUntil(() => visited.some(({ url }) => url === `/songs/${uuid}`))
+    })
+
+    it('say so when there are none, or none that the search finds', async () => {
+      const lead = scoreRecord('', writeMusicXml(melodyOf('T', [measure(1, ['C4:4:La'])])), 'G')
+      for (const song of await db.getAllSongs()) await db.saveScore({ ...lead, uuid: song.uuid })
+      await open({ name: 'songs', noLeadSheet: true })
+      const message = () => sheetless()?.querySelector('status-message')?.message
+      await waitUntil(message)
+      expect(message()).to.equal('Every song here has a lead sheet.')
+      view.route = { name: 'songs', noLeadSheet: true, search: 'nothing' }
+      await waitUntil(() => message() === 'No songs match your search.')
+    })
+  })
 
   describe('the list', () => {
     it('says so when there are no songs', async () => {
@@ -425,7 +516,7 @@ describe('the library view', () => {
     it('is not there when the songs are all from one place', async () => {
       await addChart(db, ALPHA, ADD)
       await open()
-      expect(bar()?.shadowRoot?.querySelector('button')).to.equal(null)
+      expect(bar()?.shadowRoot?.querySelector('[data-place]')).to.equal(null)
     })
 
     it('starts with every place on, and leaves out the songs of one switched off', async () => {

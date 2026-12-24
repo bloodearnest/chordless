@@ -391,6 +391,8 @@ status-songs-loading = Loading songs...
 status-songs-failed = Error loading songs. Please check the console.
 status-songs-none = No songs to display.
 status-songs-no-match = No songs match your search.
+# The library's list of songs with no lead sheet, when there are none.
+status-songs-all-sheets = Every song here has a lead sheet.
 status-song-load-failed = Couldn't load this song
 status-song-info-loading = Loading song information...
 status-song-info-none = No song data available.
@@ -1187,6 +1189,23 @@ import-ask-sheets-how = On SongSelect, download the lead sheet PDF in the same k
 import-ask-sheets-list = Charts with no lead sheet:
 import-ask-sheets-choose = Choose lead sheet PDFs
 import-ask-sheets-without = Import without lead sheets
+# The page that adds a lead sheet to a song the library has, and the button that goes to it.
+add-sheet-heading = Add lead sheet
+add-sheet-how = Download the lead sheet PDF from SongSelect, in the same key as the song if you can, then choose it here.
+add-sheet-choose = Choose lead sheet PDF
+# The PDF says it is of another song. { $found } is the title it has.
+add-sheet-other-song = This PDF looks like it is for another song: { $found }.
+add-sheet-anyway = Add it anyway
+add-sheet-unreadable = No melody could be read from this PDF. Check that it is the lead sheet, not the chord chart.
+# { $title } is the song.
+add-sheet-done = ✅ Lead sheet added: { $title }
+add-sheet-has = This song has a lead sheet.
+add-sheet-nowhere = A lead sheet cannot be added to this song: its library is read only, or is only on this device.
+add-sheet-no-song = This song is not on this device.
+add-sheet-back = Songs with no lead sheet
+add-sheet-open = Open the song
+add-sheet-failed = Could not add the lead sheet: { $reason }
+
 import-paste = Paste ChordPro
 import-button = Import
 import-email = Import a Setlist from an Email
@@ -1842,6 +1861,7 @@ pads-set-missing-files = Pad set "{ $name }" is missing files for: { $keys }
 account-logout-failed-plain = Logging out failed.
 account-name-save-failed-plain = Saving your name failed.
 account-signin-failed-plain = Signing in failed.
+add-sheet-failed-plain = Could not add the lead sheet.
 email-import-create-failed-plain = Could not create the setlist.
 email-import-link-failed-plain = Could not read that link.
 email-import-list-failed-plain = Could not look for setlists from email.
@@ -2339,6 +2359,8 @@ people-nobody = Nobody leads a setlist here yet.
 
 filter-label = Libraries to show
 filter-spaces = Libraries:
+# The toggle over the library's list for only the songs with no lead sheet. { $count } is how many there are.
+filter-no-lead-sheet = No lead sheet ({ $count })
 
 space-back = ← Account and Teams
 space-page-missing = That library is not on this device.

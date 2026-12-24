@@ -22,8 +22,12 @@ import '../../components/app-modal.ts'
 import type { KeyChangeEvent, KeySelector } from '../../components/key-selector.ts'
 import '../../components/key-selector.ts'
 import '../../components/song-clash-banner.ts'
-import type { LeftOutChangeEvent } from '../../components/library-space-filter.ts'
+import type {
+  LeftOutChangeEvent,
+  NoLeadSheetChangeEvent,
+} from '../../components/library-space-filter.ts'
 import '../../components/library-space-filter.ts'
+import '../../components/sheetless-songs.ts'
 import '../../components/song-card.ts'
 import '../../components/song-display.ts'
 import type { SongInfoDialog, SongRangeChangedEvent } from '../../components/song-info-dialog.ts'
@@ -66,12 +70,13 @@ import {
 import { buildUrl, type Route } from '../router.ts'
 import { attachCues, scoreWithKey, shownSheet, showScore } from '../score-shown.ts'
 import { isEditMode, setBodyEditMode } from '../setlist/edit-mode-ui.ts'
-import { findSongs, onlyVersion } from '../song-choice.ts'
+import { findSongs, lacksLeadSheet, onlyVersion } from '../song-choice.ts'
 import { createLibrarySongModel } from '../song-model-factory.ts'
 import { setSongUserPref } from '../song-user-prefs.ts'
 import { getLibrarySongs } from '../song-utils.ts'
 import * as SongViewManager from '../song-view-manager.ts'
 import { listSpaces } from '../space.ts'
+import { importRoot } from '../stage-pdf.ts'
 import { mayDeleteSong } from '../team-roles.ts'
 import { reportError } from '../telemetry/telemetry.ts'
 import { toast } from '../toast.ts'
@@ -87,6 +92,7 @@ export class LibraryView extends PageView {
   static override properties = {
     ...PageView.properties,
     _search: { state: true },
+    _noLeadSheet: { state: true },
     _heading: { state: true },
     _leftOut: { state: true },
     _songOpen: { state: true },
@@ -97,6 +103,8 @@ export class LibraryView extends PageView {
   }
 
   declare _search: string
+  /** The list is of the songs with no lead sheet only: `?no-lead-sheet` in the URL */
+  declare _noLeadSheet: boolean
   declare _heading: string
   /** Where the open song is from, if not this space's library */
   /** The ids of the spaces whose songs are left out of the list */
@@ -130,6 +138,7 @@ export class LibraryView extends PageView {
   constructor() {
     super()
     this._search = ''
+    this._noLeadSheet = false
     this._heading = t('menu-library')
     this._leftOut = loadLeftOut()
     this._songOpen = false
@@ -137,9 +146,9 @@ export class LibraryView extends PageView {
     this._editing = isEditMode()
     this._melody = { shown: false, unavailable: false, on: false }
     this._clash = null
-    // Songs, their charts or the setlists using them were written (by the page, a sync, another
+    // Songs, their charts and lead sheets, or the setlists using them were written (by the page, a sync, another
     // tab): the list is as it is now (the old one stays until then)
-    watchData(this, ['song', 'chart', 'setlist'], () => {
+    watchData(this, ['song', 'chart', 'score', 'setlist'], () => {
       void this.#songs.run()
       if (this._editing) void this.#deleted.run()
     })
@@ -158,13 +167,15 @@ export class LibraryView extends PageView {
       const { onePerLibrary } = await import('../library-scope.ts')
       const listed = await onePerLibrary(spaces)
       const places = spacePlaces(spaces)
+      const scored = new Set<string>()
       const own = (
         await Promise.all(
           listed.map(async space =>
             withSpaceName(
-              await withSpace(space.id, db =>
-                getLibrarySongs(db, { withLastUsage: true, allVariants: true })
-              ),
+              await withSpace(space.id, async db => {
+                for (const uuid of await db.getScoreUuids()) scored.add(uuid)
+                return getLibrarySongs(db, { withLastUsage: true, allVariants: true })
+              }),
               listed.length,
               places.get(space.id)?.label ?? spaceTitle(space),
               space.id
@@ -174,6 +185,10 @@ export class LibraryView extends PageView {
       ).flat()
       const songs = withSongsFromElsewhere(own, [])
       this.#spaceNames = spacePlaces(spaces)
+      this.#scored = scored
+      const administered = spaces.filter(space => space.team?.role === 'admin')
+      this.#administered = new Set(administered.map(space => space.id))
+      this.#takesSheets = new Set(administered.filter(importRoot).map(space => space.id))
       warmSearch(songs)
       return songs
     },
@@ -212,6 +227,12 @@ export class LibraryView extends PageView {
 
   /** The place each space's songs are in, for the filter bar (kept as the list is loaded) */
   #spaceNames: ReadonlyMap<string, LibraryPlace> = new Map()
+
+  /** The versions of songs that have notation, and the spaces a lead sheet can be added in (kept as the list is loaded) */
+  #scored: ReadonlySet<string> = new Set()
+  #takesSheets: ReadonlySet<string> = new Set()
+  /** The spaces of the churches this person is an admin of: the songs with no lead sheet are looked for in these, and for nobody else */
+  #administered: ReadonlySet<string | undefined> = new Set()
 
   /** The database a song is in: its own space's */
   async #dbFor(song: SongWithContent): Promise<ChordlessDB> {
@@ -337,14 +358,26 @@ export class LibraryView extends PageView {
       const route = this.#route
       if (route.songUuid || (route.search ?? '') === search) return
       this.#searchEcho = search
-      goTo(buildUrl({ name: 'songs', search }), { replace: true })
+      goTo(buildUrl({ ...route, search }), { replace: true })
     }, LibraryView.searchPauseMs)
+  }
+
+  /** Only the songs with no lead sheet, or all of them again: in the URL, as the search is, and with what is typed now */
+  #narrow(noLeadSheet: boolean): void {
+    clearTimeout(this.#searchTimeout)
+    const url = buildUrl({
+      name: 'songs',
+      search: this._search.trim(),
+      ...(noLeadSheet ? { noLeadSheet: true } : {}),
+    })
+    goTo(url, { replace: true })
   }
 
   /** A route that names a search other than one this view put there (a link, reload, back) sets the box */
   #searchFromRoute(): void {
     const route = this.#route
     if (route.songUuid) return
+    this._noLeadSheet = Boolean(route.noLeadSheet)
     const search = route.search ?? ''
     const echo = this.#searchEcho
     this.#searchEcho = null
@@ -712,18 +745,37 @@ export class LibraryView extends PageView {
       ></status-message>`
     }
     const names = this.#spaceNames
+    const placed = filterByPlace(songs, this._leftOut, names)
+    const lacks = (song: SongWithContent) =>
+      this.#administered.has(song.spaceId) && lacksLeadSheet(song, this.#scored)
+    // (a link to them opened by someone who is no admin is the library as it is)
+    const onlySheetless = this._noLeadSheet && this.#administered.size > 0
+    const found = findSongs(placed, this._search)
+    const select = (event: SongSelectEvent) => event.song && void this.#openSong(event.song)
     return html`<library-space-filter
         .places=${placesOf(songs, names)}
         .leftOut=${this._leftOut}
+        .sheetless=${findSongs(placed).filter(lacks).length}
+        .onlySheetless=${onlySheetless}
         @library-space-filter:change=${(event: LeftOutChangeEvent) => this.#leftOutChanged(event)}
+        @library-space-filter:no-lead-sheet=${(event: NoLeadSheetChangeEvent) => this.#narrow(event.on)}
       ></library-space-filter>
-      <song-list
-      variant="library"
-      empty-message=${t('status-songs-no-match')}
-      .songs=${findSongs(filterByPlace(songs, this._leftOut, names), this._search)}
-      .search=${this._search}
-      @song-list:select=${(event: SongSelectEvent) => event.song && void this.#openSong(event.song)}
-    ></song-list>`
+      ${
+        onlySheetless
+          ? html`<sheetless-songs
+              .songs=${found.filter(lacks)}
+              .search=${this._search}
+              .takesSheets=${this.#takesSheets}
+              @song-list:select=${select}
+            ></sheetless-songs>`
+          : html`<song-list
+              variant="library"
+              empty-message=${t('status-songs-no-match')}
+              .songs=${found}
+              .search=${this._search}
+              @song-list:select=${select}
+            ></song-list>`
+      }`
   }
 
   override render() {

@@ -12,23 +12,40 @@ export class LeftOutChangeEvent extends Event {
   }
 }
 
+/** The list was narrowed to the songs with no lead sheet, or is all of them again */
+export class NoLeadSheetChangeEvent extends Event {
+  static readonly type = 'library-space-filter:no-lead-sheet'
+  readonly on: boolean
+  constructor(on: boolean) {
+    super(NoLeadSheetChangeEvent.type, { bubbles: true, composed: true })
+    this.on = on
+  }
+}
+
 /**
  * A bar over the library list with a toggle for each space the songs are from: all on to start with,
- * and a space switched off has its songs left out of the list. Nothing is drawn for one place, as
- * there is nothing to choose.
+ * and a space switched off has its songs left out of the list. There are none for one place, as
+ * there is nothing to choose. After them, where any song has no lead sheet, is a toggle for only those songs, with how many there are.
  *
  * @fires LeftOutChangeEvent - a place was switched on or off, with the ids now left out
+ * @fires NoLeadSheetChangeEvent - only the songs with no lead sheet were asked for, or all of them again
  */
 export class LibrarySpaceFilter extends LitElement {
   static override properties = {
     places: { attribute: false },
     leftOut: { attribute: false },
+    sheetless: { type: Number },
+    onlySheetless: { type: Boolean, attribute: 'only-sheetless' },
   }
 
   /** The places songs are from */
   declare places: LibraryPlace[]
   /** The ids of the places switched off */
   declare leftOut: string[]
+  /** How many songs have no lead sheet */
+  declare sheetless: number
+  /** The list is of those songs only */
+  declare onlySheetless: boolean
 
   static override styles = css`
     :host {
@@ -54,6 +71,8 @@ export class LibrarySpaceFilter extends LitElement {
       background: transparent;
       color: var(--text-secondary, #666);
       cursor: pointer;
+    }
+    button[data-place][aria-pressed='false'] {
       text-decoration: line-through;
       opacity: 0.7;
     }
@@ -61,8 +80,6 @@ export class LibrarySpaceFilter extends LitElement {
       color: var(--text-color, #222);
       border-color: var(--color-primary, #2477ad);
       background: color-mix(in srgb, var(--color-primary, #2477ad) 12%, transparent);
-      text-decoration: none;
-      opacity: 1;
     }
   `
 
@@ -70,6 +87,8 @@ export class LibrarySpaceFilter extends LitElement {
     super()
     this.places = []
     this.leftOut = []
+    this.sheetless = 0
+    this.onlySheetless = false
   }
 
   private _toggle(id: string): void {
@@ -79,7 +98,7 @@ export class LibrarySpaceFilter extends LitElement {
     this.dispatchEvent(new LeftOutChangeEvent(leftOut))
   }
 
-  override render() {
+  private _renderPlaces() {
     if (this.places.length < 2) return nothing
     return html`
       <div class="bar" role="group" aria-label=${t('filter-label')}>
@@ -96,6 +115,25 @@ export class LibrarySpaceFilter extends LitElement {
         )}
       </div>
     `
+  }
+
+  override render() {
+    // (it stays while it is on, though the last of the songs was given its lead sheet: it is the way back to the others)
+    const sheets = this.sheetless > 0 || this.onlySheetless
+    return html`${this._renderPlaces()}${
+      sheets
+        ? html`<div class="bar">
+            <button
+              type="button"
+              class="no-lead-sheet"
+              aria-pressed=${this.onlySheetless}
+              @click=${() => this.dispatchEvent(new NoLeadSheetChangeEvent(!this.onlySheetless))}
+            >
+              ${t('filter-no-lead-sheet', { count: this.sheetless })}
+            </button>
+          </div>`
+        : nothing
+    }`
   }
 }
 customElements.define('library-space-filter', LibrarySpaceFilter)

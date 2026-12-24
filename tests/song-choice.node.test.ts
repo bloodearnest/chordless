@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import type { SongWithContent } from '../src/js/data-types.ts'
 import { ChordProParser } from '../src/js/parser.ts'
-import { findSongs, listVersions, onlyVersion } from '../src/js/song-choice.ts'
+import { findSongs, lacksLeadSheet, listVersions, onlyVersion } from '../src/js/song-choice.ts'
 import { LEAD_SHEET_SOURCE } from '../src/js/song-source.ts'
 
 const agree = { key: true, sections: [{ label: 'Verse', differences: 0, variations: 3 }] }
@@ -25,6 +25,30 @@ const version = (uuid: string, over: Partial<SongWithContent> = {}, words = 'Pla
   }) as SongWithContent
 
 const uuids = (songs: SongWithContent[] | undefined) => songs?.map(song => song.uuid)
+
+describe('lacksLeadSheet', () => {
+  const none = new Set<string>()
+  const lacks = (versions: SongWithContent[], scored: ReadonlySet<string> = none) =>
+    findSongs(versions).map(song => lacksLeadSheet(song, scored))
+
+  it('is a song none of whose versions is of a lead sheet, or has notation', () => {
+    const chart = version('chart', { isDefault: true })
+    const sheet = version('sheet', { importSource: LEAD_SHEET_SOURCE, variantOf: 'chart' })
+    assert.deepEqual(lacks([chart]), [true])
+    assert.deepEqual(lacks([chart, version('other', { variantOf: 'chart' })]), [true])
+    assert.deepEqual(lacks([chart, sheet]), [false])
+    assert.deepEqual(lacks([chart], new Set(['chart'])), [false])
+    // (whether the chart is listed, or behind the lead sheet that says the same)
+    assert.deepEqual(lacks([{ ...chart, detection: agree }, sheet]), [false])
+  })
+
+  it('is not said of a song shared with this device, or one that is not all on it', () => {
+    const source = { by: 'Ann' } as unknown as SongWithContent['source']
+    assert.equal(lacksLeadSheet(version('chart', { source }), none), false)
+    assert.equal(lacksLeadSheet(version('chart', { missing: true }), none), false)
+    assert.equal(lacksLeadSheet(version('chart'), none), true)
+  })
+})
 
 describe('listVersions', () => {
   const sheet = (over: Partial<SongWithContent> = {}) =>

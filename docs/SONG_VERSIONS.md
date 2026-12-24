@@ -99,6 +99,19 @@ A SongSelect chart that comes with its lead sheet makes two versions, and nothin
 - The repair of a library (`planMerge`) does not take a lead sheet version for a second copy of its chart.
 - A chart with no lead sheet is one version, as it was.
 
+### Songs with no lead sheet (built)
+
+A person may import only a song's chart. To find those songs and complete them:
+
+- The library has a toggle over its list, **"No lead sheet (N)"**, shown to an **admin of a church** where that church's library has any (`/songs?no-lead-sheet`, `lacksLeadSheet` in
+  `src/js/song-choice.ts`). A song is one of them when none of its versions was made from a lead sheet, or has notation. A song shared by
+  link is not counted, nor is one that is not all on the device, nor a Personal library's. For anyone who is no admin there is no toggle, and
+  the URL is the whole library. Who may import a lead sheet is not changed by this.
+- Each song listed (`<sheetless-songs>`) has a link to its page on SongSelect, or to a search there where it has no CCLI number, and
+  **"Add lead sheet"**, which opens `/import-song?song=<uuid>` (`<add-lead-sheet>`). That is left out where the library is read only, or is not on the server.
+- The PDF chosen there is read by the Worker and put beside the song's chart by the same `importLeadSheet`, so the table above holds for it.
+- A PDF with another CCLI number (or, where either has none, another title) is asked about before anything is changed.
+
 ## Editing makes a version
 
 **An import is never changed by a person.** So importing again cannot overwrite anyone's work, and the original is always there.

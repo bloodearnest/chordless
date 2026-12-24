@@ -15,13 +15,8 @@ import { type ChartInfo, parseChartText, songOfChart } from '../js/email-setlist
 import { type LibrarySong, matchLibrary } from '../js/import-plan.ts'
 import { libraryForMatching } from '../js/import-setlist.ts'
 import { IncomingSongsEvent, takeIncoming } from '../js/incoming-songs.ts'
-import {
-  compareCharts,
-  keyOfChart,
-  licenceOfChart,
-  originOfChart,
-  sourceToImprove,
-} from '../js/library-repair.ts'
+import { catchUpSource, keepImport } from '../js/keep-import.ts'
+import { compareCharts, keyOfChart, licenceOfChart, originOfChart } from '../js/library-repair.ts'
 import { type SongDetails, songDetailsToChordpro } from '../js/lyrics-chordpro.ts'
 import { ChordProParser } from '../js/parser.ts'
 import { getSignedInUser, getSpacePeople, identifyMe, settleLeader } from '../js/people.ts'
@@ -727,7 +722,7 @@ export class SongImport extends LitElement {
           this._created.push(chart)
         } else if (identical) {
           // (if it is now known to be SongSelect's, the library's record of where it is from, which said a file, or nothing, catches up)
-          const improved = await this._catchUpSource(chart, origin)
+          const improved = await catchUpSource(db, chart, origin)
           sourceSet = Boolean(improved)
           chart = improved ?? chart
         }
@@ -849,22 +844,7 @@ export class SongImport extends LitElement {
    * is written on this device first, so a failure says so, with a way to try again: nothing is lost, and what is waiting is still here.
    */
   async _keepOnServer(): Promise<void> {
-    try {
-      await this.keep(
-        await getSpaceById(this._spaceId),
-        this._staged,
-        /* v8 ignore next 3 -- wiring to the real sync: the order (sync, then each move) is tested in stage-pdf.node.test.ts */
-        async spaceId => (await import('../js/space-data-runtime.ts')).syncSpaceDataFor(spaceId),
-        workerConnection()
-      )
-    } catch (error) {
-      console.error('[Import] Could not save the import to the server:', error)
-      toast(t('import-not-on-server'), {
-        kind: 'error',
-        details: errorMessage(error),
-        action: { label: t('action-try-again'), run: () => this._keepOnServer() },
-      })
-    }
+    await keepImport(this._spaceId, this._staged, this.keep)
   }
 
   /** Keep the melody with the song (replacing the one it had), to be synced beside the chart */
@@ -887,21 +867,6 @@ export class SongImport extends LitElement {
     if (!sheet) return { saved: notes ? await this._keepMelody(chart, notes) : undefined }
     const kept = await importLeadSheet(this._database(), chart, chartText, sheet)
     return { sheet: kept, saved: kept.saved }
-  }
-
-  /**
-   * The library's record of where a chart is from said a file, or nothing, and it is SongSelect's: it catches up. The song as it now is,
-   * if it did.
-   */
-  async _catchUpSource(
-    existing: SongRecord,
-    origin: string | undefined
-  ): Promise<SongRecord | undefined> {
-    if (origin !== SONGSELECT || !sourceToImprove(existing.importSource)) return undefined
-    return this._database().updateSong(existing.uuid, stored => {
-      stored.importSource = SONGSELECT
-      stored.metadataChangedAt = new Date().toISOString()
-    })
   }
 
   /** A song already in the library, and the same ChordPro chart: nothing is asked of the chart, and it says what the lead sheet did */

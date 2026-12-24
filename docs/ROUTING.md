@@ -14,7 +14,7 @@ URLs are paths; the router doesn't use `#hashes` (a lint rule forbids them).
 | URL | Route | View |
 | --- | --- | --- |
 | `/`, `/?shared` (what was shared by link: `{ name: 'home', shared: true }`, its own view) | `home` | `home-view.ts` |
-| `/songs`, `/songs?q=<search>`, `/songs/<uuid>` (`?melody` on a song: its lead sheet; `?versions`: the song with its versions open to be managed, which the page takes out of the URL once they are) | `songs` | `library-view.ts` |
+| `/songs`, `/songs?q=<search>`, `/songs?no-lead-sheet` (only the songs with no lead sheet, for a church's admin; with `?q=` too), `/songs/<uuid>` (`?melody` on a song: its lead sheet; `?versions`: the song with its versions open to be managed, which the page takes out of the URL once they are) | `songs` | `library-view.ts` |
 | `/songs/<uuid>?clash` (a song changed in two places: which version to use), `/songs?clash` (the songs waiting for that choice: docs/SONG_CLASH.md) | `song-clash` (`songUuid` for one) | `song-clash-view.ts` |
 | `/setlist/<id>`, `/setlist/<id>/song/<n>`, `/setlist/<id>/song/<n>?melody` | `setlist` (`songIndex` -1 is the overview; `melody: true` is the song as its lead sheet) | `setlist-view.ts` |
 | `/join/<code>` (a church team's invite link: a short code; bare `/join` is where one is typed), `/join/<space id>/<code>` (an older link, which goes on to the church's page) | `join` with `code`, and `teamId` for an older one | `join-view.ts` |
@@ -23,7 +23,7 @@ URLs are paths; the router doesn't use `#hashes` (a lint rule forbids them).
 | `/account/space/<id>` (one space: its people, licence, storage and data: docs/ACCOUNT.md) | `space` with `spaceId` | `space-view.ts` |
 | `/sign-in/<id>` (the link in the sign-in email; bare `/sign-in` is the form to ask for one: docs/SPACES.md) | `sign-in` with `linkId` | `sign-in-view.ts` |
 | `/s/<id>`, `/s/<id>/song/<n>` (a received share, read-only: docs/SHARING.md) | `share` | `share-view.ts` |
-| `/account` (Account and Teams, docs/ACCOUNT.md; `/storage` opens it too), `/account/new`, `/media`, `/about` (what Chordless is, for someone new to it: a shared setlist's "What is Chordless?" opens it), `/device` (how it is on this device: whether it can be relied on, its version and updates, when it last synced and what waits to be sent (`device-sync.ts`, which only reads), what it keeps, repair), `/contact`, `/speed-test` (times made-up songs on this device: docs/SPEED_TEST.md), `/preferences`, `/import-song`, `/import-setlist` (and `/import-setlist/<id>`, one setlist from email waiting: docs/EMAIL_IMPORT.md) | by name | `*-view.ts` |
+| `/account` (Account and Teams, docs/ACCOUNT.md; `/storage` opens it too), `/account/new`, `/media`, `/about` (what Chordless is, for someone new to it: a shared setlist's "What is Chordless?" opens it), `/device` (how it is on this device: whether it can be relied on, its version and updates, when it last synced and what waits to be sent (`device-sync.ts`, which only reads), what it keeps, repair), `/contact`, `/speed-test` (times made-up songs on this device: docs/SPEED_TEST.md), `/preferences`, `/import-song` (and `/import-song?song=<uuid>`, a lead sheet for a song the library has), `/import-setlist` (and `/import-setlist/<id>`, one setlist from email waiting: docs/EMAIL_IMPORT.md) | by name | `*-view.ts` |
 | anything else | `not-found` | `not-found-view.ts` |
 
 - `js/router.ts` is pure: `matchRoute(url)`, `buildUrl(route)`, and `historyAction(from, to,

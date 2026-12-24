@@ -56,6 +56,7 @@ describe('the melodies store', () => {
     await db.saveScore(scoreRecord('song-1', xml, 'G'))
     expect((await db.getScore('song-1'))?.key).to.equal('G')
     expect(await db.getAllScores()).to.have.length(1)
+    expect(await db.getScoreUuids()).to.deep.equal(['song-1'])
     expect((await db.getScore('song-1'))?.contentHash).to.be.a('string')
     await db.deleteScore('song-1')
     expect(await db.getScore('song-1')).to.equal(undefined)
