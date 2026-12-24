@@ -2183,22 +2183,23 @@ song-bar-show-both = Lyrics and chords
 song-bar-show-mixed = Mixed
 # The pads a song plays with where none is chosen for it: the set chosen in Preferences (named beside it).
 song-bar-pads-usual = Your usual pads
-# A section's short code, in a song's structure on a tablet ("V1 P1 C×2 B"); its number follows. One for each kind of section.
+# A section's short code, in the order a song is sung ("V1 Pr1 C×2 Br"); its number follows. One for each kind of section, no two the same.
+# A verse and a chorus are one letter; every other is two, the second lower case (and not "Il", which reads as two strokes).
 section-code-verse = V
-section-code-pre-chorus = P
+section-code-pre-chorus = Pr
 section-code-chorus = C
-section-code-post-chorus = PC
-section-code-bridge = B
-section-code-intro = I
-section-code-instrumental = IN
-section-code-interlude = IL
-section-code-turnaround = TA
-section-code-ending = E
-section-code-outro = O
-section-code-tag = T
-section-code-vamp = VA
-section-code-riff = R
-section-code-coda = CO
+section-code-post-chorus = Po
+section-code-bridge = Br
+section-code-intro = In
+section-code-instrumental = Is
+section-code-interlude = It
+section-code-turnaround = Tn
+section-code-ending = En
+section-code-outro = Ou
+section-code-tag = Ta
+section-code-vamp = Va
+section-code-riff = Ri
+section-code-coda = Co
 
 ## A song's structure in a setlist: the order its sections are sung in, set by a leader (docs/RECONCILE.md, "Structures")
 

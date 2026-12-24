@@ -348,9 +348,32 @@ describe('runs: a section and how many times it is sung in a row', () => {
         { section: { id: 'x', name: 'Spontaneous', kind: 'other' }, times: 1 },
         { section: { id: 'y', name: '', kind: 'other' }, times: 1 },
       ]),
-      'V1 P2a C×2 S ?'
+      'V1 Pr2a C×2 Sp ?'
     )
-    assert.equal(codeOf({ id: 'q', name: 'Breakdown 3' }), 'B3')
+  })
+
+  it('have a code of two letters for every kind but a verse and a chorus, the second lower case, and no two the same', () => {
+    const kinds =
+      'verse chorus pre-chorus post-chorus bridge intro instrumental interlude turnaround ending outro tag vamp riff coda'
+    const codes = kinds.split(' ').map(kind => codeOf({ id: 'q', name: kind, kind }))
+    assert.deepEqual(codes.slice(0, 2), ['V', 'C'])
+    for (const code of codes.slice(2)) assert.match(code, /^[A-Z][a-z]$/)
+    assert.equal(new Set(codes).size, 15)
+    const code = (name: string, kind: string) => codeOf({ id: 'q', name, kind })
+    assert.deepEqual(
+      [code('Bridge 1a', 'bridge'), code('Tag', 'tag'), code('Turnaround 2', 'turnaround')],
+      ['Br1a', 'Ta', 'Tn2']
+    )
+  })
+
+  it('have the first two letters of a name that is no kind’s as its code, or the one letter it is', () => {
+    const names = ['Breakdown 3', 'YORUBA', 'élan', 'A', 'b 2', '3']
+    assert.deepEqual(
+      names.map(name => codeOf({ id: 'q', name, kind: 'other' })),
+      ['Br3', 'Yo', 'Él', 'A', 'B2', '?3']
+    )
+    // (a section that says no kind at all)
+    assert.equal(codeOf({ id: 'q', name: 'Breakdown 3' }), 'Br3')
   })
 
   it('are one line for a summary, the times beside a section sung more than once', () => {

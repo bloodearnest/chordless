@@ -225,15 +225,16 @@ const CODE_TEXT: Record<string, Parameters<typeof t>[0]> = {
   coda: 'section-code-coda',
 }
 
-/** A section's short code: its kind's ("C"), else its name's first letter, and its number ("C1", "V2a") */
+/** A section's short code: its kind's ("C", "Br"), else its name's first two letters, and its number ("C1", "Br2a") */
 export function codeOf(section: StructureSection): string {
   const text = section.kind ? CODE_TEXT[section.kind] : undefined
-  const code = text ? t(text) : (section.name.trim()[0] ?? '?').toUpperCase()
+  const [first = '?', second = ''] = /^\p{L}{1,2}/u.exec(section.name.trim())?.[0] ?? ''
+  const code = text ? t(text) : `${first.toUpperCase()}${second.toLowerCase()}`
   const number = /(\d+[a-z]?)\s*$/i.exec(section.name)?.[1] ?? ''
   return `${code}${number}`
 }
 
-/** Runs as one short line, for where there is little room: "V1 P1 C×2 B" */
+/** Runs as one short line, for where there is little room: "V1 Pr1 C×2 Br" */
 export function shortSummaryOf(runs: Run[]): string {
   return runs
     .map(({ section, times }) =>
