@@ -6,6 +6,10 @@ import { helpFor } from '../src/js/help-content.ts'
 import type { Route } from '../src/js/router.ts'
 
 const routes: Route[] = [
+  { name: 'home' },
+  { name: 'import-song' },
+  { name: 'import-setlist' },
+  { name: 'device' },
   { name: 'setlist', setlistId: 'a', songIndex: -1 },
   { name: 'setlist', setlistId: 'a', songIndex: 0 },
   { name: 'songs' },

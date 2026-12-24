@@ -409,6 +409,11 @@ export const songImportStyles = [
       color: var(--text-secondary, #5f6b6d);
     }
 
+    /* (two paragraphs in one message) */
+    .files .subtitle {
+      white-space: pre-line;
+    }
+
     /* Setlists from email waiting to be made: the menu's mark, on the choice that leads to them */
     .choice .waiting {
       display: inline-block;

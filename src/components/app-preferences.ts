@@ -131,6 +131,13 @@ export class AppPreferences extends LitElement {
       padding: 1rem;
     }
 
+    .where-kept {
+      margin: 0 1rem;
+      font-size: var(--font-ui-small);
+      line-height: 1.4;
+      color: var(--text-secondary, #5f6b6d);
+    }
+
     /* A phone: the panels use the width, not the margins around them */
     @media (max-width: 30rem) {
       .preferences-content {
@@ -448,7 +455,11 @@ export class AppPreferences extends LitElement {
     return html`
       <div class="settings">
         ${renderCheckboxSetting(
-          { id: 'toggle-use-nashville', label: t('pref-nashville') },
+          {
+            id: 'toggle-use-nashville',
+            label: t('pref-nashville'),
+            description: t('pref-nashville-text'),
+          },
           this.useNashville,
           on => {
             this.useNashville = on
@@ -641,6 +652,8 @@ export class AppPreferences extends LitElement {
             ${this._renderScreenSettings()}
           </section>
         </div>
+
+        <p class="where-kept">${t('pref-where-kept')}</p>
       </div>
     `
   }

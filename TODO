@@ -73,9 +73,11 @@ song edit UI
 - on first render, the key/capo drop downs render to the left for split second, then move to the right place
 
 help
-- Help pages exist for the setlist overview, a setlist song and the song library (Menu > Help,
-  src/js/help-content.ts, pictures from `just help-images`). Still to do: home, preferences,
-  import, storage and the other views (a page has a Help item once helpFor() returns some)
+- Help pages exist for the setlists, the setlist overview, a setlist song, the song library, importing
+  (songs, and a setlist from an email) and This device (Menu > Help, src/js/help-content.ts, pictures
+  from `just help-images`). Still to do: Account and Teams, and the church's pages (a page has a Help
+  item once helpFor() returns some). Preferences has none on purpose: it is a dialog over another page,
+  so each setting says what it does beside it
 - check the wording that was written from the code, not from the app: what the library's
   Information button shows, how swiping between the list and a song works in the library, and
   what the Player's expanded settings do

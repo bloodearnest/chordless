@@ -5,7 +5,7 @@ const SHOTS = process.env.HELP_SHOTS
 
 async function openHelp(page, name) {
   await page
-    .locator('#app-header, #library-app-header')
+    .locator('app-header')
     .first()
     .getByRole('button', { name: /Navigation menu/ })
     .click()
@@ -76,6 +76,45 @@ test.describe('Help', () => {
     await expect(help).toContainText('Search')
     await expect(help).toContainText('Swipe')
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/help-library.png` })
+  })
+
+  for (const [path, name, says] of [
+    ['/', 'Setlists', 'Every service has a setlist'],
+    ['/import-song', 'Import Songs', 'Ways to import'],
+    ['/import-setlist', 'Import a Setlist', 'Send the email'],
+    ['/device', 'This device', 'Before a service'],
+  ] as const) {
+    test(`${name} has its own help, which fits a narrow phone`, { tag: '@logic' }, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 320, height: 568 })
+      await page.goto(path)
+      await openHelp(page, `Help: ${name}`)
+      const help = page.locator('app-help')
+      await expect(help).toContainText(says)
+      await expect
+        .poll(() =>
+          help
+            .locator('img.picture')
+            .evaluateAll(
+              images =>
+                images.filter(image => (image as HTMLImageElement).naturalWidth === 0).length
+            )
+        )
+        .toBe(0)
+      expect(await help.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+      if (SHOTS) await help.screenshot({ path: `${SHOTS}/help-${path.slice(1) || 'home'}.png` })
+    })
+  }
+
+  test('a link in the help leaves it for the page it names', { tag: '@logic' }, async ({
+    page,
+  }) => {
+    await page.goto('/import-song')
+    await openHelp(page, 'Help: Import Songs')
+    await page.locator('app-help').getByRole('link', { name: 'make a setlist from it' }).click()
+    await expect(page).toHaveURL(/\/import-setlist$/)
+    await expect(page.locator('app-help')).toBeHidden()
   })
 
   test('a page with no help has no Help item', { tag: '@logic' }, async ({ page }) => {

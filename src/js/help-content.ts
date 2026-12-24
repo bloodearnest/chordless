@@ -36,6 +36,210 @@ export interface HelpPage {
   sections: HelpSection[]
 }
 
+const home = (): HelpPage => ({
+  title: t('menu-setlists'),
+  intro: [t('help-home-intro-1')],
+  sections: [
+    {
+      heading: t('help-home-finding-heading'),
+      items: [
+        {
+          image: 'home-setlist',
+          wide: true,
+          label: t('help-home-finding-tap-label'),
+          text: t('help-home-finding-tap-text'),
+        },
+        {
+          label: t('help-home-finding-months-label'),
+          text: t('help-home-finding-months-text'),
+        },
+        {
+          label: t('help-home-finding-teams-label'),
+          text: t('help-home-finding-teams-text'),
+        },
+      ],
+    },
+    {
+      heading: t('help-home-new-heading'),
+      items: [
+        {
+          image: 'home-create',
+          label: t('help-home-new-create-label'),
+          text: t('help-home-new-create-text'),
+        },
+        {
+          label: t('help-home-new-email-label'),
+          text: t('help-home-new-email-text'),
+        },
+        {
+          label: t('help-home-new-link-label'),
+          text: t('help-home-new-link-text'),
+        },
+      ],
+    },
+    {
+      heading: t('help-home-ready-heading'),
+      items: [
+        {
+          label: t('help-home-ready-offline-label'),
+          text: t('help-home-ready-offline-text'),
+        },
+        {
+          image: 'header-menu',
+          label: t('help-home-ready-menu-label'),
+          text: t('help-home-ready-menu-text'),
+        },
+      ],
+    },
+  ],
+})
+
+const importSong = (): HelpPage => ({
+  title: t('menu-import'),
+  intro: [t('help-import-intro-1')],
+  sections: [
+    {
+      heading: t('help-import-ways-heading'),
+      items: [
+        {
+          image: 'import-files',
+          wide: true,
+          label: t('help-import-ways-files-label'),
+          text: t('help-import-ways-files-text'),
+        },
+        {
+          image: 'import-paste',
+          wide: true,
+          label: t('help-import-ways-paste-label'),
+          text: t('help-import-ways-paste-text'),
+        },
+        {
+          label: t('help-import-ways-songselect-label'),
+          text: t('help-import-ways-songselect-text'),
+        },
+        {
+          image: 'import-email',
+          wide: true,
+          label: t('help-import-ways-email-label'),
+          text: t('help-import-ways-email-text'),
+        },
+      ],
+    },
+    {
+      heading: t('help-import-where-heading'),
+      items: [
+        {
+          label: t('help-import-where-library-label'),
+          text: t('help-import-where-library-text'),
+        },
+        {
+          label: t('help-import-where-setlist-label'),
+          text: t('help-import-where-setlist-text'),
+        },
+        {
+          label: t('help-import-where-already-label'),
+          text: t('help-import-where-already-text'),
+        },
+      ],
+    },
+  ],
+})
+
+const importSetlist = (): HelpPage => ({
+  title: t('page-import-setlist'),
+  intro: [t('help-import-setlist-intro-1')],
+  sections: [
+    {
+      heading: t('help-import-setlist-send-heading'),
+      items: [
+        {
+          label: t('help-import-setlist-send-forward-label'),
+          text: t('help-import-setlist-send-forward-text'),
+        },
+        {
+          label: t('help-import-setlist-send-reply-label'),
+          text: t('help-import-setlist-send-reply-text'),
+        },
+      ],
+    },
+    {
+      heading: t('help-import-setlist-check-heading'),
+      items: [
+        {
+          label: t('help-import-setlist-check-details-label'),
+          text: t('help-import-setlist-check-details-text'),
+        },
+        {
+          label: t('help-import-setlist-check-songs-label'),
+          text: t('help-import-setlist-check-songs-text'),
+        },
+        {
+          label: t('help-import-setlist-check-missing-label'),
+          text: t('help-import-setlist-check-missing-text'),
+        },
+        {
+          label: t('help-import-setlist-check-same-date-label'),
+          text: t('help-import-setlist-check-same-date-text'),
+        },
+      ],
+    },
+  ],
+})
+
+const device = (): HelpPage => ({
+  title: t('menu-device'),
+  intro: [t('help-device-intro-1')],
+  sections: [
+    {
+      heading: t('help-device-before-heading'),
+      items: [
+        {
+          label: t('help-device-before-open-label'),
+          text: t('help-device-before-open-text'),
+        },
+        {
+          label: t('help-device-before-check-label'),
+          text: t('help-device-before-check-text'),
+        },
+      ],
+    },
+    {
+      heading: t('help-device-rows-heading'),
+      items: [
+        {
+          label: t('help-device-rows-sync-label'),
+          text: t('help-device-rows-sync-text'),
+        },
+        {
+          label: t('help-device-rows-install-label'),
+          text: t('help-device-rows-install-text'),
+        },
+        {
+          label: t('help-device-rows-version-label'),
+          text: t('help-device-rows-version-text'),
+        },
+      ],
+    },
+    {
+      heading: t('help-device-data-heading'),
+      items: [
+        {
+          label: t('help-device-data-export-label'),
+          text: t('help-device-data-export-text'),
+        },
+        {
+          label: t('help-device-data-import-label'),
+          text: t('help-device-data-import-text'),
+        },
+        {
+          label: t('help-device-data-repair-label'),
+          text: t('help-device-data-repair-text'),
+        },
+      ],
+    },
+  ],
+})
+
 const overview = (): HelpPage => ({
   title: t('help-overview-title'),
   intro: [t('help-overview-intro-1'), t('help-overview-intro-2')],
@@ -374,6 +578,15 @@ const library = (): HelpPage => ({
 /** The help for the page the route shows, if there is some yet */
 export function helpFor(route: Route | null | undefined): HelpPage | undefined {
   switch (route?.name) {
+    case 'home':
+      return home()
+    case 'import-song':
+      // (adding a lead sheet to one song is a page of its own, which says what to do)
+      return 'songUuid' in route && route.songUuid ? undefined : importSong()
+    case 'import-setlist':
+      return importSetlist()
+    case 'device':
+      return device()
     case 'setlist':
     case 'share':
       return route.songIndex < 0 ? overview() : song()
