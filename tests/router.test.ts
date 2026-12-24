@@ -69,6 +69,13 @@ describe('matchRoute', () => {
     ['/songs?q=amazing+grace', { name: 'songs', search: 'amazing grace' }],
     ['/songs?q=', { name: 'songs' }],
     ['/songs?other=1', { name: 'songs' }],
+    ['/songs?no-lead-sheet', { name: 'songs', noLeadSheet: true }],
+    ['/songs?q=grace&no-lead-sheet', { name: 'songs', search: 'grace', noLeadSheet: true }],
+
+    // A lead sheet for a song of the library
+    ['/import-song', { name: 'import-song' }],
+    ['/import-song?song=a%20b', { name: 'import-song', songUuid: 'a b' }],
+    ['/import-song?song=', { name: 'import-song' }],
     [
       { pathname: '/songs', search: '?q=hi' },
       { name: 'songs', search: 'hi' },
@@ -136,7 +143,10 @@ describe('buildUrl', () => {
     [{ name: 'home', shared: true }, '/?shared'],
     [{ name: 'songs' }, '/songs'],
     [{ name: 'songs', search: 'amazing grace' }, '/songs?q=amazing%20grace'],
+    [{ name: 'songs', noLeadSheet: true }, '/songs?no-lead-sheet'],
+    [{ name: 'songs', search: 'a b', noLeadSheet: true }, '/songs?q=a%20b&no-lead-sheet'],
     [{ name: 'songs', songUuid: 'abc-123' }, '/songs/abc-123'],
+    [{ name: 'import-song', songUuid: 'a b' }, '/import-song?song=a%20b'],
     [{ name: 'preferences' }, '/preferences'],
     [{ name: 'account' }, '/account'],
     [{ name: 'import-song' }, '/import-song'],

@@ -109,6 +109,22 @@ export function findSongs(versions: SongWithContent[], search = ''): SongWithCon
   })
 }
 
+/**
+ * Whether a song of the list has no lead sheet: none of its versions was made from one, and none has notation of its own (`scored`: the
+ * uuids of those that do, as a song from before the two were versions). A song shared with this device is not its library's to add to, and
+ * of one that is not all on this device it is not known.
+ */
+export function lacksLeadSheet(song: SongWithContent, scored: ReadonlySet<string>): boolean {
+  if (song.source) return false
+  const { listed, behind } = song.versions ?? { listed: [song], behind: [] }
+  return [...listed, ...behind].every(
+    version =>
+      !version.missing &&
+      !scored.has(version.uuid) &&
+      songSource(version.importSource) !== LEAD_SHEET_SOURCE
+  )
+}
+
 /** The version a song is opened or added as with nothing to ask: the only one it lists. None where there is a choice */
 export function onlyVersion(song: SongWithContent): SongWithContent | null {
   const listed = song.versions?.listed ?? [song]

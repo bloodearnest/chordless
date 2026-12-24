@@ -6,6 +6,7 @@ import { expect, fixture, html } from '@open-wc/testing'
 import {
   LeftOutChangeEvent,
   type LibrarySpaceFilter,
+  NoLeadSheetChangeEvent,
 } from '../src/components/library-space-filter.ts'
 import '../src/components/library-space-filter.ts'
 import type { SongWithContent, Space } from '../src/js/data-types.ts'
@@ -143,6 +144,29 @@ describe('library-space-filter', () => {
       'true',
       'false',
     ])
+  })
+
+  it('has a toggle for the songs with no lead sheet while there are any, or it is on, whatever the places', async () => {
+    const el = await fixture<LibrarySpaceFilter>(
+      html`<library-space-filter .places=${[here]} .sheetless=${3}></library-space-filter>`
+    )
+    const heard: boolean[] = []
+    el.addEventListener(NoLeadSheetChangeEvent.type, event =>
+      heard.push((event as NoLeadSheetChangeEvent).on)
+    )
+    const [toggle] = buttons(el)
+    expect(must(toggle).textContent?.trim()).to.equal('No lead sheet (3)')
+    expect(must(toggle).getAttribute('aria-pressed')).to.equal('false')
+    must(toggle).click()
+    el.onlySheetless = true
+    el.sheetless = 0
+    await el.updateComplete
+    expect(must(buttons(el)[0]).getAttribute('aria-pressed')).to.equal('true')
+    must(buttons(el)[0]).click()
+    expect(heard).to.deep.equal([true, false])
+    el.onlySheetless = false
+    await el.updateComplete
+    expect(buttons(el)).to.have.length(0)
   })
 
   it('says which places are left out once one is switched off, or on again', async () => {

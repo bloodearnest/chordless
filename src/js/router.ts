@@ -11,12 +11,14 @@
  *   { name: 'songs', songUuid?: string, melody?: true }  /songs, /songs/<song uuid> (?melody: the song's melody sheet, not its lyrics)
  *   { name: 'songs', songUuid, versions: true }  /songs/<song uuid>?versions: the song, with its versions open to be managed
  *   { name: 'songs', search: string }        /songs?q=<search>: the list, searched
+ *   { name: 'songs', noLeadSheet: true }    /songs?no-lead-sheet: the list, of the songs with no lead sheet (with ?q= too)
  *   { name: 'song-clash', songUuid?: string } /songs/<song uuid>?clash (a song changed in two places: which version to use),
  *                                             /songs?clash (the songs waiting for that choice)
  *   { name: 'preferences' | 'account' | 'import-song' | 'import-setlist' | 'about' | 'device' | 'contact' | 'speed-test' | 'media' }
  *                                             /about is what Chordless is, /device how it is on this device;
  *                                             /account is Account and Teams (/storage still opens it);
  *                                             /join is a team space's invite link
+ *   { name: 'import-song', songUuid }        /import-song?song=<song uuid>: a lead sheet for a song of the library
  *   { name: 'church', churchId }             /account/church/<id>: one church (its details, teams, people, invites)
  *   { name: 'church-activity', churchId }    /account/church/<id>/activity: what changed in its library (docs/LIBRARY_HISTORY.md)
  *   { name: 'space', spaceId }               /account/space/<id>: everything about one space (its people, licence,
@@ -59,7 +61,15 @@ export type Route =
   | { name: 'church'; churchId: string }
   | { name: 'church-activity'; churchId: string }
   | { name: 'space'; spaceId: string }
-  | { name: 'songs'; songUuid?: string; search?: string; melody?: true; versions?: true }
+  | { name: 'import-song'; songUuid?: string }
+  | {
+      name: 'songs'
+      songUuid?: string
+      search?: string
+      noLeadSheet?: true
+      melody?: true
+      versions?: true
+    }
   | { name: 'song-clash'; songUuid?: string }
   | { name: 'setlist'; setlistId: string; songIndex: number; melody?: true }
   | { name: 'share'; fileId: string; songIndex: number }
@@ -140,8 +150,8 @@ function decode(part: string): string {
 
 /**
  * Parse a location into a route.
- * @param location a URL string or path, or a Location/URL. Only the library's ?q= and the home
- *   page's ?shared are read of the query string; the hash is ignored.
+ * @param location a URL string or path, or a Location/URL. Only what the routes above
+ *   name is read of the query string; the hash is ignored.
  */
 export function matchRoute(location: string | { pathname: string; search?: string }): Route {
   let pathname: string
@@ -165,10 +175,20 @@ export function matchRoute(location: string | { pathname: string; search?: strin
   }
 
   const page = PAGES[path]
-  // The library list can be searched: /songs?q=...
+  // The library list can be searched, /songs?q=..., and narrowed to the songs with no lead sheet, /songs?no-lead-sheet
   if (page === 'songs') {
-    const query = new URLSearchParams(search).get('q')
-    return query ? { name: 'songs', search: query } : { name: 'songs' }
+    const params = new URLSearchParams(search)
+    const query = params.get('q')
+    return {
+      name: 'songs',
+      ...(query ? { search: query } : {}),
+      ...(params.has('no-lead-sheet') ? { noLeadSheet: true } : {}),
+    }
+  }
+  // A lead sheet can be added to a song of the library: /import-song?song=<uuid>
+  if (page === 'import-song') {
+    const songUuid = new URLSearchParams(search).get('song')
+    return songUuid ? { name: 'import-song', songUuid } : { name: 'import-song' }
   }
   // The home page can show what was shared: /?shared
   if (page === 'home' && new URLSearchParams(search).has('shared'))
@@ -231,6 +251,15 @@ export function matchRoute(location: string | { pathname: string; search?: strin
   return { name: 'not-found', path }
 }
 
+/** The library's list, as it is searched and narrowed */
+function listUrl({ search, noLeadSheet }: { search?: string; noLeadSheet?: true }): string {
+  const query = [
+    ...(search ? [`q=${encodeURIComponent(search)}`] : []),
+    ...(noLeadSheet ? ['no-lead-sheet'] : []),
+  ]
+  return query.length ? `/songs?${query.join('&')}` : '/songs'
+}
+
 /** The URL path for a route. The inverse of matchRoute. */
 export function buildUrl(route: Route): string {
   switch (route.name) {
@@ -239,7 +268,11 @@ export function buildUrl(route: Route): string {
         const shown = route.versions ? '?versions' : route.melody ? '?melody' : ''
         return `/songs/${encodeURIComponent(route.songUuid)}${shown}`
       }
-      return route.search ? `/songs?q=${encodeURIComponent(route.search)}` : '/songs'
+      return listUrl(route)
+    case 'import-song':
+      return 'songUuid' in route && route.songUuid
+        ? `/import-song?song=${encodeURIComponent(route.songUuid)}`
+        : '/import-song'
     case 'song-clash':
       return route.songUuid ? `/songs/${encodeURIComponent(route.songUuid)}?clash` : '/songs?clash'
     case 'setlist': {

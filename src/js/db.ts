@@ -934,6 +934,12 @@ export class ChordlessDB {
     return requestResult(tx.objectStore('scores').get(uuid))
   }
 
+  /** The songs that have a melody, without reading the melodies */
+  async getScoreUuids(): Promise<string[]> {
+    const tx = this.#transaction(['scores'], 'readonly')
+    return requestResult(tx.objectStore('scores').getAllKeys()) as Promise<string[]>
+  }
+
   async getAllScores(): Promise<ScoreRecord[]> {
     const tx = this.#transaction(['scores'], 'readonly')
     return requestResult(tx.objectStore('scores').getAll())
