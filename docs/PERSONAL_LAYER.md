@@ -89,6 +89,7 @@ it, as `{}` or a setting's `null`, docs/SYNC_ARCHITECTURE.md):
   style).
 
 Kept on the device, whoever signs in: fonts and sizes, the theme, keeping the screen awake, how far ahead songs are drawn,
+the structure viewer (docs/RECONCILE.md),
 the media player's settings and state (pads, the click), the default space and the person's id in each space. A person
 reads a phone and a tablet at different distances, and plays pads and a click through different speakers.
 
