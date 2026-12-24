@@ -11,6 +11,8 @@
  *   `Verse 1 · Verse 2 · Chorus · Verse 3 · Verse 4` is two verses to a chorus, and `Verse 1 · Chorus · Verse 2 · Verse 3`
  *   sings the last two together.
  * - a chorus after the last bridge, where none is written after it, before an ending, outro or tag.
+ * - in a song with no chorus (a hymn, mostly), its instrumental section between each verse and the next, where nothing is
+ *   written between them: `Verse 1 · Instrumental · Verse 2 · Verse 3` plays it before the third verse too.
  *
  * Measured against the order the lead sheets play (`scripts/song-form-report.ts`), on the 55 songs of the library whose sheet
  * matches the chart at every step: the same order, by kind of section, for 19 (the order written: 9), and 83 changes in all to
@@ -192,21 +194,30 @@ export function chartForm(chart: ReadChart): ChartForm {
 }
 
 const ENDS: SectionKind[] = ['ending', 'outro', 'tag', 'vamp', 'coda']
+/** The sections played between the verses of a song with no chorus */
+const BETWEEN: SectionKind[] = ['instrumental', 'interlude', 'turnaround']
 
 /** The order a song is likely sung in, from the order its chart writes its sections (see the top of this file) */
 export function guessFlow(sections: FormSection[], written: FormStep[]): FormStep[] {
   const kindOf = (step: FormStep | undefined) =>
     sections.find(section => section.id === step?.section)?.kind
   const added = (step: FormStep): FormStep => ({ ...step, written: false })
-  /** The chorus (or pre-chorus) to sing after the step at a place: the last written before it, else the first after */
-  const nearest = (kind: SectionKind, at: number) =>
-    written.slice(0, at).findLast(step => kindOf(step) === kind) ??
-    written.slice(at).find(step => kindOf(step) === kind)
+  /** The section of a kind to sing after the step at a place: the last written before it, else the first after */
+  const nearest = (kinds: SectionKind[], at: number) => {
+    const isOne = (step: FormStep) => kinds.includes(kindOf(step) as SectionKind)
+    return written.slice(0, at).findLast(isOne) ?? written.slice(at).find(isOne)
+  }
+  const hasChorus = sections.some(section => section.kind === 'chorus')
 
   const out: FormStep[] = []
   written.forEach((step, i) => {
     out.push(step)
-    if (kindOf(step) !== 'verse' || kindOf(written[i + 1]) === 'verse') return
+    if (kindOf(step) !== 'verse') return
+    if (kindOf(written[i + 1]) === 'verse') {
+      const between = hasChorus ? undefined : nearest(BETWEEN, i)
+      if (between) out.push(added(between))
+      return
+    }
     // (what follows the run of verses, up to the next verse or bridge: a chorus there is the chorus, and a pre-chorus there is
     // the chart writing what comes next, `Verse 1 · Pre-Chorus · Verse 2 · Pre-Chorus · Chorus`)
     for (const next of written.slice(i + 1)) {
@@ -214,9 +225,9 @@ export function guessFlow(sections: FormSection[], written: FormStep[]): FormSte
       if (kind === 'verse' || kind === 'bridge') break
       if (kind === 'chorus' || kind === 'pre-chorus') return
     }
-    const chorus = nearest('chorus', i)
+    const chorus = nearest(['chorus'], i)
     if (!chorus) return
-    const pre = nearest('pre-chorus', i)
+    const pre = nearest(['pre-chorus'], i)
     if (pre) out.push(added(pre))
     out.push(added(chorus))
   })

@@ -2,8 +2,8 @@
  * A song's form from its chart (src/js/song-form.ts, `docs/RECONCILE.md`). Over generated charts (see "Property tests" in
  * docs/TESTING.md): sections of every kind, numbered or not, lettered variants, `~~` continuations, with words or only bars. The
  * form holds each written section once, as a variant of the one section its kind and number make; the guessed order keeps the
- * written order and only adds choruses (and their pre-choruses) where the rules say; a variant is told from its first by its
- * words and chords. Then the rules, as examples from the library's charts.
+ * written order and only adds choruses (and their pre-choruses), or in a song with no chorus an instrumental between its verses,
+ * where the rules say; a variant is told from its first by its words and chords. Then the rules, as examples from the library's charts.
  *
  * Seeded, so every run is the same. To look further:
  *   CHORDLESS_FUZZ_RUNS=20000 CHORDLESS_FUZZ_SEED=$RANDOM just test-node tests/song-form.node.test.ts
@@ -27,10 +27,13 @@ const NAMES = {
   intro: 'Intro',
   instrumental: 'Instrumental',
   interlude: 'Interlude',
+  turnaround: 'Turnaround',
   ending: 'Ending',
   tag: 'Tag',
 } as const
 type Kind = keyof typeof NAMES
+/** What is played between the verses of a song with no chorus */
+const BETWEEN: string[] = ['instrumental', 'interlude', 'turnaround'] satisfies Kind[]
 
 const WORDS = ['grace', 'love', 'king', 'holy', 'light', 'free', 'name', 'sing', 'rise', 'word']
 const CHORDS = ['G', 'C', 'D', 'Em', 'Am7', 'Bm', 'D/F#']
@@ -124,7 +127,7 @@ test('the form holds each written section once, as a variant of the section its 
   )
 })
 
-test('the guess keeps the written order, and only adds a chorus, or a pre-chorus before one, that is written somewhere', () => {
+test('the guess keeps the written order, and only adds a section that is written somewhere: a chorus or a pre-chorus before one, or with no chorus an instrumental', () => {
   fc.assert(
     fc.property(chartArb, sections => {
       const form = chartForm(readChart(write(sections)))
@@ -133,9 +136,11 @@ test('the guess keeps the written order, and only adds a chorus, or a pre-chorus
         form.written
       )
       const kind = (id: string) => form.sections.find(section => section.id === id)?.kind
+      const hasChorus = form.sections.some(section => section.kind === 'chorus')
+      const canAdd = hasChorus ? ['chorus', 'pre-chorus'] : BETWEEN
       form.guess.forEach((step, i) => {
         if (step.written) return
-        assert.ok(['chorus', 'pre-chorus'].includes(kind(step.section) ?? ''), step.section)
+        assert.ok(canAdd.includes(kind(step.section) ?? ''), step.section)
         assert.ok(
           form.written.some(each => each.section === step.section && each.variant === step.variant)
         )
@@ -145,9 +150,26 @@ test('the guess keeps the written order, and only adds a chorus, or a pre-chorus
           assert.ok(next && !next.written && kind(next.section) === 'chorus')
         }
       })
-      // (a song with no chorus is sung as written)
-      if (!form.sections.some(section => section.kind === 'chorus'))
-        assert.deepStrictEqual(form.guess, form.written)
+    }),
+    params
+  )
+})
+
+test('in the guess of a song with no chorus, an instrumental it has is between every two verses, and nothing else is added', () => {
+  fc.assert(
+    fc.property(chartArb, all => {
+      const sections = all.filter(section => section.kind !== 'chorus')
+      const form = chartForm(readChart(write(sections)))
+      const kind = (step: { section: string } | undefined) =>
+        form.sections.find(section => section.id === step?.section)?.kind ?? ''
+      const has = form.sections.some(section => BETWEEN.includes(section.kind))
+      form.guess.forEach((step, i) => {
+        const [before, after] = [form.guess[i - 1], form.guess[i + 1]]
+        // (no verse is straight after another, unless the song has nothing to play between them)
+        if (kind(step) === 'verse' && kind(after) === 'verse') assert.equal(has, false)
+        // (one is added only between two verses: never at the end, nor beside one that is written)
+        if (!step.written) assert.deepStrictEqual([kind(before), kind(after)], ['verse', 'verse'])
+      })
     }),
     params
   )
@@ -181,8 +203,10 @@ test('verses written together are sung together, and nothing is added between ve
       const form = chartForm(readChart(write(sections)))
       const kind = (step: { section: string } | undefined) =>
         form.sections.find(section => section.id === step?.section)?.kind
-      // (a verse written straight after a verse is sung straight after it)
+      // (a verse written straight after a verse is sung straight after it, in a song with a chorus)
+      const hasChorus = form.sections.some(section => section.kind === 'chorus')
       form.written.forEach((step, i) => {
+        if (!hasChorus) return
         const next = form.written[i + 1]
         if (kind(step) !== 'verse' || kind(next) !== 'verse') return
         assert.equal(form.guess[form.guess.indexOf(step) + 1], next)
@@ -323,6 +347,34 @@ test('the rules of the guess, as the library writes its charts', () => {
     'Chorus 1b',
     'Verse 2',
     'Chorus 1b',
+  ])
+})
+
+test('the rules of the guess for a song with no chorus, a hymn mostly', () => {
+  // (its instrumental between each verse and the next, and not after the last: Be Thou My Vision)
+  assert.deepStrictEqual(guessed('Verse 1', 'Instrumental', 'Verse 2', 'Verse 3', 'Ending'), [
+    'Verse 1',
+    'Instrumental',
+    'Verse 2',
+    'Instrumental',
+    'Verse 3',
+    'Ending',
+  ])
+  // (written after them all)
+  assert.deepStrictEqual(guessed('Intro', 'Verse 1', 'Verse 2', 'Interlude'), [
+    'Intro',
+    'Verse 1',
+    'Interlude',
+    'Verse 2',
+    'Interlude',
+  ])
+  // (nothing to play between them, an intro being only for the start; and a song with a chorus is not played this way)
+  assert.deepStrictEqual(guessed('Intro', 'Verse 1', 'Verse 2'), ['Intro', 'Verse 1', 'Verse 2'])
+  assert.deepStrictEqual(guessed('Verse 1', 'Verse 2', 'Chorus', 'Instrumental'), [
+    'Verse 1',
+    'Verse 2',
+    'Chorus',
+    'Instrumental',
   ])
 })
 
