@@ -50,10 +50,11 @@ export class StructureViewer extends LitElement {
       z-index: 2;
     }
 
+    /* (a tab on the edge of the screen: over the song's margin first, and as little of the song as can be) */
     nav {
       position: absolute;
       top: 0.25rem;
-      right: 0;
+      right: calc(-1 * var(--song-margin, 0px));
       display: flex;
       flex-direction: column;
       align-items: flex-end;
@@ -67,7 +68,8 @@ export class StructureViewer extends LitElement {
       font-size: 0.875rem;
       background: color-mix(in srgb, var(--bg-secondary) 60%, transparent);
       border: 1px solid var(--tint-border);
-      border-radius: 8px;
+      border-right: none;
+      border-radius: 8px 0 0 8px;
     }
 
     button {
@@ -82,7 +84,7 @@ export class StructureViewer extends LitElement {
     .open {
       display: grid;
       place-items: center;
-      width: 2.75rem;
+      width: 2.25rem;
       height: 2.75rem;
       padding: 0;
     }
@@ -91,7 +93,7 @@ export class StructureViewer extends LitElement {
       display: none;
       list-style: none;
       margin: 0;
-      padding: 0.25rem;
+      padding: 0.25rem 0;
       box-sizing: border-box;
       /* (clear of the header above and the media player below: a long one scrolls) */
       max-height: calc(100dvh - var(--header-height, 4rem) - 9rem);
@@ -108,8 +110,7 @@ export class StructureViewer extends LitElement {
     li button {
       width: 100%;
       min-height: 2.5rem;
-      padding: 0 0.6rem;
-      border-radius: 5px;
+      padding: 0 0.5rem;
       text-align: left;
       white-space: nowrap;
     }
