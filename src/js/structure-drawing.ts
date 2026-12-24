@@ -51,6 +51,10 @@ export interface Drawing {
    */
   parsed: ParsedChart
   order: DrawnStep[]
+  /** The structure it is drawn in: the ids of the parts sung, in order */
+  steps: string[]
+  /** Where each part sung is first drawn, by its id: an index into the drawing's sections (the first, for a part of several) */
+  places: Map<string, number>
   /** The lead sheet's parts, where they are what is drawn; null where it is the chart's */
   sheet: {
     /** The sheet's score, its boxes those the parts are in: with the chart's names over them where it has none (`namedByChart`) */
@@ -99,13 +103,21 @@ function orderOf(steps: string[], sectionsOf: (id: string) => number[]): DrawnSt
   return order
 }
 
+/** What a drawing has of the structure it is in, given where the sections of each part are */
+const orderedBy = (steps: string[], sectionsOf: (id: string) => number[]) => ({
+  order: orderOf(steps, sectionsOf),
+  steps,
+  places: new Map(steps.map(id => [id, sectionsOf(id)[0] as number])),
+})
+
 /** The drawing of a chart's structure: its own sections, in the structure's order */
 function chartDrawing(
   steps: string[],
   parts: Map<string, ChartPart>,
   parsed: ParsedChart
 ): Drawing {
-  return { parsed, order: orderOf(steps, id => (parts.get(id) as ChartPart).at), sheet: null }
+  const at = (id: string) => (parts.get(id) as ChartPart).at
+  return { parsed, ...orderedBy(steps, at), sheet: null }
 }
 
 /**
@@ -191,7 +203,7 @@ function sheetDrawing(
   if (!steps.every(id => indexes.has(id))) return null
   return {
     parsed: { ...parsed, sections },
-    order: orderOf(steps, id => [indexes.get(id) as number]),
+    ...orderedBy(steps, id => [indexes.get(id) as number]),
     sheet: { melody, parts, absorbed },
   }
 }

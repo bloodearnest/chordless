@@ -126,6 +126,15 @@ describe('the chart’s structure', () => {
     const drawing = must(await draw([chorus, verse, chorus, chorus], {}, undefined))
     assert.equal(drawing.parsed, parsed)
     assert.equal(drawing.sheet, null)
+    // (and says what it is in, and where each part is drawn: what the structure viewer goes to)
+    assert.deepEqual(drawing.steps, [chorus, verse, chorus, chorus])
+    assert.deepEqual(
+      [...drawing.places],
+      [
+        [chorus, 2],
+        [verse, 1],
+      ]
+    )
     assert.deepEqual(drawing.order, [
       { index: 2, times: 1 },
       { index: 1, times: 1 },
