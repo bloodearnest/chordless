@@ -217,13 +217,19 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
 
 - **What the detector compares** (`deriveSections` and `toChordPro`): it leaves out what a chart leaves out (chords between two words
   that a chart would not write, bars with nothing sung), and is what the detector was measured with. Nobody sees it.
-- **What is stored and shown** (`sheetChart`, `src/js/sheet-chart.ts`; `GENERATOR_VERSION` 5): the lead sheet's version of the song is the
+- **What is stored and shown** (`sheetChart`, `src/js/sheet-chart.ts`; `GENERATOR_VERSION` 7): the lead sheet's version of the song is the
   lead sheet. It has:
   - **every chord the sheet has**, those between words and at the end of a line too;
   - **the sheet's own names** for its sections, never the ChordPro's, unless the sheet names none at all (docs/RECONCILE.md, "A sheet that
     names no sections"). A box with a row of words for each verse is a section for each:
     "VERSE 2 & 3" is VERSE 2 and VERSE 3, "VERSE" with two rows VERSE 1 and VERSE 2, and "VERSE 2" with two VERSE 2 (1) and VERSE 2 (2)
     (`rowNames`, `src/js/section-label.ts`). "CHORUS 1 & 2" with one row and an ending each is each chorus, where they do not sing the same;
+  - **its sections in the order the sheet first sings them**, each written once (`GENERATOR_VERSION` 7; the owner, 2026-12-24: All Hail King Jesus
+    showed its three verses together, where the third is sung after the chorus: it is V1 V2 P1 C1a, then V3). A row of words of a verse's box is where
+    that verse is sung, by the same walk of the repeats as the order beside the song (`goesOf`), and a hymn printed once has its chorus after the first
+    verse. A section the sheet does not play as one stays after the one it is printed after. Of the library's 140 charts, 70 change order. *What a person hid
+    or folded stays with its section*: it is kept by the section's place on the **sheet** (`ChartSection.place`, `section-place.ts`), which is
+    the number it had when charts were written in that order, so nothing kept on a device or in an account has to be moved;
   - not a section: other words for a row (a footnote's `*`), a row with only a pickup into the next box, or with words only before its own;
   - a box of a bar or two before the first name is the first words of the section it leads into. Any other box with no name is INTRO (first,
     with no words), what the ChordPro calls the section with its words, or VERSE where it has words (a song with no names at all is its verses) and "Section" where it has none;
@@ -237,7 +243,7 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
         {comment: VERSE 2}
         {x_chordless_part: 5/2}
 
-    The song's form binds the section by this (docs/RECONCILE.md, "The chart made from the sheet"), and nothing else reads it. It is not shown;
+    The song's form binds the section by this (docs/RECONCILE.md, "The chart made from the sheet"), and what a person hid is kept by it (above). It is not shown;
   - **a singer's own words over an instrumental** (an intro, instrumental, interlude, turnaround or riff whose words the ChordPro has not got) are kept, and
     the section says that only its chords are shown to start with:
 

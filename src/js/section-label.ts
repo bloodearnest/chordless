@@ -47,6 +47,9 @@ export interface Label {
   continues: boolean
 }
 
+/** Kinds of section that end a song: sung once, after the last verse of a hymn */
+export const CLOSING: ReadonlySet<string> = new Set<SectionKind>(['ending', 'outro', 'tag', 'coda'])
+
 /** Kinds of section with nothing to sing: words over one are a singer's own on the recording a lead sheet was written from */
 export const INSTRUMENTAL: ReadonlySet<string> = new Set<SectionKind>([
   'intro',

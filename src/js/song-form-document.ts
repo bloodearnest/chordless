@@ -16,7 +16,7 @@ import { readChart } from './chart-read.ts'
 import { type Binding, bindMade, bindSheet } from './form-binding.ts'
 import type { Score } from './score.ts'
 import { landingBars, playSteps, type SheetSection, sheetSections } from './score-structure.ts'
-import { boxLabel, type LabelPart, partName } from './section-label.ts'
+import { boxLabel, CLOSING, type LabelPart, partName } from './section-label.ts'
 import { namedByChart } from './sheet-names.ts'
 import { chartForm, type Relation } from './song-form.ts'
 import { defaultOf } from './song-structures.ts'
@@ -24,7 +24,7 @@ import { ulid } from './ulid.ts'
 import { sha256Hex } from './utils/bytes.ts'
 
 /** The version of the code that works a form out: a form made by an older one is stale, and is worked out again */
-export const FORM_VERSION = 12
+export const FORM_VERSION = 13
 
 /**
  * A place the chart writes a section: "Chorus 1b". `at` is the chart's sections it is (`ReadChart.sections`, the same places as
@@ -283,7 +283,7 @@ export async function formDocument(
         binding =>
           binding.box === box &&
           binding.section !== null &&
-          ['ending', 'outro', 'tag', 'coda'].includes(kinds.get(binding.section) as string)
+          CLOSING.has(kinds.get(binding.section) as string)
       )
     const doubts = new Set<Doubt>()
     // (a box of a chart made from the sheet that no section is of any more: a person took it out)

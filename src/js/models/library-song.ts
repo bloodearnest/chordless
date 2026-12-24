@@ -27,6 +27,7 @@ interface PendingChanges {
   key: string | null
   tempo: number | null
   capo: number | null
+  /** By the number each section is kept under (`ChartSection.place`) */
   sectionStates: Record<number, SectionState>
 }
 
@@ -120,16 +121,22 @@ export class LibrarySong implements SongModel {
     this._pendingChanges.capo = normalizeCapo(capo)
   }
 
+  /** The number what is chosen for a section is kept under */
+  #place(sectionIndex: number): number {
+    return this._song.parsed.sections[sectionIndex]?.place ?? sectionIndex
+  }
+
   getSectionState(sectionIndex: number): SectionState {
+    const place = this.#place(sectionIndex)
     // Return pending change if it exists
-    if (this._pendingChanges.sectionStates[sectionIndex]) {
-      return this._pendingChanges.sectionStates[sectionIndex]
+    if (this._pendingChanges.sectionStates[place]) {
+      return this._pendingChanges.sectionStates[place]
     }
 
     // Load from song-user-prefs
     const prefs = getSongUserPrefs(this._song.id, this._spaceId)
-    if (prefs?.sectionDefaults?.[sectionIndex.toString()]) {
-      return prefs.sectionDefaults[sectionIndex.toString()]
+    if (prefs?.sectionDefaults?.[place.toString()]) {
+      return prefs.sectionDefaults[place.toString()]
     }
 
     // Return app defaults
@@ -141,7 +148,7 @@ export class LibrarySong implements SongModel {
   }
 
   setSectionState(sectionIndex: number, state: Partial<SectionState>): void {
-    this._pendingChanges.sectionStates[sectionIndex] = {
+    this._pendingChanges.sectionStates[this.#place(sectionIndex)] = {
       ...this.getSectionState(sectionIndex),
       ...state,
     }
@@ -175,8 +182,8 @@ export class LibrarySong implements SongModel {
 
       const sectionDefaults: Record<string, SectionState> = { ...existingSections }
 
-      for (const [index, state] of Object.entries(this._pendingChanges.sectionStates)) {
-        sectionDefaults[index.toString()] = state
+      for (const [place, state] of Object.entries(this._pendingChanges.sectionStates)) {
+        sectionDefaults[place] = state
       }
       prefsToSave.sectionDefaults = sectionDefaults
     }

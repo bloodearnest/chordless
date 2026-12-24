@@ -630,6 +630,9 @@ with a question, then 3 more, read again from their PDFs. Their bindings are now
   (All Hail King Jesus). As many bars of the later ending as the 1st had before the box are now the chorus's; any after them are the box's
   (Cornerstone's 2nd ending goes on into its interlude). Over the library's 150 sheets, 10 songs lose a turnaround, instrumental or tag
   that is not played there, and nothing else in any order changes.
+- **A time with no ending of its own** (2026-12-24, `FORM_VERSION` 13): O Come All You Unfaithful's verses have one ending, for 1 and 3, and go straight
+  on the 2nd time and the 4th. The repeat was counted as three times, by the highest number, so the fourth verse came last of all. Where a
+  number below the highest is in no ending, and the last ending goes back, there is one time more. No other sheet of the library plays differently.
 - **Indescribable** (2026-12-21): the import's detector read its CHORUS 1 & 2 (two rows of words, endings 1, 2 and 3) row by row,
   the second row with the 2nd ending, and asked "one song or two?"; its chart sings the first row the first and second time (Chorus
   1) and the second the third (Chorus 2). The detector now also reads a box's last row with its last ending, and keeps the reading

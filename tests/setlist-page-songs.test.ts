@@ -156,6 +156,24 @@ describe('the setlist page: sections, key, tempo and capo', () => {
       expect(rig.page.sections.userDefaults(1, 0)).to.equal(null)
     })
 
+    it('stay with their sections in a chart made from a lead sheet, by the sheet’s order and not the chart’s', async () => {
+      await rig.open()
+      const [song] = rig.page.songs
+      // (as if its two sections were the sheet’s second and first)
+      const parsed = must(song?.parsed)
+      parsed.sections.forEach((each, at) => {
+        each.place = 1 - at
+      })
+      const chords = { hideMode: 'chords', isCollapsed: false, isHidden: false } as const
+      saveSongUserPrefs(must(song).songId, rig.db.spaceId, { sectionDefaults: { '0': chords } })
+      expect(rig.page.sections.userDefaults(0, 1)).to.deep.equal(chords)
+      expect(rig.page.sections.userDefaults(0, 0)).to.equal(null)
+      await rig.page.sections.setHideMode(0, 0, 'show-none')
+      expect(Object.keys(rig.page.sections.states[0])).to.deep.equal(['1'])
+      expect(rig.page.sections.resolve(0, 0).isHidden).to.equal(true)
+      expect(rig.page.sections.resolve(0, 1).isHidden).to.equal(false)
+    })
+
     it('are not the user’s when what they saved cannot be read', async () => {
       await rig.open()
       localStorage.setItem(`song-prefs-${rig.db.spaceId}`, '{not json')

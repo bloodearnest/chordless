@@ -5,6 +5,7 @@ import type {
   ChartSegment,
   ParsedChart,
 } from './data-types.ts'
+import { type PartOfSheet, placesOf, readPart } from './section-place.ts'
 import {
   DEFAULT_NASHVILLE_MINOR,
   type NashvilleMinor,
@@ -21,7 +22,7 @@ export const CHORDS_ONLY = 'x_chordless_chords_only'
 
 /**
  * `{x_chordless_part: 9/2}` after a section's label: the part of the lead sheet it was made from, as the bar its box starts at and the
- * row of words under it, both counted from 1 (`sheet-chart.ts`). Read by `chart-read.ts`: nothing that shows a chart has a use for it
+ * row of words under it, both counted from 1 (`sheet-chart.ts`). It says what is kept for the section by (`section-place.ts`)
  */
 export const SHEET_PART = 'x_chordless_part'
 
@@ -33,6 +34,8 @@ export class ChordProParser {
     const metadata: ChartMetadata = {}
     const sections: ChartSection[] = []
     let currentSection: ChartSection | null = null
+    /** The part of a lead sheet each section says it was made from */
+    const parts = new Map<ChartSection, PartOfSheet | null>()
     let inTrailer = false
     const trailerLines: string[] = []
     // (the key a `{keychange}` has moved the song to, for the sections from there on)
@@ -108,7 +111,10 @@ export class ChordProParser {
             if (currentSection && value === 'yes') currentSection.chordsOnly = true
             continue
           }
-          if (name === SHEET_PART) continue
+          if (name === SHEET_PART) {
+            if (currentSection) parts.set(currentSection, readPart(value))
+            continue
+          }
           metadata[name] = value
           if (name === 'keychange' && value) {
             // (the key of the sections from here on; and of this one, if it has no lines yet: a change on or after its label)
@@ -143,6 +149,9 @@ export class ChordProParser {
     if (currentSection) {
       sections.push(currentSection)
     }
+
+    const places = placesOf(sections.map(section => parts.get(section)))
+    for (const [i, section] of sections.entries()) if (places[i] !== i) section.place = places[i]
 
     // Add trailer to metadata
     if (trailerLines.length > 0) {

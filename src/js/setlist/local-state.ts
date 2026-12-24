@@ -10,7 +10,7 @@ import { normalizePitch, type PitchId } from '../instrument-pitch.ts'
 import { reportError } from '../telemetry/telemetry.ts'
 import { normalizeTuning, type Tuning } from '../tuning.ts'
 
-/** Per song index, then per section index */
+/** Per song index, then by the number each section is kept under (`ChartSection.place`) */
 export type SectionStates = Record<number, Record<number, SectionState>>
 
 export interface SetlistLocalState {

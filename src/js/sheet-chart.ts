@@ -10,6 +10,7 @@
  */
 import type { ChartSegment } from './data-types.ts'
 import { type DerivedSection, deriveSections, type SheetRow } from './derive-chordpro.ts'
+import type { Binding } from './form-binding.ts'
 import { CHORDS_ONLY, SHEET_PART } from './parser.ts'
 import { indexChart, type LaidOutSection, reconcileChordPro } from './reconcile-chordpro.ts'
 import type { Score, ScoreMeasure } from './score.ts'
@@ -23,8 +24,9 @@ import {
   sheetSections,
   sings,
 } from './score-structure.ts'
-import { boxLabel, INSTRUMENTAL, rowNames } from './section-label.ts'
+import { boxLabel, CLOSING, INSTRUMENTAL, rowNames } from './section-label.ts'
 import { namedByChart } from './sheet-names.ts'
+import { goesOf } from './song-form-document.ts'
 import { parseChord, transposeKeyName } from './transpose.ts'
 
 /** The most bars before the first box with a name that are the first words of its section, not a section */
@@ -134,6 +136,7 @@ interface Written {
   name: string
   /** Where it is on the sheet: the bar its box starts at and its row of words, from 1 */
   part: string
+  /** The key to change to before it: the one it is in, where the section before it is in another */
   key: string | undefined
   chordsOnly: boolean
   lines: ChartSegment[][]
@@ -149,6 +152,43 @@ const textOf = ({ name, part, key, chordsOnly, lines }: Written) =>
       line.map(({ chord, lyrics }) => (chord ? `[${chord}]${lyrics}` : lyrics)).join('')
     ),
   ].join('\n')
+
+/** A section of the chart, by its box of the sheet and the row of words under it */
+interface Placed extends Omit<Written, 'key'> {
+  box: number
+  row: number
+}
+
+/**
+ * The sections in the order the sheet first sings them, each still once: a verse's row of words is where that verse is sung, not beside
+ * the other rows of its box (All Hail King Jesus: verses 1 and 2, the pre-chorus, the chorus, and then verse 3). A section the sheet
+ * never comes to stays after the one it is written after.
+ */
+function asSung(score: Score, written: Placed[], leadIn: boolean): Placed[] {
+  const bindings: Binding[] = written.map(({ box, row }) => ({
+    box,
+    row,
+    section: null,
+    variant: null,
+    by: 'made',
+    sure: true,
+    score: 1,
+  }))
+  if (leadIn) bindings.unshift({ ...(bindings[0] as Binding), box: 0, row: 0, by: 'lead-in' })
+  const closes = (box: number) =>
+    written.some(
+      each => each.box === box && boxLabel(each.name).parts.some(({ kind }) => CLOSING.has(kind))
+    )
+  const order = new Set<Placed>()
+  for (const go of goesOf(score, bindings, closes)) {
+    const section = written.find(each => each.box === go.box && each.row === go.row)
+    if (section) order.add(section)
+  }
+  const sung = [...order]
+  for (const [i, section] of written.entries())
+    if (!order.has(section)) sung.splice(sung.indexOf(written[i - 1] as Placed) + 1, 0, section)
+  return sung
+}
 
 /**
  * The ChordPro of a lead sheet, written in `key` (the key the sheet is in). `chordpro` is the song's own, where it has one: only its
@@ -179,41 +219,42 @@ export function sheetChart(
     first && before?.box === 0 && before.lyrical && !nameOfBox(first) && boxes.length > 1
       ? first.to - first.from <= LEAD_IN_BARS && before
       : false
+  const written = boxes.flatMap((box, index): Placed[] => {
+    const all = read.filter(section => section.box === index && section !== leadIn)
+    // (a box named for two sections that sing the same each time is one)
+    const same = new Set(all.map(wordsIn)).size === 1
+    const parts = same ? all.slice(0, 1) : all
+    const name = nameOfBox(box)
+    const kinds = boxLabel(name).parts.map(part => part.kind)
+    const instrumental = kinds.length > 0 && kinds.every(kind => INSTRUMENTAL.has(kind))
+    // (a sheet with no name over a box, as a hymn of one part has none: the song's own chart may have one, and else words are a verse)
+    const unnamed = parts[0]?.lyrical ? 'VERSE' : index === 0 ? 'INTRO' : 'Section'
+    const names = name
+      ? rowNames(name, parts.length)
+      : rowNames(unnamed, parts.length).map((each, i) => parts[i]?.chartLabel || each)
+    return parts.map((section, i) => ({
+      box: index,
+      row: section.row,
+      name: names[i] as string,
+      part: `${box.from + 1}/${section.row + 1}`,
+      chordsOnly:
+        instrumental &&
+        section.lyrical &&
+        section.chartLabel == null &&
+        !kinds.some(kind => sungIn.has(kind)),
+      lines: [
+        ...(leadIn && index === 1 && i === 0 ? linesOfPart(leadIn) : []),
+        ...linesOfPart(section),
+      ],
+    }))
+  })
   let inKey = key
-  return boxes
-    .flatMap((box, index) => {
-      const all = read.filter(section => section.box === index && section !== leadIn)
-      // (a box named for two sections that sing the same each time is one)
-      const same = new Set(all.map(wordsIn)).size === 1
-      const parts = same ? all.slice(0, 1) : all
-      const name = nameOfBox(box)
-      const kinds = boxLabel(name).parts.map(part => part.kind)
-      const instrumental = kinds.length > 0 && kinds.every(kind => INSTRUMENTAL.has(kind))
-      // (a sheet with no name over a box, as a hymn of one part has none: the song's own chart may have one, and else words are a verse)
-      const unnamed = parts[0]?.lyrical ? 'VERSE' : index === 0 ? 'INTRO' : 'Section'
-      const names = name
-        ? rowNames(name, parts.length)
-        : rowNames(unnamed, parts.length).map((each, i) => parts[i]?.chartLabel || each)
-      return parts.map((section, i) => {
-        const now = keyOfBox(score, box, key) ?? key
-        const changed = now !== inKey
-        inKey = now
-        return textOf({
-          name: names[i] as string,
-          part: `${box.from + 1}/${section.row + 1}`,
-          key: changed ? now : undefined,
-          chordsOnly:
-            instrumental &&
-            section.lyrical &&
-            section.chartLabel == null &&
-            !kinds.some(kind => sungIn.has(kind)),
-          lines: [
-            ...(leadIn && index === 1 && i === 0 ? linesOfPart(leadIn) : []),
-            ...linesOfPart(section),
-          ],
-        })
-      })
+  return asSung(score, written, Boolean(leadIn))
+    .map(section => {
+      const now = keyOfBox(score, boxes[section.box] as SheetSection, key) ?? key
+      const changed = now !== inKey
+      inKey = now
+      return `${textOf({ ...section, key: changed ? now : undefined })}\n`
     })
-    .map(text => `${text}\n`)
     .join('\n')
 }

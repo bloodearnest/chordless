@@ -110,11 +110,16 @@ export function playOrder(melody: Score): Played[] {
     // (a run of bars that have an ending: the first and second ending of one repeat follow one another)
     if (!ms[k]?.ending || ms[k - 1]?.ending) continue
     let end = k
-    let top = 0
+    const numbers = new Set([0])
     while (ms[end]?.ending) {
-      top = Math.max(top, ...(ms[end]?.ending?.label.split(',').map(Number) ?? [0]))
+      for (const n of (ms[end] as ScoreMeasure).ending?.label.split(',') ?? [])
+        numbers.add(Number(n))
       end++
     }
+    let top = Math.max(...numbers)
+    // (a time that no ending is for goes straight on, past them: where there is one and the last ending goes back, there is another
+    // after it. O Come All You Unfaithful's verses are sung four times, with one ending, for 1 and 3)
+    if (ms[end - 1]?.barline === 'repeat-end' && numbers.size <= top) top++
     for (let j = k; j < end; j++) lastEnding[j] = top
   }
   /** Where the repeat that `start` begins is closed: its repeat sign, or the last bar of the endings after it (-1: none) */

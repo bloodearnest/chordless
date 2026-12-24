@@ -59,6 +59,27 @@ function melody(specs: Spec[]): Score {
 const played = (m: Score) => playOrder(m).map(p => p.measure)
 
 describe('the play order of a lead sheet', () => {
+  it('goes back once more after the last ending, where a time before it has none (O Come All You Unfaithful’s four verses)', () => {
+    // (|: verse, back by an ending for 1 and 3 :| chorus, D.S. al Coda)
+    const four = melody([
+      { dirs: [{ kind: 'segno' }] },
+      { repeatStart: true },
+      { ending: '1,3', end: true },
+      { dirs: [{ kind: 'to-coda', time: 2 }] },
+      { dirs: [{ kind: 'da-segno', al: 'coda' }] },
+      { dirs: [{ kind: 'coda' }] },
+    ])
+    assert.deepEqual(played(four), [0, 1, 2, 1, 3, 4, 0, 1, 2, 1, 3, 5])
+    // (one that has an ending for each time is played as often as they say)
+    const two = melody([
+      { repeatStart: true },
+      { ending: '1', end: true },
+      { ending: '2', end: true },
+      {},
+    ])
+    assert.deepEqual(played(two), [0, 1, 0, 2, 3])
+  })
+
   it('plays a repeat twice, and three times where it says so', () => {
     const twice = melody([{}, { repeatStart: true }, { end: true }, {}])
     assert.deepEqual(played(twice), [0, 1, 2, 1, 2, 3])

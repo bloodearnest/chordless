@@ -30,13 +30,18 @@ export interface SectionHost {
 
 export class SectionController {
   host: SectionHost
-  /** The states that differ from the defaults, by song index then section index */
+  /** The states that differ from the defaults, by song index then the number each section is kept under (`#place`) */
   states: SectionStates = {}
   #actionHandler?: (event: SectionActionEvent) => void
   #toggleHandler?: (event: SectionToggleEvent) => void
 
   constructor(host: SectionHost) {
     this.host = host
+  }
+
+  /** The number a section is kept under: its place in the chart, or on the lead sheet the chart was made from (`ChartSection.place`) */
+  #place(songIndex: number, sectionIndex: number): number {
+    return this.host.songs?.[songIndex]?.parsed?.sections[sectionIndex]?.place ?? sectionIndex
   }
 
   applyAll(root: ParentNode = this.host.root) {
@@ -99,7 +104,7 @@ export class SectionController {
   ): SectionState {
     // Priority 1: Setlist state override (explicit per-setlist override)
     const overridesForSong = this.states[songIndex] || {}
-    const override = overridesForSong[sectionIndex] || null
+    const override = overridesForSong[this.#place(songIndex, sectionIndex)] || null
 
     // Priority 2: Song user prefs (user's defaults for this song)
     const songUserPrefsDefaults = this.userDefaults(songIndex, sectionIndex)
@@ -126,7 +131,7 @@ export class SectionController {
     const prefs = getSongUserPrefs(songId, this.host.spaceId())
     if (!prefs?.sectionDefaults) return null
 
-    return prefs.sectionDefaults[sectionIndex.toString()] || null
+    return prefs.sectionDefaults[this.#place(songIndex, sectionIndex).toString()] || null
   }
 
   ensureOverride(
@@ -137,15 +142,16 @@ export class SectionController {
     if (!this.states[songIndex]) {
       this.states[songIndex] = {}
     }
-    if (!this.states[songIndex][sectionIndex]) {
+    const place = this.#place(songIndex, sectionIndex)
+    if (!this.states[songIndex][place]) {
       const resolved = this.resolve(songIndex, sectionIndex, sectionElement)
-      this.states[songIndex][sectionIndex] = {
+      this.states[songIndex][place] = {
         hideMode: resolved.hideMode,
         isCollapsed: resolved.isCollapsed,
         isHidden: resolved.isHidden,
       }
     }
-    return this.states[songIndex][sectionIndex]
+    return this.states[songIndex][place]
   }
 
   defaultHideModeFor(

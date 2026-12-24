@@ -433,12 +433,46 @@ describe('LibrarySong, with little recorded about the song', () => {
 
   it('adds a section’s state to what was saved for the song', async () => {
     saveSongUserPrefs('title-x', spaceId, { padSetId: 'warm' })
-    const song = bare()
+    const song = bare({ parsed: new ChordProParser().parse('') })
     song.setSectionState(1, { hideMode: 'chords' })
     await song.save()
     const prefs = getSongUserPrefs('title-x', spaceId)
     expect(prefs?.padSetId).to.equal('warm')
     expect(prefs?.sectionDefaults?.[1]).to.include({ hideMode: 'chords' })
+  })
+
+  it('keeps a section of a chart made from a lead sheet by its place on the sheet, wherever the chart has it', async () => {
+    const spaceId = `test-org-${uniqueName()}`
+    const chart = (...parts: string[]) =>
+      new ChordProParser().parse(
+        parts
+          .map(part => `{comment: Part ${part}}\n{x_chordless_part: ${part}}\n[C]la`)
+          .join('\n\n')
+      )
+    const open = (...parts: string[]) =>
+      new LibrarySong(
+        { id: 'title-echo', uuid: 'echo', parsed: chart(...parts) } as LoadedSong,
+        { saveSong: async () => {} } as unknown as ChordlessDB,
+        spaceId
+      )
+    // (the third verse, hidden while the chart had it before the chorus)
+    const hidden = { hideMode: 'hide', isCollapsed: false, isHidden: true } as const
+    const before = open('1/1', '1/2', '1/3', '9/1')
+    before.setSectionState(2, hidden)
+    await before.save()
+    const after = open('1/1', '1/2', '9/1', '1/3')
+    expect([0, 1, 2, 3].map(at => after.getSectionState(at).isHidden)).to.deep.equal([
+      false,
+      false,
+      false,
+      true,
+    ])
+    after.setSectionState(2, hidden)
+    await after.save()
+    expect(
+      Object.keys(must(getSongUserPrefs('title-echo', spaceId)?.sectionDefaults))
+    ).to.deep.equal(['2', '3'])
+    clearLocalStorage(spaceId)
   })
 
   it('keeps a capo to a whole number from 0 to 11, and 0 for what is not a number', () => {
