@@ -49,6 +49,10 @@ export class SongVersionDialog extends LitElement {
   static override styles = [
     buttonStyles,
     css`
+      /* A phone's room goes to the versions, not to the space round them: narrower text takes more lines, and the dialog has to fit */
+      app-modal::part(body) {
+        padding: min(2rem, 4vw);
+      }
       ul {
         list-style: none;
         margin: 0;
@@ -90,7 +94,7 @@ export class SongVersionDialog extends LitElement {
         color: var(--button-text, #fff);
       }
       .manage {
-        margin: 1rem 0 0;
+        margin: 0.25rem 0 0;
         text-align: center;
       }
       .manage a {
