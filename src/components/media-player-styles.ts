@@ -50,7 +50,6 @@ export const mediaPlayerStyles = css`
   /* (in the corner of the page, it has no edge at the bottom either) */
   .tab {
     display: flex;
-    flex-direction: column;
     border-bottom: none;
     border-radius: 8px 0 0 0;
   }
@@ -66,39 +65,22 @@ export const mediaPlayerStyles = css`
   }
 
   .tab-button + .tab-button {
-    border-top: 1px solid var(--tint-border);
+    border-left: 1px solid var(--tint-border);
   }
 
   .tab-button:disabled {
     opacity: 0.4;
   }
 
-  /* (less tall than a finger, to leave the room to the song: it can be touched a little above and beside it too) */
+  /* (narrower than a finger, to leave the room to the song: it can be touched a little beside it too) */
   .expand {
-    height: var(--player-handle, 2rem);
+    width: var(--player-handle, 2rem);
   }
 
   .expand::after {
     content: '';
     position: absolute;
-    inset: -0.5rem 0 0 -0.5rem;
-  }
-
-  /* A phone on its side has little height, and the song's structure is above this: there it is a row (--player-tab, style.css) */
-  @media (max-height: 30rem) {
-    .tab {
-      flex-direction: row;
-    }
-
-    .expand {
-      width: var(--player-handle, 2rem);
-      height: auto;
-    }
-
-    .tab-button + .tab-button {
-      border-top: none;
-      border-left: 1px solid var(--tint-border);
-    }
+    inset: 0 0 0 -0.75rem;
   }
 
   .player {

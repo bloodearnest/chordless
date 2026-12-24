@@ -3,14 +3,14 @@
 import { expect, seedSetlist, test } from './fixtures.ts'
 
 const SCREENS = {
-  'the smallest phone': { width: 320, height: 568, column: true },
-  'a phone': { width: 375, height: 667, column: true },
-  'a phone on its side': { width: 667, height: 375, column: false },
-  'a tablet': { width: 820, height: 1180, column: true },
-  'a desktop': { width: 1400, height: 900, column: true },
+  'the smallest phone': { width: 320, height: 568 },
+  'a phone': { width: 375, height: 667 },
+  'a phone on its side': { width: 667, height: 375 },
+  'a tablet': { width: 820, height: 1180 },
+  'a desktop': { width: 1400, height: 900 },
 }
 
-for (const [screen, { width, height, column }] of Object.entries(SCREENS))
+for (const [screen, { width, height }] of Object.entries(SCREENS))
   test(`on ${screen} the player is a tab in the corner, and opens from it`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await page.goto(await seedSetlist(page))
@@ -30,8 +30,8 @@ for (const [screen, { width, height, column }] of Object.entries(SCREENS))
     expect(Math.abs(tab.right - edge)).toBeLessThanOrEqual(1)
     expect(Math.abs(tab.bottom - height)).toBeLessThanOrEqual(1)
     const [first, second] = [await box(play), await box(stop)]
-    if (column) expect(second.top).toBeGreaterThanOrEqual(first.bottom)
-    else expect(second.left).toBeGreaterThanOrEqual(first.right)
+    // (in a row, as in the full player)
+    expect(second.left).toBeGreaterThanOrEqual(first.right)
     for (const { left, right, top, bottom } of [first, second]) {
       expect(right - left).toBeGreaterThanOrEqual(44)
       expect(bottom - top).toBeGreaterThanOrEqual(44)
