@@ -104,6 +104,23 @@ describe('song-structure-dialog', () => {
     expect(await chosen).to.deep.equal({ steps: ['v', 'c', 'b'], from: 'chart', edited: false })
   })
 
+  it('offers the lead sheet’s beside one edited in the library, which is the default', async () => {
+    const { element, chosen } = await open(undefined, {
+      ...FORM,
+      structures: { ...FORM.structures, edited: { steps: ['sc', 'sv'] } },
+      default: { structure: 'edited', by: 'person' },
+    })
+    const starts = [...must(element.shadowRoot).querySelectorAll('.start-from')]
+    expect(starts.map(button => button.classList.contains('primary'))).to.deep.equal([true, false])
+    await press(element, '[data-structure="sheet"] .start-from')
+    must(editor(element).querySelector<HTMLButtonElement>('.save')).click()
+    expect(await chosen).to.deep.equal({
+      steps: ['sv', 'sc', 'sc', 'sb'],
+      from: 'sheet',
+      edited: false,
+    })
+  })
+
   it('gives no change when cancelled, or closed', async () => {
     const first = await open()
     await press(first.element, '[data-structure="sheet"] .start-from')
