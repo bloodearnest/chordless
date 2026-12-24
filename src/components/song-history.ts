@@ -149,6 +149,8 @@ export class SongHistory extends LitElement {
   }
 
   async _load(): Promise<void> {
+    // (at once, before anything is waited for: what is pressed in a list about to be replaced would be lost)
+    if (this._phase === 'ready') this._phase = 'loading'
     this._comparing = null
     this._charts = null
     this._confirming = false
