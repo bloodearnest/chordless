@@ -320,6 +320,25 @@ describe('the service worker', () => {
         expect(await kept()).to.deep.equal(keyed)
       })
 
+      it('stops when told to, which lets an update take over, and fetches the rest next time', async () => {
+        await send({ type: 'STOP_DEFERRED' }, true, true)
+        const good = fetchImpl
+        const asked = new Promise<void>(resolve => {
+          fetchImpl = (_request, init) =>
+            new Promise((_resolve, reject) => {
+              init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+              resolve()
+            })
+        })
+        const answer = send({ type: 'PRECACHE_DEFERRED' })
+        await asked
+        await send({ type: 'STOP_DEFERRED' }, true, true)
+        expect(await answer).to.include({ done: 0, total: 2 })
+        expect(fetched).to.deep.equal([files[0]])
+        fetchImpl = good
+        expect(await send({ type: 'PRECACHE_DEFERRED' })).to.include({ done: 2, total: 2 })
+      })
+
       it('serves a kept file without the network, and fetches and keeps one that is not there yet', async () => {
         await (await deferredCache()).put(keyed[0] as string, new Response('kept'))
         expect(await textOf(await fetchEvent(files[0] as string))).to.equal('kept')
@@ -401,12 +420,12 @@ describe('the service worker', () => {
       expect(await takeShared(caches)).to.equal(null)
     })
 
-    it('sends the Worker its own requests to the network', async () => {
+    it('leaves the Worker’s requests to the browser, so that a sync does not hold up an update', async () => {
       start()
       for (const url of ['/api/songs', '/oauth/callback', '/session/refresh']) {
-        expect(await textOf(await fetchEvent(url))).to.equal('from the network')
+        expect(await fetchEvent(url)).to.equal(null)
       }
-      expect(fetched).to.deep.equal(['/api/songs', '/oauth/callback', '/session/refresh'])
+      expect(fetched).to.deep.equal([])
     })
 
     it('serves the precached files from the cache, or the network when one is missing', async () => {

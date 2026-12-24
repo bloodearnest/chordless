@@ -77,6 +77,35 @@ test('after one visit, every view opens with no network', async ({ page, context
   }
 })
 
+test('an update takes over at once while the app is syncing', async ({ page }) => {
+  await page.goto('/')
+  await waitForServiceWorker(page)
+  // The same worker under another address is a new version to the browser: it installs, and waits
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.register('/service-worker.js?next')
+  })
+  const header = page.locator('app-header').first()
+  await expect(header.locator('.update-dot')).toBeVisible({ timeout: 20_000 })
+  // Requests one after another, as a sync makes, with no moment between them
+  await page.evaluate(() => {
+    const ask = async (): Promise<void> => {
+      await fetch('/api/compatibility', { cache: 'no-store' }).catch(() => {})
+      return ask()
+    }
+    void ask()
+    void ask()
+  })
+  await header.getByRole('button', { name: /Navigation menu/ }).click()
+  const reloaded = page.waitForEvent('load')
+  await page
+    .locator('nav-menu')
+    .getByRole('button', { name: /Update ready/ })
+    .click()
+  await reloaded
+  const running = await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL)
+  expect(running).toMatch(/\?next$/)
+})
+
 test('the files it caches are the files the build made', { tag: '@logic' }, async ({ page }) => {
   await page.goto('/')
   await waitForServiceWorker(page)

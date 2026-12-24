@@ -12,9 +12,20 @@ and how the page finds out. Everything here works with the app dead, so none of 
 ## When a downloaded update does not take over
 
 If the waiting service worker cannot receive the request or takes longer than three seconds,
-the open page stays in place. **Try again** asks the worker waiting at that moment. If the
+the open page stays in place. **Try again** asks the worker waiting at that moment, and reloads the
+page after another three seconds if it still has not taken over. If the
 update took over in the meantime, the button reloads the page under it. A late response alone
-cannot reload the setlist. Ordinary update retries keep the service worker registration and
+cannot reload the setlist.
+
+A browser does not replace a service worker that has work under way (a request it is answering, a message it is still
+handling), whatever `skipWaiting()` asks. In Chromium, a worker that was busy when it was asked was not replaced
+once it was quiet either, however often it was asked again: only when the page reloaded or closed. That is how a phone
+could not be updated on 2026-12-24: its syncs went through the worker, one request after another. So:
+
+- the worker leaves `/api/`, `/oauth/` and `/session/` to the browser: it does not pass them on;
+- the page tells the worker to stop fetching the deferred files (`STOP_DEFERRED`) before it asks the new one to take over.
+  The rest are fetched the next time the app loads;
+- anything added to the worker that takes more than a moment needs a way to be stopped too. Ordinary update retries keep the service worker registration and
 offline files. Use the separate repair page below if the installation needs repair.
 
 ## The repair page: `/repair.html`

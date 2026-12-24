@@ -53,6 +53,7 @@ export class AppUpdate {
   #registration: ServiceWorkerRegistration | undefined
   #ready = false
   #applying = false
+  #retrying = false
   #lastCheck = 0
   #checking = false
   #installing = false
@@ -191,7 +192,11 @@ export class AppUpdate {
     this.#changed()
   }
 
-  /** Reload only on the requested takeover. A timeout must leave the offline installation intact. */
+  /**
+   * Reload only on the requested takeover. A timeout must leave the offline installation intact. Asked again
+   * after one, it reloads even so: a browser that did not let the new version take over at once may not until the
+   * page it is waiting for has gone, and the version there is still opens, with no network too.
+   */
   apply(): void {
     if (this.#applying) return
     this.#applying = true
@@ -208,6 +213,11 @@ export class AppUpdate {
       this.#reload()
     }
     const failed = () => {
+      if (this.#retrying) {
+        this.#reload()
+        return
+      }
+      this.#retrying = true
       // A late takeover must not reload a setlist after the person resumed playing.
       container.removeEventListener('controllerchange', taken)
       this.#applying = false
@@ -220,6 +230,8 @@ export class AppUpdate {
     const timer = setTimeout(failed, this.#takeoverWaitMs)
     container.addEventListener('controllerchange', taken, { once: true })
     try {
+      // (the version there is may be fetching files in the background, and is not replaced while it is)
+      container.controller?.postMessage({ type: 'STOP_DEFERRED' })
       waiting.postMessage({ type: 'SKIP_WAITING' })
     } catch {
       clearTimeout(timer)
