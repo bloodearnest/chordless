@@ -135,7 +135,7 @@ navigation
   it). The setlist page still uses an IntersectionObserver and a timer around its own scrolls
   (setlist-page.ts, _isProgrammaticScroll): move it to `scrollend` too. Custom touch/pointer code is
   only for drags that must stop native scrolling: overview reordering (touch-action: none) and the
-  media player
+  media player's volume knobs
 
 accessibility (found by the axe checks in the unit tests)
 - song-section's heading is a <summary> containing the collapse and Show buttons

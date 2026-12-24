@@ -5,7 +5,6 @@ const KEYS = [
   'media-player-pads-on',
   'media-player-click-on',
   'media-player-collapsed',
-  'media-player-position',
   'pad-volume',
   'click-volume',
 ]
@@ -18,12 +17,11 @@ describe('what the media player remembers of itself', () => {
     for (const key of KEYS) localStorage.removeItem(key)
   })
 
-  it('is on, collapsed and not moved, at a middling volume, until it is saved', () => {
+  it('is on and collapsed, at a middling volume, until it is saved', () => {
     expect(loadMediaPlayerState()).to.deep.equal({
       padsOn: true,
       clickOn: true,
       collapsed: true,
-      position: { x: 0, y: 0 },
       padVolume: 0.5,
       clickVolume: 0.8,
     })
@@ -33,14 +31,12 @@ describe('what the media player remembers of itself', () => {
     saveMediaPlayerState('padsOn', false)
     saveMediaPlayerState('clickOn', false)
     saveMediaPlayerState('collapsed', false)
-    saveMediaPlayerState('position', { x: 12, y: 34 })
     saveMediaPlayerState('padVolume', 0.25)
     saveMediaPlayerState('clickVolume', 0)
     expect(loadMediaPlayerState()).to.deep.equal({
       padsOn: false,
       clickOn: false,
       collapsed: false,
-      position: { x: 12, y: 34 },
       padVolume: 0.25,
       clickVolume: 0,
     })
@@ -49,14 +45,11 @@ describe('what the media player remembers of itself', () => {
   it('uses the defaults for what is stored as something else, or cannot be read', () => {
     localStorage.setItem('media-player-pads-on', '"yes"')
     localStorage.setItem('media-player-click-on', '{not json')
-    localStorage.setItem('media-player-position', '{"x":1}')
-    localStorage.setItem('media-player-position', 'null')
     localStorage.setItem('pad-volume', '7')
     localStorage.setItem('click-volume', '-1')
     const state = loadMediaPlayerState()
     expect(state.padsOn).to.equal(true)
     expect(state.clickOn).to.equal(true)
-    expect(state.position).to.deep.equal({ x: 0, y: 0 })
     expect(state.padVolume).to.equal(0.5)
     expect(state.clickVolume).to.equal(0.8)
   })

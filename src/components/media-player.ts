@@ -25,6 +25,7 @@ import { isInModalDialog, isTypingInField } from '../js/utils/keyboard.ts'
 import { pointerPosition, trackPointer } from '../js/utils/pointer-drag.ts'
 import { MediaSettingsChangeEvent } from './media-player-settings.ts'
 import { mediaPlayerStyles } from './media-player-styles.ts'
+import { edgeTabStyles } from './shared-styles.ts'
 
 type AudioWindow = Window & { webkitAudioContext?: typeof AudioContext }
 
@@ -32,6 +33,9 @@ type AudioWindow = Window & { webkitAudioContext?: typeof AudioContext }
  * MediaPlayer Component
  *
  * A media player for playing pad audio files that fade in/out smoothly.
+ *
+ * It is in the bottom right corner of the page (docs/ROUTING.md, "The media player"): a tab of play and stop, and the full player, which
+ * slides out from the right edge in its place. Both are always there, the one that is away inert, so that each can slide.
  *
  * Properties:
  * @property {String} currentKey - The current song key (e.g., "C", "D", "E")
@@ -58,8 +62,6 @@ export class MediaPlayer extends LitElement {
     _clickOn: { state: true }, // User toggled click on/off
     _collapsed: { state: true }, // Whether the player is collapsed
     _showingSettings: { state: true }, // Whether settings modal is open
-    _dragOffsetX: { state: true }, // Drag position X offset
-    _dragOffsetY: { state: true }, // Drag position Y offset
     // Current song metadata (from song-change event, updated on swipe)
     _currentSongId: { state: true },
     _currentSongTitle: { state: true },
@@ -95,8 +97,6 @@ export class MediaPlayer extends LitElement {
   declare _clickOn: boolean
   declare _collapsed: boolean
   declare _showingSettings: boolean
-  declare _dragOffsetX: number
-  declare _dragOffsetY: number
   declare _currentSongId: string | null | undefined
   declare _currentSongTitle: string | null | undefined
   declare _currentBpm: number | null | undefined
@@ -141,7 +141,7 @@ export class MediaPlayer extends LitElement {
   _metronomeController: MetronomeController | null
   _padController: PadAudioController | null
 
-  static override styles = mediaPlayerStyles
+  static override styles = [edgeTabStyles, mediaPlayerStyles]
 
   constructor() {
     super()
@@ -176,9 +176,6 @@ export class MediaPlayer extends LitElement {
 
     this._collapsed = saved.collapsed
     this._showingSettings = false
-
-    this._dragOffsetX = saved.position.x
-    this._dragOffsetY = saved.position.y
 
     // Volumes, 0 to 1
     this._padVolume = saved.padVolume
@@ -722,10 +719,17 @@ export class MediaPlayer extends LitElement {
     }
   }
 
-  _toggleCollapse(): void {
+  async _toggleCollapse(): Promise<void> {
     this._collapsed = !this._collapsed
 
     saveMediaPlayerState('collapsed', this._collapsed)
+
+    // The button that was pressed goes away: a keyboard carries on from the one that undoes it
+    if (!this.shadowRoot?.activeElement) return
+    await this.updateComplete
+    this.shadowRoot
+      .querySelector<HTMLElement>(this._collapsed ? '.expand' : '.minimize')
+      ?.focus({ preventScroll: true })
   }
 
   _toggleSettings(): void {
@@ -735,29 +739,6 @@ export class MediaPlayer extends LitElement {
   _closeSettings(event: Event): void {
     // Only our own modal's close, not one bubbling from inside it
     if (event.target === event.currentTarget) this._showingSettings = false
-  }
-
-  _startDrag(e: MouseEvent | TouchEvent): void {
-    // Don't start drag if clicking on a button
-    if ((e.target as Element).closest('.title-bar-button')) {
-      return
-    }
-
-    const { clientX, clientY } = pointerPosition(e)
-    const startX = clientX - this._dragOffsetX
-    const startY = clientY - this._dragOffsetY
-
-    // Prevent text selection during drag
-    e.preventDefault()
-
-    trackPointer(
-      move => {
-        const { clientX, clientY } = pointerPosition(move)
-        this._dragOffsetX = clientX - startX
-        this._dragOffsetY = clientY - startY
-      },
-      () => saveMediaPlayerState('position', { x: this._dragOffsetX, y: this._dragOffsetY })
-    )
   }
 
   _isCurrentSongActive(): boolean {
@@ -910,35 +891,40 @@ export class MediaPlayer extends LitElement {
     `
   }
 
-  /** Collapsed, it is just a pill (always bottom-right): play, stop, expand */
-  _renderPill() {
+  /** The tab on the edge of the page: open the full player, play, stop */
+  _renderTab() {
     return html`
-      <div class="collapsed-pill">
+      <div
+        class="edge-tab tab"
+        role="group"
+        aria-label=${t('menu-media-player')}
+        ?inert=${!this._collapsed}
+      >
         <button
-          class="pill-button"
+          class="tab-button expand"
+          @click=${this._toggleCollapse}
+          aria-label=${t('player-expand')}
+          title=${t('player-expand')}
+        >
+          <app-icon name="chevron-left" size="22"></app-icon>
+        </button>
+        <button
+          class="tab-button play"
           @click=${this._startSong}
           aria-label=${t('player-start')}
           title=${t('player-start')}
           ?disabled=${!this.currentKey || this._isCurrentSongActive()}
         >
-          <app-icon name="play" size="30"></app-icon>
+          <app-icon name="play" size="26"></app-icon>
         </button>
         <button
-          class="pill-button"
+          class="tab-button stop"
           @click=${this._stop}
           aria-label=${t('player-stop')}
           title=${t('player-stop')}
           ?disabled=${!this._isPlaying()}
         >
-          <app-icon name="stop" size="24" style="--icon-stroke: 2.5"></app-icon>
-        </button>
-        <button
-          class="pill-button"
-          @click=${this._toggleCollapse}
-          aria-label=${t('player-expand')}
-          title=${t('player-expand')}
-        >
-          <app-icon name="chevron-up" size="28"></app-icon>
+          <app-icon name="stop" size="24"></app-icon>
         </button>
       </div>
     `
@@ -1050,9 +1036,6 @@ export class MediaPlayer extends LitElement {
   }
 
   override render() {
-    // If collapsed, show just the pill
-    if (this._collapsed) return this._renderPill()
-
     // With neither the pads nor the click on offer, there is only the title bar and the transport
     const anything = this._padsEnabled || this._metronomeGlobalEnabled
     return html`
@@ -1077,20 +1060,18 @@ export class MediaPlayer extends LitElement {
         }
       </app-modal>
 
-      <div
-        class="player"
-        part="player"
-        style="transform: translate(${this._dragOffsetX}px, ${this._dragOffsetY}px);"
-      >
+      ${this._renderTab()}
+
+      <div class="player" part="player" ?inert=${this._collapsed}>
         <!-- Title bar -->
-        <div class="title-bar" @mousedown=${this._startDrag} @touchstart=${this._startDrag}>
+        <div class="title-bar">
           <div class="title-bar-content">${this._activeSongTitle || t('menu-media-player')}</div>
           <div class="title-bar-buttons">
             <button class="title-bar-button" @click=${this._toggleSettings} title=${t('player-settings')}>
               <app-icon name="settings"></app-icon>
             </button>
-            <button class="title-bar-button" @click=${this._toggleCollapse} title=${t('player-minimize')}>
-              <app-icon name="chevron-down"></app-icon>
+            <button class="title-bar-button minimize" @click=${this._toggleCollapse} title=${t('player-minimize')}>
+              <app-icon name="chevron-right"></app-icon>
             </button>
           </div>
         </div>

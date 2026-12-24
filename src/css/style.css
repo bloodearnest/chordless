@@ -137,6 +137,19 @@ app-modal:not(:defined) {
   /* The margin round the song display: scales with the text, so it is the same proportion on a
      phone as on a tablet (a fixed rem was hairline next to a phone's 16pt text) */
   --song-margin: calc(var(--font-base-auto) * 0.5);
+
+  /* The media player's tab, in the bottom right corner: a handle to open it, play and stop in a row. The room it takes is the
+     height that the song's structure, on the right edge above it, keeps clear of */
+  --player-handle: 2rem;
+  --player-button: 2.75rem;
+  --player-room: calc(var(--player-button) + 0.25rem);
+}
+
+@media (min-width: 48rem) and (min-height: 40rem) {
+  :root {
+    --player-handle: 2.75rem;
+    --player-button: 3.5rem;
+  }
 }
 
 /* The frame is for a desktop: a primary input that can hover and point finely (a mouse or
@@ -162,11 +175,11 @@ body {
   font-size: var(--font-ui);
 }
 
-/* The media player floats at the frame's bottom-right corner, not the window's */
+/* The media player is in the frame's bottom right corner, not the window's */
 #media-player {
   position: fixed;
-  bottom: 1rem;
-  right: calc(max(0px, (100vw - var(--app-width)) / 2) + 1rem);
+  bottom: 0;
+  right: max(0px, (100vw - var(--app-width)) / 2);
   z-index: 1000;
 }
 

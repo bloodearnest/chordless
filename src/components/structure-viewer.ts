@@ -4,6 +4,7 @@ import { getStructureOpen, StructureOpenEvent, setStructureOpen } from '../js/pr
 import { codeWithTimes, type ViewerEntry } from '../js/structure-viewer.ts'
 import { t } from '../js/text.ts'
 import './icon.ts'
+import { edgeTabStyles } from './shared-styles.ts'
 
 /** A section of the structure was tapped: go to it (its index in the song's chart) */
 export class StructureJumpEvent extends Event {
@@ -48,139 +49,111 @@ export class StructureViewer extends LitElement {
 
   #resizes: ResizeObserver | null = null
 
-  static override styles = css`
-    :host {
-      /* (no height, so that the song starts where it would without it) */
-      display: block;
-      position: sticky;
-      top: 0;
-      height: 0;
-      z-index: 2;
-    }
-
-    /* A tab on the edge of the screen: over the song's margin first, and as little of the song as can be. Small, light and grey: the words
-       and chords are what is read, and this only when it is looked for */
-    nav {
-      position: absolute;
-      top: 0.25rem;
-      right: calc(-1 * var(--song-margin, 0px));
-      color: var(--text-secondary);
-      font-size: 0.875rem;
-      background: color-mix(in srgb, var(--bg-secondary) 75%, transparent);
-      border: 1px solid var(--tint-border);
-      border-right: none;
-      border-radius: 8px 0 0 8px;
-    }
-
-    button {
-      font: inherit;
-      color: inherit;
-      background: none;
-      border: none;
-      cursor: pointer;
-      touch-action: manipulation;
-    }
-
-    /* The top of the tab, on a phone: the list folds out under it, as its arrow says */
-    .open {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-      width: 100%;
-      min-width: 2.25rem;
-      min-height: 2.75rem;
-      padding: 0;
-    }
-
-    /* (closed, it is narrower than a finger, to be off the words: it can be touched a little beside it too) */
-    .open::after {
-      content: '';
-      position: absolute;
-      inset: 0 0 0 -0.5rem;
-    }
-
-    .opened .open {
-      border-bottom: 1px solid var(--tint-border);
-    }
-
-    ol {
-      display: none;
-      list-style: none;
-      margin: 0;
-      padding: 0.25rem 0;
-      box-sizing: border-box;
-      /* (clear of the header and its button above, and the media player below: a long one scrolls) */
-      max-height: calc(100dvh - var(--header-height, 4rem) - 9rem);
-      overflow-y: auto;
-      scrollbar-width: none;
-      --fade: 1.5rem;
-    }
-
-    /* More of it than there is room for: it fades at an end that has more, and the song does not scroll on from it */
-    .above,
-    .below {
-      overscroll-behavior-y: contain;
-      mask-image: linear-gradient(
-        transparent,
-        black var(--fade-above, 0px) calc(100% - var(--fade-below, 0px)),
-        transparent
-      );
-    }
-
-    .above {
-      --fade-above: var(--fade);
-    }
-
-    .below {
-      --fade-below: var(--fade);
-    }
-
-    .opened ol {
-      display: block;
-    }
-
-    /* (close together, so that a long order is seen whole and covers less of the song. It is less exact to touch, but one section off is
-       near the place) */
-    li button {
-      width: 100%;
-      min-width: 2.75rem;
-      min-height: 1.5rem;
-      padding: 0 0.5rem;
-      text-align: left;
-      white-space: nowrap;
-    }
-
-    /* (one the song has no section to go to for: only read, and it cannot be tapped) */
-    button:disabled {
-      cursor: default;
-    }
-
-    button:focus-visible {
-      outline: 2px solid var(--button-bg);
-      outline-offset: -2px;
-    }
-
-    @media (hover: hover) {
-      button:enabled:hover {
-        background: var(--tint);
-      }
-    }
-
-    /* A tablet or desktop: there is room for the list itself */
-    @media (min-width: 48rem) {
-      .open {
-        display: none;
-      }
-
-      /* (with no button over it, it has that room too: a phone on its side is this wide, and not tall) */
-      ol {
+  static override styles = [
+    edgeTabStyles,
+    css`
+      :host {
+        /* (no height, so that the song starts where it would without it) */
         display: block;
-        max-height: calc(100dvh - var(--header-height, 4rem) - 6.5rem);
+        position: sticky;
+        top: 0;
+        height: 0;
+        z-index: 2;
       }
-    }
-  `
+
+      /* (over the song's margin first, and as little of the song as can be) */
+      nav {
+        position: absolute;
+        top: 0.25rem;
+        right: calc(-1 * var(--song-margin, 0px));
+        font-size: 0.875rem;
+      }
+
+      /* The top of the tab, on a phone: the list folds out under it, as its arrow says */
+      .open {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        width: 100%;
+        min-width: 2.25rem;
+        min-height: 2.75rem;
+        padding: 0;
+      }
+
+      /* (closed, it is narrower than a finger, to be off the words: it can be touched a little beside it too) */
+      .open::after {
+        content: '';
+        position: absolute;
+        inset: 0 0 0 -0.5rem;
+      }
+
+      .opened .open {
+        border-bottom: 1px solid var(--tint-border);
+      }
+
+      ol {
+        display: none;
+        list-style: none;
+        margin: 0;
+        padding: 0.25rem 0;
+        box-sizing: border-box;
+        /* (clear of the header and its button above, and the media player below: a long one scrolls) */
+        max-height: calc(100dvh - var(--header-height, 4rem) - var(--player-room, 0px) - 3.5rem);
+        overflow-y: auto;
+        scrollbar-width: none;
+        --fade: 1.5rem;
+      }
+
+      /* More of it than there is room for: it fades at an end that has more, and the song does not scroll on from it */
+      .above,
+      .below {
+        overscroll-behavior-y: contain;
+        mask-image: linear-gradient(
+          transparent,
+          black var(--fade-above, 0px) calc(100% - var(--fade-below, 0px)),
+          transparent
+        );
+      }
+
+      .above {
+        --fade-above: var(--fade);
+      }
+
+      .below {
+        --fade-below: var(--fade);
+      }
+
+      .opened ol {
+        display: block;
+      }
+
+      /* (close together, so that a long order is seen whole and covers less of the song. It is less exact to touch, but one section off is
+         near the place) */
+      li button {
+        width: 100%;
+        min-width: 2.75rem;
+        min-height: 1.5rem;
+        padding: 0 0.5rem;
+        text-align: left;
+        white-space: nowrap;
+      }
+
+      /* A tablet or desktop: there is room for the list itself */
+      @media (min-width: 48rem) {
+        .open {
+          display: none;
+        }
+
+        /* (with no button over it, it has that room too: a phone on its side is this wide, and not tall) */
+        ol {
+          display: block;
+          max-height: calc(100dvh - var(--header-height, 4rem) - var(--player-room, 0px) - 1.5rem);
+        }
+      }
+    `,
+  ]
 
   constructor() {
     super()
@@ -234,7 +207,7 @@ export class StructureViewer extends LitElement {
 
   override render() {
     if (!this.entries.length) return nothing
-    return html`<nav class=${this._open ? 'opened' : ''} aria-label=${t('song-structure')}>
+    return html`<nav class="edge-tab ${this._open ? 'opened' : ''}" aria-label=${t('song-structure')}>
       <button
         class="open"
         type="button"
@@ -247,6 +220,7 @@ export class StructureViewer extends LitElement {
       </button>
       <ol class=${classMap({ above: this._above, below: this._below })} @scroll=${(event: Event) => this.#look(event.currentTarget as HTMLElement)}>
         ${this.entries.map(entry => {
+          // (one the song has no section to go to for is only read: it cannot be tapped)
           const { name, times, index } = entry
           return html`<li><button
             type="button"

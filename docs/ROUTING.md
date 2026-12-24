@@ -74,7 +74,10 @@ the stylesheet and ids apply; class `view`, so it lays out as a child of `.app-c
 `<media-player>` lives in the shell. It shows on setlists, and elsewhere only while
 something is playing (`active` attribute, `isActive`). Leaving a setlist sends
 `SongChangeEvent(null)`, which clears the *current* song but not the one playing.
-Collapsed, it is a translucent pill of three buttons: play (the song in view), stop, and expand.
+It is in the bottom right corner of the page, against both edges, and cannot be moved (since 2026-12-24; before, it floated and was dragged).
+Collapsed, it is a translucent tab like the song structure's above it (`edgeTabStyles`), of three buttons in a row, as they are in the
+full player: expand, play (the song in view) and stop. Expanded, the full player slides
+out from the right edge in its place. `--player-room` (`style.css`) is the height the tab takes, which the song's structure keeps clear of.
 
 The player is optional: setlist navigation is the core, and the player may be off on an older
 device. `js/media-player-loader.ts` loads its code only if the device has Web Audio and the

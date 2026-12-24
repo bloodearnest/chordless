@@ -1,5 +1,5 @@
 /**
- * The media player's own controls: what it does with the settings, dragging it about, the volume
+ * The media player's own controls: what it does with the settings, opening it, the volume
  * knobs, and what it shows. (Starting and stopping songs is in media-player-playback.test.ts.)
  */
 import { expect } from '@open-wc/testing'
@@ -73,7 +73,6 @@ const STORAGE = [
   'media-player-pads-on',
   'media-player-click-on',
   'media-player-collapsed',
-  'media-player-position',
   'pad-volume',
   'click-volume',
   'padset-selection',
@@ -292,17 +291,31 @@ describe('the media player', () => {
     })
   })
 
-  describe('the pill and the full player', () => {
-    it('is collapsed or expanded, and remembers which', async () => {
+  describe('the tab and the full player', () => {
+    const away = (selector: string) => $(selector)?.inert
+
+    it('is collapsed or expanded, the other away, and remembers which', async () => {
       await show({ collapsed: true })
-      expect($('.collapsed-pill')).to.not.equal(null)
-      ;($('[aria-label="Expand player"]') as HTMLButtonElement).click()
+      expect([away('.tab'), away('.player')]).to.deep.equal([false, true])
+      expect(getComputedStyle($('.player') as HTMLElement).visibility).to.equal('hidden')
+      $('[aria-label="Expand player"]')?.click()
       await player.updateComplete
-      expect($('.player')).to.not.equal(null)
+      expect([away('.tab'), away('.player')]).to.deep.equal([true, false])
       expect(localStorage.getItem('media-player-collapsed')).to.equal('false')
       $('.title-bar-button[title="Minimize"]')?.click()
       await player.updateComplete
+      expect([away('.tab'), away('.player')]).to.deep.equal([false, true])
       expect(localStorage.getItem('media-player-collapsed')).to.equal('true')
+    })
+
+    it('goes on, from the keyboard, at the button that undoes the one pressed', async () => {
+      await show({ collapsed: true })
+      const focused = () => player.shadowRoot?.activeElement?.getAttribute('title')
+      $('.expand')?.focus()
+      $('.expand')?.click()
+      await waitUntil(() => focused() === 'Minimize', 'the focus to go to the full player')
+      $('.minimize')?.click()
+      await waitUntil(() => focused() === 'Expand player', 'the focus to go back to the tab')
     })
 
     it('has pads on and off, remembered', async () => {
@@ -317,55 +330,6 @@ describe('the media player', () => {
       const was = player._clickOn
       $('.led-button[title="Toggle click on/off"]')?.click()
       expect(player._clickOn).to.equal(!was)
-    })
-  })
-
-  describe('being moved', () => {
-    const mouse = (type: string, x: number, y: number) =>
-      new MouseEvent(type, { clientX: x, clientY: y, bubbles: true, cancelable: true })
-    const touch = (type: string, x: number, y: number) =>
-      new TouchEvent(type, {
-        touches: [new Touch({ identifier: 1, target: document.body, clientX: x, clientY: y })],
-        bubbles: true,
-        cancelable: true,
-      })
-
-    it('follows the mouse by its title bar, and remembers where it was left', async () => {
-      await show()
-      $('.title-bar')?.dispatchEvent(mouse('mousedown', 100, 100))
-      document.dispatchEvent(mouse('mousemove', 130, 90))
-      await player.updateComplete
-      expect($('.player')?.getAttribute('style')).to.contain('translate(30px, -10px)')
-      document.dispatchEvent(mouse('mouseup', 130, 90))
-      expect(JSON.parse(localStorage.getItem('media-player-position') ?? '')).to.deep.equal({
-        x: 30,
-        y: -10,
-      })
-      document.dispatchEvent(mouse('mousemove', 500, 500))
-      expect(player._dragOffsetX).to.equal(30)
-    })
-
-    it('follows a finger, too', async () => {
-      await show()
-      $('.title-bar')?.dispatchEvent(touch('touchstart', 50, 50))
-      document.dispatchEvent(touch('touchmove', 60, 70))
-      expect(player._dragOffsetX).to.equal(10)
-      expect(player._dragOffsetY).to.equal(20)
-      document.dispatchEvent(touch('touchend', 60, 70))
-    })
-
-    it('is not dragged by pressing one of its buttons', async () => {
-      await show()
-      $('.title-bar-button')?.dispatchEvent(mouse('mousedown', 10, 10))
-      document.dispatchEvent(mouse('mousemove', 40, 40))
-      expect(player._dragOffsetX).to.equal(0)
-    })
-
-    it('starts where it was left', async () => {
-      localStorage.setItem('media-player-position', JSON.stringify({ x: 12, y: 34 }))
-      player = document.createElement('media-player')
-      expect(player._dragOffsetX).to.equal(12)
-      expect(player._dragOffsetY).to.equal(34)
     })
   })
 
