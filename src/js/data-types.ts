@@ -40,6 +40,11 @@ export interface ChartSection {
    * from (`{x_chordless_chords_only}`). Shown as its chords until a person asks for the words
    */
   chordsOnly?: true
+  /**
+   * The number what a person chose for it is kept under, where that is not its place in the chart: a chart made from a lead sheet
+   * goes by the sheet's order (`section-place.ts`)
+   */
+  place?: number
   lines: ChartLine[]
 }
 

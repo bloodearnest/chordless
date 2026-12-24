@@ -26,7 +26,7 @@
 import type { SectionState } from './data-types.ts'
 import { reportError } from './telemetry/telemetry.ts'
 
-/** One song's preferences, by section index */
+/** One song's preferences, by the number each section is kept under (`ChartSection.place`) */
 export interface SongUserPrefs {
   sectionDefaults?: Record<string, SectionState>
   /** The click twice per beat: true or false is this song's own choice; absent, by its tempo */

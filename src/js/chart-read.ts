@@ -9,6 +9,7 @@
 import type { ChartLine, ChartMetadata, ChartSection, ParsedChart } from './data-types.ts'
 import { CHORDS_ONLY, SHEET_PART } from './parser.ts'
 import { type Label, parseLabel } from './section-label.ts'
+import { type PartOfSheet, placesOf, readPart } from './section-place.ts'
 import {
   DEFAULT_NASHVILLE_MINOR,
   type NashvilleMinor,
@@ -77,7 +78,7 @@ export interface ReadSection {
   /** `{x_chordless_chords_only: yes}`: its words are not the song's (`ChartSection.chordsOnly`) */
   chordsOnly?: true
   /** `{x_chordless_part: 9/2}`: the part of the lead sheet it was made from, the bar its box starts at and its row, from 1 */
-  part?: { bar: number; row: number }
+  part?: PartOfSheet
   /** Text after the label's directive on its line, trimmed: `{comment: Chorus} (first time a cappella)` (in `label.note` too) */
   after: string | null
   /** Which of `ReadChart.source` holds its label (null for lines before any label) */
@@ -255,8 +256,8 @@ export function readChart(content: string): ReadChart {
         } else if (part.name === CHORDS_ONLY && part.value !== null) {
           if (current && part.value === 'yes') current.chordsOnly = true
         } else if (part.name === SHEET_PART && part.value !== null) {
-          const [, bar, row] = /^([1-9]\d*)\/([1-9]\d*)$/.exec(part.value) ?? []
-          if (current && bar && row) current.part = { bar: Number(bar), row: Number(row) }
+          const said = readPart(part.value)
+          if (current && said) current.part = said
         } else if (part.value !== null && part.name) {
           directives.push(part)
           if (part.name === 'key' && key === null && !sections.length) key = part.value
@@ -330,7 +331,8 @@ export function toParsedChart(
   for (const each of chart.directives) if (each.value !== null) metadata[each.name] = each.value
   if (chart.ccliSongNumber) metadata.ccliSongNumber = chart.ccliSongNumber
   if (chart.trailer.length) metadata.ccliTrailer = chart.trailer.join('\n')
-  const sections: ChartSection[] = chart.sections.map(section => {
+  const places = placesOf(chart.sections.map(section => section.part))
+  const sections: ChartSection[] = chart.sections.map((section, i) => {
     const label = section.label?.text ?? null
     // (in the order ChordProParser makes them: label, note, lines)
     const out: ChartSection = section.after
@@ -338,6 +340,7 @@ export function toParsedChart(
       : { type: 'section', label, lines: [] }
     if (section.keyChange) out.key = section.keyChange
     if (section.chordsOnly) out.chordsOnly = true
+    if (places[i] !== i) out.place = places[i]
     for (const each of section.lines) {
       const parsed = segmentsOf(each.pieces)
       if (parsed.segments.length) out.lines.push(parsed)
