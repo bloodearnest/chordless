@@ -13,9 +13,10 @@ import type {
 } from '../data-types.ts'
 import type { ChordlessDB } from '../db.ts'
 import type { PitchId } from '../instrument-pitch.ts'
-import { getNashvilleMinor } from '../preferences.ts'
+import { getNashvilleMinor, getStructureViewer } from '../preferences.ts'
 import { songOfEntry } from '../song-utils.ts'
 import type { Drawing } from '../structure-drawing.ts'
+import { drawnOnce, libraryStructure } from '../structure-viewer.ts'
 import { reportError } from '../telemetry/telemetry.ts'
 import { t } from '../text.ts'
 import { type NashvilleMinor, transposeSong } from '../transpose.ts'
@@ -29,7 +30,10 @@ export interface RuntimeSong {
   title: string
   /** Its chart, in the key it is in now */
   parsed: ParsedChart
-  /** How it is drawn where a leader set its structure in this setlist (docs/RECONCILE.md, "Structures"); null: as its chart is written */
+  /**
+   * How it is drawn where a leader set its structure in this setlist (docs/RECONCILE.md, "Structures"), or, with the structure viewer
+   * on, where its library has one that is known; null: as its chart is written
+   */
   drawn: Drawing | null
   /** What the detector found between its chart and its lead sheet (docs/DERIVED_CHARTS.md) */
   detection?: Record<string, unknown> | null
@@ -227,14 +231,22 @@ export async function buildRuntimeSongs(
   return songs
 }
 
-/** How a song is drawn now, by its structure in the setlist: null where it has none, or cannot be drawn in it exactly */
+/**
+ * How a song is drawn now, by its structure in the setlist: null where it has none, or cannot be drawn in it exactly. With the
+ * structure viewer on (docs/RECONCILE.md, "The structure viewer") a song the leader set none for has the library's, and each section is
+ * drawn once
+ */
 export async function drawSong(song: RuntimeSong, db: ChordlessDB): Promise<Drawing | null> {
-  const { structure, songUuid } = song._setlistEntry
+  const { songUuid } = song._setlistEntry
+  const viewer = getStructureViewer()
+  const structure =
+    song._setlistEntry.structure ?? (viewer ? libraryStructure(song.form) : undefined)
   if (!structure || song.missing) return null
   try {
     // (loaded for the songs that have one: it reads lead sheets)
     const { drawingOf } = await import('../structure-drawing.ts')
-    return await drawingOf({ ...song, structure }, () => db.getScore(songUuid))
+    const drawing = await drawingOf({ ...song, structure }, () => db.getScore(songUuid))
+    return drawing && viewer ? { ...drawing, order: drawnOnce(drawing.order) } : drawing
   } catch (error) {
     // (the song is shown as its chart is written: a setlist is never stopped by one song)
     console.error('[Structure] Could not draw a song in its structure:', error)

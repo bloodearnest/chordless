@@ -263,11 +263,11 @@ export function codeOf(section: StructureSection): string {
   return `${code}${number}`
 }
 
-/** Runs as one short line, for where there is little room: "V1 P1 C ×2 B" */
+/** Runs as one short line, for where there is little room: "V1 P1 C×2 B" */
 export function shortSummaryOf(runs: Run[]): string {
   return runs
     .map(({ section, times }) =>
-      times > 1 ? `${codeOf(section)} ${t('structure-times', { times })}` : codeOf(section)
+      times > 1 ? `${codeOf(section)}${t('structure-times', { times })}` : codeOf(section)
     )
     .join(' ')
 }

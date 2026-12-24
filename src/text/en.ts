@@ -786,6 +786,10 @@ pref-window-auto = Automatic
 pref-window-small = Few (1)
 pref-window-medium = Some (2)
 pref-window-large = Many (3)
+pref-structure-heading = Song structure
+# Preferences: a list of a song's sections, in the order sung, in the corner of the song in a setlist.
+pref-structure-viewer = Show the structure beside each song
+pref-structure-viewer-text = Each section is written once, with the order they are sung in at the top right. Tap one to go to it. For songs with a lead sheet, or a structure a leader has set.
 pref-screen-heading = Screen
 pref-screen-text = While a setlist is open.
 pref-keep-awake = Keep the screen awake
@@ -2172,7 +2176,7 @@ song-bar-show-both = Lyrics and chords
 song-bar-show-mixed = Mixed
 # The pads a song plays with where none is chosen for it: the set chosen in Preferences (named beside it).
 song-bar-pads-usual = Your usual pads
-# A section's short code, in a song's structure on a tablet ("V1 P1 C ×2 B"); its number follows. One for each kind of section.
+# A section's short code, in a song's structure on a tablet ("V1 P1 C×2 B"); its number follows. One for each kind of section.
 section-code-verse = V
 section-code-pre-chorus = P
 section-code-chorus = C

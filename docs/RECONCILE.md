@@ -328,7 +328,7 @@ intro's box, gone back to by a D.C.).
   longer in the song's form is left out.
 
 **Setting it (built)**: in a setlist's edit mode, a leader sets it from the song itself: the structure button in the bar under
-the song's header (highlighted once the song has one, with its short codes on a tablet: "V1 P1 C ×2 B"; `src/components/song-bar.ts`;
+the song's header (highlighted once the song has one, with its short codes on a tablet: "V1 P1 C×2 B"; `src/components/song-bar.ts`;
 not from the overview, which offers a song's key alone, as a convenience: the owner). It opens a dialog (`src/components/song-structure-dialog.ts`): with none,
 the leader starts from one of the song's structures (the default marked) and edits it in the same editor as the library's
 (`src/components/structure-editor.ts`); with one, they edit it, start again from the song's structures, or remove it. Saving it
@@ -421,6 +421,27 @@ choice), edits one (its sections moved up or down, taken out or added, and how m
 removes the edited one (the default goes back to the person's choice, or the code's). The change is made to the song's form on the
 device and sent by the library's sync, as any change to a song's details: the Worker already takes a song's `form`. A setlist's
 copy is edited, and drawn, as above.
+
+**The structure viewer (built, off by default)** (the owner, 2026-12-24). A preference, "Show the structure beside each song"
+(`structure-viewer` in localStorage: the device's own, not synced). With it off nothing changes, the order a song is drawn in included. With it on:
+
+- **Which songs**: one the leader has set a structure for, and one whose default in the library is its lead sheet's structure or one a person
+  edited (`libraryStructure`, `src/js/structure-viewer.ts`). The order suggested from a chart is a guess: a song with only that is drawn as its
+  chart, with no viewer. So is one that cannot be drawn exactly ("Drawing it", above).
+- **Each section is drawn once**, where it is first sung (`drawnOnce`), and the viewer says the order. "×2" stays after a section's title only
+  where it is sung as many times every time.
+- **The viewer** (`src/components/structure-viewer.ts`): the short codes in the order sung, "C×2" for one sung again straight after
+  itself, in a tab on the right edge of the screen at the top of the song, where it stays as the song scrolls. A tap goes to the section. On a screen narrower than 48rem the tab is
+  closed to a button with an arrow, and the list folds out under it, in the one block; choosing, a touch elsewhere or Escape closes it. It takes no room from the song. Its background is see-through, so that a
+  chord under it can be read, with no blur; the phone's open list is nearly solid, as it is over the words.
+  Its text is small, light and grey, so that it does not draw the eye from the words and chords (the owner), but each row is 44px, as it is tapped while playing.
+- It is not shown in edit mode, nor over a lead sheet that is showing.
+- **Print** has the order as a line of codes under the title (docs/PRINTING.md).
+- A song's own page in the library is as it was.
+- An edited default in another order than the lead sheet's turns its sheet music off, as one the leader sets does.
+
+Not built: marking the section the song is at. Where that is, from a scroll position, is not clear on a screen that shows several sections
+or two columns, or for a section that is sung more than once and drawn once.
 
 ## What it replaces and what it keeps
 

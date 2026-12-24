@@ -88,6 +88,16 @@ export class RealBookPreferenceEvent extends Event {
   }
 }
 
+/** Whether songs show their structure, each section once, changed (sent on window) */
+export class StructureViewerEvent extends Event {
+  static readonly type = 'preferences:structure-viewer-changed'
+  readonly enabled: boolean
+  constructor(enabled: boolean) {
+    super(StructureViewerEvent.type)
+    this.enabled = enabled
+  }
+}
+
 /** The section display defaults changed (sent on window) */
 export class SectionDefaultsEvent extends Event {
   static readonly type = 'preferences:section-defaults-changed'
@@ -247,6 +257,7 @@ const noteNames = definePreference<NoteNames>({
   changed: names => new NoteNamesPreferenceEvent(names),
 })
 const realBook = flag('lead-sheet-real-book', on => new RealBookPreferenceEvent(on))
+const structureViewer = flag('structure-viewer', on => new StructureViewerEvent(on))
 
 const MUSICIAN_TYPE_KEY = 'musician_type'
 const musicianType = definePreference<MusicianType>({
@@ -438,6 +449,13 @@ export const getRealBookPreference = (): boolean => realBook.get()
 export const setRealBookPreference = (value: boolean) => realBook.set(!!value)
 
 /**
+ * Whether a song in a setlist shows its structure beside it, with each section drawn once (docs/RECONCILE.md, "The structure viewer").
+ * This device's own, as it is being tried out
+ */
+export const getStructureViewer = (): boolean => structureViewer.get()
+export const setStructureViewer = (value: boolean) => structureViewer.set(!!value)
+
+/**
  * What the person plays: the type they chose, unless that is a preset and the switches have been
  * changed since (the capo control turned on elsewhere, say), when it is the preset the switches
  * now make, or `custom` if they make none. A person who set them one by one chose `custom`.
@@ -544,6 +562,7 @@ declare global {
     [AccidentalsPreferenceEvent.type]: AccidentalsPreferenceEvent
     [NoteNamesPreferenceEvent.type]: NoteNamesPreferenceEvent
     [RealBookPreferenceEvent.type]: RealBookPreferenceEvent
+    [StructureViewerEvent.type]: StructureViewerEvent
     [SectionDefaultsEvent.type]: SectionDefaultsEvent
     [CapoPreferenceEvent.type]: CapoPreferenceEvent
     [TuningPreferenceEvent.type]: TuningPreferenceEvent

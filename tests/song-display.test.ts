@@ -39,6 +39,18 @@ describe('song-display', () => {
     expect(sections(display).map(section => section.label)).to.deep.equal([''])
   })
 
+  it('says where a section is, or the next that is shown, and nothing for one that is not drawn', async () => {
+    const chart = '{title: A}\n{key: G}\n\n{comment: Verse 1}\n[G]One\n\n{comment: Chorus}\n[C]Two'
+    const display = await show({ parsed: parse(chart), songIndex: 2 })
+    const [verse, chorus] = sections(display)
+    expect(display.sectionAt(0)).to.equal(verse)
+    verse.style.display = 'none'
+    expect(display.sectionAt(0)).to.equal(chorus)
+    chorus.style.display = 'none'
+    expect(display.sectionAt(0)).to.equal(null)
+    expect(display.sectionAt(9)).to.equal(null)
+  })
+
   it('draws its sections in the order it is given, a section again where it is sung again, and its times', async () => {
     const chart = '{title: A}\n{key: G}\n\n{comment: Verse 1}\n[G]One\n\n{comment: Chorus}\n[C]Two'
     const display = await show({ parsed: parse(chart), songIndex: 2 })

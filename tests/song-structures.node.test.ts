@@ -349,7 +349,7 @@ describe('runs: a section and how many times it is sung in a row', () => {
         { section: { id: 'x', name: 'Spontaneous', kind: 'other' }, times: 1 },
         { section: { id: 'y', name: '', kind: 'other' }, times: 1 },
       ]),
-      'V1 P2a C ×2 S ?'
+      'V1 P2a C×2 S ?'
     )
     assert.equal(codeOf({ id: 'q', name: 'Breakdown 3' }), 'B3')
   })
