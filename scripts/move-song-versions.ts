@@ -3,7 +3,7 @@
  * "Moving what exists"). A one-off, run by hand; a new import makes the two itself.
  *
  *   node scripts/move-song-versions.ts --library <id> --export <folder> [--backup .backups/server] [--names] [--songselect <ccli>,…] [--apply]
- *   node scripts/move-song-versions.ts --library <id> --remake [--backup .backups/server] [--apply]
+ *   node scripts/move-song-versions.ts --library <id> --remake [--read-pdfs] [--backup .backups/server] [--apply]
  *
  * It reads the newest run of a backup (`just backup`): the Cloudflare D1 database's rows, and each song's current bundle from the copy of the
  * bucket. The rows are made by the code an import uses (`derived-rows.ts`). It prints what would change, writes the SQL and the
@@ -15,6 +15,8 @@
  *
  * With `--remake` it only makes the lead sheets' versions that are there again, for songs already moved: after a change to how a chart is made
  * from its lead sheet (`GENERATOR_VERSION`). No song is moved, and none has another default. `--export` is not needed.
+ * With `--read-pdfs` each lead sheet is first read again from the song's source PDF (its newest, in the backup's copy of the bucket): after a
+ * change to how a PDF is read, which a chart made again from the stored MusicXML does not have.
  *
  * It prints titles, the names of sections and counts only: never words or chords.
  */
@@ -37,7 +39,9 @@ import { type Derived, deriveFromLeadSheet } from '../src/js/derived-chart.ts'
 import { attachLeadSheet, chartOf } from '../src/js/derived-rows.ts'
 import { readOfMelody } from '../src/js/lead-sheet.ts'
 import { ChordProParser } from '../src/js/parser.ts'
+import { writeMusicXml } from '../src/js/score-musicxml.ts'
 import { readMusicXml } from '../src/js/score-musicxml-read.ts'
+import { readScorePdf } from '../src/js/score-pdfjs.ts'
 import { type FormDocument, formDocument, isCurrent } from '../src/js/song-form-document.ts'
 import { LEAD_SHEET_SOURCE, SONGSELECT } from '../src/js/song-source.ts'
 import { chartFields, setDefaultVariant } from '../src/js/song-utils.ts'
@@ -52,10 +56,11 @@ const option = (name: string) => {
 const library = option('--library')
 const exported = option('--export')
 const remake = args.includes('--remake')
+const readPdfs = remake && args.includes('--read-pdfs')
 const backup = option('--backup') ?? '.backups/server'
 if (!library || !(exported || remake)) {
   console.error(
-    'usage: node scripts/move-song-versions.ts --library <id> (--export <folder> | --remake) [--backup .backups/server] [--names] [--songselect <ccli>,…] [--apply]'
+    'usage: node scripts/move-song-versions.ts --library <id> (--export <folder> | --remake [--read-pdfs]) [--backup .backups/server] [--names] [--songselect <ccli>,…] [--apply]'
   )
   process.exit(2)
 }
@@ -117,6 +122,15 @@ const scoreOf = (musicxml: string) => {
   const score = readMusicXml(musicxml)
   if (!score) throw new Error('a stored lead sheet that cannot be read')
   return score
+}
+/** The song's lead sheet as its newest source PDF reads today, as MusicXML: null where it has none, or it cannot be read */
+async function readAgain(songId: string): Promise<string | null> {
+  const folder = join(backup, 'r2', 'library', library as string, 'song-pdfs', songId)
+  // (the newest sorts first: `library-pdf.ts`)
+  const newest = existsSync(folder) && readdirSync(folder).sort()[0]
+  if (!newest) return null
+  const score = await readScorePdf(new Uint8Array(readFileSync(join(folder, newest))).buffer)
+  return score && writeMusicXml(score)
 }
 const sha256 = (text: string) => createHash('sha256').update(text).digest('hex')
 const sql = (value: string | number | null) =>
@@ -369,6 +383,8 @@ interface Moved {
 /** The songs whose row has another text, by the row's uuid: what is kept for them is to be found again */
 const moved = new Map<string, Moved>()
 const report = {
+  readAgain: [] as string[],
+  noPdf: [] as string[],
   moved: [] as string[],
   differ: [] as string[],
   notSongSelects: [] as string[],
@@ -403,7 +419,11 @@ for (const songId of songIds) {
   const written = new Set<string>()
   if (sheetRow && !chartRow) report.noChart.push(sheetRow.title)
   if (scored && chartRow && (sheetRow || !remake)) {
-    const musicxml = bundleOf(scored).musicxml as string
+    const before = bundleOf(scored).musicxml as string
+    const again = readPdfs ? await readAgain(songId) : null
+    if (again && again !== before) report.readAgain.push(chartRow.title)
+    if (readPdfs && !again) report.noPdf.push(chartRow.title)
+    const musicxml = again ?? before
     const score = scoreOf(musicxml)
     const chartText = bundleOf(chartRow).chordpro
     const derived = await deriveFromLeadSheet(score, musicxml, chartText)
@@ -461,7 +481,7 @@ for (const songId of songIds) {
                 sections: parse(bundleOf(row).chordpro).sections,
                 form: await formDocument(
                   bundleOf(row).chordpro,
-                  { score, musicxml },
+                  { score: scoreOf(before), musicxml: before },
                   {
                     detection: derived.detection as never,
                   }
@@ -670,6 +690,10 @@ list('Songs to be moved to two versions', report.moved, args.includes('--names')
 list('Not moved: the lead sheet differs from the chart', report.differ)
 list("Not moved: the chart is not known to be SongSelect's", report.notSongSelects)
 list('Two versions already, the lead sheet version made again', report.remade)
+if (readPdfs) {
+  list('Lead sheets that read otherwise from their PDF', report.readAgain)
+  list('Kept as they were stored: no PDF, or one that cannot be read', report.noPdf)
+}
 list('Not made again: a lead sheet version with no chart to compare it with', report.noChart)
 list('Their lead sheet version becomes the default', report.defaults)
 console.log(
