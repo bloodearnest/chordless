@@ -1,5 +1,5 @@
 import { Task } from '@lit/task'
-import { html, LitElement } from 'lit'
+import { css, html, LitElement } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import { formatRange } from '../js/chart-range.ts'
 import type { SongWithContent } from '../js/data-types.ts'
@@ -52,6 +52,7 @@ interface InfoData {
  *   <song-info-dialog id="song-info-dialog"></song-info-dialog>
  *   dialog.show(songId, { title })
  *   dialog.show(songId, { title, open: uuid }) // in the library: its other versions can be opened (song-versions:open)
+ *   dialog.show(songId, { title, open: uuid, versions: true }) // come to manage its versions: they are first
  *
  * The song is loaded from the default space's database unless `db` is
  * set. showData() shows already-loaded data (used by the dev page).
@@ -62,8 +63,15 @@ export class SongInfoDialog extends LitElement {
     library: { type: Boolean },
     _title: { state: true },
     _openUuid: { state: true },
+    _versionsFirst: { state: true },
     _data: { state: true }, // {song, appearances, loading} given to showData()
   }
+
+  static override styles = css`
+    .first {
+      margin-bottom: 1rem;
+    }
+  `
 
   declare db: ChordlessDB | null
   /** Shown in the library, where a song's structures are changed: not from a setlist, which keeps its own */
@@ -71,6 +79,8 @@ export class SongInfoDialog extends LitElement {
   declare _title: string
   /** The version that is open, whose others can be opened; empty where they cannot */
   declare _openUuid: string
+  /** Its versions are above everything else, for a person who came to manage them */
+  declare _versionsFirst: boolean
   declare _data: InfoData | null
 
   _modal: Ref<AppModal>
@@ -88,6 +98,7 @@ export class SongInfoDialog extends LitElement {
     this.library = false
     this._title = ''
     this._openUuid = ''
+    this._versionsFirst = false
     this._data = null
     // Loads the song shown by show(). A newer run supersedes an older one, so a
     // slow load can't overwrite a newer song's details.
@@ -130,13 +141,19 @@ export class SongInfoDialog extends LitElement {
    *   it. Defaults to the stored song's. Key and tempo always come from the song
    *   itself (its original), with the keys it was played in listed in its history.
    * @param options.open - The uuid of the version that is open, where another can be opened in its place
+   * @param options.versions - Show its versions first, to be managed
    */
   async show(
     songId: string,
-    { title = '', open = '' }: { title?: string; open?: string } = {}
+    {
+      title = '',
+      open = '',
+      versions = false,
+    }: { title?: string; open?: string; versions?: boolean } = {}
   ): Promise<void> {
     this._title = title
     this._openUuid = open
+    this._versionsFirst = versions
     this._data = null
     this._shown = [songId, title]
     this._load.run([songId, title])
@@ -191,13 +208,28 @@ export class SongInfoDialog extends LitElement {
     this._modal.value?.show()
   }
 
+  _renderVersions(song: SongWithContent) {
+    return html`<song-versions
+      .songId=${song.id}
+      .db=${this.db}
+      .openUuid=${this._openUuid}
+      @song-versions:open=${(_: SongVersionOpenEvent) => this.close()}
+      @song-versions:changed=${(event: SongVersionsChangedEvent) => {
+        // (the song is gone: so is what the dialog shows)
+        if (event.songDeleted) this.close()
+      }}
+    ></song-versions>`
+  }
+
   _renderInfo({
     song = null,
     appearances = [],
     loading = false,
     melody = null,
   }: Partial<InfoData>) {
+    const versions = song ? this._renderVersions(song) : ''
     return html`
+      ${this._versionsFirst && versions ? html`<div class="first">${versions}</div>` : ''}
       <song-info
         .song=${song}
         .appearances=${appearances}
@@ -208,16 +240,7 @@ export class SongInfoDialog extends LitElement {
       ${
         song
           ? html`<song-structures .uuid=${song.uuid} .db=${this.db} ?editable=${this.library}></song-structures>
-            <song-versions
-              .songId=${song.id}
-              .db=${this.db}
-              .openUuid=${this._openUuid}
-              @song-versions:open=${(_: SongVersionOpenEvent) => this.close()}
-              @song-versions:changed=${(event: SongVersionsChangedEvent) => {
-                // (the song is gone: so is what the dialog shows)
-                if (event.songDeleted) this.close()
-              }}
-            ></song-versions>
+            ${this._versionsFirst ? '' : versions}
             <song-history .uuid=${song.uuid} .db=${this.db}></song-history>`
           : ''
       }

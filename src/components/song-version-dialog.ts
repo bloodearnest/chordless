@@ -2,6 +2,7 @@ import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import type { SongWithContent } from '../js/data-types.ts'
 import type { ChordlessDB } from '../js/db.ts'
+import { buildUrl } from '../js/router.ts'
 import { describeOrigin } from '../js/song-source.ts'
 import { t } from '../js/text.ts'
 import { describeUse, nameOf, viewsOf } from '../js/version-views.ts'
@@ -12,7 +13,7 @@ import { buttonStyles } from './shared-styles.ts'
 /**
  * Which version of a song to open, to add to a setlist, or to have a setlist play instead of another (docs/SONG_VERSIONS.md, "Finding a song"): asked after the song is chosen, and
  * only where it has several. The default is first, then the most recently used, and each says what it offers, who added it and when, and when
- * it was last used. A chart whose lead sheet says the same is not shown, unless it is the one playing.
+ * it was last used, with a link to manage them in the library. A chart whose lead sheet says the same is not shown, unless it is the one playing.
  *
  * Usage:
  *   <song-version-dialog></song-version-dialog>
@@ -87,6 +88,15 @@ export class SongVersionDialog extends LitElement {
       .playing {
         background: var(--color-info);
         color: var(--button-text, #fff);
+      }
+      .manage {
+        margin: 1rem 0 0;
+        text-align: center;
+      }
+      .manage a {
+        display: inline-block;
+        padding: 0.5rem;
+        color: var(--color-info);
       }
       .about {
         margin-top: 0.2rem;
@@ -183,6 +193,17 @@ export class SongVersionDialog extends LitElement {
     return html`<ul>${shown.map(version => this._renderVersion(version, song))}</ul>`
   }
 
+  /** The way to rename, delete or merge them: the library, at the version playing. Not for a song of another space's, which is not in it */
+  _renderManage(song: SongWithContent) {
+    const versions = this._versions(song).filter(({ missing }) => !missing)
+    const shown = versions.find(({ uuid }) => uuid === this._playing) ?? versions[0]
+    if (!shown || song.source) return nothing
+    const url = buildUrl({ name: 'songs', songUuid: shown.uuid, versions: true })
+    return html`<p class="manage">
+      <a href=${url} @click=${() => this._modal.value?.close()}>${t('version-choose-manage')}</a>
+    </p>`
+  }
+
   override render() {
     const song = this._song
     return html`
@@ -193,7 +214,7 @@ export class SongVersionDialog extends LitElement {
           if (event.target === this._modal.value) this._closed()
         }}
       >
-        ${song ? this._renderVersions(song) : nothing}
+        ${song ? [this._renderVersions(song), this._renderManage(song)] : nothing}
       </app-modal>
     `
   }

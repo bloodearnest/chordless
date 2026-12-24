@@ -1,6 +1,6 @@
 # Song versions: one source each, chosen by song first
 
-Status: **slices 1, 2 and 3 are built (below); the rest is a design, and no data is changed until the owner approves the move.** The
+Status: **slices 1 to 4 are done (below), the move of the church's songs on 2026-12-23; the rest is a design.** The
 direction was settled with the owner on 2026-12-23; the decisions are at the end. It replaces parts of three pages, listed under
 "What it replaces". "Version" is what the app says; the code and the older pages say "variant". They are the same thing.
 
@@ -63,7 +63,8 @@ version.)
 - The same song in two spaces is two cards: each space has its own versions.
 
 `src/js/song-choice.ts` says which songs and versions are listed, `<song-version-dialog>` asks, and the Versions list in a song's
-details opens another version from an open song.
+details opens another version from an open song. Under the versions the dialog has a link, "Manage this song in the library", to the song
+in the library (`/songs/<uuid>?versions`), whose details then open with its versions first: to merge, rename or delete them.
 
 **Changing the version a setlist has (built).** A collapsed song is added to a setlist at once, as its lead sheet version: nothing is asked of
 every song added. To have another version, whoever may change the song presses the version button in the bar under its header, in edit mode
@@ -162,7 +163,7 @@ sheet version is made then (the owner wants them all as soon as the app can show
 | 1 (built) | **One reading of a sheet.** The text generated at import and what is drawn in a structure are read by the same rules (today the later fixes are for drawing only) | no |
 | 2 (built) | **Finding by song.** One card a song, the version step, the collapsed pair | no |
 | 3 (built) | **Import makes two versions**, with no question asked; the setlist's version can be changed from the song | new imports only |
-| 4 (the script is built, not run) | **The move** of the existing songs, above: every song with a lead sheet gets both versions | **yes, with approval** |
+| 4 (done 2026-12-23) | **The move** of the existing songs, above: every song with a lead sheet gets both versions | **yes, with approval** |
 | 5 | **Notation in the structure's order.** Today the lead sheet view is the whole sheet as printed | no |
 | 6 | **Tidying.** The code that places a chart's chords on a sheet's bars goes, once nothing has both | no |
 | 7 | **The editor**, as in `docs/CHART_EDITOR.md` with the rules above | as people edit |

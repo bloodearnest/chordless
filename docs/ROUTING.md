@@ -14,7 +14,7 @@ URLs are paths; the router doesn't use `#hashes` (a lint rule forbids them).
 | URL | Route | View |
 | --- | --- | --- |
 | `/`, `/?shared` (what was shared by link: `{ name: 'home', shared: true }`, its own view) | `home` | `home-view.ts` |
-| `/songs`, `/songs?q=<search>`, `/songs/<uuid>` (`?melody` on a song: its lead sheet) | `songs` | `library-view.ts` |
+| `/songs`, `/songs?q=<search>`, `/songs/<uuid>` (`?melody` on a song: its lead sheet; `?versions`: the song with its versions open to be managed, which the page takes out of the URL once they are) | `songs` | `library-view.ts` |
 | `/songs/<uuid>?clash` (a song changed in two places: which version to use), `/songs?clash` (the songs waiting for that choice: docs/SONG_CLASH.md) | `song-clash` (`songUuid` for one) | `song-clash-view.ts` |
 | `/setlist/<id>`, `/setlist/<id>/song/<n>`, `/setlist/<id>/song/<n>?melody` | `setlist` (`songIndex` -1 is the overview; `melody: true` is the song as its lead sheet) | `setlist-view.ts` |
 | `/join/<code>` (a church team's invite link: a short code; bare `/join` is where one is typed), `/join/<space id>/<code>` (an older link, which goes on to the church's page) | `join` with `code`, and `teamId` for an older one | `join-view.ts` |

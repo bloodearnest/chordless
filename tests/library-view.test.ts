@@ -9,7 +9,7 @@ import type { AppHeader } from '../src/components/app-header.ts'
 import type { AppModal } from '../src/components/app-modal.ts'
 import { KeyChangeEvent, type KeySelector } from '../src/components/key-selector.ts'
 import type { ScoreView } from '../src/components/score-view.ts'
-import { SongRangeChangedEvent } from '../src/components/song-info-dialog.ts'
+import { type SongInfoDialog, SongRangeChangedEvent } from '../src/components/song-info-dialog.ts'
 import {
   SectionActionEvent,
   SectionToggleEvent,
@@ -74,9 +74,9 @@ describe('the library view, with a song open', function () {
   const until = (condition: () => unknown, what: string) =>
     waitUntil(condition, what, { interval: 20, timeout: 5000 })
 
-  async function open(uuid = song.uuid) {
+  async function open(uuid = song.uuid, { versions }: { versions?: true } = {}) {
     view = document.createElement('library-view')
-    view.route = { name: 'songs', songUuid: uuid }
+    view.route = { name: 'songs', songUuid: uuid, ...(versions ? { versions } : {}) }
     outlet.append(view)
     await until(() => sections().length === 3, 'the song to be shown')
   }
@@ -437,6 +437,24 @@ describe('the library view, with a song open', function () {
         view.route = { name: 'songs' }
         await nothingFor()
         expect(toggle() ?? null).to.equal(null)
+      })
+    })
+
+    describe('asked for the song’s versions', () => {
+      it('opens them, first in the song’s details, and takes that out of the URL', async () => {
+        const went: unknown[] = []
+        setRouter({
+          navigate: async (url, options) => {
+            went.push([url, options])
+            return true
+          },
+        })
+        await open(song.uuid, { versions: true })
+        const details = control<SongInfoDialog>('library-song-info-dialog')
+        await until(() => details._modal.value?.hasAttribute('open'), 'the details to open')
+        await until(() => details.shadowRoot?.querySelector('song-versions'), 'its versions')
+        expect(details._versionsFirst).to.equal(true)
+        expect(went).to.deep.equal([[`/songs/${song.uuid}`, { replace: true }]])
       })
     })
 

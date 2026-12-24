@@ -1922,6 +1922,8 @@ version-choose-key = Key { $key }
 version-choose-found = Matches your search
 # Beside the version of the song that the setlist has now, where another can be chosen for it.
 version-choose-playing = In this setlist
+# A link under the list, to rename, delete or merge the versions.
+version-choose-manage = Manage this song in the library
 
 ## A song's structures, in its info dialog: the orders its sections are sung in (docs/RECONCILE.md, "Structures")
 
