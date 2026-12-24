@@ -6,7 +6,13 @@
  * (A version number for the generator comes with storing the chart: the plan, slice 1, `docs/DERIVED_CHARTS.md`.)
  */
 import type { Score, ScoreMeasure, ScoreNote } from './score.ts'
-import { goesThrough, playSteps, type SheetSection, sheetSections } from './score-structure.ts'
+import {
+  barsByPass,
+  goesThrough,
+  playSteps,
+  type SheetSection,
+  sheetSections,
+} from './score-structure.ts'
 
 /** A word (or syllable) of a line, with the chords it begins on (`''` for none) */
 export interface DerivedWord {
@@ -39,6 +45,10 @@ const EPS = 1e-6
 
 /** The bars to a line of chords with no words, where the sheet is read to be drawn */
 const CHORD_LINE_BARS = 4
+
+/** The least silence (in beats) before words that lead into the next section: shorter where no row of words sings the bar they are in */
+const LEAD_IN_REST = 1
+const UNSUNG_REST = 0.5
 
 /** A silence this long (in beats) after a word is the end of a phrase: a shorter one, of a beat, is a breath */
 const PHRASE_END = 2
@@ -122,10 +132,10 @@ function playsIn(measures: ScoreMeasure[], i: number, pass: number): boolean {
 }
 
 /**
- * Where a pickup into the next section starts in the last measure of one: the first note after a silence of a beat or more (a rest,
+ * Where a pickup into the next section starts in the last measure of one: the first note after a silence (of a beat or more: a rest,
  * or time with no note) after which only notes follow, if they have words
  */
-function pickupAt(m: ScoreMeasure): number | null {
+function pickupAt(m: ScoreMeasure, least: number): number | null {
   const events = m.voices
     .flat()
     .filter(e => !e.cue)
@@ -134,7 +144,7 @@ function pickupAt(m: ScoreMeasure): number | null {
   let end = 0
   for (const n of notes) {
     const after = events.filter(e => e.start >= n.start - EPS)
-    const silent = n.start - end >= 1 - EPS
+    const silent = n.start - end >= least - EPS
     end = n.start + n.duration
     if (!silent || !after.every(e => e.kind === 'note')) continue
     return after.some(e => e.kind === 'note' && e.syllables.some(x => x.trim())) ? n.start : null
@@ -251,7 +261,7 @@ function tokensOf(
   shared: Set<number> | null = null
 ): Token[] {
   const tokens: Token[] = []
-  for (const w of windows) {
+  for (const [place, w] of windows.entries()) {
     const m = item(measures, w.index)
     const notes = sungNotes(m)
     // (a numbered ending with no words of its own for this verse shares the first it has)
@@ -263,7 +273,7 @@ function tokensOf(
       if (!s.trim()) continue
       tokens.push({
         measure: w.index,
-        bar: w.pickup ? w.index + 1 : w.index,
+        bar: w.pickup ? place + 1 : place,
         at: e.start,
         length: e.duration,
         silence: 0,
@@ -272,11 +282,12 @@ function tokensOf(
       })
     }
   }
-  // (the silence after each word: a rest of a beat or more is the end of a phrase)
+  // (the silence after each word: a rest of a beat or more is the end of a phrase. Time is as the row is sung: an ending it does not play
+  // takes none, so a word that begins before the endings and ends in the 2nd is not cut in two)
   const base: number[] = []
-  measures.reduce((total, m, i) => {
-    base[i] = total
-    return total + m.length
+  windows.reduce((total, w) => {
+    base[w.index] = total
+    return total + item(measures, w.index).length
   }, 0)
   tokens.forEach((t, k) => {
     const next = tokens[k + 1]
@@ -285,6 +296,14 @@ function tokensOf(
     t.silence = item(base, next.measure) + next.at - (here + t.length)
   })
   // (a sheet that writes a verse as "(2. The Father's ..." closes the bracket on the first word: it is the number's, not the word's)
+  // (nor is one on part of a word, "(over the ri)ver": words that are sung over the end of the section before)
+  tokens.forEach((t, k) => {
+    if (!t.join || !t.text.endsWith(')')) return
+    const open = tokens.slice(0, k + 1).findLast(each => each.text.includes('('))
+    if (!open) return
+    t.text = t.text.slice(0, -1)
+    open.text = open.text.replace('(', '')
+  })
   const first = tokens[0]
   if (first?.text.includes(')') && !first.text.includes('('))
     first.text = first.text.replace(/\)/g, '')
@@ -432,7 +451,11 @@ export function deriveSections(
     const last = s.from - 1
     // (an ending that is not the last of its brackets goes back to repeat: the lead-in under the last leaves the section)
     if (staysInRepeat(ms, last)) return null
-    const at = pickupAt(item(ms, last))
+    // (a 2nd ending that no row of the section before sings, as it has the one: its words into this one would be in neither)
+    const read = drawing?.filter(part => part.box === k - 1 + taken).map(part => part.row + 1)
+    if (read && options.lastRowLastPass) read.push(topEnding(ms, last))
+    const unsung = read?.length && !read.some(pass => playsIn(ms, last, pass))
+    const at = pickupAt(item(ms, last), unsung ? UNSUNG_REST : LEAD_IN_REST)
     if (at === null) return null
     return continuesWord(ms, item(secs, k - 1).from, last, at) ? null : { index: last, at }
   })
@@ -485,11 +508,25 @@ export function deriveSections(
       verses.length === 1 && wanted?.some(row => row > (lastRow as number))
         ? goesThrough(steps, box)
         : null
+    const passOf = (r: number) => (lastPass && r === lastRow ? lastPass : r + 1)
+    // (a pass that goes back at an ending never comes to the bars after the endings: What A Beautiful Name's Chorus 2 sings its last line
+    // again there, and its Chorus 1 does not. They are the words of the rows that do come to them, though they are written once)
+    const passes = barsByPass(steps, box, sec.from)
+    const endings = ms.findIndex((m, i) => i >= sec.from && i < sec.to && m.ending)
+    // (as far as the next repeat, which is gone through from its own first time)
+    const again = ms.findIndex((m, i) => i > endings && m.repeatStart)
+    const until = endings < 0 ? 0 : again < 0 ? sec.to : Math.min(again, sec.to)
+    const afterEndings = (w: Window) =>
+      w.index > endings && w.index < until && !item(ms, w.index).ending
+    const comesTo = (r: number, w: Window) => passes.get(passOf(r))?.has(w.index)
+    /** Whether a bar after the endings is another row's, and not this one's */
+    const isOthers = (r: number, w: Window) =>
+      passes.has(passOf(r)) && !comesTo(r, w) && wanted?.some(other => comesTo(other, w))
     /** The windows a row plays */
     const played = (r: number) => {
       const go = goes?.[r]
-      const pass = inPass(ms, windows, lastPass && r === lastRow ? lastPass : r + 1)
-      if (!go) return pass
+      const pass = inPass(ms, windows, passOf(r))
+      if (!go) return pass.filter(w => !(afterEndings(w) && isOthers(r, w)))
       // (a bar of another box, the pickup into this one or the end of its last word, is in no go of this one)
       return windows.filter(w =>
         w.pickup || w.index < sec.from || w.index >= sec.to
@@ -500,7 +537,9 @@ export function deriveSections(
     for (const r of [...new Set(wanted ?? verses)].sort((a, b) => a - b)) {
       const mine = played(r)
       const row = goes ? (lastRow as number) : r
-      const tokens = tokensOf(ms, mine, row, drawing ? sharedBars(ms, mine, row) : null)
+      const shared = drawing ? sharedBars(ms, mine, row) : null
+      for (const w of mine) if (afterEndings(w) && comesTo(r, w)) shared?.add(w.index)
+      const tokens = tokensOf(ms, mine, row, shared)
       if (!tokens.length) continue
       const after: ReturnType<typeof chordsIn> = []
       for (const c of chordsIn(ms, mine)) {

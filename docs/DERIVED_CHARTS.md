@@ -217,7 +217,7 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
 
 - **What the detector compares** (`deriveSections` and `toChordPro`): it leaves out what a chart leaves out (chords between two words
   that a chart would not write, bars with nothing sung), and is what the detector was measured with. Nobody sees it.
-- **What is stored and shown** (`sheetChart`, `src/js/sheet-chart.ts`; `GENERATOR_VERSION` 7): the lead sheet's version of the song is the
+- **What is stored and shown** (`sheetChart`, `src/js/sheet-chart.ts`; `GENERATOR_VERSION` 8): the lead sheet's version of the song is the
   lead sheet. It has:
   - **every chord the sheet has**, those between words and at the end of a line too;
   - **the sheet's own names** for its sections, never the ChordPro's, unless the sheet names none at all (docs/RECONCILE.md, "A sheet that
@@ -235,7 +235,10 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
     with no words), what the ChordPro calls the section with its words, or VERSE where it has words (a song with no names at all is its verses) and "Section" where it has none;
   - **the opening words of a section that the sheet prints at the end of another** (in the last bar of a chorus that goes back to the next verse) are
     put at the start of the section they open, where the ChordPro begins that section with them and does not sing them where the sheet has them. Where that
-    section has them already they are left out, unless a chord is on them: no chord is ever lost;
+    section has them already they are left out, though the sheet cuts the last word short at the bar line, and a chord on the first of them stays after the
+    words before it: no chord is ever lost. Words with more chords, or a full stop, are a line of the song and stay;
+  - **the bars after a box's endings** are in the rows of words that come to them (the 2nd time through), not in one that goes back at the 1st ending;
+  - **an ending nobody sings** (a 2nd ending, where the box has one row of words): its last words, after a rest, are the start of the next section;
   - **the ChordPro's capitals**, and one at the start of every line (a sheet has them where a sentence starts);
   - `{keychange}` where the sheet's key signature changes;
   - **which part of the sheet each section was made from**, after its label: the bar its box starts at and its row of words, both counted from 1:
@@ -262,22 +265,26 @@ left have a chord on them, or are not certain).
 Version 6 (2026-12-24): a phrase sung again and again is not given once more to a section that opens with it, nor taken from one the ChordPro
 ends with it. Two of the songs change.
 
-**Measured over the 137 songs, against the SongSelect ChordPro:**
+Version 8 (2026-12-24, from What A Beautiful Name): a word that begins before the endings and ends in the 2nd is one word (the ending that is not sung was
+counted as silence), a chorus that goes back does not have the line sung after the 2nd ending, brackets that close in the middle of a word are taken off,
+and openings with a chord on them are left out too (above).
+
+**Measured over the 137 songs, against the SongSelect ChordPro** (the first and last rows with version 8, the two between with an earlier one):
 
 | | authored lines reproduced exactly | line ends in the right place (F1) | section names found |
 |---|---|---|---|
 | the generator alone (the score only) | 53% | 0.69 | 3% |
 | + the ChordPro's line ends, spelling, split words | 81% | 0.90 | 3% |
 | + each section aligned with its ChordPro section, near-miss words taken from it | 85% (92% without cue lines) | 0.89 | 3% |
-| the chart that is stored and shown (`sheetChart`) | 85% | 0.89 | 4% |
+| the chart that is stored and shown (`sheetChart`) | 86% | 0.91 | 4% |
 
 The names are found so seldom because the sheet writes them in capitals and in its own way, and they are kept so. (Until 2026-12-23 the
 ChordPro's were taken, and 82% were found: a song read by its lead sheet had the ChordPro's sections.) Of the 137 songs, 113 gained chords with
 `sheetChart`, and what the detector finds did not change in any.
 
-Left over (453 lines): 226 cues and directions only the ChordPro has ("(To Chorus 1a)"), 79 lines with the same words in another order
+Left over, with an earlier version (453 lines): 226 cues and directions only the ChordPro has ("(To Chorus 1a)"), 79 lines with the same words in another order
 or grouping, 76 cut differently, 67 with a word or two different, 5 of text only the ChordPro has. Songs by the share of their lines
-reproduced exactly (cue lines counted): 98% or more 17, 95-98% 10, 90-95% 25, 80-90% 46, under 80% 39; leaving the cue lines out, 63 of
+reproduced exactly, with version 8 (cue lines counted): 98% or more 21, 95-98% 12, 90-95% 25, 80-90% 46, under 80% 33. With the earlier one, leaving the cue lines out, 63 of
 137 are at 95% or more. This is `reconcileChordPro` (`src/js/reconcile-chordpro.ts`), measured by `node scripts/derived-charts-report.ts <folder of
 exports>` (`src/js/chart-layout-score.ts`), on the songs its rules were tuned on.
 
