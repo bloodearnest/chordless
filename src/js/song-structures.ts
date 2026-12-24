@@ -197,36 +197,6 @@ export function partsFor(steps: string[], form: unknown): StructureSection[] {
   return steps.some(id => sheetIds.has(id)) ? sheet : chart
 }
 
-/** Steps with whatever is sung again straight after itself, a part or several in a row, there once */
-function withoutRepeats(steps: string[]): string[] {
-  const once: string[] = []
-  for (const step of steps) {
-    once.push(step)
-    for (let n = 1; n * 2 <= once.length; n++) {
-      if (once.slice(-n).every((id, i) => id === once[once.length - n * 2 + i])) {
-        once.splice(-n)
-        break
-      }
-    }
-  }
-  return once
-}
-
-/**
- * Whether steps are in the order the lead sheet has its sections in, so that the sheet can be read with them (docs/SONG_VERSIONS.md,
- * "Sheet music and the structure"). How many times anything is repeated does not count: only the order does. A chart's part is the
- * sheet's part bound to it. Not so where the song has no structure from its sheet to compare with
- */
-export function isSheetOrder(steps: string[], form: unknown): boolean {
-  const kept = formOf(form)
-  if (!kept?.structures.sheet) return false
-  const chartPart = new Map(
-    kept.sections.flatMap(section => section.sheet).map(part => [part.id, part.part])
-  )
-  const order = (ids: string[]) => withoutRepeats(ids.map(id => chartPart.get(id) ?? id)).join()
-  return order(steps) === order(kept.structures.sheet.steps)
-}
-
 /** Runs as one line, for a summary: "Verse 1 · Chorus ×2 · Bridge" */
 export function summaryOf(runs: Run[]): string {
   return runs

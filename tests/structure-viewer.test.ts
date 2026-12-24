@@ -2,11 +2,12 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import { StructureJumpEvent, type StructureViewer } from '../src/components/structure-viewer.ts'
 import '../src/components/structure-viewer.ts'
+import type { ViewerEntry } from '../src/js/structure-viewer.ts'
 import { must } from './must.ts'
 
 const { describe, it } = window
 
-const ENTRIES = [
+const ENTRIES: ViewerEntry[] = [
   { code: 'V1', name: 'Verse 1', times: 1, index: 0 },
   { code: 'C', name: 'Chorus', times: 2, index: 1 },
 ]
@@ -33,6 +34,15 @@ describe('structure-viewer', () => {
       'Verse 1',
       'Chorus, 2 times',
     ])
+  })
+
+  it('only says a section there is none of in the chart to go to', async () => {
+    const { element } = await show([
+      ...ENTRIES,
+      { code: 'B', name: 'Bridge', times: 1, index: null },
+    ])
+    const buttons = [...must(element.shadowRoot).querySelectorAll<HTMLButtonElement>('li button')]
+    expect(buttons.map(button => button.disabled)).to.deep.equal([false, false, true])
   })
 
   it('is nothing with no sections', async () => {

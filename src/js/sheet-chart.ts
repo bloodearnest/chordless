@@ -1,7 +1,6 @@
 /**
  * The chart a lead sheet's version of a song shows (`docs/DERIVED_CHARTS.md`, "The generator"): the sheet's own sections, by its own names,
- * with every chord it has and the words each section sings, as ChordPro. A structure drawn from the sheet (`structure-drawing.ts`) puts
- * its chords and words in lines the same way (`linesOfPart`), so a song reads the same with a structure and without.
+ * with every chord it has and the words each section sings, as ChordPro.
  *
  * Each section says which part of the sheet it was made from (`SHEET_PART`), so that the song's form has it bound exactly (`bindMade`,
  * `form-binding.ts`), with nothing to work out from its name or its words.
@@ -40,7 +39,7 @@ const isChord = (text: string) => {
 }
 
 /** Lines of the sheet as a chart's are kept: a segment for each chord, as the sheet writes it, with the words up to the next */
-export function linesOfPart(section: DerivedSection): ChartSegment[][] {
+function linesOfPart(section: DerivedSection): ChartSegment[][] {
   /** Chords with no words under them, a space between them */
   const alone = (written: string[]): ChartSegment[] => {
     const chords = written.filter(isChord)

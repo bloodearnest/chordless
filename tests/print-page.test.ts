@@ -70,7 +70,7 @@ describe('the print page', () => {
     })
   })
 
-  it('has the order a song is sung in under its title, but not over its lead sheet', async () => {
+  it('has the order a song is sung in under its title', async () => {
     await window.renderPrint({
       mode: 'everything',
       blackAndWhite: false,

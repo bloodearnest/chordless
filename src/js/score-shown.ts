@@ -5,11 +5,10 @@
  */
 import type { ScoreView } from '../components/score-view.ts'
 import type { SongDisplay } from '../components/song-display.ts'
-import type { ParsedChart, ScoreRecord } from './data-types.ts'
+import type { ScoreRecord } from './data-types.ts'
 import { melodyOfRecord } from './melody-analysis.ts'
 import type { Score } from './score.ts'
-import { drawnCues, type SongCues, songCues } from './score-section.ts'
-import type { Drawing } from './structure-drawing.ts'
+import { songCues } from './score-section.ts'
 
 /** A melody, the key it is written in, and the key to show it in */
 export interface ShownScore {
@@ -64,24 +63,14 @@ export function shownSheet(content: ParentNode | null | undefined): HTMLElement 
   return content?.querySelector<HTMLElement>('score-view:not([hidden])') ?? null
 }
 
-/** The notes and bars a song's sections have in its lead sheet: found for its chart's sections, and known for the parts of a drawing of the sheet's */
-export function cuesOf(
-  found: { melody: Score; key: string } | null,
-  parsed: ParsedChart | null,
-  drawing: Drawing | null
-): SongCues | null {
-  return drawing?.sheet ? drawnCues(found, drawing) : songCues(found, parsed)
-}
-
 /**
  * Give a song's sections the notes of its lead sheet they have (docs/LEAD_SHEETS.md, "In the chart"), or take them
  * away (with no melody).
  */
 export function attachCues(
   content: ParentNode,
-  found: { melody: Score; key: string } | null,
-  drawing: Drawing | null = null
+  found: { melody: Score; key: string } | null
 ): void {
   const display = content.querySelector<SongDisplay>('song-display')
-  if (display) display.cues = cuesOf(found, display.parsed, drawing)
+  if (display) display.cues = songCues(found, display.parsed)
 }

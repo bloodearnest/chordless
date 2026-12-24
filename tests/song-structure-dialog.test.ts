@@ -156,7 +156,7 @@ describe('song-structure-dialog', () => {
     })
 
     const removed = await open(set)
-    expect(inside(removed.element, '.note').textContent).to.contain('as its chart is written')
+    expect(inside(removed.element, '.note').textContent).to.contain('structure in the library')
     await press(removed.element, '.remove')
     expect(await removed.chosen).to.equal(null)
   })

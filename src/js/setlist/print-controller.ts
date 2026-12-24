@@ -10,10 +10,9 @@ import { licenceOfChart } from '../ccli-licence.ts'
 import type { SectionState } from '../data-types.ts'
 import { currentDisplayPreferences } from '../display-preferences.ts'
 import type { PitchId } from '../instrument-pitch.ts'
-import { getStructureViewer } from '../preferences.ts'
 import type { Score } from '../score.ts'
-import { cuesOf } from '../score-shown.ts'
-import { runsFor, shortSummaryOf } from '../song-structures.ts'
+import { songCues } from '../score-section.ts'
+import { codeWithTimes, type ViewerEntry } from '../structure-viewer.ts'
 import { traced } from '../telemetry/telemetry.ts'
 import type { Tuning } from '../tuning.ts'
 import { callWorker } from '../worker-call.ts'
@@ -37,8 +36,8 @@ export interface PrintHost {
   setlistName(): string
   /** The song's lead sheet and the key it is written in, or null if it has none */
   melodyOf(song: RuntimeSong): Promise<{ melody: Score; key: string } | null>
-  /** Whether the song is sung in another order than its lead sheet's, so that it is not printed as the sheet */
-  sheetOff(song: RuntimeSong): boolean
+  /** The order the song is sung in, as the page lists it beside the song (or over its lead sheet) */
+  structureOf(song: RuntimeSong, asSheet: boolean): ViewerEntry[]
   /** Whether the page shows the song as its lead sheet now */
   shownAsSheet(song: RuntimeSong): boolean
   /** The key to engrave the lead sheet in (the song's, for the instrument's pitch) */
@@ -58,8 +57,6 @@ export interface PrintChoice {
   songIndex: number
   title: string
   hasSheet: boolean
-  /** It has a lead sheet, but is sung in another order than the sheet's, and so cannot print as it */
-  otherOrder?: boolean
   /** The capo the page shows the song with (0 with the capo controls off): where it is above 0 the dialog offers chords with and without it */
   capo: number
 }
@@ -67,13 +64,10 @@ export interface PrintChoice {
 export async function printChoices(host: PrintHost): Promise<PrintChoice[]> {
   return Promise.all(
     host.songs.map(async song => {
-      const found = Boolean(await host.melodyOf(song))
-      const otherOrder = found && host.sheetOff(song)
       return {
         songIndex: song.songIndex,
         title: song.title,
-        hasSheet: found && !otherOrder,
-        otherOrder,
+        hasSheet: Boolean(await host.melodyOf(song)),
         capo: host.capo(song),
       }
     })
@@ -105,7 +99,7 @@ export async function buildPrintSongs(
       const found = await host.melodyOf(song)
       const content = contents[song.songIndex] ?? DEFAULT_PRINT_CONTENT
       const asSheet = printsSheet(mode, content, {
-        hasSheet: Boolean(found) && !host.sheetOff(song),
+        hasSheet: Boolean(found),
         shownAsSheet: host.shownAsSheet(song),
       })
       const author = printAuthor(song.parsed.metadata, song._canonicalSong?.author)
@@ -123,19 +117,16 @@ export async function buildPrintSongs(
           time: song.metadata.timeSignature,
           capo,
         }),
-        // (as the page draws it, in the structure a leader set for it)
-        parsed: song.drawn?.parsed ?? song.parsed,
-        order: song.drawn?.order ?? null,
-        // (the order it is sung in, where each section is there once)
-        structure:
-          song.drawn && getStructureViewer()
-            ? shortSummaryOf(runsFor(song.drawn.steps, song.form))
-            : '',
+        parsed: song.parsed,
+        structure: host
+          .structureOf(song, Boolean(asSheet && found))
+          .map(codeWithTimes)
+          .join(' '),
         capo,
         tuning: host.tuning(),
         pitch: host.pitch(song),
         annotations: host.annotations(song.songIndex),
-        cues: cuesOf(found, song.parsed, song.drawn),
+        cues: songCues(found, song.parsed),
         content,
         sheet:
           asSheet && found

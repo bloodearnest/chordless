@@ -45,13 +45,11 @@ describe('setlist-print-dialog', () => {
     expect(selects(dialog).map(sheet)).to.deep.equal([false, true])
   })
 
-  it('says why a song cannot print as its lead sheet: it has none, or is sung in another order', async () => {
-    const other = { songIndex: 2, title: 'Grace', hasSheet: false, otherOrder: true, capo: 0 }
-    const dialog = await show({ choices: [...CHOICES, other] })
+  it('says why a song cannot print as its lead sheet', async () => {
+    const dialog = await show()
     expect(selects(dialog).map(select => select.title)).to.deep.equal([
       '',
       'No lead sheet for this song',
-      'Not with this song structure',
     ])
   })
 

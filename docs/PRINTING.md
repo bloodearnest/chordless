@@ -8,11 +8,9 @@ setlist. There is no PDF library: the page is laid out by the browser and a prin
 
 Each song starts on a page of its own and runs onto more pages if it needs them. A song has its title, its writers, a line of
 "Key - G | Tempo - 72 | Time - 4/4" (and "Capo - 3"), its parts, and under them the notice SongSelect's own charts have.
-A song the leader has set a structure for is printed in it, as the page draws it (docs/RECONCILE.md, "Drawing it"; `PrintSong.order`): one sung again later is
-printed again, and one sung again straight after itself once, with "×2" after its name. Both places of a part are in the same state. An instrumental part
-with a singer's ad-libs is printed as its chords.
-With the structure viewer on (a preference, off by default: docs/RECONCILE.md, "The structure viewer"), each section is printed once, and the order is a
-line of codes under the title ("V1 C V2 C×2", `PrintSong.structure`). A song printed as its lead sheet has no such line.
+The parts are in the order the chart is written. The order they are sung in is a line of codes under the title ("V1 C V2 C×2", `PrintSong.structure`), wherever the page
+lists it (docs/RECONCILE.md, "The structure viewer"): the leader's, or the library's. A song printed as its lead sheet has the line only where the leader set an order.
+An instrumental part with a singer's ad-libs is printed as its chords.
 
 Two choices (`PrintMode`, `print-plan.ts`):
 

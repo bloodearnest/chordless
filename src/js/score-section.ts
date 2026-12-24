@@ -7,25 +7,9 @@
  */
 import type { ChartSection, ParsedChart } from './data-types.ts'
 import type { Score, ScoreMeasure } from './score.ts'
-import {
-  type ChartText,
-  goesThrough,
-  playSteps,
-  type SheetSection,
-  sheetSections,
-} from './score-structure.ts'
+import { type ChartText, type SheetSection, sheetSections } from './score-structure.ts'
 import { sungNotes } from './score-transpose.ts'
-import {
-  barsOf,
-  chartChords,
-  fromSheet,
-  MIN_PLACED,
-  type Placement,
-  placeChords,
-  sectionPlacements,
-} from './section-bars.ts'
-import type { Drawing } from './structure-drawing.ts'
-import { getKeyOffset } from './transpose.ts'
+import { type Placement, sectionPlacements } from './section-bars.ts'
 import { lyricWords } from './utils/lyric-words.ts'
 
 /** A name as the sheet and the chart are compared by: "INTRO" and "Intro", "Pre-Chorus" and "PRE CHORUS" */
@@ -210,56 +194,6 @@ export function songCues(
   const lined = measures.map((run, i) => withChartBars(run, placements[i]))
   return lined.some(Boolean) || placements.some(Boolean)
     ? { melody: found.melody, key: found.key, measures: lined, placements }
-    : null
-}
-
-/**
- * The cues of a song drawn from its lead sheet's structure (`structure-drawing.ts`): each section is a part of the sheet, so its bars are
- * the ones the sheet plays for it, and its notes the ones in its box, with nothing to match. Null where none has any to show
- */
-export function drawnCues(
-  found: { melody: Score; key: string } | null,
-  drawing: Drawing
-): SongCues | null {
-  if (!found) return null
-  const { key } = found
-  const melody = drawing.sheet?.melody ?? found.melody
-  const { sections, metadata } = drawing.parsed
-  const songKey = String(metadata.key ?? '')
-  const shift = getKeyOffset(key, songKey)
-  const boxes = sheetSections(melody)
-  const steps = playSteps(melody)
-  const measures: SongCues['measures'] = sections.map(() => null)
-  const placements: SongCues['placements'] = sections.map(() => null)
-  for (const { index, box, row } of drawing.sheet?.parts ?? []) {
-    const section = sections[index] as ChartSection
-    const goes = goesThrough(steps, box)
-    const spans = goes[row] ?? goes.at(-1)
-    const chords = chartChords(section)
-    if (spans?.length && chords.length) {
-      const step = {
-        section: box,
-        from: (spans[0] as [number, number])[0],
-        to: (spans.at(-1) as [number, number])[1],
-        spans,
-        pass: row + 1,
-      }
-      const sectionKey = section.key ?? songKey
-      const placed = placeChords(chords, barsOf(melody, step), shift, sectionKey)
-      if (placed.total && placed.matched / placed.total >= MIN_PLACED)
-        placements[index] = fromSheet(placed, shift, sectionKey)
-    }
-    const wordless = section.chordsOnly || !wordsOf(textOf(section)).length
-    if (!wordless) continue
-    const run = cueRun(
-      melody,
-      startOf(melody, boxes, box),
-      boxes[box + 1]?.from ?? melody.measures.length
-    )
-    measures[index] = withChartBars(run.length ? run : null, placements[index])
-  }
-  return measures.some(Boolean) || placements.some(Boolean)
-    ? { melody, key, measures, placements }
     : null
 }
 

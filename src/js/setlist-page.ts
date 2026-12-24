@@ -109,12 +109,7 @@ import {
   printSongs,
   sharePdf,
 } from './setlist/print-controller.ts'
-import {
-  buildRuntimeSongs,
-  drawSong,
-  parseTempoMetadata,
-  type RuntimeSong,
-} from './setlist/runtime-songs.ts'
+import { buildRuntimeSongs, parseTempoMetadata, type RuntimeSong } from './setlist/runtime-songs.ts'
 import { isJump } from './setlist/scroll-distance.ts'
 import { SectionController } from './setlist/section-controller.ts'
 import { SetlistHeader } from './setlist/setlist-header.ts'
@@ -128,7 +123,6 @@ import {
 import { WindowTuner, windowLevel } from './setlist/window-tuner.ts'
 import { controlsSetlist } from './setlist-control.ts'
 import { findSongs } from './song-choice.ts'
-import { isSheetOrder } from './song-structures.ts'
 import { getSongUserPrefs, setSongUserPref } from './song-user-prefs.ts'
 import { getLibrarySongs } from './song-utils.ts'
 import { entryPlaying } from './song-versions.ts'
@@ -137,7 +131,7 @@ import { ensureDefaultSpace, getSpaceById, listSpaces, onChordless, syncsBack } 
 import { hasUnsentChanges } from './space-data-runtime.ts'
 import { spaceTitle } from './space-label.ts'
 import { transferSetlists } from './space-transfer.ts'
-import { viewerEntries } from './structure-viewer.ts'
+import { libraryStructure, type ViewerEntry, viewerEntries } from './structure-viewer.ts'
 import { describeSetlistChange } from './sync/setlist-diff.ts'
 import { setlistContentHash } from './sync/setlist-hash.ts'
 import { mayChangeSetlist } from './team-roles.ts'
@@ -201,8 +195,6 @@ export class SetlistPage {
   _starting = true
   /** The songs shown as their melody sheet and not their lyrics, by place in the setlist: each song's own */
   _melodyOn = new Set<number>()
-  /** Those that would be, but are sung in another order than their sheet's: shown as it again when they are not (`_sheetOff`) */
-  _sheetHeld = new Set<number>()
   /** When the page was made, to say how long the setlist took to show */
   _createdAt = performance.now()
   _abort: AbortController
@@ -403,7 +395,7 @@ export class SetlistPage {
     window.addEventListener(SectionDefaultsEvent.type, this._onSectionDefaultsChanged, { signal })
     window.addEventListener('storage', this._onCapoPreferenceChange, { signal })
     window.addEventListener(CapoPreferenceEvent.type, this._onCapoPreferenceChange, { signal })
-    window.addEventListener(StructureViewerEvent.type, () => void this.#structureViewerChanged(), {
+    window.addEventListener(StructureViewerEvent.type, () => this.#showStructures(), {
       signal,
     })
     window.addEventListener(TuningPreferenceEvent.type, () => this._applyTuning(), { signal })
@@ -780,7 +772,9 @@ export class SetlistPage {
   /** A song's chart, as the page has capo, tuning, pitch and annotations now */
   _makeSongDisplay(song: RuntimeSong, index: number): SongDisplay {
     const display = document.createElement('song-display')
-    this.#setDrawing(display, song, index)
+    display.parsed = song.parsed
+    display.annotations = this.annotations.chartAnnotations(index)
+    this.#showStructure(index)
     display.songIndex = song.songIndex
     display.capo = this._capoEnabled ? song.currentCapo || 0 : 0
     display.tuning = this._tuningForDisplay()
@@ -788,26 +782,37 @@ export class SetlistPage {
     return display
   }
 
-  /** What a song's chart is drawn from: the chart as it is written, or the structure a leader set (docs/RECONCILE.md, "Structures") */
-  #setDrawing(display: SongDisplay, song: RuntimeSong, index: number): void {
-    display.parsed = song.drawn?.parsed ?? song.parsed
-    display.order = song.drawn?.order ?? null
-    display.annotations = this.annotations.chartAnnotations(index)
-    this.#showStructure(song, index)
+  /**
+   * The order a song is sung in (docs/RECONCILE.md, "The structure viewer"): the leader's for this setlist, or the library's. With its
+   * lead sheet only the leader's, as the sheet does not say it
+   */
+  structureOf(song: RuntimeSong, asSheet: boolean): ViewerEntry[] {
+    if (!getStructureViewer()) return []
+    const structure = song._setlistEntry.structure ?? (asSheet ? null : libraryStructure(song.form))
+    return viewerEntries(structure, song.form, song.parsed.sections)
   }
 
-  /** The order a song is sung in, in the corner of its place in the row (docs/RECONCILE.md, "The structure viewer"), or nothing there */
-  #showStructure(song: RuntimeSong, index: number): void {
+  /** That order, in the corner of the song's place in the row, or nothing there. Over a lead sheet there is nothing in it to go to */
+  #showStructure(index: number): void {
+    const song = this.songs[index]
     const section = this.root.querySelector<HTMLElement>(`#song-${index}`)
-    const shown = section?.querySelector('structure-viewer')
-    if (!section || !song.drawn || !getStructureViewer()) {
+    if (!song || !section) return
+    const asSheet = this._melodyOn.has(index)
+    const entries = this.structureOf(song, asSheet)
+    const shown = section.querySelector('structure-viewer')
+    if (!entries.length) {
       shown?.remove()
       return
     }
     const viewer = shown ?? document.createElement('structure-viewer')
     viewer.songIndex = index
-    viewer.entries = viewerEntries(song.drawn, song.form)
+    viewer.entries = asSheet ? entries.map(entry => ({ ...entry, index: null })) : entries
     if (!shown) section.prepend(viewer)
+  }
+
+  /** The structure viewer was turned on or off: nothing else of the page changes */
+  #showStructures(): void {
+    for (const index of this.songs.keys()) if (this._songDrawn(index)) this.#showStructure(index)
   }
 
   /** Scroll a song to one of its sections: to the top of what is seen of it, under the header where that is over the page (a phone) */
@@ -818,35 +823,6 @@ export class SetlistPage {
     const room = Number.parseFloat(getComputedStyle(song).paddingTop)
     const from = song.getBoundingClientRect().top + room
     song.scrollBy({ top: section.getBoundingClientRect().top - from, behavior: 'smooth' })
-  }
-
-  /** The structure viewer was turned on or off: every song is drawn again as it now is, where it is */
-  async #structureViewerChanged(): Promise<void> {
-    const on = getStructureViewer()
-    await Promise.all(
-      this.songs.map(async (song, index) => {
-        const { parsed } = song
-        const drawing = await drawSong(song, this._database())
-        // (turned back, or the song changed, meanwhile: the later change draws it)
-        if (this._disposed || getStructureViewer() !== on || song.parsed !== parsed) return
-        song.drawn = drawing
-        await this.#redraw(index)
-      })
-    )
-  }
-
-  /** Draw a song in the structure it now has, in the page it is in: nothing else of the page changes */
-  async #redraw(index: number): Promise<void> {
-    const song = this.songs[index]
-    const section = this.root.querySelector<HTMLElement>(`#song-${index}`)
-    const display = section?.querySelector<SongDisplay>('song-display')
-    if (!song || !section || !display) return
-    this.#setDrawing(display, song, index)
-    await display.updateComplete
-    this.sections.applyAll(section)
-    await this.applyMelodyMode(index)
-    // (the lead sheet is offered with this structure, or is not)
-    if (this.currentSongIndex === index) await this.header.showScore(song)
   }
 
   /** Whether a song has its chart in the page yet (docs/LAZY_SONGS.md) */
@@ -890,7 +866,7 @@ export class SetlistPage {
       this._scrollsWhenDrawn.delete(section.id)
       section.scrollTop = top
     }
-    if (this._melodyOn.has(index) || this._sheetHeld.has(index)) await this.applyMelodyMode(index)
+    if (this._melodyOn.has(index)) await this.applyMelodyMode(index)
   }
 
   /** How many songs are drawn now */
@@ -1117,7 +1093,7 @@ export class SetlistPage {
       songs: this.songs,
       setlistName: () => (this.currentSetlist ? setlistTitle(this.currentSetlist, 'short') : ''),
       melodyOf: song => this.melodyOf(song),
-      sheetOff: song => this.sheetOff(song),
+      structureOf: (song, asSheet) => this.structureOf(song, asSheet),
       shownAsSheet: song => this.isMelodyOn(song),
       sheetKey: (song, written) =>
         transposeKeyName(song.currentKey ?? written, this._pitchUpFor(song)),
@@ -1923,7 +1899,6 @@ export class SetlistPage {
           if (event.display === 'sheet') await this.setMelodyMode(index, true)
           else {
             if (this._melodyOn.has(index)) await this.setMelodyMode(index, false)
-            else this._sheetHeld.delete(index)
             this.sections.setSongDisplay(index, event.display)
           }
           this.header.showDisplay()
@@ -2112,7 +2087,6 @@ export class SetlistPage {
     this.songs.splice(newIndex, 0, movedRuntimeSong)
     // (a song shown as its melody sheet is still that song where it now is)
     this._melodyOn = new Set([...this._melodyOn].map(afterMove(startIndex, newIndex)))
-    this._sheetHeld = new Set([...this._sheetHeld].map(afterMove(startIndex, newIndex)))
 
     // What was set for each song (its sections shown, its capo) goes with it
     this.sections.states = renumberSongs(this.sections.states, afterMove(startIndex, newIndex))
@@ -2224,10 +2198,6 @@ export class SetlistPage {
     song.currentKey = parsed.metadata.key
     song.currentBPM = currentBPM
     this.overview.refreshSongs()
-    const drawing = await drawSong(song, this._database())
-    // (changed again meanwhile: the later change draws it)
-    if (song.parsed !== parsed) return
-    song.drawn = drawing
 
     // Update DOM (a song not drawn yet is drawn with the new text when it is: nothing to draw again)
     const drawn = this._songDrawn(songIndex)
@@ -2268,7 +2238,6 @@ export class SetlistPage {
 
   _setMelodyOn(index: number, on: boolean | undefined): void {
     if (index < 0) return
-    this._sheetHeld.delete(index)
     if (on) this._melodyOn.add(index)
     else this._melodyOn.delete(index)
   }
@@ -2280,14 +2249,6 @@ export class SetlistPage {
 
   isMelodyOn(song: RuntimeSong): boolean {
     return this._melodyOn.has(this.songs.indexOf(song))
-  }
-
-  /**
-   * Whether a song is drawn in another order than its lead sheet's, so that the sheet is not to be shown with it (docs/SONG_VERSIONS.md,
-   * "Sheet music and the structure")
-   */
-  sheetOff(song: RuntimeSong): boolean {
-    return Boolean(song.drawn && !isSheetOrder(song.drawn.steps, song.form))
   }
 
   /** The song's melody and the key it is written in, or null when it has none (docs/LEAD_SHEETS.md) */
@@ -2325,10 +2286,9 @@ export class SetlistPage {
     const content = this.root.querySelector<HTMLElement>(`#song-${index} .song-content`)
     if (!song || !content) return
     const melody = await this.melodyOf(song)
-    attachCues(content, melody, song.drawn)
+    attachCues(content, melody)
     // (a song with no melody stays in its lyrics)
     if (!melody) this._setMelodyOn(index, false)
-    const turned = this.#holdSheet(index, this.sheetOff(song))
     const found = this._melodyOn.has(index) ? melody : null
     // (a horn player reads the notes at their pitch too: docs/PERSONAL_LAYER.md)
     await showScore(
@@ -2338,18 +2298,7 @@ export class SetlistPage {
         songKey: transposeKeyName(song.currentKey ?? found.key, this._pitchUpFor(song)),
       }
     )
-    if (turned && index === this.currentSongIndex) {
-      await this.header.showScore(song)
-      this.navigateTo(index, { replace: true })
-    }
-  }
-
-  /** Put away the lead sheet a song is shown as, while it is sung in another order, or bring it back. Whether either was done */
-  #holdSheet(index: number, off: boolean): boolean {
-    const [from, to] = off ? [this._melodyOn, this._sheetHeld] : [this._sheetHeld, this._melodyOn]
-    if (!from.delete(index)) return false
-    to.add(index)
-    return true
+    this.#showStructure(index)
   }
 
   /** How far up the instrument pitch moves the notes of a song's lead sheet: the song's, the setlist's or the device's, none with the controls off */
@@ -2691,10 +2640,7 @@ export class SetlistPage {
     song._setlistEntry = saved
     this.overview.refreshSongs()
     if (this.currentSongIndex === index) this.header.showBar(song)
-    const drawing = await drawSong(song, this._database())
-    if (song._setlistEntry !== saved) return
-    song.drawn = drawing
-    await this.#redraw(index)
+    this.#showStructure(index)
   }
 
   /**
@@ -2880,7 +2826,6 @@ export class SetlistPage {
       const without = (songs: Set<number>) =>
         new Set([...songs].flatMap(at => (at === index ? [] : [at > index ? at - 1 : at])))
       this._melodyOn = without(this._melodyOn)
-      this._sheetHeld = without(this._sheetHeld)
       // Reload the setlist
       await this.renderSetlist(id)
     } catch (error) {

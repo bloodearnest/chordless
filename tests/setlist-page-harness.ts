@@ -13,7 +13,7 @@ import '../src/components/song-section.ts'
 import type { Setlist } from '../src/js/data-types.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
 import { setRouter } from '../src/js/navigation.ts'
-import { setCapoPreference, setStructureViewer, setWindowSetting } from '../src/js/preferences.ts'
+import { setCapoPreference, setWindowSetting } from '../src/js/preferences.ts'
 import { SetlistPage } from '../src/js/setlist-page.ts'
 import { setlistTemplate } from '../src/js/views/setlist-view.ts'
 import { makeEntry, makeSetlist, makeSong } from './builders.ts'
@@ -147,7 +147,7 @@ export function useSetlistPage() {
       },
     })
     setCapoPreference(false)
-    setStructureViewer(false)
+    localStorage.removeItem('structure-viewer')
     localStorage.removeItem('section_defaults')
     rig.root = document.createElement('div')
     document.body.append(rig.root)
@@ -166,7 +166,7 @@ export function useSetlistPage() {
     clearToasts()
     console.error = realError
     setCapoPreference(false)
-    setStructureViewer(false)
+    localStorage.removeItem('structure-viewer')
     localStorage.removeItem('section_defaults')
     localStorage.removeItem(`song-prefs-${rig.db.spaceId}`)
     localStorage.removeItem('setlist_window')

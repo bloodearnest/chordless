@@ -110,8 +110,6 @@ export class SongSection extends LitElement {
     songIndex: { type: Number, attribute: 'song-index', reflect: true },
     /** @type {number} Index of this section within the song */
     sectionIndex: { type: Number, attribute: 'section-index', reflect: true },
-    /** How many times in a row it is sung here, in the song's structure in the setlist (shown after its title from 2) */
-    times: { type: Number },
     /** Its words are not the song's: shown as its chords until a person asks for them (`ChartSection.chordsOnly`) */
     chordsOnly: { type: Boolean, attribute: false },
     /** @type {boolean} Whether edit mode is active */
@@ -158,7 +156,6 @@ export class SongSection extends LitElement {
 
   declare songIndex: number
   declare sectionIndex: number
-  declare times: number
   declare chordsOnly: boolean
   declare editMode: boolean
   declare hideMode: HideMode
@@ -284,19 +281,6 @@ export class SongSection extends LitElement {
       white-space: nowrap;
       margin: 0;
       padding: 0;
-    }
-
-    /* How many times in a row the structure sings it: upright, bold and dark beside the grey italic title, in a box of its own */
-    .song-section-wrapper .section-times {
-      padding: 0 0.35em;
-      border: 1px solid var(--border-color, #d5dbdb);
-      border-radius: 0.35em;
-      color: var(--text-color, #1a1a1a);
-      font-size: var(--font-lyrics);
-      font-style: normal;
-      font-weight: 700;
-      line-height: 1.2;
-      white-space: nowrap;
     }
 
     .song-section-wrapper .section-note {
@@ -695,7 +679,6 @@ export class SongSection extends LitElement {
     this._wrapper = createRef()
     this.songIndex = 0
     this.sectionIndex = 0
-    this.times = 1
     this.chordsOnly = false
     this.editMode = false
     this.hideMode = 'none'
@@ -979,7 +962,6 @@ export class SongSection extends LitElement {
           <div class="section-header">
             <div class="section-title-wrapper">
               <h3 class="section-title" data-annotation-target="title">${label}</h3>
-              ${this._renderTimes()}
               ${this.note ? html`<span class="section-note">${this.note}</span>` : ''}
               ${this._renderKeyChange()}
               ${this._renderMelodyMark()}
@@ -994,15 +976,9 @@ export class SongSection extends LitElement {
     `
   }
 
-  _renderTimes() {
-    if (this.times <= 1) return nothing
-    return html`<span class="section-times">${t('structure-times', { times: this.times })}</span>`
-  }
-
   _renderPlainSection() {
     return html`
       <div class="song-section">
-        ${this._renderTimes()}
         ${this.titleAnnotations?.length ? html`<div class="plain-annotations">${renderAnnotations(this.titleAnnotations)}</div>` : nothing}
         <div class="section-content">${this._renderContent()}</div>
       </div>

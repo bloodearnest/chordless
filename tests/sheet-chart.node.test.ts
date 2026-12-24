@@ -186,6 +186,57 @@ describe('sheetChart', () => {
     )
   })
 
+  it('leaves out words written as chords, and gives the chords after the last word their place', () => {
+    const verse = (...chords: string[]) =>
+      chartOf([
+        bar(1, 'Holy is the Lord', {
+          section: 'VERSE',
+          chords: [
+            [0, 'C'],
+            [2, 'come on'],
+          ],
+        }),
+        ...chords.map((chord, i) => bar(i + 2, '', { chords: [[0, chord]] })),
+      ]).split('\n')[2]
+    const after = (...chords: string[]) =>
+      chartOf([
+        bar(1, 'Holy is the Lord', { section: 'VERSE', chords: [[0, 'C']] }),
+        ...chords.map((chord, i) => bar(i + 2, '', { chords: [[0, chord]] })),
+      ])
+        .trimEnd()
+        .split('\n')
+        .slice(2)
+    assert.equal(verse(), '[C]Holy is the Lord')
+    assert.deepEqual(after('Am', 'F'), ['[C]Holy is the Lord [Am] [F]'])
+    // (more than two are a line, or lines, of their own)
+    const [words, ...own] = after('Am', 'F', 'G')
+    assert.equal(words, '[C]Holy is the Lord')
+    assert.deepEqual(own.join(' ').match(/\[\w+\]/g), ['[Am]', '[F]', '[G]'])
+  })
+
+  it('gives chords played between two lines to the end of the first, all but the one the next line begins on', () => {
+    const chart = '{comment: Verse}\nHoly is the Lord\nGod of all time'
+    const lines = (...chords: string[]) =>
+      chartOf(
+        [
+          bar(1, 'Holy is the Lord', { section: 'VERSE', chords: [[0, 'C']] }),
+          ...chords.map((chord, i) => bar(i + 2, '', { chords: [[0, chord]] })),
+          bar(chords.length + 2, 'God of all time', { chords: [[0, 'G']] }),
+        ],
+        chart
+      )
+        .trimEnd()
+        .split('\n')
+        .slice(2)
+    assert.deepEqual(lines(), ['[C]Holy is the Lord', '[G]God of all time'])
+    assert.deepEqual(lines('Am', 'F'), ['[C]Holy is the Lord [Am] [F]', '[G]God of all time'])
+    assert.deepEqual(lines('Am', 'F', 'D'), [
+      '[C]Holy is the Lord',
+      '[Am] [F] [D]',
+      '[G]God of all time',
+    ])
+  })
+
   it('keeps a singer’s own words over an instrumental, and says that only its chords are shown', () => {
     const sheet = [
       bar(1, 'Holy is the Lord', { section: 'VERSE', chords: [[0, 'C']] }),

@@ -88,7 +88,7 @@ song
   pre-chorus, bridge, intro, instrumental, outro, tag) and whether it has words. The id never changes when a chart or
   sheet is edited; a rename or a move changes nothing.
 - **The chart and the sheet are views onto the form.** A song shown as its chart takes its chords and words from the chart's section, and bars,
-  the notated sheet and the melody from the sheet's; one drawn in its lead sheet's structure takes all of them from the sheet ("Drawing it", below). A feature asks
+  the notated sheet and the melody from the sheet's. A feature asks
   the form for "the bars of the chorus" and gets the sheet's measures of whichever part is bound to that id, or nothing.
 - **Order is a property of the form, not of either file.** The `flow` is the order sung. A chart mostly writes each
   section once, so its own order is not the order sung (stage 2, below). The default is proposed, and confirmed by a person
@@ -254,7 +254,7 @@ so a structure could not say which of a section's places was sung, Chorus 1a or 
 
 So each part has a lasting id of its own, and every structure's steps are parts: the chart's structure the chart's, the sheet's the
 sheet's, an edited one those of the one it was edited from (its editor adds parts of that kind). A part of the sheet names the
-chart's part it is bound to, if it is one of the chart's. A song is drawn in either structure exactly ("Drawing it", below):
+chart's part it is bound to, if it is one of the chart's. Either structure can be listed exactly ("The structure viewer", below):
 
 ```
 "sections": [
@@ -321,6 +321,8 @@ intro's box, gone back to by a D.C.).
   now, so it is adopted gradually, not put on everyone). A song added to a setlist has none, and **a song with none is
   unstructured**: the chart as it is written, with nothing a structure does. Only when a leader sets one for a song (edit mode) is
   it copied in: the song's default to start from, or another of the song's structures, which the leader can then edit.
+  (Since 2026-12-24 a song with none lists the library's default beside it, "The structure viewer", below. Nothing is copied into the
+  setlist for that, and the song is still drawn as its chart is written.)
 - **Copied again from the library only when asked**: a fix to a song's structure in the library does not move one a team has
   rehearsed.
 - The leader can **edit it for this setlist** (`"edited": true`, a section repeated, left out or moved), without changing the
@@ -333,30 +335,16 @@ not from the overview, which offers a song's key alone, as a convenience: the ow
 the leader starts from one of the song's structures (the default marked) and edits it in the same editor as the library's
 (`src/components/structure-editor.ts`); with one, they edit it, start again from the song's structures, or remove it. Saving it
 is a change to the setlist, as a key is, and it is `"edited": true` once its steps differ from the copy. The live setlist
-draws the song in it at once. Having the setlist play another version of the song takes its structure off (`docs/SONG_VERSIONS.md`).
+lists it beside the song at once. Having the setlist play another version of the song takes its structure off (`docs/SONG_VERSIONS.md`).
 
-**Drawing it (built)** (`src/js/structure-drawing.ts`; the owner, 2026-12-23). A song with a structure is drawn from **the source its structure is of**, with
-nothing matched by likeness: its steps are parts, and a part says where it is written.
+**The song is drawn as its chart is written, whatever its structure** (the owner, 2026-12-24). A structure is shown as a list beside the song ("The
+structure viewer", below), and never moves, repeats or leaves out a section of it. Drawing a song in its structure was built (2026-12-23: each
+section again wherever it is sung, or once where it is first sung, from the chart or from the lead sheet) and taken out before it was used. The list says the
+order in one look, the words stay where people know them, and what came with the drawing goes: annotations placed in two texts, a lead sheet that did not
+agree with the page, and a corrected chart whose correction was not seen.
 
-- **The chart's structure draws the chart's sections**: its names, words and chords, in the structure's order.
-- **The lead sheet's draws the lead sheet's parts**: the sheet's names (CHORUS 1a), and the words and chords written in each box, read
-  as `deriveSections` reads them. The chart lends only how the words are broken into lines and spelled (`reconcileChordPro`). The version of
-  the song made from its lead sheet is written by the same code (`sheetChart`, docs/DERIVED_CHARTS.md, "The generator").
-- **Where the chart was made from the lead sheet, its sections are the sheet's parts**, already written, and are drawn as they are. This does
-  not need the lead sheet on the device; the bars and notes of each part do.
-- **An edited one draws whichever of the two it was edited from**: its steps are that one's parts.
-- One sung again straight after itself is drawn once, with its times after its title ("×2"); one sung again later is drawn in
-  full again. Both places are one part: hidden or folded in one, it is in the other. Printing is the same (docs/PRINTING.md).
-- **An instrumental part with words** (a singer's ad-libs on the recording the sheet was written from) keeps them, but is shown as its
-  chords to start with (`ChartSection.chordsOnly`); anyone can show the words. It is one where the chart's own part has no words, or, for a part the
-  chart has not got, where its kind is an intro, instrumental, interlude, turnaround or riff.
-- Chords played between two lines of words end the line before, as a chart writes them; more than two get a line of their own.
-- Where its chords are entered as something that is not a chord (words, in Nothing Else), those are left out.
-- **It is drawn as its chart where it cannot be drawn exactly**: it has no form; its chart's sections are not where the form has them (the chart was
-  edited since); its lead sheet is not on the device, or is not the one the form was read from (but for a chart made from it); or a step is not of the form.
-- A box with a 1st and a 2nd ending under one row of words is one part: sung twice it says "×2", with the 1st ending's bars.
-
-Measured on the church's library (2026-12-23): all 162 charts' structures and all 137 lead sheets' are drawn, 66 parts of the sheets' as chords only.
+An instrumental part with words (a singer's ad-libs on the recording the sheet was written from) keeps them in the chart made from the lead sheet, but is shown as its
+chords to start with (`ChartSection.chordsOnly`); anyone can show the words.
 
 **The chart made from the sheet (built)** (`bindMade`, `src/js/form-binding.ts`; 2026-12-23). Each of its sections says which part of the sheet it was
 made from, the bar its box starts at and its row of words (`{x_chordless_part: 17/2}`, docs/DERIVED_CHARTS.md, "The generator"), and is bound by that
@@ -366,14 +354,14 @@ made from, the bar its box starts at and its row of words (`{x_chordless_part: 1
 - If a section names a bar where no box starts (another sheet, or one read differently since), the whole chart is bound by its names and
   words, as any chart is.
 - Measured on the church's library (2026-12-23, from the backup of 2026-12-22), making the chart of each of the 140 songs with a lead sheet:
-  all 140 are bound this way, every box has a section, and 137 have a structure from the sheet (134 sure, 3 with `ending-mark`), each drawn
-  as the chart's own sections. The other three (All Hail The Lamb, I Love You Lord, Our God He Reigns) are sheets that name no sections, and
+  all 140 are bound this way, every box has a section, and 137 have a structure from the sheet (134 sure, 3 with `ending-mark`), its
+  parts the chart's own sections. The other three (All Hail The Lamb, I Love You Lord, Our God He Reigns) are sheets that name no sections, and
   had none by either version until the chart's names were put on them (next). Bound by words, 134 had one.
 
 **A sheet that names no sections (built)** (`namedByChart`, `src/js/sheet-names.ts`; `FORM_VERSION` 10, `GENERATOR_VERSION` 4; the owner,
 2026-12-23). Three of the church's 140 sheets have no box over any bar. Where the song's chart names at least two sections, the words of each
 are found on the sheet, and a box with the chart's name is put at the bar they start at. Everything that reads the sheet's boxes for its
-structure then reads those: the form, the chart made from the sheet, and the drawing.
+structure then reads those: the form, and the chart made from the sheet.
 
 - **The order is still the sheet's own**, from its repeats, endings and coda. Only the names, and where one section ends and the next
   begins, come from the chart. The structure says so (`"names": "chart"`), and the "Structure" part has a line about it under the sheet's column.
@@ -383,16 +371,12 @@ structure then reads those: the form, the chart made from the sheet, and the dra
 - A section without words (an instrumental, an ending) is the bars with nothing sung after the section the chart writes it after. One with
   no such bars is not on the sheet.
 - **The names are of the reading, not of the sheet**: the MusicXML that is kept, the lead sheet that is shown, and what the detector compares
-  have none. So a drawing puts the names on again from the chart as it is now. If the chart has changed so that they fall elsewhere, the
-  song is shown as its chart until its form is worked out again.
+  have none.
 - **A song of one section** that neither the chart nor the sheet names (All Hail The Lamb, I Love You Lord) has a structure of that section,
   shown as "Whole song" where the chart has no name for it.
 - Measured on the church's library (2026-12-23, from the backup of 2026-12-22): all 140 songs with a lead sheet have a structure from the sheet,
   137 of them sure (3 with `ending-mark`), and no song but those three changes. Our God He Reigns is Verse 1, Chorus, Instrumental, Verse 2,
   Chorus, Instrumental, Verse 3, Chorus, Ending, by its SongSelect chart and by the one made from the sheet.
-
-**An open problem: a corrected chart.** A chart can be edited in the app and a lead sheet cannot, so a correction to a chart's words or chords does not
-reach the song where it is drawn from its lead sheet. The owner, 2026-12-23: a problem for later; assume no corrected charts for now.
 
 From #680 until this was decided a song added to a setlist was given a copy of its default, and the church's ten newest setlists
 were given them by a backfill: nobody chose those, and `scripts/clear-setlist-structures.ts` takes them out.
@@ -420,28 +404,31 @@ sheet's may be wrong. In the library (not from a setlist's song info, where they
 choice), edits one (its sections moved up or down, taken out or added, and how many times each is sung in a row, "Chorus ×2", set with − and +; saved as the edited one, the default from then on), or
 removes the edited one (the default goes back to the person's choice, or the code's). The change is made to the song's form on the
 device and sent by the library's sync, as any change to a song's details: the Worker already takes a song's `form`. A setlist's
-copy is edited, and drawn, as above.
+copy is edited as above.
 
-**The structure viewer (built, off by default)** (the owner, 2026-12-24). A preference, "Show the structure beside each song"
-(`structure-viewer` in localStorage: the device's own, not synced). With it off nothing changes, the order a song is drawn in included. With it on:
+**The structure viewer (built)** (the owner, 2026-12-24): the order a song's sections are sung in, listed beside the song in a setlist. It is there for every
+song that has one, with nothing to turn on; a preference, "Show the structure beside each song" (`structure-viewer` in localStorage: the device's
+own, not synced), turns it off.
 
-- **Which songs**: one the leader has set a structure for, and one whose default in the library is its lead sheet's structure or one a person
-  edited (`libraryStructure`, `src/js/structure-viewer.ts`). The order suggested from a chart is a guess: a song with only that is drawn as its
-  chart, with no viewer. So is one that cannot be drawn exactly ("Drawing it", above).
-- **Each section is drawn once**, where it is first sung (`drawnOnce`), and the viewer says the order. "×2" stays after a section's title only
-  where it is sung as many times every time.
-- **The viewer** (`src/components/structure-viewer.ts`): the short codes in the order sung, "C×2" for one sung again straight after
-  itself, in a tab on the right edge of the screen at the top of the song, where it stays as the song scrolls. A tap goes to the section. On a screen narrower than 48rem the tab is
+- **Which order** (`structureOf`, `src/js/setlist-page.ts`): the leader's for this setlist where they set one, else the library's default
+  (`libraryStructure`, `src/js/structure-viewer.ts`): the lead sheet's, or one a person edited or chose. A leader sets one only to sing the song differently that week.
+- **Not a guess.** The order suggested from a chart is one: tried on the songs whose lead sheet says the order, it was wrong for more than half. So a song with
+  only that has no list until a person has checked it, in the library ("Structure" in the song's info: Edit, then Save, changed or not, which keeps it as the edited one).
+  In the backup of 2026-12-24 that is 14 of the 154 songs. Nor is there a list where a step is not in the song's form: an order with a section left out is a wrong one.
+- **The names are the chart's**, as that is what is on the screen: a step that is a part of the lead sheet goes by the section of the chart it is bound to.
+- **The list** (`src/components/structure-viewer.ts`): the short codes in the order sung, "C×2" for one sung again straight after
+  itself, in a tab on the right edge of the screen at the top of the song, where it stays as the song scrolls. A tap goes to the section (one that is hidden, to the next that is not);
+  where the chart was changed and the section is not found, there is nothing to tap. On a screen narrower than 48rem the tab is
   closed to a button with an arrow, and the list folds out under it, in the one block; choosing, a touch elsewhere or Escape closes it. It takes no room from the song. Its background is see-through, so that a
   chord under it can be read, with no blur; the phone's open list is nearly solid, as it is over the words.
   Its text is small, light and grey, so that it does not draw the eye from the words and chords (the owner), but each row is 44px, as it is tapped while playing.
-- It is not shown in edit mode, nor over a lead sheet that is showing.
-- **Print** has the order as a line of codes under the title (docs/PRINTING.md).
+- **The lead sheet is always offered**, whatever the order. It is shown as printed, and says its own order, so over it the list is there only where the leader set one, to be read and not tapped.
+- It is not shown in edit mode.
+- **Print** has the order as a line of codes under the title, by the same rules (docs/PRINTING.md).
 - A song's own page in the library is as it was.
-- An edited default in another order than the lead sheet's turns its sheet music off, as one the leader sets does.
 
 Not built: marking the section the song is at. Where that is, from a scroll position, is not clear on a screen that shows several sections
-or two columns, or for a section that is sung more than once and drawn once.
+or two columns, or for a section that is sung more than once and written once.
 
 ## What it replaces and what it keeps
 

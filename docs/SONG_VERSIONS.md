@@ -177,32 +177,22 @@ sheet version is made then (the owner wants them all as soon as the app can show
 | 2 (built) | **Finding by song.** One card a song, the version step, the collapsed pair | no |
 | 3 (built) | **Import makes two versions**, with no question asked; the setlist's version can be changed from the song | new imports only |
 | 4 (done 2026-12-23) | **The move** of the existing songs, above: every song with a lead sheet gets both versions | **yes, with approval** |
-| 5a (built) | **No sheet music for another order.** The lead sheet view is off where a setlist's structure has the sections in another order than the lead sheet: "Sheet music and the structure", below | no |
-| 5b (later, after 6 and 7) | **Notation in the structure's order.** Today the lead sheet view is the whole sheet as printed | no |
+| 5a (taken out) | **No sheet music for another order.** Built, then taken out: the lead sheet is always offered. "Sheet music and the structure", below | no |
+| 5b (not needed) | **Notation in the structure's order.** The lead sheet view stays the whole sheet as printed | no |
 | 6 | **Tidying.** The code that places a chart's chords on a sheet's bars goes, once nothing has both | no |
 | 7 | **The editor**, as in `docs/CHART_EDITOR.md` with the rules above | as people edit |
 
 ## Sheet music and the structure (decided 2026-12-24)
 
-The lead sheet view shows the whole sheet as printed. Where a setlist plays the song in another order, the words and chords follow that order and
-the sheet does not, so two people in one team would read different songs. Two steps: the view is off there now, and the sheet is drawn in the
-structure's order later. What matters on a lead sheet is its chords and melody: its repeats, and 1st and 2nd endings, may be inaccurate.
+**The lead sheet is always offered, as printed, whatever order the setlist has** (the owner). The order is a list beside the song, over the lead sheet too where a
+leader set one (docs/RECONCILE.md, "The structure viewer"), and neither the chart nor the sheet is drawn in it. So two people in one team, one
+with the words and one with the sheet, read the same order from the same list. What matters on a lead sheet is its chords and melody: its repeats, and 1st
+and 2nd endings, may be inaccurate.
 
-### 5a (built): the view is off where the order is not the lead sheet's
+Before the list there was a rule that turned the lead sheet off where the setlist's order was another than the sheet's (slice 5a), until the sheet could be
+drawn in that order (5b). The rule is taken out, and 5b is not needed. What a trial of it found is kept here, in case it is wanted.
 
-- **The rule** (`isSheetOrder`). The lead sheet view is offered when the setlist's entry has no structure, or when its steps are in the order of the
-  lead sheet's own (`structures.sheet.steps`). **How often anything is repeated does not count:** one more chorus, or the chorus and bridge twice,
-  keeps the sheet. A section left out, moved or put in turns it off. It compares the order, not where the structure came from: a chart's
-  structure in the same order keeps the view, each of its parts being the sheet's part bound to it.
-- **What a person sees.** "Lead sheet" stays in the display choice, greyed, with the reason ("Not with this song structure"). Somebody
-  who had chosen it sees words and chords. Their choice is kept while the setlist is open, and the sheet comes back if the order does.
-- **The same rule everywhere a setlist shows a sheet:** the page, an address that asks for the sheet, and printing.
-- **Not affected.** The song in the library, where the sheet can always be read as printed. A structure that cannot be drawn: the song is shown as
-  written, so the sheet still agrees with it. The bars and notes inside the words and chords, which are already drawn for each section.
-- **Who it affects today:** nobody. In the backup of 2026-12-24 no setlist in the Gateway library has a structure set. It would matter as soon as they
-  are used: the chart's order differs from the lead sheet's in 97 of the 140 songs, repeats aside.
-
-### 5b, later: can the sheet be drawn in the structure's order?
+### Can the sheet be drawn in the structure's order?
 
 **Yes.** A trial (thrown away, not in the app) took all 140 lead sheets, changed the order of each (sections moved, one sung twice), wrote the result as
 a new score and drew it. All 140 were drawn, with no warning from Verovio. One song was looked at by eye: it read as proper sheet music, with
@@ -230,13 +220,7 @@ What is hard, most important first:
 4. **Smaller things:** ties cut where sections are parted, a key or time change (3 and 16 sheets) that has to be stated again, and hymns with several
    verses under the same notes.
 
-It is a moderate piece of work, mostly in the first three points and in checking songs by eye. The editor (slice 7) does not depend on it.
-
-### Decided (the owner, 2026-12-24)
-
-1. **Repeats do not turn the sheet off**, only another order does.
-2. **In 5b a repeat is shown as "×3"** where the bars are the same, and not written out.
-3. **5a now; 5b after slices 6 and 7.**
+It is a moderate piece of work, mostly in the first three points and in checking songs by eye.
 
 ## Later: editing a lead sheet
 

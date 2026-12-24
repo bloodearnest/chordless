@@ -128,7 +128,7 @@ describe('the setlist page: printing', () => {
     expect(paper()?.renderRoot.querySelectorAll('.where')[1].textContent).to.contain('Song 3 of 3')
   })
 
-  it('prints a song in the structure the leader set for it, and one with none as its chart', async () => {
+  it('prints the order a leader set for a song under its title, and one with none without', async () => {
     await rig.open(2)
     const song = must(rig.page.songs[0])
     song.form = {
@@ -152,13 +152,8 @@ describe('the setlist page: printing', () => {
     dialog().dispatchEvent(new PrintRequestEvent('as-set', {}, false, false))
     await waitUntil(() => printed === 1, 'it printed')
     const songs = must(seen as SetlistPrint | null).songs
-    expect(songs.map(printedSong => printedSong.order)).to.deep.equal([
-      [
-        { index: 0, times: 1 },
-        { index: 1, times: 2 },
-      ],
-      null,
-    ])
+    expect(songs.map(printedSong => printedSong.structure)).to.deep.equal(['V1 C×2', ''])
+    expect(songs[0]?.parsed).to.equal(song.parsed)
   })
 
   it('prints the annotations the setlist has for a song, drawn with it', async () => {
