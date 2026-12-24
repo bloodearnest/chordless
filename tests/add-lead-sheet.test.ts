@@ -244,6 +244,10 @@ describe('add-lead-sheet', () => {
     element.stage = works
     await whileScoresCannotBeSaved(async () => {
       choose(element)
+      // (the last failure is still shown until the page is drawn again: without this it is taken for the new one, and the lead sheet
+      // is saved after all, in the middle of the next test)
+      await element.updateComplete
+      expect($(element, '[role="alert"]')).to.equal(null)
       await waitFor(
         () => $(element, '[role="alert"]')?.textContent === 'Could not add the lead sheet.'
       )
