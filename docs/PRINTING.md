@@ -12,7 +12,7 @@ A song the leader has set a structure for is printed in it, as the page draws it
 printed again, and one sung again straight after itself once, with "×2" after its name. Both places of a part are in the same state. An instrumental part
 with a singer's ad-libs is printed as its chords.
 With the structure viewer on (a preference, off by default: docs/RECONCILE.md, "The structure viewer"), each section is printed once, and the order is a
-line of codes under the title ("V1 C V2 C ×2", `PrintSong.structure`). A song printed as its lead sheet has no such line.
+line of codes under the title ("V1 C V2 C×2", `PrintSong.structure`). A song printed as its lead sheet has no such line.
 
 Two choices (`PrintMode`, `print-plan.ts`):
 

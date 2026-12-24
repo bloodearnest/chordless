@@ -78,7 +78,7 @@ describe('song-bar', () => {
       'Song structure: Verse 1 · Chorus ×2'
     )
     // (in short where there is room: a tablet)
-    expect(box(element, 'structure').querySelector('.words')?.textContent).to.equal('V1 C ×2')
+    expect(box(element, 'structure').querySelector('.words')?.textContent).to.equal('V1 C×2')
     let asked = 0
     element.addEventListener(SongBarStructureEvent.type, () => asked++)
     box(element, 'structure').click()

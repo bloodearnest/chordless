@@ -82,7 +82,7 @@ test('on a tablet the order is listed beside the song, stays as it scrolls, and 
   await page.setViewportSize({ width: 768, height: 500 })
   await openHymn(page)
   const viewer = page.locator('#song-0 structure-viewer')
-  await expect(viewer.getByRole('listitem')).toHaveText(['V1', 'C', 'V2', 'C', 'V3', 'C ×2'])
+  await expect(viewer.getByRole('listitem')).toHaveText(['V1', 'C', 'V2', 'C', 'V3', 'C×2'])
   await expect(viewer.getByRole('button', { name: 'Song structure' })).toBeHidden()
   expect(await labels(page)).toEqual(['Verse 1', 'Chorus', 'Verse 2', 'Verse 3'])
 

@@ -212,7 +212,7 @@ export class StructureViewer extends LitElement {
             type="button"
             aria-label=${times > 1 ? t('structure-times-label', { section: name, times }) : name}
             @click=${() => this.#jump(index)}
-          >${code}${times > 1 ? ` ${t('structure-times', { times })}` : ''}</button></li>`
+          >${code}${times > 1 ? t('structure-times', { times }) : ''}</button></li>`
         )}
       </ol>
     </nav>`

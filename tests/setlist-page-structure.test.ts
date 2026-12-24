@@ -391,7 +391,7 @@ describe('the setlist page: a song in its lead sheet’s structure', () => {
       ])
       const printed = async (as: 'both' | 'sheet') =>
         (await buildPrintSongs(rig.page._printHost(), 'everything', { 0: as }))[0]
-      expect((await printed('both'))?.structure).to.equal('V1 C V1 C ×2')
+      expect((await printed('both'))?.structure).to.equal('V1 C V1 C×2')
       expect((await printed('both'))?.order).to.have.length(2)
       await turn(false)
       await waitUntil(() => parts().length === 4, 'the song written out')

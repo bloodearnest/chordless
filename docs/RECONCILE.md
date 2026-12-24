@@ -328,7 +328,7 @@ intro's box, gone back to by a D.C.).
   longer in the song's form is left out.
 
 **Setting it (built)**: in a setlist's edit mode, a leader sets it from the song itself: the structure button in the bar under
-the song's header (highlighted once the song has one, with its short codes on a tablet: "V1 P1 C ×2 B"; `src/components/song-bar.ts`;
+the song's header (highlighted once the song has one, with its short codes on a tablet: "V1 P1 C×2 B"; `src/components/song-bar.ts`;
 not from the overview, which offers a song's key alone, as a convenience: the owner). It opens a dialog (`src/components/song-structure-dialog.ts`): with none,
 the leader starts from one of the song's structures (the default marked) and edits it in the same editor as the library's
 (`src/components/structure-editor.ts`); with one, they edit it, start again from the song's structures, or remove it. Saving it
@@ -430,7 +430,7 @@ copy is edited, and drawn, as above.
   chart, with no viewer. So is one that cannot be drawn exactly ("Drawing it", above).
 - **Each section is drawn once**, where it is first sung (`drawnOnce`), and the viewer says the order. "×2" stays after a section's title only
   where it is sung as many times every time.
-- **The viewer** (`src/components/structure-viewer.ts`): the short codes in the order sung, "C ×2" for one sung again straight after
+- **The viewer** (`src/components/structure-viewer.ts`): the short codes in the order sung, "C×2" for one sung again straight after
   itself, in a tab on the right edge of the screen at the top of the song, where it stays as the song scrolls. A tap goes to the section. On a screen narrower than 48rem the tab is
   closed to a button with an arrow, and the list folds out under it, in the one block; choosing, a touch elsewhere or Escape closes it. It takes no room from the song. Its background is see-through, so that a
   chord under it can be read, with no blur; the phone's open list is nearly solid, as it is over the words.

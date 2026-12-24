@@ -78,11 +78,11 @@ describe('the print page', () => {
       columns: 1,
       setlistName: '',
       display: currentDisplayPreferences(),
-      songs: [{ ...song(0), structure: 'V1 C ×2' }, song(1)],
+      songs: [{ ...song(0), structure: 'V1 C×2' }, song(1)],
     })
     const paper = document.querySelector<SetlistPrint>('setlist-print')
     const lines = [...(paper?.renderRoot.querySelectorAll('.structure') ?? [])]
-    expect(lines.map(line => line.textContent)).to.deep.equal(['V1 C ×2'])
+    expect(lines.map(line => line.textContent)).to.deep.equal(['V1 C×2'])
   })
 
   it('draws again from the start when it is asked again', async () => {

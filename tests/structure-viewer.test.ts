@@ -28,7 +28,7 @@ describe('structure-viewer', () => {
   it('says each section by its code, and by its name to a screen reader', async () => {
     const { element } = await show()
     const buttons = [...must(element.shadowRoot).querySelectorAll('li button')]
-    expect(buttons.map(button => button.textContent?.trim())).to.deep.equal(['V1', 'C ×2'])
+    expect(buttons.map(button => button.textContent?.trim())).to.deep.equal(['V1', 'C×2'])
     expect(buttons.map(button => button.getAttribute('aria-label'))).to.deep.equal([
       'Verse 1',
       'Chorus, 2 times',

@@ -49,7 +49,7 @@ export interface PrintSong {
   states?: SectionState[]
   /** The order its parts are drawn in, where a leader set its structure (`Drawing.order`); null or none: as `parsed` has them */
   order?: DrawnStep[] | null
-  /** The order its sections are sung in, as short codes ("V1 C ×2 B"), where the chart has each once (the structure viewer); '' for none */
+  /** The order its sections are sung in, as short codes ("V1 C×2 B"), where the chart has each once (the structure viewer); '' for none */
   structure?: string
 }
 
