@@ -3,7 +3,7 @@
  * (`docs/DERIVED_CHARTS.md`, "The generator"). The words, chords and bars stay the sheet's; what is taken from the ChordPro is what
  * the sheet does not say: where a line ends, how a word is spelt and which have capitals, a word the sheet prints in two pieces, and
  * which section the words sung into it from the end of another belong to. Over
- * 137 songs this lifts the lines reproduced exactly from 53% to about 85%.
+ * 137 songs this lifts the lines reproduced exactly from 53% to about 86%.
  *
  * Nothing here reads or writes stored data, and the same inputs always give the same text.
  */
@@ -64,7 +64,8 @@ export function indexChart(chordpro: string): ChartIndex {
       const words = text
         .replace(/\s-\s/g, '')
         .split(/\s+/)
-        .filter(w => lettersOf(w))
+        // (a chord whose bracket is not closed is part of the word after it: no spelling to take)
+        .filter(w => lettersOf(w) && !w.includes('['))
         .map(surface => ({ surface, key: keyOf(surface) }))
       if (words.length) lines.push(words)
     }
@@ -175,7 +176,10 @@ function distance(a: string, b: string): number {
   return (rows[a.length] as number[])[b.length] as number
 }
 
-/** The section of the ChordPro the words are of: the one with most of their word pairs, and how large a share that is */
+/**
+ * The section of the ChordPro the words are of: the one with most of their word pairs, and how large a share that is. Of two with as many
+ * (an ending that sings the last line of the chorus), it is the one with the fewest others.
+ */
 function sectionOf(
   keys: string[],
   chart: ChartIndex
@@ -183,13 +187,15 @@ function sectionOf(
   const mine = new Set(pairsOf(keys))
   let best: ChartSection | null = null
   let share = 0
+  let size = 0
   for (const section of chart.sections) {
     const theirs = new Set(section.lines.flatMap(line => pairsOf(line.map(w => w.key))))
     let shared = 0
     for (const pair of mine) if (theirs.has(pair)) shared++
     const score = shared / Math.max(1, mine.size)
-    if (score > share) {
+    if (score > share || (best && score === share && theirs.size < size)) {
       share = score
+      size = theirs.size
       best = section
     }
   }
@@ -273,6 +279,8 @@ interface ReadSection {
   words: Word[]
   ends: boolean[]
   matched: ChartSection | null
+  /** The chords of the words it ended with that are another section's (`placeOpenings`): they are played with no words */
+  played: string[]
 }
 
 /** Read a section's words, spelt and joined as the ChordPro has them */
@@ -284,10 +292,17 @@ function readSection(section: DerivedSection, chart: ChartIndex): ReadSection {
     words.map(w => unelide(w.raw)),
     chart
   )
-  return { words, ends, matched: share >= 0.5 ? match : null }
+  return { words, ends, matched: share >= 0.5 ? match : null, played: [] }
 }
 
-const hasChord = (words: Word[]) => words.some(word => word.pieces.some(piece => piece.chord))
+const chordsOn = (words: Word[]) =>
+  words.flatMap(word => word.pieces.flatMap(piece => piece.chord.split(' ').filter(chord => chord)))
+
+/** Whether words with a chord on them are a line of their own, and not on their way into another: more than the first has one, or they end a sentence */
+const isLine = (words: Word[]) =>
+  chordsOn(words.slice(1)).length > 0 ||
+  (chordsOn(words).length > 0 &&
+    /[.!?]["”’)]*\s*$/.test(words.flatMap(word => word.pieces.map(piece => piece.text)).join('')))
 
 /** The most words sung into a section from the bars before it */
 const MOST_OPENING_WORDS = 8
@@ -295,7 +310,8 @@ const MOST_OPENING_WORDS = 8
 /**
  * The opening words of a section are often printed in the last bar of another: of the one before it, or of a chorus that goes back to the
  * next verse. Where the ChordPro begins a section with the last words of this one, and does not sing them here, they are put at the start of
- * the section they open. Where that one has them already (each time round has its own), they are left out here, unless a chord is on them.
+ * the section they open. Where that one has them already (each time round has its own), they are left out here, and the chords on them stay.
+ * The last of them may be a part of a word that ends in the section they open ("the ri" for "the river").
  */
 function placeOpenings(sections: ReadSection[], chart: ChartIndex) {
   const keys = sections.map(({ words }) => words.map(w => unelide(w.raw)))
@@ -308,6 +324,7 @@ function placeOpenings(sections: ReadSection[], chart: ChartIndex) {
     for (let count = Math.min(MOST_OPENING_WORDS, mine.length - 1); count > 0; count--) {
       const tail = mine.slice(-count)
       if (follows(chart, mine[mine.length - count - 1] as string, tail[0] as string)) continue
+      const cut = chart.vocabulary.has(tail[count - 1] as string) ? null : tail.pop()
       if (endsWith(from.matched?.lines.flat().map(w => w.key) ?? [], tail)) {
         // (the ChordPro ends this section with them too: they are its own, unless they are here twice)
         if (!endsWith(mine.slice(0, -count), tail)) break
@@ -316,12 +333,18 @@ function placeOpenings(sections: ReadSection[], chart: ChartIndex) {
         const theirs = to.matched?.lines.flat().map(w => w.key) ?? []
         const own = keys[k] as string[]
         if (!starts(theirs, 0, tail)) return []
+        if (cut) {
+          const whole = theirs.slice(0, count)
+          return whole[count - 1]?.startsWith(cut) && starts(own, 0, whole)
+            ? [{ to, has: true }]
+            : []
+        }
         // (first: where the opening words are sung again and again, what comes after them looks the same with or without them)
         if (starts(own, 0, theirs.slice(0, count + 1))) return [{ to, has: true }]
         return starts(theirs, count, own.slice(0, 2)) ? [{ to, has: false }] : []
       })
       const to = opened.filter(({ has }) => !has).map(({ to }) => to)
-      if (!to.length && (!opened.length || hasChord(from.words.slice(-count)))) continue
+      if (!to.length && (!opened.length || isLine(from.words.slice(-count)))) continue
       moves.push({ from, count, to })
       break
     }
@@ -330,10 +353,10 @@ function placeOpenings(sections: ReadSection[], chart: ChartIndex) {
   const opened = new Set<ReadSection>()
   for (const { from, count, to } of moves) {
     const lacking = to.filter(section => !opened.has(section))
-    const words = from.words.slice(-count)
-    // (another go of the same words has opened it: they are said twice, but no chord is lost)
-    if (!lacking.length && hasChord(words)) continue
-    from.words.splice(-count)
+    // (another go of the same words has opened it: they are said twice, but no line is lost)
+    if (!lacking.length && isLine(from.words.slice(-count))) continue
+    const words = from.words.splice(-count)
+    if (!lacking.length) from.played = chordsOn(words)
     from.ends.splice(-count)
     from.ends[from.ends.length - 1] = true
     for (const section of lacking) {
@@ -356,7 +379,7 @@ function setCapital(word: Word, capital: boolean) {
 /** One section, with the ChordPro's layout */
 function reconcileSection(
   section: DerivedSection,
-  { words, ends: generatorEnds, matched }: ReadSection,
+  { words, ends: generatorEnds, matched, played }: ReadSection,
   chart: ChartIndex
 ): LaidOutSection {
   const theirs = lineEndsOf(matched)
@@ -389,9 +412,11 @@ function reconcileSection(
       line = []
     }
   })
+  const [next = [], ...later] = section.after ?? []
   return {
     ...section,
     lines,
+    ...(played.length ? { after: [[...played, ...next], ...later] } : {}),
     chartLabel: matched ? matched.label : null,
   }
 }

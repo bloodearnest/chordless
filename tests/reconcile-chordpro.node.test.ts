@@ -315,6 +315,77 @@ describe('reconcileChordPro', () => {
       assert.equal(made[1]?.lines.flat().length, 6)
     })
 
+    it('are left out where the section they open has them, and the chord on them stays', () => {
+      const second = section('VERSE 2', [['To ', 'the ', 'river ', 'we ', 'will ', 'run ']], 2)
+      const chorus = (opening: string[], after?: string[][]) => ({
+        ...section('CHORUS', [['Praise ', 'the ', 'maker ', 'sing '], opening]),
+        ...(after ? { after } : {}),
+      })
+      const made = (opening: string[], after?: string[][]) => {
+        const [first] = reconcileChordPro([chorus(opening, after), second], chart)
+        return [first?.lines.length, first?.after]
+      }
+      assert.deepEqual(made(['To ', 'the ']), [1, undefined])
+      assert.deepEqual(made(['G|To ', 'the ']), [1, [['G']]])
+      assert.deepEqual(made(['G C|To ', 'the '], [['D', 'E'], ['F']]), [
+        1,
+        [['G', 'C', 'D', 'E'], ['F']],
+      ])
+      // (with more chords, or a full stop, they are a line of the song)
+      assert.deepEqual(made(['G|To ', 'C|the ']), [2, undefined])
+      assert.deepEqual(made(['G|To ', 'the. ']), [2, undefined])
+    })
+
+    it('are left out though the last of them is cut, where the section they open has the whole word', () => {
+      const chorus = section('CHORUS', [
+        ['Praise ', 'the ', 'maker ', 'sing '],
+        ['G|To ', 'the ', 'ri '],
+      ])
+      const second = section('VERSE 2', [['To ', 'the ', 'river ', 'we ', 'will ', 'run ']], 2)
+      const [first] = reconcileChordPro([chorus, second], chart)
+      assert.equal(first?.lines.length, 1)
+      assert.deepEqual(first?.after, [['G']])
+      // (a section that has other words after them is not opened by them)
+      const other = section('VERSE 2', [['valley ', 'we ', 'will ', 'run ']], 2)
+      assert.equal(reconcileChordPro([chorus, other], chart)[0]?.lines.length, 2)
+    })
+
+    it('are not given to an ending that has them, though the chorus sings them twice', () => {
+      const sung = [
+        '{comment: Bridge}',
+        'Over the hills we go to find the stars',
+        '',
+        '{comment: Chorus}',
+        'What a morning it is what a morning it is',
+        'The bells of the town',
+        '',
+        '{comment: Ending}',
+        'What a morning it is',
+        'The bells of the town',
+      ].join('\n')
+      const morning = ['What ', 'a ', 'morning ', 'it ', 'is ']
+      const bells = ['the ', 'bells ', 'of ', 'the ', 'town ']
+      const made = reconcileChordPro(
+        [
+          section('BRIDGE', [
+            ['Over ', 'the ', 'hills ', 'we ', 'go ', 'to ', 'find ', 'the ', 'stars '],
+            morning,
+          ]),
+          section('CHORUS', [[...morning, ...morning], bells]),
+          section('ENDING', [[...morning, ...bells]]),
+        ],
+        sung
+      )
+      assert.deepEqual(
+        made.map(({ chartLabel, lines }) => [chartLabel, lines.flat().length]),
+        [
+          ['Bridge', 9],
+          ['Chorus', 15],
+          ['Ending', 10],
+        ]
+      )
+    })
+
     it('are taken from a section whose words are not the ChordPro’s', () => {
       const other = section('TAG', [
         ['Lanterns ', 'burning ', 'over ', 'water ', 'gently '],
@@ -370,6 +441,15 @@ describe('reconcileChordPro', () => {
     const made = section('VERSE', [['Your ', 'king ', 'dom ', 'come ']])
     const [verse] = reconcileChordPro([made], chart)
     assert.match(textOf([verse as DerivedSection]), /Your kingdom come/)
+  })
+
+  it('takes no spelling from a word with a chord whose bracket is not closed', () => {
+    const chart = '{comment: Verse}\nSing to the [Glantern [C]light now'
+    const [verse] = reconcileChordPro(
+      [section('VERSE', [['Sing ', 'to ', 'the ', 'lantern ', 'light ', 'now ']])],
+      chart
+    )
+    assert.match(textOf([verse as DerivedSection]), /Sing to the lantern light now/)
   })
 
   it('takes the ChordPro’s capitals, and starts every line with one', () => {

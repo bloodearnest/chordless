@@ -440,6 +440,13 @@ describe('deriveChordPro, structure', () => {
     assert.deepEqual(lines(verse('(ooh)')), ['(ooh) Father'])
   })
 
+  it('takes off brackets that close in the middle of a word', () => {
+    const verse = (first: string) =>
+      sheet(measure(1, [`C4:1:${first}`, 'C4:1:ri)-', 'C4:2:ver'], { section: 'V' }))
+    assert.deepEqual(lines(verse('(over')), ['over river'])
+    assert.deepEqual(lines(verse('over')), ['over ri)ver'])
+  })
+
   it('has lines of eight bars, and breaks one of more', () => {
     const bars = (count: number) =>
       sheet(
@@ -561,6 +568,96 @@ describe('deriveSections, for drawing', () => {
       [1, 0, 'oh all first'],
       [1, 1, 'oh all second'],
     ])
+  })
+
+  describe('of a box with endings', () => {
+    const both = [
+      { box: 0, row: 0 },
+      { box: 0, row: 1 },
+    ]
+    const verse = (...more: ReturnType<typeof bar>[]) =>
+      melodyOf(null, [
+        sung(['lamp', 'moon'], { section: 'VERSE 1 & 2', repeatStart: true }),
+        sung(['one', ''], { ending: ending('1'), barline: 'repeat-end' }),
+        sung(['', 'two'], { ending: ending('2') }),
+        ...more,
+      ])
+
+    it('has the bars after the endings in the row that comes to them, and not in the one that goes back', () => {
+      // (What A Beautiful Name's Chorus 1 & 2: the last line is sung again after the 2nd ending)
+      assert.deepEqual(words(deriveSections(verse(sung(['again'])), { forDrawing: both })), [
+        [0, 0, 'lamp one'],
+        [0, 1, 'moon two again'],
+      ])
+      // (asked for by itself, the first row still has them: they would be in neither)
+      const first = deriveSections(verse(sung(['again'])), { forDrawing: [{ box: 0, row: 0 }] })
+      assert.deepEqual(words(first), [[0, 0, 'lamp one again']])
+    })
+
+    it('has a second repeat of the box in every row', () => {
+      // (Here For You's Bridge)
+      const score = verse(
+        sung(['stone', 'leaf'], { repeatStart: true }),
+        sung(['left'], { ending: ending('1'), barline: 'repeat-end' }),
+        sung(['right'], { ending: ending('2') })
+      )
+      assert.deepEqual(words(deriveSections(score, { forDrawing: both })), [
+        [0, 0, 'lamp one stone left'],
+        [0, 1, 'moon two leaf right'],
+      ])
+    })
+
+    it('counts neither silence nor bars for an ending the row does not play', () => {
+      // (What A Beautiful Name's Chorus 2: a word that began before the endings was cut in two at the 2nd)
+      const quarters = (number: number, text: string, over = {}) =>
+        measure(
+          number,
+          text.split(' ').map(word => `C4:1:${word}`),
+          over
+        )
+      const silent = (stop: boolean) =>
+        bar([rest({ duration: 4 })], {
+          ending: { ...ending('1'), start: false, stop },
+          ...(stop ? { barline: 'repeat-end' as const } : {}),
+        })
+      const score = melodyOf(null, [
+        quarters(1, 'Over the hills we', { section: 'CHORUS 1 & 2', repeatStart: true }),
+        quarters(2, 'go to find the'),
+        quarters(3, 'way by the ri'),
+        sung(['ver.'], { ending: { ...ending('1'), stop: false } }),
+        silent(false),
+        silent(true),
+        quarters(7, 'ver. Hear the bells', { ending: ending('2') }),
+      ])
+      const second = deriveSections(score, { forDrawing: both })[1]
+      const lines = second?.lines.map(line => line.map(w => w.text.trim()).join(' '))
+      assert.equal(
+        lines?.some(line => line.endsWith(' ri')),
+        false,
+        lines?.join(' / ')
+      )
+    })
+
+    it('has the words of an ending nobody sings in the section they lead into, after a rest of half a beat', () => {
+      const into = (forDrawing: { box: number; row: number }[], lastRowLastPass = false) =>
+        words(
+          deriveSections(
+            melodyOf(null, [
+              sung(['lamp'], { section: 'BRIDGE', repeatStart: true }),
+              sung(['one'], { ending: ending('1'), barline: 'repeat-end' }),
+              measure(4, ['C4:2:two', 'r:0.5', 'C4:1.5:Hear'], { ending: ending('2') }),
+              sung(['bells'], { section: 'ENDING' }),
+            ]),
+            { forDrawing, lastRowLastPass }
+          )
+        ).at(-1)?.[2]
+      const once = [both[0] as { box: number; row: number }, { box: 1, row: 0 }]
+      assert.equal(into(once), 'Hear bells')
+      // (the one row read with the last ending sings it)
+      assert.equal(into(once, true), 'bells')
+      // (a row that sings the ending has them)
+      assert.equal(into([...both, { box: 1, row: 0 }]), 'bells')
+    })
   })
 
   it('makes only the parts asked for', () => {

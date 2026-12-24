@@ -336,6 +336,26 @@ export function goesThrough(steps: PlayStep[], box: number): [number, number][][
   return goes
 }
 
+/** The bars of a box the sheet plays in each pass of its repeat (from 1), in the times it plays the box from its start */
+export function barsByPass(steps: PlayStep[], box: number, from: number): Map<number, Set<number>> {
+  const passes = new Map<number, Set<number>>()
+  let pass = 0
+  let last: PlayStep | null = null
+  for (const step of steps) {
+    if (step.section !== box) pass = 0
+    // (once the repeat is over its passes are counted from 1 again, but the bars after it are the same time through)
+    else if (step.from === from) pass = step.pass
+    else if (last?.to !== step.from) pass = 0
+    if (pass) {
+      const bars = passes.get(pass) ?? new Set()
+      for (const [a, b] of step.spans) for (let bar = a; bar < b; bar++) bars.add(bar)
+      passes.set(pass, bars)
+    }
+    last = step
+  }
+  return passes
+}
+
 /**
  * The lyric words of a run of measures, for a verse (0 is the first). A verse the run has no words
  * for (the chorus a second time, written once) is read from the first.
