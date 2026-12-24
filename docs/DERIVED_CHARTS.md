@@ -217,7 +217,7 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
 
 - **What the detector compares** (`deriveSections` and `toChordPro`): it leaves out what a chart leaves out (chords between two words
   that a chart would not write, bars with nothing sung), and is what the detector was measured with. Nobody sees it.
-- **What is stored and shown** (`sheetChart`, `src/js/sheet-chart.ts`; `GENERATOR_VERSION` 11): the lead sheet's version of the song is the
+- **What is stored and shown** (`sheetChart`, `src/js/sheet-chart.ts`; `GENERATOR_VERSION` 12): the lead sheet's version of the song is the
   lead sheet. It has:
   - **every chord the sheet has**, those between words and at the end of a line too;
   - **the sheet's own names** for its sections, never the ChordPro's, unless the sheet names none at all (docs/RECONCILE.md, "A sheet that
@@ -249,6 +249,8 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
   - **a new line where the sheet starts a new sentence** (a full stop, ! or ?, then a capital), only between two words the ChordPro never has next to each
     other: it says nothing about those, and everything else is laid out as it is. A capital alone is not enough (names of God have one), and a word
     sung again and again ("Oh. Oh.") stays on its line;
+  - **no marks at the end of a line** (a full stop, comma, semicolon, colon, dash, ! or ?; the owner, 2026-12-24): the sheet has them because its words
+    run on, and a new line says the same. Those within a line stay, and so do a closing quotation mark or bracket and an apostrophe (`trimMarks`);
   - `{keychange}` where the sheet's key signature changes;
   - **which part of the sheet each section was made from**, after its label: the bar its box starts at and its row of words, both counted from 1:
 
@@ -288,6 +290,9 @@ little lower (0.92 before), since each of these is an end that the ChordPro has 
 
 Version 11 (2026-12-24): the words at the edge between two sections, both ways (above), and the ChordPro’s directions left out of its words, in 63 songs. The
 measure leaves them out too, which is most of the rise in the table: measured that way, version 10 is at 94.7% of lines, and version 11 at 95.7%.
+
+Version 12 (2026-12-24): no marks at the end of a line (above), which 92% of the lines had and almost none of the ChordPro's do. 3,130 lines in all 137
+songs lose theirs; nothing else in a chart changes, and no chord moves.
 
 **Measured over the 137 songs, against the SongSelect ChordPro** (version 11):
 

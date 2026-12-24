@@ -40,6 +40,20 @@ const isChord = (text: string) => {
   return isValid || isSpecial
 }
 
+/**
+ * Take the marks off the end of a line (a full stop, a comma): a sheet writes its words as sentences, and has them where a chart has a new
+ * line. Those within a line stay, and so do a quotation's end, a bracket and an apostrophe ("singin'")
+ */
+function trimMarks(line: ChartSegment[]): void {
+  for (const segment of [...line].reverse()) {
+    segment.lyrics = segment.lyrics.replace(/[^\p{L}\p{M}\p{N}]+$/u, end =>
+      end.replace(/\s*[.,;:!?…–—]/g, '')
+    )
+    // (chords played after the last word have none of their own)
+    if (/[\p{L}\p{N}]/u.test(segment.lyrics)) return
+  }
+}
+
 /** Lines of the sheet as a chart's are kept: a segment for each chord, as the sheet writes it, with the words up to the next */
 function linesOfPart(section: DerivedSection): ChartSegment[][] {
   /** Chords with no words under them, a space between them */
@@ -76,6 +90,7 @@ function linesOfPart(section: DerivedSection): ChartSegment[][] {
   }
   playOn(section.after ?? [])
   for (const line of lines) {
+    trimMarks(line)
     const end = line.at(-1)
     if (end) end.lyrics = end.lyrics.trimEnd()
   }
