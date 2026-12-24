@@ -66,15 +66,16 @@ async function openHymn(page, order = [0, 1, 2, 1, 3, 1, 1]) {
 
 const labels = page =>
   page.locator('#song-0 song-section').evaluateAll(all => all.map(each => each.dataset.label))
-/** The smallest side of what can be tapped to go to a section */
-const smallestTarget = viewer =>
-  viewer
-    .locator('li button')
-    .evaluateAll(all =>
-      Math.min(
-        ...all.map(each => each.getBoundingClientRect()).flatMap(box => [box.width, box.height])
-      )
-    )
+/** The least width, and the heights, of what can be tapped to go to a section: wide enough for a finger, and close together */
+const targets = viewer =>
+  viewer.locator('li button').evaluateAll(all => {
+    const boxes = all.map(each => each.getBoundingClientRect())
+    return {
+      wide: Math.min(...boxes.map(box => box.width)) >= 44,
+      heights: [...new Set(boxes.map(box => Math.round(box.height)))],
+    }
+  })
+const CLOSE = { wide: true, heights: [24] }
 /** How far down the screen something is */
 const top = async locator => (await locator.boundingBox())?.y as number
 
@@ -88,7 +89,7 @@ test('on a tablet the order is listed beside the song, stays as it scrolls, and 
   await expect(viewer.getByRole('button', { name: 'Song structure' })).toBeHidden()
   expect(await labels(page)).toEqual(['Verse 1', 'Chorus', 'Verse 2', 'Verse 3'])
 
-  expect(await smallestTarget(viewer)).toBeGreaterThanOrEqual(44)
+  expect(await targets(viewer)).toEqual(CLOSE)
 
   const list = viewer.getByRole('list')
   const at = await top(list)
@@ -125,7 +126,7 @@ test('on a 320px phone a button in the corner opens the order, which stays open 
   const box = await button.boundingBox()
   await page.mouse.click((box?.x ?? 0) - 6, (box?.y ?? 0) + 20)
   await expect(list).toBeVisible()
-  expect(await smallestTarget(viewer)).toBeGreaterThanOrEqual(44)
+  expect(await targets(viewer)).toEqual(CLOSE)
   // (a touch on the words, a scroll and a tap on a section leave it open, and so does opening the page again)
   await page
     .locator('#song-0 song-section')
@@ -136,7 +137,14 @@ test('on a 320px phone a button in the corner opens the order, which stays open 
   await expect(page.locator('#song-0 song-section[data-label="Verse 3"]')).toBeInViewport({
     ratio: 0.9,
   })
-  await expect(button).toBeInViewport()
+  // (it has gone up with the header, as the song scrolled down, and comes back with it)
+  await expect(viewer).toHaveAttribute('tucked', '')
+  await expect(header).toHaveAttribute('tucked', '')
+  await expect(button).toBeHidden()
+  await page.locator('#song-0').evaluate(song => song.scrollTo({ top: 0, behavior: 'instant' }))
+  await expect.poll(under).toBeGreaterThanOrEqual(0)
+  expect(await under()).toBeLessThan(16)
+  await expect(list).toBeInViewport({ ratio: 1 })
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth

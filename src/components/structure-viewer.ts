@@ -19,7 +19,7 @@ export class StructureJumpEvent extends Event {
 
 /**
  * The order a song's sections are sung in, at the top right of the song (docs/RECONCILE.md, "The structure viewer"). It stays there as
- * the song scrolls, and takes no room of its own: it is over the chart, with a background that lets a chord under it be read (and no
+ * the song scrolls (on a phone it goes and comes back with the header: `header-autohide.ts`), and takes no room of its own: it is over the chart, with a background that lets a chord under it be read (and no
  * blur, which would hide it). On a phone it is closed to a button, which folds the list out under it, and it is then open, in every song,
  * until that button closes it. A list too long for the screen scrolls by itself, and fades where there is more of it.
  *
@@ -34,6 +34,8 @@ export class StructureViewer extends LitElement {
     songIndex: { type: Number, attribute: false },
     /** The sections in the order sung; none shows nothing */
     entries: { attribute: false },
+    /** On a phone, it is slid right off the screen (by a transform the page sets), as the header is */
+    tucked: { type: Boolean, reflect: true },
     _open: { state: true },
     _above: { state: true },
     _below: { state: true },
@@ -41,6 +43,7 @@ export class StructureViewer extends LitElement {
 
   declare songIndex: number
   declare entries: ViewerEntry[]
+  declare tucked: boolean
   declare _open: boolean
   /** There is more of the list above what is seen of it, and below */
   declare _above: boolean
@@ -56,6 +59,10 @@ export class StructureViewer extends LitElement {
       top: 0;
       height: 0;
       z-index: 2;
+    }
+
+    :host([tucked]) {
+      visibility: hidden;
     }
 
     /* A tab on the edge of the screen: over the song's margin first, and as little of the song as can be. Small, light and grey: the words
@@ -120,7 +127,7 @@ export class StructureViewer extends LitElement {
       max-height: calc(100dvh - var(--header-height, 4rem) - 9rem);
       overflow-y: auto;
       scrollbar-width: none;
-      --fade: 2.75rem;
+      --fade: 1.5rem;
     }
 
     /* More of it than there is room for: it fades at an end that has more, and the song does not scroll on from it */
@@ -146,11 +153,12 @@ export class StructureViewer extends LitElement {
       display: block;
     }
 
-    /* (every target is 44px, as they are tapped while playing: the text is small, not what is touched) */
+    /* (close together, so that a long order is seen whole and covers less of the song. It is less exact to touch, but one section off is
+       near the place) */
     li button {
       width: 100%;
       min-width: 2.75rem;
-      min-height: 2.75rem;
+      min-height: 1.5rem;
       padding: 0 0.5rem;
       text-align: left;
       white-space: nowrap;
@@ -190,6 +198,7 @@ export class StructureViewer extends LitElement {
     super()
     this.songIndex = 0
     this.entries = []
+    this.tucked = false
     this._open = getStructureOpen()
     this._above = false
     this._below = false
@@ -206,6 +215,12 @@ export class StructureViewer extends LitElement {
     super.disconnectedCallback()
     window.removeEventListener(StructureOpenEvent.type, this.#onOpen)
     this.#resizes?.disconnect()
+  }
+
+  /** How far down it goes from the top of its place, in px */
+  get reach(): number {
+    const nav = this.renderRoot.querySelector('nav')
+    return nav ? nav.offsetTop + nav.offsetHeight : 0
   }
 
   /** It was opened or closed, here or in another song */

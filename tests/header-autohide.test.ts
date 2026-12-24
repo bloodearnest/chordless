@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing'
+import '../src/components/structure-viewer.ts'
 import { autohideHeader } from '../src/js/setlist/header-autohide.ts'
 
 describe('autohideHeader', () => {
@@ -128,6 +129,62 @@ describe('autohideHeader', () => {
     scrollTo(200)
     abort.abort()
     expect(header.tucked).to.equal(false)
+  })
+
+  describe('and a song’s structure, in its corner', () => {
+    /** One that reaches 130px down: with the header's 50px, it has 180px to go to be off the screen */
+    const addStructure = async () => {
+      const viewer = document.createElement('structure-viewer')
+      viewer.entries = [{ code: 'C', name: 'Chorus', times: 1, index: 0 }]
+      section.prepend(viewer)
+      await viewer.updateComplete
+      const nav = viewer.shadowRoot?.querySelector('nav') as HTMLElement
+      nav.style.cssText = 'box-sizing: border-box; top: 10px; height: 120px'
+      return viewer
+    }
+
+    it('goes up with the header and further, and comes back as the song scrolls up', async () => {
+      const viewer = await addStructure()
+      scrollTo(40)
+      expect(viewer.style.transform).to.equal('translateY(-40px)')
+      scrollTo(120)
+      expect(header.tucked).to.equal(true)
+      expect(viewer.style.transform).to.equal('translateY(-120px)')
+      expect(viewer.tucked).to.equal(false)
+      scrollTo(400)
+      expect(viewer.style.transform).to.equal('translateY(-180px)')
+      expect(viewer.tucked).to.equal(true)
+      await viewer.updateComplete
+      expect(getComputedStyle(viewer).visibility).to.equal('hidden')
+      scrollTo(370)
+      expect(viewer.style.transform).to.equal('translateY(-150px)')
+      expect(viewer.tucked).to.equal(false)
+      scrollTo(0)
+      expect(viewer.style.transform).to.equal('')
+    })
+
+    it('is all there for a swipe to another song, and stays on a wider screen', async () => {
+      const viewer = await addStructure()
+      scrollTo(400)
+      expect(viewer.tucked).to.equal(true)
+      container.dispatchEvent(new Event('scroll'))
+      expect([viewer.tucked, viewer.style.transform]).to.deep.equal([false, ''])
+      scrollTo(800)
+      expect(viewer.tucked).to.equal(true)
+      phone = false
+      onMediaChange?.()
+      expect([viewer.tucked, viewer.style.transform]).to.deep.equal([false, ''])
+      scrollTo(1200)
+      expect(viewer.style.transform).to.equal('')
+    })
+
+    it('goes no way for one with nothing in it but the header’s', async () => {
+      const viewer = await addStructure()
+      viewer.entries = []
+      await viewer.updateComplete
+      scrollTo(400)
+      expect(viewer.style.transform).to.equal('translateY(-50px)')
+    })
   })
 
   it('takes no notice of scrolling that is not a song', () => {
