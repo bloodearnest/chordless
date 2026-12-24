@@ -24,11 +24,6 @@ song data
   differs (the key, say) or ask
 - a free-form source (who wrote a chart) can be supplied nowhere: add an optional field to the import
   and to the song's info
-- feature idea: song structure.  Have an translucent overlay on the top right
-  that shows intended structure vertically e.g. "v1 c1 v2 c2 x2 b1 x4 c1". We
-  could fill in a default by guessing based on source chordpro, but users
-  should be able to edit it per setlists, as they might structure things
-  differently.  
 - feature idea (raised 2026-10-30): a current rotation. Leaders and admins mark a set of songs as in the
   current rotation, and manage them; a team can then curate its official song list formally. Decide with it
   who may add songs to a Team and what a PA/media team may do: today only a worship leader and above

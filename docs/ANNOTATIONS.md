@@ -65,20 +65,6 @@ never kept: undoing the edit finds the line again.
 - The setlist page draws the setlist again when it loads and when a sync changes the setlist; it does
   not yet watch the chart for a fix made while it is open.
 
-## A song drawn from its lead sheet
-
-A song in its lead sheet's structure (docs/RECONCILE.md, "Drawing it") draws the sheet's parts, not the chart's sections, but its
-annotations are still kept against the chart, under the chart's names, so they are there whichever way it is shown
-(`annotations/drawn.ts`):
-
-- Each part of the sheet that is a section of the chart stands in that section's place. A part the chart has not got goes by its own name.
-- The section an annotation is of is known by name, so its line is looked for in the part drawn for that section and in no other. If the
-  sheet has not that line, the annotation is on the part's title. (The rule above, the line most like it in any section, would put it on
-  another section's words: it did for 62 of the 2,985 lines of the church's charts.)
-- A section the sheet has as two parts has its annotations on both; one drawn twice has them in both places.
-- **Nothing is healed** while a song is drawn so: an annotation put on a line of the sheet's is kept with that line.
-- One on a section the structure leaves out is not shown, and is kept.
-
 ## Layout
 
 Annotations are laid out with the chords, and spend no height where there are chords.
