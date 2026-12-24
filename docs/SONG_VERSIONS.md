@@ -163,6 +163,10 @@ added the song and when. The 3 that are two rows have their lead sheet version m
 no default is chosen again), and moves nothing: for a change to the generator, as its sections in the order they are sung (docs/DERIVED_CHARTS.md).
 It needs no export, and is a dry run unless told `--apply`, as the move is.
 
+**`--remake --read-pdfs`** first reads each lead sheet again from the song's newest source PDF, in the backup's copy of the bucket, and stores what it
+says: for a change to how a PDF is read, as the words that were missing (docs/LEAD_SHEETS.md, "Words that are easily lost"). A song with no
+PDF, or one that cannot be read, keeps the lead sheet it has and is listed. Hidden sections are followed from the old reading to the new.
+
 **Before it is run:** a dry run on a backup that reports, by title and count only, how many annotations are orphaned and how many hidden sections are
 cleared; then the owner's approval; then a backup of the library. It can be undone: the chart's text is on its new row, and the library's
 history keeps the old bundle.
