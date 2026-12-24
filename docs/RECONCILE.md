@@ -281,8 +281,17 @@ chart's part it is bound to, if it is one of the chart's. A song is drawn in eit
   section as version 2's (299 of 299), now with its exact parts; 42 songs' default structures sing a later part of a section
   (Chorus 1b, Pre-Chorus 1b), which version 2 could not say. A form is 3.2 KB in the middle and 6.7 KB at most.
 
-**The default**: a person's choice (`"by": "person"`) is kept; else the edited order where there is one; else the sheet's where
-it is sure; else the chart's. The sheet's order is **sure** where every go is bound sure to a section, it sings every section of
+**Which are offered** (the owner, 2026-12-24; `offersChart`, `src/js/song-structures.ts`). A song with a structure from its lead sheet offers
+that one, and an edited one where there is one: **not the chart's**, which stays in the form. The chart of such a song is made from the sheet,
+and its structure is only the guess: in the backup of 2026-12-24 it has each part once for 79 of the 140, and another order than the sheet's
+for 97 ("How Great Thou Art": V1 V2 V3 V4 C, for V1 C V2 C V3 C V4 C). A leader who wants another order edits the sheet's; someone who
+wants the SongSelect ChordPro chooses that version of the song. A song with no structure from a sheet offers the chart's, shown as
+"Suggested from the chart". The one exception is a sheet's structure that leaves out a section of the chart with words
+(`missing-section`, below: a section a person added to the chart, say): both are offered, as only the chart's has that section.
+
+**The default**: a person's choice (`"by": "person"`) is kept, where that structure is offered; else the edited order where there is one; else
+the sheet's, sure or not, with the reason it may be wrong shown under it; else (no sheet's, or one with `missing-section`) the chart's. It is worked out as it is
+shown (`songStructures`), so a form kept from before this needs no backfill. The sheet's order is **sure** where every go is bound sure to a section, it sings every section of
 the chart that has words, and the play order met nothing it is known to get wrong. The reader says which (`why`):
 
 - `ending-mark`: a 1st ending marked on its first bar only (Hungry);

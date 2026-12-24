@@ -226,14 +226,15 @@ test.describe('Song info', () => {
     await expect(page.locator('#library-app-header')).toContainText('Info Test Song')
     await page.locator('#library-app-header').getByRole('button', { name: 'Information' }).click()
     const structures = page.locator('#library-song-info-dialog song-structures')
-    // (closed at first, saying the default; opened, the structures side by side)
+    // (closed at first, saying the default, the lead sheet's; opened, its sections, and nothing from the chart)
     await expect(structures.locator('summary')).toContainText(
-      'Verse 1 · Pre-Chorus 1 · Chorus 1 · Bridge (Vamp)'
+      'VERSE 1 · PRE-CHORUS 1 · CHORUS 1 · INSTRUMENTAL 2'
     )
     await structures.locator('summary').click()
     await expect(structures.locator('[data-structure="sheet"] h4')).toContainText(
       'SongSelect lead sheet'
     )
+    await expect(structures.locator('[data-structure="chart"]')).toHaveCount(0)
     // (how far the dialog scrolls sideways, and what sticks out: so a failure says what to fix)
     const sideways = () =>
       page.evaluate(() => {

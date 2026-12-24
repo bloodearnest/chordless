@@ -56,16 +56,22 @@ export interface SongStructures {
 const NAMES: readonly StructureName[] = ['edited', 'sheet', 'chart']
 
 /**
- * The default structure: a person's choice, where that structure is there; else the edited one, the sheet's where it is sure, or
- * the chart's
+ * Whether the chart's structure is offered (docs/RECONCILE.md, "Which are offered"). It is only a guess from the chart, so not where
+ * the song has one from its lead sheet; but where the sheet's leaves out a section of the chart with words, only the chart's has it
  */
+function offersChart({ sheet }: FormDocument['structures']): boolean {
+  return !sheet || (sheet.why ?? []).includes('missing-section')
+}
+
+/** The default structure: a person's choice, where that structure is offered; else the edited one, the chart's where it is, or the sheet's */
 export function defaultOf(
   structures: FormDocument['structures'],
   chosen: StructureName | null
 ): FormDocument['default'] {
-  if (chosen && structures[chosen]) return { structure: chosen, by: 'person' }
-  const byCode = structures.edited ? 'edited' : structures.sheet?.sure ? 'sheet' : 'chart'
-  return { structure: byCode, by: 'code' }
+  const chart = offersChart(structures)
+  if (chosen && structures[chosen] && (chosen !== 'chart' || chart))
+    return { structure: chosen, by: 'person' }
+  return { structure: structures.edited ? 'edited' : chart ? 'chart' : 'sheet', by: 'code' }
 }
 
 /** The structure whose tab is chosen: that one where the song has it, else its default, else its first */
@@ -140,14 +146,21 @@ function shownPartsOf(kept: FormDocument): ReturnType<typeof partsOf> {
   }
 }
 
-/** What a song's form says of its structures, the edited one first, then the sheet's and the chart's; none with no form */
+/**
+ * The structures a song offers, by its form: the edited one first, then the sheet's, and the chart's where it is offered; none with no
+ * form. The default is worked out here, not read: a form may be kept from when the chart's was the default of a song with a sheet's
+ */
 export function songStructures(form: unknown): SongStructures | null {
   const kept = formOf(form)
   if (!kept) return null
   const { byId } = shownPartsOf(kept)
+  const byDefault = defaultOf(
+    kept.structures,
+    kept.default.by === 'person' ? kept.default.structure : null
+  )
   const structures = NAMES.flatMap(name => {
     const structure = kept.structures[name]
-    if (!structure) return []
+    if (!structure || (name === 'chart' && !offersChart(kept.structures))) return []
     const runs = runsOf(structure.steps.flatMap(id => byId.get(id) ?? []))
     const sheet = name === 'sheet' ? kept.structures.sheet : null
     return [
@@ -155,14 +168,14 @@ export function songStructures(form: unknown): SongStructures | null {
         name,
         runs,
         parts: partsFor(structure.steps, kept),
-        isDefault: kept.default.structure === name,
+        isDefault: byDefault.structure === name,
         why: sheet?.why ?? [],
         sure: sheet ? sheet.sure : true,
         chartNames: sheet?.names === 'chart',
       },
     ]
   })
-  return { structures, chosen: kept.default.by === 'person' }
+  return { structures, chosen: byDefault.by === 'person' }
 }
 
 /** A structure's steps (part ids) as runs of the parts of a song's form, those the form has not left out; none with no form */

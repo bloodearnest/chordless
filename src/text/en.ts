@@ -2051,15 +2051,15 @@ version-choose-manage = Manage this song in the library
 
 structures-heading = Structure
 structures-intro = The order the song's sections are sung in. A leader who sets the structure of this song in a setlist starts from the default.
-# Where each structure came from, as its tab.
+# Where each structure came from, as its heading. The chart's is only offered where there is none from a lead sheet: an order Chordless works out.
 structure-name-sheet = SongSelect lead sheet
-structure-name-chart = SongSelect ChordPro chart
+structure-name-chart = Suggested from the chart
 structure-name-edited = Edited
 # Beside the song's default structure: the one a leader starts from when they set the song's structure in a setlist.
 structure-default = Default
 # Why the lead sheet's structure may be wrong, under it.
 structure-why-ending-mark = A 1st ending on the SongSelect lead sheet is marked on its first bar only, so it may be read wrong: check it against the lead sheet.
-structure-why-missing-section = It leaves out a section of the SongSelect ChordPro chart that has words.
+structure-why-missing-section = It leaves out a section of the song’s chart that has words.
 # Under the lead sheet's structure, for a lead sheet that has no names over its sections.
 structure-names-from-chart = The SongSelect lead sheet doesn’t name its sections, so these are the ChordPro chart’s names.
 # The one section of a song that has a single section with no name.
