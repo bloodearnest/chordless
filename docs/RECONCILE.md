@@ -419,7 +419,9 @@ own, not synced), turns it off.
 - **The list** (`src/components/structure-viewer.ts`): the short codes in the order sung, "C×2" for one sung again straight after
   itself, in a tab on the right edge of the screen at the top of the song, where it stays as the song scrolls. A tap goes to the section (one that is hidden, to the next that is not);
   where the chart was changed and the section is not found, there is nothing to tap. On a screen narrower than 48rem the tab is
-  closed to a button with an arrow, and the list folds out under it, in the one block; choosing, a touch elsewhere or Escape closes it. It takes no room from the song. Its background is see-through, so that a
+  closed to a button with an arrow, and the list folds out under it, in the one block. It then stays open, in every song, until that button closes it (the owner,
+  2026-12-24): scrolling, choosing a section or a touch elsewhere does not. The device remembers it (`structure-viewer-open` in localStorage). It takes no room from the song.
+  A list too long for the screen (a phone on its side) scrolls by itself, without the song going on from its end, and fades at an end that has more. Its background is see-through, so that a
   chord under it can be read, with no blur; the phone's open list is nearly solid, as it is over the words.
   Its text is small, light and grey, so that it does not draw the eye from the words and chords (the owner), but each row is 44px, as it is tapped while playing.
 - **The lead sheet is always offered**, whatever the order. It is shown as printed, and says its own order, so over it the list is there only where the leader set one, to be read and not tapped.

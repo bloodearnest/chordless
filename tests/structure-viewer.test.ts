@@ -5,7 +5,7 @@ import '../src/components/structure-viewer.ts'
 import type { ViewerEntry } from '../src/js/structure-viewer.ts'
 import { must } from './must.ts'
 
-const { describe, it } = window
+const { describe, it, beforeEach, afterEach } = window
 
 const ENTRIES: ViewerEntry[] = [
   { code: 'V1', name: 'Verse 1', times: 1, index: 0 },
@@ -13,6 +13,10 @@ const ENTRIES: ViewerEntry[] = [
 ]
 
 describe('structure-viewer', () => {
+  const forget = () => localStorage.removeItem('structure-viewer-open')
+  beforeEach(forget)
+  afterEach(forget)
+
   const show = async (entries = ENTRIES) => {
     const element = await fixture<StructureViewer>(
       html`<structure-viewer .songIndex=${3} .entries=${entries}></structure-viewer>`
@@ -50,48 +54,63 @@ describe('structure-viewer', () => {
     expect(element.shadowRoot?.querySelector('nav')).to.equal(null)
   })
 
-  it('asks for the section tapped, and closes', async () => {
+  it('asks for the section tapped, and stays open', async () => {
     const { element, inside, toggle, isOpen } = await show()
     const asked: StructureJumpEvent[] = []
     element.addEventListener(StructureJumpEvent.type, event => asked.push(event))
     await toggle()
-    expect(isOpen()).to.equal(true)
-    expect(inside('.open').getAttribute('aria-expanded')).to.equal('true')
-    expect(inside('[name^="chevron"]').getAttribute('name')).to.equal('chevron-up')
     inside('li:nth-child(2) button').click()
     await element.updateComplete
     expect(asked.map(each => [each.songIndex, each.sectionIndex])).to.deep.equal([[3, 1]])
-    expect(isOpen()).to.equal(false)
-    expect(inside('[name^="chevron"]').getAttribute('name')).to.equal('chevron-down')
+    expect(isOpen()).to.equal(true)
   })
 
-  it('closes at its button, a touch outside it, or Escape, which it otherwise leaves alone', async () => {
+  it('opens and closes at its button and nothing else, in every song, and is as it was left', async () => {
     const { element, inside, toggle, isOpen } = await show()
-    await toggle()
-    await toggle()
+    const other = await show()
     expect(isOpen()).to.equal(false)
+    await toggle()
+    await other.element.updateComplete
+    expect([isOpen(), other.isOpen()]).to.deep.equal([true, true])
+    expect(inside('.open').getAttribute('aria-expanded')).to.equal('true')
+    expect(inside('[name^="chevron"]').getAttribute('name')).to.equal('chevron-up')
 
-    const touch = async (target: HTMLElement) => {
-      target.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
-      await element.updateComplete
-    }
-    await toggle()
-    await touch(inside('ol'))
+    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }))
+    await element.updateComplete
     expect(isOpen()).to.equal(true)
-    await touch(document.body)
-    expect(isOpen()).to.equal(false)
+    expect((await show()).isOpen()).to.equal(true)
 
-    const press = async (key: string) => {
-      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
-      inside('.open').dispatchEvent(event)
-      await element.updateComplete
-      return event.defaultPrevented
-    }
-    expect(await press('Escape')).to.equal(false)
+    // (one out of the page meanwhile is put right when it is back)
+    const parent = must(other.element.parentElement)
+    other.element.remove()
     await toggle()
-    expect(await press('ArrowRight')).to.equal(false)
-    expect(isOpen()).to.equal(true)
-    expect(await press('Escape')).to.equal(true)
     expect(isOpen()).to.equal(false)
+    expect(inside('[name^="chevron"]').getAttribute('name')).to.equal('chevron-down')
+    parent.append(other.element)
+    await other.element.updateComplete
+    expect(other.isOpen()).to.equal(false)
+  })
+
+  it('says at which end there is more of a list too long for the screen', async () => {
+    const { element, inside, toggle } = await show()
+    await toggle()
+    const list = inside('ol')
+    const ends = async () => {
+      // (the size and the scroll are told in the next frames)
+      for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
+      await element.updateComplete
+      return ['above', 'below'].filter(end => list.classList.contains(end))
+    }
+    expect(await ends()).to.deep.equal([])
+    list.style.maxHeight = '100px'
+    element.entries = Array.from({ length: 5 }, () => ENTRIES).flat()
+    await element.updateComplete
+    expect(await ends()).to.deep.equal(['below'])
+    list.scrollTop = 60
+    expect(await ends()).to.deep.equal(['above', 'below'])
+    list.scrollTop = list.scrollHeight
+    expect(await ends()).to.deep.equal(['above'])
+    list.style.maxHeight = 'none'
+    expect(await ends()).to.deep.equal([])
   })
 })
