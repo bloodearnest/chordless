@@ -10,7 +10,7 @@ import type {
 import type { ChordlessDB } from './db.ts'
 import { NO_CHANGE, normalizeTitle, parseTempo } from './db.ts'
 import { ChordProParser } from './parser.ts'
-import { songSource } from './song-source.ts'
+import { FROM_LIBRARY, songSource } from './song-source.ts'
 import { chartFields } from './song-utils.ts'
 import type { SpaceSong } from './space-data-types.ts'
 import { recordSpan, tally } from './telemetry/telemetry.ts'
@@ -94,12 +94,10 @@ function sentBefore(song: SongRecord, field: 'hash' | 'metadata', value: string 
 /** How many uploads sent with no answer a song remembers */
 const MAX_ATTEMPTS = 5
 
-/** What a song says it came from, not how it reached this device (`central-library` is only what a download writes where it knows no origin) */
+/** What a song says it came from, not how it reached this device */
 function originOf(song: SongRecord): string | null {
   const source = songSource(song.importSource)
-  return source && source !== 'central-library' && /^[a-z][a-z0-9-]{0,31}$/.test(source)
-    ? source
-    : null
+  return /^[a-z][a-z0-9-]{0,31}$/.test(source) ? source : null
 }
 
 /**
@@ -301,7 +299,7 @@ async function download(
     importSource:
       (preserveMetadata && previous ? previous.importSource : remote.importSource) ??
       previous?.importSource ??
-      'central-library',
+      FROM_LIBRARY,
     sourceUrl: previous?.sourceUrl ?? null,
     modifiedDate: now,
     contentHash: chartHash,

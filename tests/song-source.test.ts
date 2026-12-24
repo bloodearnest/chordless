@@ -23,8 +23,9 @@ describe('a song’s source', () => {
     }
   })
 
-  it('is empty where only how it arrived was recorded: Google Drive, a copy, an import', () => {
-    for (const arrived of ['drive', 'copy', 'import']) expect(songSource(arrived)).to.equal('')
+  it('is empty where only how it arrived was recorded: Google Drive, a copy, an import, the library', () => {
+    for (const arrived of ['drive', 'copy', 'import', 'central-library'])
+      expect(songSource(arrived)).to.equal('')
   })
 
   it('is empty where nothing was recorded', () => {

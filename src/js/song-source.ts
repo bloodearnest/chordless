@@ -13,8 +13,11 @@ export const SONGSELECT = 'songselect'
 /** The source of the version of a song made from its SongSelect lead sheet (docs/SONG_VERSIONS.md) */
 export const LEAD_SHEET_SOURCE = 'songselect-lead-sheet'
 
-/** Ways a song gets from one place to another, which some code once recorded as its source */
-const WAYS_OF_ARRIVING = new Set(['drive', 'copy', 'import'])
+/** What a download from a library writes where the library does not say where the song came from */
+export const FROM_LIBRARY = 'central-library'
+
+/** Ways a song gets from one place to another, which some code records (or once did) as its source */
+const WAYS_OF_ARRIVING = new Set(['drive', 'copy', 'import', FROM_LIBRARY])
 
 /** The origin to keep for a song whose source is recorded as this: empty where it only says how it arrived */
 export function songSource(recorded: string | null | undefined): string {
@@ -49,7 +52,7 @@ export function isSongSelects(song: { importSource?: string | null }): boolean {
 export function describeOrigin(song: Provenance): string {
   const { at, by: user = null } = createdOf(song) ?? {}
   const date = at ? new Date(at).toLocaleDateString() : ''
-  const source = isSongSelects(song) ? 'SongSelect' : song.importSource
+  const source = isSongSelects(song) ? 'SongSelect' : songSource(song.importSource)
   return [
     user && date
       ? t('origin-added-by-on', { user, date })
