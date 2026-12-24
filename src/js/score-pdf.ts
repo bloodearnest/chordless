@@ -201,7 +201,8 @@ export function pdfPageToTree(
   }
   const staves: Staff[] = []
   for (const [k, ls] of byExtent) {
-    const ys = ls.map(l => l.y1).sort((a, b) => a - b)
+    // (a bar with a clef in the middle of it has its lines drawn twice)
+    const ys = [...new Set(ls.map(l => l.y1))].sort((a, b) => a - b)
     const [x0, x1] = k.split('|').map(Number) as [number, number]
     for (let i = 0; i + 5 <= ys.length; i++) {
       const five = ys.slice(i, i + 5)
@@ -331,7 +332,11 @@ export function pdfPageToTree(
   const marks = signsOf(staves, lines, glyphs, runs, { a: ua, e: ue, f: uf })
 
   const page = group('page-margin')
-  const words = placeText(runs, staves, bars, { a: ua, e: ue, f: uf }, parallel)
+  const headsOf = (s: Staff): Head[] =>
+    (perStaff.get(s)?.glyphs ?? [])
+      .filter(g => HEADS.has(g.code))
+      .map(g => ({ x: headCentre(g), cue: g.scale < CUE_SCALE }))
+  const words = placeText(runs, staves, bars, { a: ua, e: ue, f: uf }, parallel, headsOf)
   if (words.header) page.children.push(words.header)
   if (words.footer) page.children.push(words.footer)
   const systems: El[] = []
@@ -654,9 +659,9 @@ function buildMeasure(
     const makeNote = (h: Glyph, own: El[]): El => {
       const note = group('note', [group('notehead', [useOf(h)]), ...own])
       noteEls.push({
-        x: h.x + ((HEAD_WIDTH[h.code] ?? 314) * h.scale) / 2,
+        x: headCentre(h),
         el: note,
-        cue: h.scale < 0.65,
+        cue: h.scale < CUE_SCALE,
       })
       const acc = noteAcc.find(
         a => Math.abs(a.y - h.y) < 2.5 * space && a.x < h.x && h.x - a.x < 700 && !a.used
@@ -862,12 +867,23 @@ function polyPoints(d: string): string {
   return points.map(p => `${num(p[0] as number)},${num(p[1] as number)}`).join(' ')
 }
 
+/** A notehead, by its middle; a cue-size one is drawn at a smaller scale than `CUE_SCALE` */
+interface Head {
+  x: number
+  cue: boolean
+}
+const CUE_SCALE = 0.65
+
+const headCentre = (g: Glyph) => g.x + ((HEAD_WIDTH[g.code] ?? 314) * g.scale) / 2
+
 /** A syllable of the lyrics, in the drawing's units, with the verse row it is on and what is drawn after it */
 interface Syl {
   x0: number
   x1: number
   row: number
   text: string
+  /** In small print, as the words of the cue-size notes are */
+  small: boolean
   connector: '' | 'hyphen' | 'extender'
 }
 
@@ -897,7 +913,8 @@ export function placeText(
   staves: (Staff & { sys: number })[],
   bars: Poly[],
   u: { a: number; e: number; f: number },
-  parallel: Set<Staff>
+  parallel: Set<Staff>,
+  headsOf: (s: Staff & { sys: number }) => Head[]
 ): { perStaff: Map<Staff, StaffWords>; header: El | null; footer: El | null } {
   const perStaff = new Map<Staff, StaffWords>()
   for (const s of staves) perStaff.set(s, { marks: [], syls: [] })
@@ -919,6 +936,10 @@ export function placeText(
   const lyrics: { s: Staff & { sys: number }; r: (typeof units)[number] }[] = []
   const marks: { s: Staff; r: (typeof units)[number] }[] = []
   const strays: (typeof units)[number][] = []
+  // Words in small print: those that only one verse sings ("so" before its next line), or an answer ("(oh, oh)")
+  const small: (typeof units)[number][] = []
+  const isSmallWord = (r: (typeof units)[number]) =>
+    r.size > 280 && r.size < 330 && !r.bold && !r.italic && /\p{L}/u.test(r.text)
   // Words that can be a lyric or a chord: each is kept with the staff above it and the staff below
   const between: {
     r: (typeof units)[number]
@@ -931,6 +952,7 @@ export function placeText(
   for (const r of units) {
     if (!r.text || r.size < 370 || r.size > 440 || r.y < top - reach(r)) {
       left.push(r)
+      if (isSmallWord(r)) small.push(r)
       continue
     }
     const under = (x: number) =>
@@ -1096,6 +1118,23 @@ export function placeText(
       list.sort((a, b) => a - b)
     )
   }
+  // Small print is a lyric only where it is on a row of the full-size ones: nothing else is on one
+  for (const r of small) {
+    const s = staves
+      .filter(o => inX(o, (r.x0 + r.x1) / 2) && r.y > (o.ys[4] as number))
+      .sort((p, q) => (q.ys[4] as number) - (p.ys[4] as number))[0]
+    if (!s || parallel.has(s) || !systemRows.get(s.sys)?.some(y => Math.abs(y - r.y) < 60)) continue
+    lyrics.push({ s, r })
+    left.splice(left.indexOf(r), 1)
+  }
+  // A long word under the last note of a bar runs over the barline, and most of it can be past it: a word starts at or before its
+  // note, so one that starts before the last note of a bar is in that bar
+  const barOf = (s: Staff & { sys: number }, r: (typeof units)[number]) => {
+    const before = staves.find(o => o.sys === s.sys && !parallel.has(o) && inX(o, r.x0))
+    return before && headsOf(before).some(h => (isSmallWord(r) || !h.cue) && h.x > r.x0)
+      ? before
+      : s
+  }
   for (const { s, r } of lyrics) {
     const list = systemRows.get((s as Staff & { sys: number }).sys) as number[]
     const row = list.findIndex(v => Math.abs(v - r.y) < 60)
@@ -1109,11 +1148,12 @@ export function placeText(
         b.minX < next &&
         Math.abs((b.minY + b.maxY) / 2 - (r.y - 70)) < 120
     )
-    perStaff.get(s)?.syls.push({
+    perStaff.get(barOf(s, r))?.syls.push({
       x0: r.x0,
       x1: r.x1,
       row,
       text: r.text,
+      small: isSmallWord(r),
       connector: bar ? (bar.maxX - bar.minX > 150 ? 'extender' : 'hyphen') : '',
     })
   }
@@ -1155,64 +1195,92 @@ export function placeText(
   return { perStaff, header: headEl, footer: footEl }
 }
 
-/**
- * Each verse row's syllables go to the heads in order: the syllables left to right to the heads left to
- * right, with the least total distance between a syllable and its head (a syllable under a tied note, or a
- * note with no word, is skipped). Each row is a `verse` of its own on the note, as the SVG has it.
- */
 /** The number a verse's words start with: "1.", or "(2.)" */
 const VERSE_NUMBER = /^\(?\d+\.?\)?$/
 
-function attachSyllables(syls: Syl[], notes: { x: number; el: El; cue: boolean }[]) {
-  const sung = notes.filter(n => !n.cue).sort((p, q) => p.x - q.x)
-  const words = syls.filter(s => !VERSE_NUMBER.test(s.text))
-  if (!words.length || !sung.length) return
-  const rows = Math.max(...syls.map(s => s.row)) + 1
+/**
+ * The syllables of a row and the head each goes to, both in order from the left, with the least total distance between a syllable
+ * and its head (a note with no word is skipped, and so is a syllable that is far from every head).
+ */
+function matchHeads<T extends { x: number; el: El }>(
+  ss: Syl[],
+  heads: T[],
+  numbers: Syl[]
+): [Syl, El][] {
   const SKIP = 600
-  const mine = new Map<El, Syl[]>()
-  for (let row = 0; row < rows; row++) {
-    const ss = words.filter(s => s.row === row).sort((p, q) => p.x0 - q.x0)
-    // a syllable starts a little left of its head: its first letter is under the head's left edge
-    const LEFT = 150
-    // (the first words of a verse are pushed right by its number, "1.", and a word cannot start left of the end of it)
-    const number = syls.find(s => s.row === row && VERSE_NUMBER.test(s.text))
-    const floor = number ? number.x1 : -Infinity
-    const cost = (i: number, j: number) =>
-      Math.abs((ss[i] as Syl).x0 - Math.max((sung[j] as (typeof sung)[number]).x - LEFT, floor))
-    // best[i][j]: the least cost of placing the first i syllables among the first j heads
-    const best: number[][] = Array.from({ length: ss.length + 1 }, () =>
-      new Array<number>(sung.length + 1).fill(Infinity)
-    )
-    for (let j = 0; j <= sung.length; j++) (best[0] as number[])[j] = 0
-    for (let i = 1; i <= ss.length; i++)
-      for (let j = 0; j <= sung.length; j++) {
-        let b = ((best[i - 1] as number[])[j] as number) + SKIP // the syllable is left without a head
-        if (j > 0) {
-          b = Math.min(
-            b,
-            (best[i] as number[])[j - 1] as number,
-            ((best[i - 1] as number[])[j - 1] as number) + cost(i - 1, j - 1)
-          )
-        }
-        ;(best[i] as number[])[j] = b
+  // a syllable starts a little left of its head: its first letter is under the head's left edge
+  const LEFT = 150
+  // (the first words of a verse are pushed right by its number, "1.", and a word cannot start left of the end of it. The words
+  // before the number are the end of the verse before.)
+  const floors = ss.map(s => Math.max(...numbers.filter(n => n.x0 <= s.x0).map(n => n.x1)))
+  const cost = (i: number, j: number) =>
+    Math.abs((ss[i] as Syl).x0 - Math.max((heads[j] as T).x - LEFT, floors[i] as number))
+  // best[i][j]: the least cost of placing the first i syllables among the first j heads
+  const best: number[][] = Array.from({ length: ss.length + 1 }, () =>
+    new Array<number>(heads.length + 1).fill(Infinity)
+  )
+  for (let j = 0; j <= heads.length; j++) (best[0] as number[])[j] = 0
+  for (let i = 1; i <= ss.length; i++)
+    for (let j = 0; j <= heads.length; j++) {
+      let b = ((best[i - 1] as number[])[j] as number) + SKIP // the syllable is left without a head
+      if (j > 0) {
+        b = Math.min(
+          b,
+          (best[i] as number[])[j - 1] as number,
+          ((best[i - 1] as number[])[j - 1] as number) + cost(i - 1, j - 1)
+        )
       }
-    // walk back
-    let i = ss.length
-    let j = sung.length
-    while (i > 0 && j >= 0) {
-      const here = (best[i] as number[])[j] as number
-      if (
-        j > 0 &&
-        Math.abs(here - (((best[i - 1] as number[])[j - 1] as number) + cost(i - 1, j - 1))) < 1e-9
-      ) {
-        const el = (sung[j - 1] as (typeof sung)[number]).el
-        mine.set(el, [...(mine.get(el) ?? []), ss[i - 1] as Syl])
-        i--
-        j--
-      } else if (j > 0 && Math.abs(here - ((best[i] as number[])[j - 1] as number)) < 1e-9) j--
-      else i--
+      ;(best[i] as number[])[j] = b
+    }
+  // walk back
+  const out: [Syl, El][] = []
+  let i = ss.length
+  let j = heads.length
+  while (i > 0 && j >= 0) {
+    const here = (best[i] as number[])[j] as number
+    if (
+      j > 0 &&
+      Math.abs(here - (((best[i - 1] as number[])[j - 1] as number) + cost(i - 1, j - 1))) < 1e-9
+    ) {
+      out.push([ss[i - 1] as Syl, (heads[j - 1] as T).el])
+      i--
+      j--
+    } else if (j > 0 && Math.abs(here - ((best[i] as number[])[j - 1] as number)) < 1e-9) j--
+    else i--
+  }
+  return out
+}
+
+/**
+ * Puts each verse row's syllables on their notes (`matchHeads`). Each row is a `verse` of its own on the note, as the SVG has it.
+ * Words in small print go to the cue-size heads and the others to the full-size ones, or to what heads there are.
+ */
+function attachSyllables(syls: Syl[], notes: (Head & { el: El })[]) {
+  const words = syls.filter(s => !VERSE_NUMBER.test(s.text))
+  const numbers = syls.filter(s => VERSE_NUMBER.test(s.text))
+  const heads = [...notes].sort((p, q) => p.x - q.x)
+  const rows = Math.max(0, ...syls.map(s => s.row + 1))
+  const mine = new Map<El, Syl[]>()
+  const place = (some: Syl[], under: typeof heads) => {
+    for (let row = 0; row < rows; row++) {
+      const inRow = some.filter(s => s.row === row).sort((p, q) => p.x0 - q.x0)
+      const before = numbers.filter(s => s.row === row)
+      for (const [syl, el] of matchHeads(inRow, under, before))
+        mine.set(el, [...(mine.get(el) ?? []), syl])
     }
   }
+  const cues = heads.filter(h => h.cue)
+  const full = heads.filter(h => !h.cue)
+  if (cues.length && full.length) {
+    place(
+      words.filter(s => s.small),
+      cues
+    )
+    place(
+      words.filter(s => !s.small),
+      full
+    )
+  } else place(words, heads)
   for (const [el, list] of mine) {
     for (let row = 0; row < rows; row++) {
       const s = list.find(x => x.row === row)

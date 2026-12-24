@@ -48,6 +48,15 @@ describe('a sheet that names none of its sections', () => {
     assert.deepEqual(boxes(score), [])
   })
 
+  test('reads the words of small print among the others, where they are sung', () => {
+    // (the last word of the second verse is on a cue note, in a voice of its own)
+    const second = sung('dafo -')[0] as ScoreMeasure
+    second.voices.push([note('E', 4, { start: 2, duration: 2, cue: true, syllables: ['dago'] })])
+    const score = sheetOf(sung(V1), sung(CH), sung('daco dado'), [second])
+    const chart = chartOf(['Verse 1', V1], ['Chorus', CH], ['Verse 2', V2])
+    assert.deepEqual(boxes(namedByChart(score, chart)), ['1 Verse 1', '3 Chorus', '5 Verse 2'])
+  })
+
   test('has one box for verses that are rows under the same notes, named for them all', () => {
     const score = sheetOf(sung(V1, V2), sung(CH), sung(V3))
     const chart = chartOf(['Verse 1', V1], ['Chorus', CH], ['Verse 2', V2], ['Verse 3', V3])

@@ -8,7 +8,7 @@
  * The score given is not changed, and neither is the MusicXML that is kept: the names are of this reading only.
  */
 import { type ReadChart, type ReadSection, readChart } from './chart-read.ts'
-import type { Score, ScoreMeasure, ScoreNote } from './score.ts'
+import { isSungNote, type Score, type ScoreMeasure, type ScoreNote } from './score.ts'
 import { isSingerMark, isTempoMark } from './score-directions.ts'
 import { partName, rowNames } from './section-label.ts'
 import { lyricWords } from './utils/lyric-words.ts'
@@ -48,15 +48,19 @@ const PLACEHOLDER = /^Section(?: \d+)?$/
 
 const letters = (words: string[]) => words.reduce((sum, word) => sum + word.length, 0)
 
-const isNote = (event: ScoreMeasure['voices'][number][number]): event is ScoreNote =>
-  event.kind === 'note' && !event.cue
+/** The notes of a measure that can have words, in the order they are sung */
+const notesOf = (measure: ScoreMeasure): ScoreNote[] =>
+  measure.voices
+    .flat()
+    .filter(isSungNote)
+    .sort((a, b) => a.start - b.start)
 
 /** The words of a row of the sheet, in the order it writes them, a word of more than one syllable put together */
 function wordsOfRow(score: Score, row: number): SheetWord[] {
   const out: SheetWord[] = []
   let begun: SheetWord | null = null
   for (const [bar, measure] of score.measures.entries())
-    for (const note of measure.voices.flat().filter(isNote)) {
+    for (const note of notesOf(measure)) {
       const syllable = note.syllables[row]?.trim()
       if (!syllable) continue
       begun ??= { text: '', bar, start: note.start }
@@ -71,7 +75,7 @@ function wordsOfRow(score: Score, row: number): SheetWord[] {
 }
 
 const rowsOf = (score: Score): SheetWord[][] => {
-  const notes = score.measures.flatMap(measure => measure.voices.flat().filter(isNote))
+  const notes = score.measures.flatMap(notesOf)
   const rows = notes.reduce((most, note) => Math.max(most, note.syllables.length), 0)
   return Array.from({ length: rows }, (_, row) => wordsOfRow(score, row))
 }

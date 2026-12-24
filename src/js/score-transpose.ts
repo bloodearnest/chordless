@@ -22,7 +22,9 @@ import { type NoteRange, octaveNearGreen } from './voice-range.ts'
  */
 export function sungNotes(melody: Score): (measure: number, note: ScoreNote) => boolean {
   const lyric = melody.measures.map(m =>
-    m.voices.some(voice => voice.some(e => e.kind === 'note' && e.syllables.some(Boolean)))
+    m.voices.some(voice =>
+      voice.some(e => e.kind === 'note' && !e.cue && e.syllables.some(Boolean))
+    )
   )
   const anyLyric = lyric.includes(true)
   return (measure, note) => !note.cue && (!anyLyric || lyric[measure] === true || note.tieStop)

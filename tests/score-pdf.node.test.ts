@@ -207,7 +207,8 @@ describe('the newer cases of signs and names (found in the church library’s sh
       [s],
       [],
       unit,
-      new Set()
+      new Set(),
+      () => []
     )
     const names = (perStaff.get(s)?.marks ?? [])
       .filter(mark => mark.attrs.class === 'reh')
@@ -227,7 +228,8 @@ describe('the newer cases of signs and names (found in the church library’s sh
       [s],
       [],
       unit,
-      new Set()
+      new Set(),
+      () => []
     )
     const names = (perStaff.get(s)?.marks ?? [])
       .filter(mark => mark.attrs.class === 'reh')

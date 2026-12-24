@@ -492,6 +492,9 @@ export function readScoreTrees(roots: El[], stats?: ReadStats): Score {
       timed.length > 1 && timed.every(v => v.every(e => xOf.has(e)))
         ? alignVoices(timed, xOf)
         : null
+    if (sungAdds)
+      for (const v of voices.filter(o => !sungVoices.includes(o)))
+        placeBeside(v, sungVoices.flat(), xOf, measureLen)
     const timedLengths = timed.map(v => end(v))
     const total = Math.max(0, ...timedLengths)
     const sung = timed.findIndex(v => v.some(e => !e.cue))
@@ -787,6 +790,47 @@ function alignVoices(voices: ScoreEvent[][], xOf: Map<ScoreEvent, number>): numb
     time = ends.length ? Math.min(...ends) : latest
   }
   return latest
+}
+
+/**
+ * Times a line of cue notes by the sung line it is drawn with, which adds up on its own: the drawing has no spacer rests, so one that
+ * comes in late in the bar ("so" before a verse's next line) would be read as starting with it. A note follows the one before it where
+ * that is between the sung ones it is drawn between. Where it is not, and for the first, it starts with the sung note it is drawn at, or
+ * is as far between two of them as it is drawn. The line stays as it is where that does not fit in the bar.
+ */
+function placeBeside(
+  cues: ScoreEvent[],
+  sung: ScoreEvent[],
+  xOf: Map<ScoreEvent, number>,
+  measureLen: number
+) {
+  if (![...cues, ...sung].every(e => xOf.has(e))) return
+  const x = (e: ScoreEvent) => xOf.get(e) as number
+  const line = [...sung].sort((a, b) => x(a) - x(b))
+  const starts: number[] = []
+  let time = 0
+  for (const [i, e] of cues.entries()) {
+    // (the notes of one chord start together)
+    if (e.kind === 'note' && e.withPrevious) {
+      starts.push(starts[i - 1] as number)
+      continue
+    }
+    const before = line.filter(o => x(o) <= x(e)).at(-1)
+    const after = line.find(o => x(o) > x(e))
+    const from = before?.start ?? 0
+    const to = after?.start ?? measureLen
+    const follows = i > 0 && time >= from && time <= to
+    if (!follows) {
+      const near = line.reduce((a, o) => (Math.abs(x(o) - x(e)) < Math.abs(x(a) - x(e)) ? o : a))
+      const share = before && after ? (x(e) - x(before)) / (x(after) - x(before)) : 1 / 2
+      const between = from + Math.round((to - from) * share * 4) / 4
+      time = Math.max(time, Math.abs(x(near) - x(e)) < DISPLACED ? near.start : between)
+    }
+    starts.push(time)
+    time += e.duration
+  }
+  if (time > measureLen + 1e-6) return
+  for (const [i, e] of cues.entries()) e.start = starts[i] as number
 }
 
 /** Chord symbols this far apart (the drawing's units: a chord's own text is about 400 wide) are on different beats */

@@ -4,6 +4,7 @@ import { describe, it } from 'node:test'
 import type { Step } from '../src/js/pitch.ts'
 import type { ScoreEvent, ScoreMeasure, ScoreNote } from '../src/js/score.ts'
 import { writeMusicXml, writeSectionsMusicXml } from '../src/js/score-musicxml.ts'
+import { readMusicXml } from '../src/js/score-musicxml-read.ts'
 import { bar, measure, melodyOf, note, rest } from './score-build.ts'
 
 describe('MusicXML', () => {
@@ -113,6 +114,17 @@ describe('MusicXML for an engraver', () => {
     // a ratio that is no tuplet of whole notes is written as plain notes rather than a wrong one
     const odd = write(measure(0, [at('C', 0, { tupletRatio: 0.3137 })]))
     assert.doesNotMatch(odd, /time-modification/)
+  })
+
+  it('writes the words of a cue line, which are read back on its notes', () => {
+    const m = measure(0, [at('C', 0, { duration: 4, syllables: ['one', 'two'] })])
+    m.voices.push([at('E', 0, { start: 3, cue: true, syllables: ['', 'so'] })])
+    const back = readMusicXml(write(m))?.measures[0]?.voices[1] ?? []
+    const small = back.flatMap(e => (e.kind === 'note' ? [e] : []))
+    assert.deepEqual(
+      small.map(e => [e.cue, e.start, e.syllables]),
+      [[true, 3, ['', 'so']]]
+    )
   })
 
   it('opens and closes a tuplet bracket, and moves a late line forward to where it starts', () => {

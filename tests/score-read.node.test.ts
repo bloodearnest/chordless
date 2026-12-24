@@ -120,8 +120,72 @@ describe('lining up a cue line with the sung one', () => {
     const m = readScoreSvg([svg]).measures[0]
     assert.equal(m?.length, 4)
     assert.equal(m?.full, true)
-    // the cue line keeps a timeline of its own
-    assert.equal(m?.voices[1]?.[0]?.start, 0)
+    // the cue line starts where it is drawn, and goes on from there
+    assert.deepEqual(
+      m?.voices[1]?.map(e => e.start),
+      [1, 2, 3]
+    )
+  })
+})
+
+describe('timing a cue line by the sung one it is drawn with', () => {
+  const use = (code: string, x: number, step: number, scale: number) =>
+    `<use xlink:href="#${code}-x" transform="translate(${x}, ${3957 - step * 90}) scale(${scale}, ${scale})" />`
+  /** A quarter, or with a flag (E240) an eighth */
+  const head = (x: number, step: number, scale: number, flag = '') =>
+    `<g class="note"${x ? ` data-x="${x}"` : ''}><g class="notehead">${use('E0A4', x, step, scale)}</g>` +
+    `${flag && `<g class="flag">${use(flag, x, step, scale)}</g>`}</g>`
+  const rest = (code: string, x: number) =>
+    `<g class="rest" data-x="${x}">${use(code, x, 4, 0.5)}</g>`
+  /** Four sung quarters 1000 apart from 1500, with these cue events: when each of those starts */
+  const starts = (cues: string) => {
+    const sung = [0, 1, 2, 3].map(i => head(1500 + i * 1000, 4 + i, 0.72)).join('')
+    const svg = sheet('').replace(
+      '<g class="layer"></g>',
+      `<g class="layer">${sung}</g><g class="layer">${cues}</g>`
+    )
+    const m = readScoreSvg([svg]).measures[0]
+    assert.equal(m?.length, 4)
+    assert.deepEqual(
+      m?.voices[0]?.map(e => e.start),
+      [0, 1, 2, 3]
+    )
+    return m?.voices[1]?.map(e => e.start)
+  }
+
+  it('starts a note that comes in late with the sung one it is drawn at, and the next goes on from it', () => {
+    assert.deepEqual(starts(head(3520, 2, 0.5) + head(4520, 3, 0.5)), [2, 3])
+  })
+
+  it('starts a note drawn between two sung ones between them, and one after the last between it and the barline', () => {
+    assert.deepEqual(starts(head(4000, 2, 0.5, 'E240')), [2.5])
+    assert.deepEqual(starts(head(5000, 2, 0.5, 'E240')), [3.5])
+  })
+
+  it('starts the first at the start of the bar where it is drawn before every sung note', () => {
+    assert.deepEqual(starts(head(1100, 2, 0.5)), [0])
+  })
+
+  it('goes on from the one before where its own rests are drawn, however near a sung note it is', () => {
+    // (a quarter rest, a sixteenth rest, and a word on the sixteenth before the sung note on the half beat)
+    assert.deepEqual(
+      starts(rest('E4E5', 1500) + rest('E4E7', 2500) + head(3300, 2, 0.5, 'E242')),
+      [0, 1, 1.25]
+    )
+  })
+
+  it('leaves out the gap between two notes that has no rest', () => {
+    assert.deepEqual(starts(head(1500, 2, 0.5) + head(4500, 2, 0.5)), [0, 3])
+  })
+
+  it('starts the notes of a chord together', () => {
+    const chord = `<g class="chord" data-x="3500">${head(3500, 2, 0.5)}${head(3500, 4, 0.5)}</g>`
+    assert.deepEqual(starts(chord + head(4500, 2, 0.5)), [2, 2, 3])
+  })
+
+  it('leaves the line as it is where it would run past the bar, or the page does not say where a note is', () => {
+    assert.deepEqual(starts(head(5000, 2, 0.5)), [0])
+    assert.deepEqual(starts(head(0, 2, 0.5) + head(4500, 2, 0.5)), [0, 1])
   })
 })
 

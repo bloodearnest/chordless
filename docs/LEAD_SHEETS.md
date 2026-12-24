@@ -146,7 +146,7 @@ rule as the key picker: a key is a pitch class, so of the shift and the octave e
 that sits least outside the green range wins, and a sheet and the picker never show different octaves. The
 chords take the plain nearest interval (they have no octave) through `transposeChord`. Notes are named
 with `noteName`, by the rule chords are named by (`docs/TRANSPOSING.md`, "Naming notes"): a note's letter is its place in
-the key's scale, so F♯ major has E♯ and G♯ minor F♯. The range is of the sung notes: cue notes are not counted.
+the key's scale, so F♯ major has E♯ and G♯ minor F♯. The range is of the sung notes: cue notes are not counted, with words or without.
 
 ## Where it is kept
 
@@ -386,6 +386,16 @@ of it the converter's: a triplet with no bracket in the MusicXML has no bracket 
 accidental of a tied note is not drawn on the second note, so a tie over a barline loses its sharp; and a lyric's extender
 is sometimes read as a hyphen or missed. `readMusicXml` reads the title from a `credit` where there is no work title (MuseScore
 puts it there), and "Repeat 3x Last time to Coda" as the third pass.
+
+**Words that are easily lost** (2026-12-24; 169 syllables over the 137 sheets were):
+
+- **Small print** is a lyric where it is on a row of the full-size words, and goes to the cue-size notes: what only one verse sings ("so" before its next
+  line), or an answer. Off such a row it is a direction, and is left out. A cue note with words counts as sung (`isSungNote`, `src/js/score.ts`).
+- **When a cue line is sung**: the page has no spacer rests, so a line that comes in late looked as if it began with the bar. It is timed by the sung notes
+  it is drawn beside (`placeBeside`, `src/js/score-read.ts`).
+- **A long word under the last note of a bar** runs over the barline: it is in the bar that has a note after where the word starts.
+- **A verse's number in the middle of a bar** ("one. 2. And") moves only the words after it.
+- **A bar whose staff lines are drawn twice** (it has a clef in the middle) was not found at all.
 
 **Import keeps the lead sheet (built).** `song-import` reads a lead sheet once, with `readScorePdf`, for the whole `Score`,
 and the range is that lead sheet's sung notes (`readOfMelody`, `src/js/lead-sheet.ts`). The lead sheet is saved (`scoreRecord`, in the

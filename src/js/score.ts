@@ -27,7 +27,7 @@ export interface ScoreNote {
   /** Ties to the note after it / from the note before it */
   tieStart: boolean
   tieStop: boolean
-  /** Cue size: an instrumental line (intro, turnaround), not sung */
+  /** Cue size: an instrumental line (intro, turnaround), or, with syllables, what only one verse sings, or an answer */
   cue: boolean
   /** One syllable per verse, '' where the verse has none here. A trailing '-' joins it to the next */
   syllables: string[]
@@ -49,6 +49,10 @@ export interface ScoreRest {
 }
 
 export type ScoreEvent = ScoreNote | ScoreRest
+
+/** Whether a note can have words: a full-size one, or a cue-size one that has some (the others are an instrumental line) */
+export const isSungNote = (event: ScoreEvent): event is ScoreNote =>
+  event.kind === 'note' && (!event.cue || event.syllables.some(syllable => syllable.trim()))
 
 export interface ScoreChord {
   /** Quarter notes from the start of the measure */

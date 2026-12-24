@@ -9,7 +9,9 @@ import {
   playOrder,
   playSteps,
   sheetSections,
+  sings,
   stepWords,
+  verseRows,
 } from '../src/js/score-structure.ts'
 import { bar, melodyOf, note } from './score-build.ts'
 
@@ -354,7 +356,7 @@ describe('the sections a sheet plays through', () => {
     assert.deepEqual(stepWords(m, playSteps(m)[0] as PlayStep), ['holy', 'one'])
   })
 
-  it('keeps an ending skipped in the middle of a go as a gap, and leaves cue notes out of the words', () => {
+  it('keeps an ending skipped in the middle of a go as a gap, and has the words of cue notes too', () => {
     const m = melody([
       { section: 'A', repeatStart: true, words: ['one'] },
       { ending: '1', end: true, words: ['two'] },
@@ -366,9 +368,22 @@ describe('the sections a sheet plays through', () => {
       [0, 1],
       [2, 3],
     ])
-    const cue = m.measures[0]?.voices[0]?.[0]
-    if (cue?.kind === 'note') cue.cue = true
-    assert.deepEqual(stepWords(m, second), ['three'])
+    // (a word in small print, in a voice of its own, that comes in after the sung one)
+    m.measures[0]?.voices.push([
+      note('C', 4, { start: 2, cue: true, syllables: ['so'] }),
+      note('D', 4, { start: 3, cue: true }),
+    ])
+    assert.deepEqual(stepWords(m, second), ['one', 'so', 'three'])
+  })
+
+  it('counts a verse whose only words in a section are in small print', () => {
+    const m = melody([{ section: 'A', words: ['one'] }])
+    const [step] = playSteps(m) as [PlayStep]
+    assert.equal(verseRows(m, step), 1)
+    assert.equal(sings(m, step, 1), false)
+    m.measures[0]?.voices.push([note('C', 4, { start: 2, cue: true, syllables: ['', 'so'] })])
+    assert.equal(verseRows(m, step), 2)
+    assert.equal(sings(m, step, 1), true)
   })
 
   it('reads the verse of the pass where each has its own', () => {
