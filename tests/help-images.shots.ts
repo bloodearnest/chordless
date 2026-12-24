@@ -47,12 +47,14 @@ test('the pictures of the setlist pages and the library', async ({ page }, testI
   await page.evaluate(() => localStorage.setItem('enable_capo', 'true'))
   await shot(header.locator('.nav-menu-button'), 'header-menu')
   await shot(page.locator('#share-button'), 'header-share')
+  await shot(page.locator('#print-button'), 'overview-print')
   await shot(header.locator('.edit-toggle'), 'header-edit')
   await shot(header.locator('.info-button'), 'header-info')
   // The cards and the long buttons stretch to the page: at the width of a phone they are the size
   // they are shown at
   await page.setViewportSize({ width: 440, height: 900 })
-  await shot(page.locator('song-card').first(), 'overview-card')
+  // (the print and share buttons are close above it)
+  await shot(page.locator('song-card').first(), 'overview-card', { pad: 4 })
   await shot(page.locator('.add-song-button'), 'overview-add-song')
 
   // (the header's buttons are behind a toggle at that width)
@@ -60,7 +62,7 @@ test('the pictures of the setlist pages and the library', async ({ page }, testI
   await enterEditMode(page)
   await page.setViewportSize({ width: 440, height: 900 })
   const card = page.locator('song-card').first()
-  await shot(card, 'overview-card-edit')
+  await shot(card, 'overview-card-edit', { pad: 4 })
   await shot(card.locator('.drag-handle'), 'overview-reorder')
   await shot(card.locator('.key-edit-wrapper'), 'overview-key')
   await shot(card.locator('.delete-button'), 'overview-remove')
@@ -91,6 +93,11 @@ test('the pictures of the setlist pages and the library', async ({ page }, testI
   await shot(page.locator('media-player'), 'song-player')
 
   await enterEditMode(page)
+  // (at a phone's width, where the bar's buttons are their icons alone)
+  await page.setViewportSize({ width: 440, height: 900 })
+  for (const button of ['show', 'annotation', 'capo', 'pads'])
+    await shot(bar.locator(`[data-menu="${button}"]`), `song-bar-${button}`, { pad: 4 })
+  await page.setViewportSize({ width: 900, height: 1000 })
   const verse = page.locator('#song-0 song-section[data-label="Verse 1"]')
   await shot(verse.locator('.section-controls'), 'song-show')
   await shot(verse.locator('.section-collapse-toggle'), 'song-collapse', { pad: 3 })

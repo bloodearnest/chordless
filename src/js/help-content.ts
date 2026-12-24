@@ -80,6 +80,11 @@ const overview = (): HelpPage => ({
           text: t('help-overview-sharing-and-details-share-text'),
         },
         {
+          image: 'overview-print',
+          label: t('help-overview-sharing-and-details-print-label'),
+          text: t('help-overview-sharing-and-details-print-text'),
+        },
+        {
           image: 'header-info',
           label: t('help-overview-sharing-and-details-information-label'),
           text: t('help-overview-sharing-and-details-information-text'),
@@ -110,10 +115,6 @@ const overview = (): HelpPage => ({
           image: 'overview-key',
           label: t('help-overview-changing-the-setlist-key-label'),
           text: t('help-overview-changing-the-setlist-key-text'),
-        },
-        {
-          label: t('help-overview-changing-the-setlist-bpm-label'),
-          text: t('help-overview-changing-the-setlist-bpm-text'),
         },
         {
           image: 'overview-remove',
@@ -197,6 +198,44 @@ const song = (): HelpPage => ({
       ],
     },
     {
+      heading: t('help-song-edit-mode-the-bar-heading'),
+      intro: t('help-song-edit-mode-the-bar-intro'),
+      items: [
+        {
+          image: 'song-bar-show',
+          label: t('help-song-edit-mode-the-bar-show-label'),
+          text: t('help-song-edit-mode-the-bar-show-text'),
+        },
+        {
+          image: 'song-bar-annotation',
+          label: t('help-song-edit-mode-the-bar-annotation-label'),
+          text: t('help-song-edit-mode-the-bar-annotation-text'),
+        },
+        {
+          label: t('help-song-edit-mode-the-bar-structure-label'),
+          text: t('help-song-edit-mode-the-bar-structure-text'),
+        },
+        {
+          label: t('help-song-edit-mode-the-bar-version-label'),
+          text: t('help-song-edit-mode-the-bar-version-text'),
+        },
+        {
+          image: 'song-bar-capo',
+          label: t('help-song-edit-mode-the-bar-capo-label'),
+          text: t('help-song-edit-mode-the-bar-capo-text'),
+        },
+        {
+          label: t('help-song-edit-mode-the-bar-instrument-label'),
+          text: t('help-song-edit-mode-the-bar-instrument-text'),
+        },
+        {
+          image: 'song-bar-pads',
+          label: t('help-song-edit-mode-the-bar-pads-label'),
+          text: t('help-song-edit-mode-the-bar-pads-text'),
+        },
+      ],
+    },
+    {
       heading: t('help-song-edit-mode-the-whole-song-heading'),
       intro: t('help-song-edit-mode-the-whole-song-intro'),
       items: [
@@ -211,16 +250,8 @@ const song = (): HelpPage => ({
           text: t('help-song-edit-mode-the-whole-song-key-text'),
         },
         {
-          label: t('help-song-edit-mode-the-whole-song-capo-label'),
-          text: t('help-song-edit-mode-the-whole-song-capo-text'),
-        },
-        {
           label: t('help-song-edit-mode-the-whole-song-tempo-bpm-label'),
           text: t('help-song-edit-mode-the-whole-song-tempo-bpm-text'),
-        },
-        {
-          label: t('help-song-edit-mode-the-whole-song-pads-label'),
-          text: t('help-song-edit-mode-the-whole-song-pads-text'),
         },
         {
           label: t('help-song-edit-mode-the-whole-song-reset-label'),
