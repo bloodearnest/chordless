@@ -5,7 +5,7 @@
  *
  * (A version number for the generator comes with storing the chart: the plan, slice 1, `docs/DERIVED_CHARTS.md`.)
  */
-import type { Score, ScoreMeasure, ScoreNote } from './score.ts'
+import { isSungNote, type Score, type ScoreMeasure, type ScoreNote } from './score.ts'
 import {
   barsByPass,
   goesThrough,
@@ -95,7 +95,7 @@ interface Pickup {
 const sungNotes = (m: ScoreMeasure): ScoreNote[] =>
   m.voices
     .flat()
-    .filter((e): e is ScoreNote => e.kind === 'note' && !e.cue)
+    .filter(isSungNote)
     .sort((a, b) => a.start - b.start)
 
 /** The numbers of the ending a measure is under (none if it is under none) */
@@ -138,7 +138,7 @@ function playsIn(measures: ScoreMeasure[], i: number, pass: number): boolean {
 function pickupAt(m: ScoreMeasure, least: number): number | null {
   const events = m.voices
     .flat()
-    .filter(e => !e.cue)
+    .filter(e => !e.cue || isSungNote(e))
     .sort((a, b) => a.start - b.start)
   const notes = sungNotes(m)
   let end = 0

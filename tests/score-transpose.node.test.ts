@@ -88,6 +88,13 @@ describe('transposing a melody', () => {
     assert.equal(melodyExtremes(tune([cue('E', 2)])), null)
   })
 
+  it('leaves out the notes of small print, which one verse sings, and a bar with no other words', () => {
+    const word = (n: ScoreNote): ScoreNote => ({ ...n, syllables: ['so'] })
+    const t = tune([word(note('C', 4)), word(cue('C', 2))])
+    t.measures.push({ ...t.measures[0], voices: [[note('C', 6), word(cue('C', 2))]] })
+    assert.deepEqual(melodyRange(t), { low: 60, high: 60 })
+  })
+
   it('leaves out a full-size note in a bar with no lyric, unless it is tied over or the sheet has no lyrics', () => {
     const sung = (n: ScoreNote, syllable: string): ScoreNote => ({ ...n, syllables: [syllable] })
     const t = tune([sung(note('E', 4), 'Lord'), sung(note('G', 4), 'of')])

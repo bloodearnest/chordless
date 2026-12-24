@@ -217,7 +217,7 @@ strong one; more than ten words costs more). It uses no stored data, and the sam
 
 - **What the detector compares** (`deriveSections` and `toChordPro`): it leaves out what a chart leaves out (chords between two words
   that a chart would not write, bars with nothing sung), and is what the detector was measured with. Nobody sees it.
-- **What is stored and shown** (`sheetChart`, `src/js/sheet-chart.ts`; `GENERATOR_VERSION` 8): the lead sheet's version of the song is the
+- **What is stored and shown** (`sheetChart`, `src/js/sheet-chart.ts`; `GENERATOR_VERSION` 9): the lead sheet's version of the song is the
   lead sheet. It has:
   - **every chord the sheet has**, those between words and at the end of a line too;
   - **the sheet's own names** for its sections, never the ChordPro's, unless the sheet names none at all (docs/RECONCILE.md, "A sheet that
@@ -269,14 +269,18 @@ Version 8 (2026-12-24, from What A Beautiful Name): a word that begins before th
 counted as silence), a chorus that goes back does not have the line sung after the 2nd ending, brackets that close in the middle of a word are taken off,
 and openings with a chord on them are left out too (above).
 
-**Measured over the 137 songs, against the SongSelect ChordPro** (the first and last rows with version 8, the two between with an earlier one):
+Version 9 (2026-12-24): the words that were missing when the PDF was read (docs/LEAD_SHEETS.md, "Words that are easily lost"): 169 syllables over the
+137 songs. A lead sheet that was read before does not have them, so its PDF has to be read again, not only its chart made again. One song reads
+worse in one place: I Stand Amazed's instrumental, where the end of the verse, a pickup and the start of the coda are printed together, has a
+line of those words (its words are hidden to start with, as an instrumental's are).
+
+**Measured over the 137 songs, against the SongSelect ChordPro** (version 9):
 
 | | authored lines reproduced exactly | line ends in the right place (F1) | section names found |
 |---|---|---|---|
-| the generator alone (the score only) | 53% | 0.69 | 3% |
-| + the ChordPro's line ends, spelling, split words | 81% | 0.90 | 3% |
-| + each section aligned with its ChordPro section, near-miss words taken from it | 85% (92% without cue lines) | 0.89 | 3% |
-| the chart that is stored and shown (`sheetChart`) | 86% | 0.91 | 4% |
+| the generator alone (the score only) | 54% | 0.70 | 3% |
+| + each section aligned with its ChordPro section: its line ends, spelling, near-miss words | 89% | 0.92 | 3% |
+| the chart that is stored and shown (`sheetChart`) | 89% | 0.92 | 4% |
 
 The names are found so seldom because the sheet writes them in capitals and in its own way, and they are kept so. (Until 2026-12-23 the
 ChordPro's were taken, and 82% were found: a song read by its lead sheet had the ChordPro's sections.) Of the 137 songs, 113 gained chords with
@@ -284,7 +288,7 @@ ChordPro's were taken, and 82% were found: a song read by its lead sheet had the
 
 Left over, with an earlier version (453 lines): 226 cues and directions only the ChordPro has ("(To Chorus 1a)"), 79 lines with the same words in another order
 or grouping, 76 cut differently, 67 with a word or two different, 5 of text only the ChordPro has. Songs by the share of their lines
-reproduced exactly, with version 8 (cue lines counted): 98% or more 21, 95-98% 12, 90-95% 25, 80-90% 46, under 80% 33. With the earlier one, leaving the cue lines out, 63 of
+reproduced exactly, with version 9 (cue lines counted): 98% or more 27, 95-98% 15, 90-95% 32, 80-90% 43, under 80% 20. With the earlier one, leaving the cue lines out, 63 of
 137 are at 95% or more. This is `reconcileChordPro` (`src/js/reconcile-chordpro.ts`), measured by `node scripts/derived-charts-report.ts <folder of
 exports>` (`src/js/chart-layout-score.ts`), on the songs its rules were tuned on.
 

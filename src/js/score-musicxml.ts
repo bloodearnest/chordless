@@ -148,7 +148,7 @@ function noteXml(
       `${n.tieStop ? '<tied type="stop"/>' : ''}${n.tieStart ? '<tied type="start"/>' : ''}`,
       n
     ) +
-    `${n.cue ? '' : lyrics}</note>`
+    `${lyrics}</note>`
   )
 }
 

@@ -11,7 +11,7 @@ import { writeMusicXml } from '../src/js/score-musicxml.ts'
 import { readScorePdf } from '../src/js/score-pdfjs.ts'
 import type { ReadStats } from '../src/js/score-read.ts'
 import { renderScoreHere } from '../src/js/score-render-engine.ts'
-import { measure as m, melodyOf } from './score-build.ts'
+import { bar, measure as m, melodyOf, note, rest } from './score-build.ts'
 import { svgToPdf } from './score-svg-pdf.ts'
 
 /** The tallies the reader fills in, of which the test reads the warnings */
@@ -256,6 +256,98 @@ describe('a melody printed as SongSelect prints it and read back', () => {
       )
     )
     assert.deepEqual([...words].sort(), ['four', 'one', 'three', 'two'])
+  })
+
+  /** Each measure's words with when they are sung: a syllable a verse, small print in <> */
+  const wordsOf = (melody: Score) =>
+    melody.measures.map(x =>
+      x.voices
+        .flat()
+        .flatMap(e =>
+          e.kind === 'note' && e.syllables.some(Boolean)
+            ? [`${round(e.start)} ${e.cue ? `<${e.syllables.join('/')}>` : e.syllables.join('/')}`]
+            : []
+        )
+    )
+
+  it('keeps the words in small print on their small notes, when they are sung', async () => {
+    // (the second verse's "so", on the last beat, where the first has a rest, and an answer over a held note)
+    const lead = bar([
+      note('C', 4, { duration: 2, syllables: ['one', 'five'] }),
+      note('D', 4, { start: 2, syllables: ['two', 'six'] }),
+      rest({ start: 3 }),
+    ])
+    lead.voices.push([
+      rest({ duration: 3, cue: true }),
+      note('E', 4, { start: 3, cue: true, syllables: ['', 'so'] }),
+    ])
+    const { read } = await throughPdf(
+      melodyOf('Small', [lead, m(2, ['C4:4:three'], { barline: 'final' })])
+    )
+    assert.deepEqual(wordsOf(read), [['0 one/five', '2 two/six', '3 </so>'], ['0 three']])
+  })
+
+  it('leaves small print on no row of the words where it is: it is no lyric', async () => {
+    const lead = bar([note('C', 4, { duration: 3, syllables: ['one'] }), rest({ start: 3 })], {
+      barline: 'final',
+    })
+    lead.voices.push([
+      rest({ duration: 3, cue: true }),
+      note('E', 4, { start: 3, cue: true, syllables: ['', 'so'] }),
+    ])
+    const { read } = await throughPdf(melodyOf('Apart', [lead]))
+    assert.deepEqual(wordsOf(read), [['0 one']])
+  })
+
+  /** The melody read from its pages once their drawing is changed: what Verovio does not draw as SongSelect's sheets have it */
+  async function redrawn(melody: Score, change: (svg: string) => string) {
+    const out = await renderScoreHere(writeMusicXml(melody))
+    assert.ok(out, 'Verovio engraved it')
+    const pages = (out.pages as string[]).map(change)
+    assert.notDeepEqual(pages, out.pages)
+    const read = await readScorePdf(svgToPdf(pages))
+    assert.ok(read, 'the PDF was read')
+    return read
+  }
+
+  it('reads a bar whose staff lines are drawn twice, as one with a clef in the middle is', async () => {
+    const melody = melodyOf('Twice', [
+      m(1, ['C4:4:one']),
+      m(2, ['D4:2:two', 'E4:2:three'], { chords: [[0, 'G']] }),
+      m(3, ['F4:4:four'], { barline: 'final' }),
+    ])
+    let staff = 0
+    const read = await redrawn(melody, svg =>
+      svg.replace(/(<g[^>]*class="staff"[^>]*>)((?:\s*<path[^>]*\/>){5})/g, (all, open, lines) =>
+        ++staff === 2 ? `${open}${lines}${lines}` : all
+      )
+    )
+    assert.deepEqual(shown(read), shown(melody))
+  })
+
+  it('has a verse’s number before its first word, where the end of the verse before is in the same bar', async () => {
+    // ("one. 2. And", the number drawn between them)
+    const melody = melodyOf('Numbered', [
+      m(1, ['C4:2:one.', 'r:1', 'D4:1:And']),
+      m(2, ['E4:4:two.'], { barline: 'final' }),
+    ])
+    const read = await redrawn(melody, svg =>
+      svg.replace(
+        /<text x="(\d+)" y="(\d+)" font-size="0px">(\s*<tspan[^>]*>\s*<tspan font-size="405px">)And/,
+        (all, x, y, open) =>
+          `<text x="${Number(x) - 400}" y="${y}" font-size="0px">${open}2.</tspan></tspan></text>${all}`
+      )
+    )
+    assert.deepEqual(wordsOf(read), [['0 one.', '3 And'], ['0 two.']])
+  })
+
+  it('keeps a long word that runs over the barline on the last note of its bar', async () => {
+    const melody = melodyOf('Long word', [
+      m(1, ['C4:3:one', 'D4:1:ever']),
+      m(2, ['r:2', 'E4:2:more'], { barline: 'final' }),
+    ])
+    const read = await redrawn(melody, svg => svg.replace('>ever<', '>evermorebeing<'))
+    assert.deepEqual(wordsOf(read), [['0 one', '3 evermorebeing'], ['2 more']])
   })
 
   it('reads a sheet of several pages as one melody', async () => {

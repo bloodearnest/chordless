@@ -19,6 +19,41 @@ describe('deriveChordPro', () => {
     assert.equal(deriveChordPro(score), '{comment: Verse}\n[C]Holy [F]is He.\n')
   })
 
+  it('has the words in small print where they are sung, and none for a cue line with no words', () => {
+    const m = bar(
+      [note('C', 4, { duration: 2, syllables: ['One'] }), rest({ start: 2, duration: 2 })],
+      {
+        section: 'V',
+        chords: [{ start: 2, text: 'F' }],
+      }
+    )
+    m.voices.push([
+      note('E', 4, { start: 1, cue: true }),
+      note('E', 4, { start: 2, cue: true, syllables: ['and'] }),
+      note('F', 4, { start: 3, cue: true, syllables: ['so.'] }),
+    ])
+    assert.equal(deriveChordPro(melodyOf(null, [m])), '{comment: V}\nOne [F]and so.\n')
+  })
+
+  it('gives a pickup in small print to the section it leads into', () => {
+    const words = (texts: string[], section: string) =>
+      measure(
+        1,
+        texts.map(t => `C4:${4 / texts.length}:${t}`),
+        { section }
+      )
+    const last = bar([
+      note('C', 4, { duration: 2, syllables: ['end.'] }),
+      rest({ start: 2, duration: 2 }),
+    ])
+    last.voices.push([note('E', 4, { start: 3, cue: true, syllables: ['So'] })])
+    const score = sheet(words(['One', 'two'], 'A'), last, words(['three', 'four.'], 'B'))
+    assert.equal(
+      deriveChordPro(score),
+      '{comment: A}\nOne two end.\n\n{comment: B}\nSo three four.\n'
+    )
+  })
+
   it('names words with no name over them a verse', () => {
     const score = sheet(measure(1, ['C4:4:Hi.'], { chords: [[0, 'G']] }))
     assert.equal(deriveChordPro(score), '{comment: Verse}\n[G]Hi.\n')

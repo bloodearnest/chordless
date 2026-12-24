@@ -9,7 +9,7 @@
  * ("Play 3 times", "(4x)"), the repeats are not taken again after a D.S. or D.C., and "to Coda" is
  * taken on the way through after a jump.
  */
-import type { Score, ScoreMeasure } from './score.ts'
+import { isSungNote, type Score, type ScoreMeasure } from './score.ts'
 import { lyricWords } from './utils/lyric-words.ts'
 
 export interface SheetSection {
@@ -365,11 +365,10 @@ export function stepWords(melody: Score, step: PlayStep, verse = step.pass - 1):
     let text = ''
     for (const [from, to] of step.spans)
       for (const m of melody.measures.slice(from, to))
-        for (const voice of m.voices)
-          for (const e of voice) {
-            const syl = e.kind === 'note' && !e.cue ? e.syllables[v] : ''
-            if (syl) text += syl.endsWith('-') ? syl.slice(0, -1) : `${syl} `
-          }
+        for (const e of m.voices.flat().sort((a, b) => a.start - b.start)) {
+          const syl = isSungNote(e) ? e.syllables[v] : ''
+          if (syl) text += syl.endsWith('-') ? syl.slice(0, -1) : `${syl} `
+        }
     return lyricWords(text)
   }
   const mine = read(verse)
@@ -406,7 +405,7 @@ export function verseRows(melody: Score, step: PlayStep): number {
     for (const m of melody.measures.slice(from, to))
       for (const voice of m.voices)
         for (const e of voice)
-          if (e.kind === 'note' && !e.cue)
+          if (isSungNote(e))
             e.syllables.forEach((s, i) => {
               if (s) rows = Math.max(rows, i + 1)
             })
@@ -423,7 +422,7 @@ export const sings = (
     .slice(from, to)
     .some(measure =>
       measure.voices.some(voice =>
-        voice.some(event => event.kind === 'note' && !event.cue && event.syllables[row])
+        voice.some(event => event.kind === 'note' && event.syllables[row])
       )
     )
 
