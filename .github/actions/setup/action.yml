@@ -45,7 +45,12 @@ runs:
           echo "modules=modules-$PLATFORM-$MISE_HASH-$LOCK_HASH"
           echo "npm=npm-$PLATFORM-$LOCK_HASH"
           echo "npm-prefix=npm-$PLATFORM-"
-          echo "browser=browser-$PLATFORM-$BROWSER-$LOCK_HASH"
+          # a browser is Playwright's version's, whatever else of the lockfile changes
+          playwright=$(node -p 'require("./package-lock.json").packages["node_modules/playwright-core"].version')
+          echo "browser=browser-$PLATFORM-$BROWSER-$playwright"
+          # and so are the Ubuntu packages it needs, but for what the runner's image has already
+          echo "packages=packages-$PLATFORM-$BROWSER-$playwright-${ImageVersion:-none}"
+          echo "packages-prefix=packages-$PLATFORM-$BROWSER-$playwright-"
           # the stamp that says this lockfile's signatures were checked (scripts/audit-deps.sh): of the lockfile alone, whatever the platform
           echo "signatures=npm-signatures-$LOCK_HASH"
           # the providers the stacks lock (scripts/infra-check.sh reads and fills this directory)
@@ -111,13 +116,26 @@ runs:
         path: ${{ runner.os == 'Windows' && '~\AppData\Local\ms-playwright' || runner.os == 'macOS' && '~/Library/Caches/ms-playwright' || '~/.cache/ms-playwright' }}
         key: ${{ steps.keys.outputs.browser }}
 
+    # (Chromium lacks nothing on the runner's image, which has Chrome)
+    - name: Restore the Ubuntu packages WebKit needs
+      id: packages-cache
+      if: inputs.browser == 'webkit' && runner.os == 'Linux'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/chordless-packages
+        key: ${{ steps.keys.outputs.packages }}
+        restore-keys: ${{ steps.keys.outputs.packages-prefix }}
+
     - name: Install the browser
       if: inputs.browser != 'none'
       shell: bash
       env:
+        PACKAGES: ${{ inputs.browser == 'webkit' && runner.os == 'Linux' }}
         BROWSER: ${{ inputs.browser }}
         CACHED: ${{ steps.browser-cache.outputs.cache-hit }}
-      run: scripts/ci/install-browser.sh "$BROWSER" "$CACHED"
+      run: |
+        if [ "$PACKAGES" = true ]; then export PACKAGES_DIR="$HOME/.cache/chordless-packages"; fi
+        scripts/ci/install-browser.sh "$BROWSER" "$CACHED"
 
     - name: What the cache lacked
       id: save
@@ -128,10 +146,12 @@ runs:
         TERRAFORM: ${{ contains(inputs.tools, 'terraform') && steps.terraform-cache.outputs.cache-hit != 'true' }}
         MODULES: ${{ inputs.npm == 'true' && steps.modules-cache.outputs.cache-hit != 'true' }}
         BROWSER: ${{ (inputs.browser == 'chromium' || inputs.browser == 'webkit') && steps.browser-cache.outputs.cache-hit != 'true' }}
+        PACKAGES: ${{ inputs.browser == 'webkit' && runner.os == 'Linux' && steps.packages-cache.outputs.cache-hit != 'true' }}
         SIGNATURES: ${{ inputs.signatures == 'true' && steps.signatures-cache.outputs.cache-hit != 'true' }}
       run: |
         echo "json=$(jq -c \
           --argjson tools "$([ "$TOOLS_HIT" = true ] && echo false || echo true)" \
           --argjson modules "$MODULES" --argjson browser "$BROWSER" \
           --argjson terraform "$TERRAFORM" --argjson signatures "$SIGNATURES" \
-          '. + {save_tools: $tools, save_modules: $modules, save_browser: $browser, save_terraform: $terraform, save_signatures: $signatures}' <<<"$KEYS")" >>"$GITHUB_OUTPUT"
+          --argjson packages "$PACKAGES" \
+          '. + {save_tools: $tools, save_modules: $modules, save_browser: $browser, save_terraform: $terraform, save_signatures: $signatures, save_packages: $packages}' <<<"$KEYS")" >>"$GITHUB_OUTPUT"

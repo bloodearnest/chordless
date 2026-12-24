@@ -116,7 +116,7 @@ that the two selections together match `just test-e2e msedge --list` exactly onc
 and without the PR filter.
 
 Both Chromium shards also run on deploy. The unit job saves the shared Linux cache, the first Edge shard
-the Windows cache, and the first WebKit shard its browser (on the weekly run: a deploy has no WebKit job).
+the Windows cache, and `webkit-cache.yml` WebKit's ("Caching", below).
 
 The weekly schedule also runs `just test-fuzz` with a seed derived from the workflow run ID.
 The job summary records the command to replay it. A rerun keeps the same seed. This job runs
@@ -359,8 +359,12 @@ passed. The same stamp spares a developer's `just lint` the network once a lockf
 
 A pull request can read `main`'s caches but not save any, and `main` never reads a pull request's, so
 nothing a pull request does can end up in what `main` builds. Caches are saved on `main` only, by one
-job per key: unit tests (Linux packages, Chromium), lint (its tools), WebKit's first shard on Linux, and the macOS and Windows jobs
-(their own). A weekly run of CI on `main` keeps them from expiring (GitHub drops a cache unused for a
+job per key: unit tests (Linux packages, Chromium), lint (its tools), and the macOS and Windows jobs
+(their own). WebKit for Linux, and the 172 Ubuntu packages it needs (94 MB, from mirrors that are at times very slow), have a
+workflow for it, `webkit-cache.yml`: every night, and when the lockfile changes on `main`, as a deploy runs no WebKit job. The
+packages are for a version of Playwright and an image of the runner; where the cached ones do not suit a runner they are
+downloaded as before (`scripts/ci/install-browser.sh`). A browser's key is Playwright's version, not the lockfile's hash, so that
+a change to another package does not store the same browser again. A weekly run of CI on `main` keeps them from expiring (GitHub drops a cache unused for a
 week). The deploy job uses no cache at all.
 
 ## Dependabot (`.github/dependabot.yml`)

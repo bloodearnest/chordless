@@ -30,6 +30,29 @@ download_packages() {
   return 1
 }
 
+# The packages from CI's cache (PACKAGES_DIR: .github/actions/setup), without asking any mirror. Not if they do not fit
+# together with what the runner has: its image changes, and then they are downloaded as if there were no cache
+install_cached_packages() {
+  local dir=${PACKAGES_DIR:-}
+  if [ -z "$dir" ] || ! compgen -G "$dir/*.deb" >/dev/null; then return 1; fi
+  # (with no list of what the mirrors have, apt can only use the files it is given, or refuse)
+  if sudo apt-get install -y -q --no-install-recommends -o Dir::State::lists="$(mktemp -d)" "$dir"/*.deb; then
+    echo "Installed from the cache"
+    return
+  fi
+  echo "The cached packages do not suit this runner: downloading them"
+  rm -f "$dir"/*.deb
+  return 1
+}
+
+# Keep what was downloaded, for the job that saves the cache
+keep_packages() {
+  local dir=${PACKAGES_DIR:-}
+  if [ -z "$dir" ]; then return; fi
+  mkdir -p "$dir"
+  cp "${APT_ARCHIVES:-/var/cache/apt/archives}"/*.deb "$dir"/ || echo "No packages to keep"
+}
+
 install_linux_libraries() {
   local packages
   packages=$(npx playwright install-deps --dry-run "$1" | sed -nE 's/^ +([a-z0-9.+-]+)$/\1/p' |
@@ -39,10 +62,12 @@ install_linux_libraries() {
     return
   fi
   echo "Installing: $packages"
+  if install_cached_packages; then return; fi
   sudo timeout "${APT_TRY_SECONDS:-60}" apt-get update -q || sudo apt-get update -q
   # (word splitting on purpose: one argument per package)
   # shellcheck disable=SC2086
   download_packages $packages
+  keep_packages
   # shellcheck disable=SC2086
   sudo apt-get install -y -q --no-install-recommends $packages
 }
