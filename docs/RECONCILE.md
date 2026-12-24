@@ -330,7 +330,7 @@ intro's box, gone back to by a D.C.).
   longer in the song's form is left out.
 
 **Setting it (built)**: in a setlist's edit mode, a leader sets it from the song itself: the structure button in the bar under
-the song's header (highlighted once the song has one, with its short codes on a tablet: "V1 Pr1 C×2 Br"; `src/components/song-bar.ts`;
+the song's header (highlighted once the song has one, with its short codes on a tablet: "V1 Pc1 C×2 Br"; `src/components/song-bar.ts`;
 not from the overview, which offers a song's key alone, as a convenience: the owner). It opens a dialog (`src/components/song-structure-dialog.ts`): with none,
 the leader starts from one of the song's structures (the default marked) and edits it in the same editor as the library's
 (`src/components/structure-editor.ts`); with one, they edit it, start again from the song's structures, or remove it. Saving it

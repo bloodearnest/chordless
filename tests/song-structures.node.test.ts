@@ -348,7 +348,7 @@ describe('runs: a section and how many times it is sung in a row', () => {
         { section: { id: 'x', name: 'Spontaneous', kind: 'other' }, times: 1 },
         { section: { id: 'y', name: '', kind: 'other' }, times: 1 },
       ]),
-      'V1 Pr2a C×2 Sp ?'
+      'V1 Pc2a C×2 Sp ?'
     )
   })
 
