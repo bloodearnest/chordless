@@ -32,7 +32,7 @@ class FakeRegistration extends EventTarget {
 }
 
 class FakeContainer extends EventTarget {
-  controller: object | null = {}
+  controller: FakeWorker | null = new FakeWorker()
   registration: FakeRegistration | undefined = new FakeRegistration()
   async getRegistration() {
     return this.registration as unknown as ServiceWorkerRegistration | undefined
@@ -242,6 +242,8 @@ describe('AppUpdate', () => {
 
     update.apply()
     expect(waiting.messages).to.deep.equal([{ type: 'SKIP_WAITING' }])
+    // (the version there is stops what it is fetching: it is not replaced while it is busy)
+    expect(container.controller?.messages).to.deep.equal([{ type: 'STOP_DEFERRED' }])
     expect(reloads).to.equal(0)
 
     container.dispatchEvent(new Event('controllerchange'))
@@ -272,6 +274,19 @@ describe('AppUpdate', () => {
     expect(replacement.messages).to.deep.equal([{ type: 'SKIP_WAITING' }])
     container.dispatchEvent(new Event('controllerchange'))
     expect(reloads).to.equal(1)
+  })
+
+  it('reloads when asked again, though the new version has still not taken over', async () => {
+    must(container.registration).waiting = new FakeWorker()
+    await start()
+    update.apply()
+    await wait(60)
+    expect(reloads).to.equal(0)
+    update.apply()
+    expect(reloads).to.equal(0)
+    await wait(60)
+    expect(reloads).to.equal(1)
+    expect(must(container.registration).unregistered).to.equal(0)
   })
 
   it('does not reload a setlist on a late takeover after the user has resumed playing', async () => {

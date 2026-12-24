@@ -11,6 +11,13 @@ interface WaitEvent {
   waitUntil(promise: Promise<unknown>): void
 }
 
+/** Requests that need not come to the worker at all (Chrome 123 and later; not in TypeScript's library) */
+interface InstallEvent extends WaitEvent {
+  addRoutes?(
+    routes: { condition: { urlPattern: { pathname: string } }; source: 'network' }[]
+  ): Promise<void>
+}
+
 interface WorkerMessage {
   waitUntil(promise: Promise<unknown>): void
   data?: { type?: string; data?: AuthMessageData; messageId?: string } | null
@@ -30,7 +37,8 @@ export interface WorkerScope {
     claim(): Promise<void>
   }
   skipWaiting(): Promise<void>
-  addEventListener(type: 'install' | 'activate', listener: (event: WaitEvent) => void): void
+  addEventListener(type: 'install', listener: (event: InstallEvent) => void): void
+  addEventListener(type: 'activate', listener: (event: WaitEvent) => void): void
   addEventListener(type: 'message', listener: (event: WorkerMessage) => void): void
   addEventListener(type: 'fetch', listener: (event: WorkerFetch) => void): void
 }
@@ -45,6 +53,12 @@ export interface WorkerConfig {
   deferred: Record<string, string>
   releasedAt: string
 }
+
+/**
+ * The Worker's own requests (the API and the sign-in), which are the browser's to make: a service worker is not replaced
+ * while requests are coming to it, so a sync held up an update (docs/RECOVERY.md, "When a downloaded update does not take over")
+ */
+const NETWORK_ONLY = ['/api/', '/oauth/', '/session/']
 
 export function startServiceWorker(
   scope: WorkerScope,
@@ -68,6 +82,13 @@ export function startServiceWorker(
     // the page asks for it (a SKIP_WAITING message: see app-update.ts) or the app is closed and
     // opened again, so a page that is open and playing is never changed under the user.
     const activate = !scope.registration.active
+    // Where the browser can, it does not even ask this worker about them. Where it cannot, or will not, they are left
+    // to it one at a time (the fetch handler)
+    const routes = NETWORK_ONLY.map(prefix => ({
+      condition: { urlPattern: { pathname: `${prefix}*` } },
+      source: 'network' as const,
+    }))
+    event.waitUntil(Promise.resolve(event.addRoutes?.(routes)).catch(() => {}))
     event.waitUntil(
       caches.open(CACHE_NAME).then(async cache => {
         // Not cache.addAll, which keeps any 200: the host answers a file it has not got (yet, while a
@@ -152,6 +173,11 @@ export function startServiceWorker(
           respondToClient(event, messageId, { success: true, ...(await fetchDeferred()) })
           break
 
+        case 'STOP_DEFERRED':
+          // An update is wanted: a worker with work under way is not replaced until it is done
+          stopFetching?.abort()
+          break
+
         default:
           // The sign-in's messages (auth-messages.ts): a page it does not control answers them itself
           if (isAuthMessage(type)) {
@@ -177,6 +203,7 @@ export function startServiceWorker(
   }
 
   let fetching: Promise<{ done: number; total: number }> | null = null
+  let stopFetching: AbortController | null = null
 
   /**
    * Fetch the deferred files the device does not have yet, one at a time and at low priority, and
@@ -184,22 +211,27 @@ export function startServiceWorker(
    * page asks, which is every time the app loads. Says how many of them are kept.
    */
   function fetchDeferred() {
-    fetching ??= (async () => {
+    if (fetching) return fetching
+    const stop = new AbortController()
+    const { signal } = stop
+    stopFetching = stop
+    fetching = (async () => {
       const cache = await caches.open(DEFERRED_CACHE_NAME)
       let done = 0
       const paths = Object.keys(config.deferred)
       for (const path of paths) {
+        if (signal.aborted) break
         try {
           if (await cache.match(deferredKey(path))) {
             done++
             continue
           }
-          const response = await doFetch(path, { priority: 'low' } as RequestInit)
+          const response = await doFetch(path, { priority: 'low', signal } as RequestInit)
           if (!isTheFile(response, path)) continue
           await cache.put(deferredKey(path), response)
           done++
         } catch {
-          // Offline, or no room: not kept, and tried again next time
+          // Offline, no room, or told to stop: not kept, and tried again next time
         }
       }
       return { done, total: paths.length }
@@ -258,9 +290,8 @@ export function startServiceWorker(
       return
     }
 
-    // API and auth requests (the worker's) - pass through to network
-    if (['/api/', '/oauth/', '/session/'].some(prefix => url.pathname.startsWith(prefix))) {
-      event.respondWith(doFetch(event.request))
+    // API and auth requests, where the browser still asks: left to it, not passed on from here
+    if (NETWORK_ONLY.some(prefix => url.pathname.startsWith(prefix))) {
       return
     }
 

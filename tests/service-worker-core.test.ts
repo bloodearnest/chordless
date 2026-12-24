@@ -141,6 +141,27 @@ describe('the service worker', () => {
       expect(scope.log).to.deep.equal(['skipWaiting'])
     })
 
+    it('has the browser keep the Worker’s requests from it, and installs where the browser will not', async () => {
+      const asked: unknown[] = []
+      for (const refuses of [false, true]) {
+        start()
+        const waited: Promise<unknown>[] = []
+        scope.listeners.install({
+          waitUntil: (p: Promise<unknown>) => waited.push(p),
+          addRoutes: async (routes: unknown) => {
+            asked.push(routes)
+            if (refuses) throw new TypeError('No routes here')
+          },
+        } as never)
+        await Promise.all(waited)
+      }
+      const routes = ['/api/*', '/oauth/*', '/session/*'].map(pathname => ({
+        condition: { urlPattern: { pathname } },
+        source: 'network',
+      }))
+      expect(asked).to.deep.equal([routes, routes])
+    })
+
     it('fails the install when a file is the app shell, not the file (the host has not got it yet)', async () => {
       start({ precache: ['/assets/a.js', '/'] })
       fetchImpl = async request => {
@@ -292,6 +313,15 @@ describe('the service worker', () => {
         expect(fetched).to.deep.equal(['/help/one.png'])
       })
 
+      it('fetches each once when two pages ask at the same time', async () => {
+        const answers = await Promise.all([
+          send({ type: 'PRECACHE_DEFERRED' }),
+          send({ type: 'PRECACHE_DEFERRED' }),
+        ])
+        for (const answer of answers) expect(answer).to.include({ done: 2, total: 2 })
+        expect(fetched).to.deep.equal(files)
+      })
+
       it('keeps nothing from an answer that is not the file, and says so', async () => {
         // (the host answers a path it has no file for with the app shell)
         fetchImpl = async () => new Response('<html>', { headers: { 'Content-Type': 'text/html' } })
@@ -318,6 +348,25 @@ describe('the service worker', () => {
         fetchImpl = good
         expect(await send({ type: 'PRECACHE_DEFERRED' })).to.include({ done: 2, total: 2 })
         expect(await kept()).to.deep.equal(keyed)
+      })
+
+      it('stops when told to, which lets an update take over, and fetches the rest next time', async () => {
+        await send({ type: 'STOP_DEFERRED' }, true, true)
+        const good = fetchImpl
+        const asked = new Promise<void>(resolve => {
+          fetchImpl = (_request, init) =>
+            new Promise((_resolve, reject) => {
+              init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+              resolve()
+            })
+        })
+        const answer = send({ type: 'PRECACHE_DEFERRED' })
+        await asked
+        await send({ type: 'STOP_DEFERRED' }, true, true)
+        expect(await answer).to.include({ done: 0, total: 2 })
+        expect(fetched).to.deep.equal([files[0]])
+        fetchImpl = good
+        expect(await send({ type: 'PRECACHE_DEFERRED' })).to.include({ done: 2, total: 2 })
       })
 
       it('serves a kept file without the network, and fetches and keeps one that is not there yet', async () => {
@@ -401,12 +450,12 @@ describe('the service worker', () => {
       expect(await takeShared(caches)).to.equal(null)
     })
 
-    it('sends the Worker its own requests to the network', async () => {
+    it('leaves the Worker’s requests to the browser, so that a sync does not hold up an update', async () => {
       start()
       for (const url of ['/api/songs', '/oauth/callback', '/session/refresh']) {
-        expect(await textOf(await fetchEvent(url))).to.equal('from the network')
+        expect(await fetchEvent(url)).to.equal(null)
       }
-      expect(fetched).to.deep.equal(['/api/songs', '/oauth/callback', '/session/refresh'])
+      expect(fetched).to.deep.equal([])
     })
 
     it('serves the precached files from the cache, or the network when one is missing', async () => {
