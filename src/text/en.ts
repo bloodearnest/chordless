@@ -2183,8 +2183,9 @@ song-bar-show-both = Lyrics and chords
 song-bar-show-mixed = Mixed
 # The pads a song plays with where none is chosen for it: the set chosen in Preferences (named beside it).
 song-bar-pads-usual = Your usual pads
-# A section's short code, in the order a song is sung ("V1 Pc1 C×2 Br"); its number follows. One for each kind of section, no two the same.
+# A section's short code, in the order a song is sung ("V1 P1 C×2 Br"). One for each kind of section, no two the same.
 # A verse and a chorus are one letter; every other is two, the second lower case (and not "Il", which reads as two strokes).
+# One with a number has its first letter and the number ("B1"), unless that letter could be another kind in the same song ("In1", "It1").
 section-code-verse = V
 section-code-pre-chorus = Pc
 section-code-chorus = C
