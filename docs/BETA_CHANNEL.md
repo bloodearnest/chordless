@@ -1,7 +1,8 @@
 # Beta and Stable releases
 
 **Status** — One channel is live. Release metadata and API retirement handling are in place.
-Separate channels and scheduled promotion are planned.
+[Staging immutable client bundles in R2](CI.md#staging-client-bundles) is opt-in.
+Wrangler still serves one build to everyone. Separate channels and scheduled promotion are planned.
 
 Under this design, Stable releases will go out on Monday mornings after Sunday services.
 Changes that pass CI will ship continuously to Beta. A release makes an update available

@@ -140,7 +140,7 @@ function publish(release: Release) {
 }
 
 const tag = 'client/'
-const calver = /^\d{4}\.\d{2}\.\d{2}\.[1-9]\d*$/
+export const calver = /^\d{4}\.\d{2}\.\d{2}\.[1-9]\d*$/
 
 // Publication order can differ from reservation order when a build is retried.
 export function publishedVersions(): string[] {

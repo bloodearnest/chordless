@@ -51,6 +51,13 @@ released-api $channels="":
 verify-build hash dist="dist":
     @node scripts/build-hash.ts --verify {{quote(hash)}} {{quote(dist)}}
 
+# Inventory the stamped client locally. Only the deploy stages it in R2.
+check-client-bundle:
+    @node scripts/client-bundle.ts check
+
+stage-client-bundle:
+    @node scripts/client-bundle.ts stage
+
 # Preview the committed release notes since the last successful publication.
 release-notes:
     node scripts/client-release.ts notes
