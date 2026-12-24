@@ -61,6 +61,8 @@ export interface HeaderHost {
   _database(): ChordlessDB
   /** The song's melody and its key, or null when it has none */
   melodyOf(song: RuntimeSong): Promise<unknown>
+  /** Whether the song is sung in another order than its lead sheet's, so that the sheet is not offered */
+  sheetOff(song: RuntimeSong): boolean
   /** Whether the song is shown as its melody sheet */
   isMelodyOn(song: RuntimeSong): boolean
   /** How the parts of a song are shown, if they agree */
@@ -151,7 +153,7 @@ export class SetlistHeader {
 
   /**
    * The song's display choices, in its settings (edit mode): its lyrics, its chords, both, or its lead sheet
-   * (greyed out for a song with none). The header takes the page's colour for the sheet (`melody-mode`).
+   * (greyed out for a song with none, or one sung in another order than the sheet's). The header takes the page's colour for the sheet (`melody-mode`).
    */
   async showScore(song: RuntimeSong | null): Promise<void> {
     const appHeader = this.#find<AppHeader>('#app-header')
@@ -170,7 +172,9 @@ export class SetlistHeader {
     this.showDisplay()
     const found = await this.host.melodyOf(song)
     if (this.#melodyFor !== song) return
-    bar.sheetUnavailable = !found
+    const off = Boolean(found) && this.host.sheetOff(song)
+    bar.sheetUnavailable = !found || off
+    bar.sheetOtherOrder = off
     appHeader.melodyMode = Boolean(found) && this.host.isMelodyOn(song)
     this.showDisplay()
   }

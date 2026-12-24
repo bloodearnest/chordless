@@ -183,7 +183,7 @@ help-song-edit-mode-each-section-of-the-collapse-text = Fold the section up to a
 help-song-edit-mode-the-bar-heading = Edit mode: the bar under the header
 help-song-edit-mode-the-bar-intro = Buttons for the song as a whole. You see the ones that apply to you and to this song. On a larger screen each has its name, or what is chosen, beside its icon.
 help-song-edit-mode-the-bar-show-label = Show
-help-song-edit-mode-the-bar-show-text = Show the whole song as lyrics, chords, both, or its lead sheet if it has one.
+help-song-edit-mode-the-bar-show-text = Show the whole song as lyrics, chords, both, or its lead sheet if it has one. The lead sheet is not available where the song’s structure puts its sections in another order.
 help-song-edit-mode-the-bar-annotation-label = Annotation
 help-song-edit-mode-the-bar-annotation-text = Write an annotation on the whole song. Annotations are described below.
 help-song-edit-mode-the-bar-structure-label = Structure
@@ -446,6 +446,8 @@ account-signed-out-text =
 # The button over a song that switches between its words and its lead sheet. The first is the label
 # when the song has no lead sheet.
 leadsheet-none = No lead sheet for this song
+# Shown where the song has a lead sheet, and the setlist's structure has its sections in another order.
+leadsheet-other-order = Not with this song structure
 leadsheet-show-lyrics = Show the lyrics
 leadsheet-show = Show the lead sheet
 

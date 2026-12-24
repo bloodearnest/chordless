@@ -35,6 +35,8 @@ export interface PrintHost {
   setlistName(): string
   /** The song's lead sheet and the key it is written in, or null if it has none */
   melodyOf(song: RuntimeSong): Promise<{ melody: Score; key: string } | null>
+  /** Whether the song is sung in another order than its lead sheet's, so that it is not printed as the sheet */
+  sheetOff(song: RuntimeSong): boolean
   /** Whether the page shows the song as its lead sheet now */
   shownAsSheet(song: RuntimeSong): boolean
   /** The key to engrave the lead sheet in (the song's, for the instrument's pitch) */
@@ -54,18 +56,25 @@ export interface PrintChoice {
   songIndex: number
   title: string
   hasSheet: boolean
+  /** It has a lead sheet, but is sung in another order than the sheet's, and so cannot print as it */
+  otherOrder?: boolean
   /** The capo the page shows the song with (0 with the capo controls off): where it is above 0 the dialog offers chords with and without it */
   capo: number
 }
 
 export async function printChoices(host: PrintHost): Promise<PrintChoice[]> {
   return Promise.all(
-    host.songs.map(async song => ({
-      songIndex: song.songIndex,
-      title: song.title,
-      hasSheet: Boolean(await host.melodyOf(song)),
-      capo: host.capo(song),
-    }))
+    host.songs.map(async song => {
+      const found = Boolean(await host.melodyOf(song))
+      const otherOrder = found && host.sheetOff(song)
+      return {
+        songIndex: song.songIndex,
+        title: song.title,
+        hasSheet: found && !otherOrder,
+        otherOrder,
+        capo: host.capo(song),
+      }
+    })
   )
 }
 
@@ -94,7 +103,7 @@ export async function buildPrintSongs(
       const found = await host.melodyOf(song)
       const content = contents[song.songIndex] ?? DEFAULT_PRINT_CONTENT
       const asSheet = printsSheet(mode, content, {
-        hasSheet: Boolean(found),
+        hasSheet: Boolean(found) && !host.sheetOff(song),
         shownAsSheet: host.shownAsSheet(song),
       })
       const author = printAuthor(song.parsed.metadata, song._canonicalSong?.author)
