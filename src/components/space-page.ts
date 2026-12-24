@@ -35,7 +35,7 @@ export class SpacePage extends LitElement {
     panelStyles,
     buttonStyles,
     css`
-      :host { display: block; flex: 1; min-height: 0; overflow-y: auto; color: var(--text-color); }
+      :host { display: block; flex: 1; min-height: 0; overflow-y: auto; padding-bottom: var(--safe-bottom, 0px); color: var(--text-color); }
       .content {
         padding: 1rem;
         display: flex;

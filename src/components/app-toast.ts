@@ -64,7 +64,7 @@ export class AppToast extends LitElement {
          centred by its own margin: the host's margins would lose to a page's resets. */
       :host {
         position: fixed;
-        inset: auto 0 max(1rem, env(safe-area-inset-bottom)) 0;
+        inset: auto 0 max(1rem, var(--safe-bottom, 0px) + 0.5rem) 0;
         width: auto;
         height: auto;
         margin: 0;

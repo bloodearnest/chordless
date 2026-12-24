@@ -52,6 +52,8 @@ export const mediaPlayerStyles = css`
     display: flex;
     border-bottom: none;
     border-radius: 8px 0 0 0;
+    /* (its buttons are above Android's bar, and its background goes on under it) */
+    padding-bottom: var(--safe-bottom, 0px);
   }
 
   .tab-button {
@@ -90,6 +92,7 @@ export const mediaPlayerStyles = css`
     box-sizing: border-box;
     width: max-content;
     max-width: calc(min(100vw, var(--app-width, 100vw)) - 1rem);
+    padding-bottom: var(--safe-bottom, 0px);
     background: var(--player-bg, #34495e);
     border-radius: 10px 0 0 0;
     box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);

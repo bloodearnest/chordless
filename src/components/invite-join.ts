@@ -73,7 +73,7 @@ export class InviteJoin extends LitElement {
   static override styles = [
     buttonStyles,
     css`
-    :host { display: block; flex: 1; min-height: 0; overflow-y: auto; color: var(--text-color); }
+    :host { display: block; flex: 1; min-height: 0; overflow-y: auto; padding-bottom: var(--safe-bottom, 0px); color: var(--text-color); }
     .page { max-width: 600px; margin: 0 auto; padding: 2rem 1rem; }
     h2 { margin: 0 0 1rem; font-size: var(--font-ui); }
     .error { color: var(--color-danger, #e74c3c); }
