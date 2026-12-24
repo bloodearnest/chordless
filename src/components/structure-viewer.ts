@@ -84,10 +84,18 @@ export class StructureViewer extends LitElement {
       flex-direction: column;
       align-items: center;
       justify-content: center;
+      position: relative;
       width: 100%;
       min-width: 2.25rem;
       min-height: 2.75rem;
       padding: 0;
+    }
+
+    /* (closed, it is narrower than a finger, to be off the words: it can be touched a little beside it too) */
+    .open::after {
+      content: '';
+      position: absolute;
+      inset: 0 0 0 -0.5rem;
     }
 
     .opened .open {
@@ -110,9 +118,11 @@ export class StructureViewer extends LitElement {
       display: block;
     }
 
+    /* (every target is 44px, as they are tapped while playing: the text is small, not what is touched) */
     li button {
       width: 100%;
-      min-height: 2.5rem;
+      min-width: 2.75rem;
+      min-height: 2.75rem;
       padding: 0 0.5rem;
       text-align: left;
       white-space: nowrap;
@@ -137,10 +147,6 @@ export class StructureViewer extends LitElement {
 
       ol {
         display: block;
-      }
-
-      li button {
-        min-height: 1.75rem;
       }
     }
   `

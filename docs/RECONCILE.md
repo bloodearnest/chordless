@@ -434,7 +434,7 @@ copy is edited, and drawn, as above.
   itself, in a tab on the right edge of the screen at the top of the song, where it stays as the song scrolls. A tap goes to the section. On a screen narrower than 48rem the tab is
   closed to a button with an arrow, and the list folds out under it, in the one block; choosing, a touch elsewhere or Escape closes it. It takes no room from the song. Its background is see-through, so that a
   chord under it can be read, with no blur; the phone's open list is nearly solid, as it is over the words.
-  Its text is small, light and grey, so that it does not draw the eye from the words and chords (the owner).
+  Its text is small, light and grey, so that it does not draw the eye from the words and chords (the owner), but each row is 44px, as it is tapped while playing.
 - It is not shown in edit mode, nor over a lead sheet that is showing.
 - **Print** has the order as a line of codes under the title (docs/PRINTING.md).
 - A song's own page in the library is as it was.

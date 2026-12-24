@@ -64,6 +64,15 @@ async function openHymn(page) {
 
 const labels = page =>
   page.locator('#song-0 song-section').evaluateAll(all => all.map(each => each.dataset.label))
+/** The smallest side of what can be tapped to go to a section */
+const smallestTarget = viewer =>
+  viewer
+    .locator('li button')
+    .evaluateAll(all =>
+      Math.min(
+        ...all.map(each => each.getBoundingClientRect()).flatMap(box => [box.width, box.height])
+      )
+    )
 /** How far down the screen something is */
 const top = async locator => (await locator.boundingBox())?.y as number
 
@@ -76,6 +85,8 @@ test('on a tablet the order is listed beside the song, stays as it scrolls, and 
   await expect(viewer.getByRole('listitem')).toHaveText(['V1', 'C', 'V2', 'C', 'V3', 'C ×2'])
   await expect(viewer.getByRole('button', { name: 'Song structure' })).toBeHidden()
   expect(await labels(page)).toEqual(['Verse 1', 'Chorus', 'Verse 2', 'Verse 3'])
+
+  expect(await smallestTarget(viewer)).toBeGreaterThanOrEqual(44)
 
   const list = viewer.getByRole('list')
   const at = await top(list)
@@ -108,8 +119,11 @@ test('on a 320px phone a button in the corner opens the order, which closes when
   await expect.poll(under).toBeGreaterThanOrEqual(0)
   expect(await under()).toBeLessThan(16)
 
-  await button.click()
+  // (narrower than a finger, but touched a little beside it too)
+  const box = await button.boundingBox()
+  await page.mouse.click((box?.x ?? 0) - 6, (box?.y ?? 0) + 20)
   await expect(list).toBeVisible()
+  expect(await smallestTarget(viewer)).toBeGreaterThanOrEqual(44)
   await page
     .locator('#song-0 song-section')
     .first()
