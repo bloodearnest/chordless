@@ -19,9 +19,9 @@ describe('deriveChordPro', () => {
     assert.equal(deriveChordPro(score), '{comment: Verse}\n[C]Holy [F]is He.\n')
   })
 
-  it('names a section of no name "Section"', () => {
+  it('names words with no name over them a verse', () => {
     const score = sheet(measure(1, ['C4:4:Hi.'], { chords: [[0, 'G']] }))
-    assert.equal(deriveChordPro(score), '{comment: Section}\n[G]Hi.\n')
+    assert.equal(deriveChordPro(score), '{comment: Verse}\n[G]Hi.\n')
   })
 
   it('puts a chord between two notes on the next word, and drops one after the last', () => {

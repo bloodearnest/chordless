@@ -529,7 +529,8 @@ export function deriveSections(
 export function toChordPro(sections: DerivedSection[]): string {
   return sections
     .map(s => {
-      const head = `{comment: ${s.name || 'Section'}${s.verse ? ` ${s.verse}` : ''}}`
+      // (words with no name over them are a verse)
+      const head = `{comment: ${s.name || (s.lyrical ? 'Verse' : 'Section')}${s.verse ? ` ${s.verse}` : ''}}`
       const body = s.lines
         .map(l =>
           l

@@ -70,7 +70,19 @@ describe('sheetChart', () => {
         '{comment: Chorus}\n{x_chordless_part: 2/1}\n[F]Sing to Him now\n',
       ].join('\n')
     )
-    assert.deepEqual(names(chartOf(sheet)), ['Section'])
+    assert.deepEqual(names(chartOf(sheet)), ['VERSE'])
+  })
+
+  it('names a box with no words and no name for its place: an intro where it is first, and only a section elsewhere', () => {
+    const played = (number: number, chord: string, options: object = {}) =>
+      bar(number, '', { chords: [[0, chord]], ...options })
+    const sheet = [
+      played(1, 'C'),
+      bar(2, 'Holy is the Lord', { section: 'CHORUS', chords: [[0, 'F']] }),
+      // (a tempo that an older reading has as a box)
+      played(3, 'G', { section: '= 74' }),
+    ]
+    assert.deepEqual(names(chartOf(sheet)), ['INTRO', 'CHORUS', 'Section'])
   })
 
   it('writes a section for each row of words under a box, named for its row', () => {
@@ -154,7 +166,7 @@ describe('sheetChart', () => {
       bar(2, 'God of all time'),
       bar(3, 'now and ever more'),
     ]
-    assert.deepEqual(names(chartOf(hymn)), ['Section'])
+    assert.deepEqual(names(chartOf(hymn)), ['VERSE'])
     const chart = '{comment: Verse 1}\nHoly is the Lord\nGod of all time\nnow and ever more'
     assert.deepEqual(names(chartOf(hymn, chart)), ['Verse 1'])
   })
