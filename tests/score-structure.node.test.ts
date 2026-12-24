@@ -366,6 +366,70 @@ describe('the sections a sheet plays through', () => {
     assert.deepEqual(stepWords(m, first), ['one', 'two', 'three'])
     assert.deepEqual(stepWords(m, second), ['five', 'six', 'seven'])
   })
+
+  /** A verse and a chorus sung twice, its last bar in a 1st ending that goes on into a turnaround, and in the ending after it */
+  const chorusCut = (label: string, after: Spec[]) =>
+    melody([
+      { section: 'VERSE', repeatStart: true },
+      { section: 'CHORUS' },
+      { ending: '1' },
+      { ending: '1', endingStart: false, section: 'TURNAROUND' },
+      { ending: '1', endingStart: false, end: true },
+      { ending: label },
+      ...after,
+    ])
+  const sung = (m: Score) =>
+    playSteps(m).map(step => [sheetSections(m)[step.section]?.name, step.spans])
+
+  it('gives the 2nd ending to the section the 1st one began in, not to the box within the 1st (All Hail King Jesus’s turnaround)', () => {
+    const m = chorusCut('2', [{ section: 'BRIDGE' }])
+    assert.deepEqual(sung(m), [
+      ['VERSE', [[0, 1]]],
+      ['CHORUS', [[1, 3]]],
+      ['TURNAROUND', [[3, 5]]],
+      ['VERSE', [[0, 1]]],
+      [
+        'CHORUS',
+        [
+          [1, 2],
+          [5, 6],
+        ],
+      ],
+      ['BRIDGE', [[6, 7]]],
+    ])
+  })
+
+  it('does so for as many bars as the 1st ending had before that box: what the 2nd has after them is the box’s (Cornerstone)', () => {
+    const m = chorusCut('2', [{ ending: '2', endingStart: false }, { section: 'BRIDGE' }])
+    assert.deepEqual(sung(m).slice(4), [
+      [
+        'CHORUS',
+        [
+          [1, 2],
+          [5, 6],
+        ],
+      ],
+      ['TURNAROUND', [[6, 7]]],
+      ['BRIDGE', [[7, 8]]],
+    ])
+  })
+
+  it('leaves an ending that starts with its box, and the bars after the endings, in the box they are in', () => {
+    const m = melody([
+      { section: 'CHORUS', repeatStart: true },
+      { ending: '1', section: 'TURNAROUND', end: true },
+      { ending: '2' },
+      {},
+    ])
+    assert.deepEqual(sung(m), [
+      ['CHORUS', [[0, 1]]],
+      ['TURNAROUND', [[1, 2]]],
+      ['CHORUS', [[0, 1]]],
+      ['TURNAROUND', [[2, 3]]],
+      // (the bars after a repeat are a first time through again)
+      ['TURNAROUND', [[3, 4]]],
+    ])
+  })
 })
 
 describe('matching steps to the chart by lyrics', () => {
