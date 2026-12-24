@@ -290,6 +290,11 @@ spans of bindings (Durable Objects, the rate limiter, subrequests), which only C
 export has. So the native export stays on for now, until a few days of both show whether it is missed;
 then it is one line in `wrangler.toml` to turn off.
 
+**Setlist writes** can return HTTP 200 with rejected changes. For both team and personal batches,
+`chordless.batch.total` counts submitted operations. The same span counts each outcome under
+`chordless.batch.ok`, `.conflict`, `.missing`, `.forbidden` and `.invalid`. If a write throws, the
+counts cover only completed operations and can sum to less than the total.
+
 **Storage totals on the HTTP span** (`worker/src/storage-trace.ts`). Only recorded requests wrap
 the storage bindings. These attributes add no spans and include no SQL, arguments, keys or bodies.
 
