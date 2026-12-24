@@ -369,7 +369,7 @@ export async function formDocument(
     chart: chartStructure,
     edited,
   }
-  // (the default: a person's choice, where that structure is still there; else the edited, the sheet's where it is sure, the chart's)
+  // (the default: a person's choice, where that structure is still offered; else the edited, the sheet's, the chart's: `defaultOf`)
   const chosen = previous?.default.by === 'person' ? previous.default.structure : null
 
   return {

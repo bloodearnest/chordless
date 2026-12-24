@@ -27,18 +27,24 @@ const FORM: FormDocument = {
   split: null,
 }
 
+/** The song with no lead sheet */
+const CHART_ONLY: FormDocument = {
+  ...FORM,
+  structures: { ...FORM.structures, sheet: null },
+  default: { structure: 'chart', by: 'code' },
+}
+
 describe('song-structure-dialog', () => {
-  const open = async (structure?: {
-    steps: string[]
-    from: 'sheet' | 'chart'
-    edited: boolean
-  }) => {
+  const open = async (
+    structure?: { steps: string[]; from: 'sheet' | 'chart'; edited: boolean },
+    form = FORM
+  ) => {
     const element = await fixture<SongStructureDialog>(
       html`<song-structure-dialog></song-structure-dialog>`
     )
     const chosen = element.choose({
       title: 'Song',
-      form: FORM as unknown as Record<string, unknown>,
+      form: form as unknown as Record<string, unknown>,
       ...(structure ? { structure } : {}),
     })
     await element.updateComplete
@@ -60,28 +66,42 @@ describe('song-structure-dialog', () => {
     await element.shadowRoot?.querySelector('structure-editor')?.updateComplete
   }
 
-  it('starts a song with none from one of its structures, the default marked, and gives what was saved', async () => {
+  it('starts a song with none from its lead sheet’s, not from its chart, and gives what was saved', async () => {
     const { element, chosen } = await open()
     expect(modal(element).open).to.equal(true)
     expect(modal(element).getAttribute('heading')).to.equal('Song structure: Song')
-    // (every structure side by side, the default marked, its sections one a line)
+    // (the default marked, its sections one a line)
     expect(columns(element).querySelector('[data-structure="sheet"] .default')).to.exist
     expect(
       [...columns(element).querySelectorAll('[data-structure="sheet"] .steps li')].map(li =>
         li.textContent?.replace(/\s+/g, ' ').trim()
       )
     ).to.deep.equal(['VERSE', 'CHORUS ×2', 'BRIDGE'])
-    expect(columns(element).querySelectorAll('[data-structure]')).to.have.length(2)
+    expect(columns(element).querySelectorAll('[data-structure]')).to.have.length(1)
     // (no song structure to remove yet)
     expect(element.shadowRoot?.querySelector('.remove')).to.equal(null)
-    await press(element, '[data-structure="chart"] .start-from')
+    await press(element, '[data-structure="sheet"] .start-from')
     const names = () => [...editor(element).querySelectorAll('.name')].map(name => name.textContent)
-    expect(names()).to.deep.equal(['Verse', 'Chorus', 'Bridge'])
+    expect(names()).to.deep.equal(['VERSE', 'CHORUS', 'BRIDGE'])
     must(editor(element).querySelector<HTMLButtonElement>('li:nth-child(2) .more')).click()
     await element.shadowRoot?.querySelector('structure-editor')?.updateComplete
     must(editor(element).querySelector<HTMLButtonElement>('.save')).click()
-    expect(await chosen).to.deep.equal({ steps: ['v', 'c', 'c', 'b'], from: 'chart', edited: true })
+    expect(await chosen).to.deep.equal({
+      steps: ['sv', 'sc', 'sc', 'sc', 'sb'],
+      from: 'sheet',
+      edited: true,
+    })
     await waitUntil(() => !modal(element).open)
+  })
+
+  it('starts a song with no lead sheet from the order suggested from its chart', async () => {
+    const { element, chosen } = await open(undefined, CHART_ONLY)
+    const shown = [...columns(element).querySelectorAll('[data-structure]')]
+    expect(shown.map(column => column.getAttribute('data-structure'))).to.deep.equal(['chart'])
+    expect(shown[0]?.querySelector('h4')?.textContent).to.contain('Suggested from the chart')
+    await press(element, '[data-structure="chart"] .start-from')
+    must(editor(element).querySelector<HTMLButtonElement>('.save')).click()
+    expect(await chosen).to.deep.equal({ steps: ['v', 'c', 'b'], from: 'chart', edited: false })
   })
 
   it('gives no change when cancelled, or closed', async () => {

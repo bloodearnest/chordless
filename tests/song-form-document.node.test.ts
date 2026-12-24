@@ -254,11 +254,16 @@ test('worked out again, a form keeps its sections’ and parts’ ids, a structu
   })
   assert.equal(kept.structures.edited?.steps.length, steps.length - 1)
   assert.deepEqual(kept.default, { structure: 'edited', by: 'code' })
-  // (a default a person chose is kept, where that structure is still there)
-  const chose = { ...first, default: { structure: 'chart' as const, by: 'person' as const } }
+  // (a default a person chose is kept, where that structure is still offered: the chart's is not, beside the sheet's)
+  const chose = { ...theirs, default: { structure: 'sheet' as const, by: 'person' as const } }
   assert.deepEqual((await formDocument(CHART, sheet, { previous: chose })).default, {
-    structure: 'chart',
+    structure: 'sheet',
     by: 'person',
+  })
+  const guess = { ...first, default: { structure: 'chart' as const, by: 'person' as const } }
+  assert.deepEqual((await formDocument(CHART, sheet, { previous: guess })).default, {
+    structure: 'sheet',
+    by: 'code',
   })
   const gone = { ...first, default: { structure: 'sheet' as const, by: 'person' as const } }
   assert.deepEqual((await formDocument(CHART, null, { previous: gone })).default, {

@@ -19,6 +19,7 @@ const { describe, it, beforeEach, afterEach } = window
 
 suppressConsoleLogs()
 
+/** One whose lead sheet leaves out the chart's Bridge, so both structures are offered */
 const FORM: FormDocument = {
   v: 3,
   made: { chart: 'c', sheet: 's', by: 8 },
@@ -29,7 +30,7 @@ const FORM: FormDocument = {
   ],
   unplaced: [],
   structures: {
-    sheet: { steps: ['sv', 'sc', 'sv', 'sc'], sure: false, why: ['ending-mark'] },
+    sheet: { steps: ['sv', 'sc', 'sv', 'sc'], sure: false, why: ['missing-section'] },
     chart: { steps: ['v', 'c', 'b'] },
     edited: null,
   },
@@ -93,7 +94,7 @@ describe('song-structures', () => {
         .join(' ')
     )
 
-  it('is closed at first, saying the default structure in a line, and shows every structure side by side', async () => {
+  it('is closed at first, saying the default structure in a line, and shows the structures it offers side by side', async () => {
     const element = await show()
     const details = must(root(element).querySelector('details'))
     expect(details.open).to.equal(false)
@@ -111,7 +112,7 @@ describe('song-structures', () => {
     const element = await show()
     expect(steps(element, 'sheet')).to.deep.equal(['VERSE', 'CHORUS', 'VERSE', 'CHORUS'])
     expect(columns(element).querySelector('[data-structure="sheet"] .why')?.textContent).to.contain(
-      '1st ending'
+      'leaves out a section'
     )
     expect(steps(element, 'chart')).to.deep.equal(['Verse', 'Chorus', 'Bridge'])
     expect(columns(element).querySelector('[data-structure="chart"] .default')).to.exist
@@ -119,14 +120,32 @@ describe('song-structures', () => {
       'SongSelect lead sheet'
     )
     expect(columns(element).querySelector('[data-structure="chart"] h4')?.textContent).to.contain(
-      'SongSelect ChordPro chart'
+      'Suggested from the chart'
     )
   })
 
-  it('says the first structure in its line where the default names a structure the song has not', async () => {
+  it('shows only the lead sheet’s, the default, where it has every section, even one that may be wrong', async () => {
+    const element = await show({
+      ...FORM,
+      structures: {
+        ...FORM.structures,
+        sheet: { steps: ['sv', 'sc', 'sb'], sure: false, why: ['ending-mark'] },
+      },
+    })
+    expect(root(element).querySelector('summary .line')?.textContent).to.equal(
+      'VERSE · CHORUS · BRIDGE'
+    )
+    expect(columns(element).querySelectorAll('[data-structure]')).to.have.length(1)
+    expect(columns(element).querySelector('[data-structure="sheet"] .default')).to.exist
+    expect(columns(element).querySelector('[data-structure="sheet"] .why')?.textContent).to.contain(
+      '1st ending'
+    )
+  })
+
+  it('says the code’s choice in its line where the default names a structure the song has not', async () => {
     const element = await show({ ...FORM, default: { structure: 'edited', by: 'person' } })
     expect(root(element).querySelector('summary .line')?.textContent).to.equal(
-      'VERSE · CHORUS · VERSE · CHORUS'
+      'Verse · Chorus · Bridge'
     )
   })
 
