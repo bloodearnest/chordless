@@ -178,7 +178,7 @@ test-fuzz seed:
 # Run the node tests (the workers, email and share code), or only the files given with no coverage: just test-node tests/trace.node.test.ts
 test-node *args:
     @mkdir -p .stats
-    if [ -n "{{args}}" ]; then node --test ${CHORDLESS_WORKERS:+--test-concurrency="$CHORDLESS_WORKERS"} {{args}}; else node --test ${CHORDLESS_WORKERS:+--test-concurrency="$CHORDLESS_WORKERS"} --experimental-test-coverage --test-coverage-include='worker/src/**' --test-coverage-include='src/**' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=.stats/node.junit.xml --test-reporter=lcov --test-reporter-destination=.stats/node.lcov "tests/*.node.test.{js,ts}"; fi
+    if [ -n "{{args}}" ]; then node --test --test-concurrency="$(node scripts/test-workers.ts)" {{args}}; else node --test --test-concurrency="$(node scripts/test-workers.ts)" --experimental-test-coverage --test-coverage-include='worker/src/**' --test-coverage-include='src/**' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=.stats/node.junit.xml --test-reporter=lcov --test-reporter-destination=.stats/node.lcov "tests/*.node.test.{js,ts}"; fi
 
 serve:
     npm run dev

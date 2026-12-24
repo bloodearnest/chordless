@@ -1,8 +1,8 @@
 import { globSync, readFileSync } from 'node:fs'
-import { availableParallelism } from 'node:os'
 import { esbuildPlugin } from '@web/dev-server-esbuild'
 import { defaultReporter } from '@web/test-runner'
 import { playwrightLauncher } from '@web/test-runner-playwright'
+import { testWorkers } from './scripts/test-workers.ts'
 import { d1Plugin } from './scripts/wtr-d1-plugin.js'
 import { statsReporter } from './scripts/wtr-stats-reporter.js'
 
@@ -30,10 +30,8 @@ const testFiles = globSync('tests/*.test.{js,ts}')
 
 export default {
   files: testFiles,
-  // A page at a time for every two processors the machine lets this have (one a core, where each
-  // runs two threads; a CI runner's share), as the Playwright tests beside it (`just test`) have
-  concurrency:
-    Number(process.env.CHORDLESS_WORKERS) || Math.max(1, Math.floor(availableParallelism() / 2)),
+  // Pages at a time
+  concurrency: testWorkers(),
   // (as a browser resolves: OpenTelemetry's packages have a node and a browser build of some files)
   nodeResolve: { browser: true, exportConditions: ['browser'] },
   // Types are erased, nothing else: the browser gets the same code it would from Vite

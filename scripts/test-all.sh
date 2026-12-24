@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# `just test`: the suites at once, as each uses only part of the machine (more Playwright workers
-# make each test slower, not the run shorter, with most processors still idle). The node and browser unit
+# `just test`: two runners at once, each with half the workers one would have by itself (scripts/test-workers.ts), so that it
+# takes no more of the machine than `just ci` does. The node and then the browser unit
 # tests run in the background while the Help pictures are taken and then the Playwright tests run
 # (after the pictures: tests/help.playwright.ts loads them). The background suites' output is kept
 # in .stats/<suite>.log and shown when they are done: all of it for a suite that failed.
 set -uo pipefail
 
 mkdir -p .stats
+# (none of a run before this one)
+rm -f .stats/node.status .stats/unit.status
 
 # The servers the Playwright runs use, on ports chosen for this run (playwright.ports.ts reads them
 # from the environment), started first so they start while other things run: a run uses a server
@@ -37,20 +39,25 @@ wait_for() {
   return 1
 }
 
-just test-node >.stats/node.log 2>&1 &
-node=$!
-just test-unit >.stats/unit.log 2>&1 &
-unit=$!
+workers=$(node scripts/test-workers.ts)
+export CHORDLESS_WORKERS=$((workers > 1 ? workers / 2 : 1))
+{
+  just test-node >.stats/node.log 2>&1
+  echo $? >.stats/node.status
+  just test-unit >.stats/unit.log 2>&1
+  echo $? >.stats/unit.status
+} &
+background=$!
 
 wait_for "http://localhost:$CHORDLESS_E2E_PORT" dev-server.log &&
   just help-images &&
   wait_for "http://localhost:$CHORDLESS_E2E_BUILT_PORT" built-server.log &&
   just test-browser-headless
 e2e=$?
-wait $node
-node_status=$?
-wait $unit
-unit_status=$?
+wait $background
+# (one that never got to its end failed)
+node_status=$(cat .stats/node.status 2>/dev/null || echo 1)
+unit_status=$(cat .stats/unit.status 2>/dev/null || echo 1)
 
 report() {
   local name=$1 status=$2 log=$3 summary=$4
