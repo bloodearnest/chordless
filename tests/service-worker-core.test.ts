@@ -313,6 +313,15 @@ describe('the service worker', () => {
         expect(fetched).to.deep.equal(['/help/one.png'])
       })
 
+      it('fetches each once when two pages ask at the same time', async () => {
+        const answers = await Promise.all([
+          send({ type: 'PRECACHE_DEFERRED' }),
+          send({ type: 'PRECACHE_DEFERRED' }),
+        ])
+        for (const answer of answers) expect(answer).to.include({ done: 2, total: 2 })
+        expect(fetched).to.deep.equal(files)
+      })
+
       it('keeps nothing from an answer that is not the file, and says so', async () => {
         // (the host answers a path it has no file for with the app shell)
         fetchImpl = async () => new Response('<html>', { headers: { 'Content-Type': 'text/html' } })
