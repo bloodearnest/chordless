@@ -47,6 +47,7 @@ import {
 } from '@opentelemetry/semantic-conventions/incubating'
 import { Context } from 'hono'
 import { routePath } from 'hono/route'
+import { syncTraceAttributes } from '../../src/js/telemetry/sync-trace.ts'
 import type { Env } from './env.ts'
 import { storageBindings } from './storage-trace.ts'
 import { forward, parseHeaders, type TelemetryDeps, withinLimit } from './telemetry.ts'
@@ -126,6 +127,7 @@ type Value = string | number | undefined
 /** What the context of a request being traced holds: its tracer, and how many spans it has made below ours */
 interface Tracing {
   tracer: Tracer
+  sync?: Attributes
   route?: string
   children: number
 }
@@ -208,7 +210,11 @@ function startCall(name: string, attributes: Attributes): Span | null {
   const tracing = context.active().getValue(TRACING) as Tracing | undefined
   if (!tracing || tracing.children >= MAX_CHILD_SPANS) return null
   tracing.children++
-  return tracing.tracer.startSpan(name, { kind: SpanKind.CLIENT, attributes }, context.active())
+  return tracing.tracer.startSpan(
+    name,
+    { kind: SpanKind.CLIENT, attributes: { ...tracing.sync, ...attributes } },
+    context.active()
+  )
 }
 
 function failed(span: Span, error: unknown): void {
@@ -400,18 +406,16 @@ export async function withWorkerSpan<T extends Env>(
     },
     defaultTextMapGetter
   )
-  if (
-    !trace.getSpanContext(parent) ||
-    !env.OTLP_ENDPOINT?.startsWith('https://') ||
-    !env.OTLP_HEADERS
-  ) {
+  const caller = trace.getSpanContext(parent)
+  if (!caller || !env.OTLP_ENDPOINT?.startsWith('https://') || !env.OTLP_HEADERS) {
     return run(env)
   }
 
   const version = env.CF_VERSION_METADATA?.id
   const provider = providerFor(env, deps, withinLimit(request, env))
   const tracer = provider.getTracer(SERVICE_NAME)
-  const tracing: Tracing = { tracer, children: 0 }
+  const sync = syncTraceAttributes(caller.traceState?.get('chordless'))
+  const tracing: Tracing = { tracer, children: 0, sync }
   const url = new URL(request.url)
   // The origin and retirement checks and the asset fallback live outside the API
   // router. Run the middleware around all of them so it sees the final response.
@@ -426,6 +430,7 @@ export async function withWorkerSpan<T extends Env>(
   try {
     await context.with(parent.setValue(TRACING, tracing), () =>
       instrument(c, async () => {
+        annotateRequest(sync)
         const totals: Record<string, number> = {}
         try {
           c.res = await run(

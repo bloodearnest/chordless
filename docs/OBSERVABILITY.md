@@ -351,6 +351,12 @@ the Drive calls of a manual sync?), the span processor (`span-processor.ts`) als
 `chordless.sync.trigger` and `chordless.sync.operation`, and `SampleRate`, from the span above a span to it as
 it starts, so the steps and the calls below a sync carry them too.
 
+For same-origin calls, the sync sampler puts the trigger and operation in the W3C `tracestate`
+member `chordless` (for example `tick:incremental`). The Worker accepts only known triggers paired
+with `full` or `incremental` and derives `SampleRate` for timer syncs from the shared sampling rule.
+These attributes go on the Hono span and its client spans. They describe the caller’s report and
+have no bearing on access or rate limiting. Older clients send no such member.
+
 **Steps of a sync.** `phase()` (`telemetry.ts`) makes a step of the sync running a span of its own, the
 parent of the calls it makes, so a trace says which step each call belonged to: `chordless.sync.init`,
 `.feed`, `.prepare` (a full sync's feed position, members and access, asked together), `.members`, `.access`,

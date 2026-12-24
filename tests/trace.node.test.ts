@@ -197,7 +197,11 @@ test('the route is the path with its ids replaced', () => {
 })
 
 /** Run `run` as a traced request, and what was sent for it: the spans of the one batch, by name */
-async function traceCalls(run: (env: Env) => Promise<unknown>, env: Partial<Env> = {}) {
+async function traceCalls(
+  run: (env: Env) => Promise<unknown>,
+  env: Partial<Env> = {},
+  tracestate = ''
+) {
   const { sent, ...rest } = setup(env)
   const full = {
     OTLP_ENDPOINT: 'https://api.eu1.honeycomb.test/v1/traces',
@@ -211,7 +215,9 @@ async function traceCalls(run: (env: Env) => Promise<unknown>, env: Partial<Env>
       return new Response('{}')
     },
   }
-  const request = new Request(`${ORIGIN}/api/config`, { headers: { traceparent: TRACEPARENT } })
+  const request = new Request(`${ORIGIN}/api/config`, {
+    headers: { traceparent: TRACEPARENT, tracestate },
+  })
   let thrown: unknown
   try {
     await withWorkerSpan(
@@ -234,6 +240,31 @@ async function traceCalls(run: (env: Env) => Promise<unknown>, env: Partial<Env>
   void rest
   return { spans, batches: sent.length, thrown }
 }
+
+test('the Hono span and its calls inherit only recognised sync context and a fixed timer weight', async () => {
+  const { spans } = await traceCalls(
+    async () => {
+      await tracedFetch(async () => new Response('ok'))('https://example.test/')
+    },
+    {},
+    'other=a,chordless=tick:incremental'
+  )
+  assert.equal(spans.length, 2)
+  for (const span of spans) {
+    const facts = attributes(span)
+    assert.equal(facts.SampleRate, 10)
+    assert.equal(facts['chordless.sync.trigger'], 'tick')
+    assert.equal(facts['chordless.sync.operation'], 'Incremental sync')
+  }
+  for (const state of ['manual:full', 'tick:full:999', 'secret:full', 'tick:unknown']) {
+    const { send, sent } = setup()
+    await send('/api/compatibility', { traceparent: TRACEPARENT, tracestate: `chordless=${state}` })
+    const facts = attributes(theSpan(sent[0]))
+    assert.equal(facts.SampleRate, undefined)
+    assert.equal(facts['chordless.sync.trigger'], state === 'manual:full' ? 'manual' : undefined)
+    assert.equal(facts['chordless.sync.operation'], state === 'manual:full' ? 'Sync' : undefined)
+  }
+})
 
 test('a share lookup records its D1 call on the matched Hono span even on a miss', async () => {
   const { db } = d1Db()

@@ -29,6 +29,7 @@ import { SpaceDataStore, SpaceOutboxChangedEvent } from './space-data-store.ts'
 import type { SpaceRecordKind } from './space-data-types.ts'
 import { moveToServer, serverSteps } from './space-move.ts'
 import { TeamSpacesAddedEvent } from './team-memberships.ts'
+import type { SyncTrigger } from './telemetry/sync-trace.ts'
 import { phase, reportError, tally, traced } from './telemetry/telemetry.ts'
 import { t } from './text.ts'
 import { toast } from './toast.ts'
@@ -71,7 +72,7 @@ export function hasUnsentChanges(): boolean {
  * minute timer), `resume` (the app opened or came back), `online`, `edit` (a change made here), `live`
  * (another device said it changed something), or `other`
  */
-export type SyncTrigger = 'manual' | 'tick' | 'resume' | 'online' | 'edit' | 'live' | 'other'
+export type { SyncTrigger } from './telemetry/sync-trace.ts'
 
 export class SpaceDataAutoSync {
   readonly #deps: {

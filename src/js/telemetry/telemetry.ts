@@ -47,8 +47,6 @@ const newStats = (): CallStats => ({
 
 /** At most this many calls of one sync are spans of their own: a first sync can make hundreds, and they are still counted on the sync's span */
 const MAX_CALL_SPANS = 200
-/** One in this many `tick` syncs is reported: they are the many, and mostly find nothing (the sampler, sampler.ts) */
-export const TICK_SAMPLE = 10
 /** Errors reported in one visit: a loop of them is one problem, and spans are what Honeycomb bills */
 const MAX_ERROR_SPANS = 20
 
