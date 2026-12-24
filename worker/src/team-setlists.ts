@@ -60,12 +60,29 @@ async function current(
   return row ? fromRow(row) : null
 }
 
-async function canStillWrite(db: D1Db, team: string, account: string): Promise<boolean> {
+/**
+ * Who may write a team's setlist (docs/PERSONAL_LAYER.md, "Who controls a setlist"), as a condition on `teams t` and
+ * `church_members m` with one value to bind, the setlist's id: an admin of the church, a worship leader who is on the team
+ * (`followed_teams` is who is on it), or the worship leader who leads the setlist as it is stored
+ */
+const MAY_WRITE = `(m.role = 'admin' OR (m.role = 'writer' AND (
+  EXISTS (SELECT 1 FROM followed_teams f WHERE f.space_id = t.space_id AND f.account_id = m.account_id)
+  OR EXISTS (SELECT 1 FROM setlists led WHERE led.space_id = t.space_id AND led.setlist_id = ? AND led.leader_id = m.account_id))))`
+
+const NOT_ALLOWED =
+  'Only an admin, the leader of the setlist or a worship leader on the team can change it'
+
+async function canStillWrite(
+  db: D1Db,
+  team: string,
+  account: string,
+  setlist: string
+): Promise<boolean> {
   const row = await db
     .prepare(`SELECT 1 AS allowed FROM teams t JOIN churches c ON c.church_id = t.church_id
     JOIN church_members m ON m.church_id = c.church_id WHERE t.space_id = ? AND t.ended_at IS NULL
-    AND c.ended_at IS NULL AND m.account_id = ? AND m.role IN ('writer', 'admin')`)
-    .bind(team, account)
+    AND c.ended_at IS NULL AND m.account_id = ? AND ${MAY_WRITE}`)
+    .bind(team, account, setlist)
     .first()
   return Boolean(row)
 }
@@ -155,12 +172,18 @@ export async function applyTeamSetlist(
     const result = await db
       .prepare(`DELETE FROM setlists WHERE space_id = ? AND setlist_id = ? AND (? IS NULL OR version = ?)
       AND EXISTS (SELECT 1 FROM teams t JOIN churches c ON c.church_id = t.church_id JOIN church_members m ON m.church_id = c.church_id
-      WHERE t.space_id = ? AND t.ended_at IS NULL AND c.ended_at IS NULL AND m.account_id = ? AND m.role IN ('writer', 'admin'))`)
-      .bind(team, op.id, base ?? null, base ?? null, team, account)
+      WHERE t.space_id = ? AND t.ended_at IS NULL AND c.ended_at IS NULL AND m.account_id = ? AND ${MAY_WRITE})`)
+      .bind(team, op.id, base ?? null, base ?? null, team, account, op.id)
       .run()
     if (result.meta.changes) return { status: 'ok', version: 0 }
-    if (!(await canStillWrite(db, team, account)))
-      return { status: 'forbidden', error: 'Access changed' }
+    // (already gone, as when a delete is sent again because its answer was lost: there is nothing left that says who led it)
+    const there = await db
+      .prepare('SELECT 1 AS found FROM setlists WHERE space_id = ? AND setlist_id = ?')
+      .bind(team, op.id)
+      .first()
+    if (!there) return { status: 'ok', version: 0 }
+    if (!(await canStillWrite(db, team, account, op.id)))
+      return { status: 'forbidden', error: NOT_ALLOWED }
     const row = await current(db, team, op.id, account)
     return row ? { status: 'conflict', current: row } : { status: 'ok', version: 0 }
   }
@@ -192,7 +215,7 @@ export async function applyTeamSetlist(
   ]
   const now = new Date().toISOString()
   const eligible = `EXISTS (SELECT 1 FROM teams t JOIN churches c ON c.church_id = t.church_id JOIN church_members m ON m.church_id = c.church_id
-    WHERE t.space_id = ? AND t.church_id = ? AND t.ended_at IS NULL AND c.ended_at IS NULL AND m.account_id = ? AND m.role IN ('writer','admin'))`
+    WHERE t.space_id = ? AND t.church_id = ? AND t.ended_at IS NULL AND c.ended_at IS NULL AND m.account_id = ? AND ${MAY_WRITE})`
   const sameLibrary = `NOT EXISTS (SELECT 1 FROM json_each(?) s WHERE NOT EXISTS (SELECT 1 FROM library_songs ls WHERE ls.library_id = ? AND ls.song_uuid = json_extract(s.value, '$.songUuid')))`
   const leader = `(? IS NULL OR EXISTS (SELECT 1 FROM church_members WHERE church_id = ? AND account_id = ? AND role IN ('writer','admin')) OR EXISTS (SELECT 1 FROM setlists WHERE space_id = ? AND setlist_id = ? AND leader_id = ?))`
   try {
@@ -211,6 +234,7 @@ export async function applyTeamSetlist(
               team,
               access.church,
               account,
+              op.id,
               songs,
               access.library,
               record.leaderId,
@@ -234,6 +258,7 @@ export async function applyTeamSetlist(
               team,
               access.church,
               account,
+              op.id,
               songs,
               access.library,
               record.leaderId,
@@ -250,12 +275,12 @@ export async function applyTeamSetlist(
     /* v8 ignore next -- an unexpected database failure must propagate to the Worker error handler */
     if (!/UNIQUE constraint failed|PRIMARY KEY/i.test(String(error))) throw error
     /* v8 ignore next 2 -- a concurrent membership removal after a uniqueness failure */
-    if (!(await canStillWrite(db, team, account)))
-      return { status: 'forbidden', error: 'Access changed' }
+    if (!(await canStillWrite(db, team, account, op.id)))
+      return { status: 'forbidden', error: NOT_ALLOWED }
     return { status: 'conflict', current: await current(db, team, op.id, account) }
   }
-  if (!(await canStillWrite(db, team, account)))
-    return { status: 'forbidden', error: 'Access changed' }
+  if (!(await canStillWrite(db, team, account, op.id)))
+    return { status: 'forbidden', error: NOT_ALLOWED }
   const existing = await current(db, team, op.id, account)
   if (existing && (base === null || existing.version !== base))
     return { status: 'conflict', current: existing }
