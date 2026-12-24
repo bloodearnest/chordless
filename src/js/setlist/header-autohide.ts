@@ -9,7 +9,7 @@
  * with a padding of its height (`--header-height`, used by `.section`), so the text starts just
  * under it and scrolls at the finger's own pace.
  *
- * The song's structure, in its corner under the header, goes and comes back with it, by the same rules: it only has further to go.
+ * The song's structure, in its corner under the header, moves up with it, and stays at the top of the screen once the header is away.
  */
 import type { AppHeader } from '../../components/app-header.ts'
 import type { StructureViewer } from '../../components/structure-viewer.ts'
@@ -31,13 +31,11 @@ export function autohideHeader({ header, root, songShown, signal }: HeaderAutohi
   /** The header's height, to the fraction of a pixel: a rounded one leaves a hairline of it showing */
   const height = () => header.getBoundingClientRect().height
 
-  /** How far each song's structure has gone up, for those that have */
-  const structures = new Map<StructureViewer, number>()
+  /** The songs' structures that have moved up with it */
+  const structures = new Set<StructureViewer>()
 
-  /** Slides something up by an offset, of the full way it has to go to be off the screen */
-  const slide = (element: AppHeader | StructureViewer, by: number, full: number) => {
-    element.style.transform = by ? `translateY(${-by}px)` : ''
-    element.tucked = by > 0 && by >= full
+  const slide = (element: HTMLElement) => {
+    element.style.transform = offset ? `translateY(${-offset}px)` : ''
   }
 
   const place = (to: number) => {
@@ -45,25 +43,15 @@ export function autohideHeader({ header, root, songShown, signal }: HeaderAutohi
     to = Math.min(Math.max(0, to), full)
     if (to === offset) return
     offset = to
-    slide(header, offset, full)
+    slide(header)
+    header.tucked = offset > 0 && offset >= full
   }
 
-  /** Has the header all there, and every song's structure */
+  /** Has the header all there, and every song's structure under it */
   const showAll = () => {
     place(0)
-    for (const viewer of structures.keys()) slide(viewer, 0, 0)
+    for (const viewer of structures) slide(viewer)
     structures.clear()
-  }
-
-  /** Moves a song's structure as the song is scrolled, from its place under the header to off the screen */
-  const moveStructure = (viewer: StructureViewer, by: number, top: number) => {
-    const full = height() + viewer.reach
-    const last = structures.get(viewer) ?? 0
-    const to = Math.min(Math.max(0, last + by), full, top)
-    if (to === last) return
-    if (to) structures.set(viewer, to)
-    else structures.delete(viewer)
-    slide(viewer, to, full)
   }
 
   /** Floats the header over the page on a phone, and leaves room for it; on a wider screen, not */
@@ -93,7 +81,9 @@ export function autohideHeader({ header, root, songShown, signal }: HeaderAutohi
     const limit = Math.min(top, height())
     place(Math.min(offset + top - last, limit))
     const viewer = target.querySelector<StructureViewer>(':scope > structure-viewer')
-    if (viewer) moveStructure(viewer, top - last, top)
+    if (!viewer) return
+    slide(viewer)
+    structures.add(viewer)
   }
 
   float()

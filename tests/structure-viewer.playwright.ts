@@ -137,10 +137,11 @@ test('on a 320px phone a button in the corner opens the order, which stays open 
   await expect(page.locator('#song-0 song-section[data-label="Verse 3"]')).toBeInViewport({
     ratio: 0.9,
   })
-  // (it has gone up with the header, as the song scrolled down, and comes back with it)
-  await expect(viewer).toHaveAttribute('tucked', '')
+  // (it has moved up with the header, as far as the top of the screen, and moves down with it)
   await expect(header).toHaveAttribute('tucked', '')
-  await expect(button).toBeHidden()
+  await expect.poll(() => top(button)).toBeLessThan(16)
+  expect(await top(button)).toBeGreaterThanOrEqual(0)
+  await expect(list).toBeInViewport({ ratio: 1 })
   await page.locator('#song-0').evaluate(song => song.scrollTo({ top: 0, behavior: 'instant' }))
   await expect.poll(under).toBeGreaterThanOrEqual(0)
   expect(await under()).toBeLessThan(16)
