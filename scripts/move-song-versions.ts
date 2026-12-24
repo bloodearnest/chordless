@@ -30,7 +30,7 @@ import type {
 } from '../src/js/data-types.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
 import { type Derived, deriveFromLeadSheet } from '../src/js/derived-chart.ts'
-import { attachLeadSheet } from '../src/js/derived-rows.ts'
+import { attachLeadSheet, chartOf } from '../src/js/derived-rows.ts'
 import { readOfMelody } from '../src/js/lead-sheet.ts'
 import { ChordProParser } from '../src/js/parser.ts'
 import { readMusicXml } from '../src/js/score-musicxml-read.ts'
@@ -369,6 +369,7 @@ const report = {
   notSongSelects: [] as string[],
   remade: [] as string[],
   defaults: [] as string[],
+  noChart: [] as string[],
   untouched: 0,
   forms: 0,
 }
@@ -385,9 +386,17 @@ for (const songId of songIds) {
   const versions = rows.filter(row => row.song_id === songId)
   const scored = versions.find(row => bundleOf(row).musicxml !== null)
   const sheetRow = versions.find(row => row.import_source === LEAD_SHEET_SOURCE)
-  const chartRow = sheetRow ? versions.find(row => row.song_uuid === sheetRow.variant_of) : scored
+  // (either may be the variant of the other: by the app's own rule)
+  const chart =
+    sheetRow &&
+    chartOf(
+      recordOf(sheetRow, sheetRow.import_source),
+      versions.map(row => recordOf(row, row.import_source))
+    )
+  const chartRow = sheetRow ? versions.find(row => row.song_uuid === chart?.uuid) : scored
   /** The rows the move writes, which have their forms with it */
   const written = new Set<string>()
+  if (sheetRow && !chartRow) report.noChart.push(sheetRow.title)
   if (scored && chartRow) {
     const musicxml = bundleOf(scored).musicxml as string
     const score = scoreOf(musicxml)
@@ -647,6 +656,7 @@ list('Songs to be moved to two versions', report.moved, args.includes('--names')
 list('Not moved: the lead sheet differs from the chart', report.differ)
 list("Not moved: the chart is not known to be SongSelect's", report.notSongSelects)
 list('Two versions already, the lead sheet version made again', report.remade)
+list('Not made again: a lead sheet version with no chart to compare it with', report.noChart)
 list('Their lead sheet version becomes the default', report.defaults)
 console.log(
   `\nOther rows: ${report.forms} to have the form worked out again, ${report.untouched} as they are`
