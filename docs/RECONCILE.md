@@ -424,7 +424,7 @@ own, not synced), turns it off.
   2026-12-24): scrolling, choosing a section or a touch elsewhere does not. The device remembers it (`structure-viewer-open` in localStorage). It takes no room from the song.
   A list too long for the screen (a phone on its side) scrolls by itself, without the song going on from its end, and fades at an end that has more. Its background is a little see-through (75%), open or closed, so that the
   words and chords under it can be read, with no blur (the owner, 2026-12-24).
-  Its text is small, light and grey, so that it does not draw the eye from the words and chords (the owner), and its rows are close together (24px), so that a long order is
+  Its text is small, light and grey, so that it does not draw the eye from the words and chords (the owner), and its rows are close together (28px; 24px was a little too close), so that a long order is
   seen whole and covers less of the song: less exact to tap than 44px, but one section off is near the place (the owner, 2026-12-24).
 - **The lead sheet is always offered**, whatever the order. It is shown as printed, and says its own order, so over it the list is there only where the leader set one, to be read and not tapped.
 - It is not shown in edit mode.

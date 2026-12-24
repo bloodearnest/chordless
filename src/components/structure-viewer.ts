@@ -134,7 +134,7 @@ export class StructureViewer extends LitElement {
       li button {
         width: 100%;
         min-width: 2.75rem;
-        min-height: 1.5rem;
+        min-height: 1.75rem;
         padding: 0 0.5rem;
         text-align: left;
         white-space: nowrap;
