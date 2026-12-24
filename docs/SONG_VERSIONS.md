@@ -159,6 +159,10 @@ own copy of the database, and a second run finds nothing to do. A chart is moved
 sections, words and chords are those of SongSelect's own file; the others are listed. The chart's new row starts its history with a baseline that names who
 added the song and when. The 3 that are two rows have their lead sheet version made again by the present generator, in place.
 
+**`--remake`** makes every lead sheet version there is again by the present generator, in place, with its form (an order a person edited is kept, and
+no default is chosen again), and moves nothing: for a change to the generator, as its sections in the order they are sung (docs/DERIVED_CHARTS.md).
+It needs no export, and is a dry run unless told `--apply`, as the move is.
+
 **Before it is run:** a dry run on a backup that reports, by title and count only, how many annotations are orphaned and how many hidden sections are
 cleared; then the owner's approval; then a backup of the library. It can be undone: the chart's text is on its new row, and the library's
 history keeps the old bundle.

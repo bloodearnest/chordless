@@ -3,6 +3,7 @@
  * "Moving what exists"). A one-off, run by hand; a new import makes the two itself.
  *
  *   node scripts/move-song-versions.ts --library <id> --export <folder> [--backup .backups/server] [--names] [--songselect <ccli>,…] [--apply]
+ *   node scripts/move-song-versions.ts --library <id> --remake [--backup .backups/server] [--apply]
  *
  * It reads the newest run of a backup (`just backup`): the Cloudflare D1 database's rows, and each song's current bundle from the copy of the
  * bucket. The rows are made by the code an import uses (`derived-rows.ts`). It prints what would change, writes the SQL and the
@@ -11,6 +12,9 @@
  *
  * `--export` is a folder of SongSelect's own ChordPro files (`<ccli>-<title>.cho`): most songs came from before a song said where it was
  * from, so a chart is taken for SongSelect's only where its sections, words and chords are the file's. Any other is listed, and is not moved unless `--songselect` names it.
+ *
+ * With `--remake` it only makes the lead sheets' versions that are there again, for songs already moved: after a change to how a chart is made
+ * from its lead sheet (`GENERATOR_VERSION`). No song is moved, and none has another default. `--export` is not needed.
  *
  * It prints titles, the names of sections and counts only: never words or chords.
  */
@@ -47,10 +51,11 @@ const option = (name: string) => {
 }
 const library = option('--library')
 const exported = option('--export')
+const remake = args.includes('--remake')
 const backup = option('--backup') ?? '.backups/server'
-if (!library || !exported) {
+if (!library || !(exported || remake)) {
   console.error(
-    'usage: node scripts/move-song-versions.ts --library <id> --export <folder> [--backup .backups/server] [--names] [--songselect <ccli>,…] [--apply]'
+    'usage: node scripts/move-song-versions.ts --library <id> (--export <folder> | --remake) [--backup .backups/server] [--names] [--songselect <ccli>,…] [--apply]'
   )
   process.exit(2)
 }
@@ -130,7 +135,7 @@ const music = (chordpro: string) =>
     ])
   )
 const files = new Map(
-  readdirSync(exported)
+  (exported ? readdirSync(exported) : [])
     .filter(name => name.endsWith('.cho'))
     .map(name => [name.split('-')[0], name])
 )
@@ -397,7 +402,7 @@ for (const songId of songIds) {
   /** The rows the move writes, which have their forms with it */
   const written = new Set<string>()
   if (sheetRow && !chartRow) report.noChart.push(sheetRow.title)
-  if (scored && chartRow) {
+  if (scored && chartRow && (sheetRow || !remake)) {
     const musicxml = bundleOf(scored).musicxml as string
     const score = scoreOf(musicxml)
     const chartText = bundleOf(chartRow).chordpro
@@ -422,7 +427,7 @@ for (const songId of songIds) {
         range: melody && { low: melody.low, high: melody.high },
       })
       // (as a new import's is: the owner, 2026-12-23. A setlist that plays the chart goes on playing it)
-      if (sheetRow && chartRow.is_default === 1) {
+      if (sheetRow && chartRow.is_default === 1 && !remake) {
         await setDefaultVariant(sheetRow.song_uuid, local.device)
         report.defaults.push(sheetRow.title)
       }
@@ -443,7 +448,7 @@ for (const songId of songIds) {
                 bundle.musicxml
                   ? { score: scoreOf(bundle.musicxml), musicxml: bundle.musicxml }
                   : null,
-                { detection: song.detection as never }
+                { detection: song.detection as never, previous: kept }
               )
         if (!row) add(chartRow, song, bundle, form)
         else {
@@ -518,23 +523,32 @@ function count(uuid: string, all: { anchor: AnnotationAnchor }[] | undefined, wh
 for (const setlist of teamSetlists)
   for (const entry of JSON.parse(setlist.songs)) count(entry.songUuid, entry.annotations, 'shared')
 
+/** The number a section is kept under (`section-place.ts`), and the section kept under a number */
+const numberOf = (sections: ChartSection[], index: number) => sections[index]?.place ?? index
+const keptAs = (sections: ChartSection[], place: number) =>
+  sections.find((_, index) => numberOf(sections, index) === place)
+
 /**
- * Where each section of the old text is in the new: by the rows of the lead sheet both are bound to. A section of the new text that is of
+ * Where each section of the old text is in the new, by the numbers they are kept under: by the rows of the lead sheet both are bound to. A section of the new text that is of
  * two of the old is of both
  */
 function sectionsMoved({ was, now: made }: Moved): Map<number, number[]> {
-  const places = (form: FormDocument) => {
+  const places = ({ sections, form }: Moved['was']) => {
     const found = new Map<string, number[]>()
     for (const section of form.sections)
       for (const { box, row, part, sure } of section.sheet) {
         const at = section.chart.find(each => each.id === part)?.at
-        if (sure && at) found.set(`${box}:${row}`, [...(found.get(`${box}:${row}`) ?? []), ...at])
+        if (sure && at)
+          found.set(`${box}:${row}`, [
+            ...(found.get(`${box}:${row}`) ?? []),
+            ...at.map(index => numberOf(sections, index)),
+          ])
       }
     return found
   }
-  const before = places(was.form)
+  const before = places(was)
   const from = new Map<number, number[]>()
-  for (const [key, at] of places(made.form))
+  for (const [key, at] of places(made))
     for (const section of at)
       from.set(section, [...new Set([...(from.get(section) ?? []), ...(before.get(key) ?? [])])])
   return from
@@ -576,7 +590,7 @@ for (const overlay of db
         for (const source of sources) used.add(source)
         if (isSet(first))
           sections.moved.push(
-            `${song.title}: ${sources.map(source => song.was.sections[source]?.label).join(' + ')} → ${song.now.sections[to]?.label}`
+            `${song.title}: ${sources.map(source => keptAs(song.was.sections, source)?.label).join(' + ')} → ${keptAs(song.now.sections, to)?.label}`
           )
       }
       for (const [at, each] of Object.entries(states))
@@ -584,7 +598,7 @@ for (const overlay of db
           if (used.has(Number(at))) sections.kept++
           else
             sections.cleared.push(
-              `${song.title}: ${song.was.sections[Number(at)]?.label ?? '(no such section)'}`
+              `${song.title}: ${keptAs(song.was.sections, Number(at))?.label ?? '(no such section)'}`
             )
         }
       if (JSON.stringify(next) === JSON.stringify(states)) continue
