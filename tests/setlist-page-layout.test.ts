@@ -30,14 +30,15 @@ describe('the setlist page: layout check', () => {
     await rig.open(1)
     window.dispatchEvent(new Event('resize'))
     await waitUntil(
-      () => exporter.getFinishedSpans().some(span => span.name === 'chordless.layout.check'),
-      'a layout check',
+      () =>
+        Boolean(rig.page._layout?.summary.maxResizes) &&
+        exporter.getFinishedSpans().some(span => span.name === 'chordless.setlist.open'),
+      'a layout check and the setlist session',
       { timeout: 3000 }
     )
-    const [check] = exporter
-      .getFinishedSpans()
-      .filter(span => span.name === 'chordless.layout.check')
-    expect(check.attributes['chordless.layout.phase']).to.equal('settled')
-    expect(check.attributes['chordless.layout.section_width']).to.be.greaterThan(0)
+    rig.page.dispose()
+    const leave = exporter.getFinishedSpans().find(span => span.name === 'chordless.setlist.leave')
+    expect(leave?.attributes['chordless.layout.checks']).to.be.greaterThan(0)
+    expect(leave?.attributes['chordless.layout.max_resizes']).to.be.greaterThan(0)
   })
 })

@@ -162,29 +162,22 @@ describe('watchLayout', () => {
   const watch = () =>
     watchLayout({ root, container: () => row, signal: abort.signal, delays: [10, 40] })
 
-  it('reports twice after a resize that settles, and says all was well', async () => {
+  it('summarises both healthy checks without a span', async () => {
     build()
-    watch()
+    const { summary } = watch()
     window.dispatchEvent(new Event('resize'))
     await wait(120)
-    const [settled, late] = reports()
-    expect(settled.attributes).to.include({
-      'chordless.layout.phase': 'settled',
-      'chordless.layout.ok': true,
-      'chordless.layout.problems': '',
-      'chordless.layout.healed': false,
-      'chordless.layout.container_width': 300,
-    })
-    expect(late.attributes['chordless.layout.phase']).to.equal('late')
+    expect(summary).to.include({ checks: 2, failures: 0, maxResizes: 1 })
+    expect(reports()).to.have.length(0)
   })
 
   it('counts a burst of resizes as one, from the last', async () => {
     build()
-    watch()
+    const { summary } = watch()
     for (let i = 0; i < 4; i++) window.dispatchEvent(new Event('resize'))
     window.dispatchEvent(new Event('orientationchange'))
     await wait(120)
-    expect(reports()).to.have.length(2)
+    expect(summary).to.include({ checks: 2, maxResizes: 5 })
   })
 
   describe('what the viewport did across a burst of resizes', () => {
@@ -235,7 +228,7 @@ describe('watchLayout', () => {
     it('starts counting again after a burst, and says nothing of ranges when no resize came', async () => {
       const visual = fakeVisualViewport()
       await withVisualViewport(visual, async () => {
-        build()
+        build('450px')
         const watcher = watch()
         window.dispatchEvent(new Event('resize'))
         await wait(120)
@@ -256,7 +249,7 @@ describe('watchLayout', () => {
 
     it('reports what it can in a browser with no visual viewport', async () => {
       await withVisualViewport(null, async () => {
-        build()
+        build('450px')
         watch()
         window.dispatchEvent(new Event('resize'))
         await wait(120)
@@ -306,7 +299,7 @@ describe('watchLayout', () => {
   })
 
   it('checks once when asked, late, and says why', async () => {
-    build()
+    build('450px')
     const watcher = watch()
     watcher.checkSoon('open')
     watcher.checkSoon('swipe')
@@ -317,7 +310,7 @@ describe('watchLayout', () => {
       'open',
       'swipe',
     ])
-    expect(reports()[0]?.attributes['chordless.layout.ok']).to.equal(true)
+    expect(reports()[0]?.attributes['chordless.layout.ok']).to.equal(false)
   })
 
   it('puts back a row stopped between two songs when asked, as it does after a turn', async () => {
@@ -370,13 +363,27 @@ describe('watchLayout', () => {
     expect(reports()).to.have.length(0)
   })
 
-  it('reports at most a dozen times in a page load', async () => {
+  it('still repairs the row with reports off, without recording checks', async () => {
+    setTelemetryPreference(false)
     build()
-    watch()
+    row.scrollLeft = 120
+    await wait(350)
+    const { summary } = watch()
+    window.dispatchEvent(new Event('resize'))
+    await wait(120)
+    expect(row.scrollLeft).to.equal(0)
+    expect(summary.checks).to.equal(0)
+    expect(reports()).to.have.length(0)
+  })
+
+  it('reports at most a dozen times in a page load', async () => {
+    build('450px')
+    const { summary } = watch()
     for (let i = 0; i < 8; i++) {
       window.dispatchEvent(new Event('resize'))
       await wait(55)
     }
     expect(reports()).to.have.length(12)
+    expect(summary.failures).to.equal(16)
   })
 })

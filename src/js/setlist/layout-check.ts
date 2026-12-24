@@ -7,10 +7,10 @@
  * stale width, and it did not put itself right until the person swiped back.
  *
  * After a resize that has settled (and once more late, as iOS settles late) this reads the
- * layout, reports what it found (`chordless.layout.check`, docs/OBSERVABILITY.md: few spans, as
- * a turn of the screen is rare), and puts the row back on the nearest song if it is stopped
- * between two. It cannot put the buttons right; it says whether they still are.
+ * layout, reports problems (`chordless.layout.check`, docs/OBSERVABILITY.md), and puts the row back
+ * on the nearest song if it is stopped between two. It cannot put the buttons right; it says whether they still are.
  */
+import { getTelemetryPreference } from '../preferences.ts'
 import { recordSpan } from '../telemetry/telemetry.ts'
 
 const round = (value: number) => Math.round(value * 10) / 10
@@ -134,6 +134,8 @@ export interface LayoutWatch {
 export type LayoutCheckReason = 'open' | 'swipe'
 
 export interface LayoutWatcher {
+  /** The session reads these totals on leaving, including checks before its first paint. */
+  summary: { checks: number; failures: number; maxResizes: number; maxVisualResizes: number }
   /**
    * Check once, late (when iOS has really settled), and say why. The row has been seen stopped between
    * two songs, and a header button squashed, with no turn of the screen to be found (docs/OBSERVABILITY.md),
@@ -212,7 +214,7 @@ export function watchLayout({
 }: LayoutWatch): LayoutWatcher {
   let timers: ReturnType<typeof setTimeout>[] = []
   const asked: ReturnType<typeof setTimeout>[] = []
-  let reports = 0
+  const summary = { checks: 0, failures: 0, maxResizes: 0, maxVisualResizes: 0 }
   /** When the row was last scrolling: a swipe in progress is not stopped between two songs */
   let scrolledAt = 0
   /** What the viewport did since the burst of resizes began: it is read by the checks that follow it */
@@ -237,10 +239,16 @@ export function watchLayout({
     const healed = !moving && problems.includes('off_snap') ? snapToNearest(row) : false
     const after = healed ? readLayout(root, row) : null
     const still = after ? layoutProblems(after) : problems
-    if (++reports > MAX_REPORTS) return
+    if (!getTelemetryPreference()) return
+    summary.checks++
+    summary.maxResizes = Math.max(summary.maxResizes, trace.resizes)
+    summary.maxVisualResizes = Math.max(summary.maxVisualResizes, trace.visualResizes)
+    if (!problems.length) return
+    summary.failures++
+    if (summary.failures > MAX_REPORTS) return
     recordSpan('chordless.layout.check', {
       'chordless.layout.phase': phase,
-      'chordless.layout.ok': problems.length === 0,
+      'chordless.layout.ok': false,
       'chordless.layout.problems': problems.join(','),
       'chordless.layout.moving': moving,
       'chordless.layout.healed': healed,
@@ -294,6 +302,7 @@ export function watchLayout({
     for (const timer of [...timers, ...asked]) clearTimeout(timer)
   })
   return {
+    summary,
     checkSoon(reason) {
       if (signal.aborted) return
       asked.push(setTimeout(() => check(reason), Math.max(0, ...delays)))
