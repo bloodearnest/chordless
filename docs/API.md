@@ -16,6 +16,12 @@ must be disjoint and at least one major must be supported. Only an explicit reti
 pauses sync. An unknown version, malformed response, timeout or network error leaves the
 last decision in place. Explicit support clears a remembered retirement after a rollback.
 
+After deployment the smoke test checks the live response against the Worker's
+declared policy. Both the supported and retired lists must match, in any order.
+An edge that supports the new client can still be missing a previous Stable API
+or serving an outdated retirement decision. Smoke retries during propagation
+and a persistent mismatch triggers the existing rollback path.
+
 The app checks at online startup and reconnect without sending credentials. The shared
 Worker client waits up to two seconds for a pending check. Cached charts remain available
 during the check. The client recognises `{"error":"CLIENT_UPDATE_REQUIRED"}`

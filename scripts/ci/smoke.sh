@@ -8,6 +8,11 @@ cd "$(dirname "$0")/../.." || exit 1
 
 expected=${1:?the hash the deploy shipped}
 site=${2:-https://chordless.app}
+# Tests supply a simulated multi-version rollout. A deploy and local preview use the same Worker policy.
+expected_policy=${SMOKE_EXPECTED_POLICY:-}
+if [ -z "$expected_policy" ]; then
+  expected_policy=$(node scripts/expected-api.ts) || exit 1
+fi
 # How long the files of the app may take to be served everywhere after a deploy (SMOKE_FILES_WAIT, seconds)
 FILES_WAIT=${SMOKE_FILES_WAIT:-120}
 # How long between asking again (SMOKE_RETRY_SECONDS: a test shortens it)
@@ -50,6 +55,10 @@ api_problems() {
           (.retired | versions) and
           (.supported - .retired == .supported))' <<<"$policy" >/dev/null; then
       echo "$site/api/compatibility does not confirm support for client API v$major"
+    elif ! jq -e --argjson expected "$expected_policy" '
+      (.supported | sort) == ($expected.supported | sort) and
+      (.retired | sort) == ($expected.retired | sort)' <<<"$policy" >/dev/null; then
+      echo "$site/api/compatibility does not match expected API policy $expected_policy"
     fi
   fi
   page=$(curl -fsS --max-time 20 "$site/") || echo "$site/ does not answer"

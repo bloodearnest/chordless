@@ -18,8 +18,12 @@ const client = {
 }
 const names = (build: string) => Array.from({ length: 60 }, (_, i) => `/assets/${build}-${i}.js`)
 
+const expectedPolicy = { supported: [1, 2], retired: [] as number[] }
+
 /** How the server answers the page and the service worker before it has the new ones for everyone */
 interface Edge {
+  expectedPolicy?: typeof expectedPolicy
+  stalePolicyOnce?: boolean
   expectedVersion?: string
   client?: typeof client | null
   policy?: { supported: number[]; retired: number[] }
@@ -37,6 +41,7 @@ interface Edge {
 async function smoke(edge: Edge) {
   const fresh = names('new')
   const old = names('old')
+  let policyReads = 0
   const requests = { page: 0, worker: 0 }
   const answer = (build: string[], kind: 'page' | 'worker') =>
     kind === 'page'
@@ -66,7 +71,11 @@ async function smoke(edge: Edge) {
       return send(
         200,
         'application/json',
-        JSON.stringify(edge.policy ?? { supported: [1, 2], retired: [] })
+        JSON.stringify(
+          edge.stalePolicyOnce && policyReads++ === 0
+            ? { supported: [2], retired: [] }
+            : (edge.policy ?? expectedPolicy)
+        )
       )
     for (const [path, kind] of [
       ['/', 'page'],
@@ -106,6 +115,7 @@ async function smoke(edge: Edge) {
         ...process.env,
         PATH: `${resolve('tests/fixtures/record-sleep')}:${process.env.PATH}`,
         CLIENT_VERSION: edge.expectedVersion ?? '',
+        SMOKE_EXPECTED_POLICY: JSON.stringify(edge.expectedPolicy ?? expectedPolicy),
         SMOKE_FILES_WAIT: '4',
         SMOKE_RETRY_SECONDS: '1',
       },
@@ -186,4 +196,24 @@ test('smoke rejects a published shell missing its assigned release label', async
   const { status, output } = await smoke({ expectedVersion: '2026.12.23.1' })
   assert.equal(status, 1, output)
   assert.match(output, /do not both identify client 2026.12.23.1/)
+})
+
+test('supporting the newest client alone cannot hide a dropped API or a missed retirement', async () => {
+  for (const expected of [expectedPolicy, { supported: [2], retired: [1] }]) {
+    const { status, output } = await smoke({
+      expectedPolicy: expected,
+      policy: { supported: [2], retired: [] },
+    })
+    assert.equal(status, 1, output)
+    assert.match(output, /expected API policy/)
+  }
+})
+
+test('smoke retries a stale API policy and ignores the order of supported versions', async () => {
+  const { status, output, sleeps } = await smoke({
+    stalePolicyOnce: true,
+    policy: { supported: [2, 1], retired: [] },
+  })
+  assert.equal(status, 0, output)
+  assert.deepEqual(sleeps, [10], output)
 })
