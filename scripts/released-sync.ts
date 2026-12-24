@@ -210,6 +210,12 @@ async function exercise(dir: string) {
         "INSERT INTO church_members (church_id, account_id, role, joined_at) VALUES (?, 'writer', 'writer', ?)"
       )
       .run(church, now)
+    // (an invitation puts a person on a team, and only those on it have its setlists on their devices)
+    const joinTeam = () =>
+      sql
+        .prepare("INSERT INTO followed_teams (account_id, space_id) VALUES ('writer', ?)")
+        .run(team)
+    joinTeam()
     sql
       .prepare(`INSERT INTO library_songs (library_id, song_uuid, song_id, title, is_default, modified_at)
       SELECT library_id, 'uuid-song', 'song', 'Song', 1, ? FROM libraries WHERE church_id = ?`)
@@ -219,12 +225,20 @@ async function exercise(dir: string) {
     const service = { ...first, songs: [entryFor('song', { key: 'D' })] }
     await replay(oldTeam, currentTeam, service, mergeSpaceRecord, 'me')
 
-    // A queued edit still has the right revision, but its author is now a reader.
+    // A queued edit still has the right revision, but its author is no longer on the team, or is now a reader.
     assert.deepEqual(await currentTeam.write([put({ ...service, setlistId: 'second' }, null)]), [
       { status: 'ok', version: 1 },
     ])
     const [before] = (await read(oldTeam)).data.setlists
     const pending = put({ ...before, songs: [entryFor('song', { key: 'G' })] }, before.version)
+    // Taken off the team, the same worship leader is refused in the words the release knows, and can still read
+    sql.prepare("DELETE FROM followed_teams WHERE account_id = 'writer' AND space_id = ?").run(team)
+    assert.deepEqual(
+      (await oldTeam.write([pending])).map(result => result.status),
+      ['forbidden']
+    )
+    assert.deepEqual((await read(oldTeam)).data.setlists, [before])
+    joinTeam()
     sql
       .prepare(
         "UPDATE church_members SET role = 'reader' WHERE church_id = ? AND account_id = 'writer'"
