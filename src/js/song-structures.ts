@@ -225,19 +225,41 @@ const CODE_TEXT: Record<string, Parameters<typeof t>[0]> = {
   coda: 'section-code-coda',
 }
 
-/** A section's short code: its kind's ("C"), else its name's first letter, and its number ("C1", "V2a") */
-export function codeOf(section: StructureSection): string {
+/** What a section's short code is made of: its kind's ("C", "Br"), else its name's first two letters; and its number ("1", "2a"), if any */
+function codeParts(section: StructureSection): { code: string; number: string } {
   const text = section.kind ? CODE_TEXT[section.kind] : undefined
-  const code = text ? t(text) : (section.name.trim()[0] ?? '?').toUpperCase()
+  const [first = '?', second = ''] = /^\p{L}{1,2}/u.exec(section.name.trim())?.[0] ?? ''
+  const code = text ? t(text) : `${first.toUpperCase()}${second.toLowerCase()}`
   const number = /(\d+[a-z]?)\s*$/i.exec(section.name)?.[1] ?? ''
-  return `${code}${number}`
+  return { code, number }
 }
 
-/** Runs as one short line, for where there is little room: "V1 P1 C×2 B" */
+/**
+ * The short code of each of the sections shown together: "V1", "C", "Br". One with a number has only its first letter ("B1"), unless
+ * another kind here with a number has that letter too ("In1", "It1"), or it is a verse's or a chorus's, which are always theirs ("Co1")
+ */
+export function codesOf(sections: StructureSection[]): string[] {
+  const parts = sections.map(codeParts)
+  /** The codes that each letter could stand for */
+  const meant = new Map(
+    [t('section-code-verse'), t('section-code-chorus')].map(code => [code, new Set([code])])
+  )
+  for (const { code, number } of parts) {
+    const letter = code.charAt(0)
+    if (number) meant.set(letter, (meant.get(letter) ?? new Set()).add(code))
+  }
+  return parts.map(({ code, number }) => {
+    const letter = code.charAt(0)
+    return number && meant.get(letter)?.size === 1 ? `${letter}${number}` : `${code}${number}`
+  })
+}
+
+/** Runs as one short line, for where there is little room: "V1 P1 C×2 Br" */
 export function shortSummaryOf(runs: Run[]): string {
+  const codes = codesOf(runs.map(({ section }) => section))
   return runs
-    .map(({ section, times }) =>
-      times > 1 ? `${codeOf(section)}${t('structure-times', { times })}` : codeOf(section)
+    .map(({ times }, at) =>
+      times > 1 ? `${codes[at]}${t('structure-times', { times })}` : codes[at]
     )
     .join(' ')
 }

@@ -75,7 +75,7 @@ const targets = viewer =>
       heights: [...new Set(boxes.map(box => Math.round(box.height)))],
     }
   })
-const CLOSE = { wide: true, heights: [24] }
+const CLOSE = { wide: true, heights: [28] }
 /** How far down the screen something is */
 const top = async locator => (await locator.boundingBox())?.y as number
 
