@@ -422,8 +422,8 @@ own, not synced), turns it off.
   where the chart was changed and the section is not found, there is nothing to tap. On a screen narrower than 48rem the tab is
   closed to a button with an arrow, and the list folds out under it, in the one block. It then stays open, in every song, until that button closes it (the owner,
   2026-12-24): scrolling, choosing a section or a touch elsewhere does not. The device remembers it (`structure-viewer-open` in localStorage). It takes no room from the song.
-  A list too long for the screen (a phone on its side) scrolls by itself, without the song going on from its end, and fades at an end that has more. Its background is see-through, so that a
-  chord under it can be read, with no blur; the phone's open list is nearly solid, as it is over the words.
+  A list too long for the screen (a phone on its side) scrolls by itself, without the song going on from its end, and fades at an end that has more. Its background is see-through (40%), open or closed, so that the
+  words and chords under it can be read, with no blur (the owner, 2026-12-24).
   Its text is small, light and grey, so that it does not draw the eye from the words and chords (the owner), and its rows are close together (24px), so that a long order is
   seen whole and covers less of the song: less exact to tap than 44px, but one section off is near the place (the owner, 2026-12-24).
 - **The lead sheet is always offered**, whatever the order. It is shown as printed, and says its own order, so over it the list is there only where the leader set one, to be read and not tapped.

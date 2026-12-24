@@ -66,15 +66,10 @@ export class StructureViewer extends LitElement {
       right: calc(-1 * var(--song-margin, 0px));
       color: var(--text-secondary);
       font-size: 0.875rem;
-      background: color-mix(in srgb, var(--bg-secondary) 60%, transparent);
+      background: color-mix(in srgb, var(--bg-secondary) 40%, transparent);
       border: 1px solid var(--tint-border);
       border-right: none;
       border-radius: 8px 0 0 8px;
-    }
-
-    /* (over the words of a narrow screen: less is seen through it, so that it can be read) */
-    nav.opened {
-      background: color-mix(in srgb, var(--bg-secondary) 95%, transparent);
     }
 
     button {
