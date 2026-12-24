@@ -24,7 +24,7 @@ import { ulid } from './ulid.ts'
 import { sha256Hex } from './utils/bytes.ts'
 
 /** The version of the code that works a form out: a form made by an older one is stale, and is worked out again */
-export const FORM_VERSION = 11
+export const FORM_VERSION = 12
 
 /**
  * A place the chart writes a section: "Chorus 1b". `at` is the chart's sections it is (`ReadChart.sections`, the same places as

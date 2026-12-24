@@ -274,14 +274,32 @@ export interface PlayStep {
   pass: number
 }
 
+/**
+ * The section each measure is played in: the box it is in, but where a box starts within an ending, the ending after it starts with the
+ * end of the section before that box, for as many bars as the first did (All Hail King Jesus: the 1st ending of its CHORUS 1a is the
+ * chorus's last bar and then the TURNAROUND, and the 2nd is the chorus's last bar only)
+ */
+function homesOf(ms: ScoreMeasure[], sections: SheetSection[]): number[] {
+  const homes = sections.flatMap(({ from, to }, at) => Array.from({ length: to - from }, () => at))
+  // (the bar the ending a measure is in starts at; and, of the last ending a box starts within, its section and its bars before the box)
+  let start = 0
+  let cut = { home: 0, bars: 0 }
+  ms.forEach((m, i) => {
+    if (!m.ending) cut = { home: 0, bars: 0 }
+    else if (m.ending.start) start = i
+    if (m.ending && m.section) cut = { home: homes[start] as number, bars: i - start }
+    else if (m.ending && i - start < cut.bars) homes[i] = cut.home
+  })
+  return homes
+}
+
 export function playSteps(melody: Score, order = playOrder(melody)): PlayStep[] {
   const sections = sheetSections(melody)
-  const sectionOf = (measure: number) =>
-    sections.findIndex(s => measure >= s.from && measure < s.to)
+  const homes = homesOf(melody.measures, sections)
   const steps: PlayStep[] = []
   let prev = -2
   for (const { measure, pass } of order) {
-    const section = sectionOf(measure)
+    const section = homes[measure] as number
     const last = steps[steps.length - 1]
     // (the same section in the same pass is one go, even with an ending skipped in the middle)
     if (last && last.section === section && last.pass === pass && measure > prev) {

@@ -623,6 +623,11 @@ with a question, then 3 more, read again from their PDFs. Their bindings are now
 - **The order sung**: each repeat counts its own times through, on past a D.S. or D.C. (Way Maker's endings go to 6); "4th time
   to Coda" counts the times through the song; a jump lands in the repeat it falls in; endings with no repeat sign count the times
   they are come to.
+- **A box that starts within a 1st ending** (2026-12-24, `FORM_VERSION` 12): the 1st ending is the chorus's last bar and then a
+  turnaround, and the 2nd is only the chorus's last bar, printed after the turnaround's box, so it was taken for the turnaround a second time
+  (All Hail King Jesus). As many bars of the later ending as the 1st had before the box are now the chorus's; any after them are the box's
+  (Cornerstone's 2nd ending goes on into its interlude). Over the library's 150 sheets, 10 songs lose a turnaround, instrumental or tag
+  that is not played there, and nothing else in any order changes.
 - **Indescribable** (2026-12-21): the import's detector read its CHORUS 1 & 2 (two rows of words, endings 1, 2 and 3) row by row,
   the second row with the 2nd ending, and asked "one song or two?"; its chart sings the first row the first and second time (Chorus
   1) and the second the third (Chorus 2). The detector now also reads a box's last row with its last ending, and keeps the reading

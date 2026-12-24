@@ -333,7 +333,9 @@ yet: expanding the sheet into the order it is played is the structure work (`str
 **Structure: the order a sheet is played in, matched to the chart (`score-structure.ts`).** `playOrder` follows
 repeats (twice, or "Play 3 times" / "(4x)"), numbered endings (by pass), and D.S./D.C. al Coda/Fine with the
 usual conventions (repeats not taken again after a jump; only the last ending after one; "to Coda" taken on the
-way through after a jump). `playSteps` groups that into goes at each boxed section. `matchChart` finds the
+way through after a jump). `playSteps` groups that into goes at each boxed section. Where a box starts within a 1st
+ending (the chorus's last bar, then TURNAROUND), the ending after it is the chorus's last bar again, though it is printed after the
+turnaround's box: as many of its bars as the 1st had before that box are the section's the 1st began in. `matchChart` finds the
 ChordPro section for each step **by the lyrics** (the sheet's words for the verse of that pass against each chart
 section's, as word pairs; identical sections go to the first not used, so a chorus sung twice is Chorus 1 then
 Chorus 2), and by name where a step has no words. A section with several verses written under it (a strophic
