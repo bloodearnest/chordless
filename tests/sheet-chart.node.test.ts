@@ -57,6 +57,34 @@ describe('sheetChart', () => {
     assert.equal(chartOf(sheet, chart), wanted)
   })
 
+  it('has no marks at the end of a line, and keeps those within it, a quotation’s end, a bracket and an apostrophe', () => {
+    /** The words of a line that ends in this, with a chord at its start */
+    const line = (words: string, chordpro: string | null = null) =>
+      chartOf([bar(1, words, { section: 'VERSE', chords: [[0, 'C']] })], chordpro).split('\n')[2]
+    for (const mark of ['.', ',', ';', ':', '!', '?', '…', '...', '–', '—', '?!'])
+      assert.equal(line(`Red, blue; and green${mark}`), '[C]Red, blue; and green')
+    assert.equal(line('“Red and blue green.”'), '[C]“Red and blue green”')
+    assert.equal(line('(Red and blue green),'), '[C](Red and blue green)')
+    assert.equal(line('Red and blue singin’.'), '[C]Red and blue singin’')
+    // (and with the song's ChordPro to lay it out)
+    const chart = '{comment: Verse}\nRed and\nBlue green'
+    assert.equal(line('Red and, blue green.', chart), '[C]Red and')
+  })
+
+  it('has no mark before the chords played after a line’s last word, which stay where they are', () => {
+    const sheet = [
+      bar(1, 'Red and blue green.', { section: 'VERSE', chords: [[0, 'C']] }),
+      bar(2, '', {
+        chords: [
+          [0, 'F'],
+          [2, 'G'],
+        ],
+      }),
+    ]
+    const [, , line] = chartOf(sheet, '{comment: Verse}\nRed and blue green').split('\n')
+    assert.equal(line, '[C]Red and blue green [F] [G]')
+  })
+
   it('names the sections of a sheet that names none by the ChordPro’s, where its words are', () => {
     const sheet = [
       bar(1, 'Holy is the Lord', { chords: [[0, 'C']] }),
