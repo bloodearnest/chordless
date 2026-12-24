@@ -7,6 +7,7 @@ import {
   codeOf,
   defaultOf,
   formOf,
+  isSheetOrder,
   partsFor,
   runsFor,
   runsOf,
@@ -400,5 +401,34 @@ describe('who may change a song', () => {
       ),
       [true, true, true, true, false]
     )
+  })
+})
+
+describe('the order a song is sung in, against its lead sheet’s', () => {
+  // (the sheet: V C V C B C C)
+  const same = (...steps: string[]) => isSheetOrder(steps, form())
+
+  it('is the sheet’s however many times each part, or several in a row, are sung', () => {
+    assert.equal(same('sv', 'sc', 'sv', 'sc', 'sb', 'sc', 'sc'), true)
+    assert.equal(same('sv', 'sv', 'sc', 'sc', 'sb', 'sc'), true)
+    assert.equal(same('sv', 'sc', 'sb', 'sc', 'sc', 'sc'), true)
+    assert.equal(same('sv', 'sc', 'sb', 'sc', 'sb', 'sc'), true)
+  })
+
+  it('is another with a part left out, moved or put in', () => {
+    assert.equal(same('sv', 'sc', 'sb'), false)
+    assert.equal(same('sc', 'sv', 'sc', 'sb', 'sc'), false)
+    assert.equal(same('sv', 'sc', 'sb', 'sv', 'sc'), false)
+  })
+
+  it('is told of the chart’s parts by the sheet’s bound to them', () => {
+    assert.equal(same('v', 'c', 'b', 'c'), true)
+    assert.equal(same('v', 'c', 'b'), false)
+  })
+
+  it('is not the sheet’s where the song has no form, or no structure from a sheet', () => {
+    assert.equal(isSheetOrder(['sv'], null), false)
+    const none = form({ structures: { ...form().structures, sheet: null } })
+    assert.equal(isSheetOrder(['v', 'c', 'b'], none), false)
   })
 })

@@ -177,29 +177,30 @@ sheet version is made then (the owner wants them all as soon as the app can show
 | 2 (built) | **Finding by song.** One card a song, the version step, the collapsed pair | no |
 | 3 (built) | **Import makes two versions**, with no question asked; the setlist's version can be changed from the song | new imports only |
 | 4 (done 2026-12-23) | **The move** of the existing songs, above: every song with a lead sheet gets both versions | **yes, with approval** |
-| 5a (proposed) | **No sheet music for another structure.** The lead sheet view is off where a setlist's structure is not the lead sheet's: "Sheet music and the structure", below | no |
-| 5b (proposed, later) | **Notation in the structure's order.** Today the lead sheet view is the whole sheet as printed | no |
+| 5a (built) | **No sheet music for another order.** The lead sheet view is off where a setlist's structure has the sections in another order than the lead sheet: "Sheet music and the structure", below | no |
+| 5b (later, after 6 and 7) | **Notation in the structure's order.** Today the lead sheet view is the whole sheet as printed | no |
 | 6 | **Tidying.** The code that places a chart's chords on a sheet's bars goes, once nothing has both | no |
 | 7 | **The editor**, as in `docs/CHART_EDITOR.md` with the rules above | as people edit |
 
-## Sheet music and the structure (proposed 2026-12-24, not decided)
+## Sheet music and the structure (decided 2026-12-24)
 
 The lead sheet view shows the whole sheet as printed. Where a setlist plays the song in another order, the words and chords follow that order and
-the sheet does not, so two people in one team would read different songs. Two steps: turn the view off there now, and draw the sheet in the
-structure's order later.
+the sheet does not, so two people in one team would read different songs. Two steps: the view is off there now, and the sheet is drawn in the
+structure's order later. What matters on a lead sheet is its chords and melody: its repeats, and 1st and 2nd endings, may be inaccurate.
 
-### 5a, now: the view is off where the structure is not the lead sheet's
+### 5a (built): the view is off where the order is not the lead sheet's
 
-- **The rule.** The lead sheet view is offered when the setlist's entry has no structure, or when its steps are the same as the lead sheet's own
-  (`structures.sheet.steps`). It compares the steps, not where the structure came from: a chart's structure with the same steps keeps the view, and
-  an edited one put back to the lead sheet's order gets it back.
-- **What a person sees.** "Lead sheet" stays in the display choice, greyed, with the reason: this setlist plays the song in another order. Somebody
-  who had chosen it sees words and chords. Their choice is kept, and the sheet comes back if the structure does.
+- **The rule** (`isSheetOrder`). The lead sheet view is offered when the setlist's entry has no structure, or when its steps are in the order of the
+  lead sheet's own (`structures.sheet.steps`). **How often anything is repeated does not count:** one more chorus, or the chorus and bridge twice,
+  keeps the sheet. A section left out, moved or put in turns it off. It compares the order, not where the structure came from: a chart's
+  structure in the same order keeps the view, each of its parts being the sheet's part bound to it.
+- **What a person sees.** "Lead sheet" stays in the display choice, greyed, with the reason ("Not with this song structure"). Somebody
+  who had chosen it sees words and chords. Their choice is kept while the setlist is open, and the sheet comes back if the order does.
 - **The same rule everywhere a setlist shows a sheet:** the page, an address that asks for the sheet, and printing.
 - **Not affected.** The song in the library, where the sheet can always be read as printed. A structure that cannot be drawn: the song is shown as
   written, so the sheet still agrees with it. The bars and notes inside the words and chords, which are already drawn for each section.
 - **Who it affects today:** nobody. In the backup of 2026-12-24 no setlist in the Gateway library has a structure set. It would matter as soon as they
-  are used: the chart's order differs from the lead sheet's in 126 of the 140 songs.
+  are used: the chart's order differs from the lead sheet's in 97 of the 140 songs, repeats aside.
 
 ### 5b, later: can the sheet be drawn in the structure's order?
 
@@ -222,7 +223,7 @@ What is hard, most important first:
    short bar of their own at its start avoids most clashes. Today's rule finds a lead-in after a silence of a beat or more (282 of them); up to 48
    more, in 35 songs, follow a shorter rest and would be left behind. The trial had one: the "I" before the ending of Raise A Hallelujah.
 2. **Which ending.** 39 songs have a part with first and second endings. A changed structure does not say which one a step takes, so a rule is needed:
-   for example, the last ending on the last time through.
+   for example, the last ending on the last time through. It may be a rough one: the owner minds the chords and melody, not the endings.
 3. **A structure is a summary.** It leaves out short tags, turnarounds and wordless repeats. Rebuilding the bars from the lead sheet's own steps gave exactly the
    order it is played in for only 9 of the 140. So the lead sheet's own structure should go on showing the sheet as printed, and a changed one would lose
    some short links between sections.
@@ -231,12 +232,11 @@ What is hard, most important first:
 
 It is a moderate piece of work, mostly in the first three points and in checking songs by eye. The editor (slice 7) does not depend on it.
 
-### To decide
+### Decided (the owner, 2026-12-24)
 
-1. **Does changing only how many times a section is sung turn the sheet off?** Proposed: yes. The printed repeat signs would then be wrong, and
-   the rule stays simple. The cost is that one more chorus loses the sheet.
-2. **For 5b, are repeats written out, or shown as "×3"?** Proposed: "×3" where the bars are the same, as the words and chords do.
-3. **When is 5b built?** Proposed: 5a now, and 5b after slices 6 and 7, unless people start setting structures and miss the sheet.
+1. **Repeats do not turn the sheet off**, only another order does.
+2. **In 5b a repeat is shown as "×3"** where the bars are the same, and not written out.
+3. **5a now; 5b after slices 6 and 7.**
 
 ## Later: editing a lead sheet
 

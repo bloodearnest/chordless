@@ -349,6 +349,7 @@ export class SetlistPrintDialog extends LitElement {
   _renderSong(choice: PrintChoice) {
     // (a PDF made by the Worker has charts only: a lead sheet is not offered, whatever the song has)
     const noSheet = !choice.hasSheet || this.pdfApp
+    const why = choice.otherOrder ? t('leadsheet-other-order') : t('print-no-sheet')
     const chosen = this._chosen().includes(choice)
     const chosenContent = this._contents[choice.songIndex] ?? DEFAULT_PRINT_CONTENT
     return html`<div class="song">
@@ -368,7 +369,7 @@ export class SetlistPrintDialog extends LitElement {
               this._opened,
               html`<select
                 aria-label=${choice.title}
-                title=${this.pdfApp ? t('print-no-sheet-pdf') : choice.hasSheet ? '' : t('print-no-sheet')}
+                title=${this.pdfApp ? t('print-no-sheet-pdf') : choice.hasSheet ? '' : why}
                 ?disabled=${!chosen}
                 @change=${(event: Event) => this._pick(choice.songIndex, event)}
               >

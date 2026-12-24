@@ -110,6 +110,14 @@ describe('song-bar', () => {
     ])
   })
 
+  it('says why a lead sheet the song has is not offered with its structure', async () => {
+    const element = await show({ sheetUnavailable: true, sheetOtherOrder: true })
+    await open(element, 'show')
+    expect(options(element, 'show')[3]?.textContent?.replace(/\s+/g, ' ').trim()).to.equal(
+      'Lead sheet Not with this song structure'
+    )
+  })
+
   it('shows how the song is shown, and offers the four ways, the lead sheet only where it has one', async () => {
     const element = await show({ display: 'chords', sheetUnavailable: true })
     expect(box(element, 'show').getAttribute('aria-label')).to.equal('Show: Chords')

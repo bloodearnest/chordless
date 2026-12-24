@@ -4,15 +4,18 @@
  * structure-drawing.node.test.ts; the chart's structure in setlist-page-songs.test.ts.
  */
 import { expect } from '@open-wc/testing'
+import type { SongBar } from '../src/components/song-bar.ts'
 import type { SongDisplay } from '../src/components/song-display.ts'
 import {
   AnnotationRequestEvent,
   SectionToggleEvent,
   type SongSection,
 } from '../src/components/song-section.ts'
+import { SongDisplayChangeEvent } from '../src/components/song-settings-popover.ts'
 import type { ScoreMeasure } from '../src/js/score.ts'
 import { writeMusicXml } from '../src/js/score-musicxml.ts'
 import { loadSetlistAnnotations } from '../src/js/setlist/local-state.ts'
+import { buildPrintSongs, printChoices } from '../src/js/setlist/print-controller.ts'
 import { type FormDocument, formDocument } from '../src/js/song-form-document.ts'
 import { makeEntry, makeSong } from './builders.ts'
 import { bar, melodyOf, note } from './score-build.ts'
@@ -263,6 +266,83 @@ describe('the setlist page: a song in its lead sheet’s structure', () => {
     expect(
       loadSetlistAnnotations(setlist.id, { songId: `title-${uuid}`, songUuid: uuid })
     ).to.deep.equal(kept)
+  })
+
+  describe('and its sheet music (docs/SONG_VERSIONS.md)', () => {
+    const sheet = () => rig.$<HTMLElement>('#song-0 score-view:not([hidden])')
+    const bar = () => must(rig.$<SongBar>('#song-bar'))
+    const change = (...names: string[]) => {
+      const dialog = must(rig.root.querySelector('song-structure-dialog'))
+      dialog.choose = async () =>
+        names.length ? { steps: names.map(part), from: 'sheet', edited: true } : null
+      return rig.page.chooseSongStructure(0)
+    }
+    const show = async (...names: string[]) => {
+      await open(...names)
+      rig.page.showSong(0, true)
+      rig.page.currentSongIndex = 0
+      await rig.page.header.showScore(rig.page.songs[0] ?? null)
+    }
+    const offered = () => [bar().sheetUnavailable, bar().sheetOtherOrder]
+    const printed = async () => {
+      const host = rig.page._printHost()
+      const [choice] = await printChoices(host)
+      const [song] = await buildPrintSongs(host, 'everything', { 0: 'sheet' })
+      return [choice?.hasSheet, choice?.otherOrder, Boolean(song?.sheet)]
+    }
+
+    it('has the sheet in the sheet’s order, however often a part is sung', async () => {
+      await show('INTRO', 'VERSE 1', 'CHORUS', 'CHORUS')
+      expect(offered()).to.deep.equal([false, false])
+      expect(await printed()).to.deep.equal([true, false, true])
+      await rig.page.setMelodyMode(0, true)
+      expect(sheet()).to.not.equal(null)
+    })
+
+    it('has it on neither page nor paper in another order, even where it is asked for', async () => {
+      await show('CHORUS', 'VERSE 1')
+      expect(offered()).to.deep.equal([true, true])
+      expect(await printed()).to.deep.equal([false, true, false])
+      await rig.page.setMelodyMode(0, true)
+      expect(sheet()).to.equal(null)
+      expect(rig.page._routeFor(0)).to.not.have.property('melody')
+    })
+
+    it('puts the sheet away when the order changes, and brings it back with the sheet’s order', async () => {
+      await show('INTRO', 'VERSE 1', 'CHORUS')
+      await rig.page.setMelodyMode(0, true)
+      await change('CHORUS', 'VERSE 1')
+      expect(sheet()).to.equal(null)
+      expect(parts().map(each => each.label)).to.deep.equal(['CHORUS', 'VERSE 1'])
+      expect(offered()).to.deep.equal([true, true])
+      await change()
+      expect(sheet()).to.not.equal(null)
+      expect(bar().display).to.equal('sheet')
+      expect(offered()).to.deep.equal([false, false])
+    })
+
+    it('leaves the sheet away where another way to show the song was chosen meanwhile', async () => {
+      await show('INTRO', 'VERSE 1', 'CHORUS')
+      await rig.page.setMelodyMode(0, true)
+      await change('CHORUS', 'VERSE 1')
+      bar().dispatchEvent(new SongDisplayChangeEvent('lyrics'))
+      await change()
+      expect(sheet()).to.equal(null)
+    })
+
+    it('brings the sheet back when the setlist is drawn again without the structure', async () => {
+      const setlist = await open('CHORUS', 'VERSE 1')
+      rig.page.showSong(0, true)
+      rig.page.currentSongIndex = 0
+      await rig.page.setMelodyMode(0, true)
+      expect(sheet()).to.equal(null)
+      await rig.page.editSetlist(stored => {
+        delete must(stored.songs[0]).structure
+      })
+      await rig.page.renderSetlist(setlist.id)
+      await rig.page._drawSong(0)
+      await waitUntil(() => sheet(), 'the sheet to come back')
+    })
   })
 
   it('draws the chart where the lead sheet cannot be read, and says so to no one but telemetry', async () => {

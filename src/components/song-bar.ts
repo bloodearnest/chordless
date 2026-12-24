@@ -72,6 +72,7 @@ export class SongBar extends LitElement {
     songIndex: { attribute: false },
     display: { attribute: false },
     sheetUnavailable: { attribute: false },
+    sheetOtherOrder: { attribute: false },
     structure: { attribute: false },
     hasForm: { attribute: false },
     hasVersions: { attribute: false },
@@ -90,6 +91,8 @@ export class SongBar extends LitElement {
   declare display: SongDisplay | ''
   /** The song has no lead sheet (or it is being looked for): it cannot be shown */
   declare sheetUnavailable: boolean
+  /** Why it is unavailable: it has one, and the setlist's structure is in another order (else the song has none) */
+  declare sheetOtherOrder: boolean
   /** The song's structure in the setlist, as runs of its sections; none where a leader has not set one */
   declare structure: Run[] | null
   /** The song has structures to start from (a form): the structure button is offered */
@@ -111,6 +114,7 @@ export class SongBar extends LitElement {
     this.songIndex = -1
     this.display = 'both'
     this.sheetUnavailable = false
+    this.sheetOtherOrder = false
     this.structure = null
     this.hasForm = false
     this.hasVersions = false
@@ -294,6 +298,10 @@ export class SongBar extends LitElement {
     }
   }
 
+  _noSheet(): string {
+    return this.sheetOtherOrder ? t('leadsheet-other-order') : t('leadsheet-none')
+  }
+
   _menus(): Menu[] {
     const menus: Menu[] = [
       {
@@ -304,9 +312,9 @@ export class SongBar extends LitElement {
           value,
           label: SHOW[value].name(),
           icon: SHOW[value].icon,
-          // (a song with no lead sheet cannot be shown as one)
+          // (a song with no lead sheet, or sung in another order than its, cannot be shown as one)
           disabled: value === 'sheet' && this.sheetUnavailable,
-          hint: value === 'sheet' && this.sheetUnavailable ? t('leadsheet-none') : '',
+          hint: value === 'sheet' && this.sheetUnavailable ? this._noSheet() : '',
         })),
         choose: value => this.dispatchEvent(new SongDisplayChangeEvent(value as SongDisplay)),
       },
