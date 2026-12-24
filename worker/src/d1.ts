@@ -2,7 +2,7 @@
 
 export interface D1Result<T = unknown> {
   results: T[]
-  meta: { changes: number }
+  meta: { changes: number; rows_read?: number; rows_written?: number }
 }
 
 export interface D1Statement {

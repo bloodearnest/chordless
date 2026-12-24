@@ -5,6 +5,7 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import type { D1Statement } from '../worker/src/d1.ts'
 import type { Env } from '../worker/src/env.ts'
 import { handleRequest } from '../worker/src/router.ts'
 import type { TelemetryDeps } from '../worker/src/telemetry.ts'
@@ -16,6 +17,7 @@ import {
   tracedStub,
   withWorkerSpan,
 } from '../worker/src/trace.ts'
+import { d1Db } from './d1-db.ts'
 
 const ORIGIN = 'https://chordless.test'
 const TRACE = 'a'.repeat(32)
@@ -58,7 +60,7 @@ const attributes = (span: Record<string, any>) =>
   Object.fromEntries(
     span.attributes.map((a: any) => [
       a.key,
-      a.value.stringValue ?? a.value.intValue ?? a.value.boolValue,
+      a.value.stringValue ?? a.value.intValue ?? a.value.doubleValue ?? a.value.boolValue,
     ])
   )
 
@@ -195,7 +197,7 @@ test('the route is the path with its ids replaced', () => {
 })
 
 /** Run `run` as a traced request, and what was sent for it: the spans of the one batch, by name */
-async function traceCalls(run: () => Promise<unknown>, env: Partial<Env> = {}) {
+async function traceCalls(run: (env: Env) => Promise<unknown>, env: Partial<Env> = {}) {
   const { sent, ...rest } = setup(env)
   const full = {
     OTLP_ENDPOINT: 'https://api.eu1.honeycomb.test/v1/traces',
@@ -217,8 +219,8 @@ async function traceCalls(run: () => Promise<unknown>, env: Partial<Env> = {}) {
       full,
       { waitUntil: p => void pending.push(p) },
       deps,
-      async () => {
-        await run()
+      async bindings => {
+        await run(bindings)
         return new Response('ok')
       }
     )
@@ -232,6 +234,115 @@ async function traceCalls(run: () => Promise<unknown>, env: Partial<Env> = {}) {
   void rest
   return { spans, batches: sent.length, thrown }
 }
+
+test('a share lookup records its D1 call on the matched Hono span even on a miss', async () => {
+  const { db } = d1Db()
+  const { send, sent } = setup({
+    DB: db,
+    SONG_BUCKET: {
+      get: async () => null,
+      put: async () => undefined,
+      list: async () => ({ objects: [] }),
+      delete: async () => undefined,
+    },
+  })
+  const response = await send(`/api/shares/sh_${'a'.repeat(22)}`, { traceparent: TRACEPARENT })
+  assert.equal(response.status, 404)
+  const span = theSpan(sent[0])
+  assert.equal(span.name, 'GET /api/shares/:shareId')
+  assert.equal(attributes(span)['chordless.d1.queries'], 1)
+  assert.equal(attributes(span)['chordless.d1.rows_read'], undefined)
+  assert.equal(attributes(span)['chordless.r2.gets'], undefined)
+})
+
+test('D1 calls share one request span and batches receive the original statements', async () => {
+  const result = { results: [], meta: { changes: 1, rows_read: 3, rows_written: 1 } }
+  const bound: D1Statement = {
+    bind: () => bound,
+    run: async () => result,
+    all: async () => result,
+    first: async () => null,
+  }
+  const raw = {
+    ...bound,
+    first: async () => {
+      throw new Error('unavailable')
+    },
+  }
+  const { spans, thrown } = await traceCalls(
+    async ({ DB }) => {
+      assert.ok(DB)
+      const prepared = DB.prepare('private sql')
+      const query = prepared.bind('private input')
+      assert.equal(await query.first(), null)
+      assert.equal(await query.all(), result)
+      assert.equal(await query.run(), result)
+      await DB.batch([prepared, query, raw])
+      await assert.rejects(prepared.first(), /unavailable/)
+    },
+    {
+      DB: {
+        prepare: () => raw,
+        async batch(statements) {
+          assert.equal(statements[0], raw)
+          assert.equal(statements[1], bound)
+          assert.equal(statements[2], raw)
+          return [result, result, { results: [], meta: { changes: 0 } }]
+        },
+      },
+    }
+  )
+  assert.equal(thrown, undefined)
+  assert.equal(spans.length, 1)
+  const facts = attributes(spans[0])
+  assert.equal(facts['chordless.d1.queries'], 7)
+  assert.equal(facts['chordless.d1.rows_read'], 12)
+  assert.equal(facts['chordless.d1.rows_written'], 4)
+  assert.ok(facts['chordless.d1.duration_ms'] >= 0)
+  assert.doesNotMatch(JSON.stringify(spans), /private/)
+})
+
+test('R2 totals use object sizes without consuming a stream or exporting keys', async () => {
+  const object = {
+    size: 17,
+    text: async () => 'private content',
+    arrayBuffer: async () => new ArrayBuffer(17),
+    get body(): ReadableStream<Uint8Array> {
+      throw new Error('read the stream')
+    },
+  }
+  const { spans, thrown } = await traceCalls(
+    async ({ SONG_BUCKET: bucket }) => {
+      assert.ok(bucket)
+      const [hit, miss] = await Promise.all([bucket.get('private key'), bucket.get('missing')])
+      assert.equal(hit, object)
+      assert.equal(miss, null)
+      await bucket.put('private key', 'private bytes')
+      await bucket.put('unknown', 'private bytes')
+      await bucket.list({ prefix: 'private prefix' })
+      await bucket.delete(['private key', 'missing'])
+    },
+    {
+      SONG_BUCKET: {
+        get: async key => (key === 'missing' ? null : object),
+        put: async key => (key === 'unknown' ? undefined : { size: 13 }),
+        list: async () => ({ objects: [] }),
+        delete: async () => undefined,
+      },
+    }
+  )
+  assert.equal(thrown, undefined)
+  assert.equal(spans.length, 1)
+  const facts = attributes(spans[0])
+  assert.equal(facts['chordless.r2.gets'], 2)
+  assert.equal(facts['chordless.r2.puts'], 2)
+  assert.equal(facts['chordless.r2.lists'], 1)
+  assert.equal(facts['chordless.r2.deletes'], 1)
+  assert.equal(facts['chordless.r2.bytes_read'], 17)
+  assert.equal(facts['chordless.r2.bytes_written'], 13)
+  assert.ok(facts['chordless.r2.duration_ms'] >= 0)
+  assert.doesNotMatch(JSON.stringify(spans), /private/)
+})
 
 test('a call made while a request is traced is a span below ours, with no query and no body read', async () => {
   let bodyRead = false

@@ -290,6 +290,19 @@ spans of bindings (Durable Objects, the rate limiter, subrequests), which only C
 export has. So the native export stays on for now, until a few days of both show whether it is missed;
 then it is one line in `wrangler.toml` to turn off.
 
+**Storage totals on the HTTP span** (`worker/src/storage-trace.ts`). Only recorded requests wrap
+the storage bindings. These attributes add no spans and include no SQL, arguments, keys or bodies.
+
+- `chordless.d1.queries` counts statements submitted to the Cloudflare D1 database, including
+  each statement in a batch. `chordless.d1.rows_read` and `chordless.d1.rows_written` sum
+  available result metadata. They exclude calls to `first()`, which returns only the row.
+- `chordless.r2.gets`, `.puts`, `.lists` and `.deletes` count calls, including misses and failures.
+  `chordless.r2.bytes_read` and `.bytes_written` sum object sizes reported by successful gets
+  and puts. A get counts the whole object even if the caller stops reading early.
+- `chordless.d1.duration_ms` and `chordless.r2.duration_ms` sum time waiting for each binding,
+  counting a batch once. Concurrent waits overlap, so totals can exceed the request duration.
+  An R2 get ends when the binding returns the object, before the body streams.
+
 **The Worker's calls are spans below it** (`tracedFetch` and `tracedStub` in `trace.ts`). The Worker has
 async context (`AsyncLocalStorage`, from `nodejs_compat`; the OTel context manager is
 `@opentelemetry/context-async-hooks`), so Hono’s server span is active while the request

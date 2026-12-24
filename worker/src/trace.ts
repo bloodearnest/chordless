@@ -48,6 +48,7 @@ import {
 import { Context } from 'hono'
 import { routePath } from 'hono/route'
 import type { Env } from './env.ts'
+import { storageBindings } from './storage-trace.ts'
 import { forward, parseHeaders, type TelemetryDeps, withinLimit } from './telemetry.ts'
 
 /** Where our spans are found in Honeycomb: a dataset of their own, apart from the native `chordless` */
@@ -383,12 +384,12 @@ export async function withJobSpan<T>(
  * Nothing is done for a request without one (the static files, a share link, the live socket), or
  * where no destination is set up, and nothing is sent for a sender over the telemetry limit.
  */
-export async function withWorkerSpan(
+export async function withWorkerSpan<T extends Env>(
   request: Request,
-  env: Env,
+  env: T,
   ctx: { waitUntil(promise: Promise<unknown>): void },
   deps: TelemetryDeps | undefined,
-  run: () => Promise<Response>
+  run: (bindings: T) => Promise<Response>
 ): Promise<Response> {
   // The caller's trace context, as the W3C propagator reads it (an unsampled trace is not recorded: the sampler follows the parent)
   const parent = propagator.extract(
@@ -404,7 +405,7 @@ export async function withWorkerSpan(
     !env.OTLP_ENDPOINT?.startsWith('https://') ||
     !env.OTLP_HEADERS
   ) {
-    return run()
+    return run(env)
   }
 
   const version = env.CF_VERSION_METADATA?.id
@@ -425,9 +426,13 @@ export async function withWorkerSpan(
   try {
     await context.with(parent.setValue(TRACING, tracing), () =>
       instrument(c, async () => {
+        const totals: Record<string, number> = {}
         try {
-          c.res = await run()
+          c.res = await run(
+            trace.getActiveSpan()?.isRecording() ? storageBindings(env, totals) : env
+          )
         } finally {
+          annotateRequest(totals)
           annotateHttp(request, url, version, c.finalized ? c.res : undefined)
         }
       })
