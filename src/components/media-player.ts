@@ -34,8 +34,8 @@ type AudioWindow = Window & { webkitAudioContext?: typeof AudioContext }
  *
  * A media player for playing pad audio files that fade in/out smoothly.
  *
- * It is on the right edge of the page (docs/ROUTING.md, "The media player"): a tab of play and stop, and the full player, which
- * slides out from that edge in its place. Both are always there, the one that is away inert, so that each can slide.
+ * It is in the bottom right corner of the page (docs/ROUTING.md, "The media player"): a tab of play and stop, and the full player, which
+ * slides out from the right edge in its place. Both are always there, the one that is away inert, so that each can slide.
  *
  * Properties:
  * @property {String} currentKey - The current song key (e.g., "C", "D", "E")

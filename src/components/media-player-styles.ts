@@ -47,9 +47,12 @@ export const mediaPlayerStyles = css`
     }
   }
 
+  /* (in the corner of the page, it has no edge at the bottom either) */
   .tab {
     display: flex;
     flex-direction: column;
+    border-bottom: none;
+    border-radius: 8px 0 0 0;
   }
 
   .tab-button {
@@ -106,7 +109,7 @@ export const mediaPlayerStyles = css`
     width: max-content;
     max-width: calc(min(100vw, var(--app-width, 100vw)) - 1rem);
     background: var(--player-bg, #34495e);
-    border-radius: 10px 0 0 10px;
+    border-radius: 10px 0 0 0;
     box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
     color: var(--player-text, white);
     /* (what is said of a pad that did not load is longer than the player is wide) */
