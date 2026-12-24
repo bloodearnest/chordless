@@ -431,8 +431,8 @@ copy is edited, and drawn, as above.
 - **Each section is drawn once**, where it is first sung (`drawnOnce`), and the viewer says the order. "×2" stays after a section's title only
   where it is sung as many times every time.
 - **The viewer** (`src/components/structure-viewer.ts`): the short codes in the order sung, "C ×2" for one sung again straight after
-  itself, in a tab on the right edge of the screen at the top of the song, where it stays as the song scrolls. A tap goes to the section. On a screen narrower than 48rem it is a button that
-  opens the list; choosing, a touch elsewhere or Escape closes it. It takes no room from the song. Its background is see-through, so that a
+  itself, in a tab on the right edge of the screen at the top of the song, where it stays as the song scrolls. A tap goes to the section. On a screen narrower than 48rem the tab is
+  closed to a button with an arrow, and the list folds out under it, in the one block; choosing, a touch elsewhere or Escape closes it. It takes no room from the song. Its background is see-through, so that a
   chord under it can be read, with no blur; the phone's open list is nearly solid, as it is over the words.
   Its text is small, light and grey, so that it does not draw the eye from the words and chords (the owner).
 - It is not shown in edit mode, nor over a lead sheet that is showing.

@@ -22,7 +22,7 @@ describe('structure-viewer', () => {
       inside('.open').click()
       await element.updateComplete
     }
-    return { element, inside, toggle, isOpen: () => inside('ol').classList.contains('opened') }
+    return { element, inside, toggle, isOpen: () => inside('nav').classList.contains('opened') }
   }
 
   it('says each section by its code, and by its name to a screen reader', async () => {
@@ -47,10 +47,12 @@ describe('structure-viewer', () => {
     await toggle()
     expect(isOpen()).to.equal(true)
     expect(inside('.open').getAttribute('aria-expanded')).to.equal('true')
+    expect(inside('[name^="chevron"]').getAttribute('name')).to.equal('chevron-up')
     inside('li:nth-child(2) button').click()
     await element.updateComplete
     expect(asked.map(each => [each.songIndex, each.sectionIndex])).to.deep.equal([[3, 1]])
     expect(isOpen()).to.equal(false)
+    expect(inside('[name^="chevron"]').getAttribute('name')).to.equal('chevron-down')
   })
 
   it('closes at its button, a touch outside it, or Escape, which it otherwise leaves alone', async () => {
