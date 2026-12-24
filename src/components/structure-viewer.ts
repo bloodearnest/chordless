@@ -60,9 +60,11 @@ export class StructureViewer extends LitElement {
       gap: 0.25rem;
     }
 
+    /* (small, light and grey: the words and chords are what is read, and this only when it is looked for) */
     .open,
     ol {
-      color: var(--text-color);
+      color: var(--text-secondary);
+      font-size: 0.875rem;
       background: color-mix(in srgb, var(--bg-secondary) 60%, transparent);
       border: 1px solid var(--tint-border);
       border-radius: 8px;
@@ -100,7 +102,7 @@ export class StructureViewer extends LitElement {
     /* (open for a moment, over the words of a narrow screen: less is seen through it, so that it can be read) */
     ol.opened {
       display: block;
-      background: color-mix(in srgb, var(--bg-secondary) 88%, transparent);
+      background: color-mix(in srgb, var(--bg-secondary) 95%, transparent);
     }
 
     li button {
@@ -109,12 +111,7 @@ export class StructureViewer extends LitElement {
       padding: 0 0.6rem;
       border-radius: 5px;
       text-align: left;
-      font-weight: 600;
       white-space: nowrap;
-    }
-
-    .times {
-      font-weight: 400;
     }
 
     button:focus-visible {
@@ -139,7 +136,7 @@ export class StructureViewer extends LitElement {
       }
 
       li button {
-        min-height: 2.1rem;
+        min-height: 1.75rem;
       }
     }
   `
@@ -202,7 +199,7 @@ export class StructureViewer extends LitElement {
             type="button"
             aria-label=${times > 1 ? t('structure-times-label', { section: name, times }) : name}
             @click=${() => this.#jump(index)}
-          >${code}${times > 1 ? html` <span class="times">${t('structure-times', { times })}</span>` : nothing}</button></li>`
+          >${code}${times > 1 ? ` ${t('structure-times', { times })}` : ''}</button></li>`
         )}
       </ol>
     </nav>`
