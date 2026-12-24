@@ -28,9 +28,21 @@ describe('helpFor', () => {
       expect(helpFor(route)?.title).to.equal('Song Library')
   })
 
-  it('has none yet for the other pages', () => {
+  it('has help for the setlists, importing and this device, headed as their pages are', () => {
+    for (const [route, title] of [
+      [{ name: 'home' }, 'Setlists'],
+      [{ name: 'home', shared: true }, 'Setlists'],
+      [{ name: 'import-song' }, 'Import Songs'],
+      [{ name: 'import-setlist' }, 'Import a Setlist'],
+      [{ name: 'import-setlist', importId: 'i' }, 'Import a Setlist'],
+      [{ name: 'device' }, 'This device'],
+    ] as const satisfies [Route, string][])
+      expect(helpFor(route)?.title).to.equal(title)
+  })
+
+  it('has none for the other pages, nor for adding a lead sheet, which says what to do itself', () => {
     for (const route of [
-      { name: 'home' },
+      { name: 'import-song', songUuid: 'u' },
       { name: 'about' },
       { name: 'not-found', path: '/x' },
     ] as const satisfies Route[])
@@ -40,6 +52,10 @@ describe('helpFor', () => {
 
   it('has sections with something to say', () => {
     for (const route of [
+      { name: 'home' },
+      { name: 'import-song' },
+      { name: 'import-setlist' },
+      { name: 'device' },
       { name: 'songs' },
       { name: 'setlist', setlistId: 'a', songIndex: -1 },
       { name: 'setlist', setlistId: 'a', songIndex: 0 },

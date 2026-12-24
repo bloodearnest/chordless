@@ -150,4 +150,17 @@ test('the pictures of the setlist pages and the library', async ({ page }, testI
     await expect(libraryHeader).toHaveAttribute('edit-mode', '', { timeout: 1000 })
   }).toPass()
   await shot(page.locator('#library-key-selector button').first(), 'library-key')
+
+  // ---- The setlists, on a day before the seeded one, so that it is coming up (and its date has no year, whatever year it is)
+  await page.clock.setFixedTime(new Date('2026-10-08T12:00:00'))
+  await page.goto('/')
+  await shot(page.locator('#create-setlist-button'), 'home-create')
+  await page.setViewportSize({ width: 440, height: 900 })
+  await shot(page.locator('setlist-group .setlist-button').first(), 'home-setlist', { pad: 0 })
+
+  // ---- Importing songs
+  await page.goto('/import-song')
+  await shot(page.locator('song-import .choice.files'), 'import-files', { pad: 4 })
+  await shot(page.locator('song-import .choice.paste'), 'import-paste', { pad: 4 })
+  await shot(page.locator('song-import a.choice'), 'import-email', { pad: 4 })
 })

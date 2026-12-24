@@ -116,6 +116,90 @@ toast-db-other-windows = Close the other Chordless windows to finish updating.
 
 ## Help (the page for each page of the app: Menu > Help)
 
+### The setlists (the home page)
+
+help-home-intro-1 = Every service has a setlist: its songs, in order, each in the key you will play it in. This page lists all of yours, the newest first.
+help-home-finding-heading = Finding a setlist
+help-home-finding-tap-label = Tap a setlist
+help-home-finding-tap-text = Opens it, ready to play from. Its row shows who leads it, the kind of service and how many songs it has.
+help-home-finding-months-label = Months
+help-home-finding-months-text = What is coming up is at the top, then the past, a month at a time. Tap a month to open or close it. Scroll down, and earlier ones appear.
+help-home-finding-teams-label = Teams
+help-home-finding-teams-text = If you are in more than one team, or have setlists of your own too, their names are in a row at the top. Tap one to see only its setlists, and tap it again to see them all.
+help-home-new-heading = A new setlist
+help-home-new-create-label = Create
+help-home-new-create-text = Choose the date (next Sunday is filled in for you) and who leads, then add the songs.
+help-home-new-email-label = From an email
+help-home-new-email-text = If your leader emails the songs, forward the email, and [Chordless makes the setlist from it](/import-setlist).
+help-home-new-link-label = From a link
+help-home-new-link-text = Someone sent you a link to a setlist? Tap it. If Chordless is installed and the link opens in your browser instead, copy the link and choose “Open setlist link” in the menu.
+help-home-ready-heading = Before the service
+help-home-ready-offline-label = No wifi? No problem
+help-home-ready-offline-text = Setlists on this device open without a connection. [This device](/device) says whether it is ready, and whether it has the latest changes.
+help-home-ready-menu-label = Menu
+help-home-ready-menu-text = The song library, your [preferences](/preferences), importing songs and the rest of the app.
+
+### Importing songs
+
+help-import-intro-1 = Bring songs into your library from files, from text you paste, or straight from SongSelect. You need a connection to import. Once a song is in, it works offline.
+help-import-ways-heading = Ways to import
+help-import-ways-files-label = Files
+help-import-ways-files-text = Choose one ChordPro file, or many at once. For a song from SongSelect, choose its lead sheet PDF along with it: that is where the sheet music and the melody’s range come from.
+help-import-ways-paste-label = Paste
+help-import-ways-paste-text = Copy the ChordPro text of a song from anywhere, paste it into the box and press Import.
+help-import-ways-songselect-label = SongSelect, in one click
+help-import-ways-songselect-text = On a computer, the bookmarklet sends the song you are looking at on SongSelect to Chordless, lead sheet and all. Open the last line of the page to set it up. You need your own SongSelect sign-in.
+help-import-ways-email-label = A whole setlist
+help-import-ways-email-text = Forward a leader’s email, and [make a setlist from it](/import-setlist).
+help-import-where-heading = Where the song goes
+help-import-where-library-label = Import into
+help-import-where-library-text = If you can add songs to more than one library, choose which at the top of the page, before you import.
+help-import-where-setlist-label = Add it to a setlist
+help-import-where-setlist-text = After importing one song, you can put it in a setlist, or start a new setlist with it. Import several, and they go to the library.
+help-import-where-already-label = Already in your library?
+help-import-where-already-text = If the words or chords are different, Chordless shows you how, and asks what to do. Your own song stays as it is until you choose.
+
+### Importing a setlist from an email
+
+help-import-setlist-intro-1 = When a leader emails the songs for a service, with their charts attached as PDFs, Chordless can make the setlist from it.
+help-import-setlist-send-heading = Send the email
+help-import-setlist-send-forward-label = Forward it
+help-import-setlist-send-forward-text = Forward the leader’s email, with the PDFs still attached, to the address on this page. Send it from an address you sign in to Chordless with, or it can’t be matched to you.
+help-import-setlist-send-reply-label = Wait for the reply
+help-import-setlist-send-reply-text = Chordless answers with what it found. The setlist then waits here for a week, on every device you are signed in on, and the menu tells you about it.
+help-import-setlist-check-heading = Check it, then create it
+help-import-setlist-check-details-label = Date and leader
+help-import-setlist-check-details-text = Chordless reads these from the email. Check them, and change what is wrong.
+help-import-setlist-check-songs-label = Songs
+help-import-setlist-check-songs-text = Each one is matched to a song in your library, in the key the email gives. Leave out any you don’t want.
+help-import-setlist-check-missing-label = A song you don’t have
+help-import-setlist-check-missing-text = The PDFs in the email are not imported. Get the song from SongSelect and [import it](/import-song), then come back here. Or leave it out, and add it later.
+help-import-setlist-check-same-date-label = Already have a setlist for that day?
+help-import-setlist-check-same-date-text = Choose whether to update it or make another. If you update it, you see what will change first.
+
+### This device
+
+help-device-intro-1 = This page answers one question: can you rely on Chordless on this device, even with no wifi?
+help-device-before-heading = Before a service
+help-device-before-open-label = Open Chordless with a connection
+help-device-before-open-text = Do it on each device you will play from. It fetches the latest setlists by itself.
+help-device-before-check-label = Look at the top of this page
+help-device-before-check-text = “Ready to use offline” means you are set. Anything else says what is missing, and what to do about it.
+help-device-rows-heading = If something is not ready
+help-device-rows-sync-label = Sync
+help-device-rows-sync-text = Changes you made with no connection are sent when you are next online. Until then, your team does not have them: keep Chordless open until this says “Synced”.
+help-device-rows-install-label = Install
+help-device-rows-install-text = Browsers can clear what a website has saved. An installed app is much safer from that, and fills the whole screen.
+help-device-rows-version-label = Version
+help-device-rows-version-text = Updates arrive by themselves. When one is ready, reload at a quiet moment, not in the middle of a song.
+help-device-data-heading = Your songs and setlists
+help-device-data-export-label = Export
+help-device-data-export-text = Saves a library as a file, for a copy of your own. For a church’s library, you need to be one of its admins.
+help-device-data-import-label = Import
+help-device-data-import-text = Adds what a file has and the library does not. Nothing is deleted.
+help-device-data-repair-label = Repair
+help-device-data-repair-text = For a blank page, or one with no menu. It fetches the app again and leaves your songs and setlists alone.
+
 ### The setlist overview
 
 help-overview-title = Setlist Overview
@@ -625,6 +709,7 @@ tuning-b = B standard (-5)
 
 pref-chords-heading = Chords and lead sheets
 pref-nashville = Nashville numbers
+pref-nashville-text = Chords as numbers of the key: in G, 1 is G, 4 is C and 5 is D.
 pref-nashville-minor = In a minor key, count numbers from
 pref-nashville-minor-relative = Relative major (6m is the tonic)
 pref-nashville-minor-tonic = Minor tonic (1m is the tonic)
@@ -647,6 +732,9 @@ pref-screen-text = While a setlist is open.
 pref-keep-awake = Keep the screen awake
 pref-battery-limit = On battery, let go after
 pref-no-limit = No limit
+
+# The last line of Preferences: which of them a person finds on their other devices.
+pref-where-kept = When you are signed in, what you play, your chord and lead sheet settings and your chart colours are the same on all your devices. The rest are for this device only.
 
 # A limit in words, in a sentence ("no touch for { $limit }"). { $count } is the number.
 pref-limit-none = no limit
