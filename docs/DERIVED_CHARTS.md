@@ -254,6 +254,9 @@ A chart stored before this is not made again by itself: it is when its lead shee
 Version 5 (2026-12-23) over the same songs: no word left in two pieces (5 were), and 53 openings printed at the end of another section (105 were; those
 left have a chord on them, or are not certain).
 
+Version 6 (2026-12-24): a phrase sung again and again is not given once more to a section that opens with it, nor taken from one the ChordPro
+ends with it. Two of the songs change.
+
 **Measured over the 137 songs, against the SongSelect ChordPro:**
 
 | | authored lines reproduced exactly | line ends in the right place (F1) | section names found |

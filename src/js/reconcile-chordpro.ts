@@ -301,18 +301,24 @@ function placeOpenings(sections: ReadSection[], chart: ChartIndex) {
   const keys = sections.map(({ words }) => words.map(w => unelide(w.raw)))
   const starts = (list: string[], at: number, run: string[]) =>
     run.length > 0 && run.every((key, i) => list[at + i] === key)
+  const endsWith = (list: string[], run: string[]) => starts(list, list.length - run.length, run)
   const moves: { from: ReadSection; count: number; to: ReadSection[] }[] = []
   sections.forEach((from, n) => {
     const mine = keys[n] as string[]
     for (let count = Math.min(MOST_OPENING_WORDS, mine.length - 1); count > 0; count--) {
       const tail = mine.slice(-count)
       if (follows(chart, mine[mine.length - count - 1] as string, tail[0] as string)) continue
+      if (endsWith(from.matched?.lines.flat().map(w => w.key) ?? [], tail)) {
+        // (the ChordPro ends this section with them too: they are its own, unless they are here twice)
+        if (!endsWith(mine.slice(0, -count), tail)) break
+      }
       const opened = sections.flatMap((to, k) => {
         const theirs = to.matched?.lines.flat().map(w => w.key) ?? []
         const own = keys[k] as string[]
         if (!starts(theirs, 0, tail)) return []
-        if (starts(theirs, count, own.slice(0, 2))) return [{ to, has: false }]
-        return starts(own, 0, theirs.slice(0, count + 1)) ? [{ to, has: true }] : []
+        // (first: where the opening words are sung again and again, what comes after them looks the same with or without them)
+        if (starts(own, 0, theirs.slice(0, count + 1))) return [{ to, has: true }]
+        return starts(theirs, count, own.slice(0, 2)) ? [{ to, has: false }] : []
       })
       const to = opened.filter(({ has }) => !has).map(({ to }) => to)
       if (!to.length && (!opened.length || hasChord(from.words.slice(-count)))) continue

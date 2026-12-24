@@ -54,7 +54,7 @@ export interface Pair {
  * The chart a lead sheet's version was compared with: a SongSelect chart that is a variant of it (one the detector has looked at first,
  * and then the oldest), or else the one it is a variant of
  */
-function chartOf(sheet: SongRecord, versions: SongRecord[]): SongRecord | undefined {
+export function chartOf(sheet: SongRecord, versions: SongRecord[]): SongRecord | undefined {
   const charts = versions.filter(version => !isLeadSheetVersion(version))
   const [first] = charts
     .filter(

@@ -301,6 +301,68 @@ describe('reconcileChordPro', () => {
       const second = section('VERSE 2', [['river ', 'we ', 'will ', 'run ']], 2)
       assert.equal(reconcileChordPro([chorus, second], tagged)[0]?.lines.length, 2)
     })
+
+    it('are taken where the section has them twice and the ChordPro once', () => {
+      const tagged = chart.replace('maker sing', 'maker sing\nTo the')
+      const chorus = section('CHORUS', [
+        ['Praise ', 'the ', 'maker ', 'sing '],
+        ['To ', 'the '],
+        ['To ', 'the '],
+      ])
+      const second = section('VERSE 2', [['river ', 'we ', 'will ', 'run ']], 2)
+      const made = reconcileChordPro([chorus, second], tagged)
+      assert.equal(made[0]?.lines.flat().length, 6)
+      assert.equal(made[1]?.lines.flat().length, 6)
+    })
+
+    it('are taken from a section whose words are not the ChordPro’s', () => {
+      const other = section('TAG', [
+        ['Lanterns ', 'burning ', 'over ', 'water ', 'gently '],
+        ['To ', 'the '],
+      ])
+      const second = section('VERSE 2', [['river ', 'we ', 'will ', 'run ']], 2)
+      assert.deepEqual(linesOf([other, second]), [
+        ['Lanterns burning over water gently'],
+        ['To the river we will run'],
+      ])
+    })
+
+    it('stay where they are when the section they would open goes on with other words', () => {
+      const chorus = section('CHORUS', [
+        ['Praise ', 'the ', 'maker ', 'sing '],
+        ['To ', 'the '],
+      ])
+      const second = section('VERSE 2', [['valley ', 'we ', 'will ', 'run ']], 2)
+      assert.equal(linesOf([chorus, second])[1]?.[0], 'Valley we will run')
+      assert.deepEqual(linesOf([chorus, second])[0], ['Praise the maker sing', 'To the'])
+    })
+
+    it('are not taken from a section that ends with them, nor given twice to one that sings them again and again', () => {
+      const echoed = [
+        '{comment: Bridge 1}',
+        'Ring the bell again (Ring the bell again)',
+        'Ring the bell again (Ring the bell again)',
+        '',
+        '{comment: Bridge 2}',
+        'Ring the bell again over the hills',
+        '(REPEAT)',
+        'Ring the bell again',
+      ].join('\n')
+      const ring = ['Ring ', 'the ', 'bell ', 'again ']
+      const first = section('BRIDGE 1', [
+        ['C|Ring ', ...ring.slice(1)],
+        ring,
+        ['F|Ring ', ...ring.slice(1)],
+        ring,
+      ])
+      const second = section('BRIDGE 2', [[...ring, 'over ', 'the ', 'hills '], ring])
+      const made = reconcileChordPro([first, second], echoed).map(({ lines }) =>
+        lines.map(line => line.map(({ text }) => text.trim()).join(' '))
+      )
+      assert.equal(made[0]?.join(' ').match(/bell/g)?.length, 4)
+      assert.equal(made[0]?.length, 2)
+      assert.deepEqual(made[1], ['Ring the bell again over the hills', 'Ring the bell again'])
+    })
   })
 
   it('joins a word cut in two though half of it is a word of the song', () => {
