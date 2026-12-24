@@ -7,7 +7,6 @@ import { displayPreferencesContext } from '../js/display-preferences.ts'
 import { type PitchId, pitchSemitones } from '../js/instrument-pitch.ts'
 import type { SongCues } from '../js/score-section.ts'
 import { isEditMode } from '../js/setlist/edit-mode-ui.ts'
-import type { DrawnStep } from '../js/structure-drawing.ts'
 import { DEFAULT_NASHVILLE_MINOR, transposeKeyName } from '../js/transpose.ts'
 import { shapesFor, type Tuning } from '../js/tuning.ts'
 import { annotationStyles, renderAnnotations } from './chart-annotation.ts'
@@ -47,8 +46,6 @@ export class SongDisplay extends LitElement {
     annotations: { attribute: false },
     /** The notes of the song's lead sheet that its sections show (docs/LEAD_SHEETS.md, "In the chart") */
     cues: { attribute: false },
-    /** The order to draw its sections in, from its structure in the setlist, with how many times in a row each: as the chart writes them where none */
-    order: { attribute: false },
     /** Whether edit mode (which is <body>'s) shows its controls here: not on paper, which is printed from edit mode too (docs/PRINTING.md) */
     editable: { type: Boolean, attribute: false },
   }
@@ -60,7 +57,6 @@ export class SongDisplay extends LitElement {
   declare pitch: PitchId | null
   declare annotations: ChartAnnotations | null
   declare cues: SongCues | null
-  declare order: DrawnStep[] | null
   declare editable: boolean
 
   _display: ContextConsumer<typeof displayPreferencesContext, SongDisplay>
@@ -101,7 +97,6 @@ export class SongDisplay extends LitElement {
     this.pitch = null
     this.annotations = null
     this.cues = null
-    this.order = null
     this.editable = true
     // How chords are shown (Nashville numbers, unicode accidentals), passed
     // down to the sections; re-renders when a preference changes
@@ -116,19 +111,9 @@ export class SongDisplay extends LitElement {
       return nothing
     }
 
-    // (in its structure's order where it has one: a section sung again later is drawn again, one sung again straight after
-    // itself once with its times)
-    const all = this.parsed.sections
-    const sections = (this.order ?? all.map((_, index) => ({ index, times: 1 })))
-      .filter(step => all[step.index])
-      .map(({ index, times }, at, steps) =>
-        this._renderSection(
-          all[index] as ChartSection,
-          index,
-          times,
-          all[steps[at - 1]?.index ?? -1]
-        )
-      )
+    const sections = this.parsed.sections.map((section, index, all) =>
+      this._renderSection(section, index, all[index - 1])
+    )
 
     // (a new one is added from the bar under the header, in edit mode: nothing is added here, so the song does not move)
     const song = this.annotations?.song ?? []
@@ -143,7 +128,7 @@ export class SongDisplay extends LitElement {
   }
 
   /**
-   * Where a section (an index into `parsed`'s) is first drawn, or, where it is hidden and so has no place, the next one that is shown;
+   * Where a section (an index into `parsed`'s) is drawn, or, where it is hidden and so has no place, the next one that is shown;
    * null where nothing is from there on
    */
   sectionAt(index: number): Element | null {
@@ -166,7 +151,7 @@ export class SongDisplay extends LitElement {
     )
   }
 
-  _renderSection(section: ChartSection, index: number, times: number, last?: ChartSection) {
+  _renderSection(section: ChartSection, index: number, last?: ChartSection) {
     /* v8 ignore next 2 -- the page provides these as soon as display-preferences loads */
     const { nashville, nashvilleMinor, unicodeAccidentals, noteNames, tuning, pitch } =
       this._display.value ?? NO_DISPLAY_PREFERENCES
@@ -193,7 +178,6 @@ export class SongDisplay extends LitElement {
         .keyChange=${keyChange}
         .songIndex=${this.songIndex}
         .sectionIndex=${index}
-        .times=${times}
         .chordsOnly=${section.chordsOnly === true}
         .displayAsNashville=${nashville}
         .nashvilleMinor=${nashvilleMinor ?? DEFAULT_NASHVILLE_MINOR}

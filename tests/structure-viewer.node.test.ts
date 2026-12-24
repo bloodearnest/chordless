@@ -1,8 +1,8 @@
 /** What the structure viewer shows (src/js/structure-viewer.ts; docs/RECONCILE.md, "The structure viewer") */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import type { Drawing } from '../src/js/structure-drawing.ts'
-import { drawnOnce, libraryStructure, viewerEntries } from '../src/js/structure-viewer.ts'
+import type { ChartSection } from '../src/js/data-types.ts'
+import { codeWithTimes, libraryStructure, viewerEntries } from '../src/js/structure-viewer.ts'
 import { makeFormSection } from './builders.ts'
 
 const form = (structures: Record<string, { steps: string[]; sure?: boolean } | null> = {}) => ({
@@ -25,38 +25,78 @@ describe('the structure viewer', () => {
     })
     assert.deepEqual(libraryStructure(form({ sheet, edited: { steps: ['sc'] } }))?.steps, ['sc'])
     assert.equal(libraryStructure(form()), undefined)
+    // (but once a person has chosen it, it is no longer a guess)
+    const chosen = { ...form(), default: { structure: 'chart', by: 'person' } }
+    assert.deepEqual(libraryStructure(chosen)?.steps, ['v', 'c'])
     assert.equal(libraryStructure(null), undefined)
   })
 
-  it('draws each section once, with its times only where they are the same every time', () => {
+  /** The sections of a chart with these labels */
+  const chart = (...labels: string[]) => labels.map(label => ({ label })) as ChartSection[]
+  const sung = (steps: string[]) => ({ steps, from: 'sheet' as const, edited: false })
+
+  it('lists what is sung, in order, with the section of the chart for each', () => {
     assert.deepEqual(
-      drawnOnce([
-        { index: 2, times: 2 },
-        { index: 0, times: 1 },
-        { index: 2, times: 2 },
-        { index: 1, times: 1 },
-        { index: 0, times: 3 },
-      ]),
+      viewerEntries(sung(['v', 'c', 'c', 'v']), form(), chart('Verse 1', ' Chorus ')),
       [
-        { index: 2, times: 2 },
-        { index: 0, times: 1 },
-        { index: 1, times: 1 },
+        { code: 'V1', name: 'Verse 1', times: 1, index: 0 },
+        { code: 'C', name: 'Chorus', times: 2, index: 1 },
+        { code: 'V1', name: 'Verse 1', times: 1, index: 0 },
       ]
     )
   })
 
-  it('lists what is sung, in order, with the section drawn for each', () => {
-    const drawing = {
-      steps: ['v', 'c', 'c', 'v'],
-      places: new Map([
-        ['v', 0],
-        ['c', 1],
+  it('has the lead sheet’s parts by the names of the chart’s sections they are, for those are what is on the screen', () => {
+    const [verse, chorus] = form().sections
+    const part = { box: 0, row: 0, by: 'name', sure: true }
+    const both = {
+      ...form(),
+      sections: [
+        { ...verse, sheet: [{ ...part, id: 'sv', name: 'VERSE', part: 'v' }] },
+        // (a part of the sheet that no section of the chart is)
+        { ...chorus, sheet: [{ ...part, id: 'sc', name: 'REFRAIN', part: null }] },
+      ],
+    }
+    assert.deepEqual(
+      viewerEntries(sung(['sv', 'sc']), both, chart('Verse 1', 'Chorus')).map(each => [
+        each.name,
+        each.index,
       ]),
-    } as Drawing
-    assert.deepEqual(viewerEntries(drawing, form()), [
-      { code: 'V1', name: 'Verse 1', times: 1, index: 0 },
-      { code: 'C', name: 'Chorus', times: 2, index: 1 },
-      { code: 'V1', name: 'Verse 1', times: 1, index: 0 },
-    ])
+      [
+        ['Verse 1', 0],
+        ['REFRAIN', null],
+      ]
+    )
+  })
+
+  it('goes to no section where the chart has changed since: one renamed, or no longer there', () => {
+    const places = (...labels: string[]) =>
+      viewerEntries(sung(['v', 'c']), form(), chart(...labels)).map(each => each.index)
+    assert.deepEqual(places('Verse 1', 'Bridge'), [0, null])
+    assert.deepEqual(places('Verse 1'), [0, null])
+    const unnamed = [{}, { label: 'Chorus' }] as ChartSection[]
+    assert.deepEqual(
+      viewerEntries(sung(['v', 'c']), form(), unnamed).map(each => each.index),
+      [null, 1]
+    )
+    const nowhere = { ...makeFormSection('v', 'Verse 1', 0) }
+    nowhere.chart = nowhere.chart.map(each => ({ ...each, at: [] }))
+    assert.equal(
+      viewerEntries(sung(['v']), { ...form(), sections: [nowhere] }, chart('Verse 1'))[0]?.index,
+      null
+    )
+  })
+
+  it('lists nothing with no structure or form, or with a part the form has not: a wrong order is worse than none', () => {
+    const sections = chart('Verse 1', 'Chorus')
+    assert.deepEqual(viewerEntries(undefined, form(), sections), [])
+    assert.deepEqual(viewerEntries(sung(['v']), null, sections), [])
+    assert.deepEqual(viewerEntries(sung(['v', 'gone', 'c']), form(), sections), [])
+  })
+
+  it('writes an entry as its code, with its times', () => {
+    const entry = { code: 'C', name: 'Chorus', index: 1 }
+    assert.equal(codeWithTimes({ ...entry, times: 1 }), 'C')
+    assert.equal(codeWithTimes({ ...entry, times: 2 }), 'C×2')
   })
 })

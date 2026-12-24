@@ -267,7 +267,7 @@ help-song-edit-mode-each-section-of-the-collapse-text = Fold the section up to a
 help-song-edit-mode-the-bar-heading = Edit mode: the bar under the header
 help-song-edit-mode-the-bar-intro = Buttons for the song as a whole. You see the ones that apply to you and to this song. On a larger screen each has its name, or what is chosen, beside its icon.
 help-song-edit-mode-the-bar-show-label = Show
-help-song-edit-mode-the-bar-show-text = Show the whole song as lyrics, chords, both, or its lead sheet if it has one. The lead sheet is not available where the song’s structure puts its sections in another order.
+help-song-edit-mode-the-bar-show-text = Show the whole song as lyrics, chords, both, or its lead sheet if it has one.
 help-song-edit-mode-the-bar-annotation-label = Annotation
 help-song-edit-mode-the-bar-annotation-text = Write an annotation on the whole song. Annotations are described below.
 help-song-edit-mode-the-bar-structure-label = Structure
@@ -530,8 +530,6 @@ account-signed-out-text =
 # The button over a song that switches between its words and its lead sheet. The first is the label
 # when the song has no lead sheet.
 leadsheet-none = No lead sheet for this song
-# Shown where the song has a lead sheet, and the setlist's structure has its sections in another order.
-leadsheet-other-order = Not with this song structure
 leadsheet-show-lyrics = Show the lyrics
 leadsheet-show = Show the lead sheet
 
@@ -730,7 +728,7 @@ pref-window-large = Many (3)
 pref-structure-heading = Song structure
 # Preferences: a list of a song's sections, in the order sung, in the corner of the song in a setlist.
 pref-structure-viewer = Show the structure beside each song
-pref-structure-viewer-text = Each section is written once, with the order they are sung in at the top right. Tap one to go to it. For songs with a lead sheet, or a structure a leader has set.
+pref-structure-viewer-text = The order its sections are sung in, at the top right. Tap one to go to it. For songs with a lead sheet, or a structure someone has set.
 pref-screen-heading = Screen
 pref-screen-text = While a setlist is open.
 pref-keep-awake = Keep the screen awake
@@ -2146,7 +2144,7 @@ song-structure-intro = The order this song's sections are sung in, in this setli
 song-structure-start = Start from this
 song-structure-again = Start again from the song's structures
 song-structure-remove = Remove the song structure
-song-structure-removed-note = With no song structure, the song is sung as its chart is written.
+song-structure-removed-note = Without one, this setlist goes by the song’s structure in the library.
 
 ## A song's history: what changed, by whom, and putting an earlier version back
 history-heading = History

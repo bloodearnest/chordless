@@ -5,6 +5,7 @@ import '../src/components/song-structures.ts'
 import { ChordlessDB } from '../src/js/db.ts'
 import type { FormDocument } from '../src/js/song-form-document.ts'
 import { createSpace, deleteSpace, updateSpace } from '../src/js/space.ts'
+import { libraryStructure } from '../src/js/structure-viewer.ts'
 import { makeFormSection, makeSong } from './builders.ts'
 import { must } from './must.ts'
 import {
@@ -205,6 +206,16 @@ describe('song-structures', () => {
     expect(steps(element, 'edited')).to.deep.equal(['Verse ×2', 'Chorus ×3'])
     expect((await stored()).structures.edited?.steps).to.deep.equal(['v', 'v', 'c', 'c', 'c'])
     expect((await stored()).default).to.deep.equal({ structure: 'edited', by: 'person' })
+  })
+
+  it('takes the order suggested from the chart as right when it is saved as it is, so that setlists list it', async () => {
+    const guessed = { ...FORM, structures: { ...FORM.structures, sheet: null } }
+    const element = await show(guessed)
+    expect(libraryStructure(await stored())).to.equal(undefined)
+    await click(element, '[data-structure="chart"] .edit')
+    await click(element, '.editor .save')
+    await waitUntil(async () => Boolean((await stored()).structures.edited))
+    expect(libraryStructure(await stored())?.steps).to.deep.equal(['v', 'c', 'b'])
   })
 
   it('will not save one with no section, and leaves it as it was when cancelled', async () => {

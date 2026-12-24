@@ -1,11 +1,12 @@
 /**
  * What the structure viewer shows (docs/RECONCILE.md, "The structure viewer"): the order a song's sections are sung in, beside the song,
- * which then has each section once, where it is first sung. Pure, and with none of the code that draws a song in a structure
- * (`structure-drawing.ts`, loaded only for the songs that have one).
+ * which is drawn as its chart is written whatever that order is. Pure.
  */
+import type { ChartSection } from './data-types.ts'
 import { copyOfStructure, type SetlistStructure } from './setlist-structure.ts'
-import { codeOf, runsFor, songStructures } from './song-structures.ts'
-import type { Drawing, DrawnStep } from './structure-drawing.ts'
+import type { ChartPart } from './song-form-document.ts'
+import { codeOf, formOf, runsFor, songStructures } from './song-structures.ts'
+import { t } from './text.ts'
 
 /** A section in the order it is sung */
 export interface ViewerEntry {
@@ -14,37 +15,56 @@ export interface ViewerEntry {
   name: string
   /** How many times in a row it is sung here */
   times: number
-  /** The section drawn for it, by its index in the drawing's sections */
-  index: number
+  /** The section of the chart it is, by its index in the chart; null where the chart has none to go to */
+  index: number | null
+}
+
+/** An entry's code with how many times it is sung: "C×2" */
+export function codeWithTimes({ code, times }: ViewerEntry): string {
+  return times > 1 ? `${code}${t('structure-times', { times })}` : code
 }
 
 /**
- * The structure a song is shown in where the leader has set none: the library's default, its lead sheet's or one a person edited. None
- * where there is only the one suggested from the chart, which is a guess
+ * The structure of a song the leader has set none for: the library's default, its lead sheet's or one a person edited or chose. None where
+ * it is the one suggested from the chart and no person has said it is right, for that is a guess
  */
 export function libraryStructure(form: unknown): SetlistStructure | undefined {
-  const name = songStructures(form)?.structures.find(each => each.isDefault)?.name
-  return name && name !== 'chart' ? copyOfStructure(form, name) : undefined
+  const song = songStructures(form)
+  const name = song?.structures.find(each => each.isDefault)?.name
+  return name && (name !== 'chart' || song?.chosen) ? copyOfStructure(form, name) : undefined
+}
+
+/** Where a part of the chart is in it: where the form has it, if the section there has its name still (the chart may be changed since) */
+function placeOf({ at, label }: ChartPart, sections: ChartSection[]): number | null {
+  const [index] = at
+  const section = index === undefined ? undefined : sections[index]
+  return section && (section.label ?? '').trim() === label.trim() ? (index as number) : null
 }
 
 /**
- * An order with each section once, where it is first sung. It has its times after its title only if it is sung as many every time: where
- * they differ, only the viewer can say
+ * The order a song is sung in, with the section of its chart for each: a part of the lead sheet by the name of the chart's section it is
+ * the same as, for that is what is on the screen. None where the song has no structure, or its form has not all of it: an order with a
+ * section left out would be a wrong one
  */
-export function drawnOnce(order: DrawnStep[]): DrawnStep[] {
-  const once = new Map<number, number>()
-  for (const { index, times } of order) {
-    once.set(index, (once.get(index) ?? times) === times ? times : 1)
-  }
-  return [...once].map(([index, times]) => ({ index, times }))
-}
-
-/** The order a song that is drawn in a structure is sung in, with the section drawn for each */
-export function viewerEntries(drawing: Drawing, form: unknown): ViewerEntry[] {
-  return runsFor(drawing.steps, form).map(({ section, times }) => ({
-    code: codeOf(section),
-    name: section.name,
-    times,
-    index: drawing.places.get(section.id) as number,
-  }))
+export function viewerEntries(
+  structure: SetlistStructure | null | undefined,
+  form: unknown,
+  sections: ChartSection[]
+): ViewerEntry[] {
+  const kept = formOf(form)
+  if (!structure || !kept) return []
+  const chart = new Map(kept.sections.flatMap(each => each.chart).map(part => [part.id, part]))
+  const bound = new Map(kept.sections.flatMap(each => each.sheet).map(part => [part.id, part.part]))
+  const steps = structure.steps.map(id => bound.get(id) ?? id)
+  const runs = runsFor(steps, form)
+  if (runs.reduce((sum, { times }) => sum + times, 0) !== steps.length) return []
+  return runs.map(({ section, times }) => {
+    const part = chart.get(section.id)
+    return {
+      code: codeOf(section),
+      name: section.name,
+      times,
+      index: part ? placeOf(part, sections) : null,
+    }
+  })
 }

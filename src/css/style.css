@@ -625,10 +625,8 @@ body.edit-mode .edit-mode-control.fade-in {
   flex-shrink: 0;
 }
 
-/* The structure viewer is for reading a song's chart: not while it is edited, when each section has its controls at that edge, nor
-   over its lead sheet */
-body.edit-mode structure-viewer,
-.section:has(score-view:not([hidden])) structure-viewer {
+/* The structure viewer is for reading a song's chart: not while it is edited, when each section has its controls at that edge */
+body.edit-mode structure-viewer {
   display: none;
 }
 

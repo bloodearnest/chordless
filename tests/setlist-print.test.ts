@@ -191,35 +191,6 @@ describe('setlist-print', () => {
     expect(sections(paper, 0).map(section => section.isHidden)).to.deep.equal([false, true])
   })
 
-  it('as set: draws a song in its structure, with its times, each part as the screen has that part', async () => {
-    const asked: number[] = []
-    const paper = await show({
-      mode: 'as-set',
-      // (the chorus, the verse, the chorus twice)
-      songs: [
-        song(0, {
-          order: [
-            { index: 1, times: 1 },
-            { index: 0, times: 1 },
-            { index: 1, times: 2 },
-          ],
-        }),
-      ],
-      resolve: (_songIndex, sectionIndex) => {
-        asked.push(sectionIndex)
-        return sectionIndex === 0
-          ? { hideMode: 'lyrics', isCollapsed: false, isHidden: false }
-          : { hideMode: 'none', isCollapsed: false, isHidden: false }
-      },
-    })
-    const drawn = sections(paper, 0)
-    expect(drawn.map(section => section.sectionIndex)).to.deep.equal([1, 0, 1])
-    expect(drawn.map(section => section.times)).to.deep.equal([1, 1, 2])
-    expect(asked).to.deep.equal([1, 0, 1])
-    expect(drawn.map(section => section.hideMode)).to.deep.equal(['none', 'lyrics', 'none'])
-    expect(paper.collectStates()[0]).to.have.length(3)
-  })
-
   it('has nothing to wait for with no songs', async () => {
     const paper = await show({ songs: [] })
     expect(paper.renderRoot.querySelectorAll('section.song')).to.have.length(0)

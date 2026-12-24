@@ -1,9 +1,9 @@
 import { css, html, LitElement, nothing } from 'lit'
-import type { ViewerEntry } from '../js/structure-viewer.ts'
+import { codeWithTimes, type ViewerEntry } from '../js/structure-viewer.ts'
 import { t } from '../js/text.ts'
 import './icon.ts'
 
-/** A section of the structure was tapped: go to it (its index in the song's drawing) */
+/** A section of the structure was tapped: go to it (its index in the song's chart) */
 export class StructureJumpEvent extends Event {
   static readonly type = 'structure-viewer:jump'
   readonly songIndex: number
@@ -128,13 +128,18 @@ export class StructureViewer extends LitElement {
       white-space: nowrap;
     }
 
+    /* (one the song has no section to go to for: only read, and it cannot be tapped) */
+    button:disabled {
+      cursor: default;
+    }
+
     button:focus-visible {
       outline: 2px solid var(--button-bg);
       outline-offset: -2px;
     }
 
     @media (hover: hover) {
-      button:hover {
+      button:enabled:hover {
         background: var(--tint);
       }
     }
@@ -207,13 +212,15 @@ export class StructureViewer extends LitElement {
         <app-icon name=${this._open ? 'chevron-up' : 'chevron-down'} size="16"></app-icon>
       </button>
       <ol>
-        ${this.entries.map(
-          ({ code, name, times, index }) => html`<li><button
+        ${this.entries.map(entry => {
+          const { name, times, index } = entry
+          return html`<li><button
             type="button"
+            ?disabled=${index === null}
             aria-label=${times > 1 ? t('structure-times-label', { section: name, times }) : name}
-            @click=${() => this.#jump(index)}
-          >${code}${times > 1 ? t('structure-times', { times }) : ''}</button></li>`
-        )}
+            @click=${() => this.#jump(index as number)}
+          >${codeWithTimes(entry)}</button></li>`
+        })}
       </ol>
     </nav>`
   }

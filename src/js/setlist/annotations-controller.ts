@@ -8,9 +8,8 @@ import type { AnnotationEditor } from '../../components/annotation-editor.ts'
 import type { SongDisplay } from '../../components/song-display.ts'
 import { AnnotationRequestEvent } from '../../components/song-section.ts'
 import { sectionAnchor, snapOffset, textAnchor } from '../annotations/anchor.ts'
-import { anchorPlace, drawnAnnotations } from '../annotations/drawn.ts'
 import { healSources } from '../annotations/heal.ts'
-import type { ChartAnnotations } from '../annotations/shown.ts'
+import { annotationsBySection, type ChartAnnotations } from '../annotations/shown.ts'
 import {
   type AnnotationSources,
   allAnnotations,
@@ -78,14 +77,9 @@ export class AnnotationsController {
     this.#healPrivate()
   }
 
-  /**
-   * The sources with where their annotations are kept brought up to the chart. Not for a song drawn from its lead sheet: one put on a
-   * line of the sheet's is kept with that line, and would be moved to whatever line of the chart's reads most like it
-   */
+  /** The sources with where their annotations are kept brought up to the chart */
   #healed(song: RuntimeSong, sources: AnnotationSources, kind: 'private' | 'shared') {
-    return song.parsed && !song.drawn?.sheet
-      ? healSources(song.parsed.sections, sources, [kind])
-      : null
+    return song.parsed ? healSources(song.parsed.sections, sources, [kind]) : null
   }
 
   /**
@@ -134,7 +128,7 @@ export class AnnotationsController {
     const song = this.#host.songs[index]
     const sources = song && this.#sources.get(song)
     if (!song?.parsed || !sources) return null
-    return drawnAnnotations(song.parsed.sections, song.drawn, sources)
+    return annotationsBySection(song.parsed.sections, sources)
   }
 
   /** Give every song's display its annotations again (after editing starts or ends) */
@@ -207,8 +201,8 @@ export class AnnotationsController {
 
   #anchorFor(event: AnnotationRequestEvent, song: RuntimeSong): ChartAnnotation['anchor'] {
     if (event.place === 'song') return { kind: 'song' }
-    // (kept against the song's chart, whatever is drawn)
-    const { sections, index } = anchorPlace(song.parsed.sections, song.drawn, event.sectionIndex)
+    const { sections } = song.parsed
+    const index = event.sectionIndex
     if (event.place === 'title') return sectionAnchor(sections, index)
     const section = sections[index]
     if (!section) return { kind: 'song' }
@@ -217,7 +211,7 @@ export class AnnotationsController {
 
   /** What the annotation is on, for the editor's heading: “grace”, Chorus, the song */
   #about(event: AnnotationRequestEvent, song: RuntimeSong): string {
-    const section = (song.drawn ?? song).parsed.sections[event.sectionIndex]
+    const section = song.parsed.sections[event.sectionIndex]
     if (event.place === 'song') return t('annotation-about-song')
     if (event.place === 'title')
       return section?.label

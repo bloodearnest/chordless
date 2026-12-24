@@ -54,7 +54,6 @@ async function openHymn(page) {
         split: null,
       }
     })
-    localStorage.setItem('structure-viewer', '1')
   })
   await page.goto(url)
   await expect(page.locator('#app-header')).toContainText(/11 Oct/)

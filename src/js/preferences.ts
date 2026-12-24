@@ -88,7 +88,7 @@ export class RealBookPreferenceEvent extends Event {
   }
 }
 
-/** Whether songs show their structure, each section once, changed (sent on window) */
+/** Whether songs show the order they are sung in beside them changed (sent on window) */
 export class StructureViewerEvent extends Event {
   static readonly type = 'preferences:structure-viewer-changed'
   readonly enabled: boolean
@@ -230,13 +230,13 @@ function definePreference<T>(spec: PreferenceSpec<T>) {
   }
 }
 
-/** A switch stored as '1' or '0' (and read as 'true' too) */
-const flag = (key: string, changed: (on: boolean) => Event) =>
+/** A switch stored as '1' or '0' (and read as 'true' too), off until it is turned on unless `byDefault` */
+const flag = (key: string, changed: (on: boolean) => Event, byDefault = false) =>
   definePreference<boolean>({
     keys: [key],
-    read: ([stored]) => stored === '1' || stored === 'true',
+    read: ([stored]) => (stored ? stored === '1' || stored === 'true' : byDefault),
     write: on => (on ? '1' : '0'),
-    blocked: false,
+    blocked: byDefault,
     changed,
   })
 
@@ -257,7 +257,7 @@ const noteNames = definePreference<NoteNames>({
   changed: names => new NoteNamesPreferenceEvent(names),
 })
 const realBook = flag('lead-sheet-real-book', on => new RealBookPreferenceEvent(on))
-const structureViewer = flag('structure-viewer', on => new StructureViewerEvent(on))
+const structureViewer = flag('structure-viewer', on => new StructureViewerEvent(on), true)
 
 const MUSICIAN_TYPE_KEY = 'musician_type'
 const musicianType = definePreference<MusicianType>({

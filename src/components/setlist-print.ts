@@ -10,7 +10,6 @@ import {
   type PrintContent,
   type PrintMode,
 } from '../js/setlist/print-plan.ts'
-import type { DrawnStep } from '../js/structure-drawing.ts'
 import { t } from '../js/text.ts'
 import type { Tuning } from '../js/tuning.ts'
 import './score-view.ts'
@@ -47,9 +46,7 @@ export interface PrintSong {
    * ask, docs/PRINTING.md); otherwise the mode and `resolve` say
    */
   states?: SectionState[]
-  /** The order its parts are drawn in, where a leader set its structure (`Drawing.order`); null or none: as `parsed` has them */
-  order?: DrawnStep[] | null
-  /** The order its sections are sung in, as short codes ("V1 C×2 B"), where the chart has each once (the structure viewer); '' for none */
+  /** The order its sections are sung in, as short codes ("V1 C×2 B") (the structure viewer); '' for none */
   structure?: string
 }
 
@@ -445,7 +442,7 @@ export class SetlistPrint extends LitElement {
                     <h1>${song.title}</h1>
                     ${song.author ? html`<p class="author">${song.author}</p>` : nothing}
                     ${song.meta ? html`<p class="meta">${song.meta}</p>` : nothing}
-                    ${song.structure && !song.sheet ? html`<p class="structure">${song.structure}</p>` : nothing}
+                    ${song.structure ? html`<p class="structure">${song.structure}</p>` : nothing}
                   </header>
                   ${
                     song.sheet
@@ -457,7 +454,6 @@ export class SetlistPrint extends LitElement {
                       : html`<div class="chart">
                           <song-display
                             .parsed=${song.parsed}
-                            .order=${song.order ?? null}
                             .songIndex=${song.songIndex}
                             .capo=${song.capo}
                             .tuning=${song.tuning}

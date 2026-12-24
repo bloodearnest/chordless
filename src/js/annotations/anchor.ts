@@ -353,18 +353,6 @@ export function resolveAnchor(sections: ChartSection[], anchor: AnnotationAnchor
     : { place: 'orphan', sure: false }
 }
 
-/**
- * The section an annotation is of, before its line is looked for: the one it names where that is there, so that a line that
- * reads like one of another section is not taken for it; else wherever it is found. Null for the song's own, and one whose place is gone
- */
-export function sectionOfAnchor(sections: ChartSection[], anchor: AnnotationAnchor): number | null {
-  if (anchor.kind === 'song') return null
-  const named = sectionFor(sections, anchor)
-  if (named?.sure) return named.index
-  const found = resolveAnchor(sections, anchor)
-  return 'section' in found ? found.section : null
-}
-
 export interface PlacedAnnotation {
   annotation: ChartAnnotation
   placement: Placement
