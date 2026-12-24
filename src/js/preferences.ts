@@ -98,6 +98,16 @@ export class StructureViewerEvent extends Event {
   }
 }
 
+/** The order beside a song was opened or closed on a phone (sent on window) */
+export class StructureOpenEvent extends Event {
+  static readonly type = 'preferences:structure-open-changed'
+  readonly open: boolean
+  constructor(open: boolean) {
+    super(StructureOpenEvent.type)
+    this.open = open
+  }
+}
+
 /** The section display defaults changed (sent on window) */
 export class SectionDefaultsEvent extends Event {
   static readonly type = 'preferences:section-defaults-changed'
@@ -258,6 +268,7 @@ const noteNames = definePreference<NoteNames>({
 })
 const realBook = flag('lead-sheet-real-book', on => new RealBookPreferenceEvent(on))
 const structureViewer = flag('structure-viewer', on => new StructureViewerEvent(on), true)
+const structureOpen = flag('structure-viewer-open', open => new StructureOpenEvent(open))
 
 const MUSICIAN_TYPE_KEY = 'musician_type'
 const musicianType = definePreference<MusicianType>({
@@ -455,6 +466,10 @@ export const setRealBookPreference = (value: boolean) => realBook.set(!!value)
 export const getStructureViewer = (): boolean => structureViewer.get()
 export const setStructureViewer = (value: boolean) => structureViewer.set(!!value)
 
+/** Whether that order is open on a phone, where it is closed to a button until it is asked for: the same for every song */
+export const getStructureOpen = (): boolean => structureOpen.get()
+export const setStructureOpen = (value: boolean) => structureOpen.set(!!value)
+
 /**
  * What the person plays: the type they chose, unless that is a preset and the switches have been
  * changed since (the capo control turned on elsewhere, say), when it is the preset the switches
@@ -563,6 +578,7 @@ declare global {
     [NoteNamesPreferenceEvent.type]: NoteNamesPreferenceEvent
     [RealBookPreferenceEvent.type]: RealBookPreferenceEvent
     [StructureViewerEvent.type]: StructureViewerEvent
+    [StructureOpenEvent.type]: StructureOpenEvent
     [SectionDefaultsEvent.type]: SectionDefaultsEvent
     [CapoPreferenceEvent.type]: CapoPreferenceEvent
     [TuningPreferenceEvent.type]: TuningPreferenceEvent
