@@ -441,7 +441,10 @@ One run, in order, so a deploy never runs before what it depends on:
 4. **Deploy**, in the `production` environment (main only), the one job with the Cloudflare token. It
    skips itself when the commit is not the newest on `main`, or when the live `/version.json` already
    has this build's hash (`force` overrides); the live site is asked, not a record kept, so a failed or
-   rolled back deploy is tried again. Otherwise: the Worker's secrets are checked
+   rolled back deploy is tried again. Otherwise, `just verify-build` recomputes the downloaded build's
+   hash and checks it against the build job's output. It also checks the unstamped
+   `version.json`, excluded from its own hash. The upload includes the generated
+   `client/.assetsignore` and fails on any other hidden path. Only then are the Worker's secrets checked
    (`check-prod-secrets.ts`), the [client release](#client-release-records) is assigned, `wrangler deploy` runs from the labelled artifact, `scripts/ci/smoke.sh` waits
    for the site to run that hash and answer (the same script runs in every pull request's checks, on a local preview of the build: `just smoke`, so a deploy does not find first that it asks for a route that is gone; the migrations of the register of teams' D1 database,
    `migrations/`, are applied between the two, after a restore point for the database is noted in the job's

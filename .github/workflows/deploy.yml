@@ -167,12 +167,22 @@ jobs:
           tools: node
       - run: npx vite build
       - id: hash
-        run: echo "hash=$(node scripts/build-hash.ts)" | tee -a "$GITHUB_OUTPUT"
+        run: |
+          # Upload .assetsignore with the client. Refuse any other hidden files or
+          # directories (especially .dev.vars) before enabling hidden files below.
+          hidden=$(find dist -name '.*' ! -path dist/client/.assetsignore -print -quit)
+          if [ -n "$hidden" ]; then
+            echo "Unexpected hidden path in build: $hidden" >&2
+            exit 1
+          fi
+          hash=$(node scripts/build-hash.ts)
+          echo "hash=$hash" | tee -a "$GITHUB_OUTPUT"
       # Public anyway (it is the site), but kept a day only: anyone signed in to GitHub can download it
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
           path: dist
+          include-hidden-files: true
           retention-days: 1
 
   deploy:
@@ -239,6 +249,8 @@ jobs:
         with:
           name: dist
           path: dist
+      - if: steps.live.outputs.deploy == 'true'
+        run: just verify-build "$HASH"
       - if: steps.live.outputs.deploy == 'true'
         run: mise exec -- node scripts/check-prod-secrets.ts
         env:
