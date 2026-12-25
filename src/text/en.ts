@@ -229,7 +229,7 @@ help-account-joining-create-text = You become its admin. Add its teams, then inv
 
 help-church-intro-1 = The teams of your church, the people in it and what each of them can do. Everyone has all of the church’s songs, and the setlists of the teams they are on.
 help-church-roles-heading = Who can do what
-help-church-roles-member-label = Church member
+help-church-roles-member-label = Team member
 help-church-roles-member-text = Plays from the setlists. They can set a song up for themselves, such as a capo or what each section shows. It stays the same for everyone else.
 help-church-roles-leader-label = Worship leader
 help-church-roles-leader-text = Also makes and changes setlists, for the teams they are on, and adds songs to the library. Chordless asks before they change a setlist someone else leads.
@@ -2797,5 +2797,5 @@ church-invite-all-teams = All teams
 church-invite-pick-team = Choose at least one team.
 church-invite-another = Invite someone else
 church-console-writer = Worship leader
-church-console-reader = Church member
+church-console-reader = Team member
 `
