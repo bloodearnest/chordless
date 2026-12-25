@@ -15,6 +15,18 @@ self.addEventListener('sync', event => {
   if (delivery) sync.waitUntil(deliverSetlists(delivery, fetch, name => indexedDB.open(name)))
 })
 
+self.addEventListener('periodicsync', event => {
+  const sync = event as ExtendableEvent & { tag: string }
+  const delivery = readDelivery(sync.tag)
+  if (!delivery) return
+  sync.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(windows => {
+      if (windows.some(client => client.visibilityState === 'visible')) return
+      return deliverSetlists(delivery, fetch, name => indexedDB.open(name), 'refresh')
+    })
+  )
+})
+
 startServiceWorker(self as unknown as WorkerScope, caches, (input, init) => fetch(input, init), {
   precache: __PRECACHE__,
   cacheVersion: __CACHE_VERSION__,

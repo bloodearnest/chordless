@@ -1,9 +1,10 @@
 import { chromium } from '@playwright/test'
 import { makeSetlist } from './builders.ts'
 import { expect, openApp, test } from './fixtures.ts'
+import { initialSetlist } from './space-server-fake.ts'
 
 // Playwright's temporary incognito contexts expose SyncManager but reject register().
-test('a worker settles an offline setlist edit after the last Chordless tab closes', async ({
+test('a worker sends and refreshes setlists after the last Chordless tab closes', async ({
   browserName,
   channel,
   baseURL,
@@ -37,8 +38,24 @@ test('a worker settles an offline setlist edit after the last Chordless tab clos
       await closed
       await route.fulfill({ json: { results: [{ status: 'ok', version: 1 }] } })
     })
-    await page.evaluate(
+    const refreshTag = await page.evaluate(
       async list => {
+        // Simulate installed-app permission and capture what the foreground schedules.
+        let registered!: (tag: string) => void
+        const tag = new Promise<string>(resolve => {
+          registered = resolve
+        })
+        Object.defineProperty(ServiceWorkerRegistration.prototype, 'periodicSync', {
+          value: {
+            getTags: async () => [],
+            register: async (value: string) => {
+              registered(value)
+            },
+          },
+        })
+        Object.defineProperty(navigator.permissions, 'query', {
+          value: async () => ({ state: 'granted' }),
+        })
         const { storeSignIn } = await import('/js/google-auth.ts')
         const { openDefaultSpace } = await import('/js/all-spaces.ts')
         const { syncSpaceDataFor } = await import('/js/space-data-runtime.ts')
@@ -61,34 +78,57 @@ test('a worker settles an offline setlist edit after the last Chordless tab clos
         Object.defineProperty(navigator, 'onLine', { value: false })
         await db.saveSetlist(list)
         db.db?.close()
+        return tag
       },
       makeSetlist({ name: 'After close' })
     )
+    expect(refreshTag).toBeTruthy()
     await expect.poll(() => writes, { timeout: 10000 }).toEqual(['After close'])
     await page.close()
     release()
     const worker = context.serviceWorkers()[0]
-    await expect
-      .poll(() =>
-        worker.evaluate(async () => {
-          const read = <T>(request: IDBRequest<T>) =>
-            new Promise<T>(resolve => {
-              request.onsuccess = () => resolve(request.result)
-            })
-          const db = await read(indexedDB.open('personal'))
-          try {
-            const tx = db.transaction(['space_outbox', 'setlists'])
-            const [count, list] = await Promise.all([
-              read(tx.objectStore('space_outbox').count()),
-              read(tx.objectStore('setlists').get('setlist-1')),
-            ])
-            return { count, version: list.version }
-          } finally {
-            db.close()
-          }
+    const readSaved = () =>
+      worker.evaluate(async () => {
+        const read = <T>(request: IDBRequest<T>) =>
+          new Promise<T>(resolve => {
+            request.onsuccess = () => resolve(request.result)
+          })
+        const db = await read(indexedDB.open('personal'))
+        try {
+          const tx = db.transaction(['space_outbox', 'setlists'])
+          const [count, list] = await Promise.all([
+            read(tx.objectStore('space_outbox').count()),
+            read(tx.objectStore('setlists').get('setlist-1')),
+          ])
+          return { count, version: list.version }
+        } finally {
+          db.close()
+        }
+      })
+    await expect.poll(readSaved).toEqual({ count: 0, version: 1 })
+
+    await context.route('**/api/account/setlists', async route => {
+      await route.fulfill({
+        headers: { 'X-Chordless-Account': 'owner' },
+        json: {
+          setlists: [{ ...initialSetlist('setlist-1'), date: '2999-01-01', songs: [], version: 2 }],
+        },
+      })
+    })
+    // Exercise the built worker without waiting for the browser's periodic schedule.
+    await worker.evaluate(async tag => {
+      let work: Promise<unknown> | undefined
+      self.dispatchEvent(
+        Object.assign(new Event('periodicsync'), {
+          tag,
+          waitUntil: (task: Promise<unknown>) => {
+            work = task
+          },
         })
       )
-      .toEqual({ count: 0, version: 1 })
+      await work
+    }, refreshTag)
+    expect(await readSaved()).toEqual({ count: 0, version: 2 })
   } finally {
     await context.close()
   }

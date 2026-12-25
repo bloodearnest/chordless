@@ -1,7 +1,13 @@
 /** Current-space wiring; account-wide polling and sockets remain step 5 of the D1 plan. */
 
 import { apiCompatibility } from './api-compatibility.ts'
-import { type Delivery, deliveryFor, libraryName, requestDelivery } from './background-setlists.ts'
+import {
+  type Delivery,
+  deliveryFor,
+  libraryName,
+  requestDelivery,
+  requestRefresh,
+} from './background-setlists.ts'
 import { DataChangeEvent } from './data-changes.ts'
 import { type ChordlessDB, openSpace } from './db.ts'
 import { getStoredBlob } from './google-auth.ts'
@@ -369,14 +375,25 @@ export async function syncSpaceDataFor(
         )
       }
     )
-    const delivery = deliveryFor(space, account, signIn.updated_at)
+    const delivery = deliveryFor(space, account, signIn.updated_at, 'refresh')
     if (
       delivery &&
       db.dbName === libraryName(delivery) &&
       db.teamId === (delivery.teamId ?? undefined)
-    )
-      confirmed.set(spaceId, delivery)
-    else confirmed.delete(spaceId)
+    ) {
+      void requestRefresh(
+        delivery,
+        () => navigator.serviceWorker.getRegistration(),
+        async () =>
+          (
+            await navigator.permissions.query({
+              name: 'periodic-background-sync' as PermissionName,
+            })
+          ).state
+      )
+      if (deliveryFor(space, account, signIn.updated_at)) confirmed.set(spaceId, delivery)
+      else confirmed.delete(spaceId)
+    } else confirmed.delete(spaceId)
     if ((await store.pending()).length) {
       if (!unsent.has(spaceId)) unsent.set(spaceId, 1)
     } else if (unsent.get(spaceId) === queuedAtStart) unsent.delete(spaceId)
