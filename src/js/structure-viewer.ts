@@ -5,7 +5,7 @@
 import type { ChartSection } from './data-types.ts'
 import { copyOfStructure, type SetlistStructure } from './setlist-structure.ts'
 import type { ChartPart } from './song-form-document.ts'
-import { codesOf, formOf, runsFor, songStructures } from './song-structures.ts'
+import { codeOf, formOf, runsFor, songStructures } from './song-structures.ts'
 import { t } from './text.ts'
 
 /** A section in the order it is sung */
@@ -58,11 +58,10 @@ export function viewerEntries(
   const steps = structure.steps.map(id => bound.get(id) ?? id)
   const runs = runsFor(steps, form)
   if (runs.reduce((sum, { times }) => sum + times, 0) !== steps.length) return []
-  const codes = codesOf(runs.map(({ section }) => section))
-  return runs.map(({ section, times }, at) => {
+  return runs.map(({ section, times }) => {
     const part = chart.get(section.id)
     return {
-      code: codes[at] as string,
+      code: codeOf(section),
       name: section.name,
       times,
       index: part ? placeOf(part, sections) : null,

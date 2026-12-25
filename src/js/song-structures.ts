@@ -206,60 +206,46 @@ export function summaryOf(runs: Run[]): string {
     .join(' · ')
 }
 
-/** The short codes of the kinds of section: the messages are named here, so that the catalogue can be checked against the code */
-const CODE_TEXT: Record<string, Parameters<typeof t>[0]> = {
-  verse: 'section-code-verse',
-  'pre-chorus': 'section-code-pre-chorus',
-  chorus: 'section-code-chorus',
-  'post-chorus': 'section-code-post-chorus',
-  bridge: 'section-code-bridge',
-  intro: 'section-code-intro',
-  instrumental: 'section-code-instrumental',
-  interlude: 'section-code-interlude',
-  turnaround: 'section-code-turnaround',
-  ending: 'section-code-ending',
-  outro: 'section-code-outro',
-  tag: 'section-code-tag',
-  vamp: 'section-code-vamp',
-  riff: 'section-code-riff',
-  coda: 'section-code-coda',
-}
-
-/** What a section's short code is made of: its kind's ("C", "Br"), else its name's first two letters; and its number ("1", "2a"), if any */
-function codeParts(section: StructureSection): { code: string; number: string } {
-  const text = section.kind ? CODE_TEXT[section.kind] : undefined
-  const [first = '?', second = ''] = /^\p{L}{1,2}/u.exec(section.name.trim())?.[0] ?? ''
-  const code = text ? t(text) : `${first.toUpperCase()}${second.toLowerCase()}`
-  const number = /(\d+[a-z]?)\s*$/i.exec(section.name)?.[1] ?? ''
-  return { code, number }
+/**
+ * The short codes of the kinds of section, with no number and with one: the messages are named here, so that the catalogue can be
+ * checked against the code
+ */
+const CODE_TEXT: Record<string, [plain: string, numbered: string]> = {
+  verse: ['section-code-verse', 'section-code-verse-numbered'],
+  'pre-chorus': ['section-code-pre-chorus', 'section-code-pre-chorus-numbered'],
+  chorus: ['section-code-chorus', 'section-code-chorus-numbered'],
+  'post-chorus': ['section-code-post-chorus', 'section-code-post-chorus-numbered'],
+  bridge: ['section-code-bridge', 'section-code-bridge-numbered'],
+  intro: ['section-code-intro', 'section-code-intro-numbered'],
+  instrumental: ['section-code-instrumental', 'section-code-instrumental-numbered'],
+  interlude: ['section-code-interlude', 'section-code-interlude-numbered'],
+  turnaround: ['section-code-turnaround', 'section-code-turnaround-numbered'],
+  ending: ['section-code-ending', 'section-code-ending-numbered'],
+  outro: ['section-code-outro', 'section-code-outro-numbered'],
+  tag: ['section-code-tag', 'section-code-tag-numbered'],
+  vamp: ['section-code-vamp', 'section-code-vamp-numbered'],
+  riff: ['section-code-riff', 'section-code-riff-numbered'],
+  coda: ['section-code-coda', 'section-code-coda-numbered'],
 }
 
 /**
- * The short code of each of the sections shown together: "V1", "C", "Br". One with a number has only its first letter ("B1"), unless
- * another kind here with a number has that letter too ("In1", "It1"), or it is a verse's or a chorus's, which are always theirs ("Co1")
+ * A section's short code: "V", "C" or "B" for a verse, a chorus or a bridge ("V1"), and three letters for any other: its kind's ("Tag"),
+ * else the first three of its name, with a number in the third one's place ("Ta2a")
  */
-export function codesOf(sections: StructureSection[]): string[] {
-  const parts = sections.map(codeParts)
-  /** The codes that each letter could stand for */
-  const meant = new Map(
-    [t('section-code-verse'), t('section-code-chorus')].map(code => [code, new Set([code])])
-  )
-  for (const { code, number } of parts) {
-    const letter = code.charAt(0)
-    if (number) meant.set(letter, (meant.get(letter) ?? new Set()).add(code))
-  }
-  return parts.map(({ code, number }) => {
-    const letter = code.charAt(0)
-    return number && meant.get(letter)?.size === 1 ? `${letter}${number}` : `${code}${number}`
-  })
+export function codeOf(section: StructureSection): string {
+  const number = /(\d+[a-z]?)\s*$/i.exec(section.name)?.[1]
+  const text = section.kind ? CODE_TEXT[section.kind] : undefined
+  if (text) return number ? t(text[1], { number }) : t(text[0])
+  const letters = /^\p{L}{1,3}/u.exec(section.name.trim())?.[0] ?? '?'
+  const code = `${letters.charAt(0).toUpperCase()}${letters.slice(1).toLowerCase()}`
+  return number ? `${code.slice(0, 2)}${number}` : code
 }
 
-/** Runs as one short line, for where there is little room: "V1 P1 C×2 Br" */
+/** Runs as one short line, for where there is little room: "V1 Pc1 C×2 B" */
 export function shortSummaryOf(runs: Run[]): string {
-  const codes = codesOf(runs.map(({ section }) => section))
   return runs
-    .map(({ times }, at) =>
-      times > 1 ? `${codes[at]}${t('structure-times', { times })}` : codes[at]
+    .map(({ section, times }) =>
+      times > 1 ? `${codeOf(section)}${t('structure-times', { times })}` : codeOf(section)
     )
     .join(' ')
 }

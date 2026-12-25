@@ -2187,24 +2187,40 @@ song-bar-show-both = Lyrics and chords
 song-bar-show-mixed = Mixed
 # The pads a song plays with where none is chosen for it: the set chosen in Preferences (named beside it).
 song-bar-pads-usual = Your usual pads
-# A section's short code, in the order a song is sung ("V1 P1 C×2 Br"). One for each kind of section, no two the same.
-# A verse and a chorus are one letter; every other is two, the second lower case (and not "Il", which reads as two strokes).
-# One with a number has its first letter and the number ("B1"), unless that letter could be another kind in the same song ("In1", "It1").
+# A section's short code, in the order a song is sung ("V1 Pc1 C×2 B Tag"). One for each kind of section, no two the same.
+# A verse, a chorus and a bridge are one letter ("B1"); every other is three, and with a number, that is in the third letter's place
+# ("Ta1", and "Ta1a" for a part of it). So the two letters
+# before a number are no other kind's either: Intro, Instrumental and Interlude are "In1", "Is1" and "It1".
 section-code-verse = V
-section-code-pre-chorus = Pc
+section-code-verse-numbered = V{ $number }
+section-code-pre-chorus = Pch
+section-code-pre-chorus-numbered = Pc{ $number }
 section-code-chorus = C
-section-code-post-chorus = Po
-section-code-bridge = Br
-section-code-intro = In
-section-code-instrumental = Is
-section-code-interlude = It
-section-code-turnaround = Tn
-section-code-ending = En
-section-code-outro = Ou
-section-code-tag = Ta
-section-code-vamp = Va
-section-code-riff = Ri
-section-code-coda = Co
+section-code-chorus-numbered = C{ $number }
+section-code-post-chorus = Pos
+section-code-post-chorus-numbered = Po{ $number }
+section-code-bridge = B
+section-code-bridge-numbered = B{ $number }
+section-code-intro = Int
+section-code-intro-numbered = In{ $number }
+section-code-instrumental = Ins
+section-code-instrumental-numbered = Is{ $number }
+section-code-interlude = Itl
+section-code-interlude-numbered = It{ $number }
+section-code-turnaround = Trn
+section-code-turnaround-numbered = Tn{ $number }
+section-code-ending = End
+section-code-ending-numbered = En{ $number }
+section-code-outro = Out
+section-code-outro-numbered = Ou{ $number }
+section-code-tag = Tag
+section-code-tag-numbered = Ta{ $number }
+section-code-vamp = Vam
+section-code-vamp-numbered = Va{ $number }
+section-code-riff = Rif
+section-code-riff-numbered = Ri{ $number }
+section-code-coda = Cod
+section-code-coda-numbered = Co{ $number }
 
 ## A song's structure in a setlist: the order its sections are sung in, set by a leader (docs/RECONCILE.md, "Structures")
 
