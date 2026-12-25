@@ -71,14 +71,15 @@ We're all special in our own way.
 
 - **Singer?** Only show lyrics by default.
 - **Guitarist?** Enable capo controls, separately from transpose.
-- **Not a concert pitch instrument?** Set a standard transpose applied to every
-  song. *Coming soon, use capo for now!*
+- **Not a concert pitch instrument?** Set your instrument's pitch (B♭, E♭
+  or F), and every song is transposed for you.
 - **I know this song backwards!** Even the 3rd verse? Hide the sections you
   don't need to spend screen space on.
 - **Make notes** on a chart to remind you of key information ("repeat 4 times").
   These can be personal, or shared with the team.
 - **Personal sync.** Use multiple devices, and your data and preferences sync
-  between them. *Preferences sync coming soon.*
+  between them. Fonts and theme are set on each device, because you read a phone
+  and a tablet differently.
 
 ### Setlist creation
 
@@ -94,7 +95,7 @@ You know, the basics.
 - **Transpose** to your preferred key.
 - **Order songs** as you like.
 - **Define song structure.** How many times are we doing the bridge? Or: we're
-  only doing the chorus of this song. *Coming soon.*
+  only doing the chorus of this song.
 - **Setlist metadata.** Date, time, leader, service type.
 - **See song history.** When did we last do this song?
 - **Track prepared vs played.** We often prepare more songs than we play. Tools
