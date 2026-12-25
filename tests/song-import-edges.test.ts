@@ -257,7 +257,7 @@ describe('song-import: corners', () => {
       expect(moved).to.deep.equal([[own.uuid]])
       const shown = await said(element)
       expect(shown).to.contain('The lead sheet is in a different key from the ChordPro chart.')
-      expect(shown).to.contain("a version of its own, and the song's default")
+      expect(shown).to.contain("a variant of its own, and the song's default")
       expect($(element, '.make-default')).to.equal(null)
       // (there is nothing to choose: where to put the song is next)
       expect($(element, '.new-setlist')).to.exist
@@ -383,7 +383,7 @@ describe('song-import: corners', () => {
         both: true,
       }
       expect(element._melodyKept({ sheet })).to.equal(
-        "The lead sheet does not match the ChordPro chart in Verse 2, Bridge. The lead sheet is a version of its own, and the song's default."
+        "The lead sheet does not match the ChordPro chart in Verse 2, Bridge. The lead sheet is a variant of its own, and the song's default."
       )
       // (the chart is not listed beside it)
       const one = { ...sheet, matches: true, both: false }
@@ -598,7 +598,7 @@ describe('song-import: corners', () => {
       expect(sheet.version.variantOf).to.equal(song.uuid)
       const db = await openDefaultSpace()
       expect(await db.getScore(sheet.version.uuid)).to.not.equal(undefined)
-      expect(await said(element)).to.contain('default is still another version')
+      expect(await said(element)).to.contain('default is still another variant')
 
       // (the person importing can have the lead sheet as the default instead: a failure says so, and can be tried again)
       const save = element._db.saveSong
@@ -661,7 +661,7 @@ describe('song-import: corners', () => {
         { chordproText: chart(unique('Another')), source: 'songselect' },
       ])
       await element.updateComplete
-      expect(element.shadowRoot.textContent).to.contain('identical version already in library')
+      expect(element.shadowRoot.textContent).to.contain('identical variant already in library')
       // (the other song is new, so there is something to save)
       expect($(element, '.library-only .title').textContent.trim()).to.equal('Save to Library Only')
     })

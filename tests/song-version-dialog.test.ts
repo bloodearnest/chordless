@@ -81,7 +81,7 @@ describe('song-version-dialog', () => {
       ],
       { db: dbWith('First') }
     )
-    expect(modal(dialog).heading).to.equal('Versions of Amazing')
+    expect(modal(dialog).heading).to.equal('Variants of Amazing')
     await waitUntil(() => words(rows(dialog)[0])?.includes('Notation'), 'it finds the lead sheet')
     const said = rows(dialog).map(words)
     const date = new Date(MADE).toLocaleDateString()

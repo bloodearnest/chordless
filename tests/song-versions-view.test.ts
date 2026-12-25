@@ -170,7 +170,7 @@ describe('song-versions', () => {
       [...named('SongSelect ChordPro').querySelectorAll<HelpTooltip>('help-tooltip')].map(
         tip => tip.message
       )
-    ).to.deep.equal(['This version has no lead sheet', 'This version has no lead sheet'])
+    ).to.deep.equal(['This variant has no lead sheet', 'This variant has no lead sheet'])
     expect(off(named('SongSelect Leadsheet'))).to.have.length(0)
     expect(text(named('Mine'))).to.contain('Based on SongSelect')
   })

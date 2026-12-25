@@ -340,7 +340,7 @@ describe('song-import', () => {
         file('b.cho', fromSongSelect(unique('A new one'))),
       ])
       expect(await said(element)).to.contain(
-        'identical version already in library, now recorded as from SongSelect'
+        'identical variant already in library, now recorded as from SongSelect'
       )
     })
 
@@ -412,7 +412,7 @@ describe('song-import', () => {
       await element.importFiles(bodies.map((body, i) => file(`${i}.cho`, body)))
       await element.updateComplete
       expect($(element, '.songs-summary').textContent.trim()).to.equal(
-        '10 identical version already in library'
+        '10 identical variant already in library'
       )
       expect($(element, '.library-only .title').textContent.trim()).to.equal('Go to the Library')
       expect($(element, '.library-only .subtitle').textContent.trim()).to.equal(

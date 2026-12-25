@@ -205,7 +205,7 @@ describe('song-clash', () => {
     )
     expect(rows).to.deep.equal([
       ['Title', 'Old name', 'New name'],
-      ['Name of this version', 'None', 'Acoustic'],
+      ['Name of this variant', 'None', 'Acoustic'],
       ['Shown first', 'No', 'Yes'],
       ['Where it came from', 'SongSelect lead sheet', 'None'],
     ])

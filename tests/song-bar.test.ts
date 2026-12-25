@@ -91,7 +91,7 @@ describe('song-bar', () => {
     element.hasVersions = true
     await element.updateComplete
     const button = box(element, 'version')
-    expect(button.getAttribute('aria-label')).to.equal('Choose the version for this setlist')
+    expect(button.getAttribute('aria-label')).to.equal('Choose the variant for this setlist')
     let asked = 0
     element.addEventListener(SongBarVersionEvent.type, () => asked++)
     button.click()
