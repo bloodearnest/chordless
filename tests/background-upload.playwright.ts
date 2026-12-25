@@ -1,0 +1,94 @@
+import { chromium } from '@playwright/test'
+import { makeSetlist } from './builders.ts'
+import { expect, openApp, test } from './fixtures.ts'
+
+// Playwright's temporary incognito contexts expose SyncManager but reject register().
+test('a worker settles an offline setlist edit after the last Chordless tab closes', async ({
+  browserName,
+  baseURL,
+}) => {
+  test.skip(browserName !== 'chromium', 'One-off Background Sync requires Chromium')
+  const context = await chromium.launchPersistentContext('', {
+    baseURL,
+    channel: 'chromium',
+    ignoreDefaultArgs: ['--disable-background-networking'],
+  })
+  try {
+    const page = await context.newPage()
+    await context.addInitScript(() => localStorage.setItem('setup-done', '1'))
+    await openApp(page, '/')
+    await page.evaluate(async () => {
+      const { ensureDefaultSpace, updateSpace } = await import('/js/space.ts')
+      const { id } = await ensureDefaultSpace()
+      await updateSpace(id, { server: { libraryId: 'mine', movedAt: new Date().toISOString() } })
+    })
+    await page.reload()
+    await page.waitForFunction(() => window.chordlessBooted)
+    let release!: () => void
+    const closed = new Promise<void>(resolve => {
+      release = resolve
+    })
+    const writes: string[] = []
+    await context.route('**/api/account/setlists/background-batch', async route => {
+      const request = route.request()
+      if (request.serviceWorker() && request.headers()['x-chordless-account'] === 'owner')
+        writes.push(request.postDataJSON().ops[0].record.name)
+      await closed
+      await route.fulfill({ json: { results: [{ status: 'ok', version: 1 }] } })
+    })
+    await page.evaluate(
+      async list => {
+        const { storeSignIn } = await import('/js/google-auth.ts')
+        const { openDefaultSpace } = await import('/js/all-spaces.ts')
+        const { syncSpaceDataFor } = await import('/js/space-data-runtime.ts')
+        const send = window.fetch.bind(window)
+        window.fetch = async (input, init) => {
+          const path = new URL(input instanceof Request ? input.url : String(input), location.href)
+            .pathname
+          if (path === '/api/libraries/mine/songs') return Response.json({ songs: [] })
+          if (path === '/api/account/setlists')
+            return Response.json({ setlists: [] }, { headers: { 'X-Chordless-Account': 'owner' } })
+          if (path === '/api/account/overlays')
+            return Response.json({ body: { settings: {}, songs: {}, setlists: {} }, version: 0 })
+          return send(input, init)
+        }
+        await storeSignIn('', {})
+        const db = await openDefaultSpace()
+        if (db.dbName !== 'personal') throw Error(db.dbName)
+        await syncSpaceDataFor(db.spaceId)
+        // Keep the page offline while Chromium can dispatch a real sync event.
+        Object.defineProperty(navigator, 'onLine', { value: false })
+        await db.saveSetlist(list)
+        db.db?.close()
+      },
+      makeSetlist({ name: 'After close' })
+    )
+    await expect.poll(() => writes, { timeout: 10000 }).toEqual(['After close'])
+    await page.close()
+    release()
+    const worker = context.serviceWorkers()[0]
+    await expect
+      .poll(() =>
+        worker.evaluate(async () => {
+          const read = <T>(request: IDBRequest<T>) =>
+            new Promise<T>(resolve => {
+              request.onsuccess = () => resolve(request.result)
+            })
+          const db = await read(indexedDB.open('personal'))
+          try {
+            const tx = db.transaction(['space_outbox', 'setlists'])
+            const [count, list] = await Promise.all([
+              read(tx.objectStore('space_outbox').count()),
+              read(tx.objectStore('setlists').get('setlist-1')),
+            ])
+            return { count, version: list.version }
+          } finally {
+            db.close()
+          }
+        })
+      )
+      .toEqual({ count: 0, version: 1 })
+  } finally {
+    await context.close()
+  }
+})

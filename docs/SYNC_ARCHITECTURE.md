@@ -23,6 +23,8 @@ For the proposed move from full reads to a change feed, see [Sync only what chan
 - **A church's teams** share the church's library and keep their own setlists. A team's people and roles are the church's
   (the church page); the team's device copy syncs setlists, and a team that moved into its church is learnt of by a device
   that was away (`learnOfMove`, `team-memberships.ts`).
+- **[Background uploads](BACKGROUND_SYNC.md)** let supporting browsers send a queued setlist batch after
+  the page closes. Foreground sync still handles conflicts, imports, private overlays and missed work.
 - **Live:** the channel carries only "changed" (which may name a setlist's id and its version number), never a setlist, chart or key (docs/LIVE_SYNC.md).
 
 ## When the answer to a write is lost

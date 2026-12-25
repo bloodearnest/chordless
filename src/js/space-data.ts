@@ -17,7 +17,8 @@ export interface SpaceDataTransport {
 export function spaceDataTransport(
   spaceId: string,
   connection: WorkerConnection,
-  churchTeam = false
+  churchTeam = false,
+  onAccount?: (account: string) => void
 ): SpaceDataTransport {
   const path = `/api/${churchTeam ? 'teams' : 'space'}/${encodeURIComponent(spaceId)}`
   return {
@@ -32,6 +33,7 @@ export function spaceDataTransport(
           },
           connection
         )
+        onAccount?.(response.headers.get('X-Chordless-Account') ?? '')
         if (response.status === 304) return { unchanged: true }
         return { data: (await response.json()) as SpaceData, etag: response.headers.get('ETag') }
       } catch (error) {
@@ -83,7 +85,8 @@ function toServer(setlist: SpaceSetlist, names: Map<string, string>): SpaceSetli
  */
 export function personalDataTransport(
   connection: WorkerConnection,
-  leaders: LeaderNames
+  leaders: LeaderNames,
+  onAccount?: (account: string) => void
 ): SpaceDataTransport {
   return {
     async read({ etag }) {
@@ -95,6 +98,7 @@ export function personalDataTransport(
         },
         connection
       )
+      onAccount?.(response.headers.get('X-Chordless-Account') ?? '')
       if (response.status === 304) return { unchanged: true }
       const { setlists } = (await response.json()) as { setlists: SpaceData['setlists'] }
       return {

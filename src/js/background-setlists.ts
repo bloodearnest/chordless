@@ -1,0 +1,61 @@
+import type { Space } from './data-types.ts'
+
+/** One wake-up per signed-in space. The existing outbox holds all the edits. */
+const prefix = 'chordless-setlists-v1:'
+export interface Delivery {
+  spaceId: string
+  account: string
+  authUpdatedAt: string
+  teamId: string | null
+  libraryId: string
+}
+
+export function deliveryFor(
+  space: Space,
+  account: string,
+  authUpdatedAt: string
+): Delivery | undefined {
+  if (!account || !authUpdatedAt || space.readOnly) return
+  const team = space.team
+  if (team && (!team.churchId || !team.followed || team.role === 'reader')) return
+  const libraryId = team?.churchId ?? space.server?.libraryId
+  if (!libraryId) return
+  return { spaceId: space.id, account, authUpdatedAt, teamId: team?.id ?? null, libraryId }
+}
+
+export function libraryName(delivery: Delivery): string {
+  return delivery.teamId ? `church-${delivery.libraryId}` : 'personal'
+}
+
+export function readDelivery(tag: string): Delivery | undefined {
+  if (!tag.startsWith(prefix)) return
+  try {
+    const value = JSON.parse(tag.slice(prefix.length))
+    const present = (id: unknown) => typeof id === 'string' && id.length > 0
+    if (
+      present(value.spaceId) &&
+      present(value.account) &&
+      present(value.authUpdatedAt) &&
+      present(value.libraryId) &&
+      (value.teamId === null || present(value.teamId))
+    )
+      return value
+  } catch {
+    // Ignore malformed or obsolete registrations.
+  }
+}
+
+/** Support can be advertised but disabled by browser settings or a private profile. */
+export async function requestDelivery(
+  delivery: Delivery,
+  registration: () => Promise<unknown>
+): Promise<void> {
+  try {
+    const worker = (await registration()) as
+      | { sync?: { register(tag: string): Promise<void> } }
+      | undefined
+    await worker?.sync?.register(prefix + JSON.stringify(delivery))
+  } catch {
+    // A foreground sync is already scheduled and retains the same queue.
+  }
+}
