@@ -10,8 +10,9 @@ deploys (.github/workflows/deploy.yml)
   nothing to remember. The nightly deploy already avoids Saturday night and Sunday
 
 cloudflare
-- HSTS (Strict-Transport-Security): a zone setting in infra/cloudflare; ZAP's rule 10035 then
-  becomes FAIL in .zap/rules.tsv
+- HSTS (Strict-Transport-Security) starts with a max_age of a day (infra/cloudflare, `security_header`): once it has
+  been live for a week or two with no trouble, raise it to a year (31536000), and make ZAP's rule 10035 FAIL in
+  .zap/rules.tsv
 
 github
 - agents with a GitHub identity of their own, so a pull request can need an approval (infra/github's
