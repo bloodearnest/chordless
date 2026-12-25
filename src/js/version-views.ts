@@ -1,5 +1,5 @@
 /**
- * What a version of a song offers, and where it came from (`docs/DERIVED_CHARTS.md`, "What users see"): the views it can be played as (the
+ * What a version of a song offers, and where it came from (`docs/SONG_VERSIONS.md`, "The versions list, and merging"): the views it can be played as (the
  * ChordPro always; the bar grid and the notation where it has a lead sheet: they are drawn from it, whatever the chart says), and a badge that
  * says it is SongSelect's, SongSelect's and in agreement with its lead sheet, or made from SongSelect's. Pure: the list says it.
  */

@@ -5,7 +5,7 @@ of bars from it.** Not every song has one, so the way chords only is drawn today
 hides the `.lyrics` with CSS and leaves the line of chords spaced where the words were, and lines the author marked
 with `|` are laid out by bar (`<bar-group>`, `src/components/bar-group.ts`). A song with no score, or a section that does
 not match its score, looks as it always has: the grid is only drawn where the bars are known, and it never makes up
-timing the chart does not have. (`melody`, the notes, stays as the other way to show a wordless section.) Built as far as the grid and the placement (`bar-grid.ts`, `section-bars.ts`, `bar-columns.ts`); the rest of "Order of work" is still to do.
+timing the chart does not have. (`melody`, the notes, stays as the other way to show a wordless section.) Built: the grid and the placement (`bar-grid.ts`, `section-bars.ts`, `bar-columns.ts`). What is not is at the end.
 
 ## Where the bars come from: the score's bars, the chart's chords
 
@@ -251,13 +251,10 @@ can use too, and the lead sheet then reads the same preference.
 The grid's own look (section letters in a box, the time signature at the start of a section, repeat brackets and endings
 on the cell edges) is part of the grid, in either notation.
 
-## Order of work
+## Not built
 
-1. Place the chart's chords in the score's bars (`placeChords`), tested on real songs (done: see the measurement above).
-2. The grid: equal widths and the page-wide column count (the shared grid, N); the cell-per-chord fallback.
-3. Letters, repeats, endings, `/`, the repeat symbol, split bars.
-4. A whole-song view (a chart with no lyrics at all).
-5. Later: the chord notation preference, for every rendering of a chord (above).
+- A whole-song view (a chart with no lyrics at all).
+- The chord notation preference, for every rendering of a chord (above).
 
 ## Not decided
 

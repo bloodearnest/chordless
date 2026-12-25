@@ -1,6 +1,5 @@
 /**
- * How well `form-binding.ts` binds the lead sheets of a library backup to their charts' forms (`docs/RECONCILE.md`, "The
- * experiment", stage 3): the measure that decides the design, the share of songs whose every part binds with no question, and
+ * How well `form-binding.ts` binds the lead sheets of a library backup to their charts' forms (`docs/RECONCILE.md`, "What the readers learnt"): the measure that decides the design, the share of songs whose every part binds with no question, and
  * what is left to ask. Then the order each sheet plays, through its bindings, against the guess from the chart (stage 2). Run on
  * the owner's computer: the charts are copyrighted and are never in the repository, so this is not a test and CI does not run it.
  *

@@ -1,5 +1,5 @@
 /**
- * The versions of a song (docs/VARIANTS.md): its variants, which one is the default, what each is
+ * The versions of a song (docs/SONG_VERSIONS.md): its variants, which one is the default, what each is
  * called, folding one song into another as a variant of it, and deleting a variant. Each change
  * marks the songs it touches as changed, for the next sync to send.
  */

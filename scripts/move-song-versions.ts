@@ -1,6 +1,6 @@
 /**
  * Move the songs of a library to two versions each: SongSelect's ChordPro, and the one made from its lead sheet (docs/SONG_VERSIONS.md,
- * "Moving what exists"). A one-off, run by hand; a new import makes the two itself.
+ * "How the songs there were got two versions"). A one-off, run by hand; a new import makes the two itself.
  *
  *   node scripts/move-song-versions.ts --library <id> --export <folder> [--backup .backups/server] [--names] [--songselect <ccli>,…] [--apply]
  *   node scripts/move-song-versions.ts --library <id> --remake [--read-pdfs] [--backup .backups/server] [--apply]

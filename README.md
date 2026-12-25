@@ -193,7 +193,7 @@ components, no framework on top, and native browser features wherever possible.
 
 **Songs and setlists**
 
-- [docs/VARIANTS.md](docs/VARIANTS.md) and [docs/SONG_VERSIONS.md](docs/SONG_VERSIONS.md): versions of a song
+- [docs/SONG_VERSIONS.md](docs/SONG_VERSIONS.md): versions of a song
 - [docs/TRANSPOSING.md](docs/TRANSPOSING.md): changing key, and the conventions for writing chords
 - [docs/LEAD_SHEETS.md](docs/LEAD_SHEETS.md) and [docs/RANGE.md](docs/RANGE.md): lead sheets kept as music, and the range of a song
 - [docs/ANNOTATIONS.md](docs/ANNOTATIONS.md): notes on a chart

@@ -1,5 +1,5 @@
 /**
- * How well `chart-read.ts` reads the charts of a library backup (`docs/RECONCILE.md`, "The experiment", stage 1). Run on the
+ * How well `chart-read.ts` reads the charts of a library backup (`docs/RECONCILE.md`, "What the readers learnt"). Run on the
  * owner's computer: the charts are copyrighted and are never in the repository, so this is not a test and CI does not run it.
  *
  *   node scripts/chart-read-report.ts .backups/current

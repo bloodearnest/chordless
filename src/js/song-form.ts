@@ -1,5 +1,5 @@
 /**
- * A song's form from its chart alone (`docs/RECONCILE.md`, "The experiment", stage 2): the sections it has, each once, with the
+ * A song's form from its chart alone (`docs/RECONCILE.md`, "What the readers learnt"): the sections it has, each once, with the
  * times the chart writes one again (`Chorus 1a`, `Chorus 1b`) as variants of it; the order the chart writes them in; and a guess
  * at the order they are sung in, for a song with no lead sheet to say, which a person confirms (at import, or in a setlist).
  *

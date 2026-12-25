@@ -26,25 +26,14 @@ What Chordless does about it: each space can hold its church's **CCLI licence nu
 records. It is never checked and never a gate: a team made before anyone has the number to hand
 must work, as must a church outside the countries CCLI serves.
 
-- **Where it is kept.** A Team's number is kept **by the Worker, in D1**, on the team's row
-  (`teams.ccli_licence`), with who set, changed or cleared it, and when, in `team_events`
-  (`LicenceChange`). It is the team's record, not a user's: CCLI may ask who a licence is used by,
-  and a record of the teams using Chordless is wanted for compliance and perhaps for charging. It
-  is not song content, so it is within what the Worker may hold (CLAUDE.md). The device keeps a
-  copy to show (`Space.ccliLicence`). A personal space's number is kept on the device alone.
-- **Who sets it.** Anyone who can write sets it where there is none; changing or clearing it takes
-  an admin (the owner included), who also sees the log. A reader sees the number only.
-  `GET`/`PUT /api/space/<id>/licence`; it can also be given when the space is made.
-- **How it gets there.** A chart downloaded from SongSelect carries it (the `{ccli_license}`
-  directive or the trailer's "CCLI License # N"), so **the first SongSelect import into a space
-  with none sets it**, silently (`licenceOfChart`, `noteLicence`). For a Team the Worker is asked
-  on the first SongSelect chart of each import: a number already there is copied to the device and
-  never written over; one kept only on the device (the Worker was out of reach) is sent. It can be
-  typed when a team is made, and changed in the Team's "Users" window (`team-licence-panel.ts`).
+- **Where it is kept.** A church's number is on the church (`churches.ccli_licence`, in the Cloudflare D1 database), with only its current value; an admin sets it on the church's page, and any
+  member may see it (CHURCHES.md). CCLI may ask who a licence is used by. A Personal space's is kept on the device alone (`Space.ccliLicence`).
+- **How it gets there.** A person types it. For a Personal space with none, the first chart from SongSelect that carries one (the `{ccli_license}` directive, or the
+  trailer's "CCLI License # N") sets it, silently (`licenceOfChart`, `noteLicence`).
 
 Who imported a song, when and from where is already kept on it (`importUser`, `importDate`,
-`importSource`). The licence a song came in under and a count of imports against the annual allowance
-remain planned. **Songs are not copied between libraries**, except in the explicit personal-to-church promotion workflow, and a person's own personal copy of a chart they reach through their church's licence, for their own use (decided 2026-12-05, `docs/CHART_EDITOR.md`: it is never given to another church). See
+`importSource`), and the licence number its chart carried (`licence`). A count of imports against the annual allowance
+is not built. **Songs are not copied between libraries**, except in the explicit personal-to-church promotion workflow, and a person's own personal copy of a chart they reach through their church's licence, for their own use (decided 2026-12-05, `docs/CHART_EDITOR.md`: it is never given to another church). See
 [CENTRAL_STORAGE.md](CENTRAL_STORAGE.md).
 
 ## Lead sheets
@@ -71,8 +60,11 @@ a PRS/PPL question and not a CCLI one, which the practice-only rule below stays 
 - **Keeping a faithful copy for the church's own use is what the Church Copyright License lists.**
   §3.1.4 allows copying songs "into and from computerized storage and retrieval software", and the
   SongSelect Service is "online access to and download of Digital Fixations", a Lead Sheet being one.
-  Reading the downloaded sheet into notes and storing it in the user's Drive is a copy of that
-  sheet in another encoding, as the ChordPro is for the chord sheet.
+  Reading the downloaded sheet into notes is a copy of that sheet in another encoding, as the
+  ChordPro is for the chord sheet. **The same goes for everything downloaded from SongSelect and
+  kept in Chordless's storage** (the ChordPro, the lead sheet as MusicXML, and the source PDF): it is
+  the church's copy for its own use, and only that church's members can reach it (decided by the
+  user, 2026-12-25).
 - **Transposing is a copy in another key, not an arrangement.** SongSelect itself offers the key
   (the bookmarklet already passes the one picked on the page; `GetSongLeadPreview` takes
   `transposeKey`). The TOU lists "modify" among what is not allowed (§6.3), but a subscriber's key

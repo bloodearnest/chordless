@@ -1,5 +1,5 @@
 /**
- * A ChordPro chart read once into a typed form (`docs/RECONCILE.md`, "The experiment", stage 1): a section's label is a kind, a
+ * A ChordPro chart read once into a typed form (`docs/RECONCILE.md`, "What the readers learnt"): a section's label is a kind, a
  * number, a variant and a note; a bracket is a chord, a chord in brackets, no chord, a bar line, a repeat sign or a beat; a line is
  * sung or a line of bars; a key change is the key of the sections after it. Every character of the file is kept, so that
  * `writeChart` gives back exactly what was read, and `toParsedChart` gives what `ChordProParser` does.

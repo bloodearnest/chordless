@@ -20,7 +20,7 @@ programs ignore, and asks for the application's name after it. The notes are in 
 distance between the keys, so transposing a song moves its range with it, and nothing else needs
 storing per key. Notes are names with an octave (middle C is C4), named the way the key names
 them (F#5 in G, Eb5 in Bb), and read as MIDI numbers (60 is middle C) for the check below.
-Because it is in the chart, it travels with the file: Drive, an export, a share link, a backup, a
+Because it is in the chart, it travels with the file: the library, an export, a share link, a backup, a
 copy in another ChordPro program. It is per chart, so an arrangement (a variant) can have its own.
 
 - **Written pitch.** The lead sheet is written for the higher voices, and men sing it an octave down.
@@ -120,7 +120,7 @@ opens no tabs and asks for nothing per song.
 #### 1. Make the script
 
 The script is `scripts/songselect-backfill.js` with the library's CCLI numbers after it. Export the
-space (Account and Teams, the space, Export), then:
+library (the This device page, Export), then:
 
     node scripts/make-songselect-backfill.ts chordless-export-Church-2026-10-23.zip --out backfill.js
 
@@ -187,7 +187,7 @@ when it arrives as a file or as pasted text, as a download from SongSelect is. A
 stays a file, or pasted text. A library song that was imported as a file before, and comes again as
 the same chart, has its source set to SongSelect: a folder imported earlier can be imported again to
 correct it, and nothing else changes ("Its source is now recorded as SongSelect"). The library
-repair (`planSources`, docs/ACCOUNT.md) does the same for a whole library.
+repair (`planSources`, docs/SONG_VERSIONS.md, "The versions list, and merging") does the same for a whole library.
 
 **What an update does** (`replaceSong`): the song keeps its identity and its place in every setlist;
 its chart is replaced; and **the new chart's key and tempo become the song's own** (the key it is in
@@ -226,9 +226,8 @@ from `/api/GetSongLeadPdf?songNumber=…&transposeKey=<the chart's key>&…`, so
 chart's own `{key:}`, and sends both in its message. It takes the response as the PDF itself, or as
 JSON with the PDF in base64, like the ChordPro (the endpoint's answer was not seen, only its URL).
 The import page (`song-import.ts`) reads the range, writes it into the chart as the directive
-(`src/js/chart-range.ts`), and drops the PDF: **a lead sheet is never kept** (Chordless stores no
-copyrighted content: CLAUDE.md, "Spaces and copyright"). The PDF reader is a 1.6 MB chunk the app
-already loads only when a PDF is shared to it, and is deferred rather than precached (docs/BUILD.md). A lead sheet that cannot be
+(`src/js/chart-range.ts`). The PDF is read by the Worker and kept as the song's source (DERIVED_CHARTS.md, "Who makes what"), and the
+lead sheet read from it is kept with the song (LEAD_SHEETS.md). A lead sheet that cannot be
 fetched or read never stops the song being imported: it comes with no range, which can be typed in.
 **Files chosen together.** The file picker (and files opened with or shared to Chordless) takes a
 ChordPro and its lead sheet PDF together, as the bookmarklet sends them. Each PDF goes with the
@@ -261,7 +260,7 @@ sends).
 
 - Changing a range changes the chart, so it syncs as a chart change (a new checksum, the whole
   file) and meets the rules for chart conflicts (docs/SYNC_ARCHITECTURE.md), not the field by
-  field sync of a song's Drive properties. A range changes rarely, so this is accepted.
+  field sync of a song's details. A range changes rarely, so this is accepted.
 - Reading every lead sheet again (a better reader, later) would rewrite every chart it finds a
   different range for.
 - To find songs by range ("which fit in A?"), the app keeps the range read from the chart on the

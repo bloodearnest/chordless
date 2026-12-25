@@ -1,5 +1,5 @@
 /**
- * What `song-form.ts` makes of the charts of a library backup (`docs/RECONCILE.md`, "The experiment", stage 2), and how its
+ * What `song-form.ts` makes of the charts of a library backup (`docs/RECONCILE.md`, "What the readers learnt"), and how its
  * guess at the order a song is sung in compares with the order the song's lead sheet plays, where every step of the sheet is
  * matched to a section of the chart (`matchChart`). Run on the owner's computer: the charts are copyrighted and are never in the
  * repository, so this is not a test and CI does not run it.

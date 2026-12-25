@@ -40,7 +40,7 @@ Cloudflare D1 database).
 
 ## Following edits to the chart
 
-A chart is **fixed in place** (`overwriteSong`, `VARIANTS.md`, "Editing a chart"), and the fix reaches other devices
+A chart is **fixed in place** (`overwriteSong`), and the fix reaches other devices
 by sync, with no record of what it was before; and a song's setlists each have their own annotations,
 some shared and some on other devices. So an annotation cannot be moved by hooking the edit. It finds
 its place again from what it keeps and the chart as it is (`annotations/anchor.ts`):
@@ -133,12 +133,11 @@ scales with the font on that musician's own devices.
   the rest. Private annotations go to no one else: they sync only to the person's own devices, through their
   account (`overlay-sync.ts`). A device that has never synced a setlist's overlay, and has some of its own (set up
   again, and written before the first sync), keeps both: the annotations of each, by id, the later where both have one.
-- The export zip carries shared annotations (they are in the setlist JSON); private annotations are not
-  exported, like section visibility.
-- A setlist is one file and a conflict is "Drive wins" (`SYNC_ARCHITECTURE.md`). Only the people who
-  control a setlist change it (docs/PERSONAL_LAYER.md), so two people editing shared annotations at once
-  is rare. Every annotation keeps an id and a `modified` stamp. Private annotations are never in the
-  file, so a conflict cannot touch them.
+- The export zip carries shared annotations (they are in the setlist JSON). Private ones are in it only when the
+  person leaves "Include my own settings and annotations" ticked (docs/PERSONAL_LAYER.md, "Export").
+- Two people can change shared annotations at once only if both control the setlist (docs/PERSONAL_LAYER.md), so
+  it is rare; it is merged as any field of an entry is (`SYNC_ARCHITECTURE.md`). Every annotation keeps an id and a
+  `modified` stamp. Private annotations are never in the setlist, so a conflict cannot touch them.
 
 ## Not built yet
 
