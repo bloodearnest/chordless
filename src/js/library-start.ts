@@ -1,5 +1,5 @@
 /**
- * Starting the app on libraries (docs/DEVICE_LIBRARIES.md, "Moving each device"): make the libraries from the spaces if they
+ * Starting the app on libraries (docs/DEVICE_LIBRARIES.md, "Moving a device"): make the libraries from the spaces if they
  * are not made, then check each one the move left waiting on a sync (`syncAfter`) against the server. Online, that is a
  * blocking screen with Skip; offline, or signed out, or failed, the app opens at once with a note, and the library stays
  * waiting, so the next start tries again. Nothing is ever lost by not waiting: the move copied everything.

@@ -425,7 +425,7 @@ export interface Space {
   /** Set once the space is shared with a team */
   team?: TeamLink
   /**
-   * Set once a Personal space has moved to Chordless's server (docs/CENTRAL_STORAGE.md, step 5): its personal library, and
+   * Set once a Personal space has moved to Chordless's server (docs/CENTRAL_STORAGE.md): its personal library, and
    * when. It syncs there from then on and never with Drive again
    */
   server?: { libraryId: string; movedAt: string }

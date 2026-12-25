@@ -1,6 +1,6 @@
 /**
  * Setlists across all of the device's spaces, so that a page need not be "in" one space to show
- * them (docs/CENTRAL_STORAGE.md, phase 0). A setlist id is a random UUID and is taken to be unique
+ * them (docs/SPACES.md). A setlist id is a random UUID and is taken to be unique
  * across spaces (D1 will enforce it): the URL is `/setlist/<id>`, and the space is found from it.
  */
 import type { Setlist, SongWithContent, Space } from './data-types.ts'

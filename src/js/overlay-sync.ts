@@ -1,6 +1,6 @@
 /**
- * What a person keeps for themselves, synced through their account (docs/PERSONAL_LAYER.md, docs/CENTRAL_STORAGE.md
- * step 5): the overlay of each setlist (its state and private annotations, the songs added for oneself), of each
+ * What a person keeps for themselves, synced through their account (docs/PERSONAL_LAYER.md, docs/CENTRAL_STORAGE.md):
+ * the overlay of each setlist (its state and private annotations, the songs added for oneself), of each
  * song (the sections and pad set chosen for it: a capo is the setlist's, in its state) and the settings that describe the person, as
  * `personal-layer.ts` lists them for an export. The media player's state is not here, nor is anything of the device.
  *

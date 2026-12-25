@@ -39,13 +39,10 @@ also lets Chrome grant persistent storage.
 
 ## Recovering after the storage has been cleared
 
-The first plan for this, a copy of the sign-in kept by the Worker in a cookie and a re-sync of the space from Google
-Drive, is **dropped** (2026-12-03): the Drive sync is gone (docs/SYNC_ARCHITECTURE.md), and a space that has moved to
-Chordless keeps its data on the server (docs/CENTRAL_STORAGE.md). After an eviction the person signs in again and the
+The data is on the server (docs/CENTRAL_STORAGE.md). After an eviction the person signs in again and the
 device pulls the library and setlists back. What is lost is what was never synced, and what only the device kept. So the
-cure is the sign-in, and the prevention is the nag above and syncing early and often. Whether signing in again after a
-wipe should be made easier than it is (the cookie idea would have helped a signed-in session survive) is open; it is an
-auth change, to be reviewed with the owner before anything is built.
+cure is the sign-in, and the prevention is the nag above and syncing early and often. Making it easier to sign in again is the
+last section.
 
 ## Telling whether it was cleared (built)
 

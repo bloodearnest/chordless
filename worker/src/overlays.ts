@@ -1,5 +1,5 @@
 /**
- * What a person keeps for themselves, on the server (docs/PERSONAL_LAYER.md, docs/CENTRAL_STORAGE.md step 5): their overlay
+ * What a person keeps for themselves, on the server (docs/PERSONAL_LAYER.md, docs/CENTRAL_STORAGE.md): their overlay
  * of each setlist and of each song, and the settings that describe them, as one document the account owns. Only the
  * signed-in account reads or writes its own, and nothing of it is kept by a shared cache. The Worker checks the document
  * is of the shape and size it should be and that the settings are known ones; what is in a setlist's or song's overlay

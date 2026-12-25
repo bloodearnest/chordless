@@ -144,7 +144,7 @@ shapes:
   library is **answered: it may** (user, 2026-12-05): a person with access through their church's CCLI licence may store and
   change songs for their own use. What they may not do is give them to another church. So the copy stays in the person's
   own library and account, is never offered to a church library except by the existing explicit promotion
-  (`docs/CENTRAL_STORAGE.md`, step 9, where the receiving church's own licence is the question), and its provenance
+  (`docs/CENTRAL_STORAGE.md`, where the receiving church's own licence is the question), and its provenance
   (`import_source`, CCLI number, `variant_of`) is kept so the rule can be applied. **Leaving the church:** removing
   any personal copies is the person's own responsibility (user, 2026-12-05). The app does not remove them when a membership
   ends, and says so where it makes the copy ("a copy for your own use while you have access through your church's licence;

@@ -1,5 +1,5 @@
 /**
- * A library's pad sets (docs/CENTRAL_STORAGE.md, step 6): a church's or a person's own. The list of sets, with their
+ * A library's pad sets (docs/CENTRAL_STORAGE.md): a church's or a person's own. The list of sets, with their
  * names, is a JSON column of the library's row in D1 (`libraries.pad_sets`); the audio is private R2, `library/<library>/pads/<set>/<key>.mp3`, streamed to
  * the device and kept nowhere else. The routes and their rules are a team space's (team-pads.ts): any member reads and
  * adds, a set or a key already there is replaced only by an admin, and a person in their own library is its admin. What

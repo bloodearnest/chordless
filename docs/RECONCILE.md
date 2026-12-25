@@ -135,7 +135,7 @@ bindings must not rot:
 
 ## Storage and sync (approved 2026-12-20)
 
-**Where: a JSON document on the song's row, `library_songs.form`**, drawn in [D1_SCHEMA_0038.svg](D1_SCHEMA_0038.svg) (the
+**Where: a JSON document on the song's row, `library_songs.form`**, drawn in [D1_SCHEMA.md](D1_SCHEMA.md) (the
 new column in orange; the migration, `0038_song_form.sql`, is written when this is approved). It is what
 `docs/SCHEMA_RULES.md` calls a document: read and written whole with its song, never filtered or joined by, as
 `library_songs.detection` (migration 0032) is. So, as `detection` does:
