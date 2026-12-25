@@ -199,8 +199,6 @@ tests
 import (SongSelect and email)
 - adding the same song twice to set lists
 - handle numbers on import (need to get an original key)
-- email import: remove the old `/import-setlist#<setlist>` links (decodeImport's fragment path, `launch.ts` and
-  `incoming-link.ts` for it, `email-link-for.ts` in the tests): due since 2026-12-08
 - email import: an address that is not the account's (forwarded from a work address) cannot reach what it sent; let
   an account add another address, proved by a code, if people need it
 - email import, if blocking proves painful: "Create without the missing songs" (their titles in the setlist's notes),
