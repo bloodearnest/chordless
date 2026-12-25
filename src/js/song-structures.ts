@@ -229,8 +229,8 @@ const CODE_TEXT: Record<string, [plain: string, numbered: string]> = {
 }
 
 /**
- * A section's short code: "V", "C" or "B" for a verse, a chorus or a bridge ("V1"), and three letters for any other: its kind's ("Tag"),
- * else the first three of its name, with a number in the third one's place ("Ta2a")
+ * A section's short code: "V", "C" or "B" for a verse, a chorus or a bridge ("V1"), "PC" for a pre-chorus, and three letters for any
+ * other: its kind's ("Tag"), else the first three of its name, with a number in the third one's place ("Ta2a")
  */
 export function codeOf(section: StructureSection): string {
   const number = /(\d+[a-z]?)\s*$/i.exec(section.name)?.[1]
@@ -241,7 +241,7 @@ export function codeOf(section: StructureSection): string {
   return number ? `${code.slice(0, 2)}${number}` : code
 }
 
-/** Runs as one short line, for where there is little room: "V1 Pc1 C×2 B" */
+/** Runs as one short line, for where there is little room: "V1 PC1 C×2 B" */
 export function shortSummaryOf(runs: Run[]): string {
   return runs
     .map(({ section, times }) =>

@@ -348,23 +348,23 @@ describe('runs: a section and how many times it is sung in a row', () => {
         { section: { id: 'x', name: 'Spontaneous', kind: 'other' }, times: 1 },
         { section: { id: 'y', name: '', kind: 'other' }, times: 1 },
       ]),
-      'V1 Pc2a C×2 Spo ?'
+      'V1 PC2a C×2 Spo ?'
     )
   })
 
-  it('have a code of three letters for every kind but a verse, a chorus and a bridge, no two the same, with a number in the third one’s place', () => {
+  it('have a code of three letters for every kind but a verse, a chorus, a bridge and a pre-chorus, no two the same, with a number in the third one’s place', () => {
     const kinds =
       'verse chorus bridge pre-chorus post-chorus intro instrumental interlude turnaround ending outro tag vamp riff coda'.split(
         ' '
       )
     const plain = kinds.map(kind => codeOf({ id: 'q', name: kind, kind }))
     const numbered = kinds.map(kind => codeOf({ id: 'q', name: `${kind} 1`, kind }))
-    for (const code of plain.slice(3)) assert.match(code, /^[A-Z][a-z]{2}$/)
-    for (const code of numbered.slice(3)) assert.match(code, /^[A-Z][a-z]1$/)
+    for (const code of plain.slice(5)) assert.match(code, /^[A-Z][a-z]{2}$/)
+    for (const code of numbered.slice(4)) assert.match(code, /^[A-Z][a-z]1$/)
     assert.equal(new Set(plain).size, 15)
     assert.equal(new Set(numbered).size, 15)
-    assert.deepEqual(plain.slice(0, 4), ['V', 'C', 'B', 'Pch'])
-    assert.deepEqual(numbered.slice(0, 4), ['V1', 'C1', 'B1', 'Pc1'])
+    assert.deepEqual(plain.slice(0, 5), ['V', 'C', 'B', 'PC', 'PoC'])
+    assert.deepEqual(numbered.slice(0, 5), ['V1', 'C1', 'B1', 'PC1', 'Po1'])
     assert.equal(codeOf({ id: 'q', name: 'Tag 2a', kind: 'tag' }), 'Ta2a')
   })
 

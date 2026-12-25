@@ -2187,17 +2187,17 @@ song-bar-show-both = Lyrics and chords
 song-bar-show-mixed = Mixed
 # The pads a song plays with where none is chosen for it: the set chosen in Preferences (named beside it).
 song-bar-pads-usual = Your usual pads
-# A section's short code, in the order a song is sung ("V1 Pc1 C×2 B Tag"). One for each kind of section, no two the same.
-# A verse, a chorus and a bridge are one letter ("B1"); every other is three, and with a number, that is in the third letter's place
-# ("Ta1", and "Ta1a" for a part of it). So the two letters
-# before a number are no other kind's either: Intro, Instrumental and Interlude are "In1", "Is1" and "It1".
+# A section's short code, in the order a song is sung ("V1 PC1 C×2 B Tag"). One for each kind of section, no two the same.
+# A verse, a chorus and a bridge are one letter ("B1"), and a pre-chorus is "PC" ("PC1"); every other is three,
+# and with a number, that is in the third letter's place ("Ta1", and "Ta1a" for a part of it). So the two letters before a number
+# are no other kind's either: Intro, Instrumental and Interlude are "In1", "Is1" and "It1".
 section-code-verse = V
 section-code-verse-numbered = V{ $number }
-section-code-pre-chorus = Pch
-section-code-pre-chorus-numbered = Pc{ $number }
+section-code-pre-chorus = PC
+section-code-pre-chorus-numbered = PC{ $number }
 section-code-chorus = C
 section-code-chorus-numbered = C{ $number }
-section-code-post-chorus = Pos
+section-code-post-chorus = PoC
 section-code-post-chorus-numbered = Po{ $number }
 section-code-bridge = B
 section-code-bridge-numbered = B{ $number }
