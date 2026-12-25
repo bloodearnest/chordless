@@ -123,6 +123,7 @@ leader's name and email, and the address it came from: never a PDF, the body, or
 
 ## A PDF shared to the app
 
+Email apps do not share an email to a web app, so Share To is not a way in for a whole email.
 WhatsApp cannot share text messages, or a selection of messages, to another app, so a whole setlist
 cannot come that way. A downloaded PDF can: Share on it, then Chordless (the manifest's
 `share_target` accepts `application/pdf`; Chromium only, so Android and installed Windows). The
