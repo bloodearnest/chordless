@@ -104,7 +104,7 @@ Once the first trace has created the dataset, configure alerts from GitHub witho
 | Caught and swallowed errors | the page's `catch` blocks that only log (a failed save of a preference, the setlist's state or an annotation, a pad's cache, the overlays' sync, ...) call `reportError(error, { 'chordless.error.where': '<place>' })`; the Worker's (an email that did not send, a live room not told, a derived chart that failed) call `recordError`. A `console.error` alone is not telemetry: the rule is that a handled error is also reported | a `chordless.error` span (page, `chordless.error.where` says where) or an `exception` on the request's span (Worker). Not yet: the Worker's `scheduled` and `email` entry points have no span, and `score-pdfjs.ts` is shared with the Worker so it cannot import the page's telemetry |
 
 The session's routes say on the Worker's span what became of it, in `chordless.auth.session_result`: `issued` (a sign-in),
-`upgraded`, `refreshed` or `invalid` (`/session/token`), and, for `/session/cookie`, which the app asks each time it
+`too_old` (a page from before sessions, told to sign in again), `refreshed` or `invalid` (`/session/token`), and, for `/session/cookie`, which the app asks each time it
 starts (its span is `chordless.auth.cookie`, with `chordless.auth.cookie_status`), `cookie_set` (the cookie was
 good, and is set again), `swapped` (a refresh token from before the cookie became it) or `signed_out`. "Why was
 this device signed out?" starts at `chordless.auth.session_result` in (`invalid`, `signed_out`) by `user_agent.original`.
@@ -451,7 +451,7 @@ idle, only if reports are on, and again when they are turned on.
 
 - `traced(name, attributes, fn, { trackCalls })`: a span that records how it ended (`chordless.outcome`,
   an exception on error). With `trackCalls` it also counts the Worker calls made while it
-  runs (`timedFetch('worker')` in `callWorker`): `chordless.sync.worker_calls`, `errors`. (`drive_calls` and `drive_ms_*` are still sent, and are always 0.) Each call
+  runs (`timedFetch` in `callWorker`): `chordless.sync.worker_calls`, `errors`. Each call
   is also a span (see Context propagation). Only one sync runs at a time (the sync lock), so the one
   "tracked" span is a module variable, not async context.
 - `chordless.error` is an unhandled error, an unhandled rejection, or a `toast()` error:
@@ -514,7 +514,6 @@ is worth one). A share's is: `chordless.share.open` above, and the Worker's span
   only `Content-Length` gives a size (`http.response.body.size`; our
   Worker's answers mostly have none).
 
-- `drive_calls` and `drive_ms_*` on a sync's span, which nothing adds to, can go.
 - Honeycomb's limits on columns for a dataset: attribute names are not a fixed list, so junk names from a sender that is not a browser could fill it.
 
 ### The PDF route (`POST /api/print/pdf`)

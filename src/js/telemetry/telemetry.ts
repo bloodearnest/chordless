@@ -26,21 +26,15 @@ const NAME = 'chordless'
 /** What `traced` is given when reports are off: every call on it does nothing */
 const NO_SPAN = trace.wrapSpanContext(INVALID_SPAN_CONTEXT)
 
-type CallKind = 'drive' | 'worker'
-
 interface CallStats {
-  calls: Record<CallKind, number>
-  ms: Record<CallKind, number>
-  slowest: Record<CallKind, number>
+  calls: number
   errors: number
   /** What the sync counted itself (`tally`), by attribute name */
   counts: Record<string, number>
 }
 
 const newStats = (): CallStats => ({
-  calls: { drive: 0, worker: 0 },
-  ms: { drive: 0, worker: 0 },
-  slowest: { drive: 0, worker: 0 },
+  calls: 0,
   errors: 0,
   counts: {},
 })
@@ -67,7 +61,7 @@ function recordFailure(span: Span, error: unknown): void {
 /**
  * Run `fn` in a span of its own, with what is known at the start as attributes, and `outcome` set
  * to `ok` or `error` by how it ends (an error is recorded and thrown again). With `trackCalls`,
- * the Drive and Worker calls made meanwhile (`timedFetch`) are counted on it.
+ * the calls to the Worker made meanwhile (`timedFetch`) are counted on it.
  */
 export async function traced<T>(
   name: string,
@@ -92,13 +86,10 @@ export async function traced<T>(
     throw error
   } finally {
     if (mine) {
-      const { calls, ms, slowest, errors, counts } = mine.stats
+      const { calls, errors, counts } = mine.stats
       span.setAttributes({
         ...counts,
-        'chordless.sync.drive_calls': calls.drive,
-        'chordless.sync.drive_ms_total': Math.round(ms.drive),
-        'chordless.sync.drive_ms_max': Math.round(slowest.drive),
-        'chordless.sync.worker_calls': calls.worker,
+        'chordless.sync.worker_calls': calls,
         'chordless.sync.errors': errors,
       })
       tracked = outer
@@ -148,16 +139,14 @@ export function recordSpan(name: string, attributes: Attributes): void {
 }
 
 /**
- * A call to Drive or the Worker, counted on the sync running now, if one is. `status` is the HTTP
+ * A call to the Worker, counted on the sync running now, if one is. `status` is the HTTP
  * status, or 0 when there was no answer. (The totals stay on the sync's span, so that they are there
  * even if the calls' own spans are one day sampled.)
  */
-export function countCall(kind: CallKind, ms: number, status: number): void {
+export function countCall(status: number): void {
   if (!tracked) return
   const { stats } = tracked
-  stats.calls[kind]++
-  stats.ms[kind] += ms
-  stats.slowest[kind] = Math.max(stats.slowest[kind], ms)
+  stats.calls++
   if (failed(status)) stats.errors++
 }
 
@@ -170,23 +159,21 @@ export function tally(attribute: string, count = 1): void {
   tracked.stats.counts[attribute] = (tracked.stats.counts[attribute] ?? 0) + count
 }
 
-/** A call that did not work: no answer, or a refusal (a 404 is Drive's way of saying there is no such file) */
+/** A call that did not work: no answer, or a refusal (a 404 only says that there is no such thing) */
 const failed = (status: number): boolean => status === 0 || (status >= 400 && status !== 404)
 
 /**
- * `fetch`, for the Drive and Worker calls of the sync, the token refresh and the pages: the call is
+ * `fetch`, for the calls to the Worker of the sync, the token refresh and the pages: the call is
  * counted on the sync running now (`countCall`), and made with the sync (or `parent`, where there is
  * none: a token refresh) as the active span, which the fetch instrumentation (fetch.ts) makes the
  * parent of the call's span. Past the budget of a sync the calls are made as if the sync were not
  * reported, so they are not either.
  */
 export function timedFetch(
-  kind: CallKind,
   base: typeof fetch = (input, init) => fetch(input, init),
   parent?: () => Span | undefined
 ) {
   return (async (input, init) => {
-    const started = performance.now()
     const owner = tracked?.span ?? parent?.()
     let parentContext = owner ? trace.setSpan(context.active(), owner) : context.active()
     if (owner && tracked) {
@@ -199,10 +186,10 @@ export function timedFetch(
     }
     try {
       const response = await context.with(parentContext, () => base(input, init))
-      countCall(kind, performance.now() - started, response.status)
+      countCall(response.status)
       return response
     } catch (error) {
-      countCall(kind, performance.now() - started, 0)
+      countCall(0)
       throw error
     }
   }) as typeof fetch
