@@ -1,6 +1,6 @@
 # CCLI and SongSelect: what the terms mean for Chordless
 
-Summaries, not legal advice; the terms can change without notice. The current app stores no copyrighted content on Chordless servers. The planned R2 backend changes this; see [CENTRAL_STORAGE.md](CENTRAL_STORAGE.md).
+Summaries, not legal advice; the terms can change without notice. Chordless keeps song charts, lead sheets and source PDFs in its own private storage, for a church's members or for one person's own library; see [CENTRAL_STORAGE.md](CENTRAL_STORAGE.md).
 
 What the SongSelect Terms of Use say that matters here (a summary, not legal advice; the terms can
 change without notice):

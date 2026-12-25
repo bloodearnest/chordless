@@ -36,18 +36,17 @@ sign-in model are in SPACES.md. Sync itself is described in SYNC_ARCHITECTURE.md
 ## Licensing and why links expire
 
 Churches using Chordless are expected to hold a CCLI licence, and to share charts
-with members of their church, which the licence covers. Chordless never hosts charts
-itself: they live on devices and, for a church or a moved space, in Chordless's own storage; an older link's file is in
-the church's Google Drive.
+with members of their church, which the licence covers. Charts live on devices and in
+Chordless's own private storage, where the Worker serves them only to the church's members (or,
+for a personal library, to its owner). A share link is the one way for anyone else to read them.
 
 Share links put charts behind a public URL, so the risk is not the church's use but
 a crawler finding a link and a copyright takedown notice following. Two defences:
 
-- **Encryption:** the shared file is encrypted, and the key is only in the part of
-  the link after `#`, which browsers never send to a server. The file alone is
-  useless to anyone who finds it.
-- **Expiry:** if a full link does leak, it stops working two weeks after the
-  service.
+- **An unguessable link:** it holds a long random token, so it can only be opened by
+  someone who was given it.
+- **Expiry:** if a link does leak, it stops working two weeks after the setlist's date, or
+  when the leader stops it.
 
 ---
 
