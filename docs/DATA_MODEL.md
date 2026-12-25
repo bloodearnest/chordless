@@ -29,7 +29,7 @@ A refused shared write stays local, with the refusal recorded on its operation. 
 exist without a local `songs`/`chordpro` record. Chart and audio content stay in their separate
 stores; only the index metadata is sent to D1 (a variant's `isDefault`, `variantOf`, label and where it came from are columns of
 `library_songs`: migration 0015). Drive handles no collection any more: the existing Teams moved into a church
-(docs/CUTOVER.md) and a Personal space moves at its next sync. See [D1_PHASE1_PLAN.md](D1_PHASE1_PLAN.md).
+and a Personal space moves at its next sync. How the outbox works: [SYNC_ARCHITECTURE.md](SYNC_ARCHITECTURE.md), "The rules it is built on".
 
 For a space still linked to a Drive folder, each record also carries the metadata of its Drive file (`fileRef`,
 `fileModified`, `lastSyncedAt`, `syncedContentHash` (`_lastSyncHash` on older records), etc.). A space that has moved to Chordless leaves

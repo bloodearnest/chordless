@@ -25,6 +25,32 @@ For the proposed move from full reads to a change feed, see [Sync only what chan
   that was away (`learnOfMove`, `team-memberships.ts`).
 - **Live:** the channel carries only "changed" (which may name a setlist's id and its version number), never a setlist, chart or key (docs/LIVE_SYNC.md).
 
+## The rules it is built on
+
+Settled when setlists first moved to the Cloudflare D1 database (2026-11-20), and still what the code does:
+
+- **It is not shaped like the Drive sync.** That was built around a list of changes because listing Drive was slow. D1 is
+  not, so a space's setlists are read whole, with an ETag so that an unchanged space is a 304. (CHANGE_FEED_PLAN.md proposes
+  a feed, now that libraries are bigger.)
+- **No tombstones for setlists.** One that is missing from the answer is deleted, unless it has an edit waiting here. A
+  setlist made offline is therefore never mistaken for one the server deleted.
+- **A write names the version it was made from.** If the row has moved on, the write is refused and the answer holds the row
+  as it is now. The `UPDATE` checks the version and a trigger on the table (`setlists_version`) refuses it too, so no code
+  path can forget the rule.
+- **On a conflict the device merges three ways** (`space-data-merge.ts`): the base it edited, its own record and the
+  server's. A field changed only here is kept, and one changed only there is taken. Entries are matched by song id, and the
+  server's order stands unless this person moved something. Where both changed the same field, the change made here is
+  reapplied (it is the later one) and a toast says so.
+- **An edit and its place in the outbox are saved together**, in one transaction. Edits of one record are combined, keeping
+  the first base, and each has a new id, so that the answer to an older edit cannot remove a newer one.
+- **Sent at once, with no delay.** Reconnecting, showing the page, the Sync button and the minute's tick try again. A Web
+  Lock for each space stops two tabs sending together.
+- **An edit that is refused for good is kept here** and not sent again by itself. The toast gives the reason and offers to
+  try again. What the server says next is still merged in, so one refused edit does not freeze a setlist.
+- **Two copies of one chart become one.** If a device sends a song whose chart the library has under another id, the device
+  points its setlists at that song and drops its own. A chart that differs by a word is another version, and merging those is
+  for a person to do.
+
 ## When the answer to a write is lost
 
 A write the server applied, whose answer never reached the device, is unknown to the device: the edit is still in

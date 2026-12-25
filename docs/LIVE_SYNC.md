@@ -3,8 +3,7 @@
 When someone changes a setlist, the other people who have it open see the change in seconds, not at
 the next 60 second tick. There is nothing to switch on: opening a setlist joins its room (2026-11-30;
 before, a Go live button did). **Status: built (2026-10-26), not yet tried on real devices, so the speed
-below is an estimate.** What is open, and the wake lock, is in
-[LIVE_MODE.md](LIVE_MODE.md); the sync this speeds up is in [SYNC_ARCHITECTURE.md](SYNC_ARCHITECTURE.md);
+below is an estimate.** The sync this speeds up is in [SYNC_ARCHITECTURE.md](SYNC_ARCHITECTURE.md);
 spaces and roles are in [SPACES.md](SPACES.md); share links are in [SHARING.md](SHARING.md).
 
 ## The idea: a trigger, not a channel for content
@@ -131,6 +130,28 @@ Durable Object named by the share file's id (`SHARE_ROOM`, migration v2).
   of a setlist that has a room, and not otherwise (a Personal space has none). It is not a button.
 - **Out of sight.** The channels are let go `AWAY_MS` (5 minutes) after the app is hidden (the system drops a
   background socket anyway, and it costs the battery) and joined again, with one fetch, when it is shown.
+
+## There is no live mode
+
+There was: a Go live button, a record in `localStorage`, the screen kept awake on every page and the channels above. It was
+taken out (2026-11-30) because nobody found it, and nothing it did needs a switch. Do not bring it back.
+
+- **The setlist that is open** is all that is left of it (`live.ts`, in memory only; `goLive` and `leaveLive` are names from
+  the mode). The views set it, `LiveSync` reads it for the rooms to join, and telemetry for a session id. It holds a URL and
+  not a setlist's id, because a share's URL is what opens it.
+- **The screen stays awake** while a setlist or a share is open (`WakeLockController.hold()`), if "Keep the screen awake" is
+  on, up to the idle limit (`keepAwakeLimitMs`). The browser drops the lock when the page is hidden, so it is asked for again
+  when the page is shown.
+- **Edit mode stays available** while playing: a wrong capo or a late song is what it is for (CLAUDE.md, "be permissive in the
+  moment").
+
+What the web platform does not give us, so that it is not tried again:
+
+- **Fullscreen** (`requestFullscreen()`) was tried and dropped: Android shows a popup that has to be swiped away, iOS
+  ignores it, and on a desktop it is rarely wanted.
+- **The manifest's `display`** is for the whole installed app and cannot differ by view.
+- **Do Not Disturb** cannot be turned on from a page. The most we can do is describe the iOS Shortcut or Android routine that
+  does it when Chordless opens.
 
 ## Decisions
 

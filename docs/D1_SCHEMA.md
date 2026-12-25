@@ -12,7 +12,7 @@ Migration `0037_activity_digest.sql` adds the daily email of library activity fo
 Migration `0038_song_form.sql` adds a song's form, the sections it has, which parts of its chart and lead sheet each is, and the order sung, as a JSON document on the song's row: `library_songs.form`, in orange (`RECONCILE.md`, "Storage and sync"). [Schema after 0038](D1_SCHEMA_0038.svg).
 
 Grey tables exist today (`migrations/0001` to `0010`); the colours are the phase that adds each one (the CCLI usage report, phase 2, needs no table of its own)
-([CENTRAL_STORAGE.md](CENTRAL_STORAGE.md), [D1_PHASE1_PLAN.md](D1_PHASE1_PLAN.md)). The foreign keys, `CHECK`s and
+([CENTRAL_STORAGE.md](CENTRAL_STORAGE.md)). The foreign keys, `CHECK`s and
 indexes are in the pictures below and in `migrations/`.
 
 Choices worth reviewing:
@@ -21,7 +21,7 @@ Choices worth reviewing:
   `space_setlists`, `space_setlist_songs` (a setlist's entries as rows), `space_people` and `space_pad_sets`.
   Real columns mean D1 can be queried (the CCLI usage report is a join) and foreign keys can be used.
 - **No change feed and no tombstones.** A space's data is read whole, in one query per table
-  (D1_PHASE1_PLAN.md, "Space data and its sync"), so a deleted row is just absent. `version` is only there so a
+  (SYNC_ARCHITECTURE.md, "The rules it is built on"), so a deleted row is just absent. `version` is only there so a
   write based on an out-of-date row is refused (409); `modified_at` is for people, the ETag and reports.
 - **ULIDs for all new ids**; existing uuids stay as they are. The primary keys lead with `space_id`, so rows
   cluster by space either way.

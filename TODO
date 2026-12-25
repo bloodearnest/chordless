@@ -149,8 +149,13 @@ storage/sync
 - a change made just before the app is closed may not be sent until it is next opened: the plan is
   docs/BACKGROUND_SYNC.md (the service worker sends the outbox where the browser allows, Chrome on Android
   first). `chordless.setlist.unsent_on_leave` says how often it happens (docs/OBSERVABILITY.md)
-- privacy-preserving analytics (cookieless, with song popularity by CCLI number): the plan and its constraints are in
-  docs/ANALYTICS.md
+- privacy-preserving analytics (cookieless: Plausible, GoatCounter, Umami or Cloudflare Web Analytics; how the app behaves is
+  separate and built, docs/OBSERVABILITY.md). Send the script and its events through the Worker, so the
+  Content-Security-Policy stays 'self' and ad blockers leave it alone. Count the type of page only: never a song's title,
+  lyrics, a setlist's name, the ids in /setlist/<id> and /songs/<id>, or who is signed in. None in dev or the tests. Devices
+  are often offline, so it undercounts. Song popularity: one event when a song is added to a setlist, with its CCLI number,
+  only if that is all digits (4 to 9), never the title in its place (GoatCounter can put it in the event's name, Plausible in a
+  property on some plans, Cloudflare has no events). Change src/privacy.html in the same pull request
 - tighten the Content-Security-Policy (drop `style-src-attr 'unsafe-inline'`, Trusted Types, `upgrade-insecure-requests`,
   a `report-to`) and check the service worker's own fetches and Safari: docs/BUILD.md, "Tightening the Content-Security-Policy"
 - richer PWA install UI (Chrome's devtools manifest tab warns): add "screenshots" to
@@ -230,6 +235,9 @@ sharing
   device apart from the set, so an update of the set does not lose them (docs/SHARING.md)
 
 library
+- track prepared vs played (in the README as "Coming soon"; no design yet): a team often prepares more songs than it plays.
+  A way to say which songs of a setlist were actually played, so that a song's history (Times Played, Recent Plays, "Last
+  played") and planning go by that and not by what was prepared
 - lyrics full-text search is built (docs/SEARCH.md). Not built: matchLibrary's "line of the words" step still scans
   instead of using the index; a stored index if libraries grow; ranking a title that is the word above one that has
   it; apostrophe contractions and ends of words ("singin'")
