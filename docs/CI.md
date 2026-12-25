@@ -449,7 +449,7 @@ One run, in order, so a deploy never runs before what it depends on:
    hash and checks it against the build job's output. It also checks the unstamped
    `version.json`, excluded from its own hash. The upload includes the generated
    `client/.assetsignore` and fails on any other hidden path. Only then are the Worker's secrets checked
-   (`check-prod-secrets.ts`), the [client release](#client-release-records) is assigned, `wrangler deploy` runs from the labelled artifact, `scripts/ci/smoke.sh` waits
+   (`check-prod-secrets.ts`), the [client release](#client-release-records) is assigned, `wrangler deploy` runs from the labelled artifact (its message, in Cloudflare's list of versions, is the release, the build's hash and the commit), `scripts/ci/smoke.sh` waits
    for the site to run that hash and answer (the same script runs in every pull request's checks, on a local preview of the build: `just smoke`, so a deploy does not find first that it asks for a route that is gone; the migrations of the register of teams' D1 database,
    `migrations/`, are applied between the two, after a restore point for the database is noted in the job's
    summary (D1 Time Travel: `docs/MIGRATIONS.md`, "Backing up first"); they only add, so the previous Worker still runs on
@@ -510,7 +510,7 @@ does not record another deployment. The deploy job has no access to the Worker's
 
 ## Next
 
-Nothing planned here that is not in `infra/TODO` (a rollback drill, a deploy freeze, the Honeycomb stack in CI).
+Nothing planned here that is not in `infra/TODO` (a deploy freeze, the Honeycomb stack in CI).
 
 ## Client release records
 
