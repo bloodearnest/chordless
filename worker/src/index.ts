@@ -1,8 +1,7 @@
 /**
  * Chordless - Cloudflare Worker
  *
- * - Exchanges auth codes for tokens, encrypts refresh tokens as JWE blobs
- * - Refreshes access tokens on-demand
+ * - Signs people in, and keeps their sessions
  * - Serves share links' page preview tags
  * - Serves the team spaces' API, over D1 and their live rooms (Durable Objects)
  * - Answers the setlist emails forwarded to the import address

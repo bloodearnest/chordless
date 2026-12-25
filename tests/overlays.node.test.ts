@@ -15,7 +15,6 @@ test('what a person keeps is one document of theirs alone, versioned, and reache
     SESSION_SIGNING_KEY: key(),
     GOOGLE_CLIENT_ID: 'test',
     GOOGLE_CLIENT_SECRET: 'test',
-    JWE_ENCRYPTION_KEY: key(),
     ASSETS: { fetch: async () => new Response() },
   } satisfies Env
   const run = (text: string, ...values: (string | null)[]) => sql.prepare(text).run(...values)

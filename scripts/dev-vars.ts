@@ -2,7 +2,7 @@
 // `just dev-vars`. Nothing secret is printed.
 //
 // - GOOGLE_CLIENT_ID: the dev client in .env.development
-// - JWE_ENCRYPTION_KEY and SESSION_SIGNING_KEY: made new, if there are none
+// - SESSION_SIGNING_KEY: made new, if there is none
 // - GOOGLE_CLIENT_SECRET: not in gcloud or Terraform (the console shows it once, at creation, or
 //   makes a new one): taken from the environment variable DEV_CLIENT_SECRET, or asked for
 //
@@ -39,7 +39,6 @@ const fill = async (name: string, make: () => string | Promise<string>) => {
   if (values[name]) filled.push(name)
 }
 
-await fill('JWE_ENCRYPTION_KEY', () => randomBytes(32).toString('base64'))
 await fill('SESSION_SIGNING_KEY', () => randomBytes(32).toString('base64'))
 await fill(
   'GOOGLE_CLIENT_SECRET',
@@ -58,7 +57,5 @@ writeFileSync(FILE, fillTemplate(readFileSync('.dev.vars.example', 'utf8'), valu
 })
 chmodSync(FILE, 0o600)
 console.log(`Wrote ${FILE}. Filled in: ${filled.join(', ') || 'nothing (all were there)'}.`)
-const blank = ['GOOGLE_CLIENT_SECRET', 'JWE_ENCRYPTION_KEY', 'SESSION_SIGNING_KEY'].filter(
-  name => !values[name]
-)
+const blank = ['GOOGLE_CLIENT_SECRET', 'SESSION_SIGNING_KEY'].filter(name => !values[name])
 if (blank.length > 0) console.log(`Still empty: ${blank.join(', ')}.`)

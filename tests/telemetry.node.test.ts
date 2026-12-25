@@ -70,7 +70,6 @@ function setup(
   const full = {
     GOOGLE_CLIENT_ID: 'client-id',
     GOOGLE_CLIENT_SECRET: 'client-secret',
-    JWE_ENCRYPTION_KEY: btoa('k'.repeat(32)),
     SESSION_SIGNING_KEY: btoa('s'.repeat(32)),
     ASSETS: { fetch: async () => new Response('page') },
     OTLP_ENDPOINT: ENDPOINT,
@@ -522,7 +521,6 @@ test('upstream is the network unless the test says otherwise, and anything throw
       {
         GOOGLE_CLIENT_ID: 'c',
         GOOGLE_CLIENT_SECRET: 's',
-        JWE_ENCRYPTION_KEY: btoa('k'.repeat(32)),
         SESSION_SIGNING_KEY: btoa('s'.repeat(32)),
         ASSETS: { fetch: async () => new Response('page') },
         OTLP_ENDPOINT: ENDPOINT,

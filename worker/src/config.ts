@@ -27,12 +27,6 @@ const base64Bytes = (value: string) => {
 
 export const SECRETS: SecretSpec[] = [
   {
-    name: 'JWE_ENCRYPTION_KEY',
-    required: true,
-    about: 'Base64 AES-256 key for the token blobs',
-    problem: value => (base64Bytes(value) === 32 ? null : 'is not 32 bytes of base64'),
-  },
-  {
     name: 'SESSION_SIGNING_KEY',
     required: true,
     about:

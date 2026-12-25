@@ -66,7 +66,6 @@ test('a library keeps its pad sets: members add, an admin replaces, nobody else 
       },
     },
     SESSION_SIGNING_KEY: key(),
-    JWE_ENCRYPTION_KEY: key(),
     GOOGLE_CLIENT_ID: 'test.apps.googleusercontent.com',
     GOOGLE_CLIENT_SECRET: 'test-secret',
     ASSETS: { fetch: async () => new Response() },

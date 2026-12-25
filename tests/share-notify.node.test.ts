@@ -68,7 +68,6 @@ function rig() {
       }),
     },
     SESSION_SIGNING_KEY: key(),
-    JWE_ENCRYPTION_KEY: key(),
     GOOGLE_CLIENT_ID: 'test',
     GOOGLE_CLIENT_SECRET: 'test',
     ASSETS: { fetch: async () => new Response() },

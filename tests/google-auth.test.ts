@@ -121,29 +121,24 @@ describe('google-auth', () => {
       expect(fetches).to.deep.equal([{ url: '/session/cookie', body: {} }])
     })
 
-    it('gets a session from the Google blob of a device signed in before sessions, and keeps it signed in', async () => {
+    it('is signed out, and says so, on a device that holds only the Google token of a sign-in from before sessions', async () => {
       signIn({ scope: 'openid email' }, 'old-blob')
-      respondTo = url =>
-        url === '/session/cookie'
-          ? json({ error: 'signed_out' }, 401)
-          : json({ access_token: 'a', refresh_token: 'id.r', expires_in: 900 })
-      expect(await confirmSession()).to.equal('signed-in')
-      expect(fetches).to.deep.equal([
-        { url: '/session/cookie', body: {} },
-        { url: '/session/upgrade', body: { blob: 'old-blob' } },
-      ])
-      expect(await isAuthenticated()).to.equal(true)
-      // (the connection lost on the way: nothing is known, and nothing changes)
-      respondTo = url => {
-        if (url === '/session/cookie') return json({ error: 'signed_out' }, 401)
-        throw new TypeError('Failed to fetch')
-      }
-      expect(await confirmSession()).to.equal('unknown')
-      expect(await isAuthenticated()).to.equal(true)
-      // (a blob the Worker can no longer read proves nothing: signing in again is the way)
-      respondTo = () => json({ error: 'invalid_blob' }, 401)
+      respondTo = () => json({ error: 'signed_out' }, 401)
       expect(await confirmSession()).to.equal('signed-out')
+      expect(fetches, 'the token is sent nowhere').to.deep.equal([
+        { url: '/session/cookie', body: {} },
+      ])
       expect(worker.stored).to.equal(undefined)
+      clearToasts()
+    })
+
+    it('forgets an old Google token once the session is confirmed, and keeps who is signed in', async () => {
+      signIn({ scope: 'openid email', user: makeUser() }, 'old-blob')
+      const { user } = worker.stored?.metadata ?? {}
+      respondTo = () => json({ signed_in: true })
+      expect(await confirmSession()).to.equal('signed-in')
+      expect(worker.stored?.blob).to.equal('')
+      expect(worker.stored?.metadata.user).to.deep.equal(user)
     })
 
     it('finishes a previous session check before keeping a new sign-in', async () => {

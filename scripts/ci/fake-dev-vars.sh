@@ -16,7 +16,7 @@ key=$(head -c 32 /dev/urandom | base64)
 sed -nE 's/^([A-Z_]+)=.*/\1/p' .dev.vars.example | while read -r name; do
   case "$name" in
     GOOGLE_CLIENT_ID) echo "$name=$client_id" ;;
-    JWE_ENCRYPTION_KEY | SESSION_SIGNING_KEY) echo "$name=$key" ;;
+    SESSION_SIGNING_KEY) echo "$name=$key" ;;
     GOOGLE_REDIRECT_URI | OTLP_HEADERS) ;;
     *) echo "$name=ci-made-up-value" ;;
   esac

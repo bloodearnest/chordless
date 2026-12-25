@@ -10,7 +10,6 @@ How secrets are held and replaced, and what is still to do. How a person signs i
 | A session's secret (D1 `sessions`, as a hash; the session cookie on the device) | Not a key of ours: one for each session. It is not replaced when it is used (replacing it signed out devices that lost an answer), so a stolen one is good until the session is ended or goes 400 days unused. The cookie is `HttpOnly` and `SameSite=Strict`, so script on the page cannot read it, and a leak of the table gives nothing that can be presented |
 | Emailed codes and links (D1 `login_codes`) | Keyed hashes for checking, with the address and code in the clear for up to three days, so that the link's page can show the code. Six digits can be guessed, so a code has five tries, and five go to an address in an hour; the link's id is 128 random bits |
 | `GOOGLE_CLIENT_SECRET` | Used only to exchange a sign-in code. Add a new one at Google, deploy, remove the old one |
-| `JWE_ENCRYPTION_KEY` | Encrypted Google tokens, which are no longer kept. It only opens the one an old device may still hold from before sessions (`POST /session/upgrade`), to sign it in without asking. Replacing it means that such a device signs in again. **To do:** take the key, `blob.ts` and that route out once no device needs them |
 | `OTLP_HEADERS` | Honeycomb's ingest key: reports are lost until the new one is set (OBSERVABILITY.md) |
 
 ## Asking for things that are not yours
