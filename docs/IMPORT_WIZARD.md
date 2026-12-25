@@ -1,0 +1,131 @@
+# Importing a song: the queue and the steps
+
+**Status (2026-12-25): a design. Nothing is built, and the table is a proposal, to be approved from its drawing
+(`docs/SCHEMA_RULES.md`) before any code depends on it.** What an import does today is in SONG_VERSIONS.md ("Import") and
+DERIVED_CHARTS.md; what is here changes when it is saved, and what a person is shown first.
+
+## Why
+
+- **An import is saved before anyone has checked it.** A new song is in the library as soon as it arrives, and the page then says what it did.
+- **The song is never shown**, except to compare it with one the library has. Its structure is not shown at all.
+- **A SongSelect song can come in without its lead sheet**, or with one in another key. What it lacks is then hard to notice, and to put right.
+
+## What was decided (the owner, 2026-12-25)
+
+1. **Nothing is in the library until the last step.** What has arrived waits in a queue on the server.
+2. **A SongSelect song needs both its ChordPro and its lead sheet, in the same key**, to be saved. Both are always kept, with the PDF, as that
+   leaves the most options for later. There is no "import without it for now".
+3. **The one exception is a file SongSelect does not have**, and only where the bookmarklet has found that out. Files chosen by hand cannot
+   show it: the app cannot tell a file that does not exist from one that was not downloaded.
+4. **A song that is not from SongSelect is usually just a ChordPro**, and that is complete.
+5. Where the ChordPro and the lead sheet differ, the person is asked **"Which should be the default?"**, with the lead sheet
+   already chosen. Where they agree, nothing is asked. (Before this the lead sheet was the default with nothing asked: SONG_VERSIONS.md, "Decided", 2.)
+6. **Import by email comes last, and may not be needed.** SongSelect emails only PDFs, and only to its account's own address, so each would be forwarded by hand.
+   It is possible only if a chord sheet's PDF counts as its ChordPro ("The chord sheet's PDF", below: proposed, not decided).
+
+Of the 141 songs exported from SongSelect for the church, 137 have a ChordPro, and all 137 have a lead sheet in its key. The other 4 have no
+ChordPro on SongSelect; whether they have a lead sheet is not known, as the export did not ask.
+
+## The queue
+
+Every way in puts what came into one list, "Songs waiting to import": the bookmarklet, files, pasted text, and what is shared to the app.
+
+- **It is the person's own**, whichever device they are on: sent from a computer, checked on a tablet. Nobody else sees it.
+- **The parts of a song find each other**: a lead sheet joins the waiting ChordPro with its CCLI number, or else its title, and the
+  other way round, whether they come together or days apart.
+- **It is online only**, as importing is (DERIVED_CHARTS.md, "Who makes what").
+- **A song waits for 30 days** after it was last touched, and then goes. It can be removed at any time.
+
+Each song in it is one of these:
+
+| | What it says | What the person can do |
+|---|---|---|
+| incomplete | "Needs its lead sheet", "Needs its ChordPro", or "The lead sheet is in A, and the ChordPro in G" | open its SongSelect page, add or replace a file |
+| needs a decision | "You have it, with other chords", "The two differ", "Is this order right?" | go through the steps |
+| ready | new, the two agree, and the structure is sure | save it, alone or with every other that is ready, or look first |
+| nothing to do | "The same as yours" | nothing: it leaves the list |
+
+So an import of 140 songs is one press for those that are ready, and the steps only for the others.
+
+## The steps, for one song
+
+Only those that apply are shown. A new song from the bookmarklet has three: check, structure, save.
+
+1. **What came.** Shown where the song is incomplete, or came as files or text. The files, each with its key. For files it asks
+   whether the key is the song's original one, since two files that match can both be in a key somebody picked. A chart that names no key, or is written in numbers, is given one here.
+2. **You already have this song.** Shown where the library has it with other words or chords (`compareCharts`). The two side by side, and three choices: **keep both** (and which is the
+   default), **replace yours**, or **don't import it**. These do what the four choices of today do.
+3. **Check the song.** The song as a setlist draws it: the lead sheet's words and chords, its sheet music, and the ChordPro. Sections where the
+   two differ are marked, and here it asks which should be the default.
+4. **Check the structure.** The order it is sung in, which can be changed in the editor there is (`<structure-editor>`). An order from a lead sheet is only looked at.
+   One from a ChordPro alone is a guess, and says so: "Looks right" keeps it as the checked one, which is what
+   lists it beside the song in a setlist (RECONCILE.md, "Not a guess").
+5. **Save.** To the library, and to a setlist (one there is, or a new one) in a chosen key, starting from the one picked on SongSelect.
+
+**"Skip checks"** goes from any step to Save, with what is suggested. It does not skip what a SongSelect song needs.
+
+**Is it SongSelect's?** The app takes a chart with CCLI's wording in it for SongSelect's (`originOfChart`), and an arrangement
+somebody made from one can still have that wording. So step 1 has **"This is our own arrangement"**, which records it as not SongSelect's, and it then needs no
+lead sheet.
+
+**What cannot be put right here** is a wrong word or chord: the chart editor is not built (CHART_EDITOR.md). The person can replace the file, or save the song and correct it when there is an editor.
+
+## The chord sheet's PDF
+
+SongSelect's PDF of a chord sheet can be read back into a ChordPro. **Tried on 2026-12-25** with a throwaway parser, on the 12 songs there were such PDFs of,
+against SongSelect's own ChordPro of each (six of the PDFs were in another key, and were compared in that key):
+
+| | found |
+|---|---|
+| section names | 97 of 97 |
+| lines with the same words (or, with no words, the same chords) | 357 of 360 |
+| chords, the same and in the same place | 952 of 968 |
+| differences, by the detector (DERIVED_CHARTS.md) | none, in any song |
+
+The three lines missed have no words (an intro's or an instrumental's chords). Upper and lower case, spaces, bar lines and bracketed directions ("(To Ch.)") were left out of the comparison.
+
+- **How it is laid out**: a chord starts exactly where its word does, on a row of its own above the line. Section names are in bold at the left margin, a chord's small letters are
+  raised, and directions are in italics. The key, tempo and time are in the heading, and the CCLI number and licence at the foot. Sizes differ from PDF to PDF, so all are read against the size of the section names.
+- **Joined letters ("fi", "ff", "fl") come out as one unknown character**, 9 of them in 12 songs, and the comparison took them all as the same. Which it is has to come from the lead sheet's words, or the width of the character. Not tried.
+- **The heading may say "original key"**. It is not always the key SongSelect's ChordPro is in (Holy Forever: Db, and Bb), so it is something to show in step 1, not to act on.
+
+**Proposed**: such a PDF counts as the song's ChordPro, whichever way it came. The PDF is kept, and the chart says it was read from one, so that it can be read again. SongSelect's own ChordPro takes its place, with nothing asked, if it comes later.
+
+## Where it is kept
+
+**The Cloudflare D1 database** has a row for each song that waits, `account_song_imports` (`migrations/0039_account_song_imports.sql`):
+
+- It is a table, not a document on the account, since two tabs or devices add to it at once, and old ones are swept by date.
+- `body` is JSON, read and written whole: the title and CCLI number, which files it has with the key and SHA-256 of each, what the bookmarklet found SongSelect
+  not to have, the key picked, the library it goes to, and what was decided so far. The Worker checks it and caps its size.
+- `version` refuses a stale write, as elsewhere, so a lead sheet that arrives in one tab is not lost to a decision made in another.
+- **No chart is in it.** The database keeps references (CENTRAL_STORAGE.md).
+
+**R2** has the files, under the account: `account/<account id>/imports/<import id>/`. They are not under a library, as staged PDFs are now, because the person can still
+change which one the song goes to. Every read and write is checked against the account, and saving against the library, as it is today.
+
+The daily job (`runDaily`) removes the rows that have expired, and files with no row.
+
+**Saving** is as now: the device writes the song's rows and syncs them, the Worker then moves the PDF to the song, and the row is
+deleted last. If something fails between, the song is still in the queue and saving it again is the same song.
+
+## Slices
+
+Each is its own branch and pull request.
+
+| # | Slice | Done when |
+|---|---|---|
+| 1 | **Read, then save.** What an import reads and works out is a plain module that writes nothing, and saving is another. The page looks as it does | the page's tests pass, and nothing is written before saving |
+| 2 | **The queue.** The table, its routes, the files in R2, the daily sweep, the privacy page; the list, for every way in | a song sent from one device is saved from another, and a closed tab loses nothing |
+| 3 | **Check, structure, save.** Steps 3 to 5 | a new song goes through them on a 320px screen |
+| 4 | **What came, and what you have.** Steps 1 and 2, and the rule for SongSelect songs. The bookmarklet says which files SongSelect does not have | a SongSelect song without its lead sheet waits, and says why |
+| 5 | **The chord sheet's PDF**, if it is agreed. Its reader is measured on the PDFs above, on the owner's computer | a PDF of each kind makes a song |
+| 6 | **Tidying.** "Add lead sheet" goes through the same steps, and the staging under a library is taken away | one way to read a PDF |
+
+Songs already in the library are not affected: "Add lead sheet" completes one with none (SONG_VERSIONS.md, "Songs with no lead sheet").
+
+## To check while building
+
+- **Downloading both files on an iPhone, an iPad and an Android tablet**, and choosing them in Chordless. It is the way in where the bookmarklet is awkward, and it has not been tried (TODO). If it is easy, import by email is not needed.
+- **What SongSelect answers for a song with no lead sheet.** The bookmarklet must tell that from a download that failed, or a passing fault would let a song through without one.
+- **A bookmark keeps the code it was made with**, so an old one says nothing of what SongSelect lacks. Such a song waits, and the page asks for the bookmark to be set up again.
