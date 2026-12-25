@@ -122,12 +122,6 @@ header, so its `connect-src` must cover what it fetches.
 
 Below the floor (`.browserslistrc`), `public/floor.js` replaces the page with a plain "Please update your device" message and stops it loading the app. It is a classic script in syntax any browser parses, and tests `:has()` and `structuredClone` as an approximation of the floor. "Try it anyway" is remembered in localStorage, so a wrong guess never locks anyone out.
 
-The one exception to "no `<style>` elements" is the Google Picker's, which puts a single inline `<style>`
-on the page (the layout of its dialog). It is allowed by its hash in `style-src`, because without it the
-folder picker for a team space shows as bare text. The hash does not vary with locale, device or colour
-scheme. Google could change the style: if the picker looks unstyled again, open it with the console
-open, and the "Applying inline style violates ..." message names the new hash to put in `public/_headers`.
-
 The page has no inline script (`public/floor.js` and `public/boot.js` are the classic scripts), so scripts need no
 `'unsafe-inline'`. Style attributes are allowed (`style-src-attr`), `<style>` elements are not.
 
@@ -163,7 +157,7 @@ Tightening it further (raised 2026-11-07, after the Verovio worker took `'wasm-u
   Google's sign-in button works without it
 - Trusted Types: `require-trusted-types-for 'script'`, so a string cannot reach `innerHTML` and the like.
   The app has one `innerHTML = ''` (song-view-manager.ts) and Lit has its own policy (`lit-html`); the risk is
-  Google's sign-in and Picker scripts, which may need policies of their own. Try it as
+  Google's sign-in script, which may need a policy of its own. Try it as
   `Content-Security-Policy-Report-Only` first and see what is reported
 - `upgrade-insecure-requests` (nothing is http: it costs nothing), and a `report-to` so a violation on a
   device is heard of (it would go through the Worker's telemetry route; the privacy policy would need a line)

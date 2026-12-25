@@ -153,9 +153,6 @@ storage/sync
   docs/ANALYTICS.md
 - tighten the Content-Security-Policy (drop `style-src-attr 'unsafe-inline'`, Trusted Types, `upgrade-insecure-requests`,
   a `report-to`) and check the service worker's own fetches and Safari: docs/BUILD.md, "Tightening the Content-Security-Policy"
-- take the Google Picker and the Drive API out of the Content-Security-Policy (public/_headers: apis.google.com,
-  www.gstatic.com, docs.google.com, content.googleapis.com, www.googleapis.com and the Picker's style hash), checking
-  that Google sign-in still works
 - richer PWA install UI (Chrome's devtools manifest tab warns): add "screenshots" to
   public/manifest.webmanifest, at least one with form_factor "wide" (desktop) and one without it
   or "narrow" (mobile). Generate them with Playwright from seeded data, using a public-domain
