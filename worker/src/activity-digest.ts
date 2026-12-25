@@ -131,9 +131,10 @@ async function digestFor(
     .all<DigestItem>()
   const email = digestEmail(origin, { id: recipient.church, name: recipient.name }, results)
   if (email) {
+    // (only an address that is proved to be theirs: a login's may not be. The one they last signed in with, if it is)
     const address = await db
       .prepare(
-        'SELECT email FROM account_identities WHERE account_id = ? ORDER BY last_seen_at DESC LIMIT 1'
+        'SELECT e.email FROM account_emails e LEFT JOIN account_identities i ON i.account_id = e.account_id AND lower(i.email) = e.email WHERE e.account_id = ? ORDER BY i.last_seen_at DESC, e.created_at, e.email LIMIT 1'
       )
       .bind(recipient.account)
       .first<{ email: string }>()

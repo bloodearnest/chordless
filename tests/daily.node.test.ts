@@ -48,6 +48,7 @@ test('the daily run is a span of its own, with how many summaries were sent and 
   sql.exec(
     "INSERT INTO account_identities (provider, sub, account_id, email, created_at, last_seen_at) VALUES ('google', 'g', 'admin', 'admin@example.com', 'x', 'x')"
   )
+  sql.exec("INSERT INTO account_emails VALUES ('admin@example.com', 'admin', 'x')")
   await put('writer', 's1', null, meta, 'one')
   await call(contractRequest, 'admin', 'PUT', '/api/churches/church/activity/digest', {
     enabled: true,
