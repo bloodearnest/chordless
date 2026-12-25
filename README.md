@@ -204,7 +204,8 @@ components, no framework on top, and native browser features wherever possible.
 
 **Teams and sharing**
 
-- [docs/SPACES.md](docs/SPACES.md): personal and team spaces, and roles
+- [docs/CHURCHES.md](docs/CHURCHES.md): churches, teams, roles and invitations
+- [docs/SPACES.md](docs/SPACES.md): personal and team spaces on a device
 - [docs/PERSONAL_LAYER.md](docs/PERSONAL_LAYER.md): who can change a setlist, and what each person keeps for themselves
 - [docs/LIVE_SYNC.md](docs/LIVE_SYNC.md): how changes reach an open setlist in seconds
 - [docs/SHARING.md](docs/SHARING.md): share links
