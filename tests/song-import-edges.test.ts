@@ -1,4 +1,5 @@
 import { expect } from '@open-wc/testing'
+import { KeyChangeEvent } from '../src/components/key-selector.ts'
 import { SongImportedEvent } from '../src/components/song-import.ts'
 import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import type { SongRecord } from '../src/js/data-types.ts'
@@ -1259,6 +1260,91 @@ describe('song-import: corners', () => {
     expect($(element, '.add-to-setlist')).to.equal(null)
     expect($(element, '.new-setlist')).to.equal(null)
     expect($(element, '.library-only')).to.exist
+  })
+
+  describe('the key for the setlist', () => {
+    const inKey = (title: string, key: string) =>
+      `{title: ${title}}\n{key: ${key}}\n\n[${key}]Hello`
+    /** Import a chart in this key as the bookmarklet sends it, with the key picked on SongSelect, and a setlist to add it to */
+    async function fromSongSelect(key: string, pickedKey?: string | null) {
+      const db = await openDefaultSpace()
+      const setlist = createSetlist({ date: '2099-02-04', name: unique('Keys') })
+      await db.saveSetlist(setlist)
+      const element = await importer()
+      const title = unique('Keyed')
+      await element.receive({
+        chordproText: inKey(title, key),
+        metadata: { title, pickedKey },
+        source: 'songselect',
+      })
+      await element.updateComplete
+      const add = async () => {
+        $(element, '#setlist').value = setlist.id
+        element.addEventListener(SongImportedEvent.type, (event: Event) => event.preventDefault())
+        await element._addToSetlist(setlist.id)
+        return must(await db.getSetlist(setlist.id)).songs[0].key
+      }
+      const songKey = async () => must(await db.getSong(element._imports[0].song.uuid)).originalKey
+      return { element, picker: $(element, 'key-selector'), add, songKey }
+    }
+
+    it('starts from the one picked on SongSelect, while the library keeps the original', async () => {
+      const { element, picker, add, songKey } = await fromSongSelect('Bb', 'G')
+      expect(picker.value).to.equal('G')
+      expect(picker.originalKey).to.equal('Bb')
+      expect(await said(element)).to.contain('The library keeps the song in Bb.')
+      expect($(element, '.old-bookmark')).to.equal(null)
+      expect(await add()).to.equal('G')
+      expect(await songKey()).to.equal('Bb')
+    })
+
+    it('is the one the person chooses', async () => {
+      const { element, picker, add, songKey } = await fromSongSelect('Bb', 'G')
+      picker.dispatchEvent(new KeyChangeEvent('A'))
+      await element.updateComplete
+      expect(picker.value).to.equal('A')
+      expect(await add()).to.equal('A')
+      expect(await songKey()).to.equal('Bb')
+    })
+
+    it('is the song’s own, written down, when none was picked, or what was is no key for it', async () => {
+      for (const picked of [null, 'Numbers', 'Gm']) {
+        const { picker, add } = await fromSongSelect('Bb', picked)
+        expect(picker.value, String(picked)).to.equal('Bb')
+        expect(await add()).to.equal('Bb')
+      }
+    })
+
+    it('is not asked of a song with no key', async () => {
+      const element = await importer()
+      const title = unique('Keyless')
+      await element.receive({ chordproText: `{title: ${title}}\nJust words`, source: 'paste' })
+      await element.updateComplete
+      expect($(element, 'key-selector')).to.equal(null)
+      expect($(element, '.library-only')).to.exist
+      // (a key it came with is still written down for the setlist, and none if it came with none)
+      const db = await openDefaultSpace()
+      const setlist = createSetlist({ date: '2099-02-05', name: unique('No key') })
+      await db.saveSetlist(setlist)
+      element.addEventListener(SongImportedEvent.type, (event: Event) => event.preventDefault())
+      await element._addToSetlist(setlist.id)
+      element._imports = [{ ...element._imports[0], key: 'D' }]
+      await element._addToSetlist(setlist.id)
+      expect(must(await db.getSetlist(setlist.id)).songs.map(entry => entry.key)).to.deep.equal([
+        null,
+        'D',
+      ])
+    })
+
+    it('says so when the bookmark is an old one, which takes the key picked on SongSelect', async () => {
+      const { element } = await fromSongSelect('G')
+      expect(await said(element)).to.contain('Your SongSelect bookmark is an old one')
+      expect($(element, '.old-bookmark a').getAttribute('href')).to.equal('/import-song')
+      // (not said of what is imported after it another way)
+      await element.receive({ chordproText: chart(unique('Pasted after')), source: 'paste' })
+      await element.updateComplete
+      expect($(element, '.old-bookmark')).to.equal(null)
+    })
   })
 
   it('names setlists with a name, for one song', async () => {

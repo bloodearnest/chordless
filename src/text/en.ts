@@ -1219,9 +1219,9 @@ ss-mobile-3 = On iPhone and iPad, songs it imports in Safari don't reach Chordle
 ss-how-heading = How It Works
 ss-how-1 = Navigate to a song on SongSelect
 ss-how-2 = Click the bookmarklet
-ss-how-3 = It opens Chordless's Import Songs page, and downloads the song's ChordPro file and lead sheet from SongSelect using your login
+ss-how-3 = It opens Chordless's Import Songs page, and downloads the song's ChordPro file and lead sheet from SongSelect, in the song's original key, using your login
 ss-how-4 = It sends the song to Chordless, which saves it to your library
-ss-how-5 = Choose a setlist to add it to, or just keep it in the library
+ss-how-5 = Choose a setlist to add it to and the key to play it in (it starts with the one picked on SongSelect), or just keep it in the library
 
 bookmarklet-name = 🎵 Import to Chordless
 bookmarklet-drag = Drag me to your bookmarks bar
@@ -1388,6 +1388,12 @@ import-email-waiting =
     }
 import-songselect = Import from SongSelect (CCLI) with a bookmarklet
 
+# The key the song goes into a setlist in, before the picker of keys (a colon and the key follow).
+import-setlist-key = Key in the setlist
+# { $key } is the key the library has the song in, whatever is chosen for the setlist.
+import-setlist-key-note = The library keeps the song in { $key }.
+# A song from a bookmark made before the original key was always asked for. <link> opens the page that has the new bookmark.
+import-old-bookmark = Your SongSelect bookmark is an old one, so this song is in the key picked on SongSelect, which may not be its original key. <link>Set the bookmark up again</link>, then import the song again to put it right.
 import-add-to-setlist = Add to Setlist
 import-add = Add
 setlist-create-heading = Create New Setlist
