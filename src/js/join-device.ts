@@ -1,6 +1,5 @@
 /**
- * What kind of device an invitee is on, for the join page (docs/SPACES.md, "Setting up and joining a team
- * space"): the system, because a phone has a Google account on it and a laptop may not (and a Hotmail
+ * What kind of device an invitee is on, for the join page (docs/ACCOUNT.md, "Signing in"): the system, because a phone has a Google account on it and a laptop may not (and a Hotmail
  * user on Android who goes to Google's sign-up lands in the *device's* add-account flow), and whether the
  * page is open in the built-in browser of another app, where Google refuses to sign anyone in. Read from
  * the user agent, as telemetry does (`parseUserAgent`): an iPad says it is a Mac, and its touch points

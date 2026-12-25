@@ -13,7 +13,7 @@ recorded 2026-10-13.
 > migration 0015) and its chart and MusicXML in the song's R2 bundle. Where the decisions below say a field goes to Drive
 > in `appProperties`, or that deleting a variant waits for the Drive trash, read it as a column of that table; the
 > Drive-trash dependency went with the Drive sync. "Write access to the space's Drive folder" is now the member's role
-> in the church or team (docs/CHURCH_TEAM_DESIGN.md). Only a space not yet moved still has Drive files.
+> in the church or team (docs/CHURCHES.md). Only a space not yet moved still has Drive files.
 
 ## Today
 

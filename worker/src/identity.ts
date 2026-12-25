@@ -1,5 +1,5 @@
 /**
- * Who is asking the team space API (docs/SPACES.md, "Setting up and joining a team space").
+ * Who is asking the team space API (docs/ACCOUNT.md, "Signing in").
  *
  * A request carries the Chordless session as its cookie (session-cookie.ts), or, from a page from before the
  * cookie, its access token as `Authorization: Bearer` (session-tokens.ts): the Worker's own, signed,

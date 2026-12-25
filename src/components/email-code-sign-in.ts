@@ -25,8 +25,7 @@ export class StepEvent extends Event {
 type Step = 'address' | 'sending' | 'code' | 'checking'
 
 /**
- * Signing in with an emailed code, for someone with no Google account (docs/SPACES.md, "Signing in without
- * Google"): the address, then the six-digit code Chordless mails to it. Fires `signed-in` when it works. The
+ * Signing in with an emailed code, for someone with no Google account (docs/ACCOUNT.md, "Signing in"): the address, then the six-digit code Chordless mails to it. Fires `signed-in` when it works. The
  * answer to asking for a code is the same for any address, so nothing here says whether one has an account.
  */
 export class EmailCodeSignIn extends LitElement {

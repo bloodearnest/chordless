@@ -1,5 +1,5 @@
 /**
- * How a space is shown to people (docs/SPACES.md, "Naming"): the UI says Personal and Team, never
+ * How a space is shown to people (docs/CHURCHES.md): the UI says Personal and Team, never
  * "space". The name is the title, and what kind it is goes beside it as a label.
  */
 

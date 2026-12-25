@@ -1,5 +1,5 @@
 /**
- * The session cookie (docs/SPACES.md, "Sign-in model"): what a browser holds once it has signed in, and sends
+ * The session cookie (docs/ACCOUNT.md, "Signing in"): what a browser holds once it has signed in, and sends
  * with every request to its own origin, the live sockets included. Its value is the session's refresh token
  * (`<session id>.<secret>`, session-tokens.ts), which is never replaced, so nothing can be lost between the
  * Worker and the page. `HttpOnly`, so script on the page cannot read it; `SameSite=Strict`, so another site

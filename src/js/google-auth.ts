@@ -420,7 +420,7 @@ export async function isAuthenticated(): Promise<boolean> {
 }
 
 /**
- * Whether this device is still signed in, asked of the Worker (docs/SPACES.md, "Sign-in model"): the app asks
+ * Whether this device is still signed in, asked of the Worker (docs/ACCOUNT.md, "Signing in"): the app asks
  * each time it starts, and again when the Worker refuses a call as from no one. The answer sets the session
  * cookie again for another 400 days. A device signed in from before the cookie sends its refresh token, which the
  * cookie then holds, and the device stops keeping it; one from before sessions sends its Google blob to

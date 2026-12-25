@@ -1,5 +1,5 @@
 /**
- * The Chordless session (docs/SPACES.md, "Sign-in"): what a device holds once it has signed in, whichever
+ * The Chordless session (docs/ACCOUNT.md, "Signing in"): what a device holds once it has signed in, whichever
  * way, and what the Worker accepts as proof of who is asking.
  *
  * - An **access token**: a short-lived JWT, signed with `SESSION_SIGNING_KEY` and checked without a database

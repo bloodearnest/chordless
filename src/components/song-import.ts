@@ -319,7 +319,7 @@ export class SongImport extends LitElement {
     void this._takeIncoming()
   }
 
-  /** The spaces to import into; it goes to the default space (docs/SPACES.md, "Presenting spaces") unless told otherwise */
+  /** The spaces to import into; it goes to the default space (docs/CHURCHES.md, "The default") unless told otherwise */
   async _loadSpaces(): Promise<void> {
     this._spaces = (await listSpaces()).filter(isOneOfMine)
     if (this._spaceId) return
@@ -331,7 +331,7 @@ export class SongImport extends LitElement {
 
   /**
    * Songs that arrive from outside the app, from the bookmarklet or shared to it, have no tab in
-   * front of the person, so they go to the default space (docs/SPACES.md, "Presenting spaces"),
+   * front of the person, so they go to the default space (docs/CHURCHES.md, "The default"),
    * unless the person already chose another or it is the only one that can be written to
    */
   async _useDefaultSpace(): Promise<void> {

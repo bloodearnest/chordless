@@ -335,7 +335,7 @@ export async function contentsOf(source: TransferSource): Promise<Contents> {
   return { songs, setlists }
 }
 
-/** What to bring into a new space (the wizard's step, docs/SPACES.md "Creating a team space") */
+/** What to bring into a new space (docs/SPACES.md, "Copy and move between spaces") */
 export interface Bring {
   songs: boolean
   setlists: boolean

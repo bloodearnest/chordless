@@ -32,7 +32,7 @@ export class ChurchTeamDialogEvent extends Event {
 }
 
 /**
- * One live team of a church, for an admin to change (docs/CHURCH_UI.md): its name, the colour of its setlists' tags, and
+ * One live team of a church, for an admin to change (docs/CHURCHES.md): its name, the colour of its setlists' tags, and
  * Archive. A dialog, since none of it is done often, and it keeps a team's row to its name. Presentational: what is asked for
  * goes up as a `ChurchTeamDialogEvent`, and the page makes the change and says when to close it.
  */

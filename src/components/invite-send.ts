@@ -7,7 +7,7 @@ import { buttonStyles } from './shared-styles.ts'
 /**
  * Hand an invite's link to the person it is for, from the user's own account: the share sheet
  * where the browser has one (WhatsApp, Messages, Mail), else WhatsApp and Gmail's compose window.
- * Chordless has already emailed the invite to its address where it could (docs/SPACES.md, "Invites"); this is for
+ * Chordless has already emailed the invite to its address where it could (docs/CHURCHES.md, "Invites"); this is for
  * passing it on another way, and the link is already shown to copy.
  */
 export class InviteSend extends LitElement {

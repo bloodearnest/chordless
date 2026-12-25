@@ -1,5 +1,5 @@
 /**
- * The roles of a team space (docs/SPACES.md, "Roles"), as the Worker enforces them and the page
+ * The roles of a team space (docs/CHURCHES.md, "Roles"), as the Worker enforces them and the page
  * shows them: one definition for both sides. A role may act only on those below it.
  */
 
@@ -55,10 +55,8 @@ export function mayChangeSetlist(role: TeamRole | null, leadsIt: boolean, madeIt
   return role === 'writer' && (leadsIt || madeIt)
 }
 
-/** Whether someone may delete a setlist: those who control it (docs/SYNC_ARCHITECTURE.md, "Who can delete") */
-
 /**
- * Whether someone may delete a song, not just one of its versions (docs/SPACES.md, "Roles"): in a
+ * Whether someone may delete a song, not just one of its versions (docs/CHURCHES.md, "Roles"): in a
  * personal space (`role` null) its owner, in a team space an admin or the owner. Deleting a song
  * hides it from the library and keeps it on existing setlists. Deleting one
  * version of several is for any worship leader, so it is not asked of this.

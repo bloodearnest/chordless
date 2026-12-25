@@ -21,7 +21,7 @@ import './space-people.ts'
 const SEARCH_FROM = 8
 
 /**
- * A Personal space's people, as one list (docs/ACCOUNT.md, "People: one list"): the people who lead its setlists. One table that
+ * A Personal space's people, as one list (docs/IDENTITIES.md, "People page"): the people who lead its setlists. One table that
  * can be sorted, with a search box once it is long; it stacks on a phone. **Edit** opens one person: their name and addresses
  * (the space's `people`).
  */

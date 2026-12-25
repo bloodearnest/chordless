@@ -22,7 +22,7 @@ export class HomeFilterEvent extends Event {
 }
 
 /**
- * The chips over the home page's setlists: All, then one for each team and the Personal space, the default first (docs/CHURCH_UI.md).
+ * The chips over the home page's setlists: All, then one for each team and the Personal space, the default first (docs/CHURCHES.md).
  * The list is of every place at once, so a chip only narrows it, and a second tap on the chosen one goes back to All. Not drawn
  * for one place, as there is nothing to choose. Never in the header, so it stays clear of the controls that are there in a live
  * setlist.

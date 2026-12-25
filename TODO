@@ -25,7 +25,7 @@ song data
 
 spaces (personal and team: docs/SPACES.md)
 - a personal setlist that uses a church library's songs (raised 2026-12-20): today a personal setlist's songs must be in
-  the person's own library (the Worker refuses another: `worker/src/personal-setlists.ts`, OWN_SONGS; docs/CHURCH_TEAM_DESIGN.md),
+  the person's own library (the Worker refuses another: `worker/src/personal-setlists.ts`, OWN_SONGS; docs/CHURCHES.md),
   so a wedding set the owner plays from the church's songs keeps copies of them in Personal, which go out of date. Design it
   first: what the Worker checks (a church library the person belongs to), how the app finds and keeps such a song offline (it is
   in another space's local IndexedDB database), and what a setlist shows when the person leaves the church or the song is

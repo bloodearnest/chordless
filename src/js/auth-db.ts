@@ -20,7 +20,7 @@ export interface StoredUser {
   avatarUpdatedAt?: string
 }
 
-/** The Chordless session (docs/SPACES.md): what the Worker's team API takes as proof of who is asking */
+/** The Chordless session (docs/ACCOUNT.md, "Signing in"): what the Worker's team API takes as proof of who is asking */
 export interface StoredSession {
   access_token: string
   /** ISO time the access token ends */

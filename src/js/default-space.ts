@@ -1,5 +1,5 @@
 /**
- * The default space (docs/SPACES.md, "Presenting spaces"): one space on this device that is the
+ * The default space (docs/CHURCHES.md, "The default"): one space on this device that is the
  * leftmost tab, and where an import that comes from outside the app, with no tab in front of the
  * person, goes. It is a preference of this device, kept in this browser, and it never stops
  * anything: the tab in view still decides where a person is working, and an import can be sent

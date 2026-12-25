@@ -1,5 +1,5 @@
 /**
- * Opening a share link (docs/SHARING.md, "Opening a link"): ask the Worker for the setlist the link names, and keep it on this device. Received
+ * Opening a share link (docs/SHARING.md, "On the device that receives it"): ask the Worker for the setlist the link names, and keep it on this device. Received
  * setlists go in one database of their own, "Shared with me" (a local-only space: it
  * is never synced), with their songs the way a space's are, so the setlist page can
  * show them.

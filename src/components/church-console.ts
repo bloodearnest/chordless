@@ -15,7 +15,7 @@ import { roleText } from './church-people.ts'
 import { buttonStyles, panelStyles } from './shared-styles.ts'
 
 /**
- * The person's churches, and where to make one or join one (/account/churches, docs/CHURCH_UI.md). A church's own page is
+ * The person's churches, and where to make one or join one (/account/churches, docs/CHURCHES.md). A church's own page is
  * `church-page.ts`. Changes need the server: they are refused, not queued, when offline.
  */
 export class ChurchConsole extends LitElement {

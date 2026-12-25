@@ -21,7 +21,7 @@ export class SpaceSyncedEvent extends Event {
   }
 }
 
-/** A person asked to make this space the default (docs/SPACES.md, "Presenting spaces"): the page keeps it */
+/** A person asked to make this space the default (docs/CHURCHES.md, "The default"): the page keeps it */
 export class SpaceDefaultEvent extends Event {
   static readonly type = 'space-card:default'
   readonly spaceId: string

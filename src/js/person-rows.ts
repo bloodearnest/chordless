@@ -1,5 +1,5 @@
 /**
- * The rows of a Team's list of people (docs/ACCOUNT.md, "People: one list"): its members, the invites waiting to be
+ * The rows of a Team's list of people (docs/IDENTITIES.md, "People page"): its members, the invites waiting to be
  * used, and the people who lead its setlists but are not members. The Worker knows members and invites (their roles
  * and addresses); the space's own `people` know names and extra addresses and what each leads. A member is a person
  * when any address of the member is one of the person's, as `personForMember` finds them. Pure, so it is easy to test.

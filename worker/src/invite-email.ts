@@ -1,5 +1,5 @@
 /**
- * The email that invites someone to a team space (docs/SPACES.md, "Invites"): sent when an admin makes the invite,
+ * The email that invites someone to a team space (docs/CHURCHES.md, "Invites"): sent when an admin makes the invite,
  * to the address it is for, with the link in it. An invite is still made, and its link still shown, when the mail
  * cannot be sent or is held back by a limit: the person who made it can pass it on themselves.
  *

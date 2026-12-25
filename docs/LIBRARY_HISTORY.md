@@ -30,7 +30,7 @@ Not covered: setlists, annotations, preferences, pads.
 
 ## What is there already
 
-- **Immutable objects.** Bundles and source PDFs are not rewritten (`docs/CHURCH_TEAM_DESIGN.md`); a revision can name one.
+- **Immutable objects.** Bundles and source PDFs are not rewritten (`docs/CENTRAL_STORAGE.md`); a revision can name one.
 - **The version guard.** `library_songs.version` rejects a stale write (migration 0015's trigger), so every accepted write has
   a number.
 - **One writer.** The Worker is the only writer of a library song, and is where the editor's roles are enforced
@@ -84,7 +84,7 @@ activity ID was inserted. R2 may still contain an unreferenced bundle from a ref
 
 **Hidden setlist-only variants** (`docs/CHART_EDITOR.md`) are logged but left out of the feed unless filtered for.
 
-**Retention (proposed, user 2026-12-06): nothing is thinned or deleted.** A song's history and the text of every revision are kept for ever, including after the song is deleted, so a delete can be reverted at any time (soft deletion keeps the song, #520). Only a **source PDF** is worth deleting, and that is a later problem. **A deleted church's history goes with the church's content, after the church's 30 days** (confirmed, user 2026-12-06): the song bundles in R2 and the `activity` rows of its library, and its own rows (`church_id`: invites, removals), which the purge removes explicitly because the church register row stays and so its cascade does not run. This overturns `docs/CHURCH_TEAM_DESIGN.md` ("after that its stored objects and history are removed") for a song's history, and that line is not changed until the user confirms. Size: about 300 songs ×
+**Retention (proposed, user 2026-12-06): nothing is thinned or deleted.** A song's history and the text of every revision are kept for ever, including after the song is deleted, so a delete can be reverted at any time (soft deletion keeps the song, #520). Only a **source PDF** is worth deleting, and that is a later problem. **A deleted church's history goes with the church's content, after the church's 30 days** (confirmed, user 2026-12-06): the song bundles in R2 and the `activity` rows of its library, and its own rows (`church_id`: invites, removals), which the purge removes explicitly because the church register row stays and so its cascade does not run. This overturns `docs/CHURCHES.md` ("after that its stored objects and history are removed") for a song's history, and that line is not changed until the user confirms. Size: about 300 songs ×
 5 edits × 8 KB is 12 MB: R2 pennies. Thinning old entries is a later question if a library grows well past that.
 
 **A Personal library** has the same table and the same history (a History list in the song's info, with restore); no feed or email.
@@ -191,7 +191,7 @@ a code that was already used leaves none. The ones already there are not backfil
 - **Who sees them:** every member sees the **names** of people in the feed (who joined, left or was removed, and by whom); only an admin sees an
   address. They are one more filter ("People joining and leaving").
 - **In the daily email:** counts only ("2 people joined, 1 person removed"), no names: an email is a less private place than the app.
-- **Church deletion** is not built (docs/CHURCH_TEAM_DESIGN.md): when its purge is, it removes the church's own entries explicitly, since the
+- **Church deletion** is not built (docs/CHURCHES.md): when its purge is, it removes the church's own entries explicitly, since the
   register row stays and the cascade does not run.
 - The privacy page says what is recorded and that an address goes after 30 days.
 

@@ -430,7 +430,7 @@ export interface Space {
    */
   server?: { libraryId: string; movedAt: string }
   /**
-   * The church's CCLI licence number, for records (docs/SPACES.md, "Licensing"). Optional and
+   * The church's CCLI licence number, for records (docs/CCLI.md). Optional and
    * never checked: nothing is blocked for lack of it. Kept on this device only for now.
    */
   ccliLicence?: string
