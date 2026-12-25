@@ -348,16 +348,16 @@ describe('runs: a section and how many times it is sung in a row', () => {
         { section: { id: 'x', name: 'Spontaneous', kind: 'other' }, times: 1 },
         { section: { id: 'y', name: '', kind: 'other' }, times: 1 },
       ]),
-      'V1 PC2a C×2 Spo ?'
+      'V1 PreC2a C×2 Spo ?'
     )
   })
 
   it('have a code of their own for every kind, no two the same, with any number after it', () => {
     const codes = {
       verse: 'V',
-      'pre-chorus': 'PC',
+      'pre-chorus': 'PreC',
       chorus: 'C',
-      'post-chorus': 'PoC',
+      'post-chorus': 'PostC',
       bridge: 'B',
       intro: 'Intro',
       instrumental: 'Inst',
