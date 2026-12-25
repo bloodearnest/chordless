@@ -46,6 +46,8 @@ that make use of it.
   only what you need. That saves space and means less poking at your device
   mid song. For most songs on a tablet, it removes any need to scroll during
   a song.
+- **Lead sheets too.** Import a song with its SongSelect lead sheet, and you can
+  switch to the notation, in whatever key you're playing.
 - **Light and dark themes**. Table stakes, but also important so your device
   does not cause glare on stage.
 
@@ -70,7 +72,8 @@ Apps used at live events need to be reliable and avoid disasters.
 We're all special in our own way.
 
 - **Singer?** Only show lyrics by default.
-- **Guitarist?** Enable capo controls, separately from transpose.
+- **Guitarist?** Enable capo and tuning controls, separately from
+  transpose.
 - **Not a concert pitch instrument?** Set your instrument's pitch (B♭, E♭
   or F), and every song is transposed for you.
 - **I know this song backwards!** Even the 3rd verse? Hide the sections you
@@ -92,7 +95,11 @@ You know, the basics.
   ("ev'ry" is "every"), words in any order, and copes with a slip of the
   fingers. It keeps up as you type, puts the best match first and marks the
   words it found.
-- **Transpose** to your preferred key.
+- **Start from an email.** Does your leader email the songs round? Forward it to
+  Chordless, and it makes a setlist for you to check, with the songs and keys
+  filled in.
+- **Transpose** to your preferred key. If the song has a lead sheet, each key
+  shows whether the melody goes too high or too low to sing.
 - **Order songs** as you like.
 - **Define song structure.** How many times are we doing the bridge? Or: we're
   only doing the chorus of this song.
@@ -101,6 +108,8 @@ You know, the basics.
 - **Track prepared vs played.** We often prepare more songs than we play. Tools
   to track what you *actually* played, rather than what you prepared, to help
   with planning. *Coming soon.*
+- **Print it.** We'd rather you used a screen, but some people like paper. Choose
+  lyrics, chords or lead sheets.
 
 ### Built for teams
 
@@ -110,6 +119,8 @@ You know, the basics.
   everyone is singing from the same literal hymn sheet.
 - **Shared setlists.** Each team has its own. All current and past setlists,
   available to everyone on the team.
+- **Undo mistakes.** Chordless keeps every version of a church's songs, so you
+  can see who changed what, and an admin can put an earlier one back.
 - **Share with guests.** Anonymously and temporarily share a setlist with
   anyone, even outside your team.
 
