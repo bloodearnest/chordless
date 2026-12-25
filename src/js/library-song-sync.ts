@@ -63,8 +63,11 @@ export class LibrarySongSyncConflict extends Error {
 }
 
 async function localBundle(db: ChordlessDB, song: SongRecord): Promise<SongBundle | null> {
-  const chart = await db.getChordPro(song.chordproFileId)
-  return bundleOf(chart, await db.getScore(song.uuid))
+  const [chart, score] = await Promise.all([
+    db.getChordPro(song.chordproFileId),
+    db.getScore(song.uuid),
+  ])
+  return bundleOf(chart, score)
 }
 
 function bundleOf(
@@ -389,8 +392,8 @@ export interface SongSyncOptions {
   progress?: (sent: number, total: number) => void
 }
 
-/** How many songs are sent at once: a move sends a hundred, and one at a time took a minute */
-const UPLOADS_AT_ONCE = 4
+/** Bound concurrent bundle transfers and local comparisons on a full library sync. */
+const SONGS_AT_ONCE = 4
 
 /** Run `work` on each item, up to `limit` at once; the first failure stops it taking more and is what is thrown */
 async function inParallel<T>(
@@ -520,7 +523,8 @@ async function syncLibrarySongsNow(
   tally('chordless.sync.songs_index_ms', Math.round(performance.now() - indexStarted))
   tally('chordless.sync.songs_compared', remote.size)
 
-  for (const [id, indexed] of remote) {
+  // Each UUID occurs once. Finish reconciling these songs before sending any new local ones.
+  await inParallel([...remote], SONGS_AT_ONCE, async ([id, indexed]) => {
     let server = indexed
     let song = local.get(id)
     if (song && (song.deletionChange || (song.deletedAt ?? null) !== (server.deletedAt ?? null))) {
@@ -549,7 +553,7 @@ async function syncLibrarySongsNow(
         delete current.deletionChange
       })
       if (refused) throw refused
-      if (!updated) continue
+      if (!updated) return
       song = updated
     }
     if (!song) {
@@ -558,7 +562,7 @@ async function syncLibrarySongsNow(
         connection
       )
       await download(db, (await result.json()) as BundleResponse)
-      continue
+      return
     }
     const localStarted = performance.now()
     const bundle = await localBundle(db, song)
@@ -569,11 +573,13 @@ async function syncLibrarySongsNow(
         connection
       )
       await download(db, (await result.json()) as BundleResponse, song, null)
-      continue
+      return
     }
-    const localHash = await bundleHash(bundle)
-    const localMetaHash = await metadataHash(metadata(song))
-    const serverMetaHash = await metadataHash(remoteMetadata(server))
+    const [localHash, localMetaHash, serverMetaHash] = await Promise.all([
+      bundleHash(bundle),
+      metadataHash(metadata(song)),
+      metadataHash(remoteMetadata(server)),
+    ])
     tally('chordless.sync.songs_local_ms', Math.round(performance.now() - localStarted))
     // What the library holds may be an upload of this device's whose answer was lost: then that is where this device began,
     // and what it has changed since is its own to send, not a clash with another device's edit
@@ -642,7 +648,7 @@ async function syncLibrarySongsNow(
     }
     if (localHash === server.contentHash && localMetaHash === serverMetaHash) {
       await saveVersion(db, id, server.version, server.contentHash, serverMetaHash, song)
-      continue
+      return
     }
     if (localHash === server.contentHash) {
       if (baseMetaHash === serverMetaHash) {
@@ -655,35 +661,35 @@ async function syncLibrarySongsNow(
       } else {
         clash(`details changed on both, chart the same`, 'details')
       }
-      continue
+      return
     }
     const localMetaChanged = Boolean(baseMetaHash && !localDetailsKept)
     const serverMetaChanged = Boolean(baseMetaHash && !serverDetailsKept)
     if (song.libraryHash === server.contentHash) {
       if (!baseMetaHash && localMetaHash !== serverMetaHash) {
         clash(`chart edited here, details differ, no common details`, 'details')
-        continue
+        return
       }
       if (localMetaChanged && serverMetaChanged && localMetaHash !== serverMetaHash) {
         clash(`chart edited here, details changed on both`, 'details')
-        continue
+        return
       }
       let uploadSong = song
       if (baseMetaHash && !localMetaChanged && serverMetaChanged) {
         const updated = await applyRemoteMetadata(db, song, server, serverMetaHash)
         if (!updated) {
           clash(`details changed here meanwhile (chart edited here)`, null)
-          continue
+          return
         }
         uploadSong = updated
       }
       await upload(root, db, uploadSong, bundle, server.version, connection)
-      continue
+      return
     }
     if (song.libraryHash && localHash === song.libraryHash) {
       if (localMetaChanged && serverMetaChanged && localMetaHash !== serverMetaHash) {
         clash(`chart taken, details changed on both`, 'details')
-        continue
+        return
       }
       const result = await callWorker(
         { path: `${root}/${encodeURIComponent(id)}/bundle` },
@@ -700,7 +706,7 @@ async function syncLibrarySongsNow(
         preserveMetadata,
         localMetaHash
       )
-      continue
+      return
     }
     if (
       !song.libraryHash ||
@@ -711,7 +717,7 @@ async function syncLibrarySongsNow(
         ? clash('chart edited on both', 'chart')
         : clash('chart here never synced and differs', 'unsynced')
     }
-  }
+  })
 
   const toSend: [SongRecord, SongBundle][] = []
   const sendStarted = performance.now()
@@ -724,7 +730,7 @@ async function syncLibrarySongsNow(
   let sent = 0
   let merged = false
   progress?.(sent, toSend.length)
-  await inParallel(toSend, UPLOADS_AT_ONCE, async ([song, bundle]) => {
+  await inParallel(toSend, SONGS_AT_ONCE, async ([song, bundle]) => {
     if (await upload(root, db, song, bundle, null, connection)) merged = true
     progress?.(++sent, toSend.length)
   })
