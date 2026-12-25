@@ -5,6 +5,7 @@ import type { AppModal } from './app-modal.ts'
 import './app-modal.ts'
 import './progress-bar.ts'
 import { buttonStyles } from './shared-styles.ts'
+import './song-sync-progress.ts'
 
 /** Skip was pressed (or Esc): the check carries on behind, and the app is used */
 export class LibrarySyncSkipEvent extends Event {
@@ -67,11 +68,13 @@ export class LibrarySyncScreen extends LitElement {
         <p>
           ${total > 0 ? t('library-sync-progress', { done: Math.min(done + 1, total), total }) : nothing}
         </p>
-        <progress-bar
-          label=${t('library-sync-heading')}
-          .current=${total > 0 ? done : undefined}
-          .total=${total > 0 ? total : undefined}
-        ></progress-bar>
+        <song-sync-progress>
+          <progress-bar
+            label=${t('library-sync-heading')}
+            .current=${total > 0 ? done : undefined}
+            .total=${total > 0 ? total : undefined}
+          ></progress-bar>
+        </song-sync-progress>
         <button class="btn" id="library-sync-skip" slot="actions" @click=${this._skip}>
           ${t('library-sync-skip')}
         </button>

@@ -11,6 +11,7 @@ import { t } from '../js/text.ts'
 import { formatBytes } from '../js/utils/bytes.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
 import { buttonStyles, spinnerStyles } from './shared-styles.ts'
+import './song-sync-progress.ts'
 
 /** A space was synced from its card: the page may want to read its list again (a space can be renamed by it) */
 export class SpaceSyncedEvent extends Event {
@@ -266,13 +267,15 @@ export class SpaceCard extends LitElement {
             : nothing
         }
         ${space.ccliLicence ? html`<p class="line">${t('space-ccli', { licence: space.ccliLicence })}</p>` : nothing}
-        <p class="line ${this._error ? 'error' : ''}" role=${this._error ? 'alert' : nothing}>
-          ${
-            this._syncing
-              ? html`<span class="spinner"></span> ${this._progress}`
-              : this._error || this._syncLine()
-          }
-        </p>
+        <song-sync-progress .spaceIds=${[this.space.id]}>
+          <p class="line ${this._error ? 'error' : ''}" role=${this._error ? 'alert' : nothing}>
+            ${
+              this._syncing
+                ? html`<span class="spinner"></span> ${this._progress}`
+                : this._error || this._syncLine()
+            }
+          </p>
+        </song-sync-progress>
         <div class="actions">
           ${
             this._canSync

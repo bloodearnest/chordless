@@ -4,6 +4,7 @@ import { createRef, ref } from 'lit/directives/ref.js'
 import { repeat } from 'lit/directives/repeat.js'
 import { spaceTitle } from '../space-label.ts'
 import '../../components/app-header.ts'
+import '../../components/song-sync-progress.ts'
 import type { AppModal } from '../../components/app-modal.ts'
 import '../../components/app-modal.ts'
 import '../../components/icon.ts'
@@ -440,6 +441,7 @@ export class HomeView extends PageView {
         entry => !filter || (filter === SHARED_ID ? !entry.spaceId : entry.spaceId === filter)
       )
       .map(entry => (chips.length < 2 ? { ...entry.row, space: undefined } : entry.row))
+    const progress = html`<song-sync-progress></song-sync-progress>`
     if (shown.length === 0) {
       // A team's, or one being fetched, says what it is; an empty Personal space has the welcome card
       const space =
@@ -447,9 +449,11 @@ export class HomeView extends PageView {
       const kind = space && emptySpaceKind(space)
       if (space && (space.team || kind === 'syncing' || kind === 'not-synced')) {
         void import('../../components/empty-space.ts')
-        return html`${strip}<empty-space .space=${space}></empty-space>`
+        return html`${strip}
+          ${kind === 'syncing' ? nothing : progress}
+          <empty-space .space=${space}></empty-space>`
       }
-      return html`${strip}<welcome-card></welcome-card>`
+      return html`${strip}${progress}<welcome-card></welcome-card>`
     }
     const groups = groupSetlistsByMonth(shown)
     const upcoming = groups.filter(group => group.current)
@@ -470,6 +474,7 @@ export class HomeView extends PageView {
       )
     return html`
       ${strip}
+      ${progress}
       ${renderGroups(upcoming)}
       ${renderGroups(loaded)}
       ${renderGroups(atEnd ? unknown : [])}

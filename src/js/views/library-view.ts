@@ -17,6 +17,7 @@ import { styleMap } from 'lit/directives/style-map.js'
 import { spaceTitle } from '../space-label.ts'
 import { t } from '../text.ts'
 import '../../components/app-header.ts'
+import '../../components/song-sync-progress.ts'
 import type { AppModal } from '../../components/app-modal.ts'
 import '../../components/app-modal.ts'
 import type { KeyChangeEvent, KeySelector } from '../../components/key-selector.ts'
@@ -858,6 +859,7 @@ export class LibraryView extends PageView {
                   })
                 : ''
             }
+            <song-sync-progress></song-sync-progress>
             <div id="song-library-list" class="song-library-list">
               ${this.#songs.render({
                 pending: () =>

@@ -639,6 +639,8 @@ space-summary =
 space-synced = Synced { $when }
 space-not-synced = Not synced yet
 space-sync-starting = Starting…
+# During a long sync. $name is Personal or a team name. $done and $total count songs processed in this pass.
+song-sync-progress = { $name } · Syncing songs ({ $done } of { $total })
 # { $reason } is what went wrong.
 space-sync-failed = Sync failed: { $reason }
 space-sync-sign-in = Sign in to sync

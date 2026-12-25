@@ -210,9 +210,12 @@ function fixture(count: number, refuse: (id: string) => boolean = () => false) {
 test('songs are sent several at a time, no more than four, and each is told as it goes', async () => {
   const { db, connection, stats } = fixture(20)
   const told: [number, number][] = []
+  const processed: [number, number][] = []
   await syncPersonalLibrarySongs('lib3', db, connection, {
+    report: (done, total) => processed.push([done, total]),
     progress: (sent, total) => told.push([sent, total]),
   })
+  assert.deepEqual(processed, told)
   assert.equal(stats.sent.length, 20)
   assert.ok(stats.peak > 1 && stats.peak <= 4, `at once: ${stats.peak}`)
   assert.deepEqual(told[0], [0, 20], 'it says how many there are before it starts')
@@ -222,6 +225,27 @@ test('songs are sent several at a time, no more than four, and each is told as i
     Array.from({ length: 21 }, (_, n) => n),
     'one more each time'
   )
+})
+
+test('processing a missing chart advances the song count without counting an upload', async () => {
+  const { db, connection } = fixture(2)
+  const read = db.getChordPro.bind(db)
+  db.getChordPro = async id => (id === 'c0' ? undefined : read(id))
+  const processed: [number, number][] = []
+  const sent: [number, number][] = []
+  await syncPersonalLibrarySongs('missing-chart', db, connection, {
+    report: (done, total) => processed.push([done, total]),
+    progress: (done, total) => sent.push([done, total]),
+  })
+  assert.deepEqual(processed, [
+    [0, 2],
+    [1, 2],
+    [2, 2],
+  ])
+  assert.deepEqual(sent, [
+    [0, 1],
+    [1, 1],
+  ])
 })
 
 test('a song that is refused stops the sending of the rest, and is what the sync fails with', async () => {
@@ -378,18 +402,37 @@ test('a new device downloads up to four songs at once and saves each once', asyn
   } as unknown as ChordlessDB
   let active = 0
   let peak = 0
-  await syncPersonalLibrarySongs('fresh', db, {
-    origin: 'https://example.test',
-    async fetch(input) {
-      const path = new URL(String(input)).pathname
-      if (path.endsWith('/song-creators')) return Response.json({ creators: [] })
-      if (!path.endsWith('/bundle')) return Response.json({ songs })
-      peak = Math.max(peak, ++active)
-      await later()
-      active--
-      return Response.json({ song: songs.find(s => s.songUuid === path.split('/').at(-2)), bundle })
+  const counts: number[] = []
+  await syncLibrarySongs(
+    'fresh',
+    db,
+    {
+      origin: 'https://example.test',
+      async fetch(input) {
+        const path = new URL(String(input)).pathname
+        if (path.endsWith('/song-creators')) return Response.json({ creators: [] })
+        if (!path.endsWith('/bundle')) return Response.json({ songs })
+        peak = Math.max(peak, ++active)
+        await later()
+        active--
+        return Response.json({
+          song: songs.find(s => s.songUuid === path.split('/').at(-2)),
+          bundle,
+        })
+      },
     },
-  })
+    {
+      report(done, total) {
+        assert.equal(total, 12)
+        assert.ok(done <= saved.length, 'downloads count only once saved')
+        counts.push(done)
+      },
+    }
+  )
+  assert.deepEqual(
+    counts,
+    Array.from({ length: 13 }, (_, i) => i)
+  )
   assert.deepEqual(saved.sort(), songs.map(s => s.songUuid).sort())
   assert.equal(peak, 4)
 })

@@ -77,6 +77,13 @@ writes also invalidate the affected entries. A bulk change without IDs, a failed
 reload leaves the next comparison to check everything. The cache is in memory only. No chart text or score is
 kept in it. The Worker still reads the full index to calculate its ETag.
 
+**Progress during a long song sync.** After 600 ms the setlist list, song library, account cards and first
+sign-in or library check can show how many songs have been processed. The total excludes verified bundles
+that can be skipped. A song counts when its check, download or upload finishes. This measures work through
+the song list, so a conflict can still need attention and setlists can still be syncing afterwards.
+The indicator listens separately from the pages that reload setlists on sync status changes. A new count
+does not make them read all the setlists. A live chart stays clear of progress messages.
+
 **An upload whose answer was lost** is the same fault as the setlists' (above), and has the same remedy. The library applied the
 upload, the device never heard, so it did not know the version it had uploaded; after another edit it found the library's chart
 was not the one it began from, and said that two edits were made offline: a conflict that did not clear, with the new edit never

@@ -17,6 +17,7 @@ import { goTo } from './navigation.ts'
 import { personFor } from './people.ts'
 import { waitingClashes } from './song-clash-page.ts'
 import { ClashTelling, clashToast } from './song-clash-telling.ts'
+import { type ReportSongs, trackSongSync } from './song-sync-progress.ts'
 import { getSpaceById, listSpaces, updateSpace } from './space.ts'
 import {
   type LeaderNames,
@@ -27,6 +28,7 @@ import {
 } from './space-data.ts'
 import { SpaceDataStore, SpaceOutboxChangedEvent } from './space-data-store.ts'
 import type { SpaceRecordKind } from './space-data-types.ts'
+import { spaceTitle } from './space-label.ts'
 import { moveToServer, serverSteps } from './space-move.ts'
 import { TeamSpacesAddedEvent } from './team-memberships.ts'
 import type { SyncTrigger } from './telemetry/sync-trace.ts'
@@ -341,17 +343,19 @@ export async function syncSpaceDataFor(
       },
       async () => {
         // (a song changed in two places waits for a choice: it does not hold up the space's setlists, docs/SONG_CLASH.md)
-        const songs = async (run: () => Promise<void>) => phase('chordless.sync.songs', {}, run)
+        const songs = (run: (report: ReportSongs) => Promise<void>) =>
+          phase('chordless.sync.songs', {}, () => trackSongSync(spaceId, spaceTitle(space), run))
         await syncSongsThen(
           async () => {
             if (space.server) {
-              await songs(() =>
+              await songs(report =>
                 syncPersonalLibrarySongs(space.server?.libraryId as string, db, connection, {
+                  report,
                   progress: options.progress,
                 })
               )
             } else if (space.team?.churchId) {
-              await songs(() => syncLibrarySongs(teamId, db, connection))
+              await songs(report => syncLibrarySongs(teamId, db, connection, { report }))
             }
           },
           () => sync.sync(options)

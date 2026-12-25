@@ -10,6 +10,7 @@ import { errorMessage } from '../js/utils/errors.ts'
 import './progress-bar.ts'
 import { buttonStyles } from './shared-styles.ts'
 import './status-message.ts'
+import './song-sync-progress.ts'
 
 /**
  * EmptySpace
@@ -84,11 +85,13 @@ export class EmptySpace extends LitElement {
             message=${t('status-space-getting', { space: spaceTitle(space) })}
             detail=${progress?.message ?? ''}
           >
-            <progress-bar
-              label=${t('status-space-getting-label', { space: spaceTitle(space) })}
-              .current=${progress?.current}
-              .total=${progress?.total}
-            ></progress-bar>
+            <song-sync-progress>
+              <progress-bar
+                label=${t('status-space-getting-label', { space: spaceTitle(space) })}
+                .current=${progress?.current}
+                .total=${progress?.total}
+              ></progress-bar>
+            </song-sync-progress>
           </status-message>
         `
       }
