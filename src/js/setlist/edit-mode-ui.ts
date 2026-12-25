@@ -1,6 +1,6 @@
 /**
  * What entering and leaving edit mode does to a song's page: the classes on <body>, the header,
- * the key and capo selectors, and the fades of the edit controls in and the normal ones out.
+ * the key and capo selectors, and the fades of the edit controls.
  * (What the sections show, and saving, are the page's.)
  */
 import type { AppHeader } from '../../components/app-header.ts'
@@ -26,7 +26,7 @@ export function setBodyEditMode(on: boolean): void {
 
 const all = (root: ParentNode, selector: string) => root.querySelectorAll<HTMLElement>(selector)
 
-/** Edit controls fade in, the normal ones out */
+/** Edit controls fade in */
 export function enterEditMode(
   root: ParentNode,
   appHeader: AppHeader,
@@ -54,16 +54,13 @@ export function enterEditMode(
   // Clear inline display:none if it was set during previous exit
   for (const control of all(root, '.edit-mode-control')) control.style.display = ''
 
-  // Fade the edit controls in after a frame; once that is done, the normal ones are gone
+  // Fade the edit controls in after a frame
   requestAnimationFrame(() => {
     for (const control of all(root, '.edit-mode-control')) control.classList.add('fade-in')
   })
-  setTimeout(() => {
-    for (const control of all(root, '.normal-mode-control')) control.classList.add('fade-complete')
-  }, FADE_MS)
 }
 
-/** Everything fades at once; `whenFaded` is called once it has */
+/** The edit controls fade out; `whenFaded` is called once it has */
 export function leaveEditMode(root: ParentNode, appHeader: AppHeader, whenFaded: () => void) {
   setBodyEditMode(false)
   appHeader.editMode = false
@@ -80,7 +77,6 @@ export function leaveEditMode(root: ParentNode, appHeader: AppHeader, whenFaded:
   if (bar) bar.editMode = false
 
   for (const control of all(root, '.edit-mode-control')) control.classList.remove('fade-in')
-  for (const control of all(root, '.normal-mode-control')) control.classList.remove('fade-complete')
 
   setTimeout(() => {
     // Hide the edit controls completely now that the fade is done

@@ -53,7 +53,7 @@ const { describe, it, beforeEach, afterEach } = window
 
 describe('the setlist page: header, menu and keys', () => {
   const rig = useSetlistPage()
-  const { $, $$ } = rig
+  const { $ } = rig
 
   afterEach(async () => {
     if (rig.db) await setSpaceReadOnly(rig.db.spaceId, false)
@@ -400,10 +400,6 @@ describe('the setlist page: header, menu and keys', () => {
       expect(
         $('#key-selector') && ($('#key-selector') as unknown as { editMode: boolean }).editMode
       ).to.equal(true)
-      await waitUntil(
-        () => $$('.normal-mode-control').every(el => el.classList.contains('fade-complete')),
-        'the controls to fade'
-      )
       const before = must(await rig.db.getSetlist(setlist.id)).modifiedDate
       // (a clock tick, so a save now has a later time)
       await nextTimestamp()
@@ -422,10 +418,6 @@ describe('the setlist page: header, menu and keys', () => {
       header().dispatchEvent(new EditModeToggleEvent())
       expect(($('#key-selector') as unknown as { editMode: boolean }).editMode).to.equal(false)
       header().dispatchEvent(new EditModeToggleEvent())
-      // (left as it was: the controls faded back)
-      await waitUntil(() =>
-        $$('.normal-mode-control').every(el => el.classList.contains('fade-complete'))
-      )
     })
 
     it('has the capo selector editable too when the capo is on', async () => {
@@ -435,10 +427,6 @@ describe('the setlist page: header, menu and keys', () => {
       header().dispatchEvent(new EditModeToggleEvent())
       expect(($('#capo-selector') as unknown as { editMode: boolean }).editMode).to.equal(true)
       header().dispatchEvent(new EditModeToggleEvent())
-      // (left as it was: the controls faded back)
-      await waitUntil(() =>
-        $$('.normal-mode-control').every(el => el.classList.contains('fade-complete'))
-      )
     })
 
     it('has the pitch selector editable too when the pitch controls are on, and plain text again when edit mode is left', async () => {

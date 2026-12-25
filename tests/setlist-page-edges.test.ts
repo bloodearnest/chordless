@@ -26,26 +26,18 @@ describe('the setlist page: corners', () => {
   const { $, $$ } = rig
   const header = () => must($<HTMLElement>('#app-header'))
 
-  it('fades the edit and normal controls with edit mode, and hides the edit ones once faded out', async () => {
+  it('fades the edit controls with edit mode, and hides them once faded out', async () => {
     await rig.open()
     rig.page.showSong(0, true)
     const edit = document.createElement('button')
     edit.className = 'edit-mode-control'
     edit.style.display = 'none'
-    const normal = document.createElement('button')
-    normal.className = 'normal-mode-control'
-    rig.root.append(edit, normal)
+    rig.root.append(edit)
     header().dispatchEvent(new EditModeToggleEvent())
     expect(edit.style.display).to.equal('')
-    await waitUntil(
-      () => edit.classList.contains('fade-in') && normal.classList.contains('fade-complete'),
-      'the controls to fade'
-    )
-    expect(edit.classList.contains('fade-in')).to.equal(true)
-    expect(normal.classList.contains('fade-complete')).to.equal(true)
+    await waitUntil(() => edit.classList.contains('fade-in'), 'the controls to fade in')
     header().dispatchEvent(new EditModeToggleEvent())
     expect(edit.classList.contains('fade-in')).to.equal(false)
-    expect(normal.classList.contains('fade-complete')).to.equal(false)
     await waitUntil(() => edit.style.display === 'none')
     expect(edit.style.display).to.equal('none')
   })
