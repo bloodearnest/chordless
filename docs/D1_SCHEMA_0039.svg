@@ -1,32 +1,33 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1890" height="1482" viewBox="0 0 1890 1482" font-family="Helvetica, Arial, sans-serif"><rect width="1890" height="1482" fill="#fafbfc"/>
-<text x="30" y="34" font-size="21" font-weight="700" fill="#1b2733">Chordless D1 schema after 0038_song_form.sql</text>
-<text x="30" y="52" font-size="12" fill="#5d6b78">Generated from the migrated database (38 migrations, 17 tables). ? = nullable, ◆ = primary key. Lines run from a foreign key to the row it names: green cascade, orange set null, red restrict. Parents are to the left.</text>
-<rect x="30" y="62" width="12" height="12" rx="2" fill="#d9822b"/><text x="48" y="73" font-size="12" font-weight="700" fill="#d9822b">Added or changed by migrations 0038 on · changed: library_songs</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1890" height="1649" viewBox="0 0 1890 1649" font-family="Helvetica, Arial, sans-serif"><rect width="1890" height="1649" fill="#fafbfc"/>
+<text x="30" y="34" font-size="21" font-weight="700" fill="#1b2733">Chordless D1 schema after 0039_account_song_imports.sql</text>
+<text x="30" y="52" font-size="12" fill="#5d6b78">Generated from the migrated database (39 migrations, 18 tables). ? = nullable, ◆ = primary key. Lines run from a foreign key to the row it names: green cascade, orange set null, red restrict. Parents are to the left.</text>
+<rect x="30" y="62" width="12" height="12" rx="2" fill="#d9822b"/><text x="48" y="73" font-size="12" font-weight="700" fill="#d9822b">Added or changed by migrations 0039 on · new: account_song_imports</text>
 <path d="M620,154.5 C566,154.5 554,120 500,120" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="120" r="3" fill="#2e8b57"/>
 <path d="M620,291.5 C566,291.5 554,120 500,120" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="120" r="3" fill="#2e8b57"/>
 <path d="M620,441.5 C566,441.5 554,120 500,120" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="120" r="3" fill="#2e8b57"/>
+<path d="M620,559.5 C566,559.5 554,120 500,120" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="120" r="3" fill="#2e8b57"/>
 <path d="M1070,214.5 C1016,214.5 554,120 500,120" fill="none" stroke="#c27a1a" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="120" r="3" fill="#c27a1a"/>
 <path d="M1070,199.5 C1016,199.5 554,120 500,120" fill="none" stroke="#c27a1a" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="120" r="3" fill="#c27a1a"/>
 <path d="M1070,169.5 C1016,169.5 554,223 500,223" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="223" r="3" fill="#2e8b57"/>
-<path d="M1070,154.5 C1016,154.5 1004,778 950,778" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="950" cy="778" r="3" fill="#2e8b57"/>
-<path d="M620,574.5 C566,574.5 554,223 500,223" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="223" r="3" fill="#2e8b57"/>
+<path d="M1070,154.5 C1016,154.5 1004,945 950,945" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="950" cy="945" r="3" fill="#2e8b57"/>
+<path d="M620,741.5 C566,741.5 554,223 500,223" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="223" r="3" fill="#2e8b57"/>
 <path d="M1520,244.5 C1466,244.5 1454,120 1400,120" fill="none" stroke="#c27a1a" stroke-width="1.3" opacity="0.7"/><circle cx="1400" cy="120" r="3" fill="#c27a1a"/>
 <path d="M1520,214.5 C1466,214.5 1454,120 1400,120" fill="none" stroke="#c27a1a" stroke-width="1.3" opacity="0.7"/><circle cx="1400" cy="120" r="3" fill="#c27a1a"/>
 <path d="M1520,154.5 C1466,154.5 554,120 500,120" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="120" r="3" fill="#2e8b57"/>
 <path d="M1520,139.5 C1466,139.5 554,223 500,223" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="223" r="3" fill="#2e8b57"/>
-<path d="M1070,450.5 C1016,450.5 1004,1198 950,1198" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="950" cy="1198" r="3" fill="#2e8b57"/>
+<path d="M1070,450.5 C1016,450.5 1004,1365 950,1365" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="950" cy="1365" r="3" fill="#2e8b57"/>
 <path d="M1070,435.5 C1016,435.5 554,120 500,120" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="120" r="3" fill="#2e8b57"/>
-<path d="M620,827.5 C566,827.5 554,120 500,120" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="120" r="3" fill="#2e8b57"/>
-<path d="M620,812.5 C566,812.5 554,223 500,223" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="223" r="3" fill="#2e8b57"/>
-<path d="M1070,542.5 C1016,542.5 1004,778 950,778" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="950" cy="778" r="3" fill="#2e8b57"/>
-<path d="M620,992.5 C566,992.5 554,120 500,120" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="120" r="3" fill="#2e8b57"/>
+<path d="M620,994.5 C566,994.5 554,120 500,120" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="120" r="3" fill="#2e8b57"/>
+<path d="M620,979.5 C566,979.5 554,223 500,223" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="223" r="3" fill="#2e8b57"/>
+<path d="M1070,542.5 C1016,542.5 1004,945 950,945" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="950" cy="945" r="3" fill="#2e8b57"/>
+<path d="M620,1159.5 C566,1159.5 554,120 500,120" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="120" r="3" fill="#2e8b57"/>
 <path d="M1070,1052.5 C1016,1052.5 554,120 500,120" fill="none" stroke="#7a2a22" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="120" r="3" fill="#7a2a22"/>
 <path d="M1070,977.5 C1016,977.5 554,120 500,120" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="120" r="3" fill="#2e8b57"/>
-<path d="M1070,962.5 C1016,962.5 1004,1198 950,1198" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="950" cy="1198" r="3" fill="#2e8b57"/>
+<path d="M1070,962.5 C1016,962.5 1004,1365 950,1365" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="950" cy="1365" r="3" fill="#2e8b57"/>
 <path d="M1520,379.5 C1466,379.5 554,120 500,120" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="120" r="3" fill="#2e8b57"/>
 <path d="M1520,364.5 C1466,364.5 1454,928 1400,928" fill="none" stroke="#2e8b57" stroke-width="1.3" opacity="0.7"/><circle cx="1400" cy="928" r="3" fill="#2e8b57"/>
-<path d="M620,1337.5 C566,1337.5 554,223 500,223" fill="none" stroke="#7a2a22" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="223" r="3" fill="#7a2a22"/>
-<path d="M620,1247.5 C566,1247.5 554,120 500,120" fill="none" stroke="#c27a1a" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="120" r="3" fill="#c27a1a"/>
+<path d="M620,1504.5 C566,1504.5 554,223 500,223" fill="none" stroke="#7a2a22" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="223" r="3" fill="#7a2a22"/>
+<path d="M620,1414.5 C566,1414.5 554,120 500,120" fill="none" stroke="#c27a1a" stroke-width="1.3" opacity="0.7"/><circle cx="500" cy="120" r="3" fill="#c27a1a"/>
 <rect x="620" y="108" width="330" height="96" rx="5" fill="#fff" stroke="#c9d1d9" stroke-width="1"/>
 <rect x="620" y="108" width="330" height="24" rx="5" fill="#3f6fb0"/><rect x="620" y="126" width="330" height="6" fill="#3f6fb0"/>
 <text x="628" y="124" font-size="13" font-weight="700" fill="#fff">account_emails</text><text x="942" y="124" font-size="9.5" fill="#fff" fill-opacity="0.8" text-anchor="end">STRICT, WITHOUT ROWID · 1 check</text>
@@ -52,6 +53,16 @@
 <text x="628" y="460" font-size="10.5" fill="#3a4753" font-weight="400">body</text><text x="788" y="460" font-size="10" fill="#6b7885">text</text>
 <text x="628" y="475" font-size="10.5" fill="#3a4753" font-weight="400">version</text><text x="788" y="475" font-size="10" fill="#6b7885">integer</text>
 <text x="628" y="490" font-size="10.5" fill="#3a4753" font-weight="400">modified_at</text><text x="788" y="490" font-size="10" fill="#6b7885">text</text>
+<rect x="620" y="528" width="330" height="141" rx="5" fill="#fff" stroke="#d9822b" stroke-width="1.6"/>
+<rect x="620" y="528" width="330" height="24" rx="5" fill="#d9822b"/><rect x="620" y="546" width="330" height="6" fill="#d9822b"/>
+<text x="628" y="544" font-size="13" font-weight="700" fill="#fff">account_song_imports (new)</text><text x="942" y="544" font-size="9.5" fill="#fff" fill-opacity="0.8" text-anchor="end">STRICT · 3 checks</text>
+<text x="628" y="563" font-size="10.5" fill="#a8590f" font-weight="700">◆ account_id</text><text x="788" y="563" font-size="10" fill="#a8590f">text</text><text x="942" y="563" font-size="9.5" fill="#2e8b57" text-anchor="end">→ accounts</text>
+<text x="628" y="578" font-size="10.5" fill="#a8590f" font-weight="700">◆ import_id</text><text x="788" y="578" font-size="10" fill="#a8590f">text</text>
+<text x="628" y="593" font-size="10.5" fill="#a8590f" font-weight="700">body</text><text x="788" y="593" font-size="10" fill="#a8590f">text</text>
+<text x="628" y="608" font-size="10.5" fill="#a8590f" font-weight="700">version</text><text x="788" y="608" font-size="10" fill="#a8590f">integer</text>
+<text x="628" y="623" font-size="10.5" fill="#a8590f" font-weight="700">created_at</text><text x="788" y="623" font-size="10" fill="#a8590f">text</text>
+<text x="628" y="638" font-size="10.5" fill="#a8590f" font-weight="700">expires_at</text><text x="788" y="638" font-size="10" fill="#a8590f">text</text>
+<text x="628" y="658" font-size="9" fill="#a8590f">idx by_expiry (expires_at)</text>
 <rect x="170" y="108" width="330" height="77" rx="5" fill="#fff" stroke="#c9d1d9" stroke-width="1"/>
 <rect x="170" y="108" width="330" height="24" rx="5" fill="#3f6fb0"/><rect x="170" y="126" width="330" height="6" fill="#3f6fb0"/>
 <text x="178" y="124" font-size="13" font-weight="700" fill="#fff">accounts</text><text x="492" y="124" font-size="9.5" fill="#fff" fill-opacity="0.8" text-anchor="end">STRICT, WITHOUT ROWID</text>
@@ -77,21 +88,21 @@
 <text x="1078" y="341" font-size="9" fill="#8a96a2">idx song (library_id, song_uuid, activity_id) where…</text>
 <text x="1078" y="354" font-size="9" fill="#8a96a2">idx church (church_id, activity_id) where…</text>
 <text x="1078" y="367" font-size="9" fill="#8a96a2">idx feed (library_id, activity_id) where…</text>
-<rect x="620" y="528" width="330" height="212" rx="5" fill="#fff" stroke="#c9d1d9" stroke-width="1"/>
-<rect x="620" y="528" width="330" height="24" rx="5" fill="#3f6fb0"/><rect x="620" y="546" width="330" height="6" fill="#3f6fb0"/>
-<text x="628" y="544" font-size="13" font-weight="700" fill="#fff">church_invites</text><text x="942" y="544" font-size="9.5" fill="#fff" fill-opacity="0.8" text-anchor="end">STRICT, WITHOUT ROWID · 4 checks</text>
-<text x="628" y="563" font-size="10.5" fill="#1b2733" font-weight="700">◆ id</text><text x="788" y="563" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="578" font-size="10.5" fill="#3a4753" font-weight="400">church_id</text><text x="788" y="578" font-size="10" fill="#6b7885">text</text><text x="942" y="578" font-size="9.5" fill="#2e8b57" text-anchor="end">→ churches</text>
-<text x="628" y="593" font-size="10.5" fill="#3a4753" font-weight="400">teams</text><text x="788" y="593" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="608" font-size="10.5" fill="#3a4753" font-weight="400">email</text><text x="788" y="608" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="623" font-size="10.5" fill="#3a4753" font-weight="400">role</text><text x="788" y="623" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="638" font-size="10.5" fill="#3a4753" font-weight="400">created_by</text><text x="788" y="638" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="653" font-size="10.5" fill="#3a4753" font-weight="400">created_at</text><text x="788" y="653" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="668" font-size="10.5" fill="#3a4753" font-weight="400">expires_at</text><text x="788" y="668" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="683" font-size="10.5" fill="#3a4753" font-weight="400">emailed_at?</text><text x="788" y="683" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="703" font-size="9" fill="#8a96a2">idx expires (expires_at)</text>
-<text x="628" y="716" font-size="9" fill="#8a96a2">idx email (email, created_at)</text>
-<text x="628" y="729" font-size="9" fill="#8a96a2">idx church (church_id)</text>
+<rect x="620" y="695" width="330" height="212" rx="5" fill="#fff" stroke="#c9d1d9" stroke-width="1"/>
+<rect x="620" y="695" width="330" height="24" rx="5" fill="#3f6fb0"/><rect x="620" y="713" width="330" height="6" fill="#3f6fb0"/>
+<text x="628" y="711" font-size="13" font-weight="700" fill="#fff">church_invites</text><text x="942" y="711" font-size="9.5" fill="#fff" fill-opacity="0.8" text-anchor="end">STRICT, WITHOUT ROWID · 4 checks</text>
+<text x="628" y="730" font-size="10.5" fill="#1b2733" font-weight="700">◆ id</text><text x="788" y="730" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="745" font-size="10.5" fill="#3a4753" font-weight="400">church_id</text><text x="788" y="745" font-size="10" fill="#6b7885">text</text><text x="942" y="745" font-size="9.5" fill="#2e8b57" text-anchor="end">→ churches</text>
+<text x="628" y="760" font-size="10.5" fill="#3a4753" font-weight="400">teams</text><text x="788" y="760" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="775" font-size="10.5" fill="#3a4753" font-weight="400">email</text><text x="788" y="775" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="790" font-size="10.5" fill="#3a4753" font-weight="400">role</text><text x="788" y="790" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="805" font-size="10.5" fill="#3a4753" font-weight="400">created_by</text><text x="788" y="805" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="820" font-size="10.5" fill="#3a4753" font-weight="400">created_at</text><text x="788" y="820" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="835" font-size="10.5" fill="#3a4753" font-weight="400">expires_at</text><text x="788" y="835" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="850" font-size="10.5" fill="#3a4753" font-weight="400">emailed_at?</text><text x="788" y="850" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="870" font-size="9" fill="#8a96a2">idx expires (expires_at)</text>
+<text x="628" y="883" font-size="9" fill="#8a96a2">idx email (email, created_at)</text>
+<text x="628" y="896" font-size="9" fill="#8a96a2">idx church (church_id)</text>
 <rect x="1520" y="108" width="330" height="184" rx="5" fill="#fff" stroke="#c9d1d9" stroke-width="1"/>
 <rect x="1520" y="108" width="330" height="24" rx="5" fill="#3f6fb0"/><rect x="1520" y="126" width="330" height="6" fill="#3f6fb0"/>
 <text x="1528" y="124" font-size="13" font-weight="700" fill="#fff">church_members</text><text x="1842" y="124" font-size="9.5" fill="#fff" fill-opacity="0.8" text-anchor="end">STRICT, WITHOUT ROWID · 3 checks</text>
@@ -134,20 +145,20 @@
 <text x="1078" y="439" font-size="10.5" fill="#1b2733" font-weight="700">◆ account_id</text><text x="1238" y="439" font-size="10" fill="#6b7885">text</text><text x="1392" y="439" font-size="9.5" fill="#2e8b57" text-anchor="end">→ accounts</text>
 <text x="1078" y="454" font-size="10.5" fill="#1b2733" font-weight="700">◆ space_id</text><text x="1238" y="454" font-size="10" fill="#6b7885">text</text><text x="1392" y="454" font-size="9.5" fill="#2e8b57" text-anchor="end">→ teams</text>
 <text x="1078" y="474" font-size="9" fill="#8a96a2">idx team (space_id)</text>
-<rect x="620" y="766" width="330" height="154" rx="5" fill="#fff" stroke="#c9d1d9" stroke-width="1"/>
-<rect x="620" y="766" width="330" height="24" rx="5" fill="#3f6fb0"/><rect x="620" y="784" width="330" height="6" fill="#3f6fb0"/>
-<text x="628" y="782" font-size="13" font-weight="700" fill="#fff">libraries</text><text x="942" y="782" font-size="9.5" fill="#fff" fill-opacity="0.8" text-anchor="end">STRICT, WITHOUT ROWID · 4 checks</text>
-<text x="628" y="801" font-size="10.5" fill="#1b2733" font-weight="700">◆ library_id</text><text x="788" y="801" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="816" font-size="10.5" fill="#3a4753" font-weight="400">church_id?</text><text x="788" y="816" font-size="10" fill="#6b7885">text</text><text x="942" y="816" font-size="9.5" fill="#2e8b57" text-anchor="end">→ churches</text>
-<text x="628" y="831" font-size="10.5" fill="#3a4753" font-weight="400">account_id?</text><text x="788" y="831" font-size="10" fill="#6b7885">text</text><text x="942" y="831" font-size="9.5" fill="#2e8b57" text-anchor="end">→ accounts</text>
-<text x="628" y="846" font-size="10.5" fill="#3a4753" font-weight="400">created_at</text><text x="788" y="846" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="861" font-size="10.5" fill="#3a4753" font-weight="400">pad_sets</text><text x="788" y="861" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="876" font-size="10.5" fill="#3a4753" font-weight="400">pad_sets_version</text><text x="788" y="876" font-size="10" fill="#6b7885">integer</text>
-<text x="628" y="896" font-size="9" fill="#8a96a2">idx unique account (account_id) where…</text>
-<text x="628" y="909" font-size="9" fill="#8a96a2">idx unique church (church_id) where…</text>
+<rect x="620" y="933" width="330" height="154" rx="5" fill="#fff" stroke="#c9d1d9" stroke-width="1"/>
+<rect x="620" y="933" width="330" height="24" rx="5" fill="#3f6fb0"/><rect x="620" y="951" width="330" height="6" fill="#3f6fb0"/>
+<text x="628" y="949" font-size="13" font-weight="700" fill="#fff">libraries</text><text x="942" y="949" font-size="9.5" fill="#fff" fill-opacity="0.8" text-anchor="end">STRICT, WITHOUT ROWID · 4 checks</text>
+<text x="628" y="968" font-size="10.5" fill="#1b2733" font-weight="700">◆ library_id</text><text x="788" y="968" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="983" font-size="10.5" fill="#3a4753" font-weight="400">church_id?</text><text x="788" y="983" font-size="10" fill="#6b7885">text</text><text x="942" y="983" font-size="9.5" fill="#2e8b57" text-anchor="end">→ churches</text>
+<text x="628" y="998" font-size="10.5" fill="#3a4753" font-weight="400">account_id?</text><text x="788" y="998" font-size="10" fill="#6b7885">text</text><text x="942" y="998" font-size="9.5" fill="#2e8b57" text-anchor="end">→ accounts</text>
+<text x="628" y="1013" font-size="10.5" fill="#3a4753" font-weight="400">created_at</text><text x="788" y="1013" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="1028" font-size="10.5" fill="#3a4753" font-weight="400">pad_sets</text><text x="788" y="1028" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="1043" font-size="10.5" fill="#3a4753" font-weight="400">pad_sets_version</text><text x="788" y="1043" font-size="10" fill="#6b7885">integer</text>
+<text x="628" y="1063" font-size="9" fill="#8a96a2">idx unique account (account_id) where…</text>
+<text x="628" y="1076" font-size="9" fill="#8a96a2">idx unique church (church_id) where…</text>
 <rect x="1070" y="511" width="330" height="379" rx="5" fill="#fff" stroke="#c9d1d9" stroke-width="1"/>
 <rect x="1070" y="511" width="330" height="24" rx="5" fill="#3f6fb0"/><rect x="1070" y="529" width="330" height="6" fill="#3f6fb0"/>
-<text x="1078" y="527" font-size="13" font-weight="700" fill="#fff">library_songs (changed)</text><text x="1392" y="527" font-size="9.5" fill="#fff" fill-opacity="0.8" text-anchor="end">STRICT · 12 checks</text>
+<text x="1078" y="527" font-size="13" font-weight="700" fill="#fff">library_songs</text><text x="1392" y="527" font-size="9.5" fill="#fff" fill-opacity="0.8" text-anchor="end">STRICT · 12 checks</text>
 <text x="1078" y="546" font-size="10.5" fill="#1b2733" font-weight="700">◆ library_id</text><text x="1238" y="546" font-size="10" fill="#6b7885">text</text><text x="1392" y="546" font-size="9.5" fill="#2e8b57" text-anchor="end">→ libraries</text>
 <text x="1078" y="561" font-size="10.5" fill="#1b2733" font-weight="700">◆ song_uuid</text><text x="1238" y="561" font-size="10" fill="#6b7885">text</text>
 <text x="1078" y="576" font-size="10.5" fill="#3a4753" font-weight="400">song_id</text><text x="1238" y="576" font-size="10" fill="#6b7885">text</text>
@@ -168,7 +179,7 @@
 <text x="1078" y="801" font-size="10.5" fill="#3a4753" font-weight="400">generator?</text><text x="1238" y="801" font-size="10" fill="#6b7885">integer</text>
 <text x="1078" y="816" font-size="10.5" fill="#3a4753" font-weight="400">detection?</text><text x="1238" y="816" font-size="10" fill="#6b7885">text</text>
 <text x="1078" y="831" font-size="10.5" fill="#3a4753" font-weight="400">deleted_at?</text><text x="1238" y="831" font-size="10" fill="#6b7885">text</text>
-<rect x="1072" y="835" width="326" height="15" fill="#fff1dc"/><text x="1078" y="846" font-size="10.5" fill="#a8590f" font-weight="700">form?</text><text x="1238" y="846" font-size="10" fill="#a8590f">text</text>
+<text x="1078" y="846" font-size="10.5" fill="#3a4753" font-weight="400">form?</text><text x="1238" y="846" font-size="10" fill="#6b7885">text</text>
 <text x="1078" y="866" font-size="9" fill="#8a96a2">idx ccli (library_id, ccli)</text>
 <text x="1078" y="879" font-size="9" fill="#8a96a2">idx song_id (library_id, song_id)</text>
 <rect x="170" y="590" width="330" height="216" rx="5" fill="#fff" stroke="#c9d1d9" stroke-width="1"/>
@@ -186,21 +197,21 @@
 <text x="178" y="760" font-size="10.5" fill="#3a4753" font-weight="400">code</text><text x="338" y="760" font-size="10" fill="#6b7885">text</text>
 <text x="178" y="775" font-size="10.5" fill="#3a4753" font-weight="400">next?</text><text x="338" y="775" font-size="10" fill="#6b7885">text</text>
 <text x="178" y="795" font-size="9" fill="#8a96a2">idx unique (link_hash)</text>
-<rect x="620" y="946" width="330" height="214" rx="5" fill="#fff" stroke="#c9d1d9" stroke-width="1"/>
-<rect x="620" y="946" width="330" height="24" rx="5" fill="#3f6fb0"/><rect x="620" y="964" width="330" height="6" fill="#3f6fb0"/>
-<text x="628" y="962" font-size="13" font-weight="700" fill="#fff">sessions</text><text x="942" y="962" font-size="9.5" fill="#fff" fill-opacity="0.8" text-anchor="end">STRICT, WITHOUT ROWID</text>
-<text x="628" y="981" font-size="10.5" fill="#1b2733" font-weight="700">◆ session_id</text><text x="788" y="981" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="996" font-size="10.5" fill="#3a4753" font-weight="400">account_id</text><text x="788" y="996" font-size="10" fill="#6b7885">text</text><text x="942" y="996" font-size="9.5" fill="#2e8b57" text-anchor="end">→ accounts</text>
-<text x="628" y="1011" font-size="10.5" fill="#3a4753" font-weight="400">email</text><text x="788" y="1011" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="1026" font-size="10.5" fill="#3a4753" font-weight="400">token_hash</text><text x="788" y="1026" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="1041" font-size="10.5" fill="#3a4753" font-weight="400">previous_hash?</text><text x="788" y="1041" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="1056" font-size="10.5" fill="#3a4753" font-weight="400">rotated_at?</text><text x="788" y="1056" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="1071" font-size="10.5" fill="#3a4753" font-weight="400">created_at</text><text x="788" y="1071" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="1086" font-size="10.5" fill="#3a4753" font-weight="400">last_used_at</text><text x="788" y="1086" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="1101" font-size="10.5" fill="#3a4753" font-weight="400">expires_at</text><text x="788" y="1101" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="1116" font-size="10.5" fill="#3a4753" font-weight="400">revoked_at?</text><text x="788" y="1116" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="1136" font-size="9" fill="#8a96a2">idx expires (expires_at)</text>
-<text x="628" y="1149" font-size="9" fill="#8a96a2">idx account (account_id)</text>
+<rect x="620" y="1113" width="330" height="214" rx="5" fill="#fff" stroke="#c9d1d9" stroke-width="1"/>
+<rect x="620" y="1113" width="330" height="24" rx="5" fill="#3f6fb0"/><rect x="620" y="1131" width="330" height="6" fill="#3f6fb0"/>
+<text x="628" y="1129" font-size="13" font-weight="700" fill="#fff">sessions</text><text x="942" y="1129" font-size="9.5" fill="#fff" fill-opacity="0.8" text-anchor="end">STRICT, WITHOUT ROWID</text>
+<text x="628" y="1148" font-size="10.5" fill="#1b2733" font-weight="700">◆ session_id</text><text x="788" y="1148" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="1163" font-size="10.5" fill="#3a4753" font-weight="400">account_id</text><text x="788" y="1163" font-size="10" fill="#6b7885">text</text><text x="942" y="1163" font-size="9.5" fill="#2e8b57" text-anchor="end">→ accounts</text>
+<text x="628" y="1178" font-size="10.5" fill="#3a4753" font-weight="400">email</text><text x="788" y="1178" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="1193" font-size="10.5" fill="#3a4753" font-weight="400">token_hash</text><text x="788" y="1193" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="1208" font-size="10.5" fill="#3a4753" font-weight="400">previous_hash?</text><text x="788" y="1208" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="1223" font-size="10.5" fill="#3a4753" font-weight="400">rotated_at?</text><text x="788" y="1223" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="1238" font-size="10.5" fill="#3a4753" font-weight="400">created_at</text><text x="788" y="1238" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="1253" font-size="10.5" fill="#3a4753" font-weight="400">last_used_at</text><text x="788" y="1253" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="1268" font-size="10.5" fill="#3a4753" font-weight="400">expires_at</text><text x="788" y="1268" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="1283" font-size="10.5" fill="#3a4753" font-weight="400">revoked_at?</text><text x="788" y="1283" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="1303" font-size="9" fill="#8a96a2">idx expires (expires_at)</text>
+<text x="628" y="1316" font-size="9" fill="#8a96a2">idx account (account_id)</text>
 <rect x="1070" y="916" width="330" height="302" rx="5" fill="#fff" stroke="#c9d1d9" stroke-width="1"/>
 <rect x="1070" y="916" width="330" height="24" rx="5" fill="#3f6fb0"/><rect x="1070" y="934" width="330" height="6" fill="#3f6fb0"/>
 <text x="1078" y="932" font-size="13" font-weight="700" fill="#fff">setlists</text><text x="1392" y="932" font-size="9.5" fill="#fff" fill-opacity="0.8" text-anchor="end">STRICT · 7 checks</text>
@@ -234,21 +245,21 @@
 <text x="1528" y="448" font-size="9" fill="#8a96a2">idx expires (expires_at)</text>
 <text x="1528" y="461" font-size="9" fill="#8a96a2">idx created_by (created_by)</text>
 <text x="1528" y="474" font-size="9" fill="#8a96a2">idx unique live_setlist (setlist_id) where…</text>
-<rect x="620" y="1186" width="330" height="240" rx="5" fill="#fff" stroke="#c9d1d9" stroke-width="1"/>
-<rect x="620" y="1186" width="330" height="24" rx="5" fill="#3f6fb0"/><rect x="620" y="1204" width="330" height="6" fill="#3f6fb0"/>
-<text x="628" y="1202" font-size="13" font-weight="700" fill="#fff">teams</text><text x="942" y="1202" font-size="9.5" fill="#fff" fill-opacity="0.8" text-anchor="end">STRICT · 3 checks</text>
-<text x="628" y="1221" font-size="10.5" fill="#1b2733" font-weight="700">◆ space_id</text><text x="788" y="1221" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="1236" font-size="10.5" fill="#3a4753" font-weight="400">name</text><text x="788" y="1236" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="1251" font-size="10.5" fill="#3a4753" font-weight="400">owner_account_id?</text><text x="788" y="1251" font-size="10" fill="#6b7885">text</text><text x="942" y="1251" font-size="9.5" fill="#c27a1a" text-anchor="end">→ accounts</text>
-<text x="628" y="1266" font-size="10.5" fill="#3a4753" font-weight="400">owner_email</text><text x="788" y="1266" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="1281" font-size="10.5" fill="#3a4753" font-weight="400">ccli_licence?</text><text x="788" y="1281" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="1296" font-size="10.5" fill="#3a4753" font-weight="400">created_at</text><text x="788" y="1296" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="1311" font-size="10.5" fill="#3a4753" font-weight="400">updated_at</text><text x="788" y="1311" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="1326" font-size="10.5" fill="#3a4753" font-weight="400">ended_at?</text><text x="788" y="1326" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="1341" font-size="10.5" fill="#3a4753" font-weight="400">church_id?</text><text x="788" y="1341" font-size="10" fill="#6b7885">text</text><text x="942" y="1341" font-size="9.5" fill="#7a2a22" text-anchor="end">→ churches</text>
-<text x="628" y="1356" font-size="10.5" fill="#3a4753" font-weight="400">colour?</text><text x="788" y="1356" font-size="10" fill="#6b7885">text</text>
-<text x="628" y="1376" font-size="9" fill="#8a96a2">idx church (church_id)</text>
-<text x="628" y="1389" font-size="9" fill="#8a96a2">idx ccli_licence (ccli_licence)</text>
-<text x="628" y="1402" font-size="9" fill="#8a96a2">idx owner_email (owner_email)</text>
-<text x="628" y="1415" font-size="9" fill="#8a96a2">idx owner_account (owner_account_id)</text>
+<rect x="620" y="1353" width="330" height="240" rx="5" fill="#fff" stroke="#c9d1d9" stroke-width="1"/>
+<rect x="620" y="1353" width="330" height="24" rx="5" fill="#3f6fb0"/><rect x="620" y="1371" width="330" height="6" fill="#3f6fb0"/>
+<text x="628" y="1369" font-size="13" font-weight="700" fill="#fff">teams</text><text x="942" y="1369" font-size="9.5" fill="#fff" fill-opacity="0.8" text-anchor="end">STRICT · 3 checks</text>
+<text x="628" y="1388" font-size="10.5" fill="#1b2733" font-weight="700">◆ space_id</text><text x="788" y="1388" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="1403" font-size="10.5" fill="#3a4753" font-weight="400">name</text><text x="788" y="1403" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="1418" font-size="10.5" fill="#3a4753" font-weight="400">owner_account_id?</text><text x="788" y="1418" font-size="10" fill="#6b7885">text</text><text x="942" y="1418" font-size="9.5" fill="#c27a1a" text-anchor="end">→ accounts</text>
+<text x="628" y="1433" font-size="10.5" fill="#3a4753" font-weight="400">owner_email</text><text x="788" y="1433" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="1448" font-size="10.5" fill="#3a4753" font-weight="400">ccli_licence?</text><text x="788" y="1448" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="1463" font-size="10.5" fill="#3a4753" font-weight="400">created_at</text><text x="788" y="1463" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="1478" font-size="10.5" fill="#3a4753" font-weight="400">updated_at</text><text x="788" y="1478" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="1493" font-size="10.5" fill="#3a4753" font-weight="400">ended_at?</text><text x="788" y="1493" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="1508" font-size="10.5" fill="#3a4753" font-weight="400">church_id?</text><text x="788" y="1508" font-size="10" fill="#6b7885">text</text><text x="942" y="1508" font-size="9.5" fill="#7a2a22" text-anchor="end">→ churches</text>
+<text x="628" y="1523" font-size="10.5" fill="#3a4753" font-weight="400">colour?</text><text x="788" y="1523" font-size="10" fill="#6b7885">text</text>
+<text x="628" y="1543" font-size="9" fill="#8a96a2">idx church (church_id)</text>
+<text x="628" y="1556" font-size="9" fill="#8a96a2">idx ccli_licence (ccli_licence)</text>
+<text x="628" y="1569" font-size="9" fill="#8a96a2">idx owner_email (owner_email)</text>
+<text x="628" y="1582" font-size="9" fill="#8a96a2">idx owner_account (owner_account_id)</text>
 </svg>
