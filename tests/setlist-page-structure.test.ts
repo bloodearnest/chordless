@@ -138,7 +138,7 @@ describe('the setlist page: the order a song is sung in', () => {
   it('is the library’s where the leader set none, by the names of the chart’s sections, without being turned on', async () => {
     await open()
     expect(viewer()?.entries).to.deep.equal([
-      { code: 'In', name: 'Intro', times: 1, index: 0 },
+      { code: 'Intro', name: 'Intro', times: 1, index: 0 },
       { code: 'V1', name: 'Verse 1', times: 1, index: 1 },
       { code: 'C', name: 'Chorus', times: 1, index: 2 },
     ])
@@ -160,7 +160,7 @@ describe('the setlist page: the order a song is sung in', () => {
     await change('CHORUS')
     expect(codes()).to.equal('C')
     await change()
-    expect(codes()).to.equal('In V1 C')
+    expect(codes()).to.equal('Intro V1 C')
     // (one viewer, the same one, before the song; and the song is not drawn again)
     expect(rig.$$('#song-0 structure-viewer')).to.deep.equal([first])
     expect(rig.$('#song-0')?.firstElementChild).to.equal(first)
@@ -244,7 +244,7 @@ describe('the setlist page: the order a song is sung in', () => {
       expect(viewer()).to.equal(null)
       expect(await printed()).to.deep.equal([true, true, ''])
       await rig.page.setMelodyMode(0, false)
-      expect(codes()).to.equal('In V1 C')
+      expect(codes()).to.equal('Intro V1 C')
     })
 
     it('is offered whatever order the leader set, with that order over it to read', async () => {

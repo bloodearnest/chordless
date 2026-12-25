@@ -43,7 +43,7 @@ describe('structure-viewer', () => {
   it('only says a section there is none of in the chart to go to', async () => {
     const { element } = await show([
       ...ENTRIES,
-      { code: 'Br', name: 'Bridge', times: 1, index: null },
+      { code: 'B', name: 'Bridge', times: 1, index: null },
     ])
     const buttons = [...must(element.shadowRoot).querySelectorAll<HTMLButtonElement>('li button')]
     expect(buttons.map(button => button.disabled)).to.deep.equal([false, false, true])

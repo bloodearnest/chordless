@@ -164,7 +164,7 @@ describe('shapes, over every tuning, pitch and capo', () => {
           const fret = normalizeCapo(value)
           assert.ok(
             Number.isInteger(fret) && fret >= 0 && fret <= 11,
-            `${String(value)} is ${fret}`
+            `${fc.stringify(value)} is ${fret}`
           )
           assert.equal(normalizeCapo(fret), fret)
         }
