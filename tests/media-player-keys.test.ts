@@ -149,7 +149,7 @@ describe('the media player and the keyboard', () => {
         player._collapsed = collapsed
         await player.updateComplete
         expect(player.hasAttribute('active')).to.equal(true)
-        expect(player.shadowRoot.querySelector('.player').inert).to.equal(collapsed)
+        expect(player.shadowRoot.querySelector('.deck').inert).to.equal(collapsed)
       }
     })
   })
@@ -180,6 +180,19 @@ describe('the media player and the keyboard', () => {
       button('play').click()
       expect(started).to.equal(1)
       expect(player._collapsed).to.equal(true)
+    })
+
+    it('play is held down while the song in view plays, and up again for another', async () => {
+      expect(button('play').classList.contains('held')).to.equal(false)
+      player._metronomeRunning = true
+      player._isCurrentSongActive = () => true
+      await player.updateComplete
+      expect(button('play').classList.contains('held')).to.equal(true)
+      player._isCurrentSongActive = () => false
+      player.requestUpdate()
+      await player.updateComplete
+      expect(button('play').classList.contains('held')).to.equal(false)
+      expect(button('play').disabled).to.equal(false)
     })
 
     it('stop is disabled until something plays, then stops', async () => {

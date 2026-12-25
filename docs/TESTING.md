@@ -183,7 +183,7 @@ run's server: `CHORDLESS_E2E_PORT=5000 just test-e2e chromium …`. The servers'
 
 | File | Covers |
 | --- | --- |
-| `media-player.playwright.ts` | The media player's place in the corner of the page: its tab, and the full player that slides out, on phones, a tablet and a desktop |
+| `media-player.playwright.ts` | The media player's place in the corner of the page: its tab of keys, and the deck that slides up behind them, on phones, a tablet and a desktop |
 | `views.playwright.ts` | Moving between views in place: history, titles, the menu, leaving a setlist or the library cleanly, the media player carrying on |
 | `live-mode.playwright.ts` | A setlist has no live button, holds the screen while open, and lets go on leaving |
 | `live.playwright.ts` | A setlist in use: moving between songs, scrolling, sections, reordering, deleting, keys |

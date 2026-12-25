@@ -1,5 +1,5 @@
-// The media player's place on the page (docs/ROUTING.md, "The media player"): a tab in the bottom right corner, and the full player, which slides
-// out there from the right edge. (What its settings do is in song-settings.playwright.ts, and playing across pages in views.playwright.ts)
+// The media player's place on the page (docs/ROUTING.md, "The media player"): a tab of keys in the bottom right corner, and the deck,
+// which slides up from the bottom behind them. (What its settings do is in song-settings.playwright.ts, and playing across pages in views.playwright.ts)
 import { expect, seedSetlist, test } from './fixtures.ts'
 
 const SCREENS = {
@@ -30,7 +30,7 @@ for (const [screen, { width, height }] of Object.entries(SCREENS))
     expect(Math.abs(tab.right - edge)).toBeLessThanOrEqual(1)
     expect(Math.abs(tab.bottom - height)).toBeLessThanOrEqual(1)
     const [first, second] = [await box(play), await box(stop)]
-    // (in a row, as in the full player)
+    // (in a row)
     expect(second.left).toBeGreaterThanOrEqual(first.right)
     for (const { left, right, top, bottom } of [first, second]) {
       expect(right - left).toBeGreaterThanOrEqual(44)
@@ -38,17 +38,20 @@ for (const [screen, { width, height }] of Object.entries(SCREENS))
     }
 
     await player.getByRole('button', { name: 'Expand player' }).click()
-    const full = player.locator('.player')
-    await expect(play).toBeHidden()
-    await expect.poll(async () => Math.abs((await box(full)).right - edge)).toBeLessThanOrEqual(1)
+    const full = player.locator('.deck')
+    await expect
+      .poll(async () => Math.abs((await box(full)).bottom - height))
+      .toBeLessThanOrEqual(1)
     const open = await box(full)
     expect(open.left).toBeGreaterThanOrEqual(0)
     expect(open.top).toBeGreaterThanOrEqual(0)
-    expect(Math.abs(open.bottom - height)).toBeLessThanOrEqual(1)
+    expect(Math.abs(open.right - edge)).toBeLessThanOrEqual(1)
+    // (the keys are where they were, for a thumb that knows the place)
+    expect([await box(play), await box(stop)]).toEqual([first, second])
     // (nothing in it sticks out of it)
     expect(await full.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
 
-    await player.getByRole('button', { name: 'Minimize' }).click()
+    await player.getByRole('button', { name: 'Collapse player' }).click()
     await expect(play).toBeVisible()
     await expect(full).toBeHidden()
     expect(

@@ -138,7 +138,7 @@ app-modal:not(:defined) {
      phone as on a tablet (a fixed rem was hairline next to a phone's 16pt text) */
   --song-margin: calc(var(--font-base-auto) * 0.5);
 
-  /* The media player's tab, in the bottom right corner: a handle to open it, play and stop in a row. The room it takes is the
+  /* The media player's tab, in the bottom right corner: a handle to open the player, play and stop in a row. The room it takes is the
      height that the song's structure, on the right edge above it, keeps clear of */
   --player-handle: 2rem;
   --player-button: 2.75rem;

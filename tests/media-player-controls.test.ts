@@ -179,7 +179,7 @@ describe('the media player', () => {
 
     it('is opened, and closed by its own close and not one from inside it', async () => {
       await show()
-      $('.title-bar-button[title="Settings"]')?.click()
+      $('.settings')?.click()
       await player.updateComplete
       expect(player._showingSettings).to.equal(true)
       expect($('media-player-settings')).to.not.equal(null)
@@ -291,31 +291,34 @@ describe('the media player', () => {
     })
   })
 
-  describe('the tab and the full player', () => {
-    const away = (selector: string) => $(selector)?.inert
-
-    it('is collapsed or expanded, the other away, and remembers which', async () => {
+  describe('the tab and the deck', () => {
+    it('opens and closes the deck, the keys staying, and remembers which', async () => {
       await show({ collapsed: true })
-      expect([away('.tab'), away('.player')]).to.deep.equal([false, true])
-      expect(getComputedStyle($('.player') as HTMLElement).visibility).to.equal('hidden')
+      const deck = $('.deck') as HTMLElement
+      expect(deck.inert).to.equal(true)
+      expect(getComputedStyle(deck).visibility).to.equal('hidden')
       $('[aria-label="Expand player"]')?.click()
       await player.updateComplete
-      expect([away('.tab'), away('.player')]).to.deep.equal([true, false])
+      expect(deck.inert).to.equal(false)
+      expect(getComputedStyle(deck).visibility).to.equal('visible')
+      expect(player.shadowRoot?.querySelectorAll('.tab-button')).to.have.length(3)
       expect(localStorage.getItem('media-player-collapsed')).to.equal('false')
-      $('.title-bar-button[title="Minimize"]')?.click()
+      $('[aria-label="Collapse player"]')?.click()
       await player.updateComplete
-      expect([away('.tab'), away('.player')]).to.deep.equal([false, true])
+      expect(deck.inert).to.equal(true)
       expect(localStorage.getItem('media-player-collapsed')).to.equal('true')
     })
 
-    it('goes on, from the keyboard, at the button that undoes the one pressed', async () => {
+    it('keeps the focus, from the keyboard, on the key that undoes what it did', async () => {
       await show({ collapsed: true })
       const focused = () => player.shadowRoot?.activeElement?.getAttribute('title')
       $('.expand')?.focus()
       $('.expand')?.click()
-      await waitUntil(() => focused() === 'Minimize', 'the focus to go to the full player')
-      $('.minimize')?.click()
-      await waitUntil(() => focused() === 'Expand player', 'the focus to go back to the tab')
+      await player.updateComplete
+      expect(focused()).to.equal('Collapse player')
+      $('.expand')?.click()
+      await player.updateComplete
+      expect(focused()).to.equal('Expand player')
     })
 
     it('has pads on and off, remembered', async () => {
@@ -404,7 +407,7 @@ describe('the media player', () => {
       player._activeSongKey = 'G'
       player._activePadSet = { id: 'drive-pads', name: 'Pads' }
       await player.updateComplete
-      expect($('.led-header')?.textContent).to.contain('DOWNLOAD')
+      expect($('.led-status')?.textContent).to.contain('DOWNLOAD')
       expect($('help-tooltip')?.getAttribute('message')).to.contain('Could not load pad sound')
       expect($('help-tooltip')).to.not.equal(null)
       expect($('.led-value.pad-error')).to.not.equal(null)
@@ -438,7 +441,10 @@ describe('the media player', () => {
         el.textContent?.trim()
       )
       expect(values).to.include.members(['G', 'D', '90', '100', '4/4', '3/4'])
-      expect($('.title-bar-content')?.textContent?.trim()).to.equal('A')
+      const titles = [...(player.shadowRoot?.querySelectorAll('.led-title') ?? [])].map(el =>
+        el.textContent?.trim()
+      )
+      expect(titles).to.deep.equal(['A', 'B'])
     })
 
     it('has only what is on: no knobs, switches or display with the pads and click both off', async () => {
@@ -447,9 +453,9 @@ describe('the media player', () => {
       player._padsEnabled = false
       player._metronomeGlobalEnabled = false
       await player.updateComplete
-      expect($('.led-display-section')).to.equal(null)
-      expect($('.knobs-section')).to.equal(null)
-      expect($('.toggles-section')).to.equal(null)
+      expect($('.led-display')).to.equal(null)
+      expect($('.volume-knob')).to.equal(null)
+      expect($('.led-button')).to.equal(null)
       expect($('.speed-button')).to.equal(null)
     })
 

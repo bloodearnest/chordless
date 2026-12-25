@@ -34,18 +34,15 @@ type AudioWindow = Window & { webkitAudioContext?: typeof AudioContext }
  *
  * A media player for playing pad audio files that fade in/out smoothly.
  *
- * It is in the bottom right corner of the page (docs/ROUTING.md, "The media player"): a tab of play and stop, and the full player, which
- * slides out from the right edge in its place. Both are always there, the one that is away inert, so that each can slide.
+ * It is in the bottom right corner of the page (docs/ROUTING.md, "The media player"): a tab of three keys (expand, play and stop), and
+ * the deck, which slides up from the bottom of the page behind them. The keys stay where they are, and are the deck's own while it is
+ * open. The deck is always there, inert while it is away, so that it can slide.
  *
  * Properties:
  * @property {String} currentKey - The current song key (e.g., "C", "D", "E")
  * @property {Boolean} playing - Whether the player is currently playing
  *
- * Events:
- *
- * CSS Parts:
- * @csspart container - The main container
- * @csspart play-button - The play/pause button
+ * @element media-player
  */
 export class MediaPlayer extends LitElement {
   static override properties = {
@@ -719,17 +716,10 @@ export class MediaPlayer extends LitElement {
     }
   }
 
-  async _toggleCollapse(): Promise<void> {
+  _toggleCollapse(): void {
     this._collapsed = !this._collapsed
 
     saveMediaPlayerState('collapsed', this._collapsed)
-
-    // The button that was pressed goes away: a keyboard carries on from the one that undoes it
-    if (!this.shadowRoot?.activeElement) return
-    await this.updateComplete
-    this.shadowRoot
-      .querySelector<HTMLElement>(this._collapsed ? '.expand' : '.minimize')
-      ?.focus({ preventScroll: true })
   }
 
   _toggleSettings(): void {
@@ -858,61 +848,47 @@ export class MediaPlayer extends LitElement {
     }
   }
 
-  /** One of the volume knobs: drag it up and down to turn it */
-  _renderKnob(type: 'pad' | 'click', label: string, volume: number) {
+  /** One of the volume knobs: drag it up and down to turn it. The ring round it is lit as far as it is turned */
+  _renderKnob(type: 'pad' | 'click', volume: number) {
     return html`
-      <div class="knob-column">
-        <div class="knob-label">${label}</div>
-        <div
-          class="volume-knob ${this._activeVolumeControl === type ? 'dragging' : ''}"
-          @mousedown=${(e: MouseEvent) => this._startVolumeControl(e, type)}
-          @touchstart=${(e: TouchEvent) => this._startVolumeControl(e, type)}
-          title=${t(type === 'pad' ? 'player-volume-pad' : 'player-volume-click')}
-        >
-          <div class="volume-indicator" style="transform: rotate(${(volume - 0.5) * 270}deg)"></div>
-          <div class="volume-value">${Math.round(volume * 11)}</div>
-        </div>
+      <div
+        class="volume-knob ${this._activeVolumeControl === type ? 'dragging' : ''}"
+        style="--volume: ${volume}"
+        @mousedown=${(e: MouseEvent) => this._startVolumeControl(e, type)}
+        @touchstart=${(e: TouchEvent) => this._startVolumeControl(e, type)}
+        title=${t(type === 'pad' ? 'player-volume-pad' : 'player-volume-click')}
+      >
+        <div class="volume-indicator"></div>
+        <div class="volume-value">${Math.round(volume * 11)}</div>
       </div>
     `
   }
 
-  /** One of the on/off buttons, with its light */
-  _renderToggle(on: boolean, lightClass: string, title: string, toggle: () => void) {
+  /** One of the on/off keys, with its light */
+  _renderToggle(on: boolean, title: string, toggle: () => void) {
     return html`
-      <button
-        class="led-button ${on ? 'active' : ''}"
-        aria-pressed=${on ? 'true' : 'false'}
-        @click=${toggle}
-        title=${title}
-      >
-        <div class="led-light ${on ? lightClass : ''}"></div>
+      <button class="key led-button" aria-pressed=${on ? 'true' : 'false'} @click=${toggle} title=${title}>
+        <span class="led-light"></span>
         <span class="led-caption" aria-hidden="true">${on ? t('player-on') : t('player-off')}</span>
       </button>
     `
   }
 
-  /** The tab on the edge of the page: open the full player, play, stop */
+  /** The keys in the corner of the page, there whether the deck is open or not: open or close it, play, stop */
   _renderTab() {
+    const label = t(this._collapsed ? 'player-expand' : 'player-collapse')
+    // (the key is held down, and lit, while the song in view is the one that plays: there is nothing to press it for)
+    const held = this._isPlaying() && this._isCurrentSongActive()
     return html`
-      <div
-        class="edge-tab tab"
-        role="group"
-        aria-label=${t('menu-media-player')}
-        ?inert=${!this._collapsed}
-      >
-        <button
-          class="tab-button expand"
-          @click=${this._toggleCollapse}
-          aria-label=${t('player-expand')}
-          title=${t('player-expand')}
-        >
-          <app-icon name="chevron-left" size="22"></app-icon>
+      <div class="edge-tab tab" role="group" aria-label=${t('menu-media-player')}>
+        <button class="tab-button expand" @click=${this._toggleCollapse} aria-label=${label} title=${label}>
+          <app-icon name=${this._collapsed ? 'chevron-up' : 'chevron-down'} size="22"></app-icon>
         </button>
         <button
-          class="tab-button play"
+          class="tab-button play ${held ? 'held' : ''}"
           @click=${this._startSong}
           aria-label=${t('player-start')}
-          title=${t('player-start')}
+          title=${t('player-start-space')}
           ?disabled=${!this.currentKey || this._isCurrentSongActive()}
         >
           <app-icon name="play" size="26"></app-icon>
@@ -921,12 +897,28 @@ export class MediaPlayer extends LitElement {
           class="tab-button stop"
           @click=${this._stop}
           aria-label=${t('player-stop')}
-          title=${t('player-stop')}
-          ?disabled=${!this._isPlaying()}
+          title=${t('player-stop-escape')}
+          ?disabled=${!this.isActive && !this._isPlaying()}
         >
           <app-icon name="stop" size="24"></app-icon>
         </button>
       </div>
+    `
+  }
+
+  /** A song in the display: its title, key, tempo and time */
+  _renderDisplaySong(
+    title: string | null | undefined,
+    key: unknown,
+    bpm: number | null | undefined,
+    time: string | null | undefined,
+    keyClass = ''
+  ) {
+    return html`
+      <div class="led-title">${title || '-'}</div>
+      <div class="led-value ${keyClass}">${key || '-'}</div>
+      <div class="led-value">${bpm || '-'}</div>
+      <div class="led-value">${time || '-'}</div>
     `
   }
 
@@ -938,16 +930,14 @@ export class MediaPlayer extends LitElement {
       : this._isPlaying()
         ? t('player-status-playing')
         : t('player-status-stopped')
-    const statusClass = isDownloading ? 'status-downloading' : ''
 
     // Next shows the song being viewed, when nothing is active or it isn't the active one
     const viewingDifferentSong =
       this._currentSongId && this._activeSongId && this._currentSongId !== this._activeSongId
-    const showNextData = this._currentSongId && (!this._activeSongId || viewingDifferentSong)
-    const next = (value: string | number | null | undefined) => (showNextData ? value || '-' : '-')
+    const showNext = this._currentSongId && (!this._activeSongId || viewingDifferentSong)
 
     const showPadError = this._padLoadFailed && !!this._activeSongKey
-    const activeKeyDisplay = showPadError
+    const activeKey = showPadError
       ? html`
           <help-tooltip
             message=${this._activePadSet ? t('pad-error-load') : t('pad-error-none')}
@@ -955,88 +945,75 @@ export class MediaPlayer extends LitElement {
             ${this._activeSongKey}!
           </help-tooltip>
         `
-      : this._activeSongKey || '-'
+      : this._activeSongKey
 
     return html`
-      <div class="led-display-section">
-        <div class="led-display">
-          <!-- Row 1: Headers -->
-          <div class="led-label"></div>
-          <div class="led-value led-header ${statusClass}">${statusText}</div>
-          <div class="led-value led-header">${t('player-next')}</div>
-
-          <!-- Row 2: Key -->
-          <div class="led-label">${t('player-key')}</div>
-          <div class="led-value ${showPadError ? 'pad-error' : ''}">${activeKeyDisplay}</div>
-          <div class="led-value">${next(this.currentKey)}</div>
-
-          <!-- Row 3: BPM -->
-          <div class="led-label">${t('player-bpm')}</div>
-          <div class="led-value">${this._activeSongBpm || '-'}</div>
-          <div class="led-value">${next(this._currentBpm)}</div>
-
-          <!-- Row 4: Time -->
-          <div class="led-label">${t('player-time')}</div>
-          <div class="led-value">${this._activeSongTimeSignature || '-'}</div>
-          <div class="led-value">${next(this._currentTimeSignature)}</div>
-        </div>
-      </div>
-    `
-  }
-
-  /** Start and stop, and (with the click) the song's double-speed click */
-  _renderTransport() {
-    const doubleClick = this._doubleClickFor(this._currentBpm, this._currentDoubleClick)
-    // The button is always there with the click, so the player keeps its shape; it works on a
-    // setlist, where there is a song to be viewed
-    const canToggleSpeed = Boolean(this._currentSongId) && !this._isOffSetlist()
-    return html`
-      <div class="play-stop-section">
-        <div class="cassette-buttons">
-          <button
-            class="play-button ${this._isPlaying() ? 'playing' : ''}"
-            part="start-song-button"
-            @click=${this._startSong}
-            aria-label=${t('player-start')}
-            title=${t('player-start-space')}
-            ?disabled=${!this.currentKey || this._isCurrentSongActive()}
-          >
-            <app-icon name="play" size="32"></app-icon>
-          </button>
-          <button
-            class="stop-button"
-            part="stop-button"
-            @click=${this._stop}
-            aria-label=${t('player-stop-escape')}
-            title=${t('player-stop-escape-title')}
-          >
-            <app-icon name="stop" size="32"></app-icon>
-          </button>
-        </div>
+      <div class="led-display">
+        <div class="led-label led-status ${isDownloading ? 'status-downloading' : ''}">${statusText}</div>
+        <div class="led-label">${t('player-key')}</div>
+        <div class="led-label">${t('player-bpm')}</div>
+        <div class="led-label">${t('player-time')}</div>
+        ${this._renderDisplaySong(
+          this._activeSongTitle,
+          activeKey,
+          this._activeSongBpm,
+          this._activeSongTimeSignature,
+          showPadError ? 'pad-error' : ''
+        )}
+        <div class="led-label led-next">${t('player-next')}</div>
         ${
-          this._metronomeGlobalEnabled
-            ? html`
-                <!-- At the end of the transport, by the click's buttons: the song's double-speed click -->
-                <button
-                  class="led-button speed-button ${doubleClick ? 'active' : ''}"
-                  @click=${this._toggleDoubleClick}
-                  aria-pressed=${doubleClick ? 'true' : 'false'}
-                  aria-label=${t('player-double-click')}
-                  title=${t('player-double-click')}
-                  ?disabled=${!canToggleSpeed}
-                >
-                  <div class="led-light ${doubleClick ? 'click-on' : ''}"></div>
-                  <span class="led-caption" aria-hidden="true">2×</span>
-                </button>
-              `
-            : ''
+          showNext
+            ? this._renderDisplaySong(
+                this._currentSongTitle,
+                this.currentKey,
+                this._currentBpm,
+                this._currentTimeSignature
+              )
+            : this._renderDisplaySong(null, null, null, null)
         }
       </div>
     `
   }
 
+  /** The click's controls: its volume, on and off, and the song's double-speed click */
+  _renderClickChannel() {
+    const doubleClick = this._doubleClickFor(this._currentBpm, this._currentDoubleClick)
+    // The key is always there with the click, so the player keeps its shape; it works on a
+    // setlist, where there is a song to be viewed
+    const canToggleSpeed = Boolean(this._currentSongId) && !this._isOffSetlist()
+    return html`
+      <div class="channel click" role="group" aria-label=${t('player-knob-click')}>
+        <div class="channel-label" aria-hidden="true">${t('player-knob-click')}</div>
+        ${this._renderKnob('click', this._clickVolume)}
+        ${this._renderToggle(this._clickOn, t('player-toggle-click'), this._toggleClick)}
+        <button
+          class="key led-button speed-button"
+          @click=${this._toggleDoubleClick}
+          aria-pressed=${doubleClick ? 'true' : 'false'}
+          aria-label=${t('player-double-click')}
+          title=${t('player-double-click')}
+          ?disabled=${!canToggleSpeed}
+        >
+          <span class="led-light"></span>
+          <span class="led-caption" aria-hidden="true">2×</span>
+        </button>
+      </div>
+    `
+  }
+
+  /** The pads' controls: their volume, on and off */
+  _renderPadsChannel() {
+    return html`
+      <div class="channel pads" role="group" aria-label=${t('player-knob-pads')}>
+        <div class="channel-label" aria-hidden="true">${t('player-knob-pads')}</div>
+        ${this._renderKnob('pad', this._padVolume)}
+        ${this._renderToggle(this._padsOn, t('player-toggle-pads'), this._togglePads)}
+      </div>
+    `
+  }
+
   override render() {
-    // With neither the pads nor the click on offer, there is only the title bar and the transport
+    // With neither the pads nor the click on offer, there are only the keys and the settings
     const anything = this._padsEnabled || this._metronomeGlobalEnabled
     return html`
       <app-modal
@@ -1062,70 +1039,23 @@ export class MediaPlayer extends LitElement {
 
       ${this._renderTab()}
 
-      <div class="player" part="player" ?inert=${this._collapsed}>
-        <!-- Title bar -->
-        <div class="title-bar">
-          <div class="title-bar-content">${this._activeSongTitle || t('menu-media-player')}</div>
-          <div class="title-bar-buttons">
-            <button class="title-bar-button" @click=${this._toggleSettings} title=${t('player-settings')}>
-              <app-icon name="settings"></app-icon>
-            </button>
-            <button class="title-bar-button minimize" @click=${this._toggleCollapse} title=${t('player-minimize')}>
-              <app-icon name="chevron-right"></app-icon>
-            </button>
-          </div>
-        </div>
-
-        <div class="container" part="container">
-          ${anything ? this._renderDisplay() : ''}
-          ${this._renderTransport()}
-          ${anything ? html`<div class="divider"></div>` : ''}
-
-          <!-- The volume knobs (the click first, over the click's own buttons) -->
-          ${
-            anything
-              ? html`
-                <div class="knobs-section">
-                  <div class="knobs-row">
-                    ${this._metronomeGlobalEnabled ? this._renderKnob('click', t('player-knob-click'), this._clickVolume) : ''}
-                    ${this._padsEnabled ? this._renderKnob('pad', t('player-knob-pads'), this._padVolume) : ''}
-                  </div>
-                </div>
-              `
-              : ''
-          }
-
-          <!-- The on/off buttons -->
-          ${
-            anything
-              ? html`
-                <div class="toggles-section">
-                  <div class="cassette-buttons">
-                    ${
-                      this._metronomeGlobalEnabled
-                        ? this._renderToggle(
-                            this._clickOn,
-                            'click-on',
-                            t('player-toggle-click'),
-                            this._toggleClick
-                          )
-                        : ''
-                    }
-                    ${
-                      this._padsEnabled
-                        ? this._renderToggle(
-                            this._padsOn,
-                            'pads-on',
-                            t('player-toggle-pads'),
-                            this._togglePads
-                          )
-                        : ''
-                    }
-                  </div>
-                </div>
-              `
-              : ''
-          }
+      <div class="deck" ?inert=${this._collapsed}>
+        ${
+          anything
+            ? html`
+              ${this._renderDisplay()}
+              <div class="mixer">
+                ${this._metronomeGlobalEnabled ? this._renderClickChannel() : ''}
+                ${this._padsEnabled ? this._renderPadsChannel() : ''}
+              </div>
+            `
+            : ''
+        }
+        <!-- The bottom row: the settings here, and the tab's keys over the rest of it -->
+        <div class="deck-foot">
+          <button class="settings" @click=${this._toggleSettings} aria-label=${t('player-settings')} title=${t('player-settings')}>
+            <app-icon name="settings" size="22"></app-icon>
+          </button>
         </div>
       </div>
     `
