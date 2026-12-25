@@ -96,6 +96,12 @@ ui (Lit components: CLAUDE.md, "UI is Lit components"; each hand-built place is 
   by both pages: the first step of moving the setlist page
 - the grit rule cannot see a component's parts being changed from outside (querySelector then hidden,
   textContent, classList): consider a second rule for that once the setlist page is moved
+- the installed Android app has a navy strip behind the system's bar at the bottom: Chrome paints it in the
+  manifest's theme_color. The page is only drawn there with viewport-fit=cover and Chrome's
+  WebAppShortEdgesCutoutMode, with its enable_standalone parameter, which is off by default (read in Chrome's
+  source at 159; to try it, chrome://flags/#web-app-short-edges-cutout-mode, "Standalone also enabled"). Built
+  in #789 and taken out, as it did nothing yet. When Chrome turns it on, it also draws the page behind the
+  status bar, so the header needs safe-area-inset-top as well as what #789 did. Not on an iPhone (#601, #604)
 
 bugs
 - tests/library-view.test.ts "leaves the key picker alone when the song is closed while it is drawn again" closes the song

@@ -113,17 +113,6 @@ typeface (menus, buttons) is chosen with the theme and text size, in the same pa
   inside `.chord`, so a chord that spills over the words after it is tinted too. A bar line and an invalid
   chord are not tinted.
 
-## The bottom of the screen
-
-On Android the page is drawn to the bottom of the screen, behind the bar that is swiped to go home: `boot.js` adds `viewport-fit=cover`
-there. Without it the system fills that strip with the app's navy. `--safe-bottom` (`style.css`) is the bar's height, 0 everywhere else:
-
-- What scrolls ends with it, as padding inside what scrolls, so the text runs behind the bar and its end can be scrolled clear of it.
-- What is fixed at the bottom (the media player, a toast) has its buttons above it.
-
-In a component, use `var(--safe-bottom, 0px)`. An iPhone is not included: there `viewport-fit=cover` also puts the page under the status
-bar, which was tried and taken out (#601, #604). The sides (`safe-area-inset-left` and `-right`, a phone on its side) are the body's padding.
-
 ## JavaScript
 
 ```ts
