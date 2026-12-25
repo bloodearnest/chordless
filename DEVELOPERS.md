@@ -18,7 +18,7 @@ Sign-in needs Google OAuth credentials and a session key, in a `.dev.vars` file 
 project root (not committed). `just dev-vars` writes it (the secrets it needs are listed in
 `.dev.vars.example` and explained in [docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md)).
 
-Without it the app still runs, but you can't sign in or sync with Drive.
+Without it the app still runs, but you can't sign in, so nothing syncs.
 
 ## Running it
 

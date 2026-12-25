@@ -27,16 +27,16 @@ songs-count = { $count ->
 ```
 
 - **Names** are lowercase with hyphens, area first: `toast-…`, `action-…` (the buttons on a message),
-  `folder-gone-…`. A name is never built in code (`t('toast-' + x)` is not found by the test below);
+  `help-…`. A name is never built in code (`t('toast-' + x)` is not found by the test below);
   pass the whole name.
 - **Write a comment** above a message: when it is shown, and what each `{ $value }` is. The editor
   shows it, and it is what lets someone reword a message without reading the code.
-- **Terms** (`-folder-gone-safe`) are text several messages share.
+- **Terms** (a name that starts with `-`) are text several messages share.
 - **A message is a whole sentence, or the sentences that go together.** Never a fragment that code
   joins to another in the middle of a sentence (the order of words differs between languages, and a
   writer cannot see the whole). Where whole sentences come and go (the question to delete a space has
   one more sentence when it is a Team the person is a member of), one message for each, joined with a space in code;
-  where a clause does (", and its file goes to the Drive trash"), the message in its two forms.
+  where a clause does, the message in its two forms.
   A number in a sentence, singular or plural, is a selector in the message.
 
 ## A link or emphasis in a sentence
@@ -45,12 +45,12 @@ A message marks the words with a tag, `<name>words</name>`, and the code says wh
 (`js/rich-text.ts`):
 
 ```fluent
-space-drive-not-connected = Google Drive is not connected. <connect>Connect it</connect> on the Account page.
+share-sign-in = Move this Personal Space to Chordless on the <account>Account and Teams page</account> to share this setlist by link.
 ```
 
 ```ts
-html`<p>${rich('space-drive-not-connected', undefined, {
-  connect: words => html`<a href="/account">${words}</a>`,
+html`<p>${rich('share-sign-in', undefined, {
+  account: words => html`<a href="/account">${words}</a>`,
 })}</p>`
 ```
 
@@ -108,23 +108,15 @@ that is not there, and when a message is there that nothing uses.
 
 ## What is not in it yet
 
-The migration is by area. Done: the toasts (`toast(...)` and the buttons on them), the message
-about a lost Drive folder, and the questions asked before something is changed (the confirmation
-dialogs, and `app-modal`'s own Confirm and Cancel), what the pages say while they load, when they have
-nothing to show and when they could not (`status-…`), the signed-out card, and the lead sheet and pad
-messages. The Help page (`help-<page>-<section>-<item>-…`: the shape and the pictures stay in
-`js/help-content.ts`, and each page there is a function, so an edit shows the next time it is opened), the
-Account and Teams page and a space's page (the cards, the manager, the Drive panel, storage), and
-what a role is called (`role-…`) and how long ago a sync was (`sync-time-…`), Preferences (what you play, instrument
-pitch, tuning, chords, screen, the highlight colour, fonts, theme and text size), About, the menu and the media
-player's settings, and the first time (the first-use questions, the welcome card, and why to install), and importing songs (the page, the SongSelect bookmarklet and its help, and what is said of each song's melody range, and the choices when a song is already in the library), the header, the key, capo, instrument and tuning pickers, a song's settings and the media player, a setlist's details and a song's (the forms and dialogs, and how long ago something was), teams and spaces (the whole of the join page, a space's people and page, the tabs, and the library's filter), sharing and contact (sharing a setlist by link or as a list of songs, and what is sent with each; the invitation message to a Team; Contact; the usage reports; uploading pad sounds), songs and charts (a song's versions and the question to delete one, a song on a card, annotations, and the buttons that show what a section holds), the pages (their headings, the titles of the browser's tabs, the links at the bottom, the shared setlist's notes), making a Team (the wizard, inviting people, its CCLI licence number and where its files are reached from), deleting a Team or space everywhere, exporting and importing a space, and importing a setlist from an email (what the review says, the leader matching, the changes to an existing setlist; the warning about a doubtful date is made in `js/email-setlist.ts` and still in code). Where a list of options has its words in a module (`PLAYS`, `PITCHES`, `TUNINGS`,
-`FONT_CHOICES`, `TINT_PRESETS`), each `label` is a getter that asks for its message, so that an edit in the
-dev editor shows at once. Errors follow the policy above in the places that print them whole (the Team wizard, the panels of a
-Team, the Drive sync panel, the pad sets, the export panel), and the last odd sentences (the live button, who an
-annotation is shared with, the leader's email checks, the Google sign-in and folder picker errors) are in the catalogue.
-Still in the code, on purpose: the sync's progress messages (`js/sync/`, the engine's own log), the text
+Everything the app shows is, but for these, on purpose: the text
 `describeSetlistChange` makes, the SongSelect bookmarklet (it runs in SongSelect's page), errors only a developer reads,
-the support details in Contact, and the Worker's emails.
+the support details in Contact, the warning about a doubtful date in an email (`js/email-setlist.ts`), and the Worker's emails.
+
+Where a list of options has its words in a module (`PLAYS`, `PITCHES`, `TUNINGS`, `FONT_CHOICES`, `TINT_PRESETS`), each `label` is a getter that asks for its message, so that an edit in the
+dev editor shows at once.
+
+**The words chosen** for the things the app is about: a song's alternatives are its **variants**, never "versions" (a version is the same song at another time); a church's
+people are **team members**, worship leaders and admins; and "space" is kept off the screen, but for **Personal Space**.
 
 New messages go in the catalogue, not in a template. Keep what only the developer needs (an error's
 text, a version number) in a toast's `details` or the console, not in the message.

@@ -10,8 +10,8 @@ processors the machine allows (`os.availableParallelism()`: a core each on this 
 runner's share), so what runs beside it has room. A background suite's output is printed when it
 is done, all of it if it failed, and kept in `.stats/<suite>.log`. Because the suites share the
 machine, a test that waits a fixed time, or leans on mocha's 2s timeout, will fail now and then:
-wait for the condition instead (`waitUntil`, `expect.poll`), and give a test that does a lot a
-timeout to match.
+wait for the condition instead (`waitUntil`, `expect.poll`), and give a test that does a lot a timeout
+to match.
 
 | Suite | Runs | Files | Recipe |
 | --- | --- | --- | --- |
@@ -95,12 +95,11 @@ For code that doesn't run in a page:
   logic is tested in Node on its own:
 - `worker-router.node.test.ts`, `worker-session.node.test.ts`: the Worker's routing
   (`worker/src/router.ts`: what is the API, what is refused as cross-origin, share links, dev pages,
-  the 500) and the sign-in routes and token blob (`session.ts`, `blob.ts`), with the assets, cache
+  the 500) and the sign-in routes (`session.ts`), with the assets, cache
   and Google replaced. `index.ts` is only what needs `cloudflare:email` and the Workers cache.
 - `google-auth.node.test.ts`: checking a Google ID token (signature, issuer, audience, expiry).
-- `share-bundle.node.test.ts`, `share-page.node.test.ts`, `share-proxy.node.test.ts`: share
-  links: the encrypted bundle, the page a link opens (with its preview), and the Worker's
-  download proxy and its cache.
+- `shares.node.test.ts`, `share-page.node.test.ts`, `share-notify.node.test.ts`: share
+  links: who may make, read and stop one, the preview of the page a link opens, and telling its readers of a change.
 - `import-plan.node.test.ts`: matching an email's songs to the library.
 - `manifest.node.test.ts`: the web app manifest's install-only features (shortcuts, file handler, share target) point at pages that exist.
 - `samples.node.test.ts`: the sample charts in `public/samples` are real charts, credited properly, with no CCLI number.
@@ -123,7 +122,7 @@ app's own modules, imported directly: there's no build step to test around.
 
 - **Components** render with `fixture(html\`<song-import></song-import>\`)` and are
   driven through their shadow DOM and events. Component tests also check accessibility
-  with axe: `await expect(el).to.be.accessible(A11Y)` (`A11Y` is in `test-helpers.js`).
+  with axe: `await expect(el).to.be.accessible(A11Y)` (`A11Y` is in `test-helpers.ts`).
   The colour checks only see the light theme.
 - **Database** tests use the real IndexedDB in the test browser. Tests share it, so
   give records unique names or ids (see `unique()` in `song-utils.test.ts`). Migrations
@@ -154,7 +153,7 @@ app's own modules, imported directly: there's no build step to test around.
   a fake's own delay. When the point is that something happens once, wait for it, then give a
   second one `nothingFor` to come. Don't poll with a function that uses up what it reads (a link
   taken with `takeLink`), and don't let a loop run out quietly: `waitUntil` fails at its timeout.
-- `suppressConsoleLogs()` (`test-helpers.js`) hides the app's logging, printing it
+- `suppressConsoleLogs()` (`test-helpers.ts`) hides the app's logging, printing it
   only for tests that fail.
 
 Run one file with `just test-unit tests/db.test.ts`. It serves on port 9010; when another worktree's run holds it,
@@ -165,7 +164,7 @@ A full run starts the slowest files first, by the times of the last full run
 so a slow file that started last would hold up the end of the run on its own. A file that takes
 much longer than the rest is better split (as the random histories are, a file to a mode), and a
 component's own pauses (a message shown for two seconds) shortened in its tests, as
-`DriveSyncPanel.doneMs` is.
+`SetlistShare.copiedMs` is.
 
 ## End-to-end tests
 
@@ -222,7 +221,7 @@ setlist's row of songs to the next one, which the page takes for a swipe (it lea
 do it. Press with `page.mouse.click()` at the button's place there, as "deleting a song asks first" does
 (`tests/live.playwright.ts`).
 
-Import `test` and `expect` from `tests/fixtures.js`, not `@playwright/test`. Its `test`
+Import `test` and `expect` from `tests/fixtures.ts`, not `@playwright/test`. Its `test`
 fails any test whose page throws an uncaught error, starts with the first-use modal answered
 (`test.use({ firstUse: true })` opts out), and pins the date to 14 October 2026 (the clock still
 runs), so the year-less dates in the seeded setlists ("Sun, 11 Oct") don't change when the

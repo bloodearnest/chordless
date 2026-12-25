@@ -1,15 +1,15 @@
 # A song changed in two places
 
-Status: **designed with the user on 2026-12-11; built: the engine, the page, and the toast and marker that lead to it** (below,
-"Built"). Left: a church team's wrapper and a Playwright test of the page in the app with a real clash. The wording of what the person reads is settled (below); the rest is a recommendation until built.
+Status: **designed with the user on 2026-12-11; built: the engine, the page, and the toast and marker that lead to it** (below).
+Left:
+a Playwright test of the page in the app with a real clash. What the person reads is settled (below).
 
 ## Why
 
 When a song's chart or details are changed on this device **and** in the library since they last agreed, the song sync cannot
 merge them (it keeps a hash of what was agreed, not the text: `docs/SYNC_ARCHITECTURE.md`, "The songs of a library"). It keeps
-this device's copy, ends the sync with `LibrarySongSyncConflict`, and does so again at every sync. The person is told
-"This change is saved on this device, but could not be synced", with the reason behind Details, and has **no way to resolve it**.
-A dead end, which `CLAUDE.md` rules out ("friction, not prohibition… never a dead end"). It was found on 2026-12-09 on a clash
+this device's copy. Before this was built, the person was told that the change could not be synced, at every sync, and had **no way to resolve it**:
+a dead end, which `CLAUDE.md` rules out ("friction, not prohibition… never a dead end"). It was found on 2026-12-09 on a clash
 that was not even real (`docs/SYNC_ARCHITECTURE.md`, "What a stored hash is made of"), which is how long it can go on.
 
 ## What a clash is
@@ -34,8 +34,8 @@ doing is not one either (`legacyMetadataHash`).
 - **`resolvePersonalSongClash`** (`library-song-sync.ts`), over the library's current version: `device` sends this device's
   version, based on the library's current one; `library` takes the library's, and with `keepDevice` (the default) first keeps this
   device's chart as another version of the song, labelled "From this device", when it differs (`copyAsVariant`). It is refused
-  with `LibraryClashChanged` when `shownVersion` is not the library's, and leaves everything as it was. A church team's
-  `resolveTeamSongClash` is for the page to add, when a church space has one to call it.
+  with `LibraryClashChanged` when `shownVersion` is not the library's, and leaves everything as it was. The page calls
+  `resolveSongClash`, which is the same for a church's library.
 - **A clash no longer holds up the space's setlists.** The songs were synced first, and a clash ended the sync there with an
   error, so `sync.sync` for the setlists was never reached: for as long as a clash lasted, **none of that space's setlists
   synced**, in either direction (seen in the traces of 2026-12-09, which have no `chordless.sync.pull` or `push` for the
@@ -172,12 +172,9 @@ and the outcome. Never the text of a chart.
 All of it in `src/text/en.ts`, asked for by name (`docs/COPY.md`): whole sentences, the count a selector, `{ $library }` and
 `{ $title }` given by the code. No fragment is joined to another in code.
 
-## Order of building
+## Later, if wanted
 
-1. **The engine** (built), with the clash recorded on the song, the resolve phase in the model test and the scenarios. No page
-   yet; what the person sees changes only in that the setlists of a space with a clash sync again.
-2. **The page**, `?clash`, with the choice, and the toast and marker.
-3. Later, if wanted: a local-only copy for a reader; the clash list's marker in the setlist's overview.
+A copy kept on the device alone for a reader, and the clash list's marker in the setlist's overview.
 
 ## Not decided here
 

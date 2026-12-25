@@ -1,16 +1,11 @@
 # Observability
 
 Traces from the page and the Worker go to Honeycomb (OpenTelemetry, OTLP), so that before and after
-going live we can see what the app does in the field: sync failures, slow Drive calls, auth
-refreshes, how a setlist session goes, how long a live update takes to reach a follower. Honeycomb's
+going live we can see what the app does in the field: sync failures, how a setlist session goes, errors, slow drawing. Honeycomb's
 environments and keys are Terraform (`infra/honeycomb/`); the Worker's secret is wrangler's, as ever
 (`infra/README.md`).
 
-**Status:** designed, being built in steps (below). Built so far: the Worker's own traces to Honeycomb
-(step 1, live since 2026-10-27), the Worker's telemetry route (step 2, live 2026-10-28) and the page's
-SDK (step 3, live 2026-10-28), then the setlist session with its two spans and the Support ID in
-Preferences (step 4a, below). Still to do (step 4b and c): the account and
-team ids kept in synced data, and the live-update latency.
+**Built**, but for the live update's latency and the ids that would link a person's devices ("Not built", at the end).
 
 ## Decisions
 
@@ -31,10 +26,7 @@ team ids kept in synced data, and the live-update latency.
   email address**: the Worker route blanks every one it finds (`[email]`), in any text, and that is the
   only content rule it enforces. Not a reason to send whole charts or lyrics: spans are for what the
   app did, and each attribute is sized (2 KB at most).
-- Chordless's own servers store no copyrighted content (CLAUDE.md): the route parses a small body in
-  memory and forwards it. Nothing is written to KV, R2, a Durable Object or the cache. (CLAUDE.md's
-  headline rule says Chordless never stores copyrighted content: Honeycomb's 60 days of fragments is
-  an exception to it, so the wording there and in `src/privacy.html` needs to say so.)
+- The route keeps nothing: it parses a small body in memory and forwards it.
 
 ## Production Lighthouse
 
@@ -103,29 +95,20 @@ Once the first trace has created the dataset, configure alerts from GitHub witho
 | `chordless.speedtest.song` | the speed test (`/speed-test`, `src/js/speed-test/telemetry.ts`, `docs/SPEED_TEST.md`) | one span for each song of each pass of a run through one of the person's setlists on its own page, sent when the test ends, while reports are on: `.id` (one for the test), `.report_version` (3), `.songs`, `.passes`, `.pass`, `.song_index`, `.order`, `.charted`, `.draw_ms`, `.open_ms`, the move's and the scroll's frames (`.move_frames`, `.move_long_frames`, `.move_worst_ms`, `.move_median_ms`, `.move_p95_ms`, the same for `scroll_`), `.screens`, `.sync_writes`, `.elements`, `.shadow_roots`, `.heap_mb` (where the browser says), `.hidden`, `.stopped`, `.total_ms`, `.cores`, `.reduced_motion`, `.controlled`, `.theme`, `.low_power` (said by the person), `.outcome`. A song is its place in the setlist: no title or chart. The note a person types is not sent. A test that cannot finish is one `chordless.speedtest.run` span with `.outcome` `error`, `.error` and `.error_message` (report versions 1 and 2, the made-up songs' test, sent `chordless.speedtest.run` spans with a `.variant`) |
 | `chordless.libraries.start` | `startLibrariesNow` (`src/js/library-start-app.ts`), at app start, only on a device set to use libraries (docs/DEVICE_LIBRARIES.md) | how the move into libraries and the first check against the server went: `chordless.libraries.outcome` (`nothing`: no library waited on the server; `later`: it could not ask, offline or signed out; `checked`; `skipped`: the person pressed Skip; `failed`), `.moved` (libraries made now), `.already`, `.left` (spaces left out of the move), `.dropped_edits`, `.duplicate_songs` (a song that more than one team held), `.waiting`, `.checked`, `.failed`, `.ms`. Counts only: nothing of what a library holds. A start that threw is a `chordless.error` span with `chordless.libraries.start` = `error`. "Did the move work for people?" is `COUNT` by `chordless.libraries.outcome`, and `COUNT where chordless.libraries.outcome = failed` |
 | `chordless.layout.check` | `watchLayout` (`src/js/setlist/layout-check.ts`), in a setlist | made for an iPad on iOS 17 that, after the screen was turned, showed the header's round buttons wider than tall and a swipe that stopped between two songs: the browser laying out with a stale width. Check after each resize settles (at 0.4 s and 1.5 s), when the setlist opens and after the first swipe. Only checks finding a problem create spans (up to twelve per page, including problems the app fixes). The row was seen split with no turn of the screen (docs/LAZY_SONGS.md): `chordless.layout.phase` (`settled`, `late`, `open`, `swipe`), `.ok`, `.problems` (comma-joined: `viewport` when `innerWidth` and the document's width differ, `visual_viewport`, `section_width` when a song is not as wide as the row that scrolls them, `off_snap` when the row is stopped between two songs, `button_shape` when a header button is not square), `.healed` (the row was put back on the nearest song, which is the one thing it mends; not while it is being scrolled), `.still` (the problems left after), `.orientation`, and the widths (`.inner_width`, `.client_width`, `.visual_width`, `.container_width`, `.section_width`), `.snap_offset`, `.button_stretch` (how far a button is from square, 0.3 is a third too wide; the column showed only 0s, probably typed as whole numbers by the first reports, which had none) and, as whole numbers, `.button_stretch_pct` (30 for the same) and `.button_worst` (which button and how big: `share-button 56x40`, empty when all are square). What the viewport did across the burst of resizes that began the check (a swarm of 30 to 60 `resize` events, with the width and the orientation unchanged, came just before each stretch of slow compositing in four Web Inspector recordings of an iPad): `.resizes` (on the window) and `.visual_resizes` (on the visual viewport), `.height_min` and `.height_max` (the layout viewport's height over the burst), `.visual_height_min`, `.visual_height_max` and `.visual_scale_pct_min` and `_max` (the visual viewport's height, and its scale in percent, over it), and the values at the check, `.inner_height`, `.visual_height` and `.visual_scale_pct`. The range ones are left off when no resize came (the checks at open and after the first swipe), and the visual ones where the browser has no visual viewport. "Does it happen, and is it only after a turn?" is `COUNT where chordless.layout.ok = false` by `os.name`, `chordless.layout.orientation` and `.problems` |
-| `chordless.db.open` | `ChordlessDB.init()`, only when the open upgraded, was blocked or failed | `chordless.db.outcome` (`upgraded`, `blocked`, `failed`, `cleared`, `too_old`), `.old_version`, `.drive` (for `too_old`: the account's Google Drive, `connected`, `not-connected` or `needs-reconnecting`; until 2026-12-02 `.sign_in`), `.new_version`, `.open_ms`, and for a failure `.error` (`VersionError`, `AbortError`, ...) and `.error_message` (docs/MIGRATIONS.md) |
-| `chordless.share.open` | `openShare` | a received share opened: `chordless.share.id`, `.outcome` (`ready`, `ended`, `needs-key`, `bad-key`, `unavailable`, `error`), `.via` (`downloaded`; `not_modified`, the worker's 304; `local_copy`, shown from the device for want of an answer, with `.reason`: `offline`, `server_error`, `not_a_file`), `.had_copy`, `.key_from_link`, `.fresh` (the live channel asked for the newest), `.http_status`, `.bytes`, `.songs`, `.decrypt_ms`, `.open_ms`, `.expired` |
-| `chordless.join` | `TeamJoin` (`src/js/join-telemetry.ts`) | one visit to an invite link, ended when they join or reach a dead end, or on `pagehide` or leaving the page ("abandoned"; a visit that never took a step makes none): `chordless.join.outcome` (`joined`, `bad_link`, `not_valid`, `needs_admin_address`, `abandoned`), `.steps` (the states it went through, comma-joined: `checking`, `sign-in`, `make-account`, `ready`, `joining`, `syncing`, `joined`, `failed`), `.last_step` (where they stopped), `.role`, `.invite_google` (`gmail`, `workspace`, `other`, `unknown`, or `none` when the invite could not be looked up), `.has_google_answer` (`assumed` for a phone, a Gmail or Workspace address or an admin invite; `yes`, `no`, `unknown`), `.in_app_browser` (the app, or `none`), `.signed_in_as_invited` (the account was the address invited), `.sign_in_error` (the error's class), `.ms`. OS, browser and device class are on every span already. Never an address, a name or a team: "where do invitees get stuck on an iPhone?" is `chordless.join.last_step` by `os.name` |
+| `chordless.db.open` | `ChordlessDB.init()`, only when the open upgraded, was blocked or failed | `chordless.db.outcome` (`upgraded`, `blocked`, `failed`, `cleared`, `too_old`), `.old_version`, `.new_version`, `.open_ms`, and for a failure `.error` (`VersionError`, `AbortError`, ...) and `.error_message` (docs/MIGRATIONS.md) |
+| `chordless.share.open` | `openShare` | a received share opened: `chordless.share.id`, `.outcome` (`ready`, `ended`, `unavailable`, `error`), `.kind` (`server`, or `drive` for an old link, which has ended), `.via` (`downloaded`; `not_modified`, the worker's 304; `local_copy`, shown from the device for want of an answer, with `.reason`: `offline`, `server_error`, `not_a_file`), `.had_copy`, `.fresh` (the live channel asked for the newest), `.http_status`, `.songs`, `.reason`, `.open_ms`, `.expired` |
 | `chordless.storage.launch` | the SDK starting (`src/js/telemetry/launch.ts`), once a page load while reports are on | whether what the device keeps survived from the last launch (`src/js/storage-survival.ts`; made for a Safari "Add to Dock" app reported to open as a first use every time): `chordless.storage.local` and `.indexeddb` (`kept`, `new`, `unavailable`: a marker the last launch left in each), `.launches` (counted by whichever store kept it), `.fresh` (no store remembered a launch: a first launch, or everything cleared), `.first_seen_days`, `.previous_s` (seconds since the last launch), `.persisted`, `.controlled` (a service worker has the page), `.caches` (how many the browser holds), `.signed_in_record` (the sign-in's record is in storage), `.cookie_valid` (only asked when there is no sign-in record and a store lost its marker: the Worker's answer to `POST /session/cookie`, which the browser's `HttpOnly` cookie can survive what script wrote), `.evicted` (always sent: `cookie_valid` and no sign-in record; a trigger in `infra/honeycomb-alerts/` watches it). `.persisted` is read after the page's request for persistent storage. A device that is cleared at every launch makes a new device id each time, so it shows as many `.fresh` reports from one `browser.name` and `chordless.display_mode`, each a single launch: `COUNT where chordless.storage.fresh = true` by `browser.name`, `os.name` and `chordless.display_mode`, against the same count of `chordless.storage.launches > 1` |
-| `chordless.live.receive` | a follower receiving `changed` | see "Live update latency" |
 | Worker request | Cloudflare's native export | |
 | Errors | `toast()` errors, `window` `error` and `unhandledrejection`, the sync catch | an `exception` event on the active span, plus `chordless.error`; class and message only |
 | Worker errors | The router calls `recordError` in `worker/src/trace.ts` before returning a generic 500. The trace also captures exceptions that escape the router. | Look for the `exception` event on the request span. It records the error class and message. For Cloudflare D1 errors, `chordless.error.cause` can identify a failed constraint. |
 | Caught and swallowed errors | the page's `catch` blocks that only log (a failed save of a preference, the setlist's state or an annotation, a pad's cache, the overlays' sync, ...) call `reportError(error, { 'chordless.error.where': '<place>' })`; the Worker's (an email that did not send, a live room not told, a derived chart that failed) call `recordError`. A `console.error` alone is not telemetry: the rule is that a handled error is also reported | a `chordless.error` span (page, `chordless.error.where` says where) or an `exception` on the request's span (Worker). Not yet: the Worker's `scheduled` and `email` entry points have no span, and `score-pdfjs.ts` is shared with the Worker so it cannot import the page's telemetry |
 
-The Worker's span for `/api/account/drive/token` (until 2026-11-19, `/session/refresh`) says why Google's access was refused, and how old the connection was, so
-"why did this sign-in expire?" is a query: `chordless.auth.refresh_result` (`ok`, `invalid_grant`,
-`invalid_blob`), `chordless.auth.google_description` (Google's own words, e.g. "Token has been expired
-or revoked."), `chordless.auth.blob_age_days` (since the person signed in) and `chordless.auth.blob_kid`.
-The session's own routes say what became of it in `chordless.auth.session_result`: `issued` (a sign-in),
+The session's routes say on the Worker's span what became of it, in `chordless.auth.session_result`: `issued` (a sign-in),
 `upgraded`, `refreshed` or `invalid` (`/session/token`), and, for `/session/cookie`, which the app asks each time it
 starts (its span is `chordless.auth.cookie`, with `chordless.auth.cookie_status`), `cookie_set` (the cookie was
 good, and is set again), `swapped` (a refresh token from before the cookie became it) or `signed_out`. "Why was
 this device signed out?" starts at `chordless.auth.session_result` in (`invalid`, `signed_out`) by `user_agent.original`.
-The Worker's span for an invite says what it was for, never who: `chordless.invite.found` (`yes`, `no`),
-`.role`, `.google_kind` (`gmail`, `workspace`, `other`, `unknown`, on the lookup the page makes before sign-in),
-`.dns_ms` (the MX question) and, on a join, `.joined_as_other` (`yes` when the account's address was not the
-one invited). No address or domain is recorded.
+An invitation's email is `chordless.invite.email` on the Worker's span (and `.email_error`): never who it was for.
 
 A device whose sign-in has expired stops syncing, which leaves no sync span; the toast that tells the
 person is a `chordless.error` span, once a visit.
@@ -173,15 +156,7 @@ Anonymous, and re-identifiable only when the user gives the id to us.
 
 - `device.id`: a random UUID in localStorage. Safari may evict it for a site that is not installed, so it
   is stable in practice, not guaranteed.
-- `enduser.pseudo.id` (signed in): a random UUID kept in the user's **own synced data** (their
-  Drive, by the sync engine), so every device picks up the same one. It is not derived from the
-  account, email or `sub`, and the Worker keeps no mapping: nobody can derive or reverse it, and there is no
-  secret whose rotation would unlink everyone. Two devices that each make one before syncing keep the
-  lowest. Where it lives in the synced data is still to decide (`docs/SYNC_ARCHITECTURE.md`).
-- `chordless.team.pseudo_id`: the same, in the team space's own synced data, made by a worship
-  leader's client and regenerable by the leader for that team only.
-- The user sees a **Support ID** (the first 8 characters of `enduser.pseudo.id`, or of `device.id` when
-  signed out), with a copy button, and the Contact page includes it. We find
+- The user sees a **Support ID** (the first 8 characters of `device.id`), with a copy button, and the Contact page includes it. We find
   their traces with a starts-with query. "Reset Support ID" makes new ones; turning telemetry off
   stops sending them.
 - The privacy text (`src/privacy.html`) says what is sent, that signed-in use can be linked across
@@ -230,7 +205,7 @@ the small collector: authentication and abuse limits, redaction, forwarding.
 Checked in Honeycomb on 2026-10-27. The Worker's traces are in a dataset named `chordless` (the
 service name; `cloudflare-workers-observability` holds only the destination's test event). A request is a
 root `GET` or `POST` span, with an outbound `fetch` child where the Worker called out (the Google token
-exchange is a child of `/api/account/drive/token`). Error statuses are traced too, but Cloudflare's own
+exchange is a child of `/oauth/callback`). Error statuses are traced too, but Cloudflare's own
 `status_code` stays unset for a 4xx and `cloudflare.outcome` is `ok` when the Worker ran: **failure is
 `http.response.status_code`**, so Worker triggers and SLOs filter on that (`>= 500`).
 
@@ -249,13 +224,12 @@ Every `fetch` of the page is a `CLIENT` span, made by OpenTelemetry's own instru
 child of; never to Google (a CORS preflight, and trace ids leaked to a third party). It is named by its
 method (`GET`, `POST`), as the conventions have it, and where it went is `server.address` (the span's
 name is not ours to change, and the `chordless.` prefix is for what we invent). `fetch.ts` keeps the
-first 500 characters of the URL (a Drive listing's `q` says why it was made) and adds `url.path`, the
+first 500 characters of the URL and adds `url.path`, the
 Cloudflare ray id and the answer's size. Its span ends once the instrumentation has read its copy of the
-body, so after the sync that made it may be over. A refusal or a failure is an error to it, a 404 too
-(Drive's way of saying there is no such file); the sync's error count (below) does not count a 404.
+body, so after the sync that made it may be over. A refusal or a failure is an error to it, a 404 too; the sync's error count (below) does not count a 404.
 
 What the instrumentation cannot know is which span is the parent, there being no async context in a
-browser: `timedFetch` (`telemetry.ts`), what the Drive client and `callWorker` are given as their
+browser: `timedFetch` (`telemetry.ts`), what `callWorker` is given as its
 `fetch`, makes the call with the sync running (it holds the one that runs, under the lock), or the span it
 was told of (the token refresh), as the *active* span for the moment the instrumentation reads it
 (`StackContextManager`, which tracks the call stack and nothing across an `await`), and counts the call on
@@ -263,7 +237,7 @@ the sync's span. A call by any other code is a trace of its own. At most 200 cal
 that they are made as if the sync were not reported, and the totals on the sync's span count them all.
 
 **The Worker's spans do not join.** Cloudflare's native export ignores an incoming `traceparent`: the
-Worker's `/api/account/drive/token` span is a root in a trace of its own (checked 2026-10-28). So the page's
+Worker's native span is a root in a trace of its own (checked 2026-10-28). So the page's
 call span carries the response's `cf-ray` as `cloudflare.ray_id`, the same value as on the Worker's span
 (in the `chordless` dataset): find one from the other by the ray id. The `traceparent` header is still
 sent, in case Cloudflare honours it one day. There is no setting for it (checked 2026-10-28: the
@@ -314,14 +288,13 @@ the storage bindings. These attributes add no spans and include no SQL, argument
 **The Worker's calls are spans below it** (`tracedFetch` and `tracedStub` in `trace.ts`). The Worker has
 async context (`AsyncLocalStorage`, from `nodejs_compat`; the OTel context manager is
 `@opentelemetry/context-async-hooks`), so Hono’s server span is active while the request
-runs and what it awaits is below it, with no explicit parenting. `tracedFetch` wraps the Drive calls of a
-team space, a share's download and the token endpoint: `chordless.worker.fetch`, with the method, host,
+runs and what it awaits is below it, with no explicit parenting. `tracedFetch` wraps its calls out (Google's token endpoint): `chordless.worker.fetch`, with the method, host,
 path (never the query) and status, ended when the response's headers arrive; the body is never read or
 cloned, so a stream goes through as it was. `tracedStub` wraps a Durable Object's stub:
 `chordless.worker.do`, with the method and class, ended when the call is answered. No trace context
 is sent on, to Google or to the objects. At most 50 calls of a request are spans. No existing OTel fetch
 instrumentation fits: `instrumentation-fetch` clones and reads the whole response (a stream would be
-buffered in memory: Drive and pad audio go through here), `instrumentation-undici` and `-http` hook
+buffered in memory: pad audio goes through here), `instrumentation-undici` and `-http` hook
 Node's own clients, which workerd does not have, and `otel-cf-workers` is an older release candidate that
 pins the 2.x packages and wants to wrap the whole Worker.
 
@@ -349,13 +322,11 @@ which the conventions have no name for, is `chordless.geo.timezone`.
 own address, so the browser's resource entry for it (`PerformanceResourceTiming`) has the sizes of the
 answer even when it is streamed or chunked: `http.response.body.size` (the bytes on the wire, as
 compressed), `chordless.http.response.decoded_body_size` (what they came to) and `http.response.size`
-(with the headers; none from the cache). `fetch.ts` reads it as the span ends, when the whole body is in. Drive's
-calls are cross-origin, whose entries have no sizes without a `Timing-Allow-Origin`, so they keep the
-`Content-Length` only.
+(with the headers; none from the cache). `fetch.ts` reads it as the span ends, when the whole body is in.
 
 **What a call knows of its sync.** A span's parent is the step or the sync, and Honeycomb's `root.` filters reach
 the trigger from any span of the trace. Because a query by a call's own columns is the common one (how slow are
-the Drive calls of a manual sync?), the span processor (`span-processor.ts`) also copies
+the calls of a manual sync?), the span processor (`span-processor.ts`) also copies
 `chordless.sync.trigger` and `chordless.sync.operation`, and `SampleRate`, from the span above a span to it as
 it starts, so the steps and the calls below a sync carry them too.
 
@@ -366,9 +337,7 @@ These attributes go on the Hono span and its client spans. They describe the cal
 have no bearing on access or rate limiting. Older clients send no such member.
 
 **Steps of a sync.** `phase()` (`telemetry.ts`) makes a step of the sync running a span of its own, the
-parent of the calls it makes, so a trace says which step each call belonged to: `chordless.sync.init`,
-`.feed`, `.prepare` (a full sync's feed position, members and access, asked together), `.members`, `.access`,
-`.inventory`, `.pull`, `.push`. It holds the one
+parent of the calls it makes, so a trace says which step each call belonged to: `chordless.sync.songs`, `.push` and `.pull`. It holds the one
 sync's "current span" the same way the calls do, and does nothing outside a sync. A call by other code
 while a sync runs (a pad loading) is a trace of its own, as no `timedFetch` made it.
 
@@ -388,7 +357,7 @@ made. The span processor (`span-processor.ts`) copies `SampleRate` to the spans 
 an unsampled tick that fails is not reported (its failure is on the console only). A failure could be
 reported afterwards as a plain span, if it matters.
 
-Volume (estimated 2026-10-28): the app syncs every minute while on screen, about 3 Drive calls each,
+Volume (estimated 2026-10-28): the app syncs every minute while on screen, about 3 calls each,
 so the call spans make the sync's events about 4 times as many (60 to 240 an hour on screen): about
 125,000 events a month for 6 weekly users on two devices each, against 20 million on Honeycomb's
 free tier. The totals stay on the sync span for the day the call spans are sampled.
@@ -401,25 +370,6 @@ implicit parent and becomes a root. zone.js is the usual answer and cannot follo
 passed explicitly where we want children: the fetch of a live update is a child span of `chordless.live.receive`, which we hold in a variable. The calls of a sync are children
 of it by the same means: the sync runs one at a time, under a lock, so its span is a module variable
 that `timedFetch` reads (`telemetry.ts`), and makes active for the call.
-
-## Live update latency
-
-`docs/LIVE_SYNC.md` lists "measuring the real latency" as undone. The socket carries `changed`
-(`src/js/live-protocol.ts`), and the content moves by a sync after it (there were follow-up fetches for Drive's lag, removed
-2026-11-30). The follower's span, `chordless.live.receive`, records
-each leg:
-
-- On the follower's own clock (`performance.now()`, no protocol change): `chordless.live.sync_ms`
-  (`changed` received to the content applied), and `chordless.live.found`. (There is one fetch now, so no attempt number.) The leader's `chordless.live.publish_ms` is edit to `changed` sent.
-- Across two devices: `changed` gains optional metadata, never content: `sentAt` and a `traceparent`
-  (the follower's span has a **span link** to the leader's, the messaging shape), and the Durable
-  Object adds `relayedAt` when it relays. The follower records `chordless.live.transit_ms`, split into
-  `chordless.live.up_ms` (leader to server) and `chordless.live.down_ms` (server to follower).
-- Device clocks differ, so each client estimates its offset to the server's clock with one round trip
-  on connect (Cristian's algorithm), sends `sentAt` already corrected, and records
-  `chordless.live.clock_offset_ms` and `chordless.live.rtt_ms` so bad samples can be dropped. The
-  answered `pong` is a fixed string, so the probe is a new message, `time`, answered with the
-  Object's clock and nothing else.
 
 ## Honeycomb and Terraform
 
@@ -500,27 +450,21 @@ The SDK (`start.ts`: `sdk-trace-web`, the OTLP/HTTP exporter, `resources`) is lo
 idle, only if reports are on, and again when they are turned on.
 
 - `traced(name, attributes, fn, { trackCalls })`: a span that records how it ended (`chordless.outcome`,
-  an exception on error). With `trackCalls` it also counts the Drive and Worker calls made while it
-  runs (`timedFetch('drive')` on the page's Drive API, `timedFetch('worker')` in `callWorker`):
-  `chordless.sync.drive_calls`, `drive_ms_total`, `drive_ms_max`, `worker_calls`, `errors`. Each call
+  an exception on error). With `trackCalls` it also counts the Worker calls made while it
+  runs (`timedFetch('worker')` in `callWorker`): `chordless.sync.worker_calls`, `errors`. (`drive_calls` and `drive_ms_*` are still sent, and are always 0.) Each call
   is also a span (see Context propagation). Only one sync runs at a time (the sync lock), so the one
   "tracked" span is a module variable, not async context.
-- Spans made so far: `chordless.sync.run` (`SyncOrchestrator`), `chordless.auth.refresh` (a span of its
-  own, not an attribute: how long the Worker took is its duration, and a sign-in that has expired
-  is its error; `chordless.auth.refused` says which refusal, `invalid_grant` or `invalid_blob`), and `chordless.error` (an unhandled error, an unhandled rejection, or a `toast()` error:
-  at most 20 a visit). No auto-instrumentation (`instrumentation-fetch`, document-load, interaction):
+- `chordless.error` is an unhandled error, an unhandled rejection, or a `toast()` error:
+  at most 20 a visit. No auto-instrumentation (`instrumentation-fetch`, document-load, interaction):
   the call spans are our own wrapper, so that they are the calls we choose.
 - Every span gets `baselineAttributes()` as it starts: the device id, the page's name, live, online,
-  the display mode, the device (see Identity above), and what `context.ts` knows (nothing yet: step 4 sets the session, setlist, song and
-  account ids there). Resource: `service.name` `chordless-web`, `service.version` (the installed client’s CalVer,
+  the display mode, the device (see Identity above), and what `context.ts` knows (the setlist session). Resource: `service.name` `chordless-web`, `service.version` (the installed client’s CalVer,
   with the service worker version as a fallback for unlabelled builds), `deployment.environment.name`, `user_agent.original`.
 - Batches go every five seconds, and when the page is hidden or left, through `GatedExporter`, which
   drops a batch while offline or when reports are off (nothing is queued across page loads).
 - Preference `telemetry` (the privacy page, `<usage-reports-setting>`; on unless `false`; off where storage cannot be
   read). Turning it off deletes the device id.
 - To see spans without Honeycomb: `localStorage.setItem('telemetry-console', '1')` and reload.
-- Deferred: the space kind and the team and account ids (the sync span has no
-  `chordless.sync.space_kind` yet), which come with the ids in synced data.
 - Tests: `tests/telemetry.test.ts` (unit, with an in-memory exporter), `tests/telemetry.playwright.ts`
   (the page's real batch, with the service worker blocked so that Playwright can see the request).
   The unit tests resolve packages as a browser does (`web-test-runner.config.js`): OpenTelemetry has
@@ -552,23 +496,13 @@ reports are off. The Contact page (`/contact`, `src/js/contact.ts`) puts it in t
 
 Not done, on purpose: the import and pad attributes (they would be on a span that encloses them,
 and the setlist spans no longer enclose anything; each becomes a span of its own when the data says it
-is worth one). A share's is: `chordless.share.open` above, and on the Worker's span for `/api/share/:id`
-`chordless.share.result` (`ok`, `not_modified`, `gone`, `drive_error`, `not_found`, `unavailable`),
-`.cache` (`hit`, `miss`, `joined` an ask already in flight, `bypass` for `?fresh=1`), `.fresh` and `.id`:
-so "how many of the band opened it, from what, and did any get an error" is a query on either.
+is worth one). A share's is: `chordless.share.open` above, and the Worker's span for `GET /api/shares/:shareId` has the status, so "how many of the band opened it, from what, and did any get an error" is a query on either.
 
-## Steps
+## Not built
 
-1. This page; `infra/honeycomb/`; the native export of the Worker's traces. **Built:** this page and
-   `infra/honeycomb/` (not yet in CI: `infra/README.md`).
-2. The route, its limits and its email blanking.
-3. The page's SDK, `session.id`, the preference, `traced()` around a sync, baseline attributes.
-4. `setlist.open` and `leave`, the attributes on other work, the identity ids and the Support ID in
-   the app, error recording, the live-latency measurement, the privacy text (in or before the release
-   of step 3).
-
-## To do
-
+- **How long a live update takes** to reach the others (LIVE_SYNC.md, "Not done"). The design: the sender's time from the edit to `changed`, the receiver's from `changed` to the content applied, and between them a `changed` that carries when it was sent, corrected for the two clocks, with a link between the two spans.
+- **One id for a person's devices, and one for a team** (`enduser.pseudo.id` and `chordless.team.pseudo_id` have a place in `baseline.ts`, and nothing sets them). Random, kept with the person's or team's own synced data, and never made from an address or an account id, so that nobody can derive or reverse one.
+- **What became of an invitation**: where people stop on the join page was a span once (`chordless.join`) and went with the page it measured.
 - **The answer's size from the browser's resource entry is not arriving** (checked 2026-10-29, build
   `873416986e37`): `chordless.http.response.decoded_body_size` and `http.response.size` have no column in
   `chordless-web`, so `fetch.ts` never found an entry for a call, while its unit test does (a same-origin
@@ -577,24 +511,11 @@ so "how many of the band opened it, from what, and did any get an error" is a qu
   runs as the body's last read finishes); the service worker. The fix to try: a `PerformanceObserver` on
   `resource` entries started with the SDK, keeping the recent ones by URL, instead of reading the buffer
   afterwards; and `chordless.http.entry_found` on the span until it works, to see how often. Until then
-  only `Content-Length` gives a size (`http.response.body.size`; Drive's gzipped answers have one, our
-  Worker's answers mostly do not).
+  only `Content-Length` gives a size (`http.response.body.size`; our
+  Worker's answers mostly have none).
 
-- **Where the time of a full sync goes** (2026-10-29, a manual sync is 2.0 s; a resume that finds nothing 0.9 s):
-  `prepare` 0.4 s and the inventory 1.3 s, which is two calls deep (the space's folder, then the folders in it).
-  The inventory now lists the folders it found last time together with the space's own (`knownFolders`
-  in `drive-storage.ts`; the first one after a page load is still two deep). A sync's `push` step spent 0.3 s
-  on a phone with no call at all: it read each song's chart in a transaction of its own, one after another, to
-  hash it (`pushSongs`); `getChordPros` reads them together (400 charts: 35 ms to 6 ms on a desktop). Check the
-  next traces for both.
-
-## Open questions
-
-- `[observability.traces]` as above, and whether the native export honours an incoming `traceparent`.
-- Where the account and team ids live in the synced data, and how the sync engine merges a new small file.
-- Whether `live-relay.ts` relays `changed` as it came or parses it (`relayedAt` needs it to parse).
-- Honeycomb's limits on columns per dataset and event size: attribute names are no longer a fixed list, so junk names from a non-browser sender could fill a dataset's columns.
-- Whether Honeycomb bills span events like spans (the sync's slow-request events are capped for that).
+- `drive_calls` and `drive_ms_*` on a sync's span, which nothing adds to, can go.
+- Honeycomb's limits on columns for a dataset: attribute names are not a fixed list, so junk names from a sender that is not a browser could fill it.
 
 ### The PDF route (`POST /api/print/pdf`)
 

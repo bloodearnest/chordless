@@ -20,10 +20,10 @@ URLs are paths; the router doesn't use `#hashes` (a lint rule forbids them).
 | `/join/<code>` (a church team's invite link: a short code; bare `/join` is where one is typed), `/join/<space id>/<code>` (an older link, which goes on to the church's page) | `join` with `code`, and `teamId` for an older one | `join-view.ts` |
 | `/account/church/<id>` (one church: its details, teams, people and invites: docs/CHURCHES.md) | `church` with `churchId` | `church-view.ts` |
 | `/account/church/<id>/activity` (what changed in a church's library, for every member: docs/LIBRARY_HISTORY.md) | `church-activity` with `churchId` | `church-activity-view.ts` |
-| `/account/space/<id>` (one space: its people, licence, storage and data: docs/ACCOUNT.md) | `space` with `spaceId` | `space-view.ts` |
-| `/sign-in/<id>` (the link in the sign-in email; bare `/sign-in` is the form to ask for one: docs/SPACES.md) | `sign-in` with `linkId` | `sign-in-view.ts` |
+| `/account/space/<id>` (who leads a Personal space's setlists; a team's links to its church: docs/ACCOUNT.md) | `space` with `spaceId` | `space-view.ts` |
+| `/sign-in/<id>` (the link in the sign-in email; bare `/sign-in` is the form to ask for one: docs/ACCOUNT.md) | `sign-in` with `linkId` | `sign-in-view.ts` |
 | `/s/<id>`, `/s/<id>/song/<n>` (a received share, read-only: docs/SHARING.md) | `share` | `share-view.ts` |
-| `/account` (Account and Teams, docs/ACCOUNT.md; `/storage` opens it too), `/account/new`, `/media`, `/about` (what Chordless is, for someone new to it: a shared setlist's "What is Chordless?" opens it), `/device` (how it is on this device: whether it can be relied on, its version and updates, when it last synced and what waits to be sent (`device-sync.ts`, which only reads), what it keeps, repair), `/contact`, `/speed-test` (times made-up songs on this device: docs/SPEED_TEST.md), `/preferences`, `/import-song` (and `/import-song?song=<uuid>`, a lead sheet for a song the library has), `/import-setlist` (and `/import-setlist/<id>`, one setlist from email waiting: docs/EMAIL_IMPORT.md) | by name | `*-view.ts` |
+| `/account` (Account and Teams, docs/ACCOUNT.md; `/storage` opens it too), `/account/churches`, `/media`, `/about` (what Chordless is, for someone new to it: a shared setlist's "What is Chordless?" opens it), `/device` (how it is on this device: whether it can be relied on, its version and updates, when it last synced and what waits to be sent (`device-sync.ts`, which only reads), what it keeps, repair), `/contact`, `/speed-test` (times made-up songs on this device: docs/SPEED_TEST.md), `/preferences`, `/import-song` (and `/import-song?song=<uuid>`, a lead sheet for a song the library has), `/import-setlist` (and `/import-setlist/<id>`, one setlist from email waiting: docs/EMAIL_IMPORT.md) | by name | `*-view.ts` |
 | anything else | `not-found` | `not-found-view.ts` |
 
 - `js/router.ts` is pure: `matchRoute(url)`, `buildUrl(route)`, and `historyAction(from, to,
@@ -90,14 +90,12 @@ pads quieter if they were above it.
 The player is optional: setlist navigation is the core, and the player may be off on an older
 device. `js/media-player-loader.ts` loads its code only if the device has Web Audio and the
 player is on in Preferences (and when it is switched on later); a player that fails to load is
-a warning, not an error; and Drive pads are only preloaded when the player and pads are on.
+a warning, not an error; and pads are only preloaded when the player and pads are on.
 Don't let the setlists depend on it.
 
 ## Reloads
 
-A few actions reload the page on purpose, because the database underneath every view is
-replaced (resetting from Drive, clearing local data, and switching space) and to
-take a new version of the app (the menu's "Update ready" item). Each
+The page reloads on purpose to take a new version of the app (the menu's "Update ready" item), and where a view's code cannot be loaded. Each
 has a `biome-ignore lint/plugin` saying why. Anything else that needs to leave the page
 is a bug: use `goTo()`.
 

@@ -1,7 +1,7 @@
 # Song versions: one source each, chosen by song first
 
 **Built**, but for the editor (CHART_EDITOR.md) and some tidying ("Slices", below). Settled with the user on 2026-12-23; the decisions are at the end.
-"Version" is what the app says; the code says "variant". They are the same thing. (`VARIANTS.md`, which came before this page, is in the git history.)
+**This page says "version" for what the app calls a variant** (the user, 2026-12-25: "variant" everywhere). In the app a "version" is only the same song at another time, in its history. (`VARIANTS.md`, which came before this page, is in the git history.)
 
 ## Why
 
@@ -128,8 +128,6 @@ A song is found by its CCLI number, then by its title. `compareCharts` says how 
 Asking shows the two side by side (`<chart-diff>`), with who added each and when, and four choices (`src/components/import-duplicates.ts`): the new chart becomes **the original**, with the library's kept as a version; it is kept as
 **a variant** of the library's; it **updates** the library's (`replaceSong`); or it is not imported. With the first two, setlists go on with the chart they had. A chart a person made has no CCLI number, so SongSelect's chart of it is found by title.
 
-(The import still says "variant" where the rest of the app says "version".)
-
 ## The versions list, and merging (built)
 
 In a song's details (`src/components/song-versions.ts`, `src/js/song-versions.ts`): each version with its source, key, who added it and when, and **Make default**, **Rename** and **Delete**.
@@ -229,3 +227,4 @@ Edits would make a lead sheet version, by the same rules as above.
 4. **When an edited version is made the default**, the app says how many upcoming setlists still play the import and offers to change them; never
    silently.
 5. **The names people see: "SongSelect ChordPro" and "SongSelect Leadsheet".** An edited version has the name its maker gives it.
+6. **People see "variant"**, not "version" (2026-12-25).

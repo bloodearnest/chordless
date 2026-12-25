@@ -12,7 +12,7 @@ The channel says that something `changed`, and which setlist and version. A devi
 - No setlist, chart or key crosses the socket, and the room stores nothing about them.
 - If the channel is down, nothing is lost. The minute's sync carries on, and a reconnect syncs once to catch up.
 
-Its cost is that a leader who is offline tells no one. Its speed has not been measured since setlists moved to the Cloudflare D1 database (OBSERVABILITY.md, "Live update latency").
+Its cost is that a leader who is offline tells no one. Its speed has not been measured since setlists moved to the Cloudflare D1 database (OBSERVABILITY.md, "Not built").
 
 ## The protocol (`src/js/live-protocol.ts`)
 
