@@ -6,6 +6,7 @@ import type { Route } from '../js/router.ts'
 import { t } from '../js/text.ts'
 import { buttonStyles } from './shared-styles.ts'
 import './sign-in-form.ts'
+import './song-sync-progress.ts'
 
 type State = 'form' | 'working' | 'failed' | 'choose' | 'code'
 
@@ -115,7 +116,7 @@ export class SignInPage extends LitElement {
   _renderState() {
     switch (this._state) {
       case 'working':
-        return html`<p role="status">${t('email-link-working')}</p>`
+        return html`<song-sync-progress><p role="status">${t('email-link-working')}</p></song-sync-progress>`
       case 'choose':
         return html`
           <p>${t('email-link-choose')}</p>

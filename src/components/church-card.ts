@@ -9,6 +9,7 @@ import { formatBytes } from '../js/utils/bytes.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
 import { buttonStyles, spinnerStyles } from './shared-styles.ts'
 import { SpaceDefaultEvent, SpaceSyncedEvent } from './space-card.ts'
+import './song-sync-progress.ts'
 
 /**
  * A church on the Account page (docs/CHURCH_UI.md): its name, what the person is in it, each of their teams with how many
@@ -198,9 +199,12 @@ export class ChurchCard extends LitElement {
         <p class="line">${
           this._summaries.size ? t('church-card-songs', { songs, size: formatBytes(bytes) }) : '…'
         }</p>
-        <p class="line ${this._error ? 'error' : ''}" role=${this._error ? 'alert' : nothing}>
-          ${this._syncing ? html`<span class="spinner"></span>` : this._error || this._syncLine()}
-        </p>
+        <song-sync-progress .spaceIds=${spaces.map(
+          space => space.id
+        )}><p class="line ${this._error ? 'error' : ''}" role=${this._error ? 'alert' : nothing}>
+            ${this._syncing ? html`<span class="spinner"></span>` : this._error || this._syncLine()}
+          </p>
+        </song-sync-progress>
         <div class="actions">
           ${
             this._canSync

@@ -12,6 +12,7 @@ import type { ChordlessDB } from './db.ts'
 import { NO_CHANGE, normalizeTitle, parseTempo } from './db.ts'
 import { ChordProParser } from './parser.ts'
 import { FROM_LIBRARY, songSource } from './song-source.ts'
+import type { ReportSongs } from './song-sync-progress.ts'
 import { chartFields } from './song-utils.ts'
 import type { SpaceSong } from './space-data-types.ts'
 import { recordSpan, tally } from './telemetry/telemetry.ts'
@@ -370,9 +371,15 @@ async function download(
 export async function syncLibrarySongs(
   teamId: string,
   db: ChordlessDB,
-  connection: WorkerConnection
+  connection: WorkerConnection,
+  options: SongSyncOptions = {}
 ): Promise<void> {
-  await syncLibrarySongsAt(`/api/teams/${encodeURIComponent(teamId)}/library/songs`, db, connection)
+  await syncLibrarySongsAt(
+    `/api/teams/${encodeURIComponent(teamId)}/library/songs`,
+    db,
+    connection,
+    options
+  )
 }
 
 /** The songs of the person's own library (a Personal space that has moved to the server) */
@@ -391,6 +398,8 @@ export async function syncPersonalLibrarySongs(
 }
 
 export interface SongSyncOptions {
+  /** Songs processed in this pass, including downloads, updates and new uploads. */
+  report?: ReportSongs
   /** Told how many of the songs to send have been sent, as they go (a move shows it) */
   progress?: (sent: number, total: number) => void
 }
@@ -402,7 +411,8 @@ const SONGS_AT_ONCE = 4
 async function inParallel<T>(
   items: T[],
   limit: number,
-  work: (item: T) => Promise<void>
+  work: (item: T) => Promise<void>,
+  completed: () => void
 ): Promise<void> {
   let next = 0
   let failure: unknown
@@ -412,6 +422,7 @@ async function inParallel<T>(
       const item = items[next++]
       try {
         await work(item)
+        completed()
       } catch (error) {
         if (!failed) failure = error
         failed = true
@@ -526,7 +537,7 @@ async function syncLibrarySongsNow(
   key: string,
   db: ChordlessDB,
   connection: WorkerConnection,
-  { progress }: SongSyncOptions,
+  { progress, report }: SongSyncOptions,
   second = false
 ): Promise<void> {
   const changesBefore = changes
@@ -569,20 +580,25 @@ async function syncLibrarySongsNow(
   if (!previous) tally('chordless.sync.song_full_comparisons')
   const verified = new Map<string, VerifiedBundle>()
   const replacedCharts = new Set<string>()
-  let comparisons = 0
+  // Count the songs that need work. Reusing a verified bundle should not move the bar.
+  const pending = [...remote].filter(([id, server]) => {
+    const checked = unchangedBundle(previous, local.get(id), server)
+    if (!checked) return true
+    verified.set(id, checked)
+    return false
+  })
+  tally('chordless.sync.songs_skipped', verified.size)
+  tally('chordless.sync.songs_compared', pending.length)
+  const additions = [...local.values()].filter(song => !remote.has(song.uuid))
+  const total = pending.length + additions.length
+  let done = 0
+  const completed = () => report?.(++done, total)
+  if (total) report?.(0, total)
 
   // Each UUID occurs once. Finish reconciling these songs before sending any new local ones.
-  await inParallel([...remote], SONGS_AT_ONCE, async ([id, indexed]) => {
+  const reconcile = async ([id, indexed]: [string, SpaceSong]) => {
     let server = indexed
     let song = local.get(id)
-    const checked = unchangedBundle(previous, song, server)
-    if (checked) {
-      verified.set(id, checked)
-      tally('chordless.sync.songs_skipped')
-      return
-    }
-    comparisons++
-    tally('chordless.sync.songs_compared')
     if (song && (song.deletionChange || (song.deletedAt ?? null) !== (server.deletedAt ?? null))) {
       const change = song.deletionChange
       let refused: TeamError | undefined
@@ -778,23 +794,29 @@ async function syncLibrarySongsNow(
         ? clash('chart edited on both', 'chart')
         : clash('chart here never synced and differs', 'unsynced')
     }
-  })
+  }
+  await inParallel(pending, SONGS_AT_ONCE, reconcile, completed)
 
   const toSend: [SongRecord, SongBundle][] = []
   const sendStarted = performance.now()
-  for (const [id, song] of local) {
-    if (remote.has(id)) continue
+  for (const song of additions) {
     const bundle = await localBundle(db, song)
     if (bundle) toSend.push([song, bundle])
+    else completed()
   }
   tally('chordless.sync.songs_local_ms', Math.round(performance.now() - sendStarted))
   let sent = 0
   let merged = false
   progress?.(sent, toSend.length)
-  await inParallel(toSend, SONGS_AT_ONCE, async ([song, bundle]) => {
-    if (await upload(root, db, song, bundle, null, connection)) merged = true
-    progress?.(++sent, toSend.length)
-  })
+  await inParallel(
+    toSend,
+    SONGS_AT_ONCE,
+    async ([song, bundle]) => {
+      if (await upload(root, db, song, bundle, null, connection)) merged = true
+      progress?.(++sent, toSend.length)
+    },
+    completed
+  )
   await recordClashes(db, found, racing, local, remote)
   // (a library with no songs has nobody to name)
   if ((remote.size || toSend.length) && !(await recordCreated(root, db, local, connection)))
@@ -804,7 +826,7 @@ async function syncLibrarySongsNow(
     const where = {
       'chordless.sync.library_root': root,
       'chordless.sync.conflict_count': conflicts.length,
-      'chordless.sync.songs_compared': comparisons,
+      'chordless.sync.songs_compared': pending.length,
       'chordless.sync.songs_local': local.size,
       'chordless.sync.second_pass': second,
     }
@@ -823,7 +845,7 @@ async function syncLibrarySongsNow(
     throw new LibrarySongSyncConflict(conflicts)
   }
   // (songs that were the church's already are downloaded in place of this device's own, once more through)
-  if (merged && !second) return syncLibrarySongsNow(root, key, db, connection, {}, true)
+  if (merged && !second) return syncLibrarySongsNow(root, key, db, connection, { report }, true)
   // (a song this pass sent or merged changed the library, and its ETag with it: the next sync is a 200, and compares once
   // more to find nothing. One changed here while the pass ran may have been read before it: it is compared next time)
   const etag = response.headers.get('ETag')

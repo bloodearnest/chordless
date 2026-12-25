@@ -130,6 +130,26 @@ for (const viewport of MOBILE_VIEWPORTS) {
         await expect(
           page.locator('#view-outlet status-message[state="loading"]:visible')
         ).toHaveCount(0)
+        // A long first sync must fit even when the team name has no spaces.
+        if (name === 'home' || name === 'songs') {
+          await page.evaluate(async () => {
+            const { trackSongSync } = await import('/js/song-sync-progress.ts')
+            void trackSongSync(
+              'team',
+              'Choir'.repeat(12),
+              async report => {
+                report(125, 500)
+                await new Promise(resolve =>
+                  window.addEventListener('pagehide', resolve, { once: true })
+                )
+              },
+              0
+            )
+          })
+          const bar = page.locator('song-sync-progress').getByRole('progressbar')
+          await expect(bar).toHaveAttribute('aria-valuenow', '25')
+          await expect(bar).toBeVisible()
+        }
         // Opening from the button fills in the space selector and leader choices.
         if (name === 'home') {
           await page.locator('#create-setlist-button').click()

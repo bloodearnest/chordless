@@ -775,17 +775,25 @@ test('a changed index only reads affected bundles, including every owner of a sh
       return Response.json({ songs: remote }, { headers: { ETag: etag } })
     },
   }
+  const counts: [number, number][] = []
   const sync = async () => {
-    charts.length = scores.length = 0
-    await syncLibrarySongs('large', db, connection)
+    charts.length = scores.length = counts.length = 0
+    await syncLibrarySongs('large', db, connection, {
+      report: (done, total) => counts.push([done, total]),
+    })
   }
   await sync()
   assert.equal(charts.length, 500)
   await sync()
   assert.equal(charts.length, 0)
+  assert.deepEqual(counts, [])
   remote[2].version++
   remote[2].title = 'Changed elsewhere'
   await sync()
+  assert.deepEqual(counts, [
+    [0, 1],
+    [1, 1],
+  ])
   assert.deepEqual(charts, ['chart-2'])
   assert.deepEqual(scores, ['2'])
   assert.equal(songs[2].title, 'Changed elsewhere')

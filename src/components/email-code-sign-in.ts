@@ -2,6 +2,7 @@ import { css, html, LitElement, nothing } from 'lit'
 import { EmailCodeError, signInWithEmail, startEmailSignIn } from '../js/google-auth.ts'
 import { t } from '../js/text.ts'
 import { buttonStyles, fieldStyles } from './shared-styles.ts'
+import './song-sync-progress.ts'
 
 /** The code was right: they are signed in */
 export class SignedInEvent extends Event {
@@ -163,6 +164,7 @@ export class EmailCodeSignIn extends LitElement {
             ?disabled=${busy}
           />
           ${error}
+          ${busy ? html`<song-sync-progress></song-sync-progress>` : nothing}
           <div class="actions">
             <button class="btn primary" type="submit" ?disabled=${busy}>
               ${busy ? t('email-code-checking') : t('email-code-submit')}
