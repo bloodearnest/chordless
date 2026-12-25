@@ -281,8 +281,12 @@ jobs:
       # again is not run again. Each of these can be run twice with the same result: the deploy makes a version, a restore point
       # is only a time, and the migrations apply only what is not applied.
       - if: steps.live.outputs.deploy == 'true'
-        run: scripts/ci/retry-transient.sh mise exec -- npx wrangler deploy --config dist/chordless/wrangler.json
+        # (the message says which build a version is, in Cloudflare's list of them: the release, the build and the commit)
+        run: >-
+          scripts/ci/retry-transient.sh mise exec -- npx wrangler deploy --config dist/chordless/wrangler.json
+          --message "$VERSION ${HASH:0:12} (${GITHUB_SHA:0:7})"
         env:
+          VERSION: ${{ steps.release.outputs.version }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
       # A restore point for the register of teams' database, noted before a migration can change it: D1

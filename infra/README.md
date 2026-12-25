@@ -54,7 +54,7 @@ say "No changes") and a check that the production Worker has its secrets (docs/E
 ## In CI
 
 `.github/workflows/terraform.yml` plans a change to `infra/` once it is on `main`, and applies it after
-the owner approves (docs/CI.md). For the `github` and `cloudflare` stacks; the Google ones need Workload Identity Federation first.
+the owner approves (docs/CI.md). For the `github`, `cloudflare` and two Google stacks (Google by Workload Identity Federation: `google-ci/`).
 
 Its credentials are secrets of two GitHub environments, set by hand, never by Terraform: a secret's
 value in the state could be read with the plan job's read-only key, which would undo the separation.
@@ -89,7 +89,8 @@ environment without showing it. It needs a throwaway account token that
 can make tokens (Account API Tokens: Edit, your IP only, at most a day), bare in `.cloudflare-bootstrap-token`
 (git-ignored; the primary checkout's, from a worktree too). `scripts/ci-tokens.sh bootstrap` opens the
 dashboard for it, takes the pasted value without showing it, checks it and then runs `create` (or
-`bootstrap rotate`). Delete the token in the dashboard after, and the file. Cloudflare has no browser
+`bootstrap rotate`). Delete the token in the dashboard after, and the file. Never give Terraform that permission: a token that can make
+tokens can do as much as the account. Cloudflare has no browser
 login that can make tokens (`wrangler login` has no scope for it).
 
 **The GitHub tokens** can only be made in GitHub's settings (Fine-grained tokens): resource owner the
