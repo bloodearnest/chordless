@@ -352,37 +352,36 @@ describe('runs: a section and how many times it is sung in a row', () => {
     )
   })
 
-  it('have a code of their own for every kind, no two the same, with a number after it or in its third letter’s place', () => {
+  it('have a code of their own for every kind, no two the same, with any number after it', () => {
     const codes = {
-      verse: 'V V1',
-      chorus: 'C C1',
-      bridge: 'B B1',
-      'pre-chorus': 'PC PC1',
-      'post-chorus': 'PoC Po1',
-      intro: 'Intro Intro1',
-      instrumental: 'Inst Inst1',
-      interlude: 'Inter Inter1',
-      turnaround: 'Turn Turn1',
-      ending: 'End En1',
-      outro: 'Out Ou1',
-      tag: 'Tag Ta1',
-      vamp: 'Vam Va1',
-      riff: 'Rif Ri1',
-      coda: 'Cod Co1',
+      verse: 'V',
+      'pre-chorus': 'PC',
+      chorus: 'C',
+      'post-chorus': 'PoC',
+      bridge: 'B',
+      intro: 'Intro',
+      instrumental: 'Inst',
+      interlude: 'Inter',
+      turnaround: 'Turn',
+      ending: 'End',
+      outro: 'Out',
+      tag: 'Tag',
+      vamp: 'Vamp',
+      riff: 'Riff',
+      coda: 'Coda',
     }
-    const all = Object.keys(codes).map(kind =>
-      [kind, `${kind} 1`].map(name => codeOf({ id: 'q', name, kind })).join(' ')
-    )
+    const all = Object.keys(codes).map(kind => codeOf({ id: 'q', name: kind, kind }))
     assert.deepEqual(all, Object.values(codes))
-    assert.equal(new Set(all.flatMap(each => each.split(' '))).size, 30)
-    assert.equal(codeOf({ id: 'q', name: 'Tag 2a', kind: 'tag' }), 'Ta2a')
+    assert.equal(new Set(all).size, 15)
+    assert.equal(codeOf({ id: 'q', name: 'Bridge 1', kind: 'bridge' }), 'B1')
+    assert.equal(codeOf({ id: 'q', name: 'Outro 2a', kind: 'outro' }), 'Out2a')
   })
 
   it('have the first three letters of a name that is no kind’s as its code, or as many as it has', () => {
     const names = ['Breakdown 3', 'YORUBA', 'élan', 'A', 'b 2', '3']
     assert.deepEqual(
       names.map(name => codeOf({ id: 'q', name, kind: 'other' })),
-      ['Br3', 'Yor', 'Éla', 'A', 'B2', '?3']
+      ['Bre3', 'Yor', 'Éla', 'A', 'B2', '?3']
     )
     // (a section that says no kind at all)
     assert.equal(codeOf({ id: 'q', name: 'Breakdown' }), 'Bre')

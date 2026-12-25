@@ -206,40 +206,34 @@ export function summaryOf(runs: Run[]): string {
     .join(' · ')
 }
 
-/**
- * The short codes of the kinds of section, with no number and with one: the messages are named here, so that the catalogue can be
- * checked against the code
- */
-const CODE_TEXT: Record<string, [plain: string, numbered: string]> = {
-  verse: ['section-code-verse', 'section-code-verse-numbered'],
-  'pre-chorus': ['section-code-pre-chorus', 'section-code-pre-chorus-numbered'],
-  chorus: ['section-code-chorus', 'section-code-chorus-numbered'],
-  'post-chorus': ['section-code-post-chorus', 'section-code-post-chorus-numbered'],
-  bridge: ['section-code-bridge', 'section-code-bridge-numbered'],
-  intro: ['section-code-intro', 'section-code-intro-numbered'],
-  instrumental: ['section-code-instrumental', 'section-code-instrumental-numbered'],
-  interlude: ['section-code-interlude', 'section-code-interlude-numbered'],
-  turnaround: ['section-code-turnaround', 'section-code-turnaround-numbered'],
-  ending: ['section-code-ending', 'section-code-ending-numbered'],
-  outro: ['section-code-outro', 'section-code-outro-numbered'],
-  tag: ['section-code-tag', 'section-code-tag-numbered'],
-  vamp: ['section-code-vamp', 'section-code-vamp-numbered'],
-  riff: ['section-code-riff', 'section-code-riff-numbered'],
-  coda: ['section-code-coda', 'section-code-coda-numbered'],
+/** The short codes of the kinds of section: the messages are named here, so that the catalogue can be checked against the code */
+const CODE_TEXT: Record<string, Parameters<typeof t>[0]> = {
+  verse: 'section-code-verse',
+  'pre-chorus': 'section-code-pre-chorus',
+  chorus: 'section-code-chorus',
+  'post-chorus': 'section-code-post-chorus',
+  bridge: 'section-code-bridge',
+  intro: 'section-code-intro',
+  instrumental: 'section-code-instrumental',
+  interlude: 'section-code-interlude',
+  turnaround: 'section-code-turnaround',
+  ending: 'section-code-ending',
+  outro: 'section-code-outro',
+  tag: 'section-code-tag',
+  vamp: 'section-code-vamp',
+  riff: 'section-code-riff',
+  coda: 'section-code-coda',
 }
 
-/**
- * A section's short code: "V", "C" or "B" for a verse, a chorus or a bridge ("V1"), "PC" for a pre-chorus, a short word for
- * some ("Intro", "Inst", "Inter1", "Turn"), and three letters for any other: its kind's ("Tag"), else the first three of its
- * name, with a number in the third one's place ("Ta2a")
- */
+/** A section's short code: its kind's ("C", "Inst"), else the first three letters of its name; and its number, if any ("C1", "Inst2a") */
 export function codeOf(section: StructureSection): string {
-  const number = /(\d+[a-z]?)\s*$/i.exec(section.name)?.[1]
   const text = section.kind ? CODE_TEXT[section.kind] : undefined
-  if (text) return number ? t(text[1], { number }) : t(text[0])
   const letters = /^\p{L}{1,3}/u.exec(section.name.trim())?.[0] ?? '?'
-  const code = `${letters.charAt(0).toUpperCase()}${letters.slice(1).toLowerCase()}`
-  return number ? `${code.slice(0, 2)}${number}` : code
+  const code = text
+    ? t(text)
+    : `${letters.charAt(0).toUpperCase()}${letters.slice(1).toLowerCase()}`
+  const number = /(\d+[a-z]?)\s*$/i.exec(section.name)?.[1] ?? ''
+  return `${code}${number}`
 }
 
 /** Runs as one short line, for where there is little room: "V1 PC1 C×2 B" */

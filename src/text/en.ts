@@ -2188,39 +2188,22 @@ song-bar-show-mixed = Mixed
 # The pads a song plays with where none is chosen for it: the set chosen in Preferences (named beside it).
 song-bar-pads-usual = Your usual pads
 # A section's short code, in the order a song is sung ("V1 PC1 C×2 B Tag"). One for each kind of section, no two the same.
-# A verse, a chorus and a bridge are one letter ("B1"), and a pre-chorus is "PC" ("PC1"). Intro, Instrumental, Interlude and Turnaround are
-# short words ("Intro", "Inst", "Inter1", "Turn"): three letters were too alike, or hard to read. Every other is three letters, and a number goes in the third one's
-# place ("Ta1", and "Ta1a" for a part of it).
+# A number goes after it ("B1", "Inst2"). The commonest are one letter, and the rest are long enough to be told apart at a glance.
 section-code-verse = V
-section-code-verse-numbered = V{ $number }
 section-code-pre-chorus = PC
-section-code-pre-chorus-numbered = PC{ $number }
 section-code-chorus = C
-section-code-chorus-numbered = C{ $number }
 section-code-post-chorus = PoC
-section-code-post-chorus-numbered = Po{ $number }
 section-code-bridge = B
-section-code-bridge-numbered = B{ $number }
 section-code-intro = Intro
-section-code-intro-numbered = Intro{ $number }
 section-code-instrumental = Inst
-section-code-instrumental-numbered = Inst{ $number }
 section-code-interlude = Inter
-section-code-interlude-numbered = Inter{ $number }
 section-code-turnaround = Turn
-section-code-turnaround-numbered = Turn{ $number }
 section-code-ending = End
-section-code-ending-numbered = En{ $number }
 section-code-outro = Out
-section-code-outro-numbered = Ou{ $number }
 section-code-tag = Tag
-section-code-tag-numbered = Ta{ $number }
-section-code-vamp = Vam
-section-code-vamp-numbered = Va{ $number }
-section-code-riff = Rif
-section-code-riff-numbered = Ri{ $number }
-section-code-coda = Cod
-section-code-coda-numbered = Co{ $number }
+section-code-vamp = Vamp
+section-code-riff = Riff
+section-code-coda = Coda
 
 ## A song's structure in a setlist: the order its sections are sung in, set by a leader (docs/RECONCILE.md, "Structures")
 
