@@ -1,5 +1,5 @@
 /**
- * What the Worker holds for a space and answers with (docs/D1_PHASE1_PLAN.md, "Space data and its sync";
+ * What the Worker holds for a space and answers with (docs/SYNC_ARCHITECTURE.md, "The rules it is built on";
  * migrations/0012_space_data.sql): its songs (the index only: who they are, never what they say), setlists with
  * their songs, people and pad sets. The device and the Worker both use these, so the wire is one definition.
  *

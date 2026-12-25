@@ -50,11 +50,11 @@ heading for is drawn in [D1_SCHEMA.md](D1_SCHEMA.md). D1 is SQLite on Cloudflare
 - **New ids are ULIDs** (26 characters, time-ordered, so inserts stay at the end of an index and a list sorts by when it was
   made), from `src/js/ulid.ts` on the device and in the Worker. **Existing uuids and the hex ids from `randomblob`
   stay as they are**: an id is an opaque string, the two kinds sit side by side, and nothing may assume the
-  shape of one (`setlistCode()` in `share-crypto.ts` does today, and is to be fixed: D1_PHASE1_PLAN.md).
+  shape of one (a ULID begins with the time, so a short name for a record comes from its random end: `shortId()`).
 - One table per kind of record, with real columns for what is queried, **not a generic table of JSON documents**.
   A column of JSON (`body`) holds only what is never filtered or joined by.
 - No tombstones (`deleted_at`) and no change feed where a whole read is cheap: a deleted row is a missing row
-  (D1_PHASE1_PLAN.md, "Space data and its sync"). A `version INTEGER` is for refusing a write that was based on an
+  (SYNC_ARCHITECTURE.md, "The rules it is built on"). A `version INTEGER` is for refusing a write that was based on an
   out-of-date row, and `modified_at` for people and reports.
 
 ## A document, or a table

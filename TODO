@@ -149,8 +149,13 @@ storage/sync
 - a change made just before the app is closed may not be sent until it is next opened: the plan is
   docs/BACKGROUND_SYNC.md (the service worker sends the outbox where the browser allows, Chrome on Android
   first). `chordless.setlist.unsent_on_leave` says how often it happens (docs/OBSERVABILITY.md)
-- privacy-preserving analytics (cookieless, with song popularity by CCLI number): the plan and its constraints are in
-  docs/ANALYTICS.md
+- privacy-preserving analytics (cookieless: Plausible, GoatCounter, Umami or Cloudflare Web Analytics; how the app behaves is
+  separate and built, docs/OBSERVABILITY.md). Send the script and its events through the Worker, so the
+  Content-Security-Policy stays 'self' and ad blockers leave it alone. Count the type of page only: never a song's title,
+  lyrics, a setlist's name, the ids in /setlist/<id> and /songs/<id>, or who is signed in. None in dev or the tests. Devices
+  are often offline, so it undercounts. Song popularity: one event when a song is added to a setlist, with its CCLI number,
+  only if that is all digits (4 to 9), never the title in its place (GoatCounter can put it in the event's name, Plausible in a
+  property on some plans, Cloudflare has no events). Change src/privacy.html in the same pull request
 - tighten the Content-Security-Policy (drop `style-src-attr 'unsafe-inline'`, Trusted Types, `upgrade-insecure-requests`,
   a `report-to`) and check the service worker's own fetches and Safari: docs/BUILD.md, "Tightening the Content-Security-Policy"
 - take the Google Picker and the Drive API out of the Content-Security-Policy (public/_headers: apis.google.com,
