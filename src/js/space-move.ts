@@ -1,5 +1,5 @@
 /**
- * Moving a Personal space from Google Drive to Chordless's server (docs/CENTRAL_STORAGE.md, step 5): once, and for good. The
+ * Moving a Personal space from Google Drive to Chordless's server (docs/CENTRAL_STORAGE.md): once, and for good. The
  * server gets the space's songs and setlists; Drive is never synced again (the space is marked `server`), though its
  * files stay where they are until the person deletes them. Pad audio is not moved (it is added again when pads are
  * kept on the server). A space whose account already has songs or setlists on the server moves only when asked to

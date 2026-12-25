@@ -25,7 +25,7 @@ export interface LibraryRecord {
   /**
    * Whether the library is to be synced with the server before it is trusted (a move leaves it with no word from the server):
    * `pending` until a sync of the library completes. Anything that changes the local IndexedDB database in a way that
-   * needs the server's word can set it (docs/DEVICE_LIBRARIES.md, "Moving each device")
+   * needs the server's word can set it (docs/DEVICE_LIBRARIES.md, "Moving a device")
    */
   syncAfter: 'pending' | 'done'
 }

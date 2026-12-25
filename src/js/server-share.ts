@@ -1,5 +1,5 @@
 /**
- * A setlist's share link when its space is stored on Chordless (docs/CENTRAL_STORAGE.md, "Anonymous sharing"): the link is
+ * A setlist's share link when its space is stored on Chordless (docs/SHARING.md, "On the server"): the link is
  * the Worker's own (`/s/sh_…`), and it carries no key. It is no copy: it lets anyone who holds it read the
  * setlist as it is now, until it ends, so there is nothing to update. The leader's calls are in worker/src/shares.ts.
  */

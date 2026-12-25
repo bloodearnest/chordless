@@ -1,7 +1,7 @@
 /**
- * Which local IndexedDB database a space is kept in (docs/DEVICE_LIBRARIES.md, "2b in slices"): its own, named for it, or, once
- * the device has moved into libraries, its library's, with a team's setlists only for a church's team. Behind a flag that is
- * off: until it is turned on every space is opened as it always was. A library the registry does not list yet (the move has
+ * Which local IndexedDB database a space is kept in (docs/DEVICE_LIBRARIES.md, "How it works"): its own, named for it, or, once
+ * the device has moved into libraries, its library's, with a team's setlists only for a church's team. This is on
+ * unless the device is set off (`librariesOn`): then every space is opened as it was before there were libraries. A library the registry does not list yet (the move has
  * not run, or has not got to it) is opened as the space too, so nothing is ever opened that was not made.
  */
 import type { LibraryScope } from './db.ts'

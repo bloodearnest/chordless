@@ -1,5 +1,5 @@
 /**
- * A person's own library and setlists on the server (docs/CENTRAL_STORAGE.md, step 5): the personal space. Only the signed-in account reads or writes its own; there is no
+ * A person's own library and setlists on the server (docs/CENTRAL_STORAGE.md): the personal space. Only the signed-in account reads or writes its own; there is no
  * team, church or role in it. Setlists are rows of `setlists` with `account_id` set and no `space_id`, and are
  * written as Team setlists are (a version to write from, and a result for each change), with these rules:
  * every song must be in the person's own library, and the leader is nobody or the person.
@@ -129,7 +129,7 @@ export async function ensurePersonalLibrary(db: D1Db, account: string) {
 
 export async function getPersonalLibrary(db: D1Db, account: string) {
   // What the account has on the server, without making a library: a device with a Personal space still on Drive asks, to learn
-  // that another device has moved it (docs/CENTRAL_STORAGE.md, step 5)
+  // that another device has moved it (docs/CENTRAL_STORAGE.md)
   const held = await db
     .prepare(`SELECT l.library_id AS libraryId,
           (SELECT count(*) FROM library_songs s WHERE s.library_id = l.library_id) AS songs,

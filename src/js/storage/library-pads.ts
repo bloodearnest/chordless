@@ -1,6 +1,6 @@
 /**
  * A library's pad sets, through the Worker (worker/src/library-pads.ts): a moved Personal space's, kept in R2 rather
- * than in a Drive folder (docs/CENTRAL_STORAGE.md, step 6). The same shapes as a team space's (`team-storage.ts`),
+ * than in a Drive folder (docs/CENTRAL_STORAGE.md). The same shapes as a team space's (`team-storage.ts`),
  * under the library's own path. A set's ref is its id, the same on every device.
  */
 import { PAD_FILE_KEYS } from '../pad-keys.ts'

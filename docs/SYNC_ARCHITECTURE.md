@@ -1,17 +1,13 @@
 # Sync Architecture
 
-**Status (2026-11-28): the Google Drive sync is gone.** Every space syncs with Chordless: a church's team and a
-Personal space that has moved sync with the Worker (`space-data-runtime.ts`). This page said how the Drive sync worked
-(a full sync of files, a feed of changes, a check of the folder); that sync, its engine (`sync-manager.ts`,
-`sync-orchestrator.ts`, `sync/*`) and its screens were removed in the steps of docs/DEVICE_LIBRARIES.md, and are in the
-git history if they are needed.
+Every space syncs with Chordless, through the Worker (`space-data-runtime.ts`). (Google Drive was how it worked until November 2026; that sync is in the git
+history.)
 
 For the proposed move from full reads to a change feed, see [Sync only what changed](CHANGE_FEED_PLAN.md).
 
 ## How a space syncs now
 
-- **On each device:** IndexedDB, one `ChordlessDB` per space (setlists, songs, chord charts, people, scores, and
-  per-setlist device state in `setlist_local`). The app works offline from this: a save lands there first.
+- **On each device:** IndexedDB, one database for each library (DATA_MODEL.md). The app works offline from this: a save lands there first.
 - **On the server:** D1 keeps accounts, churches, teams, people, setlist and library metadata; R2 keeps charts, lead sheets
   and pad audio (docs/CENTRAL_STORAGE.md). Source PDFs stay out of routine sync.
 - **The outbox:** a save puts its record in an outbox (`SpaceDataStore`), and `SpaceDataSync` sends what is waiting and
@@ -19,10 +15,10 @@ For the proposed move from full reads to a change feed, see [Sync only what chan
   and from the Sync button of a space's card).
 - **A Personal space still linked to a Drive folder** moves by itself at its next sync once its person is signed in
   (`switch-to-chordless.ts`): what the device has goes up, what the server has comes down, and Drive is never synced again.
-  The Drive files are left for "Delete Google Drive files" on the space's card.
+  Its files are left where they are.
 - **A church's teams** share the church's library and keep their own setlists. A team's people and roles are the church's
   (the church page); the team's device copy syncs setlists, and a team that moved into its church is learnt of by a device
-  that was away (`learnOfMove`, `team-memberships.ts`).
+  that was away (`learnOfMove`).
 - **Live:** the channel carries only "changed" (which may name a setlist's id and its version number), never a setlist, chart or key (docs/LIVE_SYNC.md).
 
 ## The rules it is built on
@@ -88,7 +84,7 @@ instance by asking for everything before it drops one).
 A library's songs sync apart from the setlists (`library-song-sync.ts`): a chart and its lead sheet are one bundle with a hash, and a
 song's details (its key, title, variant) have a hash of their own; the device remembers the hashes the library had when it last
 agreed with it, and compares three ways. A change on one side alone is taken or sent; a change to the chart on both is a
-conflict, the device's own kept, and told (`LibrarySongSyncConflict`; the clash is recorded on the song, and the engine that resolves one is built; the page that asks the person is not yet:
+conflict, the device's own kept, and told (`LibrarySongSyncConflict`; the clash is recorded on the song, and the person is asked which to use:
 `docs/SONG_CLASH.md`). To spare the library the cost of a compare every minute,
 the sync remembers the library's ETag and a later sync that finds it unchanged compares nothing, until a song is changed here
 (`songsChangedHere`). A pass that leaves something of this device's to send (a song's details kept while its chart was taken from
@@ -178,12 +174,6 @@ Source PDFs, and what belongs to the device: fonts and sizes, the theme, keep-aw
 state, which space is the default. A person's own overlays (a setlist's state, private annotations, songs added for
 oneself, a song's sections) and the settings that describe them (what they play, the chart's colours, Nashville numbers,
 unicode accidentals, plain note names, the Real Book style) sync through their account (`overlay-sync.ts`, `PERSONAL_PREFERENCE_KEYS`).
-
-## What Drive is still for
-
-Signing in with Google; the Worker's proxy of old share links (`/s/<id>`), which still open but no longer update; and
-deleting the files a moved space left behind. Drive team routes on the Worker answer "moved to its church" for a team that
-has moved.
 
 ## Tests
 

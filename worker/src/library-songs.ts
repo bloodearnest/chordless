@@ -337,7 +337,7 @@ export async function putSong(
   const detection = meta.detection === undefined ? (current?.detection ?? null) : meta.detection
   const form = meta.form === undefined ? (current?.form ?? null) : meta.form
   // A chart that is in a church's library already, under another id, is not added again: the one that is there is told back, and
-  // the sender takes it in place of its own (docs/CENTRAL_STORAGE.md, step 8: two teams' libraries become one). A person's own
+  // the sender takes it in place of its own (docs/CENTRAL_STORAGE.md: two teams' libraries become one). A person's own
   // library keeps what it is given
   const deleted = base === null && body.deleted === true
   const church = permitted.account_id === null && !deleted

@@ -36,7 +36,7 @@ is told, and chooses.**
 (Songs imported before `docs/SONG_VERSIONS.md`, slice 3. A new import always makes two rows.)
 
 All of it is in `library_songs` and the song's bundle in R2 (`docs/CENTRAL_STORAGE.md`): **no new table.**
-`docs/D1_SCHEMA_0032.svg` (made by `just schema-diagram`, the new columns in orange) shows it: four columns on one table.
+`docs/D1_SCHEMA.md` shows it: four columns on one table.
 
 **Case 1: the ChordPro and the PDF agree** (the detector finds no section with a difference, and the two are in one key). **One
 row.** The SongSelect ChordPro and the score are on it; it offers every view; it is the song's default version.

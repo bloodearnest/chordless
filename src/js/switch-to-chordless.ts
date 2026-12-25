@@ -1,6 +1,6 @@
 /**
  * A Personal space on a device that is still on Drive moves to Chordless by itself, at its next sync, once its person is
- * signed in to Chordless (docs/CENTRAL_STORAGE.md, steps 5 and 10): Google Drive is no longer where spaces are kept.
+ * signed in to Chordless (docs/CENTRAL_STORAGE.md): Google Drive is no longer where spaces are kept.
  * One linked to a Drive folder moves for that alone (`drive`). One that never was moves when the account already holds
  * songs or setlists (`followed`): another device of the account has moved, and an account has one Personal space and one
  * personal library, so this one has been left behind. It moves as a person would press Move and answer yes to combining
