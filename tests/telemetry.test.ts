@@ -264,22 +264,19 @@ describe('a span for something that happened', () => {
 })
 
 describe('the calls made during a sync', () => {
-  it('are counted on its span, with the slowest', async () => {
+  it('are counted on its span', async () => {
     await traced(
       'chordless.sync.run',
       {},
       () => {
-        countCall('drive', 120, 200)
-        countCall('drive', 480, 200)
-        countCall('worker', 90, 200)
+        countCall(200)
+        countCall(200)
+        countCall(200)
       },
       { trackCalls: true }
     )
     const attributes = finished()[0].attributes
-    expect(attributes['chordless.sync.drive_calls']).to.equal(2)
-    expect(attributes['chordless.sync.drive_ms_total']).to.equal(600)
-    expect(attributes['chordless.sync.drive_ms_max']).to.equal(480)
-    expect(attributes['chordless.sync.worker_calls']).to.equal(1)
+    expect(attributes['chordless.sync.worker_calls']).to.equal(3)
     expect(attributes['chordless.sync.errors']).to.equal(0)
   })
 
@@ -288,12 +285,12 @@ describe('the calls made during a sync', () => {
       'chordless.sync.run',
       {},
       () => {
-        countCall('drive', 50, 500)
-        countCall('drive', 50, 0)
-        countCall('drive', 50, 403)
-        countCall('drive', 50, 404)
-        countCall('worker', 50, 429)
-        countCall('worker', 50, 304)
+        countCall(500)
+        countCall(0)
+        countCall(403)
+        countCall(404)
+        countCall(429)
+        countCall(304)
       },
       { trackCalls: true }
     )
@@ -301,9 +298,9 @@ describe('the calls made during a sync', () => {
   })
 
   it('are not counted when no sync is running, or on a span that does not ask', async () => {
-    countCall('drive', 10, 200)
-    await traced('chordless.other', {}, () => countCall('drive', 10, 200))
-    expect(finished()[0].attributes).to.not.have.property('chordless.sync.drive_calls')
+    countCall(200)
+    await traced('chordless.other', {}, () => countCall(200))
+    expect(finished()[0].attributes).to.not.have.property('chordless.sync.worker_calls')
   })
 
   it('are joined by what the sync counts itself, added up, and none outside a sync', async () => {
@@ -326,9 +323,9 @@ describe('the calls made during a sync', () => {
   })
 
   it('end with the sync: the next one starts from nothing', async () => {
-    await traced('chordless.sync.run', {}, () => countCall('drive', 10, 200), { trackCalls: true })
+    await traced('chordless.sync.run', {}, () => countCall(200), { trackCalls: true })
     await traced('chordless.sync.run', {}, () => {}, { trackCalls: true })
-    expect(finished()[1].attributes['chordless.sync.drive_calls']).to.equal(0)
+    expect(finished()[1].attributes['chordless.sync.worker_calls']).to.equal(0)
   })
 })
 
@@ -378,7 +375,7 @@ describe('the sampler', () => {
     await traced(
       'chordless.sync.run',
       { 'chordless.sync.trigger': 'tick' },
-      () => phase('chordless.sync.feed', {}, () => timedFetch('drive')(DRIVE)),
+      () => phase('chordless.sync.feed', {}, () => timedFetch()(DRIVE)),
       { trackCalls: true }
     )
     expect(names()).to.have.members(['GET', 'chordless.sync.feed', 'chordless.sync.run'])
@@ -404,13 +401,13 @@ describe('the sampler', () => {
         },
         () =>
           phase('chordless.sync.feed', {}, async () => {
-            await timedFetch('worker')('/api/x')
-            await timedFetch('drive')(DRIVE)
+            await timedFetch()('/api/x')
+            await timedFetch()(DRIVE)
           }),
         { trackCalls: true }
       )
     }
-    await timedFetch('worker')('/api/x')
+    await timedFetch()('/api/x')
     expect(states).to.deep.equal([
       'chordless=tick:incremental',
       null,
@@ -431,7 +428,7 @@ describe('the sampler', () => {
       'chordless.sync.run',
       { 'chordless.sync.trigger': 'tick' },
       async () => {
-        await phase('chordless.sync.feed', {}, () => timedFetch('worker')('/api/x'))
+        await phase('chordless.sync.feed', {}, () => timedFetch()('/api/x'))
         return 'done'
       },
       { trackCalls: true }
@@ -448,7 +445,7 @@ describe('the sampler', () => {
     })
     // (this is not the sync's: a call of its own is a trace of its own, kept)
     pageProvider(SAMPLED_ID)
-    await timedFetch('drive')(`${DRIVE}other`)
+    await timedFetch()(`${DRIVE}other`)
     expect(names()).to.deep.equal(['GET'])
   })
 })
@@ -459,7 +456,7 @@ describe('what every span gets as it starts', () => {
     await traced(
       'chordless.sync.run',
       { 'chordless.sync.trigger': 'tick', 'chordless.sync.operation': 'Incremental sync' },
-      () => phase('chordless.sync.feed', {}, () => timedFetch('drive')(DRIVE)),
+      () => phase('chordless.sync.feed', {}, () => timedFetch()(DRIVE)),
       { trackCalls: true }
     )
     // (the step is below the sync, and the call below the step: it is passed down)
@@ -474,7 +471,7 @@ describe('what every span gets as it starts', () => {
     }
     // (a span of its own, outside a sync, has none of it)
     exporter.reset()
-    await timedFetch('drive')(DRIVE)
+    await timedFetch()(DRIVE)
     await waitUntil(() => finished().length > 0, 'the fetch span to be exported')
     expect(finished()[0].attributes).to.not.have.property('chordless.sync.trigger')
     // (the processor is the provider's: these are what it does when asked)
@@ -508,9 +505,9 @@ describe('phase', () => {
       async span => {
         syncId = span.spanContext().spanId
         await phase('chordless.sync.feed', {}, () =>
-          timedFetch('drive')('https://www.googleapis.com/drive/v3/files/a')
+          timedFetch()('https://www.googleapis.com/drive/v3/files/a')
         )
-        await timedFetch('drive')('https://www.googleapis.com/drive/v3/files/b')
+        await timedFetch()('https://www.googleapis.com/drive/v3/files/b')
       },
       { trackCalls: true }
     )
@@ -570,7 +567,7 @@ describe('timedFetch', () => {
       {},
       async span => {
         syncId = span.spanContext().spanId
-        await timedFetch('drive')('https://www.googleapis.com/drive/v3/files/f1?alt=media', {
+        await timedFetch()('https://www.googleapis.com/drive/v3/files/f1?alt=media', {
           method: 'get',
         })
       },
@@ -588,16 +585,16 @@ describe('timedFetch', () => {
       'http.response.status_code': 200,
     })
     expect(finished().find(span => span.name === 'chordless.sync.run')?.attributes).to.include({
-      'chordless.sync.drive_calls': 1,
+      'chordless.sync.worker_calls': 1,
     })
   })
 
   it('is a trace of its own where no sync is running, and a child of the span it is given where it has none (a token refresh)', async () => {
-    await timedFetch('drive')('https://www.googleapis.com/drive/v3/files/a')
+    await timedFetch()('https://www.googleapis.com/drive/v3/files/a')
     expect(finished()[0].parentSpanContext).to.equal(undefined)
     exporter.reset()
     await traced('chordless.auth.refresh', {}, async span => {
-      await timedFetch('worker', undefined, () => span)('/session/refresh', { method: 'POST' })
+      await timedFetch(undefined, () => span)('/session/refresh', { method: 'POST' })
     })
     const call = finished().find(span => span.kind === SpanKind.CLIENT)
     const refresh = finished().find(span => span.name === 'chordless.auth.refresh')
@@ -611,8 +608,8 @@ describe('timedFetch', () => {
       sent.push(new Headers(init?.headers))
       return new Response('{}')
     }
-    await timedFetch('worker')('/api/spaces', { headers: { Authorization: 'Bearer t' } })
-    await timedFetch('drive')('https://www.googleapis.com/drive/v3/files')
+    await timedFetch()('/api/spaces', { headers: { Authorization: 'Bearer t' } })
+    await timedFetch()('https://www.googleapis.com/drive/v3/files')
     const [worker, drive] = finished()
     const { traceId, spanId } = worker.spanContext()
     expect(worker.attributes['server.address']).to.equal(location.hostname)
@@ -624,13 +621,13 @@ describe('timedFetch', () => {
 
   it('keeps the Cloudflare ray id of an answer, the way to find the Worker’s span', async () => {
     respond = async () => new Response('{}', { headers: { 'cf-ray': 'a51c89e75a0635ca-LHR' } })
-    await timedFetch('worker')('/api/spaces')
+    await timedFetch()('/api/spaces')
     expect(finished()[0].attributes['cloudflare.ray_id']).to.equal('a51c89e75a0635ca')
   })
 
   it('keeps the size of a body sent, and of an answer by its Content-Length', async () => {
     respond = async () => new Response('abc', { headers: { 'Content-Length': '3' } })
-    await timedFetch('drive')('https://www.googleapis.com/drive/v3/files/a', {
+    await timedFetch()('https://www.googleapis.com/drive/v3/files/a', {
       method: 'POST',
       body: 'héllo',
     })
@@ -646,7 +643,7 @@ describe('timedFetch', () => {
     fetchSpans.disable()
     globalThis.fetch = realFetch
     fetchSpans = instrumentFetch()
-    const response = await timedFetch('worker')('/tests/shims/node-builtins.js')
+    const response = await timedFetch()('/tests/shims/node-builtins.js')
     await response.text()
     await expectEventually(() => finished().length === 1)
     const [call] = finished()
@@ -659,7 +656,7 @@ describe('timedFetch', () => {
   })
 
   it('has no size from the browser for a call it has no record of, and does not break', async () => {
-    await timedFetch('worker')('/api/nothing-fetched-for-real')
+    await timedFetch()('/api/nothing-fetched-for-real')
     await expectEventually(() => finished().length === 1)
     expect(finished()[0].attributes).to.not.have.property(
       'chordless.http.response.decoded_body_size'
@@ -673,9 +670,9 @@ describe('timedFetch', () => {
       'chordless.sync.run',
       {},
       async () => {
-        await timedFetch('drive')('https://www.googleapis.com/drive/v3/files/a')
+        await timedFetch()('https://www.googleapis.com/drive/v3/files/a')
         status = 404
-        await timedFetch('drive')('https://www.googleapis.com/drive/v3/files/b')
+        await timedFetch()('https://www.googleapis.com/drive/v3/files/b')
       },
       { trackCalls: true }
     )
@@ -698,7 +695,7 @@ describe('timedFetch', () => {
       'chordless.sync.run',
       {},
       async () => {
-        await timedFetch('worker')('/api/spaces').catch(error => {
+        await timedFetch()('/api/spaces').catch(error => {
           thrown = error
         })
       },
@@ -717,7 +714,7 @@ describe('timedFetch', () => {
 
   it('makes spans for only the first calls of a sync, and counts them all', async () => {
     // (the one that does not wait after each call: 250 waits are too long)
-    const fetcher = timedFetchNow('drive')
+    const fetcher = timedFetchNow()
     await traced(
       'chordless.sync.run',
       {},
@@ -732,7 +729,7 @@ describe('timedFetch', () => {
     expect(finished().filter(span => span.kind === SpanKind.CLIENT)).to.have.length(200)
     expect(
       finished().find(span => span.name === 'chordless.sync.run')?.attributes[
-        'chordless.sync.drive_calls'
+        'chordless.sync.worker_calls'
       ]
     ).to.equal(250)
   })
@@ -745,7 +742,7 @@ describe('timedFetch', () => {
   it('makes the call, with no span, while reports are off and nothing is traced', async () => {
     fetchSpans.disable()
     setTelemetryPreference(false)
-    const response = await timedFetch('worker')('/api/spaces')
+    const response = await timedFetch()('/api/spaces')
     expect(response.status).to.equal(200)
     expect(finished()).to.have.length(0)
   })
@@ -756,13 +753,10 @@ describe('timedFetch', () => {
       asked = String(input)
       return new Response('ok')
     }
-    const response = await timedFetch('drive')('https://x.test/real')
+    const response = await timedFetch()('https://x.test/real')
     expect(await response.text()).to.equal('ok')
     expect(asked).to.equal('https://x.test/real')
-    const given = await timedFetch(
-      'drive',
-      async () => new Response('given')
-    )('https://x.test/given')
+    const given = await timedFetch(async () => new Response('given'))('https://x.test/given')
     expect(await given.text()).to.equal('given')
     expect(asked).to.equal('https://x.test/real')
   })

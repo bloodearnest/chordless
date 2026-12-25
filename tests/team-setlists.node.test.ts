@@ -15,7 +15,6 @@ test('church setlists enforce membership, library ownership and versions', async
     SESSION_SIGNING_KEY: key(),
     GOOGLE_CLIENT_ID: 'test',
     GOOGLE_CLIENT_SECRET: 'test',
-    JWE_ENCRYPTION_KEY: key(),
     ASSETS: { fetch: async () => new Response(null, { status: 404 }) },
   } satisfies Env
   const now = new Date().toISOString()

@@ -229,7 +229,7 @@ renew a cookie or sign out without sending a body.
 | `/oauth/callback` | Sign in with a Google authorization code |
 | `/oauth/link` | Link Google to the account identified by a cookie or bearer token |
 | `/session/token` | Refresh a session with a refresh token |
-| `/session/upgrade` | Exchange a legacy login blob for a session |
+| `/session/upgrade` | Deprecated: always 401, so that a page from before sessions asks its person to sign in again. It can go once no protected release calls it |
 | `/session/cookie` | Renew a cookie or exchange a refresh token for one |
 | `/session/logout` | End the session and clear the cookie |
 | `/session/email/start` | Request a sign-in email |

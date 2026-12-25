@@ -21,7 +21,6 @@ it('syncs a church team between devices, preserving offline edits and local song
     SESSION_SIGNING_KEY: key,
     GOOGLE_CLIENT_ID: 'test',
     GOOGLE_CLIENT_SECRET: 'test',
-    JWE_ENCRYPTION_KEY: key,
     ASSETS: { fetch: async () => new Response() },
   } as Env
   const now = new Date().toISOString()

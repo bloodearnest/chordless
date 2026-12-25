@@ -21,7 +21,6 @@ async function setup() {
     SESSION_SIGNING_KEY: key(),
     GOOGLE_CLIENT_ID: 'test',
     GOOGLE_CLIENT_SECRET: 'test',
-    JWE_ENCRYPTION_KEY: key(),
     ASSETS: { fetch: async () => new Response() },
     EMAIL: {
       send: async (message: (typeof sent)[number]) => {

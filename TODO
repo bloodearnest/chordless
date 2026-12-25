@@ -135,6 +135,12 @@ offline
   4 weeks, on poor wifi). Recovery after Safari clears the storage is now signing in again (the data is on Chordless); whether
   a sign-in could survive an eviction is open there (the cookie may: `chordless.storage.evicted` will say), and would need an auth review before it is built
 
+account
+- deleting an account: the privacy page promises it to whoever asks, and it can only be done by hand (docs/ACCOUNT.md,
+  "Deleting an account", has the steps, and what is decided). Build a script for the operator first, then a "Delete my
+  account" button. What makes it more than one DELETE: the database refuses while the person leads a church's setlist, a
+  church's last admin has to hand over first, and their library's charts, PDFs and pads in R2 have to go too
+
 storage/sync
 - several people editing a setlist: who controls one, and the personal layer, are built
   (docs/PERSONAL_LAYER.md). Not built: suggestions to the leader, and the other options under its "Not decided"

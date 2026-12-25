@@ -11914,6 +11914,7 @@
         "tags": ["internal"],
         "security": [],
         "operationId": "upgradeSession",
+        "deprecated": true,
         "requestBody": {
           "required": true,
           "content": {

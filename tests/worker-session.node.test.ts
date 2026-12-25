@@ -1,7 +1,6 @@
 /**
- * The sign-in and session routes (worker/src/session.ts) and the token blob (worker/src/blob.ts),
- * run in Node with Google replaced: what each route refuses, what it answers, and that a refresh
- * token only ever leaves the Worker inside an encrypted blob.
+ * The sign-in and session routes (worker/src/session.ts), run in Node with Google replaced: what each route refuses, what
+ * it answers, and that Google's refresh token never leaves the Worker.
  */
 
 import assert from 'node:assert/strict'
@@ -10,7 +9,6 @@ import fc from 'fast-check'
 import * as jose from 'jose'
 import { sha256Hex } from '../src/js/utils/bytes.ts'
 import { accountSchema, internalRoutes, routeApi } from '../worker/src/api.ts'
-import { type BlobData, decryptBlob, encryptBlob } from '../worker/src/blob.ts'
 import { CODE_TTL_MS, cleanNext, loginEmail } from '../worker/src/email-login.ts'
 import type { Env } from '../worker/src/env.ts'
 import type { GoogleApi } from '../worker/src/google-auth.ts'
@@ -32,24 +30,12 @@ const randomKey = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).
 const env = {
   GOOGLE_CLIENT_ID: 'client-id',
   GOOGLE_CLIENT_SECRET: 'client-secret',
-  JWE_ENCRYPTION_KEY: randomKey(),
   SESSION_SIGNING_KEY: randomKey(),
   ASSETS: { fetch: async () => new Response('assets') },
 } satisfies Env
 
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file'
 const REFRESH_TOKEN = 'refresh-token-that-must-not-leak'
-
-const blobData = (over: Partial<BlobData> = {}): BlobData => ({
-  owner_email: 'ann@example.com',
-  owner_sub: 'sub-1',
-  scopes: DRIVE_SCOPE,
-  refresh_token: REFRESH_TOKEN,
-  created_at: '2026-10-14T12:00:00.000Z',
-  blob_id: 'blob-1',
-  kid: 'default',
-  ...over,
-})
 
 /** Google, answering what a successful sign-in would, unless a test says otherwise */
 function fakeGoogle(over: Partial<GoogleApi> = {}) {
@@ -101,47 +87,6 @@ const googleRequest = (request: Request, env: Env, google: GoogleApi, now?: Date
   sessionRequest(request, env, now, google)
 
 const bodyOf = async (response: Response) => (await response.json()) as Record<string, unknown>
-
-describe('the token blob', () => {
-  test('is encrypted, and gives its data back for the same key', async () => {
-    const data = blobData()
-    const blob = await encryptBlob(data, env)
-    assert.ok(!blob.includes(REFRESH_TOKEN), 'the refresh token is not readable in the blob')
-    assert.deepEqual(await decryptBlob(blob, env), data)
-  })
-
-  test('names its key id and algorithm in the header', async () => {
-    const header = jose.decodeProtectedHeader(await encryptBlob(blobData({ kid: 'k2' }), env))
-    assert.deepEqual(header, { alg: 'dir', enc: 'A256GCM', kid: 'k2' })
-  })
-
-  test('has the key id "default" when the data names none', async () => {
-    const header = jose.decodeProtectedHeader(await encryptBlob(blobData({ kid: '' }), env))
-    assert.equal(header.kid, 'default')
-  })
-
-  test('is not readable with another key', async () => {
-    const blob = await encryptBlob(blobData(), env)
-    await assert.rejects(decryptBlob(blob, { JWE_ENCRYPTION_KEY: randomKey() }))
-  })
-
-  test('is not readable once it has been changed', async () => {
-    const blob = await encryptBlob(blobData(), env)
-    const parts = blob.split('.')
-    parts[3] = `${parts[3].slice(0, -2)}${parts[3].endsWith('AA') ? 'BB' : 'AA'}`
-    await assert.rejects(decryptBlob(parts.join('.'), env))
-  })
-
-  test('is not readable if it is not a blob at all', async () => {
-    await assert.rejects(decryptBlob('not-a-blob', env))
-  })
-
-  test('cannot be made with a key of the wrong length', async () => {
-    await assert.rejects(
-      encryptBlob(blobData(), { JWE_ENCRYPTION_KEY: Buffer.from('too short').toString('base64') })
-    )
-  })
-})
 
 describe('POST /oauth/callback', () => {
   test('wants a code', async () => {
@@ -358,6 +303,12 @@ describe('a Chordless session', () => {
   type Tokens = { access_token: string; refresh_token: string; expires_in: number }
   const tokenFor = async (e: Env, refresh_token: string, now = NOW) =>
     sessionRequest(post('/session/token', { refresh_token }), e, now)
+  /** A session, as a sign-in with Google starts one */
+  const startSession = async (e: Env, now = NOW) => {
+    const signIn = post('/oauth/callback', { code: 'c', redirect_uri: 'https://chordless.test' })
+    const response = await googleRequest(signIn, e, fakeGoogle().google, now)
+    return (await bodyOf(response)).session as Tokens
+  }
 
   test('starts with a sign-in with Google, and the access token names the account', async () => {
     const { env: e, sql } = withDb()
@@ -393,42 +344,24 @@ describe('a Chordless session', () => {
     assert.equal((await bodyOf(response)).session, undefined)
   })
 
-  test('gives a silent upgrade to a device with a blob from before, for the same account', async () => {
-    const { env: e } = withDb()
-    const blob = await encryptBlob(blobData(), e)
-    const first = (await bodyOf(
-      await sessionRequest(post('/session/upgrade', { blob }), e, NOW)
-    )) as Tokens
-    const second = (await bodyOf(
-      await sessionRequest(post('/session/upgrade', { blob }), e, NOW)
-    )) as Tokens
-    const a = await verifyAccessToken(first.access_token, e, NOW)
-    const b = await verifyAccessToken(second.access_token, e, NOW)
-    assert.equal(a?.accountId, b?.accountId)
-    assert.notEqual(a?.sessionId, b?.sessionId)
+  test('is not given for the Google token of a sign-in from before sessions: such a page is told to sign in again', async () => {
+    const { env: e, sql } = withDb()
+    for (const body of [{ blob: 'a.token.from.before' }, {}]) {
+      const response = await sessionRequest(post('/session/upgrade', body), e, NOW)
+      assert.equal(response.status, 401)
+      assert.deepEqual(await bodyOf(response), { error: 'invalid_blob' })
+      assert.equal(response.headers.get('Set-Cookie'), null)
+    }
+    assert.equal((sql.prepare('SELECT COUNT(*) AS n FROM sessions').get() as { n: number }).n, 0)
   })
 
-  test('is not given for a blob that cannot be read, or none', async () => {
-    const { env: e } = withDb()
-    assert.equal(
-      (await sessionRequest(post('/session/upgrade', { blob: 'nope' }), e, NOW)).status,
-      401
-    )
-    assert.equal((await sessionRequest(post('/session/upgrade', {}), e, NOW)).status, 400)
-  })
-
-  test('is refused with 503 where the Worker has no database', async () => {
-    const blob = await encryptBlob(blobData(), env)
-    assert.equal((await sessionRequest(post('/session/upgrade', { blob }), env, NOW)).status, 503)
+  test('cannot be renewed where the Worker has no database', async () => {
     assert.equal((await tokenFor(env, 'a.b')).status, 503)
   })
 
   test('keeps its refresh token: each use gives a new access token, and the same refresh token', async () => {
     const { env: e } = withDb()
-    const blob = await encryptBlob(blobData(), e)
-    const start = (await bodyOf(
-      await sessionRequest(post('/session/upgrade', { blob }), e, NOW)
-    )) as Tokens
+    const start = await startSession(e)
     const next = (await bodyOf(await tokenFor(e, start.refresh_token, later(60_000)))) as Tokens
     assert.equal(next.refresh_token, start.refresh_token)
     assert.ok(await verifyAccessToken(next.access_token, e, later(60_000)))
@@ -436,10 +369,7 @@ describe('a Chordless session', () => {
 
   test('answers the same token again, days later: a device that lost an answer stays signed in', async () => {
     const { env: e, sql } = withDb()
-    const blob = await encryptBlob(blobData(), e)
-    const start = (await bodyOf(
-      await sessionRequest(post('/session/upgrade', { blob }), e, NOW)
-    )) as Tokens
+    const start = await startSession(e)
     assert.equal((await tokenFor(e, start.refresh_token, later(1000))).status, 200)
     // (the answer never reached the device, which was stopped in the background, and opens two days later)
     const again = await tokenFor(e, start.refresh_token, later(2 * 86_400_000))
@@ -452,10 +382,7 @@ describe('a Chordless session', () => {
 
   test('takes either secret of a session from when tokens were replaced, and keeps the one used', async () => {
     const { env: e, sql } = withDb()
-    const blob = await encryptBlob(blobData(), e)
-    const start = (await bodyOf(
-      await sessionRequest(post('/session/upgrade', { blob }), e, NOW)
-    )) as Tokens
+    const start = await startSession(e)
     // (as it was left by a replacement whose answer was lost: the device holds the previous secret)
     const [id, secret] = start.refresh_token.split('.')
     const lost = 'y'.repeat(43)
@@ -473,10 +400,7 @@ describe('a Chordless session', () => {
 
   test('lasts 400 days from its last use', async () => {
     const { env: e } = withDb()
-    const blob = await encryptBlob(blobData(), e)
-    const start = (await bodyOf(
-      await sessionRequest(post('/session/upgrade', { blob }), e, NOW)
-    )) as Tokens
+    const start = await startSession(e)
     const day = 86_400_000
     assert.equal((await tokenFor(e, start.refresh_token, later(399 * day))).status, 200)
     assert.equal((await tokenFor(e, start.refresh_token, later(798 * day))).status, 200)
@@ -485,10 +409,7 @@ describe('a Chordless session', () => {
 
   test('refuses a token that is made up, changed, or after its 400 days', async () => {
     const { env: e } = withDb()
-    const blob = await encryptBlob(blobData(), e)
-    const start = (await bodyOf(
-      await sessionRequest(post('/session/upgrade', { blob }), e, NOW)
-    )) as Tokens
+    const start = await startSession(e)
     const [id] = start.refresh_token.split('.')
     for (const bad of [
       '',
@@ -503,10 +424,7 @@ describe('a Chordless session', () => {
 
   test('is ended by its refresh token alone, and only by a good one', async () => {
     const { env: e, sql } = withDb()
-    const blob = await encryptBlob(blobData(), e)
-    const start = (await bodyOf(
-      await sessionRequest(post('/session/upgrade', { blob }), e, NOW)
-    )) as Tokens
+    const start = await startSession(e)
     const [id] = start.refresh_token.split('.')
     assert.equal(await revokeSession(e.DB, 'garbage', NOW), false)
     assert.equal(await revokeSession(e.DB, `${'0'.repeat(32)}.${'x'.repeat(43)}`, NOW), false)
@@ -528,10 +446,7 @@ describe('a Chordless session', () => {
 
   test('from when tokens were replaced is ended by either of its secrets', async () => {
     const { env: e, sql } = withDb()
-    const blob = await encryptBlob(blobData(), e)
-    const start = (await bodyOf(
-      await sessionRequest(post('/session/upgrade', { blob }), e, NOW)
-    )) as Tokens
+    const start = await startSession(e)
     // (its device may hold the previous secret: the answer that replaced it was lost)
     const [id] = start.refresh_token.split('.')
     sql
@@ -544,10 +459,7 @@ describe('a Chordless session', () => {
 
   test('answers two requests that use a token at the same moment', async () => {
     const { env: e } = withDb()
-    const blob = await encryptBlob(blobData(), e)
-    const start = (await bodyOf(
-      await sessionRequest(post('/session/upgrade', { blob }), e, NOW)
-    )) as Tokens
+    const start = await startSession(e)
     const [a, b] = await Promise.all([
       refreshSession(e.DB, e, start.refresh_token, later(1000)),
       refreshSession(e.DB, e, start.refresh_token, later(1000)),
@@ -557,13 +469,7 @@ describe('a Chordless session', () => {
 
   test('that have run out, or were revoked a month ago, are deleted when the next is made', async () => {
     const { env: e, sql } = withDb()
-    const blob = await encryptBlob(blobData(), e)
-    const ids = async (now: Date) => {
-      const answer = (await bodyOf(
-        await sessionRequest(post('/session/upgrade', { blob }), e, now)
-      )) as Tokens
-      return answer.refresh_token.split('.')[0]
-    }
+    const ids = async (now: Date) => (await startSession(e, now)).refresh_token.split('.')[0]
     const old = await ids(NOW)
     const revoked = await ids(NOW)
     sql
@@ -591,10 +497,7 @@ describe('a Chordless session', () => {
 
   test('ends at sign-out, for the device that signed out', async () => {
     const { env: e } = withDb()
-    const blob = await encryptBlob(blobData(), e)
-    const start = (await bodyOf(
-      await sessionRequest(post('/session/upgrade', { blob }), e, NOW)
-    )) as Tokens
+    const start = await startSession(e)
     const out = await sessionRequest(
       post('/session/logout', { refresh_token: start.refresh_token }),
       e
@@ -1563,10 +1466,8 @@ describe('the session cookie', () => {
 
   test('is set by every way of signing in, and by renewing a token from before', async () => {
     const { env: e } = withDb()
-    const blob = await encryptBlob(blobData(), e)
-    const upgraded = await sessionRequest(post('/session/upgrade', { blob }), e, NOW)
-    const tokens = (await bodyOf(upgraded.clone())) as Tokens
-    assert.equal(cookieValue(upgraded), tokens.refresh_token)
+    const { response, session: tokens } = await signedIn(e)
+    assert.equal(cookieValue(response), tokens.refresh_token)
     const renewed = await sessionRequest(
       post('/session/token', { refresh_token: tokens.refresh_token }),
       e,
@@ -1750,7 +1651,7 @@ test('a session issued by any sign-in method survives renewal and ends at logout
   const renew = fc.constantFrom('cookie', 'swap', 'refresh')
   await fc.assert(
     fc.asyncProperty(
-      fc.constantFrom('google', 'upgrade', 'code', 'link'),
+      fc.constantFrom('google', 'code', 'link'),
       fc.array(renew, { minLength: 1, maxLength: 5 }),
       fc.boolean(),
       async (method, steps, logoutByCookie) => {
@@ -1788,8 +1689,6 @@ test('a session issued by any sign-in method survives renewal and ends at logout
               })
               return { data: data.session as Record<string, unknown>, headers }
             }
-            if (method === 'upgrade')
-              return send('/session/upgrade', 200, { blob: await encryptBlob(blobData(), e) })
             await send('/session/email/start', 200, { address, next })
             const id = /\/sign-in\/([A-Za-z0-9_-]+)/.exec(mail)?.[1]
             assert.ok(id)

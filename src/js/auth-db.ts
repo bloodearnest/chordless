@@ -1,6 +1,6 @@
 /**
- * AuthDB - IndexedDB wrapper for the Google sign-in's encrypted token blob (JWE), used by the
- * service worker
+ * The device's record of who is signed in, used by the service worker: one row, still named for the encrypted
+ * Google token ("blob") it held before sessions. The session itself is the cookie, which no script can read
  */
 
 import { requestResult } from './utils/idb.ts'
@@ -29,7 +29,7 @@ export interface StoredSession {
   refresh_token: string
 }
 
-/** What is kept beside the encrypted blob */
+/** What is kept of the sign-in */
 export interface AuthMetadata {
   session?: StoredSession
   access_token?: string
@@ -41,8 +41,9 @@ export interface AuthMetadata {
   scope?: string
 }
 
-/** The encrypted token blob, as stored (the single record 'current') */
+/** The sign-in, as stored (the single record 'current') */
 export interface StoredBlob {
+  /** Empty: an older sign-in's encrypted Google token was here, and is taken out when the session is next confirmed */
   blob: string
   metadata: AuthMetadata
   updated_at: string

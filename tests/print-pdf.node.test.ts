@@ -47,7 +47,6 @@ function world(env: Partial<Env> = {}) {
   const full = {
     DB: db,
     SESSION_SIGNING_KEY: key(),
-    JWE_ENCRYPTION_KEY: key(),
     GOOGLE_CLIENT_ID: 'test.apps.googleusercontent.com',
     GOOGLE_CLIENT_SECRET: 'test-secret',
     ASSETS: { fetch: async () => new Response() },
@@ -259,7 +258,6 @@ async function spanOf(render: RenderPdf) {
   const env = {
     DB: db,
     SESSION_SIGNING_KEY: key(),
-    JWE_ENCRYPTION_KEY: key(),
     GOOGLE_CLIENT_ID: 'test.apps.googleusercontent.com',
     GOOGLE_CLIENT_SECRET: 'test-secret',
     ASSETS: { fetch: async () => new Response() },

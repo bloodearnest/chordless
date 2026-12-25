@@ -7,10 +7,6 @@
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 
-# Any random 32 bytes, base64: openssl rand -base64 32. Its own value in dev, so blobs made in one
-# environment are no use in the other.
-JWE_ENCRYPTION_KEY=
-
 # The key the Chordless session's access tokens are signed with (docs/ACCOUNT.md, "Signing in"): any random 32 bytes,
 # base64: openssl rand -base64 32. Its own value in dev, so a token made in one environment is no use in the other.
 SESSION_SIGNING_KEY=

@@ -93,7 +93,6 @@ test('an import stages a PDF: kept apart, read, private to who staged it, moved 
     DB: db,
     SONG_BUCKET: bucket,
     SESSION_SIGNING_KEY: key(),
-    JWE_ENCRYPTION_KEY: key(),
     GOOGLE_CLIENT_ID: 'test.apps.googleusercontent.com',
     GOOGLE_CLIENT_SECRET: 'test-secret',
     ASSETS: { fetch: async () => new Response() },

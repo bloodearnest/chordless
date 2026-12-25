@@ -56,7 +56,6 @@ async function realLibrary() {
       },
     },
     SESSION_SIGNING_KEY: key(),
-    JWE_ENCRYPTION_KEY: key(),
     GOOGLE_CLIENT_ID: 'test.apps.googleusercontent.com',
     GOOGLE_CLIENT_SECRET: 'test-secret',
     ASSETS: { fetch: async () => new Response() },

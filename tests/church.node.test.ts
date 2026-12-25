@@ -15,7 +15,6 @@ test('a signed-in person creates a church and its library, and only admins chang
     SESSION_SIGNING_KEY: key(),
     GOOGLE_CLIENT_ID: 'test',
     GOOGLE_CLIENT_SECRET: 'test',
-    JWE_ENCRYPTION_KEY: key(),
     ASSETS: { fetch: async () => new Response(null, { status: 404 }) },
   } satisfies Env
   const now = new Date().toISOString()
@@ -342,7 +341,6 @@ test('a role removed during a settings request cannot write', async () => {
     SESSION_SIGNING_KEY: key(),
     GOOGLE_CLIENT_ID: 'test',
     GOOGLE_CLIENT_SECRET: 'test',
-    JWE_ENCRYPTION_KEY: key(),
     ASSETS: { fetch: async () => new Response() },
   } satisfies Env
   const now = new Date().toISOString()
@@ -405,7 +403,6 @@ test('a church team invite is emailed to its address with the link, and says whe
     SESSION_SIGNING_KEY: key(),
     GOOGLE_CLIENT_ID: 'test',
     GOOGLE_CLIENT_SECRET: 'test',
-    JWE_ENCRYPTION_KEY: key(),
     ASSETS: { fetch: async () => new Response() },
     EMAIL: {
       send: async (message: (typeof sent)[number]) => {
@@ -493,7 +490,6 @@ test('an invite is a short code: looked up before signing in, joined with the co
     SESSION_SIGNING_KEY: key(),
     GOOGLE_CLIENT_ID: 'test',
     GOOGLE_CLIENT_SECRET: 'test',
-    JWE_ENCRYPTION_KEY: key(),
     ASSETS: { fetch: async () => new Response() },
     EMAIL: {
       send: async (message: (typeof sent)[number]) => {
@@ -609,7 +605,6 @@ test('a code that is already an invite is made again, and an invite with a code 
     SESSION_SIGNING_KEY: key(),
     GOOGLE_CLIENT_ID: 'test',
     GOOGLE_CLIENT_SECRET: 'test',
-    JWE_ENCRYPTION_KEY: key(),
     ASSETS: { fetch: async () => new Response() },
   } satisfies Env
   sql
@@ -698,7 +693,6 @@ test('a member of a church leaves it themselves, and only themselves; the member
     SESSION_SIGNING_KEY: key(),
     GOOGLE_CLIENT_ID: 'test',
     GOOGLE_CLIENT_SECRET: 'test',
-    JWE_ENCRYPTION_KEY: key(),
     ASSETS: { fetch: async () => new Response() },
   } satisfies Env
   const now = new Date().toISOString()

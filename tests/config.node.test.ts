@@ -6,7 +6,6 @@ import { test } from 'node:test'
 import { configProblems, misconfigured, SECRETS } from '../worker/src/config.ts'
 
 const good = {
-  JWE_ENCRYPTION_KEY: btoa('k'.repeat(32)),
   SESSION_SIGNING_KEY: btoa('s'.repeat(32)),
   GOOGLE_CLIENT_ID: '123456789-abc123.apps.googleusercontent.com',
   GOOGLE_CLIENT_SECRET: 'GOCSPX-abcdefghijkl',
@@ -29,10 +28,10 @@ test('a missing required secret is named, with what it is for', () => {
   const problems = configProblems({
     ...good,
     GOOGLE_CLIENT_SECRET: undefined,
-    JWE_ENCRYPTION_KEY: '',
+    SESSION_SIGNING_KEY: '',
   })
   assert.equal(problems.length, 2)
-  assert.match(problems[0], /^JWE_ENCRYPTION_KEY is not set/)
+  assert.match(problems[0], /^SESSION_SIGNING_KEY is not set/)
   assert.match(problems[1], /^GOOGLE_CLIENT_SECRET is not set \(/)
 })
 
@@ -45,7 +44,7 @@ test('a value that is not text is said so', () => {
 test('a mangled value is named without repeating it', () => {
   const env = {
     ...good,
-    JWE_ENCRYPTION_KEY: 'not-base64!!',
+    SESSION_SIGNING_KEY: 'not-base64!!',
     GOOGLE_CLIENT_ID: 'SECRET-LOOKING-VALUE',
     GOOGLE_CLIENT_SECRET: ' padded-secret-value ',
   }
@@ -54,9 +53,6 @@ test('a mangled value is named without repeating it', () => {
   for (const problem of problems) {
     assert.doesNotMatch(problem, /SECRET-LOOKING|padded-secret|not-base64/)
   }
-  assert.deepEqual(configProblems({ ...good, JWE_ENCRYPTION_KEY: btoa('short') }), [
-    'JWE_ENCRYPTION_KEY is not 32 bytes of base64',
-  ])
   assert.deepEqual(configProblems({ ...good, SESSION_SIGNING_KEY: btoa('short') }), [
     'SESSION_SIGNING_KEY is not 32 bytes of base64',
   ])

@@ -18,7 +18,6 @@ const secrets = {
   // (shaped as the real ones are: the Worker checks them as it starts, worker/src/config.ts)
   GOOGLE_CLIENT_ID: '123456789-testclient.apps.googleusercontent.com',
   GOOGLE_CLIENT_SECRET: 'GOCSPX-test-client-secret',
-  JWE_ENCRYPTION_KEY: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64'),
   SESSION_SIGNING_KEY: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64'),
 }
 

@@ -114,7 +114,7 @@ export async function callWorker(
       headers,
       body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
     },
-    timedFetch('worker', connection.fetch)
+    timedFetch(connection.fetch)
   )
   if (response.ok || (allowNotModified && response.status === 304)) return response
   // (the answer is read first: it is not left open while the session is asked about)

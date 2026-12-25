@@ -151,6 +151,7 @@ export function registerSessions(api: Hono<Api>, routes: RouteConfig[]) {
     {
       path: '/session/upgrade',
       operationId: 'upgradeSession',
+      deprecated: true,
       request: body(z.object({ blob: nonempty })),
       responses: {
         ...errors,
@@ -159,7 +160,7 @@ export function registerSessions(api: Hono<Api>, routes: RouteConfig[]) {
         503: unavailable,
       },
     },
-    c => handleSessionUpgrade(c.req.raw, c.env, c.env.sessionDeps?.now)
+    () => handleSessionUpgrade()
   )
   const cookieSecurity: Record<string, string[]>[] = [{ session: [] }, {}]
   post(

@@ -1,12 +1,11 @@
 /**
- * The sign-in and session routes: exchanging an authorization code for Google's tokens (kept for the account as an encrypted
- * blob), the Chordless session, and ending it at sign-out.
+ * The sign-in and session routes: exchanging an authorization code for who the person is, the Chordless session, and
+ * ending it at sign-out.
  * Each takes the request and returns the response, so they run in Node as well as in the Worker;
  * `google` is the calls to Google, which a test replaces.
  */
 
 import { cleanName } from '../../src/js/clean-name.ts'
-import { type BlobData, decryptBlob, UnreadableBlob } from './blob.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
 import { type GoogleApi, realGoogle } from './google-auth.ts'
@@ -85,8 +84,7 @@ async function accountOfGoogle(
 }
 
 /**
- * A new Chordless session for a Google login that has just proved who it is (a code exchanged, or a blob that
- * Google still honours): its account is found or made, and its first tokens issued. Undefined where there is no
+ * A new Chordless session for a Google login that has just proved who it is (a code exchanged): its account is found or made, and its first tokens issued. Undefined where there is no
  * Cloudflare D1 database or no signing key (a development Worker without them): the sign-in then works as it did, and the
  * page has no session to use.
  */
@@ -108,25 +106,6 @@ async function startSession(
 function textField(body: Record<string, unknown>, name: string): string | undefined {
   const value = body[name]
   return typeof value === 'string' && value ? value : undefined
-}
-
-/**
- * The blob a request sent, opened. Refused if there is none (400), or if it is not one this
- * Worker can read (401 `invalid_blob`: the page asks the person to sign in again, as for an
- * `invalid_grant`). The blob itself is the proof of who is asking.
- */
-async function openBlob(body: Record<string, unknown>, env: Env): Promise<BlobData> {
-  const blob = textField(body, 'blob')
-  if (!blob) throw new Refusal(400, 'Missing blob')
-  try {
-    return await decryptBlob(blob, env)
-  } catch (error) {
-    if (error instanceof UnreadableBlob) {
-      annotateRequest({ 'chordless.auth.refresh_result': 'invalid_blob' })
-      throw new Refusal(401, 'invalid_blob')
-    }
-    throw error
-  }
 }
 
 /**
@@ -259,30 +238,14 @@ export function handleSessionToken(
 /**
  * POST /session/upgrade
  *
- * A device that is signed in with Google from before sessions has the blob, which already proves who it
- * is (as for a refresh): it gets a session for that account with no sign-in. 401 `invalid_blob` if the
- * blob cannot be read.
- *
- * Request body: { blob: string }
- * Response: { access_token, refresh_token, expires_in }
+ * What a page from before sessions asks, with the encrypted Google token its device kept, for a session with no sign-in.
+ * Those tokens are no longer read (nobody had used one for weeks), so the answer is always 401 `invalid_blob`: such a page then tells the
+ * person to sign in again. Without the route it would take a 404 for a passing failure, and stop syncing without a word. It can go once
+ * no published build asks (docs/API.md).
  */
-export function handleSessionUpgrade(
-  request: Request,
-  env: Env,
-  now: Date = new Date()
-): Promise<Response> {
-  return refusing(async () => {
-    const blobData = await openBlob(await readJson(request), env)
-    sessionsOf(env)
-    const started = await startSession(
-      env,
-      { sub: blobData.owner_sub as string, email: blobData.owner_email as string, verified: false },
-      now
-    )
-    annotateRequest({ 'chordless.auth.session_result': 'upgraded' })
-    const session = started?.session as SessionTokens
-    return withSessionCookie(jsonResponse(session), request, session.refresh_token)
-  })
+export function handleSessionUpgrade(): Response {
+  annotateRequest({ 'chordless.auth.session_result': 'too_old' })
+  return jsonResponse({ error: 'invalid_blob' }, 401)
 }
 
 /**

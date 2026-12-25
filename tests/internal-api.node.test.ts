@@ -145,7 +145,6 @@ test('OpenAPI examples round trip through the account and personal sync routes',
           SESSION_SIGNING_KEY: Buffer.alloc(32, 1).toString('base64'),
           GOOGLE_CLIENT_ID: 'test',
           GOOGLE_CLIENT_SECRET: 'test',
-          JWE_ENCRYPTION_KEY: 'test',
           ASSETS: { fetch: async () => assert.fail('Unexpected asset fallback') },
         })
         assert.ok(
@@ -291,7 +290,7 @@ const publicRequests = new Map([
   ['POST /api/church-invites/lookup', 400],
   ['POST /oauth/callback', 400],
   ['POST /session/token', 400],
-  ['POST /session/upgrade', 400],
+  ['POST /session/upgrade', 401],
   ['POST /session/email/start', 400],
   ['POST /session/email/verify', 401],
   ['POST /session/email/link', 401],

@@ -19,7 +19,6 @@ function setupEnv(env: Partial<Env> = {}, assetRequests: string[] = []) {
   return {
     GOOGLE_CLIENT_ID: 'client-id',
     GOOGLE_CLIENT_SECRET: 'client-secret',
-    JWE_ENCRYPTION_KEY: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64'),
     SESSION_SIGNING_KEY: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64'),
     ASSETS: {
       async fetch(request: Request) {
@@ -259,9 +258,11 @@ test('church team data is routed to its authenticated API', async () => {
 
 test("each session route is the Worker's: an empty request is refused by its own handler", async () => {
   const { send, assetRequests } = setup()
-  for (const path of ['/oauth/callback', '/oauth/link', '/session/token', '/session/upgrade']) {
+  for (const path of ['/oauth/callback', '/oauth/link', '/session/token']) {
     assert.equal((await send(path, postJson('{}'))).status, 400, path)
   }
+  // (what a page from before sessions asks: it is told to sign in again)
+  assert.equal((await send('/session/upgrade', postJson('{}'))).status, 401)
   assert.equal((await send('/session/cookie', { method: 'POST' })).status, 503)
   // (signing out with nothing to end is done)
   assert.equal((await send('/session/logout', postJson('{}'))).status, 200)
@@ -310,10 +311,14 @@ test('a route that throws returns a private JSON 500 without exception details',
   const error = console.error
   console.error = () => {}
   try {
-    // (a key that cannot be used is the server's fault: not the person's, as a bad blob is)
-    const response = await setup({ JWE_ENCRYPTION_KEY: 'not base64!' }).send(
-      '/session/upgrade',
-      postJson('{"blob":"x.y.z.w.v"}')
+    const DB = {
+      prepare() {
+        throw new Error('a detail of the database')
+      },
+    } as unknown as Env['DB']
+    const response = await setup({ DB }).send(
+      '/session/token',
+      postJson(JSON.stringify({ refresh_token: `${'0'.repeat(32)}.${'x'.repeat(43)}` }))
     )
     assert.equal(response.status, 500)
     assert.equal(response.headers.get('Content-Type'), 'application/json')

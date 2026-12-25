@@ -75,7 +75,6 @@ test('library song bundles are private, versioned and stored under their library
       },
     },
     SESSION_SIGNING_KEY: key(),
-    JWE_ENCRYPTION_KEY: key(),
     GOOGLE_CLIENT_ID: 'test.apps.googleusercontent.com',
     GOOGLE_CLIENT_SECRET: 'test-secret',
     ASSETS: { fetch: async () => new Response() },
