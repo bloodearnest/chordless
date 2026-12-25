@@ -171,16 +171,46 @@ components, no framework on top, and native browser features wherever possible.
 
 ## Documentation
 
+**Working on Chordless**
+
 - [DEVELOPERS.md](DEVELOPERS.md): running it locally, and the checks to run before a commit
 - [docs/TESTING.md](docs/TESTING.md): how the tests are organised and written
-- [docs/CI.md](docs/CI.md): the checks CI runs and how changes are merged
-- [docs/BUILD.md](docs/BUILD.md): the Vite build, the service worker and its precache, deploying
-- [docs/DATA_MODEL.md](docs/DATA_MODEL.md): songs, setlists and spaces
-- [docs/SPACES.md](docs/SPACES.md): personal and team spaces, roles
-- [docs/SYNC_ARCHITECTURE.md](docs/SYNC_ARCHITECTURE.md): Google Drive sync
-- [docs/SHARING.md](docs/SHARING.md): share links
-- [docs/CCLI.md](docs/CCLI.md): what CCLI's and SongSelect's terms mean for the app
+- [docs/CI.md](docs/CI.md): the checks CI runs, and how changes are merged and deployed
+- [docs/BUILD.md](docs/BUILD.md): the Vite build, the service worker and its precache
+- [docs/PREVIEWS.md](docs/PREVIEWS.md): trying a branch on a phone or tablet
+- [docs/COPY.md](docs/COPY.md): the words the app says, and how to change them
+
+**Songs and setlists**
+
+- [docs/VARIANTS.md](docs/VARIANTS.md) and [docs/SONG_VERSIONS.md](docs/SONG_VERSIONS.md): versions of a song
+- [docs/TRANSPOSING.md](docs/TRANSPOSING.md): changing key, and the conventions for writing chords
 - [docs/LEAD_SHEETS.md](docs/LEAD_SHEETS.md) and [docs/RANGE.md](docs/RANGE.md): lead sheets kept as music, and the range of a song
-- [docs/ANNOTATIONS.md](docs/ANNOTATIONS.md), [docs/VARIANTS.md](docs/VARIANTS.md): notes on a chart, and versions of a song
-- [docs/ROUTING.md](docs/ROUTING.md), [docs/STATE.md](docs/STATE.md), [docs/MIGRATIONS.md](docs/MIGRATIONS.md): navigation, state, and changing stored data
-- [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md), [docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md): traces, and dev and prod
+- [docs/ANNOTATIONS.md](docs/ANNOTATIONS.md): notes on a chart
+- [docs/SEARCH.md](docs/SEARCH.md): finding a song
+- [docs/EMAIL_IMPORT.md](docs/EMAIL_IMPORT.md): making a setlist from an email
+- [docs/PRINTING.md](docs/PRINTING.md): printing a setlist
+- [docs/CCLI.md](docs/CCLI.md): what CCLI's and SongSelect's terms mean for the app
+
+**Teams and sharing**
+
+- [docs/SPACES.md](docs/SPACES.md): personal and team spaces, and roles
+- [docs/PERSONAL_LAYER.md](docs/PERSONAL_LAYER.md): who can change a setlist, and what each person keeps for themselves
+- [docs/LIVE_SYNC.md](docs/LIVE_SYNC.md): how changes reach an open setlist in seconds
+- [docs/SHARING.md](docs/SHARING.md): share links
+- [docs/LIBRARY_HISTORY.md](docs/LIBRARY_HISTORY.md): who changed a song, and putting it back
+
+**Data and storage**
+
+- [docs/DATA_MODEL.md](docs/DATA_MODEL.md): songs, setlists and spaces
+- [docs/CENTRAL_STORAGE.md](docs/CENTRAL_STORAGE.md): what is kept in D1 and R2
+- [docs/SYNC_ARCHITECTURE.md](docs/SYNC_ARCHITECTURE.md): how devices sync with Chordless
+- [docs/MIGRATIONS.md](docs/MIGRATIONS.md) and [docs/SCHEMA_RULES.md](docs/SCHEMA_RULES.md): changing stored data, and how the D1 schema is written
+- [docs/BACKUP.md](docs/BACKUP.md): backing up what Chordless holds
+
+**How the app works**
+
+- [docs/ROUTING.md](docs/ROUTING.md) and [docs/STATE.md](docs/STATE.md): navigation and state
+- [docs/THEME_SYSTEM.md](docs/THEME_SYSTEM.md): colours, type and scale
+- [docs/API.md](docs/API.md): the Worker's internal API
+- [docs/RECOVERY.md](docs/RECOVERY.md): when the app does not start
+- [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md) and [docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md): traces, and dev and prod
