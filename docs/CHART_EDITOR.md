@@ -1,17 +1,10 @@
 # The chart editor: changing a chart, and where the change is kept
 
-> **A new design is under review (2026-12-23): `docs/SONG_VERSIONS.md`.** If approved, an edit always makes a version, and "Fix the song" is no longer
-> a change in place.
+Status: **a design, nothing built** but the code it saves through (`src/js/chart-edit.ts`, which only the choice between two clashing copies uses now: SONG_CLASH.md) and what it was waiting for, a history that can undo
+an edit (LIBRARY_HISTORY.md). Settled with the user on 2026-12-05, and **changed on 2026-12-23**: SONG_VERSIONS.md, "Editing makes a version", comes first where the two differ.
 
-Status: **a design, nothing built.** Settled with the user on 2026-12-05 (the decisions are listed at the end). It
-supersedes the "Editing songs" paragraph of `docs/PERSONAL_LAYER.md` and the editor plan in `docs/VARIANTS.md`
-("Editing a chart"); both point here. The data plumbing it writes through is built: `src/js/chart-edit.ts`
-(`editChart`, `resetEdit`, `copyAsVariant`, `keepEdits`: `docs/DERIVED_CHARTS.md`, slice 9) and `overwriteSong`.
-
-**Prerequisite (2026-12-05): `docs/LIBRARY_HISTORY.md`,** an audit log of the library's imports and edits, with revert and an
-activity feed. Its slices 1 and 2 (the log, and history with restore in song info) come before slice 1 below; with
-them an edit can be undone, and the roles here may be loosened later (the worship leader's fix in place, with an admin able
-to revert it).
+- **An edit always makes a version.** An import is never changed in place, so "Fix the song" below is an edited version that is then made the default.
+- Later edits change that version in place, for those who may.
 
 Two questions, answered separately: **how** a person edits (the editor), and **where the edit is kept** (the scope).
 
@@ -34,7 +27,7 @@ changed edit asks first. An empty or unparseable result is refused (an empty tex
 **Long press** is the annotation press (`docs/ANNOTATIONS.md`, "Making annotations": about half a second, right-click,
 Enter or the context-menu key; the same targets, and `snapOffset` to find the word). Its menu becomes: *Annotate*, *Edit
 chord*, *Edit line*, *Edit section*. Annotating stays in edit mode; so do the section pencil and the long press, to keep
-live mode minimal. "Edit chart" in the song info dialog is available live (`docs/VARIANTS.md`: the friction is the dialog
+live mode minimal. "Edit chart" in the song info dialog is available live (the friction is the dialog
 and the cancel confirmation, not edit mode).
 
 **What the parser has to give:** the source range of each line and each section. Not checked yet whether it does; if not,
@@ -47,7 +40,7 @@ adding it is the first piece of work.
   inverse of the transposition, the capo and the pitch).
 - **Raw metadata is identity.** A change to `{ccli}` or `{title}` changes the song's id (`ccli-…` or `title-…`, shared by
   its variants); a change to `{key}` breaks the transposition of every setlist entry. The whole-file editor says so before
-  saving and, for the id, leaves the change to an admin (the same rule as the Replace in `docs/VARIANTS.md`).
+  saving and, for the id, leaves the change to an admin.
 - **A renamed section** can lose its hidden or collapsed state and move annotations anchored by name. Annotations find their
   place again (`annotations/anchor.ts`); the keying of section state is to be checked when the editor is built.
 - **A chart with a lead sheet.** An edit can make a section disagree with its sheet. The detector runs again on each save
@@ -63,7 +56,7 @@ everyone can always keep the change for a setlist, and the last slice (below) is
 
 | Scope | What is written | Who |
 |---|---|---|
-| **Fix the song** | the row is edited in place (`editChart`; its `base` and `editedFrom` are kept, so it can be reset); every setlist that plays it shows the fix | **church admin** (in a Personal space, its owner) |
+| **Fix the song** | an edited version, made the default; the app offers to change the upcoming setlists that still play the import | **church admin** (in a Personal space, its owner) |
 | **New version** | a copy as a proper variant (`copyAsVariant`), named by the person; the setlist's entry is switched to it, keeping its key and tempo | **worship leader** and admin |
 | **This setlist only** | a *hidden* variant (below); the entry is switched to it | those who control the setlist (`docs/PERSONAL_LAYER.md`, `docs/CHURCHES.md`: the leader, a worship leader, an admin) |
 | **Just me** | not decided: the last slice | anyone |
@@ -74,7 +67,7 @@ a narrower scope the toast offers the wider one: "Saved for this setlist. Make i
 direction: the person asks again, with their role checked).
 
 **A worship leader reaches everyone through the admin.** A worship leader makes a new version; an admin makes it the song's
-default (the existing "Make default", `docs/VARIANTS.md`, decision 2), or applies it as the fix. Fixing in place and making
+default (the existing "Make default"), or applies it as the fix. Fixing in place and making
 a variant the default change what everyone gets by default, so they are one permission level. A one-tap "propose as the
 fix" on a version is a small addition, not part of the first slices.
 
@@ -109,8 +102,8 @@ A church's roles are known to the Worker, and the library is shared by every tea
 for writes to a library song: editing a row in place needs an admin (or, for a non-default version, its creator or a worship
 leader); creating a variant needs a worship leader; a hidden variant needs control of its setlist. This differs from the
 song delete and the setlist's key, which are advisory (`docs/SPACES.md`, "Roles"), because those are accidents of the
-interface and this changes what every musician sees. What the Worker enforces today for a library song's write has not been
-checked and is the first thing to read. An offline edit made when the person was allowed and sent after they were not is
+interface and this changes what every musician sees. Today the Worker takes any change to a library song from a worship leader or
+an admin (`canWrite`, `worker/src/library-songs.ts`), so this is to be built. An offline edit made when the person was allowed and sent after they were not is
 refused with a toast (and kept as a copy on the device: nothing is lost).
 
 ## Slices
@@ -124,7 +117,7 @@ Each its own branch and pull request, with its tests (`docs/TESTING.md`).
 | 3 | **This setlist only.** The migration, the hidden variant, its hiding in lists and search, promotion, the "original was fixed" flag | the schema diagram, then the migration | an edit stays with its setlist, is shared and exported with it, and is promoted |
 | 4 | **Just me.** To be decided *after* 1 to 3 have been used (below) | - | - |
 
-Slices 1 and 2 need no migration. All of them come after the log and revert of `docs/LIBRARY_HISTORY.md` (its slices 1 and 2).
+Slices 1 and 2 need no migration.
 
 ## The last slice: Just me (undecided)
 

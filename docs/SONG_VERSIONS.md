@@ -1,21 +1,24 @@
 # Song versions: one source each, chosen by song first
 
-Status: **slices 1 to 4 are done (below), the move of the church's songs on 2026-12-23; the rest is a design.** The
-direction was settled with the owner on 2026-12-23; the decisions are at the end. It replaces parts of three pages, listed under
-"What it replaces". "Version" is what the app says; the code and the older pages say "variant". They are the same thing.
+**Built**, but for the editor (CHART_EDITOR.md) and some tidying ("Slices", below). Settled with the user on 2026-12-23; the decisions are at the end.
+"Version" is what the app says; the code says "variant". They are the same thing. (`VARIANTS.md`, which came before this page, is in the git history.)
 
 ## Why
 
-Each person chooses how they see a song (lyrics, chords, both, the bar grid, the lead sheet), and all of them must be in step. Today a
-song with a SongSelect ChordPro and a lead sheet that agree is one version with both on it: words and chords come from the ChordPro, bars and
-notation from the sheet, and code matches the sections of one to the other. Two people in one band can be reading two sources, and the
-matching is where most of the work and the faults have been.
+Each person chooses how they see a song (lyrics, chords, both, the bar grid, the lead sheet), and all of them must be in step. Until
+December 2026 a song with a SongSelect ChordPro and a lead sheet that agreed was one version with both on it: words and chords from the ChordPro,
+bars and notation from the sheet. Two people in one band could be reading two sources, and matching them was where most of the work and the faults were.
 
 ## The model
 
 - **A version has one source.** Everything it shows comes from that source, so its views cannot disagree.
 - **A setlist entry names a version** (`songUuid`, as now). The leader chooses it; each person chooses their view of it.
-- **A song has one default version.**
+- **A song has one default version.** It changes only when someone makes another the default (or an import does, below), never because a chart arrived.
+- **An entry plays the version it names**, everywhere: on the page, in a share, in its key and tempo, and in "last played" (`versionForEntry`, `songOfEntry`,
+  `src/js/song-utils.ts`). If that version is not here, it plays the song's default.
+- **Another key is not another version.** A version has other words, sections or chords. Two charts that differ only in key, or in what is about the song (title,
+  copyright, tempo), are one: `chartFingerprint` (`src/js/library-repair.ts`) reduces a chart to its words, and its chords as numbers from the key.
+- **Each CCLI number is its own song**, even where a hymn has several. They are not merged, unless a person does it.
 
 | | Chart version | Lead sheet version |
 |---|---|---|
@@ -47,8 +50,7 @@ SongSelect chart is kept but not offered (the owner, 2026-12-23: it can do less,
 
 ## Finding a song
 
-The library and Add Song list **songs, not versions**: one card a song. (This reverses decision 3 of `docs/VARIANTS.md`, a card for every
-version.)
+The library and Add Song list **songs, not versions**: one card a song.
 
 - A search looks in every version's words, title, artist and name, and answers with the song.
 - **A song that lists one version** is added, or opened, at once: no extra step.
@@ -90,7 +92,7 @@ A SongSelect chart that comes with its lead sheet makes two versions, and nothin
 | they differ, or are in two keys | the lead sheet version is a new row, a variant of the chart, and **becomes the default** if the chart was. The chart keeps its row, so setlists that play it go on playing it |
 | the chart was typed or edited by a person | the chart stays the default, and the lead sheet version is a new row, a variant of it. The import page has a button to make the lead sheet the default instead |
 | it has a lead sheet version already | that version is made again in place, whatever the two now are to each other: which one is the default never changes. An edit of it is kept |
-| one row has both, from before this, and the same lead sheet comes again | nothing: it waits for the move (slice 4). With another lead sheet it is made two, as above |
+| one row has both, from before this, and the same lead sheet comes again | nothing. With another lead sheet it is made two, as above |
 
 - A chart that comes again is compared with the song's **chart version**, never with what a lead sheet made, and an update is written to the
   chart version. A song with only a lead sheet version is given the chart as another version.
@@ -112,6 +114,31 @@ A person may import only a song's chart. To find those songs and complete them:
 - The PDF chosen there is read by the Worker and put beside the song's chart by the same `importLeadSheet`, so the table above holds for it.
 - A PDF with another CCLI number (or, where either has none, another title) is asked about before anything is changed.
 
+### A chart the library already has (built)
+
+A song is found by its CCLI number, then by its title. `compareCharts` says how the two charts differ, by the same fingerprint as above, so that another key does not mark every line:
+
+| The two charts | What happens |
+|---|---|
+| the same text | nothing: the library's is used |
+| the same words and chords (in any key) | it is updated without a question (RANGE.md, "Re-importing a whole library", says what an update keeps). A chart from SongSelect is not replaced so by one that is not |
+| the same words, other chords | asked, with "as a variant" suggested |
+| other words | asked, with nothing suggested |
+
+Asking shows the two side by side (`<chart-diff>`), with who added each and when, and four choices (`src/components/import-duplicates.ts`): the new chart becomes **the original**, with the library's kept as a version; it is kept as
+**a variant** of the library's; it **updates** the library's (`replaceSong`); or it is not imported. With the first two, setlists go on with the chart they had. A chart a person made has no CCLI number, so SongSelect's chart of it is found by title.
+
+(The import still says "variant" where the rest of the app says "version".)
+
+## The versions list, and merging (built)
+
+In a song's details (`src/components/song-versions.ts`, `src/js/song-versions.ts`): each version with its source, key, who added it and when, and **Make default**, **Rename** and **Delete**.
+
+- **Deleting** hides a version from the library. Setlists that have it keep it, marked Deleted, and "Deleted songs" in the library's edit mode restores it. A worship leader may delete one version of several; deleting the last needs an admin (CHURCHES.md).
+- **Merge another song into this one** (`linkSong`): every version of the other takes this song's id, CCLI number and title. Their details (artist, copyright, tempo, time) are shared unless that is unticked: each fills in what the other lacks. A chart from
+  SongSelect is the authority on them and is never changed by this.
+- **The library repair** (`/dev/library-repair.html`, not in the app) merges charts with one fingerprint, moving the setlists' entries to the one kept, and links a song with no CCLI number to the one CCLI song of exactly its title.
+
 ## Editing makes a version
 
 **An import is never changed by a person.** So importing again cannot overwrite anyone's work, and the original is always there.
@@ -123,72 +150,25 @@ A person may import only a song's chart. To find those songs and complete them:
   may, which then offers to change the upcoming setlists that still play the import. Without these a fix reaches nobody, as setlists go on naming the import.
 - **An edit of a lead sheet version is a chart version**: the generated ChordPro, edited. It has no notation, and no bar grid until bar marks
   can be carried in the text of sections with words (`chartBars` reads them only in sections of chords alone).
-- **"This setlist only"** stays as designed: a hidden version that belongs to one setlist.
+- **"This setlist only"** is a hidden version that belongs to one setlist (CHART_EDITOR.md).
 - When an import is made again and its text changes, versions made from it say that their original has changed.
 
 The layer that keeps an edit on the imported row (`base`, `editedFrom`, `resetEdit`) is then not needed for imports. Nothing has written it,
 as the editor is not built. `editedFrom` may still serve the last point above.
 
-## Moving what exists
+## How the songs there were got two versions
 
-**The song's existing row becomes the lead sheet version, and the SongSelect chart gets a new row.** The other way round (the chart keeps the row,
-the sheet gets a new one) would take notation and bars from every setlist that has them, or need every entry rewritten, along with what
-each person's devices keep under the song's uuid.
+On 2026-12-23 the church's 137 songs that had one row with both were moved by `scripts/move-song-versions.ts`, from a backup. **The existing row became the lead sheet version**, as setlists, shares and what people keep on their devices
+all name it, and the SongSelect chart got a new row. The library's history has the bundles from before.
 
-For each of the 134 songs with one row that has both:
+The script is still of use when the generator or the reading of a PDF improves. Each is a dry run unless told `--apply`:
 
-1. a new row, the SongSelect chart: its text as imported, no score, not the default, `variant_of` the existing row;
-2. the existing row keeps its uuid, its place as the default and its score. Its text becomes the generated ChordPro.
-   `takeRowForSheet` (`src/js/derived-rows.ts`) does both for a new import.
-
-| | what happens |
-|---|---|
-| setlist entries, shares, last played | unchanged: they name the same uuid |
-| key and tempo of an entry | unchanged: a collapsed pair is in one key |
-| words and chords shown | the sheet's, in past setlists too. Small differences will be visible |
-| shared and private annotations | found again by the text around them (`annotations/anchor.ts`); any that cannot be placed is kept as an orphan, never dropped |
-| what a person hid or folded | kept by section number, so it could land on another section. Moved by the form, which knows which part of the sheet each chart section is; cleared where it does not know |
-| structures set on setlists | cleared (the owner: there are none to keep) |
-| the song's form | worked out again: each version's has its own parts only |
-
-The 3 songs that are already two rows keep them, and their lead sheet versions become the default, as a new import's do (the owner, 2026-12-23);
-setlists that play the chart go on playing it. Songs with only a chart do not change.
-
-`scripts/move-song-versions.ts` does it, from a backup: a dry run unless told `--apply`. It drives the code an import uses, tries its SQL on its
-own copy of the database, and a second run finds nothing to do. A chart is moved only where it is known to be SongSelect's: its row says so, or its
-sections, words and chords are those of SongSelect's own file; the others are listed. The chart's new row starts its history with a baseline that names who
-added the song and when. The 3 that are two rows have their lead sheet version made again by the present generator, in place.
-
-**`--remake`** makes every lead sheet version there is again by the present generator, in place, with its form (an order a person edited is kept, and
-no default is chosen again), and moves nothing: for a change to the generator, as its sections in the order they are sung (docs/DERIVED_CHARTS.md).
-It needs no export, and is a dry run unless told `--apply`, as the move is.
-
-**`--remake --read-pdfs`** first reads each lead sheet again from the song's newest source PDF, in the backup's copy of the bucket, and stores what it
-says: for a change to how a PDF is read, as the words that were missing (docs/LEAD_SHEETS.md, "Words that are easily lost"). A song with no
-PDF, or one that cannot be read, keeps the lead sheet it has and is listed. Hidden sections are followed from the old reading to the new.
-
-**Before it is run:** a dry run on a backup that reports, by title and count only, how many annotations are orphaned and how many hidden sections are
-cleared; then the owner's approval; then a backup of the library. It can be undone: the chart's text is on its new row, and the library's
-history keeps the old bundle.
-
-**No new table or column is expected**: `variant_of`, `import_source`, `generator`, `has_score` and `detection` say all of it. If the build finds
-otherwise, the schema is drawn and approved first (`docs/SCHEMA_RULES.md`).
+- **`--remake`** makes every lead sheet version again, in place, with its form. An order a person edited is kept.
+- **`--remake --read-pdfs`** first reads each lead sheet again from the song's newest PDF, in the backup's copy of the bucket. A song with no PDF, or one that cannot be read, is listed and left. Hidden sections are followed from the old reading to the new.
 
 ## Slices
 
-Each its own branch and pull request. The library changes only at slice 4, when everything that reads it is ready: every song's lead
-sheet version is made then (the owner wants them all as soon as the app can show them), and not before, as until a song is one card (slice 2) each would be a second card.
-
-| # | Slice | Changes data |
-|---|---|---|
-| 1 (built) | **One reading of a sheet.** The text generated at import and what is drawn in a structure are read by the same rules (today the later fixes are for drawing only) | no |
-| 2 (built) | **Finding by song.** One card a song, the version step, the collapsed pair | no |
-| 3 (built) | **Import makes two versions**, with no question asked; the setlist's version can be changed from the song | new imports only |
-| 4 (done 2026-12-23) | **The move** of the existing songs, above: every song with a lead sheet gets both versions | **yes, with approval** |
-| 5a (taken out) | **No sheet music for another order.** Built, then taken out: the lead sheet is always offered. "Sheet music and the structure", below | no |
-| 5b (not needed) | **Notation in the structure's order.** The lead sheet view stays the whole sheet as printed | no |
-| 6 | **Tidying.** The code that places a chart's chords on a sheet's bars goes, once nothing has both | no |
-| 7 | **The editor**, as in `docs/CHART_EDITOR.md` with the rules above | as people edit |
+Built: one reading of a sheet, finding by song, two versions at import, and the move. Left: **tidying** (the code that places a chart's chords on a sheet's bars goes once no song has both) and **the editor**.
 
 ## Sheet music and the structure (decided 2026-12-24)
 
@@ -239,15 +219,6 @@ note, and from there to its words. A chord symbol's id is not kept, so a chord w
 
 In order of size: chords and words; section names; repeats and endings; then pitches and lengths, where each bar has to go on adding up.
 Edits would make a lead sheet version, by the same rules as above.
-
-## What it replaces
-
-- `docs/VARIANTS.md`: decision 3 (a card for every version), and the fix in place under "Editing a chart".
-- `docs/DERIVED_CHARTS.md`: "The model: one row, or two" (now always two, sometimes listed as one) and "Editing" (an edit as a layer on the row).
-- `docs/CHART_EDITOR.md`: "Fix the song" as a change in place. It becomes an edited version made the default. The editor, the other scopes and the
-  roles stand.
-- `docs/RECONCILE.md`: a form that joins a chart's parts and a sheet's, and the open problem of a corrected chart, which a version with one source
-  does not have.
 
 ## Decided (the owner, 2026-12-23)
 

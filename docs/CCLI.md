@@ -71,8 +71,11 @@ a PRS/PPL question and not a CCLI one, which the practice-only rule below stays 
 - **Keeping a faithful copy for the church's own use is what the Church Copyright License lists.**
   §3.1.4 allows copying songs "into and from computerized storage and retrieval software", and the
   SongSelect Service is "online access to and download of Digital Fixations", a Lead Sheet being one.
-  Reading the downloaded sheet into notes and storing it in the user's Drive is a copy of that
-  sheet in another encoding, as the ChordPro is for the chord sheet.
+  Reading the downloaded sheet into notes is a copy of that sheet in another encoding, as the
+  ChordPro is for the chord sheet. **The same goes for everything downloaded from SongSelect and
+  kept in Chordless's storage** (the ChordPro, the lead sheet as MusicXML, and the source PDF): it is
+  the church's copy for its own use, and only that church's members can reach it (decided by the
+  user, 2026-12-25).
 - **Transposing is a copy in another key, not an arrangement.** SongSelect itself offers the key
   (the bookmarklet already passes the one picked on the page; `GetSongLeadPreview` takes
   `transposeKey`). The TOU lists "modify" among what is not allowed (§6.3), but a subscriber's key
