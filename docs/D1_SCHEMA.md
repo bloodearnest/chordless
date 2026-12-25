@@ -15,7 +15,7 @@ Every table as the migrations leave it, drawn from them (SCHEMA_RULES.md, "The d
 | `shares` | which setlists a link may read, and until when (SHARING.md) |
 | `activity` | the history of a library and a church's people (LIBRARY_HISTORY.md) |
 | `email_imports` | a setlist read from a forwarded email, for a week (EMAIL_IMPORT.md) |
-| `account_song_imports` | songs waiting to be imported, for 30 days (IMPORT_WIZARD.md; proposed) |
+| `account_song_imports` | songs waiting to be imported, for 30 days (IMPORT_WIZARD.md; not used yet) |
 
 ## Choices that are not obvious
 

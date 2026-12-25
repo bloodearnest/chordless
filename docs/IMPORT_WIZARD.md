@@ -1,7 +1,6 @@
 # Importing a song: the queue and the steps
 
-**Status (2026-12-25): a design. Nothing is built, and the table is a proposal, to be approved from its drawing
-(`docs/SCHEMA_RULES.md`) before any code depends on it.** What an import does today is in SONG_VERSIONS.md ("Import") and
+**Status (2026-12-25): a design, being built ("Slices", below). The table was approved from its drawing.** What an import does today is in SONG_VERSIONS.md ("Import") and
 DERIVED_CHARTS.md; what is here changes when it is saved, and what a person is shown first.
 
 ## Why
@@ -21,7 +20,8 @@ DERIVED_CHARTS.md; what is here changes when it is saved, and what a person is s
 5. Where the ChordPro and the lead sheet differ, the person is asked **"Which should be the default?"**, with the lead sheet
    already chosen. Where they agree, nothing is asked. (Before this the lead sheet was the default with nothing asked: SONG_VERSIONS.md, "Decided", 2.)
 6. **Import by email comes last, and may not be needed.** SongSelect emails only PDFs, and only to its account's own address, so each would be forwarded by hand.
-   It is possible only if a chord sheet's PDF counts as its ChordPro ("The chord sheet's PDF", below: proposed, not decided).
+   It is possible because a chord sheet's PDF counts as its ChordPro (7).
+7. **A chord sheet's PDF from SongSelect counts as the song's ChordPro**, read back from it ("The chord sheet's PDF", below).
 
 Of the 141 songs exported from SongSelect for the church, 137 have a ChordPro, and all 137 have a lead sheet in its key. The other 4 have no
 ChordPro on SongSelect; whether they have a lead sheet is not known, as the export did not ask.
@@ -89,7 +89,7 @@ The three lines missed have no words (an intro's or an instrumental's chords). U
 - **Joined letters ("fi", "ff", "fl") come out as one unknown character**, 9 of them in 12 songs, and the comparison took them all as the same. Which it is has to come from the lead sheet's words, or the width of the character. Not tried.
 - **The heading may say "original key"**. It is not always the key SongSelect's ChordPro is in (Holy Forever: Db, and Bb), so it is something to show in step 1, not to act on.
 
-**Proposed**: such a PDF counts as the song's ChordPro, whichever way it came. The PDF is kept, and the chart says it was read from one, so that it can be read again. SongSelect's own ChordPro takes its place, with nothing asked, if it comes later.
+**Decided**: such a PDF counts as the song's ChordPro, whichever way it came. The PDF is kept, and the chart says it was read from one, so that it can be read again. SongSelect's own ChordPro takes its place, with nothing asked, if it comes later.
 
 ## Where it is kept
 
@@ -119,7 +119,7 @@ Each is its own branch and pull request.
 | 2 | **The queue.** The table, its routes, the files in R2, the daily sweep, the privacy page; the list, for every way in | a song sent from one device is saved from another, and a closed tab loses nothing |
 | 3 | **Check, structure, save.** Steps 3 to 5 | a new song goes through them on a 320px screen |
 | 4 | **What came, and what you have.** Steps 1 and 2, and the rule for SongSelect songs. The bookmarklet says which files SongSelect does not have | a SongSelect song without its lead sheet waits, and says why |
-| 5 | **The chord sheet's PDF**, if it is agreed. Its reader is measured on the PDFs above, on the owner's computer | a PDF of each kind makes a song |
+| 5 | **The chord sheet's PDF.** Its reader is measured on the PDFs above, on the owner's computer | a PDF of each kind makes a song |
 | 6 | **Tidying.** "Add lead sheet" goes through the same steps, and the staging under a library is taken away | one way to read a PDF |
 
 Songs already in the library are not affected: "Add lead sheet" completes one with none (SONG_VERSIONS.md, "Songs with no lead sheet").
