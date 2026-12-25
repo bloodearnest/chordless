@@ -417,7 +417,8 @@ own, not synced), turns it off.
   In the backup of 2026-12-24 that is 14 of the 154 songs. Nor is there a list where a step is not in the song's form: an order with a section left out is a wrong one.
 - **The names are the chart's**, as that is what is on the screen: a step that is a part of the lead sheet goes by the section of the chart it is bound to.
 - **The list** (`src/components/structure-viewer.ts`): the short codes in the order sung, "C×2" for one sung again straight after
-  itself (V, C and B are one letter, "V1", a pre-chorus is "PC", "PC1", and every other kind three, as "Int", "Tag", "Trn", with a number in the third one's place, "Ta2", and "Ta2a" for a part of it.
+  itself (V, C and B are one letter, "V1", a pre-chorus is "PC", "PC1"; Intro, Instrumental and Interlude are "Intro", "Inst" and "Inter", "Inst1", as three letters each were too alike;
+  and every other kind is three, as "End", "Tag", "Trn", with a number in the third one's place, "Ta2", and "Ta2a" for a part of it.
   The list is about three characters wide in any case, so shorter ones saved nothing: `codeOf`; the owner, 2026-12-25), in a tab on the right edge of the screen at the top of the song, where it stays as the song scrolls. On a phone it moves up with the
   header as the song is scrolled down, stays at the top of the screen once the header is away, and moves down with it as it comes back (`src/js/setlist/header-autohide.ts`; the owner, 2026-12-24). A tap goes to the section (one that is hidden, to the next that is not);
   where the chart was changed and the section is not found, there is nothing to tap. On a screen narrower than 48rem the tab is

@@ -352,19 +352,29 @@ describe('runs: a section and how many times it is sung in a row', () => {
     )
   })
 
-  it('have a code of three letters for every kind but a verse, a chorus, a bridge and a pre-chorus, no two the same, with a number in the third one’s place', () => {
-    const kinds =
-      'verse chorus bridge pre-chorus post-chorus intro instrumental interlude turnaround ending outro tag vamp riff coda'.split(
-        ' '
-      )
-    const plain = kinds.map(kind => codeOf({ id: 'q', name: kind, kind }))
-    const numbered = kinds.map(kind => codeOf({ id: 'q', name: `${kind} 1`, kind }))
-    for (const code of plain.slice(5)) assert.match(code, /^[A-Z][a-z]{2}$/)
-    for (const code of numbered.slice(4)) assert.match(code, /^[A-Z][a-z]1$/)
-    assert.equal(new Set(plain).size, 15)
-    assert.equal(new Set(numbered).size, 15)
-    assert.deepEqual(plain.slice(0, 5), ['V', 'C', 'B', 'PC', 'PoC'])
-    assert.deepEqual(numbered.slice(0, 5), ['V1', 'C1', 'B1', 'PC1', 'Po1'])
+  it('have a code of their own for every kind, no two the same, with a number after it or in its third letter’s place', () => {
+    const codes = {
+      verse: 'V V1',
+      chorus: 'C C1',
+      bridge: 'B B1',
+      'pre-chorus': 'PC PC1',
+      'post-chorus': 'PoC Po1',
+      intro: 'Intro Intro1',
+      instrumental: 'Inst Inst1',
+      interlude: 'Inter Inter1',
+      turnaround: 'Trn Tn1',
+      ending: 'End En1',
+      outro: 'Out Ou1',
+      tag: 'Tag Ta1',
+      vamp: 'Vam Va1',
+      riff: 'Rif Ri1',
+      coda: 'Cod Co1',
+    }
+    const all = Object.keys(codes).map(kind =>
+      [kind, `${kind} 1`].map(name => codeOf({ id: 'q', name, kind })).join(' ')
+    )
+    assert.deepEqual(all, Object.values(codes))
+    assert.equal(new Set(all.flatMap(each => each.split(' '))).size, 30)
     assert.equal(codeOf({ id: 'q', name: 'Tag 2a', kind: 'tag' }), 'Ta2a')
   })
 

@@ -2188,9 +2188,9 @@ song-bar-show-mixed = Mixed
 # The pads a song plays with where none is chosen for it: the set chosen in Preferences (named beside it).
 song-bar-pads-usual = Your usual pads
 # A section's short code, in the order a song is sung ("V1 PC1 C×2 B Tag"). One for each kind of section, no two the same.
-# A verse, a chorus and a bridge are one letter ("B1"), and a pre-chorus is "PC" ("PC1"); every other is three,
-# and with a number, that is in the third letter's place ("Ta1", and "Ta1a" for a part of it). So the two letters before a number
-# are no other kind's either: Intro, Instrumental and Interlude are "In1", "Is1" and "It1".
+# A verse, a chorus and a bridge are one letter ("B1"), and a pre-chorus is "PC" ("PC1"). Intro, Instrumental and Interlude are short words
+# ("Intro", "Inst", "Inter1"): three letters each were too alike. Every other is three letters, and a number goes in the third one's
+# place ("Ta1", and "Ta1a" for a part of it).
 section-code-verse = V
 section-code-verse-numbered = V{ $number }
 section-code-pre-chorus = PC
@@ -2201,12 +2201,12 @@ section-code-post-chorus = PoC
 section-code-post-chorus-numbered = Po{ $number }
 section-code-bridge = B
 section-code-bridge-numbered = B{ $number }
-section-code-intro = Int
-section-code-intro-numbered = In{ $number }
-section-code-instrumental = Ins
-section-code-instrumental-numbered = Is{ $number }
-section-code-interlude = Itl
-section-code-interlude-numbered = It{ $number }
+section-code-intro = Intro
+section-code-intro-numbered = Intro{ $number }
+section-code-instrumental = Inst
+section-code-instrumental-numbered = Inst{ $number }
+section-code-interlude = Inter
+section-code-interlude-numbered = Inter{ $number }
 section-code-turnaround = Trn
 section-code-turnaround-numbered = Tn{ $number }
 section-code-ending = End
