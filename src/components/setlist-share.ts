@@ -43,14 +43,12 @@ export function qrDataUrl(text: string): string {
 
 /**
  * Sharing a setlist by link (docs/SHARING.md): make the link, show it with a QR code
- * for the room, copy or send it, and stop sharing. The setlist's `share` is saved on the
- * setlist itself; sync keeps the shared copy up to date and ends it when the setlist is past.
+ * for the room, copy or send it, and stop sharing. The Worker keeps the share, and the link
+ * always shows the setlist as it is, so there is nothing to update.
  *
- * It is a modal: the explanation and Create, or once shared the link, QR code, Update and Stop.
- * The page opens it from the header's share button (show()), and listens for the change event.
- *
- * Needs the setlist and the space's database. Anyone signed in to Google can share,
- * if their account can write to the space's Drive folder.
+ * It is a modal. The page opens it from the header's share button (show()), and listens for the
+ * change event. Needs the setlist and the space's database; whoever may change the setlist may
+ * share it.
  */
 export class SetlistShare extends LitElement {
   /** How long "Copied" is shown (a property for tests to shorten) */

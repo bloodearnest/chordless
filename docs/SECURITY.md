@@ -2,8 +2,8 @@
 
 Things to handle, not yet handled. The space model is in SPACES.md.
 
-The team service and the live channel take a Chordless access token as proof of who is asking (SPACES.md,
-"Sign-in model"), signed by the Worker with `SESSION_SIGNING_KEY`.
+The team service and the live channel take a Chordless access token as proof of who is asking (ACCOUNT.md,
+"Signing in"), signed by the Worker with `SESSION_SIGNING_KEY`.
 
 ## Key rotation (to do)
 

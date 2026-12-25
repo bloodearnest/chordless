@@ -4,7 +4,7 @@ import '../../components/church-page.ts'
 import { t } from '../text.ts'
 import { PageView } from './page-view.ts'
 
-/** One church: its teams, its people and inviting someone (/account/church/<id>, docs/CHURCH_UI.md) */
+/** One church: its teams, its people and inviting someone (/account/church/<id>, docs/CHURCHES.md) */
 export class ChurchView extends PageView {
   override render() {
     const churchId = this.route?.name === 'church' ? this.route.churchId : ''

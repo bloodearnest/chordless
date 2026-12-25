@@ -21,7 +21,7 @@ type State = 'enter' | 'looking' | 'invalid' | 'failed' | 'choose' | 'code' | 'r
 
 /**
  * What an invite's link opens (/join/<code>), and, with no code, where one is typed (/join): an invite to a church's
- * team (docs/SPACES.md, "Invites"). It asks the Worker what the code is for before anyone has signed in, welcomes
+ * team (docs/CHURCHES.md, "Invites"). It asks the Worker what the code is for before anyone has signed in, welcomes
  * them ("You are invited to join Worship Team at St Mary as a team member"), and then signs them in if they are not
  * and joins them.
  *

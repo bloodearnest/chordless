@@ -22,7 +22,7 @@ export class ChurchTeamEvent extends Event {
 
 /**
  * A church's teams, a row each with who is on it, and the archived ones in a group of their own. Presentational: what an admin
- * asks for goes up as a `ChurchTeamEvent`, and the page makes the change (docs/CHURCH_UI.md).
+ * asks for goes up as a `ChurchTeamEvent`, and the page makes the change (docs/CHURCHES.md).
  */
 export class ChurchTeams extends LitElement {
   static override properties = {

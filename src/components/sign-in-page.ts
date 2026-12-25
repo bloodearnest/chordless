@@ -11,7 +11,7 @@ import './song-sync-progress.ts'
 type State = 'form' | 'working' | 'failed' | 'choose' | 'code'
 
 /**
- * Where the link in the sign-in email lands: /sign-in/<id> (docs/SPACES.md, "Signing in with an emailed code"). The
+ * Where the link in the sign-in email lands: /sign-in/<id> (docs/ACCOUNT.md, "Signing in"). The
  * link signs in the browser that opens it, which is what the person wants unless they are signing in to an app
  * installed from that browser's Home Screen or Dock: on iOS, and in Safari on a Mac, such an app has storage of its own,
  * apart from Safari's, and a link from Mail opens in Safari, never in the app. So there it asks first, and does not use the link up until

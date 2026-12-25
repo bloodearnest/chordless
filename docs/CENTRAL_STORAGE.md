@@ -33,6 +33,8 @@ A song's current content is one bundle holding its ChordPro and its MusicXML (th
 
 Store each song's source PDF separately from synced chart content: kept as it came in private R2. A song is imported in a single key, as ChordPro and PDF together, so its newest import is its PDF. Nothing is overwritten: each import is its own object, under a key that sorts newest first, so a mistaken import can be undone (the original may not be to hand to import again), and two imports at once are two objects, not a conflict. There is no history screen yet. Who imported it, how and when are the object's own metadata, not a table. What the Worker reads from it is the song bundle's MusicXML, not stored a second time. Fetch the PDF on demand, and exclude it from routine device sync. No source PDFs are currently stored. Plan a later bulk reimport to upload them without changing song identities.
 
+**Who may do what with a PDF** (decided 2026-11): any member of the church may download one; a worship leader or admin adds one by importing. **Reading one again** with a better reader is not built: only an admin may ask for it, or a job of ours after a release, for the current PDFs and those that failed. A new reading that works becomes current; one that fails leaves the lead sheet as it was, never touches the ChordPro, and is reported with the error, the reader's version and ids, not the PDF.
+
 Move pad audio to R2, scoped to the appropriate church or personal library.
 
 ## Backend and sync
@@ -74,7 +76,7 @@ Church and library identities (#294), library-owned song metadata (#295), and th
 10. **Retire Drive sync.** After migration and client cutover, remove Drive-specific backends, credentials, references and compatibility paths. Google sign-in may remain. *(Built: a church's team uses Drive for nothing, sync, pads, share links or its page (#355), and its live room is the church's (#356); a Personal space still linked to a Drive folder moves to Chordless by itself at its next sync once its person is signed in, without waiting for another device to move first (`switch-to-chordless.ts`); the Drive sync and its engine are removed (docs/SYNC_ARCHITECTURE.md). Next: one database per library on the device (docs/DEVICE_LIBRARIES.md says how far it is). Drive code is now removed from the app and the Worker (the Drive client, token routes, the old-share proxy, team Drive storage and the service account); what is left of Drive is signing in with Google for who the person is, and its tables and columns, which a later migration drops.)*
 11. **CCLI usage report.** Report usage across a church’s teams, including archived teams, defaulting to the last 12 months with a selectable date range.
 
-The detailed decisions, including roles and deletion behavior, are in [CHURCH_TEAM_DESIGN.md](CHURCH_TEAM_DESIGN.md).
+The detailed decisions, including roles and deletion behavior, are in [CHURCHES.md](CHURCHES.md).
 
 ## Verification
 

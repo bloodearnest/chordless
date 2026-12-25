@@ -40,7 +40,7 @@ import './church-teams.ts'
 import { buttonStyles, panelStyles } from './shared-styles.ts'
 
 /**
- * One church's page (/account/church/<id>, docs/CHURCH_UI.md): its teams, and its people with their roles and teams, and
+ * One church's page (/account/church/<id>, docs/CHURCHES.md): its teams, and its people with their roles and teams, and
  * inviting someone. Its details are in a dialog, for the few who change them. Changes need the server: they are refused, not
  * queued, when offline, and the controls say so.
  */

@@ -1,5 +1,5 @@
 /**
- * A team on this device, and syncing it (docs/CHURCH_TEAM_DESIGN.md): a team is a church's, and its files are Chordless's.
+ * A team on this device, and syncing it (docs/CHURCHES.md): a team is a church's, and its files are Chordless's.
  */
 
 import type { Space } from './data-types.ts'

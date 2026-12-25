@@ -1,5 +1,5 @@
 /**
- * An invitation to a church, onto one or more of its teams (docs/CHURCH_UI.md): one code, the teams a JSON array in the row of
+ * An invitation to a church, onto one or more of its teams (docs/CHURCHES.md): one code, the teams a JSON array in the row of
  * `church_invites`. Made by an admin, looked up before anyone has signed in, joined once.
  */
 import assert from 'node:assert/strict'

@@ -44,7 +44,7 @@ export class AccountPage extends LitElement {
   /** The space whose data is shown, while its dialogue is open */
   declare _data: Space | null
   _dataModal: Ref<AppModal> = createRef()
-  /** The default space (docs/SPACES.md, "Presenting spaces") */
+  /** The default space (docs/CHURCHES.md, "The default") */
   declare _defaultId: string | null
   declare _signIn: SignInState | null
   /** Moves on to another page (a test gives its own) */

@@ -1,7 +1,6 @@
 /**
  * What /s/<id> says to the crawlers and chat apps that fetch a share link to preview it. They
- * don't run the app, and the setlist is encrypted, so all they can be told is that a setlist
- * was shared. The page also asks not to be indexed.
+ * are told only that a setlist was shared, not which songs are in it. The page also asks not to be indexed.
  */
 
 const TITLE = 'A setlist shared with you'

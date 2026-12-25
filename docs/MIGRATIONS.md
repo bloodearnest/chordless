@@ -121,7 +121,7 @@ long as they might be there. Older clients skip what they do not know: a file in
 
 ## The register of teams (D1)
 
-The register of teams (`docs/SPACES.md`, "The register of teams") is a D1 database in Cloudflare, whose
+The register of teams is a D1 database in Cloudflare, whose
 tables are the files in `migrations/`, numbered (`0001_...sql`), applied in order by the deploy
 (`wrangler d1 migrations apply`, after `wrangler deploy`) and for development by `just db-local`.
 Roll forward only, as everywhere: a change is a new file, never an edit of one that has been applied. It

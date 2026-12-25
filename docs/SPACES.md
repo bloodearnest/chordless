@@ -10,12 +10,12 @@ record in the registry of spaces on the device. There are two kinds.
 |---|---|---|
 | Whose | one account's own | a team of a church: the church's library of songs, the team's setlists |
 | Kept on Chordless | the account's personal library and setlists (D1, R2) | the church's library and the team's setlists (D1, R2) |
-| Who may do what | the person | the church's roles: admin, writer (a worship leader), reader (`docs/CHURCH_TEAM_DESIGN.md`) |
+| Who may do what | the person | the church's roles: admin, writer (a worship leader), reader (`docs/CHURCHES.md`) |
 | On a device | made automatically; moves to Chordless at its first sync once signed in (`switch-to-chordless.ts`) | made for each team the person follows (`team-memberships.ts`) |
 | Sync | `docs/SYNC_ARCHITECTURE.md`, `docs/CENTRAL_STORAGE.md` | the same, through the church's routes (`worker/src/church.ts`, `team-setlists.ts`) |
 
 A team is always a church's: there is no team of no church, no Drive folder behind a space, no invite code of a Drive team. People,
-roles, invitations and teams are managed on the church's page (`docs/CHURCH_UI.md`); the old team-space routes and tables are gone
+roles, invitations and teams are managed on the church's page (`docs/CHURCHES.md`); the old team-space routes and tables are gone
 (`migrations/0031_drop_drive.sql`).
 
 ## Principle
@@ -45,7 +45,7 @@ needs no chart copied (it is refused by the page where it makes no sense).
 
 ## Export and import
 
-The This device page's data section (`docs/CHURCH_UI.md`): a person's own Personal library, and, for a church admin, the whole church (songs,
+The This device page's data section (`docs/CHURCHES.md`): a person's own Personal library, and, for a church admin, the whole church (songs,
 setlists, teams, people) can be exported to a zip and imported again; an import adds what is missing and deletes nothing, and lists the
 people in a church's file who are not members yet, to be invited one by one.
 

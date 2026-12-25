@@ -12,7 +12,7 @@ import { SpaceDefaultEvent, SpaceSyncedEvent } from './space-card.ts'
 import './song-sync-progress.ts'
 
 /**
- * A church on the Account page (docs/CHURCH_UI.md): its name, what the person is in it, each of their teams with how many
+ * A church on the Account page (docs/CHURCHES.md): its name, what the person is in it, each of their teams with how many
  * setlists it has and which is the default, how much there is, when it last synced, Sync (every team of it), and Open, to the
  * church's own page. A church is one library whichever of its teams are on this device; a team is a name and its setlists.
  *
@@ -33,7 +33,7 @@ export class ChurchCard extends LitElement {
   /** The teams of the church on this device: the spaces they are kept in */
   declare spaces: Space[]
   declare signIn: string | null
-  /** The id of the default space (docs/CHURCH_UI.md, "The default") */
+  /** The id of the default space (docs/CHURCHES.md, "The default") */
   declare defaultId: string | null
   declare _summaries: Map<string, SpaceSummary>
   declare _syncing: boolean
