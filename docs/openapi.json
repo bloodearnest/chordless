@@ -1446,6 +1446,11 @@
                   "enum": ["private, no-cache"]
                 }
               },
+              "X-Chordless-Account": {
+                "schema": {
+                  "type": "string"
+                }
+              },
               "Vary": {
                 "schema": {
                   "type": "string",
@@ -1483,6 +1488,11 @@
                 "schema": {
                   "type": "string",
                   "enum": ["private, no-cache"]
+                }
+              },
+              "X-Chordless-Account": {
+                "schema": {
+                  "type": "string"
                 }
               },
               "Vary": {
@@ -1723,6 +1733,245 @@
           },
           "403": {
             "description": "Cross-origin request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Personal storage is not available",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/account/setlists/background-batch": {
+      "post": {
+        "tags": ["internal"],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "writeBackgroundPersonalSetlists",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "X-Chordless-Account",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ops": {
+                    "type": "array",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": ["setlist"]
+                            },
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                            },
+                            "baseVersion": {
+                              "type": ["integer", "null"],
+                              "exclusiveMinimum": 0
+                            },
+                            "op": {
+                              "type": "string",
+                              "enum": ["put"]
+                            },
+                            "record": {
+                              "type": "object",
+                              "additionalProperties": {},
+                              "description": "A setlist record with setlistId equal to id. Use a null baseVersion to create it. The body object and the entire songs array may each contain up to 64 KiB of UTF-8 JSON."
+                            }
+                          },
+                          "required": ["kind", "id", "baseVersion", "op", "record"]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": ["setlist"]
+                            },
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                            },
+                            "baseVersion": {
+                              "type": ["integer", "null"],
+                              "exclusiveMinimum": 0
+                            },
+                            "op": {
+                              "type": "string",
+                              "enum": ["delete"]
+                            }
+                          },
+                          "required": ["kind", "id", "op"]
+                        }
+                      ]
+                    },
+                    "maxItems": 100
+                  }
+                },
+                "required": ["ops"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One result per change, in order, including rejected changes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["ok"]
+                              },
+                              "version": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            },
+                            "required": ["status", "version"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["invalid"]
+                              },
+                              "error": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["status", "error"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["missing"]
+                              }
+                            },
+                            "required": ["status"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["conflict"]
+                              },
+                              "current": {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/components/schemas/PersonalSetlist"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": ["status", "current"],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "required": ["results"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid JSON, object or batch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Cross-origin request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Missing or changed sync account",
             "content": {
               "application/json": {
                 "schema": {
@@ -10023,6 +10272,11 @@
                   "type": "string",
                   "enum": ["private, no-cache"]
                 }
+              },
+              "X-Chordless-Account": {
+                "schema": {
+                  "type": "string"
+                }
               }
             },
             "content": {
@@ -10119,6 +10373,11 @@
                 "schema": {
                   "type": "string",
                   "enum": ["private, no-cache"]
+                }
+              },
+              "X-Chordless-Account": {
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -10398,6 +10657,278 @@
           },
           "404": {
             "description": "Resource unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Teams are not available",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/teams/{teamId}/background-batch": {
+      "post": {
+        "tags": ["internal"],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "operationId": "writeBackgroundTeamSetlists",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "required": true,
+            "name": "teamId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "X-Chordless-Account",
+            "in": "header"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ops": {
+                    "type": "array",
+                    "items": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": ["setlist"]
+                            },
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                            },
+                            "baseVersion": {
+                              "type": ["integer", "null"],
+                              "exclusiveMinimum": 0
+                            },
+                            "op": {
+                              "type": "string",
+                              "enum": ["put"]
+                            },
+                            "record": {
+                              "type": "object",
+                              "additionalProperties": {},
+                              "description": "A setlist record with setlistId equal to id. Use a null baseVersion to create it. The body object and the entire songs array may each contain up to 64 KiB of UTF-8 JSON."
+                            }
+                          },
+                          "required": ["kind", "id", "baseVersion", "op", "record"]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": ["setlist"]
+                            },
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+                            },
+                            "baseVersion": {
+                              "type": ["integer", "null"],
+                              "exclusiveMinimum": 0
+                            },
+                            "op": {
+                              "type": "string",
+                              "enum": ["delete"]
+                            }
+                          },
+                          "required": ["kind", "id", "op"]
+                        }
+                      ]
+                    },
+                    "maxItems": 100
+                  }
+                },
+                "required": ["ops"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "One result per change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["ok"]
+                              },
+                              "version": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            },
+                            "required": ["status", "version"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["invalid"]
+                              },
+                              "error": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["status", "error"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["missing"]
+                              }
+                            },
+                            "required": ["status"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["conflict"]
+                              },
+                              "current": {
+                                "anyOf": [
+                                  {
+                                    "$ref": "#/components/schemas/PersonalSetlist"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": ["status", "current"],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["forbidden"]
+                              },
+                              "error": {
+                                "type": "string"
+                              }
+                            },
+                            "required": ["status", "error"],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "required": ["results"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Cross-origin request or insufficient permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Missing or changed sync account",
             "content": {
               "application/json": {
                 "schema": {

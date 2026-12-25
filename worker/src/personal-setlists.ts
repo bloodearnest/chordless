@@ -13,8 +13,9 @@ import type { SpaceOp, SpaceOpResult, SpaceSetlist } from '../../src/js/space-da
 import { ulid } from '../../src/js/ulid.ts'
 import type { D1Db } from './d1.ts'
 import type { Env } from './env.ts'
-import { conditionalJson, isRecord, jsonResponse } from './http.ts'
+import { isRecord, jsonResponse } from './http.ts'
 import { SETLIST_ID } from './personal-contract.ts'
+import { setlistSnapshot } from './setlist-account.ts'
 import { writeSetlistBatch } from './setlist-batch.ts'
 import { Invalid, parseSetlist } from './space-data.ts'
 import { fromRow, type SetlistRow } from './team-setlists.ts'
@@ -147,7 +148,7 @@ export async function listPersonalSetlists(db: D1Db, account: string, request: R
   // Kept by the browser and the service worker, and asked again each time (a 304 if nothing changed), as the
   // Team data is. Private: it is one person's, so a shared cache must not keep it for anyone else
   const data = { setlists: results.map(fromRow) }
-  return conditionalJson(request, data, 'private, no-cache')
+  return setlistSnapshot(request, data, account)
 }
 
 export async function writePersonalSetlists(db: D1Db, account: string, request: Request, env: Env) {

@@ -54,6 +54,18 @@ No version is retired today. When adding v2, resolve the major from the URL in
 `retiredBusinessApi` before dispatch. Verify [protected releases and rollback targets](BETA_CHANNEL.md#which-versions-stay-live)
 before changing the policy. A build or channel header cannot change a URL's major.
 
+## Account checks for queued setlists
+
+Personal setlist and team data reads return `X-Chordless-Account` on both 200 and 304. This is the
+opaque account ID of the authenticated reader. Two accounts can have identical snapshots and ETags.
+A background sender must use the ID associated with the edit when queued. If unknown, leave the edit
+for the page. Never infer it from the next successful request.
+
+The two `background-batch` routes require this header. After authentication a missing or different
+ID returns HTTP 412 before applying any operation. The usual permissions and version checks still
+apply. The original batch routes stay compatible with released clients. An older Worker cannot
+handle the new paths. Never retry a background write on an original route, even after rollback.
+
 ## What runs today
 
 Hono handles the following internal operations.
@@ -65,6 +77,7 @@ Hono handles the following internal operations.
 | GET, PUT | `/api/account/library` | Read the library counts or ensure the library exists |
 | GET | `/api/account/setlists` | Read personal setlists in date and id order |
 | POST | `/api/account/setlists/batch` | Apply up to 100 changes in order |
+| POST | `/api/account/setlists/background-batch` | Apply a batch only for the expected account |
 | GET, PUT | `/api/account/overlays` | Read or replace personal settings and overlays at a given version |
 
 The library song operations below are available at both `/api/libraries/{scopeId}/songs`
@@ -132,6 +145,7 @@ limit applies after trimming, regardless of the text’s UTF-8 byte length.
 | POST | `/api/church-invites/join` | Redeem an invitation as the signed-in person |
 | GET | `/api/teams/{teamId}/data` | Read setlists and people with an ETag and `private, no-cache` |
 | POST | `/api/teams/{teamId}/batch` | Apply up to 100 changes with a result for each |
+| POST | `/api/teams/{teamId}/background-batch` | Apply a batch only for the expected account |
 
 A team's setlist may be written by an admin of the church, the worship leader who leads it, or a worship leader on the
 team (`docs/PERSONAL_LAYER.md`, "Who controls a setlist"). A change by anyone else has the result `forbidden`.

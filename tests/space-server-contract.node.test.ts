@@ -47,9 +47,39 @@ type Leaders = { leaderId: string | null; leaderName: string | null }[]
 /** A server to compare with: what it writes, and what it holds */
 interface RealServer {
   close(): void
+  snapshot(etag?: string): Promise<Response>
+  background(ops: SpaceOp[], account?: string): Promise<Response>
   postBatch(body: unknown): Promise<Response>
   write(ops: SpaceOp[]): Promise<SpaceOpResult[]>
   list(): Promise<SpaceSetlist[]>
+}
+
+const accountHeader = 'X-Chordless-Account'
+
+function backgroundRoutes(env: Env, token: string, path: string, read: string) {
+  const headers = { Authorization: `Bearer ${token}` }
+  return {
+    snapshot: (etag?: string) =>
+      contractRequest(
+        new Request(`https://example.test${path}${read}`, {
+          headers: etag ? { ...headers, 'If-None-Match': etag } : headers,
+        }),
+        env
+      ),
+    background: (ops: SpaceOp[], account?: string) =>
+      modelRequest(
+        new Request(`https://example.test${path}/background-batch`, {
+          method: 'POST',
+          headers: {
+            ...headers,
+            'Content-Type': 'application/json',
+            ...(account === undefined ? {} : { [accountHeader]: account }),
+          },
+          body: JSON.stringify({ ops }),
+        }),
+        env
+      ),
+  }
 }
 
 /** The Worker, with a person who has a library holding the model's songs */
@@ -88,6 +118,7 @@ async function personalServer(): Promise<RealServer> {
   const postBatch = (body: unknown) => send('POST', '/api/account/setlists/batch', body)
   return {
     close: () => sql.close(),
+    ...backgroundRoutes(env, token, '/api/account/setlists', ''),
     postBatch,
     async write(ops: SpaceOp[]): Promise<SpaceOpResult[]> {
       personalChanges.parse({ ops })
@@ -143,6 +174,7 @@ async function churchServer(): Promise<RealServer> {
       .run(library, `uuid-${song}`, song, now)
   return {
     close: () => sql.close(),
+    ...backgroundRoutes(env, token, `/api/teams/${team}`, '/data'),
     postBatch: body => contractRequest(request('POST', `/api/teams/${team}/batch`, body), env),
     async write(ops) {
       const response = await modelRequest(request('POST', `/api/teams/${team}/batch`, { ops }), env)
@@ -279,6 +311,42 @@ for (const [name, make, leaders] of [
   ["a person's setlists", personalServer, PERSONAL_LEADERS],
   ["a church team's setlists", churchServer, CHURCH_LEADERS],
 ] as const) {
+  test(`background batches for ${name} require the account that read the snapshot`, async () => {
+    const real = await make()
+    try {
+      const snapshot = await real.snapshot()
+      const account = snapshot.headers.get(accountHeader)
+      const etag = snapshot.headers.get('ETag')
+      assert.ok(account && etag)
+      const unchanged = await real.snapshot(etag)
+      assert.equal(unchanged.status, 304)
+      assert.equal(unchanged.headers.get(accountHeader), account)
+      await fc.assert(
+        fc.asyncProperty(recordArb('L1', leaders), fc.boolean(), async (record, mismatch) => {
+          const ops: SpaceOp[] = [
+            { kind: 'setlist', op: 'delete', id: 'L1' },
+            { kind: 'setlist', op: 'put', id: 'L1', baseVersion: null, record },
+          ]
+          const previous = await real.list()
+          const rejected = await real.background(ops, mismatch ? 'another-account' : undefined)
+          assert.equal(rejected.status, 412)
+          assert.deepEqual(await real.list(), previous)
+          const accepted = await real.background(ops, account)
+          assert.equal(accepted.status, 200)
+          assert.deepEqual((await real.list()).map(content), [content({ ...record, version: 1 })])
+          const stale = await real.background(ops.slice(1), account)
+          assert.equal(
+            ((await stale.json()) as { results: SpaceOpResult[] }).results[0].status,
+            'conflict'
+          )
+        }),
+        params
+      )
+    } finally {
+      real.close()
+    }
+  })
+
   test(`a bad change leaves its neighbours intact in ${name}`, async () => {
     await fc.assert(
       fc.asyncProperty(

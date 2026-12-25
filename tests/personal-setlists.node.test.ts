@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import type { Env } from '../worker/src/env.ts'
 import { personalLibrary, personalList, personalResults } from '../worker/src/personal-contract.ts'
 import { handleRequest } from '../worker/src/router.ts'
-import { signAccessToken } from '../worker/src/session-tokens.ts'
+import { issueSession, signAccessToken } from '../worker/src/session-tokens.ts'
 import { d1Db } from './d1-db.ts'
 
 const key = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64')
@@ -102,6 +102,7 @@ test('a person has a library and setlists of their own, and nobody else sees the
     '/api/account/library/batch',
     '/api/account/setlists',
     '/api/account/setlists/batch',
+    '/api/account/setlists/background-batch',
   ]) {
     assert.equal((await send('me', 'HEAD', path)).status, 404)
     const wrong = await send('me', 'PATCH', path)
@@ -161,6 +162,26 @@ test('a person has a library and setlists of their own, and nobody else sees the
   assert.equal(again.headers.get('Cache-Control'), 'private, no-cache')
   assert.equal(again.headers.get('ETag'), etag)
   assert.equal(again.headers.get('Vary'), 'Authorization')
+  // The page queued a new setlist as me, but the browser now sends your cookie.
+  // Both accounts have identical snapshots, so the ETag alone cannot tell them apart.
+  const yoursNow = await issueSession(db, env, { accountId: 'you', email: 'you@example.com' })
+  const switched = await handleRequest(
+    new Request('https://example.test/api/account/setlists/background-batch', {
+      method: 'POST',
+      headers: {
+        Cookie: `__Host-chordless_session=${yoursNow.refresh_token}`,
+        'Content-Type': 'application/json',
+        'X-Chordless-Account': first.headers.get('X-Chordless-Account') ?? '',
+      },
+      body: JSON.stringify({ ops: [put(null)] }),
+    }),
+    env,
+    { waitUntil() {} }
+  )
+  assert.equal(switched.status, 412)
+  assert.deepEqual(await list('me'), [])
+  assert.deepEqual(await list('you'), [])
+
   // (what is written, and what is refused, is kept by nobody)
   const written = await send('me', 'POST', '/api/account/setlists/batch', { ops: [] })
   assert.equal(written.headers.get('Cache-Control'), 'private, no-store')
