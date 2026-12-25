@@ -50,7 +50,7 @@ test.describe('A song with several versions', () => {
       await page.goto('/songs')
       await expect(page.locator('song-card')).toHaveCount(3)
       const card = page.locator('song-card', { hasText: 'Bravo Song' })
-      await expect(card).toContainText('2 versions')
+      await expect(card).toContainText('2 variants')
 
       await page.locator('#song-search').fill('hallelujah')
       await expect(page.locator('song-card')).toHaveCount(1)

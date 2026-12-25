@@ -36,7 +36,7 @@ A record from before December 2026 can still carry fields of its Google Drive fi
 ## Song
 
 - **`uuid` is one version; `id` is the song.** `id` is worked out from the CCLI number, or the title where there is none, so every version of a song has the same one (`ccli-…`, `title-…`).
-- **`variantOf`, `isDefault` and `variantLabel`** say which version it was made from, which one is used when nobody chooses, and what it is called. "Version" is the app's word and "variant" the code's (SONG_VERSIONS.md).
+- **`variantOf`, `isDefault` and `variantLabel`** say which variant it was made from, which one is used when nobody chooses, and what it is called. (Older docs say "version" for a variant: SONG_VERSIONS.md.)
 - **`importSource` is where a song came from** (SongSelect, a file, something pasted), **never how it arrived**: not a sync, a copy between spaces, or a zip. Whatever carries a song keeps its source, date and importer (`song-source.ts`).
 - **`importDate` is not when it was added**, on a device that downloaded it: there it is when the library's copy last changed. `created` is when it was added and by whom, as the library says. Sync writes it and never sends it.
 - **`libraryHash`, `libraryMetadataHash` and `libraryAttempts`** are what this device last agreed with the library, and what it has sent with no answer. What goes into those hashes is a stored format (SYNC_ARCHITECTURE.md).

@@ -113,7 +113,7 @@ space and the church's name ("Grace Church's library") in a church: each side is
 >   { $library } will be changed to match this device. Its current version stays in the song's history.
 > - **Use the version in { $library }**
 >   This device will change to match it.
->   - ◉ Keep the version on this device as another version of the song *(the default)*
+>   - ◉ Keep the version on this device as a variant of the song *(the default)*
 >   - ○ Discard the changes made on this device
 >     *This device's changes to "{ $title }" will be deleted. This can't be undone.*
 > - **Decide later**
