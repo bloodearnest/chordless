@@ -39,10 +39,18 @@ The people who may change the shared setlist are:
 Everyone else has the personal layer and nothing more. They see the setlist, play it, and fit it to themselves.
 
 **Someone else's setlist is asked about first** (`edit-scope-dialog.ts`, `SetlistPage.askScope`). The worry is another
-leader's setlist changed by accident, so whoever may change a setlist they do not lead, an admin too, is asked when they turn
-on edit mode, add a song, or edit the setlist's details: **Just for me**, which is the personal layer as anyone else has
-it, or **Change it for everyone**. "Everyone" holds while the page is open; "just for me" is asked again the next time. The
-one who leads it is asked nothing.
+leader's setlist changed by accident, so whoever may change a setlist they do not lead, an admin too, is asked as they make a
+change that everyone would have. **Turning on edit mode asks nothing** (user, 2026-12-25): much of it is for oneself (a capo,
+the tuning, which sections show), and it offers the rest as it does to the leader. What asks:
+
+- moving or removing a song, and changing its key, tempo, structure or version, and the setlist's details: these have no personal
+  form, so the answer is **Change it for everyone** or to close the question, which changes nothing;
+- adding a song, and putting a song back to its defaults: **Just for me** (the song is added for oneself; the key and tempo are
+  left as they are) or **Change it for everyone**.
+
+"Everyone" holds while the page is open; anything else is asked again the next time. The one who leads it is asked nothing, and
+nobody is about a song they added for themselves. A **shared annotation** is not asked about either: it takes nothing away, and
+"Everyone" is chosen for it in its editor, where "Just me" is the default.
 
 The Worker refuses a change from anyone else (`worker/src/team-setlists.ts`); it cannot know whether the person was asked.
 Adding a song to a setlist from Import Songs, or updating one from an email, is not asked about: the setlist is chosen by name there.
@@ -60,8 +68,8 @@ Only the people above change these:
 - **shared annotations**: those made with "Everyone" (`SetlistEntry.annotations`).
 
 The point is **protection against accidents**, not a question of trust: a key knocked while someone tries
-to scroll should not reach the whole band. So the controls are not offered to anyone else, nor to those who may
-change someone else's setlist until they say that they mean to.
+to scroll should not reach the whole band. So the controls are not offered to anyone else, and those who may
+change someone else's setlist are asked whether they mean to.
 
 A last-minute change must still be possible for the leader, and for the person who has to cover for them
 (an admin). For everyone else the personal layer is the way to adapt, which is why it has to be good.

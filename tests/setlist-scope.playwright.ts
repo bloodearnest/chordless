@@ -1,5 +1,7 @@
-// A worship leader opens a setlist another leader of the team leads: they are asked who a change is for before they make one
+// A worship leader opens a setlist another leader of the team leads: they are asked before a change that everyone would have, and not for edit mode
+import type { Locator } from '@playwright/test'
 import { enterEditMode, expect, seedSetlist, test } from './fixtures.ts'
+import { must } from './must.ts'
 
 /** The seeded setlist, in a church team the person using the device is a worship leader on, led by Ruth */
 async function openRuths(page) {
@@ -25,7 +27,7 @@ for (const [width, height] of [
   [320, 568],
   [900, 1000],
 ])
-  test(`another leader’s setlist is changed only once you say who it is for, at ${width}px`, async ({
+  test(`another leader’s setlist is changed only once you say that you mean to, at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height })
@@ -38,7 +40,30 @@ for (const [width, height] of [
       )
     }
     const question = page.locator('edit-scope-dialog app-modal')
+    const key = page.locator('song-card key-selector .picker-button').first()
+    // Pressed with the mouse where it is: just after a dialog closes, click() can scroll the page to a song (docs/TESTING.md)
+    const press = async (target: Locator) => {
+      const box = must(await target.boundingBox())
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    }
+    const setKey = async () => {
+      await press(key)
+      const other = page
+        .locator('song-card key-selector dialog[open] [role="option"]:not(.selected)')
+        .first()
+      await expect(other).toBeVisible()
+      await press(other)
+    }
+
+    // Edit mode is anyone's, and asks nothing
     await toggle()
+    await expect(header).toHaveAttribute('edit-mode', '')
+    await expect(question.getByText('This is Ruth’s setlist')).toBeHidden()
+    await expect(page.locator('song-card .delete-button').first()).toBeVisible()
+
+    // A key is everyone's: closing the question leaves it as it was
+    const before = await key.innerText()
+    await setKey()
     await expect(question.getByText('This is Ruth’s setlist')).toBeVisible()
     if (process.env.SCOPE_SHOTS)
       await page.screenshot({ path: `${process.env.SCOPE_SHOTS}/scope-${width}.png` })
@@ -49,22 +74,18 @@ for (const [width, height] of [
         return box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight
       })
     ).toBe(true)
+    await expect(page.getByRole('button', { name: 'Just for me' })).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(question.getByText('This is Ruth’s setlist')).toBeHidden()
+    await expect(key).toHaveText(before)
 
-    // Just for me: edit mode, with none of what everyone has to change
-    await page.getByRole('button', { name: 'Just for me' }).click()
-    await expect(header).toHaveAttribute('edit-mode', '')
-    await expect(page.locator('song-card .delete-button')).toHaveCount(0)
-    await toggle()
-    await expect(header).not.toHaveAttribute('edit-mode', '')
-
-    // For everyone: the setlist can be changed, and it is not asked again
-    await toggle()
+    // For everyone: it is changed, and it is not asked again
+    await setKey()
     await page.getByRole('button', { name: 'Change it for everyone' }).click()
-    await expect(page.locator('song-card .delete-button').first()).toBeVisible()
-    await toggle()
-    await expect(header).not.toHaveAttribute('edit-mode', '')
-    await toggle()
-    await expect(header).toHaveAttribute('edit-mode', '')
+    await expect(key).not.toHaveText(before)
+    const changed = await key.innerText()
+    await setKey()
+    await expect(key).not.toHaveText(changed)
     await expect(question.getByText('This is Ruth’s setlist')).toBeHidden()
   })
 

@@ -285,6 +285,7 @@ describe('the setlist page', () => {
 
     it('adds a song for themselves alone, marked local, and may then change and remove it', async () => {
       const setlist = await open(2)
+      page._mayControl = false
       page._controls = false
       page._decideControls = async () => false
 
@@ -303,6 +304,7 @@ describe('the setlist page', () => {
 
     it('cannot reorder, remove or re-key the songs everyone has', async () => {
       const setlist = await open(3)
+      page._mayControl = false
       page._controls = false
       const before = await saved(setlist.id)
 

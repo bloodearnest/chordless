@@ -1,13 +1,15 @@
 /**
  * Someone who may change a setlist that another person leads is asked who the change is for before they do (docs/PERSONAL_LAYER.md,
- * "Who controls a setlist"): on turning on edit mode, adding a song, and editing the setlist's details.
+ * "Who controls a setlist"): on moving, changing, adding or removing a song, and editing the setlist's details. Not on turning on edit mode.
  */
 import { expect } from '@open-wc/testing'
 import { type AppHeader, EditModeToggleEvent } from '../src/components/app-header.ts'
+import type { AppModal } from '../src/components/app-modal.ts'
 import type { EditScopeDialog } from '../src/components/edit-scope-dialog.ts'
 import type { KeySelector } from '../src/components/key-selector.ts'
 import type { SetlistInfoDialog } from '../src/components/setlist-info-dialog.ts'
 import type { SongBar } from '../src/components/song-bar.ts'
+import type { SongStructureDialog } from '../src/components/song-structure-dialog.ts'
 import type { Person, Setlist, SongWithContent, Space, TeamLink } from '../src/js/data-types.ts'
 import { must, useSetlistPage } from './setlist-page-harness.ts'
 import { waitUntil } from './test-helpers.ts'
@@ -51,59 +53,144 @@ describe('the setlist page: a setlist someone else leads', () => {
   const delta = (): SongWithContent =>
     ({ ...rig.songs[3], metadata: { key: 'D' }, parsed: { metadata: { key: 'D' } } }) as never
 
-  it('names the leader, and changes the setlist for everyone once told to, without asking again', async () => {
-    const setlist = await open()
-    await rig.page.moveSong(0, 2)
-    expect((await songsOf(setlist.id))[0].songId, 'nothing moves unasked').to.equal(rig.songs[0].id)
-
-    toggle()
-    await waitUntil(asking, 'the question')
-    expect(dialog()._question.leader).to.equal('Ruth')
-    expect(rig.page.overview.editMode).to.equal(false)
-    await answer('scope-everyone')
-    await waitUntil(() => rig.page.overview.editMode, 'edit mode')
-    expect(rig.page.overview.component?.controls).to.equal(true)
-    await rig.page.moveSong(0, 2)
-    expect((await songsOf(setlist.id))[2].songId).to.equal(rig.songs[0].id)
-
-    toggle()
-    toggle()
-    expect(rig.page.overview.editMode, 'at once').to.equal(true)
-    // (a sync that brings a new version does not ask again either)
-    await rig.page._settleControls(must(rig.page.currentSetlist))
-    expect(rig.page._controls).to.equal(true)
-    rig.page.overview.setEditMode(false)
-  })
-
-  it('keeps edit mode to yourself with “just for me”, and asks the next time', async () => {
-    const setlist = await open()
-    rig.page.showSong(0, true)
-    toggle()
-    await answer('scope-me')
-    await waitUntil(() => document.body.classList.contains('edit-mode'), 'edit mode')
-    expect(must($<KeySelector>('#key-selector')).editMode).to.equal(false)
-    expect(must($<SongBar>('#song-bar')).leader).to.equal(false)
-    await rig.page.handleKeyChange('A')
-    expect((await songsOf(setlist.id))[0].key).to.equal('G')
-    toggle()
-    expect(asking()).to.equal(false)
-
-    toggle()
-    await answer('scope-everyone')
-    await waitUntil(() => must($<KeySelector>('#key-selector')).editMode, 'the key to be theirs')
-    expect(must($<SongBar>('#song-bar')).leader).to.equal(true)
-    toggle()
-  })
-
-  it('stays out of edit mode when the question is closed', async () => {
-    await open()
-    toggle()
+  const closeQuestion = async () => {
     await waitUntil(asking, 'the question')
     dialog()._modal.value?.close()
     await waitUntil(() => !asking(), 'the question to close')
-    await rig.flush()
-    expect(rig.page.overview.editMode).to.equal(false)
-    expect(rig.page._controls).to.equal(false)
+  }
+
+  it('turns on edit mode with nothing asked, and offers what the leader has', async () => {
+    await open()
+    toggle()
+    expect(rig.page.overview.editMode, 'at once').to.equal(true)
+    expect(rig.page.overview.create(rig.page.songs).controls).to.equal(true)
+    toggle()
+
+    rig.page.showSong(0, true)
+    toggle()
+    expect(document.body.classList.contains('edit-mode'), 'at once').to.equal(true)
+    expect(asking()).to.equal(false)
+    expect(must($<KeySelector>('#key-selector')).editMode).to.equal(true)
+    await waitUntil(() => must($<SongBar>('#song-bar')).leader, 'the bar to offer the structure')
+    // What is one's own is changed without a question
+    rig.page._capoEnabled = true
+    await rig.page.handleCapoChange(2)
+    expect(rig.page.songs[0].currentCapo).to.equal(2)
+    expect(asking()).to.equal(false)
+    toggle()
+  })
+
+  it('names the leader when a song is moved, and changes the setlist once told to, without asking again', async () => {
+    const setlist = await open()
+    const first = rig.songs[0].id
+    let moving = rig.page.moveSong(0, 2)
+    await waitUntil(asking, 'the question')
+    expect(dialog()._question).to.deep.equal({ leader: 'Ruth', sharedOnly: true })
+    await closeQuestion()
+    await moving
+    expect((await songsOf(setlist.id))[0].songId, 'nothing moves if it is closed').to.equal(first)
+
+    moving = rig.page.moveSong(0, 2)
+    await answer('scope-everyone')
+    await moving
+    expect((await songsOf(setlist.id))[2].songId).to.equal(first)
+
+    await rig.page.changeSongKeyInSetlist(0, 'F')
+    expect((await songsOf(setlist.id))[0].key, 'not asked again').to.equal('F')
+    // (a sync that brings a new version does not ask again either)
+    await rig.page._settleControls(must(rig.page.currentSetlist))
+    expect(rig.page._controls).to.equal(true)
+  })
+
+  /** Each change that everyone would have, and what of the setlist it changes */
+  const changes: [string, () => Promise<unknown>][] = [
+    ['its key, in the overview', () => rig.page.changeSongKeyInSetlist(0, 'F')],
+    ['its key, on the song', () => rig.page.handleKeyChange('F')],
+    ['its tempo', () => rig.page.handleBPMChange(133)],
+    ['its structure', () => rig.page.chooseSongStructure(0)],
+    [
+      'taking it out',
+      () => rig.page.showDeleteSongConfirmation(0, rig.page.songs[0]) as Promise<unknown>,
+    ],
+  ]
+  for (const [what, change] of changes)
+    it(`asks before a change to a song that everyone would have: ${what}`, async () => {
+      const setlist = await open()
+      rig.page.showSong(0, true)
+      must($<SongStructureDialog>('#song-structure-dialog')).choose = async () => ({
+        from: 'chart',
+        edited: true,
+        steps: [],
+      })
+      must($<AppModal>('#delete-song-modal')).ask = async () => true
+      const before = await songsOf(setlist.id)
+
+      let changing = change()
+      await closeQuestion()
+      await changing
+      expect(await songsOf(setlist.id)).to.deep.equal(before)
+      expect(rig.page.songs[0].currentKey, 'nor is it shown changed').to.equal(before[0].key)
+
+      changing = change()
+      await answer('scope-everyone')
+      await changing
+      expect(await songsOf(setlist.id)).to.not.deep.equal(before)
+    })
+
+  it('changes the song that was meant, wherever a sync has put it while the question was open', async () => {
+    const setlist = await open()
+    const [first] = rig.songs
+    const changing = rig.page.changeSongKeyInSetlist(0, 'F')
+    await waitUntil(asking, 'the question')
+    await rig.db.updateSetlist(setlist.id, stored => {
+      stored.songs.push(...stored.songs.splice(0, 1))
+    })
+    await rig.page.applyChangedSetlist()
+    await answer('scope-everyone')
+    await changing
+    const songs = await songsOf(setlist.id)
+    expect(songs.filter(song => song.key === 'F').map(song => song.songId)).to.deep.equal([
+      first.id,
+    ])
+  })
+
+  it('puts back only what is one’s own when a song is reset “just for me”, and nothing if the question is closed', async () => {
+    const setlist = await open()
+    rig.page.showSong(0, true)
+    rig.page._capoEnabled = true
+    await rig.page.handleCapoChange(2)
+    await rig.db.updateSetlist(setlist.id, stored => {
+      stored.songs[0].key = 'F'
+    })
+    await rig.page.applyChangedSetlist()
+
+    let resetting = rig.page.resetCurrentSong()
+    await closeQuestion()
+    await resetting
+    expect(rig.page.songs[0].currentCapo).to.equal(2)
+
+    resetting = rig.page.resetCurrentSong()
+    await answer('scope-me')
+    await resetting
+    expect(rig.page.songs[0].currentCapo).to.equal(0)
+    expect((await songsOf(setlist.id))[0].key).to.equal('F')
+
+    resetting = rig.page.resetCurrentSong()
+    await answer('scope-everyone')
+    await resetting
+    expect((await songsOf(setlist.id))[0].key).to.equal(rig.page.songs[0].originalKey)
+  })
+
+  it('does not ask about a song they added for themselves, nor about an annotation for everyone', async () => {
+    const setlist = await open()
+    rig.page.songs[1]._setlistEntry.local = true
+    expect(await rig.page._agreeToChange(1)).to.equal(1)
+    expect(await rig.page.canShare()).to.equal(true)
+    await rig.page.setAnnotations(0, [
+      { id: 'a', anchor: { kind: 'song' }, body: { kind: 'text', text: 'Slowly' } } as never,
+    ])
+    expect((await songsOf(setlist.id))[0].annotations?.length).to.equal(1)
+    expect(asking()).to.equal(false)
   })
 
   it('asks before a song is added, which is then for whoever they said', async () => {

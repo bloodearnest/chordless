@@ -23,8 +23,8 @@ import type { RuntimeSong } from './runtime-songs.ts'
 export interface OverviewHost {
   readonly root: HTMLElement
   readonly songs: RuntimeSong[]
-  /** Whether the person using the device controls the setlist (and so may reorder it) */
-  readonly _controls: boolean
+  /** Whether the person using the device may change the setlist for everyone (and so may reorder it) */
+  readonly _mayControl: boolean
   /** The space the setlist is in */
   spaceId(): string
   readonly sections: { applyAll(): void }
@@ -56,7 +56,7 @@ export class OverviewController {
     this.host = host
     this.reorder = new OverviewReorder({
       root: host.root,
-      isEnabled: () => this.editMode && host._controls,
+      isEnabled: () => this.editMode && host._mayControl,
       onMove: (from, to) => host.moveSong(from, to),
     })
   }
@@ -66,7 +66,7 @@ export class OverviewController {
     const component = document.createElement('setlist-overview')
     component.songs = songs
     component.editMode = this.editMode
-    component.controls = this.host._controls
+    component.controls = this.host._mayControl
     component.spaceId = this.host.spaceId()
     this.attach(component)
     return component

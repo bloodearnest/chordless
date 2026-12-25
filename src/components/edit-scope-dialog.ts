@@ -11,14 +11,14 @@ export type EditScope = 'everyone' | 'me'
 /** What the question says: whose setlist it is, if that is known, and whether the change can be kept to oneself */
 export interface EditScopeQuestion {
   leader?: string
-  /** The change has no personal form (the setlist's date, its name): only "everyone" is offered */
+  /** The change has no personal form (a song's key, the order, the setlist's date): only "everyone" is offered */
   sharedOnly?: boolean
 }
 
 /**
  * Asked before someone who may change a setlist, but does not lead it, does (docs/PERSONAL_LAYER.md, "Who controls a setlist"): so
  * that nobody changes another leader's setlist by accident. The other answer keeps what they do to themselves, which is all that
- * someone playing in the band wants of edit mode, and is the one picked out.
+ * someone playing in the band wants when they add a song, and is the one picked out.
  *
  * Usage:
  *   <edit-scope-dialog id="edit-scope-dialog"></edit-scope-dialog>

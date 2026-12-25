@@ -48,9 +48,9 @@ export interface HeaderHost {
   readonly currentSongIndex: number
   readonly currentSetlist: Setlist | undefined
   readonly _capoEnabled: boolean
-  /** Whether the person controls the setlist: its songs' structures are theirs to set */
-  readonly _controls: boolean
-  /** Whether the person using the device may change this song for everyone (key, tempo): they control the setlist, or added it for themselves */
+  /** Whether the person may change the setlist for everyone: its songs' structures are theirs to set */
+  readonly _mayControl: boolean
+  /** Whether the person using the device may change this song for everyone (key, tempo): they may change the setlist, or added it for themselves */
   mayChangeSong(song: RuntimeSong | null | undefined): boolean
   /** How the guitar is tuned now: the setlist's, or the device's (docs/PERSONAL_LAYER.md) */
   effectiveTuning(): Tuning
@@ -199,7 +199,7 @@ export class SetlistHeader {
     bar.pitch = this.host._pitchEnabled
     if (!song) return
     bar.songIndex = this.host.currentSongIndex
-    bar.leader = this.host._controls
+    bar.leader = this.host._mayControl
     bar.hasForm = Boolean(songStructures(song.form))
     const structure = song._setlistEntry.structure
     bar.structure = structure ? runsFor(structure.steps, song.form) : null
