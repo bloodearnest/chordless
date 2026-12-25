@@ -110,6 +110,11 @@ describe('song-bar', () => {
     ])
   })
 
+  it('does not offer another annotation on a song that has one', async () => {
+    const element = await show({ songIndex: 3, annotated: true })
+    expect(root(element).querySelector('[data-menu="annotation"]')).to.equal(null)
+  })
+
   it('shows how the song is shown, and offers the four ways, the lead sheet only where it has one', async () => {
     const element = await show({ display: 'chords', sheetUnavailable: true })
     expect(box(element, 'show').getAttribute('aria-label')).to.equal('Show: Chords')

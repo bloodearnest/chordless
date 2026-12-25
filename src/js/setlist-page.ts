@@ -2882,6 +2882,11 @@ export class SetlistPage {
     await this.#changeEntry(index, entry => withAnnotations(entry, annotations), false)
   }
 
+  /** The annotations drawn have changed: the bar says whether the song has one on the whole of it */
+  annotationsShown() {
+    this.header.showAnnotated()
+  }
+
   /**
    * Whether the user can share an annotation on this setlist with everyone (docs/ANNOTATIONS.md). It is not asked about on someone
    * else's setlist: it takes nothing away, and the editor has them choose "Everyone" for it
