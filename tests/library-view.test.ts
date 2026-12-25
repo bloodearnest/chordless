@@ -296,6 +296,19 @@ describe('the library view, with a song open', function () {
 
     it('leaves the key picker alone when the song is closed while it is drawn again in the new key', async () => {
       await open()
+      const picker = control<KeySelector>('library-key-selector')
+      // The redraw in A is held, once it has begun, until the song has been closed
+      const { whenDefined } = customElements
+      let drawing = false
+      let release = () => {}
+      const held = new Promise<void>(resolve => {
+        release = resolve
+      })
+      customElements.whenDefined = async (name: string) => {
+        drawing = true
+        await held
+        return whenDefined.call(customElements, name)
+      }
       // (anything thrown in a promise nobody waits for would show up here, as the old code made one)
       const lost: unknown[] = []
       const onRejection = (event: PromiseRejectionEvent) => {
@@ -304,15 +317,19 @@ describe('the library view, with a song open', function () {
       }
       window.addEventListener('unhandledrejection', onRejection)
       try {
-        control<KeySelector>('library-key-selector').dispatchEvent(new KeyChangeEvent('A'))
-        // (back to the list straight away, before the song has been drawn in A)
+        picker.dispatchEvent(new KeyChangeEvent('A'))
+        await until(() => drawing, 'the song to be drawn again')
         view.route = { name: 'songs' }
-        await settle()
+        await until(() => !view._songOpen, 'the song to be closed')
+        release()
         await nothingFor(100)
       } finally {
+        release()
+        customElements.whenDefined = whenDefined
         window.removeEventListener('unhandledrejection', onRejection)
       }
       expect(lost).to.deep.equal([])
+      expect(picker.value).to.equal('G')
     })
 
     describe('the melody sheet', () => {
