@@ -19,7 +19,7 @@ mostly): they write a great deal of the code, but under human direction and
 review, and the design, the priorities and the decisions are the author's.
 
 The tests, the docs and the checks in CI are what keep that honest. There are
-3500+ automated tests, and they run on Linux and Windows, in the engines of
+6000+ automated tests, and they run on Linux and Windows, in the engines of
 Chrome, Edge and Safari, on every change, and on a Mac every day.
 
 ## Why Chordless?
@@ -158,11 +158,13 @@ components, no framework on top, and native browser features wherever possible.
 - **[Vite](https://vite.dev/)** serves the modules as they are in development (no build step
   there) and bundles them for production. The types are erasable syntax only, so Node can run
   the same files.
-- **Cloudflare Worker:** serves the files, handles Google sign-in, and runs the team and
-  share-link services. It streams traffic through and stores no song content. Infrastructure
-  that rarely changes is Terraform in [`infra/`](infra/README.md); deploys are wrangler's.
-- **Google Drive** is the remote storage, behind a storage interface that other backends can
-  implement.
+- **Cloudflare Worker:** serves the files, handles sign-in (with Google, or a code sent by
+  email), syncs each device's songs and setlists, and runs the church and share-link services.
+  Infrastructure that rarely changes is Terraform in [`infra/`](infra/README.md); deploys are
+  wrangler's.
+- **Cloudflare D1 and R2** are the remote storage. D1, a database, keeps accounts, churches and
+  setlists. R2, a file store, keeps song charts, lead sheets and pad audio. Both are private, and
+  only reached through the Worker, which checks who may read what.
 - **Tested at three levels** (Node, browser unit tests, Playwright end to end), with CI,
   linting, type checks and a dependency audit on every pull request. Changes reach `main`
   only through reviewed pull requests.
