@@ -350,3 +350,46 @@ test('a song the church already has, under another id, is taken in place of this
   assert.ok(songs.has('team-a-holy'), 'the one that is there was brought in by the pass after')
   assert.equal(songs.has('team-b-holy'), false)
 })
+
+test('a new device downloads up to four songs at once and saves each once', async () => {
+  const bundle = { format: 1, chordpro: '{title: Test}', musicxml: null }
+  const contentHash = await sha256Hex(JSON.stringify(bundle))
+  const songs = Array.from({ length: 12 }, (_, n) => ({
+    songUuid: `u${n}`,
+    songId: `title-${n}`,
+    title: `Song ${n}`,
+    version: 1,
+    contentHash,
+  }))
+  const saved: string[] = []
+  const db = {
+    async getAllSongs() {
+      return []
+    },
+    async getScore() {
+      return undefined
+    },
+    async getSong() {
+      return undefined
+    },
+    async saveLibraryBundle(record: SongRecord) {
+      saved.push(record.uuid)
+    },
+  } as unknown as ChordlessDB
+  let active = 0
+  let peak = 0
+  await syncPersonalLibrarySongs('fresh', db, {
+    origin: 'https://example.test',
+    async fetch(input) {
+      const path = new URL(String(input)).pathname
+      if (path.endsWith('/song-creators')) return Response.json({ creators: [] })
+      if (!path.endsWith('/bundle')) return Response.json({ songs })
+      peak = Math.max(peak, ++active)
+      await later()
+      active--
+      return Response.json({ song: songs.find(s => s.songUuid === path.split('/').at(-2)), bundle })
+    },
+  })
+  assert.deepEqual(saved.sort(), songs.map(s => s.songUuid).sort())
+  assert.equal(peak, 4)
+})
