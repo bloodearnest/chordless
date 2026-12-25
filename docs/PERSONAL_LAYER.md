@@ -1,13 +1,7 @@
 # The shared setlist and the personal layer
 
-Who may change what in a setlist, and what each person keeps for themselves. Written 2026-11-13 when
-the app first had to be thought of for several people: until then it had one user, who was the leader,
-the writer and the reader all at once, and the design mixed the three up. **Built** (updated 2026-12-03);
-"Today", below, says what, and "Not decided" what is not.
-
-The shared setlist is in D1 (docs/CENTRAL_STORAGE.md) and each person's overlay and settings sync privately
-through their own account, to their other devices (`overlay-sync.ts`, "What syncs", below). Google Drive is no
-longer part of any of it; where this page once spoke of Drive, it now speaks of the server.
+Who may change what in a setlist, and what each person keeps for themselves. **Built**, but for "Not decided". The shared setlist is in the Cloudflare D1 database (CENTRAL_STORAGE.md), and each
+person's own layer syncs privately through their account (`overlay-sync.ts`, "What syncs", below).
 
 The principle is in CLAUDE.md: *be permissive in the moment*. Nobody is stopped from adapting what they
 see to how they play; rights only decide **what reaches the shared setlist**. This is the model that
@@ -126,11 +120,7 @@ for those the space has, and the songs a person added are added again if the set
 
 ## Editing songs
 
-**Superseded by `docs/CHART_EDITOR.md` (2026-12-05).** A chart is changed in four reaches: the song fixed in place (an admin), a
-new version (a worship leader), this setlist only (a hidden variant, for those who control the setlist), and, undecided, just
-me. A setlist still keeps no text of a chart of its own (`chordproEdits`, which nothing wrote, was removed): a setlist-only
-edit is a hidden variant of the song that the entry names. A reader's change still stays on the device and is held back from
-sync. "A personal variant of a chart" (below) is the last slice of that design.
+A setlist keeps no text of a chart of its own. How a chart will be changed, by whom and for whom, is CHART_EDITOR.md (a plan).
 
 ## How I play it
 
@@ -146,9 +136,8 @@ switch themselves (**Custom**). These settings describe the person, so they sync
 | Other (keys, bass, anything at concert pitch) | no | no | no |
 | **Custom** | the person's choice | the person's choice | the person's choice |
 
-Choosing a type sets the switches; Custom shows them to change one by one. (They are already separate
-settings today: the musician type, the sections' defaults, and whether the capo control shows. A type is a
-preset that sets them, not a fact kept beside them.) A person with the capo on becomes a guitarist, one
+Choosing a type sets the switches; Custom shows them to change one by one. The switches are the truth, and a type only a
+preset over them. A person with the capo on becomes a guitarist, one
 who chose lyrics only a singer, anyone else "Other".
 
 **Guitarist.** Two things move the shapes, and they add:
@@ -178,62 +167,27 @@ as the capo is now.
 Working names:
 "Tuning", "Instrument", "Capo" and "Pitch"; "My key" was considered and is a letter, not an offset.
 
-## What goes away, and what changes
-
-- **A writer's change of key or tempo on someone else's setlist** is no longer offered. Today any writer
-  can. The person's way to a different key is how they play it (above).
-- **The read-only reset path** (a reader's changes replaced by the leader's, the "differs from official"
-  button, the revert) is gone (step 6): non-owners have no shared edits, a person's changes are in the
-  layer, and nothing is replaced. Changes a device made before stay until the leader next changes
-  the setlist, which replaces them as any pull does, without a notice.
-- **Conflicts become rare**: only the leader and someone covering for them can write the setlist's file.
-  The server's version wins, and the Worker's 409 on a write over a change made since the pull (built)
-  guards it. What is missing is telling the person whose change lost; a small notice, later.
-- **A merge for a setlist changed on both sides** (a leader's version as the base, the other's songs and
-  annotations added) was built as a pull request and **not merged**: with this model there is nothing
-  for it to do.
-
 ## Not decided
 
-- **Other writers changing the core properties.** The simple version above says they cannot. If teams
+- **Other writers changing the core properties.** A worship leader who is not on the setlist's team cannot. If teams
   want it, the options are, in the order I would try them: **suggestions** (a writer proposes, the leader
-  accepts each change: designed in SYNC_ARCHITECTURE.md), a **stand-in** (a writer confirms they are
-  changing it for the leader), and an **editors list** the leader chooses. None before the simple version
-  has been used by several people.
+  accepts each change) and an **editors list** the leader chooses.
 - **Hiding a shared song for oneself** (skipping one that does not apply to them). Not designed.
-- **A personal variant** of a chart.
+- **A personal variant** of a chart (CHART_EDITOR.md, "The last slice: Just me").
 
-## Today
+## Where it is kept
 
-What is built and will change:
-
-- Who controls a setlist is built (`src/js/setlist-control.ts`): key, tempo, order, removal and the
-  setlist's details are offered only to them, and non-owners' Add Song makes a local addition (`local`
-  on the entry: never sent to the shared setlist, a share or an export; it syncs only as the person's own overlay). A setlist whose leader
-  cannot be found is its creator's (`createdBy`), here and in the Worker's delete rule.
-  The read-only reset path (toast, "differs from official" button, revert) is removed.
-- Capo (for a song in a setlist, 0 to 11), the guitar tuning (device default, and per setlist), section display and
-  private annotations are in the personal layer. The first-use setup and Preferences ask "What do you
-  play?" (#193). The transposing instrument's pitch moves the chords and the lead sheet's notes.
-- "Everyone" annotations are for those who control the setlist; the rest have "Just me".
-- The overlays and the person's settings sync between their devices (`overlay-sync.ts`).
-- Shared annotations, the delete rule (whoever controls a setlist may delete it) and the
-  Worker's check of it, the 409 on a stale write, and the default space are built.
-
-## Implementation plan
-
-What is kept, and where (on the device, and synced as above except where the notes say; the types are presets over the switches, so the switches are
-the truth):
+Who controls a setlist is worked out in `src/js/setlist-control.ts`, for the page, and checked by the Worker. A song someone adds for themselves is an entry marked `local`. The rest:
 
 | What | Kept as | Notes |
 |---|---|---|
-| Start with lyrics only | `section_defaults` (as now) | the switch; `setMusicianType` sets it today |
-| Capo and tuning controls on | `enable_capo` (as now) | the switch; renamed in the UI |
-| Instrument pitch controls on | `enable_pitch` (new) | the switch |
+| Start with lyrics only | `section_defaults` | the switch |
+| Capo and tuning controls on | `enable_capo` | the switch |
+| Instrument pitch controls on | `enable_pitch` | the switch |
 | The type | `musician_type`: `singer`, `guitarist`, `transposing`, `general` (shown as Other), `custom` | `drummer` is read as `singer`; changing a switch by hand makes it `custom` (or the preset it now matches) |
-| Tuning, device default | `tuning` (semitones the shapes go up: 0, 1, 2) | |
+| Tuning, device default | `tuning` (semitones the shapes go up) | |
 | Tuning, this setlist | `setlist/local-state.ts`: `tuning`, null for the device's | |
-| Capo, a song | as now: per setlist, per song | added to the tuning |
+| Capo, a song | per setlist, per song | added to the tuning |
 | Pitch, device default | `pitch` (`concert`, `bb`, `eb`, `f`) | stored as the choice; the offset is derived |
 | Pitch, this setlist | `local-state.ts`: `pitch`, null for the device's | |
 | Pitch, a song | `local-state.ts`: by song, replaces the others | |
@@ -241,46 +195,6 @@ the truth):
 For a song the chords move by **tuning (setlist's, else the device's) + pitch offset (song's, else the
 setlist's, else the device's) − capo**, each only if its switch is on. The page works this out and
 gives the song display one number; a view with no setlist (the library) uses the device defaults. The
-chord display is not changed: the number is given to it as the one capo that does the same (`shapesFor`
-in the open #191), and Nashville numbers ignore it.
+chord display is given the one capo that does the same (`shapesFor`, `tuning.ts`), and Nashville numbers ignore it.
 
-Pull requests, in order, each building on `main` as it is:
-
-1. **"What do you play?"** (#193): the switches, the presets, Custom; the first-use setup and
-   Preferences (replacing the lyrics-only radios and the capo toggle); existing settings carried over;
-   no change to what is drawn. Header controls show or hide by the switches (the capo already does).
-   It has the types that have something to give, singer or drummer, guitarist, other and Custom; the
-   transposing instrument, and its switch, come with its pitch controls in step 3.
-2. **Guitarist** (built): tuning, the device default in Preferences and one per setlist in a row on the
-   overview, editable in edit mode (and shown out of it only when it is not standard), with the capo
-   added to it. The chords move up by the tuning and down
-   by the capo, given to the existing chord display as the one capo that does the same (`tuning.ts`:
-   `shapesFor`). The song's header says "Tuning: ..." when it is not standard, and the capo picker shows
-   the keys the shapes are played in, from the tuning. A setlist's tuning is in its local state
-   (`setlist/local-state.ts`), the device's in the `tuning` preference; with the capo and tuning
-   controls off there is no tuning at all. It replaces #191's single offset.
-3. **Transposing instrument** (built, the chords and the lead sheet's notes): the pitch (Concert, B♭,
-   E♭, F) as a device default in Preferences (when the pitch controls are on), one per setlist in a row on
-   the overview (editable in edit mode; shown out of it only when not concert pitch), and one per song
-   in a picker in the song's settings (replacing the other two). The chords move up by the pitch
-   (`instrument-pitch.ts`), with the tuning, and down by the capo, as the one capo that does the same
-   (`shapesFor`). The song's header says "Instrument: ..." when it is not concert pitch. The setlist's
-   pitch and each song's are in the setlist's local state, the device's in the `pitch` preference, the
-   switch in `enable_pitch`; the first-use setup and Preferences have the type "I play a B♭, E♭ or F
-   instrument". The lead sheet's notes, a horn player's too, are moved by the pitch alone (not the
-   tuning or the capo, which are about shapes): the whole sheet, in the setlist (`applyMelodyMode`) and in
-   the library (the device's pitch), and the notes shown in the chart's instrumental parts
-   (`song-section`'s `pitchUp`). A shown sheet is engraved again when the pitch changes.
-4. **Who controls a setlist** (built): the controls for key, tempo, order, removal and "Everyone"
-   annotations offered only to them. The page decides it once per setlist (`_controls`); the overview
-   shows plain text, no drag handles or delete buttons; the song's key picker and BPM steppers are
-   locked; the info dialog says who can change it. The Worker enforces who may since
-   2026-12-24, and a setlist someone else leads is asked about first.
-5. **Songs added locally** (built, with 4): someone who does not control the setlist adds a song as an
-   entry flagged `local` in their own copy; it is marked "Just me" in the overview and can be removed
-   and changed by them alone.
-6. **Remove the read-only reset path** (built): the toast with Undo, `resetSetlists`, the "differs from
-   official" button and dialog, and `sync/revert.ts`.
-
-Tests, as for any preference: the arithmetic in node, each control's setting and its being kept, storage
-blocked, the carry-over, and the setlist page following a change.
+The lead sheet's notes move by the pitch alone, not by the tuning or the capo, which are about shapes.

@@ -31,8 +31,8 @@ names every secret `wrangler.toml` lists.
    Terraform provider cannot manage them.)
    `just branch-preview` (`docs/PREVIEWS.md`) serves from the machine's `https://<machine>.<tailnet>.ts.net`, which must
    be another authorized JavaScript origin of this client.
-3. Use a browser profile of its own for development: a profile signed in to prod holds blobs the dev
-   Worker cannot read and links to real folders.
+3. Use a browser profile of its own for development: a profile signed in to prod holds real
+   songs and setlists, and a session the dev Worker does not know.
 
 ## Configuration is declared once and checked
 

@@ -1,10 +1,8 @@
 # The library's history: an audit log, revert, and an activity feed
 
-Status: **all five slices built** (the `activity` table and the Worker writing it, `worker/src/library-activity.ts`; the History section of the song info and restoring a chart, `worker/src/library-history.ts`, `src/components/song-history.ts`); the activity feed, `worker/src/church-activity.ts`, `src/components/church-activity.ts`; the daily email, `worker/src/activity-digest.ts`; invitations, joins, removals and leaving (slice 5) are in the feed and the email too. Proposed and agreed in outline with the user on 2026-12-05; the points marked
-**proposed** are my recommendations, not yet confirmed. It is a **prerequisite of the chart editor**
-(`docs/CHART_EDITOR.md`): with a record of every change and a way back, the editor's permissions can be looser (friction
-and undo, not prohibition: `CLAUDE.md`). It also closes a gap in `docs/BACKUP.md`: R2 has no versioning, so an overwritten
-chart is gone today.
+**Built**: the log (`worker/src/library-activity.ts`), a song's history and restoring a chart (`worker/src/library-history.ts`, `src/components/song-history.ts`), the activity feed (`worker/src/church-activity.ts`,
+`src/components/church-activity.ts`), the daily email (`worker/src/activity-digest.ts`), and people being invited, joining, being removed and leaving. It also makes up for R2 having no versioning: without it an overwritten
+chart would be gone.
 
 ## What it is for, and is not
 
@@ -20,10 +18,7 @@ recovery wins.
 variant, a rename, a change of the default, a merge, a delete and its restore, a PDF uploaded, a chart made again by the
 generator.
 
-**Later, a second step:** a church's **invites and removals** of people (the user, 2026-12-05). They are not built into the
-first slices, but the design must not rule them out (below). This changes the earlier decision that Chordless keeps no
-member history log (2026-12-03): that was said of a history of members and licence changes kept for its own sake, and is now
-wanted for what an admin needs to see: who was invited, who was removed, by whom. Roles and licence changes are **not** part
+**And a church's people**: who was invited, joined, was removed or left, and by whom (the user, 2026-12-05). Roles and licence changes are **not** part
 of it unless the user says so.
 
 Not covered: setlists, annotations, preferences, pads.
@@ -41,8 +36,7 @@ Not covered: setlists, annotations, preferences, pads.
 
 ## The model
 
-**One table, `activity`** (D1; `STRICT`, ULIDs, declared foreign keys: `docs/SCHEMA_RULES.md`; to be drawn and
-approved before it is built), for the feed and for each song's history:
+**One table, `activity`** (D1), for the feed and for each song's history:
 
 | column | what |
 |---|---|
@@ -50,9 +44,9 @@ approved before it is built), for the feed and for each song's history:
 | library, church | exactly one is set: the library a song entry is in (a church's or a person's), or the church an entry about the church itself (invite, removal) is in |
 | kind | what happened (the kinds above) |
 | actor | the account that did it; nullable, set to NULL if the account is deleted (the feed then says "a former member") |
-| subject | for an invite or removal (later), the account it is about; nullable, NULL otherwise and once that account is deleted |
+| subject | for an invite or removal, the account it is about; nullable, NULL otherwise and once that account is deleted |
 | at | a full timestamp (ISO 8601 UTC, milliseconds), set by the Worker; the ULID orders entries and is not the time |
-| song | the song's uuid, or NULL for a kind that is not about a song (the later invites and removals) |
+| song | the song's uuid, or NULL for a kind that is not about a song |
 | number | the song's `version` after the write |
 | content | the hash of the chart text this entry left the song with, or NULL |
 | batch | a ULID shared by what one import or one action did together, or NULL |
@@ -195,20 +189,6 @@ a code that was already used leaves none. The ones already there are not backfil
   register row stays and the cascade does not run.
 - The privacy page says what is recorded and that an address goes after 30 days.
 
-## Slices
+## Left open
 
-Each its own branch and pull request, with its tests (`docs/TESTING.md`).
-
-| # | Slice | Needs approval | Done when |
-|---|---|---|---|
-| 1 | **The log.** The table; the Worker writes an entry and the revision text on every library song write (baseline on first write); none of it visible | the schema diagram, then the migration | every kind of write leaves an entry; a stale write leaves none |
-| 2 | **History and revert in song info.** A list, Compare, Restore (admin; a Personal library's owner) | a drawing | an edit is undone and the undo is itself an entry |
-| 3 | **The activity feed.** The page, filters, batches, the "new since" marker | a drawing | a member sees an import, an edit and a delete, and an admin reverts them |
-| 4 | **Email.** The preference, the daily digest, copy and privacy text | the migration for the preference | an opted-in admin gets one email a day, deletes included, and none for their own actions |
-| 5 | **Invites and removals** (built). Their kinds, their entries in the feed and the digest | what is kept about a removed person | an admin sees who invited and who removed whom |
-
-Slices 1 and 2 come before the editor's core slice. 3, 4 and 5 can follow it.
-
-## Open
-
-Nothing: `kind` is not a `CHECK` (adding the people's kinds needed no rebuild).
+Nothing. `kind` is not a `CHECK`, so a new kind of entry needs no rebuild of the table.

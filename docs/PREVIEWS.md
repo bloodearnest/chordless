@@ -22,7 +22,7 @@ Every preview is the same address, so the browser's IndexedDB, localStorage and 
 over from one branch to the next: settings and charts stay. Going back to an older branch after one
 that raised `DB_VERSION` can fail; clear the site's data.
 
-The register of teams' local database (accounts, the test Team) is `.preview/state`, one copy that every
+The local Cloudflare D1 database (accounts, the test church) is `.preview/state`, one copy that every
 previewed worktree's `.wrangler/state` links to, so it also carries over. `.dev.vars` is linked from the
 primary checkout. `.preview/` is git-ignored.
 
@@ -31,16 +31,15 @@ primary checkout. `.preview/` is git-ignored.
 1. `sudo tailscale set --operator=$USER`, so `tailscale serve` needs no sudo; HTTPS enabled for the
    tailnet in the Tailscale admin console.
 2. The machine's `https://<machine>.<tailnet>.ts.net` as an authorized JavaScript origin of the dev OAuth
-   client and an allowed referrer of the dev Picker key (`docs/ENVIRONMENTS.md`; Terraform cannot).
-3. The test account and Team: sign in on the preview with a dedicated test Google account and make a Team
-   whose folder is in its dev Drive, or seed from a dev database that has one (`just branch-preview-snapshot`).
-   The owner's token is encrypted with the Worker's key, so it cannot be written as SQL.
+   client (`docs/ENVIRONMENTS.md`; Terraform cannot).
+3. The test account and church: sign in on the preview with a dedicated test account and make a church,
+   or seed from a dev database that has one (`just branch-preview-snapshot`; `just clone-church` puts a real church in one: BACKUP.md).
 4. Songs: keep an export (Account and Teams, "Export and import") as `test-export.zip` at the top of the
    primary checkout; it is git-ignored, and updating it is all it takes. The preview's dev server hands it
    to the page (`vite-plugins/preview-seed.ts`), and a Personal space with no songs imports it at
    start-up (`src/js/preview-seed.ts`), so clearing the site's data brings the songs back. Nothing else
    is touched: not a Team, and not a space that already has songs. It is dev-server only (a build has no
-   such route or code), and the file stays on this disk. A Team's songs come from its Drive folder.
+   such route or code), and the file stays on this disk.
 
 Google sign-in is needed each time a browser's data is cleared; the emailed code is not (it only prints to
 the terminal in dev).
