@@ -115,7 +115,7 @@ Each is its own branch and pull request.
 
 | # | Slice | Done when |
 |---|---|---|
-| 1 | **Read, then save.** What an import reads and works out is a plain module that writes nothing, and saving is another. The page looks as it does | the page's tests pass, and nothing is written before saving |
+| 1 | **Read, then save (built).** What an import reads and works out is a plain module that writes nothing (`src/js/read-import.ts`), and saving is another (`src/js/save-import.ts`). The page looks as it does, and still saves a song as soon as it is read | the page's tests pass, and reading writes nothing |
 | 2 | **The queue.** The table, its routes, the files in R2, the daily sweep, the privacy page; the list, for every way in | a song sent from one device is saved from another, and a closed tab loses nothing |
 | 3 | **Check, structure, save.** Steps 3 to 5 | a new song goes through them on a 320px screen |
 | 4 | **What came, and what you have.** Steps 1 and 2, and the rule for SongSelect songs. The bookmarklet says which files SongSelect does not have | a SongSelect song without its lead sheet waits, and says why |
