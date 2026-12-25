@@ -18,7 +18,7 @@ export class SpeedTestBanner extends LitElement {
     :host {
       position: fixed;
       left: 50%;
-      bottom: calc(0.75rem + var(--safe-bottom, 0px));
+      bottom: 0.75rem;
       transform: translateX(-50%);
       z-index: 1000;
       max-width: calc(100% - 2rem);
