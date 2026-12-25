@@ -25,7 +25,8 @@ import { SpaceDataSync, type SpaceDataTransport } from '../src/js/space-data.ts'
 import { sameContent, sharedRecord } from '../src/js/space-data-records.ts'
 import { SpaceDataStore } from '../src/js/space-data-store.ts'
 import type { SpaceSetlist } from '../src/js/space-data-types.ts'
-import { makeEntry, makeSetlist } from './builders.ts'
+import { pushSpaceBatch } from '../src/js/space-push.ts'
+import { makeAnnotation, makeEntry, makeSetlist } from './builders.ts'
 import { modelParams } from './model-params.ts'
 import { generateLibrary } from './realistic-library.ts'
 import {
@@ -59,6 +60,7 @@ class Device {
   db!: ChordlessDB
   store!: SpaceDataStore
   sync!: SpaceDataSync
+  transport!: SpaceDataTransport
 
   readonly name: string
   readonly #dbName: string
@@ -76,7 +78,7 @@ class Device {
     const server = this.#server
     this.db = new ChordlessDB(this.#dbName)
     this.store = new SpaceDataStore(this.db)
-    const transport: SpaceDataTransport = {
+    this.transport = {
       read: async options => {
         if (!this.online) throw new Error('offline')
         const during = this.midRead
@@ -104,7 +106,7 @@ class Device {
     }
     this.sync = new SpaceDataSync({
       store: this.store,
-      transport,
+      transport: this.transport,
       online: () => this.online,
       lock: work => work(),
     })
@@ -635,6 +637,68 @@ async function modelStep(
   }
   return next
 }
+
+describe('one upload batch followed by a restart', () => {
+  it('preserves the latest edits and song order across interrupted writes and foreground recovery', async function () {
+    this.timeout(120000)
+    await fc.assert(
+      fc.asyncProperty(
+        fc.constantFrom(null, 'drop' as const, 'lose-response' as const),
+        fc.array(editArb, { maxLength: 6 }),
+        fc.array(editArb, { maxLength: 6 }),
+        fc.boolean(),
+        async (fault, before, during, retryInBackground) => {
+          const server = new Server()
+          for (const id of LISTS) server.setlists.set(id, initial(id))
+          const device = new Device('batch', server)
+          try {
+            await device.open()
+            for (const step of before) await edit(device, 'L1', step)
+            // Always send two records. Only the first is superseded in flight.
+            for (const id of LISTS)
+              await edit(device, id, { kind: 'scalar', field: 'name', value: 'queued' })
+            let expected!: Map<string, SpaceSetlist>
+            device.midFlight = async () => {
+              for (const step of during) await edit(device, 'L1', step)
+              await device.db.updateSetlist('L1', row => {
+                row.name = 'latest'
+                if (row.songs.length) row.songs[0].annotations = [makeAnnotation('repeat')]
+              })
+              expected = await held(device)
+            }
+            device.fault = fault
+            const outcome = await pushSpaceBatch(device.store, device.transport).catch(
+              (error: Error) => error.message
+            )
+            expect(outcome).to.equal(
+              fault === 'drop' ? 'request lost' : fault === 'lose-response' ? 'response lost' : true
+            )
+            expect(expected).to.exist
+            await device.restart()
+            expect(await device.store.pending()).to.have.length(fault ? 2 : 1)
+            if (retryInBackground) {
+              await pushSpaceBatch(device.store, device.transport)
+              await device.restart()
+            }
+            await settle(server, [device])
+            await expectConverged(server, [device])
+            for (const [id, list] of expected) {
+              const actual = server.setlists.get(id) as SpaceSetlist
+              expect(sameContent(shape(actual), shape(list)), id).to.equal(true)
+              expect(actual.songs.map(song => song.songId)).to.deep.equal(
+                list.songs.map(song => song.songId)
+              )
+            }
+            expect(server.setlists.get('L2')?.version, 'unchanged edit applied once').to.equal(2)
+          } finally {
+            await device.close()
+          }
+        }
+      ),
+      params
+    )
+  })
+})
 
 describe('a write whose answer was lost', () => {
   it('does not undo an edit made after it that reverts it', async () => {
