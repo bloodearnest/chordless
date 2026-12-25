@@ -2,7 +2,7 @@
 import type { SpaceOutboxRecord } from './data-types.ts'
 import type { SpaceDataStore } from './space-data-store.ts'
 import type { SpaceData, SpaceOp, SpaceOpResult, SpaceSetlist } from './space-data-types.ts'
-import { phase } from './telemetry/telemetry.ts'
+import { phase, tally } from './telemetry/telemetry.ts'
 import { callWorker, TeamError, type WorkerConnection } from './worker-call.ts'
 
 export type SpaceDataResponse =
@@ -256,8 +256,10 @@ export class SpaceDataSync {
       await this.#store.notMoved()
       return false
     }
-    if ('data' in result) await this.#store.apply(result.data, result.etag)
-    else if (!state.enabled) throw new Error('First space data response was not returned')
+    if ('data' in result) {
+      await this.#store.apply(result.data, result.etag)
+      tally('chordless.sync.setlist_rows', result.data.setlists.length)
+    } else if (!state.enabled) throw new Error('First space data response was not returned')
     return true
   }
 }

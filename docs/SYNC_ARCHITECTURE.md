@@ -69,6 +69,14 @@ the sync remembers the library's ETag and a later sync that finds it unchanged c
 the library) therefore does not remember the ETag: it would hide that from the next sync, and the change would not be sent.
 Found by `tests/library-song-model.test.ts`.
 
+**When the index changes**, this page still reads the local song records. It remembers the chart ID and
+verified bundle hash for songs that agreed on the previous pass. If the chart link, version, hash, deletion
+state and details still agree, the page skips reading the chart and score. A local song or score edit invalidates
+its UUID. A chart edit invalidates every owner, including when a download replaces a shared chart. Another tab's
+writes also invalidate the affected entries. A bulk change without IDs, a failed comparison, a racing edit or a
+reload leaves the next comparison to check everything. The cache is in memory only. No chart text or score is
+kept in it. The Worker still reads the full index to calculate its ETag.
+
 **An upload whose answer was lost** is the same fault as the setlists' (above), and has the same remedy. The library applied the
 upload, the device never heard, so it did not know the version it had uploaded; after another edit it found the library's chart
 was not the one it began from, and said that two edits were made offline: a conflict that did not clear, with the new edit never

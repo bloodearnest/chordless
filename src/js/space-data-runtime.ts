@@ -131,8 +131,11 @@ export class SpaceDataAutoSync {
   #edited = (event: Event) => {
     const { change } = event as DataChangeEvent
     // (what the next sync of a library's songs has to compare: library-song-sync.ts)
-    if (change.origin === 'local' && ['song', 'chart', 'score'].includes(change.kind))
-      songsChangedHere()
+    if (
+      (change.origin === 'local' || change.remote) &&
+      ['song', 'chart', 'score'].includes(change.kind)
+    )
+      songsChangedHere(change)
     if (
       change.origin === 'local' &&
       ['setlist', 'person', 'song', 'chart', 'score', 'pad-set'].includes(change.kind)
