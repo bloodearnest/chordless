@@ -1677,8 +1677,8 @@ setlist-only-its-leader = Only its leader, a worship leader on the team or an ad
 # Asked of someone who may change a setlist that another person leads, before they do. { $leader } is that person.
 edit-scope-heading = This is { $leader }’s setlist
 edit-scope-heading-unknown = This is someone else’s setlist
-edit-scope-text = Change it for everyone, or only for yourself? Nobody else sees what you change for yourself, such as a capo.
-# The same, for what has no personal form: the setlist's date, name and leader, and deleting it.
+edit-scope-text = Do this for everyone, or only for yourself? Nobody else sees what you change for yourself.
+# The same, for what has no personal form: the order of the songs, a song's key, tempo, structure and version, taking one out, and the setlist's details.
 edit-scope-text-shared = What you change here, you change for everyone.
 edit-scope-everyone = Change it for everyone
 edit-scope-me = Just for me

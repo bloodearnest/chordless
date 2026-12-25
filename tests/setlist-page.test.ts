@@ -285,6 +285,7 @@ describe('the setlist page', () => {
 
     it('adds a song for themselves alone, marked local, and may then change and remove it', async () => {
       const setlist = await open(2)
+      page._mayControl = false
       page._controls = false
       page._decideControls = async () => false
 
@@ -301,14 +302,18 @@ describe('the setlist page', () => {
       expect(await savedTitles(setlist.id)).to.deep.equal(['Alpha', 'Bravo'])
     })
 
-    it('cannot reorder, remove or re-key the songs everyone has', async () => {
+    it('cannot reorder, remove, re-key or annotate for everyone the songs everyone has', async () => {
       const setlist = await open(3)
+      page._mayControl = false
       page._controls = false
       const before = await saved(setlist.id)
 
       await page.moveSong(0, 2)
       await page.deleteSongFromSetlist(1)
       await page.changeSongKeyInSetlist(0, 'F')
+      await page.setAnnotations(0, [
+        { id: 'a', anchor: { kind: 'song' }, body: { kind: 'text', text: 'Slowly' } } as never,
+      ])
 
       expect(await saved(setlist.id)).to.deep.equal(before)
     })

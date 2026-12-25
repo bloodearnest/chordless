@@ -110,7 +110,7 @@ export class SetlistOverview extends LitElement {
 
   declare songs: unknown[] /* TYPE */
   declare editMode: boolean
-  /** Whether the person using the device controls the setlist: others can change only the songs they added for themselves */
+  /** Whether the person using the device may change the setlist for everyone: others can change only the songs they added for themselves */
   declare controls: boolean
   /** The space the setlist is in: where a song's melody is read from */
   declare spaceId: string
