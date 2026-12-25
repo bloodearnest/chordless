@@ -401,6 +401,13 @@ describe('the media player', () => {
       expect(localStorage.getItem('pad-volume')).to.equal('0.1')
     })
 
+    it('starts in the middle for the pads on a new device', async () => {
+      await show()
+      expect($('.volume-knob[title="Pad Volume"]')?.style.getPropertyValue('--volume')).to.equal(
+        '0.5'
+      )
+    })
+
     it('starts no louder than the most the pads can be, whatever was kept', async () => {
       localStorage.setItem('pad-volume', '0.8')
       player = document.createElement('media-player')

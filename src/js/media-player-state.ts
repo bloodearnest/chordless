@@ -5,6 +5,8 @@
  * something unreadable gives the defaults.
  */
 
+import { DEFAULT_MAX_PAD_VOLUME } from './media-settings.ts'
+
 export interface MediaPlayerState {
   padsOn: boolean
   clickOn: boolean
@@ -47,7 +49,8 @@ export function loadMediaPlayerState(): MediaPlayerState {
     padsOn: read('padsOn', true, isBoolean),
     clickOn: read('clickOn', true, isBoolean),
     collapsed: read('collapsed', true, isBoolean),
-    padVolume: read('padVolume', 0.5, isVolume),
+    // (the middle of the knob)
+    padVolume: read('padVolume', DEFAULT_MAX_PAD_VOLUME / 100 / 2, isVolume),
     clickVolume: read('clickVolume', 0.8, isVolume),
   }
 }
