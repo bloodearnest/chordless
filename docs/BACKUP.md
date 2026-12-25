@@ -72,6 +72,6 @@ this computer only, like `.backups/`.
 ## Not yet
 
 - A copy somewhere that nothing on this computer or in the Cloudflare account can reach (a scheduled job to another provider,
-  with a key that can add but not delete). That is what protects against a compromise, and is the next step of the TODO
-  "backup and recovery process for centrally stored data".
+  with a key that can add but not delete). That is what protects against a compromise, and is the next step of the TODO's
+  "backups" item.
 - A check that a backup has been made lately.
