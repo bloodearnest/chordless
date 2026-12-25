@@ -46,12 +46,12 @@ export const mediaPlayerStyles = css`
     width: calc(var(--key) * 1.2);
   }
 
-  .play {
+  .tab .play {
+    border-right: none;
     border-radius: 4px 0 0 4px;
   }
 
-  .stop {
-    margin-left: -1px;
+  .tab .stop {
     border-radius: 0 4px 4px 0;
   }
 
