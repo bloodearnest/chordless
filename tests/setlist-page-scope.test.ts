@@ -184,7 +184,11 @@ describe('the setlist page: a setlist someone else leads', () => {
   it('does not ask about a song they added for themselves, nor about an annotation for everyone', async () => {
     const setlist = await open()
     rig.page.songs[1]._setlistEntry.local = true
-    expect(await rig.page._agreeToChange(1)).to.equal(1)
+    rig.page.showSong(1, true)
+    await rig.page.handleKeyChange('F')
+    expect((await songsOf(setlist.id))[1].key).to.equal('F')
+    await rig.page.resetCurrentSong()
+    expect((await songsOf(setlist.id))[1].key).to.equal(rig.page.songs[1].originalKey)
     expect(await rig.page.canShare()).to.equal(true)
     await rig.page.setAnnotations(0, [
       { id: 'a', anchor: { kind: 'song' }, body: { kind: 'text', text: 'Slowly' } } as never,
