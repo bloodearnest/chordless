@@ -17,12 +17,12 @@ describe('what the media player remembers of itself', () => {
     for (const key of KEYS) localStorage.removeItem(key)
   })
 
-  it('is on and collapsed, at a middling volume, until it is saved', () => {
+  it('is on and collapsed, with the volumes in the middle for the pads and higher for the click, until it is saved', () => {
     expect(loadMediaPlayerState()).to.deep.equal({
       padsOn: true,
       clickOn: true,
       collapsed: true,
-      padVolume: 0.5,
+      padVolume: 0.25,
       clickVolume: 0.8,
     })
   })
@@ -31,13 +31,13 @@ describe('what the media player remembers of itself', () => {
     saveMediaPlayerState('padsOn', false)
     saveMediaPlayerState('clickOn', false)
     saveMediaPlayerState('collapsed', false)
-    saveMediaPlayerState('padVolume', 0.25)
+    saveMediaPlayerState('padVolume', 0.4)
     saveMediaPlayerState('clickVolume', 0)
     expect(loadMediaPlayerState()).to.deep.equal({
       padsOn: false,
       clickOn: false,
       collapsed: false,
-      padVolume: 0.25,
+      padVolume: 0.4,
       clickVolume: 0,
     })
   })
@@ -50,7 +50,7 @@ describe('what the media player remembers of itself', () => {
     const state = loadMediaPlayerState()
     expect(state.padsOn).to.equal(true)
     expect(state.clickOn).to.equal(true)
-    expect(state.padVolume).to.equal(0.5)
+    expect(state.padVolume).to.equal(0.25)
     expect(state.clickVolume).to.equal(0.8)
   })
 

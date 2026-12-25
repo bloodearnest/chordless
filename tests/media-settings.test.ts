@@ -22,6 +22,7 @@ const defaults = {
   emphasiseDownbeat: true,
   autoDoubleClick: true,
   doubleClickBelowBpm: 72,
+  maxPadVolume: 50,
 }
 
 describe('media settings', () => {
@@ -57,6 +58,14 @@ describe('media settings', () => {
     expect(loadMediaSettings(fakeStorage({ 'media-settings': '{not json' }))).to.deep.equal(
       defaults
     )
+  })
+
+  it('ignores a loudest pad volume that is not a percentage of something', () => {
+    for (const maxPadVolume of [0, -5, 101, '80'])
+      expect(
+        loadMediaSettings(fakeStorage({ 'media-settings': JSON.stringify({ maxPadVolume }) }))
+          .maxPadVolume
+      ).to.equal(50)
   })
 
   it('saves under the current key and drops the old one', () => {

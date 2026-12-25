@@ -8,6 +8,7 @@ import type { MediaPlayer } from '../src/components/media-player.ts'
 import { MediaSettingsChangeEvent } from '../src/components/media-player-settings.ts'
 import { SongChangeEvent } from '../src/js/app-events.ts'
 import { RouteChangeEvent } from '../src/js/app-router.ts'
+import { loadMediaSettings } from '../src/js/media-settings.ts'
 import { normalizeTempoNote } from '../src/js/metronome-controller.ts'
 import { PadAudioController } from '../src/js/pad-audio-controller.ts'
 import { listPadSets, PadSetChangedEvent, setPadSources } from '../src/js/pad-set-service.ts'
@@ -93,6 +94,7 @@ describe('the media player', () => {
       autoDoubleClick: true,
       doubleClickBelowBpm: 72,
       emphasiseDownbeat: true,
+      maxPadVolume: 50,
       ...over,
     } as never)
 
@@ -133,6 +135,28 @@ describe('the media player', () => {
       player._padsOn = false
       document.dispatchEvent(settings({ metronomeEnabled: false }))
       expect(player._padsOn).to.equal(true)
+    })
+
+    it('has a key for the downbeat, which is the preference itself', async () => {
+      await show()
+      const key = $('.downbeat-button') as HTMLButtonElement
+      expect(key.getAttribute('aria-pressed')).to.equal('true')
+      const page = document.createElement('media-player-settings')
+      document.body.append(page)
+      try {
+        key.click()
+        await player.updateComplete
+        expect(key.getAttribute('aria-pressed')).to.equal('false')
+        expect(click.emphasis.at(-1)).to.equal(false)
+        expect(loadMediaSettings().emphasiseDownbeat).to.equal(false)
+        // (settings already on the page show it, and do not put the old choice back with the next one)
+        expect(page.emphasiseDownbeat).to.equal(false)
+        page._turn('stereoSplitEnabled', true)
+        expect(loadMediaSettings().emphasiseDownbeat).to.equal(false)
+      } finally {
+        page.remove()
+        localStorage.removeItem('media-settings')
+      }
     })
 
     it('passes the downbeat choice on, and the stereo split', async () => {
@@ -179,7 +203,7 @@ describe('the media player', () => {
 
     it('is opened, and closed by its own close and not one from inside it', async () => {
       await show()
-      $('.title-bar-button[title="Settings"]')?.click()
+      $('.settings')?.click()
       await player.updateComplete
       expect(player._showingSettings).to.equal(true)
       expect($('media-player-settings')).to.not.equal(null)
@@ -291,31 +315,34 @@ describe('the media player', () => {
     })
   })
 
-  describe('the tab and the full player', () => {
-    const away = (selector: string) => $(selector)?.inert
-
-    it('is collapsed or expanded, the other away, and remembers which', async () => {
+  describe('the tab and the deck', () => {
+    it('opens and closes the deck, the keys staying, and remembers which', async () => {
       await show({ collapsed: true })
-      expect([away('.tab'), away('.player')]).to.deep.equal([false, true])
-      expect(getComputedStyle($('.player') as HTMLElement).visibility).to.equal('hidden')
+      const deck = $('.deck') as HTMLElement
+      expect(deck.inert).to.equal(true)
+      expect(getComputedStyle(deck).visibility).to.equal('hidden')
       $('[aria-label="Expand player"]')?.click()
       await player.updateComplete
-      expect([away('.tab'), away('.player')]).to.deep.equal([true, false])
+      expect(deck.inert).to.equal(false)
+      expect(getComputedStyle(deck).visibility).to.equal('visible')
+      expect(player.shadowRoot?.querySelectorAll('.tab-button')).to.have.length(3)
       expect(localStorage.getItem('media-player-collapsed')).to.equal('false')
-      $('.title-bar-button[title="Minimize"]')?.click()
+      $('[aria-label="Collapse player"]')?.click()
       await player.updateComplete
-      expect([away('.tab'), away('.player')]).to.deep.equal([false, true])
+      expect(deck.inert).to.equal(true)
       expect(localStorage.getItem('media-player-collapsed')).to.equal('true')
     })
 
-    it('goes on, from the keyboard, at the button that undoes the one pressed', async () => {
+    it('keeps the focus, from the keyboard, on the key that undoes what it did', async () => {
       await show({ collapsed: true })
       const focused = () => player.shadowRoot?.activeElement?.getAttribute('title')
       $('.expand')?.focus()
       $('.expand')?.click()
-      await waitUntil(() => focused() === 'Minimize', 'the focus to go to the full player')
-      $('.minimize')?.click()
-      await waitUntil(() => focused() === 'Expand player', 'the focus to go back to the tab')
+      await player.updateComplete
+      expect(focused()).to.equal('Collapse player')
+      $('.expand')?.click()
+      await player.updateComplete
+      expect(focused()).to.equal('Expand player')
     })
 
     it('has pads on and off, remembered', async () => {
@@ -344,7 +371,10 @@ describe('the media player', () => {
       await player.updateComplete
       expect(padKnob.classList.contains('dragging')).to.equal(true)
       document.dispatchEvent(mouse('mousemove', 200))
-      expect(player._padVolume).to.be.closeTo(1, 0.001)
+      // (all the way up is the most the settings allow: half)
+      expect(player._padVolume).to.be.closeTo(0.5, 0.001)
+      await player.updateComplete
+      expect(padKnob.textContent?.trim()).to.equal('11')
       document.dispatchEvent(mouse('mousemove', 800))
       expect(player._padVolume).to.equal(0)
       expect(pads.volumes.at(-1)).to.equal(0)
@@ -353,6 +383,35 @@ describe('the media player', () => {
       await player.updateComplete
       expect(player._showingVolumeSlider).to.equal(false)
       expect(player._activeVolumeControl).to.equal(null)
+    })
+
+    it('keeps the pads as loud as they were when the most they can be changes, or brings them down to it', async () => {
+      await show()
+      const knob = () => $('.volume-knob[title="Pad Volume"]')?.textContent?.trim()
+      player._setPadVolume(0.2)
+      document.dispatchEvent(settings({ maxPadVolume: 20 }))
+      await player.updateComplete
+      expect([player._padVolume, knob()]).to.deep.equal([0.2, '11'])
+      document.dispatchEvent(settings({ maxPadVolume: 100 }))
+      await player.updateComplete
+      expect([player._padVolume, knob()]).to.deep.equal([0.2, '2'])
+      document.dispatchEvent(settings({ maxPadVolume: 10 }))
+      expect(player._padVolume).to.equal(0.1)
+      expect(pads.volumes.at(-1)).to.equal(0.1)
+      expect(localStorage.getItem('pad-volume')).to.equal('0.1')
+    })
+
+    it('starts in the middle for the pads on a new device', async () => {
+      await show()
+      expect($('.volume-knob[title="Pad Volume"]')?.style.getPropertyValue('--volume')).to.equal(
+        '0.5'
+      )
+    })
+
+    it('starts no louder than the most the pads can be, whatever was kept', async () => {
+      localStorage.setItem('pad-volume', '0.8')
+      player = document.createElement('media-player')
+      expect(player._padVolume).to.equal(0.5)
     })
 
     it('turn the click’s too, and a finger does as well', async () => {
@@ -404,7 +463,7 @@ describe('the media player', () => {
       player._activeSongKey = 'G'
       player._activePadSet = { id: 'drive-pads', name: 'Pads' }
       await player.updateComplete
-      expect($('.led-header')?.textContent).to.contain('DOWNLOAD')
+      expect($('.led-status')?.textContent).to.contain('DOWNLOAD')
       expect($('help-tooltip')?.getAttribute('message')).to.contain('Could not load pad sound')
       expect($('help-tooltip')).to.not.equal(null)
       expect($('.led-value.pad-error')).to.not.equal(null)
@@ -438,7 +497,10 @@ describe('the media player', () => {
         el.textContent?.trim()
       )
       expect(values).to.include.members(['G', 'D', '90', '100', '4/4', '3/4'])
-      expect($('.title-bar-content')?.textContent?.trim()).to.equal('A')
+      const titles = [...(player.shadowRoot?.querySelectorAll('.led-title') ?? [])].map(el =>
+        el.textContent?.trim()
+      )
+      expect(titles).to.deep.equal(['A', 'B'])
     })
 
     it('has only what is on: no knobs, switches or display with the pads and click both off', async () => {
@@ -447,9 +509,9 @@ describe('the media player', () => {
       player._padsEnabled = false
       player._metronomeGlobalEnabled = false
       await player.updateComplete
-      expect($('.led-display-section')).to.equal(null)
-      expect($('.knobs-section')).to.equal(null)
-      expect($('.toggles-section')).to.equal(null)
+      expect($('.led-display')).to.equal(null)
+      expect($('.volume-knob')).to.equal(null)
+      expect($('.led-button')).to.equal(null)
       expect($('.speed-button')).to.equal(null)
     })
 

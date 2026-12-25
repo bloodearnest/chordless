@@ -53,7 +53,7 @@ describe('media-player-settings', () => {
     settings.requestUpdate()
     await settings.updateComplete
 
-    const select = settings.shadowRoot.querySelector('select')
+    const select = settings.shadowRoot.querySelector('#padset-select')
     expect(select.value).to.equal('drive-warm')
   })
 
@@ -71,7 +71,7 @@ describe('media-player-settings', () => {
     settings.requestUpdate()
     await settings.updateComplete
 
-    const select = settings.shadowRoot.querySelector('select')
+    const select = settings.shadowRoot.querySelector('#padset-select')
     const groups = [...select.querySelectorAll('optgroup')].map(group => [
       group.label,
       [...group.querySelectorAll('option')].map(option => option.textContent.trim()),
@@ -145,20 +145,41 @@ describe('media-player-settings', () => {
 
     checkbox('pads-on').click()
     await settings.updateComplete
-    expect(off()).to.deep.equal([...click, 'padset-select'])
+    expect(off()).to.deep.equal([...click, 'max-pad-volume', 'padset-select'])
 
     checkbox('media-player-on').click()
     await settings.updateComplete
-    expect(off()).to.deep.equal(['metronome-on', ...click, 'pads-on', 'padset-select'])
+    expect(off()).to.deep.equal([
+      'metronome-on',
+      ...click,
+      'pads-on',
+      'max-pad-volume',
+      'padset-select',
+    ])
     localStorage.removeItem('media-settings')
   })
 
-  it("folds the click's settings away only where it is asked to", async () => {
+  it('has the loudest the pads can be, half unless it is chosen', async () => {
+    localStorage.removeItem('media-settings')
+    await show()
+    const select = settings.shadowRoot.querySelector('#max-pad-volume')
+    expect(select.value).to.equal('50')
+    select.value = '80'
+    select.dispatchEvent(new Event('change'))
+    expect(JSON.parse(localStorage.getItem('media-settings') ?? '{}').maxPadVolume).to.equal(80)
+    localStorage.removeItem('media-settings')
+  })
+
+  it("folds the click's settings, and the pads', away only where it is asked to", async () => {
     await show()
     expect(settings.shadowRoot.querySelector('details')).to.equal(null)
     settings.folds = true
     await settings.updateComplete
-    const fold = settings.shadowRoot.querySelector('details')
+    const [fold, pads] = settings.shadowRoot.querySelectorAll('details')
+    expect([...pads.querySelectorAll('select')].map(select => select.id)).to.deep.equal([
+      'max-pad-volume',
+      'padset-select',
+    ])
     expect([...fold.querySelectorAll('input')].map(input => input.id)).to.deep.equal([
       'stereo-split',
       'emphasise-downbeat',
@@ -195,7 +216,7 @@ describe('media-player-settings', () => {
     }
     settings.requestUpdate()
     await settings.updateComplete
-    const select = settings.shadowRoot.querySelector('select') as HTMLSelectElement
+    const select = settings.shadowRoot.querySelector('#padset-select') as HTMLSelectElement
     select.value = 'drive-warm'
     select.dispatchEvent(new Event('change'))
     expect(chosen).to.deep.equal(['drive-warm'])
@@ -214,7 +235,7 @@ describe('media-player-settings', () => {
     }
     settings.requestUpdate()
     await settings.updateComplete
-    const select = settings.shadowRoot.querySelector('select') as HTMLSelectElement
+    const select = settings.shadowRoot.querySelector('#padset-select') as HTMLSelectElement
     select.value = 'drive-warm'
     select.dispatchEvent(new Event('change'))
     await new Promise(resolve => setTimeout(resolve, 20))
@@ -247,7 +268,7 @@ describe('media-player-settings', () => {
       settings._padSets.loading = false
       settings.requestUpdate()
       await settings.updateComplete
-      return settings.shadowRoot.querySelector('select')
+      return settings.shadowRoot.querySelector('#padset-select')
     }
     const choose = async (select, value: string) => {
       select.value = value
