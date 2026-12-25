@@ -24,6 +24,7 @@ async function church() {
   sql.exec(
     "INSERT INTO account_identities (provider, sub, account_id, email, created_at, last_seen_at) VALUES ('google', 'g-admin', 'admin', 'admin@example.com', 'x', '2026-12-01T00:00:00.000Z')"
   )
+  sql.exec("INSERT INTO account_emails VALUES ('admin@example.com', 'admin', 'x')")
   const titled = (title: string) => ({ ...meta, title, songId: `id-${title}` })
   await put('writer', 's1', null, titled('Amazing Grace'), 'one')
   const turnOn = async () =>
@@ -184,10 +185,13 @@ test('nothing is sent to one who is not an admin now, has no address, or whose c
   assert.deepEqual(await run(), { sent: 0, failed: 0 })
   sql.exec("UPDATE church_members SET activity_digest = 1 WHERE account_id = 'admin'")
   // (no address: it cannot be sent, and is tried again)
-  sql.exec('DELETE FROM account_identities')
+  sql.exec('DELETE FROM account_identities; DELETE FROM account_emails')
   assert.deepEqual(await run(), { sent: 0, failed: 1 })
   sql.exec(
     "INSERT INTO account_identities (provider, sub, account_id, email, created_at, last_seen_at) VALUES ('google', 'g1', 'admin', 'old@example.com', 'x', '2026-01-01T00:00:00.000Z'), ('google', 'g2', 'admin', 'new@example.com', 'x', '2026-12-01T00:00:00.000Z')"
+  )
+  sql.exec(
+    "INSERT INTO account_emails VALUES ('old@example.com', 'admin', 'x'), ('new@example.com', 'admin', 'y')"
   )
   // (the address they last signed in with)
   assert.deepEqual(await run(), { sent: 1, failed: 0 })
@@ -215,6 +219,31 @@ test('nothing is sent to one who is not an admin now, has no address, or whose c
     sent: 0,
     failed: 0,
   })
+})
+
+test('it goes to a proved address only, whatever they last signed in with', async () => {
+  const { put, titled, turnOn, run, sent, sql } = await church()
+  await turnOn()
+  await put('writer', 's2', null, titled('Oceans'), 'two')
+  // (a newer login whose address nobody vouched for, and one whose address is proved to be another account's)
+  sql.exec(
+    "INSERT INTO account_identities (provider, sub, account_id, email, created_at, last_seen_at) VALUES ('other', 'o1', 'admin', 'unproved@example.com', 'x', '2026-12-20T00:00:00.000Z'), ('other', 'o2', 'admin', 'writer@example.com', 'x', '2026-12-21T00:00:00.000Z')"
+  )
+  sql.exec("INSERT INTO account_emails VALUES ('writer@example.com', 'writer', 'x')")
+  assert.deepEqual(await run(), { sent: 1, failed: 0 })
+  assert.equal(sent[0].to, 'admin@example.com')
+  // (a proved address that no login has now is still theirs)
+  await put('writer', 's3', null, titled('Cornerstone'), 'three')
+  sql.exec(
+    "UPDATE account_emails SET email = 'proved@example.com' WHERE email = 'admin@example.com'"
+  )
+  assert.deepEqual(await run(), { sent: 1, failed: 0 })
+  assert.equal(sent[1].to, 'proved@example.com')
+  // (none proved: it is not sent, and is tried again)
+  await put('writer', 's4', null, titled('Blessed Assurance'), 'four')
+  sql.exec("DELETE FROM account_emails WHERE account_id = 'admin'")
+  assert.deepEqual(await run(), { sent: 0, failed: 1 })
+  assert.equal(sent.length, 2)
 })
 
 test('one church’s trouble does not stop the next, and the origin has a default', async () => {

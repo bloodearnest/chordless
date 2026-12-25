@@ -165,6 +165,8 @@ the address they last signed in with (`account_identities`, by `last_seen_at`), 
 - **Where it has got to** is `activity_digest_id`: the newest entry the last email covered. Turning the email on sets it to the newest entry
   then, so the first email is of what comes after, and turning it on again while on keeps it. It moves only once Cloudflare has taken the
   message, so **an email that could not be sent is sent again the next day**, from the same place.
+- **Where it goes** is an address that is proved to be the admin's (`account_emails`), the one they last signed in with if there are several.
+  A login's own address may not be proved, so it is never used by itself; with none proved, nothing is sent and it counts as a failure.
 - **A failure** is on the run's trace and in the log: the daily run is a span of its own, `chordless.worker.daily` (`worker/src/daily.ts`,
   `withJobSpan` in `trace.ts`), with `chordless.digest.sent` and `chordless.digest.failed` and the exceptions recorded on it, and the Workers
   Log has the sender's code (`[ActivityDigest]`) and nothing of the email. One church's trouble, a D1 error say, does not stop the others,
