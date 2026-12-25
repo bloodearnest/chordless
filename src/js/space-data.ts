@@ -1,7 +1,7 @@
 /** The device's D1 sync: read space data responses, then send durable record edits without a debounce. */
-import type { SpaceOutboxRecord } from './data-types.ts'
 import type { SpaceDataStore } from './space-data-store.ts'
 import type { SpaceData, SpaceOp, SpaceOpResult, SpaceSetlist } from './space-data-types.ts'
+import { type PushNotifications, pushSpaceBatch } from './space-push.ts'
 import { phase, tally } from './telemetry/telemetry.ts'
 import { callWorker, TeamError, type WorkerConnection } from './worker-call.ts'
 
@@ -138,11 +138,7 @@ export function personalDataTransport(
   }
 }
 
-/** What a sync sent that was accepted: the setlists, each at the version it was written at, and whether anything else */
-export interface Written {
-  setlists: { setlist: string; rev: number }[]
-  other: boolean
-}
+export type { Written } from './space-push.ts'
 
 export class SpaceDataSync {
   #running: Promise<void> | null = null
@@ -152,25 +148,20 @@ export class SpaceDataSync {
   readonly #store: SpaceDataStore
   readonly #transport: SpaceDataTransport
   readonly #online: () => boolean
-  readonly #notify: {
-    pushed?: (written: Written) => void
-    conflict?: () => void
-    refused?: (reason: string) => void
-  }
+  readonly #notify: PushNotifications
   readonly #lock: <T>(work: () => Promise<T>) => Promise<T>
   readonly #beforeSend: (() => Promise<void>) | undefined
 
-  constructor(options: {
-    store: SpaceDataStore
-    transport: SpaceDataTransport
-    online: () => boolean
-    lock: <T>(work: () => Promise<T>) => Promise<T>
-    /** Run before what is waiting is sent: a church team's makes it what the server takes (tidyForChurch) */
-    beforeSend?: () => Promise<void>
-    pushed?: (written: Written) => void
-    conflict?: () => void
-    refused?: (reason: string) => void
-  }) {
+  constructor(
+    options: PushNotifications & {
+      store: SpaceDataStore
+      transport: SpaceDataTransport
+      online: () => boolean
+      lock: <T>(work: () => Promise<T>) => Promise<T>
+      /** Run before what is waiting is sent: a church team's makes it what the server takes (tidyForChurch) */
+      beforeSend?: () => Promise<void>
+    }
+  ) {
     this.#store = options.store
     this.#transport = options.transport
     this.#online = options.online
@@ -218,28 +209,7 @@ export class SpaceDataSync {
     // Bounded work, including conflicts and edits saved during a request; the next tick retries contention.
     await phase('chordless.sync.push', {}, async () => {
       for (let pass = 0; pass < 10 && this.#online(); pass++) {
-        const pending = (await this.#store.pending()).filter(entry => !entry.refusal).slice(0, 100)
-        if (!pending.length) break
-        await this.#store.markSent(pending)
-        const results = await this.#transport.write(pending.map(entry => entry.change))
-        if (results.length !== pending.length) throw new Error('Invalid space write response')
-        const written: Written = { setlists: [], other: false }
-        for (let i = 0; i < pending.length; i++) {
-          const result = results[i]
-          if (!['ok', 'conflict', 'missing', 'forbidden', 'invalid'].includes(result.status))
-            throw new Error('Invalid space write result')
-          const settled = await this.#store.settle(pending[i] as SpaceOutboxRecord, result)
-          if (settled.conflict) this.#notify.conflict?.()
-          if (settled.refusal) this.#notify.refused?.(settled.refusal)
-          if (result.status === 'ok') {
-            const { kind, id, op } = pending[i].change
-            // (a setlist put says its new version; a deletion, or any other kind, is just "something changed")
-            if (kind === 'setlist' && op === 'put')
-              written.setlists.push({ setlist: id, rev: result.version })
-            else written.other = true
-          }
-        }
-        if (written.setlists.length > 0 || written.other) this.#notify.pushed?.(written)
+        if (!(await pushSpaceBatch(this.#store, this.#transport, this.#notify))) break
       }
     })
     await phase('chordless.sync.pull', {}, () => this.#read(all))

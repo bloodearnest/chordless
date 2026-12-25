@@ -12,6 +12,7 @@ import { mergeSpaceRecord } from '../src/js/space-data-merge.ts'
 import { type SpaceRecord, sharedRecord } from '../src/js/space-data-records.ts'
 import { SpaceDataStore } from '../src/js/space-data-store.ts'
 import type { SpaceData, SpaceOp, SpaceOpResult, SpaceSetlist } from '../src/js/space-data-types.ts'
+import { pushSpaceBatch } from '../src/js/space-push.ts'
 import { transactionDone } from '../src/js/utils/idb.ts'
 import { makeAnnotation, makeEntry, makeLocalState, makeSetlist, makeSong } from './builders.ts'
 import { must } from './must.ts'
@@ -903,6 +904,38 @@ describe('space-data retries and record kinds', () => {
     expect(await fails(async () => ({ unchanged: true }))).to.contain('First space data response')
     await store.apply(spaceData(), 'tag')
     expect(await fails(async () => ({ moved: false }))).to.contain('may not revert')
+  })
+
+  it('sends one bounded batch without a pull and leaves the next edit for another run', async () => {
+    const { db, store } = await ready()
+    const server = new Server()
+    for (let i = 0; i < 101; i++) await db.saveSetlist(makeSetlist({ id: `queued-${i}` }))
+    expect(await pushSpaceBatch(store, server)).to.equal(true)
+    expect(server.writes.map(batch => batch.length)).to.deep.equal([100])
+    expect((await store.pending()).map(entry => entry.change.id)).to.deep.equal(['queued-100'])
+    expect(await pushSpaceBatch(store, server)).to.equal(true)
+    expect(await pushSpaceBatch(store, server)).to.equal(false)
+    expect(server.writes.map(batch => batch.length)).to.deep.equal([100, 1])
+    expect(server.reads).to.deep.equal([])
+  })
+
+  it('keeps the entire batch retryable when a later status is unknown', async () => {
+    const { db, store } = await ready()
+    await db.saveSetlist(makeSetlist({ id: 'first' }))
+    await db.saveSetlist(makeSetlist({ id: 'second' }))
+    let error = ''
+    try {
+      await pushSpaceBatch(store, {
+        write: async () => [
+          { status: 'ok', version: 1 },
+          { status: 'unknown' } as unknown as SpaceOpResult,
+        ],
+      })
+    } catch (caught) {
+      error = (caught as Error).message
+    }
+    expect(error).to.equal('Invalid space write result')
+    expect((await store.pending()).map(entry => entry.change.id)).to.deep.equal(['first', 'second'])
   })
 
   it('rejects a malformed batch response without dropping the queued edits', async () => {

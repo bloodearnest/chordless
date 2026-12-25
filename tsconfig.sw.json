@@ -8,6 +8,7 @@
   "include": [
     "src/service-worker.*",
     "src/js/service-worker-core.*",
+    "src/js/space-push.ts",
     "src/js/auth-db.*",
     "src/js/shared-incoming.*",
     "src/env.d.ts"
