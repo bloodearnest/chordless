@@ -10,9 +10,8 @@ transpose it, analyse it and show it. The range comes from the notes read there.
 be read"; not "sheet music", which is any notation). Its MusicXML is the **score** in the code's own words:
 `Score` and the `Score*` types (`src/js/score.ts`), the `score-*.ts` modules that read, write, transpose
 and render it, and `ScoreView` for the lead sheet's view. Some code and stored names still say `melody`
-(`melody-analysis.ts`, `x_chordless_range`, the `?melody` URL option, the old Drive names); they are not
-renamed. What is stored: the `scores` store (`getScore`/`saveScore`, `ScoreRecord`), the `score` file type
-in Drive and, as people see it in Drive, `.lead-sheet.mxl` (docs/SYNC_ARCHITECTURE.md, "Scores").
+(`melody-analysis.ts`, `x_chordless_range`, the `?melody` URL option); they are not
+renamed. On a device it is in the `scores` store (`getScore`/`saveScore`, `ScoreRecord`).
 
 ## Why
 
@@ -132,7 +131,7 @@ Two layers, and not one.
    As JSON it is not small: 68 KB at the median and 164 KB at most over the 137 sheets (the PDF is 125 KB).
 2. **MusicXML 4.0 (partwise) is the file that is kept, and the edge**: written from the `Score`
    (`score-musicxml.ts`) and read into it (`score-musicxml-read.ts`), for the renderer, for export and
-   import, and as the file in Drive. It is the interchange format every notation program speaks, so
+   import, and in the song's bundle. It is the interchange format every notation program speaks, so
    the user's file stays one they can open without us, and there is one format at the edge, not two. It is
    62 KB at the median (151 KB at most) and 3 KB gzipped. MEI is the other candidate (it is what Verovio
    uses); MusicXML is the one other programs open. MIDI is not enough: it has no note names (F# or Gb), no
@@ -150,57 +149,14 @@ the key's scale, so F♯ major has E♯ and G♯ minor F♯. The range is of the
 
 ## Where it is kept
 
-> **Since 2026-11-28 a lead sheet is no longer synced as a Drive file** (docs/SYNC_ARCHITECTURE.md). For a church's library
-> and a space that has moved to Chordless, the MusicXML is part of the song's bundle in R2 (`musicxml`, nullable text beside
-> the `chordpro`: docs/CENTRAL_STORAGE.md, "Song content" and "Backend and sync"); the source PDF it was read from is
-> stored separately, immutable and outside routine sync. The device's own copy, in the `scores` store below, is unchanged.
-> The bullets about "a MusicXML file beside the chart in Drive" describe the earlier path, which only a space still linked
-> to a Drive folder used; they are kept for that, and for the `.mxl` format, which is still how a lead sheet is exported.
-
-- **Not in the chart.** A directive could hold the range (it does); the lead sheet is kilobytes and
-  would make the chart unreadable in the editor.
-- **A MusicXML file beside the chart in Drive** (built: PR "sync a song's lead sheet"), per chart (a variant has its own),
-  in the key the chart is in, linked to its chart by `appProperties` (`type: 'score'`, `songUuid` and `songId`, `key`,
-  `scoreFormat`, `spaceId`, `appVersion`; `melody` and `melodyFormat` before the rename) like the chart's own, named `<title>[-<ccli>].lead-sheet.mxl`: an `.mxl`
-  (`src/js/mxl.ts`), the zipped MusicXML that MuseScore, Sibelius and Dorico write and open, `scoreFormat: '2'`. It goes
-  through the same storage and sync as the chart (`docs/STORAGE_API.md`, `docs/SYNC_ARCHITECTURE.md`, "Lead sheets"): the
-  user's browser and the user's, or their team space owner's, Drive. Older clients ignore it: the pull skips a file in
-  `songs` whose `type` is not `chordpro`. Deleting a song deletes its lead sheet and puts its file in the trash (a lead sheet
-  whose chart was deleted in Drive is cleaned up by the next full sync). **Merging copies** (`applyRepair`: the same chart imported twice) moves the lead sheet of a copy that goes to the song kept, if that has none, as a new file to upload (the copy's file goes in the trash); the kept song's own lead sheet is never replaced. It keeps its `key`, which may differ from the kept chart's. Linking a song as a variant of another (`linkSong`) deletes nothing, so each keeps its lead sheet.
-- **On the device, the MusicXML text**, in an IndexedDB store of its own (`melodies`, since database version 13, keyed
-  by the song's uuid, with the file's `fileRef`, `fileRev` and `fileModified` as the chart's records have; `ScoreRecord`
-  in `data-types.ts`), not in `songs` or `chordpro`: it is 30 to 70 KB a song and only the lead sheet view wants it. It is
-  read again from the file when the file's `rev` changes, and only the original key is kept: other keys are
-  `transposeScore`. **The score is kept, not its parse** (version 14; version 13 kept the parsed `Score`, and its records are
-  cleared by the upgrade, being derived data). Parsing a score takes 2 to 4 ms on a desktop, so it is done when a song's
-  lead sheet is wanted (the view, the key picker's analysis of the song in front of you), not for every song; a stored parse
-  would have to be migrated whenever the `Score` type changes, and would keep what an older reader made of the score
-  after the reader improved. The score also goes straight to Verovio for the original key. `contentHash` (of the score) is
-  how a change made here is found; `scoreRecord(uuid, xml, key)` makes a record with it. The import step writes the
-  score once (`writeMusicXml`) and a pull stores what Drive had, once it is known to parse.
-- **Compression:** the file in Drive is an `.mxl`: 62 KB of MusicXML is 3 KB, so about 150 songs are 0.5 MB rather than 9 MB
-  to download on a new device or a first sync. Drive stores the bytes as sent and counts them, and the browser's
-  transport does not compress an upload, so it is done here, only at the edge: the device keeps the plain score.
-  `CompressionStream` and `DecompressionStream` do the deflate (in the browsers we support and in Node), and the zip
-  around it is written by hand with a fixed timestamp. **No churn:** change detection is the hash of the *score*, not of
-  the file, so a different deflate in another browser makes a different file (and a different `rev`) but never an upload:
-  the pull downloads it once, sees the same hash, and only records the file's markers. A lead sheet is uploaded only when its
-  score changed. Reading takes either form: `.mxl`, or the plain `.lead-sheet.musicxml` (`.melody.musicxml` before the rename; `scoreFormat:
-  '1'`), which is rewritten as an `.mxl` the next time the lead sheet changes here. **A space that holds text only** (a team
-  space, until the Worker's routes take bytes: `SpaceStorage.bytes`) keeps the plain `.lead-sheet.musicxml`.
-- **The copyright rule holds** (`CLAUDE.md`): the notes and lyrics are the song's, so they live
-  only in the user's browser and Drive, never on the Worker, never in a share link, never in
-  telemetry. A share carries the setlist; the receiver imports their own.
-- It is derived data: it can be thrown away and read again from a PDF or a MusicXML file, so it is
-  safe to lose. A lead sheet belongs to **a song of one space**, as the song's uuid is the space's own, so what
-  makes a Team from a Personal space's songs has to bring the sheets too, or the Team's songs show none (a Team
-  made from an export did exactly that, once: the charts came and no sheets). Both carry them now:
-  - **Copy and move** between spaces (`copySongs`, `docs/SPACES.md`) and **import** of an export copy a song's sheet with
-    it, also onto a song the destination already had, and never replace one it has (`copyScores`).
-  - **An export** holds each sheet as plain `scores/<title>-<id>.lead-sheet.musicxml`, which any notation program opens,
-    and `scores.json` (the song's uuid in the file, and the key it is written in). An export from before has neither,
-    and imports as it did. A **reset from an export** puts its sheets on the songs that have none, and keeps those that
-    are there (a sheet is derived data: a reset is about what people wrote).
+- **On the server**, in the song's bundle in R2, as MusicXML text beside the ChordPro (CENTRAL_STORAGE.md, "Song content and immutable PDFs"). The PDF it was read from is kept apart, and no device fetches it.
+- **On the device**, as the same text in the `scores` store, keyed by the song's uuid (a version has its own), and not in `songs`: it is 30 to 70 KB a song and only the lead sheet view wants it.
+- **Not in the chart.** A directive holds the range; the whole sheet would make the chart unreadable in the editor.
+- **The text is kept, not its parse.** Parsing takes 2 to 4 ms, so it is done when a song's sheet is wanted. A stored parse would have to be migrated whenever `Score` changes, and would keep what an older reader made of it.
+- **Only its own key is kept.** Other keys are `transposeScore`.
+- **It is derived**, so it can be read again from the PDF. It belongs to one song of one library, so what copies a song has to bring its sheet (`copyScores`: a copy between spaces, an import of an export). An export holds each as plain `scores/<title>-<id>.lead-sheet.musicxml`, which any
+  notation program opens, with `scores.json` to say which song each is of. A sheet that is there already is never replaced by these.
+- **A share link** sends it, and the device that receives it does not keep it (SHARING.md, "Not built"). It is never in telemetry.
 
 ## The terms
 
@@ -228,11 +184,6 @@ CCLI's terms for keeping and transposing a lead sheet are in [CCLI.md](CCLI.md),
   own `<style>` element is taken out of each page (the page's policy allows none) and its few rules are the component's. The library's song page has the same button and `?melody` (`/songs/<uuid>?melody`); there it is the one song open. A `built` test (`tests/built.playwright.ts`) engraves a sheet on the production build under the real policy, checks the worker file's own policy, and fails without the `_headers` rule. Not
   yet: the beats of the high notes shown
   on it.
-- **View, as first planned**: a lead sheet view in the key in use, rendered by **Verovio**, the engraver SongSelect uses
-  (chosen; see "Rendering with Verovio" in the spike results), so a transposed sheet looks like
-  the original. Lazy loaded, and never on the path of the lyrics screen. The chord symbols are
-  written into the MusicXML as `<harmony>` from our own transposer, so Nashville numbers and note names
-  are the app's and not the renderer's. The notice (above) goes under it.
 - **Play it**: the lead sheet as notes, for finding the starting pitch and for practice. Small, and
   only if wanted.
 - **Export** to MusicXML for a band that wants to open it in their own software.
@@ -350,7 +301,7 @@ The sheet's order is the publisher's arrangement, a default to offer the leader 
   visible (below), and the self-check turns a change into "could not read", not a wrong lead sheet.
 - **Test data.** The real sheets are copyrighted and cannot be committed; the tests engrave
   lead sheets of their own with Verovio and print them as PDFs (`tests/score-svg-pdf.ts`,
-  `tests/melody-pdf-roundtrip.node.test.ts`), so the fixtures are made the way the real ones are,
+  `tests/score-pdf-roundtrip.node.test.ts`), so the fixtures are made the way the real ones are,
   without being anyone's song.
   A local export of real PDFs and charts was the corpus the reader was scored on; it stays out of git
   (it carries the church's licence number as well as the songs).
@@ -363,15 +314,12 @@ The sheet's order is the publisher's arrangement, a default to offer the leader 
 
 ## Tests and import
 
-Reading a PDF's notes reverses what `docs/EMAIL_IMPORT.md` says today ("PDFs are never imported as
-charts": a PDF from an email or a share is read for its metadata only). That stays true for those:
-the notes would come only from a lead sheet the person downloaded or imported themselves, and that
-page and the help text change in the step that ships it.
+A PDF from an email is still read only to know which song it is (EMAIL_IMPORT.md). The notes come only from a lead sheet someone imported themselves, and the Worker does the reading (`src/js/score-pdfjs.ts`, DERIVED_CHARTS.md, "Who makes what").
 
 **Synthetic lead sheets (built).** The real sheets are CCLI's and stay out of the repository, so the PDF reader is tested on
 sheets made from lead sheets written for the test: `tests/score-build.ts` writes a `Score` short (`C4:1:Ho-`),
 Verovio engraves it, `tests/score-svg-pdf.ts` prints the SVG as a PDF, and `readScorePdf` has to read the lead sheet that
-went in (`tests/melody-pdf-roundtrip.node.test.ts`; notes, lengths, rests, words, chords, sections, key signatures and
+went in (`tests/score-pdf-roundtrip.node.test.ts`; notes, lengths, rests, words, chords, sections, key signatures and
 accidentals, triplets, pickups, repeats, endings, segno/coda/D.S., several pages). The converter exists because a general
 SVG-to-PDF tool (`rsvg-convert`) bakes the placing into each glyph's coordinates, so the glyph hashes in `score-glyphs.ts`
 no longer match. SongSelect's PDFs are IronPdf printing the same Verovio SVG, and the glyph outlines in them are Verovio's
@@ -398,8 +346,7 @@ puts it there), and "Repeat 3x Last time to Coda" as the third pass.
 - **A bar whose staff lines are drawn twice** (it has a clef in the middle) was not found at all.
 
 **Import keeps the lead sheet (built).** `song-import` reads a lead sheet once, with `readScorePdf`, for the whole `Score`,
-and the range is that lead sheet's sung notes (`readOfMelody`, `src/js/lead-sheet.ts`). The lead sheet is saved (`scoreRecord`, in the
-`melodies` store, synced as in "Syncing") for the song the chart goes to: a new song, the library's song when the chart
+and the range is that lead sheet's sung notes (`readOfMelody`, `src/js/lead-sheet.ts`). The lead sheet is saved (`scoreRecord`) for the song the chart goes to: a new song, the library's song when the chart
 updates it, the new song of an import as original or as variant, and the library's song when its own chart stays
 (`use-existing`, or the same chart again): the lead sheet may have changed where the chart has not, so a re-import
 replaces the lead sheet. It is kept only when the sheet is in the chart's key (its first measure's key signature against the
@@ -410,7 +357,7 @@ still kept. The import page says it under the range: "The lead sheet is kept wit
 ## Real Book style
 
 A preference (Preferences, "Lead sheets"; `getRealBookPreference`, on `displayPreferencesContext` as `realBook`),
-per device and off by default, that engraves the sheet as a handwritten chart:
+off by default and synced to the person's other devices, that engraves the sheet as a handwritten chart:
 
 - **The music** is set in Verovio's **Petaluma** font (`font: 'Petaluma'` in `RenderOptions`), the handwritten
   jazz font that ships inside the toolkit: no new file, and it works offline as the rest does.

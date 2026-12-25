@@ -273,7 +273,7 @@ export async function getDefaultVariant(
 /**
  * The version of a song that a setlist entry plays: the one it names (`songUuid`), or, when that is
  * not among the song's versions (it is not in this library, or it is another song's now), the
- * song's default. An entry points at one version (docs/VARIANTS.md): a song's other versions are
+ * song's default. An entry points at one version (docs/SONG_VERSIONS.md): a song's other versions are
  * not what it plays, and a version that was played is not the one that has not been.
  *
  * @param variants All the versions of the entry's song (those with its id)

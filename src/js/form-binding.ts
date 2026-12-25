@@ -1,5 +1,5 @@
 /**
- * Which part of a song's form each part of its lead sheet is (`docs/RECONCILE.md`, "The experiment", stage 3): a proposal, made
+ * Which part of a song's form each part of its lead sheet is (`docs/RECONCILE.md`, "What the readers learnt"): a proposal, made
  * once where a chart and a sheet become one song, that says how sure it is of each part, so that what it is sure of is kept with
  * no question and the rest is put to a person.
  *
