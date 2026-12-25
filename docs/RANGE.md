@@ -221,7 +221,9 @@ run of notes on one syllable has the one (and a note tied over from a sung one i
 with no lyrics at all is read by size alone. The page says how it was read: the bars and notes,
 what was left out, the key signature, and the bar the lowest and the highest note are in.
 
-The bookmarklet (`src/js/songselect-bookmarklet.ts`) fetches the lead sheet after the ChordPro,
+The bookmarklet (`src/js/songselect-bookmarklet.ts`) fetches the ChordPro in the song's original key (it asks for no
+key, whatever is picked on SongSelect's page, and says what was picked: the import page starts from that when the song is
+added to a setlist). It fetches the lead sheet after the ChordPro,
 from `/api/GetSongLeadPdf?songNumber=…&transposeKey=<the chart's key>&…`, so its notes are in the
 chart's own `{key:}`, and sends both in its message. It takes the response as the PDF itself, or as
 JSON with the PDF in base64, like the ChordPro (the endpoint's answer was not seen, only its URL).

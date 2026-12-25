@@ -8,8 +8,8 @@
  * through `page` (the window), so tests can pass a stand-in.
  *
  * It opens Chordless's /import-song in the tab named 'chordless' (reusing one
- * this SongSelect tab opened before), fetches the song's ChordPro meanwhile
- * (using the user's SongSelect login), then the song's lead sheet in the chart's key, for its
+ * this SongSelect tab opened before), fetches the song's ChordPro in its original key meanwhile
+ * (using the user's SongSelect login), then the song's lead sheet in the same key, for its
  * melody range (docs/RANGE.md), waits for CHORDLESS_READY, and posts CHORDLESS_IMPORT, or
  * CHORDLESS_IMPORT_FAILED if the download failed, or SongSelect has neither a ChordPro nor lyrics for the song (with
  * lyrics only, it posts the song's details for Chordless to make a chart of). A lead sheet that cannot be had never stops
@@ -63,11 +63,11 @@ export async function importFromSongSelect(
   const songNumber = urlMatch[1]
   const slug = page.location.href.match(/\/songs\/\d+\/([^/?#]+)/)?.[1] ?? ''
   const title = page.document.querySelector('h1')?.textContent?.trim()
-  // The key picked on the chord sheet page, as SongSelect's own download would use. Elsewhere
-  // there is none, and SongSelect gives the song's default key (the page text has other
-  // "Key:" lines in it, the videos', which are not the song's).
+  // The key picked on the chord sheet page (there is none elsewhere; the page text has other "Key:"
+  // lines in it, the videos', which are not the song's). The chart is not asked for in it: with no key
+  // asked for SongSelect gives the song's own, which is what the library keeps. The picked one goes
+  // beside it, as the key to start from when the song is added to a setlist.
   const pickedKey = page.document.querySelector('#ChordSheetTransposeKeySelectInput')?.value
-  const keyParameter = pickedKey ? `&key=${encodeURIComponent(pickedKey)}` : ''
 
   // Listen before opening: the import page says it's ready as soon as it loads
   let resolveReady: () => void
@@ -95,7 +95,7 @@ export async function importFromSongSelect(
   let loginNeeded = false
   try {
     const response = await page.fetch(
-      `https://songselect.ccli.com/api/GetSongChordPro?songNumber=${songNumber}${keyParameter}&style=Standard&columns=1`,
+      `https://songselect.ccli.com/api/GetSongChordPro?songNumber=${songNumber}&style=Standard&columns=1`,
       { headers: { accept: '*/*', 'client-locale': 'en-GB' }, credentials: 'include' }
     )
     if (response.status === 401 || response.status === 403) {
@@ -167,6 +167,8 @@ export async function importFromSongSelect(
           ccliNumber: songNumber,
           title,
           key: chartKey,
+          // (always there, if only as null: a bookmark from before this has the chart in the picked key, and says nothing)
+          pickedKey: pickedKey || null,
         },
         source: 'songselect',
         ...(leadSheet && { leadSheet }),

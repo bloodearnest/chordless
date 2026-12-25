@@ -66,8 +66,8 @@ a PRS/PPL question and not a CCLI one, which the practice-only rule below stays 
   the church's copy for its own use, and only that church's members can reach it (decided by the
   user, 2026-12-25).
 - **Transposing is a copy in another key, not an arrangement.** SongSelect itself offers the key
-  (the bookmarklet already passes the one picked on the page; `GetSongLeadPreview` takes
-  `transposeKey`). The TOU lists "modify" among what is not allowed (§6.3), but a subscriber's key
+  (its page has a picker, and `GetSongLeadPreview` takes `transposeKey`). The library keeps the song in SongSelect's
+  own key, which the bookmarklet always asks for; the key picked on the page is only where the choice for a setlist starts. The TOU lists "modify" among what is not allowed (§6.3), but a subscriber's key
   change is the Service's own function, and it is deterministic: nothing is added.
 - **The notes stay read-only apart from the key.** Editing the lead sheet would be an arrangement, and
   §3.1.2 allows those only "to the extent no published version is available" and only if the rights

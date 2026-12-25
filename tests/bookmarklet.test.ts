@@ -149,18 +149,29 @@ describe('importFromSongSelect', () => {
     expect(page.log.map(entry => entry[0])).to.deep.equal(['open', 'fetch', 'fetch', 'post'])
     expect(page.log[0].slice(1)).to.deep.equal([`${CHORDLESS}/import-song`, 'chordless'])
     expect(page.log[1][1]).to.equal(
-      'https://songselect.ccli.com/api/GetSongChordPro?songNumber=1234567&key=G&style=Standard&columns=1'
+      'https://songselect.ccli.com/api/GetSongChordPro?songNumber=1234567&style=Standard&columns=1'
     )
     expect(page.log[3][1]).to.deep.equal({
       type: 'CHORDLESS_IMPORT',
       data: {
         chordproText: '{title: Test}\n{key: G}',
-        metadata: { ccliNumber: '1234567', title: 'Test Song', key: 'G' },
+        metadata: { ccliNumber: '1234567', title: 'Test Song', key: 'G', pickedKey: 'G' },
         source: 'songselect',
       },
     })
     expect(page.log[3][2]).to.equal(CHORDLESS)
     expect(page.listeners.size).to.equal(0)
+  })
+
+  it('asks for the song in its original key whatever is picked on the page, and says what was picked', async () => {
+    const page = fakePage({
+      download: { ok: true, payload: '{title: Test}\n{key: Bb}' },
+      leadSheet: 'pdf',
+    })
+    await run(page)
+    expect(page.log[1][1]).to.not.contain('key=')
+    expect(page.log[2][1]).to.contain('transposeKey=Bb')
+    expect(page.log[3][1].data.metadata).to.include({ key: 'Bb', pickedKey: 'G' })
   })
 
   describe('the lead sheet', () => {
@@ -347,13 +358,14 @@ describe('importFromSongSelect', () => {
     expect(page.log).to.deep.equal([['alert', '❌ Could not extract song number from URL']])
   })
 
-  it('asks for letter chords, not numbers, in no key of its own when the page has no key selector', async () => {
+  it('says that no key was picked when the page has no key selector', async () => {
     const page = fakePage()
     page.keySelector = null
     await run(page)
     expect(page.log[1][1]).to.equal(
       'https://songselect.ccli.com/api/GetSongChordPro?songNumber=1234567&style=Standard&columns=1'
     )
+    expect(page.log[3][1].data.metadata.pickedKey).to.equal(null)
   })
 
   it('takes the key from the chart it was given, and none if the chart has none', async () => {

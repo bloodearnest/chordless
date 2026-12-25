@@ -44,6 +44,8 @@ import { formatSetlistDate, toLocalDateString } from '../js/utils/date-utils.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
 import { workerConnection } from '../js/worker-connection.ts'
 import type { AppModal } from './app-modal.ts'
+import type { KeyChangeEvent } from './key-selector.ts'
+import './key-selector.ts'
 import { rangePickers } from './range-pickers.ts'
 import './app-modal.ts'
 import './chart-diff.ts'
@@ -80,7 +82,7 @@ import type { Score } from '../js/score.ts'
 import { SONGSELECT } from '../js/song-source.ts'
 import { ensureDefaultSpace, getSpaceById, isOneOfMine, listSpaces } from '../js/space.ts'
 import { noteLicence } from '../js/space-licence.ts'
-import type { NoteNames } from '../js/transpose.ts'
+import { getAvailableKeys, type NoteNames } from '../js/transpose.ts'
 import { WaitingImportsEvent, waitingImports } from '../js/waiting-imports.ts'
 import { renderImportTarget } from './import-target.ts'
 import { songImportStyles } from './song-import-styles.ts'
@@ -125,7 +127,12 @@ export interface IncomingSong {
   chordproText?: string
   /** SongSelect's details for a song it has no ChordPro for: its lyrics are made into a minimal chart (lyrics-chordpro.ts) */
   songDetails?: SongDetails
-  metadata?: { title?: string; ccliNumber?: string | null }
+  metadata?: {
+    title?: string
+    ccliNumber?: string | null
+    /** The key picked on SongSelect's page, to start from for a setlist: the chart is in the song's own. Null for none */
+    pickedKey?: string | null
+  }
   source?: string
   /** Why it cannot be imported, if it cannot */
   skip?: string
@@ -144,6 +151,15 @@ interface KeptSheet {
 /** The version that is the song, for a setlist or to open: the lead sheet's, where keeping the sheet has made that the default */
 const playedOf = (song: SongRecord, { sheet }: KeptSheet): SongRecord =>
   sheet?.version?.isDefault ? sheet.version : song
+
+/** The key a song goes into a setlist in, until the person says: the one it came with (picked on SongSelect, or a leader's), else its own */
+function startingKey({ song, key }: ImportItem): string | null {
+  const own = song.key
+  if (!own || !key) return own || key || null
+  // (what is no key, or is of the other mode, is not one to move the song to)
+  const isOne = getAvailableKeys(key).length > 0 && key.endsWith('m') === own.endsWith('m')
+  return isOne ? key : own
+}
 
 /** The most the Worker takes of a PDF (`worker/src/library-pdf.ts`) */
 const MAX_STAGED_PDF = 1024 * 1024
@@ -188,6 +204,8 @@ export class SongImport extends LitElement {
     _skipped: { state: true }, // ['name: reason'], files that weren't songs
     _unmatched: { state: true }, // shared PDFs the library has no song for
     _setlists: { state: true },
+    _setlistKey: { state: true }, // the key chosen for the setlist, once one is
+    _oldBookmark: { state: true }, // the song came from a bookmark that takes the picked key
     _people: { state: true },
     _meId: { state: true },
     _askWho: { state: true },
@@ -213,6 +231,8 @@ export class SongImport extends LitElement {
   declare _skipped: string[]
   declare _unmatched: UnmatchedChart[]
   declare _setlists: Setlist[]
+  declare _setlistKey: string | null
+  declare _oldBookmark: boolean
   declare _people: Person[]
   declare _meId: string | null
   declare _askWho: boolean
@@ -272,6 +292,8 @@ export class SongImport extends LitElement {
     this._skipped = []
     this._unmatched = []
     this._setlists = []
+    this._setlistKey = null
+    this._oldBookmark = false
     this._people = []
     this._meId = null
     this._askWho = false
@@ -671,6 +693,11 @@ export class SongImport extends LitElement {
     this._licenceNoted = false
     this._incoming = songs
     this._created = []
+    this._setlistKey = null
+    // (a bookmark keeps the code it was made with: one that does not say which key was picked asked for the chart in it)
+    this._oldBookmark = songs.some(
+      ({ source, metadata }) => source === 'songselect' && metadata?.pickedKey === undefined
+    )
     try {
       const db = await this._targetDB()
       this._db = db
@@ -747,6 +774,7 @@ export class SongImport extends LitElement {
           melodySaved: kept.saved,
           source: origin,
           importUser,
+          key: metadata.pickedKey,
         }
         if (existing) {
           item.existingText = existingText
@@ -1067,12 +1095,14 @@ export class SongImport extends LitElement {
     try {
       const db = this._database()
       const saved = await db.updateSetlist(setlistId, setlist => {
-        for (const { song, key } of this._imports) {
+        for (const item of this._imports) {
+          const { song } = item
           setlist.songs.push({
             order: setlist.songs.length,
             songId: song.id,
             songUuid: song.uuid,
-            key: key ?? null,
+            // (written down even where it is the song's own, as Add Song does: the library's may change)
+            key: this._setlistKey ?? startingKey(item),
             tempo: null,
             notes: '',
           })
@@ -1193,6 +1223,7 @@ export class SongImport extends LitElement {
           ? html`<p class="status error">${t('import-skipped', { skipped: this._skipped.join(', ') })}</p>`
           : ''
       }
+      ${this._renderOldBookmark()}
       ${unresolved.length ? renderDuplicates(unresolved, this._imports.length, this._duplicateActions) : this._renderChoices()}
       <app-modal ${ref(this._newSetlistModalRef)} heading=${t('setlist-create-heading')}>
         ${
@@ -1437,6 +1468,38 @@ export class SongImport extends LitElement {
     this._imports = this._imports.map(i => (i === item ? { ...i, choice, song, ...more } : i))
   }
 
+  /** The key the one song goes into a setlist in: the person's to choose, whatever key the library has it in */
+  _renderSetlistKey(item: ImportItem) {
+    const { song } = item
+    // (a song with no key has none to be moved from)
+    if (!song.key) return ''
+    const key = this._setlistKey ?? startingKey(item)
+    return html`
+      <div class="choice setlist-key">
+        <div class="icon">🎼</div>
+        <div class="content">
+          <key-selector
+            label=${t('import-setlist-key')}
+            edit-mode
+            .value=${key}
+            .keys=${getAvailableKeys(key)}
+            .originalKey=${song.originalKey}
+            .range=${rangeOfChart(item.chordproText)}
+            .rangeKey=${keyOfChart(item.chordproText)}
+            @key-selector:change=${(event: KeyChangeEvent) => (this._setlistKey = event.value)}
+          ></key-selector>
+          <span class="subtitle">${t('import-setlist-key-note', { key: song.key })}</span>
+        </div>
+      </div>
+    `
+  }
+
+  /** The song came from a bookmark made before the original key was always asked for: it may be in the key picked on SongSelect */
+  _renderOldBookmark() {
+    if (!this._oldBookmark) return ''
+    return html`<p class="status old-bookmark">${rich('import-old-bookmark', {}, { link: words => html`<a href="/import-song" target="_blank" rel="noopener">${words}</a>` })}</p>`
+  }
+
   _renderChoices() {
     // (songs are saved when they arrive, and the button only goes to them: with every song already
     // in the library as it is, there is nothing to save, but there is still a way on: to the library)
@@ -1445,6 +1508,7 @@ export class SongImport extends LitElement {
     const single = this._imports.length === 1
     return html`
       <div class="choices">
+        ${single ? this._renderSetlistKey(this._imports[0]) : ''}
         ${
           single && this._setlists.length
             ? html`

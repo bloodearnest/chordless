@@ -426,6 +426,20 @@ export const songImportStyles = [
       border: 1px solid var(--update-dot, #f39c12);
     }
 
+    /* The picker of keys is made for the navy header: here it takes the page's colours */
+    .setlist-key .content {
+      --header-text: var(--text-color, #1a1a1a);
+      --header-bg: var(--bg-tertiary, #ecf0f1);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.25rem 0.5rem;
+    }
+
+    .setlist-key .subtitle {
+      flex-basis: 100%;
+    }
+
     .setlist-picker {
       display: flex;
       gap: 0.5rem;
