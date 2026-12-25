@@ -6,6 +6,8 @@ Personal space that has moved sync with the Worker (`space-data-runtime.ts`). Th
 `sync-orchestrator.ts`, `sync/*`) and its screens were removed in the steps of docs/DEVICE_LIBRARIES.md, and are in the
 git history if they are needed.
 
+For the proposed move from full reads to a change feed, see [Sync only what changed](CHANGE_FEED_PLAN.md).
+
 ## How a space syncs now
 
 - **On each device:** IndexedDB, one `ChordlessDB` per space (setlists, songs, chord charts, people, scores, and
