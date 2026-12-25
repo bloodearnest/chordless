@@ -19,7 +19,7 @@ mostly): they write a great deal of the code, but under human direction and
 review, and the design, the priorities and the decisions are the author's.
 
 The tests, the docs and the checks in CI are what keep that honest. There are
-3500+ automated tests, and they run on Linux and Windows, in the engines of
+6000+ automated tests, and they run on Linux and Windows, in the engines of
 Chrome, Edge and Safari, on every change, and on a Mac every day.
 
 ## Why Chordless?
@@ -46,6 +46,8 @@ that make use of it.
   only what you need. That saves space and means less poking at your device
   mid song. For most songs on a tablet, it removes any need to scroll during
   a song.
+- **Lead sheets too.** Import a song with its SongSelect lead sheet, and you can
+  switch to the notation, in whatever key you're playing.
 - **Light and dark themes**. Table stakes, but also important so your device
   does not cause glare on stage.
 
@@ -70,15 +72,17 @@ Apps used at live events need to be reliable and avoid disasters.
 We're all special in our own way.
 
 - **Singer?** Only show lyrics by default.
-- **Guitarist?** Enable capo controls, separately from transpose.
-- **Not a concert pitch instrument?** Set a standard transpose applied to every
-  song. *Coming soon, use capo for now!*
+- **Guitarist?** Enable capo and tuning controls, separately from
+  transpose.
+- **Not a concert pitch instrument?** Set your instrument's pitch (B♭, E♭
+  or F), and every song is transposed for you.
 - **I know this song backwards!** Even the 3rd verse? Hide the sections you
   don't need to spend screen space on.
 - **Make notes** on a chart to remind you of key information ("repeat 4 times").
   These can be personal, or shared with the team.
 - **Personal sync.** Use multiple devices, and your data and preferences sync
-  between them. *Preferences sync coming soon.*
+  between them. Fonts and theme are set on each device, because you read a phone
+  and a tablet differently.
 
 ### Setlist creation
 
@@ -91,23 +95,32 @@ You know, the basics.
   ("ev'ry" is "every"), words in any order, and copes with a slip of the
   fingers. It keeps up as you type, puts the best match first and marks the
   words it found.
-- **Transpose** to your preferred key.
+- **Start from an email.** Does your leader email the songs round? Forward it to
+  Chordless, and it makes a setlist for you to check, with the songs and keys
+  filled in.
+- **Transpose** to your preferred key. If the song has a lead sheet, each key
+  shows whether the melody goes too high or too low to sing.
 - **Order songs** as you like.
 - **Define song structure.** How many times are we doing the bridge? Or: we're
-  only doing the chorus of this song. *Coming soon.*
+  only doing the chorus of this song.
 - **Setlist metadata.** Date, time, leader, service type.
 - **See song history.** When did we last do this song?
 - **Track prepared vs played.** We often prepare more songs than we play. Tools
   to track what you *actually* played, rather than what you prepared, to help
   with planning. *Coming soon.*
+- **Print it.** We'd rather you used a screen, but some people like paper. Choose
+  lyrics, chords or lead sheets.
 
 ### Built for teams
 
-- **Create a Worship Team.** Invite people to join, as worship leader or team
-  member. Backed by your Google Drive. *Other storage is possible in future.*
-- **Shared songs.** A synchronised song database for the team, so everyone is
-  singing from the same literal hymn sheet.
-- **Shared setlists.** All current and past setlists, available to everyone.
+- **Create your church.** Add one or more worship teams, and invite people to
+  join as a team member, worship leader or admin.
+- **Shared songs.** A synchronised song database for the whole church, so
+  everyone is singing from the same literal hymn sheet.
+- **Shared setlists.** Each team has its own. All current and past setlists,
+  available to everyone on the team.
+- **Undo mistakes.** Chordless keeps every version of a church's songs, so you
+  can see who changed what, and an admin can put an earlier one back.
 - **Share with guests.** Anonymously and temporarily share a setlist with
   anyone, even outside your team.
 
@@ -139,9 +152,10 @@ Use it for home practice, team rehearsal, or live.
 
 ### Your songs stay yours
 
-Song lyrics and chords are copyrighted, so Chordless never hosts them. They live on
-your devices and in your own Google Drive folder, which you can share with your
-worship team. The server only passes access along; it keeps no charts, lyrics or pad audio.
+Song lyrics and chords are copyrighted, so Chordless keeps them private. They live on
+your devices and, once you sign in, in Chordless's own storage: your personal songs are
+for you alone, and a church's songs are for its members. The one exception is a share
+link, which lets anyone who has it read that setlist, until it expires or you stop it.
 Churches are expected to hold a CCLI licence. See [docs/SHARING.md](docs/SHARING.md) and
 [docs/SPACES.md](docs/SPACES.md) for the thinking behind this.
 
@@ -155,27 +169,60 @@ components, no framework on top, and native browser features wherever possible.
 - **[Vite](https://vite.dev/)** serves the modules as they are in development (no build step
   there) and bundles them for production. The types are erasable syntax only, so Node can run
   the same files.
-- **Cloudflare Worker:** serves the files, handles Google sign-in, and runs the team and
-  share-link services. It streams traffic through and stores no song content. Infrastructure
-  that rarely changes is Terraform in [`infra/`](infra/README.md); deploys are wrangler's.
-- **Google Drive** is the remote storage, behind a storage interface that other backends can
-  implement.
+- **Cloudflare Worker:** serves the files, handles sign-in (with Google, or a code sent by
+  email), syncs each device's songs and setlists, and runs the church and share-link services.
+  Infrastructure that rarely changes is Terraform in [`infra/`](infra/README.md); deploys are
+  wrangler's.
+- **Cloudflare D1 and R2** are the remote storage. D1, a database, keeps accounts, churches and
+  setlists. R2, a file store, keeps song charts, lead sheets and pad audio. Both are private, and
+  only reached through the Worker, which checks who may read what.
 - **Tested at three levels** (Node, browser unit tests, Playwright end to end), with CI,
   linting, type checks and a dependency audit on every pull request. Changes reach `main`
   only through reviewed pull requests.
 
 ## Documentation
 
+**Working on Chordless**
+
 - [DEVELOPERS.md](DEVELOPERS.md): running it locally, and the checks to run before a commit
 - [docs/TESTING.md](docs/TESTING.md): how the tests are organised and written
-- [docs/CI.md](docs/CI.md): the checks CI runs and how changes are merged
-- [docs/BUILD.md](docs/BUILD.md): the Vite build, the service worker and its precache, deploying
-- [docs/DATA_MODEL.md](docs/DATA_MODEL.md): songs, setlists and spaces
-- [docs/SPACES.md](docs/SPACES.md): personal and team spaces, roles
-- [docs/SYNC_ARCHITECTURE.md](docs/SYNC_ARCHITECTURE.md): Google Drive sync
-- [docs/SHARING.md](docs/SHARING.md): share links
-- [docs/CCLI.md](docs/CCLI.md): what CCLI's and SongSelect's terms mean for the app
+- [docs/CI.md](docs/CI.md): the checks CI runs, and how changes are merged and deployed
+- [docs/BUILD.md](docs/BUILD.md): the Vite build, the service worker and its precache
+- [docs/PREVIEWS.md](docs/PREVIEWS.md): trying a branch on a phone or tablet
+- [docs/COPY.md](docs/COPY.md): the words the app says, and how to change them
+
+**Songs and setlists**
+
+- [docs/VARIANTS.md](docs/VARIANTS.md) and [docs/SONG_VERSIONS.md](docs/SONG_VERSIONS.md): versions of a song
+- [docs/TRANSPOSING.md](docs/TRANSPOSING.md): changing key, and the conventions for writing chords
 - [docs/LEAD_SHEETS.md](docs/LEAD_SHEETS.md) and [docs/RANGE.md](docs/RANGE.md): lead sheets kept as music, and the range of a song
-- [docs/ANNOTATIONS.md](docs/ANNOTATIONS.md), [docs/VARIANTS.md](docs/VARIANTS.md): notes on a chart, and versions of a song
-- [docs/ROUTING.md](docs/ROUTING.md), [docs/STATE.md](docs/STATE.md), [docs/MIGRATIONS.md](docs/MIGRATIONS.md): navigation, state, and changing stored data
-- [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md), [docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md): traces, and dev and prod
+- [docs/ANNOTATIONS.md](docs/ANNOTATIONS.md): notes on a chart
+- [docs/SEARCH.md](docs/SEARCH.md): finding a song
+- [docs/EMAIL_IMPORT.md](docs/EMAIL_IMPORT.md): making a setlist from an email
+- [docs/PRINTING.md](docs/PRINTING.md): printing a setlist
+- [docs/CCLI.md](docs/CCLI.md): what CCLI's and SongSelect's terms mean for the app
+
+**Teams and sharing**
+
+- [docs/CHURCHES.md](docs/CHURCHES.md): churches, teams, roles and invitations
+- [docs/SPACES.md](docs/SPACES.md): personal and team spaces on a device
+- [docs/PERSONAL_LAYER.md](docs/PERSONAL_LAYER.md): who can change a setlist, and what each person keeps for themselves
+- [docs/LIVE_SYNC.md](docs/LIVE_SYNC.md): how changes reach an open setlist in seconds
+- [docs/SHARING.md](docs/SHARING.md): share links
+- [docs/LIBRARY_HISTORY.md](docs/LIBRARY_HISTORY.md): who changed a song, and putting it back
+
+**Data and storage**
+
+- [docs/DATA_MODEL.md](docs/DATA_MODEL.md): songs, setlists and spaces
+- [docs/CENTRAL_STORAGE.md](docs/CENTRAL_STORAGE.md): what is kept in D1 and R2
+- [docs/SYNC_ARCHITECTURE.md](docs/SYNC_ARCHITECTURE.md): how devices sync with Chordless
+- [docs/MIGRATIONS.md](docs/MIGRATIONS.md) and [docs/SCHEMA_RULES.md](docs/SCHEMA_RULES.md): changing stored data, and how the D1 schema is written
+- [docs/BACKUP.md](docs/BACKUP.md): backing up what Chordless holds
+
+**How the app works**
+
+- [docs/ROUTING.md](docs/ROUTING.md) and [docs/STATE.md](docs/STATE.md): navigation and state
+- [docs/THEME_SYSTEM.md](docs/THEME_SYSTEM.md): colours, type and scale
+- [docs/API.md](docs/API.md): the Worker's internal API
+- [docs/RECOVERY.md](docs/RECOVERY.md): when the app does not start
+- [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md) and [docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md): traces, and dev and prod

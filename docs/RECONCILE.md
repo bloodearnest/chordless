@@ -135,7 +135,7 @@ bindings must not rot:
 
 ## Storage and sync (approved 2026-12-20)
 
-**Where: a JSON document on the song's row, `library_songs.form`**, drawn in [D1_SCHEMA_0038.svg](D1_SCHEMA_0038.svg) (the
+**Where: a JSON document on the song's row, `library_songs.form`**, drawn in [D1_SCHEMA.md](D1_SCHEMA.md) (the
 new column in orange; the migration, `0038_song_form.sql`, is written when this is approved). It is what
 `docs/SCHEMA_RULES.md` calls a document: read and written whole with its song, never filtered or joined by, as
 `library_songs.detection` (migration 0032) is. So, as `detection` does:
@@ -330,7 +330,7 @@ intro's box, gone back to by a D.C.).
   longer in the song's form is left out.
 
 **Setting it (built)**: in a setlist's edit mode, a leader sets it from the song itself: the structure button in the bar under
-the song's header (highlighted once the song has one, with its short codes on a tablet: "V1 P1 C×2 Br"; `src/components/song-bar.ts`;
+the song's header (highlighted once the song has one, with its short codes on a tablet: "V1 PreC1 C×2 B"; `src/components/song-bar.ts`;
 not from the overview, which offers a song's key alone, as a convenience: the owner). It opens a dialog (`src/components/song-structure-dialog.ts`): with none,
 the leader starts from one of the song's structures (the default marked) and edits it in the same editor as the library's
 (`src/components/structure-editor.ts`); with one, they edit it, start again from the song's structures, or remove it. Saving it
@@ -417,8 +417,9 @@ own, not synced), turns it off.
   In the backup of 2026-12-24 that is 14 of the 154 songs. Nor is there a list where a step is not in the song's form: an order with a section left out is a wrong one.
 - **The names are the chart's**, as that is what is on the screen: a step that is a part of the lead sheet goes by the section of the chart it is bound to.
 - **The list** (`src/components/structure-viewer.ts`): the short codes in the order sung, "C×2" for one sung again straight after
-  itself (V and C are one letter, and every other kind two, as "Br", "Ta", "Tn"; one with a number has its first letter alone, "B1", "T2", unless
-  two kinds with numbers in the song share it, "In1" and "It1", or it is V or C, "Co1": `codesOf`; the owner, 2026-12-24), in a tab on the right edge of the screen at the top of the song, where it stays as the song scrolls. On a phone it moves up with the
+  itself (V, C and B are one letter, and the others are long enough to be told apart at a glance: "PreC", "PostC", "Intro", "Inst", "Inter", "Turn", "End",
+  "Out", "Tag"; a number goes after it, "V1", "Inst2").
+  The list is about three characters wide in any case, so shorter ones saved nothing (`codeOf`; the owner, 2026-12-25). It is in a tab on the right edge of the screen at the top of the song, where it stays as the song scrolls. On a phone it moves up with the
   header as the song is scrolled down, stays at the top of the screen once the header is away, and moves down with it as it comes back (`src/js/setlist/header-autohide.ts`; the owner, 2026-12-24). A tap goes to the section (one that is hidden, to the next that is not);
   where the chart was changed and the section is not found, there is nothing to tap. On a screen narrower than 48rem the tab is
   closed to a button with an arrow, and the list folds out under it, in the one block. It then stays open, in every song, until that button closes it (the owner,

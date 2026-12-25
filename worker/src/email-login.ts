@@ -1,6 +1,5 @@
 /**
- * Signing in with an emailed code, for someone with no Google account (docs/SPACES.md, "Signing in without
- * Google"). Two routes: `/session/email/start` mails a six-digit code, `/session/email/verify` takes it and
+ * Signing in with an emailed code, for someone with no Google account (docs/ACCOUNT.md, "Signing in"). Two routes: `/session/email/start` mails a six-digit code, `/session/email/verify` takes it and
  * answers with a Chordless session (session-tokens.ts), as a sign-in with Google does.
  *
  * The answer to `start` is the same for any address that is one, so it does not say whether an account exists.

@@ -109,7 +109,7 @@ For code that doesn't run in a page:
 - `email-setlist.node.test.ts`: reading a forwarded email as a setlist, on made-up emails.
 - `emails-private.node.test.ts`: the importer over the real emails in `tests/fixtures/private/emails/` (skips when there are none): checks that every one reads as a well formed setlist.
 - `import-setlist-update.node.test.ts`: what an email changes in a setlist that has its date already (added, removed, keys, order).
-- `email-link.node.test.ts`: the link the email Worker replies with: a setlist in a URL fragment, and a made-up link cut down to what the page can trust.
+- `check-import.node.test.ts`: a setlist read from an email, cut down to what the page can trust.
 - `email-worker.node.test.ts`: the email Worker's handler (`worker/src/email.ts`), with a fake message: the reply goes to the sender, with a link; no songs, too big, and header injection.
 - `email-mime.node.test.ts`: reading a raw .eml (attachments, a message forwarded as an attachment, HTML only).
 - `events.node.test.ts`: every component event class has a unique, namespaced
@@ -361,9 +361,9 @@ the generators could not reach.
   `tests/overlay-server-fake.ts`, which `tests/overlay-server-contract.node.test.ts` checks against the Worker's handler. It found
   four faults, all fixed (docs/SYNC_ARCHITECTURE.md); the last, a deleted item coming back from another device, needed a small
   world of deletions to be found within the default runs.
-- The encodings (`base64url`, `invite-code`, `email-link`, `zip` and `mxl`, each `tests/<name>.node.test.ts`) are checked
+- The encodings (`base64url`, `invite-code`, `check-import`, `zip` and `mxl`, each `tests/<name>.node.test.ts`) are checked
   against an encoder that is not theirs where there is one (Node's base64url, zlib's CRC-32, the app's other zip reader),
-  and given what a person types or a link could hold: what is read is within its limits and reads the same again.
+  and given what a person types or an email could hold: what is read is within its limits and reads the same again.
 - `tests/chart-diff.node.test.ts` checks the detector (docs/DERIVED_CHARTS.md) on generated charts: a chart has no
   differences and no variations from itself, in any key once the shift is given; its sections shuffled, sung twice or broken
   in other places make no difference; a section of words the other has nowhere is told. Words of a section are made from

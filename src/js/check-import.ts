@@ -1,34 +1,11 @@
 /**
- * The link the email Worker replies with: /import-setlist#<the setlist>. The parsed setlist (titles,
- * keys, CCLI numbers, the leader's name and email: never a PDF or the email itself) is compressed
- * into the fragment, which a browser never sends to a server, so only the person's own device reads
- * it. The page decodes it as untrusted input: anyone can write a link.
+ * A setlist read from an email (worker/src/email-imports.ts), checked as untrusted input: the Worker keeps what the
+ * email said (titles, keys, CCLI numbers, the leader's name and email), and anyone can write an email.
  */
-import { fromBase64Url, toBase64Url } from './base64url.ts'
 import type { EmailPerson, ImportedSetlist, ImportedSong } from './email-setlist.ts'
-
-/** Where a leader's email is forwarded to (see worker/src/email.ts, docs/EMAIL_IMPORT.md) */
-export const IMPORT_ADDRESS = 'import@chordless.app'
 
 const MAX_SONGS = 100
 const MAX_TEXT = 500
-
-async function pipe(bytes: Uint8Array, stream: CompressionStream | DecompressionStream) {
-  const writer = stream.writable.getWriter()
-  writer
-    .write(bytes as BufferSource)
-    .then(() => writer.close())
-    .catch(() => {
-      // A stream that cannot be read fails the read below, which is where it is reported
-    })
-  return new Uint8Array(await new Response(stream.readable).arrayBuffer())
-}
-
-/** The setlist as text that is safe in a URL fragment */
-export async function encodeImport(setlist: ImportedSetlist): Promise<string> {
-  const bytes = new TextEncoder().encode(JSON.stringify(setlist))
-  return toBase64Url(await pipe(bytes, new CompressionStream('deflate-raw')))
-}
 
 const text = (value: unknown): string =>
   typeof value === 'string' ? value.slice(0, MAX_TEXT).replace(/\p{Cc}/gu, ' ') : ''
@@ -65,29 +42,13 @@ function song(value: unknown): ImportedSong {
   }
 }
 
-/** The setlist in a link's fragment, made safe: every field is checked and cut down. Throws if it isn't one. */
-export async function decodeImport(fragment: string): Promise<ImportedSetlist> {
-  let have: unknown
-  try {
-    const bytes = await pipe(
-      fromBase64Url(fragment.replace(/^#/, '')),
-      new DecompressionStream('deflate-raw')
-    )
-    have = JSON.parse(new TextDecoder().decode(bytes))
-  } catch {
-    throw new Error('That link is damaged or incomplete.')
-  }
-  return checkImport(have)
-}
-
 /**
- * A setlist read from an email, made safe: every field is checked and cut down, whether it came in a link or
- * from the Worker (worker/src/email-imports.ts). Throws if it isn't one.
+ * A setlist read from an email, made safe: every field is checked and cut down. Throws if it isn't one.
  */
 export function checkImport(value: unknown): ImportedSetlist {
   const have = value as Record<string, unknown> | null
   if (!have || typeof have !== 'object' || !Array.isArray(have.songs)) {
-    throw new Error('That link does not hold a setlist.')
+    throw new Error('That email does not hold a setlist.')
   }
   const songs = have.songs
     .slice(0, MAX_SONGS)
@@ -97,7 +58,7 @@ export function checkImport(value: unknown): ImportedSetlist {
     .slice(0, MAX_SONGS)
     .map(song)
     .filter(each => each.title)
-  if (!songs.length && !unlisted.length) throw new Error('That link holds no songs.')
+  if (!songs.length && !unlisted.length) throw new Error('That email holds no songs.')
   return {
     name: text(have.name),
     date: date(have.date),

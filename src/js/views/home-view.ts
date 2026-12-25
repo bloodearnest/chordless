@@ -214,7 +214,7 @@ export class HomeView extends PageView {
           entries: shared.map(setlist => ({ row: sharedRow(setlist) })),
         }
       }
-      // Every space's setlists at once: no space is switched to (docs/CENTRAL_STORAGE.md, phase 0)
+      // Every space's setlists at once: no space is switched to (docs/SPACES.md)
       // (a device's first visit makes its Personal space, as opening the default one used to)
       await ensureDefaultSpace()
       const spaces = homeTabOrder((await listSpaces()).filter(isOneOfMine))

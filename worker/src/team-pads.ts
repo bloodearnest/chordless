@@ -1,5 +1,5 @@
 /**
- * A team space's pad sets, for its members (docs/SPACES.md, "Pads in team spaces"): the audio in
+ * A team space's pad sets, for its members (docs/ACCOUNT.md, "Pad sets and the media player"): the audio in
  * the space's own `pads/` folder, passed through and never kept. Everything under
  * `/api/space/<id>/pads`:
  *
@@ -10,7 +10,7 @@
  *   POST /pads/<set>/trash             admins: put the set's files in the bin, to fill it again
  *   GET  /pads/files/<ref>             a file's audio, streamed from storage
  *
- * Roles (docs/SPACES.md, "Roles"): any member may read and upload, readers too, but an upload only
+ * Roles (docs/CHURCHES.md, "Roles"): any member may read and upload, readers too, but an upload only
  * adds: a set that is already there, or a key the set has, is replaced only by an admin (who bins
  * the old files first). So a team member cannot wipe the team's pads by mistake; they give the set
  * another name. Only sets and files the space's tree holds are reached.

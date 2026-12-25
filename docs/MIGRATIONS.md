@@ -31,7 +31,7 @@ The [upgrade tests](#tests) exercise the actual migrations.
 
 ## The local IndexedDB database
 
-One local IndexedDB database per space (named by the space's id), opened by `ChordlessDB.init()` in `src/js/db.ts`.
+One local IndexedDB database for each library (DEVICE_LIBRARIES.md), opened by `ChordlessDB.init()` in `src/js/db.ts`.
 The browser and the release manifest use the same schema version, `DB_VERSION` in
 `src/js/release-versions.ts`. The browser handles upgrades as follows.
 
@@ -70,7 +70,7 @@ from its age or the absence of telemetry.
    database built with `oldDatabase()`.
 2. **Derived data is cleared, not converted**, where it can be made again (v14 did this for the lead sheet).
 3. **Destructive changes take two releases.** Copy in one, drop in the next: a store that is dropped in the
-   release that copies it cannot be had back. (v15 dropped `melodies` at once, as scores are derived and in Drive.)
+   release that copies it cannot be had back. (v15 dropped `melodies` at once, as scores can be read again.)
 4. **Roll forward, never back.** A device that has been upgraded fails to open its database under an older build
    (`VersionError`), and a rolled-back service worker *is* an older build: devices that already updated install it.
    A bad release is fixed by a new one. (`wrangler rollback` in the deploy's smoke test is safe because nobody has
@@ -94,40 +94,16 @@ go wrong:
   `DatabaseNewerError`, and says "This device has newer Chordless data than this version can read", with a
   button that looks for a newer app.
 
-### Version 16: the device side of space data
+**Moving to another database** is not an upgrade, and has rules of its own: DEVICE_LIBRARIES.md, "Moving a device".
 
-Adds `song_index`, `space_outbox` and `pad_sets`, retaining every existing store. The index is
-seeded from the device's song records (even without a chart); known chart licences are metadata
-only. Setlist entries gain title and CCLI snapshots where their song is known, and existing
-songs, setlists and people get a null D1 revision. No outbox edits are generated during upgrade.
-The migration runs in the same atomic versionchange transaction as the schema additions.
+## The Cloudflare D1 database
 
-### Version 17: durable space-data sync checkpoints
-
-Adds `space_data` (one `state` row: whether the Team has moved, an in-flight initial probe,
-whether its mode has been checked, its space data ETag and whether a complete history has been read) and the non-unique compound
-`space_outbox.record` index on `change.kind`, `change.id`. The initial probe is durable so an edit
-made while waiting for the first response is protected. No existing records are rewritten, and
-pending v16 outbox entries remain intact. The new metadata is local; this adds no Worker migration.
-
-## Drive
-
-Files are written by every build that has been in use, and read by every other. So what is read is more
-forgiving than what is written: `withNumericTempos` and `adoptLegacyLeader` on a pulled setlist, a score
-read from either of its names (`type: 'melody'` or `'score'`), `legacyFile` to rewrite an old file once
-(`docs/SYNC_ARCHITECTURE.md`, "Scores"). A reader of a Drive folder cannot write, so old files are read for as
-long as they might be there. Older clients skip what they do not know: a file in `songs/` whose `type` is not
-`chordpro` is ignored.
-
-## The register of teams (D1)
-
-The register of teams (`docs/SPACES.md`, "The register of teams") is a D1 database in Cloudflare, whose
-tables are the files in `migrations/`, numbered (`0001_...sql`), applied in order by the deploy
+Its tables are the files in `migrations/`, numbered (`0001_...sql`), applied in order by the deploy
 (`wrangler d1 migrations apply`, after `wrangler deploy`) and for development by `just db-local`.
 Roll forward only, as everywhere: a change is a new file, never an edit of one that has been applied. It
 must only add (a column with a default, a table, an index), because the Worker that was running
 before the deploy keeps running on it for a moment, and again after a rollback. The tests run the files
-as they stand against SQLite (`tests/register-db.ts`).
+as they stand against SQLite (`tests/d1-db.ts`).
 
 **The exception: a rebuild (0011).** A migration may only add, except when a schema has to be put right in a
 way SQLite cannot do in place (foreign keys, `NOT NULL`, `CHECK`s and dropped columns can only be added by making
@@ -140,9 +116,8 @@ rather than guess (`tests/schema-cleanup.node.test.ts`). Merging the pull reques
 for any migration, so it is merged when the owner is ready for that.
 
 **Expand, then contract.** Because a migration may only add, a change of shape is two steps: the first
-migration adds the new tables and columns and fills them from the old (`0003_accounts.sql` made accounts
-and filled them from the members; `0004_sessions.sql` only adds the table of sessions, `0005_login_codes.sql` the table of emailed sign-in codes, `0006_login_links.sql` four columns on it, and `0007_invite_emailed.sql` one on `team_invites`), the new Worker writes both, and a later migration drops the old
-columns once nothing that could be rolled back to reads them.
+migration adds the new tables and columns and fills them from the old, the new Worker writes both, and a later migration drops the old
+columns once nothing that could be rolled back to reads them (`0031_drop_drive.sql` did, for everything only Google Drive used).
 
 **Backing up first.** The deploy applies a migration by itself, so the database is backed up before a pull
 request that adds one is merged:

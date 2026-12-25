@@ -45,7 +45,7 @@ export interface MadeInvite {
 
 /**
  * Inviting someone to a church, onto one team or several. It asks (email, role, teams) and, once the page has made the
- * invitations, shows each one's link to copy or send. Presentational: the page makes them (docs/CHURCH_UI.md).
+ * invitations, shows each one's link to copy or send. Presentational: the page makes them (docs/CHURCHES.md).
  */
 export class ChurchInviteDialog extends LitElement {
   static override properties = {

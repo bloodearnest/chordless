@@ -3,8 +3,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { redact } from '../worker/src/telemetry.ts'
 import { makeSong } from './builders.ts'
-import { linkFor } from './email-link-for.ts'
 import { expect, openApp, test, waitForServiceWorker } from './fixtures.ts'
+import { openHeldImport } from './held-import.ts'
 import { email } from './make-email.ts'
 import { must } from './must.ts'
 import { sampleRecord } from './score-sample.ts'
@@ -631,24 +631,25 @@ test('the real app is named Chordless, not the dev name', { tag: '@logic' }, asy
   expect(manifest.theme_color).toBe('#2c3e50')
 })
 
-test('opening a setlist link works under the Content-Security-Policy', async ({ page }) => {
+test('opening a setlist waiting from an email works under the Content-Security-Policy', async ({
+  page,
+}) => {
   const violations = await collectViolations(page)
   await openApp(page)
-  await page.goto(
-    await linkFor(
-      email(
-        'Sunday 25th October',
-        ['1. Made Up Song in D'],
-        [
-          {
-            name: 'Made Up Song-chords-D.pdf',
-            lines: ['Made Up Song', 'Key - D | Tempo - 90', 'CCLI Song # 1234567'],
-          },
-        ]
-      )
+  await openHeldImport(
+    page,
+    email(
+      'Sunday 25th October',
+      ['1. Made Up Song in D'],
+      [
+        {
+          name: 'Made Up Song-chords-D.pdf',
+          lines: ['Made Up Song', 'Key - D | Tempo - 90', 'CCLI Song # 1234567'],
+        },
+      ]
     )
   )
-  // The CCLI number in the link makes the link to SongSelect the song's own page, not a search
+  // The CCLI number in the email makes the link to SongSelect the song's own page, not a search
   await expect(page.getByRole('link', { name: 'Open it on SongSelect' })).toHaveAttribute(
     'href',
     'https://songselect.ccli.com/songs/1234567'

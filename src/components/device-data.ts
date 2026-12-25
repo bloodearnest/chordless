@@ -24,7 +24,7 @@ import { roleText } from './church-people.ts'
 import { buttonStyles, panelStyles } from './shared-styles.ts'
 
 /**
- * What this device keeps (docs/CHURCH_UI.md, "Data on the This device page"): the browser's total, the app's own files and the pads and media
+ * What this device keeps (docs/CHURCHES.md, "Data on the This device page"): the browser's total, the app's own files and the pads and media
  * (counted apart, as they are the bulky part), and for Personal and each church how many songs it holds, how many setlists (all
  * its teams') and about how big that is. The sizes take a moment, so the page is there first.
  */

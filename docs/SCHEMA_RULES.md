@@ -2,8 +2,8 @@
 
 **Read this before adding or changing a table, a column or an index in `migrations/`.** It is the rules the schema
 was brought to by `0011_schema_cleanup.sql` (the audit that led to it, of 2026-11-20, is in the git history as `docs/SCHEMA_AUDIT.md`), and what
-a reviewer will check. How a migration is rolled out is in [MIGRATIONS.md](MIGRATIONS.md); the shape the schema is
-heading for is drawn in [D1_SCHEMA.md](D1_SCHEMA.md). D1 is SQLite on Cloudflare, so everything here is SQLite.
+a reviewer will check. How a migration is rolled out is in [MIGRATIONS.md](MIGRATIONS.md); the schema as it
+is now is drawn in [D1_SCHEMA.md](D1_SCHEMA.md). D1 is SQLite on Cloudflare, so everything here is SQLite.
 
 ## A table
 
@@ -12,25 +12,23 @@ heading for is drawn in [D1_SCHEMA.md](D1_SCHEMA.md). D1 is SQLite on Cloudflare
 2. **Foreign keys, always, and declared.** A column that names a row of another table is
    `REFERENCES parent (column) ON DELETE …`. D1 enforces them (they are on by default; a PRAGMA cannot turn them
    off for a request). Choose the action on purpose:
-   - `CASCADE` for what only exists for the parent (a team's members, refs, invites; an account's logins and
+   - `CASCADE` for what only exists for the parent (a church's members and invitations; an account's logins and
      sessions);
    - `SET NULL` where the row must outlive the parent (a team's owner account: the register of teams outlives
      the account), with a `CHECK` that says when the column may be NULL;
    - `RESTRICT` (the default, `NO ACTION`) where the parent must not go while the row exists.
    The test above fails for a column named `account_id`, `space_id` or `owner_account_id` with no foreign key.
-   A value that is a *label* and must outlive what it names (`team_events.by_email`, `team_invites.created_by`: an
+   A value that is a *label* and must outlive what it names (`teams.owner_email`, `church_invites.created_by`: an
    address, shown as one) is text, not a key, and the column's name says so (`*_email`).
 3. **`NOT NULL` unless NULL means something.** And **never `''` (or `0`) for "not set"**: use NULL, so that a
    value and its absence cannot be confused, and a `CHECK (x <> '')` where a value must not be empty.
 4. **A key you can name.** Every table has a primary key. A table that is a relation is keyed by the pair
-   (`PRIMARY KEY (space_id, account_id)`), not by a surrogate id, and the key **starts with the owner**
-   (`space_id`, `account_id`) so that a person's or a space's rows sit together.
+   (`PRIMARY KEY (church_id, account_id)`), not by a surrogate id, and the key **starts with the owner**
+   (`church_id`, `account_id`) so that a person's or a church's rows sit together.
 5. **`WITHOUT ROWID` for small rows keyed by something other than an integer** (a composite key, a text id): the
-   table is then stored in key order and needs no second index. **Not** for rows with a big body (a setlist's JSON, a
-   token blob is borderline): SQLite's own advice is that rows over about a twentieth of a page do better with a rowid.
+   table is then stored in key order and needs no second index. **Not** for rows with a big body (a setlist's JSON): SQLite's own advice is that rows over about a twentieth of a page do better with a rowid.
    `WITHOUT ROWID` has nothing to do with foreign keys: they work either way.
-6. **`CHECK` a closed set that will not change, not an open one.** Roles (`admin | writer | reader`), the credential
-   (`owner | service-account`), lower-case addresses (`email = lower(email)`): yes. Login providers (a new sign-in
+6. **`CHECK` a closed set that will not change, not an open one.** Roles (`admin | writer | reader`), lower-case addresses (`email = lower(email)`): yes. Login providers (a new sign-in
    method will add one), the kinds of a log, the format of a timestamp: **no**, because SQLite cannot change a `CHECK`
    without rebuilding the table. If the set may grow, validate it in the Worker.
 7. **An index for every foreign key and every column a query filters or joins by** (SQLite does not index a
@@ -39,8 +37,7 @@ heading for is drawn in [D1_SCHEMA.md](D1_SCHEMA.md). D1 is SQLite on Cloudflare
 
 ## Names and values
 
-- Tables are plural nouns, `snake_case`; a table of a space's data starts `space_`, a team's `team_`, an account's
-  `account_`. **Do not use the word "central"** in a table, route or file: where data is kept is not a thing
+- Tables are plural nouns, `snake_case`; a table of an account's starts `account_`, a church's `church_`. **Do not use the word "central"** in a table, route or file: where data is kept is not a thing
   that needs a name.
 - A column that names another table's row is `<thing>_id`. A time is `<what>_at` (`created_at`, `joined_at`, not `since`, `at`);
   an optional one, `ended_at`, is NULL until it happens. **A time is text: UTC ISO 8601 with a Z** (`toISOString()`;
@@ -50,11 +47,11 @@ heading for is drawn in [D1_SCHEMA.md](D1_SCHEMA.md). D1 is SQLite on Cloudflare
 - **New ids are ULIDs** (26 characters, time-ordered, so inserts stay at the end of an index and a list sorts by when it was
   made), from `src/js/ulid.ts` on the device and in the Worker. **Existing uuids and the hex ids from `randomblob`
   stay as they are**: an id is an opaque string, the two kinds sit side by side, and nothing may assume the
-  shape of one (`setlistCode()` in `share-crypto.ts` does today, and is to be fixed: D1_PHASE1_PLAN.md).
+  shape of one (a ULID begins with the time, so a short name for a record comes from its random end: `shortId()`).
 - One table per kind of record, with real columns for what is queried, **not a generic table of JSON documents**.
   A column of JSON (`body`) holds only what is never filtered or joined by.
-- No tombstones (`deleted_at`) and no change feed where a whole read is cheap: a deleted row is a missing row
-  (D1_PHASE1_PLAN.md, "Space data and its sync"). A `version INTEGER` is for refusing a write that was based on an
+- No tombstones and no change feed where a whole read is cheap: a deleted row is a missing row. (`library_songs.deleted_at` is not one: a deleted song can be restored, and setlists still show it.)
+  (SYNC_ARCHITECTURE.md, "The rules it is built on"). A `version INTEGER` is for refusing a write that was based on an
   out-of-date row, and `modified_at` for people and reports.
 
 ## A document, or a table
@@ -109,13 +106,14 @@ so that a reviewer sees what it does: `just schema-diagram 0019` writes `docs/D1
 (`scripts/schema-svg.ts`: every migration applied to a SQLite database, every table drawn with its columns, keys, foreign keys
 and their `ON DELETE` rule, and indexes, parents to the left). **Orange is what the migrations from that number on add or
 change**: a new table whole, and the columns and indexes of an existing one that are new or differ; a dropped table is named
-in the heading. Add the file beside the older ones, and link it from `docs/D1_SCHEMA.md`.
+in the heading. It is the picture of the whole schema too, so it **replaces** the one before
+it: delete that, show this one in `docs/D1_SCHEMA.md`, and add a new table to the list there.
 
 ## Checking a database
 
 ```sql
 PRAGMA table_list;               -- strict = 1 for every table of ours
-PRAGMA foreign_key_list(team_members);
+PRAGMA foreign_key_list(church_members);
 PRAGMA foreign_key_check;        -- empty
 PRAGMA quick_check;              -- ok
 ```

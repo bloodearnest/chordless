@@ -1,6 +1,6 @@
 /**
  * An invite's code, as a person can read it out and type it: 8 characters from an alphabet with no 0/O or 1/I, shown as
- * `KXR7-M2QD` (docs/SPACES.md, "Invites"). The same secret is in the link, `/join/KXR7M2QD`: a link opened in Safari
+ * `KXR7-M2QD` (docs/CHURCHES.md, "Invites"). The same secret is in the link, `/join/KXR7M2QD`: a link opened in Safari
  * does not reach an app installed on the Home Screen (iOS keeps their storage apart), so the code is typed there.
  *
  * It is 40 bits, which is enough for what it is: used once, good for a week, looked up only through a limit on the

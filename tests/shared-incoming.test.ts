@@ -111,16 +111,6 @@ describe('launching the installed app', () => {
     expect(received).to.deep.equal({ url: path, options: { fresh: true } })
   })
 
-  it('keeps the setlist in a link from the email Worker, which a route would drop', async () => {
-    const wentTo: string[] = []
-    await handleLaunch({ targetURL: `${location.origin}/import-setlist#abc-123` }, async url => {
-      wentTo.push(url)
-    })
-    expect(wentTo).to.deep.equal(['/import-setlist'])
-    expect(takeLink('/import-setlist')).to.equal('#abc-123')
-    expect(takeLink('/import-setlist')).to.equal(null)
-  })
-
   it('keeps the space and the code in an invite to a team space, which a route would drop', async () => {
     const wentTo: string[] = []
     await handleLaunch({ targetURL: `${location.origin}/join#space-aaaa1111.code` }, async url => {

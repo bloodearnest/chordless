@@ -1,15 +1,6 @@
 Infrastructure and deploy tasks (infra/README.md, docs/CI.md). The app's own TODO is ../TODO.
 
 deploys (.github/workflows/deploy.yml)
-- the rollback (`wrangler rollback` after a failed smoke test) has never run: try it once on purpose.
-  Plan: add a manual-run input `break_smoke` to deploy.yml that makes the smoke test fail on purpose
-  after a real deploy (`scripts/ci/smoke.sh` is given a hash it cannot match). Run it when nothing is
-  being used (not Saturday night or Sunday, and merge nothing meanwhile), from a state where the previous
-  version differs from the current one (deploy any real change first, or note the two version ids with
-  `wrangler deployments list`). Then check: the run ends red at the smoke step, the rollback step ran
-  and passed, `wrangler deployments list` shows the previous version active again, chordless.app's
-  /version.json has the previous hash, and the site loads and signs in. The next push deploys the
-  current build again. Then drop the input, or keep it, documented
 - the production deploy token (`CLOUDFLARE_API_TOKEN` in `production`) has no expiry check yet
   (`scripts/ci/check-expiry.sh` knows the Terraform ones); give it a CLOUDFLARE_TOKEN_EXPIRES variable
   and check it in the deploy job
@@ -17,28 +8,20 @@ deploys (.github/workflows/deploy.yml)
   `DEPLOY_FREEZE` that makes a push or the nightly run deploy nothing (a manual run ignoring it, so a
   fix is always possible), or a window built in (Saturday 18:00 to Sunday 14:00 London) so there is
   nothing to remember. The nightly deploy already avoids Saturday night and Sunday
-- the Worker bundle's hash in the deploy's message (`wrangler deploy --message`), so the dashboard's
-  versions say which build they are
-
-Terraform in CI
-- the Google stacks (google-chordless, google-dev) are in CI by Workload Identity Federation
-  (infra/google-ci, applied by hand; scripts/ci/google-auth.sh): nothing stored. Never give
-  Terraform API Tokens: Edit, which is as much as the account. Not yet tried against Google: the
-  first run may name a role `ci-plan` or `ci-apply` lacks (add it in infra/google-ci)
 
 cloudflare
-- HSTS (Strict-Transport-Security): a zone setting in infra/cloudflare; ZAP's rule 10035 then
-  becomes FAIL in .zap/rules.tsv
+- HSTS (Strict-Transport-Security) starts with a max_age of a day (infra/cloudflare, `security_header`): once it has
+  been live for a week or two with no trouble, raise it to a year (31536000), and make ZAP's rule 10035 FAIL in
+  .zap/rules.tsv
 
 github
 - agents with a GitHub identity of their own, so a pull request can need an approval (infra/github's
   required_approvals)
 
 Honeycomb (docs/OBSERVABILITY.md)
-- infra/honeycomb is applied by hand: wire it into CI (a management key, `HONEYCOMB_KEY_ID` and
-  `HONEYCOMB_KEY_SECRET`, as secrets of `infra` and `infra-apply`; .github/workflows/terraform.yml, the
-  terraform-plan and terraform-apply actions, scripts/tf.sh, scripts/check-gh-secrets.ts), then drop the
-  skip in scripts/infra-check.sh
-- starter SLOs and triggers (sync failure rate, auth refresh failures, Worker 5xx) once a dataset exists;
-  they need a configuration key for each environment
-- set the datasets' retention, and say it in public/privacy.html
+- infra/honeycomb (the environments and the ingest keys) is applied by hand: wire it into CI (a management key,
+  `HONEYCOMB_KEY_ID` and `HONEYCOMB_KEY_SECRET`, as secrets of `infra` and `infra-apply`;
+  .github/workflows/terraform.yml, the terraform-plan and terraform-apply actions, scripts/tf.sh,
+  scripts/check-gh-secrets.ts), then drop the skip in scripts/infra-check.sh. Of infra/honeycomb-alerts, only the
+  Lighthouse triggers are in CI (.github/workflows/lighthouse-alerts.yml, run by hand)
+- alerts still to add in infra/honeycomb-alerts: the sync failure rate and the Worker's 5xx answers

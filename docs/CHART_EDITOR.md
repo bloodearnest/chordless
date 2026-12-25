@@ -65,7 +65,7 @@ everyone can always keep the change for a setlist, and the last slice (below) is
 |---|---|---|
 | **Fix the song** | the row is edited in place (`editChart`; its `base` and `editedFrom` are kept, so it can be reset); every setlist that plays it shows the fix | **church admin** (in a Personal space, its owner) |
 | **New version** | a copy as a proper variant (`copyAsVariant`), named by the person; the setlist's entry is switched to it, keeping its key and tempo | **worship leader** and admin |
-| **This setlist only** | a *hidden* variant (below); the entry is switched to it | those who control the setlist (`docs/PERSONAL_LAYER.md`, `docs/CHURCH_TEAM_DESIGN.md`: the leader, a worship leader, an admin) |
+| **This setlist only** | a *hidden* variant (below); the entry is switched to it | those who control the setlist (`docs/PERSONAL_LAYER.md`, `docs/CHURCHES.md`: the leader, a worship leader, an admin) |
 | **Just me** | not decided: the last slice | anyone |
 
 **The default scope** is the narrowest the person may use when the editor is opened from a setlist (a stray edit then
@@ -144,7 +144,7 @@ shapes:
   library is **answered: it may** (user, 2026-12-05): a person with access through their church's CCLI licence may store and
   change songs for their own use. What they may not do is give them to another church. So the copy stays in the person's
   own library and account, is never offered to a church library except by the existing explicit promotion
-  (`docs/CENTRAL_STORAGE.md`, step 9, where the receiving church's own licence is the question), and its provenance
+  (`docs/CENTRAL_STORAGE.md`, where the receiving church's own licence is the question), and its provenance
   (`import_source`, CCLI number, `variant_of`) is kept so the rule can be applied. **Leaving the church:** removing
   any personal copies is the person's own responsibility (user, 2026-12-05). The app does not remove them when a membership
   ends, and says so where it makes the copy ("a copy for your own use while you have access through your church's licence;
@@ -158,7 +158,7 @@ shapes:
 - One editor over a range of the source, at whole file, section, line and chord; a long press on the chart to reach it.
 - Four scopes; **fixing a song in place is admin only**, with the worship leader reaching everyone through a new version
   that an admin makes the default (the "promote flow"). This reverses the worship leader's right to change library songs
-  in `docs/CHURCH_TEAM_DESIGN.md` for **editing existing songs in place**; adding songs and making versions stay as they were.
+  in `docs/CHURCHES.md` for **editing existing songs in place**; adding songs and making versions stay as they were.
 - A setlist-only edit is a hidden `library_songs` row, promoted by clearing its column.
 - The Worker enforces the roles for library song writes.
 - Just me is a final slice, to be decided later; the variant in a Personal space is the shape to weigh against the

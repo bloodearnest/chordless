@@ -1,7 +1,7 @@
 # Backing up what Chordless holds
 
-What the server keeps (the D1 database, and the R2 bucket of song charts, source PDFs and pads) is not in Google Drive
-any more once a space has moved (docs/CENTRAL_STORAGE.md), so Drive is no longer a second copy. R2 has no versioning, so an
+The server's copy (the D1 database, and the R2 bucket of song charts, source PDFs and pads: docs/CENTRAL_STORAGE.md) is the only
+whole one: a device holds only its own libraries. R2 has no versioning, so an
 object that is deleted or overwritten is gone; D1 keeps 30 days of point-in-time history of its own (Time Travel), which
 protects the database and nothing in the bucket.
 
@@ -25,8 +25,7 @@ chart the database refers to (`library_songs.bundle_ref`) is in the bucket. It p
 anything is missing.
 
 A backup on the computer that runs it is a backup against the server losing things, not against the computer: copy `.backups/`
-somewhere else now and then (an external disk, another machine). Run it before any change that deletes or rewrites data
-(the one-off cutover, step 8), before deleting a space's Google Drive files, and now and then.
+somewhere else now and then (an external disk, another machine). Run it before any change that deletes or rewrites data, and now and then.
 
 ## Restoring
 
@@ -61,8 +60,7 @@ setlists, teams and people can be tried on this computer, on `localhost`, with n
     just clone-church                          # the only church; or --church "St Mark" (a name or an id), --backup <dir>
 
 It copies the church, its library (songs, and the files behind them), its teams and their setlists, and its people: the
-members as they are, with their names and emails, and the roles. It does **not** copy sessions, login codes, the Drive
-credentials of accounts and teams, shares, or a member's own overlays and personal library. Run it again after a newer
+members as they are, with their names and emails, and the roles. It does **not** copy sessions, login codes, shares, or a member's own overlays and personal library. Run it again after a newer
 backup to refresh: the church's setlists and songs are cleared and written again, and the rest is updated.
 
 To sign in, use a Google account that is a member of the church, through the dev project's client (its consent screen's test
@@ -72,6 +70,6 @@ this computer only, like `.backups/`.
 ## Not yet
 
 - A copy somewhere that nothing on this computer or in the Cloudflare account can reach (a scheduled job to another provider,
-  with a key that can add but not delete). That is what protects against a compromise, and is the next step of the TODO
-  "backup and recovery process for centrally stored data".
+  with a key that can add but not delete). That is what protects against a compromise, and is the next step of the TODO's
+  "backups" item.
 - A check that a backup has been made lately.

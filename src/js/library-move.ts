@@ -1,5 +1,5 @@
 /**
- * Moving a device from one local IndexedDB database per space to one per library (docs/DEVICE_LIBRARIES.md, "Moving each
+ * Moving a device from one local IndexedDB database per space to one per library (docs/DEVICE_LIBRARIES.md, "Moving a
  * device"): the Personal space becomes `personal`, and a church's teams, each a copy of the church's library, become one
  * `church-<id>`, with each setlist marked with its team.
  *
@@ -338,8 +338,8 @@ const teamRecord = (space: Space): TeamRecord => ({
 
 /**
  * Make the libraries of this device from its spaces. A library already recorded is left as it is. Each new one is made, checked
- * and only then recorded, so a throw leaves the registry as it was (the earlier libraries are kept). Not for the app to call
- * yet: it switches to the libraries when the sync is rebuilt around them (docs/DEVICE_LIBRARIES.md, step 3).
+ * and only then recorded, so a throw leaves the registry as it was (the earlier libraries are kept). Called when the
+ * app starts (library-start.ts).
  * @throws MoveCheckFailed if a library read back from its new local IndexedDB database is not what it was made from
  */
 export async function moveToLibraries(

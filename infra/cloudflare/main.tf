@@ -201,6 +201,11 @@ resource "cloudflare_dns_record" "mail_dmarc" {
 # Zone settings: only the ones about TLS and HTTPS, the rest are Cloudflare's defaults. Tightened
 # 2026-10-20 from full / off / 1.0: plain http is redirected, and TLS 1.2 is the floor (the app's
 # browser floor, iOS/Safari 17 and Chrome 120, speaks it).
+#
+# security_header is HSTS: a browser that has seen the site asks for it by https alone, for max_age seconds. A browser
+# holds to that whatever we do next, so it starts at a day, to be raised to a year (infra/TODO). For chordless.app only,
+# not its subdomains, and not on the browsers' own list (preload), which takes months to get off. nosniff is off here
+# as public/_headers sends that header.
 locals {
   zone_settings = {
     ssl                      = "strict"
@@ -208,6 +213,15 @@ locals {
     min_tls_version          = "1.2"
     tls_1_3                  = "on"
     automatic_https_rewrites = "on"
+    security_header = {
+      strict_transport_security = {
+        enabled            = true
+        max_age            = 86400
+        include_subdomains = false
+        preload            = false
+        nosniff            = false
+      }
+    }
   }
 }
 

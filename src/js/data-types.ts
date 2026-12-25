@@ -425,12 +425,12 @@ export interface Space {
   /** Set once the space is shared with a team */
   team?: TeamLink
   /**
-   * Set once a Personal space has moved to Chordless's server (docs/CENTRAL_STORAGE.md, step 5): its personal library, and
+   * Set once a Personal space has moved to Chordless's server (docs/CENTRAL_STORAGE.md): its personal library, and
    * when. It syncs there from then on and never with Drive again
    */
   server?: { libraryId: string; movedAt: string }
   /**
-   * The church's CCLI licence number, for records (docs/SPACES.md, "Licensing"). Optional and
+   * The church's CCLI licence number, for records (docs/CCLI.md). Optional and
    * never checked: nothing is blocked for lack of it. Kept on this device only for now.
    */
   ccliLicence?: string

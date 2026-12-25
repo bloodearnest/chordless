@@ -114,7 +114,7 @@ device sync. The live channel carries only "changed", which may name a setlist's
 fragments of titles or lyrics for its 60-day retention (`docs/OBSERVABILITY.md`). Update privacy copy
 when behavior changes. The current implementation calls its personal and Team workspaces **spaces**;
 the target model is churches with a shared library and teams, plus a personal space. Existing stored
-names and IDs must remain compatible during migration (`docs/CHURCH_TEAM_DESIGN.md`).
+names and IDs must remain compatible during migration (`docs/CHURCHES.md`).
 
 ## Two databases: say which
 

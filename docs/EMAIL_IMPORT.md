@@ -25,7 +25,7 @@ Chordless makes a setlist from it. Two ways in, one review page.
    online. A toast tells of each one the first time this device sees it, with **Open**; while any wait, the
    menu button has the update's dot and the menu an item for them, and Import Songs' "Import a Setlist" choice
    says how many. On iOS that is how a person who forwarded the email finds it in the installed app. The page
-   checks a held setlist as untrusted, as it does an old link's (`checkImport`, `src/js/email-link.ts`):
+   checks a held setlist as untrusted (`checkImport`, `src/js/check-import.ts`):
    every field is validated and cut down. Once the setlist is made the import is removed; **Dismiss**
    removes it unmade.
 5. The review page (`src/components/setlist-email-import.ts`) makes the setlist in the default space
@@ -47,7 +47,7 @@ the Worker, the page asks `GET /api/email-imports/<id>/leader?team=<team>`, whic
 church whose account has the leader's address (`account_emails`), or none. It answers only the import's own sender, for a team
 of a church they are in, so it says nothing of an address they did not already have. So a leader is found whatever their email
 calls them ("david j lloyd" for David Lloyd). **Then by the email's name**, as anywhere: when the Worker knows nobody by that
-address, cannot be asked (offline), or the setlist came from an old link. Nobody is
+address, or cannot be asked (offline). Nobody is
 made or given an address on the device, "Other…" is not offered, and a leader who is not one of them is
 **just the name** (`Setlist.leaderName`), which the Worker takes for a team's setlist. Choosing a leader later
 replaces the name. Whatever is chosen, the setlist can sync.
@@ -58,9 +58,6 @@ in the link: it waits on the server for the account, and the app finds it by ope
 When the page opens in such a browser (`joinDevice().separateApp`, not standalone), it first says the
 setlist is waiting in the app, or to carry on in the browser (remembered for that browser, as a
 convenience). No code to copy is needed, unlike sign-in and invites.
-
-**Older links** (`/import-setlist#<the setlist>`, deflated and base64url'd into the fragment) still open
-until the last could have expired; then that path goes (TODO).
 
 **PDFs are never imported as charts**, and no placeholder songs are made. They are read for
 metadata only, and the Worker keeps only what the reply lists.
@@ -123,6 +120,7 @@ leader's name and email, and the address it came from: never a PDF, the body, or
 
 ## A PDF shared to the app
 
+Email apps do not share an email to a web app, so Share To is not a way in for a whole email.
 WhatsApp cannot share text messages, or a selection of messages, to another app, so a whole setlist
 cannot come that way. A downloaded PDF can: Share on it, then Chordless (the manifest's
 `share_target` accepts `application/pdf`; Chromium only, so Android and installed Windows). The

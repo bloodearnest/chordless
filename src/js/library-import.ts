@@ -1,5 +1,5 @@
 /**
- * Import an export into a library (docs/CHURCH_UI.md, "Data on the This device page"): the same zip `library-export.ts` makes, and a space's
+ * Import an export into a library (docs/CHURCHES.md, "Data on the This device page"): the same zip `library-export.ts` makes, and a space's
  * export, read by `readExport`. It adds what the library lacks (a chart it has is not added twice, a setlist whose id it has is
  * left as it is) and deletes nothing. Who may is the same as who may export: a person's own Personal library, and a church's if
  * they are an admin of it (`adminChurches`).

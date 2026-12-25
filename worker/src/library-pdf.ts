@@ -1,5 +1,5 @@
 /**
- * The source PDF of a library song (docs/CENTRAL_STORAGE.md, step 4), kept as it came in private R2.
+ * The source PDF of a library song (docs/CENTRAL_STORAGE.md), kept as it came in private R2.
  * It belongs to the song, not to one chart of it: the key is the song's `song_id`, which every variant of
  * the song shares, so two rows of one song (a ChordPro and its lead sheet version,
  * docs/DERIVED_CHARTS.md) reach the same PDF. The route still names one chart's uuid, and finds the song from it.

@@ -1,5 +1,5 @@
 /**
- * Countries, as the ISO 3166-1 two-letter codes (a church's country is one: docs/CHURCH_TEAM_DESIGN.md). The names are the
+ * Countries, as the ISO 3166-1 two-letter codes (a church's country is one: docs/CHURCHES.md). The names are the
  * browser's, in the person's language (`Intl.DisplayNames`), so none are kept here. DOM-free: the Worker checks a code against the
  * same list.
  */

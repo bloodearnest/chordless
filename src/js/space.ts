@@ -67,7 +67,7 @@ async function getSpaceDB(): Promise<SpaceDB> {
 
 /**
  * Make sure there is a Personal space, as there is for everyone but someone whose first contact was an invite (that
- * one makes none, so they are never shown a space they did not ask for: docs/SPACES.md, "Joining by invite"). On a
+ * one makes none, so they are never shown a space they did not ask for: docs/CHURCHES.md, "Invites"). On a
  * later start, a device that has spaces and none of the person's own (they joined a Team and nothing else) gets one,
  * with nothing in it, so there is somewhere private for their own sets. It has
  * its tab, as every Personal space does. A device with no spaces yet is left alone: first use makes one. (The spaces may

@@ -46,7 +46,7 @@ export interface PrintSong {
    * ask, docs/PRINTING.md); otherwise the mode and `resolve` say
    */
   states?: SectionState[]
-  /** The order its sections are sung in, as short codes ("V1 C×2 Br") (the structure viewer); '' for none */
+  /** The order its sections are sung in, as short codes ("V1 C×2 B") (the structure viewer); '' for none */
   structure?: string
 }
 

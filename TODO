@@ -1,14 +1,6 @@
-editing
-- Test PDFs we can commit: generate made-up charts (our own words, no CCLI number) as PDFs in the shapes
-  leaders send, so the email importer's PDF reading is tested on every machine and in CI, and
-  tests/emails-private.node.test.ts (real emails, newest 5 by default) is no longer the only test of it
-- A received share (readOnly page option) should allow local edits too, kept on the device apart from the
-  set (a key change there is lost when the set updates): see docs/SPACES.md, "Read-only"
-
 song data
-- chart editor (fix a typo in place): plan in docs/VARIANTS.md, "Editing a chart", not built
-- the import page's "Create New Setlist" may offer the people of the space the app is in, not the one being
-  imported into: getSpacePeople now takes the database, but still reads the current space too; check
+- chart editor (fix a typo in place): designed in docs/CHART_EDITOR.md, not built. docs/SONG_VERSIONS.md
+  changes where an edit is kept: it always makes a version
 - at import, when the chart's CCLI number finds a song and a song with no CCLI number has the same title,
   offer to link that one as a variant too (the library repair and "Merge another song into this one" do
   it afterwards: docs/VARIANTS.md, "Versions and merging")
@@ -31,16 +23,16 @@ song data
   the invite defaults to worship leader. Importing a chart could stay open to anyone, since it only makes
   the chart available; being in the rotation is the curated part
 
-
-
-spaces (personal and team): the plan, the order of work and the status list are in docs/SPACES.md
+spaces (personal and team: docs/SPACES.md)
 - a personal setlist that uses a church library's songs (raised 2026-12-20): today a personal setlist's songs must be in
-  the person's own library (the Worker refuses another: `worker/src/personal-setlists.ts`, OWN_SONGS; docs/CHURCH_TEAM_DESIGN.md),
+  the person's own library (the Worker refuses another: `worker/src/personal-setlists.ts`, OWN_SONGS; docs/CHURCHES.md),
   so a wedding set the owner plays from the church's songs keeps copies of them in Personal, which go out of date. Design it
   first: what the Worker checks (a church library the person belongs to), how the app finds and keeps such a song offline (it is
   in another space's local IndexedDB database), and what a setlist shows when the person leaves the church or the song is
   deleted there. The owner's two wedding setlists use the 10 songs kept in Personal for this (the other 146 were deleted)
-- Design a backup and recovery process for centrally stored data, including compromise and rogue deletion.
+- backups (docs/BACKUP.md, "Not yet"): `just backup` is built, run by hand. Left: a scheduled copy with another
+  provider, which nothing on this computer or in the Cloudflare account can delete, and a check that a backup was
+  made lately
 - stable upgrade tests (docs/BETA_CHANNEL.md, "Test the candidate on last weeks' state"): in order, (1) make
   `scripts/clone-church-lib.ts` read through an interface both `node:sqlite` and D1 satisfy, with redaction of names and
   emails (a test that none survives); (2) the Worker's weekly export of the church named by `STABLE_TEST_CHURCH` to a
@@ -49,8 +41,7 @@ spaces (personal and team): the plan, the order of work and the status list are 
   (5) the snapshots of the last four Stable releases in a bucket of their own; (6) the checks, run by the Monday
   promotion and by `just stable-check`, and the guard test that the seed fills every store, key and cache
 - a team space's default pad set, chosen by a worship leader and synced with the space, which a
-  device can still change for itself (today the choice is each device's: docs/SPACES.md, "Pads in
-  team spaces")
+  device can still change for itself (today the choice is each device's)
 - a team member's half-uploaded pad set (the upload stopped part way) can be finished but not
   started again under the same name: fine while it is rare; say so in the upload form if it is not
 
@@ -60,19 +51,15 @@ preferences
 - localisation (raised 2026-11-30, later): the words are already in one Fluent file (`src/text/en.ts`,
   docs/COPY.md), in British English ("colour"). Think about choosing a language (from the browser, or a
   preference), an en-US variant, and what else follows (dates, the font names in Preferences)
+- the limits a song's range is judged by (`RANGE_LIMITS`, src/js/voice-range.ts) as a preference, so a group of
+  altos or a younger group can have their own (docs/RANGE.md)
 
 song edit UI
-- use a treble clef, rather than musical notes, for the lead sheet button so it reads as a score
 - the click sound: choose it (a later change; the downbeat emphasis and the double click are done)
-- pads on/off and the click on/off for this song (the pad set is in the edit box and the double click is a 2× button on the player: both in song-user-prefs.ts, kept on this device)
-- on first render, the key/capo drop downs render to the left for split second, then move to the right place
+- pads on/off and the click on/off for this song: today both are for the whole device (media-player-state.ts); the
+  pad set and the double click are already kept for each song (song-user-prefs.ts)
 
 help
-- Help pages exist for the setlists, the setlist overview, a setlist song, the song library, importing
-  (songs, and a setlist from an email), This device, Account and Teams, a church and its activity (Menu >
-  Help, src/js/help-content.ts, pictures from `just help-images`; a page has a Help item once helpFor()
-  returns some). Preferences has none on purpose: it is a dialog over another page,
-  so each setting says what it does beside it
 - check the wording that was written from the code, not from the app: what the library's
   Information button shows, how swiping between the list and a song works in the library, and
   what the Player's expanded settings do
@@ -114,11 +101,7 @@ bugs
 - noUncheckedIndexedAccess was tried on the app project: 142 errors, mostly false positives
   (regex groups after a match, indexes checked against length just above), so it is off. If it
   is revisited: setlist-page.ts (45) is where `this.songs[i]` is the likeliest real bug
-- Nashville-number charts in a minor key now count from the relative major (6m is the tonic). Left: the
-  nine charts imported by the bookmarklet before its fix are numbers under `{key: C}`, which made
-  "See His Love" show Em D C for Gm (Sunday 18 Oct). Reimport them in the Gateway Church space: Adonai,
-  All Hail King Jesus, Here Is Love, Holy Holy Holy, More Precious Than Silver, Our God He Reigns,
-  See His Love, Washed, What A Friend.
+
 browser support (the reasoning and the floor are in docs/BUILD.md, "The browser floor")
 - the floor is a claim from reading the code, not tested on an old device (Playwright's WebKit is current): try one.
   iPadOS 15 (Air 2, mini 4) is outside the window on purpose; if it is revisited, the plan is in docs/BUILD.md
@@ -129,19 +112,14 @@ browser support (the reasoning and the floor are in docs/BUILD.md, "The browser 
   scripts cannot even parse (an iPhone on 18.0.1 was reported, which is above the floor: check it works)
 
 navigation
-- on the setlist home page, show today and future setlists together, then past setlists collapsed by year
 - When the supported browsers all have the Navigation API (Safari/iOS 26.2, Chrome 102; the floor
-  is Safari/iOS 17 now, and Firefox, from 147, is not targeted), rewrite AppRouter on it and delete the code the platform then does: link interception,
-  popstate, history entry keys and the view state in sessionStorage (use the entry's state), and
+  is Safari/iOS 17.4 now, and Firefox, from 147, is not targeted), rewrite AppRouter on it and delete the code the
+  platform then does: link interception, popstate, history entry keys and the view state in sessionStorage (use the entry's state), and
   the scroll/focus handling. Keep AppRouter the only place that knows. No polyfill for now:
   @virtualstate/navigation is still alpha (last release Oct 2025), doesn't intercept link clicks
   (so we'd keep that code), and passes 139 of 306 web-platform tests
-- Swiping (library <-> song, setlist songs) is the browser's own touch scroll with CSS scroll-snap.
-  The library watches where it ended with `scrollend` (library-view.ts; the floor, Safari 17.4, has
-  it). The setlist page still uses an IntersectionObserver and a timer around its own scrolls
-  (setlist-page.ts, _isProgrammaticScroll): move it to `scrollend` too. Custom touch/pointer code is
-  only for drags that must stop native scrolling: overview reordering (touch-action: none) and the
-  media player's volume knobs
+- when the browser floor reaches Safari 26.2, which added `scrollend`: use it for the setlist page's own scrolls, in
+  place of the timer (setlist-page.ts, _isProgrammaticScroll), and drop the library's fallback for browsers without it
 
 accessibility (found by the axe checks in the unit tests)
 - song-section's heading is a <summary> containing the collapse and Show buttons
@@ -154,70 +132,30 @@ styles
   setlist page is moved to Lit ("ui", above). Its styles went with the others that matched nothing (2026-12-23)
 
 offline
-- an update shows as a dot on the menu button and a first item in the menu, and on the This device
-  page (/device: version, check for updates, install, offline, storage) (src/js/app-update.ts: a
-  new worker waits, the page reloads only when the user chooses). Left: a slim "A new version is
-  ready: Reload / Later" bar on pages that are not a setlist. Another window of the app that a
-  new worker takes over keeps its old code until reloaded: not handled. Idea for This device: a list
-  of the errors and CSP violations seen on this device, with a Copy button, for a device whose
-  DevTools are awkward (a ChromeOS tablet).
+- a slim "A new version is ready: Reload / Later" bar on pages that are not a setlist
+- another window of the app that a new service worker takes over keeps its old code until reloaded: not handled
+- idea for This device: a list of the errors and CSP violations seen on this device, with a Copy button, for a device
+  whose DevTools are awkward (a ChromeOS tablet)
+- keep cached pads in their own Storage Bucket (navigator.storageBuckets, Chromium only), marked expendable, so the
+  browser can evict pads without the setlists and songs. Pads re-download from Chordless. Fall back to the default
+  caches elsewhere
+- an install nag that insists on iOS: a plan in docs/OFFLINE_STORAGE.md, with the usage it is for (an iPad opened every 3 to
+  4 weeks, on poor wifi). Recovery after Safari clears the storage is now signing in again (the data is on Chordless); whether
+  a sign-in could survive an eviction is open there (the cookie may: `chordless.storage.evicted` will say), and would need an auth review before it is built
 
 storage/sync
-- `hashText` (utils/hash.ts), which sync compares to tell an edit, is a 32-bit hash: a collision is a
-  missed change. A stronger one (SHA-256) means a migration of the hashes kept on records
-- read-only spaces: local edits work until the leader changes the setlist (then theirs replaces the reader's, with a
-  toast saying what changed, with Undo); a changed chart is held back (Reset from Drive is its revert). The sync that
-  brings the leader's changes while the app is open is built (docs/SYNC_ARCHITECTURE.md, "Pulling while the app is
-  open": the incremental sync, its timers, the members clock, applying a pulled setlist to the open page; no faster
-  poll for the live setlist: the live channel, a WebSocket relay, is the fast way: docs/LIVE_SYNC.md); team members get the feed through the
-  Worker too. The Worker role replaces the Drive-capabilities
-  trigger later (docs/SPACES.md)
-- a song's lead sheet range (docs/RANGE.md, docs/LEAD_SHEETS.md) is built end to end: read from a SongSelect lead
-  sheet, kept in the chart as `{x_chordless_range}`, marked on the key picker, shown in the song info and settable
-  by hand. Not built: the limits (`RANGE_LIMITS`) as a preference, so a group of altos or a younger group can have
-  their own
-- variants and editing a chart: plan in docs/VARIANTS.md (origin on each variant, the space's default, a chart editor for fixes and arrangements; the picker's cards and the versions list are built)
-- conflict resolution (currently Drive wins when edited on two devices, and the local edit is
-  silently dropped). Idea: keep the losing edit as a conflict copy of the setlist instead.
-  Left for now: with immediate sync of the changed record (below) two devices rarely edit the
-  same setlist from the same base, so it matters much less. The random sync tests (`conflicts`
-  mode, tests/drive-sync-random.test.ts) already check convergence, a safety net for this change
-- several people editing a setlist (designed 2026-10-16 in docs/SYNC_ARCHITECTURE.md, "Several
-  people editing a setlist"; not built). Decided: start by blocking the sync of writes from
-  non-owners (only the owner's edits to a setlist are uploaded); their edits stay on their device
-  in a layer over the shared setlist, which needs building first (same layer as the read-only
-  item under "editing"). Later: an editors list, then suggestions to the owner (accept or
-  reject). Decided: createdBy and ownerId (when different) both have edit rights; a space admin
-  role later. Open: open to all in the space by default, or only those. The layer must
-  show, simply: one indicator that something differs from the official version, and a way to view
-  what (see the doc). The Worker's team service later enforces it and detects conflicts
-- a change made just before the app is closed may still not reach Drive (found 2026-10-28; the person
-  prepares a setlist on the desktop, closes it, opens the tablet at church, and the desktop never
-  synced). Built: a page that is hidden (`visibilitychange`: a tab switch, a minimised window, an app
-  switch, a closing lid) with changes not yet sent syncs at once, without the 2 s wait or the visible
-  gate (auto-sync.ts, docs/SYNC_ARCHITECTURE.md). A dropped send leaves the record "changed since last
-  sync" (its content hash differs from `syncedContentHash`): not lost, sent by the next sync. Left:
-  1. `#unsent` is in memory only, so a change left by a failed sync before a reload is not sent on
-     hiding: also ask the database if a record differs from what was synced
-  2. make the upload survive the page going: `fetch` with `keepalive` for the small JSON writes (a
-     setlist, a song file), which the browser may finish after the page is gone. No guarantee: a Drive
-     upload takes several requests and a token, a keepalive body is limited to 64 KB, and iPad Safari
-     is the weakest. Do it only if hiding is not enough
-  3. ask before closing with unsent changes: a `beforeunload` prompt while `#unsent` is true or a
-     record differs from what was synced. It is friction (the rule in CLAUDE.md: friction, not
-     prohibition), and the browser shows its own text; a backstop
-  4. show it: a cue that there are changes not yet sent (and when it last synced), in the header or on
-     the Sync button, if the app has none yet (check what the Storage page and the space card already
-     show), so the person can see before closing
-  Nothing here is reliable on a page being torn down: 1 lowers the risk, and looking for "synced" before
-  closing removes it. To learn how often it happens: `chordless.setlist.unsent_on_leave` with
-  `chordless.setlist.left = page` on the leave span (built: docs/OBSERVABILITY.md)
-- fewer Drive calls in a full sync (what the traces showed, 2026-10-29: a manual sync made 17; now about
-  8: the feed's no-op, the repeated inventory, the serial listings, the pull's listings and the folder
-  lookups are fixed: docs/OBSERVABILITY.md). Left: an incremental sync that finds changes asks for the
-  access before it knows it will write: it could wait for a write that needs it
-- privacy-preserving analytics (cookieless, with song popularity by CCLI number): the plan and its constraints are in
-  docs/ANALYTICS.md
+- several people editing a setlist: who controls one, and the personal layer, are built
+  (docs/PERSONAL_LAYER.md). Not built: suggestions to the leader, and the other options under its "Not decided"
+- a change made just before the app is closed may not be sent until it is next opened: the plan is
+  docs/BACKGROUND_SYNC.md (the service worker sends the outbox where the browser allows, Chrome on Android
+  first). `chordless.setlist.unsent_on_leave` says how often it happens (docs/OBSERVABILITY.md)
+- privacy-preserving analytics (cookieless: Plausible, GoatCounter, Umami or Cloudflare Web Analytics; how the app behaves is
+  separate and built, docs/OBSERVABILITY.md). Send the script and its events through the Worker, so the
+  Content-Security-Policy stays 'self' and ad blockers leave it alone. Count the type of page only: never a song's title,
+  lyrics, a setlist's name, the ids in /setlist/<id> and /songs/<id>, or who is signed in. None in dev or the tests. Devices
+  are often offline, so it undercounts. Song popularity: one event when a song is added to a setlist, with its CCLI number,
+  only if that is all digits (4 to 9), never the title in its place (GoatCounter can put it in the event's name, Plausible in a
+  property on some plans, Cloudflare has no events). Change src/privacy.html in the same pull request
 - tighten the Content-Security-Policy (drop `style-src-attr 'unsafe-inline'`, Trusted Types, `upgrade-insecure-requests`,
   a `report-to`) and check the service worker's own fetches and Safari: docs/BUILD.md, "Tightening the Content-Security-Policy"
 - richer PWA install UI (Chrome's devtools manifest tab warns): add "screenshots" to
@@ -235,51 +173,37 @@ storage/sync
   ai-catalog audits are ignored
 - test song import on real devices, on the live site: file import and paste on Android and iPad,
   the bookmarklet on Android Chrome, and whether the phone/tablet tip shows on the bookmarklet page
-- user-facing Drive health check / cleanup (idea): turn src/dev/drive-audit.html into an
-  app feature that finds duplicate or empty setlists and stray space folders, and
-  moves them to the Drive trash after confirmation. Would need songs covered too.
 
 ci/cd (docs/CI.md; the infrastructure and deploy tasks are in infra/TODO)
 - make WebKit on Linux required (`continue-on-error` in ci.yml's e2e-linux: docs/CI.md) once it has been steady for a
   couple of weeks from 2026-12-23
 - what ZAP's first baseline found (2026-10-25): no Strict-Transport-Security (HSTS, in infra/TODO),
   then make rule 10035 FAIL in .zap/rules.tsv; no
-  Cross-Origin-Opener-Policy / Embedder-Policy (rule 90004), which need trying against Google sign-in
-  and the Picker, whose windows and frames COEP can break; responses with no Content-Type (10019, which
+  Cross-Origin-Opener-Policy / Embedder-Policy (rule 90004), which need trying against Google sign-in,
+  whose windows and frames COEP can break; responses with no Content-Type (10019, which
   ones: the report in the DAST run's artifact); its caching warnings (10015, 10049), mostly meant
   (the service worker, fresh API answers), to be looked at once and the rules set to match
 
 live mode
- - loading a setlist at a song (reload, or a link to #song-N) reports the song, then the
-   overview, then the song again (the section observer's first callback): the media
-   player is told "no song" in between, and for that moment the edit button and arrow
-   keys act on the overview. tests/live.playwright.ts opens songs with the arrow instead
- - follow the leader's current song/section in a live session (after live sync; an optional `current` in the live setlist)
+- loading a setlist at a song (reload, or a link to #song-N) reports the song, then the
+  overview, then the song again (the section observer's first callback): the media
+  player is told "no song" in between, and for that moment the edit button and arrow
+  keys act on the overview. tests/live.playwright.ts opens songs with the arrow instead
 
 tests
- - tests/songs.playwright.ts "choosing a song opens it at its own URL, and back returns to the
-   list" failed twice in full runs (not alone, 8 of 8 passed): undiagnosed, so not in
-   docs/test-catches.jsonl. Run it with --repeat-each under load to find the cause
- - coverage of the end-to-end tests: `just coverage` merges the node and browser unit suites only,
-   and neither the floor nor docs/stats.jsonl has any for e2e. Playwright can collect V8 coverage
-   from Chromium-based browsers (page.coverage; not WebKit), to be turned into
-   lcov (v8-to-istanbul, a new dependency, or a script of our own) and merged by scripts/coverage.ts
-   like the other two, from CI's Linux e2e job as an artifact. Mind that e2e coverage varies with
-   timing more than the unit suites' (the floor would need a run or two that agree to lower it)
+- Test PDFs we can commit: generate made-up charts (our own words, no CCLI number) as PDFs in the shapes
+  leaders send, so the email importer's PDF reading is tested on every machine and in CI, and
+  tests/emails-private.node.test.ts (real emails, newest 5 by default) is no longer the only test of it
+- coverage of the end-to-end tests: `just coverage` merges the node and browser unit suites only,
+  and neither the floor nor docs/stats.jsonl has any for e2e. Playwright can collect V8 coverage
+  from Chromium-based browsers (page.coverage; not WebKit), to be turned into
+  lcov (v8-to-istanbul, a new dependency, or a script of our own) and merged by scripts/coverage.ts
+  like the other two, from CI's Linux e2e job as an artifact. Mind that e2e coverage varies with
+  timing more than the unit suites' (the floor would need a run or two that agree to lower it)
 
-ccli import
- - adding the same song twice to set lists
- - try importing in original key, but record the key that it was set to in the songselect page, and add to setlist in that key
-  - handle numbers on import (need to get an original key)
- - make it reuse open windows for import (maybe need to get the default app, not opened via import, to have the tag tag?)
- - email import is built (docs/EMAIL_IMPORT.md): the parser, the /import-setlist review page, the email Worker
-  with its rate limits, matching by CCLI number, title and words. The setlist waits on the server for the
-  sender's account (no link to carry it), so an iPhone's Home Screen app or a Safari Dock app finds it too. Other
-  ways in are not worth building: Share To (email apps do not share an email to a web app) and WhatsApp, which
-  shares neither text messages nor a selection of them
-- email import: remove the old `/import-setlist#<setlist>` links (decodeImport's fragment path, `launch.ts` and
-  `incoming-link.ts` for it, `email-link-for.ts` in the tests) a week after the held imports are deployed: no reply
-  has had one since
+import (SongSelect and email)
+- adding the same song twice to set lists
+- handle numbers on import (need to get an original key)
 - email import: an address that is not the account's (forwarded from a work address) cannot reach what it sent; let
   an account add another address, proved by a code, if people need it
 - email import, if blocking proves painful: "Create without the missing songs" (their titles in the setlist's notes),
@@ -289,53 +213,12 @@ ccli import
   Vic (name only)") that can be removed
 - email import, later: a chart from an emailed PDF, only with a matching ChordPro file alongside; otherwise keep the
   PDF as a lead sheet only (docs/LEAD_SHEETS.md), as a PDF may not be a parseable SongSelect one
-- email import, from surveying 61 real emails (tests/emails-private.node.test.ts): about half the
-  charts have no CCLI number. They are old OnSong PDFs from before SongSelect, which people still
-  use: a different version of the song, often under another title. So a chart with no CCLI number
-  must not be taken as the song: match the title against the library first (and the other
-  databases), and offer replacing it with the SongSelect version, which is how the library stays
-  one shared set. Leaders also write the key with no "in" ("Behold him Bb"), number the PDFs'
-  filenames to give the order, and put a note or a second title in brackets.
+- email import: where an emailed song matches a library song that has no CCLI number, offer to replace that one with
+  its SongSelect version, so the library stays one shared set
 - email import, later: mass-import the emails that matched no setlist as new historic setlists, once the import works
   properly: the leader, date and songs from importFromEmail, songs matched to the library by
   CCLI number then title, with shells and SongSelect links for the rest. Many have no date (events
   like "Prayer Day"), so it must ask.
-- notes on a setlist song (SetlistEntry.notes, the older plain-text note) are not shown or edited anywhere: show
-  them with the annotations (docs/ANNOTATIONS.md, "Not built yet"), or drop the field. The email import fills them in
-  ("fairly empty to start", "May also be in E")
-
-sharing
-- share a setlist with the Team, not only anonymously: the share button's modal should offer a link for the
-  team (members sign in) as well as the anonymous link
-- share links: built (docs/SHARING.md): create/update/stop from a share button in the overview header (a modal with the link and QR code),
-  QR code, sync keeps them current and ends them, /s/<id> opens one read-only and offline.
-  Tried on several devices, with no account and offline (2026-10-16). Not tried against a
-  Workspace account.
-- share links, later: key changes and other view settings on a received set are lost when it
-  updates; keep them per device.
-- share links, later: an "Add songs to my library" action on the share page (and for the
-  whole setlist), importing through incoming-songs.ts. It's the sharer's job to hold the
-  rights. This breaks the "never mixed into a library" rule in docs/SHARING.md, so update
-  that when it's built. Not part of the first version.
-- team spaces for people with no Google account (raised 2026-10-19): members sign in to the Worker with a Google
-  ID token, so any Google account (not only Gmail or Workspace) can join, but not a person with none. Idea, later,
-  opt-in per team space: a read-only invite link (the Worker keeps a hash of a random token with the reader role and
-  accepts it in place of an ID token for reads, fetching through the owner's token; writes refused; edits stay on
-  the reader's device). Needs expiry, revoking one invite, a warning that the link is a bearer credential (it reads
-  the whole library, unlike a one-setlist share link), and no per-person identity. Share links and "Shared with me"
-  already cover a volunteer who only needs this week's set
-
- - the pad sets are the user's own (Drive): the app ships none, so pads are off until one is
-   uploaded (the first upload is chosen)
- - keep cached pads in their own Storage Bucket (navigator.storageBuckets, Chromium
-   only), marked expendable, so the browser can evict pads without the setlists and
-   songs. Pads re-download from Chordless (from Drive for a space not yet moved). Fall back to the default caches elsewhere.
-
-UI
-- an install nag that insists on iOS: a plan in docs/OFFLINE_STORAGE.md, with the usage it is for (an iPad opened every 3 to
-  4 weeks, on poor wifi). Recovery after Safari clears the storage is now signing in again (the data is on Chordless); whether
-  a sign-in could survive an eviction is open there (the cookie may: `chordless.storage.evicted` will say), and would need an auth review before it is built
-
 - email replies: a logo where Gmail shows a profile picture needs BIMI, and BIMI needs a VMC or CMC
   certificate (from a CA such as DigiCert or Entrust, a yearly cost; Let's Encrypt cannot issue it).
   Without one Gmail shows the letter circle. The other parts: a DNS TXT at default._bimi.chordless.app
@@ -343,27 +226,31 @@ UI
   reject, and SPF/DKIM that align with the domain (check that Cloudflare signs the Worker's replies
   with the domain's own DKIM key: not known). Not worth it for one church team; revisit if a
   certificate is bought for another reason.
+- notes on a setlist song (SetlistEntry.notes, the older plain-text note) are not shown or edited anywhere: show
+  them with the annotations (docs/ANNOTATIONS.md, "Not built yet"), or drop the field. The email import fills them in
+  ("fairly empty to start", "May also be in E")
+
+sharing
+- a received share's page is read-only: allow local edits there too (a key change, view settings), kept on the
+  device apart from the set, so an update of the set does not lose them (docs/SHARING.md)
 
 library
- - lyrics full-text search is built (docs/SEARCH.md). Not built: matchLibrary's "line of the words" step still scans
-   instead of using the index; a stored index if libraries grow; ranking a title that is the word above one that has
-   it; apostrophe contractions and ends of words ("singin'")
- - ccli report nag
-
-- Shared with me (docs/SHARING.md, "Shared with me"): built the database, the home page group, and tidying (expiry, and dropping a setlist once the user has it in a space). Search across all databases (library page and add-song modal, tagged "From …") and "Add to my library" (a copy into the current space) are built. Still to do: deleting received songs by hand; warnings on space delete/Reset from Drive. Links are shorter (128-bit key + 6-character setlist code that sends space members straight to their own setlist).
-- server-sent invite emails: decided against for now (docs/SPACES.md, "Invites are for an email address"); the share sheet / WhatsApp / Gmail buttons cover it. Revisit if links get lost, after rate limits
+- track prepared vs played (in the README as "Coming soon"; no design yet): a team often prepares more songs than it plays.
+  A way to say which songs of a setlist were actually played, so that a song's history (Times Played, Recent Plays, "Last
+  played") and planning go by that and not by what was prepared
+- lyrics full-text search is built (docs/SEARCH.md). Not built: matchLibrary's "line of the words" step still scans
+  instead of using the index; a stored index if libraries grow; ranking a title that is the word above one that has
+  it; apostrophe contractions and ends of words ("singin'")
+- ccli report nag
 
 song screen and import (raised 2026-11-19)
-- song info: show only the last 3 times we played the song, not all of them
+- song info: show the last 3 times we played the song, not the last 6 (src/components/song-info.ts)
 - per-Team setting: an email address for the media team; the setlist's "Song List" option is replaced by
   emailing the song list to it
-- the song's edit drop down: replace "Reset" with "Reset lyrics only", "Reset chords only" and "Reset both".
-  Maybe a fourth, lead sheet, later (undecided: the icon's quick access is liked; only if the header
-  needs the room). Split the drop down visually into three groups: key / tuning / capo / tempo, then
-  display options, then pads at the bottom. Hide the pads group when media play is not enabled
 - annotations: only one on a whole song. Once there is one, hide its + button (they edit that one)
-- importing a song into a setlist: "Add to setlist" should let the user choose the key to add it in,
-  instead of always the original key
+- always import a song in its original key (today the bookmarklet takes the chart in the key picked on the SongSelect
+  page, if one is). Adding it to a setlist then lets the person choose a different key, starting from the one picked
+  on SongSelect
 - importing an export: show a confirmation screen first, where each song, setlist, pad set and preference
   can be selected or deselected before anything is imported
 
@@ -371,11 +258,8 @@ schema
 - rename `teams.space_id` to `team_id`, and every foreign key to it (`followed_teams`, the `team_*` tables,
   `setlists.space_id`, the Worker's ~100 mentions and the client's `spaceId`): one rebuild migration
   (docs/SCHEMA_RULES.md says a column naming another table's row is `<thing>_id`). The tables have been `team_*`
-  since 0002; only the key kept the older "space" word. Best before overlays and personal setlists add more
-  rows that depend on the name. Draw it with `just schema-diagram NNNN` so the review shows what changes
-- drop the first-generation Team data tables (`space_songs`, `space_setlists`, `space_setlist_songs`,
-  `space_people`, `space_pad_sets`, migration 0012; `worker/src/space-data.ts`) at the cutover, once no Team has
-  `storage = 'd1'` on them: `setlists` and `library_songs` supersede them
+  since 0002; only the key kept the older "space" word.
+  Draw it with `just schema-diagram NNNN` so the review shows what changes
 - `login_codes` could be mostly a JSON document too: it is short-lived, read and written whole by
   one lookup, and nothing joins to it (docs/SCHEMA_RULES.md, "A document, or a table"); look at it when the auth
   tables are next touched

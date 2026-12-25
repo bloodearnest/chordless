@@ -57,7 +57,7 @@ export interface ExportManifest {
 }
 
 /**
- * The church a library belongs to, in an export of it (`church.json`, docs/CHURCH_UI.md): its details, its teams with their
+ * The church a library belongs to, in an export of it (`church.json`, docs/CHURCHES.md): its details, its teams with their
  * colours and who is on each, and its people with their roles and addresses. Only an admin of the church may make one, as only an
  * admin may read the people, and a file that holds one is to be kept as carefully as the church's own list of people.
  */

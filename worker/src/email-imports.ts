@@ -12,7 +12,7 @@
  *                                    { leaderId } (an account id), or { leaderId: null } for none of them
  *
  * What is held is what the reply says (titles, keys, CCLI numbers, the date, the leader's name and address); never a
- * chart, a PDF or the email. The page checks it as it checks a link (checkImport, src/js/email-link.ts).
+ * chart, a PDF or the email. The page checks it as untrusted (checkImport, src/js/check-import.ts).
  */
 import type { ImportedSetlist } from '../../src/js/email-setlist.ts'
 import { ulid } from '../../src/js/ulid.ts'

@@ -1,5 +1,5 @@
 /**
- * A chart that is in a church's library already, under another id, is not added again (docs/CENTRAL_STORAGE.md, step 8: two
+ * A chart that is in a church's library already, under another id, is not added again (docs/CENTRAL_STORAGE.md: two
  * Drive teams that kept the same songs become one church): the song that is there is told back, with `mergedInto`, and the
  * sender takes it in place of its own. A person's own library keeps what it is given.
  */

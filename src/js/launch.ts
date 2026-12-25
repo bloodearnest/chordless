@@ -46,8 +46,8 @@ export async function handleLaunch(
       await go(target.pathname + target.search + target.hash, { fresh: true })
       return
     }
-    // Some links hold what they are for in the fragment (a setlist from the email Worker, an
-    // invite to a team space, a share link's key), and routes drop it: the page is handed it
+    // Some links hold what they are for in the fragment (an invite to a team space, a share
+    // link's key), and routes drop it: the page is handed it
     if (target.origin === location.origin && target.hash) {
       offerLink(normalizePath(target.pathname), target.hash)
     }

@@ -1,7 +1,7 @@
 /**
  * One sync at a time, across every page and tab of the app: two syncs of a space at once could
- * each upload a file the other is about to (docs/SYNC_ARCHITECTURE.md, "Pulling while the app is
- * open"). A person's press of Sync waits its turn; a sync the app starts by itself is skipped if
+ * each upload a file the other is about to (docs/SYNC_ARCHITECTURE.md, "The rules it is built
+ * on"). A person's press of Sync waits its turn; a sync the app starts by itself is skipped if
  * one is running, as the next tick does it. Without Web Locks (none is expected within the
  * browser floor) the work just runs.
  */

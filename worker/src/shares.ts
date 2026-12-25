@@ -1,5 +1,5 @@
 /**
- * Anonymous setlist shares (docs/CENTRAL_STORAGE.md, "Anonymous sharing"): a link that lets anyone who holds it read
+ * Anonymous setlist shares (docs/SHARING.md, "On the server"): a link that lets anyone who holds it read
  * one real setlist and its songs, with no account, until it expires or its leader stops it. It is no copy: the Worker
  * reads the setlist and its songs from where they are kept, so the link always shows their current state (a key
  * changed, a chart fixed) and is never updated. `shares` in D1 only says whether the link may still be served, and the

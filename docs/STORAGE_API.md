@@ -1,8 +1,7 @@
-# The storage API
+# The storage of pad sets
 
-This page described the interface a Drive sync engine used to keep a space's files, with Google Drive as one backend among several.
-The engine, the Drive adapter and the interface for songs and setlists are gone: every space syncs with Chordless, through the Worker,
-D1 and R2 (`docs/CENTRAL_STORAGE.md`). What is left is the interface of the **pad sets**.
+How the app and the Worker keep pad sets. (This was once a storage interface with Google Drive behind it, for songs and setlists too.
+They sync with the Worker now: CENTRAL_STORAGE.md.)
 
 ## Pad sets (`src/js/storage/types.ts`, `PadStorage`)
 

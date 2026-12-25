@@ -1,9 +1,9 @@
 /**
  * Which spaces are syncing now, and how far each has got, for whatever page wants to say so (the
- * home page of a team space that has not been fetched yet, docs/SPACES.md, "Teams on another
- * device"). Every sync of a space goes through `trackSync`: the orchestrator's operations and the
- * first sync of a team space just set up. A sync that finishes is noted as the space's last
- * (`recordSync`), which is how a space is told from one never fetched.
+ * home page of a team space that has not been fetched yet, docs/CHURCHES.md, "Roles"). Every sync of
+ * a space goes through `trackSync`, the first sync of a team space just set up too. A sync that
+ * finishes is noted as the space's last (`recordSync`), which is how a space is told from one never
+ * fetched.
  */
 import { recordSync } from './last-sync.ts'
 

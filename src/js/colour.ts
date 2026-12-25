@@ -4,7 +4,7 @@ export const isColour = (value: unknown): value is string =>
 
 /**
  * The colours a new team is given in turn, so that it starts with one that is not its neighbour's: blue, orange, green, purple,
- * rose, ochre, teal, slate. It is not what a person chooses from: an admin picks any colour they like (docs/CHURCH_UI.md).
+ * rose, ochre, teal, slate. It is not what a person chooses from: an admin picks any colour they like (docs/CHURCHES.md).
  */
 export const TEAM_COLOURS = [
   '#2477ad',
