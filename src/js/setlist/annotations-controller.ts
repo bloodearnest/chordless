@@ -15,6 +15,7 @@ import {
   allAnnotations,
   changedSources,
   DEFAULT_ANNOTATION_KIND,
+  hasSongAnnotation,
   putAnnotation,
   removeAnnotation,
 } from '../annotations/store.ts'
@@ -37,6 +38,10 @@ export interface AnnotationsHost {
   setAnnotations(index: number, annotations: SharedChartAnnotation[]): Promise<void>
   /** Whether the user can share an annotation with everyone on this setlist */
   canShare(): Promise<boolean>
+  /** Whether the user may change the setlist for everyone, its shared annotations too */
+  readonly _mayControl: boolean
+  /** The annotations drawn have changed: the bar under the header says whether the song has one */
+  annotationsShown(): void
 }
 
 export class AnnotationsController {
@@ -131,6 +136,13 @@ export class AnnotationsController {
     return annotationsBySection(song.parsed.sections, sources)
   }
 
+  /** Whether the song at `index` has an annotation on the whole of it that the user can change (one is enough) */
+  hasForSong(index: number): boolean {
+    const song = this.#host.songs[index]
+    const sources = song && this.#sources.get(song)
+    return Boolean(sources && hasSongAnnotation(sources, this.#host._mayControl))
+  }
+
   /** Give every song's display its annotations again (after editing starts or ends) */
   refreshAll(): void {
     this.#host.songs.forEach((_, index) => {
@@ -141,6 +153,7 @@ export class AnnotationsController {
   #refresh(index: number) {
     const display = this.#host.root.querySelector<SongDisplay>(`#song-${index} song-display`)
     if (display) display.annotations = this.chartAnnotations(index)
+    this.#host.annotationsShown()
   }
 
   /** Listen for the editor to be asked for */

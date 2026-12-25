@@ -360,7 +360,7 @@ help-song-edit-mode-annotations-the-annotation-text = Type the annotation. “Se
 help-song-edit-mode-annotations-change-or-delete-an-annotation-label = Change or delete an annotation
 help-song-edit-mode-annotations-change-or-delete-an-annotation-text = Tap an annotation to change it. Delete takes it off, and you can bring it back with Undo.
 help-song-edit-mode-annotations-an-annotation-for-the-whole-song-label = An annotation for the whole song
-help-song-edit-mode-annotations-an-annotation-for-the-whole-song-text = Use Annotation in the bar under the header.
+help-song-edit-mode-annotations-an-annotation-for-the-whole-song-text = Use Annotation in the bar under the header. A song needs only one: once it has one, tap that to change it.
 
 ### The song library
 

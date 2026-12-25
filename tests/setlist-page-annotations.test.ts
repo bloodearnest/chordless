@@ -5,6 +5,7 @@
  */
 import { expect } from '@open-wc/testing'
 import type { AnnotationEditor } from '../src/components/annotation-editor.ts'
+import type { SongBar } from '../src/components/song-bar.ts'
 import type { SongDisplay } from '../src/components/song-display.ts'
 import { AnnotationRequestEvent, type SongSection } from '../src/components/song-section.ts'
 import type { ChartAnnotation, SharedChartAnnotation } from '../src/js/data-types.ts'
@@ -179,6 +180,30 @@ describe('the setlist page: annotations', () => {
     ).to.deep.equal(['capo 2'])
     // (the same song again in the setlist is another place for it: it has its own)
     expect(shown(1)).to.deep.equal([])
+  })
+
+  it('offers the bar’s button until the song has an annotation of its own, and again once that is deleted', async () => {
+    await rig.open(2)
+    rig.page.showSong(0, true)
+    const bar = () => must(rig.$<SongBar>('#song-bar'))
+    expect(bar().annotated).to.equal(false)
+    // (one on a word is not on the song)
+    await make(word, 'softly')
+    expect(bar().annotated).to.equal(false)
+    await make({ place: 'song' }, 'capo 2')
+    await waitUntil(() => bar().annotated, 'the song to have its annotation')
+    // (the next song has none)
+    rig.page.showSong(1, true)
+    await waitUntil(() => !bar().annotated, 'the next song to have none')
+    rig.page.showSong(0, true)
+    await waitUntil(() => bar().annotated, 'the song to have its annotation')
+
+    const id = must(annotationElements().find(each => each.textContent === 'capo 2')).getAttribute(
+      'data-annotation-id'
+    ) as string
+    ask({ place: 'song', annotationId: id })
+    await inEditor(root => press(root, 'Delete'))
+    await waitUntil(() => !bar().annotated, 'the button to be offered again')
   })
 
   it('edits an annotation that is there, and moves it between kinds keeping its place', async () => {

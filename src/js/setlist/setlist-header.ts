@@ -69,6 +69,8 @@ export interface HeaderHost {
   _routeFor(songIndex: number): Route
   /** The overview, once it is made */
   readonly overview: { readonly component: SetlistOverview | null }
+  /** The annotations on its songs */
+  readonly annotations: { hasForSong(index: number): boolean }
 }
 
 /** How long the header's controls take to fade, as app-header has it */
@@ -203,7 +205,14 @@ export class SetlistHeader {
     bar.hasForm = Boolean(songStructures(song.form))
     const structure = song._setlistEntry.structure
     bar.structure = structure ? runsFor(structure.steps, song.form) : null
+    this.showAnnotated()
     void this.#showVersions(song, bar)
+  }
+
+  /** Whether the song shown has its annotation, for the bar: with one, there is no button to add another */
+  showAnnotated() {
+    const bar = this.#find<SongBar>('#song-bar')
+    if (bar) bar.annotated = this.host.annotations.hasForSong(this.host.currentSongIndex)
   }
 
   /** The song the version button was last worked out for */

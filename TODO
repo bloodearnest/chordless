@@ -91,10 +91,6 @@ ui (Lit components: CLAUDE.md, "UI is Lit components"; each hand-built place is 
   status bar, so the header needs safe-area-inset-top as well as what #789 did. Not on an iPhone (#601, #604)
 
 bugs
-- tests/library-view.test.ts "leaves the key picker alone when the song is closed while it is drawn again" closes the song
-  by a route change and hopes it lands while the redraw awaits: whether it does is timing, so the coverage of #changeKey's
-  "song closed" branch comes and goes (it failed coverage-check on 12 Dec). Hold the redraw from the test (renderSongView is
-  a module function, so it needs a seam in library-view) and wait for the close
 - tests are checked with strict on except noImplicitAny (tsconfig.tests.json, tsconfig.node.json):
   about 1,000 untyped helper parameters and `let`s remain. Turn it on file by file (it was 721
   errors in 50 files when tried); typed builders (tests/builders.ts) and must() are in place
@@ -127,10 +123,6 @@ accessibility (found by the axe checks in the unit tests)
   with a heading and a toggle button. Tests of a page that shows a song ignore the rule until it is
   fixed (tests/chart-diff.test.ts)
 
-styles
-- `edit-mode-ui.ts` still fades `.normal-mode-control` elements in and out, and nothing has that class: remove it when the
-  setlist page is moved to Lit ("ui", above). Its styles went with the others that matched nothing (2026-12-23)
-
 offline
 - a slim "A new version is ready: Reload / Later" bar on pages that are not a setlist
 - another window of the app that a new service worker takes over keeps its old code until reloaded: not handled
@@ -156,8 +148,7 @@ storage/sync
   are often offline, so it undercounts. Song popularity: one event when a song is added to a setlist, with its CCLI number,
   only if that is all digits (4 to 9), never the title in its place (GoatCounter can put it in the event's name, Plausible in a
   property on some plans, Cloudflare has no events). Change src/privacy.html in the same pull request
-- tighten the Content-Security-Policy (drop `style-src-attr 'unsafe-inline'`, Trusted Types, `upgrade-insecure-requests`,
-  a `report-to`) and check the service worker's own fetches and Safari: docs/BUILD.md, "Tightening the Content-Security-Policy"
+- tighten the Content-Security-Policy (drop `style-src-attr 'unsafe-inline'`, Trusted Types, a `report-to`) and check the service worker's own fetches and Safari: docs/BUILD.md, "Tightening the Content-Security-Policy"
 - richer PWA install UI (Chrome's devtools manifest tab warns): add "screenshots" to
   public/manifest.webmanifest, at least one with form_factor "wide" (desktop) and one without it
   or "narrow" (mobile). Generate them with Playwright from seeded data, using a public-domain
@@ -177,8 +168,7 @@ storage/sync
 ci/cd (docs/CI.md; the infrastructure and deploy tasks are in infra/TODO)
 - make WebKit on Linux required (`continue-on-error` in ci.yml's e2e-linux: docs/CI.md) once it has been steady for a
   couple of weeks from 2026-12-23
-- what ZAP's first baseline found (2026-10-25): no Strict-Transport-Security (HSTS, in infra/TODO),
-  then make rule 10035 FAIL in .zap/rules.tsv; no
+- what ZAP's first baseline found (2026-10-25), besides HSTS (on since 2026-12-25: infra/TODO): no
   Cross-Origin-Opener-Policy / Embedder-Policy (rule 90004), which need trying against Google sign-in,
   whose windows and frames COEP can break; responses with no Content-Type (10019, which
   ones: the report in the DAST run's artifact); its caching warnings (10015, 10049), mostly meant
@@ -244,10 +234,8 @@ library
 - ccli report nag
 
 song screen and import (raised 2026-11-19)
-- song info: show the last 3 times we played the song, not the last 6 (src/components/song-info.ts)
 - per-Team setting: an email address for the media team; the setlist's "Song List" option is replaced by
   emailing the song list to it
-- annotations: only one on a whole song. Once there is one, hide its + button (they edit that one)
 - always import a song in its original key (today the bookmarklet takes the chart in the key picked on the SongSelect
   page, if one is). Adding it to a setlist then lets the person choose a different key, starting from the one picked
   on SongSelect

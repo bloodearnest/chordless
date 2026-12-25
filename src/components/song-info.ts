@@ -619,10 +619,10 @@ export class SongInfo extends LitElement {
       return []
     }
 
-    // Sort by date (most recent first) and take the last 6 appearances
+    // Sort by date (most recent first) and take the last 3 appearances
     return this.appearances
       .sort((a, b) => b.date.localeCompare(a.date))
-      .slice(0, 6)
+      .slice(0, 3)
       .map(appearance => ({
         date: appearance.date,
         formattedDate: this._formatDate(appearance.date),

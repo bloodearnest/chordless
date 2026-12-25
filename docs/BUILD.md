@@ -159,8 +159,10 @@ Tightening it further (raised 2026-11-07, after the Verovio worker took `'wasm-u
   The app has one `innerHTML = ''` (song-view-manager.ts) and Lit has its own policy (`lit-html`); the risk is
   Google's sign-in script, which may need a policy of its own. Try it as
   `Content-Security-Policy-Report-Only` first and see what is reported
-- `upgrade-insecure-requests` (nothing is http: it costs nothing), and a `report-to` so a violation on a
-  device is heard of (it would go through the Worker's telemetry route; the privacy policy would need a line)
+- a `report-to`, so a violation on a device is heard of (it would go through the Worker's telemetry route; the
+  privacy policy would need a line)
+- **not** `upgrade-insecure-requests` (tried 2026-12-25): WebKit applies it to localhost too, so the built app does not
+  start there and its tests fail. It would add nothing: the app asks for nothing by http, and the site sends HSTS
 
 ## Gotchas
 

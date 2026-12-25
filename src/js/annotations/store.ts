@@ -61,6 +61,19 @@ export function allAnnotations(
   return out
 }
 
+/**
+ * Whether the whole song has an annotation the person can change, and so need not add another: one of their own, or, for one
+ * who may share, everyone's. (Another's does not count for somebody who can only read it: they may still write their own.)
+ */
+export function hasSongAnnotation(sources: AnnotationSources, mayShare: boolean): boolean {
+  return allAnnotations(sources).some(
+    ({ annotation, kind }) =>
+      annotation.anchor.kind === 'song' &&
+      annotation.body.kind === 'text' &&
+      (kind === 'private' || mayShare)
+  )
+}
+
 /** The sources without this annotation */
 export function removeAnnotation(sources: AnnotationSources, id: string): AnnotationSources {
   const keep = <T extends ChartAnnotation>(annotations: T[]) =>

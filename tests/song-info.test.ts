@@ -337,7 +337,7 @@ describe('song-info', () => {
     }
   })
 
-  it('lists the recent plays, newest first and no more than six, and counts them all', async () => {
+  it('lists the recent plays, newest first and no more than three, and counts them all', async () => {
     const appearances = Array.from({ length: 8 }, (_, i) => ({
       setlistId: `s${i}`,
       date: `2026-0${i + 1}-01`,
@@ -348,7 +348,7 @@ describe('song-info', () => {
     const info = await show({ song: song({ metadata: { key: 'G' } }), appearances })
     expect(text(info)).to.contain('Times Played (Total) 8')
     const items = info.shadowRoot?.querySelectorAll('.modal-appearance-item') as NodeListOf<Element>
-    expect(items).to.have.length(6)
+    expect(items).to.have.length(3)
     // The newest has no leader; the one before was played in no key, so the song's own is shown
     expect(items[0].querySelector('.appearance-meta')?.textContent).to.equal('Key: A')
     expect(items[1].querySelector('.appearance-meta')?.textContent).to.equal('Ann • Key: G')
