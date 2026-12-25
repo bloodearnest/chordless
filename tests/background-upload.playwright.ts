@@ -5,12 +5,13 @@ import { expect, openApp, test } from './fixtures.ts'
 // Playwright's temporary incognito contexts expose SyncManager but reject register().
 test('a worker settles an offline setlist edit after the last Chordless tab closes', async ({
   browserName,
+  channel,
   baseURL,
 }) => {
   test.skip(browserName !== 'chromium', 'One-off Background Sync requires Chromium')
   const context = await chromium.launchPersistentContext('', {
     baseURL,
-    channel: 'chromium',
+    channel: channel ?? 'chromium',
     ignoreDefaultArgs: ['--disable-background-networking'],
   })
   try {
