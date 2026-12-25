@@ -71,6 +71,9 @@ Only admins add, rename, colour, archive, restore and delete teams. **Archiving 
 keeps its setlists, for the church's history and for reporting to CCLI, and it can be restored. An archived team can then be
 deleted for good, setlists included; the church's songs stay.
 
+**A deleted song** leaves the library at once and stays, marked Deleted, in the setlists that have it. An admin can restore it at any time: its chart and
+history are kept for ever (LIBRARY_HISTORY.md). A deleted *church* is different: see "Decided, and not built".
+
 ## The screens
 
 - **Account** (`/account`): ACCOUNT.md. A card for each church, with its teams.
