@@ -4,6 +4,7 @@ import type { ScoreRecord, SongRecord } from '../src/js/data-types.ts'
 import { type ChordlessDB, NO_CHANGE } from '../src/js/db.ts'
 import {
   LibrarySongSyncConflict,
+  metadata,
   songsChangedHere,
   syncLibrarySongs,
   syncPersonalLibrarySongs,
@@ -706,4 +707,119 @@ test('a song changed in two places does not hold up what is synced with the song
     async () => void ok.push('setlists')
   )
   assert.deepEqual(ok, ['songs', 'setlists'])
+})
+
+test('a changed index only reads affected bundles, including every owner of a shared chart', async () => {
+  songsChangedHere()
+  const content = chart('Original')
+  const hash = await sha256Hex(JSON.stringify({ format: 1, chordpro: content, musicxml: null }))
+  const songs = Array.from({ length: 500 }, (_, n) => ({
+    ...makeSong(content),
+    uuid: String(n),
+    chordproFileId: n < 2 ? 'shared' : `chart-${n}`,
+  }))
+  const remote = songs.map(s => ({
+    ...metadata(s),
+    songUuid: s.uuid,
+    version: 1,
+    contentHash: hash,
+  }))
+  const replacement = { format: 1, chordpro: chart('New chart'), musicxml: null }
+  let sharedChart = content
+  const charts: string[] = []
+  const scores: string[] = []
+  let changedScore = false
+  const db = {
+    async getAllSongs() {
+      return structuredClone(songs)
+    },
+    async getSong(id: string) {
+      return { ...songs[Number(id)] }
+    },
+    async getChordPro(id: string) {
+      charts.push(id)
+      return { id, content: id === 'shared' ? sharedChart : content }
+    },
+    async saveLibraryBundle(row: SongRecord, saved: { content: string }) {
+      songs[Number(row.uuid)] = row
+      sharedChart = saved.content
+    },
+    async getScore(id: string) {
+      scores.push(id)
+      if (changedScore && id === '3') return { xml: '<score-partwise/>' }
+    },
+    async updateSong(id: string, change: (s: SongRecord) => unknown) {
+      const row = songs[Number(id)]
+      change(row)
+      return row
+    },
+  } as unknown as ChordlessDB
+  const uploads: string[] = []
+  const connection: WorkerConnection = {
+    origin: 'https://example.test',
+    async fetch(input, init) {
+      const path = new URL(String(input)).pathname
+      if (path.endsWith('/song-creators')) return Response.json({ creators: [] })
+      if (path.endsWith('/0/bundle')) return Response.json({ song: remote[0], bundle: replacement })
+      if (init?.method === 'PUT') {
+        const id = path.split('/').at(-1) as string
+        uploads.push(id)
+        const row = remote[Number(id)]
+        row.contentHash = await sha256Hex(JSON.stringify(JSON.parse(String(init.body)).bundle))
+        row.version++
+        return Response.json({ song: row })
+      }
+      const etag = `"${await sha256Hex(JSON.stringify(remote))}"`
+      if (new Headers(init?.headers).get('If-None-Match') === etag)
+        return new Response(null, { status: 304 })
+      return Response.json({ songs: remote }, { headers: { ETag: etag } })
+    },
+  }
+  const sync = async () => {
+    charts.length = scores.length = 0
+    await syncLibrarySongs('large', db, connection)
+  }
+  await sync()
+  assert.equal(charts.length, 500)
+  await sync()
+  assert.equal(charts.length, 0)
+  remote[2].version++
+  remote[2].title = 'Changed elsewhere'
+  await sync()
+  assert.deepEqual(charts, ['chart-2'])
+  assert.deepEqual(scores, ['2'])
+  assert.equal(songs[2].title, 'Changed elsewhere')
+
+  // Metadata can change even if the version didn't advance.
+  remote[5].title = 'Corrected'
+  await sync()
+  assert.deepEqual(scores, ['5'])
+  assert.equal(songs[5].title, 'Corrected')
+
+  songsChangedHere({ kind: 'chart', ids: ['shared'] })
+  await sync()
+  assert.deepEqual(scores.sort(), ['0', '1'])
+  changedScore = true
+  songsChangedHere({ kind: 'score', ids: ['3'] })
+  await sync()
+  assert.deepEqual(charts, ['chart-3'])
+  assert.deepEqual(uploads, ['3'])
+  await sync()
+  assert.deepEqual(scores, ['3'], 'confirm the version after the upload')
+
+  songsChangedHere({ kind: 'song', ids: ['4'] })
+  await sync()
+  assert.deepEqual(scores, ['4'])
+  // One download overwrites a chart already checked for another owner during this pass.
+  remote[0].version++
+  remote[0].contentHash = await sha256Hex(JSON.stringify(replacement))
+  await sync()
+  assert.equal(sharedChart, replacement.chordpro)
+  await sync()
+  assert.deepEqual(scores.sort(), ['0', '1'])
+  assert.deepEqual(uploads, ['3', '1'])
+
+  songsChangedHere({ kind: 'chart', ids: null })
+  await sync()
+  assert.equal(charts.length, 500, 'unknown writes require a complete comparison')
 })

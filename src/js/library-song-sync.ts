@@ -1,5 +1,6 @@
 /** Church library charts sync as one versioned ChordPro/MusicXML bundle. PDFs stay out of this path. */
 import { copyAsVariant } from './chart-edit.ts'
+import type { DataChange } from './data-changes.ts'
 import type {
   ChordProRecord,
   LibraryClash,
@@ -63,6 +64,7 @@ export class LibrarySongSyncConflict extends Error {
 }
 
 async function localBundle(db: ChordlessDB, song: SongRecord): Promise<SongBundle | null> {
+  tally('chordless.sync.song_bundle_reads')
   const [chart, score] = await Promise.all([
     db.getChordPro(song.chordproFileId),
     db.getScore(song.uuid),
@@ -361,6 +363,7 @@ async function download(
     score: oldScore,
   })
   if (saved === false) throw new LibrarySongSyncConflict()
+  return { chart: chordproFileId, hash: remote.contentHash }
 }
 
 /** Pull remote updates and push local additions/edits. D1 versions prevent either side overwriting unseen work. */
@@ -419,20 +422,60 @@ async function inParallel<T>(
   if (failed) throw failure
 }
 
-/**
- * The ETag of each library's song index when this page last compared all its songs with it, and found nothing it could
- * not settle. A sync asks with it: a 304 (the library is as it was) with no song, chart or lead sheet written here since
- * (`songsChangedHere`) leaves nothing to compare, and the songs are not read or hashed at all. The first sync of a page
- * compares in full, so what was written while the app was closed is found.
- */
-const compared = new Map<string, string>()
-/** Counts the songs changed here, so that a pass that a change raced does not record its ETag */
+/** A bundle whose contents we verified on this page. Never keep chart text or MusicXML here. */
+interface VerifiedBundle {
+  chart: string
+  hash: string
+}
+
+interface Comparison {
+  etag: string | null
+  verified: Map<string, VerifiedBundle>
+  changedCharts: Set<string>
+}
+
+/** A new index can change one song. Check metadata from both sides before reusing any bundle. */
+function unchangedBundle(
+  pass: Comparison | undefined,
+  song: SongRecord | undefined,
+  server: SpaceSong
+) {
+  if (!pass || !song) return
+  const checked = pass.verified.get(song.uuid)
+  if (
+    checked &&
+    !pass.changedCharts.has(checked.chart) &&
+    checked.chart === song.chordproFileId &&
+    checked.hash === song.libraryHash &&
+    checked.hash === server.contentHash &&
+    song.version === server.version &&
+    (song.deletedAt ?? null) === (server.deletedAt ?? null) &&
+    !song.deletionChange &&
+    !song.libraryAttempts &&
+    !song.libraryClash &&
+    JSON.stringify(metadata(song)) === JSON.stringify(remoteMetadata(server))
+  )
+    return checked
+}
+
+// A reload must still check everything for edits made while this page wasn't listening.
+const compared = new Map<string, Comparison>()
 let changes = 0
 
-/** A song, a chart or a lead sheet was written on this device (not by a sync): the next sync compares every song */
-export function songsChangedHere(): void {
+/** Require a fresh index after a local write. A chart can be shared by several songs. */
+export function songsChangedHere(change?: Pick<DataChange, 'kind' | 'ids'>): void {
   changes++
-  compared.clear()
+  if (!change?.ids) {
+    compared.clear()
+    return
+  }
+  for (const pass of compared.values()) {
+    pass.etag = null
+    for (const id of change.ids) {
+      if (change.kind === 'chart') pass.changedCharts.add(id)
+      else pass.verified.delete(id)
+    }
+  }
 }
 
 /** The syncs of each library that are running or waiting, newest last: one goes at a time (see `syncLibrarySongsAt`) */
@@ -487,7 +530,8 @@ async function syncLibrarySongsNow(
   second = false
 ): Promise<void> {
   const changesBefore = changes
-  const known = compared.get(key)
+  const previous = compared.get(key)
+  const known = previous?.etag
   const indexStarted = performance.now()
   const response = await callWorker(
     {
@@ -521,12 +565,24 @@ async function syncLibrarySongsNow(
   let unfinished = false
   // (what this device spends on the songs itself, apart from the calls: the numbers a slow sync is looked at by)
   tally('chordless.sync.songs_index_ms', Math.round(performance.now() - indexStarted))
-  tally('chordless.sync.songs_compared', remote.size)
+  tally('chordless.sync.song_index_rows', remote.size)
+  if (!previous) tally('chordless.sync.song_full_comparisons')
+  const verified = new Map<string, VerifiedBundle>()
+  const replacedCharts = new Set<string>()
+  let comparisons = 0
 
   // Each UUID occurs once. Finish reconciling these songs before sending any new local ones.
   await inParallel([...remote], SONGS_AT_ONCE, async ([id, indexed]) => {
     let server = indexed
     let song = local.get(id)
+    const checked = unchangedBundle(previous, song, server)
+    if (checked) {
+      verified.set(id, checked)
+      tally('chordless.sync.songs_skipped')
+      return
+    }
+    comparisons++
+    tally('chordless.sync.songs_compared')
     if (song && (song.deletionChange || (song.deletedAt ?? null) !== (server.deletedAt ?? null))) {
       const change = song.deletionChange
       let refused: TeamError | undefined
@@ -561,7 +617,8 @@ async function syncLibrarySongsNow(
         { path: `${root}/${encodeURIComponent(id)}/bundle` },
         connection
       )
-      await download(db, (await result.json()) as BundleResponse)
+      const added = await download(db, (await result.json()) as BundleResponse)
+      verified.set(id, added)
       return
     }
     const localStarted = performance.now()
@@ -572,6 +629,7 @@ async function syncLibrarySongsNow(
         { path: `${root}/${encodeURIComponent(id)}/bundle` },
         connection
       )
+      replacedCharts.add(song.chordproFileId)
       await download(db, (await result.json()) as BundleResponse, song, null)
       return
     }
@@ -648,6 +706,7 @@ async function syncLibrarySongsNow(
     }
     if (localHash === server.contentHash && localMetaHash === serverMetaHash) {
       await saveVersion(db, id, server.version, server.contentHash, serverMetaHash, song)
+      verified.set(id, { chart: song.chordproFileId, hash: localHash })
       return
     }
     if (localHash === server.contentHash) {
@@ -656,6 +715,7 @@ async function syncLibrarySongsNow(
       } else if (localDetailsKept) {
         if (!(await applyRemoteMetadata(db, song, server, serverMetaHash)))
           clash(`details changed here meanwhile`, null)
+        else verified.set(id, { chart: song.chordproFileId, hash: localHash })
       } else if (serverDetailsKept) {
         await upload(root, db, song, bundle, server.version, connection)
       } else {
@@ -698,6 +758,7 @@ async function syncLibrarySongsNow(
       const preserveMetadata = localMetaChanged && !serverMetaChanged
       // (this device's details are kept, and sent by the next pass: which must not be told that the library is as it was)
       if (preserveMetadata) unfinished = true
+      replacedCharts.add(song.chordproFileId)
       await download(
         db,
         (await result.json()) as BundleResponse,
@@ -743,7 +804,7 @@ async function syncLibrarySongsNow(
     const where = {
       'chordless.sync.library_root': root,
       'chordless.sync.conflict_count': conflicts.length,
-      'chordless.sync.songs_compared': remote.size,
+      'chordless.sync.songs_compared': comparisons,
       'chordless.sync.songs_local': local.size,
       'chordless.sync.second_pass': second,
     }
@@ -766,7 +827,13 @@ async function syncLibrarySongsNow(
   // (a song this pass sent or merged changed the library, and its ETag with it: the next sync is a 200, and compares once
   // more to find nothing. One changed here while the pass ran may have been read before it: it is compared next time)
   const etag = response.headers.get('ETag')
-  if (etag && changes === changesBefore && !unfinished) compared.set(key, etag)
+  if (etag && changes === changesBefore && !unfinished) {
+    // Replacing an existing chart can change another song that shares it, even one already checked.
+    const shared =
+      replacedCharts.size > 0 &&
+      [...verified.values()].some(bundle => replacedCharts.has(bundle.chart))
+    compared.set(key, { etag: shared ? null : etag, verified, changedCharts: replacedCharts })
+  }
 }
 
 /**

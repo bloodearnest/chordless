@@ -194,11 +194,15 @@ describe('space-data automatic delivery', () => {
       origin: 'sync',
       remote: false,
     }
-    // (what a sync wrote, or a setlist, leaves the songs as they were compared)
+    // This tab already accounts for its own downloads. A setlist edit leaves the songs alone.
     win.dispatchEvent(new DataChangeEvent(change))
     win.dispatchEvent(new DataChangeEvent({ ...change, kind: 'setlist', origin: 'local' }))
     await sync()
     expect(asked).to.deep.equal([null, '"v1"'])
+    // Another tab can replace a chart shared by multiple songs without this page seeing the download.
+    win.dispatchEvent(new DataChangeEvent({ ...change, remote: true }))
+    await sync()
+    expect(asked.at(-1)).to.equal(null)
     for (const kind of ['song', 'chart', 'score'] as const) {
       win.dispatchEvent(new DataChangeEvent({ ...change, kind, origin: 'local' }))
       await sync()
