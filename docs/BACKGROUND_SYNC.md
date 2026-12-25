@@ -37,6 +37,13 @@ writes and Android battery restrictions still need testing.
    updates. Distinguish queued, running, interrupted and finished work. A killed worker cannot signal
    completion. Recheck durable state and lock ownership before showing a job as running. Keep live charts clear.
 
+## Implementation status
+
+The page uses the bounded sender in `space-push.ts`. The Cloudflare Worker supports
+[account checks for queued setlists](API.md#account-checks-for-queued-setlists). The browser still
+needs to associate each edit with the confirmed account, prepare eligible batches and register the
+service worker. Background delivery remains off until these pieces are in place.
+
 ## Rules for the first background write
 
 - Use the existing space_outbox store in the local IndexedDB database as the source of truth. A sync tag

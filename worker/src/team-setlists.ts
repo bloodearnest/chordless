@@ -2,8 +2,9 @@
 import type { SpaceOp, SpaceOpResult, SpaceSetlist } from '../../src/js/space-data-types.ts'
 import type { ChurchRequest } from './church-api.ts'
 import type { D1Db } from './d1.ts'
-import { conditionalJson, isRecord, Refusal } from './http.ts'
+import { isRecord, Refusal } from './http.ts'
 import { SETLIST_ID } from './personal-contract.ts'
+import { setlistSnapshot } from './setlist-account.ts'
 import { writeSetlistBatch } from './setlist-batch.ts'
 import { Invalid, parseSetlist } from './space-data.ts'
 
@@ -134,7 +135,7 @@ export async function teamSetlists(
       padSets: [],
       from: null,
     }
-    return conditionalJson(request, data, 'private, no-cache')
+    return setlistSnapshot(request, data, identity.sub)
   }
   if (resource === 'batch') {
     return writeSetlistBatch(request, env, op =>

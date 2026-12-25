@@ -40,6 +40,12 @@ import {
 import { printOperation } from './print-api.ts'
 import { handlePrintPdf, type RenderPdf } from './print-pdf.ts'
 import { registerSessions, type SessionDeps } from './session-api.ts'
+import {
+  backgroundRequest,
+  requireSetlistAccount,
+  setlistHeaders,
+  wrongAccount,
+} from './setlist-account.ts'
 import { registerShares } from './share-api.ts'
 import { captureRoute } from './trace.ts'
 
@@ -48,7 +54,15 @@ const libraryPath = '/api/account/library'
 const libraryAlias = `${libraryPath}/batch`
 const setlistsPath = '/api/account/setlists'
 const batchPath = `${setlistsPath}/batch`
-const personalPaths = new Set([overlaysPath, libraryPath, libraryAlias, setlistsPath, batchPath])
+const backgroundPath = `${setlistsPath}/background-batch`
+const personalPaths = new Set([
+  overlaysPath,
+  libraryPath,
+  libraryAlias,
+  setlistsPath,
+  batchPath,
+  backgroundPath,
+])
 
 // The deployed contract is fixed by the Worker build. Tests can exercise a future
 // retirement without changing the running policy or trusting a request header.
@@ -242,14 +256,25 @@ signedInRoute(
       ...personalErrors,
       200: {
         description: 'Setlists ordered by date and id',
-        headers: listHeaders,
+        headers: { ...setlistHeaders, Vary: varyAuthorization },
         content: json(personalList),
       },
-      304: { description: 'Setlists unchanged', headers: listHeaders },
+      304: {
+        description: 'Setlists unchanged',
+        headers: { ...setlistHeaders, Vary: varyAuthorization },
+      },
     },
   },
   c => listPersonalSetlists(c.var.db, c.var.accountId, c.req.raw)
 )
+const personalWriteResponses = {
+  ...personalErrors,
+  200: {
+    description: 'One result per change, in order, including rejected changes',
+    content: json(personalResults),
+  },
+  400: { description: 'Invalid JSON, object or batch', content: errorBody },
+}
 signedInRoute(
   {
     ...authenticated,
@@ -257,16 +282,23 @@ signedInRoute(
     method: 'post',
     operationId: 'writePersonalSetlists',
     request: body(personalChanges),
-    responses: {
-      ...personalErrors,
-      200: {
-        description: 'One result per change, in order, including rejected changes',
-        content: json(personalResults),
-      },
-      400: { description: 'Invalid JSON, object or batch', content: errorBody },
-    },
+    responses: personalWriteResponses,
   },
   c => writePersonalSetlists(c.var.db, c.var.accountId, c.req.raw, c.env)
+)
+signedInRoute(
+  {
+    ...authenticated,
+    path: backgroundPath,
+    method: 'post',
+    operationId: 'writeBackgroundPersonalSetlists',
+    request: backgroundRequest,
+    responses: { ...personalWriteResponses, 412: wrongAccount },
+  },
+  c => {
+    requireSetlistAccount(c.req.raw, c.var.accountId)
+    return writePersonalSetlists(c.var.db, c.var.accountId, c.req.raw, c.env)
+  }
 )
 
 signedInRoute(

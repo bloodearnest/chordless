@@ -1,9 +1,15 @@
 import { z } from 'zod'
-import { answer, body, conditionalRead, invalid, json, syncHeaders } from './api-contract.ts'
+import { answer, body, conditionalRead, invalid, json } from './api-contract.ts'
 import { churchActivity, MAX_SONG_SEARCH } from './church-activity.ts'
 import type { ChurchOperation } from './church-api.ts'
 import { ENTRY_ID } from './library-activity.ts'
 import { personalChanges, personalList, personalResults } from './personal-contract.ts'
+import {
+  backgroundRequest,
+  requireSetlistAccount,
+  setlistHeaders,
+  wrongAccount,
+} from './setlist-account.ts'
 import { teamSetlists } from './team-setlists.ts'
 
 const text = z.string()
@@ -118,6 +124,10 @@ const result = z.union([
   personalResults.shape.results.element,
   z.strictObject({ status: z.literal('forbidden'), error: text }),
 ])
+const teamWriteResponses = {
+  200: answer('One result per change', z.strictObject({ results: z.array(result) })),
+  400: invalid,
+}
 export const teamSyncOperations: ChurchOperation[] = [
   {
     method: 'get',
@@ -127,8 +137,12 @@ export const teamSyncOperations: ChurchOperation[] = [
     fallback: teamSetlists,
     request: conditionalRead,
     responses: {
-      200: { description: 'Team setlists and people', content: json(data), headers: syncHeaders },
-      304: { description: 'Team data unchanged', headers: syncHeaders },
+      200: {
+        description: 'Team setlists and people',
+        content: json(data),
+        headers: setlistHeaders,
+      },
+      304: { description: 'Team data unchanged', headers: setlistHeaders },
     },
   },
   {
@@ -138,9 +152,17 @@ export const teamSyncOperations: ChurchOperation[] = [
     handler: input => teamSetlists(input, 'batch'),
     fallback: teamSetlists,
     request: body(personalChanges),
-    responses: {
-      200: answer('One result per change', z.strictObject({ results: z.array(result) })),
-      400: invalid,
+    responses: teamWriteResponses,
+  },
+  {
+    method: 'post',
+    path: `${team}/background-batch`,
+    operationId: 'writeBackgroundTeamSetlists',
+    handler: input => {
+      requireSetlistAccount(input.request, input.identity.sub)
+      return teamSetlists(input, 'batch')
     },
+    request: backgroundRequest,
+    responses: { ...teamWriteResponses, 412: wrongAccount },
   },
 ]
