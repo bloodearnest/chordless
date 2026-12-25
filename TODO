@@ -235,6 +235,9 @@ sharing
   device apart from the set, so an update of the set does not lose them (docs/SHARING.md)
 
 library
+- track prepared vs played (in the README as "Coming soon"; no design yet): a team often prepares more songs than it plays.
+  A way to say which songs of a setlist were actually played, so that a song's history (Times Played, Recent Plays, "Last
+  played") and planning go by that and not by what was prepared
 - lyrics full-text search is built (docs/SEARCH.md). Not built: matchLibrary's "line of the words" step still scans
   instead of using the index; a stored index if libraries grow; ranking a title that is the word above one that has
   it; apostrophe contractions and ends of words ("singin'")
