@@ -1,6 +1,6 @@
 /**
  * Making a setlist from an email: the review of its songs, what the person decides, and the
- * setlist it makes or the one it updates. (The whole thing, in a browser through a link from the
+ * setlist it makes or the one it updates. (The whole thing, in a browser with a setlist waiting on the
  * Worker, is in import-setlist.playwright.ts.)
  */
 
@@ -12,9 +12,7 @@ import {
 import { openDefaultSpace } from '../src/js/all-spaces.ts'
 import { type ChordlessDB, openSpace } from '../src/js/db.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
-import { encodeImport } from '../src/js/email-link.ts'
 import type { ImportedSetlist } from '../src/js/email-setlist.ts'
-import { offerLink, takeLink } from '../src/js/incoming-link.ts'
 import { NEW_PERSON } from '../src/js/leaders.ts'
 import { LibraryRegistry } from '../src/js/libraries-db.ts'
 import { forgetLibraries } from '../src/js/library-scope.ts'
@@ -105,7 +103,6 @@ describe('setlist-email-import', () => {
       },
     })
     sessionStorage.removeItem(KEPT)
-    takeLink('/import-setlist')
     before = getDefaultSpaceId()
     const space = await createSpace(`Email ${crypto.randomUUID().slice(0, 8)}`)
     spaceId = space.id
@@ -117,7 +114,6 @@ describe('setlist-email-import', () => {
     importer?.remove()
     setRouter(null)
     sessionStorage.removeItem(KEPT)
-    takeLink('/import-setlist')
     window.history.replaceState(null, '', startUrl)
     db.db?.close()
     await deleteSpace(spaceId)
@@ -191,77 +187,33 @@ describe('setlist-email-import', () => {
       expect(importer._state).to.equal('pick')
     })
 
-    it('says so when a link cannot be read, and takes the fragment off the address', async () => {
-      await open()
-      window.history.replaceState(null, '', `${startUrl}#not-a-link`)
-      expect(await importer._openLink('#not-a-link')).to.equal(true)
-      await importer.updateComplete
-      expect(text()).to.contain('Could not read that link')
-      expect(window.location.hash).to.equal('')
-      expect(importer._state).to.equal('pick')
-    })
-
-    it('reads a link from the address when it opens', async () => {
-      const fragment = await encodeImport(email({ songs: [makeImportedSong('Alpha Song')] }))
-      window.history.replaceState(null, '', `${startUrl}#${fragment}`)
-      await open()
-      await waitUntil(() => importer._state === 'review', 'the review')
-      expect(window.location.hash).to.equal('')
-    })
-
-    it('reads a link the installed app was given, when it opens or when it is open', async () => {
-      const fragment = await encodeImport(email({ songs: [makeImportedSong('Alpha Song')] }))
-      offerLink('/import-setlist', `#${fragment}`)
-      await open()
-      await waitUntil(() => importer._state === 'review', 'the review')
-      await importer._startAgain()
-      offerLink('/import-setlist', `#${fragment}`)
-      await waitUntil(() => importer._state === 'review', 'the review again')
-    })
-
-    it('reads a link that is put in the address of a page that is open', async () => {
-      await open()
-      const fragment = await encodeImport(email({ songs: [makeImportedSong('Alpha Song')] }))
-      window.history.replaceState(null, '', `${startUrl}#${fragment}`)
-      window.dispatchEvent(new HashChangeEvent('hashchange'))
-      await waitUntil(() => importer._state === 'review', 'the review')
-      window.history.replaceState(null, '', `${startUrl}#`)
-      window.dispatchEvent(new HashChangeEvent('hashchange'))
-    })
-
-    it('ignores a link offered after it has gone', async () => {
-      await open()
-      importer.remove()
-      offerLink('/import-setlist', '#whatever')
-      await nothingFor(30)
-      expect(takeLink('/import-setlist')).to.equal('#whatever')
-    })
-
     it('goes back to what was being reviewed, with the decisions made', async () => {
       await createSong(chart('Alpha Song', '111'), {})
       const imported = email({ songs: [makeImportedSong('Alpha Song', { ccli: '111' })] })
+      held.set('01ONE', imported)
       sessionStorage.setItem(
         KEPT,
         JSON.stringify({
+          id: '01ONE',
           email: imported,
           rows: [{ include: false, pick: 'new', key: 'A', notes: 'again' }],
           unlisted: [],
         })
       )
-      await open()
+      await open('/import-setlist/01ONE')
       await waitUntil(() => importer._state === 'review', 'the review')
       expect(importer._rows[0]).to.include({ include: false, key: 'A', notes: 'again' })
     })
 
-    it('goes back to the first page when what was kept cannot be read, or has no email', async () => {
-      sessionStorage.setItem(KEPT, '{not json')
-      await open()
-      expect(importer._state).to.equal('pick')
-      expect(sessionStorage.getItem(KEPT)).to.equal(null)
-      importer.remove()
-      sessionStorage.setItem(KEPT, JSON.stringify({ rows: [] }))
-      await open()
-      expect(importer._state).to.equal('pick')
+    it('shows the email as it came when what was kept cannot be read, or has no email', async () => {
+      held.set('01ONE', email({ songs: [makeImportedSong('Alpha Song')] }))
+      for (const kept of ['{not json', JSON.stringify({ id: '01ONE', rows: [] })]) {
+        sessionStorage.setItem(KEPT, kept)
+        await open('/import-setlist/01ONE')
+        await waitUntil(() => importer._state === 'review', 'the review')
+        expect(importer._rows.map(row => row.song.title)).to.deep.equal(['Alpha Song'])
+        importer.remove()
+      }
     })
   })
 
@@ -492,27 +444,23 @@ describe('setlist-email-import', () => {
         expect(importer._setlist.leaderId).to.equal('acct-pat')
         expect(askedLeader).to.deep.equal([])
       })
-
-      it('does not ask the Worker of a setlist from an old link, which it does not hold', async () => {
-        await review(email({ leader: { name: 'Pat Leader', email: 'pat.other@example.com' } }))
-        await importer._chooseSpace(teamId)
-        expect(importer._setlist.leaderId).to.equal('acct-pat')
-        expect(askedLeader).to.deep.equal([])
-      })
     })
 
     it('is the one chosen before a reload', async () => {
       const otherSpace = await other()
+      const imported = email({ songs: [makeImportedSong('Alpha Song')] })
+      held.set('01ONE', imported)
       sessionStorage.setItem(
         KEPT,
         JSON.stringify({
+          id: '01ONE',
           spaceId: otherSpace,
-          email: email({ songs: [makeImportedSong('Alpha Song')] }),
+          email: imported,
           rows: [],
           unlisted: [],
         })
       )
-      await open()
+      await open('/import-setlist/01ONE')
       await waitUntil(() => importer._state === 'review', 'the review')
       expect(importer._spaceId).to.equal(otherSpace)
       importer._db?.db?.close()
@@ -667,13 +615,6 @@ describe('setlist-email-import', () => {
       } finally {
         fakeImports.remove = remove
       }
-    })
-
-    it('goes to the first page when a review kept from an old link cannot be shown', async () => {
-      sessionStorage.setItem(KEPT, JSON.stringify({ email: { name: 'Not a setlist' } }))
-      await open()
-      expect(importer._state).to.equal('pick')
-      expect(sessionStorage.getItem(KEPT)).to.equal(null)
     })
 
     it('asks each time when the browser keeps nothing', async () => {
@@ -877,13 +818,19 @@ describe('setlist-email-import', () => {
     })
 
     it('is reset to what the email said', async () => {
-      await review(email({ songs: [makeImportedSong('Alpha Song', { key: 'G' })] }))
+      held.set('01ONE', email({ songs: [makeImportedSong('Alpha Song', { key: 'G' })] }))
+      await open('/import-setlist/01ONE')
+      await waitUntil(() => importer._state === 'review', 'the review')
+      await importer.updateComplete
       await change($('.song .key'), input => {
         input.value = 'Bb'
       })
+      expect(importer._rows[0]?.key).to.equal('Bb')
       button(/Reset to the email/)?.click()
-      await waitUntil(() => importer._rows[0]?.key === 'G', 'the email’s key')
-      expect(importer._state).to.equal('review')
+      await waitUntil(
+        () => importer._state === 'review' && importer._rows[0]?.key === 'G',
+        'the email’s key'
+      )
     })
 
     it('has nothing to keep with no email, and does not mind storage being off', async () => {

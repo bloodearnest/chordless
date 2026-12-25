@@ -1,11 +1,10 @@
 /**
  * A link's #fragment, handed to the page it is for. A browser tab keeps the fragment, but the
  * installed app is launched through launchQueue (see launch.ts), and routes are paths, so the
- * fragment of any link it is launched with is kept here, with the path it came with: a setlist
- * from the email Worker (/import-setlist#...), an invite to a team space (/join#...), a share link
- * (/s/<id>#<key>). A page takes the fragment kept for its own path, when it opens or, if it is
- * open, when the event says one came. A fragment for another page is left alone, so one that
- * nothing took cannot be taken by a page it was not for.
+ * fragment of any link it is launched with is kept here, with the path it came with: an invite to
+ * a team space (/join#...), a share link (/s/<id>#<key>). A page takes the fragment kept for its own
+ * path, when it opens or, if it is open, when the event says one came. A fragment for another page is
+ * left alone, so one that nothing took cannot be taken by a page it was not for.
  */
 
 /** A link was offered (sent on window) */

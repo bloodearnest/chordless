@@ -3,8 +3,7 @@ import { openDefaultSpace } from '../js/all-spaces.ts'
 import type { Person, Setlist, SongWithContent, Space } from '../js/data-types.ts'
 import { type ChordlessDB, determineSetlistType, openSpace } from '../js/db.ts'
 import { importTargetOf } from '../js/default-space.ts'
-import { emailImports, type WaitingImport } from '../js/email-imports.ts'
-import { decodeImport, IMPORT_ADDRESS } from '../js/email-link.ts'
+import { emailImports, IMPORT_ADDRESS, type WaitingImport } from '../js/email-imports.ts'
 import { type ImportedSetlist, type ImportedSong, nearestSunday } from '../js/email-setlist.ts'
 import { type LibrarySong, matchLibrary, type SongMatch } from '../js/import-plan.ts'
 import {
@@ -17,7 +16,6 @@ import {
   type ReviewedSong,
   updateImportedSetlist,
 } from '../js/import-setlist.ts'
-import { IncomingLinkEvent, takeLink } from '../js/incoming-link.ts'
 import { type JoinDevice, joinDevice } from '../js/join-device.ts'
 import {
   type LeaderMatch,
@@ -82,8 +80,8 @@ const decisionsOf = ({ include, pick, key, notes }: Decisions): Decisions => ({
 
 /** What was kept of a review, for a reload or a trip to SongSelect */
 interface Kept {
-  /** The waiting setlist's id, or null for an old link's */
-  id?: string | null
+  /** The waiting setlist's id */
+  id: string | null
   /** The space it goes into, if the person chose */
   spaceId?: string
   email: ImportedSetlist
@@ -111,8 +109,7 @@ interface Row {
  * the ones waiting for the signed-in account, and opens the only one at once; /import-setlist/<id>
  * is one of them. In a browser whose installed app keeps data of its own (an iPhone's Home Screen,
  * Safari's Dock), where the reply's link opens, it first says the setlist is waiting in the app.
- * A link from before, with the setlist in its fragment, still opens (or is given it by the
- * installed app: incoming-link.ts). Each song is matched to the library. One it lacks has to be imported
+ * Each song is matched to the library. One it lacks has to be imported
  * first, from SongSelect with the bookmarklet: it gets a link to the song's page (or a search for
  * its title, if the email gave no clear CCLI number), and the page looks again when the person
  * comes back. The setlist can't be made until every song in it is in the library, so a song can
@@ -174,7 +171,7 @@ export class SetlistEmailImport extends LitElement {
   signedInUser: () => Promise<{ email: string } | null> = getSignedInUser
   go: (url: string, options?: GoOptions) => Promise<unknown> = goTo
 
-  /** The id of the waiting setlist shown, if it is one (not an old link's) */
+  /** The id of the waiting setlist shown */
   _shownId: string | null = null
   _db: ChordlessDB | null = null
   /** The people there were when the email was opened, and who its leader is among them */
@@ -315,30 +312,13 @@ export class SetlistEmailImport extends LitElement {
     super.connectedCallback()
     document.addEventListener('visibilitychange', this._onReturn)
     window.addEventListener('focus', this._onReturn)
-    window.addEventListener('hashchange', this._onHash)
-    window.addEventListener(IncomingLinkEvent.type, this._onLink)
     void this._restore()
   }
 
   override disconnectedCallback(): void {
     document.removeEventListener('visibilitychange', this._onReturn)
     window.removeEventListener('focus', this._onReturn)
-    window.removeEventListener('hashchange', this._onHash)
-    window.removeEventListener(IncomingLinkEvent.type, this._onLink)
     super.disconnectedCallback()
-  }
-
-  /** A link the installed app was launched with while this page is open */
-  _onLink = (): void => {
-    const fragment = takeLink('/import-setlist')
-    if (fragment) void this._openLink(fragment)
-  }
-
-  /** A link opened in a tab that is already on this page */
-  _onHash = (): void => {
-    // biome-ignore lint/plugin: the setlist is the link's fragment (not a route)
-    const fragment = location.hash
-    if (fragment.length > 1) void this._openLink(fragment)
   }
 
   /** A change of route within the page: another waiting setlist, or back to the list of them */
@@ -359,15 +339,10 @@ export class SetlistEmailImport extends LitElement {
       : null
   }
 
-  /** What opens first: an old link, the waiting setlist in the address, a review kept from before a reload, or the list */
+  /** What opens first: the waiting setlist in the address, or the list */
   async _restore(): Promise<void> {
-    // The installed app is given the link's fragment (launch.ts); a tab keeps it in the address
-    // biome-ignore lint/plugin: the setlist is the link's fragment (not a route)
-    const fragment = takeLink('/import-setlist') ?? location.hash
-    if (fragment.length > 1 && (await this._openLink(fragment))) return
     const id = this._routeId()
     if (id) return this._openHeld(id)
-    if (await this._restoreKept()) return
     // (an installed app that keeps its own data is not where Mail opens a link: the setlist waits there too)
     if (this.device.separateApp && !this.standalone && !this._inBrowserChosen()) {
       this._state = 'choose'
@@ -376,32 +351,15 @@ export class SetlistEmailImport extends LitElement {
     await this._lookForWaiting()
   }
 
-  /** What was kept of a review, if it was of the same email: a waiting one's id, or null for an old link's */
-  _readKept(id: string | null): Kept | null {
+  /** What was kept of a review, if it was of the same waiting setlist */
+  _readKept(id: string): Kept | null {
     try {
       const kept = JSON.parse(sessionStorage.getItem(KEPT) ?? 'null') as Kept | null
-      return kept?.email && (kept.id ?? null) === id ? kept : null
+      return kept?.email && kept.id === id ? kept : null
     } catch {
       // (what was kept cannot be read: it is no use to anyone)
       this._forget()
       return null
-    }
-  }
-
-  /** The review of an old link's email, before a reload */
-  async _restoreKept(): Promise<boolean> {
-    const kept = this._readKept(null)
-    if (!kept) return false
-    try {
-      // Not the instructions, flashing up, while a review that was kept comes back
-      this._state = 'reading'
-      this._spaceId = kept.spaceId ?? ''
-      await this._review(kept.email, kept.rows, kept.unlisted)
-      return true
-    } catch (error) {
-      console.warn('[EmailImport] Could not restore the email:', error)
-      this._forget()
-      return false
     }
   }
 
@@ -496,32 +454,6 @@ export class SetlistEmailImport extends LitElement {
     await this.go('/import-setlist')
   }
 
-  /**
-   * The setlist in a link from the email Worker (/import-setlist#...). The fragment is taken off
-   * the address once read, so a reload goes back to the review in progress, with its changes.
-   */
-  async _openLink(fragment: string): Promise<boolean> {
-    this._state = 'reading'
-    this._shownId = null
-    this._spaceId = ''
-    try {
-      const email = await decodeImport(fragment)
-      history.replaceState(history.state, '', location.pathname + location.search)
-      await this._review(email)
-      return true
-    } catch (error) {
-      console.error('[EmailImport] Could not read the link:', error)
-      history.replaceState(history.state, '', location.pathname + location.search)
-      this._error = failedWith(
-        error,
-        t('email-import-link-failed', { reason: errorMessage(error) }),
-        t('email-import-link-failed-plain')
-      )
-      this._state = 'pick'
-      return true
-    }
-  }
-
   _keep(): void {
     if (!this._email) return
     try {
@@ -552,12 +484,7 @@ export class SetlistEmailImport extends LitElement {
   _startAgain(): void {
     this._forget()
     this._spaceId = ''
-    if (this._shownId) {
-      void this._openHeld(this._shownId)
-      return
-    }
-    // (an old link's: the email is all there is of it)
-    if (this._email) void this._review(this._email)
+    if (this._shownId) void this._openHeld(this._shownId)
   }
 
   /**

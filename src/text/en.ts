@@ -1490,7 +1490,6 @@ email-import-dismiss = Dismiss
 email-import-list-failed = Could not look for setlists from email: { $reason }
 email-import-reading = Reading the email…
 # { $reason } is what went wrong.
-email-import-link-failed = Could not read that link: { $reason }
 email-import-create-failed = Could not create the setlist: { $reason }
 
 # The heading of the review, for an email with no subject.
@@ -2041,7 +2040,6 @@ account-name-save-failed-plain = Saving your name failed.
 account-signin-failed-plain = Signing in failed.
 add-sheet-failed-plain = Could not add the lead sheet.
 email-import-create-failed-plain = Could not create the setlist.
-email-import-link-failed-plain = Could not read that link.
 email-import-list-failed-plain = Could not look for setlists from email.
 export-check-failed-plain = Could not check what is here.
 export-failed-plain = Exporting failed.

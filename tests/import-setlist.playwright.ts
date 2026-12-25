@@ -3,10 +3,10 @@
 //
 // The whole way through, from an email to a saved setlist, and the page's layout. What the review
 // does with each kind of email and decision is in setlist-email-import.test.ts, reading an email
-// in email-setlist.node.test.ts, and the link in email-link.node.test.ts.
+// in email-setlist.node.test.ts, and what the page trusts of one in check-import.node.test.ts.
 
-import { linkFor } from './email-link-for.ts'
 import { expect, seedSetlist, test } from './fixtures.ts'
+import { openHeldImport } from './held-import.ts'
 import { email } from './make-email.ts'
 
 const LIST = [
@@ -18,10 +18,6 @@ const LIST = [
 const NEW_PDF = {
   name: 'Brand New Song-chords-D.pdf',
   lines: ['Brand New Song', 'Key - D | Tempo - 90 | Time - 4/4', 'CCLI Song # 1234567'],
-}
-
-async function choose(page, buffer: Buffer) {
-  await page.goto(await linkFor(buffer))
 }
 
 /** The song arrives in the library, as the SongSelect bookmarklet would bring it */
@@ -43,7 +39,7 @@ test('a song the library lacks must be imported from SongSelect first, then the 
   tag: '@logic',
 }, async ({ page }) => {
   await seedSetlist(page)
-  await choose(page, email('Sunday 25th October', LIST, [NEW_PDF]))
+  await openHeldImport(page, email('Sunday 25th October', LIST, [NEW_PDF]))
 
   const songs = songsList(page)
   await expect(songs).toHaveCount(4)
@@ -111,7 +107,7 @@ test('the setlist’s details come first, then the songs, with Create below them
   tag: '@logic',
 }, async ({ page }) => {
   await seedSetlist(page)
-  await choose(page, email('Sunday 25th October', LIST, [NEW_PDF]))
+  await openHeldImport(page, email('Sunday 25th October', LIST, [NEW_PDF]))
   await expect(songsList(page)).toHaveCount(4)
   const top = async locator => (await locator.boundingBox())?.y ?? Number.NaN
   const details = await top(page.locator('setlist-details-form'))
