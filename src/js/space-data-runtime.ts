@@ -1,9 +1,10 @@
 /** Current-space wiring; account-wide polling and sockets remain step 5 of the D1 plan. */
 
 import { apiCompatibility } from './api-compatibility.ts'
+import { type Delivery, deliveryFor, libraryName, requestDelivery } from './background-setlists.ts'
 import { DataChangeEvent } from './data-changes.ts'
 import { type ChordlessDB, openSpace } from './db.ts'
-import { isAuthenticated } from './google-auth.ts'
+import { getStoredBlob } from './google-auth.ts'
 import { recordSync } from './last-sync.ts'
 import {
   LibrarySongSyncConflict,
@@ -284,7 +285,13 @@ export async function syncSpaceDataFor(
     if (await switchCurrentSpaceIfMoved(space)) return
   }
   // A Team's, or a Personal space's that has moved to the server (space.server)
-  if (!(space?.team || space?.server) || !(await isAuthenticated())) return
+  if (!(space?.team || space?.server)) return
+  const signIn = await getStoredBlob()
+  if (!signIn) return
+  let account = ''
+  const remember = (id: string) => {
+    account = id
+  }
   const connection = workerConnection()
   const personal = !space.team
   const teamId = space.team?.id ?? space.id
@@ -306,8 +313,8 @@ export async function syncSpaceDataFor(
       beforeSend: church ? async () => store.tidyForChurch(await churchLeaders(db)) : undefined,
       online: () => navigator.onLine,
       transport: personal
-        ? personalDataTransport(connection, leadersOf(db))
-        : spaceDataTransport(teamId, connection, Boolean(space.team?.churchId)),
+        ? personalDataTransport(connection, leadersOf(db), remember)
+        : spaceDataTransport(teamId, connection, church, remember),
       lock: work => {
         const asked = performance.now()
         return navigator.locks.request(`chordless-space-data-${spaceId}`, () => {
@@ -362,6 +369,14 @@ export async function syncSpaceDataFor(
         )
       }
     )
+    const delivery = deliveryFor(space, account, signIn.updated_at)
+    if (
+      delivery &&
+      db.dbName === libraryName(delivery) &&
+      db.teamId === (delivery.teamId ?? undefined)
+    )
+      confirmed.set(spaceId, delivery)
+    else confirmed.delete(spaceId)
     if ((await store.pending()).length) {
       if (!unsent.has(spaceId)) unsent.set(spaceId, 1)
     } else if (unsent.get(spaceId) === queuedAtStart) unsent.delete(spaceId)
@@ -455,6 +470,15 @@ export async function moveSpaceToServerNow(
   )
 }
 
+/** Confirmed by this page's last successful read. A cold offline launch leaves uploads to foreground sync. */
+const confirmed = new Map<string, Delivery>()
+
+function scheduleUpload(id: string) {
+  const delivery = confirmed.get(id)
+  if (delivery && !apiCompatibility.retired)
+    void requestDelivery(delivery, () => navigator.serviceWorker.getRegistration())
+}
+
 /** Network failures retain the outbox; ticks, reconnect, and an explicit retry can send it later. */
 function send(spaceId: string | undefined, trigger: SyncTrigger): void {
   if (!spaceId || apiCompatibility.retired) return
@@ -464,6 +488,7 @@ function send(spaceId: string | undefined, trigger: SyncTrigger): void {
       void tellClashes(spaceId)
       return
     }
+    if (isNetworkFailure(error) && unsent.has(spaceId)) scheduleUpload(spaceId)
     const reason = failures.failed(spaceId, error)
     if (reason === null) return
     toast(t('space-data-refused'), {
@@ -482,7 +507,11 @@ export function startSpaceDataSync(): () => void {
     win: window,
     doc: document,
     visible: () => document.visibilityState === 'visible',
-    run: (id, trigger) => send(id, trigger),
+    run: (id, trigger) => {
+      send(id, trigger)
+      if (trigger === 'edit' && unsent.has(id) && (!navigator.onLine || document.hidden))
+        scheduleUpload(id)
+    },
     spaces: async () =>
       (await listSpaces())
         .filter(space => !space.team?.churchId || space.team.followed)
@@ -492,7 +521,15 @@ export function startSpaceDataSync(): () => void {
       return () => clearInterval(timer)
     },
   })
+  const leaving = () => {
+    if (document.visibilityState === 'hidden') for (const id of unsent.keys()) scheduleUpload(id)
+  }
+  document.addEventListener('visibilitychange', leaving)
   auto.start()
-  return () => auto.stop()
+  return () => {
+    document.removeEventListener('visibilitychange', leaving)
+    auto.stop()
+    confirmed.clear()
+  }
 }
 /* v8 ignore stop */

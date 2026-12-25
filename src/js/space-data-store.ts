@@ -7,7 +7,6 @@ import type {
   SongRecord,
   SpaceOutboxRecord,
 } from './data-types.ts'
-import type { ChordlessDB } from './db.ts'
 import { baseAfterAttempts, mergeSpaceRecord } from './space-data-merge.ts'
 import {
   localRecord,
@@ -118,7 +117,7 @@ export async function queueSpaceChange(
   tx.addEventListener(
     'complete',
     () =>
-      window.dispatchEvent(
+      globalThis.dispatchEvent(
         new SpaceOutboxChangedEvent(spaceId, currentTeam === teamId ? undefined : teamId)
       ),
     { once: true }
@@ -210,16 +209,22 @@ async function withSongUuids(
   return { ...rest, change: { ...entry.change, record: { ...record, songs } } }
 }
 
+interface SpaceHandle {
+  db: IDBDatabase | null
+  spaceId: string
+  teamId?: string
+}
+
 export class SpaceDataStore {
   constructor(
-    db: ChordlessDB,
+    db: SpaceHandle,
     options: { readKinds?: SpaceRecordKind[]; writeKinds?: SpaceRecordKind[] } = {}
   ) {
     this.#db = db
     this.#readKinds = options.readKinds ?? [...kinds]
     this.#writeKinds = options.writeKinds
   }
-  readonly #db: ChordlessDB
+  readonly #db: SpaceHandle
   readonly #readKinds: SpaceRecordKind[]
   readonly #writeKinds: SpaceRecordKind[] | undefined
 
@@ -286,7 +291,7 @@ export class SpaceDataStore {
       })
     }
     await transactionDone(tx)
-    window.dispatchEvent(new SpaceOutboxChangedEvent(this.#db.spaceId))
+    globalThis.dispatchEvent(new SpaceOutboxChangedEvent(this.#db.spaceId))
   }
 
   async notMoved(): Promise<void> {

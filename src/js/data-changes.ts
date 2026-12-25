@@ -58,7 +58,7 @@ export function touches(change: DataChange, kind: DataKind, id?: string): boolea
 
 /** Tell this page, and the app's other tabs, that a write was committed */
 export function announceDataChange(change: Omit<DataChange, 'remote'>): void {
-  window.dispatchEvent(new DataChangeEvent({ ...change, remote: false }))
+  globalThis.dispatchEvent(new DataChangeEvent({ ...change, remote: false }))
   const channel = new BroadcastChannel(CHANNEL)
   channel.postMessage({ tab: TAB, change } satisfies TabMessage)
   channel.close()
@@ -75,7 +75,7 @@ export function listenForOtherTabs(): void {
     const change = message?.change
     if (message?.tab === TAB) return
     if (change && typeof change.spaceId === 'string' && typeof change.kind === 'string') {
-      window.dispatchEvent(new DataChangeEvent({ ...change, remote: true }))
+      globalThis.dispatchEvent(new DataChangeEvent({ ...change, remote: true }))
     }
   })
 }

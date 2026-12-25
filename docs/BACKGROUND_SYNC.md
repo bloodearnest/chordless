@@ -1,6 +1,6 @@
 # Background sync
 
-Proposed rollout for [space sync](SYNC_ARCHITECTURE.md). The first goal is to send a saved setlist edit
+Rollout for [space sync](SYNC_ARCHITECTURE.md). The first goal is to send a saved setlist edit
 even if the musician closes Chordless on the way out of church and only reconnects later. The second is
 to have the next service ready offline. Opening the app, coming online, manual sync and live updates must
 continue to work independently of background support.
@@ -12,11 +12,11 @@ on supporting browsers, initially targeting Chrome on Android over HTTPS. A regi
 to wake the service worker. It gives no deadline or guarantee of completion. Catch registration failures
 even when the API exists. Keep foreground sync on iOS and everywhere else.
 
-A temporary Playwright probe in desktop Chromium with a persistent profile registered a real sync event.
-After the last app window closed, the handler read a seeded setlist from the local IndexedDB database,
-fetched the app root and wrote a marker visible on reopening. Registration failed in the default test
-profile. This tested work continuing after close. Cold restart, offline reconnection, authenticated
-writes and Android battery restrictions still need testing.
+The Chromium test in `tests/background-upload.playwright.ts` uses a persistent profile because
+registration is disabled in the default private context. It makes the page report offline while
+the browser can still send a request. It waits for a real service worker upload, closes the last
+Chordless tab, replies from a simulated server and checks the saved revision and empty queue.
+Cold restart, real reconnection and Android battery restrictions still need phone testing.
 
 ## Delivery order
 
@@ -37,31 +37,33 @@ writes and Android battery restrictions still need testing.
    updates. Distinguish queued, running, interrupted and finished work. A killed worker cannot signal
    completion. Recheck durable state and lock ownership before showing a job as running. Keep live charts clear.
 
-## Implementation status
+## What runs today
 
-The page uses the bounded sender in `space-push.ts`. The Cloudflare Worker supports
-[account checks for queued setlists](API.md#account-checks-for-queued-setlists). The browser still
-needs to associate each edit with the confirmed account, prepare eligible batches and register the
-service worker. Background delivery remains off until these pieces are in place.
+A successful foreground sync confirms the signed-in account for a Personal or followed team space
+on a device that has moved to libraries. The page remembers this for the single-account device.
+The existing `space_outbox` store in the local IndexedDB database holds the edits. Its records have
+no new fields. A cold launch offline leaves delivery to foreground sync until a read confirms the account.
 
-## Rules for the first background write
+When an edit commits offline or while hidden, a send fails to reach the network, or the page goes
+into the background with work pending, the page asks the browser for a one-off sync. Repeated requests
+for the same space and sign-in use the same tag. It contains opaque account, space, library or church
+and team identifiers and the sign-in record's update time. No credentials, addresses or setlist contents
+are included. Denied registrations leave foreground retries in place.
 
-- Use the existing space_outbox store in the local IndexedDB database as the source of truth. A sync tag
-  is a wake-up only. Keep credentials, content, names and addresses out of tags and logs. Register after
-  commit and check for missed work at startup. Use event.waitUntil for a bounded attempt.
-- Bind work to the account that queued it. Verify the expected account **on the write itself** against
-  the session cookie. A separate account lookup can race a switch. Stop on logout, expired credentials,
-  changed membership, an unknown owner or a read-only space. Keep local edits. Never create or upgrade
-  a missing space in a background task. The Cloudflare Worker still authorises every operation.
-- Take the same per-space Web Lock as the page and reread the stream under it. Only send eligible setlists
-  from an initialised stream. Preserve team boundaries in shared libraries, leader conversion and the
-  requirement that referenced songs already exist remotely. Defer uncertain dependencies to foreground sync.
-  Shared annotations travel with setlists. Private annotations need their own account overlay path.
-- Reuse version checks and merge rules after lost replies and concurrent edits. Keep refusals available
-  for review. Reject transient failures for browser retry, with foreground recovery after retries run out.
-  Notify open clients of accepted revisions and reconcile on resume even if no client heard the message.
-- Seek review and approval before schema changes to either the local IndexedDB database or the Cloudflare
-  D1 database. In particular, review durable ownership and progress checkpoints before adding them.
+The service worker takes the same space lock as the page. If the session lock is busy it leaves
+the work for the page. Otherwise it checks the sign-in record, space and permissions again, and
+only opens an existing library at the expected version. The Cloudflare Worker checks the
+[account on the request](API.md#account-checks-for-queued-setlists) and applies its usual access rules.
+
+One wake-up considers up to 100 pending setlist changes, regardless of date. It sends one batch
+with a 15-second request timeout. A song already in the base setlist needs no lookup. Newly added
+songs need a previously synced version. Shared annotations go with the setlist. Private annotations,
+imports and new song uploads wait for the page.
+
+Accepted writes update the local revision and broadcast data changes to open pages. Newer edits
+stay queued. Network failures, timeouts, rate limits and server errors allow browser retry. A
+conflict, refusal, changed sign-in or missing dependency waits for the next foreground sync, which
+also picks up any remaining batches. Live notifications and full refreshes still run on the page.
 
 ## Release checks
 

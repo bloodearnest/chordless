@@ -24,18 +24,19 @@ interface Outbox {
 
 /**
  * Send at most one request under the caller's space lock. The caller supplies an authorised stream
- * and decides when to retry or pull. False means there was nothing eligible to send.
+ * and decides when to retry or pull. False means no work or a transport deferring the batch to the page.
  * Keep this usable in the service worker, without a window, timers or page telemetry.
  */
 export async function pushSpaceBatch(
   store: Outbox,
-  transport: { write(ops: SpaceOp[]): Promise<SpaceOpResult[]> },
+  transport: { write(ops: SpaceOp[]): Promise<SpaceOpResult[] | null> },
   notify: PushNotifications = {}
 ): Promise<boolean> {
   const pending = (await store.pending()).filter(entry => !entry.refusal).slice(0, 100)
   if (!pending.length) return false
   await store.markSent(pending)
   const results = await transport.write(pending.map(entry => entry.change))
+  if (results === null) return false
   if (results.length !== pending.length) throw new Error('Invalid space write response')
   // Check all statuses before settling even the first edit. A retry can recover a lost reply.
   for (const result of results) {
