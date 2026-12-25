@@ -104,6 +104,21 @@ export class MediaPlayerSettings extends LitElement {
     this._padSets = new PadSetsController(this)
   }
 
+  override connectedCallback(): void {
+    super.connectedCallback()
+    document.addEventListener(MediaSettingsChangeEvent.type, this.#onSettings)
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback()
+    document.removeEventListener(MediaSettingsChangeEvent.type, this.#onSettings)
+  }
+
+  /** A setting was changed somewhere else (the player has a key for the downbeat): show it, and do not save over it */
+  #onSettings = (event: MediaSettingsChangeEvent): void => {
+    if (event.target !== this) Object.assign(this, event.settings)
+  }
+
   _saveSettings(): void {
     const settings: MediaSettings = {
       mediaPlayerEnabled: this.mediaPlayerEnabled,

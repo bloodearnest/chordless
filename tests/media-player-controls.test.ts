@@ -8,6 +8,7 @@ import type { MediaPlayer } from '../src/components/media-player.ts'
 import { MediaSettingsChangeEvent } from '../src/components/media-player-settings.ts'
 import { SongChangeEvent } from '../src/js/app-events.ts'
 import { RouteChangeEvent } from '../src/js/app-router.ts'
+import { loadMediaSettings } from '../src/js/media-settings.ts'
 import { normalizeTempoNote } from '../src/js/metronome-controller.ts'
 import { PadAudioController } from '../src/js/pad-audio-controller.ts'
 import { listPadSets, PadSetChangedEvent, setPadSources } from '../src/js/pad-set-service.ts'
@@ -133,6 +134,28 @@ describe('the media player', () => {
       player._padsOn = false
       document.dispatchEvent(settings({ metronomeEnabled: false }))
       expect(player._padsOn).to.equal(true)
+    })
+
+    it('has a key for the downbeat, which is the preference itself', async () => {
+      await show()
+      const key = $('.downbeat-button') as HTMLButtonElement
+      expect(key.getAttribute('aria-pressed')).to.equal('true')
+      const page = document.createElement('media-player-settings')
+      document.body.append(page)
+      try {
+        key.click()
+        await player.updateComplete
+        expect(key.getAttribute('aria-pressed')).to.equal('false')
+        expect(click.emphasis.at(-1)).to.equal(false)
+        expect(loadMediaSettings().emphasiseDownbeat).to.equal(false)
+        // (settings already on the page show it, and do not put the old choice back with the next one)
+        expect(page.emphasiseDownbeat).to.equal(false)
+        page._turn('stereoSplitEnabled', true)
+        expect(loadMediaSettings().emphasiseDownbeat).to.equal(false)
+      } finally {
+        page.remove()
+        localStorage.removeItem('media-settings')
+      }
     })
 
     it('passes the downbeat choice on, and the stereo split', async () => {

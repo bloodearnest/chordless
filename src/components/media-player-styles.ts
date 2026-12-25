@@ -21,11 +21,13 @@ export const mediaPlayerStyles = css`
     /* (in the corner of the page, it has no edge at the bottom either) */
     border-bottom: none;
     border-radius: 8px 0 0 0;
+    padding: 0.25rem 0.375rem 0.375rem 0;
   }
 
   /* (the deck is behind it: one background is enough, once the deck is there and nothing of it is passing) */
   .tab:has(+ .deck:not([inert])) {
     background: transparent;
+    border-color: transparent;
     border-radius: 0;
     transition: background 0.1s 0.25s;
   }
@@ -35,26 +37,25 @@ export const mediaPlayerStyles = css`
     display: flex;
     align-items: center;
     justify-content: center;
-    width: var(--key);
     height: var(--key);
     padding: 0;
   }
 
-  .tab-button + .tab-button {
-    border-left: 1px solid var(--tint-border);
+  /* Play and stop, side by side as a tape deck's are, and wider than the other keys */
+  .tab .key {
+    width: calc(var(--key) * 1.2);
   }
 
-  .tab-button:active:enabled,
-  .tab-button.held {
-    background: var(--tint);
-    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35);
+  .play {
+    border-radius: 4px 0 0 4px;
   }
 
-  .tab-button:disabled:not(.held) {
-    opacity: 0.4;
+  .stop {
+    margin-left: -1px;
+    border-radius: 0 4px 4px 0;
   }
 
-  .tab-button.held app-icon {
+  .held app-icon {
     color: var(--color-success, #27ae60);
     filter: drop-shadow(0 0 3px var(--lit-green));
   }
@@ -202,12 +203,20 @@ export const mediaPlayerStyles = css`
   }
 
   .channel.click {
-    grid-template-columns: repeat(3, auto);
+    grid-template-columns: repeat(4, auto);
     --lit: var(--lit-blue);
   }
 
   .channel.pads {
     --lit: var(--lit-green);
+  }
+
+  /* (the smallest phones: narrower keys, so that both channels are in one row) */
+  @media (max-width: 22rem) {
+    .channel {
+      --key-width: 2.5rem;
+      column-gap: 0.25rem;
+    }
   }
 
   .channel-label {
@@ -220,14 +229,15 @@ export const mediaPlayerStyles = css`
     border-bottom: 1px solid var(--tint-border);
   }
 
-  .key {
+  /* (a key can be in the tab, whose buttons are otherwise plain) */
+  button.key {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 0.3rem;
     box-sizing: border-box;
-    width: var(--key);
+    width: var(--key-width, var(--key));
     height: var(--key);
     padding: 0;
     font: inherit;
@@ -241,16 +251,28 @@ export const mediaPlayerStyles = css`
   }
 
   /* (pressed in) */
-  .key:active:enabled,
-  .key[aria-pressed='true'] {
+  button.key:active:enabled,
+  button.key.held,
+  button.key[aria-pressed='true'] {
     background: var(--tint-strong);
     box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.35);
     transform: translateY(1px);
   }
 
-  .key:disabled {
-    opacity: 0.4;
+  button.key:disabled {
     cursor: default;
+  }
+
+  /* (what is on the key fades, not the key) */
+  .key:disabled:not(.held) > * {
+    opacity: 0.4;
+  }
+
+  @media (hover: hover) {
+    .deck .key:enabled:hover:not(:active, [aria-pressed='true']),
+    .tab .key:enabled:hover:not(:active) {
+      background: linear-gradient(var(--tint), var(--tint-border));
+    }
   }
 
   .key:focus-visible,
@@ -351,7 +373,8 @@ export const mediaPlayerStyles = css`
   /* ---- The bottom row, which the tab's keys are the right end of */
 
   .deck-foot {
-    height: var(--key);
+    /* (the tab's: its keys, and the room round them) */
+    height: calc(var(--key) + 0.625rem);
     border-top: 1px solid var(--tint-border);
   }
 
@@ -365,7 +388,6 @@ export const mediaPlayerStyles = css`
     color: var(--text-secondary);
     background: none;
     border: none;
-    border-right: 1px solid var(--tint-border);
     cursor: pointer;
   }
 

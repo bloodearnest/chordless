@@ -11,6 +11,7 @@ import {
   DEFAULT_DOUBLE_CLICK_BELOW_BPM,
   loadMediaSettings,
   type MediaSettings,
+  saveMediaSettings,
   wantsDoubleClick,
 } from '../js/media-settings.ts'
 import { MetronomeController, normalizeTempoNote } from '../js/metronome-controller.ts'
@@ -75,6 +76,7 @@ export class MediaPlayer extends LitElement {
     _activeSongTimeSignature: { state: true },
     _activeDoubleClick: { state: true }, // Whether the click it was started with is doubled
     _activeSongTitle: { state: true },
+    _emphasiseDownbeat: { state: true }, // Global setting (from settings page, and the deck's own key)
     _metronomeRunning: { state: true },
     _padLoadFailed: { state: true },
     _isPadLoading: { state: true },
@@ -113,7 +115,7 @@ export class MediaPlayer extends LitElement {
   _loadedPadSetId?: string
   _autoDoubleClick = true
   _doubleClickBelowBpm = DEFAULT_DOUBLE_CLICK_BELOW_BPM
-  _emphasiseDownbeat = true
+  declare _emphasiseDownbeat: boolean
   declare _activeSongTitle: string | null | undefined
   declare _metronomeRunning: boolean
   declare _padLoadFailed: boolean
@@ -555,6 +557,14 @@ export class MediaPlayer extends LitElement {
     document.dispatchEvent(new DoubleClickToggleEvent(!doubled === byTempo ? undefined : !doubled))
   }
 
+  /** The downbeat louder or not: the preference itself, for every song, so the settings page says the same */
+  _toggleDownbeat(): void {
+    const settings = { ...loadMediaSettings(), emphasiseDownbeat: !this._emphasiseDownbeat }
+    saveMediaSettings(settings)
+    // (heard on the document by this player, and by the settings if they are on the page)
+    this.dispatchEvent(new MediaSettingsChangeEvent(settings))
+  }
+
   _startMetronome(): void {
     // A song with no tempo has no click: there is no beat to keep
     const bpmValue = this._activeSongBpm ?? this._currentBpm
@@ -885,7 +895,7 @@ export class MediaPlayer extends LitElement {
           <app-icon name=${this._collapsed ? 'chevron-up' : 'chevron-down'} size="22"></app-icon>
         </button>
         <button
-          class="tab-button play ${held ? 'held' : ''}"
+          class="tab-button key play ${held ? 'held' : ''}"
           @click=${this._startSong}
           aria-label=${t('player-start')}
           title=${t('player-start-space')}
@@ -894,7 +904,7 @@ export class MediaPlayer extends LitElement {
           <app-icon name="play" size="26"></app-icon>
         </button>
         <button
-          class="tab-button stop"
+          class="tab-button key stop"
           @click=${this._stop}
           aria-label=${t('player-stop')}
           title=${t('player-stop-escape')}
@@ -975,7 +985,7 @@ export class MediaPlayer extends LitElement {
     `
   }
 
-  /** The click's controls: its volume, on and off, and the song's double-speed click */
+  /** The click's controls: its volume, on and off, the downbeat's emphasis, and the song's double-speed click */
   _renderClickChannel() {
     const doubleClick = this._doubleClickFor(this._currentBpm, this._currentDoubleClick)
     // The key is always there with the click, so the player keeps its shape; it works on a
@@ -986,6 +996,16 @@ export class MediaPlayer extends LitElement {
         <div class="channel-label" aria-hidden="true">${t('player-knob-click')}</div>
         ${this._renderKnob('click', this._clickVolume)}
         ${this._renderToggle(this._clickOn, t('player-toggle-click'), this._toggleClick)}
+        <button
+          class="key led-button downbeat-button"
+          @click=${this._toggleDownbeat}
+          aria-pressed=${this._emphasiseDownbeat ? 'true' : 'false'}
+          aria-label=${t('mps-downbeat')}
+          title=${t('mps-downbeat')}
+        >
+          <span class="led-light"></span>
+          <span class="led-caption" aria-hidden="true">${t('player-downbeat')}</span>
+        </button>
         <button
           class="key led-button speed-button"
           @click=${this._toggleDoubleClick}

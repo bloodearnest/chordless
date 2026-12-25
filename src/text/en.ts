@@ -1623,6 +1623,8 @@ player-start-space = Start song (Space)
 player-stop = Stop
 player-stop-escape = Stop (Escape)
 player-expand = Expand player
+# On the key that makes the downbeat (the 1st beat of the bar) louder: a few letters at most
+player-downbeat = 1st
 player-double-click = Double-speed click for this song
 player-settings = Settings
 player-collapse = Collapse player
