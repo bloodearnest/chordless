@@ -3,7 +3,8 @@ import { expect } from '@open-wc/testing'
 import { ChordlessDB } from '../src/js/db.ts'
 import { chartTextOf, type IncomingSong, readSong } from '../src/js/read-import.ts'
 import { saveDuplicate, saveNew } from '../src/js/save-import.ts'
-import { SONGSELECT } from '../src/js/song-source.ts'
+import { LEAD_SHEET_SOURCE, SONGSELECT } from '../src/js/song-source.ts'
+import { createSong } from '../src/js/song-utils.ts'
 import { must } from './must.ts'
 import { bar, melodyOf, note } from './score-build.ts'
 import { chart, staging } from './song-import-helpers.ts'
@@ -75,6 +76,33 @@ describe('reading an import, then saving it', () => {
     const saved = await saveDuplicate(db, item, 'as-variant')
     expect(saved.song.uuid).to.not.equal(song.uuid)
     expect(await db.getAllSongs()).to.have.length(2)
+  })
+
+  it('leaves a song that has only its lead sheet’s version alone, when the chart is not imported', async () => {
+    const only = await createSong(
+      chart('Only a sheet', '[C]From the sheet'),
+      { importSource: LEAD_SHEET_SOURCE },
+      db
+    )
+    const found = await read({ chordproText: chart('Only a sheet'), leadSheet: new ArrayBuffer(8) })
+    const { song, chart: mine, text: existingText, comparison } = must(found.existing)
+    writes.length = 0
+    const saved = await saveDuplicate(
+      db,
+      {
+        song,
+        chart: mine,
+        chordproText: found.chordproText,
+        existingText,
+        comparison,
+        sheetScore: found.sheet,
+        notes: found.notes,
+      },
+      'use-existing'
+    )
+    expect(saved.chart.uuid).to.equal(only.uuid)
+    expect(saved.sheet).to.equal(undefined)
+    expect(writes).to.deep.equal([])
   })
 
   it('has no chart for a song that came with none', () => {
