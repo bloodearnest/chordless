@@ -21,9 +21,13 @@ export interface MediaSettings {
   autoDoubleClick: boolean
   /** A song at or below this BPM gets the double click */
   doubleClickBelowBpm: number
+  /** The loudest the pads can be, in percent: what the pad volume knob is at when it is turned all the way up */
+  maxPadVolume: number
 }
 
 export const DEFAULT_DOUBLE_CLICK_BELOW_BPM = 72
+/** Pads are for under the band: the whole of the knob is for the quiet half, which is where the right level is found */
+export const DEFAULT_MAX_PAD_VOLUME = 50
 
 /** Read the settings, filling in defaults */
 export function loadMediaSettings(storage: Pick<Storage, 'getItem'> = localStorage): MediaSettings {
@@ -44,6 +48,10 @@ export function loadMediaSettings(storage: Pick<Storage, 'getItem'> = localStora
       typeof saved.doubleClickBelowBpm === 'number' && saved.doubleClickBelowBpm > 0
         ? saved.doubleClickBelowBpm
         : DEFAULT_DOUBLE_CLICK_BELOW_BPM,
+    maxPadVolume:
+      typeof saved.maxPadVolume === 'number' && saved.maxPadVolume > 0 && saved.maxPadVolume <= 100
+        ? saved.maxPadVolume
+        : DEFAULT_MAX_PAD_VOLUME,
   }
 }
 

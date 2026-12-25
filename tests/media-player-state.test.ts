@@ -31,13 +31,13 @@ describe('what the media player remembers of itself', () => {
     saveMediaPlayerState('padsOn', false)
     saveMediaPlayerState('clickOn', false)
     saveMediaPlayerState('collapsed', false)
-    saveMediaPlayerState('padVolume', 0.25)
+    saveMediaPlayerState('padVolume', 0.4)
     saveMediaPlayerState('clickVolume', 0)
     expect(loadMediaPlayerState()).to.deep.equal({
       padsOn: false,
       clickOn: false,
       collapsed: false,
-      padVolume: 0.25,
+      padVolume: 0.4,
       clickVolume: 0,
     })
   })

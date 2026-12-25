@@ -9,7 +9,7 @@ export interface MediaPlayerState {
   padsOn: boolean
   clickOn: boolean
   collapsed: boolean
-  /** 0 to 1 */
+  /** How loud, 0 to 1. (The pads' knob goes up to the most the settings allow, `maxPadVolume`, and not to 1) */
   padVolume: number
   clickVolume: number
 }

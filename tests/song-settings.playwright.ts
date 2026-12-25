@@ -223,7 +223,9 @@ test.describe('Media player settings', () => {
     await expect(modal.locator('media-player-settings')).toHaveCount(0)
   })
 
-  test("the player's settings fit a phone, with the click's folded away", async ({ page }) => {
+  test("the player's settings fit a phone, with the click's and the pads' folded away", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 375, height: 667 })
     await seedSong(page, { setlistId: 'player-phone-setlist' })
     await page.goto('/setlist/player-phone-setlist')
@@ -239,6 +241,8 @@ test.describe('Media player settings', () => {
       }))
     const downbeat = player.getByRole('checkbox', { name: 'Emphasise downbeat' })
     await expect(downbeat).toBeHidden()
+    const loudest = player.getByRole('combobox', { name: 'Maximum pad volume' })
+    await expect(loudest).toBeHidden()
     await expect.poll(over).toEqual({ sideways: 0, down: 0 })
 
     // The narrowest phone, folded and not: it may scroll down there, never sideways
@@ -246,6 +250,8 @@ test.describe('Media player settings', () => {
     expect((await over()).sideways).toBe(0)
     await player.getByText('Click options').click()
     await expect(downbeat).toBeVisible()
+    await player.getByText('Pad options').click()
+    await expect(loudest).toHaveValue('50')
     expect((await over()).sideways).toBe(0)
   })
 

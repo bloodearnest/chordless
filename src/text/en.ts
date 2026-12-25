@@ -1118,8 +1118,9 @@ mps-player = Enable Media Player
 mps-player-text = Master control for all media player features
 mps-metronome = Enable Metronome
 mps-metronome-text = Click track with tempo and time signature
-# The line that unfolds the settings under the metronome, in the player's own settings on a short screen
+# The lines that unfold the settings under the metronome and the pads, in the player's own settings on a short screen
 mps-click-more = Click options
+mps-pads-more = Pad options
 mps-stereo = Stereo Split (L/R)
 mps-stereo-text = Pads → Left, Click → Right
 mps-downbeat = Emphasise downbeat
@@ -1129,6 +1130,8 @@ mps-double-text = Two clicks per beat at or below this tempo, unless a song says
 mps-double-below = At or below (BPM)
 mps-pads = Enable Pads
 mps-pads-text = Background pad audio playback
+mps-pad-max = Maximum pad volume
+mps-pad-max-text = How loud the pads are with their knob all the way up
 mps-padset = Pad Sound Set
 mps-padset-text = Select which pad audio library to use
 mps-padset-none-upload = Chordless has no pads of its own: choose "Upload a new pad set…" to add a set you own

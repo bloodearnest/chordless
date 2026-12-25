@@ -94,6 +94,7 @@ describe('the media player', () => {
       autoDoubleClick: true,
       doubleClickBelowBpm: 72,
       emphasiseDownbeat: true,
+      maxPadVolume: 50,
       ...over,
     } as never)
 
@@ -370,7 +371,10 @@ describe('the media player', () => {
       await player.updateComplete
       expect(padKnob.classList.contains('dragging')).to.equal(true)
       document.dispatchEvent(mouse('mousemove', 200))
-      expect(player._padVolume).to.be.closeTo(1, 0.001)
+      // (all the way up is the most the settings allow: half)
+      expect(player._padVolume).to.be.closeTo(0.5, 0.001)
+      await player.updateComplete
+      expect(padKnob.textContent?.trim()).to.equal('11')
       document.dispatchEvent(mouse('mousemove', 800))
       expect(player._padVolume).to.equal(0)
       expect(pads.volumes.at(-1)).to.equal(0)
@@ -379,6 +383,28 @@ describe('the media player', () => {
       await player.updateComplete
       expect(player._showingVolumeSlider).to.equal(false)
       expect(player._activeVolumeControl).to.equal(null)
+    })
+
+    it('keeps the pads as loud as they were when the most they can be changes, or brings them down to it', async () => {
+      await show()
+      const knob = () => $('.volume-knob[title="Pad Volume"]')?.textContent?.trim()
+      player._setPadVolume(0.2)
+      document.dispatchEvent(settings({ maxPadVolume: 20 }))
+      await player.updateComplete
+      expect([player._padVolume, knob()]).to.deep.equal([0.2, '11'])
+      document.dispatchEvent(settings({ maxPadVolume: 100 }))
+      await player.updateComplete
+      expect([player._padVolume, knob()]).to.deep.equal([0.2, '2'])
+      document.dispatchEvent(settings({ maxPadVolume: 10 }))
+      expect(player._padVolume).to.equal(0.1)
+      expect(pads.volumes.at(-1)).to.equal(0.1)
+      expect(localStorage.getItem('pad-volume')).to.equal('0.1')
+    })
+
+    it('starts no louder than the most the pads can be, whatever was kept', async () => {
+      localStorage.setItem('pad-volume', '0.8')
+      player = document.createElement('media-player')
+      expect(player._padVolume).to.equal(0.5)
     })
 
     it('turn the click’s too, and a finger does as well', async () => {

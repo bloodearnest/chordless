@@ -83,6 +83,10 @@ translucent too, a little less so, and has the theme's colours; on a phone it is
 has the titles of what is playing and what is next. `--player-room` (`style.css`) is the height the tab takes, which the song's structure
 keeps clear of.
 
+The pads' knob goes from nothing to the "Maximum pad volume" setting (half, unless it is changed), so that all of its turn is for the quiet
+levels pads are used at. What is kept is how loud they are, not where the knob is: changing the maximum moves the knob, and only makes the
+pads quieter if they were above it.
+
 The player is optional: setlist navigation is the core, and the player may be off on an older
 device. `js/media-player-loader.ts` loads its code only if the device has Web Audio and the
 player is on in Preferences (and when it is switched on later); a player that fails to load is

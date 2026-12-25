@@ -13,6 +13,9 @@ type OnOffSetting = {
   [K in keyof MediaSettings]-?: MediaSettings[K] extends boolean ? K : never
 }[keyof MediaSettings]
 
+/** The choices for the loudest the pads can be, in percent */
+const MAX_PAD_VOLUMES = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
+
 /** The media player settings changed; settings is the new settings */
 export class MediaSettingsChangeEvent extends Event {
   static readonly type = 'media-player-settings:change'
@@ -47,6 +50,7 @@ export class MediaPlayerSettings extends LitElement {
     emphasiseDownbeat: { type: Boolean, attribute: false },
     autoDoubleClick: { type: Boolean, attribute: false },
     doubleClickBelowBpm: { type: Number, attribute: false },
+    maxPadVolume: { type: Number, attribute: false },
     uploads: { type: Boolean },
     folds: { type: Boolean },
     _uploadOpen: { state: true },
@@ -55,7 +59,7 @@ export class MediaPlayerSettings extends LitElement {
   declare mediaPlayerEnabled: boolean
   /** Offer "Upload a new pad set…" in the pad select (the media player page does; the player's own popover does not) */
   declare uploads: boolean
-  /** Fold the click's own settings away on a screen too short for them all (the player's dialog, which must not scroll on a phone) */
+  /** Fold the click's own settings, and the pads', away on a screen too short for them all (the player's dialog, which must not scroll on a phone) */
   declare folds: boolean
   /** The upload form is open, under the select */
   declare _uploadOpen: boolean
@@ -65,6 +69,7 @@ export class MediaPlayerSettings extends LitElement {
   declare emphasiseDownbeat: boolean
   declare autoDoubleClick: boolean
   declare doubleClickBelowBpm: number
+  declare maxPadVolume: number
 
   _padSets: PadSetsController
 
@@ -128,6 +133,7 @@ export class MediaPlayerSettings extends LitElement {
       emphasiseDownbeat: this.emphasiseDownbeat,
       autoDoubleClick: this.autoDoubleClick,
       doubleClickBelowBpm: this.doubleClickBelowBpm,
+      maxPadVolume: this.maxPadVolume,
     }
 
     saveMediaSettings(settings)
@@ -147,6 +153,11 @@ export class MediaPlayerSettings extends LitElement {
     const value = Number((event.target as HTMLInputElement).value)
     if (!Number.isFinite(value) || value < 20 || value > 200) return
     this.doubleClickBelowBpm = Math.round(value)
+    this._saveSettings()
+  }
+
+  _handleMaxPadVolumeChange(event: Event): void {
+    this.maxPadVolume = Number((event.target as HTMLSelectElement).value)
     this._saveSettings()
   }
 
@@ -309,6 +320,54 @@ export class MediaPlayerSettings extends LitElement {
     `
   }
 
+  /** The rows under the pads: how loud they can be, and which they are */
+  _renderPadSettings(noPads: boolean) {
+    return html`
+        ${renderSetting(
+          {
+            id: 'max-pad-volume',
+            label: t('mps-pad-max'),
+            description: t('mps-pad-max-text'),
+            indent: true,
+            disabled: noPads,
+          },
+          html`<select
+            id="max-pad-volume"
+            name="max-pad-volume"
+            class="field"
+            aria-describedby="max-pad-volume-text"
+            ?disabled=${noPads}
+            @change=${this._handleMaxPadVolumeChange}
+          >
+            ${MAX_PAD_VOLUMES.map(
+              percent =>
+                html`<option value=${percent} .selected=${percent === this.maxPadVolume}>${percent}%</option>`
+            )}
+          </select>`
+        )}
+        ${renderSetting(
+          {
+            id: 'padset-select',
+            label: t('mps-padset'),
+            description: this._padSetText(),
+            indent: true,
+            disabled: noPads,
+          },
+          this._renderPadSelect(noPads),
+          { wide: true }
+        )}
+    `
+  }
+
+  /** The rows that belong to the one above, folded away behind a line of their own where that is asked for */
+  _fold(summary: string, rows: unknown) {
+    if (!this.folds) return rows
+    return html`<details class="setting-fold" ?open=${matchMedia('(min-height: 60rem)').matches}>
+      <summary>${summary}</summary>
+      ${rows}
+    </details>`
+  }
+
   override render() {
     // What depends on a setting that is off cannot be chosen
     const noPlayer = !this.mediaPlayerEnabled
@@ -331,14 +390,7 @@ export class MediaPlayerSettings extends LitElement {
           this.metronomeEnabled,
           on => this._turn('metronomeEnabled', on)
         )}
-        ${
-          this.folds
-            ? html`<details class="setting-fold" ?open=${matchMedia('(min-height: 60rem)').matches}>
-              <summary>${t('mps-click-more')}</summary>
-              ${this._renderClickSettings(noClick)}
-            </details>`
-            : this._renderClickSettings(noClick)
-        }
+        ${this._fold(t('mps-click-more'), this._renderClickSettings(noClick))}
         ${renderCheckboxSetting(
           {
             id: 'pads-on',
@@ -349,17 +401,7 @@ export class MediaPlayerSettings extends LitElement {
           this.padsEnabled,
           on => this._turn('padsEnabled', on)
         )}
-        ${renderSetting(
-          {
-            id: 'padset-select',
-            label: t('mps-padset'),
-            description: this._padSetText(),
-            indent: true,
-            disabled: noPads,
-          },
-          this._renderPadSelect(noPads),
-          { wide: true }
-        )}
+        ${this._fold(t('mps-pads-more'), this._renderPadSettings(noPads))}
       </div>
     `
   }

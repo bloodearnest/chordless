@@ -76,6 +76,7 @@ export class MediaPlayer extends LitElement {
     _activeSongTimeSignature: { state: true },
     _activeDoubleClick: { state: true }, // Whether the click it was started with is doubled
     _activeSongTitle: { state: true },
+    _maxPadVolume: { state: true }, // Global setting (from settings page): the top of the pads' knob, 0 to 1
     _emphasiseDownbeat: { state: true }, // Global setting (from settings page, and the deck's own key)
     _metronomeRunning: { state: true },
     _padLoadFailed: { state: true },
@@ -88,7 +89,9 @@ export class MediaPlayer extends LitElement {
   declare _fadingOut: boolean
   declare _fadingIn: boolean
   declare _showingVolumeSlider: boolean
+  /** How loud the pads are, 0 to 1, and never more than _maxPadVolume */
   declare _padVolume: number
+  declare _maxPadVolume: number
   declare _clickVolume: number
   declare _padsEnabled: boolean
   declare _metronomeGlobalEnabled: boolean
@@ -177,7 +180,8 @@ export class MediaPlayer extends LitElement {
     this._showingSettings = false
 
     // Volumes, 0 to 1
-    this._padVolume = saved.padVolume
+    this._maxPadVolume = globalSettings.maxPadVolume / 100
+    this._padVolume = Math.min(saved.padVolume, this._maxPadVolume)
     this._clickVolume = saved.clickVolume
     this._showingVolumeSlider = false
     this._activeVolumeControl = null // 'pad' or 'click'
@@ -263,6 +267,9 @@ export class MediaPlayer extends LitElement {
     this._doubleClickBelowBpm = settings.doubleClickBelowBpm
     this._emphasiseDownbeat = settings.emphasiseDownbeat
     this._metronomeController?.setEmphasiseDownbeat(this._emphasiseDownbeat)
+    this._maxPadVolume = settings.maxPadVolume / 100
+    // Pads louder than the most they can now be come down to it. (They stay there if it goes up again: a setting never makes them louder)
+    if (this._padVolume > this._maxPadVolume) this._setPadVolume(this._maxPadVolume)
     // A click that is running changes with the tempo threshold, or without the automatic doubling
     if (
       this._metronomeRunning &&
@@ -837,6 +844,12 @@ export class MediaPlayer extends LitElement {
     )
   }
 
+  _setPadVolume(volume: number): void {
+    this._padVolume = Math.max(0, Math.min(this._maxPadVolume, volume))
+    this._padController?.setVolume(this._padVolume)
+    saveMediaPlayerState('padVolume', this._padVolume)
+  }
+
   _handleVolumeMove(e: MouseEvent | TouchEvent): void {
     if (!this._activeVolumeControl) return
 
@@ -848,9 +861,7 @@ export class MediaPlayer extends LitElement {
     this._sliderY = clientY
 
     if (this._activeVolumeControl === 'pad') {
-      this._padVolume = Math.max(0, Math.min(1, this._padVolume + change))
-      this._padController?.setVolume(this._padVolume)
-      saveMediaPlayerState('padVolume', this._padVolume)
+      this._setPadVolume(this._padVolume + change * this._maxPadVolume)
     } else {
       this._clickVolume = Math.max(0, Math.min(1, this._clickVolume + change))
       this._metronomeController?.setVolume(this._clickVolume)
@@ -858,7 +869,7 @@ export class MediaPlayer extends LitElement {
     }
   }
 
-  /** One of the volume knobs: drag it up and down to turn it. The ring round it is lit as far as it is turned */
+  /** One of the volume knobs, turned from 0 to 1 (its top): drag it up and down to turn it. The ring round it is lit as far as it is turned */
   _renderKnob(type: 'pad' | 'click', volume: number) {
     return html`
       <div
@@ -1026,7 +1037,7 @@ export class MediaPlayer extends LitElement {
     return html`
       <div class="channel pads" role="group" aria-label=${t('player-knob-pads')}>
         <div class="channel-label" aria-hidden="true">${t('player-knob-pads')}</div>
-        ${this._renderKnob('pad', this._padVolume)}
+        ${this._renderKnob('pad', this._padVolume / this._maxPadVolume)}
         ${this._renderToggle(this._padsOn, t('player-toggle-pads'), this._togglePads)}
       </div>
     `
