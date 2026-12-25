@@ -437,7 +437,7 @@ describe('the people of a church', () => {
     expect(row('b').querySelector('.name')?.textContent?.trim()).to.equal('b@example.com')
     expect(row('c').querySelector('.name')?.textContent?.trim()).to.equal('c')
     expect(row('a').querySelector('.role')?.textContent?.trim()).to.equal('Admin')
-    expect(row('c').querySelector('.role')?.textContent?.trim()).to.equal('Church member')
+    expect(row('c').querySelector('.role')?.textContent?.trim()).to.equal('Team member')
     // (the live teams only: an archived team is not one they are on)
     expect([...row('a').querySelectorAll('.chip')].map(chip => chip.textContent)).to.deep.equal([
       'Morning',
