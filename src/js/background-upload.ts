@@ -1,3 +1,4 @@
+import { refreshUpcoming } from './background-refresh.ts'
 import { type Delivery, deliveryFor, libraryName } from './background-setlists.ts'
 import type { Person, SongRecord, Space, SpaceOutboxRecord } from './data-types.ts'
 import { DB_VERSION } from './release-versions.ts'
@@ -114,7 +115,12 @@ export async function sendBackgroundBatch(db: IDBDatabase, delivery: Delivery, s
 }
 
 /** Recheck the sign-in and space under the same locks as foreground sync and sign-out. */
-export async function deliverSetlists(delivery: Delivery, send: typeof fetch, open: Open) {
+export async function deliverSetlists(
+  delivery: Delivery,
+  send: typeof fetch,
+  open: Open,
+  mode: 'upload' | 'refresh' = 'upload'
+) {
   const { spaceId, account, authUpdatedAt } = delivery
   await navigator.locks.request(`chordless-space-data-${spaceId}`, () =>
     // Sign-in can itself start a foreground sync. Never wait on it while holding the space lock.
@@ -126,7 +132,7 @@ export async function deliverSetlists(delivery: Delivery, send: typeof fetch, op
         const auth = await readExisting(open, 'auth', 'auth-blob', 'current')
         if (auth?.updated_at !== authUpdatedAt) return
         const space: Space | undefined = await readExisting(open, 'spaces', 'spaces', spaceId)
-        const current = space && deliveryFor(space, account, authUpdatedAt)
+        const current = space && deliveryFor(space, account, authUpdatedAt, mode)
         if (
           !current ||
           current.teamId !== delivery.teamId ||
@@ -136,7 +142,8 @@ export async function deliverSetlists(delivery: Delivery, send: typeof fetch, op
         const db = await existing(open, libraryName(current), DB_VERSION)
         if (!db) return
         try {
-          await sendBackgroundBatch(db, current, send)
+          if (mode === 'refresh') await refreshUpcoming(db, current, send)
+          else await sendBackgroundBatch(db, current, send)
         } finally {
           db.close()
         }

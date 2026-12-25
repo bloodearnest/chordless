@@ -1,10 +1,12 @@
 import { expect } from '@open-wc/testing'
 import fc from 'fast-check'
+import { refreshUpcoming } from '../src/js/background-refresh.ts'
 import {
   deliveryFor,
   libraryName,
   readDelivery,
   requestDelivery,
+  requestRefresh,
 } from '../src/js/background-setlists.ts'
 import { deliverSetlists, sendBackgroundBatch } from '../src/js/background-upload.ts'
 import type { Space } from '../src/js/data-types.ts'
@@ -49,6 +51,208 @@ describe('background setlist delivery', () => {
       store: new SpaceDataStore(db, { readKinds: ['setlist'], writeKinds: ['setlist'] }),
     }
   }
+  const today = '2026-12-25'
+  const past = '2026-12-24'
+  const future = '2026-12-26'
+  const list = (id: string, date = today) => ({ ...initialSetlist(id), date, songs: [] })
+  const snapshot = (body: unknown, account = 'account') =>
+    Response.json(body, { headers: { 'X-Chordless-Account': account } })
+
+  it('registers once per sign-in where allowed, including readers, without granting uploads', async () => {
+    const reader = { ...space, readOnly: true, team: { ...team, role: 'reader' as const } }
+    expect(deliveryFor(reader, 'account', 'current', 'refresh')).to.deep.equal(church)
+    const tags = new Set(['unrelated'])
+    let registrations = 0
+    const registration = async () => ({
+      periodicSync: {
+        getTags: async () => [...tags],
+        register: async (tag: string) => {
+          registrations++
+          tags.add(tag)
+        },
+        unregister: async (tag: string) => tags.delete(tag),
+      },
+    })
+    const granted = async () => 'granted'
+    await requestRefresh(church, async () => undefined, granted)
+    await requestRefresh(church, registration, async () => 'denied')
+    await requestRefresh(church, registration, async () => {
+      throw Error('unsupported')
+    })
+    expect(registrations).to.equal(0)
+    await requestRefresh({ ...church, authUpdatedAt: 'old' }, registration, granted)
+    await requestRefresh(church, registration, granted)
+    await requestRefresh(church, registration, granted)
+    expect(registrations).to.equal(2)
+    expect([...tags].map(readDelivery)).to.deep.equal([undefined, church])
+  })
+
+  it('preserves upcoming sets on partial, stale, wrong-account or invalid responses', async () => {
+    const { db, store } = await library(undefined, 'blue')
+    const handle = must(db.db)
+    let calls = 0
+    await refreshUpcoming(
+      handle,
+      church,
+      async () => {
+        calls++
+        return snapshot({})
+      },
+      today
+    )
+    expect(calls).to.equal(0)
+    const row = list('keep')
+    await store.apply({ ...data, setlists: [row] }, 'tag')
+    for (const response of [
+      new Response(null, { status: 304 }),
+      snapshot({ from: null, setlists: [] }, 'other'),
+      snapshot({ setlists: [] }),
+      snapshot({ from: today, setlists: [] }),
+      snapshot({ from: null }),
+      snapshot({ from: null, setlists: [{}] }),
+      snapshot({ from: null, setlists: [row, row] }),
+      snapshot({ from: null, setlists: [row] }),
+    ])
+      await refreshUpcoming(
+        handle,
+        church,
+        async (path, init) => {
+          expect(path).to.equal('/api/teams/blue/data')
+          expect(new Headers(init?.headers).get('If-None-Match')).to.equal('tag')
+          return response
+        },
+        today
+      )
+    await refreshUpcoming(
+      handle,
+      church,
+      async () => {
+        await store.apply({ ...data, setlists: [row] }, 'new')
+        return snapshot({ from: null, setlists: [] })
+      },
+      today
+    )
+    expect((await store.state()).etag).to.equal('new')
+    expect(await db.getSetlist('keep')).to.exist
+  })
+
+  it('keeps playable copies until every referenced chart exists and preserves local songs', async () => {
+    const { db, store } = await library()
+    const handle = must(db.db)
+    const row = list('live')
+    await store.apply({ ...data, setlists: [row] }, 'tag')
+    const tx = handle.transaction('setlists', 'readwrite')
+    tx.objectStore('setlists').put({
+      ...makeSetlist({
+        id: 'live',
+        date: today,
+        songs: [makeEntry({ local: true, songId: 'private' })],
+      }),
+      version: 1,
+    })
+    await transactionDone(tx)
+    const songs = initialSetlist('live')
+      .songs.reverse()
+      .map(song => ({ ...song, key: 'G', annotations: [{ text: 'repeat' }] }))
+    const read = async () =>
+      snapshot({
+        setlists: [
+          { ...row, songs, version: 2 },
+          { ...list('other'), songs },
+        ],
+      })
+    for (const id of ['b', 'a']) {
+      await db.saveSong(makeSong({ uuid: 'uuid-' + id, id, chordproFileId: id, version: 1 }))
+      await refreshUpcoming(handle, personal, read, today)
+      expect((await db.getSetlist('live'))?.version).to.equal(1)
+      await db.saveChordPro({ id, content: 'chart', contentHash: 'hash', lastModified: 1 })
+    }
+    await refreshUpcoming(handle, personal, read, today)
+    const saved = must(await db.getSetlist('live'))
+    expect(saved.songs.filter(song => !song.local).map(song => song.songId)).to.deep.equal([
+      'b',
+      'a',
+    ])
+    expect(saved.songs.some(song => song.local && song.songId === 'private')).to.equal(true)
+    expect(saved.songs.find(song => song.songId === 'a'))
+      .to.include({ key: 'G' })
+      .and.have.deep.property('annotations', [{ text: 'repeat' }])
+    expect((await store.state()).etag).to.equal(null)
+  })
+
+  it('limits writes to the nearest 50 and leaves neighbouring teams and local imports alone', async () => {
+    const { db, store } = await library(undefined, 'blue')
+    const handle = must(db.db)
+    await store.apply({ ...data, setlists: [list('move', future)] }, 'tag')
+    const tx = handle.transaction('setlists', 'readwrite')
+    tx.objectStore('setlists').put({
+      ...makeSetlist({ id: 'red', date: today }),
+      teamId: 'red',
+      version: 1,
+    })
+    tx.objectStore('setlists').put({ ...makeSetlist({ id: 'local', date: today }), teamId: 'blue' })
+    await transactionDone(tx)
+    const rows = [
+      ...Array.from({ length: 50 }, (_, i) => list(String(i), future)),
+      list('red'),
+      list('local'),
+      { ...list('move'), version: 2 },
+    ]
+    const read = async () => snapshot({ from: null, setlists: rows })
+    await refreshUpcoming(handle, church, read, today)
+    expect((await db.getSetlist('move'))?.date).to.equal(today)
+    expect(await db.getSetlist('49')).to.equal(undefined)
+    expect((await db.getSetlist('local'))?.version).to.not.be.ok
+    expect(
+      (await db.getAllSetlists({ acrossLibrary: true })).find(row => row.id === 'red')?.teamId
+    ).to.equal('red')
+    await refreshUpcoming(handle, church, read, today)
+    expect((await db.getSetlist('49'))?.teamId).to.equal('blue')
+  })
+
+  it('models moves, deletions and edits committed during the download', async () => {
+    const dates = fc.constantFrom(past, today, future)
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(fc.record({ before: dates, after: fc.option(dates), edited: fc.boolean() }), {
+          minLength: 1,
+          maxLength: 8,
+        }),
+        async cases => {
+          const { db, store } = await library()
+          const before = cases.map(({ before }, i) => list(String(i), before))
+          await store.apply({ ...data, setlists: before }, 'tag')
+          await refreshUpcoming(
+            must(db.db),
+            personal,
+            async () => {
+              for (const [i, item] of cases.entries())
+                if (item.edited)
+                  await db.updateSetlist(String(i), row => {
+                    row.name = 'mine'
+                  })
+              return snapshot({
+                setlists: cases.flatMap(({ after }, i) =>
+                  after ? [{ ...list(String(i), after), name: 'remote', version: 2 }] : []
+                ),
+              })
+            },
+            today
+          )
+          for (const [i, item] of cases.entries()) {
+            const saved = await db.getSetlist(String(i))
+            const touched = item.before >= today || (item.after !== null && item.after >= today)
+            if (item.edited) expect(saved?.name).to.equal('mine')
+            else if (!touched) expect(saved?.version).to.equal(1)
+            else if (!item.after) expect(saved).to.equal(undefined)
+            else expect(saved).to.include({ name: 'remote', date: item.after, version: 2 })
+          }
+          expect((await store.pending()).length).to.equal(cases.filter(item => item.edited).length)
+        }
+      ),
+      modelParams(20261225)
+    )
+  })
   it('requires a confirmed writable space, keeps content out of tags and tolerates disabled registration', async () => {
     for (const disabled of [
       { ...space, readOnly: true },
@@ -162,6 +366,16 @@ describe('background setlist delivery', () => {
     const { db, store } = await library(prefix + 'personal')
     await wake()
     await store.apply(data, 'tag')
+    await deliverSetlists(
+      personal,
+      async path => {
+        expect(path).to.equal('/api/account/setlists')
+        return snapshot({ setlists: [list('new', '2999-01-01')] })
+      },
+      open,
+      'refresh'
+    )
+    expect(await db.getSetlist('new')).to.exist
     await db.updateSetlist('L1', row => {
       row.name = 'edit'
     })

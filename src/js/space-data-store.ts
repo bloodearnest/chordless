@@ -124,7 +124,7 @@ export async function queueSpaceChange(
   )
 }
 
-function validRecord(kind: SpaceRecordKind, record: SpaceRecord): boolean {
+export function validRecord(kind: SpaceRecordKind, record: SpaceRecord): boolean {
   if (
     !record ||
     typeof recordId(kind, record) !== 'string' ||

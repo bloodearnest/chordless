@@ -65,6 +65,25 @@ stay queued. Network failures, timeouts, rate limits and server errors allow bro
 conflict, refusal, changed sign-in or missing dependency waits for the next foreground sync, which
 also picks up any remaining batches. Live notifications and full refreshes still run on the page.
 
+## Periodic refresh
+
+After a confirmed foreground read, an installed app with periodic sync permission requests a
+12-hour minimum interval per space, including followed teams where the musician is a reader.
+Chrome decides when to run it and may skip it entirely. A visible window leaves sync to the page.
+The worker uses the same locks and sign-in checks as uploads, then checks the account on the reply.
+
+A conditional read transfers no setlists on a 304. A changed response still includes the whole
+snapshot. The worker looks at today in local time and later dates, earliest first, applying up to
+50 changes. An upcoming service moved into the past keeps its new date. Only an absence from a
+complete snapshot can remove a synced upcoming set. A pending edit, even one queued during the
+request, protects its setlist. Past-only changes, people and private overlays wait for the page.
+
+The worker checks song and chart availability in the local IndexedDB database before replacing a
+setlist. If anything is missing, the last playable copy stays in place until song sync catches up.
+After any writes it clears the foreground ETag so the page can reconcile everything left out.
+The Chromium test simulates periodic permission and dispatch after the last tab closes. The actual
+schedule and power restrictions still need verification on Android.
+
 ## Release checks
 
 Test two tabs and a worker racing, an edit during a write, a lost acknowledgement, a conflict, a refusal,

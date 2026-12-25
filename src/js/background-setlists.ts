@@ -13,11 +13,13 @@ export interface Delivery {
 export function deliveryFor(
   space: Space,
   account: string,
-  authUpdatedAt: string
+  authUpdatedAt: string,
+  mode: 'upload' | 'refresh' = 'upload'
 ): Delivery | undefined {
-  if (!account || !authUpdatedAt || space.readOnly) return
+  if (!account || !authUpdatedAt) return
   const team = space.team
-  if (team && (!team.churchId || !team.followed || team.role === 'reader')) return
+  if (team && (!team.churchId || !team.followed)) return
+  if (mode === 'upload' && (space.readOnly || team?.role === 'reader')) return
   const libraryId = team?.churchId ?? space.server?.libraryId
   if (!libraryId) return
   return { spaceId: space.id, account, authUpdatedAt, teamId: team?.id ?? null, libraryId }
@@ -57,5 +59,33 @@ export async function requestDelivery(
     await worker?.sync?.register(prefix + JSON.stringify(delivery))
   } catch {
     // A foreground sync is already scheduled and retains the same queue.
+  }
+}
+
+interface PeriodicManager {
+  getTags(): Promise<string[]>
+  register(tag: string, options: { minInterval: number }): Promise<void>
+  unregister(tag: string): Promise<void>
+}
+
+/** Foreground sync runs frequently. Leave an existing timer alone across those checks. */
+export async function requestRefresh(
+  delivery: Delivery,
+  registration: () => Promise<unknown>,
+  permission: () => Promise<string>
+) {
+  try {
+    const worker = (await registration()) as { periodicSync?: PeriodicManager } | undefined
+    const manager = worker?.periodicSync
+    if (!manager || (await permission()) !== 'granted') return
+    const tag = prefix + JSON.stringify(delivery)
+    const tags = await manager.getTags()
+    for (const old of tags) {
+      if (old !== tag && readDelivery(old)?.spaceId === delivery.spaceId)
+        await manager.unregister(old)
+    }
+    if (!tags.includes(tag)) await manager.register(tag, { minInterval: 12 * 60 * 60 * 1000 })
+  } catch {
+    // Browser policy can disable periodic sync even when the API is present.
   }
 }

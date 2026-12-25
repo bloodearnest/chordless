@@ -36,11 +36,7 @@ export function getWeeksAgo(dateString: string, now: Date = new Date()): string 
   return t('when-years-ago', { count: Math.floor(weeks / 52) })
 }
 
-/** A Date as a local YYYY-MM-DD (toISOString would give the UTC date) */
-export function toLocalDateString(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
-}
+export { toLocalDateString } from './local-date.ts'
 
 /**
  * Parse a date. A plain YYYY-MM-DD (as setlists use) is read as a local date;
