@@ -103,11 +103,12 @@ You know, the basics.
 
 ### Built for teams
 
-- **Create a Worship Team.** Invite people to join, as worship leader or team
-  member. Backed by your Google Drive. *Other storage is possible in future.*
-- **Shared songs.** A synchronised song database for the team, so everyone is
-  singing from the same literal hymn sheet.
-- **Shared setlists.** All current and past setlists, available to everyone.
+- **Create your church.** Add one or more worship teams, and invite people to
+  join as a team member, worship leader or admin.
+- **Shared songs.** A synchronised song database for the whole church, so
+  everyone is singing from the same literal hymn sheet.
+- **Shared setlists.** Each team has its own. All current and past setlists,
+  available to everyone on the team.
 - **Share with guests.** Anonymously and temporarily share a setlist with
   anyone, even outside your team.
 
