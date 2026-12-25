@@ -362,7 +362,7 @@ describe('runs: a section and how many times it is sung in a row', () => {
       intro: 'Intro Intro1',
       instrumental: 'Inst Inst1',
       interlude: 'Inter Inter1',
-      turnaround: 'Trn Tn1',
+      turnaround: 'Turn Turn1',
       ending: 'End En1',
       outro: 'Out Ou1',
       tag: 'Tag Ta1',

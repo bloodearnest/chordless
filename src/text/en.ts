@@ -2188,8 +2188,8 @@ song-bar-show-mixed = Mixed
 # The pads a song plays with where none is chosen for it: the set chosen in Preferences (named beside it).
 song-bar-pads-usual = Your usual pads
 # A section's short code, in the order a song is sung ("V1 PC1 C×2 B Tag"). One for each kind of section, no two the same.
-# A verse, a chorus and a bridge are one letter ("B1"), and a pre-chorus is "PC" ("PC1"). Intro, Instrumental and Interlude are short words
-# ("Intro", "Inst", "Inter1"): three letters each were too alike. Every other is three letters, and a number goes in the third one's
+# A verse, a chorus and a bridge are one letter ("B1"), and a pre-chorus is "PC" ("PC1"). Intro, Instrumental, Interlude and Turnaround are
+# short words ("Intro", "Inst", "Inter1", "Turn"): three letters were too alike, or hard to read. Every other is three letters, and a number goes in the third one's
 # place ("Ta1", and "Ta1a" for a part of it).
 section-code-verse = V
 section-code-verse-numbered = V{ $number }
@@ -2207,8 +2207,8 @@ section-code-instrumental = Inst
 section-code-instrumental-numbered = Inst{ $number }
 section-code-interlude = Inter
 section-code-interlude-numbered = Inter{ $number }
-section-code-turnaround = Trn
-section-code-turnaround-numbered = Tn{ $number }
+section-code-turnaround = Turn
+section-code-turnaround-numbered = Turn{ $number }
 section-code-ending = End
 section-code-ending-numbered = En{ $number }
 section-code-outro = Out

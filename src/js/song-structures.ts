@@ -230,7 +230,7 @@ const CODE_TEXT: Record<string, [plain: string, numbered: string]> = {
 
 /**
  * A section's short code: "V", "C" or "B" for a verse, a chorus or a bridge ("V1"), "PC" for a pre-chorus, a short word for
- * those that begin alike ("Intro", "Inst", "Inter1"), and three letters for any other: its kind's ("Tag"), else the first three of its
+ * some ("Intro", "Inst", "Inter1", "Turn"), and three letters for any other: its kind's ("Tag"), else the first three of its
  * name, with a number in the third one's place ("Ta2a")
  */
 export function codeOf(section: StructureSection): string {
