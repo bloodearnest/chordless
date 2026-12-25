@@ -139,9 +139,10 @@ Use it for home practice, team rehearsal, or live.
 
 ### Your songs stay yours
 
-Song lyrics and chords are copyrighted, so Chordless never hosts them. They live on
-your devices and in your own Google Drive folder, which you can share with your
-worship team. The server only passes access along; it keeps no charts, lyrics or pad audio.
+Song lyrics and chords are copyrighted, so Chordless keeps them private. They live on
+your devices and, once you sign in, in Chordless's own storage: your personal songs are
+for you alone, and a church's songs are for its members. The one exception is a share
+link, which lets anyone who has it read that setlist, until it expires or you stop it.
 Churches are expected to hold a CCLI licence. See [docs/SHARING.md](docs/SHARING.md) and
 [docs/SPACES.md](docs/SPACES.md) for the thinking behind this.
 
