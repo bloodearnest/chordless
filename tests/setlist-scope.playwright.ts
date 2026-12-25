@@ -43,6 +43,17 @@ for (const [width, height] of [
     const key = page.locator('song-card key-selector .picker-button').first()
     // Pressed with the mouse where it is: just after a dialog closes, click() can scroll the page to a song (docs/TESTING.md)
     const press = async (target: Locator) => {
+      // (a view transition covers the page while it runs, and takes a press: wait until the target would have it)
+      await expect
+        .poll(() =>
+          target.evaluate(el => {
+            const { left, top, width, height } = el.getBoundingClientRect()
+            const root = el.getRootNode() as ShadowRoot
+            const hit = root.elementFromPoint(left + width / 2, top + height / 2)
+            return hit !== null && el.contains(hit)
+          })
+        )
+        .toBe(true)
       const box = must(await target.boundingBox())
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
     }
