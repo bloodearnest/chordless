@@ -8,12 +8,14 @@ import { getSignedInUser } from '../js/people.ts'
 import { type ImportPreview, previewImport } from '../js/preview-import.ts'
 import { sendSaved } from '../js/save-ready.ts'
 import {
+  addsSheet,
   asksKnown,
   type ImportChoices,
   isSameSong,
   noteLicenceOf,
   nothingAsked,
   saveWaiting,
+  takesDefault,
   type VersionName,
 } from '../js/save-waiting.ts'
 import { savedSongsUrl } from '../js/saved-songs.ts'
@@ -154,6 +156,14 @@ export class ImportSteps extends LitElement {
       .quiet {
         font-size: var(--font-ui-small);
         color: var(--text-secondary);
+      }
+
+      .have {
+        padding: 0.6rem 0.8rem;
+        border-left: 4px solid var(--color-info, #2980b9);
+        border-radius: 4px;
+        background: color-mix(in srgb, var(--color-info, #2980b9) 10%, transparent);
+        font-size: var(--font-ui-small);
       }
 
       .note {
@@ -372,9 +382,10 @@ export class ImportSteps extends LitElement {
     this._preview = preview
   }
 
-  /** Whether the library has the song with this very chart: there is nothing to look at */
+  /** Whether the library has the song with this very chart, and its lead sheet if this has one: there is nothing to look at */
   get #isSame(): boolean {
-    return isSameSong(this._preview as ImportPreview)
+    const preview = this._preview as ImportPreview
+    return isSameSong(preview) && !addsSheet(preview)
   }
 
   get #asksKnown(): boolean {
@@ -663,11 +674,11 @@ export class ImportSteps extends LitElement {
     const tabs: Tab[] = sheet ? ['sheet', 'music', 'chart'] : ['chart']
     return html`
       <h2>${t('check-song', { title: read.title })}</h2>
-      ${this.#renderNoKey()}
+      ${this.#renderHave()} ${this.#renderNoKey()}
       ${
         differ
           ? html`<p class="note">${t('check-differ', { sections: new Intl.ListFormat('en').format(differing) })}</p>
-              ${this.#renderDefault()}`
+              ${takesDefault(this._preview as ImportPreview, this.#choices().known) ? this.#renderDefault() : nothing}`
           : nothing
       }
       ${
@@ -696,6 +707,18 @@ export class ImportSteps extends LitElement {
         }
       </div>
     `
+  }
+
+  /** The library has the song, and there is nothing to choose: what saving this one does to it */
+  #renderHave() {
+    const preview = this._preview as ImportPreview
+    const { existing } = preview.read
+    if (!existing || this.#asksKnown) return nothing
+    const [from, to] = existing.comparison.keys
+    return html`<p class="have">
+      ${addsSheet(preview) ? t('check-have-adds-sheet') : t('check-have-updates')}
+      ${existing.comparison.verdict === 'other-key' && from && to ? t('check-have-other-key', { from, to }) : nothing}
+    </p>`
   }
 
   /** A chart that does not say its key cannot be moved to another, and one written in numbers has no chords to show: it is asked for here */

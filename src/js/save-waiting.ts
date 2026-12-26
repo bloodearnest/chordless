@@ -35,6 +35,19 @@ export interface ImportChoices {
 export const isSameSong = ({ read }: ImportPreview): boolean =>
   read.existing?.comparison.verdict === 'identical'
 
+/** Whether the library has the song without its lead sheet, and this has one: saving it changes the library's, though the charts are the same */
+export const addsSheet = ({ read, sheet }: ImportPreview): boolean =>
+  sheet !== null && read.existing?.hasSheet === false
+
+/**
+ * Whether the answer to "Which should be the default?" is used: for a song that is new, or is to be the original, or whose lead sheet is new
+ * to the library. Any other song of the library keeps the default it has
+ */
+export function takesDefault({ read }: ImportPreview, known: ImportChoices['known']): boolean {
+  if (!read.existing || known === 'as-original') return true
+  return known !== 'as-variant' && !read.existing.hasSheet
+}
+
 /** Whether the library has the song with a chart that a person has to choose between */
 export function asksKnown(preview: ImportPreview): boolean {
   const { existing, origin } = preview.read
@@ -138,10 +151,11 @@ export async function addToSetlist(
  */
 export async function saveWaiting(
   db: ChordlessDB,
-  { read, chart, sheet }: ImportPreview,
+  preview: ImportPreview,
   { known, byDefault, structure }: ImportChoices,
   importUser: string | undefined
 ): Promise<{ song: SongRecord; pdfOf: SongRecord }> {
+  const { read, chart, sheet } = preview
   const { existing } = read
   const saved =
     existing && known
@@ -165,8 +179,7 @@ export async function saveWaiting(
   if (!saved) throw new Error('What to do with the chart the library has was not chosen')
   // (as they are now: where the two agree the chart's own row has become its lead sheet's version, and the chart has a new one)
   const versions: Partial<Record<VersionName, SongRecord>> = await pairOf(db, sheetVersionOf(saved))
-  // (a song of the library that is updated, or given a variant, keeps the default it has)
-  const wanted = byDefault && (!existing || known === 'as-original') ? versions[byDefault] : null
+  const wanted = byDefault && takesDefault(preview, known) ? versions[byDefault] : null
   if (wanted && !(await db.getSong(wanted.uuid))?.isDefault) await makeDefault(db, wanted.uuid)
 
   const previews = { chart, sheet }

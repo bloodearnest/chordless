@@ -330,6 +330,42 @@ describe('import-steps', () => {
       expect(text()).to.contain('Different words')
     })
 
+    it('without its lead sheet says so, and is given it, with no song made twice', async () => {
+      await createSong(chartText('Lacking'), { importSource: 'songselect' }, db)
+      const { step, text, press, save } = await steps(waiting('Lacking'))
+      expect(step()).to.equal('song')
+      expect(text()).to.contain('You already have this song, without its lead sheet.')
+      await press('.next')
+      await save()
+      const [sheet, chart, ...others] = await songs()
+      expect(others).to.have.length(0)
+      expect(must(sheet).importSource).to.equal('songselect-lead-sheet')
+      expect(must(chart).id).to.equal(must(sheet).id)
+      // (and once it has it, there is nothing left to say but that)
+      const again = await steps(waiting('Lacking'))
+      expect(again.text()).to.contain('Lacking is already in your library')
+    })
+
+    it('without its lead sheet, which differs, has the default that is chosen', async () => {
+      const clash = chartText('Clash').replace('[C]Holy is the Lord', '[F#]Holy is the [B]Lord')
+      await createSong(clash, { importSource: 'songselect' }, db)
+      const { choose, has, press, save } = await steps(waiting('Clash', { chordpro: clash }))
+      expect(has('input[name="default"]')).to.equal(true)
+      await choose('chart')
+      await press('.next')
+      await save()
+      expect((await songs()).map(({ importSource }) => importSource)).to.deep.equal([
+        'songselect',
+        'songselect-lead-sheet',
+      ])
+      // (now it has both, it keeps the default it has: an answer would change nothing, so it is not asked)
+      const tempo = clash.replace('{key: C}', '{key: C}\n{tempo: 90}')
+      const again = await steps(waiting('Clash', { chordpro: tempo }))
+      expect(again.text()).to.contain('You already have this song. Saving brings it up to date.')
+      expect(again.text()).to.contain('The lead sheet and the ChordPro differ')
+      expect(again.has('input[name="default"]')).to.equal(false)
+    })
+
     it('that is the same goes straight to whether to add it to a setlist', async () => {
       await createSong(chartText('Same'), { importSource: 'file' }, db)
       const { step, text, has, save } = await steps(own('Same'))
@@ -355,10 +391,11 @@ describe('import-steps', () => {
         { importSource: 'file' },
         db
       )
-      const { step, save } = await steps(
+      const { text, step, save } = await steps(
         own('Moved', '{title: Moved}\n{key: C}\n\n[C]Hello [F]there')
       )
       expect(step()).to.equal('song')
+      expect(text()).to.contain('Its chart goes from D to C. Setlists keep their keys.')
       await save('.skip')
       const [song, ...others] = await songs()
       expect(others).to.have.length(0)
