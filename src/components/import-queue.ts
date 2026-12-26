@@ -304,6 +304,10 @@ export class ImportQueue extends LitElement {
         resize: vertical;
       }
 
+      .email {
+        margin-top: 1.5rem;
+      }
+
       details {
         margin-top: 1.5rem;
         padding-top: 0.75rem;
