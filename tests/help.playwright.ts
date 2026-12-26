@@ -14,11 +14,9 @@ async function openHelp(page, name) {
 
 test.describe('Help', () => {
   for (const scheme of ['light', 'dark'] as const) {
-    test(`the pictures are the ${scheme} ones in a ${scheme} theme, and load`, async ({
-      browser,
-    }) => {
-      const context = await browser.newContext({ colorScheme: scheme })
-      const page = await context.newPage()
+    test(`the pictures are the ${scheme} ones in a ${scheme} theme, and load`, async ({ page }) => {
+      // (the page the tests are given: one made here did not always have their locale, and so their dates)
+      await page.emulateMedia({ colorScheme: scheme })
       await page.goto(await seedSetlist(page))
       await expect(page.locator('#app-header')).toContainText(/Sun,? 11 Oct/)
       await openHelp(page, 'Help: Setlist Overview')
@@ -43,7 +41,6 @@ test.describe('Help', () => {
           images => images.filter(image => (image as HTMLImageElement).naturalWidth === 0).length
         )
       ).toBe(0)
-      await context.close()
     })
   }
 
