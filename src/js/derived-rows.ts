@@ -83,7 +83,7 @@ export async function pairOf(db: ChordlessDB, song: SongRecord): Promise<Pair> {
  * The ChordPro of a lead sheet's version: what the sheet makes, with the details its chart gives (who wrote it, copyright, tempo, time)
  * and the melody's range. `current` is the text the version has now, for the range a person may have set
  */
-function textOf(
+export function sheetText(
   title: string,
   sheet: LeadSheet,
   chartText: string,
@@ -149,7 +149,7 @@ async function addSheetRow(
   asDefault: boolean
 ): Promise<SongRecord> {
   const now = new Date().toISOString()
-  const text = textOf(chart.title, sheet, chartText)
+  const text = sheetText(chart.title, sheet, chartText)
   const row = await saveVersion(
     db,
     {
@@ -207,7 +207,7 @@ async function takeRowForSheet(
     chartText,
     null
   )
-  const text = textOf(song.title, sheet, chartText)
+  const text = sheetText(song.title, sheet, chartText)
   try {
     const row = await saveVersion(
       db,
@@ -247,7 +247,7 @@ async function remakeSheetRow(
   const sameScore = score?.xml === sheet.musicxml
   const edited = current.base !== undefined
   const made = current.base ?? current.content
-  const text = textOf(row.title, sheet, chartText, { text: made, sameScore })
+  const text = sheetText(row.title, sheet, chartText, { text: made, sameScore })
   // (the same sheet again: the row is as it would be made, so nothing is written, and nothing is marked as changed)
   if (made === text && sameScore && row.generator === GENERATOR_VERSION) return row
   const now = new Date().toISOString()

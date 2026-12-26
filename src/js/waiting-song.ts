@@ -35,11 +35,10 @@ export type Need = SongPart | 'one-key'
 
 /** What a song needs before it can be saved, or null for nothing */
 export function needOf({ chart, sheet, songSelect, lacks }: WaitingSong): Need | null {
-  // (a song that is not SongSelect's is usually just its ChordPro. Without one it cannot be made yet, whoever's it is, but where
-  // SongSelect has none)
-  if (!chart && !(songSelect && sheet && lacks.includes('chart'))) return 'chart'
+  // (the bookmarklet makes one from the lyrics for a song SongSelect has no ChordPro of, so there is always one to be had)
+  if (!chart) return 'chart'
   if (!sheet && songSelect && !lacks.includes('sheet')) return 'sheet'
-  if (!chart?.key || !sheet?.key) return null
+  if (!chart.key || !sheet?.key) return null
   const signature = fifthsOfKey(sheet.key)
   return signature === null || signatureMatchesKey(signature, chart.key) ? null : 'one-key'
 }

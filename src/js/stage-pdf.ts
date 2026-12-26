@@ -75,8 +75,8 @@ export async function stagePdf(
   }
 }
 
-/** The staged PDFs waiting for their songs, by the uuid of the song each is the PDF of */
-export type StagedPdfs = Map<string, string>
+/** The PDFs waiting for their songs, by the uuid of the song each is the PDF of: one that is staged, or that of a song waiting to be imported */
+export type StagedPdfs = Map<string, string | { import: string }>
 
 /**
  * Make what the import wrote on this device reach the server: the space's songs are synced, and then each staged PDF is made its song's
@@ -98,7 +98,10 @@ export async function keepOnServer(
       {
         method: 'PUT',
         path: `${root}/songs/${encodeURIComponent(uuid)}/pdf`,
-        query: { stage: stageId, origin: 'import' },
+        query: {
+          ...(typeof stageId === 'string' ? { stage: stageId } : stageId),
+          origin: 'import',
+        },
       },
       connection
     )

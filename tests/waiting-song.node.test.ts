@@ -19,17 +19,12 @@ const song = (over: Partial<WaitingSong>): WaitingSong => ({
   ...over,
 })
 
-test('a SongSelect song needs both files, unless SongSelect has not got the other', () => {
+test('a SongSelect song needs both files, unless SongSelect has no lead sheet of it', () => {
   assert.equal(needOf(song({ chart: file() })), 'sheet')
   assert.equal(needOf(song({ sheet: file() })), 'chart')
   assert.equal(needOf(song({ chart: file(), sheet: file() })), null)
   assert.equal(needOf(song({ chart: file(), lacks: ['sheet'] })), null)
-  assert.equal(needOf(song({ sheet: file(), lacks: ['chart'] })), null)
-  assert.equal(
-    needOf(song({ lacks: ['chart', 'sheet'] })),
-    'chart',
-    'with neither there is no song'
-  )
+  assert.equal(needOf(song({ sheet: file(), lacks: ['chart'] })), 'chart', 'made from its lyrics')
 })
 
 test('any other song needs only its ChordPro', () => {

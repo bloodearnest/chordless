@@ -65,6 +65,8 @@ toast-setlist-create-failed = Couldn't create the setlist.
 ## Songs
 
 toast-range-save-failed = Couldn't save the melody range.
+# A song waiting to be imported could not be saved on this device. { $title } is the song.
+toast-import-save-failed = Couldn't save { $title }.
 # A song waiting to be imported could not be taken off the list. { $title } is the song.
 toast-queue-remove-failed = Couldn't remove { $title } from the list.
 # A song's structure (the order its sections are sung in) could not be saved on this device.
@@ -1434,6 +1436,59 @@ queue-add-more = Add more songs
 queue-files = Choose files
 queue-files-text = Choose ChordPro files and lead sheet PDFs, as many as you like. A song from SongSelect needs both, in the same key.
 queue-paste-add = Add
+
+# The steps of importing one of those songs: checking it, and saving it.
+check-heading = Import a song
+check-loading = Reading the song…
+# { $reason } is what went wrong.
+check-failed = Could not open this song: { $reason }
+check-failed-plain = Could not open this song.
+# A song opened from an old link or another tab, which lacks a file.
+check-not-ready = This song still needs something before it can be imported.
+check-to-list = All songs
+check-back = Back
+check-next = Next
+# The answer to "Does this look right?" and "Is it sung in this order?"
+check-right = Looks right
+check-skip = Skip the checks
+# Said by a screen reader for the bar at the top.
+check-step = Step { $n } of { $total }
+# The library has the song, with another chart. { $title } is the song.
+check-known = You already have { $title }
+check-known-both = Keep both
+check-known-both-help = The new one is a variant of the song.
+check-known-mine = Default: the one you have
+check-known-new = Default: the new one
+check-known-replace = Replace yours
+check-known-replace-help = Setlists that use it get the new chart, and keep their keys.
+check-discard = Remove from the list
+# How the song looks. { $title } is the song.
+check-song = Does { $title } look right?
+# { $sections } is a list of sections: "Verse 3 and Bridge".
+check-differ = The lead sheet and the ChordPro differ in { $sections }.
+check-default = Which should be the default?
+check-default-help = Both are kept, as variants.
+check-tabs = Ways to see the song
+check-tab-sheet = Lead sheet
+check-tab-music = Sheet music
+check-tab-chart = ChordPro
+check-structure = Is it sung in this order?
+check-structure-help = This list is shown beside the song in a setlist.
+# The order was worked out from a ChordPro, which does not say it.
+check-structure-guess = This order is a guess, as there is no lead sheet to read it from. Once you say it looks right, it is shown beside the song in a setlist.
+check-structure-change = Change the order
+check-structure-edit = The order it is sung in
+# { $title } is the song.
+check-save-heading = Save { $title }
+# { $key } is a key.
+check-save-key = Its original key is { $key }.
+check-same = { $title } is already in your library
+check-same-help = It is the same as yours, so nothing changes.
+check-where = Where to save it
+check-where-library = In the library only
+check-where-setlist = In the library and a setlist
+check-save = Save
+check-save-add = Save and add
 
 # The key the song goes into a setlist in, before the picker of keys (a colon and the key follow).
 import-setlist-key = Key in the setlist

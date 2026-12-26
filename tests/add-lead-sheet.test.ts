@@ -35,7 +35,7 @@ const words = (title: string, ccli = '1234567') => `${title}\n\nCCLI Song # ${cc
 describe('add-lead-sheet', () => {
   let spaceId: string
   let db: ChordlessDB
-  let kept: string[][]
+  let kept: unknown[][]
 
   beforeEach(async () => {
     kept = []

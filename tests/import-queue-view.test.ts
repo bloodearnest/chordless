@@ -11,3 +11,10 @@ it('import-queue-view shows the songs waiting to be imported', async () => {
   expect(view.querySelector('app-header')).to.not.equal(null)
   expect(view.querySelector('import-queue')).to.not.equal(null)
 })
+
+it('shows the steps of the one its address names', async () => {
+  const route = { name: 'import-queue', importId: '01ONE' }
+  const view = await fixture(html`<import-queue-view .route=${route}></import-queue-view>`)
+  expect(view.querySelector('import-queue')).to.equal(null)
+  expect(view.querySelector('import-steps')?.getAttribute('import-id')).to.equal('01ONE')
+})

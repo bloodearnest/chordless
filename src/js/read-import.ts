@@ -42,6 +42,8 @@ export interface IncomingSong {
   leadSheet?: ArrayBuffer
   /** The lead sheet once it is staged and read by the Worker (a PDF chosen with its ChordPro is staged to be paired with it) */
   staged?: StagedPdf
+  /** The lead sheet's music, where the Worker has read it already (a song that waited to be imported) */
+  score?: Score
 }
 
 /** The library's own copy of a song that has arrived */
@@ -83,13 +85,20 @@ export function chartTextOf({ chordproText, songDetails }: IncomingSong): string
  * chart. One that could not be staged is one that could not be read.
  */
 async function readSheet(
-  { leadSheet, staged }: IncomingSong,
+  { leadSheet, staged, score }: IncomingSong,
   chordproText: string,
-  stage: (pdf: ArrayBuffer) => Promise<StagedPdf>
+  stage?: (pdf: ArrayBuffer) => Promise<StagedPdf>
 ) {
+  // (what the reader is given is not looked at: it has the music)
+  if (score) return chartWithLeadSheet(chordproText, new ArrayBuffer(0), async () => score)
   let failure: unknown
   // (a lead sheet is about 125 KB: one over what the Worker takes is not one, and is not sent)
-  if (!staged && leadSheet instanceof ArrayBuffer && leadSheet.byteLength <= MAX_STAGED_PDF) {
+  if (
+    stage &&
+    !staged &&
+    leadSheet instanceof ArrayBuffer &&
+    leadSheet.byteLength <= MAX_STAGED_PDF
+  ) {
     try {
       staged = await stage(leadSheet)
     } catch (error) {
@@ -118,11 +127,11 @@ async function findInLibrary(
   return { song, chart, text, comparison: compareCharts(text, chordproText) }
 }
 
-/** Read a song that has a chart (`chartTextOf`), and look for it in the library. `stage` stages a PDF with the Worker, which reads it */
+/** Read a song that has a chart (`chartTextOf`), and look for it in the library. `stage` stages a PDF with the Worker, which reads it: not needed for a song whose music is read */
 export async function readSong(
   incoming: IncomingSong,
   db: ChordlessDB,
-  stage: (pdf: ArrayBuffer) => Promise<StagedPdf>
+  stage?: (pdf: ArrayBuffer) => Promise<StagedPdf>
 ): Promise<ReadSong> {
   const { chordproText, ...sheet } = await readSheet(incoming, chartTextOf(incoming), stage)
   // As createSong does: the chart's own title and CCLI number win

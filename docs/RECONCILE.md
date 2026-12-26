@@ -77,7 +77,7 @@ chart's part it is bound to, if it is one of the chart's. Either structure can b
 - Back-to-back parts of a section without words are one step, the first: Shout Of The King's two INSTRUMENTAL boxes in a row. (A chart
   made from the sheet has a section for each box, and both are steps.)
 
-**Working it out** is pure code that runs on the device and offline: `chart-read.ts` reads the chart into typed sections, `song-form.ts` makes the form from it, `form-binding.ts` binds the sheet, and `song-form-document.ts` makes the document. It is done at import, and when a song with none or a stale one is opened. **After a change to how it is worked out, `FORM_VERSION` goes up** and `scripts/backfill-song-forms.ts` does a whole library from a backup: a dry run that prints a report, and with `--apply` it writes them.
+**Working it out** is pure code that runs on the device and offline: `chart-read.ts` reads the chart into typed sections, `song-form.ts` makes the form from it, `form-binding.ts` binds the sheet, and `song-form-document.ts` makes the document. It is done when a song that waited to be imported is saved (`src/js/save-waiting.ts`, IMPORT_WIZARD.md), and by the script below. **Today's import page does not do it, and nor does opening a song with none or a stale one**: such a song has no structure until the script is run. **After a change to how it is worked out, `FORM_VERSION` goes up** and `scripts/backfill-song-forms.ts` does a whole library from a backup: a dry run that prints a report, and with `--apply` it writes them.
 
 ## Structures: the sheet's, the chart's, and an edited one
 

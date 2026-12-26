@@ -106,6 +106,17 @@ describe('keeping an import on the server', () => {
     )
   })
 
+  it('takes the PDF of a song that waited to be imported from where it waits', async () => {
+    const { connection, calls } = connecting({})
+    const waiting: StagedPdfs = new Map([['song-1', { import: '01WAITING' }]])
+    await keepOnServer(personal, waiting, async () => {}, connection)
+    assert.deepEqual(
+      calls.map(({ url, method }) => `${method} ${url}`),
+      ['PUT https://x.test/api/libraries/lib%201/songs/song-1/pdf?import=01WAITING&origin=import']
+    )
+    assert.equal(waiting.size, 0)
+  })
+
   it('keeps what waits when the server refuses, and does nothing for no space or a local one, and still syncs where none waits', async () => {
     const waiting: StagedPdfs = new Map([['a', 's1']])
     const { connection: refusing } = connecting({ error: 'No such staged PDF' }, 404)
