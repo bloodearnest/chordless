@@ -66,6 +66,8 @@ test('the daily run is a span of its own, with how many summaries were sent and 
     'cloudflare.script_version.id': 'version-1',
     'chordless.shares.removed': 0,
     'chordless.invites.blanked': 0,
+    'chordless.imports.expired': 0,
+    'chordless.imports.orphans': 0,
     'chordless.digest.sent': 1,
     'chordless.digest.failed': 0,
   })
@@ -81,6 +83,18 @@ test('a failing half is on the span as an error, the other half still runs, and 
   const [span] = spans()
   assert.deepEqual(span.status, { code: 2 })
   assert.ok(span.events.some((event: any) => event.name === 'exception'))
+  assert.equal(attributes(span)['chordless.digest.sent'], 0)
+})
+
+test('the sweep of songs waiting to be imported failing does not stop the summaries, and fails the run', async () => {
+  const { deps, spans, trace } = traced()
+  const { env, sql } = setup()
+  Object.assign(env, trace)
+  sql.exec('DROP TABLE account_song_imports')
+  await assert.rejects(runDaily(env as Env, deps), /account_song_imports/)
+  const [span] = spans()
+  assert.deepEqual(span.status, { code: 2 })
+  assert.equal(attributes(span)['chordless.shares.removed'], 0)
   assert.equal(attributes(span)['chordless.digest.sent'], 0)
 })
 

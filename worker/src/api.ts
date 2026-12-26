@@ -47,6 +47,7 @@ import {
   wrongAccount,
 } from './setlist-account.ts'
 import { registerShares } from './share-api.ts'
+import { registerSongImports } from './song-import-api.ts'
 import { captureRoute } from './trace.ts'
 
 const overlaysPath = '/api/account/overlays'
@@ -352,6 +353,8 @@ registerShares(api, internalRoutes)
 registerSessions(api, internalRoutes)
 
 registerEmailImports(api, internalRoutes)
+
+registerSongImports(api, internalRoutes)
 
 internalRoutes.push(printOperation)
 api.on(printOperation.method, printOperation.path, c =>

@@ -97,14 +97,26 @@ The three lines missed have no words (an intro's or an instrumental's chords). U
 
 - It is a table, not a document on the account, since two tabs or devices add to it at once, and old ones are swept by date.
 - `body` is JSON, read and written whole: the title and CCLI number, which files it has with the key and SHA-256 of each, what the bookmarklet found SongSelect
-  not to have, the key picked, the library it goes to, and what was decided so far. The Worker checks it and caps its size.
+  not to have, and the key picked. (The library it goes to and what was decided so far are added with the steps that ask.) The Worker makes it, from what the files say of themselves, cut short.
 - `version` refuses a stale write, as elsewhere, so a lead sheet that arrives in one tab is not lost to a decision made in another.
 - **No chart is in it.** The database keeps references (CENTRAL_STORAGE.md).
 
 **R2** has the files, under the account: `account/<account id>/imports/<import id>/`. They are not under a library, as staged PDFs are now, because the person can still
 change which one the song goes to. Every read and write is checked against the account, and saving against the library, as it is today.
 
-The daily job (`runDaily`) removes the rows that have expired, and files with no row.
+The daily job (`runDaily`) removes the rows that have expired, and files with no row (once they are a day old).
+
+**The Worker reads each file as it comes** and puts it with the song that waits for it, so that every device sees one answer:
+
+- A file is of a waiting song with **the same CCLI number**, or, where either has none, **the same title**.
+- It **replaces** one the song has already only if it is the same file, or both are SongSelect's own of one CCLI number. Otherwise it is a song of its own: two people's charts of one
+  song are two charts, and neither is lost. A person can put a file in a song themselves (`?import=<id>`), which replaces what is there.
+- A PDF in which no lead sheet can be read is refused, until slice 5 reads a chord sheet's.
+- A lead sheet's title and key are read as its music is (`readScorePdf`), not from the PDF's text, whose first words are the first ones sung and which does not say the key. The key is
+  the major one of its signature, so a sheet in B minor says D.
+- An account can have 500 songs waiting.
+
+Tried on 2026-12-26 with the church's export, its 278 files one at a time in a random order: 141 songs, with all 137 pairs found and in one key.
 
 **Saving** is as now: the device writes the song's rows and syncs them, the Worker then moves the PDF to the song, and the row is
 deleted last. If something fails between, the song is still in the queue and saving it again is the same song.
@@ -116,7 +128,8 @@ Each is its own branch and pull request.
 | # | Slice | Done when |
 |---|---|---|
 | 1 | **Read, then save (built).** What an import reads and works out is a plain module that writes nothing (`src/js/read-import.ts`), and saving is another (`src/js/save-import.ts`). The page looks as it does, and still saves a song as soon as it is read | the page's tests pass, and reading writes nothing |
-| 2 | **The queue.** The table, its routes, the files in R2, the daily sweep, the privacy page; the list, for every way in | a song sent from one device is saved from another, and a closed tab loses nothing |
+| 2a | **The queue on the server (built, not used yet).** The table's routes, the files in R2 and the daily sweep (`worker/src/song-imports.ts`) | the files of a song find each other, from two devices at once, and nobody else sees them |
+| 2b | **The queue in the app.** The list, for every way in, and the privacy page. **Held back until slice 3 is ready** (the owner, 2026-12-25): alone it is one more press with nothing to look at | a song sent from one device is saved from another, and a closed tab loses nothing |
 | 3 | **Check, structure, save.** Steps 3 to 5 | a new song goes through them on a 320px screen |
 | 4 | **What came, and what you have.** Steps 1 and 2, and the rule for SongSelect songs. The bookmarklet says which files SongSelect does not have | a SongSelect song without its lead sheet waits, and says why |
 | 5 | **The chord sheet's PDF.** Its reader is measured on the PDFs above, on the owner's computer | a PDF of each kind makes a song |
@@ -128,4 +141,5 @@ Songs already in the library are not affected: "Add lead sheet" completes one wi
 
 - **Downloading both files on an iPhone, an iPad and an Android tablet**, and choosing them in Chordless. It is the way in where the bookmarklet is awkward, and it has not been tried (TODO). If it is easy, import by email is not needed.
 - **What SongSelect answers for a song with no lead sheet.** The bookmarklet must tell that from a download that failed, or a passing fault would let a song through without one.
+- **SongSelect's answer for a song with no ChordPro can be saved as a file** ("no chordPro for this song", 4 in the export). The queue takes it for a chart; slice 4 should say what it is.
 - **A bookmark keeps the code it was made with**, so an old one says nothing of what SongSelect lacks. Such a song waits, and the page asks for the bookmark to be set up again.

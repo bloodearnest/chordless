@@ -415,8 +415,9 @@ The Worker's cron (`wrangler.toml [triggers]`, once a day) has no request to car
 makes the run a root span of its own, `chordless.worker.daily`, kind internal, sent when it ends (a cron may wait for the send), by the same
 forwarding exporter and with the same destination as the request spans, and not at all where none is set up. `annotateRequest` and
 `recordError` reach it while it runs. It carries `chordless.job`, the version, `chordless.shares.removed` (the shares cleaned up),
+`chordless.imports.expired` and `chordless.imports.orphans` (songs that waited too long to be imported, and files with no song: docs/IMPORT_WIZARD.md),
 `chordless.digest.sent` and `chordless.digest.failed` (the summaries of library activity, docs/LIBRARY_HISTORY.md, slice 4), and an
-`exception` event for each failure, with the span in error if either half failed (the other half still runs). No address, title or text
+`exception` event for each failure, with the span in error if any part failed (the others still run). No address, title or text
 of an email is on it.
 
 An email to the import address (docs/EMAIL_IMPORT.md) is handled under one too, `chordless.worker.email`: Cloudflare's own `email` span

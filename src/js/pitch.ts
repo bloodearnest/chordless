@@ -65,6 +65,10 @@ export function keyAlters(fifths: number): Record<Step, number> {
 const MAJOR_OF_SIGNATURE = 'Cb Gb Db Ab Eb Bb F C G D A E B F# C#'.split(' ')
 const MINOR_OF_SIGNATURE = 'Ab Eb Bb F C G D A E B F# C# G# D# A#'.split(' ')
 
+/** The major key of a key signature: 2 is D. A minor key's signature says its relative major */
+export const majorKeyOf = (signature: number): string =>
+  MAJOR_OF_SIGNATURE[Math.max(-7, Math.min(7, signature)) + 7] as string
+
 /** A key signature in words: '1 sharp (G major or E minor)' */
 export function describeSignature(signature: number): string {
   const count = Math.abs(signature)

@@ -41,7 +41,7 @@ time without this file: `npx wrangler d1 time-travel restore chordless-teams --t
 **The bucket**, an object at a time, or all of them:
 
 ```
-cd .backups/server/r2 && find library -type f ! -name '*.replaced-*' | while read -r key; do
+cd .backups/server/r2 && find library account -type f ! -name '*.replaced-*' | while read -r key; do
   npx wrangler r2 object put "chordless-songs/$key" --remote --file "$key"
 done
 ```

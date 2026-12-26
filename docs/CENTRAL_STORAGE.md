@@ -12,6 +12,7 @@ is that a Personal space still linked to a Drive folder moves here at its next s
 | The songs of a library: title, CCLI number, key, version, form | D1, `library_songs` | a church's library or an account's |
 | Their charts and lead sheets | R2, `library/<library>/songs/<song>/<hash>.json` | the same |
 | Source PDFs | R2, `library/<library>/song-pdfs/<song_id>/…` | the same |
+| Songs waiting to be imported, for 30 days | D1, `account_song_imports`, and R2, `account/<account>/imports/<import>/…` | an account's (IMPORT_WIZARD.md) |
 | Pad sets | the list in D1 (`libraries.pad_sets`), the audio in R2 | the same (STORAGE_API.md) |
 | What a person keeps for themselves | D1, `account_overlays`, one document an account | PERSONAL_LAYER.md |
 | Share links | D1, `shares`: a permission, not a copy | SHARING.md |

@@ -18,13 +18,12 @@ import type { SongBucket } from './env.ts'
 import { jsonResponse, mediaType, Refusal, readCapped } from './http.ts'
 import type { LibraryRequest } from './library-api.ts'
 import { canWrite } from './library-songs.ts'
+import { MAX_PDF_BYTES, readLeadSheet, textOfPdf } from './read-pdf.ts'
+import { pdfOfImport } from './song-imports.ts'
 import { recordError } from './trace.ts'
 
 /** A staged PDF nobody imported is taken away after this long */
 const STAGED_FOR_MS = 3 * 24 * 60 * 60 * 1000
-
-/** A lead sheet is about 125 KB, and the largest of 137 was 211 KB */
-const MAX_PDF_BYTES = 1024 * 1024
 
 /**
  * A key that sorts before every earlier one (R2 lists in key order): the time counted down, then a
@@ -32,17 +31,6 @@ const MAX_PDF_BYTES = 1024 * 1024
  */
 const newKey = (prefix: string) =>
   `${prefix}${String(9_999_999_999_999 - Date.now()).padStart(13, '0')}-${crypto.randomUUID().slice(0, 8)}.pdf`
-
-/** The lead sheet in a PDF, as the score and as MusicXML, or null when it is not one that can be read */
-async function readLeadSheet(pdf: ArrayBuffer): Promise<{ score: Score; musicxml: string } | null> {
-  // (loaded only now: it is large, and most of what the Worker does never reads a PDF)
-  const [{ readScorePdf }, { writeMusicXml }] = await Promise.all([
-    import('../../src/js/score-pdfjs.ts'),
-    import('../../src/js/score-musicxml.ts'),
-  ])
-  const score = await readScorePdf(pdf)
-  return score ? { score, musicxml: writeMusicXml(score) } : null
-}
 
 /** The ChordPro of the song's chart, as its bundle keeps it: null where it has none, or cannot be read */
 async function chordproOf(bucket: SongBucket, ref: string | null): Promise<string | null> {
@@ -78,16 +66,6 @@ async function derive(
   /* v8 ignore stop */
 }
 
-/** The PDF's own text, as the import pairs it with a ChordPro: the title, the key and the CCLI number printed on it */
-async function textOf(pdf: ArrayBuffer, name: string) {
-  const [{ readPdfText }, { parseChartText }] = await Promise.all([
-    import('../../src/js/pdf-text.ts'),
-    import('../../src/js/email-setlist.ts'),
-  ])
-  const { title, textTitle, key, ccli } = parseChartText(await readPdfText(pdf.slice(0)), name)
-  return { title, textTitle: textTitle ?? null, key, ccli }
-}
-
 /** Take away the staged PDFs that nobody imported (the oldest are listed first; a few at a time is enough, as each import comes here) */
 async function sweepStaged(bucket: SongBucket, prefix: string): Promise<void> {
   const { objects } = await bucket.list({ prefix, limit: 20 })
@@ -117,11 +95,12 @@ export async function stagePdf({ request, access }: LibraryRequest) {
   })
   await sweepStaged(bucket, prefix)
   const lead = await readLeadSheet(pdf.slice(0))
+  const { title, textTitle, key, ccli } = await textOfPdf(pdf, name)
   return jsonResponse({
     stageId: id,
     sizeBytes: pdf.byteLength,
     musicxml: lead?.musicxml ?? null,
-    text: await textOf(pdf, name),
+    text: { title, textTitle, key, ccli },
   })
 }
 
@@ -167,6 +146,8 @@ export async function songPdf(
       throw new Refusal(403, 'Only a worship leader or admin can change this library')
     // (a staged PDF is taken from the staging area: nothing is sent again)
     const staged = url.searchParams.get('stage')
+    // (or from the songs that wait to be imported, where it stays until its song is taken off that list)
+    const waiting = url.searchParams.get('import')
     let pdf: ArrayBuffer
     let stagedKey: string | null = null
     if (staged !== null) {
@@ -177,7 +158,8 @@ export async function songPdf(
       if (!object || object.customMetadata?.importedBy !== accountId)
         throw new Refusal(404, 'No such staged PDF')
       pdf = await object.arrayBuffer()
-    } else pdf = await readPdfBody(request)
+    } else if (waiting !== null) pdf = await pdfOfImport(db, bucket, accountId, waiting)
+    else pdf = await readPdfBody(request)
     const origin = url.searchParams.get('origin') ?? 'file'
     if (!/^[a-z][a-z0-9-]{0,31}$/.test(origin)) throw new Refusal(400, 'Invalid origin')
     const name = url.searchParams.get('name')
