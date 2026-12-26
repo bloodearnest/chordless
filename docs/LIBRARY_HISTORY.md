@@ -99,8 +99,8 @@ activity ID was inserted. R2 may still contain an unreferenced bundle from a ref
 | church admin | the feed, every song's history | **yes: the only role that reverts** |
 | worship leader, member | the feed, every song's history | no |
 
-The editor's decision that fixing in place is admin-only stands **until this log exists**; then it is reviewed again,
-because with the log a worship leader's fix, with an admin able to revert it, may be safe (`docs/CHART_EDITOR.md`).
+With this log, a worship leader may change what everyone gets (an edited version made the default: the owner, 2026-12-26), as an admin can put it back
+(`docs/CHART_EDITOR.md`).
 
 ## Slice 2: history and restore in the song info (built)
 

@@ -117,7 +117,7 @@ everyone can always keep the change for a setlist, and the last slice (below) is
 
 | Scope | What is written | Who |
 |---|---|---|
-| **Fix the song** | an edited version, made the default; the app offers to change the upcoming setlists that still play the import | **church admin** (in a Personal space, its owner) |
+| **Fix the song** | an edited version, made the default; the app offers to change the upcoming setlists that still play the import | **worship leader** and admin (in a Personal space, its owner) |
 | **New version** | a copy as a proper variant (`copyAsVariant`), named by the person; the setlist's entry is switched to it, keeping its key and tempo | **worship leader** and admin |
 | **This setlist only** | a *hidden* variant (below); the entry is switched to it | those who control the setlist (`docs/PERSONAL_LAYER.md`, `docs/CHURCHES.md`: the leader, a worship leader, an admin) |
 | **Just me** | not decided: the last slice | anyone |
@@ -127,13 +127,9 @@ reaches one setlist, and mid-service nothing changes under the band), and "Fix t
 a narrower scope the toast offers the wider one: "Saved for this setlist. Make it the song's fix" (friction in the helpful
 direction: the person asks again, with their role checked).
 
-**A worship leader reaches everyone through the admin.** A worship leader makes a new version; an admin makes it the song's
-default (the existing "Make default"), or applies it as the fix. Fixing in place and making
-a variant the default change what everyone gets by default, so they are one permission level. A one-tap "propose as the
-fix" on a version is a small addition, not part of the first slices.
+**A worship leader reaches everyone** (the owner, 2026-12-26): they may make an edited version the song's default, as an admin may.
 
-**A non-default version** may be fixed in place by its creator, a worship leader or an admin (the admin rule is for the
-song's default).
+**An edited version** may be changed in place by a worship leader or an admin, whoever made it, and whether or not it is the default.
 
 ### The hidden variant (this setlist only)
 
@@ -160,16 +156,15 @@ the export, and keeping an edit when the original changes (`editedFrom`, `keepEd
 ### The permissions are checked by the Worker
 
 A church's roles are known to the Worker, and the library is shared by every team, so **the Worker enforces the table above**
-for writes to a library song: editing a row in place needs an admin (or, for a non-default version, its creator or a worship
-leader); creating a variant needs a worship leader; a hidden variant needs control of its setlist. This differs from the
+for writes to a library song: changing a version, making one and making one the default need a worship leader or an admin, which
+it checks today (`canWrite`, `worker/src/library-songs.ts`); a hidden variant needs control of its setlist, which is to be built. This differs from the
 song delete and the setlist's key, which are advisory (`docs/SPACES.md`, "Roles"), because those are accidents of the
-interface and this changes what every musician sees. Today the Worker takes any change to a library song from a worship leader or
-an admin (`canWrite`, `worker/src/library-songs.ts`), so this is to be built. An offline edit made when the person was allowed and sent after they were not is
+interface and this changes what every musician sees. An offline edit made when the person was allowed and sent after they were not is
 refused with a toast (and kept as a copy on the device: nothing is lost).
 
 ## Slices
 
-Each its own branch and pull request, with its tests (`docs/TESTING.md`).
+Each its own branch and pull request, with its tests (`docs/TESTING.md`). **1 and 2 are replaced** by the table in "Decided 2026-12-26", above; 3 and 4 stand.
 
 | # | Slice | Needs approval | Done when |
 |---|---|---|---|
@@ -210,9 +205,7 @@ shapes:
   to another church.
 
 - One editor over a range of the source, at whole file, section, line and chord; a long press on the chart to reach it.
-- Four scopes; **fixing a song in place is admin only**, with the worship leader reaching everyone through a new version
-  that an admin makes the default (the "promote flow"). This reverses the worship leader's right to change library songs
-  in `docs/CHURCHES.md` for **editing existing songs in place**; adding songs and making versions stay as they were.
+- Four scopes. (Fixing a song was to be an admin's alone. **Changed on 2026-12-26**: "Who may", above.)
 - A setlist-only edit is a hidden `library_songs` row, promoted by clearing its column.
 - The Worker enforces the roles for library song writes.
 - Just me is a final slice, to be decided later; the variant in a Personal space is the shape to weigh against the
