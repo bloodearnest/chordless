@@ -99,7 +99,7 @@ The following paths are relative to `/api/libraries/{scopeId}` or `/api/teams/{s
 | GET | `/songs/{songId}/history/{entryId}` | Read the chart at an entry |
 | POST | `/songs/{songId}/history/{entryId}/restore` | Restore at a given version, optionally keeping a variant |
 | POST | `/import/pdfs` | Stage a PDF for the signed-in account |
-| GET, PUT | `/songs/{songId}/pdf` | Download the latest PDF or attach a raw or staged PDF |
+| GET, PUT | `/songs/{songId}/pdf` | Download the latest PDF or attach a raw PDF, a staged one (`stage`), or that of the account's waiting song (`import`) |
 | GET, POST | `/pads` | List sets or ensure a named set exists |
 | POST | `/pads/stage` | Stage MP3 audio |
 | POST | `/pads/publish` | Publish a complete set at the expected revision |
@@ -211,6 +211,10 @@ passing the charts to the browser.
 | GET | `/api/email-imports/{importId}` | Read one waiting setlist |
 | DELETE | `/api/email-imports/{importId}` | Remove it if present for this account |
 | GET | `/api/email-imports/{importId}/leader?team=…` | Match the leader to a worship leader in the team's church |
+| GET | `/api/song-imports` | List the account's songs waiting to be imported, newest first |
+| POST | `/api/song-imports/files` | Add a ChordPro (`text/plain`) or a lead sheet (`application/pdf`): it joins the song waiting for it, or starts one |
+| GET | `/api/song-imports/{importId}` | Read one, with its ChordPro and its lead sheet as MusicXML |
+| DELETE | `/api/song-imports/{importId}` | Remove it, with its files, if present for this account |
 
 The older dispatcher also accepted DELETE on the leader URL. It removes the whole
 import and is marked deprecated. A missing, expired or other account's import gives
@@ -449,7 +453,8 @@ fake, a legacy blob, an email code or an email link. They mix refresh and cookie
 renewal, then sign out and check that both the cookie and refresh token stop working.
 The tests capture email locally.
 
-Run `just test-node tests/email-imports.node.test.ts` for waiting email imports.
+Run `just test-node tests/email-imports.node.test.ts` for waiting email imports,
+and `tests/song-imports.node.test.ts` for songs waiting to be imported.
 Generated cases vary the sender, expiry and which account reads or deletes an import.
 They check both accounts’ lists after each step, including repeated deletes.
 

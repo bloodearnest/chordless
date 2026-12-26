@@ -122,6 +122,10 @@ export const fileOperations: LibraryOperation[] = [
           .string()
           .regex(/^[A-Za-z0-9-]{8,64}$/)
           .optional(),
+        import: z
+          .string()
+          .regex(/^[0-9A-HJKMNP-TV-Z]{26}$/)
+          .optional(),
         origin: z
           .string()
           .regex(/^[a-z][a-z0-9-]{0,31}$/)
@@ -129,7 +133,8 @@ export const fileOperations: LibraryOperation[] = [
         name: z.string().min(1).max(200).optional(),
       }),
       body: {
-        description: 'Required unless stage identifies a PDF staged by this account.',
+        description:
+          'Required unless stage identifies a PDF staged by this account, or import one of its songs waiting to be imported.',
         content: pdfContent,
       },
     },

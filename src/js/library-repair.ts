@@ -18,8 +18,9 @@
  * database, so they can be checked on an export). Applying does.
  */
 
-export { licenceOfChart } from './ccli-licence.ts'
+export { hasCcliBumph, licenceOfChart } from './ccli-licence.ts'
 
+import { hasCcliBumph } from './ccli-licence.ts'
 import type { ScoreRecord, Setlist, SongRecord } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import { lyricsOf } from './import-plan.ts'
@@ -34,14 +35,6 @@ export interface SongWithText {
 }
 
 // ---- the chart ----
-
-/**
- * Whether a chart carries the CCLI material SongSelect puts on its charts (the license and
- * Song # lines, the footer with the terms of use), which a chart written by hand does not have
- */
-export function hasCcliBumph(chordpro: string): boolean {
-  return /CCLI Song #|SongSelect|CCLI Licen[cs]e|\{\s*ccli_license/i.test(chordpro)
-}
 
 /** Sources that only say how a chart arrived (as a file, as pasted text, shared), not where it is from */
 const ARRIVALS = new Set(['file', 'paste', 'share'])

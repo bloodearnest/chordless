@@ -25,10 +25,12 @@ export interface SongBucket {
     customMetadata?: Record<string, string>
   } | null>
   /** The objects under a prefix, in key order */
-  list(options: {
-    prefix: string
-    limit?: number
-  }): Promise<{ objects: { key: string; size: number; uploaded?: Date }[] }>
+  list(options: { prefix: string; limit?: number; cursor?: string }): Promise<{
+    objects: { key: string; size: number; uploaded?: Date }[]
+    /** There are more: ask again with the cursor */
+    truncated?: boolean
+    cursor?: string
+  }>
   put(
     key: string,
     value: string | ArrayBuffer | Blob,

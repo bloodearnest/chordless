@@ -5,6 +5,7 @@
  */
 import { compareCharts, DETECTOR_VERSION, type SectionComparison } from './chart-diff.ts'
 import { deriveSections, toChordPro } from './derive-chordpro.ts'
+import { majorKeyOf } from './pitch.ts'
 import type { Score } from './score.ts'
 import { sheetChart } from './sheet-chart.ts'
 import { noteToSemitone } from './transpose.ts'
@@ -55,25 +56,6 @@ function hasContent(chordpro: string | null): chordpro is string {
   return chordpro !== null && /\S/.test(chordpro.replace(/\{[^}]*\}/g, ''))
 }
 
-/** The names of the major keys from seven flats to seven sharps */
-const MAJOR_KEYS = [
-  'Cb',
-  'Gb',
-  'Db',
-  'Ab',
-  'Eb',
-  'Bb',
-  'F',
-  'C',
-  'G',
-  'D',
-  'A',
-  'E',
-  'B',
-  'F#',
-  'C#',
-]
-
 /** The key a ChordPro names for itself, as written (`Am`, `F#`), or null */
 const chartKeyText = (chordpro: string) => /\{key:\s*([A-G][#b]?m?)/i.exec(chordpro)?.[1] ?? null
 
@@ -92,8 +74,7 @@ function sheetTonic(score: Score): number {
 }
 
 /** The name of the major key of a score's key signature */
-const sheetKeyName = (score: Score) =>
-  MAJOR_KEYS[Math.max(-7, Math.min(7, score.measures[0]?.fifths ?? 0)) + 7] as string
+const sheetKeyName = (score: Score) => majorKeyOf(score.measures[0]?.fifths ?? 0)
 
 const summarise = (sections: SectionComparison[]): SectionSummary[] =>
   sections.map(s => ({

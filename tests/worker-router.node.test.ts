@@ -219,6 +219,10 @@ for (const [title, paths] of Object.entries({
     '/api/email-imports',
     '/api/email-imports/01JXYZ0000000000000000000A',
   ],
+  'the paths of songs waiting to be imported reach the Worker handler': [
+    '/api/song-imports',
+    '/api/song-imports/01JXYZ0000000000000000000A',
+  ],
   'library song PDF paths reach the Worker handler': ['/api/libraries/library-a/songs/song-1/pdf'],
   'library song history paths reach the Worker handler': [
     '/api/libraries/library-a/songs/song-1/history',
