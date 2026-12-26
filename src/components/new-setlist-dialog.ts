@@ -1,4 +1,4 @@
-import { html, LitElement, nothing } from 'lit'
+import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
 import type { Person, Setlist } from '../js/data-types.ts'
 import { type ChordlessDB, createSetlist, determineSetlistType, getNextSunday } from '../js/db.ts'
@@ -42,6 +42,13 @@ export class NewSetlistDialog extends LitElement {
     _meId: { state: true },
     _askWho: { state: true },
   }
+
+  /* (the whole form, its buttons too, is on the smallest phone there is: 375 x 667, in Safari as well, whose fields are taller) */
+  static override styles = css`
+    app-modal::part(body) {
+      padding-block: 0.75rem;
+    }
+  `
 
   declare db: ChordlessDB | null
   /** Whether a name in words can lead it: not in a church's team, which its worship leaders lead */
