@@ -2274,6 +2274,15 @@ song-bar-show-both = Lyrics and chords
 song-bar-show-mixed = Mixed
 # The pads a song plays with where none is chosen for it: the set chosen in Preferences (named beside it).
 song-bar-pads-usual = Your usual pads
+
+## The bar under the header of a setlist's overview, in edit mode: how the person plays this setlist
+
+# For a screen reader: the bar as a whole.
+setlist-bar-label = This setlist
+# The guitar's tuning for the setlist, on its button (for a screen reader, and as a tooltip) and in the line above the songs where it
+# is not standard: { $value } is the tuning ("E♭ standard (-1)").
+setlist-bar-tuning = Tuning: { $value }
+
 # A section's short code, in the order a song is sung ("V1 PreC1 C×2 B Tag"). One for each kind of section, no two the same.
 # A number goes after it ("B1", "Inst2"). The commonest are one letter, and the rest are long enough to be told apart at a glance.
 section-code-verse = V

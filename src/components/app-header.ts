@@ -729,7 +729,7 @@ export class AppHeader extends LitElement {
           <slot name="controls" @slotchange=${this._onControlsSlotChange}></slot>
         </div>
       </header>
-      <!-- Under the header, a row of its own that hides with it: the page's bar (the song page's, in edit mode) -->
+      <!-- Under the header, a row of its own that hides with it: the page's bar, in edit mode (a song's, or the setlist's on the overview) -->
       <slot name="bar"></slot>
     `
   }

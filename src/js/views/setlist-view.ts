@@ -7,6 +7,7 @@ import '../../components/key-selector.ts'
 import '../../components/open-songselect.ts'
 import '../../components/pitch-selector.ts'
 import '../../components/musical-metadata-display.ts'
+import '../../components/setlist-bar.ts'
 import '../../components/setlist-info-dialog.ts'
 import '../../components/setlist-overview.ts'
 import '../../components/setlist-print-dialog.ts'
@@ -85,6 +86,8 @@ export function setlistTemplate({
           <capo-selector id="capo-selector" slot="capo"></capo-selector>
           <pitch-selector id="pitch-selector" slot="pitch"></pitch-selector>
         </song-bar>
+        <!-- The same for the overview: how the person plays this setlist (tuning, instrument pitch) -->
+        <setlist-bar id="setlist-bar" slot="bar"></setlist-bar>
       </app-header>
       ${belowHeader}
 

@@ -377,3 +377,38 @@ export const edgeTabStyles = css`
     }
   }
 `
+
+/**
+ * The bar under the header, in edit mode (<song-bar>, <setlist-bar>): <div class="bar"> with a <div class="group"> of <bar-button>s
+ * and <bar-menu>s for what is everyone's, and a <div class="group mine"> at the far end for each person's own. Its ends are in line
+ * with the header's: app-header says where.
+ */
+export const barStyles = css`
+  :host {
+    display: block;
+    background: var(--header-bg, #2c3e50);
+    color: var(--header-text, #ecf0f1);
+    font-size: var(--font-ui-small);
+  }
+
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    padding: var(--bar-padding, 0 0.75rem 0.5rem);
+  }
+
+  .group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+
+  .mine {
+    margin-left: auto;
+    justify-content: flex-end;
+  }
+`

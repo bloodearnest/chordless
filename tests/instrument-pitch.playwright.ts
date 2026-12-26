@@ -13,10 +13,11 @@ test('a horn player reads a setlist in B♭ by default, and in E♭ when the set
   const url = await seedSetlist(page)
   await page.goto(url)
 
-  // (not concert pitch, so it is said on the overview even out of edit mode, and cannot be changed there)
-  const pitch = page.locator('setlist-overview').getByRole('button', { name: /^Instrument/ })
-  await expect(pitch).toHaveText('B♭')
-  await expect(pitch).toHaveCSS('pointer-events', 'none')
+  // (not concert pitch, so it is said on the overview even out of edit mode, and changed in it)
+  const pitch = page.locator('setlist-bar').getByRole('button', { name: /^Instrument/ })
+  const said = page.locator('.overview-subheader')
+  await expect(said).toHaveText('Instrument: B♭')
+  await expect(pitch).toBeHidden()
 
   // Alpha is in G: a B♭ instrument reads up a whole step, in A
   await page.locator('song-card').first().click()
@@ -39,7 +40,5 @@ test('a horn player reads a setlist in B♭ by default, and in E♭ when the set
 
   // (and it is kept on this device)
   await page.goto(url)
-  await expect(
-    page.locator('setlist-overview').getByRole('button', { name: /^Instrument/ })
-  ).toHaveText('E♭')
+  await expect(said).toHaveText('Instrument: E♭')
 })

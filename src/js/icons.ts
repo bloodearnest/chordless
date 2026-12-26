@@ -86,6 +86,8 @@ export const icons = {
     '<text x="1" y="10" fill="currentColor" stroke="none" font-size="11" font-weight="700" font-family="system-ui, sans-serif">C<tspan font-size="7.5" dy="-3.5">m7</tspan></text><path d="M3 15.5h18" /><path d="M3 21h12" />',
   capo: '<path d="m20 7 1.7-1.7a1 1 0 0 0 0-1.4l-1.6-1.6a1 1 0 0 0-1.4 0L17 4v3Z" /><path d="m17 7-5.1 5.1" /><circle cx="11.5" cy="12.5" r=".5" fill="currentColor" /><path d="M6 12a2 2 0 0 0 1.8-1.2l.4-.9C8.7 8.8 9.8 8 11 8c2.8 0 5 2.2 5 5 0 1.2-.8 2.3-1.9 2.8l-.9.4A2 2 0 0 0 12 18a4 4 0 0 1-4 4c-3.3 0-6-2.7-6-6a4 4 0 0 1 4-4" /><path d="m6 16 2 2" />', // guitar
   pitch: '<circle cx="8" cy="18" r="4" /><path d="M12 18V2l7 4" />', // music-2
+  // (drawn for Chordless: Lucide has none)
+  'tuning-fork': '<path d="M8 2v7a4 4 0 0 0 8 0V2" /><path d="M12 13v9" />',
   bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />', // bookmark
   layers:
     '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z" /><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65" /><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65" />', // layers

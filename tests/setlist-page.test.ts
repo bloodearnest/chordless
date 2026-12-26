@@ -18,8 +18,11 @@ import '../src/components/song-section.ts'
 import { EditModeToggleEvent } from '../src/components/app-header.ts'
 import { CapoChangeEvent } from '../src/components/capo-selector.ts'
 import { PitchChangeEvent, type PitchSelector } from '../src/components/pitch-selector.ts'
-import { OverviewPitchChangeEvent } from '../src/components/setlist-overview.ts'
-import { TuningChangeEvent } from '../src/components/tuning-selector.ts'
+import {
+  type SetlistBar,
+  SetlistBarPitchEvent,
+  SetlistBarTuningEvent,
+} from '../src/components/setlist-bar.ts'
 import { SongChangeEvent } from '../src/js/app-events.ts'
 import type { Setlist, SongWithContent } from '../src/js/data-types.ts'
 import type { ChordlessDB } from '../src/js/db.ts'
@@ -799,8 +802,7 @@ describe('the setlist page', () => {
       must(
         root.querySelector<HTMLElement & { tuning: number | null }>(`#song-${index} song-display`)
       ).tuning
-    const row = () =>
-      root.querySelector<HTMLElement & { value: string; deviceTuning: number }>('tuning-selector')
+    const bar = () => must(root.querySelector<SetlistBar>('#setlist-bar'))
     const stored = () => JSON.parse(localStorage.getItem(`state-${page.currentSetlistId}`) ?? '{}')
 
     afterEach(() => {
@@ -808,10 +810,10 @@ describe('the setlist page', () => {
       localStorage.removeItem('tuning')
     })
 
-    it('has no row on the overview and no tuning on the songs while the capo and tuning controls are off', async () => {
+    it('offers none on the overview, and has no tuning on the songs while the capo and tuning controls are off', async () => {
       setTuningPreference(1)
       await open()
-      expect(row()).to.equal(null)
+      expect(bar().showTuning).to.equal(false)
       expect(page.effectiveTuning()).to.equal(0)
       expect([tuningOf(0), tuningOf(1)]).to.deep.equal([0, 0])
     })
@@ -819,11 +821,11 @@ describe('the setlist page', () => {
     describe('with the controls on when the setlist is opened', () => {
       beforeEach(() => setCapoPreference(true))
 
-      it('shows the device’s tuning on the overview’s row, and gives the songs none of their own', async () => {
+      it('gives the overview’s bar the device’s tuning, and gives the songs none of their own', async () => {
         setTuningPreference(1)
         await open()
-        expect(row()?.value).to.equal('')
-        expect(row()?.deviceTuning).to.equal(1)
+        expect(bar().tuning).to.equal(null)
+        expect(bar().deviceTuning).to.equal(1)
         expect(page.effectiveTuning()).to.equal(1)
         expect([tuningOf(0), tuningOf(1)]).to.deep.equal([null, null])
       })
@@ -836,7 +838,7 @@ describe('the setlist page', () => {
         await settle()
         expect(stored().tuning).to.equal(2)
         expect(page.effectiveTuning()).to.equal(2)
-        expect(row()?.value).to.equal('2')
+        expect(bar().tuning).to.equal(2)
         expect([tuningOf(0), tuningOf(1)]).to.deep.equal([2, 2])
         expect(metadata.tuning).to.equal(2)
 
@@ -845,16 +847,17 @@ describe('the setlist page', () => {
         await settle()
         expect('tuning' in stored()).to.equal(false)
         expect(page.effectiveTuning()).to.equal(1)
-        expect(row()?.value).to.equal('')
+        expect(bar().tuning).to.equal(null)
         expect([tuningOf(0), tuningOf(1)]).to.deep.equal([null, null])
         expect(metadata.tuning).to.equal(1)
       })
 
-      it('follows a chosen tuning in the overview’s row, in edit mode', async () => {
+      it('takes a tuning chosen in the overview’s bar, which is there in edit mode', async () => {
         await open()
+        expect(bar().editMode).to.equal(false)
         page.overview.setEditMode(true)
-        await settle()
-        row()?.dispatchEvent(new TuningChangeEvent(1))
+        expect(bar().editMode).to.equal(true)
+        bar().dispatchEvent(new SetlistBarTuningEvent(1))
         await settle()
         expect(page.effectiveTuning()).to.equal(1)
         page.overview.setEditMode(false)
@@ -878,7 +881,7 @@ describe('the setlist page', () => {
         page.overview.setEditMode(true)
         await settle()
         expect(page.effectiveTuning()).to.equal(0)
-        expect(row()?.deviceTuning).to.equal(1)
+        expect(bar().deviceTuning).to.equal(1)
         page.overview.setEditMode(false)
       })
 
@@ -903,10 +906,7 @@ describe('the setlist page', () => {
       must(
         root.querySelector<HTMLElement & { pitch: string | null }>(`#song-${index} song-display`)
       ).pitch
-    const row = () =>
-      root.querySelector<HTMLElement & { value: string; followed: string }>(
-        'setlist-overview pitch-selector'
-      )
+    const bar = () => must(root.querySelector<SetlistBar>('#setlist-bar'))
     const stored = () => JSON.parse(localStorage.getItem(`state-${page.currentSetlistId}`) ?? '{}')
 
     afterEach(() => {
@@ -916,12 +916,12 @@ describe('the setlist page', () => {
       localStorage.removeItem('pitch')
     })
 
-    it('has no row on the overview and concert pitch on the songs while the pitch controls are off', async () => {
+    it('offers none on the overview, and has concert pitch on the songs while the pitch controls are off', async () => {
       setPitchPreference('eb')
       await open()
       page.overview.setEditMode(true)
       await settle()
-      expect(row()).to.equal(null)
+      expect(bar().showPitch).to.equal(false)
       expect([pitchOfDisplay(0), pitchOfDisplay(1)]).to.deep.equal(['concert', 'concert'])
       page.overview.setEditMode(false)
     })
@@ -947,13 +947,13 @@ describe('the setlist page', () => {
         page.changeSetlistPitch('bb')
         await settle()
         expect(stored().pitch).to.equal('bb')
-        expect(row()?.value).to.equal('bb')
+        expect(bar().pitch).to.equal('bb')
         expect([pitchOfDisplay(0), pitchOfDisplay(1)]).to.deep.equal(['bb', 'bb'])
         page.changeSetlistPitch(null)
         await settle()
         expect('pitch' in stored()).to.equal(false)
-        expect(row()?.value).to.equal('')
-        expect(row()?.followed).to.equal('eb')
+        expect(bar().pitch).to.equal(null)
+        expect(bar().devicePitch).to.equal('eb')
         expect([pitchOfDisplay(0), pitchOfDisplay(1)]).to.deep.equal([null, null])
         page.overview.setEditMode(false)
       })
@@ -1029,9 +1029,9 @@ describe('the setlist page', () => {
         expect([pitchOfDisplay(0), pitchOfDisplay(1)]).to.deep.equal(['concert', 'concert'])
       })
 
-      it('takes a pitch chosen in the overview’s row', async () => {
+      it('takes a pitch chosen in the overview’s bar', async () => {
         await open()
-        must(page.overview.component).dispatchEvent(new OverviewPitchChangeEvent('f'))
+        bar().dispatchEvent(new SetlistBarPitchEvent('f'))
         expect(page.pitchOf(page.songs[0]).shown).to.equal('f')
         expect(stored().pitch).to.equal('f')
       })
