@@ -1,5 +1,6 @@
 import { css, html, LitElement, nothing } from 'lit'
 import './help-tooltip.ts'
+import './setlists-on-another.ts'
 import { openDefaultSpace } from '../js/all-spaces.ts'
 import type { SongRecord } from '../js/data-types.ts'
 import type { ChordlessDB } from '../js/db.ts'
@@ -427,6 +428,7 @@ export class SongVersions extends LitElement {
       <section aria-labelledby="versions-heading">
         <h3 id="versions-heading">${t('versions-heading')}</h3>
         <ul>${shown.map(variant => this._renderVariant(variant))}</ul>
+        <setlists-on-another .songId=${this.songId} .db=${this.db} .versions=${this._variants}></setlists-on-another>
         ${
           this._others.length
             ? html`

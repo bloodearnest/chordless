@@ -1,0 +1,226 @@
+import { css, html, LitElement, nothing } from 'lit'
+import { openDefaultSpace } from '../js/all-spaces.ts'
+import type { SongRecord } from '../js/data-types.ts'
+import type { ChordlessDB } from '../js/db.ts'
+import { type OnAnother, playInstead, setlistsOnAnother } from '../js/setlist-versions.ts'
+import { getSpaceById } from '../js/space.ts'
+import { t } from '../js/text.ts'
+import { toast } from '../js/toast.ts'
+import { formatSetlistDate } from '../js/utils/date-utils.ts'
+import { errorMessage } from '../js/utils/errors.ts'
+import { nameOf } from '../js/version-views.ts'
+import { buttonStyles } from './shared-styles.ts'
+
+/**
+ * The setlists to come that play another version of a song than its default (one that was deleted, or was the default before), to be moved to
+ * it: those that are ticked, all at once, with an undo beside what was done. Nothing where there are none.
+ *
+ * Usage:
+ *   <setlists-on-another .songId=${song.id} .db=${db} .versions=${versions}></setlists-on-another>
+ */
+export class SetlistsOnAnother extends LitElement {
+  static override properties = {
+    songId: { attribute: false },
+    db: { attribute: false },
+    versions: { attribute: false },
+    _found: { state: true },
+    _left: { state: true },
+    _moved: { state: true },
+  }
+
+  declare songId: string
+  /** The library: the default space's where none is given */
+  declare db: ChordlessDB | null
+  /** The song's versions, to name them: they are looked for again when it changes */
+  declare versions: SongRecord[]
+  declare _found: OnAnother | null
+  /** The ids of the setlists the person unticked */
+  declare _left: ReadonlySet<string>
+  /**
+   * What was just done, and what undoes it. It is said here and not in a toast: the list is mostly in a dialog, and a toast behind one cannot be
+   * pressed
+   */
+  declare _moved: { count: number; version: string; undo: () => Promise<void> } | null
+
+  static override styles = [
+    buttonStyles,
+    css`
+      :host {
+        display: block;
+      }
+
+      .found,
+      .moved {
+        --edge: var(--color-warning, #f39c12);
+        margin: 1rem 0;
+        padding: 0.75rem 1rem;
+        border-left: 4px solid var(--edge);
+        border-radius: 4px;
+        background: color-mix(in srgb, var(--edge) 12%, transparent);
+        font-size: var(--font-ui-small);
+        overflow-wrap: anywhere;
+      }
+
+      .moved {
+        --edge: var(--color-success, #27ae60);
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1rem;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      h4 {
+        margin: 0 0 0.25rem;
+        font-size: inherit;
+      }
+
+      ul {
+        margin: 0 0 0.5rem;
+        padding: 0;
+        list-style: none;
+      }
+
+      label {
+        display: flex;
+        gap: 0.5rem;
+        align-items: baseline;
+        padding: 0.35rem 0;
+      }
+
+      label span {
+        min-width: 0;
+      }
+
+      .quiet {
+        display: block;
+        margin: 0 0 0.5rem;
+        color: var(--text-secondary);
+      }
+
+      .btn {
+        padding: 0.5rem 1rem;
+        font-size: inherit;
+      }
+    `,
+  ]
+
+  constructor() {
+    super()
+    this.songId = ''
+    this.db = null
+    this.versions = []
+    this._found = null
+    this._left = new Set()
+    this._moved = null
+  }
+
+  override willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has('songId')) this._moved = null
+    if (changed.has('songId') || changed.has('db') || changed.has('versions')) void this._load()
+  }
+
+  async _database(): Promise<ChordlessDB> {
+    return this.db ?? (await openDefaultSpace())
+  }
+
+  async _load(): Promise<void> {
+    const { songId } = this
+    try {
+      const found = await setlistsOnAnother(await this._database(), songId)
+      if (songId === this.songId) this._found = found
+    } catch (error) {
+      // (an offer beside what the page shows: without it, it makes none)
+      console.error('[SetlistsOnAnother] Could not look at the setlists:', error)
+      this._found = null
+    }
+  }
+
+  async _move(to: SongRecord, ids: string[]): Promise<void> {
+    try {
+      const db = await this._database()
+      const version = nameOf(to, this.versions)
+      // (a version made here has not entered the shared church library: nobody else could open it)
+      if (!to.version && (await getSpaceById(db.spaceId))?.team?.churchId) {
+        toast(t('toast-setlist-version-not-in-library', { version }))
+        return
+      }
+      this._moved = { count: ids.length, version, undo: await playInstead(db, to, ids) }
+    } catch (error) {
+      this._failed(error)
+    }
+    await this._load()
+  }
+
+  async _undo(undo: () => Promise<void>): Promise<void> {
+    try {
+      await undo()
+      this._moved = null
+    } catch (error) {
+      this._failed(error)
+    }
+    await this._load()
+  }
+
+  _failed(error: unknown): void {
+    console.error('[SetlistsOnAnother] Could not change the setlists:', error)
+    toast(t('toast-setlists-move-failed'), { kind: 'error', details: errorMessage(error) })
+  }
+
+  override render() {
+    return html`${this._renderMoved()} ${this._found ? this._renderFound(this._found) : nothing}`
+  }
+
+  _renderMoved() {
+    if (!this._moved) return nothing
+    const { count, version, undo } = this._moved
+    return html`<div class="moved" role="status">
+      <span>${t('versions-moved', { count, version })}</span>
+      <button class="btn undo" @click=${() => this._undo(undo)}>${t('action-undo')}</button>
+    </div>`
+  }
+
+  _renderFound({ to, setlists }: OnAnother) {
+    const ids = setlists.map(({ setlist }) => setlist.id).filter(id => !this._left.has(id))
+    return html`<section class="found" aria-labelledby="another">
+      <h4 id="another">${t('versions-on-another')}</h4>
+      <ul>
+        ${setlists.map(({ setlist, version }) => {
+          const day = formatSetlistDate(setlist.date, 'short')
+          const name = nameOf(version, this.versions)
+          return html`<li>
+            <label>
+              <input
+                type="checkbox"
+                .checked=${!this._left.has(setlist.id)}
+                @change=${(event: Event) => {
+                  const left = new Set(this._left)
+                  if ((event.target as HTMLInputElement).checked) left.delete(setlist.id)
+                  else left.add(setlist.id)
+                  this._left = left
+                }}
+              />
+              <span>
+                ${setlist.name ? `${day} - ${setlist.name}` : day}
+                <span class="quiet">
+                  ${version.deletedAt ? t('versions-plays-deleted', { version: name }) : t('versions-plays', { version: name })}
+                </span>
+              </span>
+            </label>
+          </li>`
+        })}
+      </ul>
+      <p class="quiet">${t('versions-move-help')}</p>
+      <button class="btn primary move" ?disabled=${!ids.length} @click=${() => this._move(to, ids)}>
+        ${t('versions-move', { count: ids.length, version: nameOf(to, this.versions) })}
+      </button>
+    </section>`
+  }
+}
+customElements.define('setlists-on-another', SetlistsOnAnother)
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'setlists-on-another': SetlistsOnAnother
+  }
+}
