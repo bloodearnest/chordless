@@ -109,6 +109,9 @@ describe('google-auth: signing in', function () {
       let added: HTMLScriptElement | null = null
       document.head.appendChild = ((node: Node) => {
         added = node as HTMLScriptElement
+        // (one that is no script to the browser: a real one is fetched and run though it is taken out at once, and Google's own client then
+        // takes the place of the stand-in in a later test, whose sign-in waits for a popup that nobody answers)
+        added.type = 'text/plain'
         realAppend(node)
         return node
       }) as typeof document.head.appendChild

@@ -32,21 +32,22 @@ export async function keepSignIn(page: Page): Promise<void> {
 export async function openHeldImport(page: Page, raw: Buffer): Promise<void> {
   const setlist = checkImport(importFromEmail(await readEmail(raw, readPdfText)))
   // (answered in the page: WebKit does not show page.route the requests of a page that a service worker controls)
-  await page.addInitScript(
-    ({ id, setlist }) => {
-      const real = window.fetch
-      window.fetch = async (input, init) => {
-        const { pathname } = new URL(input instanceof Request ? input.url : input, location.href)
-        // (the Worker cannot be asked whether the session has ended, so the sign-in stays: `confirmSession`)
-        if (pathname === '/session/cookie') return Response.json({}, { status: 503 })
-        if (pathname === '/api/email-imports') return Response.json({ imports: [] })
-        if (pathname === `/api/email-imports/${id}`)
-          return Response.json(init?.method === 'DELETE' ? {} : { setlist })
-        return real(input, init)
-      }
-    },
-    { id: ID, setlist }
-  )
+  const answers = ({ id, setlist }: { id: string; setlist: unknown }) => {
+    const real = window.fetch
+    window.fetch = async (input, init) => {
+      const { pathname } = new URL(input instanceof Request ? input.url : input, location.href)
+      // (the Worker cannot be asked whether the session has ended, so the sign-in stays: `confirmSession`)
+      if (pathname === '/session/cookie') return Response.json({}, { status: 503 })
+      if (pathname === '/api/email-imports') return Response.json({ imports: [] })
+      if (pathname === `/api/email-imports/${id}`)
+        return Response.json(init?.method === 'DELETE' ? {} : { setlist })
+      return real(input, init)
+    }
+  }
+  const held = { id: ID, setlist }
+  // (on the page that is open too: signed in, it asks the Worker things, which knows no such session and would end it)
+  await page.evaluate(answers, held)
+  await page.addInitScript(answers, held)
   await keepSignIn(page)
   await page.goto(`/import-setlist/${ID}`)
 }
