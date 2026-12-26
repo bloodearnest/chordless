@@ -24,7 +24,7 @@ import { UserError } from '../src/js/utils/errors.ts'
 import { installFakeAuthWorker } from './fake-auth-worker.ts'
 import { must } from './must.ts'
 import { clearToasts, shownToast, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
-import { chartText, own, VERSE, waiting } from './waiting-songs.ts'
+import { CHORUS, chartText, own, VERSE, waiting } from './waiting-songs.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 
@@ -399,6 +399,38 @@ describe('import-steps', () => {
       expect((await db.findSongByCCLI('222')).map(({ ccliNumber }) => ccliNumber)).to.deep.equal([
         '222',
       ])
+    })
+
+    it('with another CCLI number can be a different song, which is then found by its number, or by its chart', async () => {
+      const text = (ccli: string, words: string) =>
+        chartText('Holy', { chorus: words, head: ccli && `{ccli: ${ccli}}` })
+      const first = await createSong(text('111', 'One of them'), { importSource: 'songselect' }, db)
+      const other = waiting('Holy', { chordpro: text('222', CHORUS) })
+      const { element, choose, has, press, save, step } = await steps(other)
+      expect(element._known, 'most are of one hymn').to.equal('both')
+      await choose('separate')
+      // (nothing to name, nor to say which is the default)
+      expect(has('.name') || has('.which')).to.equal(false)
+      await press('.next')
+      expect(step()).to.equal('song')
+      await save('.skip')
+      const all = await db.getAllSongs()
+      const added = all.filter(({ id }) => id !== first.id)
+      expect(added).to.have.length(2)
+      expect(new Set(added.map(({ id }) => id))).to.deep.equal(new Set(['ccli-222']))
+      expect(added.filter(({ isDefault }) => isDefault)).to.have.length(1)
+      expect(await db.getSong(first.uuid)).to.include({ isDefault: true, ccliNumber: '111' })
+
+      // (again it is the same song; and a chart with no number is of the one that it is like)
+      expect((await steps(other)).step()).to.equal('save')
+      for (const [words, id] of [
+        [CHORUS, 'ccli-222'],
+        ['One of them', first.id],
+      ] as const) {
+        const mine = await steps(own('Holy', text('', words)))
+        expect(must(mine.element._preview?.read.existing).song.id).to.equal(id)
+        expect(mine.has('input[value="separate"]')).to.equal(false)
+      }
     })
 
     it('with another CCLI number, and no arranger, is named by the number, and takes only the place of the one it replaces', async () => {

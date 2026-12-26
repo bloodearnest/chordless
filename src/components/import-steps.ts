@@ -54,7 +54,7 @@ import './structure-editor.ts'
 type Step = 'known' | 'song' | 'structure' | 'save'
 
 /** What to do with a song the library has with another chart */
-type Known = 'both' | 'update' | 'skip'
+type Known = 'both' | 'update' | 'separate' | 'skip'
 
 /** What the song is looked at as */
 type Tab = 'sheet' | 'music' | 'chart'
@@ -537,8 +537,14 @@ export class ImportSteps extends LitElement {
     const preview = this._preview as ImportPreview
     const none = nothingAsked(preview)
     const kept = this._newIsDefault ? 'as-original' : 'as-variant'
+    const known = {
+      both: kept,
+      separate: 'separate',
+      update: none.known,
+      skip: none.known,
+    } as const
     return {
-      known: this._known === 'both' && this.#asksKnown ? kept : none.known,
+      known: this._known && this.#asksKnown ? known[this._known] : none.known,
       name: this._name.trim() || null,
       reportedAs: this._known === 'both' && this.#numbers.length > 1 ? this._reportedAs : null,
       byDefault: preview.differ ? this._byDefault : null,
@@ -711,6 +717,7 @@ export class ImportSteps extends LitElement {
         />
         <span><strong>${name}</strong><span class="quiet">${help}</span>${more}</span>
       </label>`
+    const isOther = otherNumber(chart.ccliNumber, ccliNumber)
     return html`
       <h2>${t('check-known', { title })}</h2>
       <p class="quiet">
@@ -724,7 +731,7 @@ export class ImportSteps extends LitElement {
         ${describeOrigin(chart)}
       </p>
       ${
-        otherNumber(chart.ccliNumber, ccliNumber)
+        isOther
           ? html`<p class="note">${t('check-known-other-number', { mine: chart.ccliNumber as string, new: ccliNumber as string })}</p>`
           : nothing
       }
@@ -756,6 +763,7 @@ export class ImportSteps extends LitElement {
             : nothing
         )}
         ${pick('update', t('check-known-replace'), t('check-known-replace-help'))}
+        ${isOther ? pick('separate', t('check-known-separate'), t('check-known-separate-help')) : nothing}
         ${pick('skip', t('import-pick-skip'), t('import-pick-skip-help'))}
       </fieldset>
       <chart-diff

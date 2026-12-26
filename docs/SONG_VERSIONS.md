@@ -136,6 +136,15 @@ A song is found by its CCLI number, then by its title. `compareCharts` says how 
 Asking shows the two side by side (`<chart-diff>`), with who added each and when, and three choices (`src/components/import-steps.ts`): **keep both**, the library's as the default or the new one (the other is then a variant of it); **replace yours** (`replaceSong`); or
 do not import it. With the first, setlists go on with the chart they had. A chart a person made has no CCLI number, so SongSelect's chart of it is found by title.
 
+### Two songs of one title (built, 2026-12-26)
+
+Two songs can have one title and nothing else in common, and only a person can tell them from two arrangements of a hymn. So an import with the title of a song
+of the library, but **another CCLI number**, offers "It's a different song" beside the three choices (`separate`, `createSong`). It is then saved as a song the library lacks, with its own id and default. The id is `ccli-<number>`,
+or a new one where another song has that, as a song keeps its id when its number changes. If it was the same song after all, the two can be merged.
+
+After that, the number finds the right one of the two (`findSongsLike`). A chart with no number, or with a third one, is compared with every song of its title,
+and is taken to be of the one whose chart is closest; between two as close, one that has no number is before one that has another.
+
 ## The versions list, and merging (built)
 
 In a song's details (`src/components/song-versions.ts`, `src/js/song-versions.ts`): each version with its source, key, who added it and when, and **Make default**, **Rename** and **Delete**.

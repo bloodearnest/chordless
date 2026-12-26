@@ -1419,6 +1419,9 @@ check-known-other-number = It has another CCLI number: yours is { $mine }, and t
 check-known-report = Report it as
 check-known-replace = Replace yours
 check-known-replace-help = Setlists that use it get the new chart, and keep their keys.
+# Only for one with another CCLI number: two songs can have one title.
+check-known-separate = It's a different song
+check-known-separate-help = Only the title is the same. It is saved as a song of its own.
 check-discard = Remove from the list
 # How the song looks. { $title } is the song.
 check-song = Does { $title } look right?

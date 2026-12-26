@@ -86,21 +86,28 @@ export const sheetVersionOf = ({ sheet, chart }: SavedSong): SongRecord => sheet
 
 /**
  * Save a song that was read and has nothing to be asked: one the library lacks, or has with the same ChordPro chart, which is put together
- * with its lead sheet. Null for one it has with another chart, where a person says what to do (`saveDuplicate`).
+ * with its lead sheet. Null for one it has with another chart, where a person says what to do (`saveDuplicate`). `separate` is for one they
+ * say is another song than the library's of the same title: it is saved as a song the library lacks.
  */
 export async function saveNew(
   db: ChordlessDB,
   read: ReadSong,
-  importUser: string | undefined
+  importUser: string | undefined,
+  { separate = false } = {}
 ): Promise<SavedRead | null> {
-  const { existing, chordproText, title, ccliNumber, origin } = read
+  const { chordproText, title, ccliNumber, origin } = read
+  const existing = separate ? undefined : read.existing
   if (existing && existing.comparison.verdict !== 'identical') return null
   // (if it is now known to be SongSelect's, the library's record of where it is from, which said a file, or nothing, catches up)
   const improved = existing && (await catchUpSource(db, existing.chart, origin))
   const chart =
     improved ??
     existing?.chart ??
-    (await createSong(chordproText, { ccliNumber, title, importSource: origin, importUser }, db))
+    (await createSong(
+      chordproText,
+      { ccliNumber, title, importSource: origin, importUser, separate },
+      db
+    ))
   const kept = await keepSheet(db, chart, chordproText, read.sheet, read.notes)
   return {
     ...kept,

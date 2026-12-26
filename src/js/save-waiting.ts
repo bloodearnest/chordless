@@ -25,8 +25,8 @@ import { t } from './text.ts'
 export type VersionName = 'sheet' | 'chart'
 
 export interface ImportChoices {
-  /** What to do with a song the library has with another chart: null for one that has nothing to ask */
-  known: Exclude<DuplicateChoice, 'use-existing'> | null
+  /** What to do with a song the library has with another chart, or that it is another song than that one: null for one that has nothing to ask */
+  known: Exclude<DuplicateChoice, 'use-existing'> | 'separate' | null
   /** What to call the one of two that are both kept that is not the default: the new one, or the library's. Null for the usual name */
   name: string | null
   /** The CCLI number a new variant with none of its own is reported as, where the song has more than one. Null for the song's */
@@ -46,11 +46,11 @@ export const addsSheet = ({ read, sheet }: ImportPreview): boolean =>
   sheet !== null && read.existing?.hasSheet === false
 
 /**
- * Whether the answer to "Which should be the default?" is used: for a song that is new, or is to be the original, or whose lead sheet is new
+ * Whether the answer to "Which should be the default?" is used: for a song that is new, or is to be the original or a song of its own, or whose lead sheet is new
  * to the library. Any other song of the library keeps the default it has
  */
 export function takesDefault({ read }: ImportPreview, known: ImportChoices['known']): boolean {
-  if (!read.existing || known === 'as-original') return true
+  if (!read.existing || known === 'as-original' || known === 'separate') return true
   return known !== 'as-variant' && !read.existing.hasSheet
 }
 
@@ -185,7 +185,7 @@ async function saveIn(
   const { read, chart, sheet } = preview
   const { existing } = read
   const saved =
-    existing && known
+    existing && known && known !== 'separate'
       ? await saveDuplicate(
           db,
           {
@@ -202,7 +202,7 @@ async function saveIn(
           known,
           called ?? undefined
         )
-      : await saveNew(db, read, importUser)
+      : await saveNew(db, read, importUser, { separate: known === 'separate' })
   /* v8 ignore next -- the steps give an answer for every song that has to be asked about */
   if (!saved) throw new Error('What to do with the chart the library has was not chosen')
   if (reportedAs) await reportAs(db, saved.chart.uuid, reportedAs)

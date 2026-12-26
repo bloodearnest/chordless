@@ -8,6 +8,7 @@ import {
   createSong,
   createVariant,
   findExistingSong,
+  findSongsLike,
   formatArtistNames,
   getDefaultVariant,
   getLibrarySongs,
@@ -94,6 +95,27 @@ describe('findExistingSong', () => {
     expect(must(await findExistingSong(ccli, 'Some other title')).uuid).to.equal(song.uuid)
     expect(must(await findExistingSong(null, `${title.toUpperCase()}!`)).uuid).to.equal(song.uuid)
     expect(await findExistingSong(null, unique('Nothing like it'))).to.equal(null)
+  })
+
+  it('has several of one title once each is a song of its own, and prefers one with no other number', async () => {
+    const title = unique('Two of a title')
+    const number = () => String(Math.floor(Math.random() * 1e9))
+    const [one, two, three] = [number(), number(), number()]
+    const numbered = (ccli: string, key: string) => chart(title, { key, extra: `{ccli: ${ccli}}` })
+    const first = await createSong(numbered(one, 'G'))
+    const second = await createSong(numbered(two, 'A'), { separate: true })
+    expect(second).to.include({ id: `ccli-${two}`, isDefault: true, variantOf: null })
+    expect(must(await findExistingSong(one, title)).uuid).to.equal(first.uuid)
+    expect(must(await findExistingSong(two, title)).uuid).to.equal(second.uuid)
+    // (a song keeps its id when its number changes, so the id of a number can be another song's)
+    const db = await openDefaultSpace()
+    await db.updateSong(second.uuid, song => {
+      song.ccliNumber = null
+    })
+    const third = await createSong(numbered(two, 'D'), { separate: true })
+    expect(third.id).to.match(/^song-/)
+    expect((await findSongsLike(three, title, db))[0].uuid).to.equal(second.uuid)
+    expect(await findSongsLike(three, title, db)).to.have.length(3)
   })
 
   it('prefers the default variant', async () => {

@@ -6,10 +6,15 @@ import type { SongRecord } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import { pairOf } from './derived-rows.ts'
 import { chartWithLeadSheet, type KeptMelody } from './lead-sheet.ts'
-import { type ChartComparison, compareCharts, originOfChart } from './library-repair.ts'
+import {
+  type ChartComparison,
+  type ChartVerdict,
+  compareCharts,
+  originOfChart,
+} from './library-repair.ts'
 import { ChordProParser } from './parser.ts'
 import type { Score } from './score.ts'
-import { findExistingSong } from './song-utils.ts'
+import { findSongsLike } from './song-utils.ts'
 
 const parser = new ChordProParser()
 
@@ -58,15 +63,38 @@ function readSheet({ chordproText, score }: SongToRead) {
   return chartWithLeadSheet(chordproText, new ArrayBuffer(0), async () => score)
 }
 
-/** The library's copy of a song, by CCLI number or else title, and how its ChordPro chart compares with the one that has arrived */
+/** How alike two charts are, the closest first */
+const CLOSEST: ChartVerdict[] = [
+  'identical',
+  'same-chart',
+  'other-key',
+  'different-chords',
+  'different-words',
+]
+
+/**
+ * The library's copy of a song, by CCLI number or else title, and how its ChordPro chart compares with the one that has arrived. Where the
+ * library has several songs of the title, it is the one whose chart is closest
+ */
 async function findInLibrary(
   db: ChordlessDB,
   ccliNumber: string | null,
   title: string,
   chordproText: string
 ): Promise<ExistingSong | undefined> {
-  const song = await findExistingSong(ccliNumber, title, db)
-  if (!song) return undefined
+  const found = await Promise.all(
+    (await findSongsLike(ccliNumber, title, db)).map(song => existingSong(db, song, chordproText))
+  )
+  const place = ({ comparison }: ExistingSong) => CLOSEST.indexOf(comparison.verdict)
+  return found.sort((a, b) => place(a) - place(b))[0]
+}
+
+/** A song of the library, beside the chart that has arrived */
+async function existingSong(
+  db: ChordlessDB,
+  song: SongRecord,
+  chordproText: string
+): Promise<ExistingSong> {
   // (what is compared is the ChordPro version, which is not what the song plays where its lead sheet's version is)
   const pair = await pairOf(db, song)
   const chart = pair.chart ?? song
