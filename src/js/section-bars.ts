@@ -756,8 +756,14 @@ function madePlacements(
     bars.flatMap(bar => (score.measures[bar] as ScoreMeasure).chords.map(chord => chord.text))
   const isLike = (section: number, bars: number[]) =>
     runOf(chartChords(sections[section] as ChartSection), 0) === runOf(chordsOf(bars), shift)
-  return barsOfMade(score, sections, isLike).map(bars => {
-    if (!bars) return undefined
+  // (a pickup with no chord, the first notes before the first bar, is no bar to count)
+  const isBar = (bar: number) => {
+    const { chords, length, beats, beatType } = score.measures[bar] as ScoreMeasure
+    return chords.length > 0 || length > (beats * 4) / beatType - 1e-6
+  }
+  return barsOfMade(score, sections, isLike).map(found => {
+    if (!found) return undefined
+    const bars = found.slice(isBar(found[0] as number) ? 0 : 1)
     const chords = chordsOf(bars)
     if (!chords.length) return null
     // (bars that follow one another are a run: the sheet leaves some out where a row of words goes to another ending)

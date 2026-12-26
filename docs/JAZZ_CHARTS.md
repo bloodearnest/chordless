@@ -11,7 +11,7 @@ timing the chart does not have. (`melody`, the notes, stays as the other way to 
 
 **Decided by the owner, 2026-12-26: where the chart was made from the lead sheet, what is drawn is always the lead sheet's, and never found by the chart.** Each of its sections says
 which part of the sheet it is (`{x_chordless_part}`), and `barsOfMade` (`made-bars.ts`) reads the sheet again as it was read to write it, for the very bars each was written from. The
-chart's words, chords and names are not looked at, so a section always has its bars: an instrumental most of all.
+chart's words, chords and names are not looked at, so a section always has its bars: an instrumental most of all. (A pickup with no chord in it, the first notes before the first bar, is not drawn.)
 
 Before that they were found by the matching below. Of the 137 songs exported for the church, 16 of the 157 instrumentals were drawn with bars of another part of the song (an instrumental
 with the chords of the verse was given the verse's bars too), and it took a tenth of a second and more a song. It takes 2 ms.

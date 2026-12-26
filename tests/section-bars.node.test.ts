@@ -781,6 +781,23 @@ describe('sectionPlacements', () => {
     assert.deepEqual(last('F'), [0, 2])
   })
 
+  it('does not draw a pickup that has no chord, and draws one that has, with its silence', () => {
+    const from = (chords: [number, string][], length = 1) =>
+      sectionPlacements(
+        melodyOf('Song', [
+          { ...measure(1, ['C4:0.5:Oh'], { section: 'VERSE', chords }), length, full: false },
+          measure(2, ['C4:4:la'], { chords: [[0, 'C']], barline: 'final' }),
+        ]),
+        'C',
+        'C',
+        [made('VERSE', 1, 1, 'C')],
+        []
+      )
+    assert.deepEqual(shown(from([]), 0), ['C'])
+    assert.deepEqual(shown(from([], 0.5), 0), ['C'])
+    assert.deepEqual(shown(from([[0, 'G']]), 0), ['N.C. G', 'C'])
+  })
+
   it('has no bars for a part of the sheet with no chords', () => {
     const quiet = melodyOf('Song', [
       measure(1, ['C4:4:la'], { section: 'VERSE' }),
