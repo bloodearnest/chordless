@@ -34,6 +34,8 @@ Every way in puts what came into one list, "Songs waiting to import": the bookma
 - **The page asks first which it is** (the owner, 2026-12-26): **From SongSelect** (the bookmarklet, or both files) or **Other ChordPro** (files, or pasted text). Files chosen
   under the first are said to be SongSelect's, whatever is in them. Under the second the Worker still goes by the file, so one with CCLI's wording in it goes on needing its lead
   sheet: the choice is no way round that. What the bookmarklet sends, and what is shared to the app, needs no choice.
+- **A song from the bookmarklet goes straight to its steps**, as the person has just picked it. It stops at the list only where that has something to say: the song lacks a file,
+  it could not be read, or the bookmark is an old one.
 - **"Why both?"** (`<why-both>`) opens the reason in place, there and beside a SongSelect song that lacks one of its files.
 - **It is the person's own**, whichever device they are on: sent from a computer, checked on a tablet. Nobody else sees it.
 - **The parts of a song find each other**: a lead sheet joins the waiting ChordPro with its CCLI number, or else its title, and the

@@ -5,6 +5,7 @@ import type { ImportQueue } from '../src/components/import-queue.ts'
 import '../src/components/import-queue.ts'
 import { parseChartText } from '../src/js/email-setlist.ts'
 import { offerIncoming } from '../src/js/incoming-songs.ts'
+import { setRouter } from '../src/js/navigation.ts'
 import type { SongFileToAdd } from '../src/js/song-imports.ts'
 import { NoStagingError } from '../src/js/stage-pdf.ts'
 import { UserError } from '../src/js/utils/errors.ts'
@@ -14,7 +15,7 @@ import { TeamError } from '../src/js/worker-call.ts'
 import { must } from './must.ts'
 import { clearToasts, shownToast, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
 
-const { describe, it, afterEach } = window
+const { describe, it, beforeEach, afterEach } = window
 
 suppressConsoleLogs()
 
@@ -110,7 +111,20 @@ const cho = (name: string, text = '[G]Hello') => new File([text], name)
 const pdf = (name: string) => new File(['%PDF-'], name, { type: 'application/pdf' })
 
 describe('import-queue', () => {
+  let visited: string[]
+
+  beforeEach(() => {
+    visited = []
+    setRouter({
+      navigate: async (url: string) => {
+        visited.push(url)
+        return true
+      },
+    } as never)
+  })
+
   afterEach(async () => {
+    setRouter(null as never)
     await clearToasts()
   })
 
@@ -273,6 +287,31 @@ describe('import-queue', () => {
     expect(await text()).to.contain('The song from SongSelect: Import from SongSelect failed.')
     fromSongSelect({ type: 'SOMETHING_ELSE' })
     fromSongSelect(undefined)
+  })
+
+  it('goes straight to the steps of a song from the bookmarklet, unless there is something to see here first', async () => {
+    const { element, api, all, text } = await queue()
+    const metadata = { title: 'Holy', ccliNumber: '7115744', pickedKey: 'A' }
+    const whole = { chordproText: '[G]Holy', metadata, leadSheet: new ArrayBuffer(8) }
+    expect(all('.way')).to.have.length(2)
+    const sending = element.addFromSongSelect(whole)
+    await element.updateComplete
+    expect(all('.way'), 'it asks how to add one').to.have.length(0)
+    await sending
+    expect(visited).to.deep.equal(['/import-song/new-1'])
+    // (it is there to come back to)
+    expect(await text()).to.contain('Ready to import (1)')
+
+    // One with no lead sheet, one from an old bookmark, one that was not taken, and one the person did not wait for
+    await element.addFromSongSelect({ chordproText: '[G]x', metadata })
+    await element.addFromSongSelect({ ...whole, metadata: { title: 'Old' } })
+    api.failing = new UserError('no')
+    await element.addFromSongSelect(whole)
+    api.failing = null
+    const left = element.addFromSongSelect(whole)
+    element.remove()
+    await left
+    expect(visited).to.have.length(1)
   })
 
   it('says when a bookmark is an old one, and keeps what a newer one found SongSelect does not have', async () => {
