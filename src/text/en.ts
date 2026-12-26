@@ -154,18 +154,18 @@ help-home-ready-menu-text = The song library, your [preferences](/preferences), 
 help-import-intro-1 = Bring songs into your library from files, from text you paste, or straight from SongSelect. You need a connection, and to be signed in. Once a song is in your library, it works offline.
 help-import-ways-heading = Ways to import
 help-import-ways-files-label = Files
-help-import-ways-files-text = Choose one file, or many at once. A song from SongSelect needs two: its ChordPro and its lead sheet PDF, in the same key. The lead sheet is where the sheet music, the order and the melody’s range come from.
+help-import-ways-files-text = Open “From SongSelect” or “Other ChordPro”, and choose one file or many at once. A song from SongSelect needs two: its ChordPro and its lead sheet PDF, in the same key. The lead sheet is where the sheet music, the order and the melody’s range come from.
 help-import-ways-paste-label = Paste
-help-import-ways-paste-text = Copy the ChordPro text of a song from anywhere, paste it into the box and press Add.
+help-import-ways-paste-text = Copy the ChordPro text of a song from anywhere, paste it into the box under “Other ChordPro” and press Add.
 help-import-ways-songselect-label = SongSelect, in one click
-help-import-ways-songselect-text = On a computer, the bookmarklet sends the song you are looking at on SongSelect to Chordless, lead sheet and all. Open the last line of the page to set it up. You need your own SongSelect sign-in.
+help-import-ways-songselect-text = On a computer, the bookmarklet sends the song you are looking at on SongSelect to Chordless, lead sheet and all. Open “From SongSelect” to set it up. You need your own SongSelect sign-in.
 help-import-ways-email-label = A whole setlist
 help-import-ways-email-text = Forward a leader’s email, and [make a setlist from it](/import-setlist).
 help-import-where-heading = Before it is in your library
 help-import-where-library-label = Songs wait here first
 help-import-where-library-text = What you add waits on this page until you save it, on any device you sign in on, for 30 days. It says what a song still needs.
 help-import-where-setlist-label = Check it, then save it
-help-import-where-setlist-text = Open a song to see how it looks and the order it is sung in, and change the order if it is wrong. Then save it to your library, or to a setlist too. With many songs, “Save them all” saves those that need no checking.
+help-import-where-setlist-text = Open a song to see how it looks and the order it is sung in, and change the order if it is wrong. Then save it to your library, and add it to a setlist if you like. With many songs, “Save them all” saves those that need no checking.
 help-import-where-already-label = Already in your library?
 help-import-where-already-text = If the words or chords are different, Chordless shows you how, and asks what to do. Your own song stays as it is until you choose.
 
@@ -1304,7 +1304,7 @@ import-email-waiting =
         [one] 1 waiting to be made
        *[other] { $count } waiting to be made
     }
-import-songselect = Import from SongSelect (CCLI) with a bookmarklet
+import-songselect = On a computer: import in one click, with a bookmarklet
 
 # The songs waiting to be imported (docs/IMPORT_WIZARD.md): what has come from files, pasted text or SongSelect, and is not in a library yet.
 queue-intro = These songs are not in your library yet. They wait here, on any device you sign in on, for 30 days.
@@ -1360,8 +1360,19 @@ queue-look-differ = Its lead sheet and its ChordPro differ
 queue-look-order = Its order may be wrong
 queue-add-heading = Add songs
 queue-add-more = Add more songs
+# The two ways to add songs: each a heading with a line under it, which opens.
+queue-way-songselect = From SongSelect
+queue-way-songselect-text = Its ChordPro and its lead sheet
+queue-way-other = Other ChordPro
+queue-way-other-text = Files, or text you paste
 queue-files = Choose files
-queue-files-text = Choose ChordPro files and lead sheet PDFs, as many as you like. A song from SongSelect needs both, in the same key.
+queue-files-text = Choose ChordPro files, as many as you like.
+# The same, for songs from SongSelect.
+queue-files-both = Choose both files
+queue-files-songselect = Or choose the ChordPro and the lead sheet PDF of a song, in the same key. You can choose many songs at once.
+# A question that opens its answer, where a song from SongSelect is asked for both of its files.
+why-both = Why both?
+why-both-text = The ChordPro has the words and chords. The lead sheet has the melody, and the order the song is sung in. With both, you can show either one, and Chordless can check them against each other. It’s easiest to get them together now, in the same key.
 queue-paste-add = Add
 
 # The steps of importing one of those songs: checking it, and saving it.
@@ -1378,6 +1389,8 @@ check-next = Next
 # The answer to "Does this look right?" and "Is it sung in this order?"
 check-right = Looks right
 check-skip = Skip the checks
+# The same, where there is nothing after them but to save it.
+check-skip-save = Save without checking
 # Said by a screen reader for the bar at the top.
 check-step = Step { $n } of { $total }
 # The library has the song, with another chart. { $title } is the song.

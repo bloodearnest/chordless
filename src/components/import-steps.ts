@@ -281,6 +281,10 @@ export class ImportSteps extends LitElement {
         padding-inline: 0.5rem;
       }
 
+      .key {
+        margin-top: 1rem;
+      }
+
       .skip {
         display: block;
         margin: 1.25rem auto 0;
@@ -384,8 +388,14 @@ export class ImportSteps extends LitElement {
       ...(this.#asksKnown ? (['known'] as const) : []),
       'song',
       ...(this.#structure ? (['structure'] as const) : []),
-      'save',
+      // (with one library there is nothing to say but "Save", which the step before it does)
+      ...(this._spaces.length > 1 ? (['save'] as const) : []),
     ]
+  }
+
+  /** Whether a step is the last, whose button saves the song */
+  #isLast(step: Step): boolean {
+    return this.#steps.at(-1) === step
   }
 
   /** The version that will be the default of the two, which is the one the order is of */
@@ -404,6 +414,18 @@ export class ImportSteps extends LitElement {
   #next(): void {
     this._step = Math.min(this._step + 1, this.#steps.length - 1)
     this.#toTop()
+  }
+
+  /** A step is right: to the next, or it is saved */
+  #goOn(step: Step): void {
+    if (this.#isLast(step)) void this.#save()
+    else this.#next()
+  }
+
+  /** Neither how it looks nor its order is checked: a guessed order stays a guess */
+  #skip(): void {
+    if (this.#isLast('save')) this._step = this.#steps.length - 1
+    else void this.#save()
   }
 
   #back(): void {
@@ -453,7 +475,8 @@ export class ImportSteps extends LitElement {
     return {
       known: this._known === 'both' && this.#asksKnown ? kept : none.known,
       byDefault: preview.differ ? this._byDefault : null,
-      structure: this._structure && { of: this.#main, steps: this._structure },
+      // (one that has had every section taken out, and was then skipped, is no order)
+      structure: this._structure?.length ? { of: this.#main, steps: this._structure } : null,
     }
   }
 
@@ -525,16 +548,21 @@ export class ImportSteps extends LitElement {
           structure: () => this.#renderStructure(),
           save: () => this.#renderSave(),
         }[step]()}
-        ${
-          (step === 'song' || step === 'structure') && !this._editing
-            ? html`<button class="skip" @click=${() => (this._step = steps.length - 1)}>
-                ${t('check-skip')}
-              </button>`
-            : nothing
-        }
+        ${step !== 'save' && step !== 'known' && this.#isLast(step) && !this._editing ? this.#renderKey() : nothing}
+        ${this.#renderSkip(step)}
       </div>
       ${this._editing ? nothing : this.#renderFooter(step, at)}
     `
+  }
+
+  /** The way past the checks that are left: none where it would do what the button below it does */
+  #renderSkip(step: Step) {
+    const isCheck = step === 'song' || step === 'structure'
+    if (!isCheck || this._editing) return nothing
+    if (this.#isLast(step) && !(step === 'structure' && this.#isGuess)) return nothing
+    return html`<button class="skip" ?disabled=${this._saving} @click=${this.#skip}>
+      ${this.#isLast('save') ? t('check-skip') : t('check-skip-save')}
+    </button>`
   }
 
   #renderFooter(step: Step, at: number) {
@@ -542,15 +570,17 @@ export class ImportSteps extends LitElement {
       at === 0
         ? html`<a class="btn back" href=${LIST}>${t('check-to-list')}</a>`
         : html`<button class="btn back" @click=${this.#back}>${t('check-back')}</button>`
+    const right = (goOn: () => void, isOff = false) =>
+      html`<button class="btn primary next" ?disabled=${isOff || this._saving} @click=${goOn}>
+        ${this._saving ? t('check-saving') : this.#isLast(step) ? t('check-save') : t('check-right')}
+      </button>`
     const forward = {
       known: () =>
         this._known === 'skip'
           ? html`<button class="btn danger next" ?disabled=${this._saving} @click=${this.#discard}>${t('check-discard')}</button>`
           : html`<button class="btn primary next" ?disabled=${!this._known} @click=${this.#next}>${t('check-next')}</button>`,
-      song: () =>
-        html`<button class="btn primary next" @click=${this.#next}>${t('check-right')}</button>`,
-      structure: () =>
-        html`<button class="btn primary next" ?disabled=${this._structure?.length === 0} @click=${this.#confirmStructure}>${t('check-right')}</button>`,
+      song: () => right(() => this.#goOn('song')),
+      structure: () => right(() => this.#confirmStructure(), this._structure?.length === 0),
       save: () =>
         html`<button class="btn primary next" ?disabled=${this._saving} @click=${this.#save}>
           ${this._saving ? t('check-saving') : this.#isSame ? t('check-next') : t('check-save')}
@@ -744,7 +774,7 @@ export class ImportSteps extends LitElement {
   /** The order is right. One guessed from a chart is kept as checked, which is what lists it beside the song in a setlist */
   #confirmStructure(): void {
     if (this.#isGuess) this._structure = stepsOf(this.#shown.runs)
-    this.#next()
+    this.#goOn('structure')
   }
 
   #renderStructure() {
@@ -786,12 +816,20 @@ export class ImportSteps extends LitElement {
 
   // -- saving it --
 
+  /** The key it is saved in, on the last step */
+  #renderKey() {
+    const key = keyOfChart((this._preview as ImportPreview).read.chordproText)
+    if (!key) return nothing
+    return html`<p class="quiet key">
+      ${this.#whole?.import.songSelect ? t('check-save-key-songselect', { key }) : t('check-save-key', { key })}
+    </p>`
+  }
+
   #renderSave() {
-    const { title, chordproText } = (this._preview as ImportPreview).read
-    const own = keyOfChart(chordproText)
+    const { title } = (this._preview as ImportPreview).read
     return html`
       <h2>${this.#isSame ? t('check-same', { title }) : t('check-save-heading', { title })}</h2>
-      <p class="quiet">${this.#isSame ? t('check-same-help') : own ? (this.#whole?.import.songSelect ? t('check-save-key-songselect', { key: own }) : t('check-save-key', { key: own })) : ''}</p>
+      ${this.#isSame ? html`<p class="quiet">${t('check-same-help')}</p>` : this.#renderKey()}
       ${renderImportTarget({
         spaces: this._spaces,
         value: this._spaceId,

@@ -5,7 +5,10 @@
 import { expect, fixture, html } from '@open-wc/testing'
 import type { ImportSteps } from '../src/components/import-steps.ts'
 import '../src/components/import-steps.ts'
-import type { StructureEditor } from '../src/components/structure-editor.ts'
+import {
+  type StructureEditor,
+  StructureEditorChangeEvent,
+} from '../src/components/structure-editor.ts'
 import { type ChordlessDB, openSpace } from '../src/js/db.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import { setRouter } from '../src/js/navigation.ts'
@@ -92,10 +95,10 @@ describe('import-steps', () => {
       has: (selector: string) => root.querySelector(selector) !== null,
       step: () => $('.body').dataset.step,
       text: () => must(root.textContent).replace(/\s+/g, ' '),
-      /** Press Save, and wait until it goes on */
-      save: async () => {
+      /** Press Save, or the way past the checks, and wait until it goes on */
+      save: async (button = '.next') => {
         const from = visited.length
-        $('.next').click()
+        $(button).click()
         await waitUntil(() => visited.length > from, 'It was not saved')
         await waitUntil(() => removed.length || shownToast())
       },
@@ -115,7 +118,7 @@ describe('import-steps', () => {
   it('shows a new song and its order, and saves nothing until it is told to', async () => {
     const { step, press, $, text, save, removed, kept, has } = await steps(waiting('Holy'))
     expect(step()).to.equal('song')
-    expect($('.steps').getAttribute('aria-label')).to.equal('Step 1 of 3')
+    expect($('.steps').getAttribute('aria-label')).to.equal('Step 1 of 2')
     expect(text()).to.contain('Does Holy look right?')
     expect(has('input[name="default"]'), 'the two agree: nothing to choose').to.equal(false)
     expect($('#tab-sheet').getAttribute('aria-selected')).to.equal('true')
@@ -124,13 +127,16 @@ describe('import-steps', () => {
     await press('#tab-chart')
     expect(has('song-display')).to.equal(true)
 
+    expect(text()).to.not.contain('It is saved in C')
     await press('.next')
     expect(step()).to.equal('structure')
-    await press('.next')
-    expect(step()).to.equal('save')
+    // (the last step says so, and has nothing to skip)
     expect(text()).to.contain('It is saved in C, as its original key.')
+    expect($('.next').textContent).to.contain('Save')
+    expect(has('.skip')).to.equal(false)
     await press('.back')
-    expect(step()).to.equal('structure')
+    expect(step()).to.equal('song')
+    expect($('.next').textContent).to.contain('Looks right')
     await press('.next')
     expect(await songs()).to.have.length(0)
 
@@ -214,10 +220,13 @@ describe('import-steps', () => {
   })
 
   it('leaves a guess as a guess when the checks are skipped', async () => {
-    const { step, press, save } = await steps(own('Skipped'))
-    await press('.skip')
-    expect(step()).to.equal('save')
-    await save()
+    const { $, press, save } = await steps(own('Skipped'))
+    expect($('.skip').textContent).to.contain('Save without checking')
+    // (on the guess itself too, though every section was taken out of it: that is no order)
+    await press('.next')
+    const editor = $('structure-editor') as StructureEditor
+    editor.dispatchEvent(new StructureEditorChangeEvent([]))
+    await save('.skip')
     expect(structureOf(must((await songs())[0]))).to.contain('chart: ')
   })
 
@@ -232,15 +241,13 @@ describe('import-steps', () => {
     expect(first.text()).to.contain('The lead sheet and the ChordPro differ in')
     expect(first.text()).to.contain('Which should be the default?')
     expect((first.$('input[value="sheet"]') as HTMLInputElement).checked).to.equal(true)
-    await first.press('.skip')
-    await first.save()
+    await first.save('.skip')
     expect(must((await songs())[0]).importSource).to.equal('songselect-lead-sheet')
 
     const second = await steps(differ('Differs too'))
     await second.choose('chart')
     expect(second.$('#tab-chart').getAttribute('aria-selected')).to.equal('true')
-    await second.press('.skip')
-    await second.save()
+    await second.save('.skip')
     const made = (await db.getAllSongs()).filter(({ title }) => title === 'Differs too')
     expect(made).to.have.length(2)
     const main = must(made.find(({ isDefault }) => isDefault))
@@ -281,8 +288,7 @@ describe('import-steps', () => {
         select.value = which
         select.dispatchEvent(new Event('change'))
         await press('.next')
-        await press('.skip')
-        await save()
+        await save('.skip')
         const versions = await db.getSongVariants(before.id)
         expect(versions).to.have.length(2)
         expect(must(versions.find(({ uuid }) => uuid === before.uuid)).isDefault).to.equal(
@@ -296,8 +302,7 @@ describe('import-steps', () => {
       const { choose, press, save } = await steps(own('Replaced'))
       await choose('update')
       await press('.next')
-      await press('.skip')
-      await save()
+      await save('.skip')
       const [song, ...others] = await songs()
       expect(others).to.have.length(0)
       expect(must(song).uuid).to.equal(before.uuid)
@@ -350,12 +355,11 @@ describe('import-steps', () => {
         { importSource: 'file' },
         db
       )
-      const { step, press, save } = await steps(
+      const { step, save } = await steps(
         own('Moved', '{title: Moved}\n{key: C}\n\n[C]Hello [F]there')
       )
       expect(step()).to.equal('song')
-      await press('.skip')
-      await save()
+      await save('.skip')
       const [song, ...others] = await songs()
       expect(others).to.have.length(0)
       expect(must(song).key).to.equal('C')
@@ -363,10 +367,8 @@ describe('import-steps', () => {
   })
 
   it('goes on to ask about a setlist once it is saved, in the key picked on SongSelect', async () => {
-    const { press, save, element, $ } = await steps(waiting('Picked', {}, { pickedKey: 'D' }))
-    await press('.skip')
-    expect($('.next').textContent).to.contain('Save')
-    await save()
+    const { save, element } = await steps(waiting('Picked', {}, { pickedKey: 'D' }))
+    await save('.skip')
     const [song] = await songs()
     expect(visited).to.deep.equal([
       savedSongsUrl({
@@ -377,9 +379,8 @@ describe('import-steps', () => {
   })
 
   it('takes nobody away from another page they have gone to while it was saved', async () => {
-    const { element, press, $, removed } = await steps(own('Left'))
-    await press('.skip')
-    $('.next').click()
+    const { element, $, removed } = await steps(own('Left'))
+    $('.skip').click()
     element.remove()
     await waitUntil(() => removed.length)
     await waitUntil(() => !element._saving)
@@ -394,17 +395,20 @@ describe('import-steps', () => {
       updated_at: '',
     }
     try {
-      const { element, press, step, save } = await steps(
+      const { element, save } = await steps(
         waiting('Only a title', { chordpro: '{title: Only a title}\n{key: C}\n' })
       )
       expect(element._preview?.differ).to.equal(false)
-      await press('.skip')
-      await save()
+      await save('.skip')
       expect(must((await songs())[0]).importUser).to.equal('Jo')
       const empty = await steps(own('Nothing', '{title: Nothing}\n{key: C}\n'))
-      await empty.press('.next')
-      expect(empty.step(), 'there is no order to check').to.equal('save')
-      expect(step()).to.equal('save')
+      expect(empty.has('.steps'), 'there is no order to check').to.equal(false)
+      expect(empty.has('.skip')).to.equal(false)
+      expect(empty.has('.key')).to.equal(true)
+      const keyless = await steps(own('Keyless', '{title: Keyless}\n'))
+      expect(keyless.has('.key'), 'it has none to say').to.equal(false)
+      await empty.save()
+      expect((await songs()).map(({ title }) => title)).to.include('Nothing')
     } finally {
       uninstall()
     }
@@ -423,7 +427,7 @@ describe('import-steps', () => {
   })
 
   it('asks for the key of a chart that does not say it, and shows the song in it', async () => {
-    const { element, has, $, press, save } = await steps(
+    const { element, has, $, save } = await steps(
       own('Numbers', '{title: Numbers}\n\n{comment: Verse}\n[1]One [4]four\n')
     )
     const choose = async (value: string) => {
@@ -437,8 +441,7 @@ describe('import-steps', () => {
     await waitUntil(() => element._preview?.read.chordproText.includes('{key: G}'))
     await element.updateComplete
     expect(has('#no-key')).to.equal(false)
-    await press('.skip')
-    await save()
+    await save('.skip')
     expect(must((await songs())[0]).key).to.equal('G')
   })
 
@@ -446,7 +449,7 @@ describe('import-steps', () => {
     const text = chartText('Arranged', { head: '{ccli_license: 123}' })
     const { element, press, save, text: said } = await steps(own('Arranged', text))
     expect(element._preview?.read.origin).to.equal('manual')
-    await press('.skip')
+    await press('.next')
     expect(said()).to.contain('Its original key is C.')
     await save()
     expect(must((await songs())[0]).importSource).to.equal('manual')
@@ -456,9 +459,8 @@ describe('import-steps', () => {
     const licensed = (title: string, licence: string) =>
       waiting(title, { chordpro: chartText(title, { head: `{ccli_license: ${licence}}` }) })
     const save = async (whole: WaitingImport) => {
-      const { press, save } = await steps(whole)
-      await press('.skip')
-      await save()
+      const { save } = await steps(whole)
+      await save('.skip')
       return (await getSpaceById(db.spaceId))?.ccliLicence
     }
     expect(await save(waiting('Unlicensed'))).to.equal(undefined)
@@ -471,8 +473,17 @@ describe('import-steps', () => {
     spaces.push(other.id)
     const otherDb = await openSpace(other.id)
     await createSong(chartText('Elsewhere', { chord: 'G' }), { importSource: 'file' }, otherDb)
-    const { element, press, $, step } = await steps(own('Elsewhere'))
+    const { element, press, $, step, text } = await steps(own('Elsewhere'))
+    // (which library is a step of its own, where there is more than one)
+    expect($('.steps').getAttribute('aria-label')).to.equal('Step 1 of 3')
+    await press('.next')
+    await press('.next')
+    expect(step()).to.equal('save')
+    await press('.back')
+    expect($('.skip').textContent).to.contain('Skip the checks')
     await press('.skip')
+    expect(step()).to.equal('save')
+    expect(text()).to.contain('Its original key is C.')
     const select = $('.space') as HTMLSelectElement
     select.value = other.id
     select.dispatchEvent(new Event('change'))
@@ -482,14 +493,13 @@ describe('import-steps', () => {
   })
 
   it('waits for the server before it goes to the song, and says that it is saving', async () => {
-    const { element, press, $, removed } = await steps(own('Slow'))
+    const { element, $, removed } = await steps(own('Slow'))
     let sent: (() => void) | undefined
     element.keep = () =>
       new Promise<void>(resolve => {
         sent = resolve
       })
-    await press('.skip')
-    $('.next').click()
+    $('.skip').click()
     await waitUntil(() => element._saving)
     await waitUntil(async () => (await songs()).length === 1)
     await element.updateComplete
@@ -503,13 +513,12 @@ describe('import-steps', () => {
   })
 
   it('goes on waiting, and says so, when it does not reach the server, and can be sent again', async () => {
-    const { element, press, $, removed } = await steps(waiting('Not sent'))
+    const { element, $, removed } = await steps(waiting('Not sent'))
     const { keep } = element
     element.keep = async () => {
       throw new Error('down')
     }
-    await press('.skip')
-    $('.next').click()
+    $('.skip').click()
     await waitUntil(() => shownToast())
     expect(must(shownToast()).message).to.contain('not on the server')
     expect(await songs()).to.have.length(2)
@@ -520,7 +529,7 @@ describe('import-steps', () => {
   })
 
   it('says when it could not be saved or removed, with a way to try again', async () => {
-    const { element, press, $ } = await steps(own('Full'))
+    const { element, $ } = await steps(own('Full'))
     const { saveLibraryBundle, saveChordPro, saveSong } = Object.getPrototypeOf(db)
     const proto = Object.getPrototypeOf(db)
     const full = async () => {
@@ -528,8 +537,7 @@ describe('import-steps', () => {
     }
     Object.assign(proto, { saveLibraryBundle: full, saveChordPro: full, saveSong: full })
     try {
-      await press('.skip')
-      $('.next').click()
+      $('.skip').click()
       await waitUntil(() => shownToast())
     } finally {
       Object.assign(proto, { saveLibraryBundle, saveChordPro, saveSong })
