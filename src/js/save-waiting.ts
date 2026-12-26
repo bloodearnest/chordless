@@ -3,10 +3,16 @@ import type { ChordProRecord, SongRecord } from './data-types.ts'
 import type { ChordlessDB } from './db.ts'
 import { pairOf } from './derived-rows.ts'
 import type { ImportPreview } from './preview-import.ts'
-import { type DuplicateChoice, saveDuplicate, saveNew, sheetVersionOf } from './save-import.ts'
+import {
+  type DuplicateChoice,
+  saveDuplicate,
+  saveNew,
+  sheetVersionOf,
+  updatesWithoutAsking,
+} from './save-import.ts'
 import { readMusicXml } from './score-musicxml-read.ts'
 import { type FormDocument, formDocument, isCurrent } from './song-form-document.ts'
-import { formOf, partsOf, withEdited } from './song-structures.ts'
+import { formOf, partsOf, songStructures, withEdited } from './song-structures.ts'
 import { makeDefault } from './song-versions.ts'
 
 /** Which of a song's two versions one is */
@@ -20,6 +26,37 @@ export interface ImportChoices {
   /** The order the song is sung in, as the parts of the previewed version's form: null to leave it as it was worked out */
   structure: { of: VersionName; steps: string[] } | null
 }
+
+/** Whether the library has the song with this very chart */
+export const isSameSong = ({ read }: ImportPreview): boolean =>
+  read.existing?.comparison.verdict === 'identical'
+
+/** Whether the library has the song with a chart that a person has to choose between */
+export function asksKnown(preview: ImportPreview): boolean {
+  const { existing, origin } = preview.read
+  if (!existing || isSameSong(preview)) return false
+  return !updatesWithoutAsking({ ...existing, source: origin })
+}
+
+/** Why a song is for a person to look at before it is saved: the library's own copy, a lead sheet that differs, or an order that may be wrong */
+export type Look = 'known' | 'differ' | 'order'
+
+/** Why a song should be looked at, or null for one that can be saved as it is */
+export function lookAt(preview: ImportPreview): Look | null {
+  if (isSameSong(preview)) return null
+  if (asksKnown(preview)) return 'known'
+  if (preview.differ) return 'differ'
+  // (an order guessed from a chart alone is saved as the guess it is, and is shown to nobody until someone has checked it)
+  const structures = songStructures(preview.sheet?.form)?.structures ?? []
+  return structures.some(({ isDefault, sure }) => isDefault && !sure) ? 'order' : null
+}
+
+/** What is chosen for a song that nothing is asked of */
+export const nothingAsked = (preview: ImportPreview): ImportChoices => ({
+  known: preview.read.existing && !isSameSong(preview) ? 'update' : null,
+  byDefault: null,
+  structure: null,
+})
 
 /** Steps as the parts of another form of the same text: a form that is worked out again gives its parts new ids, in the same order */
 export function stepsIn(from: FormDocument, to: FormDocument, steps: string[]): string[] | null {

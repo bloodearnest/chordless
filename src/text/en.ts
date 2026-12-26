@@ -67,6 +67,8 @@ toast-setlist-create-failed = Couldn't create the setlist.
 toast-range-save-failed = Couldn't save the melody range.
 # A song waiting to be imported could not be saved on this device. { $title } is the song.
 toast-import-save-failed = Couldn't save { $title }.
+# Some of the songs waiting to be imported could not be saved. Those that were are off the list.
+toast-queue-save-failed = Couldn't save all the songs.
 # A song waiting to be imported could not be taken off the list. { $title } is the song.
 toast-queue-remove-failed = Couldn't remove { $title } from the list.
 # A song's structure (the order its sections are sung in) could not be saved on this device.
@@ -1431,6 +1433,21 @@ queue-remove-named = Remove { $title }
 # × was pressed: the button that does it, and the one that does not.
 queue-remove-now = Remove it
 queue-keep = Keep it
+# Saves every ready song that has nothing to be asked of it, at once.
+queue-save-all = Save them all
+queue-save-all-help = Any that you should look at first stay here, and say why.
+# { $n } is the song being saved, of { $total }.
+queue-saving = Saving song { $n } of { $total }…
+# { $count } is how many songs were saved.
+queue-saved = { $count ->
+    [0] No songs were saved: look at each of these first.
+    [one] 1 song is in your library.
+   *[other] { $count } songs are in your library.
+}
+# Why a song was not saved with the others: open it to look at it.
+queue-look-known = You already have it, with another chart
+queue-look-differ = Its lead sheet and its ChordPro differ
+queue-look-order = Its order may be wrong
 queue-add-heading = Add songs
 queue-add-more = Add more songs
 queue-files = Choose files

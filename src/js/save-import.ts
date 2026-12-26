@@ -11,6 +11,7 @@ import { type ImportedSheet, importLeadSheet } from './lead-sheet-import.ts'
 import type { ChartComparison } from './library-repair.ts'
 import type { ReadSong } from './read-import.ts'
 import type { Score } from './score.ts'
+import { isSongSelects, SONGSELECT } from './song-source.ts'
 import { createSong, importAsOriginal, importAsVariant, replaceSong } from './song-utils.ts'
 
 /**
@@ -155,4 +156,20 @@ export async function saveDuplicate(
   const text = choice === 'use-existing' ? (item.existingText as string) : item.chordproText
   const kept = await keepSheet(db, chart, text, item.sheetScore, item.notes)
   return { ...kept, song: playedOf(song, kept.sheet), chart }
+}
+
+/**
+ * Whether a song the library has is updated with no question: it is the same song (the same
+ * words and chords, whatever else differs, even the key), and the chart coming is no less the
+ * authority than the library's: a chart from SongSelect is not replaced by one that is not
+ */
+export function updatesWithoutAsking({
+  comparison,
+  chart,
+  source,
+}: Pick<DuplicateSong, 'comparison' | 'chart' | 'source'>): boolean {
+  const verdict = comparison?.verdict
+  const sameSong = verdict === 'same-chart' || verdict === 'other-key'
+  const lesser = isSongSelects(chart as SongRecord) && source !== SONGSELECT
+  return sameSong && !lesser
 }

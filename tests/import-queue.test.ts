@@ -39,6 +39,9 @@ function fakeApi(songs: WaitingSong[] = []) {
       if (api.failing) throw api.failing
       return [...api.songs]
     },
+    async get(): Promise<never> {
+      throw new Error('No song is opened in these tests')
+    },
     async add(file: SongFileToAdd) {
       if (api.failing) throw api.failing
       api.added.push(file)
@@ -260,7 +263,7 @@ describe('import-queue', () => {
     const { api, element, text } = await queue([song('1')])
     element._songs = null
     const { add } = api
-    let send = () => {}
+    let send: (() => void) | undefined
     api.add = async file => {
       await new Promise<void>(resolve => {
         send = resolve
@@ -272,7 +275,8 @@ describe('import-queue', () => {
     await element.load()
     expect(element._songs, 'the list waits for the file').to.equal(null)
     expect(await text()).to.contain('Reading the song…')
-    send()
+    await waitUntil(() => send)
+    must(send)()
     await adding
     expect(must(element._songs as WaitingSong[] | null).map(({ id }) => id)).to.deep.equal([
       'new-1',
@@ -309,7 +313,7 @@ describe('import-queue', () => {
   it('does not bring back a song removed while the list was being read', async () => {
     const { $, api, element } = await queue([song('1'), song('2')])
     const { list } = api
-    let answer = () => {}
+    let answer: (() => void) | undefined
     api.list = async () => {
       const old = await list()
       await new Promise<void>(resolve => {
@@ -318,13 +322,13 @@ describe('import-queue', () => {
       return old
     }
     const reading = element.load()
-    await waitUntil(() => String(answer) !== '() => {}')
+    await waitUntil(() => answer)
     $('[data-id="1"] .remove').click()
     await element.updateComplete
     $('[data-id="1"] .remove-now').click()
     await waitUntil(() => element._songs?.length === 1)
     api.list = list
-    answer()
+    must(answer)()
     await reading
     await waitUntil(() => element._songs)
     expect(element._songs?.map(({ id }) => id)).to.deep.equal(['2'])

@@ -10,7 +10,7 @@ import type { ImportedSheet } from '../js/lead-sheet-import.ts'
 import type { ChartComparison } from '../js/library-repair.ts'
 import type { DuplicateChoice } from '../js/save-import.ts'
 import type { Score } from '../js/score.ts'
-import { describeOrigin, isSongSelects, SONGSELECT } from '../js/song-source.ts'
+import { describeOrigin } from '../js/song-source.ts'
 import { t } from '../js/text.ts'
 import type { ChartLabel } from './chart-diff.ts'
 
@@ -100,18 +100,6 @@ export function suggested(item: ImportItem): DuplicateChoice | null {
     default:
       return null
   }
-}
-
-/**
- * Whether a song the library has is updated with no question: it is the same song (the same
- * words and chords, whatever else differs, even the key), and the chart coming is no less the
- * authority than the library's: a chart from SongSelect is not replaced by one that is not
- */
-export function updatesWithoutAsking(item: ImportItem): boolean {
-  const verdict = item.comparison?.verdict
-  const sameSong = verdict === 'same-chart' || verdict === 'other-key'
-  const lesser = isSongSelects(item.chart as SongRecord) && item.source !== SONGSELECT
-  return sameSong && !lesser
 }
 
 /** One song the library has: how the charts compare, and what to do. `alone`: the page is about this one song, so it says its range here (a list of songs does) */

@@ -10,7 +10,6 @@ import { type ChordlessDB, createSetlist, openSpace } from '../src/js/db.ts'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import { setRouter } from '../src/js/navigation.ts'
 import { stepsIn } from '../src/js/save-waiting.ts'
-import { writeMusicXml } from '../src/js/score-musicxml.ts'
 import { formDocument } from '../src/js/song-form-document.ts'
 import type { WaitingImport } from '../src/js/song-imports.ts'
 import { formOf, songStructures, summaryOf } from '../src/js/song-structures.ts'
@@ -19,58 +18,12 @@ import { createSpace, deleteSpace } from '../src/js/space.ts'
 import { UserError } from '../src/js/utils/errors.ts'
 import { installFakeAuthWorker } from './fake-auth-worker.ts'
 import { must } from './must.ts'
-import { measure as m, melodyOf } from './score-build.ts'
 import { clearToasts, shownToast, suppressConsoleLogs, waitUntil } from './test-helpers.ts'
+import { chartText, own, VERSE, waiting } from './waiting-songs.ts'
 
 const { describe, it, beforeEach, afterEach } = window
 
 suppressConsoleLogs()
-
-const VERSE = 'Holy is the Lord our God'
-const CHORUS = 'Sing to him for evermore'
-const line = (words: string) => words.split(' ')
-/** A lead sheet of a verse and a chorus, the verse sung again after it (its second time is a box of its own) */
-const sheetOf = (chorus = CHORUS) => {
-  const bars = (from: number, words: string, section: string) => {
-    const [a, b, c, d, e, f] = line(words)
-    return [
-      m(from, [`C4:1:${a}`, `D4:1:${b}`, `E4:2:${c}`], { section, chords: [[0, 'C']] }),
-      m(from + 1, [`F4:1:${d}`, `G4:1:${e ?? 'la'}`, `E4:2:${f ?? 'la'}`], { chords: [[0, 'F']] }),
-    ]
-  }
-  return writeMusicXml(
-    melodyOf('Holy', [
-      ...bars(1, VERSE, 'VERSE 1'),
-      ...bars(3, chorus, 'CHORUS'),
-      ...bars(5, VERSE, 'VERSE 1'),
-    ])
-  )
-}
-const chartText = (title: string, { chorus = CHORUS, chord = 'C', head = '' } = {}) =>
-  `{title: ${title}}\n{key: C}\n${head}\n{comment: Verse 1}\n[${chord}]${VERSE}\n\n{comment: Chorus}\n[C]${chorus}\n`
-
-const waiting = (title: string, over: Partial<WaitingImport> = {}, song = {}): WaitingImport => ({
-  import: {
-    id: '01WAITING0000000000000000A',
-    version: 2,
-    createdAt: '',
-    expiresAt: '',
-    title,
-    ccli: null,
-    songSelect: true,
-    pickedKey: null,
-    lacks: [],
-    chart: { key: 'C', name: null },
-    sheet: { key: 'C', name: null },
-    ...song,
-  },
-  chordpro: chartText(title),
-  musicxml: sheetOf(),
-  ...over,
-})
-/** A song of somebody's own: a ChordPro, and no lead sheet */
-const own = (title: string, chordpro = chartText(title)) =>
-  waiting(title, { chordpro, musicxml: null }, { songSelect: false, sheet: null })
 
 describe('import-steps', () => {
   let before: string | null
@@ -481,7 +434,7 @@ describe('import-steps', () => {
 
   it('waits for the server before it goes to the song, and says that it is saving', async () => {
     const { element, press, $, removed } = await steps(own('Slow'))
-    let sent = () => {}
+    let sent: (() => void) | undefined
     element.keep = () =>
       new Promise<void>(resolve => {
         sent = resolve
@@ -494,8 +447,8 @@ describe('import-steps', () => {
     expect($('.next').textContent).to.contain('Saving…')
     expect(($('.next') as HTMLButtonElement).disabled).to.equal(true)
     expect(visited).to.have.length(0)
-    await waitUntil(() => String(sent) !== '() => {}')
-    sent()
+    await waitUntil(() => sent)
+    must(sent)()
     await waitUntil(() => visited.length)
     expect(removed).to.have.length(1)
   })

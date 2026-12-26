@@ -214,6 +214,9 @@ async function readChart(bytes: ArrayBuffer, said: Said): Promise<Arrival> {
     throw new Refusal(400, 'That is not a text file')
   }
   if (!text.trim() || text.includes('\0')) throw new Refusal(400, 'That is not a ChordPro chart')
+  // (what SongSelect answers in place of a chart it has not got, which can be saved as a file)
+  if (/^\s*no chordpro for this song\W*$/i.test(text))
+    throw new Refusal(422, 'SongSelect has no ChordPro for this song')
   // (loaded only now, as the reader of PDFs is: most of what the Worker does needs neither)
   const { ChordProParser } = await import('../../src/js/parser.ts')
   const { metadata } = new ChordProParser().parse(text)

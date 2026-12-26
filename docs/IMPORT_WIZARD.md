@@ -113,6 +113,10 @@ The daily job (`runDaily`) removes the rows that have expired, and files with no
 - It **replaces** one the song has already only if it is the same file, or both are SongSelect's own of one CCLI number. Otherwise it is a song of its own: two people's charts of one
   song are two charts, and neither is lost. A person can put a file in a song themselves (`?import=<id>`), which replaces what is there.
 - A PDF in which no lead sheet can be read is refused, until slice 5 reads a chord sheet's.
+
+**"Save them all"** (built, `src/js/save-ready.ts`) saves every ready song that nothing has to be asked of, in one press: new, or the same song as the library's, its two files agreeing and its order sure (`lookAt`). The others stay, and say
+why: the library has another chart, the two differ, or the order may be wrong. A song with no lead sheet is saved with its order as the guess it is. They are sent twenty at a time, so what is sent is done with if the page is closed.
+
 - A lead sheet's title and key are read as its music is (`readScorePdf`), not from the PDF's text, whose first words are the first ones sung and which does not say the key. The key is
   the major one of its signature, so a sheet in B minor says D.
 - An account can have 500 songs waiting.
@@ -132,7 +136,7 @@ Each is its own branch and pull request.
 | 2a | **The queue on the server (built, not used yet).** The table's routes, the files in R2 and the daily sweep (`worker/src/song-imports.ts`) | the files of a song find each other, from two devices at once, and nobody else sees them |
 | 2b | **The queue in the app (the list is built, and not linked to).** `/import-queue` (`src/components/import-queue.ts`): the list, what each song needs (`needOf`, `src/js/waiting-song.ts`) and every way in. It takes the place of `/import-song`, with the privacy page, **when slice 3 is ready** (the owner, 2026-12-25): alone it is one more press with nothing to look at | a song sent from one device is listed on another, and a closed tab loses nothing |
 | 3 | **What you have, check, structure, save (built, and not linked to).** Steps 2 to 5, at `/import-queue/<id>` (`src/components/import-steps.ts`): what the song will be is worked out by `src/js/preview-import.ts`, with the functions that save it, and saved by `src/js/save-waiting.ts` | a new song goes through them on a 320px screen, and nothing is written before the last |
-| 4 | **What came, and taking the import page's place.** Step 1 (the original key, "This is our own arrangement", a file that says there is no ChordPro); saving every song that is ready at once; a new setlist from the last step; the privacy page and the help. `/import-song` then goes to the queue, and the bookmarklet says which files SongSelect does not have | a SongSelect song without its lead sheet waits, and says why; 140 songs are one press |
+| 4 | **What came, and taking the import page's place.** Step 1 (the original key, "This is our own arrangement", a file that says there is no ChordPro); **saving every song that is ready at once (built)**; a new setlist from the last step; the privacy page and the help. `/import-song` then goes to the queue, and the bookmarklet says which files SongSelect does not have | a SongSelect song without its lead sheet waits, and says why; 140 songs are one press |
 | 5 | **The chord sheet's PDF.** Its reader is measured on the PDFs above, on the owner's computer | a PDF of each kind makes a song |
 | 6 | **Tidying.** "Add lead sheet" goes through the same steps, and the staging under a library is taken away | one way to read a PDF |
 
@@ -140,6 +144,9 @@ Songs already in the library are not affected: "Add lead sheet" completes one wi
 
 **Saving works out the order a song is sung in** (`library_songs.form`), for both its versions. The import page of today does not: until slice 4, a song imported there has no
 structure until `scripts/backfill-song-forms.ts` is run, and one whose row becomes its lead sheet's version loses the one it had.
+
+**The whole export was imported with one press on 2026-12-26**, against a real Worker on a computer: 278 files taken in 16 s, and 135 of 141 songs saved in 64 s, with the order of all 266 versions and all the PDFs. The six left were the three that differ and the three whose order may be
+wrong. (Four of those saved were the files above that say there is no ChordPro, which are refused since.)
 
 **Tried from start to finish on 2026-12-26**, with real SongSelect files, against the Worker and a database of its own (`just db-local`, then the dev server on a port of its own, signed in with the code it
 prints): four songs uploaded and paired, three saved, both versions of each on the server with their orders and the PDF, and the fourth still there to a second device. It found what stand-ins for the
@@ -152,5 +159,5 @@ wrong (`ending-mark`).
 
 - **Downloading both files on an iPhone, an iPad and an Android tablet**, and choosing them in Chordless. It is the way in where the bookmarklet is awkward, and it has not been tried (TODO). If it is easy, import by email is not needed.
 - **What SongSelect answers for a song with no lead sheet.** The bookmarklet must tell that from a download that failed, or a passing fault would let a song through without one.
-- **SongSelect's answer for a song with no ChordPro can be saved as a file** ("no chordPro for this song", 4 in the export). The queue takes it for a chart; slice 4 should say what it is.
+- **SongSelect's answer for a song with no ChordPro can be saved as a file** ("no chordPro for this song", 4 in the export). Such a file is refused, with that reason.
 - **A bookmark keeps the code it was made with**, so an old one says nothing of what SongSelect lacks. Such a song waits, and the page asks for the bookmark to be set up again.
