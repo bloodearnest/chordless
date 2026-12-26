@@ -85,7 +85,7 @@ export class SetlistHeader {
   songForInfo: RuntimeSong | null = null
   /** The key the capo picker last worked from, for a song with none of its own */
   #capoKey = ''
-  /** What the overview's band says (the leader and the type) */
+  /** What the line above the overview's songs says (the leader and the type) */
   #subheader = ''
   constructor(host: HeaderHost) {
     this.host = host
@@ -234,7 +234,7 @@ export class SetlistHeader {
   }
 
   /**
-   * What the band at the top of the overview says: who leads the setlist, and the kind of service (which
+   * What the line above the overview's songs says: who leads the setlist, and the kind of service (which
    * is in the header already, under the date, when the setlist has no name). A song has none.
    */
   async #showSubheader(setlist: Setlist | null) {
@@ -254,13 +254,22 @@ export class SetlistHeader {
     }
   }
 
-  /** Give the overview what its band says (the page calls it when the overview is made) */
+  /** Give the overview its line (the page calls it when the overview is made) */
   refreshSubheader() {
     const overview = this.host.overview.component
-    if (!overview) return
-    overview.subheader = this.#subheader
-    overview.shareable = Boolean(this.#find('#setlist-share'))
-    overview.shared = Boolean(this.#find<SetlistShare>('#setlist-share')?.shared)
+    if (overview) overview.subheader = this.#subheader
+  }
+
+  /**
+   * The header's share button: on the overview only, and lit while the setlist is shared. A received share has no share dialog, so
+   * its button is a printer
+   */
+  refreshShareButton() {
+    const appHeader = this.#find<AppHeader>('#app-header')
+    if (!appHeader) return
+    const dialog = this.#find<SetlistShare>('#setlist-share')
+    appHeader.shareAction = this.#song ? '' : dialog ? 'share' : 'print'
+    appHeader.shared = Boolean(dialog?.shared)
   }
 
   #showContent(song: RuntimeSong | null) {
@@ -354,9 +363,10 @@ export class SetlistHeader {
     this.showCurrentCapo()
   }
 
-  /** The page changed between the overview and a song: the live icon says whether it can lead (the band's buttons are the overview's) */
+  /** The page changed between the overview and a song: the live icon says whether it can lead, and the share button is the overview's */
   showButtons() {
     this.refreshLive()
+    this.refreshShareButton()
     this.refreshSubheader()
   }
 

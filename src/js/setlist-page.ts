@@ -2,6 +2,7 @@ import {
   type AppHeader,
   EditModeToggleEvent,
   HeaderInfoClickEvent,
+  HeaderShareClickEvent,
 } from '../components/app-header.ts'
 import type { AppModal } from '../components/app-modal.ts'
 import { CapoChangeEvent, type CapoSelector } from '../components/capo-selector.ts'
@@ -21,9 +22,12 @@ import {
   SetlistInfoMoveEvent,
   SetlistInfoSaveEvent,
 } from '../components/setlist-info-dialog.ts'
-import { OverviewPrintEvent, OverviewShareEvent } from '../components/setlist-overview.ts'
 import { PrintRequestEvent, type SetlistPrintDialog } from '../components/setlist-print-dialog.ts'
-import { type SetlistShare, SetlistShareChangeEvent } from '../components/setlist-share.ts'
+import {
+  type SetlistShare,
+  SetlistShareChangeEvent,
+  SetlistSharePrintEvent,
+} from '../components/setlist-share.ts'
 import { type SongBar, SongBarStructureEvent, SongBarVersionEvent } from '../components/song-bar.ts'
 import type { SongDisplay } from '../components/song-display.ts'
 import { type SongInfoDialog, SongRangeChangedEvent } from '../components/song-info-dialog.ts'
@@ -1137,14 +1141,15 @@ export class SetlistPage {
     }
   }
 
-  /** The print button opens the choices, and the choices print */
+  /** Print, in the share dialog, opens the choices, and the choices print. A received share has no share dialog: the header's button is for printing */
   _listenToPrint(signal: AbortSignal) {
     const dialog = this.root.querySelector<SetlistPrintDialog>('#setlist-print-dialog')
     if (!dialog) return
     // (the PDF the Worker made for what is chosen, until it is shared or what is chosen changes)
     let pdf: Blob | null = null
-    this.root.addEventListener(
-      OverviewPrintEvent.type,
+    const shareDialog = this.root.querySelector<SetlistShare>('#setlist-share')
+    ;(shareDialog ?? this.root).addEventListener(
+      shareDialog ? SetlistSharePrintEvent.type : HeaderShareClickEvent.type,
       () => {
         dialog.choices = []
         // (the installed app on an iPhone or iPad has no print window: the Worker makes a PDF to share)
@@ -1241,7 +1246,7 @@ export class SetlistPage {
     const shareDialog = $<SetlistShare>('#setlist-share')
     if (shareDialog) {
       this.root.addEventListener(
-        OverviewShareEvent.type,
+        HeaderShareClickEvent.type,
         () => {
           const setlist = this.currentSetlist
           if (!setlist) return
@@ -1261,7 +1266,7 @@ export class SetlistPage {
       )
       shareDialog.addEventListener(
         SetlistShareChangeEvent.type,
-        () => this.header.refreshSubheader(),
+        () => this.header.refreshShareButton(),
         { signal }
       )
     }

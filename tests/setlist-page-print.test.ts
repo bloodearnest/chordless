@@ -9,6 +9,7 @@ import {
   PrintRequestEvent,
   type SetlistPrintDialog,
 } from '../src/components/setlist-print-dialog.ts'
+import type { SetlistShare } from '../src/components/setlist-share.ts'
 import type { SharedChartAnnotation } from '../src/js/data-types.ts'
 import { setCapoPreference } from '../src/js/preferences.ts'
 import { t } from '../src/js/text.ts'
@@ -39,14 +40,21 @@ describe('the setlist page: printing', () => {
     }
   }
   const dialog = () => must($<SetlistPrintDialog>('#setlist-print-dialog'))
+  /** Print, at the foot of the share dialog */
+  const pressPrint = () =>
+    must($('#setlist-share')?.shadowRoot?.querySelector<HTMLElement>('#print-button')).click()
   const paper = () => document.querySelector<SetlistPrint>('setlist-print')
 
-  it('has a button in the overview band, which opens the dialog with the songs and which have a lead sheet', async () => {
+  it('is offered in the share dialog, which closes, and opens the dialog with the songs and which have a lead sheet', async () => {
     await rig.open(3)
     await rig.db.saveScore(sampleRecord(rig.songs[1].uuid, 'G'))
-    const button = must($<HTMLElement>('#print-button'))
+    const share = must($<SetlistShare>('#setlist-share'))
+    share.show()
+    await share.updateComplete
 
-    button.click()
+    pressPrint()
+    expect(must(share.shadowRoot?.querySelector('app-modal')).open).to.equal(false)
+    expect(must(dialog().shadowRoot?.querySelector('app-modal')).open).to.equal(true)
     await waitUntil(() => dialog().choices.length === 3, 'the songs were offered')
     expect(dialog().choices.map(choice => choice.hasSheet)).to.deep.equal([false, true, false])
     expect(dialog().choices.map(choice => choice.songIndex)).to.deep.equal([0, 1, 2])
@@ -230,7 +238,7 @@ describe('the setlist page: printing', () => {
       setCapoPreference(true)
       await rig.open(2)
       rig.page.songs[0].currentCapo = 3
-      must($<HTMLElement>('#print-button')).click()
+      pressPrint()
       await waitUntil(() => dialog().choices.length === 2, 'the songs were offered')
       expect(dialog().choices.map(choice => choice.capo)).to.deep.equal([3, 0])
 
@@ -249,7 +257,7 @@ describe('the setlist page: printing', () => {
       try {
         await rig.open(2)
         rig.page.songs[0].currentCapo = 3
-        must($<HTMLElement>('#print-button')).click()
+        pressPrint()
         await waitUntil(() => dialog().choices.length === 2, 'the songs were offered')
         expect(dialog().choices.map(choice => choice.capo)).to.deep.equal([0, 0])
       } finally {
@@ -319,7 +327,7 @@ describe('the setlist page: printing', () => {
     async function openDialog() {
       await rig.open(2)
       stubPrint()
-      must($<HTMLElement>('#print-button')).click()
+      pressPrint()
       await waitUntil(() => dialog().choices.length === 2, 'the songs were offered')
     }
 

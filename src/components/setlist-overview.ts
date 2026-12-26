@@ -1,6 +1,5 @@
 import { html, LitElement } from 'lit'
 import type { PitchId } from '../js/instrument-pitch.ts'
-import { t } from '../js/text.ts'
 import type { Tuning } from '../js/tuning.ts'
 import './icon.ts'
 import type { PitchChangeEvent } from './pitch-selector.ts'
@@ -61,22 +60,6 @@ export class OverviewPitchChangeEvent extends Event {
   }
 }
 
-/** The print button, in the band at the top of the overview, was pressed */
-export class OverviewPrintEvent extends Event {
-  static readonly type = 'setlist-overview:print'
-  constructor() {
-    super(OverviewPrintEvent.type, { bubbles: true, composed: true })
-  }
-}
-
-/** The share button, in the band at the top of the overview, was pressed */
-export class OverviewShareEvent extends Event {
-  static readonly type = 'setlist-overview:share'
-  constructor() {
-    super(OverviewShareEvent.type, { bubbles: true, composed: true })
-  }
-}
-
 /** Add Song was pressed */
 export class OverviewAddSongEvent extends Event {
   static readonly type = 'setlist-overview:add-song'
@@ -104,8 +87,6 @@ export class SetlistOverview extends LitElement {
     pitch: { attribute: false },
     devicePitch: { attribute: false },
     subheader: { type: String },
-    shareable: { type: Boolean },
-    shared: { type: Boolean },
   }
 
   declare songs: unknown[] /* TYPE */
@@ -127,12 +108,8 @@ export class SetlistOverview extends LitElement {
   /** The setlist's own instrument pitch, or null for the device's */
   declare pitch: PitchId | null
   declare devicePitch: PitchId
-  /** What the band at the top says: who leads the setlist, and the kind of service */
+  /** The line above the songs: who leads the setlist, and the kind of service ('': there is no line) */
   declare subheader: string
-  /** Whether the setlist can be shared by link: the band has a share button */
-  declare shareable: boolean
-  /** Whether it is shared now: the share button is lit */
-  declare shared: boolean
 
   constructor() {
     super()
@@ -147,8 +124,6 @@ export class SetlistOverview extends LitElement {
     this.pitch = null
     this.devicePitch = 'concert'
     this.subheader = ''
-    this.shareable = false
-    this.shared = false
   }
 
   // Render into light DOM so existing CSS/selectors keep working
@@ -159,33 +134,7 @@ export class SetlistOverview extends LitElement {
   override render() {
     return html`
       <div class="setlist-overview">
-        <div class="overview-subheader">
-          <span class="overview-subheader-text">${this.subheader}</span>
-          <span class="overview-subheader-tools">
-            <button
-              class="overview-action"
-              id="print-button"
-              aria-label=${t('setlist-print')}
-              title=${t('setlist-print')}
-              @click=${() => this.dispatchEvent(new OverviewPrintEvent())}
-            >
-              <app-icon name="printer" size="24"></app-icon>
-            </button>
-            ${
-              this.shareable
-                ? html`<button
-                  class="overview-action ${this.shared ? 'shared' : ''}"
-                  id="share-button"
-                  aria-label=${t('setlist-share')}
-                  title=${t('setlist-share')}
-                  @click=${() => this.dispatchEvent(new OverviewShareEvent())}
-                >
-                  <app-icon name="share" size="24"></app-icon>
-                </button>`
-                : ''
-            }
-          </span>
-        </div>
+        ${this.subheader ? html`<p class="overview-subheader">${this.subheader}</p>` : ''}
         ${
           this.showTuning && (this.editMode || (this.tuning ?? this.deviceTuning) !== 0)
             ? html`<div class="overview-tuning">
@@ -285,8 +234,6 @@ declare global {
     [OverviewSongDeleteEvent.type]: OverviewSongDeleteEvent
     [OverviewSongKeyChangeEvent.type]: OverviewSongKeyChangeEvent
     [OverviewAddSongEvent.type]: OverviewAddSongEvent
-    [OverviewPrintEvent.type]: OverviewPrintEvent
-    [OverviewShareEvent.type]: OverviewShareEvent
     [OverviewTuningChangeEvent.type]: OverviewTuningChangeEvent
     [OverviewPitchChangeEvent.type]: OverviewPitchChangeEvent
   }

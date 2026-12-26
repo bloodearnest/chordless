@@ -231,6 +231,12 @@ export async function seedSetlist(page, { setlistId = 'seeded-setlist' } = {}) {
   return `/setlist/${setlistId}`
 }
 
+/** Open the print dialog, from the share dialog that the header's button opens on a setlist's overview */
+export async function openPrintDialog(page) {
+  await page.locator('#share-button').click()
+  await page.locator('setlist-share #print-button').click()
+}
+
 /**
  * Turn on edit mode with the header's toggle. A click that lands before the
  * app is listening does nothing, so click again until it takes.

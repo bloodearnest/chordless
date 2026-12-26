@@ -646,11 +646,12 @@ describe('the setlist page: header, menu and keys', () => {
   })
 
   describe('the share button', () => {
-    it('is in the overview, lit while the setlist is shared, and opens the share dialog', async () => {
+    const shareButton = () => must(header().shadowRoot?.querySelector<HTMLElement>('.share-button'))
+
+    it('is in the header, lit while the setlist is shared, and opens the share dialog', async () => {
       await rig.open(3)
-      const overview = must($<SetlistOverview>('setlist-overview'))
-      await overview.updateComplete
-      const button = must($<HTMLElement>('#share-button'))
+      await header().updateComplete
+      const button = shareButton()
       expect(button.classList.contains('shared')).to.equal(false)
       let shown = 0
       const dialog = must($('#setlist-share')) as unknown as HTMLElement & {
@@ -669,12 +670,35 @@ describe('the setlist page: header, menu and keys', () => {
         expiresAt: '2099-01-01T00:00:00.000Z',
       }
       dialog.dispatchEvent(new SetlistShareChangeEvent())
-      await overview.updateComplete
+      await header().updateComplete
       expect(button.classList.contains('shared')).to.equal(true)
       ;(dialog as unknown as { _server: null })._server = null
       dialog.dispatchEvent(new SetlistShareChangeEvent())
-      await overview.updateComplete
+      await header().updateComplete
       expect(button.classList.contains('shared')).to.equal(false)
+    })
+
+    it('is on the overview only', async () => {
+      await rig.open()
+      expect(header().shareAction).to.equal('share')
+      await rig.page.header.show(rig.page.songs[0], true)
+      rig.page.currentSongIndex = 0
+      rig.page.header.showButtons()
+      expect(header().shareAction).to.equal('')
+      rig.page.currentSongIndex = -1
+      rig.page.header.showButtons()
+      expect(header().shareAction).to.equal('share')
+    })
+
+    it('is a printer for a setlist that cannot be shared from here (one received by link)', async () => {
+      await rig.open()
+      $('#setlist-share')?.remove()
+      rig.page.header.showButtons()
+      expect(header().shareAction).to.equal('print')
+      await header().updateComplete
+      const button = shareButton()
+      expect(button.getAttribute('aria-label')).to.equal('Print setlist')
+      expect(button.querySelector('app-icon')?.name).to.equal('printer')
     })
 
     it('opens at once, and gives the dialog the leader’s name when it has been read', async () => {
@@ -690,7 +714,8 @@ describe('the setlist page: header, menu and keys', () => {
         dialog.show = () => {
           shown++
         }
-        must($<HTMLElement>('#share-button')).click()
+        await header().updateComplete
+        shareButton().click()
         expect(shown).to.equal(1)
         await waitUntil(() => dialog.leader === 'Ann Smith', 'the leader’s name')
       } finally {
@@ -706,7 +731,8 @@ describe('the setlist page: header, menu and keys', () => {
       dialog.show = () => {
         shown++
       }
-      must($<HTMLElement>('#share-button')).click()
+      await header().updateComplete
+      shareButton().click()
       expect(shown).to.equal(1)
     })
   })

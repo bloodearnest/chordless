@@ -425,6 +425,7 @@ const overview = (): HelpPage => ({
         },
         {
           image: 'overview-print',
+          wide: true,
           label: t('help-overview-sharing-and-details-print-label'),
           text: t('help-overview-sharing-and-details-print-text'),
         },

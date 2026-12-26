@@ -33,6 +33,14 @@ export class SetlistShareChangeEvent extends Event {
   }
 }
 
+/** Print was pressed: the dialog has closed, and the page opens the print dialog */
+export class SetlistSharePrintEvent extends Event {
+  static readonly type = 'setlist-share:print'
+  constructor() {
+    super(SetlistSharePrintEvent.type, { bubbles: true, composed: true })
+  }
+}
+
 /** A QR code for some text, as an image the page can show (black on white, whatever the theme) */
 export function qrDataUrl(text: string): string {
   const qr = qrcode(0, 'M')
@@ -47,7 +55,8 @@ export function qrDataUrl(text: string): string {
  * always shows the setlist as it is, so there is nothing to update.
  *
  * It is a modal. The page opens it from the header's share button (show()), and listens for the
- * change event. Needs the setlist and the space's database; whoever may change the setlist may
+ * change event. Printing is offered here too, as another way to give the setlist to someone: the page opens the print
+ * dialog for the print event (docs/PRINTING.md). Needs the setlist and the space's database; whoever may change the setlist may
  * share it.
  */
 export class SetlistShare extends LitElement {
@@ -128,6 +137,15 @@ export class SetlistShare extends LitElement {
         justify-content: center;
       }
 
+      /* Under both tabs: it is neither the link's nor the song list's */
+      .print {
+        display: flex;
+        justify-content: center;
+        margin-top: 0.75rem;
+        padding-top: 0.75rem;
+        border-top: 1px solid var(--tint-strong);
+      }
+
       .link {
         display: flex;
         gap: 0.5rem;
@@ -190,8 +208,17 @@ export class SetlistShare extends LitElement {
 
       @media (max-height: 48rem) {
         section {
-          padding-bottom: 0;
+          padding-block: 0.25rem 0;
           gap: 0.5rem;
+        }
+
+        .print {
+          margin-top: 0.5rem;
+          padding-top: 0.5rem;
+        }
+
+        textarea {
+          min-height: min(18rem, 28dvh);
         }
 
         /* An expanded QR code or a resized song list only needs room on its own tab. */
@@ -469,6 +496,12 @@ export class SetlistShare extends LitElement {
     this._dialog.value?.show()
   }
 
+  /** (closed first, so that the print dialog gives the focus back to the button that opened this one) */
+  _print() {
+    this._dialog.value?.close()
+    this.dispatchEvent(new SetlistSharePrintEvent())
+  }
+
   override render() {
     const setlist = this.setlist
     if (!setlist) return nothing
@@ -487,6 +520,12 @@ export class SetlistShare extends LitElement {
           <div class="panel" ?inert=${showLink && this._mode !== 'list'}>
             ${this._renderList(setlist)}
           </div>
+        </div>
+        <div class="print">
+          <button class="btn" id="print-button" @click=${this._print}>
+            <app-icon name="printer" size="18"></app-icon>
+            ${t('share-print')}
+          </button>
         </div>
       </app-modal>
       <app-modal
@@ -632,5 +671,8 @@ customElements.define('setlist-share', SetlistShare)
 declare global {
   interface HTMLElementTagNameMap {
     'setlist-share': SetlistShare
+  }
+  interface GlobalEventHandlersEventMap {
+    [SetlistSharePrintEvent.type]: SetlistSharePrintEvent
   }
 }
