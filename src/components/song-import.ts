@@ -33,6 +33,7 @@ import {
   saveDuplicate,
   saveNew,
   sheetVersionOf,
+  updatesWithoutAsking,
 } from '../js/save-import.ts'
 import { setSongRange } from '../js/song-utils.ts'
 import { makeDefault } from '../js/song-versions.ts'
@@ -64,7 +65,6 @@ import {
   renderDuplicates,
   statusOf,
   suggested,
-  updatesWithoutAsking,
 } from './import-duplicates.ts'
 import type {
   SetlistDetailsIdentifyEvent,

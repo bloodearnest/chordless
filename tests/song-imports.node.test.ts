@@ -314,6 +314,7 @@ test('what is not a song is refused, and nothing is kept of it', async () => {
   assert.equal(await post('', good, 'application/json'), 415)
   assert.equal(await post('', bytesOf('  \n')), 400)
   assert.equal(await post('', bytesOf('a\0b')), 400)
+  assert.equal(await post('name=1-Rare.cho', bytesOf('no chordPro for this song')), 422)
   assert.equal(await post('', new Uint8Array([0xff, 0xfe, 0x41]).buffer), 400)
   assert.equal(await post('', bytesOf('hello'), PDF), 400)
   assert.equal(await post('', bytesOf('%PDF-1.4 and nothing in it'), PDF), 422)

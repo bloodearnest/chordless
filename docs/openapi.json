@@ -13468,7 +13468,7 @@
             }
           },
           "422": {
-            "description": "A PDF with no readable lead sheet",
+            "description": "A PDF with no readable lead sheet, or a file that says there is no ChordPro",
             "content": {
               "application/json": {
                 "schema": {

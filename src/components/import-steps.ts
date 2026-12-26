@@ -7,16 +7,20 @@ import { keyOfChart } from '../js/library-repair.ts'
 import { goTo } from '../js/navigation.ts'
 import { getSignedInUser } from '../js/people.ts'
 import { type ImportPreview, previewImport } from '../js/preview-import.ts'
+import { sendSaved } from '../js/save-ready.ts'
 import {
   addToSetlist,
+  asksKnown,
   type ImportChoices,
+  isSameSong,
+  nothingAsked,
   saveWaiting,
   type VersionName,
 } from '../js/save-waiting.ts'
 import { songImports, type WaitingImport } from '../js/song-imports.ts'
 import { describeOrigin } from '../js/song-source.ts'
 import { type ShownStructure, songStructures, stepsOf } from '../js/song-structures.ts'
-import { ensureDefaultSpace, getSpaceById, isOneOfMine, listSpaces } from '../js/space.ts'
+import { ensureDefaultSpace, isOneOfMine, listSpaces } from '../js/space.ts'
 import { keepOnServer } from '../js/stage-pdf.ts'
 import { startingKey } from '../js/starting-key.ts'
 import { t } from '../js/text.ts'
@@ -25,8 +29,6 @@ import { getAvailableKeys } from '../js/transpose.ts'
 import { formatSetlistDate, toLocalDateString } from '../js/utils/date-utils.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
 import { needOf } from '../js/waiting-song.ts'
-import { workerConnection } from '../js/worker-connection.ts'
-import { updatesWithoutAsking } from './import-duplicates.ts'
 import { renderImportTarget } from './import-target.ts'
 import type { KeyChangeEvent } from './key-selector.ts'
 import { buttonStyles, fieldStyles } from './shared-styles.ts'
@@ -393,23 +395,11 @@ export class ImportSteps extends LitElement {
 
   /** Whether the library has the song with this very chart: there is nothing to look at */
   get #isSame(): boolean {
-    return this._preview?.read.existing?.comparison.verdict === 'identical'
+    return isSameSong(this._preview as ImportPreview)
   }
 
-  /** Whether the library has the song with a chart that has to be chosen between */
   get #asksKnown(): boolean {
-    const { existing, origin } = (this._preview as ImportPreview).read
-    if (!existing || this.#isSame) return false
-    const { song, chart, comparison } = existing
-    return !updatesWithoutAsking({
-      song,
-      chart,
-      comparison,
-      source: origin,
-      chordproText: '',
-      isDuplicate: true,
-      choice: null,
-    })
+    return asksKnown(this._preview as ImportPreview)
   }
 
   get #steps(): Step[] {
@@ -478,40 +468,30 @@ export class ImportSteps extends LitElement {
   }
 
   #choices(): ImportChoices {
-    const { differ } = this._preview as ImportPreview
-    const known = !this._preview?.read.existing || this.#isSame ? null : 'update'
+    const preview = this._preview as ImportPreview
+    const none = nothingAsked(preview)
     const kept = this._newIsDefault ? 'as-original' : 'as-variant'
     return {
-      known: this._known === 'both' && this.#asksKnown ? kept : known,
-      byDefault: differ ? this._byDefault : null,
+      known: this._known === 'both' && this.#asksKnown ? kept : none.known,
+      byDefault: preview.differ ? this._byDefault : null,
       structure: this._structure && { of: this.#main, steps: this._structure },
     }
   }
 
   /** Have the song, and its lead sheet's PDF, reach the server, and take it off the list. Until then it goes on waiting there: nothing is lost */
   async #send(pdfOf: string): Promise<void> {
-    const id = (this.#whole as WaitingImport).import.id
-    const waiting = new Map(this._preview?.sheet ? [[pdfOf, { import: id }]] : [])
-    const send = async (): Promise<void> => {
-      try {
-        await this.keep(
-          await getSpaceById(this._spaceId),
-          waiting,
-          /* v8 ignore next 2 -- wiring to the real sync: the order (sync, then each move) is tested in stage-pdf.node.test.ts */
-          async spaceId => (await import('../js/space-data-runtime.ts')).syncSpaceDataFor(spaceId),
-          workerConnection()
-        )
-        await this.api.remove(id)
-      } catch (error) {
-        console.error('[Import] Could not save the import to the server:', error)
-        toast(t('import-not-on-server'), {
-          kind: 'error',
-          details: errorMessage(error),
-          action: { label: t('action-try-again'), run: () => void send() },
-        })
-      }
+    const { id } = (this.#whole as WaitingImport).import
+    const saved = [{ id, pdfOf: this._preview?.sheet ? pdfOf : null }]
+    try {
+      await sendSaved(this._spaceId, saved, this.api.remove, this.keep)
+    } catch (error) {
+      console.error('[Import] Could not save the import to the server:', error)
+      toast(t('import-not-on-server'), {
+        kind: 'error',
+        details: errorMessage(error),
+        action: { label: t('action-try-again'), run: () => void this.#send(pdfOf) },
+      })
     }
-    await send()
   }
 
   /** The person does not want it: it is taken off the list */

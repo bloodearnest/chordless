@@ -1,15 +1,24 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { createRef, type Ref, ref } from 'lit/directives/ref.js'
+import type { Space } from '../js/data-types.ts'
+import { openSpace } from '../js/db.ts'
+import { importTargetOf } from '../js/default-space.ts'
 import { isAuthenticated } from '../js/google-auth.ts'
 import { IncomingSongsEvent, takeIncoming } from '../js/incoming-songs.ts'
 import { songDetailsToChordpro } from '../js/lyrics-chordpro.ts'
+import { getSignedInUser } from '../js/people.ts'
 import type { IncomingSong } from '../js/read-import.ts'
+import { saveReady } from '../js/save-ready.ts'
+import type { Look } from '../js/save-waiting.ts'
 import { type SongFileToAdd, songImports } from '../js/song-imports.ts'
 import { songSelectLink } from '../js/songselect-link.ts'
+import { isOneOfMine, listSpaces } from '../js/space.ts'
+import { keepOnServer } from '../js/stage-pdf.ts'
 import { t } from '../js/text.ts'
 import { toast } from '../js/toast.ts'
 import { errorMessage, failedWith } from '../js/utils/errors.ts'
 import { type Need, needOf, type WaitingSong } from '../js/waiting-song.ts'
+import { renderImportTarget } from './import-target.ts'
 import { buttonStyles, fieldStyles, spinnerStyles } from './shared-styles.ts'
 import './songselect-help.ts'
 import './status-message.ts'
@@ -56,6 +65,11 @@ export class ImportQueue extends LitElement {
     _adding: { state: true },
     _refused: { state: true },
     _removing: { state: true },
+    _look: { state: true },
+    _saving: { state: true },
+    _saved: { state: true },
+    _spaces: { state: true },
+    _spaceId: { state: true },
   }
 
   /** Those waiting, newest first: null until they are known */
@@ -69,10 +83,21 @@ export class ImportQueue extends LitElement {
   declare _refused: Refused[]
   /** The id of the song × was pressed on: it is asked about before it goes */
   declare _removing: string | null
+  /** The songs that were not saved with the others, and why each is to be looked at */
+  declare _look: ReadonlyMap<string, Look>
+  /** How many songs are being saved, and how many have been */
+  declare _saving: { done: number; total: number } | null
+  /** How many the last press saved: null before one */
+  declare _saved: number | null
+  /** The libraries they can be saved in, and the one they are to be */
+  declare _spaces: Space[]
+  declare _spaceId: string
 
   /** The Worker's calls, and whether the person is signed in (a test gives its own) */
-  api: Pick<typeof songImports, 'list' | 'add' | 'remove'> = songImports
+  api: typeof songImports = songImports
   signedIn: () => Promise<boolean> = isAuthenticated
+  /** What sends the songs that are saved to the server (a test gives its own) */
+  keep = keepOnServer
 
   #paste: Ref<HTMLTextAreaElement> = createRef()
   /** How many times this page has changed the list */
@@ -151,6 +176,32 @@ export class ImportQueue extends LitElement {
         display: flex;
         align-items: flex-start;
         gap: 0.5rem;
+      }
+
+      .save-all {
+        margin-bottom: 1rem;
+      }
+
+      .save-all p {
+        margin: 0.5rem 0 0;
+      }
+
+      .space-picker {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+        margin-bottom: 0.75rem;
+        font-size: var(--font-ui-small);
+      }
+
+      .space-picker select {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .saved {
+        font-weight: 600;
       }
 
       .title {
@@ -258,6 +309,11 @@ export class ImportQueue extends LitElement {
     this._adding = null
     this._refused = []
     this._removing = null
+    this._look = new Map()
+    this._saving = null
+    this._saved = null
+    this._spaces = []
+    this._spaceId = ''
   }
 
   override connectedCallback(): void {
@@ -296,10 +352,12 @@ export class ImportQueue extends LitElement {
   async load(): Promise<void> {
     if (!this._online) return
     // (it is read once the files being sent are in it)
-    if (this._adding) return
+    if (this._adding || this._saving) return
     try {
       this._signedIn = await this.signedIn()
       if (!this._signedIn) return
+      this._spaces = (await listSpaces()).filter(isOneOfMine)
+      if (!this._spaceId) this._spaceId = importTargetOf(this._spaces)?.id ?? ''
       const before = this.#changes
       const songs = await this.api.list()
       // (a song was added or removed since it was asked for: the answer may not know that)
@@ -468,6 +526,69 @@ export class ImportQueue extends LitElement {
     }
   }
 
+  // ---- saving all that need no looking at ----
+
+  async #saveAll(ids: string[]): Promise<void> {
+    this._saving = { done: 0, total: ids.length }
+    this._saved = 0
+    this._look = new Map()
+    try {
+      const user = await getSignedInUser()
+      await saveReady(ids, {
+        db: await openSpace(this._spaceId),
+        api: this.api,
+        importUser: user?.name,
+        keep: this.keep,
+        did: (id, look) => {
+          const { done, total } = this._saving as { done: number; total: number }
+          this._saving = { done: done + 1, total }
+          if (look) this._look = new Map(this._look).set(id, look)
+          else this._saved = (this._saved as number) + 1
+        },
+      })
+    } catch (error) {
+      console.error('[Import] Could not save the waiting songs:', error)
+      this._saved = null
+      toast(t('toast-queue-save-failed'), {
+        kind: 'error',
+        details: errorMessage(error),
+        action: { label: t('action-try-again'), run: () => void this.#saveAll(ids) },
+      })
+    } finally {
+      this._saving = null
+      this.#changes++
+      // (those that reached the server are off the list, and those that did not are still on it)
+      await this.load()
+    }
+  }
+
+  #renderSaveAll(ready: WaitingSong[]) {
+    const ids = ready.filter(({ id }) => !this._look.has(id)).map(({ id }) => id)
+    if (this._saving)
+      return html`<p class="working" role="status">
+        <span class="spinner" aria-hidden="true"></span>
+        ${t('queue-saving', { n: Math.min(this._saving.done + 1, this._saving.total), total: this._saving.total })}
+      </p>`
+    if (ids.length < 2) return nothing
+    return html`<div class="save-all">
+      ${renderImportTarget({
+        spaces: this._spaces,
+        value: this._spaceId,
+        choose: spaceId => (this._spaceId = spaceId),
+      })}
+      <button class="btn primary block all" @click=${() => this.#saveAll(ids)}>${t('queue-save-all')}</button>
+      <p class="quiet">${t('queue-save-all-help')}</p>
+    </div>`
+  }
+
+  #sayLook(look: Look): string {
+    return {
+      known: t('queue-look-known'),
+      differ: t('queue-look-differ'),
+      order: t('queue-look-order'),
+    }[look]
+  }
+
   // ---- what is shown ----
 
   override render() {
@@ -517,25 +638,32 @@ export class ImportQueue extends LitElement {
       if (this._failed || this._adding) return nothing
       return html`<status-message state="loading" message=${t('queue-loading')}></status-message>`
     }
-    if (!songs.length) return nothing
+    const done =
+      this._saved === null || this._saving
+        ? nothing
+        : html`<p class="saved" role="status">${t('queue-saved', { count: this._saved })}</p>`
+    if (!songs.length) return done
     const needing = songs.filter(song => needOf(song))
     const ready = songs.filter(song => !needOf(song))
     return html`
+      ${done}
       <p class="quiet">${t('queue-intro')}</p>
       ${needing.length ? this.#renderGroup('needing', t('queue-needing', { count: needing.length }), needing) : nothing}
-      ${ready.length ? this.#renderGroup('ready', t('queue-ready', { count: ready.length }), ready) : nothing}
+      ${ready.length ? this.#renderGroup('ready', t('queue-ready', { count: ready.length }), ready, this.#renderSaveAll(ready)) : nothing}
     `
   }
 
-  #renderGroup(name: string, heading: string, songs: WaitingSong[]) {
+  #renderGroup(name: string, heading: string, songs: WaitingSong[], first: unknown = nothing) {
     return html`<section class=${name}>
       <h2>${heading}</h2>
+      ${first}
       <ul class="songs">${songs.map(song => this.#renderSong(song))}</ul>
     </section>`
   }
 
   #renderSong(song: WaitingSong) {
     const need = needOf(song)
+    const look = this._look.get(song.id)
     const removing = this._removing === song.id
     const file = (label: string, key: string | null) =>
       key ? t('queue-file-key', { file: label, key }) : label
@@ -557,6 +685,7 @@ export class ImportQueue extends LitElement {
       </div>
       <div class="quiet">${files.join(' · ')}</div>
       ${need ? html`<div class="need quiet">${this.#sayNeed(need, song)}</div>` : nothing}
+      ${!need && look ? html`<div class="need quiet">${this.#sayLook(look)}</div>` : nothing}
       ${
         removing || need
           ? html`<div class="actions">

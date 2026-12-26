@@ -104,7 +104,11 @@ export function registerSongImports(api: Hono<Api>, routes: RouteConfig[]) {
         409: { description: 'Too many are waiting, or it is being changed', content: errorBody },
         413: { description: 'File too large', content: errorBody },
         415: { description: 'Neither a ChordPro nor a PDF', content: errorBody },
-        422: { description: 'A PDF with no readable lead sheet', content: errorBody },
+        422: {
+          description:
+            'A PDF with no readable lead sheet, or a file that says there is no ChordPro',
+          content: errorBody,
+        },
       },
     },
     signedIn((c, db, bucket, account) => addFile(c.req.raw, db, bucket, account))
