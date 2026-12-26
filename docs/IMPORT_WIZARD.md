@@ -1,9 +1,10 @@
 # Importing a song: the queue and the steps
 
-**Status (2026-12-25): a design, being built ("Slices", below). The table was approved from its drawing.** What an import does today is in SONG_VERSIONS.md ("Import") and
-DERIVED_CHARTS.md; what is here changes when it is saved, and what a person is shown first.
+**Built** but for the last two slices ("Slices", below). What an import makes of a song is in SONG_VERSIONS.md ("Import") and DERIVED_CHARTS.md; this is what a person is shown first, and when it is saved.
 
 ## Why
+
+What the page before this did:
 
 - **An import is saved before anyone has checked it.** A new song is in the library as soon as it arrives, and the page then says what it did.
 - **The song is never shown**, except to compare it with one the library has. Its structure is not shown at all.
@@ -33,7 +34,7 @@ Every way in puts what came into one list, "Songs waiting to import": the bookma
 - **It is the person's own**, whichever device they are on: sent from a computer, checked on a tablet. Nobody else sees it.
 - **The parts of a song find each other**: a lead sheet joins the waiting ChordPro with its CCLI number, or else its title, and the
   other way round, whether they come together or days apart.
-- **It needs a Chordless account**, since that is whose it is. Someone who has not signed in is asked to. (Today's import page takes a ChordPro without one.)
+- **It needs a Chordless account**, since that is whose it is. Someone who has not signed in is asked to.
 - **It is online only**, as importing is (DERIVED_CHARTS.md, "Who makes what").
 - **A song waits for 30 days** after it was last touched, and then goes. It can be removed at any time.
 
@@ -133,17 +134,17 @@ Each is its own branch and pull request.
 |---|---|---|
 | 1 | **Read, then save (built).** What an import reads and works out is a plain module that writes nothing (`src/js/read-import.ts`), and saving is another (`src/js/save-import.ts`). The page looks as it does, and still saves a song as soon as it is read | the page's tests pass, and reading writes nothing |
 | 2a | **The queue on the server (built, not used yet).** The table's routes, the files in R2 and the daily sweep (`worker/src/song-imports.ts`) | the files of a song find each other, from two devices at once, and nobody else sees them |
-| 2b | **The queue in the app (the list is built, and not linked to).** `/import-queue` (`src/components/import-queue.ts`): the list, what each song needs (`needOf`, `src/js/waiting-song.ts`) and every way in. It takes the place of `/import-song`, with the privacy page, **when slice 3 is ready** (the owner, 2026-12-25): alone it is one more press with nothing to look at | a song sent from one device is listed on another, and a closed tab loses nothing |
-| 3 | **What you have, check, structure, save (built, and not linked to).** Steps 2 to 5, at `/import-queue/<id>` (`src/components/import-steps.ts`): what the song will be is worked out by `src/js/preview-import.ts`, with the functions that save it, and saved by `src/js/save-waiting.ts` | a new song goes through them on a 320px screen, and nothing is written before the last |
+| 2b | **The queue in the app (built).** `/import-song` (`src/components/import-queue.ts`): the list, what each song needs (`needOf`, `src/js/waiting-song.ts`) and every way in | a song sent from one device is listed on another, and a closed tab loses nothing |
+| 3 | **What you have, check, structure, save (built).** Steps 2 to 5, at `/import-song/<id>` (`src/components/import-steps.ts`): what the song will be is worked out by `src/js/preview-import.ts`, with the functions that save it, and saved by `src/js/save-waiting.ts` | a new song goes through them on a 320px screen, and nothing is written before the last |
 | 4a | **The rest of what the import page does (built).** Saving every song that is ready at once; a new setlist from the last step (`<new-setlist-dialog>`); the key of a chart that names none; "This is our own arrangement"; the church's licence number noted from a chart; a word about an old bookmark; and the song of a PDF chart somebody sent, found in the library (`<chart-match>`, EMAIL_IMPORT.md) | the new page does all that the old one does |
-| 4b | **Taking the import page's place.** `/import-song` goes to the queue, with the menu, the bookmarklet (which then says which files SongSelect does not have), the setlist import from email, the help and its pictures, and the privacy page; `<song-import>` is taken out | a SongSelect song without its lead sheet waits, and says why |
+| 4b | **Taking the import page's place (built).** The menu, the bookmarklet, what is shared to the app and the help all come here, and the page before it is taken out. An account is needed | nobody meets the old page |
 | 5 | **The chord sheet's PDF.** Its reader is measured on the PDFs above, on the owner's computer | a PDF of each kind makes a song |
 | 6 | **Tidying.** "Add lead sheet" goes through the same steps, and the staging under a library is taken away | one way to read a PDF |
 
 Songs already in the library are not affected: "Add lead sheet" completes one with none (SONG_VERSIONS.md, "Songs with no lead sheet").
 
-**Saving works out the order a song is sung in** (`library_songs.form`), for both its versions. The import page of today does not: until slice 4, a song imported there has no
-structure until `scripts/backfill-song-forms.ts` is run, and one whose row becomes its lead sheet's version loses the one it had.
+**Saving works out the order a song is sung in** (`library_songs.form`), for both its versions. The page before this did not, so a song imported with it has no structure until
+`scripts/backfill-song-forms.ts` is run.
 
 **The whole export was imported with one press on 2026-12-26**, against a real Worker on a computer: 278 files taken in 16 s, and 135 of 141 songs saved in 64 s, with the order of all 266 versions and all the PDFs. The six left were the three that differ and the three whose order may be
 wrong. (Four of those saved were the files above that say there is no ChordPro, which are refused since.)

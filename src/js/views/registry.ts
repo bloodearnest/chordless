@@ -79,12 +79,6 @@ export const views: Record<string, ViewEntry> = {
     () => import('./import-song-view.ts'),
     () => t('title-import-songs')
   ),
-  // (not linked to yet: it takes the place of import-song when its steps are built, docs/IMPORT_WIZARD.md)
-  'import-queue': view(
-    'import-queue-view',
-    () => import('./import-queue-view.ts'),
-    () => t('title-import-songs')
-  ),
   church: view(
     'church-view',
     () => import('./church-view.ts'),

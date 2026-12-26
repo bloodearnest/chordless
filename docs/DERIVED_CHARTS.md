@@ -37,16 +37,13 @@ The Worker reads the PDF (`worker/src/library-pdf.ts`) and answers with the scor
 
 **The import is staged, and it is online only.** An import is an online activity: it does not work offline, and nothing about it is built to
 (the import view says so and takes no files; a lone device with no connection has no import, only its setlists). So the PDF is read
-by the Worker, never by the browser, and the app does not carry pdf.js. Two steps:
+by the Worker, never by the browser, and the app does not carry pdf.js.
 
-1. **Stage** (`POST /api/libraries/<id>/import/pdfs`, or `/api/teams/<id>/library/import/pdfs`, `worker/src/library-pdf.ts`): the
-   PDF goes to the library's staging prefix, `library/<library>/staging/<id>.pdf` (R2 only, no table), and the answer has what the
-   Worker read from it: the lead sheet as MusicXML (null if it has none), and the PDF's own text as the import pairs it with a ChordPro
-   (`title`, `textTitle`, `key`, `ccli`). Only the account that staged it may use it. A staged PDF nobody imported is swept after three
-   days, by the next stage.
-2. **Import** (`PUT .../songs/<uuid>/pdf?stage=<id>`): the staged PDF becomes the song's PDF, with nothing sent again, and the answer
-   is the one an upload always had. The device writes the rows from the MusicXML it was given (`attachLeadSheet`), as before; only the
-   reading of a PDF moved.
+1. **The files wait** under the person's account (`/api/song-imports`, `worker/src/song-imports.ts`: IMPORT_WIZARD.md, "Where it is kept"), and the Worker reads the lead sheet as MusicXML when the song is opened.
+2. **Saving** writes the rows on the device from that MusicXML (`attachLeadSheet`), and `PUT .../songs/<uuid>/pdf?import=<id>` makes the PDF the song's, with nothing sent again.
+
+"Add lead sheet", for a song the library has, still stages its PDF under the library (`POST .../import/pdfs`, then `PUT .../pdf?stage=<id>`, `worker/src/library-pdf.ts`): only the account that staged it may use it, and one nobody used is swept after
+three days. So does a PDF chart that is only to be read for its song's title.
 
 **An import of what the song has is no import.** The same ChordPro is "the same song again" and asks nothing. The Worker keeps a PDF only if it says
 something new: the SHA-256 of the PDF and of the MusicXML read from it are kept with each stored PDF (object metadata), and a PDF with the same
@@ -55,7 +52,7 @@ sheet again writes nothing (`attachLeadSheet`): neither a row, a score nor a det
 kept before the hashes were recorded is compared by none, so the first import of it again keeps one more.
 
 What the import wrote is on the device first, and reaches the server when the space is synced; the import asks for that sync itself, then
-moves the staged PDFs, and says so when it could not ("saved on this device, but not on the server yet", with Try again). Nothing is
+moves the PDFs, and says so when it could not ("saved on this device, but not on the server yet", with Try again). Nothing is
 lost, and importing the song again is the same song. Songs are not written by the Worker: that would be a second copy of the row logic, and
 would make songs online-first to create and offline-first to edit.
 

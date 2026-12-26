@@ -19,6 +19,7 @@
  *                                             /account is Account and Teams (/storage still opens it);
  *                                             /join is a team space's invite link
  *   { name: 'import-song', songUuid }        /import-song?song=<song uuid>: a lead sheet for a song of the library
+ *   { name: 'import-song', importId }        /import-song/<id>: the steps of a song that waits to be imported
  *   { name: 'church', churchId }             /account/church/<id>: one church (its details, teams, people, invites)
  *   { name: 'church-activity', churchId }    /account/church/<id>/activity: what changed in its library (docs/LIBRARY_HISTORY.md)
  *   { name: 'space', spaceId }               /account/space/<id>: everything about one space (its people, licence,
@@ -45,7 +46,6 @@ export type PageName =
   | 'account'
   | 'churches'
   | 'import-song'
-  | 'import-queue'
   | 'import-setlist'
   | 'about'
   | 'device'
@@ -59,11 +59,11 @@ export type Route =
   | { name: 'join'; teamId?: string; code?: string }
   | { name: 'sign-in'; linkId?: string }
   | { name: 'import-setlist'; importId: string }
-  | { name: 'import-queue'; importId: string }
   | { name: 'church'; churchId: string }
   | { name: 'church-activity'; churchId: string }
   | { name: 'space'; spaceId: string }
   | { name: 'import-song'; songUuid?: string }
+  | { name: 'import-song'; importId: string }
   | {
       name: 'songs'
       songUuid?: string
@@ -85,7 +85,6 @@ const PAGES: Readonly<Record<string, PageName | 'songs' | 'join' | 'sign-in'>> =
   '/account': 'account',
   '/account/churches': 'churches',
   '/import-song': 'import-song',
-  '/import-queue': 'import-queue',
   '/import-setlist': 'import-setlist',
   '/about': 'about',
   '/device': 'device',
@@ -97,7 +96,11 @@ const PAGES: Readonly<Record<string, PageName | 'songs' | 'join' | 'sign-in'>> =
 }
 
 /** Paths that open another page (the Account and Teams page was Storage) */
-const ALIASES: Readonly<Record<string, string>> = { '/storage': '/account' }
+const ALIASES: Readonly<Record<string, string>> = {
+  '/storage': '/account',
+  // (where the import page was tried before it took the other's place)
+  '/import-queue': '/import-song',
+}
 
 const PAGE_PATHS: Record<string, string> = Object.fromEntries(
   Object.entries(PAGES).map(([path, name]) => [name, path])
@@ -127,7 +130,7 @@ const CHURCH_PATH = /^\/account\/church\/([^/]+)$/
 const CHURCH_ACTIVITY_PATH = /^\/account\/church\/([^/]+)\/activity$/
 const SPACE_PATH = /^\/account\/space\/([^/]+)$/
 const SIGN_IN_PATH = /^\/sign-in\/([^/]+)$/
-const IMPORT_PATH = /^\/import-(setlist|queue)\/([^/]+)$/
+const IMPORT_PATH = /^\/import-(setlist|song|queue)\/([^/]+)$/
 const SHARE_PATH = /^\/s\/([^/]+)$/
 const SHARE_SONG_PATH = /^\/s\/([^/]+)\/song\/(\d+)$/
 
@@ -243,7 +246,7 @@ export function matchRoute(location: string | { pathname: string; search?: strin
   const imported = path.match(IMPORT_PATH)
   if (imported)
     return {
-      name: imported[1] === 'queue' ? 'import-queue' : 'import-setlist',
+      name: imported[1] === 'setlist' ? 'import-setlist' : 'import-song',
       importId: decode(imported[2]),
     }
 
@@ -277,6 +280,7 @@ export function buildUrl(route: Route): string {
       }
       return listUrl(route)
     case 'import-song':
+      if ('importId' in route) return `/import-song/${encodeURIComponent(route.importId)}`
       return 'songUuid' in route && route.songUuid
         ? `/import-song?song=${encodeURIComponent(route.songUuid)}`
         : '/import-song'
@@ -309,7 +313,6 @@ export function buildUrl(route: Route): string {
     case 'sign-in':
       return route.linkId ? `/sign-in/${encodeURIComponent(route.linkId)}` : '/sign-in'
     case 'import-setlist':
-    case 'import-queue':
       return 'importId' in route
         ? `/${route.name}/${encodeURIComponent(route.importId)}`
         : `/${route.name}`

@@ -1,4 +1,4 @@
-import { expect } from '@open-wc/testing'
+import { expect, fixture, html } from '@open-wc/testing'
 import { getDefaultSpaceId, setDefaultSpaceId } from '../src/js/default-space.ts'
 import { createSpace, deleteSpace, setSpaceReadOnly } from '../src/js/space.ts'
 import '../src/js/views/import-song-view.ts'
@@ -36,18 +36,25 @@ describe('the import song view', () => {
 
   it('offers the import form', async () => {
     await show()
-    expect(view.querySelector('song-import')).to.not.equal(null)
+    expect(view.querySelector('import-queue')).to.not.equal(null)
   })
 
   it('asks for the lead sheet of the song it is opened for', async () => {
     await show({ name: 'import-song', songUuid: 'song-1' })
-    expect(view.querySelector('song-import')).to.equal(null)
+    expect(view.querySelector('import-queue')).to.equal(null)
     expect(view.querySelector('add-lead-sheet')?.songUuid).to.equal('song-1')
   })
 
   it('still offers the form when the space is view-only', async () => {
     await setSpaceReadOnly(spaceId, true)
     await show()
-    expect(view.querySelector('song-import')).to.not.equal(null)
+    expect(view.querySelector('import-queue')).to.not.equal(null)
+  })
+
+  it('shows the steps of the waiting song its address names', async () => {
+    const route = { name: 'import-song', importId: '01ONE' }
+    const view = await fixture(html`<import-song-view .route=${route}></import-song-view>`)
+    expect(view.querySelector('import-queue')).to.equal(null)
+    expect(view.querySelector('import-steps')?.getAttribute('import-id')).to.equal('01ONE')
   })
 })

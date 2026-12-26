@@ -11,6 +11,7 @@
 
 import { mkdirSync } from 'node:fs'
 import { enterEditMode, expect, seedSetlist, test } from './fixtures.ts'
+import { withWaitingSongs } from './waiting-worker.ts'
 
 const OUT = 'public/help'
 
@@ -159,8 +160,9 @@ test('the pictures of the setlist pages and the library', async ({ page }, testI
   await shot(page.locator('setlist-group .setlist-button').first(), 'home-setlist', { pad: 0 })
 
   // ---- Importing songs
+  await withWaitingSongs(page)
   await page.goto('/import-song')
-  await shot(page.locator('song-import .choice.files'), 'import-files', { pad: 4 })
-  await shot(page.locator('song-import .choice.paste'), 'import-paste', { pad: 4 })
-  await shot(page.locator('song-import a.choice'), 'import-email', { pad: 4 })
+  await shot(page.locator('import-queue .ways > div').first(), 'import-files', { pad: 4 })
+  await shot(page.locator('import-queue .ways > div').nth(1), 'import-paste', { pad: 4 })
+  await shot(page.locator('import-queue .email'), 'import-email', { pad: 4 })
 })

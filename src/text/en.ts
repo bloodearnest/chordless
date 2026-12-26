@@ -149,21 +149,21 @@ help-home-ready-menu-text = The song library, your [preferences](/preferences), 
 
 ### Importing songs
 
-help-import-intro-1 = Bring songs into your library from files, from text you paste, or straight from SongSelect. You need a connection to import. Once a song is in, it works offline.
+help-import-intro-1 = Bring songs into your library from files, from text you paste, or straight from SongSelect. You need a connection, and to be signed in. Once a song is in your library, it works offline.
 help-import-ways-heading = Ways to import
 help-import-ways-files-label = Files
-help-import-ways-files-text = Choose one ChordPro file, or many at once. For a song from SongSelect, choose its lead sheet PDF along with it: that is where the sheet music and the melody’s range come from.
+help-import-ways-files-text = Choose one file, or many at once. A song from SongSelect needs two: its ChordPro and its lead sheet PDF, in the same key. The lead sheet is where the sheet music, the order and the melody’s range come from.
 help-import-ways-paste-label = Paste
-help-import-ways-paste-text = Copy the ChordPro text of a song from anywhere, paste it into the box and press Import.
+help-import-ways-paste-text = Copy the ChordPro text of a song from anywhere, paste it into the box and press Add.
 help-import-ways-songselect-label = SongSelect, in one click
 help-import-ways-songselect-text = On a computer, the bookmarklet sends the song you are looking at on SongSelect to Chordless, lead sheet and all. Open the last line of the page to set it up. You need your own SongSelect sign-in.
 help-import-ways-email-label = A whole setlist
 help-import-ways-email-text = Forward a leader’s email, and [make a setlist from it](/import-setlist).
-help-import-where-heading = Where the song goes
-help-import-where-library-label = Import into
-help-import-where-library-text = If you can add songs to more than one library, choose which at the top of the page, before you import.
-help-import-where-setlist-label = Add it to a setlist
-help-import-where-setlist-text = After importing one song, you can put it in a setlist, or start a new setlist with it. Import several, and they go to the library.
+help-import-where-heading = Before it is in your library
+help-import-where-library-label = Songs wait here first
+help-import-where-library-text = What you add waits on this page until you save it, on any device you sign in on, for 30 days. It says what a song still needs.
+help-import-where-setlist-label = Check it, then save it
+help-import-where-setlist-text = Open a song to see how it looks and the order it is sung in, and change the order if it is wrong. Then save it to your library, or to a setlist too. With many songs, “Save them all” saves those that need no checking.
 help-import-where-already-label = Already in your library?
 help-import-where-already-text = If the words or chords are different, Chordless shows you how, and asks what to do. Your own song stays as it is until you choose.
 
@@ -1240,23 +1240,10 @@ bookmarklet-copy-failed = Copying was blocked: the code is selected, copy it fro
 
 ## Importing songs (the page for files, pasted text and the bookmarklet, and what it says of each song)
 
-import-waiting = Waiting for SongSelect…
-import-reading-pdf = Reading the PDF…
-import-reading-song = Reading the song…
 import-reading-leadsheet = Reading the lead sheet…
 # What a song that came as shared text or pasted text is called, where a list of what was not imported names it.
 import-name-shared = Shared text
 import-name-pasted = Pasted text
-
-# { $reason } is what went wrong.
-import-chart-failed = Failed to read the chart: { $reason }
-# { $skipped } is a list of what was left out, and why.
-import-none = No songs to import. { $skipped }
-import-process-failed = Failed to process song: { $reason }
-import-save-failed = Failed to save song: { $reason }
-import-setlist-failed = Failed to create setlist: { $reason }
-import-song-failed = Failed to import the song: { $reason }
-import-skipped = Not imported: { $skipped }
 
 # A chart from an email or a PDF that has no song in the library to go with. <strong> is the title it has.
 import-unmatched = Not in your library: <strong>{ $title }</strong>
@@ -1266,27 +1253,6 @@ import-find = Find it on SongSelect ↗
 # A PDF chart somebody sent is of a song the library has. { $title } is the song.
 chart-match-found = { $title } is in your library.
 
-import-already-updated = This song was already in your library, as the same song. It has been updated.
-import-already-identical = Nothing has changed.
-# Added to the sentence above, with a space.
-import-already-source = Its source is now recorded as SongSelect.
-
-# The melody's range. { $notes } is "C4–G5", { $key } the key of the chart.
-import-range = Melody range { $notes } in { $key }.
-import-range-by-hand = Melody range { $notes } in { $key }, set by you.
-import-range-lead-sheet = Melody range { $notes } in { $key }, from the lead sheet.
-# { $signature } is the key the lead sheet is in.
-import-range-other-key = The lead sheet is in another key than the chart ({ $signature }; the chart is in { $key }), so its range was not used.
-import-range-no-melody = The lead sheet had no melody to read, so there is no range.
-import-range-unreadable = The lead sheet could not be read, so there is no range.
-import-range-none = No lead sheet came with this song, so there is no range.
-# What the import says of a song the library has, and of a lead sheet that does not match its ChordPro chart (docs/SONG_VERSIONS.md)
-import-in-library = ℹ️ { $title } is already in your library
-import-in-library-changed = 🔄 { $title } is already in your library
-import-imported = ✅ Imported: { $title }
-import-line-chordpro-unchanged = ChordPro: unchanged.
-import-line-sheet-added = Lead sheet: added.
-import-line-sheet-updated = Lead sheet: updated.
 # { $sections } are the sections of the ChordPro chart that the lead sheet does not match.
 import-line-sheet-differs = The lead sheet does not match the ChordPro chart in { $sections }.
 import-line-sheet-key = The lead sheet is in a different key from the ChordPro chart.
@@ -1295,78 +1261,18 @@ import-line-sheet-matches = The lead sheet matches the ChordPro chart.
 import-sheet-default = The lead sheet is a variant of its own, and the song's default.
 import-sheet-not-default = The lead sheet is a variant of its own. The song's default is still another variant.
 import-sheet-make-default = Make the lead sheet the default
-import-melody-not-saved = The lead sheet could not be saved, so the song has only its range.
-import-melody-kept = The lead sheet is kept with the song.
 import-not-on-server = The import is saved on this device, but not on the server yet. Nothing is lost.
 
-import-range-set = Set the range yourself
 import-range-lowest = Lowest note
 import-range-highest = Highest note
-import-range-save = Save the range
 import-range-note = In { $key }, as written: men sing it an octave down.
 import-range-wrong = The lowest note is above the highest.
-
-import-how-read = How the lead sheet was read
-# { $bars } bars and { $notes } sung notes were read.
-import-read =
-    { $bars ->
-        [one] 1 bar
-       *[other] { $bars } bars
-    }: { $notes ->
-        [one] 1 sung note
-       *[other] { $notes } sung notes
-    } read.
-# The same, with what was left out in { $left } (a list: "2 small instrumental notes and 1 note with no lyric").
-import-read-left-out =
-    { $bars ->
-        [one] 1 bar
-       *[other] { $bars } bars
-    }: { $notes ->
-        [one] 1 sung note
-       *[other] { $notes } sung notes
-    } read, and left out { $left }.
-import-left-instrumental =
-    { $count ->
-        [one] 1 small instrumental note
-       *[other] { $count } small instrumental notes
-    }
-import-left-unsung =
-    { $count ->
-        [one] 1 note with no lyric
-       *[other] { $count } notes with no lyric
-    }
-import-read-key = Key signature: { $signature }. The chart is in { $key }.
-import-read-lowest = Lowest note { $note }: bar { $bar }.
-import-read-highest = Highest note { $note }: bar { $bar }.
-
-# The heading once songs have come in: { $title } for one, { $count } for several.
-import-done-many = ✅ { $count } songs
-import-progress = Importing { $n } of { $total }…
-import-show-songs = Show the { $count } songs
 
 import-into = Import into
 # { $space } is the name of a Team.
 import-space-team = { $space } (Team)
 
-import-manual = Import a file or paste instead
 import-files = Import ChordPro Files
-import-files-text =
-    Select one or more ChordPro files
-
-    For SongSelect songs, download both the ChordPro file and the lead sheet PDF, and select both here. The lead sheet provides the melody, bar grid and sheet music.
-# Asked after SongSelect ChordPro files are chosen with no lead sheet PDF. { $count } is how many songs lack one.
-import-ask-sheets-heading = { $count ->
-    [one] Do you have the lead sheet for this song?
-   *[other] Do you have the lead sheets for these songs?
-}
-import-ask-sheets-why = The ChordPro file is only the words and chords. SongSelect's lead sheet PDF adds:
-import-ask-sheets-why-melody = The melody, so Chordless can show sheet music and the song's vocal range.
-import-ask-sheets-why-structure = The bars and structure of the song (repeats, endings, instrumental parts), laid out as written.
-import-ask-sheets-why-accurate = More accurate chords, checked against the lead sheet, with any differences shown to you.
-import-ask-sheets-how = On SongSelect, download the lead sheet PDF in the same key as the ChordPro. Chordless matches each PDF to its song by CCLI number or title.
-import-ask-sheets-list = Charts with no lead sheet:
-import-ask-sheets-choose = Choose lead sheet PDFs
-import-ask-sheets-without = Import without lead sheets
 # The page that adds a lead sheet to a song the library has, and the button that goes to it.
 add-sheet-heading = Add lead sheet
 add-sheet-how = Download the lead sheet PDF from SongSelect, in the same key as the song if you can, then choose it here.
@@ -1525,38 +1431,16 @@ check-saving = Saving…
 
 # The key the song goes into a setlist in, before the picker of keys (a colon and the key follow).
 import-setlist-key = Key in the setlist
-# { $key } is the key the library has the song in, whatever is chosen for the setlist.
-import-setlist-key-note = The library keeps the song in { $key }.
 # A song from a bookmark made before the original key was always asked for. <link> opens the page that has the new bookmark.
 import-old-bookmark = Your SongSelect bookmark is an old one, so this song is in the key picked on SongSelect, which may not be its original key. <link>Set the bookmark up again</link>, then import the song again to put it right.
 import-add-to-setlist = Add to Setlist
 import-add = Add
 setlist-create-heading = Create New Setlist
-import-create-add-one = Create & Add Song
-import-fresh-one = Start a fresh setlist with this song
-import-save-library = Save to Library Only
-import-no-setlist = Don't add to any setlist
-import-go-library = Go to the Library
-import-nothing-one = Nothing to save: it is in the library
-import-nothing-many = Nothing to save: they are all in the library
 
 ## What to do with a song the library has (the choices when a song coming in is already there)
 
-# What came of each song, in the list of them (and counted: "3 new; 2 updated"). Lower case: it follows the song's name.
-import-status-new = new
-import-status-updated = updated
-import-status-original = imported as the original
-import-status-variant = imported as a variant
-import-status-not-imported = not imported
-import-status-same-song = updated: the same song as in your library
-import-status-identical = identical variant already in library
-import-status-identical-source = identical variant already in library, now recorded as from SongSelect
-import-status-in-library = already in library
-
 # How the chart coming in compares with the one the library has.
-import-verdict-identical = The same song.
 import-verdict-same-chart = The same words and chords, with other details.
-import-verdict-other-key = The same song in another key.
 import-verdict-different-chords = The same words, with different chords.
 import-verdict-different-words = Different words: another variant or arrangement.
 
@@ -1565,30 +1449,8 @@ import-chart-library = In your library
 import-chart-importing = Importing
 
 import-pick-legend = What to do with it
-import-pick-original = Import as the original
-import-pick-original-help = The imported song becomes the original. Your current song is kept as a variant.
-import-pick-variant = Import as variant of original
-import-pick-variant-help = Your current song stays the original. The imported song is kept as a variant.
-import-pick-update = Update current song
-import-pick-update-help = Replace your current song with the imported one, in its key. Setlists keep using it, and keep the keys they have it in.
 import-pick-skip = Do not import
 import-pick-skip-help = Keep your current song as it is.
-import-label-current = Variant name for your current song
-import-label-imported = Variant name for the imported song
-import-compare = Compare
-
-import-duplicate-one = This song already exists in your library
-# { $count } is how many of the songs coming in are already there.
-import-duplicate-many =
-    { $count ->
-        [one] 1 of these songs is already in your library
-       *[other] { $count } of these songs are already in your library
-    }
-import-bulk-label = The same choice for all of them
-import-bulk = For all of them:
-import-bulk-update = Update all { $count }
-import-bulk-skip = Do not import any
-import-bulk-apply = Import all with these choices
 
 # Where a song, or one version of it, came from, beside it. { $user } is who imported or made it, { $date } the day.
 origin-added-by-on = Added by { $user } on { $date }
@@ -2185,12 +2047,7 @@ email-import-list-failed-plain = Could not look for setlists from email.
 export-check-failed-plain = Could not check what is here.
 export-failed-plain = Exporting failed.
 export-reset-failed-plain = Resetting failed.
-import-chart-failed-plain = Failed to read the chart.
 import-failed-plain = Importing failed.
-import-process-failed-plain = Failed to process song.
-import-save-failed-plain = Failed to save song.
-import-setlist-failed-plain = Failed to create setlist.
-import-song-failed-plain = Failed to import the song.
 space-sync-failed-plain = Sync failed.
 welcome-sample-failed-plain = Could not add the sample setlist.
 

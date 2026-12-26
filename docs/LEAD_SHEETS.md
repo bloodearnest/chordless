@@ -345,14 +345,9 @@ puts it there), and "Repeat 3x Last time to Coda" as the third pass.
 - **A verse's number in the middle of a bar** ("one. 2. And") moves only the words after it.
 - **A bar whose staff lines are drawn twice** (it has a clef in the middle) was not found at all.
 
-**Import keeps the lead sheet (built).** `song-import` reads a lead sheet once, with `readScorePdf`, for the whole `Score`,
-and the range is that lead sheet's sung notes (`readOfMelody`, `src/js/lead-sheet.ts`). The lead sheet is saved (`scoreRecord`) for the song the chart goes to: a new song, the library's song when the chart
-updates it, the new song of an import as original or as variant, and the library's song when its own chart stays
-(`use-existing`, or the same chart again): the lead sheet may have changed where the chart has not, so a re-import
-replaces the lead sheet. It is kept only when the sheet is in the chart's key (its first measure's key signature against the
-chart's `{key}`), as the range is; a sheet in another key, or one `readScorePdf` cannot read, leaves the song with its
-chart and no lead sheet. A chart that has a range already keeps it, but the lead sheet is
-still kept. The import page says it under the range: "The lead sheet is kept with the song."; "The lead sheet could not be saved…". It says the same whichever chart is taken. A sheet in another key gives neither, and the page says why.
+**Import keeps the lead sheet (built).** The Worker reads it with `readScorePdf`, for the whole `Score`, and the range is that lead sheet's sung notes (`readOfMelody`, `src/js/lead-sheet.ts`). It is saved (`scoreRecord`) with the song's lead sheet version
+(`importLeadSheet`, SONG_VERSIONS.md, "Import"), also where the library's own chart is the same as the one that came: the lead sheet may have changed where the chart has not. A SongSelect song's lead sheet has to be in its chart's key before it can be imported
+(IMPORT_WIZARD.md), and one that cannot be read is refused as it comes. A chart that has a range already keeps it. A sheet with nothing sung makes no version: its notes alone are kept with the song.
 
 ## Real Book style
 

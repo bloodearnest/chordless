@@ -114,7 +114,7 @@ To put every chart of a library in SongSelect's own key, and give each song its 
 lead sheets were read, or in keys other than SongSelect's, can be brought up to date in one pass.
 
 It is three steps: a script fetches the charts and lead sheets from SongSelect into a folder, the
-import page takes the whole folder at once, and one choice updates every song that is there. It
+import page takes the whole folder at once, and one press ("Save them all") updates every song that is there. It
 opens no tabs and asks for nothing per song.
 
 #### 1. Make the script
@@ -158,10 +158,8 @@ song's own) and for the lead sheet in that key, and saves `<number>-<title>.cho`
 
 #### 3. Import the folder
 
-In Chordless, Import, "Import ChordPro Files": choose every file in the folder (the manifest in it,
-`backfill-manifest.json`, is a JSON file, and the import page passes over any: "a JSON file, not a
-ChordPro chart"). Each lead sheet is
-paired with its ChordPro by CCLI number (below, "Getting a range from a lead sheet"), and the page reads them all.
+In Chordless, Import Songs, "Choose files": choose every file in the folder (the manifest in it, `backfill-manifest.json`, is not taken, and the page says so). Each lead sheet is
+paired with its ChordPro by CCLI number, and then **"Save them all"** saves every song that nothing has to be asked of (IMPORT_WIZARD.md). 278 files took 16 s to send and a minute to save, on a computer.
 
 **The same song is updated with no question.** A song the library has, whose new chart has the same
 words and chords as the library's (whatever else differs: the copyright, the tempo, even the key),
@@ -227,7 +225,7 @@ added to a setlist). It fetches the lead sheet after the ChordPro,
 from `/api/GetSongLeadPdf?songNumber=…&transposeKey=<the chart's key>&…`, so its notes are in the
 chart's own `{key:}`, and sends both in its message. It takes the response as the PDF itself, or as
 JSON with the PDF in base64, like the ChordPro (the endpoint's answer was not seen, only its URL).
-The import page (`song-import.ts`) reads the range, writes it into the chart as the directive
+The import (`src/js/read-import.ts`) reads the range, writes it into the chart as the directive
 (`src/js/chart-range.ts`). The PDF is read by the Worker and kept as the song's source (DERIVED_CHARTS.md, "Who makes what"), and the
 lead sheet read from it is kept with the song (LEAD_SHEETS.md). A lead sheet that cannot be
 fetched or read never stops the song being imported: it comes with no range, which can be typed in.
@@ -246,14 +244,7 @@ instead". A song already in the library is compared as any import is; a chart th
 range from the lead sheet is suggested as "Update current song" (keeping the library's would lose
 it), and one that is the same as the library's says so.
 
-**Checking the import.** The import page says what it found: the range and its key, or why there is
-none (no lead sheet came, it had no notes, it could not be read). Under it, "How the lead sheet was
-read" gives the bars, the sung notes read and what was left out (small instrumental
-notes, and notes with no lyric), the key
-signature, and the bar the lowest and the highest notes are in (as the sheet numbers them), so
-each can be found on the PDF and checked. The lead sheet's key signature is compared with the
-chart's `{key:}` (a minor key by its relative major, and by pitch, so D flat is C sharp): a sheet in
-another key is **not used**, as its notes would be out by the difference, and the page says so.
+**Checking the import.** The steps show the song's sheet music as it was read, to be checked against the PDF (IMPORT_WIZARD.md). They do not say the range: it is in the song's info once it is saved.
 
 The download is recorded by SongSelect as a download (`activityType=downloaded`, as its own button
 sends).
@@ -276,11 +267,7 @@ named as the chart's key names them; **Save**, **Cancel**, and **Remove** (when 
 new range starts at D4 to D5. A lowest note above the highest is not saved, and says so. The notes
 are in the chart's own key, as written: men sing the lead sheet an octave down.
 
-The import page offers the same two pickers, under "Set the range yourself", for a single song that
-has no range (no lead sheet came, or it could not be read), once the song is in the library as it is
-to stay: **Save the range** writes it with `setSongRange`, and the page then says "set by you". It is
-not offered for a list of songs, for a song waiting on a choice, or for one that is the library's
-already.
+The import does not offer it: a song that comes with no lead sheet is given its range here, once it is in the library.
 
 - **Not behind edit mode.** It changes the song's chart, not the setlist, and it is reached from
   the library and the setlist alike, live too (docs: "permissive in the moment"). The friction is

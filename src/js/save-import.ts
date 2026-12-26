@@ -48,8 +48,6 @@ export interface DuplicateSong {
   chordproText: string
   existingText?: string
   comparison?: ChartComparison
-  /** The name of the chart that becomes a variant */
-  label?: string
   notes?: KeptMelody
   sheetScore?: Score
   source?: string
@@ -116,14 +114,13 @@ async function saveChart(
   const { song, chordproText } = item
   const chart = item.chart as SongRecord
   const incoming = { importSource: item.source ?? '', importUser: item.importUser }
-  const label = item.label?.trim() || undefined
   if (choice === 'as-original') {
-    const { added } = await importAsOriginal(song.uuid, chordproText, incoming, label, db)
+    const { added } = await importAsOriginal(song.uuid, chordproText, incoming, undefined, db)
     return { song: added, chart: added }
   }
   if (choice === 'as-variant') {
     // (the library's chart stays the song the setlists see; the new variant is its own)
-    const added = await importAsVariant(song.uuid, chordproText, incoming, label, db)
+    const added = await importAsVariant(song.uuid, chordproText, incoming, undefined, db)
     return { song: added, chart: added }
   }
   if (choice === 'use-existing') return { song, chart }
