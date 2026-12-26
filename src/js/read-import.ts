@@ -32,6 +32,8 @@ export interface ExistingSong {
   chart: SongRecord
   text: string
   comparison: ChartComparison
+  /** Whether it has its lead sheet: one that has none is given the one that comes */
+  hasSheet: boolean
 }
 
 /** All that is known of a song that has arrived, before any of it is saved */
@@ -66,9 +68,16 @@ async function findInLibrary(
   const song = await findExistingSong(ccliNumber, title, db)
   if (!song) return undefined
   // (what is compared is the ChordPro version, which is not what the song plays where its lead sheet's version is)
-  const chart = (await pairOf(db, song)).chart ?? song
+  const pair = await pairOf(db, song)
+  const chart = pair.chart ?? song
   const text = (await db.getChordPro(chart.chordproFileId))?.content ?? ''
-  return { song, chart, text, comparison: compareCharts(text, chordproText) }
+  return {
+    song,
+    chart,
+    text,
+    comparison: compareCharts(text, chordproText),
+    hasSheet: Boolean(pair.sheet),
+  }
 }
 
 /** Read a song, and look for it in the library */

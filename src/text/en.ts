@@ -1404,6 +1404,11 @@ check-known-replace-help = Setlists that use it get the new chart, and keep thei
 check-discard = Remove from the list
 # How the song looks. { $title } is the song.
 check-song = Does { $title } look right?
+# The library has the song already, and there is nothing to ask: what saving this one does.
+check-have-adds-sheet = You already have this song, without its lead sheet. Saving adds the lead sheet to it.
+check-have-updates = You already have this song. Saving brings it up to date.
+# After either of those, where the two charts are in different keys. { $from } and { $to } are keys.
+check-have-other-key = Its chart goes from { $from } to { $to }. Setlists keep their keys.
 # { $sections } is a list of sections: "Verse 3 and Bridge".
 check-differ = The lead sheet and the ChordPro differ in { $sections }.
 check-default = Which should be the default?
